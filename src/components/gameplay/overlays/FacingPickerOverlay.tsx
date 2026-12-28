@@ -7,6 +7,8 @@ import React from 'react';
 
 import type { Facing, IHexCoordinate } from '@/types/gameplay';
 
+import { coordToKey } from '@/utils/gameplay/hexMath';
+
 import type { IMovementSteps } from '../battleMovement/useIntentComposerMap';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
@@ -54,7 +56,7 @@ export function FacingPickerOverlay({
   if (selected === null) return null;
   return (
     <CompactFacingBubble
-      anchorKey={`${anchorHex.q},${anchorHex.r}`}
+      anchorKey={coordToKey(anchorHex)}
       label={
         proneTurn
           ? 'Turn While Prone'

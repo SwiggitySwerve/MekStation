@@ -59,15 +59,7 @@ export function foldCampaignGrantDeliveryItems(
 function scopedSnapshotHydrationEvent(
   snapshot: IScopedCampaignSnapshot,
 ): ICampaignEvent<'CampaignSnapshotPublished'> {
-  return {
-    sequence: -1,
-    campaignId: snapshot.campaignId,
-    ts: snapshot.ts,
-    authorPlayerId: snapshot.authorPlayerId,
-    type: 'CampaignSnapshotPublished',
-    scope: snapshot.snapshotScope,
-    payload: { state: snapshot.state },
-  };
+  return { ...scopedSnapshotWireEvent(snapshot), sequence: -1 };
 }
 
 /**

@@ -14,7 +14,6 @@
 import type {
   IGameSession,
   IGameState,
-  IHex,
   IHexCoordinate,
   IHexGrid,
   IMovementCapability,
@@ -35,6 +34,7 @@ import {
   advanceObjectiveControl,
   evaluateObjectiveOutcome,
 } from '@/utils/gameplay/objectives';
+import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 
 import type { ObjectiveCostFn } from '../ai/AIObjectivePlanner';
 import type { IAILanceContext } from '../ai/BotPlayer';
@@ -48,22 +48,6 @@ import { SeededRandom } from '../core/SeededRandom';
 // =============================================================================
 // Fixtures
 // =============================================================================
-
-function makeGrid(radius: number): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) > radius) continue;
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius }, hexes };
-}
 
 function weapon(overrides: Partial<IWeapon> = {}): IWeapon {
   return {
@@ -188,11 +172,6 @@ function sessionWith(
   };
 }
 
-/**
- * Run one bot-side movement turn: build the lance plan with the objective
- * layer, move every living friendly unit, and return the updated unit list.
- * The grid occupancy is kept in sync so the pathfinder routes around units.
- */
 interface BotMovementTurnFixture {
   readonly bot: BotPlayer;
   readonly grid: IHexGrid;
@@ -203,6 +182,10 @@ interface BotMovementTurnFixture {
   readonly objectiveAware: boolean;
 }
 
+/**
+ * Run one bot-side movement turn: build the lance plan with the objective
+ * layer, move every living friendly unit, and return the updated unit list.
+ */
 function runBotMovementTurn(fixture: BotMovementTurnFixture): IUnitGameState[] {
   const { bot, grid, objectives, units, botSide, turn, objectiveAware } =
     fixture;
@@ -275,7 +258,7 @@ function advanceControl(
 
 describe('A3b integration — Capture scenario', () => {
   it('an Elite bot wins a Capture scenario by taking and holding the objective', () => {
-    const grid = makeGrid(12);
+    const grid = createMinimalGrid(12);
     // The objective sits at the origin; the Elite (Opponent/defender role is
     // not the attacker here — the bot is the Player attacker) starts 6 hexes
     // out. The far enemy never contests the objective hex.
@@ -322,7 +305,7 @@ describe('A3b integration — Capture scenario', () => {
   });
 
   it('a Veteran bot fails to capture — it never seeks the objective', () => {
-    const grid = makeGrid(12);
+    const grid = createMinimalGrid(12);
     let objectives: Record<string, IObjectiveMarker> = {
       '0,0': {
         id: 'objective-1',
@@ -375,7 +358,7 @@ describe('A3b integration — Capture scenario', () => {
 
 describe('A3b integration — Defend scenario', () => {
   it('an Elite bot wins a Defend scenario by holding its marker to the turn limit', () => {
-    const grid = makeGrid(12);
+    const grid = createMinimalGrid(12);
     const turnLimit = 6;
     // The defender (Opponent) already owns the marker and starts ON it.
     let objectives: Record<string, IObjectiveMarker> = {
@@ -431,7 +414,7 @@ describe('A3b integration — Defend scenario', () => {
 
 describe('A3b integration — Breakthrough scenario', () => {
   it('an Elite bot wins a Breakthrough scenario by reaching the exit edge', () => {
-    const grid = makeGrid(12);
+    const grid = createMinimalGrid(12);
     // The exit hex sits at -10,0; the attacker (Player) starts at +6,0 and
     // must walk the exit edge. `holdTurnsRequired` carries the required-units
     // count for breakthrough markers (1 here).

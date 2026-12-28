@@ -190,16 +190,8 @@ export function CampaignCoopRouteSurfaceConnected({
       matchId,
       role: 'host',
       roomCode,
-      // A new socket starts a fresh EMPTY lineage below and a reused one
-      // ignores the cursor, so a host always quotes EMPTY's. On the wire
-      // this is currently INERT for a host and is not claimed otherwise:
-      // a cold connect holds -1, which the transport omits, and no arm
-      // reachable from a host connection reads `lastSeq` - the host arm
-      // and the membership rejoin both call `joinMember` unconditionally
-      // and the grant/replica route never reads it, leaving only the
-      // fallback resync arm a host does not take. It is carried so the
-      // cursor is already correct when the cutover routes a GM replica
-      // down the resumable path.
+      // A host quotes EMPTY's cursor. No arm a host connection reaches reads
+      // it; it is right for a resumable replica path.
       lastSeq: EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD.lastSequence,
     });
     if (!transport) return () => undefined;

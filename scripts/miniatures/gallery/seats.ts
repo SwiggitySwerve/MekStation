@@ -1,7 +1,6 @@
 /**
  * Fit each weapon plug to a broad, exposed patch on its own moving section.
  * These measurements produce review candidates, never release approvals.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';

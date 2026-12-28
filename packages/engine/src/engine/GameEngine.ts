@@ -7,15 +7,15 @@ import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort'
 
 import {
   calculateGameOutcome,
+  gameOutcomeReasonToGameEndedReason,
+  gameOutcomeWinnerToGameEndedWinner,
   isGameEnded,
-  type IGameOutcome,
 } from '@/lib/battle-session/GameOutcomeCalculator';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core';
 import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';
 import {
   GameSide,
-  type IGameEndedPayload,
   type IGameSession,
   type IGameConfig,
   type IGameUnit,
@@ -25,7 +25,7 @@ import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
 import { resolveAirExposure } from '@/utils/gameplay/airExposure';
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
-import { ALL_GAME_SIDES, lastSideStanding } from '@/utils/gameplay/battleSides';
+import { lastSideStanding } from '@/utils/gameplay/battleSides';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
@@ -87,38 +87,6 @@ import { resolveWeaponPhaseAttacks } from './resolveWeaponPhaseAttacks';
 import { finishSpectatorBattle } from './spectatorTurn';
 
 export { InteractiveSession };
-
-type GameEndedReason = IGameEndedPayload['reason'];
-
-function gameOutcomeWinnerToGameEndedWinner(
-  winner: IGameOutcome['winner'],
-): GameSide | 'draw' {
-  return ALL_GAME_SIDES.find((side) => `${side}` === winner) ?? 'draw';
-}
-
-function gameOutcomeReasonToGameEndedReason(
-  reason: IGameOutcome['reason'],
-): GameEndedReason {
-  switch (reason) {
-    case 'concede':
-      return 'concede';
-    case 'turn_limit':
-      return 'turn_limit';
-    case 'objective':
-      return 'objective';
-    case 'elimination':
-    case 'mutual_destruction':
-      return 'destruction';
-    case 'aborted':
-      // Legacy adapter behavior: an abort also becomes destruction.
-      // Correcting its semantics is a follow-up; preserve seeded outcomes.
-      return 'destruction';
-    default: {
-      const exhaustive: never = reason;
-      throw new Error(`Unhandled game outcome reason: ${exhaustive}`);
-    }
-  }
-}
 
 // Game Engine
 
@@ -346,20 +314,22 @@ export class GameEngine {
       );
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
-      session = resolveHeatPhase(session, diceRoller, {
-        getEnvironmentHeatEffect: (_unitId, position) =>
-          getGridTerrainHeatEffect(grid, position),
-        board: grid,
-        // The MaxTech
-        // heat-scale critical-location roll defaults to `Math.random`
-        // when this option is omitted — derive it from this mode's
-        // existing `d6Roller` closure (itself backed by `this.random`)
-        // so a failed heat-scale crit check in auto-resolve stays
-        // seeded like every other roll in this loop.
-        maxTechCriticalLocationRoller:
-          createLocationIndexRollerFromD6(d6Roller),
-      });
-      session = breached(session);
+      // One call: `breached` needs the log as it stood before the heat damage.
+      session = breached(
+        resolveHeatPhase(session, diceRoller, {
+          getEnvironmentHeatEffect: (_unitId, position) =>
+            getGridTerrainHeatEffect(grid, position),
+          board: grid,
+          // The MaxTech
+          // heat-scale critical-location roll defaults to `Math.random`
+          // when this option is omitted — derive it from this mode's
+          // existing `d6Roller` closure (itself backed by `this.random`)
+          // so a failed heat-scale crit check in auto-resolve stays
+          // seeded like every other roll in this loop.
+          maxTechCriticalLocationRoller:
+            createLocationIndexRollerFromD6(d6Roller),
+        }),
+      );
       // As the interactive session does: a reactor that shut down asks here.
       session = breached(resolvePendingPSRs(session, diceRoller, grid));
       session = advancePhase(session);

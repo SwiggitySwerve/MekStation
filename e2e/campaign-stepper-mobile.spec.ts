@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
+import { waitForE2EHydration } from './helpers/campaignFlow';
 import { expectNoHorizontalOverflow } from './helpers/layout';
 
 interface StepperMetrics {
@@ -12,14 +13,6 @@ interface StepperMetrics {
   readonly documentScrollLeft: number;
   readonly scrollLeft: number;
   readonly scrollWidth: number;
-}
-
-async function waitForE2EHydration(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => (window as { __E2E_MODE__?: boolean }).__E2E_MODE__ === true,
-    undefined,
-    { timeout: 15_000 },
-  );
 }
 
 async function measureStepper(page: Page): Promise<StepperMetrics> {

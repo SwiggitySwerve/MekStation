@@ -13,11 +13,7 @@
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import {
-  TERRAIN_VISUAL_KEYS,
-  symbolIdFor,
-  visualKeyFor,
-} from '../terrainVisualMap';
+import { symbolIdFor, visualKeyFor } from '../terrainVisualMap';
 
 describe('terrainVisualMap — Homemade Terrain Art Catalog (spec: every type has a visual key)', () => {
   const specTypes: ReadonlyArray<{
@@ -44,25 +40,6 @@ describe('terrainVisualMap — Homemade Terrain Art Catalog (spec: every type ha
       const resolved = visualKeyFor(type, level);
       expect(resolved).toBe(key);
     });
-  });
-
-  it('exposes the exact 12 keys called out by the spec', () => {
-    expect([...TERRAIN_VISUAL_KEYS].sort()).toEqual(
-      [
-        'clear',
-        'deep-water',
-        'hardened-building',
-        'heavy-building',
-        'heavy-woods',
-        'light-building',
-        'light-woods',
-        'medium-building',
-        'pavement',
-        'rough',
-        'rubble',
-        'shallow-water',
-      ].sort(),
-    );
   });
 });
 

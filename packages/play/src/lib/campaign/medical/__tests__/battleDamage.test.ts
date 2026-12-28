@@ -14,6 +14,7 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { processHealing } from '../../healingProcessing';
 import { injuryHits, medicalBattleDamage } from '../battleDamage';
 import { advancedInjuriesAfterBattle } from '../hitLocationInjuries';
+import { person as medicalPerson } from './medicalPeople.test-helpers';
 
 const START = new Date('3025-01-03T00:00:00Z');
 const die = (face: number) => (face - 0.5) / 6;
@@ -116,23 +117,14 @@ it.each([
   expect(injuryHits(wounds, { traits })).toBe(hits);
 });
 
-const person = (
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry => ({
-  pilotId: 'ann',
-  pilotName: 'ann',
-  status: CampaignPilotStatus.Wounded,
-  wounds: 1,
-  recoveryTime: 7,
-  xp: 0,
-  campaignXpEarned: 0,
-  campaignKills: 0,
-  campaignMissions: 0,
-  hireDate: START,
-  primaryRole: CampaignPersonnelRole.PILOT,
-  rankIndex: 0,
-  ...overrides,
-});
+const person = (overrides: Partial<ICampaignRosterEntry> = {}) =>
+  medicalPerson('ann', {
+    status: CampaignPilotStatus.Wounded,
+    wounds: 1,
+    recoveryTime: 7,
+    hireDate: START,
+    ...overrides,
+  });
 
 const campaign = (medicalSystem: MedicalSystem) =>
   ({

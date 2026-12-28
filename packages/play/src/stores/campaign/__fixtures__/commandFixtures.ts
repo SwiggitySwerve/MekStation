@@ -1,12 +1,4 @@
-/**
- * Command UI Test Fixtures
- *
- * Shared sample data for the command-tier surfaces (CP2b —
- * `add-campaign-command-ui`). Used by the component /
- * integration tests so the populated states are consistent.
- *
- * @module stores/campaign/__fixtures__/commandFixtures
- */
+/** Shared sample data so the command-tier surface tests show the same states. */
 
 import type { IDailyCostProjection } from '@/lib/campaign/dailyCostProjection';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';

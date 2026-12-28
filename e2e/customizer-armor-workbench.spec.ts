@@ -1,19 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { loadStock } from './helpers/customizerStock';
+
 async function loadAtlas(page: Page): Promise<void> {
-  await page.goto('/customizer');
-  await page.getByRole('button', { name: 'Load from Library' }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('combobox')
-    .first()
-    .selectOption('canonical');
-  await page
-    .getByPlaceholder('Search by chassis or variant...')
-    .fill('Atlas AS7-D');
-  await page.getByText('AS7-D', { exact: true }).click();
-  await page.getByRole('button', { name: 'Load Unit', exact: true }).click();
-  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await loadStock(page);
   await page.getByRole('tab', { name: 'Armor', exact: true }).click();
   await expect(page.getByTestId('armor-diagram')).toBeVisible();
 }
@@ -83,20 +73,7 @@ test('existing biped armor edits preserve caps, draft and unit isolation @custom
     fullPage: true,
   });
 
-  await page
-    .getByRole('button', { name: 'Add Unit (Ctrl+O)', exact: true })
-    .click();
-  await page
-    .getByRole('dialog')
-    .getByRole('combobox')
-    .first()
-    .selectOption('canonical');
-  await page
-    .getByPlaceholder('Search by chassis or variant...')
-    .fill('Locust LCT-1V');
-  await page.getByText('LCT-1V', { exact: true }).click();
-  await page.getByRole('button', { name: 'Load Unit', exact: true }).click();
-  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await loadStock(page, 'Locust LCT-1V', 'LCT-1V', true);
   await expect.poll(async () => (await readDraft(page)).tonnage).toBe(20);
   const locust = await readDraft(page);
   expect(locust.id).not.toBe(atlas.id);

@@ -22,8 +22,17 @@ import trainCommandSkillHandler from '@/pages/api/pilots/[id]/train-command-skil
 import trainTradeSkillHandler from '@/pages/api/pilots/[id]/train-trade-skill';
 import campaignRosterHandler from '@/pages/api/pilots/campaign-roster';
 import pilotsHandler from '@/pages/api/pilots/index';
-import { getPilotRepository } from '@/services/pilots';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+import {
+  getPilotRepository,
+  resetPilotRepository,
+  resetPilotService,
+} from '@/services/pilots';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
 import { PilotType } from '@/types/pilot/PilotInterfaces';
 
 const ACTIONS: Readonly<Record<string, NextApiHandler | undefined>> = {
@@ -63,7 +72,8 @@ export function jsonResponse(status: number, body: unknown): Response {
 
 type PilotHandler = (req: NextApiRequest, res: NextApiResponse) => unknown;
 
-async function callPilotHandler(
+/** Run a real Pages Router pilot handler in-process. */
+export async function callPilotHandler(
   handler: PilotHandler,
   method: string,
   query: Record<string, string>,
@@ -228,4 +238,25 @@ export function awardsOf(pilot: IPilot | null | undefined): Awards {
     };
   }
   return out;
+}
+
+/** Drops mocks, the pilot store, the pilot services and the database. */
+export function resetPilotWorld(): void {
+  jest.restoreAllMocks();
+  usePilotStore.setState({ pilots: [], error: null, isLoading: false });
+  resetPilotService();
+  resetPilotRepository();
+  resetSQLiteService();
+  resetPilotRequestsForTests();
+}
+
+/** One vault pilot on an in-memory database, with its requests held. */
+export function buildOnePilotWorld() {
+  getSQLiteService({ path: ':memory:' }).initialize();
+  const pilotId = createVaultPilot('Alpha');
+  const held = holdPilotRequests();
+  const pilot = serverPilot(pilotId);
+  if (!pilot) throw new Error('expected pilot in SQLite');
+  usePilotStore.setState({ pilots: [pilot] });
+  return { held, pilotId };
 }

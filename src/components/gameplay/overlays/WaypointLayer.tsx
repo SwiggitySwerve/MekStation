@@ -10,12 +10,9 @@
  *    direction changes at a waypoint,
  *  - a per-leg cost chip labelled "Leg N MP" so it never reads as a total
  *    (gated below `medium` zoom per the design open-question resolution),
- *  - when the parent supplies the selected budget's canonical route total
- *    (`IBudgetOption.ledgerMp`, which already prices posture and the final
- *    facing turn), one upright total badge just past the route tip, on the
- *    side away from the mover. A single leg then drops its chip, which would
- *    only repeat the total. No selected budget means no total: the layer
- *    never prices the route itself.
+ *  - the parent's canonical route total (`IBudgetOption.ledgerMp`) on a badge past
+ *    the route tip, left to the summary when that names the facing of a forward
+ *    route. A single leg drops its chip. The layer never prices the route itself.
  *
  * Markers, pivot indicators, and cost chips are NON-interactive except the pop
  * affordance on the LAST waypoint — clicking the last waypoint pops the final

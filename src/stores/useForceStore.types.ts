@@ -4,7 +4,6 @@ import {
   IForceValidation,
   ICreateForceRequest,
   IUpdateForceRequest,
-  ForcePosition,
 } from '@/types/force';
 
 export interface ListForcesResponse {
@@ -43,7 +42,6 @@ export interface ValidateForceResponse {
 
 export interface ForceStoreState {
   forces: IForce[];
-  selectedForceId: string | null;
   isLoading: boolean;
   error: string | null;
   searchQuery: string;
@@ -56,8 +54,6 @@ export interface ForceStoreActions {
   createForce: (request: ICreateForceRequest) => Promise<string | null>;
   updateForce: (id: string, request: IUpdateForceRequest) => Promise<boolean>;
   deleteForce: (id: string) => Promise<boolean>;
-  selectForce: (id: string | null) => void;
-  getSelectedForce: () => IForce | null;
   assignPilot: (assignmentId: string, pilotId: string) => Promise<boolean>;
   assignUnit: (assignmentId: string, unitId: string) => Promise<boolean>;
   assignPilotAndUnit: (
@@ -69,10 +65,6 @@ export interface ForceStoreActions {
   swapAssignments: (
     assignmentId1: string,
     assignmentId2: string,
-  ) => Promise<boolean>;
-  setAssignmentPosition: (
-    assignmentId: string,
-    position: ForcePosition,
   ) => Promise<boolean>;
   promoteToLead: (assignmentId: string) => Promise<boolean>;
   validateForce: (id: string) => Promise<IForceValidation | null>;

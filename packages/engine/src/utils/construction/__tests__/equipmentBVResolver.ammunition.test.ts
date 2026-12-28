@@ -87,13 +87,15 @@ it('resolves every ammunition record including IDs shared with weapons', () => {
   // 30 semi-guided LRM, MML, Thunderbolt and anti-armor SRM records are
   // hand-written, and so are the eleven loads of bomb points, 21 special
   // artillery and mortar rounds, 42 LRM and SRM rounds of one launcher size
-  // and 2 Clan light machine gun bins.
+  // and 2 Clan light machine gun bins. So are three precision rounds and the
+  // bins of the AC/10i, the Rail Gun and the Clan Rotary AC/10 and /20.
   expect(entries).toHaveLength(
     289 +
       30 +
       11 +
       21 +
       44 +
+      7 +
       javaCatalogAdditions.filter((row) => row.kind === 'ammunition').length,
   );
   for (const entry of entries) {
@@ -206,9 +208,7 @@ it('makes custom ammo available to the existing normalizer and replaces alias ca
   expect(resolveAmmoBV(customAmmo.id).resolved).toBe(false);
 });
 
-it('keeps the critical-slot validator fallback contextual', () => {
-  const mappings = { 'Probe Ammo': customAmmo.id };
-  initializeCatalog([customWeapon], mappings, [customAmmo]);
+function scanProbeAmmo() {
   const scan = createEmptyCritScan();
   processCritAmmoSlot({
     r: scan,
@@ -217,17 +217,17 @@ it('keeps the critical-slot validator fallback contextual', () => {
     loc: 'RT',
     ml: null,
   });
+  return scan;
+}
+
+it('keeps the critical-slot validator fallback contextual', () => {
+  const mappings = { 'Probe Ammo': customAmmo.id };
+  initializeCatalog([customWeapon], mappings, [customAmmo]);
+  const scan = scanProbeAmmo();
   expect(scan.ammo).toEqual([
     { id: 'Probe Ammo', bv: 13, weaponType: customAmmo.id, location: 'RT' },
   ]);
   initializeCatalog([customWeapon], mappings);
-  const withoutAmmo = createEmptyCritScan();
-  processCritAmmoSlot({
-    r: withoutAmmo,
-    clean: 'Probe Ammo',
-    lo: 'probe ammo',
-    loc: 'RT',
-    ml: null,
-  });
+  const withoutAmmo = scanProbeAmmo();
   expect(withoutAmmo.ammo).toEqual([]);
 });

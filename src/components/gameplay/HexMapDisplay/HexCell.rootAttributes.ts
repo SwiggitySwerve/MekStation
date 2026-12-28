@@ -68,7 +68,8 @@ export function buildRootAttributes(
     ...buildMovementAttributes(options),
     ...buildTerrainAttributes(options),
     ...buildProjectionAttributes(options),
-    ...buildCombatAttributes(options),
+    ...buildCombatStateAttributes(options),
+    ...buildCombatWeaponAttributes(options),
     ...buildElevationStackAttributes(options),
   };
 }
@@ -246,15 +247,6 @@ function buildProjectionAttributes(
   };
 }
 
-function buildCombatAttributes(
-  options: HexCellRootAttributesOptions,
-): SvgDataAttributes {
-  return {
-    ...buildCombatStateAttributes(options),
-    ...buildCombatWeaponAttributes(options),
-  };
-}
-
 function buildCombatStateAttributes(
   options: HexCellRootAttributesOptions,
 ): SvgDataAttributes {
@@ -346,38 +338,24 @@ function buildCombatWeaponAttributes(
     hexLabel,
     overlayState,
   } = options;
+  const weaponOptions = combatInfo?.weaponRangeOptions ?? [];
   return {
-    'data-combat-weapon-option-ranges': combatWeaponOptionRangesAttribute(
-      combatInfo?.weaponRangeOptions ?? [],
-    ),
+    'data-combat-weapon-option-ranges':
+      combatWeaponOptionRangesAttribute(weaponOptions),
     'data-combat-weapon-option-arc-states':
-      combatWeaponOptionArcStatesAttribute(
-        combatInfo?.weaponRangeOptions ?? [],
-      ),
+      combatWeaponOptionArcStatesAttribute(weaponOptions),
     'data-combat-weapon-option-environment-states':
-      combatWeaponOptionEnvironmentStatesAttribute(
-        combatInfo?.weaponRangeOptions ?? [],
-      ),
+      combatWeaponOptionEnvironmentStatesAttribute(weaponOptions),
     'data-combat-weapon-option-availability':
-      combatWeaponOptionAvailabilityAttribute(
-        combatInfo?.weaponRangeOptions ?? [],
-      ),
+      combatWeaponOptionAvailabilityAttribute(weaponOptions),
     'data-combat-weapon-option-blocked-reasons':
-      combatWeaponOptionBlockedReasonsAttribute(
-        combatInfo?.weaponRangeOptions ?? [],
-      ),
+      combatWeaponOptionBlockedReasonsAttribute(weaponOptions),
     'data-combat-weapon-option-to-hit-numbers':
-      combatWeaponOptionToHitNumbersAttribute(
-        combatInfo?.weaponRangeOptions ?? [],
-      ),
+      combatWeaponOptionToHitNumbersAttribute(weaponOptions),
     'data-combat-weapon-option-to-hit-modifiers':
-      combatWeaponOptionToHitModifiersAttribute(
-        combatInfo?.weaponRangeOptions ?? [],
-      ),
+      combatWeaponOptionToHitModifiersAttribute(weaponOptions),
     'data-combat-weapon-option-expected-damages':
-      combatWeaponOptionExpectedDamagesAttribute(
-        combatInfo?.weaponRangeOptions ?? [],
-      ),
+      combatWeaponOptionExpectedDamagesAttribute(weaponOptions),
     'data-combat-target-ids': combatInfo?.targetUnitIds.join(','),
     'data-combat-valid-target-ids': combatInfo?.validTargetUnitIds.join(','),
     'data-combat-los-blocker-for-target-hexes': combatLosBlockerTargetHexes,

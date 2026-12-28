@@ -8,21 +8,11 @@ const {
   fireEvent,
   render,
   screen,
-  useAnimationQueue,
+  resetAnimationQueueAroundEach,
 } = H;
 
 describe('HexMapDisplay tactical visual layers', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('renders readable elevation labels and movement cost metadata on hexes', () => {
     const { unmount } = render(

@@ -1,10 +1,3 @@
-/**
- * Pilot Creation Wizard - Types, Constants & Utilities
- *
- * Shared type definitions, constants, and utility functions
- * used across wizard step components.
- */
-
 import type { AppIconName } from '@/components/ui/AppIcon';
 
 import {

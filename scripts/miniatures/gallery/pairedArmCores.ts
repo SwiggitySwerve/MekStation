@@ -2,7 +2,6 @@
  * A flush PPC core and a short upper fitting can both look like barrels.
  * The core runs through the full forearm to a captive, buried rear plug.
  * Preserve the exact pair for stock and the surrounding shroud for swaps.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import {

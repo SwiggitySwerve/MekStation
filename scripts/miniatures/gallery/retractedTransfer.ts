@@ -2,7 +2,6 @@
  * Bind a stock rail to its exact artist print. Preserve the common
  * casting up to the first shared joint, which can be the cuff, elbow
  * or shoulder. Never replace an arm on unrelated variants.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

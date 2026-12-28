@@ -1,3 +1,4 @@
+import { withUnitState } from '@/__tests__/helpers/sessionState';
 import {
   GameEventType,
   GamePhase,
@@ -11,6 +12,7 @@ import {
 
 import type { DiceRoller } from '../diceTypes';
 
+import { createDiceRoll } from '../diceTypes';
 import { createGameSession, startGame } from '../gameSession';
 import { attemptStandUp, resolvePendingPSRs } from '../gameSessionPSR';
 import { createDamagePSR, createSkiddingPSR } from '../pilotingSkillRolls';
@@ -43,12 +45,7 @@ function units(overrides: Partial<IGameUnit> = {}): readonly IGameUnit[] {
 
 function scriptedD6(values: readonly number[]): DiceRoller {
   let index = 0;
-  return () => ({
-    dice: [values[Math.min(index++, values.length - 1)], 1],
-    total: 2,
-    isSnakeEyes: false,
-    isBoxcars: false,
-  });
+  return () => createDiceRoll(values[Math.min(index++, values.length - 1)], 1);
 }
 
 function withPendingPSR(
@@ -71,23 +68,43 @@ function withPendingPSR(
   };
 }
 
-function withUnitState(
+function withPlayerState(
   session: IGameSession,
   overrides: Partial<IGameSession['currentState']['units'][string]>,
 ): IGameSession {
-  return {
-    ...session,
-    currentState: {
-      ...session.currentState,
-      units: {
-        ...session.currentState.units,
-        'player-1': {
-          ...session.currentState.units['player-1'],
-          ...overrides,
-        },
-      },
-    },
-  };
+  return withUnitState(session, 'player-1', {
+    ...session.currentState.units['player-1'],
+    ...overrides,
+  });
+}
+
+/** Fail a pending PSR, fall, and pass the one consciousness check. */
+function resolveFallWithConsciousPilot(
+  overrides: Partial<IGameUnit>,
+): IGameSession {
+  const session = withPendingPSR(
+    startGame(createGameSession(config(), units(overrides)), GameSide.Player),
+  );
+
+  const next = resolvePendingPSRs(session, scriptedD6([1, 1, 1, 1, 1, 2, 1]));
+
+  const pilotHit = next.events.find(
+    (event) => event.type === GameEventType.PilotHit,
+  )?.payload as IPilotHitPayload | undefined;
+  expect(pilotHit).toMatchObject({
+    unitId: 'player-1',
+    wounds: 1,
+    totalWounds: 1,
+    source: 'fall',
+    consciousnessCheckRequired: true,
+    consciousnessCheckPassed: true,
+  });
+  expect(next.currentState.units['player-1']).toMatchObject({
+    prone: true,
+    pilotWounds: 1,
+    pilotConscious: true,
+  });
+  return next;
 }
 
 describe('interactive PSR quirk application', () => {
@@ -113,65 +130,20 @@ describe('interactive PSR quirk application', () => {
   });
 
   it('applies consciousness SPAs after failed pending PSR fall damage', () => {
-    const session = withPendingPSR(
-      startGame(
-        createGameSession(
-          config(),
-          units({ abilities: ['pain-resistance'], unitQuirks: [] }),
-        ),
-        GameSide.Player,
-      ),
-    );
-
-    const next = resolvePendingPSRs(session, scriptedD6([1, 1, 1, 1, 1, 2, 1]));
-
-    const pilotHit = next.events.find(
-      (event) => event.type === GameEventType.PilotHit,
-    )?.payload as IPilotHitPayload | undefined;
-    expect(pilotHit).toMatchObject({
-      unitId: 'player-1',
-      wounds: 1,
-      totalWounds: 1,
-      source: 'fall',
-      consciousnessCheckRequired: true,
-      consciousnessCheckPassed: true,
-    });
-    expect(next.currentState.units['player-1']).toMatchObject({
-      prone: true,
-      pilotWounds: 1,
-      pilotConscious: true,
+    resolveFallWithConsciousPilot({
+      abilities: ['pain-resistance'],
+      unitQuirks: [],
     });
   });
 
   it('applies explicit RPG Toughness state after failed pending PSR fall damage', () => {
-    const session = withPendingPSR(
-      startGame(
-        createGameSession(
-          config(),
-          units({ unitQuirks: [], pilotToughness: 1 }),
-        ),
-        GameSide.Player,
-      ),
-    );
-
-    const next = resolvePendingPSRs(session, scriptedD6([1, 1, 1, 1, 1, 2, 1]));
-
-    const pilotHit = next.events.find(
-      (event) => event.type === GameEventType.PilotHit,
-    )?.payload as IPilotHitPayload | undefined;
-    expect(pilotHit).toMatchObject({
-      unitId: 'player-1',
-      wounds: 1,
-      totalWounds: 1,
-      source: 'fall',
-      consciousnessCheckRequired: true,
-      consciousnessCheckPassed: true,
-    });
-    expect(next.currentState.units['player-1']).toMatchObject({
-      prone: true,
-      pilotWounds: 1,
+    const next = resolveFallWithConsciousPilot({
+      unitQuirks: [],
       pilotToughness: 1,
-      pilotConscious: true,
+    });
+
+    expect(next.currentState.units['player-1']).toMatchObject({
+      pilotToughness: 1,
     });
   });
 
@@ -236,7 +208,7 @@ describe('interactive PSR quirk application', () => {
   });
 
   it('applies Animal Mimicry while resolving interactive quad Mek stand-up PSRs', () => {
-    const session = withUnitState(
+    const session = withPlayerState(
       startGame(
         createGameSession(
           config(),
@@ -253,12 +225,9 @@ describe('interactive PSR quirk application', () => {
       },
     );
 
-    const next = attemptStandUp(session, 'player-1', () => ({
-      dice: [2, 3],
-      total: 5,
-      isSnakeEyes: false,
-      isBoxcars: false,
-    }));
+    const next = attemptStandUp(session, 'player-1', () =>
+      createDiceRoll(2, 3),
+    );
 
     const resolved = next.events.find(
       (event) => event.type === GameEventType.PSRResolved,
@@ -274,7 +243,7 @@ describe('interactive PSR quirk application', () => {
   });
 
   it('applies No Arms to interactive stand-up PSRs', () => {
-    const session = withUnitState(
+    const session = withPlayerState(
       startGame(
         createGameSession(
           config(),
@@ -287,12 +256,9 @@ describe('interactive PSR quirk application', () => {
       },
     );
 
-    const next = attemptStandUp(session, 'player-1', () => ({
-      dice: [3, 4],
-      total: 7,
-      isSnakeEyes: false,
-      isBoxcars: false,
-    }));
+    const next = attemptStandUp(session, 'player-1', () =>
+      createDiceRoll(3, 4),
+    );
 
     const resolved = next.events.find(
       (event) => event.type === GameEventType.PSRResolved,

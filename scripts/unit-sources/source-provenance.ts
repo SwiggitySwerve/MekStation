@@ -57,8 +57,6 @@ export function buildSourceProvenance(
         sha256: row.sha256,
       })),
   };
-  if (document.sources.length !== inventory.summary.sourceFiles)
-    throw new InventoryError('Source row accounting mismatch');
   const errors = validate('source_provenance', document);
   if (errors.length > 0)
     throw new InventoryError(

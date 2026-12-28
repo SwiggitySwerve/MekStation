@@ -6,22 +6,7 @@ import {
   computeProtoWeightBreakdown,
   getProtoMountWeight,
 } from '../weight';
-
-const base = {
-  weightPerUnit: 5,
-  engineRating: 0,
-  armorType: 42,
-  hasMainGun: false,
-  armorByLocation: {
-    [L.HEAD]: 3,
-    [L.TORSO]: 0,
-    [L.LEFT_ARM]: 0,
-    [L.RIGHT_ARM]: 0,
-    [L.LEGS]: 0,
-    [L.MAIN_GUN]: 0,
-  },
-  equipment: [],
-};
+import { base } from './weight.test-helpers';
 
 describe('native ProtoMech weight accounting', () => {
   it('withholds a variable catalog placeholder until its context is supplied', () => {
@@ -76,27 +61,27 @@ describe('native ProtoMech weight accounting', () => {
   });
 
   it.each([
-    ['CLStreakSRM5', 3.65, 3.65],
-    ['CLLRM10', 3.15, 3.15],
-    ['CLERMediumLaser', 3.4, 3.4],
-    ['CLMediumChemicalLaser', 2.15, 2.15],
-    ['ProtoMechJumpJet', 1.2, 1.2],
-    ['CLMyomerBooster', 1.275, 1.275],
-    ['ProtoQuadMeleeSystem', 2.15, 2.15],
-    ['ExtendedJumpJetSystem', 1.25, 1.25],
-    ['ProtoMagneticClamp', 1.4, 1.4],
-    ['Clan Ammo SRM-2 (10)', 1.35, 1.35],
-  ])(
-    'uses the same known contributions for %s',
-    (equipmentId, minimum, total) => {
-      const unit = {
-        ...base,
-        equipment: [{ equipmentId, location: L.TORSO }],
-      };
-      expect(computeProtoWeightBreakdown(unit).minimum).toBe(minimum);
-      expect(computeProtoWeight(unit)).toEqual({ total, missingEquipment: [] });
-    },
-  );
+    ['CLStreakSRM5', 3.65],
+    ['CLLRM10', 3.15],
+    ['CLERMediumLaser', 3.4],
+    ['CLMediumChemicalLaser', 2.15],
+    ['ProtoMechJumpJet', 1.2],
+    ['CLMyomerBooster', 1.275],
+    ['ProtoQuadMeleeSystem', 2.15],
+    ['ExtendedJumpJetSystem', 1.25],
+    ['ProtoMagneticClamp', 1.4],
+    ['Clan Ammo SRM-2 (10)', 1.35],
+  ])('uses the same known contributions for %s', (equipmentId, mass) => {
+    const unit = {
+      ...base,
+      equipment: [{ equipmentId, location: L.TORSO }],
+    };
+    expect(computeProtoWeightBreakdown(unit).minimum).toBe(mass);
+    expect(computeProtoWeight(unit)).toEqual({
+      total: mass,
+      missingEquipment: [],
+    });
+  });
 
   it.each(['not-in-catalog'])(
     'preserves unavailable complete mass for %s',

@@ -19,12 +19,8 @@ import {
 } from '@/types/gameplay';
 import { createAmmoConsumedEvent } from '@/utils/gameplay/gameEvents';
 
-import {
-  catalogBattle,
-  readCatalogUnit,
-  type CatalogUnitFile,
-  type ICatalogBattle,
-} from './catalogBattle';
+import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { withSemiGuided } from './catalogSupport.test-helpers';
 import { recordEvent } from './recordEvent';
 
 const CATAPULT = 'battlemechs/1-age-of-war/standard/Catapult CPLT-C1';
@@ -34,22 +30,6 @@ const BLACK_HAWK = 'battlemechs/3-succession-wars/advanced/Black Hawk A';
 const SPATHA = 'battlemechs/4-clan-invasion/standard/Spatha SP1-X';
 const MALAK = 'battlemechs/5-civil-war/experimental/Malak C-MK-OE Eminus';
 const SLING = 'battlemechs/2-star-league/advanced/Sling SL-1G';
-
-/** The unit with its LRM rounds renamed, as a custom design may name them. */
-function withSemiGuided(file: string): CatalogUnitFile {
-  const unit = readCatalogUnit(file);
-  return {
-    ...unit,
-    criticalSlots: Object.fromEntries(
-      Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
-        location,
-        slots.map((slot) =>
-          slot?.startsWith('IS Ammo LRM') ? `${slot} Semi-guided` : slot,
-        ),
-      ]),
-    ),
-  } as CatalogUnitFile;
-}
 
 const weaponIds = (battle: ICatalogBattle, name: RegExp): string[] =>
   battle.attacker.weapons

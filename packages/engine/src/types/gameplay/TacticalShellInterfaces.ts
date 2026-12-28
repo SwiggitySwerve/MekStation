@@ -9,25 +9,13 @@ export type ShellMode = 'combat' | 'spectator' | 'gm';
  * feeding the screen, NEVER in CSS visibility. Hidden exact state SHALL
  * not be recoverable from labels, tooltips, DOM text, ARIA text, or test
  * ids.
- *
- * Tier semantics (most → least information):
- *   'gm'         — privileged GM/referee view: exact state + pilot
- *                  identity + private notes. Never flows to player shell.
- *   'exact'      — open information: all visible enemy state shown.
- *   'rough'      — band-quantized values (e.g. "lightly damaged"); name
- *                  visible, chassis and numeric fields hidden.
- *   'last-known' — stale snapshot from last observation; may be outdated.
- *   'silhouette' — chassis weight class only (Light/Medium/Heavy/Assault);
- *                  name and chassis designator NOT shown.
- *   'hidden'     — token absent or blank; no combat state exposed.
- *   'unknown'    — unit never observed; completely opaque.
  */
 export type OpponentIntelTier =
-  | 'gm' // privileged: exact state + pilot identity + private metadata
+  | 'gm' // privileged: exact state + pilot identity; never sent to a player
   | 'exact' // open information — all visible enemy state shown
-  | 'rough' // band-quantized values (e.g. "lightly damaged")
-  | 'last-known' // stale snapshot of prior visibility
-  | 'silhouette' // weight-class silhouette only — no name/chassis
+  | 'rough' // banded values; name visible, chassis and numbers hidden
+  | 'last-known' // snapshot of prior visibility; may be outdated
+  | 'silhouette' // Light/Medium/Heavy/Assault only — no name/chassis
   | 'hidden' // token absent or blank; no state exposed
   | 'unknown'; // never observed
 

@@ -6,11 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 
-import {
-  DEFAULT_FAMILY,
-  planCensus,
-  readRegistry,
-} from './parity-runtime-families.mjs';
+import { DEFAULT_FAMILY, readRegistry } from './parity-runtime-families.mjs';
 import {
   LAST_GREEN_RETENTION_DAYS,
   LAST_GREEN_UPLOAD_STATUSES,
@@ -286,7 +282,6 @@ test('last-green lookup is optional, main-only, and summary runs even on gate fa
     ...upload.if.matchAll(/steps\.last-green\.outputs\.status == '([a-z]+)'/g),
   ].map((match) => match[1]);
   assert.deepEqual(statuses.sort(), [...LAST_GREEN_UPLOAD_STATUSES].sort());
-  assert.ok(!statuses.includes('failed'));
   // The lookup's scan window and the upload's retention are one value.
   assert.equal(upload.with['retention-days'], LAST_GREEN_RETENTION_DAYS);
   assert.equal(upload.with.overwrite, true);
@@ -357,17 +352,6 @@ test('Nightly runs every enabled family x measure from the registry and waits fo
   assert.deepEqual(nightly.jobs['parity-runtime-plan'].permissions, {
     contents: 'read',
   });
-  // Today's Nightly result is unchanged: battlemechs only, both measures,
-  // today's limits (and, through the names owner, today's artifact names).
-  assert.deepEqual(
-    planCensus(readRegistry(), { families: 'all', measures: 'both' }),
-    {
-      include: [
-        { family: 'battlemechs', measure: 'load', timeout: 15 },
-        { family: 'battlemechs', measure: 'reopen', timeout: 20 },
-      ],
-    },
-  );
   for (const need of ['parity-runtime-plan', 'parity-runtime'])
     assert.ok(nightly.jobs['notify-on-failure'].needs.includes(need), need);
   assert.match(

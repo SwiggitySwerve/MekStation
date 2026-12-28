@@ -1,6 +1,5 @@
 /**
  * Reproduce a printed gun's bore and exposure in the original model frame.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   applyFrame,

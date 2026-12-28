@@ -4,8 +4,6 @@
  * MegaMek 48fcb2f64 Engine.java:255-261 (ratings to 500, large above 400) and
  * :609-645 (a large engine takes two more center torso slots).
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -21,13 +19,9 @@ import { getWalkMPRange } from '@/utils/construction/mechWalkRange';
 import { buildStructuralCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/manifest';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

@@ -5,7 +5,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
+import type { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 import type { IEncounter } from '@/types/encounter';
 
 import {

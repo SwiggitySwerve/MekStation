@@ -1,22 +1,15 @@
 /** The fatigue of a force that got away from an enemy that had caught it. */
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IForce } from '@/types/campaign/Force';
 
 import { createCampaign, type ICampaign } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
+import { rosterEntry } from '../../processors/__tests__/planBattleOutcome.scenarios';
 import { evasionFatigue } from '../evasionFatigue';
 
 const force = (id: string, subForceIds: string[] = []) =>
   ({ id, unitIds: [`${id}-unit`], subForceIds }) as unknown as IForce;
 const person = (pilotId: string, fatigue?: number) =>
-  ({
-    pilotId,
-    pilotName: pilotId,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    ...(fatigue && { fatigue }),
-  }) as ICampaignRosterEntry;
+  rosterEntry(pilotId, { pilotName: pilotId, ...(fatigue && { fatigue }) });
 const ROSTER = {
   units: [
     { unitId: 'fire-unit', pilotId: 'driver', crewIds: ['driver', 'gunner'] },

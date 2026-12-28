@@ -1,6 +1,4 @@
 /**
- * NodeCanonicalUnitService missing-family TTL (S10 PR1).
- *
  * An absent family index (ENOENT) is remembered only briefly, so a catalog
  * that appears after the first read is picked up without a process restart.
  */
@@ -11,7 +9,6 @@ import * as path from 'path';
 
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 
-/** The missing-family TTL agreed for S10 (30 seconds). */
 const MISSING_FAMILY_TTL_MS = 30_000;
 
 describe('NodeCanonicalUnitService missing family TTL', () => {
@@ -51,6 +48,16 @@ describe('NodeCanonicalUnitService missing family TTL', () => {
   afterEach(() => {
     jest.useRealTimers();
     fs.rmSync(projectRoot, { recursive: true, force: true });
+  });
+
+  it('remembers an absent family only until clearCache', () => {
+    expect(service.getIndexSync()).toEqual([]);
+    writeIndex();
+    expect(service.getIndexSync()).toEqual([]);
+    expect(service.getIndexSync({ family: 'all' })).toEqual([]);
+
+    service.clearCache();
+    expect(service.getIndexSync()).toHaveLength(1);
   });
 
   it('stays missing for another TTL when the retry finds the file still absent', () => {

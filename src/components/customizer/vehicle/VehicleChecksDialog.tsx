@@ -6,9 +6,9 @@ import type { VehicleWeightBreakdown } from '@/utils/construction/vehicle/weight
 
 import { Disclosure } from '@/components/ui/Disclosure';
 
+import type { BuildStatusSummary } from '../shared/buildStatusSummary';
 import type { useBuildStatusPanel } from '../shared/useBuildStatusPanel';
 
-import { getBuildStatusSummary } from '../shared/buildStatusSummary';
 import { usePhoneSaveDetails } from '../shared/usePhoneSaveDetails';
 import { ValidationSummaryPanel } from '../shared/ValidationSummaryPanel';
 import { VehicleChecksContext } from './vehicleCheckFeedback';
@@ -16,6 +16,8 @@ import { formatVehicleWeight } from './VehicleStatusBar.utils';
 
 interface IVehicleChecksDialogProps {
   readonly result: VehicleValidationResult;
+  /** The same error and warning summary the status chip shows. */
+  readonly summary: BuildStatusSummary;
   readonly weights: VehicleWeightBreakdown;
   readonly weightTitle: string;
   readonly kilogramStandard: boolean;
@@ -43,6 +45,7 @@ const WEIGHT_ROWS = [
 
 export function VehicleChecksDialog({
   result,
+  summary,
   weights,
   weightTitle,
   kilogramStandard,
@@ -52,14 +55,6 @@ export function VehicleChecksDialog({
 }: IVehicleChecksDialogProps): React.ReactElement {
   const issues = React.useContext(VehicleChecksContext);
   const saveDetails = usePhoneSaveDetails();
-  const summary = getBuildStatusSummary(
-    {
-      errorCount: result.errors.length,
-      warningCount: result.warnings.length,
-      infoCount: 0,
-    },
-    [],
-  );
   return (
     <ValidationSummaryPanel
       {...panel.panelProps}

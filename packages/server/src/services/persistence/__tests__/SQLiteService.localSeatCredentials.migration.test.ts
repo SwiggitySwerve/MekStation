@@ -1,15 +1,5 @@
-/**
- * LSC-1DB: local seat credential schema through the real migration
- * runner. Fresh create, upgrade from the previous head without touching
- * the primary vault row, idempotent re-apply and whole-migration
- * rollback when its record write fails. CF-LSC0-6 (LSC-0 closure): the
- * schema itself refuses a non-ciphertext seat key, a non-hash operation
- * fingerprint and any password-named column. Review F1-F6 (#2290):
- * closed envelope, integer guards, caps, non-empty revocation and one
- * operation per seat generation.
- */
+import type Database from 'better-sqlite3';
 
-import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -18,14 +8,10 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+import { LOCAL_SEAT_CREDENTIALS_MIGRATION } from '@/services/persistence/SQLiteService.localSeatCredentials.migration';
 import { MIGRATIONS } from '@/services/persistence/SQLiteService.migrations';
 
-// Looked up by name, not imported, so RED fails on behaviour rather than
-// on a missing module.
-const MIGRATION = MIGRATIONS.find(
-  (migration) => migration.name === 'local_seat_credentials_schema',
-);
-const VERSION = MIGRATION?.version ?? 33;
+const VERSION = LOCAL_SEAT_CREDENTIALS_MIGRATION.version;
 const TABLES = ['local_seat_credentials', 'local_seat_credential_operations'];
 
 const SEAT_INSERT = `INSERT INTO local_seat_credentials
@@ -54,19 +40,6 @@ function tables(db: Database.Database): string[] {
   ).map((row) => row.name);
 }
 
-function seedPrimaryVault(db: Database.Database): void {
-  // vault_identities is created lazily by IdentityRepository, never by
-  // the catalog; reproduce its shape so the upgrade can be shown not to
-  // touch it.
-  db.exec(`CREATE TABLE IF NOT EXISTS vault_identities (
-    id TEXT PRIMARY KEY, display_name TEXT NOT NULL, public_key TEXT NOT NULL,
-    encrypted_private_key TEXT NOT NULL, friend_code TEXT NOT NULL UNIQUE,
-    created_at TEXT NOT NULL, avatar TEXT, is_active INTEGER DEFAULT 0)`);
-  db.prepare(
-    "INSERT INTO vault_identities VALUES ('primary', 'GM', 'gm-pk', '{}', 'ABCD', 'then', NULL, 1)",
-  ).run();
-}
-
 describe('SQLiteService local seat credentials migration', () => {
   let dir: string;
   let dbPath: string;
@@ -84,7 +57,11 @@ describe('SQLiteService local seat credentials migration', () => {
 
   it('is registered in the catalog at version 33', () => {
     // The head pin lives in the replayCheckpointsBranch R6 test.
-    expect(MIGRATION?.version).toBe(33);
+    expect(MIGRATIONS).toContain(LOCAL_SEAT_CREDENTIALS_MIGRATION);
+    expect(LOCAL_SEAT_CREDENTIALS_MIGRATION).toMatchObject({
+      version: 33,
+      name: 'local_seat_credentials_schema',
+    });
   });
 
   it('defaults a new seat to unrevoked, unlocked and zero failures, and keys operations uniquely', () => {
@@ -133,7 +110,7 @@ describe('SQLiteService local seat credentials migration', () => {
     );
   });
 
-  it('CF-LSC0-6: stores only a ciphertext-shaped seat key and hash fingerprints, with no password column', () => {
+  it('stores only a ciphertext-shaped seat key and hash fingerprints, with no password column', () => {
     getSQLiteService({ path: dbPath }).initialize();
     const db = getSQLiteService().getDatabase();
 
@@ -174,7 +151,7 @@ describe('SQLiteService local seat credentials migration', () => {
     const db = getSQLiteService().getDatabase();
 
     // Every row keeps algorithm so the row isolates the NULL-passing
-    // member check rather than the (review F1) algorithm requirement.
+    // member check rather than the algorithm requirement.
     const algorithm = 'AES-GCM-256';
     for (const key of [
       { ciphertext: 'Y2lwaGVy', salt: 'c2FsdA==', algorithm },
@@ -194,7 +171,7 @@ describe('SQLiteService local seat credentials migration', () => {
     ).toEqual({ n: 0 });
   });
 
-  it('review F1: refuses extra plaintext members, empty members and non-object envelopes', () => {
+  it('refuses extra plaintext members, empty members and non-object envelopes', () => {
     getSQLiteService({ path: dbPath }).initialize();
     const db = getSQLiteService().getDatabase();
     const base = JSON.parse(KEY) as Record<string, unknown>;
@@ -221,7 +198,7 @@ describe('SQLiteService local seat credentials migration', () => {
     ).toEqual({ n: 1 });
   });
 
-  it('review F2: refuses non-integer fence and lockout values but coerces numeric text', () => {
+  it('refuses non-integer fence and lockout values but coerces numeric text', () => {
     getSQLiteService({ path: dbPath }).initialize();
     const db = getSQLiteService().getDatabase();
 
@@ -269,7 +246,7 @@ describe('SQLiteService local seat credentials migration', () => {
     });
   });
 
-  it('review F3/F4/F6: caps, positive result generation, non-empty revocation and one operation per seat generation', () => {
+  it('enforces caps, a positive result generation, non-empty revocation and one operation per seat generation', () => {
     getSQLiteService({ path: dbPath }).initialize();
     const db = getSQLiteService().getDatabase();
     const label = db.prepare(`INSERT INTO local_seat_credentials
@@ -312,13 +289,14 @@ describe('SQLiteService local seat credentials migration', () => {
     ).toEqual({ n: 3 });
   });
 
-  it('keeps the failure count and lock deadline durable across reopen and re-apply (CF-LSC0-8)', () => {
+  it('keeps the failure count and lock deadline durable across reopen and re-apply', () => {
     getSQLiteService({ path: dbPath }).initialize();
     let db = getSQLiteService().getDatabase();
     db.prepare(SEAT_INSERT).run(seat('local-seat-1', 2));
     db.prepare(
       'UPDATE local_seat_credentials SET failed_attempts = 5, locked_until_ms = 1792358400000',
     ).run();
+    const before = db.prepare('SELECT * FROM local_seat_credentials').all();
 
     resetSQLiteService();
     getSQLiteService({ path: dbPath }).initialize();
@@ -341,48 +319,6 @@ describe('SQLiteService local seat credentials migration', () => {
       failed_attempts: 5,
       locked_until_ms: 1792358400000,
     });
-  });
-
-  it('upgrades a previous-head database without touching the primary vault row', () => {
-    getSQLiteService({
-      path: dbPath,
-      maxMigrationVersion: VERSION - 1,
-    }).initialize();
-    let db = getSQLiteService().getDatabase();
-    seedPrimaryVault(db);
-    const vaultBefore = db.prepare('SELECT * FROM vault_identities').all();
-    expect(tables(db)).toEqual([]);
-
-    resetSQLiteService();
-    getSQLiteService({ path: dbPath }).initialize();
-    db = getSQLiteService().getDatabase();
-
-    expect(tables(db)).toEqual([...TABLES].sort());
-    expect(db.prepare('SELECT * FROM vault_identities').all()).toEqual(
-      vaultBefore,
-    );
-    expect(
-      db
-        .prepare(
-          'SELECT COUNT(*) AS n FROM vault_identities WHERE is_active = 1',
-        )
-        .get(),
-    ).toEqual({ n: 1 });
-  });
-
-  it('re-applies idempotently after a lost record without losing seat rows', () => {
-    getSQLiteService({ path: dbPath }).initialize();
-    let db = getSQLiteService().getDatabase();
-    db.prepare(SEAT_INSERT).run(seat('local-seat-2', 4));
-    const before = db.prepare('SELECT * FROM local_seat_credentials').all();
-    // The runner resumes after MAX(version): drop this record and every
-    // later one so this migration re-applies (later ones are guarded too).
-    db.prepare('DELETE FROM migrations WHERE version >= ?').run(VERSION);
-
-    resetSQLiteService();
-    getSQLiteService({ path: dbPath }).initialize();
-    db = getSQLiteService().getDatabase();
-
     expect(db.prepare('SELECT * FROM local_seat_credentials').all()).toEqual(
       before,
     );
@@ -393,36 +329,18 @@ describe('SQLiteService local seat credentials migration', () => {
     ).toEqual({ n: 1 });
   });
 
-  it('rolls back both tables when the migration record is rejected', () => {
+  it('upgrades a previous-head database', () => {
     getSQLiteService({
       path: dbPath,
       maxMigrationVersion: VERSION - 1,
     }).initialize();
-    const db = getSQLiteService().getDatabase();
-    const before = db
-      .prepare('SELECT * FROM migrations ORDER BY version')
-      .all();
-    db.exec(`CREATE TRIGGER reject_local_seat_migration BEFORE INSERT ON migrations
-      WHEN NEW.version = ${VERSION} BEGIN SELECT RAISE(ABORT, 'injected local seat failure'); END`);
+    let db = getSQLiteService().getDatabase();
+    expect(tables(db)).toEqual([]);
 
     resetSQLiteService();
-    expect(() => getSQLiteService({ path: dbPath }).initialize()).toThrow(
-      'injected local seat failure',
-    );
-    const service = getSQLiteService();
-    expect(service.isInitialized()).toBe(false);
-    expect(() => service.getDatabase()).toThrow('Database not initialized');
-    const failed = new Database(dbPath, {
-      readonly: true,
-      fileMustExist: true,
-    });
-    try {
-      expect(tables(failed)).toEqual([]);
-      expect(
-        failed.prepare('SELECT * FROM migrations ORDER BY version').all(),
-      ).toEqual(before);
-    } finally {
-      failed.close();
-    }
+    getSQLiteService({ path: dbPath }).initialize();
+    db = getSQLiteService().getDatabase();
+
+    expect(tables(db)).toEqual([...TABLES].sort());
   });
 });

@@ -22,6 +22,7 @@ import {
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import { replayCampaignEvents } from '../applyCampaignEvent';
+import { scopedHire } from './scopedHire.test-helpers';
 
 const CAMPAIGN_ID = 'campaign-public-rules';
 const GM_ID = 'gm-player';
@@ -51,7 +52,7 @@ function snapshot(
   sequence: number,
   state: ICampaignAuthoritativeState,
   scope: ICampaignEvent['scope'] = 'campaign',
-): ICampaignEvent {
+): ICampaignEvent<'CampaignSnapshotPublished'> {
   return {
     type: 'CampaignSnapshotPublished',
     sequence,
@@ -63,21 +64,11 @@ function snapshot(
   };
 }
 
-function hire(
+const hire = (
   sequence: number,
   scope: ICampaignEvent['scope'],
   pilotId: string,
-): ICampaignEvent {
-  return {
-    type: 'PilotHired',
-    sequence,
-    campaignId: CAMPAIGN_ID,
-    ts: '2026-01-01T00:00:01.000Z',
-    authorPlayerId: GM_ID,
-    scope,
-    payload: { pilot: { pilotId, name: 'Ghost' }, cost: 1 },
-  };
-}
+) => scopedHire(CAMPAIGN_ID, sequence, scope, pilotId);
 
 const genesis = () =>
   snapshot(0, { ...createEmptyCampaignState(CAMPAIGN_ID), balance: 500_000 });
@@ -160,10 +151,7 @@ describe('committed house rules in the public viewer projection', () => {
       admitsPlayerOne,
     );
     expect(projection.visible).toHaveLength(2);
-    expect(projection.state).toBe(
-      (rulesSnapshot as ICampaignEvent<'CampaignSnapshotPublished'>).payload
-        .state,
-    );
+    expect(projection.state).toBe(rulesSnapshot.payload.state);
   });
 
   it('never reads rules from a snapshot the player may not see by scope', () => {
@@ -247,12 +235,9 @@ describe('committed house rules in the public viewer projection', () => {
         withoutRules,
         admits,
       );
-      expect(JSON.stringify(projection.state)).toBe(
-        JSON.stringify(visibleFold(projection.visible)),
-      );
-      expect(projection.stateDigest).toBe(
-        campaignViewerStateDigest(visibleFold(projection.visible)),
-      );
+      const fold = visibleFold(projection.visible);
+      expect(JSON.stringify(projection.state)).toBe(JSON.stringify(fold));
+      expect(projection.stateDigest).toBe(campaignViewerStateDigest(fold));
     }
   });
 });

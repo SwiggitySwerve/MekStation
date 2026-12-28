@@ -15,10 +15,6 @@ import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBu
 
 import { Badge, Card, Select } from '@/components/ui';
 
-// =============================================================================
-// Public Props
-// =============================================================================
-
 export interface PilotPickerProps {
   /** Visual identifier (Player vs Opponent) — drives accent color. */
   side: 'player' | 'opponent';
@@ -29,18 +25,14 @@ export interface PilotPickerProps {
   /** Units the user has picked for this side. */
   units: readonly ISkirmishUnitSelection[];
   /**
-   * Pilots currently assigned across BOTH sides. Used so the dropdown
-   * can flag duplicates ("already on Phoenix Hawk PXH-1") and the
-   * caller can move rather than duplicate.
+   * Pilots currently assigned across BOTH sides. A pilot used elsewhere is
+   * marked "(move)" in the dropdown, and the caller moves rather than
+   * duplicates.
    */
   assignedPilotIds: ReadonlySet<string>;
   /** Assign a pilot to a specific unit slot. */
   onAssignPilot: (unitId: string, pilot: IPilot | null) => void;
 }
-
-// =============================================================================
-// Ordering
-// =============================================================================
 
 /** Best gunnery first, then best piloting. */
 export function comparePilotsByGunnery(a: IPilot, b: IPilot): number {
@@ -48,10 +40,6 @@ export function comparePilotsByGunnery(a: IPilot, b: IPilot): number {
     a.skills.gunnery - b.skills.gunnery || a.skills.piloting - b.skills.piloting
   );
 }
-
-// =============================================================================
-// Component
-// =============================================================================
 
 export function PilotPicker({
   side,

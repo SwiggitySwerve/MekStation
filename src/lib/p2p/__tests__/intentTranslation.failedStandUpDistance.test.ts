@@ -18,24 +18,15 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
-import { IDBFactory } from 'fake-indexeddb';
-import { deserialize, serialize } from 'node:v8';
-import * as Y from 'yjs';
-
 import type { IAdaptedUnit } from '@/engine/types';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
 import {
-  createHostIntentRouter,
-  type HostIntentRouterResult,
-} from '@/lib/p2p/hostIntentRouter';
-import {
   buildDeclareMovementIntent,
   translateIntentToEvents,
 } from '@/lib/p2p/intentTranslation';
-import { MatchLogStorage, matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { createReplayStreamEnvelopes } from '@/lib/p2p/reconnectResponse';
 import { SeededRandom } from '@/simulation/core';
 import {
@@ -56,7 +47,6 @@ import {
   type IPSRResolvedPayload,
 } from '@/types/gameplay';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
-import { roll2d6, type DiceRoller } from '@/utils/gameplay/diceTypes';
 import {
   createCriticalHitResolvedEvent,
   createUnitFellEvent,
@@ -75,16 +65,17 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import { calculateTMM } from '@/utils/gameplay/toHit/movementModifiers';
 import { buildWeaponAttackTargetToHitState } from '@/utils/gameplay/toHit/stateHydration';
 
+import { applyReplayStreamEvents } from '../gameSessionChannel';
 import {
-  applyReplayStreamEvents,
-  createGameSessionChannel,
-  GAME_SESSION_EVENTS_ARRAY,
-} from '../gameSessionChannel';
-import { linkPeers } from './linkedDocs.test-helpers';
+  advanceToNextMovementPhase,
+  countingDiceRoller,
+  GUEST_PEER,
+  HOST_PEER,
+  openColdRecoveryPeers,
+  wireMovementPeers,
+} from './p2pRecovery.test-helpers';
 
 const FIXED_TIMESTAMP = '2026-12-13T00:00:00.000Z';
-const HOST_PEER = 'host-peer';
-const GUEST_PEER = 'guest-peer';
 const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
 const S1: IHexCoordinate = { q: 0, r: 1 };
 
@@ -120,17 +111,6 @@ function makeUnits(): readonly IGameUnit[] {
       ...body,
     },
   ];
-}
-
-function advanceToNextMovementPhase(session: IGameSession): IGameSession {
-  let next = session;
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = rollInitiative(next, GameSide.Player, () => 6);
-  return advancePhase(next);
 }
 
 function makeWaterGrid(): IHexGrid {
@@ -240,28 +220,6 @@ function createProneP2PSession(options?: {
   }
 
   return session;
-}
-
-function countingDiceRoller(
-  die1: number,
-  die2: number,
-): {
-  readonly roller: DiceRoller;
-  readonly count: () => number;
-} {
-  let calls = 0;
-  return {
-    roller: () => {
-      calls += 1;
-      let first = true;
-      return roll2d6(() => {
-        if (!first) return die2;
-        first = false;
-        return die1;
-      });
-    },
-    count: () => calls,
-  };
 }
 
 describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches InteractiveSession', () => {
@@ -390,33 +348,8 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
   });
 
   it('host-owned P2P applyMovement command route failing stand-up stamps hexesMoved: 0 and converges across live mirror, replay stream, and IndexedDB recovery', async () => {
-    const originalClone = Object.getOwnPropertyDescriptor(
-      globalThis,
-      'structuredClone',
-    );
-    if (!originalClone) {
-      Object.defineProperty(globalThis, 'structuredClone', {
-        configurable: true,
-        value: <T>(value: T): T => deserialize(serialize(value)) as T,
-      });
-    }
-    matchLogStorage.close();
-    const indexedDB = new IDBFactory();
-    Object.defineProperty(globalThis, 'indexedDB', {
-      configurable: true,
-      value: indexedDB,
-    });
-    const hostLog = new MatchLogStorage({
-      dbName: 'p2p-g8-host-recovery',
-      indexedDB,
-    });
-    const guestLog = new MatchLogStorage({
-      dbName: 'p2p-g8-guest-recovery',
-      indexedDB,
-    });
-    const hostDoc = new Y.Doc();
-    const guestDoc = new Y.Doc();
-    linkPeers(hostDoc, guestDoc);
+    const pair = openColdRecoveryPeers('p2p-g8');
+    const { hostLog, guestLog } = pair;
 
     const matchId = 'p2p-g8-failed-stand-recovery';
     const units = makeUnits();
@@ -488,69 +421,13 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
       suppressOutcomePublication: true,
     });
 
-    const hostChannel = createGameSessionChannel({
-      localPeerId: HOST_PEER,
-      eventArray: hostDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
-      matchId,
-      matchLog: hostLog,
-    });
-    const guestChannel = createGameSessionChannel({
-      localPeerId: GUEST_PEER,
-      eventArray: guestDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
-      matchId,
-      matchLog: guestLog,
-    });
-
-    let guestMirror = createGameSession(config, units, sessionOptions);
-    const unsubscribeGuest = guestChannel.onPeerEvent((event) => {
-      if (event.sequence === 0) return;
-      guestMirror = appendEvent(guestMirror, event);
-    });
-
-    const outcomes: HostIntentRouterResult[] = [];
-    const broadcastNew = (command: () => void): void => {
-      const head = source.getSession().events.length;
-      command();
-      for (const event of source.getSession().events.slice(head)) {
-        hostChannel.broadcastEvent(event);
-      }
-    };
-
-    const router = createHostIntentRouter({
-      getSession: () => source.getSession(),
-      getTranslationAuthority: () => {
-        const cap = source.getMovementCapability('guest-0');
-        return {
-          grid: source.getGrid(),
-          movementByUnit: cap ? new Map([['guest-0', cap]]) : new Map(),
-        };
-      },
-      appendEvent: (event) => broadcastNew(() => source.appendEvent(event)),
-      applyMovement: (cmd) =>
-        broadcastNew(() =>
-          source.applyMovement(
-            cmd.unitId,
-            cmd.to,
-            cmd.facing,
-            cmd.movementType,
-            cmd.path,
-          ),
-        ),
-      advancePhase: () => broadcastNew(() => source.advancePhase()),
-      stand: (unitId) => broadcastNew(() => source.attemptStandUp(unitId)),
-      goProne: (unitId) => broadcastNew(() => source.goProne(unitId)),
-      changeAltitude: () => undefined,
-      activateMovementEnhancement: (unitId, enhancement) =>
-        broadcastNew(() =>
-          source.activateMovementEnhancement(unitId, enhancement),
-        ),
-      concede: (side) => broadcastNew(() => source.concede(side)),
-      broadcastRejection: (rejection) =>
-        hostChannel.broadcastRejection(rejection),
-    });
-    const unsubscribeIntent = hostChannel.onPeerIntent((intent) => {
-      outcomes.push(router.handleIntent(intent));
-    });
+    const { hostChannel, guestChannel, outcomes, mirror, close } =
+      wireMovementPeers(
+        pair,
+        matchId,
+        source,
+        createGameSession(config, units, sessionOptions),
+      );
 
     try {
       for (const event of source.getSession().events) {
@@ -610,12 +487,10 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
       ).toBe(0);
 
       // Live guest mirror matches host byte-identically.
-      expect(JSON.stringify(guestMirror.currentState)).toBe(
+      expect(JSON.stringify(mirror().currentState)).toBe(
         JSON.stringify(source.getState()),
       );
-      expect(guestMirror.currentState.units['guest-0'].hexesMovedThisTurn).toBe(
-        0,
-      );
+      expect(mirror().currentState.units['guest-0'].hexesMovedThisTurn).toBe(0);
 
       // Reconnect replay stream converges byte-identically out-of-order.
       let rebuilt = createGameSession(config, units, sessionOptions);
@@ -648,21 +523,7 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
         ).toBe(0);
       }
     } finally {
-      unsubscribeIntent();
-      unsubscribeGuest();
-      hostDoc.destroy();
-      guestDoc.destroy();
-      await Promise.all([
-        hostLog.flushPendingWrites(),
-        guestLog.flushPendingWrites(),
-        matchLogStorage.flushPendingWrites(),
-      ]);
-      hostLog.close();
-      guestLog.close();
-      matchLogStorage.close();
-      if (!originalClone) {
-        Reflect.deleteProperty(globalThis, 'structuredClone');
-      }
+      await close();
     }
   });
 });

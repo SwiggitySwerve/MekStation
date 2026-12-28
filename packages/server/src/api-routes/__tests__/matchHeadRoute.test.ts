@@ -1,7 +1,4 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IVaultIdentity } from '@/types/vault';
 
 import { readMatchHistoryLineage } from '@/api-routes/matchHistoryViewerChain';
 import { activateCandidateBranch } from '@/lib/events/journal/EventHistoryActivation';
@@ -10,7 +7,6 @@ import { _branchCreationSeamForTests } from '@/lib/events/journal/EventHistoryBr
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import {
   _resetDefaultMatchStore,
@@ -21,68 +17,34 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { generateKeyPair } from '@/services/vault/IdentityService';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
+
+import type { IRecordedAnswer } from '../../__tests__/api/nextApiMocks';
+
+import {
+  type IHolder,
+  mintMatchHolder,
+} from '../../__tests__/api/holders.test-helpers';
+import {
+  activeMatchMeta,
+  bearerRequest,
+} from '../../__tests__/api/matchFixtures.test-helpers';
 
 const MATCH_ID = 'match-head';
 const AT = '2026-09-21T12:00:00.000Z';
 const ROOT_DIGEST = 'a'.repeat(64);
 const ACTIVE_DIGEST = 'b'.repeat(64);
 
-interface IHolder {
-  readonly playerId: string;
-  readonly wire: string;
-}
-
-interface IResult {
-  statusCode: number;
-  body: unknown;
-  headers: Record<string, unknown>;
-}
-
-async function mintHolder(name: string, matchId = MATCH_ID): Promise<IHolder> {
-  const keys = await generateKeyPair();
-  const identity: IVaultIdentity = {
-    id: `identity-${name}`,
-    displayName: name,
-    publicKey: Buffer.from(keys.publicKey).toString('base64'),
-    privateKey: Buffer.from(keys.privateKey).toString('base64'),
-    friendCode: 'AAAA-BBBB-CCCC-DDDD',
-    createdAt: AT,
-  };
-  const token = await issuePlayerToken(identity, {
-    scope: { kind: 'match', id: matchId },
-  });
-  return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-}
+/** A match-scoped bearer of a new identity. */
+const mintHolder = (name: string, matchId = MATCH_ID) =>
+  mintMatchHolder(name, matchId);
 
 async function getHead(
   wire?: string,
   method = 'GET',
-  query: Record<string, unknown> = { id: MATCH_ID },
-): Promise<IResult> {
+  query: Record<string, string> = { id: MATCH_ID },
+): Promise<IRecordedAnswer> {
   const { default: handler } = await import('@/pages/api/matches/[id]/head');
-  const result: IResult = { statusCode: 0, body: undefined, headers: {} };
-  const req = {
-    method,
-    headers: wire ? { authorization: `Bearer ${wire}` } : {},
-    query,
-  } as unknown as NextApiRequest;
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(payload: unknown) {
-      result.body = payload;
-      return this;
-    },
-    setHeader(name: string, value: unknown) {
-      result.headers[name] = value;
-      return this;
-    },
-  } as unknown as NextApiResponse;
+  const { req, res, result } = bearerRequest(query, wire, method);
   await handler(req, res);
   return result;
 }
@@ -101,29 +63,7 @@ describe('GET /api/matches/:id/head', () => {
     stranger = await mintHolder('stranger');
     store = new DurableMatchStore({ path: ':memory:' });
     _setDefaultMatchStoreForTests(store);
-    const meta: IMatchMeta = {
-      matchId: MATCH_ID,
-      hostPlayerId: host.playerId,
-      playerIds: [host.playerId, player.playerId],
-      sideAssignments: [
-        { playerId: host.playerId, side: 'player' },
-        { playerId: player.playerId, side: 'opponent' },
-      ],
-      status: 'active',
-      createdAt: AT,
-      updatedAt: AT,
-      config: { mapRadius: 4, turnLimit: 5 },
-      layout: '1v1',
-      seats: defaultSeats('1v1').map((seat) => ({
-        ...seat,
-        occupant: {
-          playerId: seat.slotId === 'alpha-1' ? host.playerId : player.playerId,
-          displayName: seat.slotId === 'alpha-1' ? 'Host' : 'Player',
-        },
-        ready: true,
-      })),
-    };
-    await store.createMatch(meta);
+    await store.createMatch(activeMatchMeta(MATCH_ID, host, player, AT));
   });
 
   afterEach(() => {
@@ -233,13 +173,6 @@ describe('GET /api/matches/:id/head', () => {
         expectedDigest: body.digest,
       }),
     ).not.toThrow();
-    expect(Object.keys(body).sort()).toEqual([
-      'branchId',
-      'digest',
-      'effectiveGeneration',
-      'revision',
-      'rewindPoints',
-    ]);
   });
 
   it('the lineage names the head GET /head names once the branch runs past its base', async () => {

@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
@@ -15,13 +12,9 @@ import { resolveVehicleAccessoryMass } from '../variableEquipmentMass';
 // TestEntity.java:631-667. mm-data 50f7efe's 19 frozen sealing rows.
 // Each mass is independently observed with Mounted.getTonnage() in TestTank.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();

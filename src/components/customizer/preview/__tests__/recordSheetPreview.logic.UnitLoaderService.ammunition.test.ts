@@ -1,6 +1,4 @@
 import { renderHook } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import type { UnitData } from '@/utils/construction/validate-bv-types';
 
@@ -32,13 +30,9 @@ import { countEquipmentSlots } from '@/utils/construction/slotOperations/placeme
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

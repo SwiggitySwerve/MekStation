@@ -6,7 +6,7 @@ import {
   ids,
   resolveSpecialProjectileHit,
   selectWeaponMode,
-  shouldSpendAmmoAndHeatOnMiss,
+  missSpendsAmmoAndHeat,
   toAIWeapon,
   weaponLookup,
 } from './battlemechCombatCatalog.test-helpers';
@@ -29,7 +29,7 @@ it('maps every damage-capable official Streak SRM launcher to runner all-or-none
       d6Roller: () => 6,
     });
 
-    if (shouldSpendAmmoAndHeatOnMiss(aiWeapon)) {
+    if (missSpendsAmmoAndHeat(aiWeapon.id, aiWeapon.name)) {
       failures.push(`${weaponId}: failed lock would spend ammo or heat`);
     }
     if (aiWeapon.damage <= 0) {

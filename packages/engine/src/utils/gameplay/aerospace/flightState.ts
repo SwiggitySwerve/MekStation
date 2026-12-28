@@ -51,13 +51,9 @@ export interface IAircraftOrders extends IFlightOrders {
   readonly landing?: ILandingMove['kind'];
 }
 
-type Aircraft = Pick<
-  IUnitGameState,
-  'combatState' | 'destroyed' | 'pilotConscious' | 'shutdown'
->;
+type Aircraft = Pick<IUnitGameState, 'combatState' | 'destroyed'>;
 
-function flightKind(unit: IUnitGameState): FlightKind {
-  if (aeroState(unit)?.spheroid) return 'spheroid';
+function wingedKind(unit: IUnitGameState): FlightKind {
   if (unit.unitType === UnitType.CONVENTIONAL_FIGHTER) return 'conventional';
   return unit.unitType === UnitType.SMALL_CRAFT ? 'smallCraft' : 'fighter';
 }
@@ -98,7 +94,7 @@ export function flyingAircraft(
   return {
     position: entry?.position ?? unit.position,
     facing: entry?.facing ?? unit.facing,
-    kind: flightKind(unit),
+    kind: state.spheroid ? 'spheroid' : wingedKind(unit),
     velocity: state.currentVelocity,
     altitude: state.altitude,
     straightHexes: entry ? 0 : (state.flight?.straightHexes ?? 0),
@@ -167,7 +163,7 @@ export function straightOnOrders(
 
 /** A flight as the move's event records it. */
 export function flightRecord(
-  flight: IFlight,
+  flight: Omit<IFlight, 'path' | 'thrust' | 'thrustByHex'>,
   { bombs, bayBombs, entry, leaveForGood }: IAircraftOrders,
 ): NonNullable<IMovementDeclaredPayload['flight']> {
   return {

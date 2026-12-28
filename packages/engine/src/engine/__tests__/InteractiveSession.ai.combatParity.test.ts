@@ -34,7 +34,6 @@ import type {
   IAttackDeclaredPayload,
   IGameSession,
   IGameUnit,
-  IHex,
   IHexCoordinate,
   IHexGrid,
   IMovementCapability,
@@ -45,7 +44,6 @@ import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
-  FiringArc,
   GameEventType,
   GamePhase,
   GameSide,
@@ -53,24 +51,7 @@ import {
   TerrainType,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { addC3Network } from '@/utils/gameplay/c3Network';
-import {
-  createDamageAppliedEvent,
-  createPilotHitEvent,
-  createUnitFellEvent,
-  createUnitStoodEvent,
-} from '@/utils/gameplay/gameEvents';
-import {
-  advancePhase,
-  appendEvent,
-  createGameSession,
-  declareMovement,
-  lockMovement,
-  rollInitiative,
-  startGame,
-} from '@/utils/gameplay/gameSession';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
-import { coordToKey } from '@/utils/gameplay/hexMath';
+import { appendEvent } from '@/utils/gameplay/gameSession';
 
 import { runMovementPhase } from '../GameEngine.phases';
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions';
@@ -78,218 +59,13 @@ import {
   runInteractiveSessionAITurn,
   type IInteractiveSessionAIContext,
 } from '../InteractiveSession.ai';
-
-function makeMediumLaser(
-  id: string,
-  overrides: Partial<IWeapon> = {},
-): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-    ...overrides,
-  };
-}
-
-function makeLrm15(id: string): IWeapon {
-  return {
-    id,
-    name: 'LRM-15',
-    shortRange: 7,
-    mediumRange: 14,
-    longRange: 21,
-    damage: 9,
-    heat: 5,
-    minRange: 6,
-    ammoPerTon: 8,
-    destroyed: false,
-  };
-}
-
-function makeAmsWeapon(id: string): IWeapon {
-  return {
-    id,
-    name: 'Anti-Missile System',
-    shortRange: 1,
-    mediumRange: 1,
-    longRange: 1,
-    damage: 0,
-    heat: 1,
-    minRange: 0,
-    ammoPerTon: 12,
-    destroyed: false,
-    location: 'center_torso',
-    mountingArc: FiringArc.Front,
-  };
-}
-
-function makeGrid(
-  radius: number,
-  edits: ReadonlyArray<{
-    readonly coord: IHexCoordinate;
-    readonly terrain?: string;
-    readonly elevation?: number;
-  }> = [],
-): IHexGrid {
-  const base = createHexGrid({ radius });
-  const hexes = new Map<string, IHex>(base.hexes);
-  for (const edit of edits) {
-    const key = coordToKey(edit.coord);
-    const existing = hexes.get(key);
-    if (!existing) throw new Error(`Missing hex ${key}`);
-    hexes.set(key, {
-      ...existing,
-      ...(edit.terrain !== undefined ? { terrain: edit.terrain } : {}),
-      ...(edit.elevation !== undefined ? { elevation: edit.elevation } : {}),
-    });
-  }
-  return { config: base.config, hexes };
-}
-
-interface IUnitPlacement {
-  readonly id: string;
-  readonly position: IHexCoordinate;
-  readonly facing?: Facing;
-  readonly hullDown?: boolean;
-  readonly pilotWounds?: number;
-  readonly prone?: boolean;
-  readonly destroyedLocations?: readonly string[];
-}
-
-/**
- * Build a 100% event-sourced session positioned at Turn 2 Movement or
- * WeaponAttack (using Turn 1 movement + status events so all state is owned
- * by the event log with stationary movementThisTurn / 0 hexesMovedThisTurn).
- */
-function buildPositionedSession(options: {
-  readonly targetPhase: GamePhase.Movement | GamePhase.WeaponAttack;
-  readonly units: readonly IGameUnit[];
-  readonly placements: readonly IUnitPlacement[];
-  readonly mapRadius?: number;
-  readonly c3Network?: ReturnType<typeof addC3Network>;
-  readonly emitUnitStoodInTargetMovement?: string;
-}): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: options.mapRadius ?? 10,
-      turnLimit: 30,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    },
-    options.units,
-    options.c3Network ? { c3Network: options.c3Network } : undefined,
-  );
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session, GameSide.Player, () => 6);
-  session = advancePhase(session); // Turn 1 Initiative -> Movement
-
-  for (const placement of options.placements) {
-    const current = session.currentState.units[placement.id];
-    const facing = placement.facing ?? Facing.North;
-    session = declareMovement(
-      session,
-      placement.id,
-      current.position,
-      placement.position,
-      facing,
-      MovementType.Stationary,
-      0,
-      0,
-      [placement.position],
-      {
-        hexesMoved: 0,
-        ...(placement.hullDown ? { hullDownEntryAttempt: true } : {}),
-      },
-    );
-    session = lockMovement(session, placement.id);
-    if (placement.pilotWounds && placement.pilotWounds > 0) {
-      session = appendEvent(
-        session,
-        createPilotHitEvent({
-          gameId: session.id,
-          sequence: session.events.length,
-          turn: session.currentState.turn,
-          phase: session.currentState.phase,
-          unitId: placement.id,
-          wounds: placement.pilotWounds,
-          totalWounds: placement.pilotWounds,
-          source: 'head_hit',
-          consciousnessCheckRequired: false,
-        }),
-      );
-    }
-    if (placement.prone) {
-      session = appendEvent(
-        session,
-        createUnitFellEvent({
-          gameId: session.id,
-          sequence: session.events.length,
-          turn: session.currentState.turn,
-          phase: session.currentState.phase,
-          unitId: placement.id,
-          fallDamage: 0,
-          newFacing: facing,
-          pilotDamage: 0,
-        }),
-      );
-    }
-    for (const location of placement.destroyedLocations ?? []) {
-      session = appendEvent(
-        session,
-        createDamageAppliedEvent({
-          gameId: session.id,
-          sequence: session.events.length,
-          turn: session.currentState.turn,
-          unitId: placement.id,
-          location,
-          damage: 20,
-          armorRemaining: 0,
-          structureRemaining: 0,
-          locationDestroyed: true,
-          phase: session.currentState.phase,
-        }),
-      );
-    }
-  }
-
-  // Advance through Turn 1 -> Turn 2 so per-turn movement state resets cleanly
-  // while positions, facings, hullDown, prone, wounds, and destroyedLocations persist.
-  session = advancePhase(session); // T1 WeaponAttack
-  session = advancePhase(session); // T1 PhysicalAttack
-  session = advancePhase(session); // T1 Heat
-  session = advancePhase(session); // T1 End
-  session = advancePhase(session); // T2 Initiative
-  session = rollInitiative(session, GameSide.Player, () => 6);
-  session = advancePhase(session); // T2 Movement
-
-  if (options.emitUnitStoodInTargetMovement) {
-    session = appendEvent(
-      session,
-      createUnitStoodEvent({
-        gameId: session.id,
-        sequence: session.events.length,
-        turn: session.currentState.turn,
-        phase: GamePhase.Movement,
-        unitId: options.emitUnitStoodInTargetMovement,
-        roll: 7,
-        targetNumber: 5,
-      }),
-    );
-  }
-
-  if (options.targetPhase === GamePhase.WeaponAttack) {
-    session = advancePhase(session); // T2 WeaponAttack
-  }
-
-  return session;
-}
+import { makeGrid } from './attackSessionFixtures';
+import {
+  buildPositionedSession,
+  makeAmsWeapon,
+  makeLrm15,
+  makeMediumLaser,
+} from './combatParityFixtures.test-helpers';
 
 class ScriptedAttackBot extends BotPlayer {
   constructor(

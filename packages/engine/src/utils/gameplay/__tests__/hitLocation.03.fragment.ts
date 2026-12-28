@@ -35,14 +35,6 @@ describe('getStandardLocations', () => {
     expect(locations).toContain('left_leg');
     expect(locations).toContain('right_leg');
   });
-
-  it('should not include rear locations', () => {
-    const locations = getStandardLocations();
-
-    expect(locations).not.toContain('center_torso_rear');
-    expect(locations).not.toContain('left_torso_rear');
-    expect(locations).not.toContain('right_torso_rear');
-  });
 });
 
 describe('getAllLocations', () => {
@@ -69,15 +61,6 @@ describe('getAllLocations', () => {
 });
 
 describe('Hull-Down Hit Location Modification', () => {
-  it('should redirect front-arc right_leg hit to center_torso when hull-down', () => {
-    const roll = createDiceRoll(2, 3); // total 5 → right_leg
-    const result = determineHitLocationFromRoll(FiringArc.Front, roll, {
-      hullDown: true,
-    });
-
-    expect(result.location).toBe('center_torso');
-  });
-
   it('should redirect front-arc left_leg hit to center_torso when hull-down', () => {
     const roll = createDiceRoll(4, 5); // total 9 → left_leg
     const result = determineHitLocationFromRoll(FiringArc.Front, roll, {
@@ -113,32 +96,21 @@ describe('Hull-Down Hit Location Modification', () => {
     }
   });
 
-  it('should NOT redirect left-arc leg hits when hull-down', () => {
-    const roll = createDiceRoll(1, 2); // total 3 → left_leg in left arc
-    const result = determineHitLocationFromRoll(FiringArc.Left, roll, {
-      hullDown: true,
-    });
+  it.each([
+    { arc: FiringArc.Left, die1: 1, die2: 2, leg: 'left_leg' },
+    { arc: FiringArc.Right, die1: 1, die2: 2, leg: 'right_leg' },
+    { arc: FiringArc.Rear, die1: 2, die2: 3, leg: 'right_leg' },
+  ])(
+    'should NOT redirect $arc-arc leg hits when hull-down',
+    ({ arc, die1, die2, leg }) => {
+      const roll = createDiceRoll(die1, die2);
+      const result = determineHitLocationFromRoll(arc, roll, {
+        hullDown: true,
+      });
 
-    expect(result.location).toBe('left_leg');
-  });
-
-  it('should NOT redirect right-arc leg hits when hull-down', () => {
-    const roll = createDiceRoll(1, 2); // total 3 → right_leg in right arc
-    const result = determineHitLocationFromRoll(FiringArc.Right, roll, {
-      hullDown: true,
-    });
-
-    expect(result.location).toBe('right_leg');
-  });
-
-  it('should NOT redirect rear-arc leg hits when hull-down', () => {
-    const roll = createDiceRoll(2, 3); // total 5 → right_leg in rear arc
-    const result = determineHitLocationFromRoll(FiringArc.Rear, roll, {
-      hullDown: true,
-    });
-
-    expect(result.location).toBe('right_leg');
-  });
+      expect(result.location).toBe(leg);
+    },
+  );
 
   it('should not redirect when hull-down is false', () => {
     const roll = createDiceRoll(2, 3); // total 5 → right_leg

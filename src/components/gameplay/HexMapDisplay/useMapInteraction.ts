@@ -124,8 +124,9 @@ export interface MapInteractionState
   setZoom: React.Dispatch<React.SetStateAction<number>>;
   setPan: React.Dispatch<React.SetStateAction<CameraPoint>>;
   /**
-   * Pan the camera by the given screen-space delta (pixels). Used by
-   * the keyboard layer (WASD/arrows) and by the minimap drag handler.
+   * Pan the camera by the given delta in camera units (a screen-pixel step
+   * divided by the fit scale). Used by the keyboard layer (WASD/arrows) and by
+   * the minimap drag handler.
    * The camera is clamped so the map's bounds stay within the
    * viewport.
    */
@@ -150,8 +151,8 @@ export interface MapInteractionState
     opts?: { animate?: boolean; bumpLowZoom?: boolean },
   ) => void;
   /**
-   * Back to the default camera (Reset View): rotation 0, framed on the
-   * units the viewer may know about, or the whole board with none.
+   * Back to the default camera (Reset View): a fresh fit, from heading 0, on
+   * the units the viewer may know about, or the whole board with none.
    */
   resetView: () => void;
 }
@@ -467,7 +468,6 @@ export function useMapInteraction(
   // a no-op — the page scrolled along with every map zoom / touch
   // pan. Bind non-passive NATIVE listeners on the SVG instead (the
   // JSX props for these two events were removed from HexMapDisplay).
-  // Handlers are identity-stable, so this binds once per mount.
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
@@ -505,9 +505,9 @@ export function useMapInteraction(
   // fresh object, which caused the parent's `setMapInteraction` effect
   // to fire on every render — an infinite loop that hung the
   // gameplay smoke test and cancelled CI at the 20-min ceiling.
-  // The action/handler entries are individually identity-stable (see
-  // the latest-value refs above), so downstream effects can key on
-  // them without churning per camera event.
+  // Plain pan and zoom keep the action/handler entries' identities (see the
+  // latest-value refs above); handleWheel and handleTouchMove change with the
+  // gesture preview.
   const controls = useMemo<MapInteractionState>(
     () => ({
       svgRef,

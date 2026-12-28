@@ -2,7 +2,6 @@
  * A thin surround can be part of a painted torso. Leave the panel intact
  * and record its capped wells. The detailed lip can be reused only after
  * its size, position and bore pattern are confirmed on the other mesh.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Line3, Vector3 } from 'three';
 

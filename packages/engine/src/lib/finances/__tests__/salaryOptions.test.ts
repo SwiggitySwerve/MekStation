@@ -4,7 +4,6 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
 import { PAY_ROLE_OF } from '@/lib/finances/salaryRoles';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { CampaignPersonnelRole as Role } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MarketExperienceLevel as Level } from '@/types/campaign/markets/marketTypes';
@@ -12,25 +11,13 @@ import { PAY_ROLES } from '@/types/campaign/options/payRoles';
 
 import { monthlySalary } from '../salaryService';
 import { oldCampaignOptions } from './oldCampaignOptions.test-support';
+import { makeRosterEntry } from './rosterFixtures.test-support';
 
 /** Someone without skills of their own who has earned 500 points (x1 pay). */
 const person = (
   overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry => ({
-  pilotId: 'p',
-  pilotName: 'P',
-  status: CampaignPilotStatus.Active,
-  wounds: 0,
-  recoveryTime: 0,
-  xp: 0,
-  campaignXpEarned: 500,
-  campaignKills: 0,
-  campaignMissions: 0,
-  hireDate: new Date('3025-01-01'),
-  primaryRole: Role.PILOT,
-  rankIndex: 0,
-  ...overrides,
-});
+): ICampaignRosterEntry =>
+  makeRosterEntry({ campaignXpEarned: 500, ...overrides });
 
 const pay = (
   options: ICampaignOptions,

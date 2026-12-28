@@ -20,14 +20,10 @@ import {
   type ITacticalCommandContext,
 } from '@/types/gameplay';
 import { getMaxMP } from '@/utils/gameplay/movement';
+import { proneTurnRefusal } from '@/utils/gameplay/movement/proneTurn';
 
 import { postureShortcutFor } from '../../help/tacticalShortcuts';
 
-/**
- * Evade posture command. Legality mirrors the pre-composer Evade traversal
- * command (active turn + evade capability), but the composer treats a click as
- * "add Evade to the composition" rather than "select the Evade movement mode".
- */
 const MovementEvadeCommand: ITacticalCommand = {
   id: 'movement.evade',
   category: 'movement',
@@ -42,6 +38,22 @@ const MovementEvadeCommand: ITacticalCommand = {
 
     const modeUnavailable = evadeCapabilityUnavailableReason(ctx);
     if (modeUnavailable) return { available: false, reason: modeUnavailable };
+
+    if (ctx.activeUnitProne === true && ctx.movementCapability) {
+      const refusal = proneTurnRefusal(
+        {
+          prone: true,
+          unitType: undefined,
+          componentDamage: ctx.activeUnitComponentDamage,
+          gyroType: ctx.activeUnitGyroType,
+        },
+        ctx.movementCapability,
+        ctx.optionalRules,
+        0,
+        true,
+      );
+      if (refusal) return { available: false, reason: `${refusal}.` };
+    }
 
     return { available: true };
   },

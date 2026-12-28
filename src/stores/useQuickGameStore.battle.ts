@@ -84,12 +84,8 @@ function buildGameUnits(
   }));
 }
 
-// Threads the quick-game page's `?seed=N` debug override (design D5) into
-// the engine's dice seed; `null`/`undefined` (absent/invalid query value)
-// falls back to `Date.now()`, matching pre-change behavior exactly. The same
-// seed lays the mines and damages a Battered Force, so the units to fight
-// with come back with the engine's settings. Only a battle the player `fights`
-// hides anything: who watches one sees both sides.
+// One seed for the dice (`?seed=N`, else the clock), the mines and a Battered
+// Force; hidden rules only when the player `fights`.
 export function automaticQuickGame(
   { game, playerAdapted, opponentAdapted, gameUnits }: QuickGameBattleSetup,
   seedOverride?: number | null,

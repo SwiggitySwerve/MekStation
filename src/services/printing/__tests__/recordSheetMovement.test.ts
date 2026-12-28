@@ -253,7 +253,12 @@ it('preserves the infantry damage row through the same schema as movement', () =
   const sheet = service.extractData(buildInfantryUnitObject(source));
   if (sheet.unitType !== 'infantry') throw new Error('Wrong sheet');
   expect(sheet.primaryWeapon.infantryDamage).toBeGreaterThan(0);
-  expect(
-    bindInfantry(InfantryRecordSheetDataSchema.parse(sheet)).damageRow,
-  ).toEqual(bindInfantry(sheet).damageRow);
+  const damageTexts = (data: typeof sheet) =>
+    Object.entries(bindInfantry(data).texts).filter(([id]) =>
+      id.startsWith('damage_'),
+    );
+  expect(damageTexts(sheet)).toHaveLength(30);
+  expect(damageTexts(InfantryRecordSheetDataSchema.parse(sheet))).toEqual(
+    damageTexts(sheet),
+  );
 });

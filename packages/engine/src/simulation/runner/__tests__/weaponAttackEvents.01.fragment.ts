@@ -1,19 +1,3 @@
-/**
- * Phase 2 of `add-combat-fidelity-suite` — per-event-type unit tests for
- * `runAttackPhase`'s lifecycle event chain.
- *
- * Each test constructs a synthetic minimal scenario (1v1 mech mirror or
- * skewed armor budget) and asserts the discriminated-union payload
- * shape of the events produced by `runAttackPhase`. Determinism is
- * driven by a fixed `SeededRandom` seed; tests never depend on
- * Math.random.
- *
- * This file is intentionally narrow: per-event-type SHAPE assertions.
- * Cross-cutting causal-ordering invariants ("AttackDeclared count ===
- * AttackResolved count over a 5-turn match") live in the integration
- * test at `packages/engine/src/simulation/__tests__/atlasMirrorEventChain.integration.test.ts`.
- */
-
 import {
   type IAttackDeclaredPayload,
   type IAttackResolvedPayload,
@@ -159,33 +143,6 @@ it('emits after the to-hit roll with rolledTN, rolled2d6, hit:bool, hitLocation 
   expect(payload.attackerArc).toBeDefined();
 });
 
-it('emits AttackResolved on miss with hit:false and no hitLocation', () => {
-  // Push the gunnery to 7 and target movement so to-hit is hard;
-  // with seed 99999 we'll get a miss and exercise the miss branch.
-  // Not strictly seed-dependent — the test asserts that IF a miss
-  // occurs, the payload shape is right.
-  const { state, weaponsByUnit } = buildScenario({
-    attackerWeapons: [createMediumLaser()],
-  });
-  const events = runPhase({ state, weaponsByUnit, seed: 99999 });
-
-  const resolved = events.filter(
-    (e) => e.type === GameEventType.AttackResolved,
-  ) as Array<IGameEvent & { payload: IAttackResolvedPayload }>;
-  // At least one resolved event should fire.
-  expect(resolved.length).toBeGreaterThan(0);
-
-  // Find a miss if any; if all hit, that's fine — the assertion is
-  // about miss-shape WHEN a miss happens.
-  const missEvent = resolved.find((e) => !e.payload.hit);
-  if (missEvent) {
-    expect(missEvent.payload.hit).toBe(false);
-    expect(missEvent.payload.location).toBeUndefined();
-    expect(missEvent.payload.damage).toBeUndefined();
-    expect(missEvent.payload.attackerArc).toBeDefined();
-  }
-});
-
 it('valid misses still mark firing heat and consume one ammo round', () => {
   const weapon = createAC20();
   const ammoBin = createAmmoBin({
@@ -218,6 +175,9 @@ it('valid misses still mark firing heat and consume one ammo round', () => {
     | undefined;
 
   expect(resolved.payload.hit).toBe(false);
+  expect(resolved.payload.location).toBeUndefined();
+  expect(resolved.payload.damage).toBeUndefined();
+  expect(resolved.payload.attackerArc).toBeDefined();
   expect(consumed?.payload.roundsConsumed).toBe(1);
   expect(consumed?.payload.roundsRemaining).toBe(4);
   expect(result.state.units['player-1'].weaponsFiredThisTurn).toEqual([

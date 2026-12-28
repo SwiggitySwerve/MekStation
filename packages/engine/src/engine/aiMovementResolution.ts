@@ -23,14 +23,14 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
-import {
-  canUnitGoProne,
-  getGoProneMpCost,
-} from '@/utils/gameplay/gameSessionProne';
+import { canUnitGoProne } from '@/utils/gameplay/gameSessionProne';
 import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
-import { getHullDownExitCost } from '@/utils/gameplay/movement/hullDownExit';
+import {
+  getHullDownExitCost,
+  getGoProneMpCost,
+} from '@/utils/gameplay/movement/hullDownExit';
 import { mayStandAfterFall } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
@@ -80,7 +80,6 @@ function executeProneAIMovement(
   }
 
   const diceRoller = diceRollerForResolvers(d6Roller);
-  const reserveOptions = declaredAIMovementReserveOptions(unit);
 
   /** Record a stand-up attempt that enters no hex, and end the unit's move. */
   const commitStandUpInPlace = (
@@ -130,55 +129,8 @@ function executeProneAIMovement(
     });
     if (boosted.retry) return boosted.retry();
     session = boosted.session;
-
-    const beforeStandEventCount = session.events.length;
-    session = attemptStandUp(
-      session,
-      unitId,
-      diceRoller,
-      'normal',
-      capability,
-      grid,
-      (attempted) => commitStandUpInPlace(attempted, false),
-    );
-    const standUpSucceeded = session.events
-      .slice(beforeStandEventCount)
-      .some((event) => event.type === GameEventType.UnitStood);
-
-    // A failed stand is a fall: with MP left the computer tries again.
-    if (!standUpSucceeded) return endOrder({ ...input, session });
-
-    const eventPath = declaredAIMovementPath(
-      { ...input, moveEvent },
-      validation,
-    );
-    session = declareMovement(
-      session,
-      unitId,
-      unit.position,
-      moveEvent.payload.to,
-      moveEvent.payload.facing as Facing,
-      moveEvent.payload.movementType,
-      validation.mpCost,
-      validation.heatGenerated,
-      eventPath,
-      {
-        movementByUnit: input.movementByUnit,
-        grid,
-        backward: moveEvent.payload.backward,
-        standUpAttempt: true,
-        standUpSucceeded: true,
-        standUpMode: 'normal',
-        hexesMoved: hexesEnteredAlongPath(eventPath),
-        ...reserveOptions,
-      },
-    );
-    session = appendAITerrainEffects(session, input);
-    return endOrder({ ...input, session });
   }
 
-  // No move, or none the board allows: attempt in-place GET_UP
-  // (MegaMek 48fcb2f64 `MoveStep.java:2680-2685,3104-3114`).
   const beforeStandEventCount = session.events.length;
   session = attemptStandUp(
     session,
@@ -193,20 +145,63 @@ function executeProneAIMovement(
     .slice(beforeStandEventCount)
     .some((event) => event.type === GameEventType.UnitStood);
 
-  if (standUpSucceeded) {
+  // A failed stand is a fall: with MP left the computer tries again.
+  if (!standUpSucceeded) return endOrder({ ...input, session });
+
+  // No move, or none the board allows: the stand is an in-place GET_UP
+  // (MegaMek 48fcb2f64 `MoveStep.java:2680-2685,3104-3114`).
+  if (!moveEvent || !validation?.valid) {
     return commitStandUpInPlace(session, true);
   }
+
+  session = commitAIMove(session, { ...input, moveEvent }, validation, {
+    standUpAttempt: true,
+    standUpSucceeded: true,
+    standUpMode: 'normal',
+  });
   return endOrder({ ...input, session });
 }
 
-/** Apply the terrain effects of the input unit's just-declared move. */
-function appendAITerrainEffects(
+/** Declare a validated move along its route, then apply its terrain effects. */
+function commitAIMove(
   session: IGameSession,
-  input: IExecuteAuthoritativeAIMovementInput,
+  input: IExecuteAuthoritativeAIMovementInput & {
+    readonly moveEvent: IMovementEvent;
+  },
+  validation: Parameters<typeof declaredAIMovementPath>[1],
+  posture: Pick<
+    NonNullable<Parameters<typeof declareMovement>[9]>,
+    | 'standUpAttempt'
+    | 'standUpSucceeded'
+    | 'standUpMode'
+    | 'hullDownExitAttempt'
+  >,
 ): IGameSession {
-  const { grid, unitId, unit, capability } = input;
+  const { grid, unitId, unit, capability, moveEvent } = input;
+  // Record the route validation charged for; jumps and turns in place
+  // have none and keep the event-path builder.
+  const eventPath = declaredAIMovementPath(input, validation);
+  const declared = declareMovement(
+    session,
+    unitId,
+    unit.position,
+    moveEvent.payload.to,
+    moveEvent.payload.facing as Facing,
+    moveEvent.payload.movementType,
+    validation.mpCost,
+    validation.heatGenerated,
+    eventPath,
+    {
+      movementByUnit: input.movementByUnit,
+      grid,
+      backward: moveEvent.payload.backward,
+      hexesMoved: hexesEnteredAlongPath(eventPath),
+      ...posture,
+      ...declaredAIMovementReserveOptions(unit),
+    },
+  );
   const d6Roller = input.d6Roller ?? missingDiceRoller;
-  return appendInteractiveMovementTerrainEffects(session, {
+  return appendInteractiveMovementTerrainEffects(declared, {
     grid,
     unitId,
     fromFacing: unit.facing,
@@ -377,12 +372,6 @@ export function executeAuthoritativeAIMovement(
     if (boosted.retry) return boosted.retry();
     session = boosted.session;
 
-    // Record the route validation charged for; jumps and turns in place
-    // have none and keep the event-path builder.
-    const eventPath = declaredAIMovementPath(
-      { ...input, moveEvent },
-      validation,
-    );
     const hullDownExitCost = getHullDownExitCost(
       unit,
       capability,
@@ -393,26 +382,12 @@ export function executeAuthoritativeAIMovement(
       (unit.hullDown === true &&
         moveEvent.payload.movementType !== MovementType.Stationary &&
         !hexEquals(unit.position, moveEvent.payload.to));
-    session = declareMovement(
+    session = commitAIMove(
       session,
-      unitId,
-      unit.position,
-      moveEvent.payload.to,
-      moveEvent.payload.facing as Facing,
-      moveEvent.payload.movementType,
-      validation.mpCost,
-      validation.heatGenerated,
-      eventPath,
-      {
-        movementByUnit: input.movementByUnit,
-        grid,
-        backward: moveEvent.payload.backward,
-        hexesMoved: hexesEnteredAlongPath(eventPath),
-        ...(hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),
-        ...declaredAIMovementReserveOptions(unit),
-      },
+      { ...input, moveEvent },
+      validation,
+      hullDownExitAttempt ? { hullDownExitAttempt: true } : {},
     );
-    session = appendAITerrainEffects(session, input);
   }
 
   return endOrder({ ...input, session });

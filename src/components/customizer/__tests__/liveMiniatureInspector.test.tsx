@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-editor/spec.md
- */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -66,9 +63,7 @@ jest.mock('../preview/RecordSheetCanvasPreview', () => ({
   }),
 }));
 
-function laser(
-  overrides: Partial<IMountedEquipmentInstance> = {},
-): IMountedEquipmentInstance {
+function laser(): IMountedEquipmentInstance {
   return {
     instanceId: 'laser-1',
     equipmentId: 'medium-laser',
@@ -83,7 +78,6 @@ function laser(
     isRearMounted: false,
     isRemovable: true,
     isOmniPodMounted: false,
-    ...overrides,
   };
 }
 

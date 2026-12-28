@@ -2,10 +2,8 @@
  * ProtoMech Construction — public barrel
  *
  * Re-exports the full construction surface for ProtoMech units.
- * Import from this barrel rather than reaching into sub-modules directly.
  */
 
-// Weight class tables and chassis legality
 export { setProtoArmorEquipment } from './armorType';
 export {
   setProtoJumpJetEquipment,
@@ -63,15 +61,10 @@ export {
 } from './mainGun';
 
 // Validation rules (VAL-PROTO-*)
-export {
-  RULE_PROTO_MP,
-  RULE_PROTO_TONNAGE,
-  validateProtoMP,
-  validateProtoTonnage,
-} from './validation';
+export { validateProtoMP, validateProtoTonnage } from './validation';
 
 // Battle Value (BV 2.0) calculator + breakdown types
-export { calculateProtoMechBV, calculateProtoPointBV } from './protoMechBV';
+export { calculateProtoMechBV } from './protoMechBV';
 
 export { protoMechBVTerms } from './bvTrace';
 

@@ -40,7 +40,6 @@ async function exportUnitRecordSheetPDF(
   const data = service.extractData(unitObject);
   await service.exportPDF(data, {
     paperSize,
-    includePilotData: false,
   });
 }
 
@@ -166,7 +165,6 @@ interface RecordSheetCanvasPreviewProps extends IRecordSheetDrawing {
   testId: string;
   width: number;
   height: number;
-  scale?: number;
   className?: string;
 }
 

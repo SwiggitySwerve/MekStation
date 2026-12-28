@@ -1,7 +1,6 @@
 /**
  * The stock guns are checked again on the table they are drawn with, after
  * the cover plates went in.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { withCoverPlates } from '@/components/gameplay/miniatureAssets/coverPlate';

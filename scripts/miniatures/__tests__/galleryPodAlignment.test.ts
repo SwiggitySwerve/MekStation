@@ -1,6 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { BoxGeometry } from 'three';
-
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
@@ -9,58 +6,24 @@ import {
 } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   ChassisSource,
-  SectionCutMode,
   type ISectionCut,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
-import {
-  sectionTreeForConfiguration,
-  SectionId as S,
-} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import type { IRemoval, IGalleryGeometry } from '../gallery/types';
+import type { IRemoval } from '../gallery/types';
 
 import { registerPodShoulders } from '../gallery/podBounds';
 import { fitPodFaces, pairedBoardSocket } from '../gallery/pods';
 import { checkRegistration, detailComparison } from '../gallery/registration';
 import { fitGallerySeats, HEEL_INSET } from '../gallery/seats';
+import { armor, cut, geometry } from './podFixture.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 75;
 
-const geometry: IGalleryGeometry = {
-  configuration: C.BIPED,
-  sections: sectionTreeForConfiguration(C.BIPED).map((n) => n.id),
-  rigid: false,
-  cockpit: [0, 12, 90, 5, 3],
-  waist: 55,
-};
-const cut: ISectionCut = {
-  section: S.LEFT_UPPER_ARM,
-  group: G.Upper,
-  mode: SectionCutMode.CLIP_AND_CAP,
-  plane: { point: [-10, 0, 0], normal: [-1, 0, 0] },
-};
 const cuts = [cut];
-const armor = (w: number) =>
-  [G.Upper, G.Lower].map((group) => {
-    const mesh =
-      group === G.Upper
-        ? new BoxGeometry(w, 6, 20).translate(-15, 9, 40)
-        : new BoxGeometry(5, 5, 20).translate(0, 0, 10);
-    return {
-      group,
-      material: M.Armor,
-      positions: Float32Array.from(mesh.getAttribute('position').array),
-      normals: Float32Array.from(mesh.getAttribute('normal').array),
-      indices: Uint32Array.from(mesh.getIndex()!.array),
-    };
-  });
 const angle = Math.PI / 18;
 const frame = {
   ...IDENTITY_FRAME,

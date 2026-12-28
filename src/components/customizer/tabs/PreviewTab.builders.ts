@@ -10,18 +10,16 @@ import {
   buildEditableMechProjectionInput,
   projectEditableMech,
 } from '@/services/construction/editableMechProjection';
+import { LOCATION_SLOT_COUNTS } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
-import {
-  getLocationsForConfig,
-  getLocationSlotCount,
-} from '@/types/construction/mechConfigHelpers';
+import { getLocationsForConfig } from '@/types/construction/mechConfigHelpers';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { buildMechCrew } from '@/types/pilot/MechCrewSeats';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import { mechJumpMP } from '@/utils/construction/frankenJump';
+import { jetsBesideTotal, totalJumpMP } from '@/utils/construction/frankenJump';
 import {
   getFixedSlotNames,
   type ArmActuatorConfig,
@@ -79,9 +77,9 @@ export function buildCriticalSlotsFromEquipment(
   const result: Record<string, CriticalSlot[]> = {};
 
   getLocationsForConfig(configuration).forEach((location) => {
-    const slots = new Array<CriticalSlot>(
-      getLocationSlotCount(location, configuration),
-    ).fill(null);
+    const slots = new Array<CriticalSlot>(LOCATION_SLOT_COUNTS[location]).fill(
+      null,
+    );
     getFixedSlotNames(
       location,
       engineType,
@@ -180,7 +178,10 @@ export function buildPreviewUnitConfig(
     movement: {
       walkMP,
       runMP,
-      jumpMP: mechJumpMP(state),
+      // As MegaMekLab prints it: the jets' jump and a partial wing's.
+      jumpMP: totalJumpMP(state),
+      // The quick sheet names the jets beside that total.
+      jumpJets: jetsBesideTotal(state),
     },
     equipment: state.equipment.map((eq) => ({
       id: eq.instanceId,

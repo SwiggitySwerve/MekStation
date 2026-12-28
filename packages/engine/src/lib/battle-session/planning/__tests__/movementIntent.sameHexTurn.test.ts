@@ -31,7 +31,8 @@ import {
   selectRouteCheckedBudgetOptions,
   setFinalFacingReducer,
 } from '@/lib/battle-session/planning/movementIntent';
-import { Facing, MovementType } from '@/types/gameplay';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
+import { Facing, GameSide, MovementType } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 const START = { q: 0, r: 0 };
@@ -45,26 +46,15 @@ const jumper: IMovementCapability = {
 };
 
 function makeUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
+  return createTacticalMapUnitState({
     id: 'u',
-    side: 0,
+    side: GameSide.Player,
     position: START,
     facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
     prone: false,
     hullDown: false,
     ...overrides,
-  } as unknown as IUnitGameState;
+  });
 }
 
 function turn(
@@ -146,7 +136,6 @@ describe('drafted same-hex turn reducers', () => {
     expect(removeIntentItemReducer(drafted, 1).items).toEqual(posture.items);
     // Removing the stand-up would leave a turn priced free after standing.
     expect(removeIntentItemReducer(drafted, 0).items).toEqual([]);
-    // Adding a stand-up would leave a turn priced before standing.
     expect(
       addPostureActionReducer(
         turn(INITIAL_MOVEMENT_INTENT_STATE, Facing.South, 3),
@@ -299,5 +288,24 @@ describe('drafted turn while prone', () => {
       path: [START],
       stayProne: true,
     });
+  });
+});
+
+describe('going hull down after a turn', () => {
+  it('costs the standing price, whatever posture the order was picked in', () => {
+    // Picked while prone for 1 MP. The turn is paid from the feet, so is this.
+    const picked = addPostureActionReducer(
+      INITIAL_MOVEMENT_INTENT_STATE,
+      'HULL_DOWN',
+      1,
+    );
+    expect(selectLedgerTotalMp(picked)).toBe(1);
+
+    const turned = turn(picked, Facing.Northeast, 1);
+    expect(turned.items.map((item) => item.kind)).toEqual([
+      'posture',
+      'locomotion',
+    ]);
+    expect(selectLedgerTotalMp(turned)).toBe(3);
   });
 });

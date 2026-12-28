@@ -37,20 +37,23 @@ import { createInitialUnitState } from '@/utils/gameplay/gameState';
 import { applyCarriedDamage } from '@/utils/gameplay/gameState/carriedDamage';
 import { normalizeWeaponMountLocation } from '@/utils/gameplay/hullDownRestrictions';
 
-export type CanonicalMechLocationCode =
-  | 'HD'
-  | 'CT'
-  | 'LT'
-  | 'RT'
-  | 'LA'
-  | 'RA'
-  | 'LL'
-  | 'RL'
-  | 'FLL'
-  | 'FRL'
-  | 'RLL'
-  | 'RRL'
-  | 'CL';
+const MECH_LOCATION_CODES = [
+  'HD',
+  'CT',
+  'LT',
+  'RT',
+  'LA',
+  'RA',
+  'LL',
+  'RL',
+  'FLL',
+  'FRL',
+  'RLL',
+  'RRL',
+  'CL',
+] as const;
+
+export type CanonicalMechLocationCode = (typeof MECH_LOCATION_CODES)[number];
 
 const INTERNAL_COMPONENT_TYPES: ReadonlySet<string> = new Set([
   'engine',
@@ -73,22 +76,7 @@ const REAR_TORSO_FRONT_CODE: Readonly<
   RTR: 'RT',
 };
 
-const CANONICAL_MECH_CODES: ReadonlySet<string> =
-  new Set<CanonicalMechLocationCode>([
-    'HD',
-    'CT',
-    'LT',
-    'RT',
-    'LA',
-    'RA',
-    'LL',
-    'RL',
-    'FLL',
-    'FRL',
-    'RLL',
-    'RRL',
-    'CL',
-  ]);
+const CANONICAL_MECH_CODES: ReadonlySet<string> = new Set(MECH_LOCATION_CODES);
 
 const BIPED_LOCATION_BY_CODE: Readonly<
   Partial<Record<CanonicalMechLocationCode, BipedPipLocation>>

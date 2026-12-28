@@ -1,7 +1,6 @@
 /**
  * A pair of armored boxes can enclose separate square emitter cartridges.
  * Only the cartridges and their captive rear fittings leave the print.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

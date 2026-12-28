@@ -3,10 +3,11 @@
  * WARNING: Locations with armor below 20% of maximum (critical)
  * WARNING: Locations with armor between 20-40% of maximum (low)
  *
- * The two thresholds must match the LOW and MODERATE minimums of ARMOR_STATUS
- * (constants/armorStatus.ts), which holds the armor status colors.
+ * The two thresholds are the LOW and MODERATE minimums of ARMOR_STATUS
+ * (constants/armorStatus.ts), which also holds the armor status colors.
  */
 
+import { ARMOR_STATUS } from '@/constants/armorStatus';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
   type IUnitValidationRuleDefinition,
@@ -40,8 +41,8 @@ export const ArmorAllocationValidation: IUnitValidationRuleDefinition = {
     }
 
     const armor = unit.armorByLocation;
-    const CRITICAL_THRESHOLD = 0.2; // < 20% = warning
-    const LOW_THRESHOLD = 0.4; // < 40% but >= 20% = warning
+    const CRITICAL_THRESHOLD = ARMOR_STATUS.LOW.min; // below = critical
+    const LOW_THRESHOLD = ARMOR_STATUS.MODERATE.min; // below = low
 
     // Check each location - uses displayName from the armor entry
     // This supports all mech configurations (Biped, Quad, Tripod, LAM, QuadVee)
@@ -62,7 +63,7 @@ export const ArmorAllocationValidation: IUnitValidationRuleDefinition = {
             : `${displayName} has critical armor (${locationArmor.current}/${locationArmor.max}, ${Math.round(ratio * 100)}%)`,
           {
             field: `armorAllocation.${locationKey}`,
-            expected: `>= ${Math.ceil(locationArmor.max * CRITICAL_THRESHOLD)} (20%)`,
+            expected: `>= ${Math.ceil(locationArmor.max * CRITICAL_THRESHOLD)} (${CRITICAL_THRESHOLD * 100}%)`,
             actual: String(locationArmor.current),
             suggestion: `Allocate more armor to ${displayName} in the Armor tab`,
           },
@@ -75,7 +76,7 @@ export const ArmorAllocationValidation: IUnitValidationRuleDefinition = {
           `${displayName} has low armor (${locationArmor.current}/${locationArmor.max}, ${Math.round(ratio * 100)}%)`,
           {
             field: `armorAllocation.${locationKey}`,
-            expected: `>= ${Math.ceil(locationArmor.max * LOW_THRESHOLD)} (40%)`,
+            expected: `>= ${Math.ceil(locationArmor.max * LOW_THRESHOLD)} (${LOW_THRESHOLD * 100}%)`,
             actual: String(locationArmor.current),
             suggestion: `Consider adding more armor to ${displayName}`,
           },

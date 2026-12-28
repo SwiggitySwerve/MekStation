@@ -13,21 +13,15 @@ import {
   calculateChargeDamageToAttacker,
   calculateChargeDamageToTarget,
   calculateClubDamage,
+  calculateHandWeaponDamage,
   calculateDFADamageToAttacker,
   calculateDFADamageToTarget,
-  calculateFlailDamage,
-  calculateHatchetDamage,
   calculateJumpJetAttackDamage,
   calculateKickDamage,
-  calculateLanceDamage,
-  calculateMaceDamage,
   calculatePunchDamage,
-  calculateRetractableBladeDamage,
-  calculateSwordDamage,
   calculateThrashDamage,
   calculateToolDamage,
   calculateVibrobladeDamage,
-  calculateWreckingBallDamage,
   type ToolAttackType,
 } from './damage';
 import { calculateFrenzyDamage } from './frenzy';
@@ -60,6 +54,15 @@ const toolResolver =
   (input) =>
     noDamageResult(input, {
       targetDamage: calculateToolDamage(input, tool),
+    });
+
+const handWeaponResolver =
+  (
+    weapon: Parameters<typeof calculateHandWeaponDamage>[0],
+  ): PhysicalDamageResolver =>
+  (input) =>
+    noDamageResult(input, {
+      targetDamage: calculateHandWeaponDamage(weapon, input),
     });
 
 const PHYSICAL_DAMAGE_RESOLVERS = {
@@ -127,34 +130,13 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
   'pheromone-gas': noDamageResult,
   frenzy: (input) =>
     noDamageResult(input, { targetDamage: calculateFrenzyDamage(input) }),
-  hatchet: (input) =>
-    noDamageResult(input, {
-      targetDamage: calculateHatchetDamage(input),
-    }),
-  sword: (input) =>
-    noDamageResult(input, {
-      targetDamage: calculateSwordDamage(input),
-    }),
-  mace: (input) =>
-    noDamageResult(input, {
-      targetDamage: calculateMaceDamage(input),
-    }),
-  lance: (input) =>
-    noDamageResult(input, {
-      targetDamage: calculateLanceDamage(input),
-    }),
-  'retractable-blade': (input) =>
-    noDamageResult(input, {
-      targetDamage: calculateRetractableBladeDamage(input),
-    }),
-  flail: (input) =>
-    noDamageResult(input, {
-      targetDamage: calculateFlailDamage(input),
-    }),
-  'wrecking-ball': (input) =>
-    noDamageResult(input, {
-      targetDamage: calculateWreckingBallDamage(input),
-    }),
+  hatchet: handWeaponResolver('hatchet'),
+  sword: handWeaponResolver('sword'),
+  mace: handWeaponResolver('mace'),
+  lance: handWeaponResolver('lance'),
+  'retractable-blade': handWeaponResolver('retractable-blade'),
+  flail: handWeaponResolver('flail'),
+  'wrecking-ball': handWeaponResolver('wrecking-ball'),
   backhoe: toolResolver('backhoe'),
   chainsaw: toolResolver('chainsaw'),
   'dual-saw': toolResolver('dual-saw'),
@@ -183,15 +165,5 @@ export function netPhysicalDamage(input: IPhysicalAttackInput): number {
 export function calculatePhysicalDamage(
   input: IPhysicalAttackInput,
 ): IPhysicalDamageResult {
-  return (
-    PHYSICAL_DAMAGE_RESOLVERS[input.attackType]?.(input) ?? {
-      targetDamage: 0,
-      attackerDamage: 0,
-      targetPSR: false,
-      attackerPSR: false,
-      attackerPSRModifier: 0,
-      hitTable: 'punch',
-      targetDisplaced: false,
-    }
-  );
+  return PHYSICAL_DAMAGE_RESOLVERS[input.attackType](input);
 }

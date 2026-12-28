@@ -173,6 +173,14 @@ function loadRoster(campaignId: string): void {
   });
 }
 
+/** The campaign's roster, with the same campaign open in the store. */
+function loadLinkedCampaign(): void {
+  loadRoster(CAMPAIGN);
+  useCampaignStore().setState({
+    campaign: { ...buildPopulatedCampaign(), id: CAMPAIGN },
+  });
+}
+
 function launchHook(
   linkage?: { campaignId: string; scenarioId: string },
   ref = DESIGN,
@@ -256,10 +264,7 @@ describe('usePreBattleLaunch campaign revision binding', () => {
   it.each<BattleMode>(['auto', 'interactive', 'spectator'])(
     'seeds the assigned built-in recovery identity before %s play',
     async (mode) => {
-      loadRoster(CAMPAIGN);
-      useCampaignStore().setState({
-        campaign: { ...buildPopulatedCampaign(), id: CAMPAIGN },
-      });
+      loadLinkedCampaign();
       const unit = {
         ...useCampaignRosterStore.getState().units[0],
         unitSource: 'canonical' as const,
@@ -302,10 +307,7 @@ describe('usePreBattleLaunch campaign revision binding', () => {
   it.each<BattleMode>(['interactive', 'auto', 'spectator'])(
     'does not persist, record a manifest or publish a rejected campaign %s launch',
     async (mode) => {
-      loadRoster(CAMPAIGN);
-      useCampaignStore().setState({
-        campaign: { ...buildPopulatedCampaign(), id: CAMPAIGN },
-      });
+      loadLinkedCampaign();
       jest
         .mocked(linkEncounterSession)
         .mockRejectedValueOnce(new Error('Review the saved rules.'));
@@ -325,10 +327,7 @@ describe('usePreBattleLaunch campaign revision binding', () => {
 
   describe('campaign launch acknowledgements', () => {
     beforeEach(() => {
-      loadRoster(CAMPAIGN);
-      useCampaignStore().setState({
-        campaign: { ...buildPopulatedCampaign(), id: CAMPAIGN },
-      });
+      loadLinkedCampaign();
       jest.mocked(linkEncounterSession).mockClear();
       jest.mocked(completeEncounterSession).mockClear();
       jest.mocked(recordCampaignBattleUnitManifest).mockClear();
@@ -430,10 +429,7 @@ describe('usePreBattleLaunch campaign revision binding', () => {
   });
 
   it('can launch a deleted library design from the stored campaign copy', async () => {
-    loadRoster(CAMPAIGN);
-    useCampaignStore().setState({
-      campaign: { ...buildPopulatedCampaign(), id: CAMPAIGN },
-    });
+    loadLinkedCampaign();
     jest.mocked(customUnitApiService.getVersion).mockResolvedValue(null);
     jest.mocked(fetchAssignedDesign).mockResolvedValue({
       kind: 'bound',
@@ -542,10 +538,7 @@ describe('usePreBattleLaunch campaign revision binding', () => {
   it.each<BattleMode>(['auto', 'interactive'])(
     '%s launch fights the assigned v1 and recovers it after the latest save changes',
     async (mode) => {
-      loadRoster(CAMPAIGN);
-      useCampaignStore().setState({
-        campaign: { ...buildPopulatedCampaign(), id: CAMPAIGN },
-      });
+      loadLinkedCampaign();
       const hook = launchHook({ campaignId: CAMPAIGN, scenarioId: 'scn-1' });
 
       await act(async () => hook.result.current(mode));

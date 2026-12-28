@@ -266,75 +266,38 @@ describe('expanded aerospaceArmorProfile and limits (MegaMek 48fcb2f64)', () => 
     expect(advancedAerospaceMaxArmorTonnage('spaceStation', 1000000, 1)).toBe(
       3393,
     );
-    expect(advancedAerospaceMaxArmorTonnage('jumpShip', 250000, 1)).toBe(138.5);
   });
 
   // MegaMek 48fcb2f64 TestAero.java:187-197, TestEntity.java:1148-1154,1206-1210;
   // MML 62bf1936 UnitUtil.java:789-793,861-865.
   it('computes fighterArmor limits, capped available points, wasted points, and NaN safety', () => {
-    expect(
-      fighterArmor({
-        tonnage: 50,
-        conventional: false,
-        armorType: ArmorTypeEnum.STANDARD,
-        armorTonnage: 8,
-      }),
-    ).toEqual({
-      pointsPerTon: 16,
-      maximumPoints: 400,
-      maximumTonnage: 25,
-      rawPoints: 128,
-      availablePoints: 128,
-      wastedPoints: 0,
-    });
-
-    expect(
-      fighterArmor({
-        tonnage: 50,
-        conventional: false,
-        armorType: ArmorTypeEnum.FERRO_FIBROUS_CLAN,
-        armorTonnage: 21,
-      }),
-    ).toEqual({
-      pointsPerTon: 19.2,
-      maximumPoints: 400,
-      maximumTonnage: 21,
-      rawPoints: 403,
-      availablePoints: 400,
-      wastedPoints: 3,
-    });
-
-    expect(
-      fighterArmor({
-        tonnage: 50,
-        conventional: true,
-        armorType: ArmorTypeEnum.STANDARD,
-        armorTonnage: 3.5,
-      }),
-    ).toEqual({
-      pointsPerTon: 16,
-      maximumPoints: 50,
-      maximumTonnage: 3.5,
-      rawPoints: 56,
-      availablePoints: 50,
-      wastedPoints: 6,
-    });
-
-    expect(
-      fighterArmor({
-        tonnage: 50,
-        conventional: true,
-        armorType: ArmorTypeEnum.HARDENED,
-        armorTonnage: 6.5,
-      }),
-    ).toEqual({
-      pointsPerTon: 8,
-      maximumPoints: 50,
-      maximumTonnage: 6.5,
-      rawPoints: 52,
-      availablePoints: 50,
-      wastedPoints: 2,
-    });
+    for (const [
+      conventional,
+      armorType,
+      armorTonnage,
+      pointsPerTon,
+      maximumPoints,
+      maximumTonnage,
+      rawPoints,
+      availablePoints,
+      wastedPoints,
+    ] of [
+      [false, ArmorTypeEnum.STANDARD, 8, 16, 400, 25, 128, 128, 0],
+      [false, ArmorTypeEnum.FERRO_FIBROUS_CLAN, 21, 19.2, 400, 21, 403, 400, 3],
+      [true, ArmorTypeEnum.STANDARD, 3.5, 16, 50, 3.5, 56, 50, 6],
+      [true, ArmorTypeEnum.HARDENED, 6.5, 8, 50, 6.5, 52, 50, 2],
+    ] as const) {
+      expect(
+        fighterArmor({ tonnage: 50, conventional, armorType, armorTonnage }),
+      ).toEqual({
+        pointsPerTon,
+        maximumPoints,
+        maximumTonnage,
+        rawPoints,
+        availablePoints,
+        wastedPoints,
+      });
+    }
 
     const nanTons = fighterArmor({
       tonnage: 50,

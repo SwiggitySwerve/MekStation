@@ -2,21 +2,14 @@
  * Armor Validation Utilities
  *
  * Pure functions for building per-location armor data for validation.
- * Extracts armor calculation logic from useUnitValidation hook.
  */
 
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
-import type {
-  IArmorByLocation,
-  IArmorLocationEntry,
-} from '@/types/validation/UnitValidationInterfaces';
+import type { IArmorByLocation } from '@/types/validation/UnitValidationInterfaces';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import {
-  ARMOR_RATIOS,
-  getExpectedArmorCapacity,
-} from '@/utils/armor/armorRatios';
+import { getExpectedArmorCapacity } from '@/utils/armor/armorRatios';
 import {
   getMaxArmorForLocation,
   type IBattleMechArmorLimitOptions,
@@ -280,40 +273,4 @@ export function buildArmorByLocation(
   }
 
   return armorByLocation;
-}
-
-/**
- * Get the expected max armor for a torso location (front or rear)
- * based on the standard 75/25 distribution
- *
- * @param tonnage - Unit tonnage
- * @param torsoLocationKey - The torso location key (e.g., 'centerTorso')
- * @param isFront - Whether this is the front (true) or rear (false) location
- * @returns Expected max armor for that side
- */
-export function getExpectedTorsoArmorMax(
-  tonnage: number,
-  torsoLocationKey: string,
-  isFront: boolean,
-): number {
-  const totalTorsoMax = getMaxArmorForLocation(tonnage, torsoLocationKey);
-  return isFront
-    ? Math.round(totalTorsoMax * ARMOR_RATIOS.FRONT)
-    : Math.round(totalTorsoMax * ARMOR_RATIOS.REAR);
-}
-
-/**
- * Create a single armor location entry
- *
- * @param current - Current armor points
- * @param max - Maximum armor points
- * @param displayName - Display name for the location
- * @returns Armor location entry
- */
-export function createArmorLocationEntry(
-  current: number,
-  max: number,
-  displayName: string,
-): IArmorLocationEntry {
-  return { current, max, displayName };
 }

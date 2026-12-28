@@ -17,9 +17,6 @@
  *   - `MVFArmorView.java:232-241`, `ArmorAllocationView.java:254-260` (patchwork guards)
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
@@ -32,22 +29,13 @@ import {
   createDefaultAerospaceState,
   type AerospaceState,
 } from '@/unit-editor/aerospaceState';
+import { loadCatalogAerospaceState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';
 
 function loadCatalogAerospace(fileName: string) {
-  const raw = JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/aerospace', fileName),
-      'utf8',
-    ),
-  );
-  const parsed = UnitContract.parse(raw);
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error(`Expected aerospace definition for ${fileName}`);
-  }
-  const state = mapAerospaceDefinitionToState(parsed);
-  return { definition: parsed, state, store: createAerospaceStore(state) };
+  const loaded = loadCatalogAerospaceState(fileName);
+  return { ...loaded, store: createAerospaceStore(loaded.state) };
 }
 
 describe('aerospaceArmorActions — deliberate paid armor vs patchwork allocated armor', () => {
@@ -215,4 +203,25 @@ describe('aerospaceArmorActions — deliberate paid armor vs patchwork allocated
       [AerospaceLocation.AFT]: 14,
     });
   });
+
+  it.each([
+    [3, 48],
+    [3.125, 50],
+  ])(
+    'spreads every point of %s tons of fighter armor (%i points)',
+    (tons, points) => {
+      const store = createAerospaceStore(
+        createDefaultAerospaceState({
+          name: 'Spread Probe',
+          tonnage: 50,
+          techBase: TechBase.INNER_SPHERE,
+        }),
+      );
+      store.getState().setArmorTonnage(tons);
+      store.getState().autoAllocateArmor();
+
+      const spread = Object.values(store.getState().armorAllocation);
+      expect(spread.reduce((sum, arc) => sum + arc, 0)).toBe(points);
+    },
+  );
 });

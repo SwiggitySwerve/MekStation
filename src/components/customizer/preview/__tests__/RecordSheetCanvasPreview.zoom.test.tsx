@@ -71,7 +71,6 @@ function ZoomHarness({
       testId="sheet-canvas"
       width={width}
       height={height}
-      scale={0.8}
     />
   );
 }
@@ -90,31 +89,25 @@ describe('RecordSheetCanvasPreview zoom', () => {
     expect(screen.getByTestId('sheet-canvas').style.width).toBe('920px');
   });
 
-  it('starts at Fit Width on phones and preserves an explicit fit-page choice', async () => {
-    const originalMatchMedia = window.matchMedia;
-    window.matchMedia = jest.fn().mockReturnValue({ matches: true });
+  it('starts a narrow standalone viewer at Fit Width and keeps fit-page', async () => {
     viewport.width = 390;
     viewport.height = 320;
-    try {
-      const user = userEvent.setup();
-      render(<ZoomHarness />);
-      // The whole page fits the phone's width: (390 - 48) / 612 = 56%.
-      expect(zoomOutput()).toHaveTextContent(/^56%$/);
-      expect(
-        screen.getByRole('button', { name: /^Zoom options/ }),
-      ).toHaveAccessibleDescription('Fit Width, 56%');
-      fireResize(390, 320);
-      expect(zoomOutput()).toHaveTextContent(/56%$/);
-      await user.click(screen.getByRole('button', { name: /^Zoom options/ }));
-      await user.click(screen.getByRole('menuitemradio', { name: 'Fit Page' }));
-      fireResize(390, 400);
-      expect(zoomOutput()).toHaveTextContent(/44%$/);
-      expect(
-        screen.getByRole('button', { name: /^Zoom options/ }),
-      ).toHaveTextContent('Fit Page');
-    } finally {
-      window.matchMedia = originalMatchMedia;
-    }
+    const user = userEvent.setup();
+    render(<ZoomHarness />);
+    // The whole page fits the viewer's width: (390 - 48) / 612 = 56%.
+    expect(zoomOutput()).toHaveTextContent(/^56%$/);
+    expect(
+      screen.getByRole('button', { name: /^Zoom options/ }),
+    ).toHaveAccessibleDescription('Fit Width, 56%');
+    fireResize(390, 320);
+    expect(zoomOutput()).toHaveTextContent(/56%$/);
+    await user.click(screen.getByRole('button', { name: /^Zoom options/ }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Fit Page' }));
+    fireResize(390, 400);
+    expect(zoomOutput()).toHaveTextContent(/44%$/);
+    expect(
+      screen.getByRole('button', { name: /^Zoom options/ }),
+    ).toHaveTextContent('Fit Page');
   });
 
   it('keeps a 44px control row and scrolls the sheet at large zoom', async () => {

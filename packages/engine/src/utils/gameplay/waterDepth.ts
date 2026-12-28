@@ -1,14 +1,7 @@
 /**
- * Water depth lookup for water cooling.
- *
- * `IHex.terrain` is a plain `string` at runtime — no structured
- * depth. Callers that want water cooling tag a hex as `'water'`,
- * `'water:1'`, or `'water:2'`. Everything else (e.g. `'clear'`,
- * `'woods'`) returns depth 0 for a zero water bonus.
- *
- * Bare `'water'` maps to depth 1 (knee-deep) per convention.
+ * Depth of the water in a hex, 0 without water. `IHex.terrain` may be encoded
+ * features or an old `'water'`, `'water:N'` string (bare `'water'` is depth 1).
  */
-
 import type {
   IHexCoordinate,
   IHexGrid,

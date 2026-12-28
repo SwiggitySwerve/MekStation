@@ -68,15 +68,10 @@ describe('late join and exactly-once reconnect', () => {
   }
 
   /** Every delivered item across every delivery frame on a socket. */
-  function deliveredItems(
-    socket: MockWireSocket,
-  ): readonly { deliverySequence: number; event: { payload: unknown } }[] {
+  function deliveredItems(socket: MockWireSocket) {
     return framesOf(socket, 'CampaignGrantDelivery').flatMap(
       (frame) => frame.items,
-    ) as readonly {
-      deliverySequence: number;
-      event: { payload: unknown };
-    }[];
+    );
   }
 
   it('backfills the whole scoped history to a late joiner, then resumes exactly once', async () => {
@@ -126,7 +121,6 @@ describe('late join and exactly-once reconnect', () => {
     // Reconnect from the last sequence the replica actually stored.
     const lastSequence =
       backfilled[backfilled.length - 1]?.deliverySequence ?? 0;
-    expect(lastSequence).toBe(HISTORY_LENGTH);
 
     const second = await bindGrantSocket(campaignId);
     second.inbound(

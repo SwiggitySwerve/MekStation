@@ -1,13 +1,15 @@
 import type { ITerrainFeature } from '@/types/gameplay';
 
-import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay';
 import {
   TerrainVisualKey,
   visualKeyFor,
 } from '@/utils/terrain/terrainVisualMap';
 
-import { needsIllustratedGround } from './TerrainCartography.model';
+import {
+  isBuildingVisualKey,
+  needsIllustratedGround,
+} from './TerrainCartography.model';
 
 export interface TerrainArtStack {
   readonly base: TerrainVisualKey | null;
@@ -26,15 +28,8 @@ const SECONDARY_VISUAL_KEYS = new Set<TerrainVisualKey>([
   'rubble',
 ]);
 
-const BUILDING_VISUAL_KEYS = new Set<TerrainVisualKey>([
-  'light-building',
-  'medium-building',
-  'heavy-building',
-  'hardened-building',
-]);
-
 function defaultBaseFor(secondary: TerrainVisualKey): TerrainVisualKey {
-  return BUILDING_VISUAL_KEYS.has(secondary) ? 'pavement' : 'clear';
+  return isBuildingVisualKey(secondary) ? 'pavement' : 'clear';
 }
 
 function resolveRubbleStack(
@@ -95,11 +90,4 @@ export function resolveBoardTerrainStack(
   const stack = resolveTerrainStack(features);
   if (stack.base || !needsIllustratedGround(features)) return stack;
   return { ...stack, base: 'clear' };
-}
-
-export function flatFillFor(
-  feature: ITerrainFeature | undefined,
-): string | null {
-  if (!feature) return null;
-  return TERRAIN_COLORS[feature.type] ?? null;
 }

@@ -1,7 +1,6 @@
 /**
  * A splayed foot can cross both center planes. Follow the contacts in the
  * original print only when two complete, separate legs can be proved.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ILegChain } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';

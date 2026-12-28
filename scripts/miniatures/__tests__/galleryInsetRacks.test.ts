@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -140,7 +139,7 @@ for (const [id, location, section, count] of [
       const print = count === 7 ? await galleryPrintFixture(id)() : undefined;
       const sizing = { tonnage: job.body.tonnage };
       for (const name of LEVELS) {
-        const { removals, warnings, table, registrationIssues, sectionIssues } =
+        const { removals, warnings, table, registrationIssues } =
           record.levels[name];
         const roots = removals.filter(
           (r) => !r.rear && r.location === location,
@@ -268,7 +267,6 @@ for (const [id, location, section, count] of [
           ).toHaveLength(5);
         }
         expect(registrationIssues).toEqual([]);
-        expect(sectionIssues).toEqual([]);
       }
       await expectListedGaps(record);
       expect(row.clear).toBe(row.variants - listedVariants(record).length);

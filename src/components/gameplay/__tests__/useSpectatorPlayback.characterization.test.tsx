@@ -11,8 +11,6 @@
 
 import { act, renderHook } from '@testing-library/react';
 
-import type { IWeapon } from '@/simulation/ai/types';
-
 import { useSpectatorPlayback } from '@/components/gameplay/useSpectatorPlayback';
 import { GameEngine } from '@/engine/GameEngine';
 import { type IAdaptedUnit } from '@/engine/types';
@@ -27,24 +25,11 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 
+import { makeWeapon as weapon } from './weapon.test-helpers';
+
 const SEED = 704511;
 const TURN_LIMIT = 8;
 const STEP_BOUND = 50;
-
-function weapon(id: string): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-  };
-}
 
 function adaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   return {
@@ -193,24 +178,18 @@ describe('spectator stepping (characterization)', () => {
     );
 
     let steps = 0;
-    let lastSynced: IGameSession | null = useGameplayStore.getState().session;
     while (!result.current.gameOver) {
       act(() => {
         result.current.handleStepForward();
       });
       steps += 1;
       if (steps > STEP_BOUND) throw new Error('spectator never ended');
-      if (!result.current.gameOver) {
-        // A continuing turn syncs the store to the live session.
-        expect(useGameplayStore.getState().session).toBe(live.getSession());
-        lastSynced = useGameplayStore.getState().session;
-      }
+      // Every turn, the last one too, syncs the store to the live session.
+      expect(useGameplayStore.getState().session).toBe(live.getSession());
     }
 
     expect(steps).toBe(referenceTurns);
     expect(live.isGameOver()).toBe(true);
-    // The game-ending turn leaves the store on the last continuing turn.
-    expect(useGameplayStore.getState().session).toBe(lastSynced);
     expect(normalize(live.getSession().events)).toEqual(
       normalize(reference.getSession().events),
     );
@@ -224,7 +203,7 @@ describe('spectator stepping (characterization)', () => {
       result.current.handleStepForward();
     });
     expect(live.getSession().events.length).toBe(eventCount);
-    expect(useGameplayStore.getState().session).toBe(lastSynced);
+    expect(useGameplayStore.getState().session).toBe(live.getSession());
     expect(result.current.gameOver).toBe(true);
   });
 });

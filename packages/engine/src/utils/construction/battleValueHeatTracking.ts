@@ -228,11 +228,7 @@ export function calculateOffensiveBVWithHeatTracking(
 
   const speedFactor =
     movement.speedFactor ??
-    calculateOffensiveSpeedFactor(
-      config.runMP,
-      config.jumpMP,
-      config.umuMP ?? 0,
-    );
+    calculateOffensiveSpeedFactor(config.runMP, config.jumpMP, config.umuMP);
   const physicalWeaponBV = config.physicalWeaponBV ?? 0;
   const offensiveEquipmentBV = config.offensiveEquipmentBV ?? 0;
   const baseOffensive =

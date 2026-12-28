@@ -19,7 +19,7 @@ import {
 } from '@/stores/protoMechStoreRegistry';
 import {
   clearAllStores,
-  getStoreCount,
+  getAllUnitIds,
   getUnitStore,
 } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
@@ -51,7 +51,10 @@ const SOURCE: IImportSource = {
 const base = { name: 'Imported', tonnage: 50, techBase: TechBase.CLAN };
 
 /** A vault item carries editor state through JSON, as a signed bundle does. */
-function vaultItem(state: { name: string; unitType: string }): IExportableUnit {
+function vaultItem(state: {
+  name: string;
+  unitType?: string;
+}): IExportableUnit {
   return {
     id: 'bundle-item',
     name: state.name,
@@ -139,7 +142,7 @@ describe('vault import opens each unit in its own family store (W2.2-vaultimport
 
       expect(newId).not.toBe(imported.id);
       expect(getUnitStore(newId)).toBeUndefined();
-      expect(getStoreCount()).toBe(0);
+      expect(getAllUnitIds().length).toBe(0);
       const store = getStore(newId);
       expect(store?.getState()).toMatchObject({
         id: newId,
@@ -178,13 +181,7 @@ describe('vault import opens each unit in its own family store (W2.2-vaultimport
       name: 'Old Bundle Mech',
     });
 
-    const { newId, tab } = await importItem({
-      id: 'bundle-item',
-      name: legacy.name,
-      chassis: legacy.name,
-      model: '',
-      data: JSON.parse(JSON.stringify(legacy)) as unknown,
-    });
+    const { newId, tab } = await importItem(vaultItem(legacy));
 
     expect(getUnitStore(newId)?.getState()).toMatchObject({
       id: newId,
@@ -196,26 +193,20 @@ describe('vault import opens each unit in its own family store (W2.2-vaultimport
 
   // Catalog spellings the family table admits, which the editor picker does
   // not know: opening them would fall back to the BattleMech editor.
-  it.each(['SupportVehicle', 'BattleArmor', 'BATTLEARMOR', 'SmallCraft'])(
+  const CATALOG_SPELLINGS = [
+    'SupportVehicle',
+    'BattleArmor',
+    'BATTLEARMOR',
+    'SmallCraft',
+  ];
+  it.each([...CATALOG_SPELLINGS, UnitType.DROPSHIP, 'Hovercraft Thing'])(
     'rejects a %s item instead of opening it in the BattleMech editor',
     async (unitType) => {
       await expect(
         importItem(vaultItem({ ...createDefaultUnitState(base), unitType })),
       ).rejects.toThrow(unitType);
 
-      expect(getStoreCount()).toBe(0);
-      expect(useTabManagerStore.getState().tabs).toEqual([]);
-    },
-  );
-
-  it.each([UnitType.DROPSHIP, 'Hovercraft Thing'])(
-    'rejects a %s item instead of opening it as a mech',
-    async (unitType) => {
-      await expect(
-        importItem(vaultItem({ ...createDefaultUnitState(base), unitType })),
-      ).rejects.toThrow(unitType);
-
-      expect(getStoreCount()).toBe(0);
+      expect(getAllUnitIds().length).toBe(0);
       expect(useTabManagerStore.getState().tabs).toEqual([]);
     },
   );

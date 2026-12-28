@@ -11,62 +11,25 @@ export function runHeatSuicideMetadataTests({
   getDetector,
 }: HeatSuicideDetectorTestContext): void {
   describe('anomaly structure and metadata', () => {
-    it('includes unit ID and name in message', () => {
+    it('fills unit, message, turn, battle ID and timestamp', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas AS7-D', side: GameSide.Player },
       ]);
 
       const events: IGameEvent[] = [
-        createHeatEvent('game-1', 1, 'unit-1', 35, 1),
+        createHeatEvent('battle-123', 5, 'unit-1', 35, 1),
       ];
 
       const anomalies = getDetector().detect(events, battleState, 30);
 
-      expect(anomalies[0].unitId).toBe('unit-1');
+      expect(anomalies[0]).toMatchObject({
+        unitId: 'unit-1',
+        turn: 5,
+        battleId: 'battle-123',
+      });
       expect(anomalies[0].message).toContain('Atlas AS7-D');
       expect(anomalies[0].message).toContain('35');
       expect(anomalies[0].message).toContain('30');
-    });
-
-    it('includes turn number', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createHeatEvent('game-1', 5, 'unit-1', 35, 1),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 30);
-
-      expect(anomalies[0].turn).toBe(5);
-    });
-
-    it('includes battle ID', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createHeatEvent('battle-123', 1, 'unit-1', 35, 1),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 30);
-
-      expect(anomalies[0].battleId).toBe('battle-123');
-    });
-
-    it('includes timestamp', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createHeatEvent('game-1', 1, 'unit-1', 35, 1),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 30);
-
       expect(anomalies[0].timestamp).toBeGreaterThan(0);
     });
   });

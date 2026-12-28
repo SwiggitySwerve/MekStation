@@ -1,9 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 
 import { MechLocation } from '@/types/construction';
 import { equipmentRowName } from '@/utils/equipment/equipmentTechSide';
 import { plural } from '@/utils/formatting/plural';
 
+import { useDismissibleMenu } from '../shared/useDismissibleMenu';
 import { trayStyles } from './GlobalLoadoutTray.styles';
 import {
   AvailableLocation,
@@ -29,27 +30,7 @@ export function GlobalLoadoutTrayContextMenu({
   onUnassign,
   onClose,
 }: ContextMenuProps): React.ReactElement {
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [onClose]);
+  const menuRef = useDismissibleMenu(onClose);
 
   const adjustedX = Math.min(x, window.innerWidth - 220);
   const adjustedY = Math.max(8, Math.min(y, window.innerHeight - 300));

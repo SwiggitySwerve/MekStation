@@ -30,17 +30,10 @@ import {
 
 export { projectileBreakdown, resolveGeometry };
 
-export type SupportedAttackEvent =
-  | {
-      readonly event: IGameEvent;
-      readonly payload: AttackLayerPayload;
-      readonly physical: false;
-    }
-  | {
-      readonly event: IGameEvent;
-      readonly payload: PhysicalLayerPayload;
-      readonly physical: true;
-    };
+export interface SupportedAttackEvent {
+  readonly event: IGameEvent;
+  readonly payload: AttackLayerPayload | PhysicalLayerPayload;
+}
 
 const MISS_OPACITY = 0.4;
 const REDUCED_MOTION_LINE_DURATION_MS = 300;
@@ -50,22 +43,14 @@ export function toSupportedAttackEvent(
   event: IGameEvent,
 ): SupportedAttackEvent | null {
   if (event.type === GameEventType.AttackResolved) {
-    return {
-      event,
-      payload: event.payload as AttackLayerPayload,
-      physical: false,
-    };
+    return { event, payload: event.payload as AttackLayerPayload };
   }
   // What strikes nobody draws nothing.
   if (
     event.type === GameEventType.PhysicalAttackResolved &&
     !strikesNobody(event.payload as PhysicalLayerPayload)
   ) {
-    return {
-      event,
-      payload: event.payload as PhysicalLayerPayload,
-      physical: true,
-    };
+    return { event, payload: event.payload as PhysicalLayerPayload };
   }
   return null;
 }
@@ -110,15 +95,13 @@ export function renderAttackEvent(
           testId={`attack-effect-reduced-line-${eventId}`}
         />
       ) : (
-        <>
-          {renderPrimaryEffects({
-            eventId,
-            effect,
-            geometry,
-            hitCount: breakdown.hitCount,
-            missCount: breakdown.missCount,
-          })}
-        </>
+        renderPrimaryEffects({
+          eventId,
+          effect,
+          geometry,
+          hitCount: breakdown.hitCount,
+          missCount: breakdown.missCount,
+        })
       )}
       {hasImpact && (
         <ImpactFlash
@@ -140,45 +123,23 @@ function renderPrimaryEffects(params: {
   readonly hitCount: number;
   readonly missCount: number;
 }): readonly React.ReactElement[] {
-  const elements: React.ReactElement[] = [];
   if (params.effect.category === 'physical') {
-    elements.push(
-      ...renderPhysicalEffects({
-        eventId: params.eventId,
-        effect: params.effect,
-        geometry: params.geometry,
-        hitCount: params.hitCount,
-        missCount: params.missCount,
-      }),
-    );
-    return elements;
+    return renderPhysicalEffects(params);
   }
 
-  for (let index = 0; index < params.hitCount; index++) {
+  const elements: React.ReactElement[] = [];
+  const count = params.hitCount + params.missCount;
+  for (let index = 0; index < count; index++) {
+    const hit = index < params.hitCount;
     elements.push(
       renderPrimitiveInstance({
         eventId: params.eventId,
         effect: params.effect,
         geometry: params.geometry,
-        end: params.geometry.target,
-        opacity: 1,
-        outcome: 'hit',
+        end: hit ? params.geometry.target : params.geometry.overshoot,
+        opacity: hit ? 1 : MISS_OPACITY,
+        outcome: hit ? 'hit' : 'miss',
         projectileIndex: index,
-      }),
-    );
-  }
-
-  for (let index = 0; index < params.missCount; index++) {
-    const projectileIndex = params.hitCount + index;
-    elements.push(
-      renderPrimitiveInstance({
-        eventId: params.eventId,
-        effect: params.effect,
-        geometry: params.geometry,
-        end: params.geometry.overshoot,
-        opacity: MISS_OPACITY,
-        outcome: 'miss',
-        projectileIndex,
       }),
     );
   }
@@ -206,7 +167,6 @@ function renderPhysicalEffects(params: {
   readonly effect: WeaponEffectDescriptor;
   readonly geometry: AttackGeometry;
   readonly hitCount: number;
-  readonly missCount: number;
 }): readonly React.ReactElement[] {
   const elements: React.ReactElement[] = [];
   const targetCenter =

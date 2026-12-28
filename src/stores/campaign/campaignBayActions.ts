@@ -1,22 +1,6 @@
 /**
- * Campaign Bay Actions
- *
- * The three small value-bearing mutations the post-battle bay UI (CP2a —
- * `add-campaign-bay-ui`) performs over existing campaign state:
- *
- *  1. `reorderRepairTicketPriority` — writes a `priority` ordinal onto the
- *     campaign's `repairQueue` tickets (design D3).
- *  2. `setSalvageItemStatus` — flips a salvage candidate's `status`
- *     (`pending → accepted | declined`) on the campaign's
- *     `salvageAllocations` mercenary award (design D5).
- *
- * Ordinary decisions update campaign state and mark it dirty. Whole-unit
- * acceptance additionally prepares recovery and awaits the owning campaign's
- * roster/force commit and acknowledged persistence result.
- *
- * These actions do NOT add business logic — the repair / salvage engines
- * compute ticket content and recovered value; this module only records the
- * player's work-order and accept/decline decisions.
+ * The player's repair order and salvage decisions. Accepting a whole unit also
+ * waits for its roster and force commit to be saved.
  *
  * @module stores/campaign/campaignBayActions
  */
@@ -57,10 +41,6 @@ import {
 // outside a component).
 import './useCampaignStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
-
-// =============================================================================
-// Campaign Mutation Surface
-// =============================================================================
 
 /**
  * Apply a bay mutation and re-project the inventory with it. The projection

@@ -1,12 +1,3 @@
-/**
- * PersonnelSidePanel — component tests.
- *
- * Verifies tab wiring, vault-pilot resolution, and the missing-vault-pilot
- * fallback. Mocks the underlying `usePilotById` selector + the wrapped
- * Progression / Abilities panels so this suite stays focused on the side
- * panel's own behavior (tab switch, close, missing-pilot guard).
- */
-
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
@@ -17,19 +8,13 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { PilotStatus, PilotType, type IPilot } from '@/types/pilot';
 
-// =============================================================================
-// Mocks (must be defined before importing the component under test)
-// =============================================================================
-
 const mockUsePilotById = jest.fn<IPilot | null, [string | null]>();
 
 jest.mock('@/stores/usePilotStore', () => ({
   usePilotById: (id: string | null) => mockUsePilotById(id),
 }));
 
-// Stub the wrapped pilot panels so we only assert on PersonnelSidePanel's
-// own DOM. The stubs are visible when the matching tab renders so we can
-// confirm the tab switcher mounts the right child.
+// The wrapped panels are stubbed so the cases see only the side panel.
 jest.mock('@/components/pilots/PilotProgressionPanel', () => ({
   PilotProgressionPanel: ({ pilot }: { pilot: IPilot }) => (
     <div data-testid="stub-progression-panel">Progression: {pilot.name}</div>
@@ -42,8 +27,6 @@ jest.mock('@/components/pilots/PilotAbilitiesPanel', () => ({
   ),
 }));
 
-// CrewAssignmentPanel pulls in the campaign stores; stub it because
-// its own behavior is tested separately.
 jest.mock('../CrewAssignmentPanel', () => ({
   CrewAssignmentPanel: ({ pilotId }: { pilotId: string }) => (
     <div data-testid="stub-assignment-panel">Assignment: {pilotId}</div>
@@ -51,10 +34,6 @@ jest.mock('../CrewAssignmentPanel', () => ({
 }));
 
 import { PersonnelSidePanel } from '../PersonnelSidePanel';
-
-// =============================================================================
-// Fixtures
-// =============================================================================
 
 function makePilot(overrides: Partial<IPilot> = {}): IPilot {
   const now = new Date().toISOString();
@@ -86,35 +65,11 @@ beforeEach(() => {
   mockUsePilotById.mockReset();
 });
 
-// =============================================================================
-// Tests
-// =============================================================================
-
 describe('PersonnelSidePanel', () => {
-  it('renders nothing when isOpen is false', () => {
-    mockUsePilotById.mockReturnValue(makePilot());
-
-    const { container } = render(
-      <PersonnelSidePanel
-        pilotId="pilot-vault-1"
-        isOpen={false}
-        onClose={jest.fn()}
-      />,
-    );
-
-    expect(container).toBeEmptyDOMElement();
-  });
-
   it('opens with three tabs visible and Progression active by default', () => {
     mockUsePilotById.mockReturnValue(makePilot());
 
-    render(
-      <PersonnelSidePanel
-        pilotId="pilot-vault-1"
-        isOpen={true}
-        onClose={jest.fn()}
-      />,
-    );
+    render(<PersonnelSidePanel pilotId="pilot-vault-1" onClose={jest.fn()} />);
 
     expect(
       screen.getByRole('tab', { name: 'Progression' }),
@@ -127,13 +82,7 @@ describe('PersonnelSidePanel', () => {
   it('switches to the Abilities tab and renders the abilities panel', () => {
     mockUsePilotById.mockReturnValue(makePilot());
 
-    render(
-      <PersonnelSidePanel
-        pilotId="pilot-vault-1"
-        isOpen={true}
-        onClose={jest.fn()}
-      />,
-    );
+    render(<PersonnelSidePanel pilotId="pilot-vault-1" onClose={jest.fn()} />);
 
     fireEvent.click(screen.getByRole('tab', { name: 'Abilities' }));
     expect(screen.getByTestId('stub-abilities-panel')).toBeInTheDocument();
@@ -145,13 +94,7 @@ describe('PersonnelSidePanel', () => {
   it('switches to the Assignment tab and renders the assignment panel', () => {
     mockUsePilotById.mockReturnValue(makePilot());
 
-    render(
-      <PersonnelSidePanel
-        pilotId="pilot-vault-1"
-        isOpen={true}
-        onClose={jest.fn()}
-      />,
-    );
+    render(<PersonnelSidePanel pilotId="pilot-vault-1" onClose={jest.fn()} />);
 
     fireEvent.click(screen.getByRole('tab', { name: 'Assignment' }));
     expect(screen.getByTestId('stub-assignment-panel')).toHaveTextContent(
@@ -168,13 +111,7 @@ describe('PersonnelSidePanel', () => {
       pilotId === 'vault-pilot-1' ? wizardPilot : null,
     );
 
-    render(
-      <PersonnelSidePanel
-        pilotId="vault-pilot-1"
-        isOpen={true}
-        onClose={jest.fn()}
-      />,
-    );
+    render(<PersonnelSidePanel pilotId="vault-pilot-1" onClose={jest.fn()} />);
 
     expect(mockUsePilotById).toHaveBeenCalledWith('vault-pilot-1');
     expect(screen.getByTestId('stub-progression-panel')).toHaveTextContent(
@@ -189,13 +126,7 @@ describe('PersonnelSidePanel', () => {
     mockUsePilotById.mockReturnValue(makePilot());
     const onClose = jest.fn();
 
-    render(
-      <PersonnelSidePanel
-        pilotId="pilot-vault-1"
-        isOpen={true}
-        onClose={onClose}
-      />,
-    );
+    render(<PersonnelSidePanel pilotId="pilot-vault-1" onClose={onClose} />);
 
     fireEvent.click(screen.getByTestId('personnel-side-panel-close'));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -204,13 +135,7 @@ describe('PersonnelSidePanel', () => {
   it('renders the missing-vault-pilot message on Progression and Abilities when usePilotById returns null', () => {
     mockUsePilotById.mockReturnValue(null);
 
-    render(
-      <PersonnelSidePanel
-        pilotId="pilot-orphaned"
-        isOpen={true}
-        onClose={jest.fn()}
-      />,
-    );
+    render(<PersonnelSidePanel pilotId="pilot-orphaned" onClose={jest.fn()} />);
 
     // Progression tab is active by default — falls back to message.
     expect(
@@ -256,7 +181,7 @@ describe('PersonnelSidePanel', () => {
         ),
       ],
     });
-    render(<PersonnelSidePanel pilotId="hired-a" isOpen onClose={jest.fn()} />);
+    render(<PersonnelSidePanel pilotId="hired-a" onClose={jest.fn()} />);
     expect(
       screen.getByText(/^Admin \(Logistics\), Administration 5\+\./),
     ).toBeInTheDocument();

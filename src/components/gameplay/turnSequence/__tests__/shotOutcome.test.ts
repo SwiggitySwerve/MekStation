@@ -4,8 +4,6 @@ import { mountKey } from '@/lib/battle-session/battleWeaponNames';
  * shot's own declaration (for cover modifiers), its resolution, and a cover
  * terrain change recorded straight after it. Nothing is rerolled or rebuilt.
  *
- * Shapes follow the cover-shot study (.review/guided-battle-20261216/645-cover-shot):
- * medium laser, open 7+, partial cover or light woods 8+.
  */
 import { ShotCoverKind } from '@/lib/battle-session/planning/shotCover';
 import {

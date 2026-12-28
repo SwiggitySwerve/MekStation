@@ -58,8 +58,6 @@ function context(
       activeUnitHeat: 0,
       movementCapability: mover,
     },
-    startHex: unit.position,
-    startFacing: unit.facing,
     movementHeatProfile: 'mek',
   };
 }

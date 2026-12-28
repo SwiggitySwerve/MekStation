@@ -51,7 +51,6 @@ export function BattleMenu({
     <div className="flex flex-wrap gap-2">
       <Button
         variant="secondary"
-        size="sm"
         disabled={busy}
         aria-expanded={pending === 'simulate'}
         aria-controls={pending === 'simulate' ? reviewId : undefined}
@@ -61,7 +60,6 @@ export function BattleMenu({
       </Button>
       <Button
         variant="ghost"
-        size="sm"
         disabled={busy}
         aria-expanded={concede}
         aria-controls={concede ? reviewId : undefined}

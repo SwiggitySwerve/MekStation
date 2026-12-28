@@ -13,9 +13,11 @@ interface ITrayItem {
 }
 
 it.each([
-  ['New Unit', 'file:new'],
-  ['Import Unit', 'file:import'],
-])('%s shows the window and runs %s in the page', (label, command) => {
+  ['New Unit', ['show', 'file:new']],
+  ['Import Unit', ['show', 'file:import']],
+  // A new window does not raise the old one.
+  ['New Window', ['window:new']],
+])('%s sends %j', (label, expected) => {
   const calls: string[] = [];
   buildTrayMenu({
     checkForUpdates: async () => undefined,
@@ -28,21 +30,5 @@ it.each([
 
   items.find((item) => item.label === label)?.click?.();
 
-  expect(calls).toEqual(['show', command]);
-});
-
-it('opens a new window without raising the old one', () => {
-  const calls: string[] = [];
-  buildTrayMenu({
-    checkForUpdates: async () => undefined,
-    handleOpenRecent: () => undefined,
-    onMenuCommand: (sent) => calls.push(sent),
-    recentFiles: [],
-    showMainWindow: () => calls.push('show'),
-  });
-  const items = mockBuildFromTemplate.mock.lastCall?.[0] as ITrayItem[];
-
-  items.find((item) => item.label === 'New Window')?.click?.();
-
-  expect(calls).toEqual(['window:new']);
+  expect(calls).toEqual(expected);
 });

@@ -3,10 +3,7 @@ import type { IGameState, IHexGrid } from '@/types/gameplay';
 import { targetIsSwarmingInfantryOnAttacker } from '@/utils/gameplay/battlearmor/swarm';
 import { chainWhipInputFields } from '@/utils/gameplay/chainWhipHold';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
-import {
-  isTargetDirectlyBehindFeet,
-  terrainAtPosition,
-} from '@/utils/gameplay/gameSessionPhysicalSupport';
+import { isTargetDirectlyBehindFeet } from '@/utils/gameplay/gameSessionPhysicalSupport';
 import { resolveWeaponsFiredForPhysicalAttack } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { lostLocations } from '@/utils/gameplay/legDamage';
@@ -15,7 +12,6 @@ import {
   isTargetDirectlyAhead,
   isTargetInFrontArc,
   physicalTargetObjectTypeForUnitType,
-  thrashBlockingTerrainsForHexTerrain,
   type IPhysicalAttackInput,
   type PhysicalAttackLimb,
 } from '@/utils/gameplay/physicalAttacks';
@@ -131,7 +127,6 @@ export function buildPhysicalAttackInput(options: {
       rightArmCarryingCargo: unit.rightArmCarryingCargo,
       optionalRules,
       attackerGrappledTargetId: unit.grappledUnitId,
-      targetGrappledTargetId: target.grappledUnitId,
       attackerIsGrappleAttacker: unit.isGrappleAttacker,
       targetIsGrappleAttacker: target.isGrappleAttacker,
       attackerChainWhipGrappled: unit.isChainWhipGrappled,
@@ -140,9 +135,6 @@ export function buildPhysicalAttackInput(options: {
         unit.position,
         unit.facing,
         target.position,
-      ),
-      thrashBlockingTerrains: thrashBlockingTerrainsForHexTerrain(
-        terrainAtPosition(grid, unit.position),
       ),
       jumpJetAttackSelectedLeg: 'right',
       rightReadyJumpJetCount: selection.movement.attackerJumpJetMP,

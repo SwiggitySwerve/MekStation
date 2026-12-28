@@ -44,15 +44,7 @@ type FailureResponse = {
 // Sample template list
 // =============================================================================
 
-/**
- * Ordered list of templates to seed. Mirrors the four
- * `ScenarioTemplateType` values defined at
- * `packages/engine/src/types/encounter/EncounterInterfaces.ts:61-69`.
- *
- * Pin the order here (rather than `Object.values(ScenarioTemplateType)`)
- * so the resulting list is deterministic regardless of TS enum-emit
- * ordering — the test suite asserts ids in this order.
- */
+/** The tests read the ids in this order. */
 const SAMPLE_TEMPLATES: ReadonlyArray<{
   readonly type: ScenarioTemplateType;
   readonly displayName: string;
@@ -63,15 +55,7 @@ const SAMPLE_TEMPLATES: ReadonlyArray<{
   { type: ScenarioTemplateType.Custom, displayName: 'Custom' },
 ];
 
-/**
- * `Sample <Type> - <YYYY-MM-DD>`. Date-suffixing avoids the unique-name
- * constraint on a same-session re-click; same-day re-click still
- * collides and triggers the rollback path (which is the documented
- * "fail cleanly" behaviour).
- */
 function buildSampleName(displayName: string, dateIso: string): string {
-  // ISO 8601 date prefix (`YYYY-MM-DD`) — slice off the time portion
-  // so we don't wedge unreadable timestamps into the encounter name.
   const datePart = dateIso.slice(0, 10);
   return `Sample ${displayName} - ${datePart}`;
 }

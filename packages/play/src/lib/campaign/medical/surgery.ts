@@ -1,9 +1,4 @@
 /**
- * Surgery System - Permanent injury treatment
- *
- * Provides surgical procedures for treating permanent injuries:
- * - performSurgery: Attempt to heal a permanent injury via surgery
- *
  * @module campaign/medical/surgery
  */
 
@@ -58,19 +53,8 @@ export function performSurgery(
   const roll = roll2d6(random);
   const margin = roll - targetNumber;
 
-  let outcome: 'permanent_healed' | 'healed' | 'no_change';
-  let permanentRemoved = false;
-  let prostheticInstalled = false;
-
-  if (margin >= 3) {
-    outcome = 'permanent_healed';
-    permanentRemoved = true;
-  } else if (margin >= 0) {
-    outcome = 'healed';
-    prostheticInstalled = true;
-  } else {
-    outcome = 'no_change';
-  }
+  const outcome =
+    margin >= 3 ? 'permanent_healed' : margin >= 0 ? 'healed' : 'no_change';
 
   return {
     patientId: patientEntry.pilotId,
@@ -83,7 +67,7 @@ export function performSurgery(
     injuryId: injury.id,
     healingDaysReduced: margin >= 0 ? injury.daysToHeal : 0,
     modifiers,
-    permanentRemoved,
-    prostheticInstalled,
+    permanentRemoved: outcome === 'permanent_healed',
+    prostheticInstalled: outcome === 'healed',
   };
 }

@@ -10,32 +10,12 @@ import React from 'react';
 import type { IBattleModifier } from '@/types/scenario';
 
 import { AMBUSH, NIGHT_BATTLE } from '@/constants/scenario/modifiers';
-import { navigateToGameSession } from '@/lib/battle-session/tacticalNavigation';
-
-const mockNavigateToGameSession = navigateToGameSession as jest.MockedFunction<
-  typeof navigateToGameSession
->;
-jest.mock('@/lib/battle-session/tacticalNavigation', () => ({
-  navigateToGameSession: jest.fn(),
-}));
 
 const mockStartGame = jest.fn<boolean, []>();
 const mockStartBattle = jest.fn<Promise<void>, []>();
 const mockStartSpectatorMode = jest.fn<Promise<void>, []>();
 const mockStartInteractiveSkirmish = jest.fn<Promise<void>, []>();
 const mockPreviousStep = jest.fn();
-const mockGameplayState: {
-  session: { id: string; matchId?: string } | null;
-} = {
-  session: null,
-};
-
-jest.mock('@/stores/useGameplayStore', () => ({
-  useGameplayStore: {
-    getState: () => mockGameplayState,
-  },
-}));
-
 const mockQuickGameState = {
   game: {
     id: 'quick-game-1',
@@ -116,26 +96,14 @@ import { QuickGameReview } from '../QuickGameReview';
 
 describe('QuickGameReview play options', () => {
   beforeEach(() => {
-    mockNavigateToGameSession.mockReset();
     mockStartGame.mockReset();
     mockStartGame.mockReturnValue(true);
     mockStartBattle.mockReset();
     mockStartBattle.mockResolvedValue(undefined);
     mockStartSpectatorMode.mockReset();
     mockStartInteractiveSkirmish.mockReset();
-    mockGameplayState.session = null;
-    mockStartSpectatorMode.mockImplementation(async () => {
-      mockGameplayState.session = {
-        id: 'quick-session-1',
-        matchId: 'quick-skirmish-1',
-      };
-    });
-    mockStartInteractiveSkirmish.mockImplementation(async () => {
-      mockGameplayState.session = {
-        id: 'quick-session-1',
-        matchId: 'quick-skirmish-1',
-      };
-    });
+    mockStartSpectatorMode.mockResolvedValue(undefined);
+    mockStartInteractiveSkirmish.mockResolvedValue(undefined);
   });
 
   it('names the default enemy faction when the config has none', () => {
@@ -226,7 +194,6 @@ describe('QuickGameReview play options', () => {
     await waitFor(() => {
       expect(mockStartInteractiveSkirmish).toHaveBeenCalledTimes(1);
       expect(mockStartSpectatorMode).not.toHaveBeenCalled();
-      expect(mockNavigateToGameSession).not.toHaveBeenCalled();
     });
   });
 
@@ -239,7 +206,6 @@ describe('QuickGameReview play options', () => {
 
     await waitFor(() => {
       expect(mockStartSpectatorMode).toHaveBeenCalledTimes(1);
-      expect(mockNavigateToGameSession).not.toHaveBeenCalled();
     });
   });
 });

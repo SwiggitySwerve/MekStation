@@ -11,7 +11,6 @@
  * instead of being trimmed.
  * The general checks pass with the leftovers in place, so stop when a later
  * body no longer fits this.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

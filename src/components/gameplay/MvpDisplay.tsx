@@ -14,10 +14,6 @@ import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { recordedUnitName } from './recordedUnitName';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 export interface MvpDisplayProps {
   /** Full report — we read mvpUnitId + the matching unit row. */
   readonly report: IPostBattleReport;
@@ -25,10 +21,6 @@ export interface MvpDisplayProps {
   readonly pilotNames?: Record<string, string>;
   readonly heading?: 'h2' | 'h3';
 }
-
-// =============================================================================
-// Component
-// =============================================================================
 
 /**
  * Renders the MVP card, or an empty state that names why there is no

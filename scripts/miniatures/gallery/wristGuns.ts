@@ -1,7 +1,6 @@
 /**
  * A gun beneath an articulated wrist can have a clear bore while the
  * replacement's flared nozzle cuts through the palm above it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';

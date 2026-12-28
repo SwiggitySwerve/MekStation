@@ -6,10 +6,7 @@ import { calculateBattleValueForUnit } from '../../battleValueCalculations';
 import { contractUnitToBVUnit } from '../../contractBVUnitAdapter';
 
 /**
- * Java reference: normal-work/P1-reference/expected-policy/default-correction/
- * proof-d0c8c9e74/reference-full.jsonl (and .provenance.json), relative to
- * E:/Projects/Personal/MekStation-wt/_reports/2026-10-30/claude-coordinator/.
- * Reference SHA-256: 4e19c56b957de2a8fc70dbfd131e76b64caa05adf8ba145b1610cc6b3ec37d87.
+ * Java reference SHA-256: 4e19c56b957de2a8fc70dbfd131e76b64caa05adf8ba145b1610cc6b3ec37d87.
  * MegaMek: 48fcb2f64a1b3f2d575707ce5653dad64927b587.
  * Inputs: mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985, data/mekfiles/
  * plus each path below; sha256 identifies the LF-normalized source bytes.

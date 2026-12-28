@@ -1,5 +1,5 @@
 /**
- * Wave 4 C1 PR2, site 2: the no-grid weapon-target filter in
+ * The no-grid weapon-target filter in
  * `useGameplayStore.helpers` (`deriveSelectableWeaponTargetIds`).
  *
  * Reached through the exported token-click handler with a stubbed session that

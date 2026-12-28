@@ -16,6 +16,7 @@ import {
 } from '@/types/gameplay';
 
 import { buildDefaultCriticalSlotManifest } from '../criticalHitResolution';
+import { createDiceRoll } from '../diceTypes';
 import { type DiceRoller } from '../diceTypes';
 import { createPilotHitEvent } from '../gameEvents';
 import {
@@ -97,12 +98,7 @@ function rolls(totals: readonly number[]): DiceRoller {
     const total = totals[Math.min(index, totals.length - 1)];
     index += 1;
     const first = Math.min(6, Math.max(1, total - 1));
-    return {
-      dice: [first, total - first],
-      total,
-      isSnakeEyes: total === 2,
-      isBoxcars: total === 12,
-    };
+    return createDiceRoll(first, total - first);
   };
 }
 

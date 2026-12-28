@@ -1,6 +1,6 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
-import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
+import { requiredCatalogUnit as load } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
 import { hydrateAmmoStateFromFullUnit } from '@/simulation/runner/UnitHydrationAmmo';
@@ -8,12 +8,6 @@ import { GameSide, GameEventType } from '@/types/gameplay';
 import { resolveNativeAmmoBin } from '@/utils/construction/battleValueAmmo';
 import { getTotalAmmo } from '@/utils/gameplay/ammoTracking';
 import { deriveState } from '@/utils/gameplay/gameState';
-
-function load(ref: string): IFullUnit {
-  const unit = catalogUnitById(ref);
-  if (!unit) throw new Error(`Missing fixture ${ref}`);
-  return unit;
-}
 
 it.each([
   ['vehicles:scorpion-light-tank', [20, 100]],

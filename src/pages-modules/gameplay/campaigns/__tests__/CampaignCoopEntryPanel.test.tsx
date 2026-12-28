@@ -20,15 +20,12 @@ import {
   connectCampaignSyncTransport,
   getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import * as presetService from '@/lib/campaign/presetService';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import {
   openIdentity,
   protectIdentity,
 } from '@/stores/__tests__/identity.test-helpers';
-import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-import { CampaignType } from '@/types/campaign/CampaignType';
 
 import { CampaignCoopEntryPanel } from '../CampaignCoopEntryPanel';
 
@@ -38,13 +35,6 @@ const mockFetch = jest.fn();
 jest.mock('next/router', () => ({
   useRouter: () => ({ push: mockRouterPush }),
 }));
-
-jest.mock('@/lib/campaign/presetService', () => {
-  const actual = jest.requireActual<typeof presetService>(
-    '@/lib/campaign/presetService',
-  );
-  return { ...actual, applyPreset: jest.fn(actual.applyPreset) };
-});
 
 jest.mock('@/components/ui', () => ({
   ...jest.requireActual('@/components/ui'),
@@ -183,10 +173,6 @@ beforeEach(protectIdentity);
 describe('CampaignCoopEntryPanel onboarding affordances', () => {
   beforeEach(() => {
     mockPreviousCampaign = null;
-    mockCampaignSetState.mockClear();
-    mockPersistenceSetState.mockClear();
-    mockPersistenceReset.mockClear();
-    mockPersistenceRestore.mockClear();
     mockRouterPush.mockReset();
     mockFetch.mockReset();
     mockCreateCampaign.mockClear();
@@ -241,6 +227,17 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       json: async () => ({ error: 'Room creation failed' }),
     }) as Response;
 
+  const createdMatch = async (): Promise<Response> =>
+    ({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        matchId: 'match-1',
+        roomCode: 'ROOMAA',
+        meta: { roomCode: 'ROOMAA' },
+      }),
+    }) as Response;
+
   it('deletes only the campaign saved by this attempt and restores the pre-existing campaign', async () => {
     mockPreviousCampaign = { id: 'pre-existing-campaign' };
     serveCreationRequests(refusedMatch);
@@ -248,9 +245,6 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     await screen.findByTestId('create-coop-unavailable');
     await waitFor(() =>
       expect(deletedCampaignUrls()).toEqual(['/api/campaigns/campaign-host']),
-    );
-    expect(deletedCampaignUrls()).not.toContain(
-      '/api/campaigns/pre-existing-campaign',
     );
     expect(mockCampaignSetState).toHaveBeenCalledWith(
       expect.objectContaining({ campaign: mockPreviousCampaign }),
@@ -343,18 +337,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
 
   it('preserves an acknowledged room when navigation fails and offers the created campaign', async () => {
     mockRouterPush.mockRejectedValueOnce(new Error('Navigation failed'));
-    serveCreationRequests(
-      async () =>
-        ({
-          ok: true,
-          status: 201,
-          json: async () => ({
-            matchId: 'match-1',
-            roomCode: 'ROOMAA',
-            meta: { roomCode: 'ROOMAA' },
-          }),
-        }) as Response,
-    );
+    serveCreationRequests(createdMatch);
     submitCreation();
     expect(
       await screen.findByTestId('create-coop-unavailable'),
@@ -555,34 +538,8 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     // Per campaign-authority "Creation lands in the server store
     // immediately": the campaign save must be accepted before the match
     // POST references it and before the lobby acknowledges creation.
-    mockGetCampaign.mockReturnValue({ id: 'campaign-host' });
-    mockFetch.mockImplementation(async (url: string) => {
-      if (url === '/api/multiplayer/auth/token') {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => mintBody('Host'),
-        } as Response;
-      }
-      if (url === '/api/multiplayer/matches') {
-        return {
-          ok: true,
-          status: 201,
-          json: async () => ({
-            matchId: 'match-1',
-            roomCode: 'ROOMAA',
-            meta: { roomCode: 'ROOMAA' },
-          }),
-        } as Response;
-      }
-      return { ok: false, status: 404, json: async () => ({}) } as Response;
-    });
-
-    render(<CampaignCoopEntryPanel />);
-    fireEvent.change(screen.getByTestId('create-coop-password-input'), {
-      target: { value: 'vault-password' },
-    });
-    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+    serveCreationRequests(createdMatch);
+    submitCreation();
 
     await waitFor(() => {
       expect(mockRouterPush).toHaveBeenCalledWith(
@@ -622,11 +579,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       return { ok: false, status: 404, json: async () => ({}) } as Response;
     });
 
-    render(<CampaignCoopEntryPanel />);
-    fireEvent.change(screen.getByTestId('create-coop-password-input'), {
-      target: { value: 'vault-password' },
-    });
-    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+    submitCreation();
 
     const errorNotice = await screen.findByTestId('create-coop-unavailable');
     expect(errorNotice).toHaveTextContent('MekStation answered with error 500');
@@ -671,11 +624,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       status: 200,
       json: async () => mintBody('Host'),
     });
-    render(<CampaignCoopEntryPanel />);
-    fireEvent.change(screen.getByTestId('create-coop-password-input'), {
-      target: { value: 'vault-password' },
-    });
-    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+    submitCreation();
 
     expect(
       await screen.findByTestId('create-coop-unavailable'),
@@ -688,10 +637,32 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
   });
 });
 
+const MATCH = 'match-3';
+const CAMPAIGN = 'campaign-7';
+const TS = '2026-10-18T00:00:00.000Z';
+
+function snapshot(campaignId = CAMPAIGN, stateCampaignId = campaignId) {
+  return {
+    kind: 'CampaignSnapshot',
+    matchId: MATCH,
+    ts: TS,
+    event: {
+      type: 'CampaignSnapshotPublished',
+      campaignId,
+      sequence: -1,
+      ts: TS,
+      authorPlayerId: 'pid_gm',
+      scope: 'campaign',
+      payload: {
+        matchId: MATCH,
+        revision: 0,
+        state: createEmptyCampaignState(stateCampaignId),
+      },
+    },
+  };
+}
+
 describe('CampaignCoopEntryPanel guest creator binding (P2CG1G2, G2-BOOT-1)', () => {
-  const MATCH = 'match-3';
-  const CAMPAIGN = 'campaign-7';
-  const TS = '2026-10-18T00:00:00.000Z';
   const IDENTITY_URL = '/api/multiplayer/invites/ABCDEF?campaignIdentity=1';
 
   function respond(identity: { status: number; body: unknown }) {
@@ -712,27 +683,6 @@ describe('CampaignCoopEntryPanel guest creator binding (P2CG1G2, G2-BOOT-1)', ()
       }
       return { ok: false, status: 500, json: async () => ({}) } as Response;
     });
-  }
-
-  function snapshot(campaignId = CAMPAIGN, stateCampaignId = campaignId) {
-    return {
-      kind: 'CampaignSnapshot',
-      matchId: MATCH,
-      ts: TS,
-      event: {
-        type: 'CampaignSnapshotPublished',
-        campaignId,
-        sequence: -1,
-        ts: TS,
-        authorPlayerId: 'pid_gm',
-        scope: 'campaign',
-        payload: {
-          matchId: MATCH,
-          revision: 0,
-          state: createEmptyCampaignState(stateCampaignId),
-        },
-      },
-    };
   }
 
   /** The guest seat the panel joins with (playerId from the minted token). */
@@ -1054,13 +1004,20 @@ describe('CampaignCoopEntryPanel guest creator binding (P2CG1G2, G2-BOOT-1)', ()
   });
 });
 
+/** A response the test settles when it chooses. */
+function deferredResponse() {
+  let resolve!: (value: Response) => void;
+  const promise = new Promise<Response>((yes) => {
+    resolve = yes;
+  });
+  return { promise, resolve };
+}
+
 describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
   const CHOICE_KEY = 'mekstation.coopCredential.choice';
   const BINDING_KEY = 'mekstation.coopCredential.joined.match-3';
   const TOKEN_URL = '/api/multiplayer/auth/token';
   const SEATS_URL = '/api/multiplayer/auth/local-seats';
-  const MATCH = 'match-3';
-  const CAMPAIGN = 'campaign-7';
   const baseToken = { ...mockLiveToken };
 
   function reply(status: number, body: unknown = {}, headers = {}) {
@@ -1390,8 +1347,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     'LS05 %s mint failure %s is distinct and sanitized and is never retried automatically',
     async (choice, _label, failure, expected) => {
       jest.useFakeTimers();
-      const respond = () => failure();
-      route({ token: respond, seat: respond });
+      route({ token: failure, seat: failure });
       render(<CampaignCoopEntryPanel />);
       openJoin();
       choose(choice);
@@ -1414,13 +1370,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
   );
 
   it('LS06 keeps create and join passwords in uncontrolled unnamed password inputs cleared before the first await', async () => {
-    const pending = (() => {
-      let resolve!: (value: Response) => void;
-      const promise = new Promise<Response>((yes) => {
-        resolve = yes;
-      });
-      return { promise, resolve };
-    })();
+    const pending = deferredResponse();
     route({ token: () => pending.promise });
     render(<CampaignCoopEntryPanel />);
     openJoin();
@@ -1631,24 +1581,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
 
     // Finish the first join so the dialog closes, then try another identity.
     await act(async () => {
-      mockEntrySockets[0].inject({
-        kind: 'CampaignSnapshot',
-        matchId: MATCH,
-        ts: '2026-10-18T00:00:00.000Z',
-        event: {
-          type: 'CampaignSnapshotPublished',
-          campaignId: CAMPAIGN,
-          sequence: -1,
-          ts: '2026-10-18T00:00:00.000Z',
-          authorPlayerId: 'pid_gm',
-          scope: 'campaign',
-          payload: {
-            matchId: MATCH,
-            revision: 0,
-            state: createEmptyCampaignState(CAMPAIGN),
-          },
-        },
-      });
+      mockEntrySockets[0].inject(snapshot());
     });
     await waitFor(() => expect(mockRouterPush).toHaveBeenCalled());
 
@@ -1694,24 +1627,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
       submitJoin('join-secret');
       await waitFor(() => expect(mockEntrySockets).toHaveLength(round));
       await act(async () => {
-        mockEntrySockets[round - 1].inject({
-          kind: 'CampaignSnapshot',
-          matchId: MATCH,
-          ts: '2026-10-18T00:00:00.000Z',
-          event: {
-            type: 'CampaignSnapshotPublished',
-            campaignId: CAMPAIGN,
-            sequence: -1,
-            ts: '2026-10-18T00:00:00.000Z',
-            authorPlayerId: 'pid_gm',
-            scope: 'campaign',
-            payload: {
-              matchId: MATCH,
-              revision: 0,
-              state: createEmptyCampaignState(CAMPAIGN),
-            },
-          },
-        });
+        mockEntrySockets[round - 1].inject(snapshot());
       });
       await waitFor(() => expect(mockRouterPush).toHaveBeenCalledTimes(round));
     }
@@ -1756,13 +1672,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
 
   it('LS11 refreshes seats after an unknown-outcome write before any second write, through the mounted operator panel', async () => {
     let lists = 0;
-    const pendingList = (() => {
-      let resolve!: (value: Response) => void;
-      const promise = new Promise<Response>((yes) => {
-        resolve = yes;
-      });
-      return { promise, resolve };
-    })();
+    const pendingList = deferredResponse();
     const seatsBody = (generation: number) => ({
       generation,
       replayed: false,

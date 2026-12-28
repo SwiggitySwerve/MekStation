@@ -1,7 +1,3 @@
-/**
- * Tests for the prestige scorer.
- */
-
 import type { IUnitPrestige } from '@/types/campaign/Prestige';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 
@@ -21,32 +17,13 @@ import {
   createDefaultUnitPrestige,
   deriveUnitPrestigeSignal,
 } from '../prestigeScorer';
+import { prestigeDelta } from './prestige.test-helpers';
 
 const APPLIED_AT = '3025-02-01T00:00:00.000Z';
 
-function makeDelta(
+const makeDelta = (
   overrides: Partial<IUnitCombatDelta> = {},
-): IUnitCombatDelta {
-  return {
-    unitId: 'unit-1',
-    side: GameSide.Player,
-    destroyed: false,
-    finalStatus: UnitFinalStatus.Damaged,
-    armorRemaining: {},
-    internalsRemaining: {},
-    destroyedLocations: [],
-    destroyedComponents: [],
-    heatEnd: 0,
-    ammoRemaining: {},
-    pilotState: {
-      conscious: true,
-      wounds: 0,
-      killed: false,
-      finalStatus: PilotFinalStatus.Active,
-    },
-    ...overrides,
-  };
-}
+): IUnitCombatDelta => prestigeDelta('unit-1', GameSide.Player, overrides);
 
 describe('createDefaultUnitPrestige', () => {
   it('seeds a unit at the default score with empty history', () => {

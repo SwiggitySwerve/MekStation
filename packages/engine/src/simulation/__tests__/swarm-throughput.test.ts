@@ -42,18 +42,9 @@ function readPositiveIntEnv(name: string, fallback: number): number {
 const RUN_COUNT = readPositiveIntEnv('SWARM_THROUGHPUT_RUN_COUNT', 1000);
 
 /**
- * Wall-clock time budget in milliseconds. Widened 60s → 180s (3× per the
- * repo perf-budget convention) when `gameUnitsWithAdaptedCombatSeeds`
- * started seeding real per-location armor/structure into auto-resolved
- * sessions — battles genuinely last more turns now that armor absorbs
- * damage (the prior empty maps made every penetrating hit destroy the
- * location), measured ~70s for the 1000-run batch on a current dev box.
- *
- * 2026-07-11: widened 180s → 540s (3× again per convention). Nightly runs
- * 2026-07-06 through 2026-07-10 (e.g. run 29090941292) observed
- * 185305–195994ms every night on a byte-identical assertion — 3–9% over
- * the 180s budget with no correlating commit, i.e. nightly-runner
- * contention, not a regression. Council: green-the-nightly, 2026-07-11.
+ * Wall-clock time budget in milliseconds. The 1000-run batch measured about
+ * 70s on a development machine and 185s to 196s on Nightly runners, so the
+ * budget is 540s, three times the 180s those runners exceeded.
  */
 const TIME_BUDGET_MS = readPositiveIntEnv(
   'SWARM_THROUGHPUT_TIME_BUDGET_MS',

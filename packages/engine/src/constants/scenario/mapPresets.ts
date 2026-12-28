@@ -24,8 +24,6 @@ export const OPEN_PLAINS: IMapPreset = {
     { type: 'elevation', density: 0.05, clustering: 0.3 },
     { type: 'rough', density: 0.03, clustering: 0.4 },
   ],
-  elevationVariance: 0.1,
-  temperatureRange: { min: 15, max: 30 },
 };
 
 /**
@@ -41,8 +39,6 @@ const ROLLING_HILLS: IMapPreset = {
     { type: 'woods', density: 0.1, clustering: 0.5 },
     { type: 'rough', density: 0.05, clustering: 0.4 },
   ],
-  elevationVariance: 0.4,
-  temperatureRange: { min: 10, max: 25 },
 };
 
 // Forest Biome Presets
@@ -60,8 +56,6 @@ export const LIGHT_FOREST: IMapPreset = {
     { type: 'elevation', density: 0.1, clustering: 0.4 },
     { type: 'water', density: 0.03, clustering: 0.7 },
   ],
-  elevationVariance: 0.2,
-  temperatureRange: { min: 5, max: 25 },
 };
 
 /**
@@ -78,8 +72,6 @@ export const DENSE_FOREST: IMapPreset = {
     { type: 'water', density: 0.05, clustering: 0.6 },
     { type: 'rough', density: 0.05, clustering: 0.4 },
   ],
-  elevationVariance: 0.3,
-  temperatureRange: { min: 5, max: 20 },
 };
 
 // Urban Biome Presets
@@ -97,8 +89,6 @@ const SMALL_TOWN: IMapPreset = {
     { type: 'road', density: 0.15, clustering: 0.9 },
     { type: 'woods', density: 0.05, clustering: 0.4 },
   ],
-  elevationVariance: 0.05,
-  temperatureRange: { min: 10, max: 30 },
 };
 
 /**
@@ -114,8 +104,6 @@ export const INDUSTRIAL_COMPLEX: IMapPreset = {
     { type: 'road', density: 0.2, clustering: 0.9 },
     { type: 'rough', density: 0.1, clustering: 0.5 },
   ],
-  elevationVariance: 0.1,
-  temperatureRange: { min: 15, max: 35 },
 };
 
 /**
@@ -131,8 +119,6 @@ const MEGACITY: IMapPreset = {
     { type: 'road', density: 0.25, clustering: 0.95 },
     { type: 'elevation', density: 0.05, clustering: 0.3 },
   ],
-  elevationVariance: 0.15,
-  temperatureRange: { min: 15, max: 35 },
 };
 
 // Desert Biome Presets
@@ -149,8 +135,6 @@ const OPEN_DESERT: IMapPreset = {
     { type: 'rough', density: 0.1, clustering: 0.3 },
     { type: 'elevation', density: 0.05, clustering: 0.4 },
   ],
-  elevationVariance: 0.1,
-  temperatureRange: { min: 30, max: 50 },
 };
 
 /**
@@ -165,8 +149,6 @@ export const DESERT_CANYON: IMapPreset = {
     { type: 'elevation', density: 0.4, clustering: 0.8 },
     { type: 'rough', density: 0.25, clustering: 0.6 },
   ],
-  elevationVariance: 0.7,
-  temperatureRange: { min: 25, max: 45 },
 };
 
 // Badlands Biome Presets
@@ -183,8 +165,6 @@ const ROCKY_BADLANDS: IMapPreset = {
     { type: 'rough', density: 0.35, clustering: 0.5 },
     { type: 'elevation', density: 0.25, clustering: 0.6 },
   ],
-  elevationVariance: 0.5,
-  temperatureRange: { min: 10, max: 35 },
 };
 
 /**
@@ -199,8 +179,6 @@ const VOLCANIC_WASTELAND: IMapPreset = {
     { type: 'rough', density: 0.4, clustering: 0.6 },
     { type: 'elevation', density: 0.3, clustering: 0.7 },
   ],
-  elevationVariance: 0.6,
-  temperatureRange: { min: 35, max: 60 },
 };
 
 // Arctic Biome Presets
@@ -218,8 +196,6 @@ const FROZEN_TUNDRA: IMapPreset = {
     { type: 'elevation', density: 0.1, clustering: 0.4 },
     { type: 'rough', density: 0.05, clustering: 0.3 },
   ],
-  elevationVariance: 0.15,
-  temperatureRange: { min: -40, max: -10 },
 };
 
 /**
@@ -235,8 +211,6 @@ const GLACIER_FIELD: IMapPreset = {
     { type: 'water', density: 0.1, clustering: 0.7 },
     { type: 'elevation', density: 0.2, clustering: 0.6 },
   ],
-  elevationVariance: 0.4,
-  temperatureRange: { min: -50, max: -20 },
 };
 
 // Swamp Biome Presets
@@ -254,8 +228,6 @@ export const MARSHLAND: IMapPreset = {
     { type: 'woods', density: 0.2, clustering: 0.6 },
     { type: 'rough', density: 0.1, clustering: 0.4 },
   ],
-  elevationVariance: 0.05,
-  temperatureRange: { min: 15, max: 30 },
 };
 
 // Jungle Biome Presets
@@ -274,8 +246,6 @@ const TROPICAL_JUNGLE: IMapPreset = {
     { type: 'rough', density: 0.1, clustering: 0.4 },
     { type: 'elevation', density: 0.1, clustering: 0.5 },
   ],
-  elevationVariance: 0.25,
-  temperatureRange: { min: 25, max: 40 },
 };
 
 // Mountain Biome Presets
@@ -293,8 +263,6 @@ const MOUNTAIN_PASS: IMapPreset = {
     { type: 'rough', density: 0.3, clustering: 0.7 },
     { type: 'woods', density: 0.05, clustering: 0.3 },
   ],
-  elevationVariance: 0.8,
-  temperatureRange: { min: -10, max: 15 },
 };
 
 /**
@@ -311,8 +279,6 @@ const ALPINE_VALLEY: IMapPreset = {
     { type: 'water', density: 0.05, clustering: 0.7 },
     { type: 'rough', density: 0.1, clustering: 0.5 },
   ],
-  elevationVariance: 0.6,
-  temperatureRange: { min: -5, max: 20 },
 };
 
 /**

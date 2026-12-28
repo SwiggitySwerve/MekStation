@@ -21,8 +21,7 @@ describe('dispatchHitLocation', () => {
       direction: AerospaceAttackDirection.FRONT,
       options: { diceRoller: () => 3 },
     });
-    expect(r).not.toBeNull();
-    expect(r?.arc).toBeDefined();
+    expect(r?.arc).toBe(AerospaceArc.NOSE);
   });
 
   it('Small Craft swaps wings to sides (via dispatch)', () => {

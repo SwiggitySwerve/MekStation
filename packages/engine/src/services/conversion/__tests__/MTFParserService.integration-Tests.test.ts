@@ -1,9 +1,3 @@
-/**
- * MTF Parser Service Tests
- *
- * Comprehensive tests for parsing MTF (MegaMek Text Format) files into ISerializedUnit format.
- */
-
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
@@ -14,10 +8,6 @@ describe('MTFParserService', () => {
   beforeEach(() => {
     service = new MTFParserService();
   });
-
-  // ============================================================================
-  // mapEngineType()
-  // ============================================================================
 
   describe('Integration Tests', () => {
     it('should parse Atlas AS7-D completely', () => {

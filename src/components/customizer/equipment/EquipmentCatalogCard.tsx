@@ -14,6 +14,7 @@ import {
 import { catalogRoundNote } from '@/utils/equipment/roundBattleNote';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 import { formatTons } from '@/utils/formatting';
+import { mapSheetRangeText } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { formatTonnage } from '@/utils/physical/tonnage';
 
 import workbenchStyles from '../CustomizerWorkbench.module.css';
@@ -67,10 +68,12 @@ export function EquipmentCatalogCard({
   const capacity = isBattleArmorRound(equipment)
     ? `${shotsPerTon} ${shotsPerTon === 1 ? 'shot' : 'shots'}`
     : `${shotsPerTon} shots/t`;
+  const sheets = mapSheetRangeText(equipment.id, equipment.name);
   const range = weapon?.ranges
-    ? `${weapon.ranges.short} / ${weapon.ranges.medium} / ${weapon.ranges.long}`
+    ? (sheets ??
+      `${weapon.ranges.short} / ${weapon.ranges.medium} / ${weapon.ranges.long}`)
     : '—';
-  const mobileRange = range.replaceAll(' ', '');
+  const mobileRange = sheets ?? range.replaceAll(' ', '');
   const minimumRange = weapon?.ranges?.minimum || '—';
   // Damage belongs to weapons; ammunition shows its capacity as its own field.
   const damage = weapon?.damage ?? '—';

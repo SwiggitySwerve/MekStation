@@ -76,7 +76,3 @@ A family adds only its own parts. No gate, baseline-format or census change is n
    - These are `node --test` files: `node --test scripts/runtime-parity/*/*.test.mjs`.
 5. **First baseline.** Write it with the port's `--write-baseline --family <family> --reason ...`, naming every known
    difference in `notes[]`. The first run is the baseline: a ratchet, not an acceptance.
-
-The hosted workflow and its two helpers (`scripts/ci/parity-runtime-last-green.mjs` and `parity-runtime-summary.mjs`)
-still assume one family per measure leg. Running more families there is the hosted per-family census's change, not part
-of this library.

@@ -1,7 +1,6 @@
 /**
  * Close one strictly planar open underside for a proposed rigid jump pose.
  * All original faces, paint and normals remain in their original surfaces.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

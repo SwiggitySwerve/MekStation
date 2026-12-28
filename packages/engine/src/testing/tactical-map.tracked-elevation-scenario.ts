@@ -13,7 +13,6 @@ import {
   Facing,
   GameSide,
   MovementType,
-  TerrainType,
   TokenUnitType,
   VehicleMotionType,
 } from '@/types/gameplay';
@@ -25,10 +24,8 @@ import {
   overrideTacticalMapTokens,
   requireTacticalMapMovementProjection,
 } from './tactical-map.fixture-helpers';
-import {
-  tacticalMapHexTerrain,
-  tacticalMapTokens,
-} from './tactical-map.fixtures';
+import { tacticalMapTokens } from './tactical-map.fixtures';
+import { tacticalMapClearClimbTerrain } from './tactical-map.scenario-helpers';
 
 const tacticalMapTrackedElevationOrigin = { q: 0, r: 0 } as const;
 const tacticalMapTrackedElevationDestination = { q: 1, r: 0 } as const;
@@ -48,31 +45,11 @@ const tacticalMapTrackedElevationCapability: IMovementCapability = {
   movementMode: 'tracked',
 };
 
-function isTrackedElevationTerrainOverride(terrain: IHexTerrain): boolean {
-  const { q, r } = terrain.coordinate;
-  return (
-    (q === tacticalMapTrackedElevationOrigin.q &&
-      r === tacticalMapTrackedElevationOrigin.r) ||
-    (q === tacticalMapTrackedElevationDestination.q &&
-      r === tacticalMapTrackedElevationDestination.r)
+export const tacticalMapTrackedElevationHexTerrain: readonly IHexTerrain[] =
+  tacticalMapClearClimbTerrain(
+    tacticalMapTrackedElevationOrigin,
+    tacticalMapTrackedElevationDestination,
   );
-}
-
-export const tacticalMapTrackedElevationHexTerrain: readonly IHexTerrain[] = [
-  ...tacticalMapHexTerrain.filter(
-    (terrain) => !isTrackedElevationTerrainOverride(terrain),
-  ),
-  {
-    coordinate: tacticalMapTrackedElevationOrigin,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-  {
-    coordinate: tacticalMapTrackedElevationDestination,
-    elevation: 2,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-];
 
 function tacticalMapTrackedElevationGrid(): IHexGrid {
   return createTacticalMapTerrainGrid(tacticalMapTrackedElevationHexTerrain);

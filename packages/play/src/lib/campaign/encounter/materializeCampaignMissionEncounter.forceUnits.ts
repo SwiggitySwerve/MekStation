@@ -33,14 +33,7 @@ export function rosterUnitsToForceUnits(
   });
 }
 
-export function stableStringHash(value: string): number {
-  let hash = 2166136261;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
+export { identitySeed as stableStringHash } from '@/utils/gameplay/identitySeed';
 
 /**
  * How many copies of a design the player chose as the opponent answer their

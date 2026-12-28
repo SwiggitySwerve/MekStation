@@ -7,12 +7,15 @@ import {
 import { attachedGroups } from '../bodies/attach';
 import { enforcer } from '../bodies/enforcer';
 import list from '../bodies/enforcer/parts.json';
-import { bounds, type IBounds } from '../bodies/measure';
 import { add, cross, dot, mul, sub, unit, type Vec3 } from '../bodies/mesh';
 import { partFinishes } from '../bodies/sculpted';
 import { prepareSculpture, TRIANGLE_TARGETS } from '../convert';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
-import { partHits } from './bodySurface.test-support';
+import {
+  expectLegsBelowWaist,
+  partQueries,
+  partsOnWrongSide,
+} from './bodySurface.test-support';
 
 const names = enforcer.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -107,27 +110,14 @@ describe('Enforcer parts', () => {
       'ct-pack-vent-edge-l',
       'ct-pack-vent-edge-r',
     ]);
-    for (const name of names.filter((n) => !n.startsWith('ct-')))
-      expect([name, enforcer.finish(name).group]).toEqual([
-        name,
-        /^[lr]l-/.test(name) ? G.Lower : G.Upper,
-      ]);
+    expectLegsBelowWaist(enforcer);
   });
 });
 
 describeSoundBody('enforcer', list, { ignoreGround: false });
 
 describeBody('enforcer', ({ body, parts, raw }) => {
-  const matching = (pattern: RegExp) =>
-    parts.filter((p) => pattern.test(p.name));
-  const box = (pattern: RegExp): IBounds => {
-    const found = matching(pattern);
-    if (!found.length) throw Error('Missing part ' + pattern);
-    return bounds(found.flatMap((p) => p.mesh));
-  };
-  const hits = partHits(parts);
-  /** The first part that a ray meets, and how far away it is. */
-  const firstHit = (from: Vec3, ray: Vec3) => hits(from, ray)[0];
+  const { matching, box, firstHit } = partQueries(parts);
 
   it('stands wide on both flat feet with the left one in front', () => {
     const left = box(/^ll-(foot-edge|spur-sole)/),
@@ -140,12 +130,7 @@ describeBody('enforcer', ({ body, parts, raw }) => {
   });
 
   it('keeps every part on its own side', () => {
-    const wrong = parts.filter(({ name, mesh }) => {
-      const side = /^r[atl]-/.test(name) ? 1 : /^l[atl]-/.test(name) ? -1 : 0;
-      const { lo, hi } = bounds(mesh);
-      return side !== 0 && side * (lo[0] + hi[0]) <= 0;
-    });
-    expect(wrong.map((p) => p.name)).toEqual([]);
+    expect(partsOnWrongSide(parts)).toEqual([]);
   });
 
   it('ends both level forearms in a closed sleeve, with a tray below the right one', () => {

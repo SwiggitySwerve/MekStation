@@ -1,10 +1,3 @@
-/**
- * Share Link Handler Page
- *
- * Handles incoming share links by validating and redeeming tokens.
- * Displays content preview and import options.
- */
-
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useEffect, useState, useCallback } from 'react';
@@ -168,11 +161,7 @@ export default function ShareLinkPage(): React.JSX.Element {
 
   // Loading state
   if (loading || !token) {
-    return (
-      <>
-        <LoadingState fullPage message="Validating share link..." />
-      </>
-    );
+    return <LoadingState fullPage message="Validating share link..." />;
   }
 
   // Error states

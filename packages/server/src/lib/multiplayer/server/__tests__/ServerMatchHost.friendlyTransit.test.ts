@@ -24,6 +24,7 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import {
   hexDistance,
+  hexEquals,
   hexNeighbor,
   hexNeighbors,
 } from '@/utils/gameplay/hexMath';
@@ -41,9 +42,6 @@ const MATCH_ID = 'friendly-transit';
 const MOVER = 'unit-mover';
 const FRIEND = 'unit-friend';
 const FOE = 'unit-foe';
-
-const sameHex = (a: IHexCoordinate, b: IHexCoordinate) =>
-  a.q === b.q && a.r === b.r;
 
 async function makeHost(): Promise<ServerMatchHost> {
   const store = new InMemoryMatchStore({ quiet: true });
@@ -128,7 +126,7 @@ async function driveToMoverActivation(host: ServerMatchHost): Promise<{
   const origin = live.currentState.units[MOVER]!.position;
   const friendAt = live.currentState.units[FRIEND]!.position;
   const heading = hexNeighbors(origin).findIndex((hex) =>
-    sameHex(hex, friendAt),
+    hexEquals(hex, friendAt),
   ) as Facing;
   // Deployment places the friend adjacent to the mover.
   expect(heading).toBeGreaterThanOrEqual(0);
@@ -137,7 +135,7 @@ async function driveToMoverActivation(host: ServerMatchHost): Promise<{
   // The friend's hex is the only hex on any shortest route to `beyond`,
   // and the mover's walk MP cannot afford a detour.
   const shared = hexNeighbors(origin).filter((hex) =>
-    hexNeighbors(beyond).some((other) => sameHex(hex, other)),
+    hexNeighbors(beyond).some((other) => hexEquals(hex, other)),
   );
   expect(shared).toEqual([friendAt]);
   return { origin, friendAt, beyond, heading };

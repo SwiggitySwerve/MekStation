@@ -1,25 +1,23 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { measureLevel } from '../gallery/measure';
 import { readGalleryRoster } from '../gallery/rosters';
 import { withScorpionReceiver } from '../gallery/scorpionReceiver';
 import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
-import { exactGalleryPrint } from './galleryPrint.test-support';
+import {
+  exactGalleryPrint,
+  measureBothLevels,
+} from './galleryPrint.test-support';
+import { glassDigest } from './glassDigest.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -41,8 +39,6 @@ async function loadPrint() {
 let cached: ReturnType<typeof loadPrint> | undefined;
 const scorpion = () => (cached ??= loadPrint());
 type Body = readonly IMiniatureSurface[];
-const visor = (body: Body) =>
-  surfaceDigest(body.filter((s) => s.material === M.Eye));
 function witnesses(body: Body) {
   const all = new Set<string>(),
     receiver = new Set<string>(),
@@ -67,22 +63,10 @@ itWithModels(
   'drops both the Scorpion PPC inner wall and rear plate while retaining the central deck and all four legs',
   async () => {
     const { print, body } = await scorpion();
-    const { asset, geometry, stockId, stock } = print;
-    const loadouts = stock.map((s) => s.roster.loadout);
-    let reference;
+    const measured = await measureBothLevels(body, print);
     for (const level of [MountLevel.Studio, MountLevel.Board]) {
-      const {
-        record,
-        surfaces: raw,
-        stockIssues,
-      } = await measureLevel(
-        { asset, geometry, stockId, loadouts, body, views: false },
-        level,
-        print[level],
-        reference,
-      );
+      const { record, surfaces: raw, stockIssues } = measured[level];
       const { hardpoints, sectionCuts: cuts = [] } = record.table;
-      reference = hardpoints;
       expect(stockIssues).toEqual([[]]);
       expect(record.customIssues).toEqual([]);
       expect(record.probeIssues).toEqual([]);
@@ -105,7 +89,7 @@ itWithModels(
       const after = witnesses(removed);
       expect(after.receiver.size).toBe(0);
       expect([...before.outside].filter((k) => !after.all.has(k))).toEqual([]);
-      expect(visor(removed)).toBe(visor(raw));
+      expect(glassDigest(removed)).toBe(glassDigest(raw));
       expect(stripMesh(removed, G.Lower).shells).toHaveLength(1);
       expect(countOpenSeams(raw, removed, right)).toBe(0);
       for (const other of [S.HEAD, S.LEFT_TORSO]) {

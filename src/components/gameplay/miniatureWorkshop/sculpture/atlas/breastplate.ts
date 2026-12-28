@@ -1,7 +1,6 @@
 /**
  * One half of the split breastplate: raking planes meeting a vertical
  * center arris, with the recessed seats cast into the chassis.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { M, Sculpt } from '../sculpt';
 

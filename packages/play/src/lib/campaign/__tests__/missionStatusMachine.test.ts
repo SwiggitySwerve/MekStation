@@ -9,15 +9,14 @@ import {
 } from '../missionStatusMachine';
 
 describe('reconcileMissionCopy', () => {
-  const copy = (status: MissionStatus, name: string) => ({
-    ...createContract({
+  const copy = (status: MissionStatus, name: string) =>
+    createContract({
       id: 'contract-1',
       name,
       employerId: 'davion',
       targetId: 'liao',
       status,
-    }),
-  });
+    });
 
   it('keeps `kept` when there is no other copy', () => {
     const kept = copy(MissionStatus.ACTIVE, 'kept');

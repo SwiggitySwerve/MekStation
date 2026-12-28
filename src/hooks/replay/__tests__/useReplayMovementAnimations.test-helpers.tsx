@@ -6,8 +6,6 @@ import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import {
   Facing,
   GameEventType,
-  GamePhase,
-  GameSide,
   IForwardStep,
   IGameEvent,
   IJumpStep,
@@ -18,6 +16,7 @@ import {
 } from '@/types/gameplay';
 
 import { useReplayMovementAnimations } from '../useReplayMovementAnimations';
+import { makeEvent } from './useHexMapStateFromEvents.test-helpers';
 
 jest.mock('@/hooks/useReducedMotion', () => ({
   usePrefersReducedMotion: jest.fn(() => false),
@@ -30,21 +29,6 @@ export const mockedUsePrefersReducedMotion =
     typeof usePrefersReducedMotion
   >;
 
-export function makeEvent(
-  overrides: Partial<IGameEvent> &
-    Pick<IGameEvent, 'type' | 'payload' | 'sequence'>,
-): IGameEvent {
-  return {
-    id: `evt-${overrides.sequence}`,
-    gameId: 'test-game',
-    timestamp: '2026-05-09T00:00:00.000Z',
-    turn: 1,
-    phase: GamePhase.Movement,
-    side: GameSide.Player,
-    ...overrides,
-  };
-}
-
 export function makeMovementEvent(
   sequence: number,
   unitId: string,
@@ -54,16 +38,12 @@ export function makeMovementEvent(
     facing?: Facing;
   },
 ): IGameEvent {
-  const firstHexBearingStep = steps.find(
-    (s) => s.kind === 'forward' || s.kind === 'lateral' || s.kind === 'jump',
-  ) as IForwardStep | ILateralStep | IJumpStep | undefined;
-  const lastHexBearingStep = [...steps]
-    .reverse()
-    .find(
-      (s) => s.kind === 'forward' || s.kind === 'lateral' || s.kind === 'jump',
-    ) as IForwardStep | ILateralStep | IJumpStep | undefined;
-  const from = firstHexBearingStep?.from ?? { q: 0, r: 0 };
-  const to = lastHexBearingStep?.to ?? from;
+  const hexSteps = steps.filter(
+    (s): s is IForwardStep | ILateralStep | IJumpStep =>
+      s.kind === 'forward' || s.kind === 'lateral' || s.kind === 'jump',
+  );
+  const from = hexSteps[0]?.from ?? { q: 0, r: 0 };
+  const to = hexSteps.at(-1)?.to ?? from;
 
   const payload: IMovementDeclaredPayload = {
     unitId,
@@ -111,15 +91,15 @@ export function makeLegacyMovementEvent(
 interface IHarnessProps {
   events: readonly IGameEvent[];
   currentSequence: number;
-  mapId?: string;
 }
 
 export function Harness({
   events,
   currentSequence,
-  mapId = 'test-replay',
 }: IHarnessProps): React.ReactElement {
-  useReplayMovementAnimations(events, currentSequence, { mapId });
+  useReplayMovementAnimations(events, currentSequence, {
+    mapId: 'test-replay',
+  });
   return <div data-testid="harness" />;
 }
 
@@ -131,7 +111,6 @@ export function snapshotAllAnimations(): ReadonlyArray<{
   mode?: string;
   hasInitialFacing: boolean;
   hasFinalFacing: boolean;
-  eventSequence?: number;
 }> {
   const state = useAnimationQueue.getState();
   return [...state.active, ...state.queue].map((a) => ({
@@ -142,7 +121,6 @@ export function snapshotAllAnimations(): ReadonlyArray<{
     mode: a.mode,
     hasInitialFacing: a.initialFacing !== undefined,
     hasFinalFacing: a.finalFacing !== undefined,
-    eventSequence: a.eventSequence,
   }));
 }
 
@@ -151,8 +129,7 @@ export function hardResetQueue(): void {
 }
 
 export function resetReplayAnimationTest(): void {
-  cleanup();
-  hardResetQueue();
+  cleanupReplayAnimationTest();
   mockedUsePrefersReducedMotion.mockReturnValue(false);
 }
 

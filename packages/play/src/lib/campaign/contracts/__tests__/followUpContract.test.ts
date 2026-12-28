@@ -47,7 +47,6 @@ const ended = (over: Partial<IContract> = {}): IContract => ({
   ...over,
 });
 
-/** The follow-up in which the drawn type is the `index`th of its group. */
 function next(
   campaign: ICampaign,
   completed: IContract,

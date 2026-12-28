@@ -146,7 +146,6 @@ function AvailableGameplayLobbyPage(): React.ReactElement {
         onReadyChange={setLocalReady}
         onHostSideChange={setHostSide}
         onLaunch={() => {
-          if (isModeDisabled('p2p')) return;
           void launchLobbyMatch({
             launch,
             lobbyState,

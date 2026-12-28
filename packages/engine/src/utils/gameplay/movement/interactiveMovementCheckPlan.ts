@@ -12,6 +12,7 @@ import type {
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { GameEventType, MovementType } from '@/types/gameplay';
 
+import { isCarefulStand } from '../standUpRules';
 import {
   hasPendingConversionMovementCost,
   pendingConversionMovementCost,
@@ -185,29 +186,56 @@ export function planInteractiveMovement(
       pendingConversionMpCost: declared.conversionMpCost,
     }),
   );
-  const runningDamage = planRunningWithDamagePSR({
-    unitId: declared.unitId,
-    unit: effectiveMover,
-    movementType: declared.movementType,
-    steps,
-    movementMode: effectiveCapability?.movementMode,
-    unitHeightProfile: effectiveCapability?.unitHeightProfile,
-    mekLegProfile: effectiveCapability?.mekLegProfile,
-    standUpLegProfile:
-      effectiveCapability?.standUpCapability?.standUpLegProfile,
-    ...(declaredConvertingNow ? { convertingNow: true } : {}),
-  });
+  // An Evade, or a hull down the MP makes a run, that leaves no hex and turns
+  // nowhere has no step, and is running all the same (MoveStep.java:2256).
+  const runsInPlace =
+    declared.movementType === MovementType.Evade ||
+    (declared.movementType === MovementType.Run &&
+      declared.hullDownEntryAttempt === true);
+  const endStep: IMovementStep | undefined =
+    steps[steps.length - 1] ??
+    (runsInPlace
+      ? {
+          kind: 'turn',
+          index: 0,
+          at: declared.from,
+          fromFacing,
+          toFacing: fromFacing,
+          mpCost: 0,
+        }
+      : undefined);
+  // A move that ends prone cannot fall afterwards
+  // (MovePathHandler.java:1282-1286), and one after a careful stand is no run
+  // (MoveStep.java:3188-3189).
+  const runningDamage =
+    !declared.goProneAttempt &&
+    !(
+      effectiveCapability &&
+      isCarefulStand(effectiveCapability, declared.standUpMode ?? 'normal')
+    ) &&
+    planRunningWithDamagePSR({
+      unitId: declared.unitId,
+      unit: effectiveMover,
+      movementType: declared.movementType,
+      steps: endStep ? [endStep] : [],
+      movementMode: effectiveCapability?.movementMode,
+      unitHeightProfile: effectiveCapability?.unitHeightProfile,
+      mekLegProfile: effectiveCapability?.mekLegProfile,
+      standUpLegProfile:
+        effectiveCapability?.standUpCapability?.standUpLegProfile,
+      ...(declaredConvertingNow ? { convertingNow: true } : {}),
+    });
   const lastStep = steps[steps.length - 1];
   const gravity = planDeclaredExtremeGravity(session, input);
   const endChecks: readonly IPlannedMovementCheck[] = [
     ...(gravity && lastStep
       ? [{ effect: { kind: 'psr' as const, psr: gravity.psr }, step: lastStep }]
       : []),
-    ...(runningDamage && lastStep
+    ...(runningDamage && endStep
       ? [
           {
             effect: { kind: 'psr' as const, psr: runningDamage },
-            step: lastStep,
+            step: endStep,
           },
         ]
       : []),
@@ -271,32 +299,17 @@ function resolveTerrainMover(
   mover: IUnitGameState,
   sessionUnit: IGameSession['units'][number] | undefined,
 ): IUnitGameState {
-  const needsUnitType =
-    mover.unitType === undefined && sessionUnit?.unitType !== undefined;
-  const needsTonnage =
-    mover.tonnage === undefined && sessionUnit?.tonnage !== undefined;
-  const needsAbilities =
-    mover.abilities === undefined && sessionUnit?.abilities !== undefined;
-  const needsIsQuad =
-    mover.isQuad === undefined && sessionUnit?.isQuad !== undefined;
-  const needsIsTripod =
-    mover.isTripod === undefined && sessionUnit?.isTripod !== undefined;
-  if (
-    !needsUnitType &&
-    !needsTonnage &&
-    !needsAbilities &&
-    !needsIsQuad &&
-    !needsIsTripod
-  ) {
-    return mover;
-  }
+  const missing = (
+    ['unitType', 'tonnage', 'abilities', 'isQuad', 'isTripod'] as const
+  ).filter(
+    (field) => mover[field] === undefined && sessionUnit?.[field] !== undefined,
+  );
+  if (missing.length === 0) return mover;
   return {
     ...mover,
-    ...(needsUnitType ? { unitType: sessionUnit.unitType } : {}),
-    ...(needsTonnage ? { tonnage: sessionUnit.tonnage } : {}),
-    ...(needsAbilities ? { abilities: sessionUnit.abilities } : {}),
-    ...(needsIsQuad ? { isQuad: sessionUnit.isQuad } : {}),
-    ...(needsIsTripod ? { isTripod: sessionUnit.isTripod } : {}),
+    ...Object.fromEntries(
+      missing.map((field) => [field, sessionUnit?.[field]]),
+    ),
   };
 }
 
@@ -386,28 +399,7 @@ function buildDecompositionMovementContext(
         effectiveCapability,
         stepDefaults,
       )
-    : {
-        declaredMovementType: declared.movementType,
-        ...(stepDefaults.environmentalConditions !== undefined
-          ? { environmentalConditions: stepDefaults.environmentalConditions }
-          : {}),
-        ...(stepDefaults.optionalRules !== undefined
-          ? { optionalRules: stepDefaults.optionalRules }
-          : {}),
-        ...(stepDefaults.pilotAbilities !== undefined
-          ? { pilotAbilities: stepDefaults.pilotAbilities }
-          : {}),
-        ...(stepDefaults.animalMimicGait !== undefined
-          ? { animalMimicGait: stepDefaults.animalMimicGait }
-          : {}),
-        ...(stepDefaults.environmentalSpecialty !== undefined
-          ? { environmentalSpecialty: stepDefaults.environmentalSpecialty }
-          : {}),
-        ...(stepDefaults.vehicleTerrain !== undefined
-          ? { vehicleTerrain: stepDefaults.vehicleTerrain }
-          : {}),
-        ...(lateralShiftUnit !== undefined ? { lateralShiftUnit } : {}),
-      };
+    : { declaredMovementType: declared.movementType, ...stepDefaults };
   return movementCostContextForStep(baseContext, true);
 }
 

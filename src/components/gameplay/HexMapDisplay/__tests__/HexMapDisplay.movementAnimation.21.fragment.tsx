@@ -12,21 +12,11 @@ const {
   makeWeapon,
   render,
   screen,
-  useAnimationQueue,
+  resetAnimationQueueAroundEach,
 } = H;
 
 describe('HexMapDisplay tactical visual layers', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('distinguishes isometric fog visibility rules from terrain occlusion', () => {
     const hiddenContact = makeToken({

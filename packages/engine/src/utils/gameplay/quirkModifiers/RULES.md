@@ -55,9 +55,9 @@ No Cooling is not a multiplier. `WeaponQuirks.java:81-83` and
 Native `imp_cooling` and saved `improved_cooling` are one boolean flag here;
 duplicates and both spellings together do not multiply it. Unknown near ids
 do not match. Consumers keep their outer zero clamp and per-fired-
-weapon summation. Not covered: binding source critical slots to runtime mount
-ids, changing heat sinks or firing modes, and complete
-weapon-quirk parity.
+weapon summation. Not covered: changing heat sinks or firing modes, and complete
+weapon-quirk parity. The catalog adapter (`CompendiumAdapter.equipment.ts`), not
+this helper, binds source critical slots to runtime weapon ids.
 
 ## Native Weak Legs
 
@@ -95,7 +95,8 @@ roll. `getCriticalRollQuirkModifier` owns both through exact native membership; 
 
 `criticalHitResolution/criticalRollModifier.ts` adds them for every cause,
 together with the -2 of Anti-Penetrative Ablation armor while the location has
-armor left (:23261-23264) and the +2 of an IndustrialMech (:23292-23295). The BattleMech resolver asks it itself and its
+armor left (:23261-23264), the +2 of an IndustrialMech and the -1 of a location
+of reinforced structure (:23292-23301). The BattleMech resolver asks it itself and its
 callers must name the struck unit; vehicles and ProtoMechs ask it where they
 roll. Two rolls go past
 `criticalEntity` and have no quirks: the one of a vehicle standing in a fire

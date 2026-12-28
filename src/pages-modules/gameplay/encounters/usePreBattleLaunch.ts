@@ -71,36 +71,15 @@ export interface IPreBattleLaunchOptions {
     duration?: number;
     action?: ToastConfig['action'];
   }) => void;
-  /**
-   * Debug `?seed=N` override parsed by the pre-battle page (design D5).
-   * When present it replaces `Date.now()` as the engine's dice seed so a
-   * launch is reproducible; absent/invalid values fall back to `Date.now()`
-   * (unchanged pre-change behavior).
-   */
+  /** Dice seed: the debug `?seed=N` from the page, or else the clock. */
   seedOverride?: number;
 }
 
-function getLaunchErrorMessage(mode: BattleMode): string {
-  switch (mode) {
-    case 'auto':
-      return 'Failed to resolve battle';
-    case 'interactive':
-      return 'Failed to start interactive mode';
-    case 'spectator':
-      return 'Failed to start spectator mode';
-  }
-}
-
-function getLaunchErrorLogLabel(mode: BattleMode): string {
-  switch (mode) {
-    case 'auto':
-      return 'Auto-resolve failed:';
-    case 'interactive':
-      return 'Interactive mode failed:';
-    case 'spectator':
-      return 'Spectator mode failed:';
-  }
-}
+const LAUNCH_ERROR_MESSAGES: Record<BattleMode, string> = {
+  auto: 'Failed to resolve battle',
+  interactive: 'Failed to start interactive mode',
+  spectator: 'Failed to start spectator mode',
+};
 
 /**
  * Prepares, fights or opens, saves and publishes one battle. Failures are
@@ -259,7 +238,7 @@ export async function launchPreBattle(
             mode === 'spectator',
           ),
         );
-        if (navigated === false) throw new Error(getLaunchErrorMessage(mode));
+        if (navigated === false) throw new Error(LAUNCH_ERROR_MESSAGES[mode]);
       },
     );
     if (campaignId && linkage?.encounterId)
@@ -271,7 +250,7 @@ export async function launchPreBattle(
       };
     await finish(resume);
   } catch (err) {
-    logger.error(getLaunchErrorLogLabel(mode), err);
+    logger.error(`Launch failed (${mode}):`, err);
     if (err instanceof EncounterSessionRefused) {
       pending.current = null;
       onRetryChange?.(null);
@@ -280,7 +259,7 @@ export async function launchPreBattle(
       const { encounterId, mode: original } = pending.current;
       onRetryChange?.({ encounterId, mode: original });
     }
-    showToast(battleFailureToast(err, getLaunchErrorMessage(mode), router));
+    showToast(battleFailureToast(err, LAUNCH_ERROR_MESSAGES[mode], router));
   } finally {
     setIsResolving(false);
   }

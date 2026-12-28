@@ -21,20 +21,19 @@ import {
 import { getStatusNotes } from '@/components/customizer/shared/unitStatStatus';
 import { EditorLoadDiagnostics } from '@/components/customizer/shared/UnrecoveredCriticalSlotsNotice';
 import { ValidationSummary } from '@/components/customizer/shared/ValidationSummary';
-import { getEquipmentNeedingPlacement } from '@/components/customizer/tabs/CriticalSlotsTab.placement';
 import {
   CustomizerTabs,
   DEFAULT_CUSTOMIZER_TABS,
 } from '@/components/customizer/tabs/CustomizerTabs';
-import { CustomizerTabId, VALID_TAB_IDS } from '@/hooks/useCustomizerRouter';
+import { BREAKPOINTS } from '@/constants/layout';
+import { CustomizerTabId, isMechTabId } from '@/hooks/useCustomizerRouter';
 import { useDeviceType } from '@/hooks/useDeviceType';
 import { useKeptSourceCells } from '@/hooks/useKeptSourceCells';
 import { STORAGE_KEYS, usePersistedState } from '@/hooks/usePersistedState';
 import { useValidationNavigation } from '@/hooks/useValidationNavigation';
 import { useValidationToast } from '@/hooks/useValidationToast';
 import { useUnitStore } from '@/stores/useUnitStore';
-import { BREAKPOINTS } from '@/utils/responsive';
-import { getTabForCategory } from '@/utils/validation/validationNavigation';
+import { CATEGORY_TAB_MAP } from '@/utils/validation/validationNavigation';
 
 import { CustomizerToolbarContext } from './CustomizerToolbarContext';
 import workbenchStyles from './CustomizerWorkbench.module.css';
@@ -94,7 +93,7 @@ export function UnitEditorWithRouting({
 
   const { isMobile, viewportWidth } = useDeviceType();
   const phonePreview =
-    activeTabId === 'preview' && isMobile && viewportWidth < BREAKPOINTS.sm;
+    activeTabId === 'preview' && isMobile && viewportWidth < BREAKPOINTS.SM;
   // The application header holds the unit tab and five 44 px controls; below
   // this width a sixth would squeeze the tab under its touch target, so the
   // Model toggle stays in the section bar there.
@@ -142,9 +141,7 @@ export function UnitEditorWithRouting({
 
   const handleTabChange = useCallback(
     (tabId: string) => {
-      if (VALID_TAB_IDS.includes(tabId as CustomizerTabId)) {
-        onTabChange(tabId as CustomizerTabId);
-      }
+      if (isMechTabId(tabId)) onTabChange(tabId);
     },
     [onTabChange],
   );
@@ -175,7 +172,7 @@ export function UnitEditorWithRouting({
   };
   const handleValidationIssue = useCallback(
     (issue: IUnitValidationError) => {
-      const tabId = getTabForCategory(issue.category);
+      const tabId = CATEGORY_TAB_MAP[issue.category];
       const candidate = issue.field?.startsWith('criticalSlots.')
         ? issue.field.slice('criticalSlots.'.length)
         : undefined;
@@ -254,16 +251,7 @@ export function UnitEditorWithRouting({
   // the notice stays out of the way while that banner is visible.
   const placementBannerShowing =
     activeTabId === 'criticals' &&
-    getEquipmentNeedingPlacement(
-      equipment,
-      configuration,
-      engineType,
-      engineRating,
-      gyroType,
-      armActuators,
-      cockpitType,
-      tonnage,
-    ).length > 0;
+    loadoutEquipment.some((item) => !item.isAllocated);
   const tabIssueNotice =
     activeTabId === 'overview' ||
     activeTabId === 'preview' ||

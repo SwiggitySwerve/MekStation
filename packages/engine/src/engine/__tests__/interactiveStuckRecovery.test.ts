@@ -11,16 +11,12 @@ import type { IWeapon } from '@/simulation/ai/types';
 
 import { findBattle } from '@/__tests__/helpers/findBattle';
 import {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
-  LockState,
-  MovementType,
   PSRTrigger,
   type IGameEvent,
   type IGameSession,
-  type IGameUnit,
   type IHex,
   type IHexGrid,
   type IPSRResolvedPayload,
@@ -42,6 +38,8 @@ import {
   advanceInteractiveSessionPhase,
   type IInteractiveSessionPhaseContext,
 } from '../InteractiveSession.phases';
+import { fullArmorMech } from './fullArmorMech.test-helpers';
+import { makeUnit as unit } from './interactiveTerrainPsr.test-helpers';
 
 const QUICKSAND = JSON.stringify([{ type: TerrainType.Swamp, level: 2 }]);
 
@@ -60,21 +58,9 @@ function makeGrid(terrainAt: (q: number, r: number) => string): IHexGrid {
   return { config: { radius: 7 }, hexes };
 }
 
-function unit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-  };
-}
-
-/** Turn 1 Initiative with m1 stuck (optionally eligible to jump free). */
-function stuckSessionAtInitiative(canUnstickByJumping = false): IGameSession {
-  let session = createGameSession(
+/** Turn 1 Initiative of m1 against o1. */
+function sessionAtInitiative(): IGameSession {
+  const session = createGameSession(
     {
       mapRadius: 7,
       turnLimit: 0,
@@ -83,7 +69,12 @@ function stuckSessionAtInitiative(canUnstickByJumping = false): IGameSession {
     } as never,
     [unit('m1', GameSide.Player), unit('o1', GameSide.Opponent)],
   );
-  session = startGame(session, GameSide.Player);
+  return startGame(session, GameSide.Player);
+}
+
+/** Turn 1 Initiative with m1 stuck (optionally eligible to jump free). */
+function stuckSessionAtInitiative(canUnstickByJumping = false): IGameSession {
+  const session = sessionAtInitiative();
   return appendEvent(
     session,
     createUnitStuckEvent({
@@ -252,16 +243,7 @@ describe('movement-start stuck recovery in the interactive session', () => {
   });
 
   it('T-R6 with no stuck unit nothing is emitted and no extra die is drawn', () => {
-    let session = createGameSession(
-      {
-        mapRadius: 7,
-        turnLimit: 0,
-        victoryConditions: ['elimination'],
-        optionalRules: [],
-      } as never,
-      [unit('m1', GameSide.Player), unit('o1', GameSide.Opponent)],
-    );
-    session = startGame(session, GameSide.Player);
+    const session = sessionAtInitiative();
     const grid = gridWithTerrainUnder(session, 'm1', TerrainType.Swamp);
     const { roller, calls } = scriptedD6();
 
@@ -293,46 +275,7 @@ describe('movement-start stuck recovery in GameEngine.runToCompletion', () => {
     side: GameSide,
     position: { q: number; r: number },
   ): IAdaptedUnit {
-    return {
-      id,
-      side,
-      position,
-      facing: side === GameSide.Player ? Facing.North : Facing.South,
-      heat: 0,
-      movementThisTurn: MovementType.Stationary,
-      hexesMovedThisTurn: 0,
-      armor: {
-        head: 9,
-        center_torso: 31,
-        left_torso: 22,
-        right_torso: 22,
-        left_arm: 17,
-        right_arm: 17,
-        left_leg: 21,
-        right_leg: 21,
-      },
-      structure: {
-        head: 3,
-        center_torso: 21,
-        left_torso: 14,
-        right_torso: 14,
-        left_arm: 11,
-        right_arm: 11,
-        left_leg: 14,
-        right_leg: 14,
-      },
-      destroyedLocations: [],
-      destroyedEquipment: [],
-      ammo: {},
-      pilotWounds: 0,
-      pilotConscious: true,
-      destroyed: false,
-      lockState: LockState.Pending,
-      weapons: [weapon(`${id}-ml`)],
-      walkMP: 4,
-      runMP: 6,
-      jumpMP: 4,
-    };
+    return fullArmorMech(id, side, position, [weapon(`${id}-ml`)], 4);
   }
 
   /** Swamp on every other column, so jumps from clear ground land in swamp. */

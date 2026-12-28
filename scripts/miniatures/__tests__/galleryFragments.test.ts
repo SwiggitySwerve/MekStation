@@ -1,8 +1,4 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { BoxGeometry } from 'three';
-
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
-import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
 
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
@@ -18,20 +14,10 @@ import {
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { createGalleryVerifier } from '../gallery/verify';
+import { boxSurface as box } from './geometrySurface.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 75;
-
-function box(group: G, center: FrameVec3, size: FrameVec3): IMiniatureSurface {
-  const mesh = new BoxGeometry(...size).translate(...center);
-  return {
-    group,
-    material: M.Armor,
-    indices: new Uint32Array(mesh.getIndex()!.array),
-    positions: new Float32Array(mesh.getAttribute('position').array),
-    normals: new Float32Array(mesh.getAttribute('normal').array),
-  };
-}
 
 const lower = box(G.Lower, [0, 0, 2], [6, 4, 4]);
 const upper = box(G.Upper, [0, 0, 7], [16, 6, 6]);

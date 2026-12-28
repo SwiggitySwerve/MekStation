@@ -2,10 +2,6 @@
  * A shared mission sends each pilot out with their own skills: those on the
  * pilot record, or those of a recruit's offer when there is no record yet.
  */
-import assert from 'node:assert/strict';
-
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { applyCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';
 
 import {
   CreatedSchema,
@@ -13,6 +9,8 @@ import {
   openRevisionFixture,
   post,
   type IRevisionFixture,
+  launch,
+  recordAce,
 } from './coopMissionCreate.revisionFixture';
 
 let fixture: IRevisionFixture | undefined;
@@ -34,21 +32,9 @@ it('launches recorded pilots and recruits with their own skills, also on a retry
     ],
     guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
   }));
-  applyCampaignPilotRecords(getSQLiteService().getDatabase(), {
-    campaignId: fixture.campaignId,
-    pilots: [
-      {
-        pilotId: 'pilot-unit-ace',
-        earned: 0,
-        unspent: 0,
-        recruit: { name: 'Ace', gunnery: 1, piloting: 2 },
-      },
-    ],
-  });
+  recordAce(fixture.campaignId);
 
-  const response = await post(fixture.request, fixture.host);
-  assert.equal(response.status, 201, JSON.stringify(response.body));
-  const { matchId } = CreatedSchema.parse(response.body);
+  const matchId = await launch(fixture);
   const launched = await launchedUnits(fixture.store, matchId);
   const skills = (unitId: string) => {
     const unit = launched.get(unitId);
@@ -84,9 +70,7 @@ it("sends a vehicle out with the average of its crew's skills", async () => {
     guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
   }));
 
-  const response = await post(fixture.request, fixture.host);
-  assert.equal(response.status, 201, JSON.stringify(response.body));
-  const { matchId } = CreatedSchema.parse(response.body);
+  const matchId = await launch(fixture);
   const tank = (await launchedUnits(fixture.store, matchId)).get('unit-tank');
   expect([tank?.gunnery, tank?.piloting]).toEqual([3, 4]);
 });

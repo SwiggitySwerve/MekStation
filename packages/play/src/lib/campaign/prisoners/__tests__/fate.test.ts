@@ -10,8 +10,6 @@ import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
-import { Money } from '@/types/campaign/Money';
-import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay';
 
@@ -37,12 +35,6 @@ function fighting(
     employerId: 'Davion',
     targetId: target,
     status,
-    paymentTerms: createPaymentTerms({
-      basePayment: new Money(0),
-      successPayment: new Money(0),
-      partialPayment: new Money(0),
-      failurePayment: new Money(0),
-    }),
   });
   return {
     ...createCampaign('Gray Dawn', kind),

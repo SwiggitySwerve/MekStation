@@ -1,5 +1,3 @@
-import type { UnitData } from '@/pages-modules/units/detail.types';
-
 /**
  * Saved-design versus base comparison.
  *
@@ -12,6 +10,7 @@ import type { UnitData } from '@/pages-modules/units/detail.types';
  * Browser-safe and pure apart from reading the equipment catalog.
  */
 import {
+  asNumber,
   parseUnitFields,
   type IDetailEquipmentRow,
   type IParsedUnitFields,
@@ -92,12 +91,6 @@ export interface IDesignDiff {
   readonly warnings: readonly string[];
 }
 
-function finite(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? value
-    : undefined;
-}
-
 /**
  * One spelling per location, the record tag every family's catalog uses
  * (`CENTER_TORSO`, `TURRET`, `NOSE`): saved 'Mechs write `Center Torso`.
@@ -119,15 +112,15 @@ function readArmor(raw: Dict): Map<string, IArmorSides> | undefined {
   const sides = new Map<string, IArmorSides>();
   for (const [location, value] of Object.entries(allocation)) {
     const key = placeKey(location, raw);
-    const flat = finite(value);
+    const flat = asNumber(value);
     if (flat !== undefined) {
       sides.set(key, { front: flat });
       continue;
     }
     const split = asDict(value);
-    const front = finite(split?.front);
+    const front = asNumber(split?.front);
     if (front === undefined) continue;
-    const rear = finite(split?.rear);
+    const rear = asNumber(split?.rear);
     sides.set(key, rear === undefined ? { front } : { front, rear });
   }
   return sides;
@@ -159,8 +152,7 @@ export function toComparableDesign(
 ): IComparableDesign {
   const saved = projectEditorSave(recorded, isCanonical);
   const raw = saved ?? recorded;
-  // The owner reads only `parsedData`; the record columns are not needed.
-  const fields = parseUnitFields({ parsedData: raw } as UnitData);
+  const fields = parseUnitFields({ parsedData: raw });
   const movement = asDict(raw.movement);
   const family = recordFamily(raw);
   const battleArmor = family === 'battlearmor' ? raw : undefined;
@@ -173,33 +165,31 @@ export function toComparableDesign(
     unitType: text(raw.unitType),
     // Battle Armor saves put squad size in tonnage. Infantry can carry a
     // zero placeholder. Neither is a measurement of chassis mass.
-    tonnage: battleArmor || infantry ? undefined : finite(raw.tonnage),
+    tonnage: battleArmor || infantry ? undefined : asNumber(raw.tonnage),
     techBase: text(raw.techBase),
     armorType: text(asDict(raw.armor)?.type),
     armor: readArmor(raw),
     fields,
     extra: {
-      squadSize: finite((battleArmor ?? platoon)?.squadSize),
-      squadCount: finite(platoon?.squadCount),
-      totalTroopers: finite(platoon?.totalTroopers),
+      squadSize: asNumber((battleArmor ?? platoon)?.squadSize),
+      squadCount: asNumber(platoon?.squadCount),
+      totalTroopers: asNumber(platoon?.totalTroopers),
       armorPerTrooper:
-        finite(battleArmor?.armorPerTrooper) ??
-        finite(asDict(battleArmor?.armor)?.perTrooper),
+        asNumber(battleArmor?.armorPerTrooper) ??
+        asNumber(asDict(battleArmor?.armor)?.perTrooper),
       armorKit: text(infantry?.armorKit),
-      damageDivisor: finite(infantry?.damageDivisor),
+      damageDivisor: asNumber(infantry?.damageDivisor),
       primaryWeapon:
         text(infantry?.primaryWeapon) ??
         text(asDict(infantry?.primaryWeapon)?.name),
       secondaryWeapon: text(secondary?.name),
-      secondaryPerSquad: finite(secondary?.count),
-      groundMP: finite(personnelMovement?.groundMP),
-      umuMP: finite(personnelMovement?.umuMP),
-      cruiseMP: finite(movement?.cruiseMP),
-      flankMP: finite(movement?.flankMP),
-      safeThrust: finite(movement?.safeThrust),
-      maxThrust: finite(movement?.maxThrust),
-      fuel: finite(raw.fuel),
-      structuralIntegrity: finite(raw.structuralIntegrity),
+      secondaryPerSquad: asNumber(secondary?.count),
+      groundMP: asNumber(personnelMovement?.groundMP),
+      umuMP: asNumber(personnelMovement?.umuMP),
+      safeThrust: asNumber(movement?.safeThrust),
+      maxThrust: asNumber(movement?.maxThrust),
+      fuel: asNumber(raw.fuel),
+      structuralIntegrity: asNumber(raw.structuralIntegrity),
       motionType: text(raw.motionType),
     },
     mounts: readMounts(raw, fields.equipment),
@@ -253,8 +243,8 @@ const STATS: ReadonlyArray<
   ['UMU MP', (d) => d.extra?.umuMP],
   ['Walk MP', (d) => d.fields.movement?.walkMP],
   ['Run MP', (d) => d.fields.movement?.runMP],
-  ['Cruise MP', (d) => d.extra?.cruiseMP],
-  ['Flank MP', (d) => d.extra?.flankMP],
+  ['Cruise MP', (d) => d.fields.movement?.cruiseMP],
+  ['Flank MP', (d) => d.fields.movement?.flankMP],
   ['Jump MP', (d) => d.fields.movement?.jumpMP],
   ['Safe Thrust', (d) => d.extra?.safeThrust],
   ['Max Thrust', (d) => d.extra?.maxThrust],

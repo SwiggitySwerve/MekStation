@@ -2,7 +2,6 @@
  * A deep launch cassette can share a corner with its carrier. Follow
  * ordinary two-face edges to find its walls. A four-face seam is a
  * boundary between castings, never permission to cut the carrier open.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3 } from 'three';
 

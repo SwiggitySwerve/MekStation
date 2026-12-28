@@ -1,11 +1,4 @@
-/**
- * Cluster Weapon Sizes
- * Weapon cluster size definitions for common BattleTech weapons.
- */
-
-/**
- * Cluster weapon definitions for common weapons.
- */
+/** Cluster sizes by exact catalog id, for some of the cluster weapons only. */
 export const CLUSTER_WEAPON_SIZES: Readonly<Record<string, number>> = {
   // LRMs
   'lrm-5': 5,
@@ -37,9 +30,6 @@ export const CLUSTER_WEAPON_SIZES: Readonly<Record<string, number>> = {
   'lb-20-x': 20,
 };
 
-/**
- * Get the cluster size for a weapon ID.
- */
 export function getClusterSizeForWeapon(weaponId: string): number | undefined {
   return CLUSTER_WEAPON_SIZES[weaponId.toLowerCase()];
 }

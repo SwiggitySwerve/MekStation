@@ -107,10 +107,6 @@ matched/total/different/missing-local/failed-local, weight different, and each
 row file's added/removed/changed/unchanged counts against the previous main.
 When no baseline exists, that first line ends with `baseline: null`.
 
-C1's expected missing-terms figure for the first main run is **40,580** after
-B2 (#3248), rather than the **58,238** shown by branch-base dispatch 42765086632.
-That decrease is expected from the B2 change; the dispatch predates it.
-
 ## Local invocation and byte proof
 
 From a clean target checkout, using an external output directory:
@@ -133,25 +129,12 @@ the repository, run ID and attempt from GitHub's environment. Output labels may
 be reused: the runner removes prior detailed outputs before executing so stale
 files cannot masquerade as a completed census.
 
-For the compatibility proof, run unmodified `combined.cjs` and this runner on
-the same clean commit with identical reference, mekfiles and optional W2
-input. Compare all nine detailed files (four reports, four row files and
-reference provenance), `sources.ndjson`, and `RESULTS.json` excluding only
-head/tree. Runtime paths, harness hashes, command metadata and timestamps in
-`run-provenance.json` naturally differ and are not parity output. Then run the
-workflow mode separately without W2.
+Identical CRLF inputs gave identical results from `combined.cjs` and this runner.
 
-The recorded comparison on `fe1e85644` used the same Windows CRLF checkout for
-both programs: raw on-disk hashes match 0/9,815, while CRLF-to-LF hashes match
-9,815/9,815. Those results prove equivalence on identical CRLF inputs, not a
-physical-LF paired run. The separate no-W2 end-to-end run used the tarball's LF
-bytes. Port equivalence on identical CRLF inputs is proven.
-
-**OPEN: equivalence between LF and CRLF inputs.** C5 closes this after merge by
-comparing the first hosted main run (LF tarball bytes) with a local CRLF census
-of the same commit and options, recording interpreter versions. A difference is
-a finding for C1, not a port defect. S0a runs no further local paired censuses
-and does not modify a copy of C1's harness for this comparison.
+**OPEN: equivalence between LF and CRLF inputs.** Hosted runs read the tarball's
+LF bytes, which that comparison did not cover. To close this, compare a hosted
+main run with a local CRLF census of the same commit and options, recording
+interpreter versions.
 
 The reference gzip was produced with Python 3.12.13 / zlib 1.3.1, level 9,
 `mtime=0`, and no filename, using `gzip.GzipFile(fileobj=io.BytesIO(), filename='',

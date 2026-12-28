@@ -39,6 +39,17 @@ const token = encodeTokenForWire({
   scope: { kind: 'match', id: 'match-1' },
 });
 const fetchMock = jest.fn();
+/** The door's yes to Robin; a case passes what differs from the usual seat. */
+const seatReply = (overrides: Record<string, string> = {}) => ({
+  ok: true,
+  json: async () => ({
+    token,
+    displayName: 'Robin',
+    matchId: 'match-1',
+    roomCode: 'ABC234',
+    ...overrides,
+  }),
+});
 const page = () => (
   <HomeDoorGate>
     <p>the page</p>
@@ -48,15 +59,7 @@ const page = () => (
 beforeEach(() => {
   window.sessionStorage.clear();
   jest.mocked(navigateHomeEntry).mockClear();
-  fetchMock.mockReset().mockResolvedValue({
-    ok: true,
-    json: async () => ({
-      token,
-      displayName: 'Robin',
-      matchId: 'match-1',
-      roomCode: 'ABC234',
-    }),
-  });
+  fetchMock.mockReset().mockResolvedValue(seatReply());
   jest.mocked(joinCoopCampaign).mockReset().mockResolvedValue('camp-1');
   mockRouter.query = { roomCode: 'ABC234' };
   global.fetch = fetchMock;
@@ -120,15 +123,9 @@ it.each<Record<string, string>>([
     try {
       fetchMock
         .mockRejectedValueOnce(new Error('host restarting'))
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({
-            token,
-            displayName: 'Robin',
-            matchId: running,
-            roomCode: query.roomCode,
-          }),
-        });
+        .mockResolvedValueOnce(
+          seatReply({ matchId: running, roomCode: query.roomCode }),
+        );
       render(page());
       const retry = await screen.findByRole('link', { name: link });
       expect(retry).toHaveAttribute('href', '/?game=' + running);
@@ -152,15 +149,7 @@ it('returns by game when the interrupted lobby resumes under its running URL', a
   try {
     fetchMock
       .mockRejectedValueOnce(new Error('host restarting'))
-      .mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          token,
-          displayName: 'Robin',
-          matchId: running,
-          roomCode: running,
-        }),
-      });
+      .mockResolvedValue(seatReply({ matchId: running, roomCode: running }));
     render(page());
     await screen.findByText('Waiting for the Host');
     await act(async () => {
@@ -209,15 +198,7 @@ it('an hourly renewal cannot replace this tab’s confirmed seat with another ga
   try {
     render(page());
     await screen.findByText('the page');
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        token,
-        displayName: 'Robin',
-        matchId: 'match-2',
-        roomCode: 'ABC234',
-      }),
-    });
+    fetchMock.mockResolvedValue(seatReply({ matchId: 'match-2' }));
     await act(async () => {
       await jest.advanceTimersByTimeAsync(3_600_000);
     });
@@ -230,16 +211,9 @@ it('an hourly renewal cannot replace this tab’s confirmed seat with another ga
 
 it('joins the co-op campaign before one of its pages mounts', async () => {
   document.cookie = 'mekstation_door=1; Path=/';
-  fetchMock.mockResolvedValue({
-    ok: true,
-    json: async () => ({
-      token,
-      displayName: 'Robin',
-      matchId: 'session-1',
-      roomCode: 'ABC234',
-      campaignId: 'camp-1',
-    }),
-  });
+  fetchMock.mockResolvedValue(
+    seatReply({ matchId: 'session-1', campaignId: 'camp-1' }),
+  );
   mockRouter.pathname = '/gameplay/campaigns/[id]/missions';
   mockRouter.query = { id: 'camp-1' };
   let joined = (_id: string): void => undefined;
@@ -272,16 +246,11 @@ it.each([
     mockRouter.query = query;
     jest.useFakeTimers();
     try {
-      fetchMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          token,
-          displayName: 'Robin',
-          matchId: 'session-1',
-          roomCode: 'ABC234',
-          campaignId: 'camp-1',
-        }),
-      });
+      fetchMock
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue(
+          seatReply({ matchId: 'session-1', campaignId: 'camp-1' }),
+        );
       render(page());
       expect(
         await screen.findByRole('heading', { name: 'Waiting for the Host' }),
@@ -336,16 +305,9 @@ it('goes to a new address of the game when the friend’s own MekStation asks', 
 
 it('refuses another campaign than the one the door is open for', async () => {
   document.cookie = 'mekstation_door=1; Path=/';
-  fetchMock.mockResolvedValue({
-    ok: true,
-    json: async () => ({
-      token,
-      displayName: 'Robin',
-      matchId: 'session-1',
-      roomCode: 'ABC234',
-      campaignId: 'camp-1',
-    }),
-  });
+  fetchMock.mockResolvedValue(
+    seatReply({ matchId: 'session-1', campaignId: 'camp-1' }),
+  );
   mockRouter.pathname = '/gameplay/campaigns/[id]';
   mockRouter.query = { id: 'camp-2' };
   render(page());

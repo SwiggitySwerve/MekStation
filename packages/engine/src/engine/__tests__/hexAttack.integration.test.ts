@@ -3,7 +3,6 @@ import type { Facing, HexTargetKind, IHexTerrain } from '@/types/gameplay';
 
 import { COMBAT_MISSION_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatMissionBaselineSchemaPack';
 import { COMBAT_RANGED_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatRangedBaselineSchemaPack';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
 import { deriveTurnWeaponUsage } from '@/utils/gameplay/attackResolutionLifecycle';
 import { createPhysicalAttackDeclaredEvent } from '@/utils/gameplay/gameEvents';
@@ -24,9 +23,9 @@ import {
   depot,
   features,
   placements,
-  roster,
   target,
   units,
+  weaponPhase,
 } from './damageableCover.test-helpers';
 import { recordEvent } from './recordEvent';
 
@@ -47,27 +46,7 @@ function battle(
   const grid = createGridFromHexTerrain(7, [tile]);
   const [plain, defender] = units(weaponCount);
   const attacker = { ...plain, ...dressed };
-  const queue = [6, 6, 1, 1, ...dice];
-  const roller = jest.fn(() => {
-    const die = queue.shift();
-    if (die === undefined) throw new Error('Unexpected die');
-    return die;
-  });
-  const live = new InteractiveSession(
-    7,
-    10,
-    new SeededRandom(42),
-    grid,
-    [attacker],
-    [defender],
-    roster,
-    {},
-    roller,
-    rules,
-  );
-  live.advancePhase();
-  live.advancePhase();
-  return { live, grid, roller };
+  return weaponPhase(grid, [attacker, defender], dice, 'Unexpected die', rules);
 }
 
 const order = (targetKind: HexTargetKind, weaponIds = ['ml-0']) => ({
@@ -404,6 +383,15 @@ describe('shooting at a hex in a battle', () => {
     };
   }
 
+  /** Beside the depot, the one laser mounted in the left arm. */
+  const armedDepot = () =>
+    besideDepot([], {
+      weapons: units(1)[0].weapons.map((weapon) => ({
+        ...weapon,
+        location: 'left_arm',
+      })),
+    });
+
   it('punches a building in the melee phase, after the weapons', () => {
     const { live, grid, hex } = besideDepot([1, 1, 1, 1]);
     live.applyHexAttack({
@@ -501,12 +489,7 @@ describe('shooting at a hex in a battle', () => {
     ).toThrow('Invalid weapon selection');
 
     // An arm that fired in an earlier order of the turn does not punch.
-    const armed = besideDepot([], {
-      weapons: units(1)[0].weapons.map((weapon) => ({
-        ...weapon,
-        location: 'left_arm',
-      })),
-    });
+    const armed = armedDepot();
     armed.live.applyHexAttack({
       ...order('building'),
       hex: armed.hex,
@@ -570,11 +553,10 @@ describe('shooting at a hex in a battle', () => {
 
   it('refuses two strikes, one with a firing arm and one from afar', () => {
     const { live, hex } = besideDepot([]);
-    const refuse = (weaponIds: string[], at = hex) =>
-      expect(() =>
-        live.applyHexAttack({ ...order('building', weaponIds), hex: at }),
-      ).toThrow('Invalid weapon selection');
-    refuse(['strike:punch:leftArm', 'strike:kick:rightLeg']);
+    const both = ['strike:punch:leftArm', 'strike:kick:rightLeg'];
+    expect(() =>
+      live.applyHexAttack({ ...order('building', both), hex }),
+    ).toThrow('Invalid weapon selection');
     const low = battle({ ...depot, coordinate: hex }, []);
     expect(() =>
       low.live.applyHexAttack({
@@ -586,12 +568,7 @@ describe('shooting at a hex in a battle', () => {
     expect(() =>
       far.live.applyHexAttack(order('building', ['strike:kick:rightLeg'])),
     ).toThrow('Invalid weapon selection');
-    const armed = besideDepot([], {
-      weapons: units(1)[0].weapons.map((weapon) => ({
-        ...weapon,
-        location: 'left_arm',
-      })),
-    });
+    const armed = armedDepot();
     expect(() =>
       armed.live.applyHexAttack({
         ...order('building', ['ml-0', 'strike:punch:leftArm']),

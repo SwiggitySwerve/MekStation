@@ -32,11 +32,9 @@ export type UnitRailStatus =
   | 'standby' // phase has no per-unit activations, or progress is unknown
   | 'skipped' // shutdown/ejected/unconscious — cannot act this phase
   | 'destroyed' // unit is dead
-  | 'withdrawn'; // retreated or withdrawing
+  | 'withdrawn' // retreated or withdrawing
+  | 'captured'; // carried off the field by the enemy
 
-/**
- * Per-unit data the rail renders.
- */
 export interface IRailUnit {
   readonly id: string;
   readonly name: string;
@@ -62,17 +60,13 @@ export interface PhaseAdvanceControlProps {
   readonly disabled: boolean;
   readonly disabledReason?: string;
   /**
-   * Keyboard shortcut that already triggers this command (e.g. `Enter`).
-   * Shown as a hint and exposed as `aria-keyshortcuts` only when supplied,
-   * so the rail never advertises a key nothing listens for.
+   * Key the control binds and advertises while enabled (e.g. `Enter`), except
+   * on a focused control, with a modifier, on repeat or inside a dialog.
    */
   readonly hotkey?: string;
   readonly onAdvance: () => void;
 }
 
-/**
- * Props for `TacticalTurnRail`.
- */
 export interface TacticalTurnRailProps {
   /** Projection of the current phase's activation queue. */
   readonly projection: IPhaseQueueProjection;
@@ -80,7 +74,6 @@ export interface TacticalTurnRailProps {
   readonly gameUnits: readonly IGameUnit[];
   /** Current per-unit states (for status derivation). */
   readonly unitStates: Record<string, IUnitGameState>;
-  /** Current shell rendering mode. */
   readonly shellMode: ShellMode;
   /** Side controlled by the current player, used for viewer-relative labels. */
   readonly playerSide: GameSide;

@@ -5,10 +5,6 @@
 import { act, render } from '@testing-library/react';
 import React from 'react';
 
-import type {
-  ICampaignSyncWebSocket,
-  IConnectStoredCampaignSyncOptions,
-} from '@/lib/campaign/coop/campaignSyncTransport';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import {
@@ -30,35 +26,21 @@ import { createHostCoopSession } from '@/types/campaign/CoopSession';
 const MATCH_ID = 'match-repair-bay';
 const campaignStore = useCampaignStore;
 
-jest.mock('@/lib/campaign/coop/campaignSyncTransport', () => {
-  const actual = jest.requireActual(
-    '@/lib/campaign/coop/campaignSyncTransport',
-  );
-  return {
-    ...actual,
-    connectStoredCampaignSyncTransport: (
-      options: IConnectStoredCampaignSyncOptions,
-    ) =>
-      actual.connectStoredCampaignSyncTransport({
-        ...options,
-        socketFactory: (): ICampaignSyncWebSocket => ({
-          readyState: 1,
-          onopen: null,
-          onmessage: null,
-          onerror: null,
-          onclose: null,
-          send: () => undefined,
-          close: () => undefined,
-        }),
-      }),
-  };
-});
+jest.mock('@/lib/campaign/coop/campaignSyncTransport', () =>
+  jest
+    .requireActual<typeof import('./coopCampaign.test-support')>(
+      './coopCampaign.test-support',
+    )
+    .openSocketTransportModule(),
+);
 
-jest.mock('@/lib/campaign/coop/coopRuntimeSession', () => ({
-  ...jest.requireActual('@/lib/campaign/coop/coopRuntimeSession'),
-  openCoopRuntimeSession: jest.fn().mockResolvedValue(null),
-  subscribeCoopPendingProposals: jest.fn(() => () => undefined),
-}));
+jest.mock('@/lib/campaign/coop/coopRuntimeSession', () =>
+  jest
+    .requireActual<typeof import('./coopCampaign.test-support')>(
+      './coopCampaign.test-support',
+    )
+    .idleCoopRuntimeModule(),
+);
 
 jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
   ...jest.requireActual('@/pages-modules/gameplay/campaigns/campaignPageShell'),

@@ -91,10 +91,7 @@ export function applyActuatorHit(
           ? FOOT_PSR_MODIFIER
           : LEG_ACTUATOR_PSR_MODIFIER;
 
-    // Per `structure-psr-reason-as-discriminated-code` (PR E): the
-    // crit-driven leg-actuator PSRs map onto the canonical damage-bucket
-    // codes so consumers can filter / aggregate by reasonCode the same
-    // way they do for runner-initiated PSRs.
+    // Critical PSRs use the same reason codes as runner-initiated ones.
     const reasonCode =
       actuatorType === ActuatorType.HIP
         ? PSRTrigger.HipActuatorDestroyed

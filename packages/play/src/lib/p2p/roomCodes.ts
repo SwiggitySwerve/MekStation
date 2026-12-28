@@ -92,12 +92,3 @@ export function parseRoomCode(input: string): string | null {
   const normalized = normalizeRoomCode(input);
   return isValidRoomCode(normalized) ? normalized : null;
 }
-
-// Display Helpers
-
-/**
- * Get the placeholder pattern for room code input.
- */
-export function getRoomCodePlaceholder(): string {
-  return 'ABC-DEF';
-}

@@ -1,7 +1,6 @@
 /**
  * Some prints end in articulated claws instead of hands. Keep their
  * fingers intact and put custom guns on the armor above the elbow.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import {

@@ -16,16 +16,8 @@ import { Facing, GameSide } from '@/types/gameplay';
 import { SPRITE_VIEWBOX_SIZE } from '@/utils/sprites/spriteCatalog';
 
 import { MechToken } from '../MechToken';
+import { EMPTY_EVENT_STATE as EVENT_STATE } from '../tokenTypes';
 import { makeToken, renderInSvg } from './UnitTokenForType.test-helpers';
-
-const EVENT_STATE = {
-  destroyed: false,
-  pilotHitCount: 0,
-  unconscious: false,
-  killed: false,
-  critCount: 0,
-  damageEntries: [],
-} as unknown as Parameters<typeof MechToken>[0]['eventState'];
 
 const EXPECTED_SCALE = MECH_SPRITE_DIAMETER / SPRITE_VIEWBOX_SIZE;
 

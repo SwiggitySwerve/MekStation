@@ -6,25 +6,7 @@
  * @module campaign/scenario/__tests__/opForGeneration
  */
 
-import type { RandomFn } from '../battleChance';
-
 import { calculateOpForBV } from '../opForGeneration';
-
-// =============================================================================
-// Test Helpers
-// =============================================================================
-
-/**
- * Create a seeded random function that always returns a specific value.
- * Used for deterministic testing.
- *
- * @param value - The value to return (0-1 range)
- * @returns RandomFn that always returns the specified value
- */
-const seededRandom =
-  (value: number): RandomFn =>
-  () =>
-    value;
 
 // =============================================================================
 // calculateOpForBV Tests
@@ -54,14 +36,11 @@ describe('calculateOpForBV', () => {
         const result = calculateOpForBV(
           playerBV,
           difficulty,
-          seededRandom(randomValue),
+          () => randomValue,
         );
 
         // Expected: 100 * 1.0 * (expectedPct / 100) = expectedPct
-        const expected = Math.round(
-          playerBV * difficulty * (expectedPct / 100),
-        );
-        expect(result).toBe(expected);
+        expect(result).toBe(expectedPct);
       });
     });
   });
@@ -70,11 +49,7 @@ describe('calculateOpForBV', () => {
     it('should combine difficulty and variation correctly', () => {
       const playerBV = 100;
       const difficulty = 1.5;
-      const result = calculateOpForBV(
-        playerBV,
-        difficulty,
-        seededRandom(4 / 8),
-      ); // 105% variation
+      const result = calculateOpForBV(playerBV, difficulty, () => 4 / 8); // 105% variation
 
       // 100 * 1.5 * 1.05 = 157.5 → 158 (rounded)
       expect(result).toBe(158);

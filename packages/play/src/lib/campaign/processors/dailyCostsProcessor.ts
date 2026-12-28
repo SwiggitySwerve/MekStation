@@ -17,6 +17,7 @@ import {
 import { payRent } from '../facilities/rentals';
 import { payBays } from '../facilities/repairBays';
 import { asEventDataRecord } from '../utils/processorHelpers';
+import { createTransactionEvent } from './transactionEvent';
 
 export function createDailyCostsProcessor(
   stores: ICampaignDayStores,
@@ -77,17 +78,9 @@ export function createDailyCostsProcessor(
       for (const tx of peacetime) balance = balance.add(tx.amount);
       for (const tx of peacetime) {
         balance = balance.subtract(tx.amount);
-        events.push({
-          type: 'transaction',
-          description: `${tx.description}: ${tx.amount.format()}`,
-          severity: balance.isNegative() ? 'warning' : 'info',
-          data: {
-            transactionType: tx.type,
-            amount: tx.amount.amount,
-            description: tx.description,
-            balance: balance.amount,
-          },
-        });
+        events.push(
+          createTransactionEvent(tx.type, tx.amount, tx.description, balance),
+        );
       }
 
       // Spread the updated loan ledger alongside finances so loan

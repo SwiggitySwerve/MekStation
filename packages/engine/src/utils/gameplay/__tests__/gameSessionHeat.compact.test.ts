@@ -152,7 +152,6 @@ function makeEnrichedMediumLaser(weaponId = 'ml-1'): IWeaponAttack {
     shortRange: 3,
     mediumRange: 6,
     longRange: 9,
-    isCluster: false,
   };
 }
 
@@ -544,7 +543,6 @@ describe('A9e — compact AttackDeclared firing heat from matching AttackResolve
     session = resolveHeatPhase(session, fixedRoller);
     expect(firingHeatFor(session, 'p1', 1)).toBe(3);
 
-    // Turn 2: no declarations -> Turn 1 compact/enriched heat must NOT bleed into Turn 2.
     session = advanceHeatToNextTurnWeaponAttack(session);
     // Compact declaration with actorId omitted (only payload.attackerId present).
     const compactWithoutActorId: IGameEvent = {

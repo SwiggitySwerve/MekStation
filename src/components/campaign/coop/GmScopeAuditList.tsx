@@ -1,14 +1,6 @@
 /**
- * GM scope audit list (task 3.6).
- *
- * Renders the campaign event stream the GM receives WITH each event's
- * scope shown. The scope classification decided at emission is what
- * every downstream filter, projection, and snapshot obeys, so if a
- * misclassification is not visible to a human it is not auditable at
- * all - this list is the surface that makes it visible.
- *
- * GM-only by construction: the caller renders it solely on the host
- * surface, and a guest is never handed the full stream to render.
+ * The campaign event stream with each event's scope, so that a wrong
+ * classification is visible. Only the host surface may render it.
  */
 
 import type {

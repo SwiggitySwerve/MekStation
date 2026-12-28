@@ -44,6 +44,21 @@ async function armorSnapshot(page: Page) {
   });
 }
 
+/** The diagram card and the inspector card end within a pixel of each other. */
+async function expectCardBottomsAligned(page: Page) {
+  const bottoms = await page.evaluate(() => {
+    const diagram = document.querySelector('[data-armor-variant]')!;
+    const inspector = Array.from(document.querySelectorAll('h3')).find(
+      (heading) => heading.textContent === 'Armor Inspector',
+    )!.parentElement!;
+    return [
+      diagram.getBoundingClientRect().bottom,
+      inspector.getBoundingClientRect().bottom,
+    ];
+  });
+  expect(Math.abs(bottoms[0] - bottoms[1])).toBeLessThanOrEqual(1);
+}
+
 test('armor designs retain distinct materials, common geometry and themed panels @appearance', async ({
   page,
 }, testInfo) => {
@@ -183,17 +198,7 @@ test('armor designs retain distinct materials, common geometry and themed panels
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByTestId('armor-inspector-legend')).toBeVisible();
   await expect(page.getByTestId('armor-allocation-footer')).toBeHidden();
-  const cardBottoms = await page.evaluate(() => {
-    const diagram = document.querySelector('[data-armor-variant]')!;
-    const inspector = Array.from(document.querySelectorAll('h3')).find(
-      (heading) => heading.textContent === 'Armor Inspector',
-    )!.parentElement!;
-    return [
-      diagram.getBoundingClientRect().bottom,
-      inspector.getBoundingClientRect().bottom,
-    ];
-  });
-  expect(Math.abs(cardBottoms[0] - cardBottoms[1])).toBeLessThanOrEqual(1);
+  await expectCardBottomsAligned(page);
   // The location table sits beside the figure and selects like a plate.
   // Its headers are single words, with the 13px shared-max note right under.
   await expect(
@@ -295,19 +300,7 @@ test('armor designs retain distinct materials, common geometry and themed panels
   await expect(page.getByTestId('armor-fill-key')).toContainText(
     'F Front · R Rear',
   );
-  const standardBottoms = await page.evaluate(() => {
-    const diagram = document.querySelector('[data-armor-variant]')!;
-    const inspector = Array.from(document.querySelectorAll('h3')).find(
-      (heading) => heading.textContent === 'Armor Inspector',
-    )!.parentElement!;
-    return [
-      diagram.getBoundingClientRect().bottom,
-      inspector.getBoundingClientRect().bottom,
-    ];
-  });
-  expect(Math.abs(standardBottoms[0] - standardBottoms[1])).toBeLessThanOrEqual(
-    1,
-  );
+  await expectCardBottomsAligned(page);
   // Phone: drawn text at 12px or more and every plate, front or rear, a 44px
   // touch target.
   await page.setViewportSize({ width: 390, height: 844 });

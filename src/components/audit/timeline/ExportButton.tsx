@@ -1,24 +1,12 @@
-/**
- * ExportButton Component
- * Dropdown button for exporting events in various formats.
- */
-
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
+import { useCloseOnOutsideMouseDown } from '@/hooks/audit/useCloseOnOutsideMouseDown';
 import { type IBaseEvent } from '@/types/events';
 import { logger } from '@/utils/logger';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 const COPY_FEEDBACK_DURATION_MS = 2000;
-
-// =============================================================================
-// Types
-// =============================================================================
 
 export interface ExportButtonProps {
   /** How many events an export holds; without any there is no button. */
@@ -30,10 +18,6 @@ export interface ExportButtonProps {
   /** Optional additional class names */
   className?: string;
 }
-
-// =============================================================================
-// Export Functions
-// =============================================================================
 
 function generateFilename(prefix: string, extension: string): string {
   const date = new Date().toISOString().split('T')[0];
@@ -63,7 +47,6 @@ function eventsToJson(events: readonly IBaseEvent[]): string {
 function eventsToCsv(events: readonly IBaseEvent[]): string {
   if (events.length === 0) return '';
 
-  // Define CSV columns
   const headers = [
     'id',
     'sequence',
@@ -79,7 +62,6 @@ function eventsToCsv(events: readonly IBaseEvent[]): string {
     'payload',
   ];
 
-  // Build rows
   const rows = events.map((event) => {
     const values = [
       event.id,
@@ -96,7 +78,6 @@ function eventsToCsv(events: readonly IBaseEvent[]): string {
       JSON.stringify(event.payload),
     ];
 
-    // Escape CSV values
     return values
       .map((v) => {
         const str = String(v);
@@ -111,10 +92,6 @@ function eventsToCsv(events: readonly IBaseEvent[]): string {
   return [headers.join(','), ...rows].join('\n');
 }
 
-// =============================================================================
-// Component
-// =============================================================================
-
 export function ExportButton({
   count,
   readEvents,
@@ -126,29 +103,8 @@ export function ExportButton({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node) &&
-        buttonRef.current &&
-        !buttonRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    };
+  useCloseOnOutsideMouseDown(isOpen, setIsOpen, dropdownRef, buttonRef);
 
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
-
-  // Reset copied state after delay
   useEffect(() => {
     if (copied) {
       const timer = setTimeout(
@@ -160,14 +116,12 @@ export function ExportButton({
     return undefined;
   }, [copied]);
 
-  // Export as JSON
   const handleExportJson = useCallback(() => {
     const json = eventsToJson(readEvents());
     downloadFile(json, generateFilename(filename, 'json'), 'application/json');
     setIsOpen(false);
   }, [readEvents, filename]);
 
-  // Export as CSV
   const handleExportCsv = useCallback(() => {
     const csv = eventsToCsv(readEvents());
     downloadFile(csv, generateFilename(filename, 'csv'), 'text/csv');

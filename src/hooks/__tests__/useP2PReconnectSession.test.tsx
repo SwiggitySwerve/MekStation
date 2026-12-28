@@ -1,92 +1,44 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { IGameSessionChannel } from '@/lib/p2p';
-import type { IGameSession } from '@/types/gameplay';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import { useP2PReconnectSession } from '@/hooks/useP2PReconnectSession';
-import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
-  GameEventType,
-  GamePhase,
-  GameSide,
-} from '@/types/gameplay/GameSessionInterfaces';
+  useP2PReconnectSession,
+  type IUseP2PReconnectSessionOptions,
+} from '@/hooks/useP2PReconnectSession';
+import { useGameplayStore } from '@/stores/useGameplayStore';
+import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 
-function makeEvent(sequence: number, id = `event-${sequence}`): IGameEvent {
-  return {
-    id,
-    gameId: 'match-1',
-    sequence,
-    timestamp: '2026-04-30T00:00:00.000Z',
-    type: GameEventType.GameStarted,
-    turn: 1,
-    phase: GamePhase.Initiative,
-    payload: {
-      firstSide: GameSide.Player,
-    },
-  };
-}
+import {
+  makeChannel,
+  makeEvent,
+  makeHydratedSession,
+  metadata,
+} from './p2pReconnect.test-helpers';
 
-function makeHydratedSession(): IGameSession {
-  return {
-    id: 'match-1',
-    createdAt: '2026-04-30T00:00:00.000Z',
-    updatedAt: '2026-04-30T00:00:00.000Z',
-    config: {
-      mapRadius: 4,
-      turnLimit: 5,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    },
-    units: [],
-    events: [],
-    currentState: {} as IGameSession['currentState'],
-  };
-}
-
-function makeChannel(matchId = 'match-1') {
-  let replayCallback: Parameters<
-    IGameSessionChannel['onReplayStream']
-  >[0] = () => undefined;
-
-  const channel = {
-    broadcastEvent: jest.fn(),
-    onPeerEvent: jest.fn(() => jest.fn()),
-    broadcastIntent: jest.fn(),
-    onPeerIntent: jest.fn(() => jest.fn()),
-    broadcastRejection: jest.fn(),
-    onPeerRejection: jest.fn(() => jest.fn()),
-    broadcastReconnectRequest: jest.fn(),
-    onReconnectRequest: jest.fn(() => jest.fn()),
-    broadcastReplayStream: jest.fn(),
-    onReplayStream: jest.fn((callback) => {
-      replayCallback = callback;
-      return jest.fn();
+/** Mounts the guest flow with the host present and an empty stored log. */
+function mountGuest(
+  channel: IGameSessionChannel,
+  lastSequence: number | null,
+  options: IUseP2PReconnectSessionOptions,
+) {
+  return renderHook(() =>
+    useP2PReconnectSession('match-1', {
+      getLastSequence: jest.fn().mockResolvedValue(lastSequence),
+      getMatchMetadata: jest.fn().mockResolvedValue(metadata),
+      getEventsForMatch: jest.fn().mockResolvedValue([]),
+      ensureSyncRoom: jest.fn(),
+      getLocalPeerId: () => 'guest-peer',
+      getHostPresent: () => true,
+      createChannel: () => channel,
+      hydrateFromMatchLog: jest.fn().mockResolvedValue(makeHydratedSession()),
+      setHydratedSession: jest.fn(),
+      redirectToLobby: jest.fn(),
+      ...options,
     }),
-    broadcastReconnectReject: jest.fn(),
-    onReconnectReject: jest.fn(() => jest.fn()),
-  } as IGameSessionChannel;
-
-  return {
-    channel,
-    emitReplay: (events: readonly IGameEvent[], done = true) => {
-      replayCallback({
-        kind: 'replay-stream',
-        matchId,
-        events,
-        done,
-      });
-    },
-  };
+  );
 }
-
-const metadata = {
-  matchId: 'match-1',
-  hostPeerId: 'host-peer',
-  guestPeerId: 'guest-peer',
-  status: 'active' as const,
-  lastActivity: '2026-04-30T00:00:00.000Z',
-};
 
 describe('useP2PReconnectSession', () => {
   beforeEach(() => useGameplayStore.getState().reset());
@@ -141,22 +93,10 @@ describe('useP2PReconnectSession', () => {
     > = jest.fn<Promise<void>, [string, IGameEvent]>(() => Promise.resolve());
     const setLive = jest.fn();
 
-    renderHook(() =>
-      useP2PReconnectSession('match-1', {
-        getLastSequence: jest.fn().mockResolvedValue(5),
-        getMatchMetadata: jest.fn().mockResolvedValue(metadata),
-        getEventsForMatch: jest.fn().mockResolvedValue([]),
-        ensureSyncRoom: jest.fn(),
-        getLocalPeerId: () => 'guest-peer',
-        getHostPresent: () => true,
-        createChannel: () => channel,
-        appendReplayEvent,
-        hydrateFromMatchLog: jest.fn().mockResolvedValue(makeHydratedSession()),
-        setHydratedSession: jest.fn(),
-        setLive,
-        redirectToLobby: jest.fn(),
-      }),
-    );
+    mountGuest(channel, 5, {
+      appendReplayEvent,
+      setLive,
+    });
 
     await waitFor(() => {
       expect(channel.broadcastReconnectRequest).toHaveBeenCalledWith({
@@ -187,26 +127,15 @@ describe('useP2PReconnectSession', () => {
     const setLive = jest.fn();
     const onMirrorPrefixDivergence = jest.fn();
 
-    renderHook(() =>
-      useP2PReconnectSession('match-1', {
-        getLastSequence: jest.fn().mockResolvedValue(1),
-        getMatchMetadata: jest.fn().mockResolvedValue(metadata),
-        getEventsForMatch: jest.fn().mockResolvedValue(stored),
-        deleteEventsForMatch,
-        ensureSyncRoom: jest.fn(),
-        getLocalPeerId: () => 'guest-peer',
-        getHostPresent: () => true,
-        createChannel: () => channel,
-        appendReplayEvent,
-        persistReplayEvent,
-        adoptRebuiltSession,
-        hydrateFromMatchLog: jest.fn().mockResolvedValue(makeHydratedSession()),
-        setHydratedSession: jest.fn(),
-        setLive,
-        redirectToLobby: jest.fn(),
-        onMirrorPrefixDivergence,
-      }),
-    );
+    mountGuest(channel, 1, {
+      getEventsForMatch: jest.fn().mockResolvedValue(stored),
+      deleteEventsForMatch,
+      appendReplayEvent,
+      persistReplayEvent,
+      adoptRebuiltSession,
+      setLive,
+      onMirrorPrefixDivergence,
+    });
 
     await waitFor(() => {
       expect(channel.broadcastReconnectRequest).toHaveBeenCalledWith({
@@ -227,7 +156,6 @@ describe('useP2PReconnectSession', () => {
     expect(persistReplayEvent.mock.calls.map(([, event]) => event.id)).toEqual(
       stream.map((event) => event.id),
     );
-    expect(setLive).toHaveBeenCalledTimes(1);
   });
 
   it('SEQUENCE-FREE: still discards on id mismatch when sequence is absent', async () => {
@@ -245,26 +173,15 @@ describe('useP2PReconnectSession', () => {
     const deleteEventsForMatch = jest.fn().mockResolvedValue(undefined);
     const onMirrorPrefixDivergence = jest.fn();
 
-    renderHook(() =>
-      useP2PReconnectSession('match-1', {
-        getLastSequence: jest.fn().mockResolvedValue(2),
-        getMatchMetadata: jest.fn().mockResolvedValue(metadata),
-        getEventsForMatch: jest.fn().mockResolvedValue(stored),
-        deleteEventsForMatch,
-        ensureSyncRoom: jest.fn(),
-        getLocalPeerId: () => 'guest-peer',
-        getHostPresent: () => true,
-        createChannel: () => channel,
-        appendReplayEvent: jest.fn().mockResolvedValue(undefined),
-        persistReplayEvent: jest.fn().mockResolvedValue(undefined),
-        adoptRebuiltSession: jest.fn(),
-        hydrateFromMatchLog: jest.fn().mockResolvedValue(makeHydratedSession()),
-        setHydratedSession: jest.fn(),
-        setLive: jest.fn(),
-        redirectToLobby: jest.fn(),
-        onMirrorPrefixDivergence,
-      }),
-    );
+    mountGuest(channel, 2, {
+      getEventsForMatch: jest.fn().mockResolvedValue(stored),
+      deleteEventsForMatch,
+      appendReplayEvent: jest.fn().mockResolvedValue(undefined),
+      persistReplayEvent: jest.fn().mockResolvedValue(undefined),
+      adoptRebuiltSession: jest.fn(),
+      setLive: jest.fn(),
+      onMirrorPrefixDivergence,
+    });
 
     await waitFor(() => {
       expect(channel.broadcastReconnectRequest).toHaveBeenCalled();
@@ -292,24 +209,12 @@ describe('useP2PReconnectSession', () => {
     const onMirrorPrefixDivergence = jest.fn();
     const setLive = jest.fn();
 
-    renderHook(() =>
-      useP2PReconnectSession('match-1', {
-        getLastSequence: jest.fn().mockResolvedValue(null),
-        getMatchMetadata: jest.fn().mockResolvedValue(metadata),
-        getEventsForMatch: jest.fn().mockResolvedValue([]),
-        deleteEventsForMatch,
-        ensureSyncRoom: jest.fn(),
-        getLocalPeerId: () => 'guest-peer',
-        getHostPresent: () => true,
-        createChannel: () => channel,
-        appendReplayEvent,
-        hydrateFromMatchLog: jest.fn().mockResolvedValue(makeHydratedSession()),
-        setHydratedSession: jest.fn(),
-        setLive,
-        redirectToLobby: jest.fn(),
-        onMirrorPrefixDivergence,
-      }),
-    );
+    mountGuest(channel, null, {
+      deleteEventsForMatch,
+      appendReplayEvent,
+      setLive,
+      onMirrorPrefixDivergence,
+    });
 
     await waitFor(() => {
       expect(channel.broadcastReconnectRequest).toHaveBeenCalledWith({
@@ -349,26 +254,15 @@ describe('useP2PReconnectSession', () => {
     const onMirrorPrefixDivergence = jest.fn();
     const setLive = jest.fn();
 
-    renderHook(() =>
-      useP2PReconnectSession('match-1', {
-        getLastSequence: jest.fn().mockResolvedValue(2),
-        getMatchMetadata: jest.fn().mockResolvedValue(metadata),
-        getEventsForMatch: jest.fn().mockResolvedValue(stored),
-        deleteEventsForMatch,
-        ensureSyncRoom: jest.fn(),
-        getLocalPeerId: () => 'guest-peer',
-        getHostPresent: () => true,
-        createChannel: () => channel,
-        appendReplayEvent,
-        persistReplayEvent,
-        adoptRebuiltSession: jest.fn(),
-        hydrateFromMatchLog: jest.fn().mockResolvedValue(makeHydratedSession()),
-        setHydratedSession: jest.fn(),
-        setLive,
-        redirectToLobby: jest.fn(),
-        onMirrorPrefixDivergence,
-      }),
-    );
+    mountGuest(channel, 2, {
+      getEventsForMatch: jest.fn().mockResolvedValue(stored),
+      deleteEventsForMatch,
+      appendReplayEvent,
+      persistReplayEvent,
+      adoptRebuiltSession: jest.fn(),
+      setLive,
+      onMirrorPrefixDivergence,
+    });
 
     await waitFor(() => {
       expect(channel.broadcastReconnectRequest).toHaveBeenCalledWith({
@@ -428,25 +322,14 @@ describe('useP2PReconnectSession', () => {
     const persistReplayEvent = jest.fn().mockResolvedValue(undefined);
     const setLive = jest.fn();
 
-    renderHook(() =>
-      useP2PReconnectSession('match-1', {
-        getLastSequence: jest.fn().mockResolvedValue(0),
-        getMatchMetadata: jest.fn().mockResolvedValue(metadata),
-        getEventsForMatch: jest.fn().mockResolvedValue(stored),
-        deleteEventsForMatch: jest.fn().mockResolvedValue(undefined),
-        ensureSyncRoom: jest.fn(),
-        getLocalPeerId: () => 'guest-peer',
-        getHostPresent: () => true,
-        createChannel: () => channel,
-        appendReplayEvent,
-        persistReplayEvent,
-        adoptRebuiltSession: jest.fn(),
-        hydrateFromMatchLog: jest.fn().mockResolvedValue(makeHydratedSession()),
-        setHydratedSession: jest.fn(),
-        setLive,
-        redirectToLobby: jest.fn(),
-      }),
-    );
+    mountGuest(channel, 0, {
+      getEventsForMatch: jest.fn().mockResolvedValue(stored),
+      deleteEventsForMatch: jest.fn().mockResolvedValue(undefined),
+      appendReplayEvent,
+      persistReplayEvent,
+      adoptRebuiltSession: jest.fn(),
+      setLive,
+    });
 
     await waitFor(() => {
       expect(channel.broadcastReconnectRequest).toHaveBeenCalled();

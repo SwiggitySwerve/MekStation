@@ -22,21 +22,9 @@ import { getVaultService } from '@/services/vault/VaultService';
 // Types
 // =============================================================================
 
-interface AddItemRequest {
+interface ItemRef {
   itemId: string;
   itemType: ShareableContentType;
-}
-
-interface RemoveItemRequest {
-  itemId: string;
-  itemType: ShareableContentType;
-}
-
-interface BulkAddItemsRequest {
-  items: Array<{
-    itemId: string;
-    itemType: ShareableContentType;
-  }>;
 }
 
 interface ListItemsResponse {
@@ -113,7 +101,7 @@ async function handleAdd(
   res: NextApiResponse<SuccessResponse | ApiErrorResponse>,
   vaultService: ReturnType<typeof getVaultService>,
 ) {
-  const body = req.body as AddItemRequest | BulkAddItemsRequest;
+  const body = req.body as ItemRef | { items: ItemRef[] };
 
   // Handle bulk add
   if ('items' in body && Array.isArray(body.items)) {
@@ -137,7 +125,7 @@ async function handleAdd(
   }
 
   // Handle single add
-  const { itemId, itemType } = body as AddItemRequest;
+  const { itemId, itemType } = body as ItemRef;
 
   if (!itemId || typeof itemId !== 'string') {
     return res.status(400).json({ error: 'Item ID is required' });
@@ -162,7 +150,7 @@ async function handleRemove(
   res: NextApiResponse<SuccessResponse | ApiErrorResponse>,
   vaultService: ReturnType<typeof getVaultService>,
 ) {
-  const { itemId, itemType } = req.body as RemoveItemRequest;
+  const { itemId, itemType } = req.body as ItemRef;
 
   if (!itemId || typeof itemId !== 'string') {
     return res.status(400).json({ error: 'Item ID is required' });

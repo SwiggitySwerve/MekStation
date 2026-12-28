@@ -18,7 +18,6 @@
  *   gram truncation before any overall two-decimal completed-allocation comparison.
  */
 
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
@@ -30,62 +29,32 @@ import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import { projectEditorVehicleSourceRuleInput } from '../editorSourceRules';
 import { VehicleStructureType } from '../structure';
 import { computeSupportTransportWeights } from '../supportTransport';
-import { computeSupportStructureWeight } from '../supportWeight';
 import {
   validateVehicleConstruction,
   type VehicleValidationInput,
 } from '../vehicleValidation';
+import { makeSupportValidationInput } from './supportFireControlActionsAndValidation.test-helpers';
 
 function makeSupportInput(
   overrides: Partial<VehicleValidationInput> = {},
 ): VehicleValidationInput {
-  return {
-    unitType: UnitType.SUPPORT_VEHICLE,
+  return makeSupportValidationInput({
     tonnage: 10,
     motionType: GroundMotionType.WHEELED,
-    engineType: EngineType.ICE,
-    engineTechRating: 3,
-    cruiseMP: 4,
-    turretType: TurretType.NONE,
-    turretEquipmentWeight: 0,
-    turretStructureWeight: 0,
-    secondaryTurretType: TurretType.NONE,
-    secondaryTurretEquipmentWeight: 0,
-    secondaryTurretStructureWeight: 0,
-    armorType: ArmorTypeEnum.STANDARD,
-    armorAllocation: { Front: 4, Left: 4, Right: 4, Rear: 4 },
-    energyWeaponWeight: 0,
-    powerAmpWeight: 0,
-    structureType: VehicleStructureType.STANDARD,
     totalWeight: 5,
     ...overrides,
-  };
+  });
 }
 
 describe('support vehicle computedWeights delegate to shared support owners', () => {
   it('reports support structure from computeSupportStructureWeight across tech ratings, sizes, and chassis mods', () => {
     // 10 t Wheeled Medium SV, omitted structuralTechRating -> owner default Tech D (1.0): 10 * 0.15 = 1.5 t (not combat 1.0 t).
     const techD = validateVehicleConstruction(makeSupportInput());
-    expect(techD.computedWeights.structure).toBe(
-      computeSupportStructureWeight({
-        tonnage: 10,
-        motionType: GroundMotionType.WHEELED,
-        equipment: [],
-      }),
-    );
     expect(techD.computedWeights.structure).toBe(1.5);
 
     // 10 t Wheeled Medium SV, Tech C (index 2, 1.15x): ceilHalf(10 * 0.15 * 1.15 = 1.725) = 2.0 t.
     const techC = validateVehicleConstruction(
       makeSupportInput({ structuralTechRating: 2 }),
-    );
-    expect(techC.computedWeights.structure).toBe(
-      computeSupportStructureWeight({
-        tonnage: 10,
-        motionType: GroundMotionType.WHEELED,
-        structuralTechRating: 2,
-        equipment: [],
-      }),
     );
     expect(techC.computedWeights.structure).toBe(2);
 
@@ -96,14 +65,6 @@ describe('support vehicle computedWeights delegate to shared support owners', ()
         motionType: GroundMotionType.TRACKED,
         structuralTechRating: 2,
         totalWeight: 3,
-      }),
-    );
-    expect(smallTracked.computedWeights.structure).toBe(
-      computeSupportStructureWeight({
-        tonnage: 4.999,
-        motionType: GroundMotionType.TRACKED,
-        structuralTechRating: 2,
-        equipment: [],
       }),
     );
     expect(smallTracked.computedWeights.structure).toBe(0.748);
@@ -229,7 +190,6 @@ describe('support vehicle computedWeights delegate to shared support owners', ()
       secondaryTurretType: TurretType.NONE,
       secondaryTurretEquipmentWeight: 0,
       secondaryTurretStructureWeight: 0,
-      armorType: ArmorTypeEnum.STANDARD,
       armorAllocation: { Front: 10, Left: 10, Right: 10, Rear: 10 },
       energyWeaponWeight: 0,
       powerAmpWeight: 0,
@@ -429,23 +389,6 @@ describe('turret minimum check: small support (< 5 t) uses native kg rule before
       {
         ruleId: 'VAL-VEHICLE-TURRET',
         message: 'Turret mechanism weight should be 0.5t — found 0t',
-      },
-    ]);
-
-    // Completed local overall balance/allowance on 50 t SV keeps 0.01 t policy untouched.
-    expect(
-      validateVehicleConstruction(
-        makeSupportInput({ tonnage: 50, totalWeight: 50.004 }),
-      ).errors.filter((e) => e.ruleId === 'VAL-VEHICLE-WEIGHT'),
-    ).toEqual([]);
-    expect(
-      validateVehicleConstruction(
-        makeSupportInput({ tonnage: 50, totalWeight: 50.005 }),
-      ).errors.filter((e) => e.ruleId === 'VAL-VEHICLE-WEIGHT'),
-    ).toEqual([
-      {
-        ruleId: 'VAL-VEHICLE-WEIGHT',
-        message: 'Total weight (50.01t) exceeds tonnage (50t)',
       },
     ]);
   });

@@ -57,12 +57,15 @@ describe('physicalAttacks', () => {
     });
 
     it('resolves explicit Zweihander punch damage and miss self-risk', () => {
-      const hit = resolvePhysicalAttack(
+      const zweihanderPunch = () =>
         makeInput({
           attackerTonnage: 80,
+          pilotingSkill: 5,
           pilotAbilities: ['zweihander'],
           twoHandedZweihander: true,
-        }),
+        });
+      const hit = resolvePhysicalAttack(
+        zweihanderPunch(),
         makeDiceSequence([4, 3, 3]),
       );
       expect(hit).toMatchObject({
@@ -72,11 +75,7 @@ describe('physicalAttacks', () => {
       });
 
       const miss = resolvePhysicalAttack(
-        makeInput({
-          pilotingSkill: 5,
-          pilotAbilities: ['zweihander'],
-          twoHandedZweihander: true,
-        }),
+        zweihanderPunch(),
         makeDiceSequence([1, 2]),
       );
       expect(miss).toMatchObject({
@@ -108,29 +107,23 @@ describe('physicalAttacks', () => {
       expect(result.hitLocation).toBeUndefined();
     });
 
-    it('should trigger attacker PSR on kick miss', () => {
-      // dice: 1+1=2 (miss vs TN 3)
-      const roller = makeDiceSequence([1, 1]);
-      const result = resolvePhysicalAttack(
-        makeInput({ attackType: 'kick', pilotingSkill: 5 }),
-        roller,
-      );
-      expect(result.hit).toBe(false);
-      expect(result.attackerPSR).toBe(true);
-      expect(result.attackerPSRModifier).toBe(0);
-    });
-
-    it('should trigger attacker PSR +4 on DFA miss', () => {
-      // dice: 1+1=2 (miss)
-      const roller = makeDiceSequence([1, 1]);
-      const result = resolvePhysicalAttack(
-        makeInput({ attackType: 'dfa', pilotingSkill: 5 }),
-        roller,
-      );
-      expect(result.hit).toBe(false);
-      expect(result.attackerPSR).toBe(true);
-      expect(result.attackerPSRModifier).toBe(4);
-    });
+    it.each([
+      ['kick', 0],
+      ['dfa', 4],
+    ] as const)(
+      'should trigger attacker PSR on %s miss with modifier %i',
+      (attackType, modifier) => {
+        // dice: 1+1=2 (miss)
+        const roller = makeDiceSequence([1, 1]);
+        const result = resolvePhysicalAttack(
+          makeInput({ attackType, pilotingSkill: 5 }),
+          roller,
+        );
+        expect(result.hit).toBe(false);
+        expect(result.attackerPSR).toBe(true);
+        expect(result.attackerPSRModifier).toBe(modifier);
+      },
+    );
 
     it('should not be allowed with shoulder destroyed', () => {
       const roller = makeDiceSequence([6, 6]);

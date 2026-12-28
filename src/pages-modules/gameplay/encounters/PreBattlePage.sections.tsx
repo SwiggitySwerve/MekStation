@@ -27,7 +27,6 @@ import {
   minefieldSettingOf,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
-import { settingLabel } from './settingLabel';
 import {
   ArrivalNote,
   SlotArrival,
@@ -43,10 +42,6 @@ function resolveAssignedUnitName(
 ): string | undefined {
   if (!unitId) {
     return undefined;
-  }
-  const direct = unitNameByRef.get(unitId);
-  if (direct !== undefined) {
-    return direct;
   }
   const canonicalRef = normalizeUnitReferenceSafe(unitId);
   return canonicalRef ? unitNameByRef.get(canonicalRef) : undefined;
@@ -336,7 +331,7 @@ export function BattlefieldCard({
               </p>
             ) : (
               <p className="text-text-theme-primary">
-                {settingLabel(mapConfig.terrain)}
+                {titleWords(mapConfig.terrain)}
               </p>
             )}
           </div>
@@ -359,17 +354,6 @@ export function BattlefieldCard({
   );
 }
 
-/**
- * Per `add-skirmish-setup-ui` tasks 4 + 5: interactive editor for the
- * battlefield's hex radius and terrain preset. Surfaces the existing
- * encounter `mapConfig` as a controlled form and emits changes via
- * `onChange` so the parent can persist via `useEncounterStore.updateEncounter`.
- *
- * Discrete radius options are 5 / 8 / 12 / 17 (canonical sizes per the
- * roadmap; default 8 = 17×17 hex grid). Terrain presets are loaded
- * from the `TerrainPreset` enum so adding a new preset there
- * automatically surfaces here.
- */
 interface MapConfigEditorProps {
   mapConfig: IMapConfiguration;
   onChange: (next: Partial<IMapConfiguration>) => void;
@@ -424,7 +408,7 @@ export function MapConfigEditor({
               }
               options={Object.values(TerrainPreset).map((preset) => ({
                 value: preset,
-                label: settingLabel(preset),
+                label: titleWords(preset),
               }))}
             />
           </div>

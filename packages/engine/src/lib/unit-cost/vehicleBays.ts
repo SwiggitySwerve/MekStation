@@ -13,7 +13,7 @@ const PER_SEAT: Readonly<Record<string, number>> = {
 };
 
 /** Quarters: [tons a person, price a person] (*QuartersCargoBay.java:66, getCost). */
-const QUARTERS: Readonly<Record<string, readonly [number, number]>> = {
+export const QUARTERS: Readonly<Record<string, readonly [number, number]>> = {
   crewquarters: [7, 15_000],
   '1stclassquarters': [10, 30_000],
   '2ndclassquarters': [7, 15_000],
@@ -39,7 +39,7 @@ const PER_CUBICLE: Readonly<Record<string, number>> = {
   mekbay: 20_000,
 };
 
-/** A file's `transporters` as C-bills; a bay of an unknown kind is named. */
+/** A file's `transporters` as C-bills; a bay it cannot price is named. */
 export function vehicleBayCost(
   transporters: readonly string[],
   clan: boolean,
@@ -50,6 +50,11 @@ export function vehicleBayCost(
     const size = Number(amount);
     if (type === 'troopspace' || type === 'battlearmorhandles - troopers')
       return sum;
+    // A damaged line has no size to price.
+    if (!(size >= 0)) {
+      unpriced.add(`transport bay ${raw}`);
+      return sum;
+    }
     const seat = PER_SEAT[type];
     if (seat !== undefined) return sum + seat * Math.floor(size);
     const quarters = QUARTERS[type];

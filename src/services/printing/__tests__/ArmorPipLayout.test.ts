@@ -266,71 +266,40 @@ describe('ArmorPipLayout', () => {
     });
   });
 
-  describe('Large Pip Counts', () => {
-    it('should handle large pip counts (50+)', () => {
+  describe('Pip counts and awkward rects', () => {
+    const draw = (
+      rects: Parameters<typeof createGroupWithRects>[1],
+      pips: number,
+    ) => {
       const svgDoc = createMockSVGDocument();
-      const rects = Array.from({ length: 10 }, (_, i) => ({
-        x: 0,
-        y: i * 10,
-        width: 200,
-        height: 10,
-      }));
       const group = createGroupWithRects(svgDoc, rects);
+      ArmorPipLayout.addPips(svgDoc, group, pips);
+      return group.getElementsByTagName('circle').length;
+    };
+    const rows = Array.from({ length: 10 }, (_, i) => ({
+      x: 0,
+      y: i * 10,
+      width: 200,
+      height: 10,
+    }));
 
-      ArmorPipLayout.addPips(svgDoc, group, 50);
-
-      const circles = group.getElementsByTagName('circle');
-      expect(circles.length).toBe(50);
+    it.each([
+      ['large pip counts (50+)', rows, 50],
+      ['very small pip counts', [{ x: 0, y: 0, width: 100, height: 30 }], 1],
+      ['very short rects', [{ x: 0, y: 0, width: 100, height: 2 }], 3],
+      [
+        'rects at negative coordinates',
+        [{ x: -50, y: -50, width: 100, height: 50 }],
+        5,
+      ],
+    ])('should handle %s', (_label, rects, pips) => {
+      expect(draw(rects, pips)).toBe(pips);
     });
 
-    it('should handle very small pip counts (1-2)', () => {
-      const svgDoc = createMockSVGDocument();
-      const group = createGroupWithRects(svgDoc, [
-        { x: 0, y: 0, width: 100, height: 30 },
-      ]);
-
-      ArmorPipLayout.addPips(svgDoc, group, 1);
-
-      const circles = group.getElementsByTagName('circle');
-      expect(circles.length).toBe(1);
-    });
-  });
-
-  describe('Edge Cases', () => {
     it('should handle very narrow rects', () => {
-      const svgDoc = createMockSVGDocument();
-      const group = createGroupWithRects(svgDoc, [
-        { x: 0, y: 0, width: 10, height: 100 },
-      ]);
-
-      // Should not throw
-      ArmorPipLayout.addPips(svgDoc, group, 5);
-
-      const circles = group.getElementsByTagName('circle');
-      expect(circles.length).toBeGreaterThan(0);
-    });
-
-    it('should handle very short rects', () => {
-      const svgDoc = createMockSVGDocument();
-      const group = createGroupWithRects(svgDoc, [
-        { x: 0, y: 0, width: 100, height: 2 },
-      ]);
-
-      ArmorPipLayout.addPips(svgDoc, group, 3);
-
-      expect(group.getElementsByTagName('circle').length).toBe(3);
-    });
-
-    it('should handle rects at negative coordinates', () => {
-      const svgDoc = createMockSVGDocument();
-      const group = createGroupWithRects(svgDoc, [
-        { x: -50, y: -50, width: 100, height: 50 },
-      ]);
-
-      ArmorPipLayout.addPips(svgDoc, group, 5);
-
-      const circles = group.getElementsByTagName('circle');
-      expect(circles.length).toBe(5);
+      expect(draw([{ x: 0, y: 0, width: 10, height: 100 }], 5)).toBeGreaterThan(
+        0,
+      );
     });
   });
 });

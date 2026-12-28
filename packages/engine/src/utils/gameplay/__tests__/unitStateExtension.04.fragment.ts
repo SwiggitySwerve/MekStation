@@ -1,99 +1,33 @@
 import {
   GameEventType,
-  GamePhase,
-  GameSide,
-  Facing,
-  type IGameEvent,
-  type IGameUnit,
   type IUnitGameState,
   type INeuralInterfaceStateChangedPayload,
   type IStartupAttemptPayload,
   type IAmmoConsumedPayload,
 } from '@/types/gameplay';
 
+import { applyEvent } from '../gameState';
 import {
-  createInitialUnitState,
-  applyEvent,
-  createInitialGameState,
-} from '../gameState';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Atlas AS7-D',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
-
-function makeEvent(
-  type: GameEventType,
-  payload: Record<string, unknown>,
-  overrides: Partial<IGameEvent> = {},
-): IGameEvent {
-  return {
-    id: `evt-${Date.now()}`,
-    gameId: 'game-1',
-    sequence: 1,
-    timestamp: new Date().toISOString(),
-    type,
-    turn: 1,
-    phase: GamePhase.WeaponAttack,
-    payload,
-    ...overrides,
-  } as IGameEvent;
-}
-
-function createStateWithUnit(unitOverrides: Partial<IUnitGameState> = {}) {
-  const unit = createTestUnit();
-  const unitState = createInitialUnitState(unit, { q: 0, r: 0 }, Facing.North);
-  const state = createInitialGameState('game-1');
-  return {
-    ...state,
-    units: {
-      'unit-1': { ...unitState, ...unitOverrides },
-    },
-  };
-}
-
-// =============================================================================
-// Backward Compatibility Tests
-// =============================================================================
+  createStateWithUnit,
+  makeEvent,
+} from './unitStateExtension.test-helpers';
 
 describe('Phase 4: IUnitGameState Extension', () => {
   describe('StartupAttempt reducer', () => {
-    it('clears shutdown on successful startup', () => {
+    it.each([
+      ['clears shutdown on successful startup', 9, true, false],
+      ['keeps shutdown on failed startup', 3, false, true],
+    ])('%s', (_name, roll, success, shutdown) => {
       const state = createStateWithUnit({ shutdown: true });
       const event = makeEvent(GameEventType.StartupAttempt, {
         unitId: 'unit-1',
         targetNumber: 6,
-        roll: 9,
-        success: true,
+        roll,
+        success,
       } satisfies IStartupAttemptPayload);
 
       const result = applyEvent(state, event);
-      expect(result.units['unit-1'].shutdown).toBe(false);
-    });
-
-    it('keeps shutdown on failed startup', () => {
-      const state = createStateWithUnit({ shutdown: true });
-      const event = makeEvent(GameEventType.StartupAttempt, {
-        unitId: 'unit-1',
-        targetNumber: 6,
-        roll: 3,
-        success: false,
-      } satisfies IStartupAttemptPayload);
-
-      const result = applyEvent(state, event);
-      expect(result.units['unit-1'].shutdown).toBe(true);
+      expect(result.units['unit-1'].shutdown).toBe(shutdown);
     });
   });
 
@@ -159,38 +93,38 @@ describe('Phase 4: IUnitGameState Extension', () => {
   });
 
   describe('NeuralInterfaceStateChanged reducer', () => {
-    it('records represented jack-out state for VDNI/BVDNI combat gates', () => {
+    it.each([
+      [
+        'records represented jack-out state for VDNI/BVDNI combat gates',
+        'vdni',
+        true,
+        false,
+        'pilot_jacked_out',
+        false,
+      ],
+      [
+        'records represented jack-in state after a disconnected seed',
+        'bvdni',
+        false,
+        true,
+        'pilot_jacked_in',
+        true,
+      ],
+    ] as const)('%s', (_name, ability, before, active, reason, expected) => {
       const state = createStateWithUnit({
-        abilities: ['vdni'],
-        neuralInterfaceActive: true,
+        abilities: [ability],
+        neuralInterfaceActive: before,
       });
       const event = makeEvent(GameEventType.NeuralInterfaceStateChanged, {
         unitId: 'unit-1',
-        active: false,
+        active,
         turn: 1,
-        reason: 'pilot_jacked_out',
+        reason,
       } satisfies INeuralInterfaceStateChangedPayload);
 
       const result = applyEvent(state, event);
 
-      expect(result.units['unit-1'].neuralInterfaceActive).toBe(false);
-    });
-
-    it('records represented jack-in state after a disconnected seed', () => {
-      const state = createStateWithUnit({
-        abilities: ['bvdni'],
-        neuralInterfaceActive: false,
-      });
-      const event = makeEvent(GameEventType.NeuralInterfaceStateChanged, {
-        unitId: 'unit-1',
-        active: true,
-        turn: 1,
-        reason: 'pilot_jacked_in',
-      } satisfies INeuralInterfaceStateChangedPayload);
-
-      const result = applyEvent(state, event);
-
-      expect(result.units['unit-1'].neuralInterfaceActive).toBe(true);
+      expect(result.units['unit-1'].neuralInterfaceActive).toBe(expected);
     });
 
     it('ignores neural-interface state changes for unknown units', () => {

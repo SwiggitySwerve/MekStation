@@ -1,10 +1,6 @@
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 export interface QuickSimResultPanelProps {
   /** Aggregated Monte Carlo result. */
   result: IBatchResult;

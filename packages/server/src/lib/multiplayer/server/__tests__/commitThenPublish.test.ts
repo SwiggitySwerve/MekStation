@@ -1,14 +1,4 @@
-/**
- * Commit precedes recipient publication (umbrella task 7.1).
- *
- * The append path had no test at all — the failure branch was pure
- * optimistic-path code. What it did was publish as it went, so a
- * command that failed partway through had already told every client
- * about the events that landed before it. Recipients applied half a
- * command, the match then closed underneath them, and no reader
- * afterwards could tell that half-state from a command that
- * legitimately produced fewer events.
- */
+/** A command that fails partway through publishes nothing. */
 
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';

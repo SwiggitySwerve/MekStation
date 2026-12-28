@@ -2,11 +2,7 @@
  * Homing artillery rounds and the TAG mark they follow. Rules: RULES.md.
  * MegaMek 48fcb2f64a1b.
  */
-import type {
-  IHexCoordinate,
-  IToHitModifier,
-  IUnitGameState,
-} from '@/types/gameplay';
+import type { IHexCoordinate, IUnitGameState } from '@/types/gameplay';
 
 import { isMarkedFor } from '../designatorMarkers';
 import { hexDistance } from '../hexMath';
@@ -21,9 +17,7 @@ export const HOMING_SPLASH = { damage: 5, falloff: 10 } as const;
 /** The number of a homing round; gunner, range and target do not count. */
 export const HOMING_TO_HIT = {
   toHitNumber: 4,
-  modifiers: [
-    { name: 'Homing shot', value: 4, source: 'other' },
-  ] as readonly IToHitModifier[],
+  modifiers: [{ name: 'Homing shot', value: 4, source: 'other' }],
 } as const;
 
 /** A tube's homing round, the Copperhead, has a smaller charge (ArtilleryWeaponDistantHomingHandler.java:242-246). */

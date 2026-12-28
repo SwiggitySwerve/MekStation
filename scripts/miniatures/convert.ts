@@ -2,7 +2,6 @@
  * Offline only. One uniform transform keeps the source silhouette intact.
  * Work in hundredths of body height for the paint masks and pivot, then
  * scale to tabletop units. The board applies its own tonnage scale once.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { MeshoptSimplifier } from 'meshoptimizer';
 
@@ -14,10 +13,12 @@ import type {
 } from '@/components/gameplay/tabletop/mechKitParts';
 import type { V3 } from '@/components/gameplay/tabletop/mechMeshGround';
 
+import type { ISculptedBody } from './bodies/sculpted';
 import type { IIndexedMesh } from './stl';
 
 import { connectedVertices } from './articulation';
 import { simplifyBoardParts, splitBoardParts } from './boardParts';
+import { repairedBoardParts, repairSource } from './bodyRepairs';
 import { partition } from './partition';
 export { readStl } from './stl';
 
@@ -39,6 +40,8 @@ export interface IModelTreatment {
   readonly keepFaces?: ReadonlySet<number>;
   /** Source face counts in order, for separate simplification on the board. */
   readonly boardParts?: readonly number[];
+  /** Restore damaged shells and close split source edges on selected sculptures. */
+  readonly repairs?: ISculptedBody['repairs'];
   /** Paint by whole part, for a body whose parts are named. It replaces `paint`. */
   readonly vertexFinishes?: (
     source: IIndexedMesh,
@@ -117,7 +120,11 @@ export function uprightDegrees(
   );
 }
 
-function upright(raw: IIndexedMesh, profile: IModelTreatment): IIndexedMesh {
+/** Align the source before reduction, preserving the original vertex indices. */
+export function upright(
+  raw: IIndexedMesh,
+  profile: IModelTreatment,
+): IIndexedMesh {
   const { positions: src, indices } = withoutBase(raw, profile);
   const angle = (uprightDegrees(profile) * Math.PI) / 180;
   const c = Math.cos(angle),
@@ -156,13 +163,12 @@ function upright(raw: IIndexedMesh, profile: IModelTreatment): IIndexedMesh {
 function simplify(
   input: IIndexedMesh,
   target: number,
-  baseTriangles: number | undefined,
-  keepFaces: ReadonlySet<number> | undefined,
-  boardParts: readonly number[] | undefined,
+  { baseTriangles, keepFaces, boardParts }: IModelTreatment,
+  boardReduction: boolean,
 ) {
   if (boardParts) {
     const parts = splitBoardParts(input.indices, boardParts, keepFaces);
-    if (target <= TRIANGLE_TARGETS.board && input.indices.length > target * 3)
+    if (boardReduction)
       return { indices: simplifyBoardParts(input.positions, parts, target) };
   }
   const reduce = (indices: Uint32Array, limit: number) =>
@@ -177,11 +183,7 @@ function simplify(
       : indices.slice();
   // Keep the original contact faces of thin fittings. Simplify the rest
   // together with the remaining budget and the same source vertex numbers.
-  if (
-    keepFaces?.size &&
-    target <= TRIANGLE_TARGETS.board &&
-    input.indices.length > target * 3
-  ) {
+  if (keepFaces?.size && boardReduction) {
     if (keepFaces.size >= target)
       throw Error('No triangle budget left after retaining attachment faces');
     const fixed = new Uint32Array(3 * keepFaces.size);
@@ -221,6 +223,28 @@ function simplify(
   return { indices, baseTriangles: lower.length / 3 };
 }
 
+function reduceSculpture(
+  raw: IIndexedMesh,
+  input: IIndexedMesh,
+  profile: IModelTreatment,
+  target: number,
+) {
+  const board =
+    target <= TRIANGLE_TARGETS.board && input.indices.length > target * 3;
+  const { repairs } = profile;
+  if (!repairs || (!board && !repairs.splitEdges?.length))
+    return simplify(input, target, profile, board);
+
+  const source = { ...repairSource(raw, repairs), positions: input.positions };
+  if (!board) return simplify(source, target, profile, false);
+
+  // Use the original indices for the first board pass. Even a local edge
+  // split can change which unrelated faces a global simplifier removes.
+  const first = simplify(input, target, profile, true);
+  const parts = repairedBoardParts(source, first.indices, profile.keepFaces);
+  return { indices: simplifyBoardParts(input.positions, parts, target) };
+}
+
 export async function prepareSculpture(
   raw: IIndexedMesh,
   profile: IModelTreatment,
@@ -230,7 +254,7 @@ export async function prepareSculpture(
     if (!Number.isInteger(face) || face < 0 || face >= raw.indices.length / 3)
       throw Error(`Invalid attachment face index ${face}`);
   if (
-    (profile.keepFaces?.size || profile.boardParts) &&
+    (profile.keepFaces?.size || profile.boardParts || profile.repairs) &&
     (profile.baseTriangles !== undefined ||
       profile.baseTop !== undefined ||
       profile.plinthTop !== undefined)
@@ -256,12 +280,11 @@ export async function prepareSculpture(
   await MeshoptSimplifier.ready;
   if (!MeshoptSimplifier.supported)
     throw Error('Mesh simplification needs WebAssembly');
-  const { indices, baseTriangles } = simplify(
+  const { indices, baseTriangles } = reduceSculpture(
+    raw,
     input,
+    profile,
     targetTriangles,
-    profile.baseTriangles,
-    profile.keepFaces,
-    profile.boardParts,
   );
   const [remap, count] = MeshoptSimplifier.compactMesh(indices);
   const positions = new Float32Array(3 * count);

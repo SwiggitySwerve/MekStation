@@ -2,7 +2,6 @@
  * A sloped, recessed launcher can sit well behind a rigid quad's visor.
  * Measure the direction, six wells and raised perimeter independently in
  * both meshes. Keep the housing and close only the individual blind holes.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

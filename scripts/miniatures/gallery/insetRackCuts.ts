@@ -1,6 +1,5 @@
 /**
  * Keep the backing of an inset launcher with its declared damage section.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

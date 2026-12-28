@@ -34,7 +34,6 @@ import type { IGameEvent } from '@/types/gameplay';
 import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
-  isAuthorizedViewer,
   mintVerifiedPrincipal,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
@@ -99,32 +98,7 @@ function matchEventOf(payload: unknown): IGameEvent {
   return event;
 }
 
-/** The parent's brand-then-scope refusal, with its codes and messages. */
-function assertViewerScope(viewer: IAuthorizedViewer, streamId: string): void {
-  if (!isAuthorizedViewer(viewer)) {
-    throw new ViewerProjectionError(
-      'not-a-viewer',
-      VIEWER_PROJECTION_MESSAGES.notAViewer,
-    );
-  }
-  if (
-    streamId !== viewer.campaignSessionId &&
-    (viewer.matchId === null || streamId !== viewer.matchId)
-  ) {
-    throw new ViewerProjectionError(
-      'wrong-session',
-      VIEWER_PROJECTION_MESSAGES.wrongSession,
-    );
-  }
-}
-
-/**
- * The history graph's projection service. Identical to its parent for
- * every stream but a `match` stream. Overriding
- * `projectWithIdentities` covers `project()` (export, private-preview);
- * overriding the read keeps the parent's brand, scope and registry checks
- * in front of it.
- */
+/** A match stream is answered as the viewers were told it live; any other as the parent does. */
 export class FogAwareMatchProjectionService extends ViewerProjectionService {
   private readonly fogDeps: IFogAwareMatchProjectionDeps;
 
@@ -138,7 +112,7 @@ export class FogAwareMatchProjectionService extends ViewerProjectionService {
     request: IViewerProjectionRequest,
   ): Promise<IViewerProjectionWithIdentities> {
     // The parent's brand and scope checks run before any match read.
-    assertViewerScope(viewer, request.streamId);
+    this.assertScope(viewer, request.streamId);
     if (request.streamType !== MATCH_STREAM_TYPE)
       return super.projectWithIdentities(viewer, request);
     const meta = await this.matchMeta(request.streamId);

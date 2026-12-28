@@ -1,7 +1,3 @@
-/**
- * Vehicle event factory tests.
- */
-
 import { GameEventType, GamePhase } from '@/types/gameplay';
 
 import {

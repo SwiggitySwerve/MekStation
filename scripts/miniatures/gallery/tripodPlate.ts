@@ -1,7 +1,6 @@
 /**
  * The shoulder casing projects past a rolled 8 + 4 + 8 deck. Preserve
  * both side braces, including the recessed transverse bar on each side.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

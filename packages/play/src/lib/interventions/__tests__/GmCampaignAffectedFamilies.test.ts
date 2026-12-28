@@ -73,8 +73,7 @@ describe('declared affected families', () => {
   });
 
   it('the REAL preview declares the families its own diff found', () => {
-    // The end-to-end row: a helper nothing calls would not satisfy 16.1,
-    // whose letter is about what the PREVIEW declares.
+    // Composition: the declaration helper over the time builder's changed refs.
     const campaign = createCampaign('Affected Families', 'mercenary', {
       useRoleBasedSalaries: true,
     });

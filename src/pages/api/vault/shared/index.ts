@@ -54,9 +54,7 @@ export default async function handler(
     ]);
 
     const sharedWithMe = await Promise.all(
-      incomingGrants
-        .filter((grant) => grant.granteeId !== 'public')
-        .map((grant) => mapIncomingGrant(grant, vaultService)),
+      incomingGrants.map((grant) => mapIncomingGrant(grant, vaultService)),
     );
 
     const mySharedItems = await mapOutgoingGrants(
@@ -68,7 +66,7 @@ export default async function handler(
     );
 
     return res.status(200).json({
-      sharedWithMe: sharedWithMe.filter(isSharedItem),
+      sharedWithMe: sharedWithMe.filter((item) => item !== null),
       mySharedItems,
     });
   } catch (error) {
@@ -173,8 +171,4 @@ function labelForType(type: ShareableContentType): string {
     case 'encounter':
       return 'Encounter';
   }
-}
-
-function isSharedItem(item: ISharedItem | null): item is ISharedItem {
-  return item !== null;
 }

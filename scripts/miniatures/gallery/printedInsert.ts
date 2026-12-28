@@ -1,7 +1,6 @@
 /**
  * Match a removed plate back to its own mesh and probe the original bore
  * floors in the studio lip's frame. An envelope alone cannot prove a hole.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

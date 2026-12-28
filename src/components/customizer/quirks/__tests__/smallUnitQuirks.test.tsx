@@ -4,8 +4,6 @@
  * a battle or campaign applies to them.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import React from 'react';
 
 import {
@@ -44,16 +42,13 @@ import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitS
 import { BattleArmorStructureTab } from '../../battlearmor/BattleArmorStructureTab';
 import { InfantryPlatoonTab } from '../../infantry/InfantryPlatoonTab';
 import { ProtoMechStructureTab } from '../../protomech/ProtoMechStructureTab';
+import { catalogFile, identity } from './catalogQuirkUnit.test-helpers';
 
 // The browser fetches the equipment catalog; Jest reads it from disk.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -66,14 +61,6 @@ beforeEach(() => {
 
 const BATTLE_ARMOR = 'battlearmor/Fusilier Battle Armor (Sqd4)';
 
-const catalogFile = (path: string): Record<string, unknown> =>
-  JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'public/data/units', `${path}.json`),
-      'utf8',
-    ),
-  );
-
 type Saved = Record<string, unknown> & {
   quirks?: string[];
   weaponQuirks?: Record<string, string[]>;
@@ -81,14 +68,7 @@ type Saved = Record<string, unknown> & {
 
 const save = (state: unknown): Saved =>
   JSON.parse(
-    JSON.stringify(
-      serializeCustomSmallUnitState(state as never, {
-        id: 'custom-quirks',
-        chassis: 'Quirk',
-        variant: 'Bearer',
-        era: Era.STAR_LEAGUE,
-      }),
-    ),
+    JSON.stringify(serializeCustomSmallUnitState(state as never, identity)),
   ) as Saved;
 
 const carried = {

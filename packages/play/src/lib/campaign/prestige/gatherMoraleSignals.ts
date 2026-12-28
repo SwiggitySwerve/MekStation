@@ -1,19 +1,7 @@
 /**
- * Morale Signal Gatherer — distil a day into `IMoraleSignals`
- *
- * Pure function, no IO. The morale processor needs a fixed, enumerated set
- * of morale-affecting signals for the day. This module derives
- * those signals deterministically from:
- *
- *   - `campaign.recentlyAppliedOutcomes` — battle outcomes applied this day
- *     (the post-battle processor stages them); each one's
- *     `report.winner` decides victory vs defeat
- *   - the day's accumulated events — `daily_costs` severity tells whether
- *     pay was met, `turnover_departure` events with a `deserted` type are
- *     desertions
- *
- * Every signal is a named, deterministic function of campaign state and
- * the day's events — there is no hidden randomness.
+ * Gathers the day's morale signals: victories and defeats from the applied
+ * outcomes still within retention (`report.winner`), pay from `daily_costs`
+ * events and desertions from `turnover_departure` events.
  *
  * @module lib/campaign/prestige/gatherMoraleSignals
  */
@@ -39,13 +27,6 @@ export function filterRecentMoraleOutcomes(
   );
 }
 
-/**
- * Gather the day's enumerated morale signals.
- *
- * @param campaign - the campaign (read for `recentlyAppliedOutcomes`)
- * @param dayEvents - the events accumulated earlier in the day's pipeline
- * @returns the deterministic morale signal set for the day
- */
 export function gatherMoraleSignals(
   campaign: ICampaign,
   dayEvents: readonly IDayEvent[],

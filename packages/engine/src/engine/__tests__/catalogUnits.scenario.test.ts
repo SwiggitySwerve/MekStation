@@ -13,7 +13,6 @@ import {
   isAmmoDependent,
   isEnergyWeapon,
 } from '@/utils/gameplay/ammoTracking/weapons';
-import { TRAILING_SLOT_TAG_REGEX } from '@/utils/gameplay/criticalSlotMarkers';
 
 import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import {
@@ -93,9 +92,7 @@ function findSlotFaults(file: string, unit: IAdaptedUnit): void {
       entries.map((entry) => ({
         ...entry,
         location,
-        name: stripSlotTagMarkers(
-          entry.componentName.replace(TRAILING_SLOT_TAG_REGEX, ''),
-        ),
+        name: stripSlotTagMarkers(entry.componentName),
       })),
   );
   for (const { componentName, weaponId, location, name } of slots) {

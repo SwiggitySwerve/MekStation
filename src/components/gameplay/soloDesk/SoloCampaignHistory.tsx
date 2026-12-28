@@ -33,9 +33,9 @@ import { TRANSACTION_TYPE_SIGN } from '@/lib/finances/transactionSign';
 import { formatCBills } from '@/types/campaign/Money';
 import { DamageLevel } from '@/types/campaign/Salvage';
 import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
+import { plural } from '@/utils/formatting/plural';
 
 import { panelClass } from '../soloUnitDisplay';
-import { plural } from './roster/soloRosterModel';
 
 interface IHistoryProps {
   readonly desk: ISoloOperationDesk;

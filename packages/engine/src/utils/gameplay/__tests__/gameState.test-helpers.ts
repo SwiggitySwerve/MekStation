@@ -1,13 +1,19 @@
 import {
   Facing,
+  GameEventType,
   GamePhase,
   GameSide,
   GameStatus,
   LockState,
   MovementType,
+  type IGameCreatedPayload,
+  type IGameEvent,
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+
+import { applyEvent, createInitialGameState } from '../gameState';
+import { createTestConfig, createTestUnit } from './game.test-helpers';
 
 interface TestUnitOverrides {
   id: string;
@@ -54,4 +60,34 @@ export function createStateWithUnits(
     turnEvents: [],
     ...stateOverrides,
   };
+}
+
+export function createTestEvent(
+  overrides: Partial<IGameEvent> = {},
+): IGameEvent {
+  return {
+    id: 'event-1',
+    gameId: 'game-1',
+    sequence: 1,
+    timestamp: '2024-01-01T00:00:00Z',
+    type: GameEventType.GameCreated,
+    turn: 0,
+    phase: GamePhase.Initiative,
+    payload: {},
+    ...overrides,
+  } as IGameEvent;
+}
+
+/** A fresh fold of the GameCreated event for one unit, `unit-1`. */
+export function createOneUnitState(): IGameState {
+  return applyEvent(
+    createInitialGameState('game-1'),
+    createTestEvent({
+      type: GameEventType.GameCreated,
+      payload: {
+        config: createTestConfig(),
+        units: [createTestUnit()],
+      } as IGameCreatedPayload,
+    }),
+  );
 }

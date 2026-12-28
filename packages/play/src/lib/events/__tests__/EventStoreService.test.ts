@@ -5,7 +5,6 @@
 import { EventCategory, type IBaseEvent } from '@/types/events';
 import { createEvent, resetSequence } from '@/utils/events/eventFactory';
 
-// Jest globals are available
 import {
   EventStoreService,
   getEventStore,
@@ -79,27 +78,18 @@ describe('EventStoreService', () => {
   });
 
   describe('appendBatch', () => {
+    const makeBatch = () =>
+      ['e1', 'e2', 'e3'].map((type) =>
+        createEvent({
+          category: EventCategory.Game,
+          type,
+          payload: {},
+          context: {},
+        }),
+      );
+
     it('should append multiple events atomically', () => {
-      const events = [
-        createEvent({
-          category: EventCategory.Game,
-          type: 'e1',
-          payload: {},
-          context: {},
-        }),
-        createEvent({
-          category: EventCategory.Game,
-          type: 'e2',
-          payload: {},
-          context: {},
-        }),
-        createEvent({
-          category: EventCategory.Game,
-          type: 'e3',
-          payload: {},
-          context: {},
-        }),
-      ];
+      const events = makeBatch();
 
       store.appendBatch(events);
 
@@ -113,24 +103,7 @@ describe('EventStoreService', () => {
     });
 
     it('should sort events by sequence before appending', () => {
-      const e1 = createEvent({
-        category: EventCategory.Game,
-        type: 'e1',
-        payload: {},
-        context: {},
-      });
-      const e2 = createEvent({
-        category: EventCategory.Game,
-        type: 'e2',
-        payload: {},
-        context: {},
-      });
-      const e3 = createEvent({
-        category: EventCategory.Game,
-        type: 'e3',
-        payload: {},
-        context: {},
-      });
+      const [e1, e2, e3] = makeBatch();
 
       // Append out of order
       store.appendBatch([e3, e1, e2]);

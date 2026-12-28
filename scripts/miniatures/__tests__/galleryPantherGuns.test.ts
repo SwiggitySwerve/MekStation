@@ -1,6 +1,5 @@
 /**
  * Stock and custom weapons on the prepared Panther.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 

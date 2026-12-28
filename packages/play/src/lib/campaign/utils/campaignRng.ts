@@ -44,9 +44,8 @@ export function resolveCampaignSeed(campaign: SeededCampaign): number {
 /**
  * Create the seeded daily random stream for one processor's run.
  *
- * Same campaign state (seed + currentDate) and same processor id always
- * produce the identical roll sequence — the replayability contract the
- * D-10 determinism tests assert.
+ * The same campaign seed, `date` (its UTC calendar day) and stream id always
+ * give the same rolls, the replayability the D-10 determinism tests assert.
  *
  * @param campaign - campaign being processed (provides the seed)
  * @param date - the day being processed (the pipeline's `processedDate`)

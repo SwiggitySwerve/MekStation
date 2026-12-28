@@ -12,6 +12,14 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
+import {
+  failStatus,
+  laserWeapon,
+  okJson,
+  ppcWeapon,
+  twoFileIndex,
+  type ControlledResponse,
+} from '@/__tests__/helpers/equipmentCatalogFixtures.test-helpers';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { CustomizerCatalogBoundary } from '@/components/customizer/shared/CustomizerCatalogBoundary';
 import { resetEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
@@ -28,62 +36,6 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
     '@/__tests__/helpers/equipmentFetchReader.test-helpers',
   ).fetchEquipmentJson,
 }));
-
-interface ControlledResponse {
-  ok: boolean;
-  status: number;
-  json: () => Promise<unknown>;
-}
-
-const laserWeapon = {
-  id: 'medium-laser',
-  name: 'Medium Laser',
-  category: 'Energy',
-  subType: 'Laser',
-  techBase: 'INNER_SPHERE',
-  rulesLevel: 'INTRODUCTORY',
-  damage: 5,
-  heat: 3,
-  ranges: { minimum: 0, short: 3, medium: 6, long: 9 },
-  weight: 1,
-  criticalSlots: 1,
-  costCBills: 40000,
-  battleValue: 46,
-  introductionYear: 2470,
-};
-
-const ppcWeapon = {
-  id: 'ppc',
-  name: 'PPC',
-  category: 'Energy',
-  subType: 'PPC',
-  techBase: 'INNER_SPHERE',
-  rulesLevel: 'INTRODUCTORY',
-  damage: 10,
-  heat: 10,
-  ranges: { minimum: 3, short: 6, medium: 12, long: 18 },
-  weight: 7,
-  criticalSlots: 3,
-  costCBills: 200000,
-  battleValue: 176,
-  introductionYear: 2460,
-};
-
-const indexData = {
-  files: {
-    weapons: {
-      laser: 'weapons/energy-laser.json',
-      ppc: 'weapons/energy-ppc.json',
-    },
-    ammunition: {},
-    electronics: {},
-    miscellaneous: {},
-  },
-};
-
-function okJson(payload: unknown): ControlledResponse {
-  return { ok: true, status: 200, json: async () => payload };
-}
 
 describe('useEquipmentRegistry on failed and partial loads', () => {
   const originalFetch = global.fetch;
@@ -110,14 +62,12 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
     global.fetch = jest.fn(
       async (url: string | URL): Promise<ControlledResponse> => {
         const request = String(url);
-        if (request.endsWith('/index.json')) return okJson(indexData);
+        if (request.endsWith('/index.json')) return okJson(twoFileIndex);
         if (request.endsWith('/weapons/energy-laser.json')) {
           return okJson({ items: [laserWeapon] });
         }
         if (request.endsWith('/weapons/energy-ppc.json')) {
-          return failPpc
-            ? { ok: false, status: 503, json: async () => undefined }
-            : okJson({ items: [ppcWeapon] });
+          return failPpc ? failStatus(503) : okJson({ items: [ppcWeapon] });
         }
         throw new Error(`Unexpected request: ${request}`);
       },
@@ -145,10 +95,8 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
     let fails = true;
     global.fetch = jest.fn(
       async (url: string | URL): Promise<ControlledResponse> => {
-        if (String(url).endsWith('/index.json')) return okJson(indexData);
-        return fails
-          ? { ok: false, status: 503, json: async () => undefined }
-          : okJson({ items: [laserWeapon] });
+        if (String(url).endsWith('/index.json')) return okJson(twoFileIndex);
+        return fails ? failStatus(503) : okJson({ items: [laserWeapon] });
       },
     ) as unknown as typeof fetch;
     const registry = getEquipmentRegistry();
@@ -173,10 +121,10 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
         const request = String(url);
         if (request.endsWith('/index.json')) {
           indexFetches += 1;
-          return okJson(indexData);
+          return okJson(twoFileIndex);
         }
         if (filesFail) {
-          return { ok: false, status: 503, json: async () => undefined };
+          return failStatus(503);
         }
         return okJson({
           items: [request.endsWith('-ppc.json') ? ppcWeapon : laserWeapon],
@@ -215,8 +163,8 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
     global.fetch = jest.fn(
       async (url: string | URL): Promise<ControlledResponse> =>
         String(url).endsWith('/index.json')
-          ? okJson(indexData)
-          : { ok: false, status: 503, json: async () => undefined },
+          ? okJson(twoFileIndex)
+          : failStatus(503),
     ) as unknown as typeof fetch;
 
     render(

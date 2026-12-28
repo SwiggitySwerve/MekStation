@@ -9,9 +9,12 @@ import * as fs from 'fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import * as path from 'path';
 
+import type { IDataCounts } from '../../types/BaseTypes';
+
 import {
   APP_FILE,
   assertIntact,
+  isDatabase,
   REPLAY_FILE,
   REPLAYS_DIR,
   replayFiles,
@@ -30,15 +33,7 @@ export const MAIN_DB = path.join('data', 'mekstation.db');
 export const MATCHES_DB = path.join('matches', 'multiplayer-matches.db');
 export const OLDER_MATCHES = /^pre-update-matches(-\d+)?$/;
 
-export interface IStoredCounts {
-  readonly customUnits: number;
-  readonly campaigns: number;
-  readonly pilots: number;
-  readonly forces: number;
-  readonly encounters: number;
-  readonly matches: number;
-  readonly replays: number;
-}
+export type IStoredCounts = IDataCounts;
 
 export interface IDatabaseVersions {
   /** Highest migration the main database records; 0 without one. */
@@ -338,16 +333,6 @@ function removeDeviceGrants(file: string): void {
       database.exec('PRAGMA secure_delete = ON; DELETE FROM mp_home_devices');
   } finally {
     database.close();
-  }
-}
-
-async function isDatabase(file: string): Promise<boolean> {
-  const handle = await fs.open(file, 'r');
-  try {
-    const { buffer } = await handle.read(Buffer.alloc(16), 0, 16, 0);
-    return buffer.toString('latin1') === 'SQLite format 3\0';
-  } finally {
-    await handle.close();
   }
 }
 

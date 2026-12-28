@@ -9,18 +9,14 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import type { IBudgetProjectionContext } from '@/lib/battle-session/planning/movementIntent';
 import type {
   IHexCoordinate,
   IHexGrid,
-  IMovementCapability,
   IMovementIntentState,
   IUnitGameState,
 } from '@/types/gameplay';
 
 import {
-  appendWaypointReducer,
-  intentToMovementDeclaration,
   lockInReducer,
   selectRouteCheckedBudgetOptions,
   setFinalFacingReducer,
@@ -28,21 +24,20 @@ import {
 import {
   finalFacingTurningMpCost,
   resolveIntentHoverPreview,
-  resolveWaypointClick,
 } from '@/lib/battle-session/planning/movementIntentRoutes';
-import { Facing, MovementType, TerrainType } from '@/types/gameplay';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
+import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { setHex } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
-import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { jumpLegMpCost } from '@/utils/gameplay/movement/intentRouting';
 
-const wolverine: IMovementCapability = {
-  walkMP: 5,
-  runMP: 8,
-  jumpMP: 5,
-  movementMode: 'walk',
-  movementHeatProfile: 'mek',
-};
+import {
+  baseParams,
+  budgetContext,
+  click,
+  lockIn,
+  wolverine,
+} from './movementIntent.test-helpers';
 
 const START: IHexCoordinate = { q: -3, r: -2 };
 const VIA: IHexCoordinate = { q: -2, r: -3 };
@@ -57,97 +52,17 @@ function withTerrain(
 }
 
 function makeUnit(): IUnitGameState {
-  return {
+  return createTacticalMapUnitState({
     id: 'wvr',
-    side: 0 as unknown as IUnitGameState['side'],
+    side: GameSide.Player,
     position: START,
     facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
     prone: false,
     hullDown: false,
-  } as unknown as IUnitGameState;
-}
-
-function budgetContext(unit: IUnitGameState): IBudgetProjectionContext {
-  return {
-    capability: wolverine,
-    currentHeat: unit.heat,
-    movementHeatProfile: 'mek',
-    unit,
-    unitId: unit.id,
-  };
+  });
 }
 
 const EMPTY: IMovementIntentState = { items: [], lockedMode: null };
-
-function baseParams(
-  intent: IMovementIntentState,
-  unit: IUnitGameState,
-  grid: IHexGrid,
-) {
-  return {
-    intent,
-    unit,
-    unitId: unit.id,
-    capability: wolverine,
-    grid,
-    budgetContext: budgetContext(unit),
-    routeCache: new Map(),
-    environmentalConditions: undefined,
-    optionalRules: [],
-  };
-}
-
-function click(
-  intent: IMovementIntentState,
-  unit: IUnitGameState,
-  grid: IHexGrid,
-  hex: IHexCoordinate,
-): IMovementIntentState {
-  const result = resolveWaypointClick({
-    ...baseParams(intent, unit, grid),
-    clickedHex: hex,
-  });
-  if (result.kind !== 'append') {
-    throw new Error(`expected an appended leg, got ${result.kind}`);
-  }
-  return appendWaypointReducer(intent, result.leg, result.finalFacing);
-}
-
-function lockIn(
-  intent: IMovementIntentState,
-  unit: IUnitGameState,
-  grid: IHexGrid,
-  mode: MovementType,
-) {
-  const declaration = intentToMovementDeclaration(
-    intent,
-    mode,
-    unit.position,
-    unit.facing,
-  );
-  if (!declaration) throw new Error('no declaration');
-  return validateCommittedMovement({
-    grid,
-    unit,
-    to: declaration.destination,
-    facing: declaration.facing,
-    movementType: declaration.movementType,
-    capability: wolverine,
-    path: declaration.path,
-    optionalRules: [],
-  });
-}
 
 function optionsFor(
   intent: IMovementIntentState,

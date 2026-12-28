@@ -94,7 +94,3 @@ export function createHeavyFighterDocument(): IBlkDocument {
     },
   });
 }
-
-// ============================================================================
-// Constructor and Properties Tests
-// ============================================================================

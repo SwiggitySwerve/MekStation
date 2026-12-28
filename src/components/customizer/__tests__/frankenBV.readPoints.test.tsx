@@ -31,7 +31,7 @@ import { UnitStoreContext, createUnitStore } from '@/stores/unit/useUnitStore';
 import { Era } from '@/types/temporal/Era';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
-let sheetConfig: IUnitConfig | undefined;
+import { editorSheetHarness, statusBV } from './editorBV.test-support';
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({ isReady: true }),
@@ -46,13 +46,15 @@ jest.mock('@/components/customizer/preview/RecordSheetCanvasPreview', () => ({
   }: {
     unitObject: IUnitConfig;
   }) => {
-    sheetConfig = unitObject;
+    capture(unitObject);
     return { current: null };
   },
   useRecordSheetToolbarActions: () => ({}),
 }));
 
-const DIR = 'public/data/units/battlemechs';
+const { capture, openUnit, renderSheet } = editorSheetHarness(
+  'public/data/units/battlemechs',
+);
 const FRANKEN = [
   ['3-succession-wars/standard/Hybrid Rifleman RFL-3N (Sneede).json', 1248],
   ['6-dark-age/standard/Hybrid Rifleman RFL-3N (Sneede II).json', 2165],
@@ -61,46 +63,6 @@ const FRANKEN = [
 ] as const;
 const ATLAS = ['2-star-league/standard/Atlas AS7-D.json', 1897] as const;
 const ANASTASIA = "6-dark-age/standard/Hunchback HBK-LGN-Pin 'Anastasia'.json";
-
-function openUnit(file: string) {
-  const raw: unknown = JSON.parse(
-    fs.readFileSync(path.join(process.cwd(), DIR, file), 'utf8'),
-  );
-  return createUnitStore(
-    unitLoaderService.mapToUnitState(
-      parseUnit(raw as Parameters<typeof parseUnit>[0]),
-      true,
-    ),
-  );
-}
-
-function statusBV(store: ReturnType<typeof openUnit>) {
-  const state = store.getState();
-  const { result } = renderHook(() =>
-    useUnitEditorRoutingStats({
-      ...state,
-      unitName: state.name,
-      validation: { status: 'valid', errorCount: 0, warningCount: 0 },
-    }),
-  );
-  return result.current.unitStats.battleValue;
-}
-
-async function renderSheet(
-  store: ReturnType<typeof openUnit>,
-  element: React.ReactElement,
-): Promise<IUnitConfig> {
-  sheetConfig = undefined;
-  await act(async () => {
-    render(
-      <UnitStoreContext.Provider value={store}>
-        {element}
-      </UnitStoreContext.Provider>,
-    );
-  });
-  if (!sheetConfig) throw new Error('the sheet was not projected');
-  return sheetConfig;
-}
 
 beforeAll(initializeEquipment);
 

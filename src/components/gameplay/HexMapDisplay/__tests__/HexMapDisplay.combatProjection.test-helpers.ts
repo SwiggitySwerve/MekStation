@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { createElement, type ComponentProps } from 'react';
 
-import type { IGameState, IUnitToken, IWeaponStatus } from '@/types/gameplay';
+import type { IGameState } from '@/types/gameplay';
 
 import { HEX_COLORS } from '@/constants/hexMap';
 import {
@@ -22,36 +23,7 @@ import {
 } from '@/utils/gameplay/c3Network';
 
 import { HexMapDisplay } from '../HexMapDisplay';
-
-function makeToken(overrides: Partial<IUnitToken>): IUnitToken {
-  return {
-    unitId: 'unit',
-    name: 'Unit',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: 'UNT',
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
-
-function makeWeapon(overrides: Partial<IWeaponStatus> = {}): IWeaponStatus {
-  return {
-    id: 'medium-laser',
-    name: 'Medium Laser',
-    location: 'right_arm',
-    destroyed: false,
-    firedThisTurn: false,
-    heat: 3,
-    damage: 5,
-    ranges: { short: 2, medium: 4, long: 6 },
-    ...overrides,
-  };
-}
+import { makeToken, makeWeapon } from './mapFixtures.test-helpers';
 
 function getToHitModifierRow(
   container: HTMLElement,
@@ -469,7 +441,127 @@ function assertMixedMovementCombatTooltip() {
   expect(screen.queryByTestId('hex-combat-tooltip')).toBeNull();
 }
 
+/** The LOS context both tooltips show for a level 2 building at 1,0. */
+function expectBuildingLosContext(losContext: HTMLElement): void {
+  expect(losContext).toHaveTextContent(
+    'LOS context: blocked via terrain at 1,0, terrain building - Blocked by building at (1, 0)',
+  );
+  expect(losContext).toHaveAttribute('data-combat-los-state', 'blocked');
+  expect(losContext).toHaveAttribute('data-combat-los-blocker-hex', '1,0');
+  expect(losContext).toHaveAttribute('data-combat-los-blocker-kind', 'terrain');
+  expect(losContext).toHaveAttribute(
+    'data-combat-los-blocker-terrain',
+    TerrainType.Building,
+  );
+  expect(losContext).toHaveAttribute(
+    'data-combat-los-blocker-reason',
+    'Blocked by building at (1, 0)',
+  );
+  expect(losContext).toHaveAttribute(
+    'data-tactical-projection-source',
+    'shared-tactical-map-projection',
+  );
+  expect(losContext).toHaveAttribute(
+    'data-tactical-projection-channel',
+    'combat|los-blocker',
+  );
+  expect(losContext).toHaveAttribute(
+    'data-tactical-rules-surface',
+    'line-of-sight',
+  );
+  expect(losContext).toHaveAttribute(
+    'data-combat-los-context-source-refs',
+    expect.stringContaining('combat:megamek:MegaMek combat target projection'),
+  );
+  expect(losContext).toHaveAttribute(
+    'data-combat-los-context-source-refs',
+    expect.stringContaining(
+      'los-blocker:megamek:MegaMek LOS blocker projection',
+    ),
+  );
+  expect(losContext).toHaveAttribute(
+    'data-combat-los-context-rule-refs',
+    expect.stringContaining('combat:megamek:MegaMek LosEffects.java'),
+  );
+  expect(losContext).toHaveAttribute(
+    'data-combat-los-context-rule-refs',
+    expect.stringContaining('los-blocker:megamek:MegaMek LosEffects.java'),
+  );
+}
+
+/**
+ * An LRM-15 whose target is behind woods, with a friendly spotter beside it.
+ */
+function renderLrmSpotterMap({
+  spotterState = {},
+  movementRange,
+}: {
+  readonly spotterState?: Partial<
+    Parameters<typeof makeCombatState>[0][string]
+  >;
+  readonly movementRange?: ComponentProps<
+    typeof HexMapDisplay
+  >['movementRange'];
+} = {}) {
+  const selected = makeToken({
+    unitId: 'selected',
+    isSelected: true,
+    position: { q: 0, r: 0 },
+  });
+  const spotter = makeToken({
+    unitId: 'spotter',
+    position: { q: 5, r: 1 },
+  });
+  const enemy = makeToken({
+    unitId: 'enemy',
+    side: GameSide.Opponent,
+    position: { q: 5, r: 0 },
+  });
+
+  render(
+    createElement(HexMapDisplay, {
+      mapId: 'combat-map',
+      radius: 5,
+      tokens: [selected, spotter, enemy],
+      selectedHex: null,
+      movementRange,
+      unitWeapons: {
+        selected: [
+          makeWeapon({
+            id: 'lrm-15-1',
+            name: 'LRM-15',
+            ranges: { short: 7, medium: 14, long: 21, minimum: 6 },
+          }),
+        ],
+      },
+      combatState: makeCombatState({
+        selected: { side: GameSide.Player, position: { q: 0, r: 0 } },
+        spotter: {
+          side: GameSide.Player,
+          position: { q: 5, r: 1 },
+          ...spotterState,
+        },
+        enemy: { side: GameSide.Opponent, position: { q: 5, r: 0 } },
+      }),
+      hexTerrain: [
+        {
+          coordinate: { q: 2, r: 0 },
+          elevation: 0,
+          features: [{ type: TerrainType.HeavyWoods, level: 1 }],
+        },
+        {
+          coordinate: { q: 3, r: 0 },
+          elevation: 0,
+          features: [{ type: TerrainType.LightWoods, level: 1 }],
+        },
+      ],
+    }),
+  );
+}
+
 export {
+  expectBuildingLosContext,
+  renderLrmSpotterMap,
   Facing,
   FiringArc,
   GameSide,

@@ -35,10 +35,8 @@ function ChevronSeparator() {
 export function Breadcrumb({
   items,
   className = '',
-}: BreadcrumbProps): React.ReactElement {
-  if (items.length === 0) {
-    return <nav aria-label="Breadcrumb" className="hidden" />;
-  }
+}: BreadcrumbProps): React.ReactElement | null {
+  if (items.length === 0) return null;
 
   return (
     <nav

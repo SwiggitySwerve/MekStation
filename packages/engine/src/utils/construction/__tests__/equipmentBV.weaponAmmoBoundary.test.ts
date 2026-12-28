@@ -38,7 +38,6 @@ describe('weapon and ammunition BV lookup boundaries', () => {
       // Missing weapon identities remain unresolved rather than taking ammo BV.
       const entry = getEquipmentEntry(id);
       if (entry) expect(entry.battleValue).toBe(expected);
-      else expect(entry).toBeUndefined();
     },
   );
   it('retains explicitly requested ammunition and represented weapons', () => {

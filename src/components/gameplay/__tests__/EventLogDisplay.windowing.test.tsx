@@ -5,7 +5,7 @@
  * viewport is `maxHeight`; the window arithmetic is the same as in a
  * browser, only the measured heights differ.
  */
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
@@ -17,33 +17,18 @@ import {
 
 import {
   ACTORS,
+  MAX_HEIGHT,
   fullRenderRows,
   makeLog,
   mountedRowIds,
+  renderLog,
   scrollLog,
   scrollThroughLog,
 } from './EventLogDisplay.windowing.test-helpers';
 
-const MAX_HEIGHT = 150; // the play page's feed slot
 const VISIBLE_ROWS = Math.ceil(MAX_HEIGHT / ESTIMATED_ROW_HEIGHT);
 // A scroll offset between rows shows one extra partial row.
 const MOUNTED_BOUND = VISIBLE_ROWS + 1 + 2 * OVERSCAN_ROWS;
-
-function renderLog(
-  count: number,
-  props: Partial<React.ComponentProps<typeof EventLogDisplay>> = {},
-) {
-  const events = makeLog(count);
-  const utils = render(
-    <EventLogDisplay
-      events={events}
-      actorLookup={ACTORS}
-      maxHeight={MAX_HEIGHT}
-      {...props}
-    />,
-  );
-  return { events, ...utils };
-}
 
 function list(): HTMLElement {
   return screen.getByRole('list', { name: 'Event Log' });

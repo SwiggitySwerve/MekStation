@@ -28,19 +28,9 @@ export function getIsometricElevationStackMetrics({
   readonly elevation: number;
   readonly terrainFeatures?: readonly ITerrainFeature[];
 }): IsometricElevationStackMetrics {
-  if (!isIsometricTile) {
-    return {
-      effectiveHeight: 0,
-      renderedLayerCount: 0,
-      capped: false,
-      overflowLayerCount: 0,
-    };
-  }
-
-  const effectiveHeight = getIsometricTerrainEffectiveHeight({
-    elevation,
-    terrainFeatures,
-  });
+  const effectiveHeight = isIsometricTile
+    ? getIsometricTerrainEffectiveHeight({ elevation, terrainFeatures })
+    : 0;
   if (effectiveHeight <= 0) {
     return {
       effectiveHeight: 0,

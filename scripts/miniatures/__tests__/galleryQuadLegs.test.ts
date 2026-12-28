@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -23,11 +22,9 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
 import { retryStride } from '../gallery/cutsStride';
-import { readGalleryJobs } from '../gallery/inputs';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { createSectionGeometryCheck } from '../gallery/verifySections';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -70,11 +67,11 @@ const clips = chains.flatMap(({ thigh, shin, foot }, i) =>
 );
 const same = (body: Body, check = createSectionGeometryCheck(body)) =>
   retryStride(body, chains, clips, 0.3, check, (c) => c);
+const separatedLegs = () =>
+  chains.map((_, i) => box([i % 2 ? 5 : -5, i >= 2 ? -6 : 6, 10], [3, 4, 20]));
 
 it('moves a shared wall together within the space between feet, never through a sole or a reported visor', () => {
-  const body = chains.map((_, i) =>
-    box([i % 2 ? 5 : -5, i >= 2 ? -6 : 6, 10], [3, 4, 20]),
-  );
+  const body = separatedLegs();
   const check = createSectionGeometryCheck(body);
   const open = (c: ISectionCut) =>
     c === clips[0] ? ['cut-open:front-left-thigh@3'] : check(c);
@@ -96,9 +93,7 @@ it('moves a shared wall together within the space between feet, never through a 
 });
 
 it('keeps a knee retry between the thigh and ankle and rejects an unclosed replacement', () => {
-  const body = chains.map((_, i) =>
-    box([i % 2 ? 5 : -5, i >= 2 ? -6 : 6, 10], [3, 4, 20]),
-  );
+  const body = separatedLegs();
   const check = createSectionGeometryCheck(body);
   const issue = ['cut-open:front-right-shin@2'];
   const moved = same(body, (c) => (c === clips[4] ? issue : check(c)));
@@ -109,9 +104,7 @@ it('keeps a knee retry between the thigh and ankle and rejects an unclosed repla
 });
 
 it('takes a capped calf tip with its supporting strut while preserving attached armor', () => {
-  const legs = chains.map((_, i) =>
-    box([i % 2 ? 5 : -5, i >= 2 ? -6 : 6, 10], [3, 4, 20]),
-  );
+  const legs = separatedLegs();
   const tip = box([-8, 6, 11.5], [2, 2, 2]);
   const joined = box([-6.75, 6, 11], [1.5, 1, 1]);
   const body = [...legs, tip, joined];
@@ -244,15 +237,7 @@ for (const [ref, model] of [
     'keeps every leg chain closed and distinct on both artist meshes of ' +
       model,
     async () => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs([ref]);
-      const rosters = new Map<string, IGalleryRoster>();
-      for (const id of job.body.variantIds)
-        rosters.set(id, await readGalleryRoster(id, C.QUAD));
-      const print = selectGalleryPrint(job, recipes, rosters, directory);
+      const { print } = await readStockPrint(ref, C.QUAD);
       expect(print.asset.id).toBe(model);
       for (const {
         strip: { surfaces: body },

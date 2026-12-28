@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
@@ -136,7 +135,6 @@ itWithModels(
         3.9,
       );
       expect(result.registrationIssues).toEqual([]);
-      expect(result.sectionIssues).toEqual([]);
     }
     await expectListedGaps(record);
     expect(row.clear).toBe(row.variants - listedVariants(record).length);

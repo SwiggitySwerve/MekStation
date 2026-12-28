@@ -1,11 +1,6 @@
 /**
- * The owned-force gate for scenario materialization.
- *
- * Extracted from the materializer rather than living inside it: the
- * materializer is the REST choreography, and this is the authority
- * decision that runs before any of it. Keeping them in one file pushed
- * that file past its size budget, which is the codebase noticing the
- * same thing.
+ * The owned-force gate for scenario materialization; see
+ * `assertOwnedForcesCurrent` for why it runs before any write.
  */
 
 import type { IActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';

@@ -1,27 +1,20 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   SectionId as S,
   sectionSubtree,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { roofDrum } from '../gallery/roofDrum';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { galleryBounds, galleryEyes, stripMesh } from '../gallery/stripMesh';
+import { readStockPrint } from './galleryPrint.test-support';
+import { glassDigest } from './glassDigest.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -31,14 +24,12 @@ itWithModels(
   'retains the Uziel roof and cockpit around exactly six removable center-torso bores',
   async () => {
     const {
-      jobs: [job],
+      job,
       recipes,
       directory,
-    } = readGalleryJobs(['uziel-uzl-2s']);
-    const rosters = new Map<string, IGalleryRoster>();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const choice = selectGalleryPrint(job, recipes, rosters, directory);
+      rosters,
+      print: choice,
+    } = await readStockPrint('uziel-uzl-2s');
     expect(choice.asset.id).toBe('uziel-uzl-2s');
     const rack = rosters
       .get(choice.stockId)!
@@ -52,9 +43,7 @@ itWithModels(
       expect(face.wells).toHaveLength(6);
       expect(face.width).toBeCloseTo(5.916, 2);
       expect(root.reach).toBeCloseTo(0.488, 2);
-      const glass = (parts: typeof original) =>
-        surfaceDigest(parts.filter((s) => s.material === M.Eye));
-      expect(glass(strip.surfaces)).toBe(glass(original));
+      expect(glassDigest(strip.surfaces)).toBe(glassDigest(original));
       const before = stripMesh(original, G.Upper),
         after = stripMesh(strip.surfaces, G.Upper);
       const { eye } = galleryEyes(original, G.Upper);

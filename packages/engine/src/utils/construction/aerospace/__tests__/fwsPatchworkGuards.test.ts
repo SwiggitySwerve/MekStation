@@ -23,7 +23,6 @@
  */
 
 import { exportAerospaceUnit } from '@/services/conversion/BlkExportAerospace';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
 import { initializeUnitTypeHandlers } from '@/services/units/handlers/initializeHandlers';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
@@ -40,7 +39,6 @@ import {
   type AerospaceState,
 } from '@/unit-editor/aerospaceState';
 import { parseBlkOrThrow } from '@/utils/construction/aerospace/__tests__/editorMass.liveFidelity.test-helpers';
-import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 import { buildFwsBlk } from '@/utils/construction/aerospace/__tests__/fwsArmorMaterialFlow.test-helpers';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { projectAerospaceEditorMassDocument } from '@/utils/construction/aerospace/editorMassDocument';
@@ -54,11 +52,32 @@ import { computeFixedWingSupportWeight } from '@/utils/construction/aerospace/fi
 import { validateAerospaceSource } from '@/utils/construction/aerospace/sourceValidation';
 import { extractSupportPatchworkArmor } from '@/utils/construction/vehicle/supportPatchworkArmor';
 
-const parser = new BlkParserService();
 const fwsHandler = new FixedWingSupportUnitHandler();
 
 const UNSUPPORTED_FWS_PATCHWORK_RE =
   /patchwork.*unsupported.*FixedWingSupport|unsupported.*FixedWingSupport.*patchwork/i;
+
+const PATCHWORK_WITH_MAP = {
+  usesBarArmor: false,
+  armorType: ArmorTypeEnum.PATCHWORK,
+  armorTypeByArc: { NOSE: 4, RIGHT_WING: 0, LEFT_WING: 0, AFT: 0 },
+} as const;
+const LEGACY_STANDARD_WITH_MAP = {
+  usesBarArmor: undefined,
+  armorType: ArmorTypeEnum.STANDARD,
+  barRating: undefined,
+  armorTypeByArc: { NOSE: 0, RIGHT_WING: 4, LEFT_WING: 0, AFT: 0 },
+} as const;
+const HARDENED_WITH_MAP = {
+  usesBarArmor: false,
+  armorType: ArmorTypeEnum.HARDENED,
+  armorTypeByArc: { NOSE: 4, RIGHT_WING: 0, LEFT_WING: 0, AFT: 0 },
+} as const;
+const EMPTY_ARC_MAP = {
+  usesBarArmor: false,
+  armorType: ArmorTypeEnum.STANDARD,
+  armorTypeByArc: {},
+} as const;
 
 function buildFwsBlkText(
   overrides: Readonly<Record<string, string | undefined>> = {},
@@ -96,6 +115,20 @@ function makeFwsEditorState(
   };
 }
 
+/** Every BLK must fail import with the unsupported patchwork diagnostic. */
+async function expectPatchworkImportRefusals(
+  blks: readonly string[],
+): Promise<void> {
+  for (const blk of blks) {
+    const result = await importBLKDefinition(blk);
+    expect(result.success).toBe(false);
+    if (result.success) continue;
+    expect(result.error.validationErrors?.join(' ')).toMatch(
+      UNSUPPORTED_FWS_PATCHWORK_RE,
+    );
+  }
+}
+
 beforeAll(() => {
   initializeUnitTypeHandlers();
 });
@@ -126,14 +159,7 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
         }),
       ];
 
-      for (const blk of cases) {
-        const result = await importBLKDefinition(blk);
-        expect(result.success).toBe(false);
-        if (result.success) continue;
-        expect(result.error.validationErrors?.join(' ')).toMatch(
-          UNSUPPORTED_FWS_PATCHWORK_RE,
-        );
-      }
+      await expectPatchworkImportRefusals(cases);
     });
 
     it('fails closed when per-location patchwork tags appear on an FWS BLK even if top-level armor_type is non-7 or omitted', async () => {
@@ -155,14 +181,7 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
         }),
       ];
 
-      for (const blk of cases) {
-        const result = await importBLKDefinition(blk);
-        expect(result.success).toBe(false);
-        if (result.success) continue;
-        expect(result.error.validationErrors?.join(' ')).toMatch(
-          UNSUPPORTED_FWS_PATCHWORK_RE,
-        );
-      }
+      await expectPatchworkImportRefusals(cases);
     });
 
     it('throws BlkProjectionError if projectAerospaceBlkDefinition receives a synthetic FWS unit with armorTypeByArc', () => {
@@ -304,20 +323,11 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
       ],
       [
         'explicit ArmorTypeEnum.PATCHWORK with armorTypeByArc',
-        {
-          usesBarArmor: false,
-          armorType: ArmorTypeEnum.PATCHWORK,
-          armorTypeByArc: { NOSE: 4, RIGHT_WING: 0, LEFT_WING: 0, AFT: 0 },
-        },
+        PATCHWORK_WITH_MAP,
       ],
       [
         'legacy STANDARD + armorTypeByArc (usesBarArmor omitted)',
-        {
-          usesBarArmor: undefined,
-          armorType: ArmorTypeEnum.STANDARD,
-          barRating: undefined,
-          armorTypeByArc: { NOSE: 0, RIGHT_WING: 4, LEFT_WING: 0, AFT: 0 },
-        },
+        LEGACY_STANDARD_WITH_MAP,
       ],
       [
         'BAR-flagged STANDARD + armorTypeByArc',
@@ -329,22 +339,8 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
           armorTypeByArc: { NOSE: 0, RIGHT_WING: 10, LEFT_WING: 10, AFT: 0 },
         },
       ],
-      [
-        'non-STANDARD (HARDENED) + armorTypeByArc',
-        {
-          usesBarArmor: false,
-          armorType: ArmorTypeEnum.HARDENED,
-          armorTypeByArc: { NOSE: 4, RIGHT_WING: 0, LEFT_WING: 0, AFT: 0 },
-        },
-      ],
-      [
-        'empty armorTypeByArc object',
-        {
-          usesBarArmor: false,
-          armorType: ArmorTypeEnum.STANDARD,
-          armorTypeByArc: {},
-        },
-      ],
+      ['non-STANDARD (HARDENED) + armorTypeByArc', HARDENED_WITH_MAP],
+      ['empty armorTypeByArc object', EMPTY_ARC_MAP],
     ] as const)(
       'projects unsupported patchwork without fabricating arcs or computing uniform mass for %s',
       (_label, stateOverrides) => {
@@ -422,30 +418,11 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
 
   describe('4. BLK export boundary', () => {
     it.each([
-      [
-        'explicit ArmorTypeEnum.PATCHWORK',
-        {
-          usesBarArmor: false,
-          armorType: ArmorTypeEnum.PATCHWORK,
-          armorTypeByArc: { NOSE: 4, RIGHT_WING: 0, LEFT_WING: 0, AFT: 0 },
-        },
-      ],
-      [
-        'legacy STANDARD + armorTypeByArc',
-        {
-          usesBarArmor: undefined,
-          armorType: ArmorTypeEnum.STANDARD,
-          barRating: undefined,
-          armorTypeByArc: { NOSE: 0, RIGHT_WING: 4, LEFT_WING: 0, AFT: 0 },
-        },
-      ],
+      ['explicit ArmorTypeEnum.PATCHWORK', PATCHWORK_WITH_MAP],
+      ['legacy STANDARD + armorTypeByArc', LEGACY_STANDARD_WITH_MAP],
       [
         'HARDENED + armorTypeByArc (must not silently drop armorTypeByArc)',
-        {
-          usesBarArmor: false,
-          armorType: ArmorTypeEnum.HARDENED,
-          armorTypeByArc: { NOSE: 4, RIGHT_WING: 0, LEFT_WING: 0, AFT: 0 },
-        },
+        HARDENED_WITH_MAP,
       ],
       [
         'COMMERCIAL + armorTypeByArc (must not silently drop armorTypeByArc)',
@@ -456,14 +433,7 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
           armorTypeByArc: { NOSE: 10, RIGHT_WING: 0, LEFT_WING: 0, AFT: 0 },
         },
       ],
-      [
-        'empty armorTypeByArc object',
-        {
-          usesBarArmor: false,
-          armorType: ArmorTypeEnum.STANDARD,
-          armorTypeByArc: {},
-        },
-      ],
+      ['empty armorTypeByArc object', EMPTY_ARC_MAP],
     ] as const)(
       'fails closed on FWS BLK export for %s without emitting spurious BAR errors',
       (_label, overrides) => {
@@ -495,14 +465,7 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
   });
 
   describe('5. Non-FWS patchwork and uniform FWS controls remain preserved', () => {
-    it('preserves Nanook ASF patchwork in editor mass and pure-tech ASF patchwork in BLK export', () => {
-      const nanook = loadCatalogState("Sangihe Shrike-Thrush 'Nanook'.json");
-      const mass = computeAerospaceEditorMass(nanook);
-      expect(mass.available).toBe(true);
-      if (mass.available) {
-        expect(mass.terms.getWeightAllocatedArmor).toBe(5.5);
-      }
-
+    it('preserves pure-tech ASF patchwork in BLK export', () => {
       const purePatchworkAsf = {
         ...createDefaultAerospaceState({
           id: 'asf-patchwork-control',

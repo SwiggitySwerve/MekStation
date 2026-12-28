@@ -1,13 +1,9 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
-
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   groupBounds,
   surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   SectionId as S,
   sectionSubtree,
@@ -16,12 +12,10 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { galleryCutPlan } from '../gallery/cuts';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { whitworthLegCuts } from '../gallery/whitworthLegCuts';
-import { exactGalleryPrint } from './galleryPrint.test-support';
+import { points, read } from './galleryLegCuts.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -31,34 +25,6 @@ const ref = 'whitworth-wth-1s',
   model = 'whitworth-wth-1';
 const roots = [S.LEFT_THIGH, S.RIGHT_THIGH];
 
-function points(
-  body: readonly IMiniatureSurface[],
-  region: (x: number, y: number, z: number) => boolean,
-) {
-  const found = new Set<string>();
-  for (const { group, positions: p, indices } of body) {
-    if (group !== G.Lower) continue;
-    for (const v of indices) {
-      const x = p[3 * v],
-        y = p[3 * v + 1],
-        z = p[3 * v + 2];
-      if (region(x, y, z)) found.add(pointKey(x, y, z));
-    }
-  }
-  return found;
-}
-
-async function read() {
-  const { job, recipes, directory } = exactGalleryPrint(ref, model);
-  const roster = await readGalleryRoster(model, C.BIPED);
-  return selectGalleryPrint(
-    job,
-    recipes,
-    new Map([[model, roster]]),
-    directory,
-  );
-}
-
 let loaded: ReturnType<typeof read> | undefined;
 for (const level of ['studio', 'board'] as const) {
   itWithModels(
@@ -67,7 +33,7 @@ for (const level of ['studio', 'board'] as const) {
       ' ' +
       level,
     async () => {
-      const print = await (loaded ??= read());
+      const print = await (loaded ??= read(ref, model));
       expect(print.asset.id).toBe(model);
       const body = print[level].strip.surfaces;
       const cuts = (

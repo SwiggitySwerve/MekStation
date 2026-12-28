@@ -13,17 +13,9 @@ import {
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 
-const valid: UnitValidationState = {
-  status: 'valid',
-  errorCount: 0,
-  warningCount: 0,
-  infoCount: 0,
-  isValid: true,
-  hasCriticalErrors: false,
-  result: null,
-  isLoading: false,
-  isValidating: false,
-};
+import { createValidationState } from './validationState.test-support';
+
+const valid = createValidationState();
 
 const heatNote = getHeatNote(33, 22)!;
 
@@ -391,7 +383,6 @@ describe('ValidationSummary readout warnings', () => {
     });
     expect(trigger).toHaveTextContent(/Runs Hot\s*\+11/);
     expect(trigger).not.toHaveTextContent('warning');
-    // Every phone chip state ends with the same chevron.
     expect(
       trigger.querySelector('[data-icon-name="chevron-right"]'),
     ).toBeInTheDocument();

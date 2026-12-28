@@ -1,7 +1,6 @@
 /**
  * A curved chest plate has no single coplanar lip. Each blind bore still
  * has a flat floor, and the surrounding panel has a closed outer border.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';

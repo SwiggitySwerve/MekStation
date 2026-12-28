@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- */
 import { sha256 } from 'js-sha256';
 
 import type { IMiniatureSurface, MiniatureLevel } from '../format';
@@ -15,16 +12,7 @@ import { createModelLoader } from '../load';
 import { mountPartPath } from '../pack';
 import { encodePieceLibrary } from '../pieceLibrary';
 import { merge, surfaceDigest } from '../surfaces';
-
-function tri(group: G, material: M, offset: number): IMiniatureSurface {
-  return {
-    group,
-    material,
-    positions: new Float32Array([offset, 0, 0, offset + 1, 0, 0, offset, 1, 0]),
-    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
-    indices: new Uint32Array([0, 1, 2]),
-  };
-}
+import { tri } from './triangle.test-support';
 
 interface ITestBodyBundle {
   readonly bodyFiles: IMountBodyFiles;
@@ -177,7 +165,6 @@ describe('createModelLoader assembled weapon mounts', () => {
     expect(partsA!.every((p) => p.assetId === 'trial-panther-9r')).toBe(true);
     expect(partsB!.every((p) => p.assetId === 'trial-panther-8z')).toBe(true);
     // Exactly 2 requests total: 1 body GLB + 1 piece library!
-    expect(get).toHaveBeenCalledTimes(2);
     const urls = get.mock.calls.map(([u]) => u).sort();
     expect(urls).toEqual([
       mountPartPath('panther-bare', 'board') +

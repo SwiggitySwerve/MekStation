@@ -10,7 +10,7 @@ import { infantry } from '../families/infantry';
 import { Float, writeJson } from '../json';
 import { SourceError } from '../python-values';
 import { validate } from '../schema';
-import { blkFile, setBlock } from './helpers';
+import { blkFile, setBlock, setBlocks as withBlocks } from './helpers';
 
 const [first] = fixtures;
 if (!first) throw new Error('No infantry fixture');
@@ -36,17 +36,6 @@ function fixtureWith(tag: string): string {
   const found = fixtures.find(({ body }) => body.includes(`<${tag}>`));
   if (!found) throw new Error(`No fixture with <${tag}>`);
   return found.body;
-}
-
-/** Sets several blocks; `null` removes one. */
-function withBlocks(
-  body: string,
-  blocks: Readonly<Record<string, string | null>>,
-): string {
-  return Object.entries(blocks).reduce(
-    (text, [name, value]) => setBlock(text, name, value),
-    body,
-  );
 }
 
 function expectRejected(blocks: Readonly<Record<string, string | null>>): void {

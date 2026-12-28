@@ -28,6 +28,7 @@ import { calculateToHit } from '@/utils/gameplay/toHit/calculate';
 import { buildWeaponAttackAttackerToHitState } from '@/utils/gameplay/toHit/stateHydration';
 
 import { catalogBattle, readCatalogUnit } from './catalogBattle';
+import { of as payloads } from './catalogSupport.test-helpers';
 
 const FIRESTARTER = 'battlemechs/2-star-league/standard/Firestarter FS9-H';
 const LIGHTNING = 'aerospace/Lightning LTN-G15b';
@@ -39,11 +40,6 @@ const dice = (...values: number[]) => values.flatMap((die) => [die, 3]);
  * 12, the first of the two nose guns and a consciousness roll of 12.
  */
 const NOSE_GUN_HIT = [6, 6, ...dice(6, 6, 6, 6, 1, 1, 6, 6)];
-
-const payloads = <T>(events: readonly IGameEvent[], type: GameEventType): T[] =>
-  events
-    .filter((event) => event.type === type)
-    .map((event) => event.payload as T);
 
 /** The Gauss Rifle is gone, the hull lost 2 and the pilot took a hit. */
 function expectGaussGone(events: readonly IGameEvent[], gaussId: string): void {

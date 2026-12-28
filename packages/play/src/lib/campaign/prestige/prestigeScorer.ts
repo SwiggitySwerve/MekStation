@@ -1,15 +1,5 @@
 /**
- * Prestige Scorer — adjust a unit's prestige from a battle signal
- *
- * Pure functions, no IO. `adjustPrestige` raises a unit's bounded prestige
- * score on victories and notable performance and lowers it on heavy damage
- * and crew loss. The score is clamped to
- * `[PRESTIGE_MIN, PRESTIGE_MAX]` so it can never escape its bounds.
- *
- * `deriveUnitPrestigeSignal` distils an `IUnitCombatDelta` (the per-unit
- * slice of an `ICombatOutcome`) plus the side's win/loss into the
- * deterministic signal the scorer consumes — so prestige updates are a
- * pure function of the battle outcome.
+ * Prestige Scorer — adjust a unit's prestige from a battle signal.
  *
  * @module lib/campaign/prestige/prestigeScorer
  */

@@ -266,3 +266,43 @@ export async function deleteForce(page: Page, forceId: string): Promise<void> {
     await stores.force.getState().deleteForce(id);
   }, forceId);
 }
+
+/** The ids of the first `count` assignment slots of a force in the store. */
+export async function assignmentIdsForForce(
+  page: Page,
+  forceId: string,
+  count: number,
+): Promise<string[]> {
+  return page.evaluate(
+    ({ id, requestedCount }) => {
+      const stores = (
+        window as unknown as {
+          __ZUSTAND_STORES__?: {
+            force?: {
+              getState: () => {
+                forces: Array<{
+                  id: string;
+                  assignments: readonly { readonly id: string }[];
+                }>;
+              };
+            };
+          };
+        }
+      ).__ZUSTAND_STORES__;
+
+      const force = stores?.force
+        ?.getState()
+        .forces.find((candidate) => candidate.id === id);
+      const assignmentIds =
+        force?.assignments.slice(0, requestedCount).map((slot) => slot.id) ??
+        [];
+      if (assignmentIds.length < requestedCount) {
+        throw new Error(
+          `Force ${id} only has ${assignmentIds.length} assignment slots; ${requestedCount} required`,
+        );
+      }
+      return assignmentIds;
+    },
+    { id: forceId, requestedCount: count },
+  );
+}

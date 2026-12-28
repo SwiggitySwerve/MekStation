@@ -14,27 +14,13 @@ import { createMocks } from 'node-mocks-http';
 
 import idHandler from '@/pages/api/vault/share/[id]';
 import indexHandler from '@/pages/api/vault/share/index';
+import { type IShareLink as ShareLink } from '@/types/vault/VaultSharingTypes';
 
 import { parseApiResponse, parseErrorResponse } from '../apiTestHelpers';
 
 // =============================================================================
 // Response Types for Type-Safe Assertions
 // =============================================================================
-
-interface ShareLink {
-  id: string;
-  token: string;
-  scopeType: string;
-  scopeId: string | null;
-  scopeCategory: string | null;
-  level: string;
-  expiresAt: string | null;
-  maxUses: number | null;
-  useCount: number;
-  createdAt: string;
-  label: string | null;
-  isActive: boolean;
-}
 
 interface ListLinksResponse {
   links: ShareLink[];

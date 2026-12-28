@@ -1,12 +1,4 @@
-/**
- * autoAwardsProcessor — vault-persistence regression suite.
- *
- * The previous test file was deleted in PR4 of `wire-iperson-hard-cutover`
- * because it was tied to the old monolithic personnel-map shape.
- * This rewrite targets the post-PR5 architecture (roster store +
- * vault `IPilot.awards`) and locks in the bug fix made in
- * `chore/wire-auto-awards-persistence`: grants must reach the vault.
- */
+/** autoAwardsProcessor — award grants must reach the vault. */
 
 import {
   describe,
@@ -17,20 +9,11 @@ import {
   jest,
 } from '@jest/globals';
 
-import type { ICampaign } from '@/types/campaign/Campaign';
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IPilot } from '@/types/pilot/PilotInterfaces';
-
 import {
   AutoAwardCategory,
   createDefaultAutoAwardConfig,
 } from '@/types/campaign/awards/autoAwardTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { Money } from '@/types/campaign/Money';
-import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import {
   campaignDayStores,
@@ -41,103 +24,15 @@ import {
   createAutoAwardsProcessor,
   persistDayAwardGrants,
 } from '../autoAwardsProcessor';
+import {
+  clearStores,
+  createTestCampaign,
+  FIRST_OF_MONTH,
+  PILOT_ID,
+  seedStores,
+} from './autoAwardsProcessor.test-helpers';
 
 const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
-
-// ----------------------------------------------------------------------------
-// Fixtures
-// ----------------------------------------------------------------------------
-
-const PILOT_ID = 'pilot-001';
-const FIRST_OF_MONTH = new Date('3025-06-01T00:00:00Z');
-
-function makeEntry(
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId: PILOT_ID,
-    pilotName: 'Test Pilot',
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    hireDate: new Date('3020-01-01'),
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    ...overrides,
-  };
-}
-
-function makeVaultPilot(overrides: Partial<IPilot> = {}): IPilot {
-  return {
-    id: PILOT_ID,
-    name: 'Test Pilot',
-    type: PilotType.Persistent,
-    status: PilotStatus.Active,
-    skills: { gunnery: 4, piloting: 5 },
-    wounds: 0,
-    abilities: [],
-    awards: [],
-    createdAt: '3020-01-01T00:00:00Z',
-    updatedAt: '3025-06-15T00:00:00Z',
-    ...overrides,
-  };
-}
-
-function createTestCampaign(overrides: Partial<ICampaign> = {}): ICampaign {
-  return {
-    id: 'campaign-test',
-    name: 'Test Campaign',
-    currentDate: FIRST_OF_MONTH,
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    options: {
-      ...createDefaultCampaignOptions(),
-      automaticAwards: true,
-      autoAwardConfig: createDefaultAutoAwardConfig(),
-    },
-    campaignType: CampaignType.MERCENARY,
-    createdAt: '3020-01-01T00:00:00Z',
-    updatedAt: '3025-06-15T00:00:00Z',
-    ...overrides,
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: overrides.unitCombatStates ?? {},
-  };
-}
-
-function seedStores(
-  entryOverrides: Partial<ICampaignRosterEntry> = {},
-  pilotOverrides: Partial<IPilot> = {},
-): void {
-  useCampaignRosterStore.setState({
-    campaignId: 'campaign-test',
-    pilots: [makeEntry(entryOverrides)],
-    units: [],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
-  usePilotStore.setState({ pilots: [makeVaultPilot(pilotOverrides)] });
-}
-
-function clearStores(): void {
-  useCampaignRosterStore.setState({
-    campaignId: null,
-    pilots: [],
-    units: [],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
-  usePilotStore.setState({ pilots: [] });
-}
 
 let saves: jest.Mock<(pilotId: string) => Promise<boolean>>;
 

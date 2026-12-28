@@ -3,8 +3,6 @@
  * cards and serializers, and the quirks small units only carry.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import React from 'react';
 
 import { AerospaceStructureTab } from '@/components/customizer/aerospace/AerospaceStructureTab';
@@ -15,9 +13,7 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapFamilyState } from '@/services/units/unitLoaderService/unitLoader';
 import {
   clearAllAerospaceStores,
-  duplicateAerospace,
   hydrateOrCreateAerospace,
-  registerAerospaceStore,
 } from '@/stores/aerospaceStoreRegistry';
 import {
   AerospaceStoreContext,
@@ -29,9 +25,7 @@ import {
 } from '@/stores/useVehicleStore';
 import {
   clearAllVehicleStores,
-  duplicateVehicle,
   hydrateOrCreateVehicle,
-  registerVehicleStore,
 } from '@/stores/vehicleStoreRegistry';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
@@ -50,15 +44,13 @@ import {
   serializeCustomVehicleState,
 } from '@/utils/serialization/CustomUnitSerializer';
 
+import { catalogFile, identity } from './catalogQuirkUnit.test-helpers';
+
 // The browser fetches the equipment catalog; Jest reads it from disk.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -71,21 +63,6 @@ beforeEach(() => {
 });
 
 type Saved = IUnitContract & Record<string, unknown>;
-
-const catalogFile = (path: string): Record<string, unknown> =>
-  JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'public/data/units', `${path}.json`),
-      'utf8',
-    ),
-  );
-
-const identity = {
-  id: 'custom-quirks',
-  chassis: 'Quirk',
-  variant: 'Bearer',
-  era: Era.STAR_LEAGUE,
-};
 
 const overTheWire = (value: unknown): Saved =>
   JSON.parse(JSON.stringify(value)) as Saved;
@@ -105,8 +82,6 @@ function vehicleFamily(source: unknown) {
     save: (state = store.getState()) =>
       overTheWire(serializeCustomVehicleState(state, identity)),
     patch: (next: object) => store.setState(next),
-    register: () => registerVehicleStore(store),
-    duplicate: () => duplicateVehicle(store.getState().id)!,
     reopenDraft: () => {
       clearAllVehicleStores();
       return hydrateOrCreateVehicle(store.getState().id, {
@@ -138,8 +113,6 @@ function aerospaceFamily(source: unknown) {
     save: (state = store.getState()) =>
       overTheWire(serializeCustomAerospaceState(state, identity)),
     patch: (next: object) => store.setState(next),
-    register: () => registerAerospaceStore(store),
-    duplicate: () => duplicateAerospace(store.getState().id)!,
     reopenDraft: () => {
       clearAllAerospaceStores();
       return hydrateOrCreateAerospace(store.getState().id, {
@@ -225,7 +198,7 @@ describe.each(FAMILIES)('$family design quirks', ({ open, file, quirks }) => {
     ).not.toBeInTheDocument();
   });
 
-  it('counts a quirk edit as an unsaved change, in drafts and copies too', () => {
+  it('counts a quirk edit as an unsaved change, in drafts too', () => {
     const design = open(source());
     const receipt = createEditorLibrarySaveReceipt(design.editor(), {
       id: 'saved',
@@ -241,14 +214,6 @@ describe.each(FAMILIES)('$family design quirks', ({ open, file, quirks }) => {
     expect(getEditorSaveState(design.editor()).modification).toBe('modified');
     expect(getEditorLibraryFingerprint(design.editor())).not.toBe(
       receipt.fingerprint,
-    );
-
-    design.register();
-    const copy = design.duplicate().getState();
-    expect(copy.quirks).toEqual([...quirks, 'rugged_1']);
-    // Each placed weapon quirk is on its mount; a save keys it as the file did.
-    expect(design.save(copy as never).weaponQuirks).toEqual(
-      source().weaponQuirks,
     );
 
     const draft = design.reopenDraft().getState();

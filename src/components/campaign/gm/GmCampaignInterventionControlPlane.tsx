@@ -366,7 +366,7 @@ export function GmCampaignInterventionControlPlane({
           <Notice
             data-testid="gm-ledger-preview-missing"
             action={
-              <Button variant="secondary" size="sm" onClick={retry}>
+              <Button variant="secondary" onClick={retry}>
                 Try Again
               </Button>
             }

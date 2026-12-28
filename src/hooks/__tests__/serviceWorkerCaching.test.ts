@@ -252,6 +252,14 @@ function workerHarness(
   };
 }
 
+/** Reports 'WAITING' when the lifecycle work is still pending after 50 ms. */
+function settledOrWaiting(work: Promise<unknown>): Promise<unknown> {
+  return Promise.race([
+    work.then(() => 'SETTLED'),
+    new Promise((resolve) => setTimeout(() => resolve('WAITING'), 50)),
+  ]);
+}
+
 describe('shipped service worker asset delivery', () => {
   it('identifies the runtime cache for sheet reads only for the matching production build', () => {
     const active = workerHarness(null, 'build-B');
@@ -426,14 +434,14 @@ describe('API GETs are network-only', () => {
     [null, 'mekstation-runtime-unversioned'],
   ])(
     'never serves an API body an earlier worker stored (worker %s, entry in %s)',
-    async (build, cacheName) => {
+    (build, cacheName) => {
       const url = 'http://127.0.0.1:3642/api/campaigns/c1';
       const storage: Storage = new Map([
         [cacheName, new Map([[url, assetResponse('STORED_CAMPAIGN')]])],
       ]);
       const worker = workerHarness(null, build, storage);
-      worker.network.mockRejectedValue(new Error('OFFLINE'));
       expect(worker.dispatch('/api/campaigns/c1', '')).toBeUndefined();
+      expect(worker.network).not.toHaveBeenCalled();
       expect(worker.caches.open).not.toHaveBeenCalled();
       expect(worker.caches.match).not.toHaveBeenCalled();
     },
@@ -728,10 +736,7 @@ describe('build-scoped chunk caching and deployment', () => {
         holdTimers: true,
       },
     );
-    const settled = await Promise.race([
-      next.lifecycle('activate').then(() => 'SETTLED'),
-      new Promise((resolve) => setTimeout(() => resolve('WAITING'), 50)),
-    ]);
+    const settled = await settledOrWaiting(next.lifecycle('activate'));
     expect(settled).toBe('SETTLED');
     expect(next.reportWaits).toEqual([]);
     for (const client of next.clients)
@@ -753,16 +758,13 @@ describe('build-scoped chunk caching and deployment', () => {
         holdTimers: true,
       },
     );
-    const settled = await Promise.race([
-      next
-        .lifecycle(
-          'message',
-          { type: 'BUILD_READY', build: 'build-B' },
-          'new-tab',
-        )
-        .then(() => 'SETTLED'),
-      new Promise((resolve) => setTimeout(() => resolve('WAITING'), 50)),
-    ]);
+    const settled = await settledOrWaiting(
+      next.lifecycle(
+        'message',
+        { type: 'BUILD_READY', build: 'build-B' },
+        'new-tab',
+      ),
+    );
     expect(settled).toBe('SETTLED');
     expect(storage.has('mekstation-static-build-A')).toBe(true);
   });
@@ -804,16 +806,13 @@ describe('build-scoped chunk caching and deployment', () => {
         holdTimers: true,
       },
     );
-    const settled = await Promise.race([
-      next
-        .lifecycle(
-          'message',
-          { type: 'BUILD_READY', build: 'build-B' },
-          'new-tab',
-        )
-        .then(() => 'SETTLED'),
-      new Promise((resolve) => setTimeout(() => resolve('WAITING'), 50)),
-    ]);
+    const settled = await settledOrWaiting(
+      next.lifecycle(
+        'message',
+        { type: 'BUILD_READY', build: 'build-B' },
+        'new-tab',
+      ),
+    );
     expect(settled).toBe('SETTLED');
     expect(storage.has('mekstation-static-build-A')).toBe(false);
   });
@@ -827,10 +826,7 @@ describe('build-scoped chunk caching and deployment', () => {
       holdTimers: true,
     });
     await dev.lifecycle('install');
-    const settled = await Promise.race([
-      dev.lifecycle('activate').then(() => 'SETTLED'),
-      new Promise((resolve) => setTimeout(() => resolve('WAITING'), 50)),
-    ]);
+    const settled = await settledOrWaiting(dev.lifecycle('activate'));
     expect(settled).toBe('SETTLED');
     expect(dev.reportWaits).toEqual([]);
     expect([...storage.keys()]).toEqual(['mekstation-static-unversioned']);

@@ -1,10 +1,8 @@
 /**
  * Hosted shooting lock for both seats, under either first-turn order.
  *
- * A browser run (273-battle-edges) had the guest fire and the host pass,
- * after which the host saw no `Lock Shooting`. This file drives the whole
- * surface from a mirror rebuilt out of real engine events, one render per
- * seat, so a fault in the surface would show here:
+ * This file drives the whole surface from a mirror rebuilt out of real engine
+ * events, one render per seat:
  *
  *   - after the first activation, neither seat may lock shooting and only
  *     the seat that still owes an activation gets orders;
@@ -255,7 +253,6 @@ const ORDERS: ReadonlyArray<{
   readonly first: Action;
   readonly last: Action;
 }> = [
-  // 273-battle-edges: guest leads, guest fires, host passes last.
   {
     name: 'guest first: guest fires, host passes',
     firstMover: GameSide.Opponent,

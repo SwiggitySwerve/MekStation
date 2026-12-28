@@ -78,7 +78,7 @@ export function bothArmsCarryingCargo(input: IPhysicalAttackInput): boolean {
 }
 
 /** True when either arm location is destroyed. */
-export function anyPunchArmDestroyed(input: IPhysicalAttackInput): boolean {
+export function eitherArmDestroyed(input: IPhysicalAttackInput): boolean {
   return (
     attackerLocationDestroyed(input, 'left_arm') ||
     attackerLocationDestroyed(input, 'right_arm')
@@ -111,15 +111,13 @@ export function selectedArmActuatorDestroyed(
 }
 
 /**
- * The actuator is destroyed, or the arm was built without it: its slots show a
- * shoulder but none by this name (ClubAttackAction.java:425-436, 532-539).
+ * The arm was built without the actuator: its slots show a shoulder but none by
+ * this name (ClubAttackAction.java:425-436, 532-539).
  */
-export function selectedArmActuatorDown(
+export function selectedArmBuiltWithout(
   input: IPhysicalAttackInput,
   actuator: ActuatorType,
 ): boolean {
-  if (selectedArmActuatorDestroyed(input, actuator)) return true;
-
   const slots =
     input.attackerCriticalSlots?.[selectedArmLocation(input)]?.map((slot) =>
       slot.componentName.toLowerCase().replace(/\([^)]*\)|[^a-z]/g, ''),
@@ -128,6 +126,17 @@ export function selectedArmActuatorDown(
   return (
     slots.some((name) => name.startsWith('shoulder')) &&
     !slots.some((name) => name.startsWith(slotName))
+  );
+}
+
+/** The actuator is destroyed, or the arm was built without it. */
+export function selectedArmActuatorDown(
+  input: IPhysicalAttackInput,
+  actuator: ActuatorType,
+): boolean {
+  return (
+    selectedArmActuatorDestroyed(input, actuator) ||
+    selectedArmBuiltWithout(input, actuator)
   );
 }
 
@@ -187,7 +196,7 @@ export function zweihanderDeclarationRestriction(
     );
   }
 
-  if (anyPunchArmDestroyed(input)) {
+  if (eitherArmDestroyed(input)) {
     return blocked(
       'Two-handed Zweihander declaration requires both arms present',
       'LimbMissing',
@@ -226,14 +235,6 @@ export function anyKickLegDestroyed(input: IPhysicalAttackInput): boolean {
   return (
     attackerLocationDestroyed(input, 'left_leg') ||
     attackerLocationDestroyed(input, 'right_leg')
-  );
-}
-
-/** A quad's front legs, which are in its arm locations. */
-export function anyFrontLegDestroyed(input: IPhysicalAttackInput): boolean {
-  return (
-    attackerLocationDestroyed(input, 'left_arm') ||
-    attackerLocationDestroyed(input, 'right_arm')
   );
 }
 

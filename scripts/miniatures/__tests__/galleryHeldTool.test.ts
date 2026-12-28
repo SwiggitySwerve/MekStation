@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
@@ -29,7 +28,7 @@ import { clearsLegs, hatchetGrip, pairedGrip } from '../gallery/toolGrip';
 import { attached } from '../gallery/verifyFragments';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { crosses, meshTree } from '../mounts/checks';
-import { readHeldPrint } from './galleryHeldTool.test-support';
+import { readHeldPrint, rightToolChain } from './galleryHeldTool.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -57,13 +56,6 @@ itWithModels(
   },
 );
 
-const chain = [
-  S.RIGHT_HAND,
-  S.RIGHT_FOREARM,
-  S.RIGHT_UPPER_ARM,
-  S.RIGHT_SHOULDER,
-  S.RIGHT_TORSO,
-];
 for (const expected of [
   {
     id: reference,
@@ -168,7 +160,7 @@ for (const expected of [
         );
         const tool = meshTree(result.tool);
         expect(attached(tool, G.Upper, body)).toBe(true);
-        for (const [i, section] of chain.entries()) {
+        for (const [i, section] of rightToolChain.entries()) {
           const lost = sectionSubtree(section, C.BIPED);
           const damage = segmentBodySurfaces(body, lost, cuts);
           if (section !== S.RIGHT_TORSO) {

@@ -11,6 +11,7 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 // Not HostedEncounterLink: its solo-battle imports must stay out of this graph.
@@ -26,10 +27,8 @@ import { matchStreamRef } from './history/GmCombatRewindPreview';
 import { consultMatchRecoveryJournalHead } from './MatchRecoveryJournalHead';
 
 /**
- * Never call with speculative engine events: the whole command must be durable.
- * Reached by journal commit, journal duplicate resume, legacy dispatch,
- * forfeit, an expired reconnect time and boot repair. Host `closeMatch` calls `store.closeMatch` directly and must
- * never reach this.
+ * Never call with speculative engine events: pass stored events only. Closing
+ * a host does not end a battle and must not come here.
  */
 export async function markMatchCompleted(
   store: IMatchStore,
@@ -134,9 +133,7 @@ async function readMatchMeta(
   try {
     return await store.getMatchMeta(matchId);
   } catch (error) {
-    // REST and server.js load separate class graphs around the shared store.
-    if (error instanceof Error && error.name === 'MatchNotFoundError')
-      return null;
+    if (isMatchNotFound(error)) return null;
     throw error;
   }
 }

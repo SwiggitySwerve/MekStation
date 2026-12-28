@@ -19,26 +19,20 @@ import { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
 import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-const battlemechIndex = JSON.parse(
-  fs.readFileSync(
-    path.join(process.cwd(), 'public/data/units/battlemechs/index.json'),
-    'utf8',
-  ),
-) as { units: Array<Record<string, unknown>> };
+function readIndex(family: string): {
+  units: Array<Record<string, unknown>>;
+} {
+  return JSON.parse(
+    fs.readFileSync(
+      path.join(process.cwd(), `public/data/units/${family}/index.json`),
+      'utf8',
+    ),
+  );
+}
 
-const aerospaceIndex = JSON.parse(
-  fs.readFileSync(
-    path.join(process.cwd(), 'public/data/units/aerospace/index.json'),
-    'utf8',
-  ),
-) as { units: Array<Record<string, unknown>> };
-
-const infantryIndex = JSON.parse(
-  fs.readFileSync(
-    path.join(process.cwd(), 'public/data/units/infantry/index.json'),
-    'utf8',
-  ),
-) as { units: Array<Record<string, unknown>> };
+const battlemechIndex = readIndex('battlemechs');
+const aerospaceIndex = readIndex('aerospace');
+const infantryIndex = readIndex('infantry');
 
 const realBattleMechTomahawk = battlemechIndex.units.find(
   (row) => row.id === 'tomahawk-c',
@@ -96,34 +90,19 @@ describe('pre-battle ForceCard — family-qualified identity and missing referen
 
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), 'http://localhost').pathname;
-      if (url === '/data/units/battlemechs/index.json') {
+      const units = {
+        '/data/units/battlemechs/index.json': [
+          realBattleMechTomahawk,
+          realAtlas,
+        ],
+        '/data/units/aerospace/index.json': [realAerospaceTomahawk],
+        '/data/units/infantry/index.json': [realInfantry],
+      }[url];
+      if (units) {
         return {
           ok: true,
           status: 200,
-          json: async () => ({
-            version: 'real',
-            units: [realBattleMechTomahawk, realAtlas],
-          }),
-        } as Response;
-      }
-      if (url === '/data/units/aerospace/index.json') {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            version: 'real',
-            units: [realAerospaceTomahawk],
-          }),
-        } as Response;
-      }
-      if (url === '/data/units/infantry/index.json') {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            version: 'real',
-            units: [realInfantry],
-          }),
+          json: async () => ({ version: 'real', units }),
         } as Response;
       }
       return { ok: false, status: 404, json: async () => null } as Response;

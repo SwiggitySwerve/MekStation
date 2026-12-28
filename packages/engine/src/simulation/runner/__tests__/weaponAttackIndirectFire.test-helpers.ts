@@ -22,20 +22,16 @@
 import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
 import {
-  Facing,
   GamePhase,
   GameSide,
   GameStatus,
   type IGameEvent,
   type IGameState,
   type IUnitGameState,
-  LockState,
-  MovementType,
-  GameEventType,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import type { IAIPlayer, IAIUnitState, IAttackEvent } from '../../ai/IAIPlayer';
+import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
 import type { IViolation } from '../../invariants/types';
 
@@ -43,7 +39,13 @@ import { BotPlayer } from '../../ai/BotPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { runAttackPhase } from '../phases/weaponAttack';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
+import {
+  createUnit as makeUnit,
+  ScriptedAttackAI,
+  SequenceRandom,
+} from './weaponAttackEvents.test-helpers';
+
+export { makeUnit, ScriptedAttackAI, SequenceRandom };
 
 // =============================================================================
 // Fixtures
@@ -61,101 +63,6 @@ export function makeLRM15(): IWeapon {
     minRange: 6,
     ammoPerTon: 8,
     destroyed: false,
-  };
-}
-
-export class SequenceRandom extends SeededRandom {
-  private index = 0;
-
-  constructor(private readonly d6Rolls: readonly number[]) {
-    super(0);
-  }
-
-  override next(): number {
-    const die = this.d6Rolls[this.index++] ?? 1;
-    return (die - 0.5) / 6;
-  }
-}
-
-export class ScriptedAttackAI implements IAIPlayer {
-  constructor(private readonly weaponId: string) {}
-
-  evaluateRetreat() {
-    return null;
-  }
-
-  playMovementPhase() {
-    return null;
-  }
-
-  playAttackPhase(attacker: IAIUnitState): IAttackEvent | null {
-    if (attacker.unitId !== 'player-1') return null;
-    return {
-      type: GameEventType.AttackDeclared,
-      payload: {
-        attackerId: attacker.unitId,
-        targetId: 'opponent-1',
-        weapons: [this.weaponId],
-      },
-    };
-  }
-
-  playPhysicalAttackPhase() {
-    return null;
-  }
-}
-
-export function makeUnit(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-): IUnitGameState {
-  return {
-    id,
-    side,
-    position,
-    facing: side === GameSide.Player ? Facing.South : Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 47,
-      center_torso_rear: 14,
-      left_torso: 32,
-      left_torso_rear: 10,
-      right_torso: 32,
-      right_torso_rear: 10,
-      left_arm: 34,
-      right_arm: 34,
-      left_leg: 41,
-      right_leg: 41,
-    },
-    structure: {
-      head: 3,
-      center_torso: 31,
-      left_torso: 21,
-      right_torso: 21,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    componentDamage: DEFAULT_COMPONENT_DAMAGE,
-    prone: false,
-    shutdown: false,
-    pendingPSRs: [],
-    damageThisPhase: 0,
-    weaponsFiredThisTurn: [],
-    gunnery: 4,
-    piloting: 5,
   };
 }
 

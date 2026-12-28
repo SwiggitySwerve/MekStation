@@ -67,12 +67,7 @@ function handlePageHide(): void {
   useCampaignPersistenceStore.getState().flushPendingMutations();
 }
 
-/**
- * A hidden transition is the discard signal mobile browsers actually
- * deliver. A visible one is a return: the document the flush treated as
- * departing is still here, so the acknowledged save it could not perform
- * is reconciled rather than left owing.
- */
+/** Hiding saves what is left; a return checks what that save still owes. */
 function handleVisibilityChange(): void {
   const store = useCampaignPersistenceStore.getState();
   if (document.visibilityState === 'hidden') {
@@ -140,11 +135,7 @@ export function installCampaignPersistenceWiring(): void {
     const hadCampaign = lastCampaign !== null;
     if (next) noteCorrections(next);
     lastCampaign = next;
-    // A transition from no-campaign to a campaign is a load/create, not
-    // an edit — record the baseline silently. Any change between two
-    // non-null campaigns is an edit unless the persistence boundary is
-    // installing an authoritative server row. Still advance lastCampaign so
-    // the next real edit is compared against the installed baseline.
+    // Installing a server copy is no edit; the baseline still advances.
     if (next && hadCampaign && !isInstallingServerCampaign(store, next)) {
       useCampaignPersistenceStore.getState().markDirty();
     }

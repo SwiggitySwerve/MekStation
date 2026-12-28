@@ -23,6 +23,7 @@ import {
 import { hexDistance, hexEquals, hexNeighbor } from '../hexMath';
 import { isSmallUnit } from '../infantry/identity';
 import { isAirborneVTOLOrWiGEForPhysicalAttack } from '../physicalAttacks/unitState';
+import { aeroState, flownBy } from './flightStatus';
 import { isAirToAirMissile } from './podWeapons';
 import { isStrafing, STRAFE_ALTITUDE, withStrafing } from './strafing';
 
@@ -39,16 +40,9 @@ export const STRIKE_ALTITUDE = 5;
 const GROUND_FIRE_ALTITUDE = 8;
 /** Hexes of a ground map that count as one of range in the air (Compute.java:2036). */
 const AIR_RANGE_HEXES = 16;
+const OFF_MAP = 'The aircraft is off the map';
 
 const opposite = (facing: Facing): Facing => ((facing + 3) % 6) as Facing;
-
-function flightOf(unit: Pick<IUnitGameState, 'combatState'> | undefined) {
-  const state =
-    unit?.combatState?.kind === 'aero' ? unit.combatState.state : undefined;
-  return state?.flight && state.flight.path.length > 0
-    ? { state, flight: state.flight }
-    : undefined;
-}
 
 /**
  * Where a striking aircraft is as it reaches `target`: one hex short of it, on
@@ -59,7 +53,7 @@ export function strikePlace(
   attacker: Pick<IUnitGameState, 'combatState'>,
   target: IHexCoordinate,
 ): IPlace | undefined {
-  const flown = flightOf(attacker);
+  const flown = flownBy(attacker);
   if (!flown) return undefined;
   const { path, facings } = flown.flight;
   const index = path.findIndex((hex) => hexEquals(hex, target));
@@ -80,7 +74,7 @@ function passingPlace(
   aircraft: Pick<IUnitGameState, 'combatState' | 'position' | 'facing'>,
   from: IHexCoordinate,
 ): IPlace | undefined {
-  const flown = flightOf(aircraft);
+  const flown = flownBy(aircraft);
   if (!flown) return undefined;
   let place: IPlace = aircraft;
   let distance = hexDistance(from, aircraft.position);
@@ -228,7 +222,7 @@ export function groundFireBlockedReason(
 ): string | undefined {
   if (target.combatState?.kind !== 'aero') return undefined;
   const { altitude, offMap } = target.combatState.state;
-  if (offMap) return 'The aircraft is off the map';
+  if (offMap) return OFF_MAP;
   return altitude > GROUND_FIRE_ALTITUDE
     ? `Fire from the ground reaches altitude ${GROUND_FIRE_ALTITUDE} at most`
     : undefined;
@@ -242,9 +236,7 @@ export function flightAttackBlockedReason(
   attacker: IUnitGameState,
   target: IUnitGameState,
 ): string | undefined {
-  for (const unit of [attacker, target])
-    if (unit.combatState?.kind === 'aero' && unit.combatState.state.offMap)
-      return 'The aircraft is off the map';
+  if (aeroState(attacker)?.offMap || aeroState(target)?.offMap) return OFF_MAP;
   // ComputeToHitIsImpossible.java:379-382.
   if (
     attacker.combatState?.kind === 'aero' &&
@@ -270,7 +262,7 @@ export function flightAttackBlockedReason(
         ? 'Infantry cannot shoot at aircraft in flight'
         : undefined)
     );
-  const flown = flightOf(attacker);
+  const flown = flownBy(attacker);
   // Battles recorded before aircraft flew hold no path.
   if (!flown)
     return attacker.combatState?.kind === 'aero'
@@ -475,7 +467,7 @@ export function withStrike(
 export function afterStrike<T extends Pick<IUnitGameState, 'combatState'>>(
   unit: T,
 ): T {
-  const flown = flightOf(unit);
+  const flown = flownBy(unit);
   if (!flown || flown.flight.pulledUp) return unit;
   const { state, flight } = flown;
   const dived = flight.bombed === 'dive-bomb';

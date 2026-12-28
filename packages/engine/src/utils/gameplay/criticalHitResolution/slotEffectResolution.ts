@@ -60,18 +60,12 @@ export interface CriticalSlotEffectResolution {
 const STANDARD_COMPONENT_HANDLERS: Partial<
   Record<CriticalSlotComponentType, CriticalComponentEffectHandler>
 > = {
-  engine: (_slot, unitId, location, componentDamage, events) =>
-    applyEngineHit(unitId, location, componentDamage, events),
+  engine: (_slot, unitId, _location, componentDamage, events) =>
+    applyEngineHit(unitId, componentDamage, events),
   gyro: (_slot, unitId, _location, componentDamage, events, options) =>
     applyGyroHit(unitId, componentDamage, events, options),
-  cockpit: (_slot, unitId, location, componentDamage, events, options) =>
-    applyCockpitHit(
-      unitId,
-      location,
-      componentDamage,
-      events,
-      options.secondSeatAlive,
-    ),
+  cockpit: (_slot, unitId, _location, componentDamage, events, options) =>
+    applyCockpitHit(unitId, componentDamage, events, options.secondSeatAlive),
   sensor: (_slot, _unitId, _location, componentDamage) =>
     applySensorHit(componentDamage),
   life_support: (_slot, _unitId, _location, componentDamage) =>
@@ -116,11 +110,14 @@ export function resolveCriticalSlotEffect(options: {
     });
   }
 
-  return resolveEquipmentCriticalSlot(slot, {
-    componentDamage,
-    effectOptions,
-    location,
-  });
+  return withArtemisLinkedWeapon(
+    slot,
+    resolveEquipmentCriticalSlot(slot, {
+      componentDamage,
+      effectOptions,
+      location,
+    }),
+  );
 }
 
 function toResolution(result: {
@@ -206,49 +203,34 @@ function resolveEquipmentCriticalSlot(
   );
 
   if (isFirstAutocannonCritical(slot, componentDamage, effectOptions)) {
-    return withArtemisLinkedWeapon(
-      slot,
-      createAutocannonHeldResolution(slot, componentDamage),
-    );
+    return createAutocannonHeldResolution(slot, componentDamage);
   }
 
   if (isShieldEquipment(slot) && equipmentExplosionDamage === undefined) {
-    return withArtemisLinkedWeapon(
-      slot,
-      createEquipmentHitResolution(slot, componentDamage, true),
-    );
+    return createEquipmentHitResolution(slot, componentDamage, true);
   }
 
   if (isSuperCooledMyomerEquipment(slot)) {
-    return withArtemisLinkedWeapon(
-      slot,
-      resolveSuperCooledMyomerCritical(slot, componentDamage),
-    );
+    return resolveSuperCooledMyomerCritical(slot, componentDamage);
   }
 
   if (isEmergencyCoolantSystemEquipment(slot)) {
-    return withArtemisLinkedWeapon(
+    return resolveEmergencyCoolantSystemCritical(
       slot,
-      resolveEmergencyCoolantSystemCritical(
-        slot,
-        componentDamage,
-        equipmentExplosionDamage,
-      ),
+      componentDamage,
+      equipmentExplosionDamage,
     );
   }
 
   if (isHarJelEquipment(slot)) {
-    return withArtemisLinkedWeapon(
-      slot,
-      resolveHarJelCritical(slot, componentDamage, location),
-    );
+    return resolveHarJelCritical(slot, componentDamage, location);
   }
 
   if (isHarJelSecondaryCriticalEquipment(slot, effectOptions)) {
-    return withArtemisLinkedWeapon(slot, {
+    return {
       ...createEquipmentDestroyedResolution(slot, componentDamage),
       secondaryCriticals: 1,
-    });
+    };
   }
 
   if (isRiscLaserPulseModuleLinkedCritical(slot, componentDamage)) {
@@ -260,20 +242,14 @@ function resolveEquipmentCriticalSlot(
   }
 
   if (equipmentExplosionDamage !== undefined) {
-    return withArtemisLinkedWeapon(
+    return createExplosionResolution(
       slot,
-      createExplosionResolution(
-        slot,
-        componentDamage,
-        equipmentExplosionDamage,
-      ),
+      componentDamage,
+      equipmentExplosionDamage,
     );
   }
 
-  return withArtemisLinkedWeapon(
-    slot,
-    createEquipmentDestroyedResolution(slot, componentDamage),
-  );
+  return createEquipmentDestroyedResolution(slot, componentDamage);
 }
 
 /**

@@ -102,8 +102,6 @@ export function createEmptyVTOLArmorAllocation(): IVTOLArmorAllocation {
   };
 }
 
-// Compatibility export; construction owns installed-location arithmetic.
-
 // Vehicle Mounted Equipment
 
 /**

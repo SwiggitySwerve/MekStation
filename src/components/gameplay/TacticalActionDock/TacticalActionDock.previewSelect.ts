@@ -1,9 +1,4 @@
 /**
- * Preview-command selection for the TacticalActionDock — picks which command's
- * preview the dock's CommandPreviewPanel renders for the current phase +
- * projection inputs. Extracted from `TacticalActionDock.tsx` to keep that file
- * under the max-lines cap.
- *
  * tactical-movement-intent-composer note: the Walk/Run/Jump verb commands are
  * removed from the dock; the informational movement preview keys off any
  * surviving `movement`-category command (Evade) so `buildMovementPreview` still
@@ -69,8 +64,6 @@ function commandIdForPhysicalAttack(
   attackType: NonNullable<ICommandPreviewInputs['physicalAttackType']>,
 ): string {
   switch (attackType) {
-    case 'dfa':
-      return 'physical.dfa';
     case 'hatchet':
       return 'physical.club';
     case 'club':

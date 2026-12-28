@@ -2,7 +2,6 @@
  * Keep a proposed section plane close to its joint while avoiding open
  * edges of a decimated mesh. The independent verifier still checks the
  * actual clipped surfaces after the fitter chooses a plane.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { inBounds } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import { reachesCut } from '@/components/gameplay/miniatureHierarchy/boundedClip';

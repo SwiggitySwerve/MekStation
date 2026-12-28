@@ -1,7 +1,6 @@
 /**
  * Bind grip proofs to the original artist print, each roster instance,
  * the final carrier and the actual hierarchy used for loss.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

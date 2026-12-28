@@ -6,18 +6,13 @@
  */
 import type { ICriticalHitResolvedPayload, IGameEvent } from '@/types/gameplay';
 
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
 import { GameEventType, GameSide } from '@/types/gameplay';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
-import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
 
-import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
-import { recordEvent } from './recordEvent';
+import { simulateTargetFire } from './catalogSupport.test-helpers';
+import { hasEjected } from './unitCircumstances';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** PPC, LRM 10 and SRM 6 in the turret, a medium laser in front. */
@@ -127,18 +122,7 @@ describe('the computer, with a jammed gun and nothing to shoot at', () => {
   /** The Atlas is destroyed for the tank's purposes: nothing to fire at. */
   function farOff() {
     const battle = jammedTank();
-    recordEvent(
-      battle.session,
-      ({ id, currentState: { turn, phase } }, sequence) =>
-        createUnitEjectedEvent(
-          id,
-          sequence,
-          turn,
-          phase,
-          'attacker',
-          'player_declared',
-        ),
-    );
+    hasEjected(battle.session, 'attacker');
     return battle;
   }
 
@@ -150,19 +134,7 @@ describe('the computer, with a jammed gun and nothing to shoot at', () => {
 
   it('clears it in the simulator', () => {
     const battle = farOff();
-    const live = battle.session.getSession();
-    const events: IGameEvent[] = [];
-    const after = runWeaponAttackForUnit({
-      currentState: live.currentState,
-      unitId: 'target',
-      botPlayer: new BotPlayer(new SeededRandom(1)),
-      allAIUnits: [toAIUnitState(live.currentState.units.target, [], 4)],
-      events,
-      gameId: live.id,
-      d6Roller: () => 3,
-      grid: createRecoveredGridFromSession(live),
-      getOrSeedManifest: () => undefined as never,
-    });
+    const { after, events } = simulateTargetFire(battle);
     expect(events.map(({ type }) => type)).toEqual([
       GameEventType.AttackLocked,
     ]);

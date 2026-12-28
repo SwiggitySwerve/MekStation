@@ -2,7 +2,6 @@
  * A QuadVee can carry a continuous track over its ankle, shin and knee.
  * Target a separate fixed bracket at each front axle. A track's own top
  * run still moves even where the thigh cut owns its triangles.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   HardpointFacing,

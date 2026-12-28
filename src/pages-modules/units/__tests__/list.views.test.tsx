@@ -1,12 +1,3 @@
-/**
- * Custom-unit list card view BV and movement projection tests.
- *
- * Verifies UnitCardListView computes BV via the single verified BV path
- * (bvAdapter.calculateUnitBV) on complete custom designs and reports
- * unavailable honestly on incomplete or unloaded data instead of fabricating
- * placeholder zeros (BV 0 / 0/0/0 movement).
- */
-
 import {
   act,
   fireEvent,
@@ -71,14 +62,14 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+const push = jest.fn();
+
+beforeEach(() => {
+  push.mockReset();
+  (useRouter as jest.Mock).mockReturnValue({ push });
+});
+
 describe('UnitCardListView BV and movement projection', () => {
-  const push = jest.fn();
-
-  beforeEach(() => {
-    push.mockReset();
-    (useRouter as jest.Mock).mockReturnValue({ push });
-  });
-
   afterEach(() => {
     jest.restoreAllMocks();
   });
@@ -221,7 +212,6 @@ describe('UnitCardListView BV and movement projection', () => {
     await waitFor(() => {
       expect(screen.getByText('Unavailable')).toBeInTheDocument();
     });
-    expect(screen.queryByText(/^0$/)).not.toBeInTheDocument();
     expect(screen.queryByText('0/0/0')).not.toBeInTheDocument();
   });
 
@@ -283,7 +273,7 @@ describe('UnitTableView keyboard-reachable detail navigation', () => {
   ];
 
   it('renders a real link to the exact detail route in each row first cell', () => {
-    render(<UnitTableView units={units} navigate={jest.fn()} />);
+    render(<UnitTableView units={units} />);
 
     const rows = screen.getAllByRole('row').slice(1);
     const firstCell = within(rows[0]).getAllByRole('cell')[0];
@@ -299,20 +289,18 @@ describe('UnitTableView keyboard-reachable detail navigation', () => {
   });
 
   it('navigates exactly once when the link is activated', () => {
-    const navigate = jest.fn();
-    render(<UnitTableView units={units} navigate={navigate} />);
+    render(<UnitTableView units={units} />);
 
     const link = screen.getByRole('link', { name: 'Hunchback HBK-4G' });
     const notPrevented = fireEvent.click(link);
 
     expect(notPrevented).toBe(false);
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith('/units/custom-nav%2F1');
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/units/custom-nav%2F1');
   });
 
   it('leaves modified and non-primary link clicks to the browser', () => {
-    const navigate = jest.fn();
-    render(<UnitTableView units={units} navigate={navigate} />);
+    render(<UnitTableView units={units} />);
     const link = screen.getByRole('link', { name: 'Hunchback HBK-4G' });
 
     for (const init of [
@@ -324,22 +312,21 @@ describe('UnitTableView keyboard-reachable detail navigation', () => {
     ]) {
       expect(fireEvent.click(link, init)).toBe(true);
     }
-    expect(navigate).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('keeps plain row clicks navigating to the same route and ignores modified row clicks', () => {
-    const navigate = jest.fn();
-    render(<UnitTableView units={units} navigate={navigate} />);
+    render(<UnitTableView units={units} />);
 
     const rows = screen.getAllByRole('row').slice(1);
     fireEvent.click(within(rows[1]).getAllByRole('cell')[3]);
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenLastCalledWith('/units/custom-atlas-2');
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenLastCalledWith('/units/custom-atlas-2');
 
     fireEvent.click(within(rows[0]).getAllByRole('cell')[5], {
       ctrlKey: true,
     });
-    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledTimes(1);
   });
 });
 

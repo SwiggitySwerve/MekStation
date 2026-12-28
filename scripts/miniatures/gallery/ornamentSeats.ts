@@ -1,6 +1,5 @@
 /**
  * A tall banner staff or radar beam can outscore the armor below it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {

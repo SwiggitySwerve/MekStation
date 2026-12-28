@@ -1,7 +1,6 @@
 /**
  * Offline fits for separately modeled Catapult prints. Each fit uses the
  * pinned source conversion for that design and its own shell measurements.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Ray, Triangle, Vector3 } from 'three';
 

@@ -542,12 +542,7 @@ describe('pilots', () => {
       const before = pilots().getById(deployed);
       const results = await attempt(deployed, matchId);
       const untouched = pilots().getById(deployed);
-      let settled: unknown;
-      try {
-        settled = applySoloBattle(access, matchId).result;
-      } catch (error) {
-        settled = (error as Error).message;
-      }
+      const settled = applySoloBattle(access, matchId).result;
       expect({ results, untouched, settled }).toEqual({
         results: writes(matchId).map(() => refused),
         untouched: before,

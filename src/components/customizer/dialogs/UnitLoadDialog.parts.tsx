@@ -194,9 +194,8 @@ function UnitTable({
           ),
         )}
       </tbody>
-      {/* Every row takes part in the column widths. Until all are built, the
-          widest ones stand here with no height, so no column moves while the
-          list scrolls. Phones have no columns. */}
+      {/* Rows of roughly the widest texts stand here with no height, so columns
+          move little while the list builds. Phones have no columns. */}
       {hasStandIns && (
         <tbody
           aria-hidden="true"

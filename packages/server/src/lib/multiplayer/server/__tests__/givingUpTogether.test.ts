@@ -5,7 +5,6 @@
  */
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { REBUILD_RETRY_ACTION } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
@@ -43,10 +42,14 @@ const votes = (playerId: string) =>
     .flatMap((frame) => (frame.kind === 'LobbyUpdated' ? [frame] : []))
     .at(-1)?.away?.votes;
 const PROPOSED = [{ slotId: 'bravo-1', by: 'guest', standIn: 'gives-up' }];
+const PROPOSE = {
+  kind: 'Concede',
+  side: 'opponent',
+  proposalOnly: true,
+} as const;
 
 describe('lost acknowledgements in a journaled battle', () => {
   const agree = { kind: 'Concede', side: 'opponent' } as const;
-  const propose = { ...agree, proposalOnly: true } as const;
   const cancel = { kind: 'DeclineConcede', side: 'opponent' } as const;
 
   it('requires a fresh agreement after the third player leaves', async () => {
@@ -101,7 +104,7 @@ describe('lost acknowledgements in a journaled battle', () => {
   it('does not reopen a declined proposal or cancel a new one after restart', async () => {
     battle = await openSeated('2v2', PLAYERS, {}, true);
     const ask = () =>
-      battle.order('guest', propose, { intentId: 'private-ask' });
+      battle.order('guest', PROPOSE, { intentId: 'private-ask' });
     const no = () => battle.order('rival', cancel, { intentId: 'private-no' });
     expect(refusals(await ask())).toEqual([]);
     expect(votes('rival')).toEqual(PROPOSED);
@@ -125,7 +128,7 @@ describe('lost acknowledgements in a journaled battle', () => {
     battle = await openSeated('2v2', PLAYERS, {}, true);
     const id = { intentId: 'shared-id' };
     expect(refusals(await battle.order('rival', cancel, id))).toEqual([]);
-    expect(refusals(await battle.order('guest', propose, id))).toEqual([]);
+    expect(refusals(await battle.order('guest', PROPOSE, id))).toEqual([]);
     expect(votes('rival')).toEqual(PROPOSED);
     expect(refusals(await battle.order('rival', cancel, id))).toEqual([]);
     expect(votes('guest')).toEqual(PROPOSED);
@@ -150,7 +153,7 @@ describe('lost acknowledgements in a journaled battle', () => {
         fencingEpoch: 1,
         activeHead: { branchId: 'main', revision: 1, effectiveGeneration: 1 },
       });
-      expect(await battle.order('guest', propose)).toMatchObject([
+      expect(await battle.order('guest', PROPOSE)).toMatchObject([
         { code: 'PROJECTION_REBUILDING' },
       ]);
       jest
@@ -170,7 +173,6 @@ describe.each([false, true])(
   'replacement concession, journal %s',
   (authority) => {
     const side = 'opponent';
-    const propose = { kind: 'Concede', side, proposalOnly: true } as const;
     it.each(['Concede', 'DeclineConcede'] as const)(
       'refuses delayed %s even after restarting with the replacement',
       async (kind) => {
@@ -179,9 +181,9 @@ describe.each([false, true])(
         const visible = async () =>
           matchMetaFor(await battle.store.getMatchMeta(CREW_MATCH), 'host');
         const before = await visible();
-        expect(await order('guest', propose)).toEqual([]);
+        expect(await order('guest', PROPOSE)).toEqual([]);
         expect(await decline('guest')).toEqual([]);
-        expect(await order('guest', propose)).toEqual([]);
+        expect(await order('guest', PROPOSE)).toEqual([]);
         expect(await visible()).toEqual(before);
         await battle.restart();
         for (const id of PLAYERS) await battle.join(id);
@@ -219,7 +221,7 @@ describe.each([false, true])(
       expect(
         await order('rival', { kind: 'Concede', side, proposalNumber: 1 }),
       ).toHaveLength(1);
-      expect(await order('guest', propose)).toEqual([]);
+      expect(await order('guest', PROPOSE)).toEqual([]);
       expect(refusals(await battle.order('guest', cancel, receipt))).toEqual(
         [],
       );
@@ -250,14 +252,9 @@ describe('giving up together', () => {
 
   it('never turns a delayed proposal into a solo concession', async () => {
     await open();
-    const proposal = {
-      kind: 'Concede',
-      side: 'opponent',
-      proposalOnly: true,
-    } as const;
-    expect(await order('guest', proposal)).toEqual([]);
+    expect(await order('guest', PROPOSE)).toEqual([]);
     await battle.away('rival');
-    expect(await order('guest', proposal)).toHaveLength(1);
+    expect(await order('guest', PROPOSE)).toHaveLength(1);
     expect(await battle.ended()).toBe(false);
     expect(await concede('guest')).toEqual([]);
     expect(await battle.ended()).toBe(true);

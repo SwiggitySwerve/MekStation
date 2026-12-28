@@ -1,31 +1,11 @@
 /**
  * A resume quoting a delivery cursor must send the frame the viewer LACKS.
  *
- * Two cursor conventions meet in `ServerMatchHost.handleSessionJoin` and
- * disagreed. `firstMissedAuthoritySequence` answers "the authority
- * sequence of the first frame this viewer has NOT had"; the replay entry
- * point's `lastSeq` means "the last sequence they HAVE" and requests
- * everything after it. Feeding the first into the second started the
- * replay one event LATE — skipping precisely the frame the recovery
- * existed to fetch.
- *
- * Nothing covered it. The delivery cursor is the newer of the two
- * numbers and no server-side test had ever quoted it on a resume, which
- * is how a recovery that asks the right question and gets an answer one
- * event short stayed invisible.
  */
-
-import type { IAdaptedUnit } from '@/engine/types';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 import {
   REPLAY_FIDELITY_READER_MAX_VERSION,
   REPLAY_FIDELITY_RELOAD_REASON,
@@ -35,120 +15,15 @@ import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { deliveredEvents, expectNoAuthorityNumbers } from './deliveryFixtures';
+import {
+  isolationAdaptedUnit as adapted,
+  isolationGameUnit as gameUnit,
+  isolationProbeSocket as makeSocket,
+} from './matchIsolationFixtures';
 import { headOf } from './viewerHead.test-helpers';
 
 const MATCH = 'm-resume-cursor';
-
-function adapted(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-): IAdaptedUnit {
-  return {
-    id,
-    side,
-    position,
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 31,
-      left_torso: 22,
-      right_torso: 22,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    structure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    weapons: [],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  } as unknown as IAdaptedUnit;
-}
-
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  };
-}
-
-function makeSocket() {
-  const sent: unknown[] = [];
-  return {
-    send(data: string) {
-      sent.push(JSON.parse(data));
-    },
-    close() {},
-    readyState: 1,
-    sent,
-  };
-}
-
-/** Delivery numbers a socket was sent, live or replayed. */
-function deliveredEvents(socket: { sent: unknown[] }): {
-  sequence?: number;
-  deliverySequence?: number;
-  id?: string;
-}[] {
-  const out: {
-    sequence?: number;
-    deliverySequence?: number;
-    id?: string;
-  }[] = [];
-  for (const raw of socket.sent as {
-    kind?: string;
-    event?: { sequence?: number; id?: string };
-    events?: { sequence?: number; id?: string }[];
-    deliverySequence?: number;
-    deliverySequences?: number[];
-  }[]) {
-    if (raw?.kind === 'Event' && raw.event !== undefined) {
-      out.push({
-        sequence: raw.event.sequence,
-        deliverySequence: raw.deliverySequence,
-        id: raw.event.id,
-      });
-      continue;
-    }
-    if (raw?.kind === 'ReplayChunk' && Array.isArray(raw.events)) {
-      for (let index = 0; index < raw.events.length; index += 1) {
-        const event = raw.events[index];
-        out.push({
-          sequence: event.sequence,
-          deliverySequence: raw.deliverySequences?.[index],
-          id: event.id,
-        });
-      }
-    }
-  }
-  return out;
-}
 
 /** Two seated humans; only pA records what it is sent. */
 async function seatedHost() {
@@ -190,8 +65,7 @@ async function seatedHost() {
     ],
     diceSeed: 9,
   });
-  await Promise.resolve();
-  await Promise.resolve();
+  await host.whenOpeningSaved();
 
   const sockA = makeSocket();
   // The battle waits for a seated player who is away.
@@ -395,20 +269,7 @@ describe('resuming across an out-of-order sealed reveal', () => {
         headOf(sockA.sent).streamGeneration,
       );
 
-      for (const frame of resumeSocket.sent as {
-        kind?: string;
-        events?: object[];
-        event?: object;
-      }[]) {
-        if (frame.kind === 'ReplayStart')
-          expect(frame).not.toHaveProperty('fromSeq');
-        if (frame.kind === 'ReplayEnd')
-          expect(frame).not.toHaveProperty('toSeq');
-        for (const event of frame.events ?? [])
-          expect(event).not.toHaveProperty('sequence');
-        if (frame.event !== undefined)
-          expect(frame.event).not.toHaveProperty('sequence');
-      }
+      expectNoAuthorityNumbers(resumeSocket.sent);
     },
   );
 });

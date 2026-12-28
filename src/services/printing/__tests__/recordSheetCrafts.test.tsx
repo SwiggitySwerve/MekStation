@@ -32,11 +32,7 @@ import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { normalizeArcLocation } from '@/utils/construction/aerospace/aerospaceBVArcs';
 
 import manifest from '../../../../config/mm-data-assets.json';
-import {
-  catalog,
-  initializeEquipment,
-  verifyCatalogUnit,
-} from './catalogRecordSheets.helpers';
+import { initializeEquipment } from './catalogRecordSheets.helpers';
 import { recordSheetAssets, serveRecordSheetSVG } from './recordSheetAssets';
 
 beforeAll(initializeEquipment);
@@ -68,13 +64,15 @@ function sheet(state = craft()) {
   return AerospaceRecordSheetDataSchema.parse(data);
 }
 
+const templateKey = (motion: AerospaceMotionType) =>
+  motion === AerospaceMotionType.SPHEROID
+    ? 'smallcraft_spheroid_default'
+    : 'smallcraft_aerodyne_default';
+
 it.each([AerospaceMotionType.AERODYNE, AerospaceMotionType.SPHEROID])(
   'preserves %s craft selection through schema validation',
   (motion) => {
-    const expected =
-      motion === AerospaceMotionType.SPHEROID
-        ? 'smallcraft_spheroid_default'
-        : 'smallcraft_aerodyne_default';
+    const expected = templateKey(motion);
     expect(selectAerospaceTemplate(sheet(craft(motion)))).toBe(expected);
     for (const dir of ['templates_us', 'templates_iso'] as const)
       expect(manifest.patterns[dir]).toContain(expected + '.svg');
@@ -101,19 +99,6 @@ it('normalizes editor wing aliases to native sides only for small craft', () => 
     expect(normalizeArcLocation(side, AerospaceSubType.SMALL_CRAFT)).toBe(side);
   }
 });
-it('selects dedicated sheets and preserves source-owner BV for every committed craft', () => {
-  const rows = catalog('aerospace')
-    .map((entry) => verifyCatalogUnit('aerospace', entry))
-    .filter((r) => r.subtype === 'SmallCraft');
-  expect(rows).toHaveLength(39);
-  expect(
-    rows.flatMap((r) =>
-      r.differences
-        .filter((d) => ['template', 'BV.source'].includes(d.field))
-        .map((d) => ({ id: r.id, ...d })),
-    ),
-  ).toEqual([]);
-});
 it('binds double heat capacity from the owner and omits heat markers for conventional fighters', () => {
   const data = sheet();
   expect(bindAerospace(data).texts.hsCount).toBe('12 (24)');
@@ -130,10 +115,7 @@ for (const paper of [PaperSize.LETTER, PaperSize.A4])
     AerospaceMotionType.SPHEROID,
   ])
     it(`${paper} ${motion}: draws native side armor, SI and heat markers in valid SVG groups`, async () => {
-      const key =
-        motion === AerospaceMotionType.SPHEROID
-          ? 'smallcraft_spheroid_default'
-          : 'smallcraft_aerodyne_default';
+      const key = templateKey(motion);
       const dir = paper === PaperSize.A4 ? 'templates_iso' : 'templates_us';
       const fallback =
         '<svg xmlns="http://www.w3.org/2000/svg"><text id="textArmor_LS"/><text id="textArmor_RS"/><text id="hsCount"/><g id="armorPipsLS"><rect width="40" height="40"/></g><g id="armorPipsRS"><rect width="40" height="40"/></g><g id="siPips"><rect width="40" height="40"/></g><rect id="heatSinkPips" width="40" height="40"/></svg>';

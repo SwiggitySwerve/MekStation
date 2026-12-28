@@ -60,8 +60,6 @@ function showBar(
             canAct: true,
             movementCapability: capability,
           },
-          startHex: unit.position,
-          startFacing: unit.facing,
           movementHeatProfile: undefined,
           session: live,
         }}

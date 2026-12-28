@@ -18,11 +18,12 @@ export function copyDatabase(from: string, to: string, change?: Change): void {
   }
 }
 
-/** Copies both stores into `dir`, changed by `mutate`, and opens them read-only. */
+/** Copies both stores into `dir`, changed by `mutate`, and opens them, read-only unless told otherwise. */
 export function openStoreCopies(
   paths: { readonly campaignPath: string; readonly matchPath: string },
   dir: string,
   mutate: { campaign?: Change; matches?: Change } = {},
+  readonly = true,
 ) {
   const files = {
     campaign: path.join(dir, 'campaign-copy.db'),
@@ -30,7 +31,7 @@ export function openStoreCopies(
   };
   copyDatabase(paths.campaignPath, files.campaign, mutate.campaign);
   copyDatabase(paths.matchPath, files.matches, mutate.matches);
-  const options = { readonly: true, fileMustExist: true };
+  const options = { readonly, fileMustExist: true };
   const campaign = new Database(files.campaign, options);
   const matches = new Database(files.matches, options);
   return {

@@ -54,6 +54,7 @@ import {
   mintHolder,
   seedJournalCampaign,
   storedCampaign,
+  repairsSpend,
 } from './campaignRouteFixture';
 
 const CAMPAIGN_ID = 'campaign-command-stale-head';
@@ -72,14 +73,7 @@ function seat(participantId: string): void {
   });
 }
 
-function spend(amount: number, intentId: string): ICampaignIntent {
-  return {
-    campaignId: CAMPAIGN_ID,
-    intentId,
-    kind: 'SpendFunds',
-    payload: { amount, reason: 'repairs' },
-  } as unknown as ICampaignIntent;
-}
+const spend = repairsSpend(CAMPAIGN_ID);
 
 /** Touches `day`, so it is disjoint from anything a spend touches. */
 function advanceDay(intentId: string): ICampaignIntent {
@@ -159,6 +153,25 @@ describe('campaign commands route: the expectedRevision stale-head lever', () =>
     );
   });
 
+  /**
+   * 409 with the WHOLE conflict: where the head actually is, and what to do
+   * about it. Refused before anything was derived, so the head did not move.
+   */
+  async function expectStaleRefusal(
+    stale: Awaited<ReturnType<typeof post>>,
+    head: number,
+  ): Promise<void> {
+    expect(stale.status).toBe(409);
+    expect(stale.json).toMatchObject({
+      kind: 'conflict',
+      reason: 'undeclared-field-set',
+      recoveryAction: 'rebase-onto-active-head',
+      head: { branchId: 'root', revision: head },
+      conflictingFields: [],
+    });
+    expect(await journalRevision()).toBe(head);
+  }
+
   it('refuses a stale expectedRevision whose command touches a field the newer events also touched', async () => {
     const base = await journalRevision();
     const intervening = await post(
@@ -182,19 +195,7 @@ describe('campaign commands route: the expectedRevision stale-head lever', () =>
       caller.wire,
     );
 
-    // 409 with the WHOLE conflict: where the head actually is, and what
-    // to do about it. Before this lever the claim was dropped and this
-    // spend committed against a balance the client had never seen.
-    expect(stale.status).toBe(409);
-    expect(stale.json).toMatchObject({
-      kind: 'conflict',
-      reason: 'undeclared-field-set',
-      recoveryAction: 'rebase-onto-active-head',
-      head: { branchId: 'root', revision: head },
-      conflictingFields: [],
-    });
-    // Refused BEFORE anything was derived: the head did not move.
-    expect(await journalRevision()).toBe(head);
+    await expectStaleRefusal(stale, head);
   });
 
   it('refuses a stale expectedRevision even when the command is disjoint from the newer events', async () => {
@@ -224,15 +225,7 @@ describe('campaign commands route: the expectedRevision stale-head lever', () =>
       caller.wire,
     );
 
-    expect(stale.status).toBe(409);
-    expect(stale.json).toMatchObject({
-      kind: 'conflict',
-      reason: 'undeclared-field-set',
-      recoveryAction: 'rebase-onto-active-head',
-      head: { branchId: 'root', revision: head },
-      conflictingFields: [],
-    });
-    expect(await journalRevision()).toBe(head);
+    await expectStaleRefusal(stale, head);
   });
 
   it('refuses an expectedRevision above the head and names the active head', async () => {
@@ -275,10 +268,6 @@ describe('campaign commands route: the expectedRevision stale-head lever', () =>
         caller.wire,
       );
 
-      // REFUSED, never dropped. A client that sent "3" believing it had
-      // pinned the head would otherwise have its claim ignored and its
-      // overwrite serialized - which is the exact failure this lever
-      // exists to end, wearing a more respectable shape.
       expect(result.status).toBe(400);
       expect(String(result.json.error)).toContain('expectedRevision');
       expect(await journalRevision()).toBe(head);

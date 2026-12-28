@@ -1,7 +1,6 @@
 /**
  * AS7-D cast body and fitted equipment. The caller supplies its authorized snapshot. No stock
  * equipment, artwork, reference file or node dependency lives in this module.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import type {
   IMiniatureLoadout,

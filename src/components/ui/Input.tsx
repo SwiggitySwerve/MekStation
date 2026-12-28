@@ -3,7 +3,7 @@ import React, { useId } from 'react';
 
 import { CONTROL_HEIGHT } from './controlSize';
 
-type InputAccent = 'amber' | 'cyan' | 'emerald' | 'violet';
+type InputAccent = 'amber' | 'cyan';
 type InputVariant = 'default' | 'large' | 'compact';
 
 interface FieldTexts {
@@ -16,8 +16,6 @@ interface FieldTexts {
 const accentFocusClasses: Record<InputAccent, string> = {
   amber: 'focus:border-accent',
   cyan: 'focus:border-cyan-500',
-  emerald: 'focus:border-emerald-500',
-  violet: 'focus:border-violet-500',
 };
 
 /** A wrong value stays red while its field has the focus. */

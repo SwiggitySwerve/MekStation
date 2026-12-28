@@ -1,9 +1,5 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-/**
- * Campaigns List Page
- * Browse, search, and manage campaign configurations.
- */
 import { useState, useCallback, useEffect } from 'react';
 import { useStore } from 'zustand';
 
@@ -12,7 +8,6 @@ import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
 import { CampaignDeletionNotice } from '@/components/campaign/CampaignDeletionNotice';
 import { CampaignFact } from '@/components/campaign/CampaignRow';
-import { plural } from '@/components/gameplay/soloDesk/roster/soloRosterModel';
 import {
   Badge,
   PageLayout,
@@ -35,6 +30,7 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { ICampaign } from '@/types/campaign/Campaign';
 import { formatCBills } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 import { requestOk } from '@/utils/loadJson';
 
 interface CampaignListEntry {
@@ -231,11 +227,6 @@ function CampaignListOmissionsNotice({
 export default function CampaignsListPage(): React.ReactElement {
   const router = useRouter();
   const store = useCampaignStore();
-  // Reactive subscription (mirrors RosterStateCards.tsx). The previous
-  // render-time `store.getState().getCampaign()` read never re-rendered
-  // when the store mutated after mount, so a campaign created via store
-  // action (create flow, e2e fixture) never surfaced a campaign-card
-  // until a full reload (e2e triage RC4).
   const campaign = useStore(store, (s) => s.campaign);
   const rehydratedCampaignId = useStore(store, (s) => s.rehydratedCampaignId);
   const [campaignSummaries, setCampaignSummaries] = useState<

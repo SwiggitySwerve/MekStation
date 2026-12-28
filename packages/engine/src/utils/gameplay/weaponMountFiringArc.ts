@@ -37,6 +37,7 @@ import type {
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { FiringArc, TokenUnitType } from '@/types/gameplay';
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import type { TorsoTwistDirection } from './firingArc';
 import type { IWeaponMountArcProfile } from './weaponMountArcs';
@@ -108,23 +109,6 @@ interface IWeaponMountArcEvaluation {
   readonly inArc: boolean;
 }
 
-const MECH_TORSO_TWIST_UNIT_TYPE_KEYS: ReadonlySet<string> = new Set([
-  'battlemech',
-  'battlemek',
-  'mech',
-  'mek',
-  'omnimech',
-  'omnimek',
-  'industrialmech',
-  'industrialmek',
-  'quadmech',
-  'quadmek',
-  'tripodmech',
-  'tripodmek',
-  'landairmech',
-  'lam',
-]);
-
 /**
  * How many hexsides a 'Mech can turn its torso from its facing. No Torso Twist
  * turns none. A four-legged 'Mech turns none without Extended Torso Twist and
@@ -176,14 +160,6 @@ export function onlyMainGunTurns(
 
 function normalizeArcFacing(facing: Facing): Facing {
   return (((Math.trunc(facing) % 6) + 6) % 6) as Facing;
-}
-
-function normalizeUnitTypeKey(
-  unitType: string | null | undefined,
-): string | undefined {
-  if (!unitType) return undefined;
-  const normalized = unitType.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return normalized.length > 0 ? normalized : undefined;
 }
 
 /** A previewed twist would bring flipped arms forward (`armFlip.ts`). */
@@ -288,22 +264,14 @@ export function attackerSupportsTorsoTwist(
       attacker.tokenUnitType === TokenUnitType.ProtoMech
     );
   }
-  const unitTypeKey = normalizeUnitTypeKey(attacker.unitType);
-  if (unitTypeKey !== undefined) {
-    return MECH_TORSO_TWIST_UNIT_TYPE_KEYS.has(unitTypeKey);
-  }
-  return true;
+  return !attacker.unitType || isBattleMechLikeUnitType(attacker.unitType);
 }
 
 /**
  * Whether a weapon mount sits in a Mech leg location that never rotates with
  * torso twist (`Mek.java:2695-2700`, plus Tripod center-leg aliases).
  */
-export function isUntwistedLegWeaponLocation(
-  location: string | null | undefined,
-): boolean {
-  return isLegMountedWeaponLocation(location);
-}
+export { isLegMountedWeaponLocation as isUntwistedLegWeaponLocation };
 
 function isVehicleAttacker(
   attacker: Pick<IAttackerArcContext, 'tokenUnitType' | 'combatStateKind'>,
@@ -415,7 +383,7 @@ export function weaponUsesSecondaryFacing(
   }
   if (attacker.onlyMainGunTurns)
     return normalizeWeaponMountLocation(weapon.location) === 'main_gun';
-  return !isUntwistedLegWeaponLocation(weapon.location);
+  return !isLegMountedWeaponLocation(weapon.location);
 }
 
 /**

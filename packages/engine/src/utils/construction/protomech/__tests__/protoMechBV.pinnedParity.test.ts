@@ -1,6 +1,6 @@
 /**
- * Pinned MegaMek 48fcb2f6 ProtoMek BV on real mm-data sources (UL-16b oracle).
- * Java totals are the oracle `battleValue.total` (ignoreC3, ignoreSkill, ignoreTAG).
+ * Pinned MegaMek 48fcb2f6 ProtoMek BV on real mm-data sources: the speed factor,
+ * the ammunition term and the generated ammunition facts.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -32,10 +32,7 @@ function dispatcherBV(text: string) {
   const unit = result.data.unit;
   const dispatched = calculateBattleValueForUnit(unit);
   if (dispatched?.kind !== 'protomech') throw new Error('not dispatched');
-  return {
-    dispatched: dispatched.breakdown,
-    handler: handler.calculateBV(unit),
-  };
+  return dispatched.breakdown;
 }
 
 const CENTAUR_2 = blk({
@@ -80,14 +77,14 @@ const GORGON_3 = blk({
 
 describe('ProtoMek dispatcher Run (Entity.getRunMP, ProtoMek.java:612-627)', () => {
   it('derives Run as ceil(1.5 x Walk), or 2 x Walk with the booster', () => {
-    expect(dispatcherBV(CENTAUR_2).dispatched.speedFactor).toBe(1.5); // Run 9
-    expect(dispatcherBV(CENTAUR_4).dispatched.speedFactor).toBe(1.89); // Run 12
+    expect(dispatcherBV(CENTAUR_2).speedFactor).toBe(1.5); // Run 9
+    expect(dispatcherBV(CENTAUR_4).speedFactor).toBe(1.89); // Run 12
   });
 });
 
 describe('ProtoMek ammo BV (ProtoMekBVCalculator.getAmmoBV, AmmoType.getKgPerShotBV)', () => {
   it('prices ammo per kilogram of shots, not per ton bin', () => {
-    expect(dispatcherBV(GORGON_3).dispatched.ammoBV).toBeCloseTo(4, 10);
+    expect(dispatcherBV(GORGON_3).ammoBV).toBeCloseTo(4, 10);
   });
 });
 

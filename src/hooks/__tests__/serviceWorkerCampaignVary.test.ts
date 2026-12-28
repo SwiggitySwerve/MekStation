@@ -31,8 +31,6 @@ interface FakeRequest {
 
 interface FakeResponse {
   ok: boolean;
-  status: number;
-  body: string;
   headers: { get: (name: string) => string | null };
   clone: () => FakeResponse;
   text: () => Promise<string>;
@@ -58,17 +56,13 @@ function request(path: string, headers: Record<string, string> = {}) {
 function response(
   body: string,
   headers: Record<string, string> = {},
-  status = 200,
 ): FakeResponse {
-  const self: FakeResponse = {
-    ok: status >= 200 && status < 300,
-    status,
-    body,
+  return {
+    ok: true,
     headers: headersOf(headers),
-    clone: () => response(body, headers, status),
+    clone: () => response(body, headers),
     text: async () => body,
   };
-  return self;
 }
 
 /** A Cache API fake that applies the spec's Vary matching (and `ignoreVary`). */

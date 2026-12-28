@@ -29,7 +29,6 @@ function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
     missions: new Map(),
     ...overrides,
     campaignType: CampaignType.MERCENARY,
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
     unitCombatStates: overrides?.unitCombatStates ?? {},
   };
 }
@@ -136,7 +135,6 @@ describe('factionStandingProcessor', () => {
       const accoladeEvent = result.events.find(
         (e) => e.type === 'faction_accolade',
       );
-      expect(accoladeEvent).toBeDefined();
       expect(accoladeEvent?.data?.factionId).toBe('faction-1');
       expect(accoladeEvent?.data?.accoladeLevel).toBe(1);
     });
@@ -168,7 +166,6 @@ describe('factionStandingProcessor', () => {
       const censureEvent = result.events.find(
         (e) => e.type === 'faction_censure',
       );
-      expect(censureEvent).toBeDefined();
       expect(censureEvent?.data?.factionId).toBe('faction-1');
       expect(censureEvent?.data?.censureLevel).toBe(1);
     });

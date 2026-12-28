@@ -418,24 +418,17 @@ describe('usePhaseQueueProjection', () => {
     const { result } = renderHook(() => usePhaseQueueProjection());
 
     expect(result.current.blockers).toHaveLength(2);
-    const playerBlocker = result.current.blockers.find(
-      (b) => b.unitId === 'p1',
-    );
-    expect(playerBlocker).toEqual({
-      unitId: 'p1',
-      side: GameSide.Player,
-      phase: GamePhase.WeaponAttack,
-      missingAction: 'weapon fire',
-    });
-    const opponentBlocker = result.current.blockers.find(
-      (b) => b.unitId === 'o1',
-    );
-    expect(opponentBlocker).toEqual({
-      unitId: 'o1',
-      side: GameSide.Opponent,
-      phase: GamePhase.WeaponAttack,
-      missingAction: 'weapon fire',
-    });
+    for (const [unitId, side] of [
+      ['p1', GameSide.Player],
+      ['o1', GameSide.Opponent],
+    ] as const) {
+      expect(result.current.blockers.find((b) => b.unitId === unitId)).toEqual({
+        unitId,
+        side,
+        phase: GamePhase.WeaponAttack,
+        missingAction: 'weapon fire',
+      });
+    }
   });
 
   it.each([GamePhase.Initiative, GamePhase.Heat, GamePhase.End])(

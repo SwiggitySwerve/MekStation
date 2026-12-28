@@ -163,7 +163,8 @@ export function buildGmTacticalLedgerCommand<TState>(
 ): IInterventionLedgerCommand {
   return buildCombatCommand(
     input,
-    input.combatCorrection ?? buildDefaultCombatCorrection(input),
+    input.combatCorrection ??
+      DEFAULT_COMBAT_CORRECTION_BUILDERS[input.commandId](input),
   );
 }
 
@@ -195,12 +196,6 @@ function advancePhaseTarget<TState>(
   return plan.kind === 'advance'
     ? plan.phase
     : (input.session?.currentState.phase ?? input.ctx.phase);
-}
-
-function buildDefaultCombatCorrection<TState>(
-  input: ICreateGmTacticalCommandPreviewInput<TState>,
-): GmCombatInterventionCorrection {
-  return DEFAULT_COMBAT_CORRECTION_BUILDERS[input.commandId](input);
 }
 
 function targetRefsForCombatCorrection(

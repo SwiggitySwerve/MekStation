@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- */
 import sharp from 'sharp';
 import { BoxGeometry } from 'three';
 
@@ -18,6 +15,7 @@ import {
   type IGalleryViews,
 } from '../gallery/views';
 import { SHEET_INK } from '../mounts/shellSheet';
+import { geometrySurface } from './geometrySurface.test-support';
 
 function marker(width: number): IMechPart[] {
   return [
@@ -47,15 +45,7 @@ const input: IGalleryViews = {
 describe('gallery preparation review sheet', () => {
   it('projects a fitted weapon onto its actual off-center pixels in each camera, at the same scale as the whole sheet', async () => {
     const mesh = new BoxGeometry(6, 3, 5).translate(-9, 8, 30);
-    const gun = [
-      {
-        group: MechPartGroup.Upper,
-        material: MechPartMaterial.Weapon,
-        positions: new Float32Array(mesh.getAttribute('position').array),
-        normals: new Float32Array(mesh.getAttribute('normal').array),
-        indices: new Uint32Array(mesh.getIndex()!.array),
-      },
-    ];
+    const gun = [geometrySurface(mesh, MechPartMaterial.Weapon)];
     const data = { ...input, stock: partsFromSurfaces('sample', gun) };
     const sheet = await renderGalleryViews(data);
     const pixels = await sharp(sheet).removeAlpha().raw().toBuffer();

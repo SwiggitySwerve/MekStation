@@ -14,8 +14,6 @@
  * gets past storage is still caught by the hash chain on read.
  */
 
-import type Database from 'better-sqlite3';
-
 import {
   appendCampaignEvent,
   closeCampaignDeliveryHarness,
@@ -23,30 +21,11 @@ import {
   openCampaignDeliveryHarness,
   type ICampaignDeliveryHarness,
 } from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
+import { mutateImmutable } from '@/lib/events/journal/__tests__/mutateImmutable.test-helpers';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 const CAMPAIGN_ID = 'campaign-chain-integrity';
 const ROOT = 'root';
-
-/** Runs `mutation` with one immutability trigger temporarily dropped. */
-function mutateImmutable(
-  db: Database.Database,
-  triggerName: string,
-  mutation: () => void,
-): void {
-  const row = db
-    .prepare(
-      `SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?`,
-    )
-    .get(triggerName) as { readonly sql?: unknown } | undefined;
-  if (typeof row?.sql !== 'string') throw new Error('Trigger SQL is missing');
-  db.exec(`DROP TRIGGER ${triggerName}`);
-  try {
-    mutation();
-  } finally {
-    db.exec(row.sql);
-  }
-}
 
 /** Reads the campaign stream, which verifies the chain as it goes. */
 async function readCampaignStream(

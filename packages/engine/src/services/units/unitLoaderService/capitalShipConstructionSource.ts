@@ -27,17 +27,19 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { validateAerospaceSource } from '@/utils/construction/aerospace/sourceValidation';
 import { entryAt } from '@/utils/indexed';
 
-type CapitalUnitType =
-  | UnitType.DROPSHIP
-  | UnitType.JUMPSHIP
-  | UnitType.WARSHIP
-  | UnitType.SPACE_STATION;
+import { UNIT_DEFINITION_FAMILIES } from './definitionTypes';
 
-const CAPITAL_UNIT_TYPES: ReadonlySet<UnitType> = new Set([
-  UnitType.DROPSHIP,
-  UnitType.JUMPSHIP,
-  UnitType.WARSHIP,
-  UnitType.SPACE_STATION,
+type CapitalUnitType =
+  (typeof UNIT_DEFINITION_FAMILIES.capital.unitTypes)[number];
+
+const CAPITAL_UNIT_TYPES: ReadonlySet<UnitType> = new Set(
+  UNIT_DEFINITION_FAMILIES.capital.unitTypes,
+);
+
+/** BLKFile `designtype` (Aero.java:437-438). */
+export const CAPITAL_DESIGN_TYPES: ReadonlyMap<number, string> = new Map([
+  [0, 'CIVILIAN'],
+  [1, 'MILITARY'],
 ]);
 
 /** Single-owner BLK `<UnitType>` tag lookup derived from `BLK_UNIT_TYPE_MAP`. */
@@ -358,12 +360,9 @@ export function projectCapitalConstructionDocument(
       ? num(raw.originalBuildYear)
       : undefined;
 
-  const designType =
-    raw.designType === 'MILITARY'
-      ? 1
-      : raw.designType === 'CIVILIAN'
-        ? 0
-        : undefined;
+  const designType = [...CAPITAL_DESIGN_TYPES].find(
+    ([, name]) => name === raw.designType,
+  )?.[0];
 
   const sinkType =
     sinks?.type === 'DOUBLE' ? 1 : sinks?.type === 'SINGLE' ? 0 : undefined;

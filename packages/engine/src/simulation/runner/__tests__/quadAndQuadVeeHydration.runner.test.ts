@@ -13,14 +13,13 @@
  * - `megamek/src/megamek/common/moves/SideStepStep.java:47-58`
  */
 import { describe, expect, it } from '@jest/globals';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IMovementEvent } from '@/simulation/ai/AIPlayerEvents';
 import type { IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import type { ISimulationConfig } from '@/simulation/core/types';
 
+import { readCatalogUnit } from '@/engine/__tests__/catalogBattle';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import {
   Facing,
@@ -49,21 +48,13 @@ import {
 import { synthesizeGameUnits } from '../SimulationRunnerState';
 import { createMinimalGrid } from '../SimulationRunnerSupport';
 
-const UNITS_ROOT = path.resolve(process.cwd(), 'public/data/units');
-
-function loadCatalogJson(relativePath: string): IFullUnit {
-  return JSON.parse(
-    readFileSync(path.join(UNITS_ROOT, relativePath), 'utf8'),
-  ) as IFullUnit;
-}
-
-const GOLIATH_PATH = 'battlemechs/2-star-league/standard/Goliath GOL-1H.json';
-const ARION_PATH = 'battlemechs/6-dark-age/experimental/Arion Unknown.json';
-const ATLAS_PATH = 'battlemechs/2-star-league/standard/Atlas AS7-D.json';
-const ARES_PATH = 'battlemechs/6-dark-age/experimental/Ares ARS-V1 Zeus.json';
-const AC2_CARRIER_PATH = 'vehicles/AC-2 Carrier.json';
-const BURAQ_QUAD_BA_PATH = 'battlearmor/Buraq Fast Battle Armor (Sqd4).json';
-const BASILISK_QUAD_PROTO_PATH = 'protomechs/Basilisk ProtoMech (Quad) B.json';
+const GOLIATH_PATH = 'battlemechs/2-star-league/standard/Goliath GOL-1H';
+const ARION_PATH = 'battlemechs/6-dark-age/experimental/Arion Unknown';
+const ATLAS_PATH = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+const ARES_PATH = 'battlemechs/6-dark-age/experimental/Ares ARS-V1 Zeus';
+const AC2_CARRIER_PATH = 'vehicles/AC-2 Carrier';
+const BURAQ_QUAD_BA_PATH = 'battlearmor/Buraq Fast Battle Armor (Sqd4)';
+const BASILISK_QUAD_PROTO_PATH = 'protomechs/Basilisk ProtoMech (Quad) B';
 
 function runnerHydratedData(
   fullUnit: IFullUnit,
@@ -144,7 +135,7 @@ const SINGLE_PLAYER_CONFIG: ISimulationConfig = {
 
 describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
   it('hydrates Goliath GOL-1H across state, GameCreated seed, movement capability, runner lateral shift, and stand-up', () => {
-    const goliath = loadCatalogJson(GOLIATH_PATH);
+    const goliath = readCatalogUnit(GOLIATH_PATH);
     const data = runnerHydratedData(goliath);
 
     const state = runnerConstruction(data).state;
@@ -232,7 +223,7 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
   });
 
   it('hydrates Arion (QuadVee) with unitHeightProfile and guards Mek, Vehicle, and converting states in the runner', () => {
-    const arion = loadCatalogJson(ARION_PATH);
+    const arion = readCatalogUnit(ARION_PATH);
     const data = runnerHydratedData(arion);
 
     const mekState = runnerConstruction(data).state;
@@ -367,7 +358,7 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
 
   it('preserves exact Biped, Tripod, non-Mek (including Quad BA/ProtoMech), and legacy synthetic shapes', () => {
     // Regular Biped: Atlas AS7-D
-    const atlas = loadCatalogJson(ATLAS_PATH);
+    const atlas = readCatalogUnit(ATLAS_PATH);
     const atlasData = runnerHydratedData(atlas);
     const atlasState = runnerConstruction(atlasData).state;
     const [atlasUnit] = synthesizeGameUnits(
@@ -387,7 +378,7 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     );
 
     // Tripod: Ares ARS-V1 Zeus
-    const ares = loadCatalogJson(ARES_PATH);
+    const ares = readCatalogUnit(ARES_PATH);
     const aresData = runnerHydratedData(ares);
     const aresState = runnerConstruction(aresData).state;
     const [aresUnit] = synthesizeGameUnits(
@@ -422,7 +413,7 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     expect(damagedTripodMove.invalid).toBe(true);
 
     // Non-Mek 1: Tracked Vehicle (AC/2 Carrier via runnerConstruction)
-    const carrier = loadCatalogJson(AC2_CARRIER_PATH);
+    const carrier = readCatalogUnit(AC2_CARRIER_PATH);
     const nativeCarrier = runnerConstruction(runnerHydratedData(carrier));
     expect(nativeCarrier).not.toBeNull();
     expect('isQuad' in nativeCarrier!.unit).toBe(false);
@@ -445,12 +436,12 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
 
     // A quad suit is a squad and a quad ProtoMech a ProtoMech, not a quad 'Mech.
     const squad = runnerConstruction(
-      runnerHydratedData(loadCatalogJson(BURAQ_QUAD_BA_PATH)),
+      runnerHydratedData(readCatalogUnit(BURAQ_QUAD_BA_PATH)),
     );
     expect(squad.state.combatState?.kind).toBe('squad');
     expect('isQuad' in squad.unit).toBe(false);
     const protoMech = runnerConstruction(
-      runnerHydratedData(loadCatalogJson(BASILISK_QUAD_PROTO_PATH)),
+      runnerHydratedData(readCatalogUnit(BASILISK_QUAD_PROTO_PATH)),
     );
     expect(protoMech.state.combatState?.kind).toBe('proto');
     expect('isQuad' in protoMech.unit).toBe(false);

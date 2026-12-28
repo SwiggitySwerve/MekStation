@@ -8,8 +8,6 @@
  * sequence — so the AI move scorer can prefer a destination reached cheaply
  * over an equivalent destination reached through a wasteful route.
  *
- * The API surface (`IAIPath`, `IAIPathfindRequest`, `findPath`, `findAllPaths`)
- * is FROZEN. Other AI code authors against this signature — it must not change.
  *
  * Implementation is uniform-cost (Dijkstra) search over hex neighbors with
  * edge weight = the terrain movement cost of the hex being entered. Ties

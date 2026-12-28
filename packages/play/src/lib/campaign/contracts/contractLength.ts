@@ -1,9 +1,6 @@
 /**
  * Variable Contract Length Calculation
  *
- * Calculates variable contract durations using the MekHQ AtB formula:
- * actualLength = round(constantLength × 0.75) + randomInt(round(constantLength × 0.5))
- *
  * @module campaign/contracts/contractLength
  */
 
@@ -33,7 +30,6 @@ export function calculateContractLength(
   const base = def.durationMonths;
   const minLength = Math.round(base * 0.75);
   const variance = Math.round(base * 0.5);
-  if (variance === 0) return variable ? minLength : base;
   const roll = Math.floor(random() * variance);
   return variable ? minLength + roll : base;
 }

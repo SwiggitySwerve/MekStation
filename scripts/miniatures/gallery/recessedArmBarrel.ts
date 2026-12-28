@@ -1,7 +1,6 @@
 /**
  * A short blind socket next to a much longer arm barrel. Keep the housing,
  * including its raised edges where the cylinder meets the armor.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

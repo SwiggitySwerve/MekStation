@@ -3,44 +3,38 @@
  */
 import { describe, it, expect, afterEach } from '@jest/globals';
 
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type {
-  ICombatOutcome,
-  IUnitCombatDelta,
-} from '@/types/combat/CombatOutcome';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
-import { Money } from '@/types/campaign/Money';
 import {
   createInitialCombatState,
   isUnitCombatReady,
 } from '@/types/campaign/UnitCombatState';
 import {
   CombatEndReason,
-  COMBAT_OUTCOME_VERSION,
   PilotFinalStatus,
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import { PilotType, PilotStatus } from '@/types/pilot/PilotInterfaces';
 
 import {
   campaignDayStores,
   useCampaignRosterStore,
   usePilotStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
-import { withIdentityManifest } from '../../__tests__/identityBattleUnitManifest';
 import {
   applyPostBattle,
   createPostBattleProcessor,
   type ICampaignWithBattleState,
 } from '../postBattleProcessor';
+import { outcomeFixture, unitDelta } from './planBattleOutcome.scenarios';
+import {
+  battleCampaign,
+  seedHeldPilot,
+} from './postBattleFixtures.test-helpers';
 
 const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
@@ -48,156 +42,13 @@ const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 // Test Fixtures
 // ----------------------------------------------------------------------------
 
-function createTestCampaign(
-  overrides: Partial<ICampaignWithBattleState> = {},
-): ICampaignWithBattleState {
-  return {
-    id: 'camp-1',
-    name: 'Test Campaign',
-    currentDate: new Date('3025-06-15T00:00:00Z'),
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    shoppingList: { items: [] },
-    options: createDefaultCampaignOptions(),
-    campaignType: CampaignType.MERCENARY,
-    createdAt: '3024-12-01T00:00:00Z',
-    updatedAt: '3025-06-14T00:00:00Z',
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: {},
-    ...overrides,
-  };
-}
-
-function createTestReport(
-  matchId: string,
-  winner: GameSide | 'draw' = GameSide.Player,
-): IPostBattleReport {
-  return {
-    version: 1,
-    matchId,
-    winner,
-    reason: 'destruction',
-    turnCount: 5,
-    units: [],
-    mvpUnitId: null,
-    log: [],
-  };
-}
-
-function createDelta(
-  unitId: string,
-  overrides: Partial<IUnitCombatDelta> = {},
-): IUnitCombatDelta {
-  return {
-    unitId,
-    side: GameSide.Player,
-    destroyed: false,
-    finalStatus: UnitFinalStatus.Damaged,
-    armorRemaining: { CT: 20, LT: 15, RT: 15 },
-    internalsRemaining: { CT: 10, LT: 8, RT: 8 },
-    destroyedLocations: [],
-    destroyedComponents: [],
-    heatEnd: 4,
-    ammoRemaining: { 'srm6-1': 12 },
-    pilotState: {
-      conscious: true,
-      wounds: 0,
-      killed: false,
-      finalStatus: PilotFinalStatus.Active,
-    },
-    ...overrides,
-  };
-}
-
-function createOutcome(
-  overrides: Partial<ICombatOutcome> = {},
-): ICombatOutcome {
-  const matchId = overrides.matchId ?? 'match-1';
-  return withIdentityManifest({
-    version: COMBAT_OUTCOME_VERSION,
-    matchId,
-    contractId: null,
-    scenarioId: null,
-    endReason: CombatEndReason.Destruction,
-    report: createTestReport(matchId, GameSide.Player),
-    unitDeltas: [],
-    capturedAt: '3025-06-15T12:00:00Z',
-    ...overrides,
-  });
-}
-
 // ----------------------------------------------------------------------------
 // Store Helpers
 // ----------------------------------------------------------------------------
 
-/** Builds a minimal ICampaignRosterEntry for roster store population. */
-function makeRosterEntry(
-  id: string,
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId: id,
-    pilotName: `Pilot ${id}`,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    hireDate: new Date('3025-01-01'),
-    injuries: [],
-    ...overrides,
-  };
-}
-
-/**
- * Populates both the roster store and pilot vault for the given pilot id.
- * Both are required: roster provides ICampaignRosterEntry for XP path guard
- * (entry !== null), vault provides IPilot for NPC rule (pilot !== null).
- */
-function seedRosterEntry(pilotId: string): void {
-  useCampaignRosterStore.setState({
-    campaignId: 'camp-1',
-    units: [],
-    pilots: [makeRosterEntry(pilotId)],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
-  usePilotStore.setState({
-    pilots: [
-      {
-        id: pilotId,
-        name: `Pilot ${pilotId}`,
-        type: PilotType.Persistent,
-        status: PilotStatus.Active,
-        skills: { gunnery: 4, piloting: 5 },
-        wounds: 0,
-        abilities: [],
-        createdAt: '3025-01-01T00:00:00Z',
-        updatedAt: '3025-01-01T00:00:00Z',
-      },
-    ],
-  });
-}
-
 /** Resets both Zustand stores to empty state. */
 function clearStores(): void {
-  useCampaignRosterStore.setState({
-    campaignId: null,
-    units: [],
-    pilots: [],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
+  useCampaignRosterStore.getState().reset();
   usePilotStore.setState({ pilots: [] });
 }
 
@@ -210,7 +61,7 @@ describe('postBattleProcessor', () => {
 
   describe('empty queue', () => {
     it('returns no events when no pending outcomes', () => {
-      const campaign = createTestCampaign();
+      const campaign = battleCampaign();
       const result = postBattleProcessor.process(
         campaign,
         campaign.currentDate,
@@ -222,10 +73,10 @@ describe('postBattleProcessor', () => {
 
   describe('unit damage persistence', () => {
     it('writes IUnitCombatState reflecting destroyed locations', () => {
-      const campaign = createTestCampaign();
-      const outcome = createOutcome({
+      const campaign = battleCampaign();
+      const outcome = outcomeFixture({
         unitDeltas: [
-          createDelta('unit-A', {
+          unitDelta('unit-A', {
             destroyed: true,
             finalStatus: UnitFinalStatus.Destroyed,
             destroyedLocations: ['CT'],
@@ -247,10 +98,10 @@ describe('postBattleProcessor', () => {
     });
 
     it('marks combatReady false when finalStatus = Destroyed', () => {
-      const campaign = createTestCampaign();
-      const outcome = createOutcome({
+      const campaign = battleCampaign();
+      const outcome = outcomeFixture({
         unitDeltas: [
-          createDelta('unit-A', {
+          unitDelta('unit-A', {
             destroyed: true,
             finalStatus: UnitFinalStatus.Destroyed,
           }),
@@ -267,11 +118,11 @@ describe('postBattleProcessor', () => {
 
   describe('pilot status mapping', () => {
     it('marks KIA pilot KIA + records deathDate', () => {
-      const campaign = createTestCampaign({});
+      const campaign = battleCampaign({});
 
-      const outcome = createOutcome({
+      const outcome = outcomeFixture({
         unitDeltas: [
-          createDelta('pilot-1', {
+          unitDelta('pilot-1', {
             destroyed: true,
             finalStatus: UnitFinalStatus.Destroyed,
             pilotState: {
@@ -284,28 +135,21 @@ describe('postBattleProcessor', () => {
         ],
       });
 
-      seedRosterEntry('pilot-1');
-      const { campaign: next } = applyPostBattle(
-        outcome,
-        campaign,
-        campaignDayStores,
-      );
-      void next;
+      seedHeldPilot('pilot-1');
+      applyPostBattle(outcome, campaign, campaignDayStores);
       const updated = useCampaignRosterStore
         .getState()
         .pilots.find((p) => p.pilotId === 'pilot-1');
       expect(updated?.status).toBe(CampaignPilotStatus.KIA);
-      // Per PR4: deathDate is no longer mirrored on the roster entry.
-      // It would live on a future audit field; for now we just confirm KIA.
     });
 
     it('marks Wounded pilot WOUNDED + sets recovery time', () => {
-      seedRosterEntry('pilot-1');
-      const campaign = createTestCampaign({});
+      seedHeldPilot('pilot-1');
+      const campaign = battleCampaign({});
 
-      const outcome = createOutcome({
+      const outcome = outcomeFixture({
         unitDeltas: [
-          createDelta('pilot-1', {
+          unitDelta('pilot-1', {
             pilotState: {
               conscious: true,
               wounds: 2,
@@ -316,12 +160,7 @@ describe('postBattleProcessor', () => {
         ],
       });
 
-      const { campaign: next } = applyPostBattle(
-        outcome,
-        campaign,
-        campaignDayStores,
-      );
-      void next;
+      applyPostBattle(outcome, campaign, campaignDayStores);
       const updated = useCampaignRosterStore
         .getState()
         .pilots.find((p) => p.pilotId === 'pilot-1');
@@ -331,12 +170,12 @@ describe('postBattleProcessor', () => {
     });
 
     it('maps Captured pilot to MIA (POW collapses to MIA in CampaignPilotStatus)', () => {
-      seedRosterEntry('pilot-1');
-      const campaign = createTestCampaign({});
+      seedHeldPilot('pilot-1');
+      const campaign = battleCampaign({});
 
-      const outcome = createOutcome({
+      const outcome = outcomeFixture({
         unitDeltas: [
-          createDelta('pilot-1', {
+          unitDelta('pilot-1', {
             pilotState: {
               conscious: true,
               wounds: 1,
@@ -347,12 +186,7 @@ describe('postBattleProcessor', () => {
         ],
       });
 
-      const { campaign: next } = applyPostBattle(
-        outcome,
-        campaign,
-        campaignDayStores,
-      );
-      void next;
+      applyPostBattle(outcome, campaign, campaignDayStores);
       expect(
         useCampaignRosterStore
           .getState()
@@ -363,19 +197,14 @@ describe('postBattleProcessor', () => {
 
   describe('XP application', () => {
     it('awards scenario XP per pilot', () => {
-      seedRosterEntry('pilot-1');
-      const campaign = createTestCampaign({});
+      seedHeldPilot('pilot-1');
+      const campaign = battleCampaign({});
 
-      const outcome = createOutcome({
-        unitDeltas: [createDelta('pilot-1')],
+      const outcome = outcomeFixture({
+        unitDeltas: [unitDelta('pilot-1')],
       });
 
-      const { campaign: next } = applyPostBattle(
-        outcome,
-        campaign,
-        campaignDayStores,
-      );
-      void next;
+      applyPostBattle(outcome, campaign, campaignDayStores);
       const updated = useCampaignRosterStore
         .getState()
         .pilots.find((p) => p.pilotId === 'pilot-1');
@@ -384,8 +213,8 @@ describe('postBattleProcessor', () => {
     });
 
     it('awards bonus kill XP to player-side survivors when they win', () => {
-      seedRosterEntry('pilot-1');
-      const campaign = createTestCampaign({
+      seedHeldPilot('pilot-1');
+      const campaign = battleCampaign({
         options: {
           ...createDefaultCampaignOptions(),
           scenarioXP: 1,
@@ -394,31 +223,24 @@ describe('postBattleProcessor', () => {
         },
       });
 
-      const outcome = createOutcome({
-        report: {
-          ...createTestReport('match-1', GameSide.Player),
-          units: [
-            {
-              unitId: 'pilot-1',
-              side: GameSide.Player,
-              designation: 'Pilot pilot-1',
-              damageDealt: 0,
-              damageReceived: 0,
-              kills: 1,
-              heatProblems: 0,
-              physicalAttacks: 0,
-              xpPending: true,
-            },
-          ],
-        },
-        unitDeltas: [createDelta('pilot-1', { side: GameSide.Player })],
+      const outcome = outcomeFixture({
+        units: [
+          {
+            unitId: 'pilot-1',
+            side: GameSide.Player,
+            designation: 'Pilot pilot-1',
+            damageDealt: 0,
+            damageReceived: 0,
+            kills: 1,
+            heatProblems: 0,
+            physicalAttacks: 0,
+            xpPending: true,
+          },
+        ],
+        unitDeltas: [unitDelta('pilot-1', { side: GameSide.Player })],
       });
 
-      const { campaign: next } = applyPostBattle(
-        outcome,
-        campaign,
-        campaignDayStores,
-      );
+      applyPostBattle(outcome, campaign, campaignDayStores);
       const updated = useCampaignRosterStore
         .getState()
         .pilots.find((__p) => __p.pilotId === 'pilot-1');
@@ -428,71 +250,47 @@ describe('postBattleProcessor', () => {
   });
 
   describe('contract progression', () => {
-    it('flips contract to SUCCESS when player wins on objective', () => {
-      const contract = createContract({
-        id: 'contract-1',
-        name: 'Test Contract',
-        employerId: 'davion',
-        targetId: 'liao',
-        status: MissionStatus.ACTIVE,
-      });
-      const missions = new Map([[contract.id, contract]]);
-      const campaign = createTestCampaign({ missions });
+    it.each([
+      ['SUCCESS', 'wins', GameSide.Player, MissionStatus.SUCCESS],
+      ['FAILED', 'loses', GameSide.Opponent, MissionStatus.FAILED],
+    ] as const)(
+      'flips contract to %s when player %s on objective',
+      (_status, _result, winner, expected) => {
+        const contract = createContract({
+          id: 'contract-1',
+          name: 'Test Contract',
+          employerId: 'davion',
+          targetId: 'liao',
+          status: MissionStatus.ACTIVE,
+        });
+        const missions = new Map([[contract.id, contract]]);
+        const campaign = battleCampaign({ missions });
 
-      const outcome = createOutcome({
-        contractId: 'contract-1',
-        endReason: CombatEndReason.ObjectiveMet,
-        report: createTestReport('match-1', GameSide.Player),
-        unitDeltas: [createDelta('unit-A')],
-      });
+        const outcome = outcomeFixture({
+          contractId: 'contract-1',
+          endReason: CombatEndReason.ObjectiveMet,
+          winner,
+          unitDeltas: [unitDelta('unit-A')],
+        });
 
-      const { campaign: next, summary } = applyPostBattle(
-        outcome,
-        campaign,
-        campaignDayStores,
-      );
-      expect(next.missions.get('contract-1')?.status).toBe(
-        MissionStatus.SUCCESS,
-      );
-      expect(summary.contractUpdated).toBe('contract-1');
-    });
-
-    it('flips contract to FAILED when player loses on objective', () => {
-      const contract = createContract({
-        id: 'contract-1',
-        name: 'Test Contract',
-        employerId: 'davion',
-        targetId: 'liao',
-        status: MissionStatus.ACTIVE,
-      });
-      const missions = new Map([[contract.id, contract]]);
-      const campaign = createTestCampaign({ missions });
-
-      const outcome = createOutcome({
-        contractId: 'contract-1',
-        endReason: CombatEndReason.ObjectiveMet,
-        report: createTestReport('match-1', GameSide.Opponent),
-        unitDeltas: [createDelta('unit-A')],
-      });
-
-      const { campaign: next } = applyPostBattle(
-        outcome,
-        campaign,
-        campaignDayStores,
-      );
-      expect(next.missions.get('contract-1')?.status).toBe(
-        MissionStatus.FAILED,
-      );
-    });
+        const { campaign: next, summary } = applyPostBattle(
+          outcome,
+          campaign,
+          campaignDayStores,
+        );
+        expect(next.missions.get('contract-1')?.status).toBe(expected);
+        expect(summary.contractUpdated).toBe('contract-1');
+      },
+    );
   });
 
   describe('idempotency', () => {
     it('skips outcomes already applied (matchId in processedBattleIds)', () => {
-      seedRosterEntry('pilot-1');
-      const campaign = createTestCampaign({});
+      seedHeldPilot('pilot-1');
+      const campaign = battleCampaign({});
 
-      const outcome = createOutcome({
-        unitDeltas: [createDelta('pilot-1')],
+      const outcome = outcomeFixture({
+        unitDeltas: [unitDelta('pilot-1')],
       });
 
       // First apply increments XP.
@@ -525,9 +323,9 @@ describe('postBattleProcessor', () => {
 
   describe('unknown ids', () => {
     it('skips unknown pilot id gracefully but still updates unit state', () => {
-      const campaign = createTestCampaign();
-      const outcome = createOutcome({
-        unitDeltas: [createDelta('ghost-pilot')],
+      const campaign = battleCampaign();
+      const outcome = outcomeFixture({
+        unitDeltas: [unitDelta('ghost-pilot')],
       });
 
       const { campaign: next, summary } = applyPostBattle(
@@ -541,11 +339,11 @@ describe('postBattleProcessor', () => {
     });
 
     it('skips unknown contract id gracefully', () => {
-      const campaign = createTestCampaign();
-      const outcome = createOutcome({
+      const campaign = battleCampaign();
+      const outcome = outcomeFixture({
         contractId: 'phantom-contract',
         endReason: CombatEndReason.ObjectiveMet,
-        unitDeltas: [createDelta('unit-A')],
+        unitDeltas: [unitDelta('unit-A')],
       });
 
       const { summary } = applyPostBattle(outcome, campaign, campaignDayStores);
@@ -555,16 +353,16 @@ describe('postBattleProcessor', () => {
 
   describe('day pipeline integration', () => {
     it('processes the entire pendingBattleOutcomes queue in one call', () => {
-      seedRosterEntry('pilot-1');
-      const campaign = createTestCampaign({
+      seedHeldPilot('pilot-1');
+      const campaign = battleCampaign({
         pendingBattleOutcomes: [
-          createOutcome({
+          outcomeFixture({
             matchId: 'match-1',
-            unitDeltas: [createDelta('pilot-1')],
+            unitDeltas: [unitDelta('pilot-1')],
           }),
-          createOutcome({
+          outcomeFixture({
             matchId: 'match-2',
-            unitDeltas: [createDelta('pilot-1')],
+            unitDeltas: [unitDelta('pilot-1')],
           }),
         ],
       });
@@ -622,27 +420,25 @@ describe('postBattleProcessor', () => {
     // of the queue.
 
     it('keeps a failing outcome in pendingBattleOutcomes and still processes the next valid one', () => {
-      // A malformed outcome: report is missing (triggers a throw inside
-      // `playerWon` / contract handling when winner is accessed on a
-      // deliberately-broken report object). We force the break by
-      // inserting a getter that throws on access.
-      const brokenReport = {
+      // Reading the winner of the first outcome's report throws.
+      const brokenReport: IPostBattleReport = {
+        ...outcomeFixture({ matchId: 'match-broken' }).report,
         get winner(): GameSide {
           throw new Error('synthetic boom from broken report');
         },
-      } as unknown as IPostBattleReport;
+      };
 
-      const malformed = createOutcome({
+      const malformed = outcomeFixture({
         matchId: 'match-broken',
         report: brokenReport,
-        unitDeltas: [createDelta('pilot-1')],
+        unitDeltas: [unitDelta('pilot-1')],
       });
-      const good = createOutcome({
+      const good = outcomeFixture({
         matchId: 'match-good',
-        unitDeltas: [createDelta('pilot-1')],
+        unitDeltas: [unitDelta('pilot-1')],
       });
 
-      const campaign = createTestCampaign({
+      const campaign = battleCampaign({
         pendingBattleOutcomes: [malformed, good],
       });
 
@@ -689,13 +485,13 @@ describe('postBattleProcessor', () => {
         status: MissionStatus.ACTIVE,
       });
       const missions = new Map([[contract.id, contract]]);
-      const campaign = createTestCampaign({ missions });
+      const campaign = battleCampaign({ missions });
 
-      const outcome = createOutcome({
+      const outcome = outcomeFixture({
         contractId: 'contract-tl',
         endReason: CombatEndReason.TurnLimit,
-        report: createTestReport('match-tl', 'draw'),
-        unitDeltas: [createDelta('unit-A')],
+        winner: 'draw',
+        unitDeltas: [unitDelta('unit-A')],
       });
 
       const { campaign: next } = applyPostBattle(
@@ -713,12 +509,12 @@ describe('postBattleProcessor', () => {
     // Req 9 — status transitions for MIA / Unconscious / Active.
 
     it('maps finalStatus = MIA to CampaignPilotStatus.MIA', () => {
-      seedRosterEntry('pilot-1');
-      const campaign = createTestCampaign({});
+      seedHeldPilot('pilot-1');
+      const campaign = battleCampaign({});
 
-      const outcome = createOutcome({
+      const outcome = outcomeFixture({
         unitDeltas: [
-          createDelta('pilot-1', {
+          unitDelta('pilot-1', {
             pilotState: {
               conscious: false,
               wounds: 3,
@@ -729,12 +525,7 @@ describe('postBattleProcessor', () => {
         ],
       });
 
-      const { campaign: next } = applyPostBattle(
-        outcome,
-        campaign,
-        campaignDayStores,
-      );
-      void next;
+      applyPostBattle(outcome, campaign, campaignDayStores);
       expect(
         useCampaignRosterStore
           .getState()
@@ -743,12 +534,12 @@ describe('postBattleProcessor', () => {
     });
 
     it('maps finalStatus = Unconscious to CampaignPilotStatus.Wounded', () => {
-      seedRosterEntry('pilot-1');
-      const campaign = createTestCampaign({});
+      seedHeldPilot('pilot-1');
+      const campaign = battleCampaign({});
 
-      const outcome = createOutcome({
+      const outcome = outcomeFixture({
         unitDeltas: [
-          createDelta('pilot-1', {
+          unitDelta('pilot-1', {
             pilotState: {
               conscious: false,
               wounds: 1,
@@ -759,12 +550,7 @@ describe('postBattleProcessor', () => {
         ],
       });
 
-      const { campaign: next } = applyPostBattle(
-        outcome,
-        campaign,
-        campaignDayStores,
-      );
-      void next;
+      applyPostBattle(outcome, campaign, campaignDayStores);
       expect(
         useCampaignRosterStore
           .getState()
@@ -773,12 +559,12 @@ describe('postBattleProcessor', () => {
     });
 
     it('leaves roster status unchanged on finalStatus = Active', () => {
-      seedRosterEntry('pilot-1');
-      const campaign = createTestCampaign({});
+      seedHeldPilot('pilot-1');
+      const campaign = battleCampaign({});
 
-      const outcome = createOutcome({
+      const outcome = outcomeFixture({
         unitDeltas: [
-          createDelta('pilot-1', {
+          unitDelta('pilot-1', {
             pilotState: {
               conscious: true,
               wounds: 0,
@@ -789,12 +575,7 @@ describe('postBattleProcessor', () => {
         ],
       });
 
-      const { campaign: next } = applyPostBattle(
-        outcome,
-        campaign,
-        campaignDayStores,
-      );
-      void next;
+      applyPostBattle(outcome, campaign, campaignDayStores);
       // Active → roster status SHALL remain unchanged.
       expect(
         useCampaignRosterStore

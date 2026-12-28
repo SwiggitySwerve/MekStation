@@ -6,11 +6,7 @@
  * fingerprint, projector id/version, source-tail digest, state
  * digest); compatibility evaluation is pure and names EVERY mismatched
  * binding with no state attached to an incompatible verdict; tail
- * continuity requires revision+1 ascending with typed gap evidence;
- * recovery-base selection discards incompatible checkpoints entirely
- * and falls back to full replay; and - via the REAL schema registry
- * fingerprint - a target-schema or upcaster change invalidates a prior
- * checkpoint even when the projector version is unchanged.
+ * continuity requires revision+1 ascending with typed gap evidence.
  */
 
 import {
@@ -21,17 +17,18 @@ import {
   evaluateReplayTailContinuity,
 } from '../ReplayCheckpointCompatibility';
 
-const baseMetadata = () =>
-  createReplayCheckpointMetadata({
-    streamId: 'campaign-alpha',
-    branchId: 'root',
-    revision: 41,
-    schemaPipelineFingerprint: 'fp-current',
-    projectorId: 'campaign.projector',
-    projectorVersion: 3,
-    sourceTailDigest: 'tail-digest-41',
-    stateDigest: 'state-digest-41',
-  });
+const BASE_FIELDS = {
+  streamId: 'campaign-alpha',
+  branchId: 'root',
+  revision: 41,
+  schemaPipelineFingerprint: 'fp-current',
+  projectorId: 'campaign.projector',
+  projectorVersion: 3,
+  sourceTailDigest: 'tail-digest-41',
+  stateDigest: 'state-digest-41',
+};
+
+const baseMetadata = () => createReplayCheckpointMetadata(BASE_FIELDS);
 
 const baseExpectation = () => ({
   streamId: 'campaign-alpha',
@@ -60,17 +57,7 @@ describe('checkpoint compatibility core', () => {
     ['zero projectorVersion', { projectorVersion: 0 }],
   ])('rejects invalid metadata (%s)', (_label, overrides) => {
     expect(() =>
-      createReplayCheckpointMetadata({
-        streamId: 'campaign-alpha',
-        branchId: 'root',
-        revision: 41,
-        schemaPipelineFingerprint: 'fp-current',
-        projectorId: 'campaign.projector',
-        projectorVersion: 3,
-        sourceTailDigest: 'tail-digest-41',
-        stateDigest: 'state-digest-41',
-        ...overrides,
-      }),
+      createReplayCheckpointMetadata({ ...BASE_FIELDS, ...overrides }),
     ).toThrow(ReplayCheckpointError);
   });
 

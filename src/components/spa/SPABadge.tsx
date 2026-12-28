@@ -11,12 +11,12 @@
  * appends the human label (e.g. "Weapon Specialist (Medium Laser)")
  * via `formatDesignation`.
  *
- * Tooltip: the badge composes with `<SPATooltip>` when `withTooltip` is
- * true (default). The tooltip body shows the canonical description plus
- * a "Source: <rulebook>" footer, matching the spec's display contract.
+ * Tooltip: the badge composes with `<SPATooltip>`. The tooltip body shows the
+ * canonical description plus a "Source: <rulebook>" footer, matching the
+ * spec's display contract.
  */
 
-import React, { useMemo } from 'react';
+import React from 'react';
 
 import type { ISPADesignation } from '@/types/pilot/SPADesignation';
 
@@ -33,8 +33,6 @@ import { SPATooltip } from './SPATooltip';
 // Props
 // =============================================================================
 
-export type SPABadgeVariant = 'compact' | 'expanded';
-
 export interface SPABadgeProps {
   /** Stored SPA id; resolved via `getOwnedSPADefinition`. */
   spaId: string;
@@ -42,10 +40,6 @@ export interface SPABadgeProps {
   designation?: ISPADesignation | null;
   /** Optional XP cost label rendered alongside the displayName. */
   xpSpent?: number;
-  /** `compact` = single-line pill (unit card); `expanded` = card with description (pilot sheet). */
-  variant?: SPABadgeVariant;
-  /** When true (default) hover/focus shows the SPATooltip overlay. */
-  withTooltip?: boolean;
 }
 
 // =============================================================================
@@ -61,13 +55,8 @@ export function SPABadge({
   spaId,
   designation,
   xpSpent,
-  variant = 'compact',
-  withTooltip = true,
 }: SPABadgeProps): React.ReactElement | null {
-  // Resolve once per render. The catalog is a frozen map so the lookup
-  // is O(1); memoising guards against deep prop trees re-running the
-  // function unnecessarily.
-  const spa = useMemo(() => getOwnedSPADefinition(spaId), [spaId]);
+  const spa = getOwnedSPADefinition(spaId);
   if (!spa) return null;
 
   const dotClass = SPA_CATEGORY_DOT_CLASSES[spa.category] ?? 'bg-slate-400';
@@ -81,7 +70,7 @@ export function SPABadge({
     <span
       data-testid={`spa-badge-${spa.id}`}
       data-category={spa.category}
-      tabIndex={withTooltip ? 0 : -1}
+      tabIndex={0}
       className="border-edge-box bg-surface-raised/40 text-text-theme-primary focus:ring-accent/40 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-normal focus:ring-2 focus:outline-none"
     >
       <span
@@ -93,15 +82,13 @@ export function SPABadge({
         <span className="text-text-theme-secondary">({designationLabel})</span>
       )}
       {noEffect && <span className="text-amber-300">· {noEffect.mark}</span>}
-      {xpSpent !== undefined && variant === 'expanded' && (
+      {xpSpent !== undefined && (
         <span className="text-text-theme-muted ml-1 tabular-nums">
           {xpSpent >= 0 ? `${xpSpent} XP` : `+${-xpSpent} XP`}
         </span>
       )}
     </span>
   );
-
-  if (!withTooltip) return pill;
 
   // Tooltip body: description + source footer. Keep markup tiny — the
   // tooltip width is constrained at 16rem in <SPATooltip>.

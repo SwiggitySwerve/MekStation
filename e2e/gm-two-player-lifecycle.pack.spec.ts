@@ -62,14 +62,6 @@
  * six GATE_REASONS keys and reaching the player through `aria-describedby` ->
  * `#networked-action-refusal`. The divergence is deliberate (:11-21).
  *
- * FINDING, recorded in the unit ledger (fix owner unassigned): a launched
- * match leaves BOTH surfaces permanently at `pending`, masking
- * live/sealed/finalized all match, because the lobby Ready control sends a
- * real `SetReady` Intent (LobbyPanel.tsx:141-147) the server answers with
- * `LobbyUpdated` - neither an Event carrying payload.intentId nor an Error -
- * so it never settles (client.ts:349-352, :394, :1377-1380). This row reloads
- * once after launch because `pendingIntents` is per-client (client.ts:607).
- *
  * @tags @lifecycle-pack @E2E-75
  */
 
@@ -84,6 +76,13 @@ import { deriveTacticalLifecyclePosture } from '@/lib/multiplayer/tacticalLifecy
 import { GamePhase } from '@/types/gameplay/GameSessionCoreTypes';
 
 import {
+  collidingFrame,
+  parseFrame,
+  stringField,
+  objectField,
+  type WireFrame,
+} from './helpers/collisionFrames';
+import {
   advancePhase,
   deleteIdentities,
   launchOneVersusOne,
@@ -96,6 +95,7 @@ import { unitIdOnSide } from './helpers/gmTwoPlayerRewind';
 import { holdPosition } from './helpers/gmTwoPlayerTurns';
 import { plotHostedWalk } from './helpers/hostedMovementBudget';
 import { aimWheelAtFirstTarget, battleAdvance } from './helpers/sharedBattle';
+import { lifecycleState as postureState } from './helpers/viewerUnackedBoundEvidence';
 
 const HOST_PASSWORD = 'LifecycleHost123!';
 const GUEST_PASSWORD = 'LifecycleGuest123!';
@@ -164,8 +164,6 @@ const POSTURE_CONDITION: Readonly<
   blocked: { client: { blockedBySequenceCollision: true } },
 };
 
-type WireFrame = Record<string, unknown>;
-
 interface IPostureEvidence {
   readonly state: string;
   readonly text: string;
@@ -207,7 +205,6 @@ test('E2E-75 lifecycle postures are distinct, announced and correctly gated @lif
 
   try {
     const live = await launchOneVersusOne({
-      browser,
       request,
       hostPage,
       guestPage,
@@ -224,8 +221,8 @@ test('E2E-75 lifecycle postures are distinct, announced and correctly gated @lif
     matchId = live.match.matchId;
     hostBearer = live.hostToken.token;
 
-    // Clears the never-settled lobby `SetReady` intent - see the header
-    // FINDING. Measured: both surfaces report `live` after this.
+    // Start from a fresh client on both seats; both surfaces report `live`
+    // after this.
     await guestPage.reload();
     await hostPage.reload();
     // Engine intents are refused while the host is still away; see
@@ -349,7 +346,6 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
 
   try {
     const live = await launchOneVersusOne({
-      browser,
       request,
       hostPage,
       guestPage,
@@ -364,11 +360,8 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
     matchId = live.match.matchId;
     hostBearer = live.hostToken.token;
 
-    // Row A's reload, for the header's FINDING, and it matters MORE here:
-    // without it the surface already sits at `pending` from the lobby's
-    // never-settled `SetReady`, and the arm below would be reading that
-    // defect instead of its own dropped intent. Asserting `live` first is
-    // what makes the arm falsifiable rather than inherited.
+    // Row A's reload again. Asserting `live` first shows the `pending` below
+    // comes from this row's own dropped intent.
     await guestPage.reload();
     await hostPage.reload();
     await waitForRejoin(hostPage, guestPage);
@@ -401,12 +394,6 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
     await walk.click();
     await capturePosture(guestPage, 'blocked', seenText, evidence);
     await expect(battleAdvance(hostPage)).toBeEnabled();
-    // Each rendered sentence IS the product's own message for that posture.
-    // This is what licenses comparing a DERIVED row-A message against a
-    // RENDERED row-B one on the next assertion.
-    for (const row of evidence) {
-      expect(row.text).toBe(postureOf(row.state).message);
-    }
     // Non-color-only across all SEVEN postures this pack drives, not just the
     // two driven here: LIFECYCLE_TONE (lifecycleState.ts:60-71) gives
     // pending/syncing/reconnecting one palette triple and behind another, so
@@ -476,10 +463,9 @@ function refusalFor(state: string): string | null {
 }
 
 /**
- * Waits for one posture and asserts the letter's five obligations on it. Read
- * live, because every posture row A drives is held stable by construction;
- * row B's are not, which is why its patch carries a recorder this row omits.
- * Program order plus the ordered list above is what makes the five a SEQUENCE.
+ * Waits for one posture and asserts the letter's five obligations on it. Both
+ * rows read it live with a bounded poll. Program order plus the ordered list
+ * above is what makes the five a SEQUENCE.
  */
 async function capturePosture(
   page: Page,
@@ -491,6 +477,7 @@ async function capturePosture(
   const banner = page.getByTestId('tactical-lifecycle-state');
   // 1. Stable locator: `data-state`, never the wording. Bounded per step so
   //    the report names the posture that never arrived.
+  // A missing banner reads '' instead of throwing, which would abort the poll.
   await expect
     .poll(() => postureState(page), { timeout, intervals: [100] })
     .toBe(state);
@@ -498,9 +485,7 @@ async function capturePosture(
   //    primary sentence is its own node, so the paused suffix the banner
   //    appends for a closed gate can never be mistaken for the posture's
   //    message - each is asserted exactly, separately.
-  const text = (
-    await page.getByTestId('tactical-lifecycle-message').innerText()
-  ).trim();
+  const text = await bannerText(page);
   expect(text).toBe(postureOf(state).message);
   const gateClosed = !tacticalCommandAvailability(postureOf(state)).available;
   const paused = page.getByTestId('tactical-lifecycle-commands-paused');
@@ -534,22 +519,6 @@ async function capturePosture(
   expect(ariaSnapshot).toContain(text);
   if (gateClosed) expect(ariaSnapshot).toContain(COMMANDS_PAUSED_HINT);
   evidence.push({ state, text, gateRefused, refusalReason });
-}
-
-/**
- * The banner's posture, or '' when there is none. Absence must be a VALUE: a
- * timeout thrown inside `expect.poll` aborts the poll instead of retrying it.
- */
-async function postureState(page: Page): Promise<string> {
-  try {
-    return (
-      (await page
-        .getByTestId('tactical-lifecycle-state')
-        .getAttribute('data-state', { timeout: 1_000 })) ?? ''
-    );
-  } catch {
-    return '';
-  }
 }
 
 /**
@@ -734,19 +703,6 @@ async function installLifecycleHarness(page: Page): Promise<ILifecycleHarness> {
   };
 }
 
-function parseFrame(message: unknown): WireFrame | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(String(message));
-  } catch (error) {
-    if (error instanceof SyntaxError) return null;
-    throw error;
-  }
-  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-    ? (parsed as WireFrame)
-    : null;
-}
-
 /** Every event object a frame carries, live (`Event`) or replayed. */
 function eventsOfFrame(frame: WireFrame): readonly WireFrame[] {
   const kind = stringField(frame, 'kind');
@@ -761,30 +717,6 @@ function eventsOfFrame(frame: WireFrame): readonly WireFrame[] {
     (event): event is WireFrame =>
       typeof event === 'object' && event !== null && !Array.isArray(event),
   );
-}
-
-/** A twin of one delivered frame: same sequence, different event identity. */
-function collidingFrame(frame: WireFrame): string | null {
-  const event = objectField(frame, 'event');
-  const eventId = event === null ? null : stringField(event, 'id');
-  return eventId === null
-    ? null
-    : JSON.stringify({
-        ...frame,
-        event: { ...event, id: `collision-${eventId}` },
-      });
-}
-
-function objectField(value: WireFrame, key: string): WireFrame | null {
-  const field = value[key];
-  return typeof field === 'object' && field !== null && !Array.isArray(field)
-    ? (field as WireFrame)
-    : null;
-}
-
-function stringField(value: WireFrame, key: string): string | null {
-  const field = value[key];
-  return typeof field === 'string' && field.length > 0 ? field : null;
 }
 
 function numberField(value: WireFrame, key: string): number | null {

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { Box3, Triangle, Vector3 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';

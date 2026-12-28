@@ -24,6 +24,8 @@ export function runKeyMomentTier1Tests({
         expect(firstBlood).toBeDefined();
         expect(firstBlood!.tier).toBe(1);
         expect(firstBlood!.type).toBe('first-blood');
+        expect(firstBlood!.relatedUnitIds).toContain('atlas');
+        expect(firstBlood!.relatedUnitIds).toContain('timberwolf');
       });
 
       it('ignores subsequent destructions for first-blood', () => {
@@ -37,17 +39,6 @@ export function runKeyMomentTier1Tests({
 
         const firstBloods = moments.filter((m) => m.type === 'first-blood');
         expect(firstBloods).toHaveLength(1);
-      });
-
-      it('includes correct related units', () => {
-        const state = createStandardBattleState();
-        const events = [unitDestroyedEvent('timberwolf', 'atlas')];
-
-        const moments = getDetector().detect(events, state);
-
-        const firstBlood = moments.find((m) => m.type === 'first-blood');
-        expect(firstBlood!.relatedUnitIds).toContain('atlas');
-        expect(firstBlood!.relatedUnitIds).toContain('timberwolf');
       });
 
       it('credits the attacker whose hit destroyed the unit', () => {
@@ -77,19 +68,10 @@ export function runKeyMomentTier1Tests({
           createStandardBattleState(),
         );
 
-        expect(moments.find((m) => m.type === 'first-blood')!.description).toBe(
+        const firstBlood = moments.find((m) => m.type === 'first-blood');
+        expect(firstBlood!.description).toBe(
           'First blood: Timber Wolf Prime destroyed, killer unknown',
         );
-      });
-
-      it('handles first-blood without killer', () => {
-        const state = createStandardBattleState();
-        const events = [unitDestroyedEvent('timberwolf')];
-
-        const moments = getDetector().detect(events, state);
-
-        const firstBlood = moments.find((m) => m.type === 'first-blood');
-        expect(firstBlood).toBeDefined();
         expect(firstBlood!.relatedUnitIds).toContain('timberwolf');
       });
     });

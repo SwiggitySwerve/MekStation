@@ -1,7 +1,6 @@
 /**
  * Unlabelled prints may have a matched pair of raised shoulder racks.
  * Record what the sculpt actually shows, including count disagreements.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

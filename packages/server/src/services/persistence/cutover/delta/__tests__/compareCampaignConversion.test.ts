@@ -28,12 +28,6 @@ import { canonicalizeEventDigestV1 } from '@/lib/events/journal/EventJournalCano
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { seedCoopCampaign } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.fixture';
 import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import {
-  authenticateSoloOwner,
-  bindNewSoloOwner,
-} from '@/services/campaignPersistence/SoloCampaignStore';
-import { installSoloOperations } from '@/services/campaignPersistence/SoloOperationStore';
-import { insertSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { measureBattleBehavior } from '@/services/persistence/cutover/campaign/battleBehavior';
 import {
   getSQLiteService,
@@ -44,7 +38,6 @@ import {
   type ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
-import { hashState } from '@/utils/events/hashUtils';
 import { HISTORICAL_BATTLE_SOURCE } from '@/utils/gameplay/battleOpening';
 
 import type { IConvertedCampaign } from '../../campaign/convertCampaignRules';
@@ -54,7 +47,9 @@ import {
   archiveDeployment,
   closeArchive,
   enrollArchive,
+  makeOlderWorkspace,
   openArchive,
+  saveOldEnvelope,
 } from '../../campaign/__tests__/campaignArchiveFixture';
 import { prepareCampaignCutover } from '../../campaign/prepareCampaignCutover';
 import { createSqliteCopyRun, restoreSqliteCopyRun } from '../../sqlite';
@@ -102,7 +97,6 @@ beforeEach(() => {
 afterEach(() => {
   for (const db of openHandles.splice(0)) db.close();
   closeArchive();
-  resetSQLiteService();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -113,7 +107,6 @@ async function rehearse(
   >[0] = {},
 ) {
   closeArchive();
-  resetSQLiteService();
   const run = await createSqliteCopyRun({
     sources: [{ label: 'campaign', path: source() }],
     destinationDir: join(root, 'backup'),
@@ -225,17 +218,7 @@ describe('compareCampaignConversion', () => {
   });
 
   it('proves a pre-identity envelope upgrade without a pin', async () => {
-    const db = getSQLiteService().getDatabase();
-    const saved = db
-      .transaction(() =>
-        saveCampaign(buildSoloEnrollment('legacy', twoUnitCompany()), 0),
-      )
-      .immediate();
-    assert.ok(saved.kind === 'ok');
-    const { instanceId: _instance, authority: _role, ...old } = saved.record;
-    db.prepare(
-      'UPDATE campaigns SET payload=?, schema_version=1 WHERE id=?',
-    ).run(JSON.stringify({ ...old, schemaVersion: 1 }), 'legacy');
+    saveOldEnvelope('legacy');
     const run = await rehearse();
     expect(run.campaigns).toMatchObject([
       { fromSchema: 1, toSchema: 2, status: 'unknown', unclaimed: true },
@@ -307,26 +290,7 @@ describe('compareCampaignConversion', () => {
 
   it('proves an authorized local snapshot pin and refuses a body edit hidden in it', async () => {
     const access = freshAccess('old-local');
-    const db = getSQLiteService().getDatabase();
-    db.transaction(() => {
-      const envelope = buildSoloEnrollment(access.campaignId, twoUnitCompany());
-      const saved = saveCampaign(envelope, 0);
-      assert.ok(saved.kind === 'ok');
-      bindNewSoloOwner(
-        db,
-        access.campaignId,
-        saved.record.instanceId,
-        'snapshot',
-        access.credential,
-      );
-      insertSoloWorkspace(
-        db,
-        access.campaignId,
-        authenticateSoloOwner(db, access).owner_id,
-        hashState(envelope),
-      );
-      installSoloOperations(db);
-    }).immediate();
+    makeOlderWorkspace(access);
     const run = await rehearse({
       getAccess: () => access,
       verifiedEvidence: evidence,

@@ -15,11 +15,8 @@ import type {
 } from '@/types/scenario/ScenarioInterfaces';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  DeploymentZone,
-  ScenarioObjectiveType,
-} from '@/types/scenario/ScenarioInterfaces';
-import { coordToKey } from '@/utils/gameplay/hexMath';
+import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
+import { coordToKey, hexesInRange } from '@/utils/gameplay/hexMath';
 import { itemAt } from '@/utils/indexed';
 
 /**
@@ -124,20 +121,6 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * Generates every in-bounds axial coordinate for a hex map of the
- * given radius, ordered deterministically (q ascending, then r).
- */
-function allHexCoordinates(radius: number): IHexCoordinate[] {
-  const coords: IHexCoordinate[] = [];
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) <= radius) coords.push({ q, r });
-    }
-  }
-  return coords;
-}
-
-/**
  * Picks `count` distinct entries from `pool` using a seeded
  * Fisher-Yates partial shuffle so the same seed yields identical
  * picks. Returns at most `pool.length` entries.
@@ -182,7 +165,7 @@ export function placeObjectives(
   seed: number,
 ): Record<string, IObjectiveMarker> {
   const random = new SeededRandom(seed >>> 0);
-  const all = allHexCoordinates(zone.radius);
+  const all = hexesInRange({ q: 0, r: 0 }, zone.radius);
   const radius = zone.radius;
 
   let pool: IHexCoordinate[];
@@ -236,9 +219,3 @@ export function placeObjectives(
 
   return markers;
 }
-
-/**
- * `DeploymentZone` is re-exported so callers that only need placement
- * do not have to import from two modules.
- */
-export { DeploymentZone };

@@ -1,9 +1,7 @@
 /**
- * ROADMAP 3.2.7: the vehicle editor store no longer holds a weight class; the
- * class is derived from (tonnage, unitType, motionType) by the one owner
- * (utils/construction/vehicle/weightClass.ts). A saved
- * `vehicleEditor.weightClass` is still written for older builds but is never
- * read back, and its presence or value never marks a save as older (A5).
+ * The weight class is derived from tonnage, unit type and motion type. A saved
+ * `vehicleEditor.weightClass` is still written for older builds but never read,
+ * and it never marks a save as older.
  */
 
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';

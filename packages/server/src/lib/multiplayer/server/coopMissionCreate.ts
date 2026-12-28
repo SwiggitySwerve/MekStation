@@ -4,10 +4,7 @@ import type {
   CreateCoopMissionMatchBody,
   CreateMultiplayerMatchBody,
 } from '@/lib/api/securitySchemas';
-import type {
-  IMatchMeta,
-  IMatchStore,
-} from '@/lib/multiplayer/server/IMatchStore';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import {
   loadRatedForces,
@@ -15,7 +12,7 @@ import {
   loadAircraftForces,
 } from '@/constants/scenario/rats/factionForces';
 import { samePinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
-import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
+import { findMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
@@ -49,18 +46,6 @@ export function isCoopMissionBody(
   body: CreateMultiplayerMatchBody | CreateCoopMissionMatchBody,
 ): body is CreateCoopMissionMatchBody {
   return body.coopCampaign !== undefined && 'missionId' in body.coopCampaign;
-}
-
-async function readMission(
-  store: IMatchStore,
-  matchId: string,
-): Promise<IMatchMeta | null> {
-  try {
-    return await store.getMatchMeta(matchId);
-  } catch (error) {
-    if (isMatchNotFound(error)) return null;
-    throw error;
-  }
 }
 
 /**
@@ -230,7 +215,7 @@ export async function createCoopMissionMatch(
         await written;
         meta = proposed;
       } catch (error) {
-        const stored = await readMission(store, matchId);
+        const stored = await findMatchMeta(store, matchId);
         if (!stored) throw error;
         meta = stored;
       }
@@ -262,7 +247,7 @@ export async function createCoopMissionMatch(
   try {
     await entry.host.announceMissionLaunched(created);
   } catch (error) {
-    // Like readMission, this boundary also receives the socket graph's errors.
+    // Like findMatchMeta, this boundary also receives the socket graph's errors.
     if (
       error instanceof Error &&
       error.name === 'CampaignMissionLaunchRefusal'

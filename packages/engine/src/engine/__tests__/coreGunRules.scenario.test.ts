@@ -46,6 +46,7 @@ import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 import { weaponFireModes } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { of as payloads } from './catalogSupport.test-helpers';
 
 const MEKS = 'battlemechs';
 const ATLAS = `${MEKS}/2-star-league/standard/Atlas AS7-D`;
@@ -66,10 +67,6 @@ const HV_FIGHTER = 'aerospace/Lightning LTN-G16-P (Branson)';
 /** A Hyper-Velocity AC/10 in each arm. */
 const MAULER = "battlemechs/5-civil-war/standard/Mauler MAL-4X 'Todesbote'";
 
-const payloads = <T>(events: readonly IGameEvent[], type: GameEventType): T[] =>
-  events
-    .filter((event) => event.type === type)
-    .map((event) => event.payload as T);
 const criticals = (events: readonly IGameEvent[]) =>
   payloads<ICriticalHitResolvedPayload>(
     events,

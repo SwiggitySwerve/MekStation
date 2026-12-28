@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getEquipmentLoader } from '../EquipmentLoaderService';
 import {
   getEquipmentLookupService,
@@ -9,13 +6,9 @@ import {
 
 // Replace only browser file transport; load/convert/cache the real official corpus.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (filePath: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', filePath),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeEach(() => {

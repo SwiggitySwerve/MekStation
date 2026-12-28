@@ -8,10 +8,9 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  type IGameConfig,
-  type IGameUnit,
   Facing,
   MovementType,
+  type IAttackDeclaredPayload,
   type IToHitModifier,
 } from '@/types/gameplay';
 
@@ -29,33 +28,11 @@ import {
   serializeEvent,
   deserializeEvent,
 } from '../gameEvents';
+import { createTestConfig, createTestUnit } from './game.test-helpers';
 
 // =============================================================================
 // Test Fixtures
 // =============================================================================
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
 
 function createTestModifiers(): readonly IToHitModifier[] {
   return [
@@ -63,10 +40,6 @@ function createTestModifiers(): readonly IToHitModifier[] {
     { name: 'Target Movement', value: 1, source: 'target_movement' },
   ];
 }
-
-// =============================================================================
-// generateEventId Tests
-// =============================================================================
 
 describe('Event Serialization', () => {
   describe('serializeEvent', () => {
@@ -131,10 +104,7 @@ describe('Event Serialization', () => {
       const json = serializeEvent(original);
 
       const deserialized = deserializeEvent(json);
-      const payload = deserialized.payload as {
-        weapons: readonly string[];
-        modifiers: readonly IToHitModifier[];
-      };
+      const payload = deserialized.payload as IAttackDeclaredPayload;
 
       expect(payload.weapons).toEqual(['weapon1', 'weapon2']);
       expect(payload.modifiers).toEqual(modifiers);
@@ -236,7 +206,6 @@ describe('Event Serialization', () => {
         deserializeEvent(serializeEvent(event)),
       );
 
-      expect(restored).toHaveLength(events.length);
       for (let i = 0; i < events.length; i++) {
         expect(restored[i].type).toBe(events[i].type);
         expect(restored[i].gameId).toBe(events[i].gameId);

@@ -1,16 +1,10 @@
 /**
- * K13 PR2: a day that is not saved is rolled back, and a day that is saved is
- * exactly what it was before rollback existed.
+ * A day that is not saved leaves every store as it was: the roster's pilots,
+ * the pilot vault's awards, the campaign, the battle ledgers, the missions store
+ * and the activity log.
  *
- * The day pipeline commits to stores as it runs (the roster's pilots, the
- * pilot vault's awards) and the store tail then writes the campaign, the
- * battle ledgers, the missions store and the activity log before it saves.
- * A save the host refuses, or a throw in that tail, used to leave all of it
- * in place, so a retry applied the day's patches a second time.
- *
- * The day itself is stubbed with processors that write the same stores the
- * built-in ones do, so the expectations below pin the store tail rather than
- * whatever the built-in processors currently compute.
+ * The day's processors are stubs that write the same stores the built-in ones
+ * do, so the checks pin the store tail and not what the built-ins compute.
  */
 
 import { waitFor } from '@testing-library/react';
@@ -20,6 +14,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IPilot } from '@/types/pilot';
 
+import { toast } from '@/components/shared/Toast';
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import { _resetCampaignSyncTransportsForTest } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
@@ -50,26 +45,22 @@ import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { MissionStatus } from '@/types/campaign/enums';
 import {
   CombatEndReason,
-  COMBAT_OUTCOME_VERSION,
   type ICombatOutcome,
 } from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
+import { battleWithoutUnits } from './battleWithoutUnits.test-helpers';
+import { answerCampaignRequest } from './fakeCampaignRecord.test-helpers';
+import { jsonResponse } from './stubCampaignStore.test-helpers';
+import { limitStorage } from './unreadCampaignCopies.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
-
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { toast } = require('@/components/shared/Toast') as {
-  toast: jest.Mock;
-};
 
 const MATCH_ID = 'match-k13-rollback';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PILOT_ID = 'p1';
 const VAULT_ID = 'v1';
-
-// =============================================================================
-// Stub server
-// =============================================================================
+/** A system that a new campaign can travel to. */
+const DESTINATION = 'outreach';
 
 interface IFakeServer {
   record: SerializedCampaign | null;
@@ -87,14 +78,6 @@ async function untilPutHeld(server: IFakeServer): Promise<void> {
   while (server.heldPuts === 0) {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
-}
-
-function jsonResponse(status: number, body: unknown): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-  } as unknown as Response;
 }
 
 function stubServer(server: IFakeServer): void {
@@ -124,23 +107,8 @@ function stubServer(server: IFakeServer): void {
             server.putResponse.body,
           );
         }
-        const body = JSON.parse(init.body ?? '{}') as {
-          envelope: SerializedCampaign;
-          baseVersion: number;
-        };
-        const current = server.record?.version ?? 0;
-        if (body.baseVersion !== current) {
-          return jsonResponse(409, {
-            kind: 'conflict',
-            current: server.record,
-          });
-        }
-        server.record = { ...body.envelope, version: current + 1 };
-        return jsonResponse(200, server.record);
       }
-      return server.record
-        ? jsonResponse(200, server.record)
-        : jsonResponse(404, {});
+      return answerCampaignRequest(server, init);
     },
   ) as unknown as typeof fetch;
 }
@@ -166,25 +134,17 @@ const pilotEntry = (): ICampaignRosterEntry =>
 const vaultPilot = (): IPilot =>
   ({ id: VAULT_ID, name: 'Ace', awards: [] }) as unknown as IPilot;
 
-const outcome = (matchId: string): ICombatOutcome => ({
-  version: COMBAT_OUTCOME_VERSION,
-  matchId,
-  contractId: 'contract-k13',
-  scenarioId: null,
-  endReason: CombatEndReason.Destruction,
-  report: {
-    version: 1,
+const outcome = (matchId: string): ICombatOutcome =>
+  battleWithoutUnits(
     matchId,
-    winner: GameSide.Player,
-    reason: 'destruction',
-    turnCount: 1,
-    units: [],
-    mvpUnitId: null,
-    log: [],
-  },
-  unitDeltas: [],
-  capturedAt: '3025-06-15T12:00:00Z',
-});
+    {
+      contractId: 'contract-k13',
+      scenarioId: null,
+      endReason: CombatEndReason.Destruction,
+      capturedAt: '3025-06-15T12:00:00Z',
+    },
+    { reason: 'destruction' },
+  );
 
 const newMission = (): IMission => ({
   id: 'mission-new',
@@ -314,11 +274,13 @@ function resetWorld(): void {
   useCampaignRosterStore.setState({ campaignId: null, units: [], pilots: [] });
   usePilotStore.setState({ pilots: [] });
   clientSafeStorage.removeItem('campaign-store');
-  toast.mockClear();
+  jest.mocked(toast).mockClear();
 }
 
 const toastMessages = (): string[] =>
-  toast.mock.calls.map((call) => (call[0] as { message: string }).message);
+  jest
+    .mocked(toast)
+    .mock.calls.map((call) => (call[0] as { message: string }).message);
 
 interface IWorld {
   readonly store: ReturnType<typeof getCampaignStore>;
@@ -368,29 +330,8 @@ async function buildWorld(
   }
   await store.getState().saveCampaign();
   installStubProcessors(extra);
-  toast.mockClear();
+  jest.mocked(toast).mockClear();
   return { store, server, id };
-}
-
-/** Browser storage with room for `free` more characters; returns how to undo it. */
-function limitBrowserStorage(free: number): () => void {
-  const used = (): number =>
-    Object.keys(localStorage).reduce(
-      (sum, key) => sum + key.length + localStorage.getItem(key)!.length,
-      0,
-    );
-  const room = used() + free;
-  const write = Storage.prototype.setItem;
-  const spy = jest
-    .spyOn(Storage.prototype, 'setItem')
-    .mockImplementation(function (this: Storage, key, value) {
-      const old = this.getItem(key);
-      const freed = old === null ? 0 : key.length + old.length;
-      if (used() - freed + key.length + value.length > room)
-        throw new DOMException('exceeded the quota', 'QuotaExceededError');
-      write.call(this, key, value);
-    });
-  return () => spy.mockRestore();
 }
 
 /** The campaign as the browser keeps it for a reload. */
@@ -568,7 +509,7 @@ describe('K13 rollback of an unsaved day', () => {
     const world = await buildWorld(false);
     const before = observe(world);
     const stored = localStorage.getItem('campaign-store');
-    const free = limitBrowserStorage(100);
+    const free = limitStorage(100);
 
     expect(await world.store.getState().advanceDay()).toBeNull();
 
@@ -813,21 +754,6 @@ describe('K13 a recoverable refusal keeps the day', () => {
 
   it('(R10b) a jump refused for want of a token is kept pending too', async () => {
     const world = await buildWorld(true);
-    const destination = [
-      'terra',
-      'tharkad',
-      'luthien',
-      'new-avalon',
-      'sian',
-      'atreus',
-      'outreach',
-      'galatea',
-      'hesperus-ii',
-    ].find((systemId) => {
-      const preview = world.store.getState().previewTravelToSystem(systemId);
-      return preview?.status === 'ready';
-    });
-    expect(destination).toBeDefined();
     const before = observe(world);
     world.server.putMode = 'respond';
     world.server.putResponse = typedRefusal(
@@ -836,7 +762,7 @@ describe('K13 a recoverable refusal keeps the day', () => {
       'malformed',
     );
 
-    expect(await world.store.getState().travelToSystem(destination!)).toBe(
+    expect(await world.store.getState().travelToSystem(DESTINATION)).toBe(
       false,
     );
 
@@ -1083,7 +1009,7 @@ describe('a day the full browser storage refuses', () => {
         await useCampaignPersistenceStore.getState().saveCampaign();
         const before = observe(world);
         const day = before.campaign!.currentDate.toISOString();
-        const undo = limitBrowserStorage(free);
+        const undo = limitStorage(free);
 
         expect(await world.store.getState().advanceDay()).toBeNull();
 
@@ -1127,7 +1053,7 @@ describe('a day the full browser storage refuses', () => {
         localStorage.setItem('another-window-2', 'x'.repeat(5000));
       },
     });
-    const undo = limitBrowserStorage(2100);
+    const undo = limitStorage(2100);
 
     expect(await world.store.getState().advanceDay()).toBeNull();
 
@@ -1146,7 +1072,7 @@ describe('a day the full browser storage refuses', () => {
     const result = { matchId: 'm-big', outcome: outcome('m-big') };
     const messages = (): string[] =>
       toastMessages().filter((message) => !message.startsWith('Battle '));
-    const undo = limitBrowserStorage(100);
+    const undo = limitStorage(100);
     world.server.putMode = 'fail';
 
     // Not taken: the battle offers its result again, also after a reload.
@@ -1192,7 +1118,7 @@ describe('a day the full browser storage refuses', () => {
       .getState()
       .loadCampaign(record!.campaignId);
     expect(world.store.getState().campaign!.owedDayWork).toHaveLength(1);
-    const undo = limitBrowserStorage(0);
+    const undo = limitStorage(0);
 
     expect(await world.store.getState().advanceDay()).toBeNull();
 
@@ -1209,7 +1135,7 @@ describe('a day the full browser storage refuses', () => {
     const answer = global.fetch;
     global.fetch = (async (url: string, init?: RequestInit) => {
       const response = await answer(url, init);
-      if (init?.method === 'PUT') undo = limitBrowserStorage(-1);
+      if (init?.method === 'PUT') undo = limitStorage(-1);
       return response;
     }) as typeof fetch;
 
@@ -1232,7 +1158,7 @@ describe('a day the full browser storage refuses', () => {
     world.store.setState({
       saveCampaign: () => {
         const result = save();
-        undo = limitBrowserStorage(-1);
+        undo = limitStorage(-1);
         return result;
       },
     });
@@ -1258,25 +1184,10 @@ describe('K13 travel rollback', () => {
 
   it('(R6) a refused co-op save puts the campaign and activity log back', async () => {
     const world = await buildWorld(true);
-    const destination = [
-      'terra',
-      'tharkad',
-      'luthien',
-      'new-avalon',
-      'sian',
-      'atreus',
-      'outreach',
-      'galatea',
-      'hesperus-ii',
-    ].find((systemId) => {
-      const preview = world.store.getState().previewTravelToSystem(systemId);
-      return preview?.status === 'ready';
-    });
-    expect(destination).toBeDefined();
     const before = observe(world);
     world.server.putMode = 'fail';
 
-    const committed = await world.store.getState().travelToSystem(destination!);
+    const committed = await world.store.getState().travelToSystem(DESTINATION);
 
     expect(committed).toBe(false);
     const after = observe(world);

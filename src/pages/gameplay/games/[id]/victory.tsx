@@ -1,16 +1,4 @@
-/**
- * Victory / Defeat Screen
- *
- * Wires the orphaned `derivePostBattleReport` engine helper into a
- * real route: shows VICTORY / DEFEAT / DRAW based on the report's
- * winner, the human-readable victory reason, the MVP card, and a
- * full per-unit summary table. Bottom CTA returns to the encounter
- * hub.
- *
- * Loads the session from the in-memory `useGameplayStore` (same
- * source the gameplay page wrote to) — mirrors `replay.tsx`'s
- * client-only hydration pattern so SSR builds cleanly.
- */
+/** The finished battle's result, from the session in the store or the saved report. */
 
 import Head from 'next/head';
 import Link from 'next/link';
@@ -66,13 +54,7 @@ export interface VictoryScreenProps {
   readonly playerSide?: GameSide;
   /** Pilot name lookup keyed by unit id. */
   readonly pilotNames?: Record<string, string>;
-  /**
-   * Per `wire-encounter-to-campaign-round-trip` Wave 5 (task 4.1): when
-   * the session is part of a campaign (config.contractId set), surface
-   * a "Continue to Review" CTA that navigates to the post-battle
-   * review screen. The Phase 1 victory screen stays available for
-   * standalone matches, with the link back to the encounters.
-   */
+  /** A campaign battle (config.contractId set) leads on to its review. */
   readonly reviewHref?: string | null;
   /**
    * Show "Quick Game Results" (back to `/gameplay/quick`). The page
@@ -307,9 +289,7 @@ export default function VictoryPage(): React.ReactElement {
     );
   }
 
-  // No session in the store → the user navigated here directly.
-  // Bounce them back to the game session page so the engine can
-  // re-hydrate the in-memory session.
+  // Neither a session in the store nor a saved report was found.
   if (!session || (sessionId && session.id !== sessionId)) {
     return (
       <div data-testid="victory-no-session">
@@ -335,8 +315,6 @@ export default function VictoryPage(): React.ReactElement {
         playerSide={GameSide.Player}
         pilotNames={pilotNames}
         reviewHref={
-          // Wave 5: campaign-bound matches show the "Continue to Review"
-          // CTA. Standalone encounters keep the legacy hub-only layout.
           session.config.contractId
             ? `/gameplay/games/${session.id}/review`
             : null

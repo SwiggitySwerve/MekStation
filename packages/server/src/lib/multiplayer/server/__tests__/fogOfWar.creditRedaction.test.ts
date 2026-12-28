@@ -118,7 +118,6 @@ function parseCombatPayload(type: GameEventType, payload: unknown): unknown {
 }
 
 describe('AttackResolved: a viewer who only knows the target', () => {
-  const publicShot = PUBLIC_SHOT;
   const event = ATTACK_RESOLVED;
 
   it.each([PLAYER_B, OBSERVER])(
@@ -126,7 +125,7 @@ describe('AttackResolved: a viewer who only knows the target', () => {
     (viewer) => {
       const delivered = filter(event, viewer, sees('target'));
       if (!delivered) throw new Error('Known target lost its attack result');
-      expect(delivered.payload).toEqual(publicShot);
+      expect(delivered.payload).toEqual(PUBLIC_SHOT);
       expect(delivered.actorId).toBeUndefined();
       expect(delivered.side).toBeUndefined();
       expect(prepareEventForSerialization(delivered, 'match-broadcast')).toBe(
@@ -140,7 +139,7 @@ describe('AttackResolved: a viewer who only knows the target', () => {
     expect(filter(event, OBSERVER, sees('shooter'))).toBe(event);
     expect(filter(event, OBSERVER, sees('shooter', 'target'))).toBe(event);
     expect(filter(event, OBSERVER, sees())).toBeNull();
-    expect(filter(event, PLAYER_B, sees())?.payload).toEqual(publicShot);
+    expect(filter(event, PLAYER_B, sees())?.payload).toEqual(PUBLIC_SHOT);
   });
 
   it('removes the hidden actor’s side from damage and destruction too', () => {
@@ -211,8 +210,6 @@ describe('DamageApplied: hidden target never reveals rich native state', () => {
 
   it('shooter owner who cannot see the target gets the hit without aerospace state', () => {
     const delivered = filter(event, PLAYER_A, sees('shooter'));
-    const keys = payloadKeys(delivered);
-    for (const key of RICH_KEYS) expect(keys).not.toContain(key);
     expect(delivered?.payload).toEqual({
       unitId: 'target',
       location: 'nose',
@@ -328,11 +325,6 @@ describe('DamageApplied: legacy and audience controls', () => {
       ).toBe(event);
     }
   });
-});
-
-it('a viewer without a side who sees nothing receives no DamageApplied', () => {
-  const event = damageEvent(aeroDamage({ sourceUnitId: 'shooter' }));
-  expect(filter(event, OBSERVER, sees())).toBeNull();
 });
 
 describe('UnitDestroyed: hidden killer never reaches a viewer', () => {

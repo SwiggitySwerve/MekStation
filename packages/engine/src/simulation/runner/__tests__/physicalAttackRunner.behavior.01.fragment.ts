@@ -1,8 +1,3 @@
-/**
- * Behavior-class coverage for runner physical attacks that are supported by
- * the shared physical-attack rules but historically skipped by the runner.
- */
-
 import {
   Facing,
   GameEventType,

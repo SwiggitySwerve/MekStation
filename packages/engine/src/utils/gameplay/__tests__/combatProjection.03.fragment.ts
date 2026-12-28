@@ -1,96 +1,16 @@
-import type { IGameState, IUnitToken, IWeaponStatus } from '@/types/gameplay';
-
 import { VehicleLocation } from '@/types/construction/UnitLocation';
-import {
-  Facing,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  MovementType,
-  TokenUnitType,
-} from '@/types/gameplay';
+import { GameSide, TokenUnitType } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
 import { deriveCombatRangeHexes } from '../combatProjection';
 import { HULL_DOWN_FRONT_WEAPON_BLOCKED_REASON } from '../hullDownRestrictions';
-
-function makeToken(overrides: Partial<IUnitToken>): IUnitToken {
-  return {
-    unitId: 'unit',
-    name: 'Unit',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: 'UNT',
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
-
-function makeWeapon(overrides: Partial<IWeaponStatus> = {}): IWeaponStatus {
-  return {
-    id: 'medium-laser',
-    name: 'Medium Laser',
-    location: 'right_arm',
-    destroyed: false,
-    firedThisTurn: false,
-    heat: 3,
-    damage: 5,
-    ranges: { short: 2, medium: 4, long: 6 },
-    ...overrides,
-  };
-}
-
-function makeCombatState(
-  units: Record<
-    string,
-    {
-      readonly side: GameSide;
-      readonly position: { readonly q: number; readonly r: number };
-      readonly gunnery?: number;
-      readonly heat?: number;
-      readonly movementThisTurn?: MovementType;
-      readonly hexesMovedThisTurn?: number;
-      readonly prone?: boolean;
-      readonly hullDown?: boolean;
-      readonly shutdown?: boolean;
-      readonly destroyed?: boolean;
-    }
-  >,
-): IGameState {
-  return {
-    gameId: 'combat-projection-test',
-    status: GameStatus.Active,
-    turn: 1,
-    phase: GamePhase.WeaponAttack,
-    activationIndex: 0,
-    turnEvents: [],
-    units: Object.fromEntries(
-      Object.entries(units).map(([unitId, unit]) => [
-        unitId,
-        {
-          id: unitId,
-          side: unit.side,
-          position: unit.position,
-          facing: Facing.North,
-          heat: unit.heat ?? 0,
-          movementThisTurn: unit.movementThisTurn ?? MovementType.Stationary,
-          hexesMovedThisTurn: unit.hexesMovedThisTurn ?? 0,
-          prone: unit.prone,
-          hullDown: unit.hullDown,
-          destroyed: unit.destroyed ?? false,
-          shutdown: unit.shutdown ?? false,
-          hasRetreated: false,
-          gunnery: unit.gunnery ?? 4,
-        },
-      ]),
-    ) as IGameState['units'],
-  };
-}
+import {
+  makeToken,
+  makeWeapon,
+  makeCombatState,
+  makeOpposingPair,
+} from './combatProjection.test-helpers';
 
 describe('deriveCombatRangeHexes', () => {
   it('blocks hull-down vehicle front weapons unless firing indirectly', () => {
@@ -215,16 +135,7 @@ describe('deriveCombatRangeHexes', () => {
 
   it('projects available weapon heat and ammo impact from weapon statuses', () => {
     const grid = createHexGrid({ radius: 3 });
-    const attacker = makeToken({
-      unitId: 'attacker',
-      isSelected: true,
-      position: { q: 0, r: 0 },
-    });
-    const target = makeToken({
-      unitId: 'target',
-      side: GameSide.Opponent,
-      position: { q: 2, r: 0 },
-    });
+    const { attacker, target } = makeOpposingPair();
 
     const targetHex = deriveCombatRangeHexes({
       attacker,
@@ -277,16 +188,7 @@ describe('deriveCombatRangeHexes', () => {
 
   it('sums expected damage from each available weapon target number', () => {
     const grid = createHexGrid({ radius: 3 });
-    const attacker = makeToken({
-      unitId: 'attacker',
-      isSelected: true,
-      position: { q: 0, r: 0 },
-    });
-    const target = makeToken({
-      unitId: 'target',
-      side: GameSide.Opponent,
-      position: { q: 2, r: 0 },
-    });
+    const { attacker, target } = makeOpposingPair();
 
     const targetHex = deriveCombatRangeHexes({
       attacker,

@@ -52,6 +52,7 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { lifecycleRulesRequestHeaders } from '../packages/engine/src/lib/campaign/persistence/lifecycleReaderGate';
 import {
   MATCH_LOG_DB_NAME,
   MATCH_LOG_DB_VERSION,
@@ -70,11 +71,13 @@ import {
   acceptFirstContractAction,
   createCampaignViaWizard,
   openContractMarketAction,
-  type CampaignFlowRecorder,
+  saveCampaignToServer,
+  settleAutosave,
 } from './helpers/campaignFlow';
 import { seedHiringHall } from './helpers/campaignSeeders';
 import { startCoopMissionCampaign } from './helpers/coopMission';
 import {
+  createSilentStepRecorder,
   createUniqueSeamCampaignWithMirroredRoster,
   launchedForces,
   launchSelectedRosterToPreBattle,
@@ -94,64 +97,49 @@ function readEnv(name: string): string | null {
 
 const MINT_PACK_ID = readEnv('MEKSTATION_MINT_PACK_ID');
 
-/** A trivial recorder satisfying `CampaignFlowRecorder` — the minter has no checkpoint/finding machinery of its own, it just needs the shared UI-action helpers. */
-class MintRecorder implements CampaignFlowRecorder {
-  async step(
-    _title: string,
-    action: (page: Page) => Promise<void>,
-  ): Promise<number> {
-    await action(this.page);
-    return 0;
-  }
-  constructor(private readonly page: Page) {}
-}
-
-/**
- * Save the current campaign to the server through the dashboard save card
- * (mirrors `flow-audits.spec.ts`'s own `saveCampaignToServer`, not exported
- * there — duplicated here as ~15 lines rather than exporting from a file
- * this change does not otherwise need to touch).
- */
-async function saveCampaignToServer(
-  page: Page,
-  campaignId: string,
-): Promise<void> {
-  await expect(page.getByTestId('campaign-save-status-card')).toBeVisible({
-    timeout: 20_000,
-  });
-  const saveNow = page.getByTestId('campaign-save-now-btn');
-  if ((await saveNow.count()) > 0 && (await saveNow.first().isVisible())) {
-    await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          response.request().method() === 'PUT' &&
-          response.url().includes(`/api/campaigns/${campaignId}`) &&
-          response.status() === 200,
-        { timeout: 30_000 },
-      ),
-      saveNow.click(),
-    ]);
-  }
-  await expect(page.getByTestId('campaign-last-saved')).not.toContainText(
-    'Never saved',
-    {
-      timeout: 5_000,
-    },
-  );
-}
-
-async function settleAutosave(page: Page): Promise<void> {
-  await page
-    .waitForLoadState('networkidle', { timeout: 5_000 })
-    .catch(() => undefined);
-  await page.waitForTimeout(2_000);
-}
-
 // =============================================================================
 // Capture + canonicalize + write (shared tail every mint mode uses)
 // =============================================================================
 
 const REPO_ROOT = path.resolve(__dirname, '..');
+
+/** Writes a validated pack and its provenance sidecar, stamped with HEAD. */
+function writeMintedPack(
+  kind: 'campaign' | 'encounter',
+  packId: string,
+  genesisSource: string,
+  payload: unknown,
+): void {
+  const payloadDir = path.join(REPO_ROOT, 'e2e', 'scenario-packs', kind);
+  fs.mkdirSync(payloadDir, { recursive: true });
+  const suffix = kind === 'campaign' ? 'campaign' : 'matchlog';
+  const payloadPath = path.join(payloadDir, `${packId}.${suffix}.json`);
+  fs.writeFileSync(
+    payloadPath,
+    `${JSON.stringify(payload, null, 2)}\n`,
+    'utf8',
+  );
+
+  const baseCommit = execSync('git rev-parse HEAD', { cwd: REPO_ROOT })
+    .toString()
+    .trim();
+  const provenance = {
+    genesisSource,
+    mintedAt: new Date().toISOString(),
+    baseCommit,
+  };
+  const provenancePath = path.join(payloadDir, `${packId}.provenance.json`);
+  fs.writeFileSync(
+    provenancePath,
+    `${JSON.stringify(provenance, null, 2)}\n`,
+    'utf8',
+  );
+
+  console.log(
+    `[mint-scenario-pack] wrote ${path.relative(REPO_ROOT, payloadPath)}`,
+  );
+  console.log(`[mint-scenario-pack] provenance: ${JSON.stringify(provenance)}`);
+}
 
 interface MintResult {
   readonly packId: string;
@@ -177,9 +165,7 @@ async function captureCanonicalizeAndWrite(
   const campaignId = campaignIdFromUrl(page);
   const getResponse = await page.request.get(
     `/api/campaigns/${encodeURIComponent(campaignId)}`,
-    // A new campaign uses contract rules 2, which the server shows only to a
-    // reader that names them, as the app does.
-    { headers: { 'X-MekStation-Lifecycle-Rules': '3' } },
+    { headers: lifecycleRulesRequestHeaders() },
   );
   if (!getResponse.ok()) {
     throw new Error(
@@ -208,37 +194,7 @@ async function captureCanonicalizeAndWrite(
   // extra-attached payload must still satisfy the campaign pack schema.
   campaignPackSchema.parse(withExtra);
 
-  const payloadDir = path.join(REPO_ROOT, 'e2e', 'scenario-packs', 'campaign');
-  fs.mkdirSync(payloadDir, { recursive: true });
-  const payloadPath = path.join(payloadDir, `${result.packId}.campaign.json`);
-  fs.writeFileSync(
-    payloadPath,
-    `${JSON.stringify(withExtra, null, 2)}\n`,
-    'utf8',
-  );
-
-  const baseCommit = execSync('git rev-parse HEAD', { cwd: REPO_ROOT })
-    .toString()
-    .trim();
-  const provenance = {
-    genesisSource: result.genesisSource,
-    mintedAt: new Date().toISOString(),
-    baseCommit,
-  };
-  const provenancePath = path.join(
-    payloadDir,
-    `${result.packId}.provenance.json`,
-  );
-  fs.writeFileSync(
-    provenancePath,
-    `${JSON.stringify(provenance, null, 2)}\n`,
-    'utf8',
-  );
-
-  console.log(
-    `[mint-scenario-pack] wrote ${path.relative(REPO_ROOT, payloadPath)}`,
-  );
-  console.log(`[mint-scenario-pack] provenance: ${JSON.stringify(provenance)}`);
+  writeMintedPack('campaign', result.packId, result.genesisSource, withExtra);
 }
 
 function campaignIdFromUrl(page: Page): string {
@@ -260,7 +216,7 @@ const MINT_CAMPAIGN_DESCRIPTION =
 
 /** navigation-briefing: campaign-create-to-launch @ contract-accepted. */
 async function mintNavigationBriefing(page: Page): Promise<void> {
-  const recorder = new MintRecorder(page);
+  const recorder = createSilentStepRecorder(page);
   const campaign = await createCampaignViaWizard(recorder, page, {
     name: `Mint navigation-briefing ${Date.now()}`,
     description: MINT_CAMPAIGN_DESCRIPTION,
@@ -278,7 +234,7 @@ async function mintNavigationBriefing(page: Page): Promise<void> {
 
 /** personnel-roster: personnel-hiring @ roster-updated. */
 async function mintPersonnelRoster(page: Page): Promise<void> {
-  const recorder = new MintRecorder(page);
+  const recorder = createSilentStepRecorder(page);
   const campaign = await createCampaignViaWizard(recorder, page, {
     name: `Mint personnel-roster ${Date.now()}`,
     description: MINT_CAMPAIGN_DESCRIPTION,
@@ -324,7 +280,7 @@ async function mintPersonnelRoster(page: Page): Promise<void> {
  * this file's header comment).
  */
 async function mintExperiencePilot(page: Page): Promise<void> {
-  const recorder = new MintRecorder(page);
+  const recorder = createSilentStepRecorder(page);
   const campaign = await createCampaignViaWizard(recorder, page, {
     name: `Mint experience-pilot ${Date.now()}`,
     description: MINT_CAMPAIGN_DESCRIPTION,
@@ -360,8 +316,7 @@ async function mintExperiencePilot(page: Page): Promise<void> {
  * (`GamePhase` order) — one full cycle == one round. Mirrors
  * `e2e/seam-fresh-construction-no-instant-defeat.spec.ts`'s own
  * `PHASES_PER_ROUND` constant (kept local here rather than imported —
- * spec files are never imported from, matching this file's existing
- * `saveCampaignToServer` duplication rationale above).
+ * spec files are never imported from).
  */
 const PHASES_PER_ROUND = 6;
 
@@ -480,23 +435,8 @@ async function backfillAndCaptureMatchLogFromIndexedDb(
         });
       }
 
-      const stores = (
-        window as unknown as {
-          __ZUSTAND_STORES__?: {
-            gameplay?: {
-              getState: () => {
-                interactiveSession?: {
-                  getSession: () => {
-                    events: readonly Record<string, unknown>[];
-                  };
-                } | null;
-              };
-            };
-          };
-        }
-      ).__ZUSTAND_STORES__;
       const interactiveSession =
-        stores?.gameplay?.getState().interactiveSession;
+        window.__ZUSTAND_STORES__?.gameplay?.getState().interactiveSession;
       if (!interactiveSession) {
         throw new Error(
           'backfillAndCaptureMatchLogFromIndexedDb: interactive session not available on gameplay store',
@@ -515,7 +455,7 @@ async function backfillAndCaptureMatchLogFromIndexedDb(
       for (const event of liveEvents) {
         eventStore.put({
           matchId: id,
-          sequence: (event as { sequence: number }).sequence,
+          sequence: event.sequence,
           event,
           savedAt,
         });
@@ -600,34 +540,7 @@ async function captureMatchlogCanonicalizeAndWrite(
   // Round-trip validation (task 4.2 acceptance).
   encounterPackSchema.parse(canonicalized);
 
-  const payloadDir = path.join(REPO_ROOT, 'e2e', 'scenario-packs', 'encounter');
-  fs.mkdirSync(payloadDir, { recursive: true });
-  const payloadPath = path.join(payloadDir, `${packId}.matchlog.json`);
-  fs.writeFileSync(
-    payloadPath,
-    `${JSON.stringify(canonicalized, null, 2)}\n`,
-    'utf8',
-  );
-
-  const baseCommit = execSync('git rev-parse HEAD', { cwd: REPO_ROOT })
-    .toString()
-    .trim();
-  const provenance = {
-    genesisSource,
-    mintedAt: new Date().toISOString(),
-    baseCommit,
-  };
-  const provenancePath = path.join(payloadDir, `${packId}.provenance.json`);
-  fs.writeFileSync(
-    provenancePath,
-    `${JSON.stringify(provenance, null, 2)}\n`,
-    'utf8',
-  );
-
-  console.log(
-    `[mint-scenario-pack] wrote ${path.relative(REPO_ROOT, payloadPath)}`,
-  );
-  console.log(`[mint-scenario-pack] provenance: ${JSON.stringify(provenance)}`);
+  writeMintedPack('encounter', packId, genesisSource, canonicalized);
 }
 
 /**

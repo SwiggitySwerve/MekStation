@@ -32,45 +32,36 @@ it('shows infantry mount-state height changes in the browser projection', () => 
   });
 });
 
-it('shows occupied destination blocking in the browser projection', () => {
-  const projection =
-    movementScenario.tacticalMapOccupiedDestinationMovementRange[0];
-
-  expect(projection).toMatchObject({
-    hex: { q: 1, r: 0 },
-    reachable: false,
-    mpCost: 1,
-    terrainCost: 0,
-    elevationDelta: 0,
-    elevationCost: 0,
-    heatGenerated: 0,
-    movementMode: 'walk',
-    movementType: 'walk',
-    blockedReason: 'Destination hex is occupied',
-    movementInvalidReason: 'DestinationOccupied',
-    movementInvalidDetails: 'Destination hex is occupied',
-  });
-});
-
-it('shows occupied jump landing blocking in the browser projection', () => {
-  const projection =
-    movementScenario.tacticalMapOccupiedDestinationJumpMovementRange[0];
-
-  expect(projection).toMatchObject({
-    hex: { q: 1, r: 0 },
-    reachable: false,
-    mpCost: 1,
-    terrainCost: 0,
-    elevationDelta: 0,
-    elevationCost: 0,
-    heatGenerated: 0,
-    movementMode: 'jump',
-    movementType: 'jump',
-    blockedReason: 'Destination hex is occupied',
-    movementInvalidReason: 'DestinationOccupied',
-    movementInvalidDetails: 'Destination hex is occupied',
-  });
-});
+it.each([
+  [
+    'destination',
+    movementScenario.tacticalMapOccupiedDestinationMovementRange[0],
+    'walk',
+  ],
+  [
+    'jump landing',
+    movementScenario.tacticalMapOccupiedDestinationJumpMovementRange[0],
+    'jump',
+  ],
+])(
+  'shows occupied %s blocking in the browser projection',
+  (_name, projection, mode) => {
+    expect(projection).toMatchObject({
+      hex: { q: 1, r: 0 },
+      reachable: false,
+      mpCost: 1,
+      terrainCost: 0,
+      elevationDelta: 0,
+      elevationCost: 0,
+      heatGenerated: 0,
+      movementMode: mode,
+      movementType: mode,
+      blockedReason: 'Destination hex is occupied',
+      movementInvalidReason: 'DestinationOccupied',
+      movementInvalidDetails: 'Destination hex is occupied',
+    });
+  },
+);
 
 it('shows QuadVee runtime conversion mode in the browser projection', () => {
   const mekProjection = movementScenario.tacticalMapQuadveeMekMovementRange[0];

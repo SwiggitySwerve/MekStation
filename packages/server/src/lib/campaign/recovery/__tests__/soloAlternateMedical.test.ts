@@ -5,10 +5,6 @@
  */
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 
-import {
-  readSoloSource,
-  soloDatabase,
-} from '@/lib/campaign/authority/soloAuthority';
 import { setSoloOptions } from '@/lib/campaign/authority/soloOptions';
 import {
   restart,
@@ -17,7 +13,6 @@ import {
 import {
   enrollSeededCompany,
   freshAccess,
-  orderRows,
   saveProgress,
   twoUnitCompany,
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
@@ -29,10 +24,9 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { soloEnrollmentSchema } from '@/types/campaign/SoloEnrollment';
 
 import { recoverSoloCampaign } from '../../authority/soloRecovery';
+import { body, type Access, receiptNotes } from './soloDayReads';
 
 withSoloDatabase();
-
-type Access = ReturnType<typeof freshAccess>;
 
 /** A Monday. */
 const START = '3025-01-03T00:00:00.000Z';
@@ -42,8 +36,6 @@ const alternate = {
   useFatigue: false,
 } as const;
 
-const body = (access: Access) =>
-  readSoloSource(soloDatabase(), access).record.body;
 const patientOf = (access: Access) => body(access).rosterProjection!.pilots[1]!;
 
 /** The second pilot has two injuries of a week each. */
@@ -126,9 +118,6 @@ function rest(access: Access, days: number) {
   return { quote, order };
 }
 
-const notes = (access: Access) =>
-  orderRows(soloOperationDesk(access).transactions).at(-1)!.notes ?? [];
-
 describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
   it('can be chosen, and the clinic then promises no day', () => {
     const access = enroll(mode);
@@ -154,7 +143,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     const { order } = rest(access, 7);
     const after = body(access);
     expect(patientOf(access).injuries).not.toEqual(before.injuries);
-    expect(notes(access)[0]).toBe('Doc Ash treated the wounded.');
+    expect(receiptNotes(access)[0]).toBe('Doc Ash treated the wounded.');
     recoverSoloCampaign(access, order);
     expect(body(access)).toEqual(after);
   });
@@ -213,7 +202,7 @@ it('can end well or in a permanent injury, and says so', () => {
     const { status, injuries } = patientOf(access);
     if (injuries?.some(({ permanent }) => permanent)) {
       ends.add('permanent');
-      expect(notes(access).join(' ')).toMatch(/is permanent/);
+      expect(receiptNotes(access).join(' ')).toMatch(/is permanent/);
     }
     if (status === CampaignPilotStatus.Active) ends.add('healed');
   }
@@ -283,7 +272,9 @@ it('tells of a pilot who dies of complications, and the desk goes on', () => {
   rest(access, 1);
   restart();
   expect(patientOf(access).status).toBe(CampaignPilotStatus.KIA);
-  expect(notes(access).join(' ')).toContain('died of medical complications');
+  expect(receiptNotes(access).join(' ')).toContain(
+    'died of medical complications',
+  );
   const dead = patientOf(access);
   rest(access, 1);
   expect(patientOf(access)).toEqual(dead);
@@ -298,7 +289,7 @@ it('lets wounds without a recorded injury rest, and promises no check', () => {
   expect(lines).toContain('wounds heal with rest, without a check');
   expect(lines).not.toContain('Alternate Medical');
   expect(patientOf(access).recoveryTime).toBe(6);
-  expect(notes(access)).toContainEqual(
+  expect(receiptNotes(access)).toContainEqual(
     expect.stringContaining('at least 6 more days'),
   );
 });

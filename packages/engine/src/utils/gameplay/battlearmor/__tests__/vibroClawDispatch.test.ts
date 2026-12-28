@@ -206,15 +206,8 @@ describe('dispatchVibroClawAttack', () => {
   });
 
   it('rejects per-type combat-state targets in v1 (squad target)', () => {
-    // squad-clawless at (0,5) is adjacent to mech-target at (-1,5) but the
-    // ATTACKER here targets the other squad: armed (-2,5) → clawless (0,5)
-    // is distance 2, so use the target adjacent to the armed squad instead:
-    // mech-target sits between them — attack the clawless squad FROM the
-    // mech-adjacent armed squad would be distance 2. Re-run with the armed
-    // squad against its adjacent mech is the happy path; for the type
-    // rejection we attack from the clawless... which fails on claws first.
-    // So: give the armed squad an adjacent squad target by building a
-    // custom session where two armed squads sit at indices 0 and 1.
+    // Two adjacent armed squads, so the claw and distance checks pass and the
+    // target-type guard answers.
     const session = startGame(
       createGameSession(CONFIG, [
         squadUnit('squad-a', GameSide.Player, 2), // (-2, 5)

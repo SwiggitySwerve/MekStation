@@ -8,7 +8,6 @@
 import { StoreApi } from 'zustand';
 
 import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
-import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   VehicleStore,
   VehicleState,
@@ -16,7 +15,6 @@ import {
   CreateVehicleOptions,
 } from '@/unit-editor/vehicleState';
 import { logger } from '@/utils/logger';
-import { carriedQuirkFacts } from '@/utils/serialization/designQuirks';
 
 import { createVehicleStore, createNewVehicleStore } from './useVehicleStore';
 import { createStoreRegistry } from './utils/createStoreRegistry';
@@ -40,7 +38,6 @@ const vehicleRegistry = createStoreRegistry<
     id,
     hasNoControlSystems: saved.hasNoControlSystems,
   }),
-  getIdFromState: (state) => state.id,
 });
 
 export function getVehicleStore(
@@ -72,93 +69,6 @@ export function unregisterVehicleStore(vehicleId: string): boolean {
 
 export function clearAllVehicleStores(clearStorage = false): void {
   vehicleRegistry.clearAll(clearStorage);
-}
-
-export function duplicateVehicle(
-  sourceVehicleId: string,
-  newName?: string,
-): StoreApi<VehicleStore> | null {
-  const sourceStore = vehicleRegistry.get(sourceVehicleId);
-  if (!sourceStore) {
-    return null;
-  }
-
-  const sourceState = sourceStore.getState();
-  const newState = createDefaultVehicleState({
-    name: newName ?? `${sourceState.name} (Copy)`,
-    tonnage: sourceState.tonnage,
-    techBase: sourceState.techBase,
-    motionType: sourceState.motionType,
-    unitType: sourceState.unitType,
-    isOmni: sourceState.isOmni,
-    baseChassisTurretWeight: sourceState.baseChassisTurretWeight,
-    baseChassisSecondaryTurretWeight:
-      sourceState.baseChassisSecondaryTurretWeight,
-    baseChassisSponsonPintleWeight: sourceState.baseChassisSponsonPintleWeight,
-    baseChassisFireConWeight: sourceState.baseChassisFireConWeight,
-  });
-
-  const mergedState: VehicleState = {
-    ...newState,
-    ...pickUnitTechBaseIdentity(sourceState),
-    hasNoControlSystems: sourceState.hasNoControlSystems,
-    year: sourceState.year,
-    sourcePublication: sourceState.sourcePublication,
-    rulesLevel: sourceState.rulesLevel,
-    engineType: sourceState.engineType,
-    engineRating: sourceState.engineRating,
-    engineTechRating: sourceState.engineTechRating,
-    structuralTechRating: sourceState.structuralTechRating,
-    cruiseMP: sourceState.cruiseMP,
-    ...(sourceState.jumpMP === undefined ? {} : { jumpMP: sourceState.jumpMP }),
-    armorType: sourceState.armorType,
-    usesBarArmor: sourceState.usesBarArmor,
-    barMaterialRating: sourceState.barMaterialRating,
-    barRating: sourceState.barRating,
-    armorTechRating: sourceState.armorTechRating,
-    armorTonnage: sourceState.armorTonnage,
-    armorAllocation: { ...sourceState.armorAllocation },
-    ...(sourceState.sourceArmorLocations === undefined
-      ? {}
-      : { sourceArmorLocations: [...sourceState.sourceArmorLocations] }),
-    turret: sourceState.turret ? { ...sourceState.turret } : null,
-    secondaryTurret: sourceState.secondaryTurret
-      ? { ...sourceState.secondaryTurret }
-      : null,
-    structureType: sourceState.structureType,
-    crewSize: sourceState.crewSize,
-    passengerSlots: sourceState.passengerSlots,
-    extraCrewSeats: sourceState.extraCrewSeats,
-    ...(sourceState.transporters === undefined
-      ? {}
-      : { transporters: [...sourceState.transporters] }),
-    ...(sourceState.fuelTonnage === undefined
-      ? {}
-      : { fuelTonnage: sourceState.fuelTonnage }),
-    ...(sourceState.fuelType === undefined
-      ? {}
-      : { fuelType: sourceState.fuelType }),
-    powerAmpWeight: sourceState.powerAmpWeight,
-    equipment: sourceState.equipment.map((mount) => ({
-      ...mount,
-      ...(mount.sourceIdentity
-        ? { sourceIdentity: { ...mount.sourceIdentity } }
-        : {}),
-      ...(mount.resolutionWarning
-        ? { resolutionWarning: { ...mount.resolutionWarning } }
-        : {}),
-    })),
-    hasEnvironmentalSealing: sourceState.hasEnvironmentalSealing,
-    hasFlotationHull: sourceState.hasFlotationHull,
-    isAmphibious: sourceState.isAmphibious,
-    hasTrailerHitch: sourceState.hasTrailerHitch,
-    isTrailer: sourceState.isTrailer,
-    ...carriedQuirkFacts(sourceState),
-  };
-
-  const store = createVehicleStore(mergedState);
-  vehicleRegistry.register(store);
-  return store;
 }
 
 export function createVehicleFromFullState(

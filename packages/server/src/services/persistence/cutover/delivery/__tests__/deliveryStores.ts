@@ -1,14 +1,8 @@
 /**
- * Disposable campaign and match stores for the delivery verifier. Every
- * delivery record is written by its owner where the owner can run offline:
- * `DurableMatchStore` commits batches (events, publication outbox, command
- * receipts, the terminal outcome outbox), marks publications and moves a
- * rewound tail aside; the journal campaign store and `CampaignMatchHost`
- * commit an outcome's consequences with its inbox receipt; the delivery
- * epoch store assigns sequences; the private-record and action-audit
- * repositories write their rows. Rows whose live writer needs a verified
- * viewer (epoch, cursor, access audit) are plain inserts that satisfy the
- * owner's schema and triggers.
+ * Disposable campaign and match stores for the delivery verifier. Records are
+ * written by their owners; rows whose live writer needs a verified viewer
+ * (epoch, cursor, access audit) are plain inserts that satisfy the owner's
+ * schema and triggers.
  */
 import Database from 'better-sqlite3';
 import path from 'node:path';
@@ -44,8 +38,6 @@ import {
 } from '@/utils/gameplay/gameSessionCore';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
-import { openStoreCopies } from '../../__tests__/storeCopies';
-
 export const AT = '2026-12-14T00:00:00.000Z';
 export const CAMPAIGN = 'camp-delivery';
 export const SESSION = 'session-delivery';
@@ -66,7 +58,7 @@ export const OUTCOME_COMMAND = `campaign-outcome:${CAMPAIGN}:${DELIVERED}:1`;
 /** A real session history: opening, start, and optionally its end. */
 export function sessionEvents(
   matchId: string,
-  options: { campaignId?: string; finished?: boolean } = {},
+  options: { campaignId?: string } = {},
 ): IGameEvent[] {
   const started = startGame(
     createGameSession(
@@ -91,11 +83,7 @@ export function sessionEvents(
     ),
     GameSide.Player,
   );
-  const session =
-    options.finished === false
-      ? started
-      : endGame(started, GameSide.Opponent, 'destruction');
-  return [...session.events];
+  return [...endGame(started, GameSide.Opponent, 'destruction').events];
 }
 
 function meta(matchId: string, coop: boolean): IMatchMeta {
@@ -297,5 +285,3 @@ export async function buildDeliveryStores(
   }
   return { campaignPath, matchPath };
 }
-
-export { openStoreCopies as openDeliveryCopies };

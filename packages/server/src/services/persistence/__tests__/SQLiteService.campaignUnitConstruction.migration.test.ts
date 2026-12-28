@@ -1,13 +1,7 @@
-/**
- * Campaign unit construction schema through the real migration runner:
- * registration at version 36, fresh create, upgrade from version 35
- * without touching existing rows, idempotent re-apply, row-level CHECKs
- * (identity, source/version coupling, digest shape, non-empty JSON) and
- * the write-once trigger. No foreign key into campaigns: the campaign
- * writer saves by INSERT OR REPLACE, which would cascade a delete.
- */
+/** What one assigned unit may hold, and that it is never changed. */
 
-import Database from 'better-sqlite3';
+import type Database from 'better-sqlite3';
+
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -16,14 +10,10 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+import { CAMPAIGN_UNIT_CONSTRUCTION_MIGRATION } from '@/services/persistence/SQLiteService.campaignUnitConstruction.migration';
 import { MIGRATIONS } from '@/services/persistence/SQLiteService.migrations';
 
-// Looked up by name, not imported, so RED fails on behaviour rather than
-// on a missing module.
-const MIGRATION = MIGRATIONS.find(
-  (migration) => migration.name === 'campaign_unit_construction_schema',
-);
-const VERSION = MIGRATION?.version ?? 36;
+const VERSION = CAMPAIGN_UNIT_CONSTRUCTION_MIGRATION.version;
 const NOW = '2026-12-12T00:00:00.000Z';
 const DIGEST = 'a'.repeat(64);
 
@@ -41,19 +31,6 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   digest: DIGEST,
   ...overrides,
 });
-
-function apply(db: Database.Database, below: number): void {
-  for (const migration of MIGRATIONS) {
-    if (migration.version >= below) continue;
-    db.transaction((): void => {
-      if (typeof migration.up === 'string') db.exec(migration.up);
-      else migration.up(db);
-      db.prepare(
-        'INSERT INTO migrations (version, name, applied_at) VALUES (?, ?, ?)',
-      ).run(migration.version, migration.name, NOW);
-    })();
-  }
-}
 
 function hasTable(db: Database.Database): boolean {
   return (
@@ -87,7 +64,11 @@ describe('SQLiteService campaign unit construction migration', () => {
 
   it('is registered in the catalog at version 36', () => {
     // The head pin lives in the replayCheckpointsBranch R6 test.
-    expect(MIGRATION?.version).toBe(36);
+    expect(MIGRATIONS).toContain(CAMPAIGN_UNIT_CONSTRUCTION_MIGRATION);
+    expect(CAMPAIGN_UNIT_CONSTRUCTION_MIGRATION).toMatchObject({
+      version: 36,
+      name: 'campaign_unit_construction_schema',
+    });
   });
 
   it('creates the table on a fresh database keyed by campaign and roster unit', () => {
@@ -113,20 +94,20 @@ describe('SQLiteService campaign unit construction migration', () => {
   });
 
   it('upgrades a version-35 database without touching its rows, and re-applies idempotently', () => {
-    const raw = new Database(dbPath);
-    try {
-      apply(raw, VERSION);
-      raw
-        .prepare(
-          `INSERT INTO campaigns (id, version, schema_version, name, faction_id,
-           campaign_date, balance, saved_at, origin_device_id, payload)
-         VALUES ('campaign-a', 1, 1, 'A', 'f', '3025-01-01', 0, ?, 'd', '{}')`,
-        )
-        .run(NOW);
-      expect(hasTable(raw)).toBe(false);
-    } finally {
-      raw.close();
-    }
+    getSQLiteService({
+      path: dbPath,
+      maxMigrationVersion: VERSION - 1,
+    }).initialize();
+    const old = getSQLiteService().getDatabase();
+    old
+      .prepare(
+        `INSERT INTO campaigns (id, version, schema_version, name, faction_id,
+         campaign_date, balance, saved_at, origin_device_id, payload)
+       VALUES ('campaign-a', 1, 1, 'A', 'f', '3025-01-01', 0, ?, 'd', '{}')`,
+      )
+      .run(NOW);
+    expect(hasTable(old)).toBe(false);
+    resetSQLiteService();
 
     const db = database();
     expect(hasTable(db)).toBe(true);
@@ -134,7 +115,7 @@ describe('SQLiteService campaign unit construction migration', () => {
       { id: 'campaign-a', payload: '{}' },
     ]);
     db.prepare(INSERT).run(row());
-    if (typeof MIGRATION?.up === 'string') db.exec(MIGRATION.up);
+    db.exec(CAMPAIGN_UNIT_CONSTRUCTION_MIGRATION.up);
     expect(
       db.prepare('SELECT COUNT(*) AS n FROM campaign_unit_construction').get(),
     ).toEqual({ n: 1 });

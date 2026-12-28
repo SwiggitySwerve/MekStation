@@ -1,7 +1,6 @@
 /**
  * A lone torso cannon may sit on a raised roof behind a low cockpit.
  * Its stock location still owns the socket, regardless of the barrel angle.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

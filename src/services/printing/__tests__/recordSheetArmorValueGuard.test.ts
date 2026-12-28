@@ -4,8 +4,6 @@
  * getSVGPages) refuses such data with a named error before any template is
  * fetched, and the preview reports it the way it reports a template failure.
  */
-import fs from 'fs';
-import path from 'path';
 
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 
@@ -13,9 +11,10 @@ import { renderUnitRecordSheetPreview } from '@/components/customizer/preview/Re
 import { extractCapitalData } from '@/services/printing/recordsheet/dataExtractors.capital';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-import { UnitContract } from '@/types/contracts';
 import { PaperSize } from '@/types/printing';
 import { logger } from '@/utils/logger';
+
+import { catalog, readCatalogUnit } from './catalogRecordSheets.helpers';
 
 const service = new RecordSheetService();
 
@@ -79,13 +78,8 @@ function armorError(unitType: string, location: string, value: string) {
 }
 
 function capitalData() {
-  const root = 'public/data/units/capital';
-  const [entry] = JSON.parse(
-    fs.readFileSync(path.join(root, 'index.json'), 'utf8'),
-  ).units as { path: string }[];
-  const source = UnitContract.parse(
-    JSON.parse(fs.readFileSync(path.join(root, entry.path), 'utf8')),
-  );
+  const [entry] = catalog('capital');
+  const source = readCatalogUnit('capital', entry.path);
   if (!isDefinitionForFamily('capital', source))
     throw new Error('Wrong catalog family');
   return extractCapitalData(source);

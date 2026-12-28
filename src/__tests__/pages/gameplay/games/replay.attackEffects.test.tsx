@@ -5,13 +5,9 @@
  *
  *   - Standalone replay route mounts the attack effects layer
  *
- * Like the quick-game replay test, `<HexMapDisplay>` forwards
- * `mapId='replay'` to its internal `<AttackEffectsLayer>` mount on
- * line 463 of HexMapDisplay.tsx. We mock HexMapDisplay so we can
- * assert the forwarding contract and a single layer mount when an
- * uploaded event log is active. The page's center-pane placeholder
- * (rendered when no upload + no DB events) intentionally does NOT
- * mount the layer, matching the spec's empty-state behavior.
+ * The HexMapDisplay stand-in exposes the map ID, token count and event count
+ * the route passes; the real attack effects layer is covered elsewhere. The
+ * empty placeholder (no upload, no DB events) shows no map.
  */
 
 import {
@@ -37,6 +33,7 @@ import {
   REPLAY_FIDELITY_READER_MAX_QUERY,
   REPLAY_FIDELITY_READER_MAX_VERSION,
 } from '@/types/gameplay/ReplayFidelityVersion';
+import { startSequencedMovement } from '@/utils/gameplay/__tests__/sequenced.test-helpers';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import {
   createAttackDeclaredEvent,
@@ -48,16 +45,11 @@ import {
   declareMovement,
   lockAttack,
   lockMovement,
-  rollInitiative,
-  startGame,
 } from '@/utils/gameplay/gameSessionCore';
-import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 import { TURN_STAGE_NAMES } from '@/utils/gameplay/turnStageNames';
 
 // =============================================================================
-// Mocks — HexMapDisplay captures forwarded props with a stable testid
-// for the `<AttackEffectsLayer>` mount inside it (HexMapDisplay.tsx
-// line 463 forwards `mapId` + `events` + `tokens` to the layer).
+// Mocks
 // =============================================================================
 
 jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
@@ -772,22 +764,7 @@ describe('Standalone replay turn and phase readout', () => {
   // lock movement, then both lock (empty) attacks so the reveal is recorded.
   function playedV4Log(): readonly IGameEvent[] {
     const units = [turnUnit('p'), turnUnit('o')];
-    const config = {
-      mapRadius: 8,
-      turnLimit: 10,
-      optionalRules: [],
-      victoryConditions: ['elimination'],
-      seed: 12,
-    };
-    let s = startGame(
-      createGameSession(config, units, {
-        id: 'g-replay-test',
-        sequencedTurns: true,
-      }),
-      GameSide.Player,
-    );
-    s = rollInitiative(s, undefined, () => 4);
-    s = advancePhase(chooseFirstMover(s, GameSide.Player, GameSide.Player));
+    let s = startSequencedMovement('g-replay-test', units);
     for (const { id } of units) {
       const to = { q: 0, r: id === 'p' ? 0 : -1 };
       const facing = id === 'p' ? Facing.North : Facing.South;

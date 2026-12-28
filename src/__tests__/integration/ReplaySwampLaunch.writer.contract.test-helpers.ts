@@ -4,7 +4,6 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import 'fake-indexeddb/auto';
 import path from 'node:path';
-import { deserialize, serialize } from 'node:v8';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
@@ -56,23 +55,12 @@ import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
+import { installStructuredCloneFallback } from './structuredCloneFallback.test-helpers';
+
 const AT = '2026-11-11T00:00:00.000Z';
 const SEED = 42;
-const originalClone = Object.getOwnPropertyDescriptor(
-  globalThis,
-  'structuredClone',
-);
-beforeAll(() => {
-  if (!originalClone)
-    Object.defineProperty(globalThis, 'structuredClone', {
-      configurable: true,
-      writable: true,
-      value: <T>(value: T): T => deserialize(serialize(value)) as T,
-    });
-});
-afterAll(() => {
-  if (!originalClone) Reflect.deleteProperty(globalThis, 'structuredClone');
-});
+
+installStructuredCloneFallback();
 
 beforeEach(() => {
   matchLogStorage.close();

@@ -14,7 +14,7 @@ import {
   sendOperationFailure as sendLaunchEncounterFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
+import { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 import {
   getEncounterService,
   type ILaunchEncounterOptions,

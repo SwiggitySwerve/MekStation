@@ -9,10 +9,9 @@
  * journal first led a match, E2E-01/02's host death never fired, and they passed
  * "survives restart" without a restart.
  *
- * HOW: `/api/health` reports `timestamp` and `uptime`, where `uptime`
- * counts from that route module's load in the serving process. Their
- * difference is when the serving process started, which moves forward only
- * when a new process answers. Read it before arming the death; after the
+ * HOW: `/api/health` reports `timestamp` and `uptime` (whole seconds since the
+ * process started); their difference estimates the process start, which moves
+ * materially only when a new process answers. Read it before arming the death; after the
  * relaunch it must have moved forward. No product or relauncher change.
  */
 
@@ -48,6 +47,31 @@ export async function expectServerRestarted(
       timeout: 30_000,
     })
     .toBeGreaterThan(1500);
+}
+
+/**
+ * Resolves at the first status the respawned process returns. Because
+ * `server.js` awaits the multiplayer bootstrap before it listens, that first
+ * status is already downstream of match recovery, cursor restore, and the
+ * outbox drain - which is what makes the snapshot taken here an ordering
+ * proof rather than a coincidence.
+ */
+export async function waitForServerBack(
+  request: APIRequestContext,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        try {
+          const response = await request.get('/api/campaigns');
+          return response.status();
+        } catch {
+          return 0;
+        }
+      },
+      { timeout: 90_000 },
+    )
+    .toBe(200);
 }
 
 /**

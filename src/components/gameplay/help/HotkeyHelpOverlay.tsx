@@ -174,10 +174,6 @@ const HOTKEY_GROUPS: readonly IHotkeyGroup[] = [
   },
 ];
 
-/**
- * Render a single key-cap chip. Small standalone sub-component so
- * the main overlay body reads linearly.
- */
 function KeyCap({ label }: { label: string }): React.ReactElement {
   return (
     <kbd className="border-border-theme bg-surface-base text-text-theme-primary inline-flex min-w-[22px] items-center justify-center rounded border px-1.5 py-0.5 font-mono text-xs shadow-sm">
@@ -187,9 +183,7 @@ function KeyCap({ label }: { label: string }): React.ReactElement {
 }
 
 export interface HotkeyHelpOverlayProps {
-  /** Is the overlay open right now (controlled by the host). */
   readonly open: boolean;
-  /** Callback fired when the overlay wants to close itself. */
   readonly onClose: () => void;
 }
 

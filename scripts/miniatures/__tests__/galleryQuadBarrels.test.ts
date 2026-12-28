@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import {
   BoxGeometry,
   LatheGeometry,
@@ -29,20 +28,14 @@ import { addSocketSeats } from '../gallery/sockets';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
+import { geometrySurface } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-function surface(piece: BufferGeometry, material = M.Armor): IMiniatureSurface {
-  return {
-    group: G.Lower,
-    material,
-    positions: Float32Array.from(piece.getAttribute('position').array),
-    normals: Float32Array.from(piece.getAttribute('normal').array),
-    indices: Uint32Array.from(piece.getIndex()!.array),
-  };
-}
+const surface = (piece: BufferGeometry, material = M.Armor) =>
+  geometrySurface(piece, material, G.Lower);
 
 const hull = [
   surface(new BoxGeometry(24, 14, 32).translate(0, 0, 16)),

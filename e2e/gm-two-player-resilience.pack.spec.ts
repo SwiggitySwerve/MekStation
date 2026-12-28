@@ -85,6 +85,7 @@ import {
   expectServerRestarted,
   readServerStartMs,
   resumeSeatAfterRestart,
+  waitForServerBack,
 } from './helpers/serverRestartEvidence';
 import { assertNoBearerInUrls } from './helpers/tokenPackUrlSweep';
 import {
@@ -94,8 +95,9 @@ import {
   driveUntilPlayer2Capped,
   firstAuthorityAfter,
   installAckSwallow,
-  installIntentTap,
   launchThreeViewersToMovement,
+  lifecycleState,
+  relayMatchSocket,
   P2_VAULT_PASSWORD,
   playerUnacked,
   readViewerBoundEvidence,
@@ -115,48 +117,6 @@ const GUEST_PASSWORD = 'GuestPassword123!';
  */
 const COMMANDS_ENABLED_STATES = ['live', 'finalized'] as const;
 
-/**
- * The banner's posture, or an empty string when there is no banner to read.
- * The document can be mid-reload here (see the header note on the dev HMR
- * client), and a locator timeout thrown INSIDE an `expect.poll` callback
- * aborts the poll instead of retrying it - so absence has to be a value, not
- * an exception.
- */
-async function lifecycleState(page: Page): Promise<string> {
-  try {
-    return (
-      (await page
-        .getByTestId('tactical-lifecycle-state')
-        .getAttribute('data-state', { timeout: 1_000 })) ?? ''
-    );
-  } catch {
-    return '';
-  }
-}
-
-/**
- * Resolves at the first status the respawned process returns. Because
- * `server.js` awaits the multiplayer bootstrap before it listens, that first
- * status is already downstream of match recovery, cursor restore, and the
- * outbox drain - which is what makes the snapshot taken here an ordering
- * proof rather than a coincidence.
- */
-async function waitForServerBack(request: APIRequestContext): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        try {
-          const response = await request.get('/api/campaigns');
-          return response.status();
-        } catch {
-          return 0;
-        }
-      },
-      { timeout: 90_000 },
-    )
-    .toBe(200);
-}
-
 // ---------------------------------------------------------------------------
 // Durable authority evidence
 // ---------------------------------------------------------------------------
@@ -167,7 +127,6 @@ interface IAuthoritySnapshot {
   readonly hostPlayerId: string | null;
   readonly playerIds: readonly string[];
   readonly seatCount: number;
-  readonly eventCount: number;
   readonly maxSequence: number;
   readonly receiptCount: number;
   readonly receiptCoveredThrough: number;
@@ -203,9 +162,9 @@ function readAuthority(matchId: string): IAuthoritySnapshot {
     const meta = match ? parseMeta(match.metaJson) : null;
     const events = db
       .prepare(
-        'SELECT COUNT(*) AS n, COALESCE(MAX(sequence), -1) AS maxSeq FROM mp_match_events WHERE match_id = ?',
+        'SELECT COALESCE(MAX(sequence), -1) AS maxSeq FROM mp_match_events WHERE match_id = ?',
       )
-      .get(matchId) as { n: number; maxSeq: number };
+      .get(matchId) as { maxSeq: number };
     const receipts = db
       .prepare(
         'SELECT COUNT(*) AS n, COALESCE(MAX(last_revision), -1) AS covered FROM mp_command_receipts WHERE match_id = ?',
@@ -224,7 +183,6 @@ function readAuthority(matchId: string): IAuthoritySnapshot {
       hostPlayerId: meta?.hostPlayerId ?? null,
       playerIds: meta?.playerIds ?? [],
       seatCount: meta?.seatCount ?? 0,
-      eventCount: events.n,
       maxSequence: events.maxSeq,
       receiptCount: receipts.n,
       receiptCoveredThrough: receipts.covered,
@@ -317,20 +275,11 @@ async function seedPersistedCampaign(page: Page): Promise<ISeededCampaign> {
   );
   const name = `Resilience Restart ${Date.now()}`;
   const campaignId = await page.evaluate((campaignName) => {
-    type StoreApi = { getState: () => Record<string, any> };
-    type ExposedStore = StoreApi | (() => StoreApi);
-    const exposed = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: { campaign?: ExposedStore };
-      }
-    ).__ZUSTAND_STORES__?.campaign as ExposedStore;
-    const store =
-      typeof (exposed as StoreApi).getState === 'function'
-        ? (exposed as StoreApi)
-        : (exposed as () => StoreApi)();
+    const store = window.__ZUSTAND_STORES__?.campaign;
+    if (!store) throw new Error('Campaign store not exposed');
     return store.getState().createCampaign(campaignName, 'mercenary', {
       startingFunds: 1_000_000,
-    }) as string;
+    });
   }, name);
 
   // The seed writes the store directly (no markDirty), so no auto-save fires.
@@ -388,7 +337,6 @@ async function openLiveMatch(
   const guestPage = await openContextPage(browser);
   const campaign = await seedPersistedCampaign(hostPage);
   const { match, identityIds } = await launchOneVersusOne({
-    browser,
     request,
     hostPage,
     guestPage,
@@ -419,25 +367,13 @@ test('E2E-14 a viewer that stops acknowledging is bounded and recovers alone @E2
   const p2Page = await openContextPage(browser);
   const socketUrls: string[] = [];
   const requestUrls: string[] = [];
-  const gmTap = installIntentTap(gmPage, socketUrls);
   const p2Drop = installAckSwallow(p2Page, socketUrls);
   // Routes must be on before any socket opens; arm() is what starts
   // the stall, so Movement still arrives on Player 2 first.
   await Promise.all([
-    gmTap.install(),
+    relayMatchSocket(gmPage, socketUrls),
     p2Drop.install(),
-    p1Page.routeWebSocket(
-      (url) => {
-        if (url.pathname !== '/api/multiplayer/socket') return false;
-        socketUrls.push(url.toString());
-        return true;
-      },
-      (route) => {
-        const server = route.connectToServer();
-        route.onMessage((message) => server.send(message));
-        server.onMessage((message) => route.send(message));
-      },
-    ),
+    relayMatchSocket(p1Page, socketUrls),
   ]);
   for (const page of [gmPage, p1Page, p2Page]) {
     page.on('request', (req) => requestUrls.push(req.url()));

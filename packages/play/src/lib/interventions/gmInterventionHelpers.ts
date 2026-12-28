@@ -1,4 +1,3 @@
-/** Small helpers the GM intervention modules share. */
 import type {
   IInterventionLedgerCommand,
   IInterventionLedgerPreview,
@@ -17,6 +16,16 @@ export function readString(value: unknown, key: string): string | undefined {
   return typeof entry === 'string' ? entry : undefined;
 }
 
+/** The object held at `key`, or undefined when `value` holds none there. */
+export function readRecord(
+  value: unknown,
+  key: string,
+): Record<string, unknown> | undefined {
+  if (!isRecord(value)) return undefined;
+  const entry = value[key];
+  return isRecord(entry) ? entry : undefined;
+}
+
 /** True when value is a string with non-whitespace content. */
 export function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
@@ -30,6 +39,21 @@ export function definedObjectPatch<T extends object>(
     ([, entryValue]) => entryValue !== undefined,
   );
   return Object.fromEntries(entries) as Partial<T>;
+}
+
+/** A record's projected effects, each carrying the record's id. */
+export function projectedEffectsForRecord<
+  T extends { readonly interventionId?: string },
+>(record: {
+  readonly id: string;
+  readonly domainPayload?: { readonly projectedEffects: readonly T[] };
+}): readonly T[] {
+  if (!record.domainPayload) return [];
+
+  return record.domainPayload.projectedEffects.map((effect) => ({
+    ...effect,
+    interventionId: record.id,
+  }));
 }
 
 /** Why a projected effect could not be built. */

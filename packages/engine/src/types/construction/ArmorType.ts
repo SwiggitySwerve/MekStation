@@ -20,8 +20,12 @@ export {
 export type { JavaSideProgression } from './ArmorIntroduction';
 
 // 48fcb2f64 ArmorType.java:487-510: prototype 3056, approximate by five years (3051).
-const HEAVY_FERRO_INTRODUCTION_YEAR =
-  javaArmorIntroduction(6, false, false, false)?.year ?? 3051;
+const HEAVY_FERRO_INTRODUCTION_YEAR = javaArmorIntroduction(
+  6,
+  false,
+  false,
+  false,
+)!.year;
 
 /**
  * Armor type enumeration

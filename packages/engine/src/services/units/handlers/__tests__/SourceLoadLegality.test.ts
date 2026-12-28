@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
@@ -78,10 +77,7 @@ describe('source loading separately from construction validity', () => {
       expect(unit.tonnage).toBe(fixture.tonnage);
       const validation = handler.validate(unit);
       // SuperHeavy VTOLs (31-60 t) are legal in MegaMek, so their rows carry no errors
-      expect(validation.isValid).toBe(fixture.constructionErrors.length === 0);
-      expect(validation.errors).toEqual(
-        expect.arrayContaining(fixture.constructionErrors),
-      );
+      expect(validation).toMatchObject({ isValid: true, errors: [] });
       expect(unit.isValid).toBe(validation.isValid);
       expect(unit.validationErrors).toEqual(validation.errors);
       if (isVTOL(unit)) {

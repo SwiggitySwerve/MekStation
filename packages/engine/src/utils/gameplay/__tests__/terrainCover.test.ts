@@ -21,25 +21,7 @@ import {
   tokenUsesMekCover,
   unitUsesMekCover,
 } from '../terrainCover';
-
-/** Build an `IHex` with the given terrain at the origin. */
-function hex(terrain: string): IHex {
-  return {
-    coord: { q: 0, r: 0 },
-    occupantId: null,
-    terrain,
-    elevation: 0,
-  };
-}
-
-function makeHex(
-  q: number,
-  r: number,
-  terrain: string = TerrainType.Clear,
-  elevation: number = 0,
-): IHex {
-  return { coord: { q, r }, occupantId: null, terrain, elevation };
-}
+import { makeHex, originHex as hex } from './testHex.test-helpers';
 
 function gridWith(hexes: readonly IHex[]): IHexGrid {
   return {
@@ -56,16 +38,12 @@ describe('getHexCoverInfo().partialCover', () => {
   });
 
   it('returns false for open terrain and target terrain modifiers', () => {
-    // Audit 2026-06-09 C-7: Swamp moved here — MegaMek grants no swamp partial
-    // cover (LosEffects has no swamp cover source), so swamp must not produce
-    // the +1 cover modifier or the leg-hit conversion.
     for (const t of [
       TerrainType.Clear,
       TerrainType.Pavement,
       TerrainType.Road,
       TerrainType.Rough,
       TerrainType.Rubble,
-      TerrainType.Swamp,
       TerrainType.LightWoods,
       TerrainType.Smoke,
     ]) {
@@ -74,6 +52,9 @@ describe('getHexCoverInfo().partialCover', () => {
   });
 
   it('reports no cover metadata for a swamp target hex (audit 2026-06-09 C-7)', () => {
+    // Audit 2026-06-09 C-7: MegaMek grants no swamp partial cover (LosEffects
+    // has no swamp cover source), so swamp must not produce the +1 cover
+    // modifier or the leg-hit conversion.
     // Shared gate for both the to-hit +1 and the hit-location leg-hit
     // conversion: weaponAttack and InteractiveSession both route through
     // getHexCoverInfo.
@@ -105,7 +86,6 @@ describe('getHexCoverInfo().partialCover', () => {
       { type: TerrainType.Building, level: 1 },
     ]);
 
-    expect(getHexCoverInfo(hex(tag)).partialCover).toBe(true);
     expect(getHexCoverInfo(hex(tag))).toMatchObject({
       terrain: TerrainType.Building,
       partialCover: true,
@@ -247,68 +227,41 @@ describe('getTargetCoverInfo', () => {
   });
 
   it('grants target partial cover behind an adjacent fuel tank using fuelTankElevation (F2)', () => {
-    const fuelTank = terrainStringFromFeatures([
-      {
-        type: TerrainType.Building,
-        level: 0,
-        fuelTankElevation: 1,
-        fuelTankId: 'ft-1',
-        constructionFactor: 4,
-      },
-    ]);
-    const cover = getTargetCoverInfo(
-      gridWith([makeHex(0, 0), makeHex(1, 0, fuelTank), makeHex(2, 0)]),
-      { q: 0, r: 0 },
-      { q: 2, r: 0 },
-    );
+    const behindFuelTank = (
+      level: number,
+      fuelTankElevation: number,
+      fuelTankId: string,
+      constructionFactor: number,
+    ) => {
+      const fuelTank = terrainStringFromFeatures([
+        {
+          type: TerrainType.Building,
+          level,
+          fuelTankElevation,
+          fuelTankId,
+          constructionFactor,
+        },
+      ]);
+      return getTargetCoverInfo(
+        gridWith([makeHex(0, 0), makeHex(1, 0, fuelTank), makeHex(2, 0)]),
+        { q: 0, r: 0 },
+        { q: 2, r: 0 },
+      );
+    };
 
-    expect(cover).toMatchObject({
+    expect(behindFuelTank(0, 1, 'ft-1', 4)).toMatchObject({
       terrain: TerrainType.Building,
       partialCover: true,
       modifier: 1,
       reason: expect.stringContaining('building partial cover'),
     });
-
-    const zeroHeightFuelTank = terrainStringFromFeatures([
-      {
-        type: TerrainType.Building,
-        level: 1,
-        fuelTankElevation: 0,
-        fuelTankId: 'ft-0',
-        constructionFactor: 4,
-      },
-    ]);
-    expect(
-      getTargetCoverInfo(
-        gridWith([
-          makeHex(0, 0),
-          makeHex(1, 0, zeroHeightFuelTank),
-          makeHex(2, 0),
-        ]),
-        { q: 0, r: 0 },
-        { q: 2, r: 0 },
-      ),
-    ).toMatchObject({
+    // A zero-height tank gives none, whatever its level says.
+    expect(behindFuelTank(1, 0, 'ft-0', 4)).toMatchObject({
       partialCover: false,
       modifier: 0,
     });
-
-    const tallFuelTank = terrainStringFromFeatures([
-      {
-        type: TerrainType.Building,
-        level: 0,
-        fuelTankElevation: 2,
-        fuelTankId: 'ft-2',
-        constructionFactor: 8,
-      },
-    ]);
-    expect(
-      getTargetCoverInfo(
-        gridWith([makeHex(0, 0), makeHex(1, 0, tallFuelTank), makeHex(2, 0)]),
-        { q: 0, r: 0 },
-        { q: 2, r: 0 },
-      ),
-    ).toMatchObject({
+    // A taller tank is not partial cover.
+    expect(behindFuelTank(0, 2, 'ft-2', 8)).toMatchObject({
       partialCover: false,
       modifier: 0,
     });
@@ -413,36 +366,27 @@ describe('horizontal-cover unit eligibility', () => {
   });
 
   it('derives shared horizontal and water cover options from IUnitGameState family fields', () => {
-    expect(
-      targetCoverOptionsForUnitState({ unitType: UnitType.BATTLEMECH }),
-    ).toEqual({
-      horizontalCoverEligible: true,
-      targetHexWaterCoverEligible: true,
-    });
-    expect(
-      targetCoverOptionsForUnitState({ unitType: UnitType.INDUSTRIALMECH }),
-    ).toEqual({
-      horizontalCoverEligible: true,
-      targetHexWaterCoverEligible: true,
-    });
-    expect(targetCoverOptionsForUnitState({ unitType: undefined })).toEqual({
-      horizontalCoverEligible: true,
-      targetHexWaterCoverEligible: true,
-    });
-    expect(
-      targetCoverOptionsForUnitState({ unitType: UnitType.VEHICLE }),
-    ).toEqual({
-      horizontalCoverEligible: false,
-      targetHexWaterCoverEligible: false,
-    });
-    expect(
-      targetCoverOptionsForUnitState({
-        unitType: undefined,
-        combatState: { kind: 'vehicle', state: {} as never },
-      }),
-    ).toEqual({
-      horizontalCoverEligible: false,
-      targetHexWaterCoverEligible: false,
-    });
+    const rows: [
+      Parameters<typeof targetCoverOptionsForUnitState>[0],
+      boolean,
+    ][] = [
+      [{ unitType: UnitType.BATTLEMECH }, true],
+      [{ unitType: UnitType.INDUSTRIALMECH }, true],
+      [{ unitType: undefined }, true],
+      [{ unitType: UnitType.VEHICLE }, false],
+      [
+        {
+          unitType: undefined,
+          combatState: { kind: 'vehicle', state: {} as never },
+        },
+        false,
+      ],
+    ];
+    for (const [unit, eligible] of rows) {
+      expect(targetCoverOptionsForUnitState(unit)).toEqual({
+        horizontalCoverEligible: eligible,
+        targetHexWaterCoverEligible: eligible,
+      });
+    }
   });
 });

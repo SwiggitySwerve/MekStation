@@ -4,12 +4,11 @@
  * (asset size and hash) and after (cutting and checking members) is
  * independent of the encoding, so a later pack changes only this module and
  * the index `encoding` it accepts.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { promisify } from 'node:util';
 import { brotliDecompress } from 'node:zlib';
 
-import { PackCheckError } from './types';
+import { errorMessage, PackCheckError } from './types';
 
 /** The value of `index.json` `encoding` this reader decodes. */
 export const PACK_ENCODING = 'br';
@@ -33,7 +32,7 @@ export async function decodeBundle(
       maxOutputLength: Math.max(1, rawBytes),
     });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = errorMessage(error);
     throw new PackCheckError(
       `${name} is not Brotli data that decodes within ${rawBytes} bytes: ${reason}`,
     );

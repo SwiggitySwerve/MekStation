@@ -10,8 +10,7 @@
  * gapped tail) rejects the checkpoint and rebuilds via full replay
  * with the same final result and named rejection evidence - no state
  * ever derives from an incompatible cache; and every fixture runs
- * twice with byte-identical digests. Checkpoint use stays disabled by
- * default (this harness has no production importer).
+ * twice with byte-identical digests.
  */
 
 import {
@@ -199,6 +198,22 @@ const expectationFor = (
   stateDigest: metadata.stateDigest,
 });
 
+/** Each kind of checkpoint mismatch: its name, override and evidence. */
+const MISMATCHES = [
+  [
+    'schema-pipeline fingerprint',
+    { schemaPipelineFingerprint: 'e'.repeat(64) },
+    ['schemaPipelineFingerprint'],
+  ],
+  ['projector version', { projectorVersion: 2 }, ['projectorVersion']],
+  [
+    'source-tail digest',
+    { sourceTailDigest: '2'.repeat(64) },
+    ['sourceTailDigest'],
+  ],
+  ['state digest', { stateDigest: 'd'.repeat(64) }, ['stateDigest']],
+] as const;
+
 describe('full-replay and checkpoint equivalence', () => {
   function assertEquivalence<TState>(projector: ReplayProjector<TState>): void {
     const full = runFullReplay(registry, projector, EVENTS);
@@ -219,20 +234,7 @@ describe('full-replay and checkpoint equivalence', () => {
     assertEquivalence(authoritativeProjector());
   });
 
-  it.each([
-    [
-      'schema-pipeline fingerprint',
-      { schemaPipelineFingerprint: 'e'.repeat(64) },
-      ['schemaPipelineFingerprint'],
-    ],
-    ['projector version', { projectorVersion: 2 }, ['projectorVersion']],
-    [
-      'source-tail digest',
-      { sourceTailDigest: '2'.repeat(64) },
-      ['sourceTailDigest'],
-    ],
-    ['state digest', { stateDigest: 'd'.repeat(64) }, ['stateDigest']],
-  ])(
+  it.each(MISMATCHES)(
     'a mismatched %s rebuilds via full replay without publication',
     (_label, override, expectedEvidence) => {
       const projector = authoritativeProjector();
@@ -310,12 +312,7 @@ describe('full-replay and checkpoint equivalence', () => {
     // metadata-mismatch fixtures.
     assertRecoveryTwice(authoritativeProjector);
     assertRecoveryTwice(viewerProjector);
-    for (const override of [
-      { schemaPipelineFingerprint: 'e'.repeat(64) },
-      { projectorVersion: 2 },
-      { sourceTailDigest: '2'.repeat(64) },
-      { stateDigest: 'd'.repeat(64) },
-    ])
+    for (const [, override] of MISMATCHES)
       assertRecoveryTwice(authoritativeProjector, override);
   });
 });

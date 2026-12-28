@@ -8,10 +8,6 @@ import type { IPrisoner } from '@/types/campaign/Prisoner';
 
 import { EVENT_RESPONSES } from '@/lib/campaign/events/prisoner/eventResponses';
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
-import {
-  deserializeCampaignBody,
-  serializeCampaign as serializeBody,
-} from '@/lib/campaign/persistence/serializeCampaign';
 import { applyPreset } from '@/lib/campaign/presetService';
 import {
   prisonerCapacity,
@@ -31,7 +27,6 @@ import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 import {
-  COMBAT_OUTCOME_VERSION,
   CombatEndReason,
   PilotFinalStatus,
   UnitFinalStatus,
@@ -59,10 +54,9 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '../useCampaignStore';
-import {
-  deserializeCampaign,
-  serializeCampaign,
-} from '../useCampaignStore.persistence';
+import { battleWithoutUnits } from './battleWithoutUnits.test-helpers';
+import { bothSaves } from './bothSaves.test-helpers';
+import { held } from './heldPrisoners.test-helpers';
 
 // A month start draws contract offers, which need the map.
 beforeAll(loadStarMap);
@@ -158,42 +152,19 @@ function fight(
   winner = GameSide.Player,
   log: ICombatOutcome['report']['log'] = [],
 ): void {
-  const outcome: ICombatOutcome = {
-    version: COMBAT_OUTCOME_VERSION,
+  const outcome = battleWithoutUnits(
     matchId,
-    contractId: CONTRACT,
-    scenarioId: null,
-    endReason: CombatEndReason.Destruction,
-    capturedAt: '2026-01-01T00:00:00.000Z',
-    report: {
-      version: 1,
-      matchId,
-      winner,
-      reason: 'destruction',
-      turnCount: 3,
-      units: [],
-      mvpUnitId: null,
-      log,
+    {
+      contractId: CONTRACT,
+      scenarioId: null,
+      endReason: CombatEndReason.Destruction,
+      capturedAt: '2026-01-01T00:00:00.000Z',
+      unitDeltas,
     },
-    unitDeltas,
-  };
+    { winner, reason: 'destruction', turnCount: 3, log },
+  );
   state().enqueueOutcome(outcome);
   state().retryOutcomeApplication(matchId);
-}
-
-function held(count: number, over: Partial<IPrisoner> = {}): IPrisoner[] {
-  return Array.from({ length: count }, (_, index) => ({
-    id: `prisoner-${index}`,
-    name: `Captive ${index}`,
-    faction: 'Kurita',
-    gunnery: 4,
-    piloting: 5,
-    capturedOn: '3025-01-01',
-    matchId: 'match-old',
-    contractId: CONTRACT,
-    willingToDefect: false,
-    ...over,
-  }));
 }
 
 function hold(list: readonly IPrisoner[]): void {
@@ -493,12 +464,7 @@ it('keeps prisoners and the offer through both saves', () => {
     offeredOn: '3025-01-01',
   };
   state().updateCampaign({ prisonerRansomOffer: offer });
-  const saved = serializeCampaign(campaign(), [], [], {});
-  const local = deserializeCampaign(JSON.parse(JSON.stringify(saved)));
-  const server = deserializeCampaignBody(
-    JSON.parse(JSON.stringify(serializeBody(campaign()))),
-  );
-  for (const loaded of [local, server]) {
+  for (const loaded of bothSaves(campaign())) {
     expect(loaded.prisoners).toEqual(prisoners());
     expect(loaded.prisonerRansomOffer).toEqual(offer);
     expect(loaded.prisonerCustody).toEqual({ fallen });
@@ -684,13 +650,7 @@ it('keeps captured people and the offer through both saves', () => {
     offeredOn: '3025-01-01',
   };
   state().updateCampaign({ capturedPeople, capturedRansomOffer });
-  const local = deserializeCampaign(
-    JSON.parse(JSON.stringify(serializeCampaign(campaign(), [], [], {}))),
-  );
-  const server = deserializeCampaignBody(
-    JSON.parse(JSON.stringify(serializeBody(campaign()))),
-  );
-  for (const loaded of [local, server])
+  for (const loaded of bothSaves(campaign()))
     expect(loaded).toMatchObject({ capturedPeople, capturedRansomOffer });
 });
 
@@ -956,20 +916,11 @@ it('asks about events as they come up over capacity', () => {
 
 it('loads an old save without the fields and keeps them through both saves', () => {
   hold(held(2));
-  const load = () => {
-    const local = deserializeCampaign(
-      JSON.parse(JSON.stringify(serializeCampaign(campaign(), [], [], {}))),
-    );
-    const server = deserializeCampaignBody(
-      JSON.parse(JSON.stringify(serializeBody(campaign()))),
-    );
-    return [local, server];
-  };
-  for (const loaded of load()) {
+  for (const loaded of bothSaves(campaign())) {
     expect(loaded.prisonerCustody).toBeUndefined();
     expect(prisonerCapacity(loaded, { pilots: [], units: [] }).total).toBe(100);
   }
-  state().switchCampaign(load()[0]);
+  state().switchCampaign(bothSaves(campaign())[0]);
   hold(held(20));
   for (let day = 0; day < 60; day += 1) state().advanceDay();
   expect(prisoners()).toHaveLength(20);
@@ -986,7 +937,7 @@ it('loads an old save without the fields and keeps them through both saves', () 
     },
   };
   state().updateCampaign({ prisonerCustody });
-  for (const loaded of load())
+  for (const loaded of bothSaves(campaign()))
     expect(loaded.prisonerCustody).toEqual(prisonerCustody);
 });
 

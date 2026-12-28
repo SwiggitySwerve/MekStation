@@ -1,10 +1,4 @@
-/**
- * Post-Battle Review Page wiring test
- *
- * Asserts the page-level wiring between the "Return to Campaign" CTA on
- * `PostBattleReviewScreen` and `useCampaignStore.markBattleReviewed` —
- * the implementation that closes `add-post-battle-review-ui` § 8.3.
- */
+/** Page-level wiring of the post-battle review. */
 
 import '@testing-library/jest-dom';
 import {

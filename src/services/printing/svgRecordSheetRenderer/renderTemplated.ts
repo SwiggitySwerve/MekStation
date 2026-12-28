@@ -32,7 +32,6 @@ import { bindAerospace } from './aerospace/bindings';
 import { selectAerospaceTemplate } from './aerospace/selectTemplate';
 import { renderAerospaceSVG } from './aerospaceRenderer';
 import { bindBattleArmor } from './battlearmor/bindings';
-import { selectBattleArmorTemplate } from './battlearmor/selectTemplate';
 import { renderBattleArmorSVG } from './battleArmorRenderer';
 import { renderEquipmentTable } from './equipment';
 import { bindInfantry } from './infantry/bindings';
@@ -48,7 +47,10 @@ import { bindProtoMech } from './protomech/bindings';
 import { selectProtoMechTemplate } from './protomech/selectTemplate';
 import { renderProtoMechSVG } from './protoMechRenderer';
 import { writeNotesBlockQuirks, writeQuirksBelowBlock } from './quirks';
-import { VEHICLE_TEMPLATE_IDS } from './templateElementIds';
+import {
+  INFANTRY_TEMPLATE_IDS,
+  VEHICLE_TEMPLATE_IDS,
+} from './templateElementIds';
 import {
   TemplateRecordSheetRenderer,
   type PipFill,
@@ -104,7 +106,6 @@ function templatePath(templateKey: string, paperSize: PaperSize): string {
 function applyPipFill(doc: Document, group: Element, fill: PipFill): void {
   layoutPipsInGroup(doc, group, fill.count, {
     className: fill.className,
-    clustered: fill.grouped,
   });
 }
 
@@ -141,9 +142,7 @@ async function renderViaTemplate(
     renderer.document.getElementById(id)?.setAttribute('visibility', 'hidden');
   // Resolve the inventory region before mount detaches the SVG from its document.
   if (bindings.inventory)
-    renderEquipmentTable(renderer.document, bindings.inventory, {
-      fitAll: true,
-    });
+    renderEquipmentTable(renderer.document, bindings.inventory);
   // Mount off-screen so geometry / web-font measurement is valid, then
   // gate text measurement on font readiness before binding.
   renderer.mount();
@@ -157,16 +156,7 @@ async function renderViaTemplate(
   }
 }
 
-/**
- * The canonical-template marker attribute.
- *
- * The small-unit render path stamps this attribute on the output SVG
- * root. It is present ONLY on output produced by the canonical template
- * path — the skeleton renderers (`infantryRenderer` / `battleArmorRenderer`)
- * never emit it. The silent-fallback guard test asserts the
- * marker's presence to prove the template path — not the skeleton
- * fallback — produced a given SVG.
- */
+/** Stamped on the SVG root by the small-unit and capital template paths only. */
 export const CANONICAL_TEMPLATE_MARKER = 'data-template-source';
 
 /** The marker value the canonical small-unit template path stamps. */
@@ -306,6 +296,16 @@ export async function renderProtoMechTemplated(
   }
 }
 
+/** The gun's name has the room up to the damage column. */
+function fitFieldGunName(doc: Document): void {
+  const name = doc.getElementById(INFANTRY_TEMPLATE_IDS.fieldGunType);
+  const damage = doc.getElementById(INFANTRY_TEMPLATE_IDS.fieldGunDmg);
+  if (!name || !damage) return;
+  const room =
+    Number(damage.getAttribute('x')) - Number(name.getAttribute('x')) - 2;
+  name.setAttribute('data-fit-width', String(room));
+}
+
 /**
  * Render an infantry platoon, template-primary with skeleton fallback.
  *
@@ -327,6 +327,7 @@ export async function renderInfantryTemplated(
       bindings.texts,
       (doc) => {
         layoutInfantryPlatoonPipGrid(doc, bindings.pipCounts.platoonSize);
+        fitFieldGunName(doc);
         for (const id of bindings.visibleIds)
           doc.getElementById(id)?.setAttribute('visibility', 'visible');
         // The template's notes block holds the quirks after any notes.
@@ -360,18 +361,14 @@ export async function renderBattleArmorTemplated(
   paperSize: PaperSize = PaperSize.LETTER,
 ): Promise<string> {
   try {
-    const key = selectBattleArmorTemplate(data);
     const bindings = bindBattleArmor(data);
     return await renderViaSmallUnitTemplate(
-      key,
+      'battle_armor_squad',
       paperSize,
       bindings.texts,
       (doc) => {
         if (data.equipment?.length)
-          renderEquipmentTable(doc, data.equipment, {
-            fitAll: true,
-            suitAssignments: true,
-          });
+          renderEquipmentTable(doc, data.equipment, { suitAssignments: true });
         layoutBattleArmorPipGrid(doc, bindings.pipCounts.troopers);
         for (const id of [...bindings.hiddenIds, ...bindings.hiddenFields])
           doc.getElementById(id)?.setAttribute('visibility', 'hidden');

@@ -13,9 +13,6 @@ import type {
 } from '@/types/combat/CombatOutcome';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
-import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { Money } from '@/types/campaign/Money';
 import {
   COMBAT_OUTCOME_VERSION,
   CombatEndReason,
@@ -29,30 +26,8 @@ import {
 
 import { campaignDayStores } from '../../__tests__/campaignDayStores.test-helpers';
 import { withIdentityManifest } from '../../__tests__/identityBattleUnitManifest';
-import {
-  applyPostBattle,
-  type ICampaignWithBattleState,
-} from '../postBattleProcessor';
-
-function campaign(): ICampaignWithBattleState {
-  return {
-    id: 'camp-1',
-    name: 'Test Campaign',
-    currentDate: new Date('3025-06-15T00:00:00Z'),
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    shoppingList: { items: [] },
-    options: createDefaultCampaignOptions(),
-    campaignType: CampaignType.MERCENARY,
-    createdAt: '3024-12-01T00:00:00Z',
-    updatedAt: '3025-06-14T00:00:00Z',
-    unitCombatStates: {},
-  };
-}
+import { applyPostBattle } from '../postBattleProcessor';
+import { battleCampaign } from './postBattleFixtures.test-helpers';
 
 function delta(overrides: Partial<IUnitCombatDelta> = {}): IUnitCombatDelta {
   return {
@@ -103,7 +78,7 @@ function outcome(
 }
 
 function combatReadyAfter(result: ICombatOutcome): boolean | undefined {
-  return applyPostBattle(result, campaign(), campaignDayStores).campaign
+  return applyPostBattle(result, battleCampaign(), campaignDayStores).campaign
     .unitCombatStates?.['unit-A']?.combatReady;
 }
 
@@ -120,7 +95,7 @@ it.each([
   });
   const after = applyPostBattle(
     outcome(winner, armOff),
-    campaign(),
+    battleCampaign(),
     campaignDayStores,
   ).campaign.unitCombatStates!['unit-A'];
   expect(after.destroyedLocations).toEqual(['left_arm']);

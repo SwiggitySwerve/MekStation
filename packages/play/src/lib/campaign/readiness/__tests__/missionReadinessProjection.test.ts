@@ -1,4 +1,3 @@
-import type { IRepairBayItem } from '@/types/campaign/CampaignInventory';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
@@ -6,9 +5,11 @@ import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompl
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createMission } from '@/types/campaign/Mission';
+
+import { makeRosterPilot } from '../../processors/__tests__/rosterPilot.test-helpers';
+import { makeRepairTicket } from './repairBayTicket.test-helpers';
 
 function makeUnit(
   overrides: Partial<IRosterUnitProjection> = {},
@@ -27,36 +28,11 @@ function makeUnit(
 function makePilot(
   overrides: Partial<ICampaignRosterEntry> = {},
 ): ICampaignRosterEntry {
-  return {
-    pilotId: 'pilot-ready',
+  return makeRosterPilot('pilot-ready', {
     pilotName: 'Ari Valen',
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
     hireDate: new Date('3025-01-01T00:00:00.000Z'),
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
     ...overrides,
-  };
-}
-
-function makeRepairTicket(
-  overrides: Partial<IRepairBayItem> = {},
-): IRepairBayItem {
-  return {
-    ticketId: 'ticket-1',
-    unitId: 'unit-ready',
-    kind: 'armor',
-    location: 'CT',
-    expectedHours: 4,
-    partsReady: true,
-    status: 'queued',
-    ...overrides,
-  };
+  });
 }
 
 const mission = createMission({

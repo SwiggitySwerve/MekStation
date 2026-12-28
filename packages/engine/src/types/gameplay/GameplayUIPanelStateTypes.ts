@@ -11,7 +11,6 @@ import type { IToHitModifier } from './GameSessionInterfaces';
 import type { IMovementInvalidPayload } from './GameSessionMovementEvents';
 import type {
   IHexCoordinate,
-  Facing,
   FiringArc,
   MovementType,
 } from './HexGridInterfaces';
@@ -339,10 +338,7 @@ export interface IPhaseAction {
 /**
  * Get available actions for a phase.
  */
-export function getPhaseActions(
-  phase: GamePhase,
-  canUndo: boolean,
-): IPhaseAction[] {
+export function getPhaseActions(phase: GamePhase): IPhaseAction[] {
   switch (phase) {
     case GamePhase.Movement:
       return [
@@ -352,13 +348,6 @@ export function getPhaseActions(
           primary: true,
           enabled: true,
           shortcut: 'Enter',
-        },
-        {
-          id: 'undo',
-          label: 'Undo',
-          primary: false,
-          enabled: canUndo,
-          shortcut: 'Ctrl+Z',
         },
         { id: 'skip', label: 'Skip', primary: false, enabled: true },
       ];

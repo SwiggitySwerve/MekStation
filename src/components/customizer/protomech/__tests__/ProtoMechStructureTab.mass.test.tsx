@@ -7,11 +7,8 @@
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import fs from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
-import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import {
   createProtoMechStore,
   ProtoMechStoreContext,
@@ -21,23 +18,9 @@ import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 
 import { ProtoMechStatusBar } from '../ProtoMechStatusBar';
 import { ProtoMechStructureTab } from '../ProtoMechStructureTab';
+import { open } from './protoMechStore.test-helpers';
 
 type Store = ReturnType<typeof createProtoMechStore>;
-
-function open(file: string): Store {
-  return createProtoMechStore(
-    mapProtoMechDefinitionToState(
-      JSON.parse(
-        fs
-          .readFileSync(
-            path.join(process.cwd(), 'public/data/units/protomechs', file),
-            'utf8',
-          )
-          .replace(/^﻿/, ''),
-      ),
-    ),
-  );
-}
 
 function renderTab(store: Store): void {
   render(

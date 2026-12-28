@@ -28,13 +28,23 @@ export function findNativeBindings(root) {
  * shared libraries (for example sharp without libvips, PARITY-PLAN 1.0.53)
  * fails here instead of silently at runtime.
  */
-export function nativeLoadFailures(root, files = findNativeBindings(root)) {
+export function nativeLoadFailures(
+  root,
+  files = findNativeBindings(root),
+  { cwd, env, timeout } = {},
+) {
   const failures = [];
   for (const file of files) {
     const result = spawnSync(
       process.execPath,
       ['-e', 'process.dlopen({ exports: {} }, process.argv[1])', file],
-      { encoding: 'utf8' },
+      {
+        encoding: 'utf8',
+        cwd,
+        env,
+        timeout,
+        killSignal: timeout ? 'SIGKILL' : undefined,
+      },
     );
     if (result.status !== 0) {
       const message = `${result.stderr ?? ''}${result.error?.message ?? ''}`

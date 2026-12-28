@@ -27,8 +27,6 @@ export interface ForceCardProps {
   force: IForce;
   /** The force's page. With it the whole card is one link to that page. */
   href?: string;
-  /** Runs when the link is activated; does nothing without `href`. */
-  onOpen?: () => void;
   /** Test ID for E2E testing */
   'data-testid'?: string;
 }
@@ -65,13 +63,13 @@ const FORCE_TYPE_VARIANTS: Partial<
   [ForceType.Level_II]: 'violet',
 };
 
-function getStatusBadgeVariant(
+export function getStatusBadgeVariant(
   status: ForceStatus,
 ): 'emerald' | 'amber' | 'cyan' | 'muted' {
   return STATUS_BADGE_VARIANTS[status] ?? 'muted';
 }
 
-function getStatusLabel(status: ForceStatus): string {
+export function getStatusLabel(status: ForceStatus): string {
   return STATUS_LABELS[status] ?? 'Unknown';
 }
 
@@ -88,7 +86,6 @@ function getForceTypeVariant(
 export function ForceCard({
   force,
   href,
-  onOpen,
   'data-testid': testId,
 }: ForceCardProps): React.ReactElement {
   const stats = force.stats;
@@ -110,7 +107,6 @@ export function ForceCard({
             <Link
               href={href}
               prefetch={false}
-              onClick={onOpen}
               aria-label={`${force.name}, ${getForceTypeName(force.forceType)}, ${getStatusLabel(force.status)}`}
               className={cardLinkClasses}
             >

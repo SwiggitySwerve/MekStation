@@ -12,9 +12,8 @@
  *
  * `config/jest/no-jest-dom-tests.json` lists the test files whose closure has no
  * such reference; jest.setup.js skips jest-dom for exactly those. The default is
- * to LOAD it, so a new test file is never affected, and a listed file that grows
- * a jest-dom matcher fails loudly (`... is not a function`) and in the guard test
- * (scripts/__tests__/jest-dom-skip.test.ts), never silently.
+ * to LOAD it, so a new test file is never affected. A matcher in a listed file
+ * throws an error naming the list, and `--check` below rejects the entry.
  *
  *   node scripts/jest/jest-dom-usage.js            # print summary
  *   node scripts/jest/jest-dom-usage.js --write    # rewrite config/jest/no-jest-dom-tests.json

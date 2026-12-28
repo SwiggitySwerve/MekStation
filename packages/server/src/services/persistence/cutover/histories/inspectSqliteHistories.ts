@@ -1,13 +1,7 @@
 /**
- * Read-only evidence for copied SQLite histories: journal streams with
- * their branches and rewinds, hosted match logs and metadata, and solo
- * campaign battle saves. Each history says whether it can be reviewed and,
- * separately, whether it can be continued. Problems become issues; only
- * unusable handles throw.
- *
- * Only the handles passed in are read. Statements of this folder go
- * through the link reader's read-only guard, and the owners it delegates
- * to only read. Nothing global is opened, written or checkpointed.
+ * Inspects the histories of the copied stores. Only unusable handles throw.
+ * Only the handles passed in are read; nothing global is opened, written or
+ * checkpointed.
  *
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
@@ -75,12 +69,11 @@ export async function inspectSqliteHistories(
     codes.add(issue.code);
     blockedCodes.set(issue.historyId, codes);
   }
-  const blocked = [...blockedCodes]
-    .map(([historyId, codes]) => ({
-      historyId,
-      codes: [...codes].sort(compareText),
-    }))
-    .sort((a, b) => compareText(a.historyId, b.historyId));
+  // The issues are sorted by history, then code, so both orders carry over.
+  const blocked = [...blockedCodes].map(([historyId, codes]) => ({
+    historyId,
+    codes: [...codes],
+  }));
 
   const body = {
     format: SQLITE_HISTORY_REPORT_FORMAT,

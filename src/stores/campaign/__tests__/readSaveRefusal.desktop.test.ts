@@ -1,10 +1,6 @@
 /**
- * S1b wording: the 426 sentence ends "Reload this page to update, then try
- * again." in a browser tab. In the desktop shell a reload serves the same
- * embedded build and updates nothing, so the client shows "Choose Help > Check
- * for Updates... to update MekStation, then open this campaign again." instead. The server cannot tell the two
- * apart, so it writes the browser form and the client picks by the existing
- * `isElectron()` detection.
+ * A reload updates nothing in the desktop shell and the server cannot tell the
+ * two apart, so the client names the update menu there instead.
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -80,7 +76,7 @@ describe('the 426 sentence by shell', () => {
       'utf8',
     );
     const item = menu.match(
-      /label:\s*'([^']+)',\s*click:\s*\(\)\s*=>\s*this\.sendCommand\('help:check-updates'\)/,
+      /label:\s*'([^']+)',\s*click:\s*\(\)\s*=>\s*void this\.config\.onMenuCommand\('help:check-updates'\)/,
     );
     expect(item?.[1]).toBe(LIFECYCLE_UPDATE_MENU_LABEL);
     expect(LIFECYCLE_UPDATE_GUIDANCE_DESKTOP).toContain(`Help > ${item?.[1]}`);

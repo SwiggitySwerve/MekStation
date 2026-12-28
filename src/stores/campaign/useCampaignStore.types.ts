@@ -56,11 +56,8 @@ export interface ICreateCampaignSetup {
 }
 
 /**
- * Minimal host snapshot the guest receives over CO1's session-lifecycle
- * protocol when joining a co-op campaign. The guest mirror is minted
- * with the host's id / name / faction so the guest's UI shows the same
- * campaign identity. Other guest-visible state arrives over the live
- * `CampaignSnapshotPublished` baseline event after the WebSocket opens.
+ * What a guest knows of the host's campaign when joining: identity only. Other
+ * state follows with the first snapshot.
  */
 export interface IGuestMirrorSnapshot {
   readonly campaignId: string;
@@ -86,11 +83,8 @@ export interface CampaignState {
    */
   rehydratedCampaignId: string | null;
   /**
-   * What the persisted copy claims to be: the D2 hosting instance that
-   * wrote it and the revision it was taken from (task 1.3). Null for a
-   * copy written before caches carried an identity, and for a campaign
-   * that has never been saved - both of which are UNKEYED rather than
-   * current, and are replaced rather than trusted.
+   * Which saved version the persisted copy was taken from. Null means unknown,
+   * and such a copy is replaced rather than trusted.
    */
   cachedCampaignKey: ICampaignCacheKey | null;
   /** Records the identity of the copy this client now holds. */
@@ -116,14 +110,7 @@ export interface CampaignState {
   dayAdvanceInFlight: boolean;
   forcesStore: StoreApi<ForcesStore> | null;
   missionsStore: StoreApi<MissionsStore> | null;
-  /**
-   * Activity log — 200-entry rolling FIFO buffer
-   * (`add-campaign-command-center` Wave 6.1.B). Day-advance writes
-   * append via `appendActivityLogEntry`. Surfaced by the dashboard's
-   * `<ActivityLogCard>` and the full-log page at
-   * `/gameplay/campaigns/[id]/log`. Bounded retention keeps the
-   * persisted log from growing without bound.
-   */
+  /** The last `ACTIVITY_LOG_MAX_ENTRIES` entries. */
   activityLog: IActivityLogEntry[];
 }
 
@@ -206,8 +193,7 @@ export interface CampaignActions {
    * Append activity log entries in order and in one store write, which puts
    * the whole campaign into browser storage. Evicts the oldest entry when the
    * cap (`ACTIVITY_LOG_MAX_ENTRIES`) would be exceeded. FIFO,
-   * last-write-wins on id collisions
-   * (`add-campaign-command-center` Wave 6.1.B, task 1.2).
+   * last-write-wins on id collisions.
    */
   appendActivityLogEntry: (...entries: IActivityLogEntry[]) => void;
   /**

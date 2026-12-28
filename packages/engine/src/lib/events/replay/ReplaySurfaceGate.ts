@@ -59,10 +59,9 @@ export interface IReplayLibraryCensusState {
 }
 
 /**
- * Library census projector: an explicit apply decision for EVERY
- * canonical discriminant (the surface projection is an event census -
- * it derives no authoritative game state). Completeness is asserted at
- * module load so a new discriminant fails every surface until decided.
+ * Library census projector: the same apply decision for every canonical
+ * discriminant (the surface projection is an event census - it derives no
+ * authoritative game state).
  */
 export const REPLAY_LIBRARY_CENSUS_PROJECTOR =
   new ReplayProjector<IReplayLibraryCensusState>({
@@ -151,9 +150,7 @@ export function buildReplaySurfaceReport(options: {
   const sequences = options.events.map((event) => event.sequence);
   const historicalVersions = Array.from(
     new Set(options.events.map((event) => event.type)),
-  )
-    .sort()
-    .map((eventType) => ({ eventType, schemaVersion: 1 }));
+  ).map((eventType) => ({ eventType, schemaVersion: 1 }));
   return Object.freeze({
     surfaceId: options.surfaceId,
     formatId: options.formatId,

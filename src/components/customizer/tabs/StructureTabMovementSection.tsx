@@ -112,6 +112,9 @@ export function StructureTabMovementSection({
   const tsmEffectiveWalkMP = getEffectiveWalkMP(walkMP, 9, true);
   const tsmEffectiveRunMP = calculateRunMP(tsmEffectiveWalkMP, armorType);
   const hardenedNote = isHardenedArmor(armorType) ? ' − 1 hardened armor' : '';
+  // A partial wing jumps further than the jets the control sets.
+  const wingMP = calculations.totalJumpMP - calculations.jumpMP;
+  const jumpLabel = wingMP > 0 ? 'Jump Jets' : 'Jump MP';
 
   return (
     <div className={`${cs.panel.main} ${STRUCTURE_CARD}`}>
@@ -198,11 +201,11 @@ export function StructureTabMovementSection({
 
         <div className={STRUCTURE_ROW_GRID}>
           <label className={STRUCTURE_ROW_LABEL} htmlFor="jump-mp">
-            Jump MP
+            {jumpLabel}
           </label>
           <Stepper
             id="jump-mp"
-            label="Jump MP"
+            label={jumpLabel}
             value={jumpMP}
             min={0}
             max={maxJumpMP}
@@ -213,7 +216,7 @@ export function StructureTabMovementSection({
             onInput={(raw) => handleJumpMPChange(parseInt(raw, 10) || 0)}
           />
           <div className={STRUCTURE_META}>
-            <FinalValue name="Jump MP">{calculations.jumpMP}</FinalValue>
+            <FinalValue name="Jump MP">{calculations.totalJumpMP}</FinalValue>
           </div>
           <p id="jump-mp-help" className={`${STRUCTURE_HELP} m-0`}>
             Max {maxJumpMP} (
@@ -221,6 +224,7 @@ export function StructureTabMovementSection({
             ).
             {jumpMP > 0 &&
               ` Jump jets: ${formatTons(calculations.jumpJetWeight)} / ${plural(calculations.jumpJetSlots, 'slot')}.`}
+            {wingMP > 0 && ` Partial Wing: +${wingMP} MP.`}
           </p>
         </div>
 

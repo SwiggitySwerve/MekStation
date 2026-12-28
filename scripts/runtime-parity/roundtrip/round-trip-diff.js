@@ -37,12 +37,6 @@ const canonical = (value) => {
   return value;
 };
 const json = (value) => JSON.stringify(canonical(value));
-// A token change without the reopened text, i.e. the plain cell it started from.
-const withoutReopenedText = (change) => {
-  const cell = { ...change };
-  delete cell.reopenedText;
-  return cell;
-};
 
 function createRoundTripDiff() {
   const bucketNames = [
@@ -134,15 +128,17 @@ function createRoundTripDiff() {
     const available = after.map((item, index) => ({ item, index }));
     const lost = [];
     const changed = [];
-    for (const item of before) {
-      let at = available.findIndex(
+    // Unchanged mounts are paired first, all of them: else a lost mount can take
+    // the match of an identical one later in the list, which then reads as lost.
+    const unmatched = before.filter((item) => {
+      const at = available.findIndex(
         (v) => json(mountView(v.item)) === json(mountView(item)),
       );
-      if (at >= 0) {
-        available.splice(at, 1);
-        continue;
-      }
-      at = available.findIndex(
+      if (at >= 0) available.splice(at, 1);
+      return at < 0;
+    });
+    for (const item of unmatched) {
+      const at = available.findIndex(
         (v) =>
           v.item.equipmentId === item.equipmentId &&
           v.item.category === item.category &&
@@ -214,14 +210,16 @@ function createRoundTripDiff() {
     // Unfiltered: every lost cell (system or not) and every rewritten cell, as plain triples.
     const rawIdentityLosses = [
       ...lostCells.map(triple),
-      ...tokenChanges.map(withoutReopenedText),
+      ...tokenChanges.map(triple),
     ];
 
-    const residual = noticeBefore.map((e) => ({
-      location: e.location,
-      slot: e.slot,
-      text: e.text,
-    }));
+    const noticeTriples = (entries) =>
+      entries.map((e) => ({
+        location: e.location,
+        slot: e.slot,
+        text: e.text,
+      }));
+    const residual = noticeTriples(noticeBefore);
     const exact = (c) => json([c.location, c.slot, c.text]);
     const nonSystem = lostCells
       .filter((c) => c.identity === 'non-system')
@@ -236,11 +234,7 @@ function createRoundTripDiff() {
     // is a harness failure, never a second reading kept beside the first. Unknown stays null.
     const saveLossBlock = (observed, storeEntries, noticeKey, unit, label) => {
       assert(observed, `Missing the ${label} save-loss observation`);
-      const triples = (storeEntries ?? []).map((e) => ({
-        location: e.location,
-        slot: e.slot,
-        text: e.text,
-      }));
+      const triples = noticeTriples(storeEntries ?? []);
       if (observed.entries !== null)
         assert.deepEqual(
           observed.entries,

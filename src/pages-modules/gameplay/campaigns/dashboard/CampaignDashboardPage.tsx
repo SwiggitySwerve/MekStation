@@ -56,7 +56,6 @@ import {
   useCampaignRouteLoader,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
-import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
 import { withRoomAdvice } from '@/stores/campaign/campaignStorageFull';
@@ -72,8 +71,7 @@ import {
   pendingQuarantineKey,
 } from '@/types/campaign/LegacyCombatStateMigration';
 import { createMission as createCampaignMission } from '@/types/campaign/Mission';
-
-import type { CampaignRosterUnit } from './CampaignDashboardPage.types';
+import { plural } from '@/utils/formatting/plural';
 
 import { BattleLossOffers } from './BattleLossOffers';
 import {
@@ -109,9 +107,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
   const rosterStore = useCampaignRosterStore;
 
   const liveCampaign = useStore(store, (state) => state.campaign);
-  const rosterUnits = rosterStore(
-    (state) => state.units as CampaignRosterUnit[],
-  );
+  const rosterUnits = rosterStore((state) => state.units);
   const pilots = rosterStore((state) => state.pilots);
   const missions = rosterStore((state) => state.getMissionHistory());
   const missionCount = rosterStore((state) => state.missionCount);
@@ -156,15 +152,6 @@ export default function CampaignDashboardPage(): React.ReactElement {
   );
 
   const readinessAuthority = useReadinessAuthority(campaign?.id, campaign);
-
-  // Install the campaign-store -> persistence-store dirty bridge once the
-  // client is hydrated. Idempotent — a remount is a no-op. This is what
-  // re-arms the auto-save debounce on day advancement and edits (D6).
-  useEffect(() => {
-    if (isClient) {
-      installCampaignPersistenceWiring();
-    }
-  }, [isClient]);
 
   const pendingOutcomes = usePendingOutcomes();
   const auditEntries = useDailyBattleAudit();
@@ -229,9 +216,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
   );
   const units = missionReadinessProjection.units.map((entry) => entry.unit);
   const missionReadinessSummary = missionReadinessProjection.canLaunch
-    ? `${missionReadinessProjection.selectedUnits.length} roster unit${
-        missionReadinessProjection.selectedUnits.length === 1 ? '' : 's'
-      } selected for generated mission.`
+    ? `${plural(missionReadinessProjection.selectedUnits.length, 'roster unit')} selected for generated mission.`
     : (missionReadinessProjection.unresolvedBlockers[0]?.message ??
       'Resolve roster readiness before generating a mission.');
 

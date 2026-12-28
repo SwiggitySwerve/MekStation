@@ -20,9 +20,8 @@ import {
   openCampaignReplicaHarness,
   replicaFundsPage,
   type ICampaignReplicaHarness,
+  ControllableSocket,
 } from '@/lib/campaign/replica/__tests__/replicaTestHarness';
-
-import type { IReplicaSyncSocket } from '../CampaignReplicaSyncClient';
 
 import { CampaignReplicaSyncClient } from '../CampaignReplicaSyncClient';
 
@@ -31,32 +30,6 @@ const GRANT_ID = 'grant-sync-client';
 // Opaque epoch ids are 32 lowercase hex chars; the store enforces that
 // shape, so a readable placeholder is not a valid epoch.
 const EPOCH = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
-
-/** A socket the test drives by hand, recording what the client sent. */
-class FakeSocket implements IReplicaSyncSocket {
-  public readonly sent: string[] = [];
-  public closed = false;
-  private listeners = new Map<string, ((data?: unknown) => void)[]>();
-
-  public send(data: string): void {
-    this.sent.push(data);
-  }
-
-  public close(): void {
-    this.closed = true;
-  }
-
-  public on(event: string, listener: (data?: unknown) => void): void {
-    const list = this.listeners.get(event) ?? [];
-    list.push(listener);
-    this.listeners.set(event, list);
-  }
-
-  /** Fires a listener as the real socket would. */
-  public emit(event: string, data?: unknown): void {
-    for (const listener of this.listeners.get(event) ?? []) listener(data);
-  }
-}
 
 /**
  * A delivery frame exactly as the grant channel puts it on the wire.
@@ -89,7 +62,7 @@ describe('CampaignReplicaSyncClient', () => {
   });
 
   function makeClient(
-    socket: FakeSocket,
+    socket: ControllableSocket,
     onClosed?: (r: string | null) => void,
   ) {
     return new CampaignReplicaSyncClient({
@@ -113,7 +86,7 @@ describe('CampaignReplicaSyncClient', () => {
   }
 
   it('joins with a null cursor when it holds nothing yet', async () => {
-    const socket = new FakeSocket();
+    const socket = new ControllableSocket();
     const client = makeClient(socket);
     await client.connect();
     socket.emit('open');
@@ -130,7 +103,7 @@ describe('CampaignReplicaSyncClient', () => {
   });
 
   it('ingests a delivery and then resumes from the stored cursor', async () => {
-    const socket = new FakeSocket();
+    const socket = new ControllableSocket();
     const client = makeClient(socket);
     await client.connect();
     socket.emit('open');
@@ -143,7 +116,7 @@ describe('CampaignReplicaSyncClient', () => {
 
     // A fresh connection resumes rather than re-backfilling from zero -
     // re-asking for everything is how a duplicate gets double-applied.
-    const reconnect = new FakeSocket();
+    const reconnect = new ControllableSocket();
     const resumed = makeClient(reconnect);
     await resumed.connect();
     reconnect.emit('open');
@@ -155,7 +128,7 @@ describe('CampaignReplicaSyncClient', () => {
   });
 
   it('ends the connection when an ingest is refused rather than skipping it', async () => {
-    const socket = new FakeSocket();
+    const socket = new ControllableSocket();
     const closes: (string | null)[] = [];
     const client = makeClient(socket, (reason) => closes.push(reason));
     await client.connect();
@@ -176,7 +149,7 @@ describe('CampaignReplicaSyncClient', () => {
   });
 
   it('ignores frames that are not deliveries for this campaign', async () => {
-    const socket = new FakeSocket();
+    const socket = new ControllableSocket();
     const client = makeClient(socket);
     await client.connect();
     socket.emit('open');

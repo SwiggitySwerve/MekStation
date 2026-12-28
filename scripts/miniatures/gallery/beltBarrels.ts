@@ -2,7 +2,6 @@
  * The chest launchers on this casting sit just above two stepped pairs of
  * short laser inserts. Deep sections still show the full tube even when its
  * beveled nose has simplified to a few triangles.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

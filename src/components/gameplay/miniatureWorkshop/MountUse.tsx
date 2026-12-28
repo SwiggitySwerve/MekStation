@@ -2,7 +2,6 @@
  * Applies one previewed weapon mount to its stock design, or returns that
  * design to Automatic. Browsing never writes a preference; only these
  * controls do.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import React from 'react';
 

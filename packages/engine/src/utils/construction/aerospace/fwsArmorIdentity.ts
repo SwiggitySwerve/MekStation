@@ -115,12 +115,11 @@ export function isFwsArmorStatePatchwork(state: {
   readonly armorType?: ArmorTypeEnum | number;
   readonly armorTypeByArc?: Readonly<Record<string, number>>;
 }): boolean {
-  if (typeof state.armorType === 'number') {
-    if (state.armorType === JAVA_PATCHWORK_ARMOR_CODE) return true;
-  } else if (state.armorType === ArmorTypeEnum.PATCHWORK) {
-    return true;
-  }
-  return state.armorTypeByArc !== undefined;
+  return (
+    state.armorType === JAVA_PATCHWORK_ARMOR_CODE ||
+    state.armorType === ArmorTypeEnum.PATCHWORK ||
+    state.armorTypeByArc !== undefined
+  );
 }
 
 /**
@@ -296,24 +295,30 @@ export function resolveFwsEditorArmorProjection(
   let armorType: number | undefined;
   let barRating: number | undefined;
 
-  if (usesBarArmor) {
-    let pushedBarGap = false;
-    if (state.barRating !== undefined) {
-      if (!isSupportBarRating(state.barRating)) {
-        gaps.push({
-          code: 'missing-fws-bar-rating',
-          field: 'barRating',
-          message: 'Fixed-Wing Support requires BAR rating (2-10)',
-        });
-        pushedBarGap = true;
-      } else {
-        barRating = state.barRating;
-      }
-    }
-    const materialBar = resolveBarMaterialRating({
-      barMaterialRating: state.barMaterialRating,
-      barRating: state.barRating,
+  if (!usesBarArmor && state.barMaterialRating !== undefined) {
+    gaps.push({
+      code: 'missing-fws-bar-rating',
+      field: 'barMaterialRating',
+      message:
+        'Fixed-Wing Support non-BAR armor cannot carry barMaterialRating',
     });
+  }
+  let pushedBarGap = false;
+  if (state.barRating !== undefined) {
+    if (!isSupportBarRating(state.barRating)) {
+      gaps.push({
+        code: 'missing-fws-bar-rating',
+        field: 'barRating',
+        message: 'Fixed-Wing Support requires BAR rating (2-10)',
+      });
+      pushedBarGap = true;
+    } else {
+      barRating = state.barRating;
+    }
+  }
+
+  if (usesBarArmor) {
+    const materialBar = resolveBarMaterialRating(state);
     if (materialBar === undefined) {
       if (!pushedBarGap) {
         gaps.push({
@@ -331,25 +336,6 @@ export function resolveFwsEditorArmorProjection(
     return { usesBarArmor, armorType, barRating, gaps };
   }
 
-  if (state.barMaterialRating !== undefined) {
-    gaps.push({
-      code: 'missing-fws-bar-rating',
-      field: 'barMaterialRating',
-      message:
-        'Fixed-Wing Support non-BAR armor cannot carry barMaterialRating',
-    });
-  }
-  if (state.barRating !== undefined) {
-    if (!isSupportBarRating(state.barRating)) {
-      gaps.push({
-        code: 'missing-fws-bar-rating',
-        field: 'barRating',
-        message: 'Fixed-Wing Support requires BAR rating (2-10)',
-      });
-    } else {
-      barRating = state.barRating;
-    }
-  }
   const armorSpec = resolveFwsNonBarArmor(state.armorType);
   return {
     usesBarArmor,

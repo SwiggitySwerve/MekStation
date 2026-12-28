@@ -102,7 +102,6 @@ describe('calculateToHit', () => {
 
     // Gunnery 4 + Extreme 6 = 10
     expect(result.finalToHit).toBe(10);
-    expect(result.modifiers.some((m) => m.name.includes('extreme'))).toBe(true);
     const extremeModifier = result.modifiers.find((m) =>
       m.name.includes('extreme'),
     );

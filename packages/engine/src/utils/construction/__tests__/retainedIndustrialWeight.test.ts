@@ -21,15 +21,13 @@ import { calculateEngineWeight } from '../engineCalculations';
 import { JumpJetType } from '../movementCalculations';
 import { getRetainedEquipmentWeightBreakdown } from '../retainedEquipmentWeight';
 import { getRetainedIndustrialWeightBreakdown } from '../retainedIndustrialWeight';
+import { makeMount } from './mechEquipmentWeightTerms.test-helpers';
+import { reopenSaved } from './retainedWeight.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -73,16 +71,7 @@ it.each([
     );
     const loader = new UnitLoaderService();
     const loaded = loader.mapToUnitState(parseUnit(doc), true);
-    const saved = serializeCustomUnitState(loaded, {
-      id: 'retained-industrial-weight',
-      chassis: loaded.chassis,
-      variant: loaded.model,
-      era: Era.DARK_AGE,
-    });
-    const reopened = loader.mapToUnitState(
-      parseUnit(JSON.parse(JSON.stringify(saved))),
-      false,
-    );
+    const reopened = reopenSaved(loader, loaded, 'retained-industrial-weight');
     for (const state of [loaded, reopened]) {
       const input = {
         tonnage: state.tonnage,
@@ -256,21 +245,7 @@ function liveMount(
   location: MechLocation,
   weight: number,
 ) {
-  return {
-    instanceId: 'existing',
-    equipmentId,
-    category: EquipmentCategory.MISC_EQUIPMENT,
-    name: equipmentId,
-    location,
-    slots: [0],
-    criticalSlots: 1,
-    heat: 0,
-    weight,
-    techBase: TechBase.INNER_SPHERE,
-    isRearMounted: false,
-    isRemovable: true,
-    isOmniPodMounted: false,
-  };
+  return makeMount({ instanceId: 'existing', equipmentId, location, weight });
 }
 
 function combinedWeight(retained: RetainedEquipmentWeightInput) {

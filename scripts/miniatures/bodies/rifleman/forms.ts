@@ -1,7 +1,7 @@
 import type { Mesh, Vec3 } from '../mesh';
 import type { IPlane } from '../plates';
 
-import { type Level, loft, plates } from '../sculpt';
+import { type Level, loft, plates, tunnel } from '../sculpt';
 import { cutRect, extrude } from '../shapes';
 
 /** Plates over a core with the seams this body uses throughout. */
@@ -25,11 +25,7 @@ export function fairing(
   bevel = 0.32,
   cuts: IPlane[] = [],
 ): Mesh {
-  return skin(
-    loft(rows).map(([x, z, y]): Vec3 => [x, y, z]),
-    bevel,
-    cuts,
-  );
+  return skin(tunnel(rows), bevel, cuts);
 }
 
 export function bezel(

@@ -29,14 +29,11 @@ import {
   Facing,
   GameEventType,
   GamePhase,
-  GameSide,
   MovementType,
   type IEnvironmentalConditions,
   type IGameEvent,
   type IGameSession,
-  type IGameUnit,
   type IHexCoordinate,
-  type IHexGrid,
   type IMovementCapability,
   type IMovementDeclaredPayload,
 } from '@/types/gameplay';
@@ -49,27 +46,21 @@ import {
   createUnitFellEvent,
   createUnitStoodEvent,
 } from '@/utils/gameplay/gameEvents';
-import {
-  advancePhase,
-  appendEvent,
-  createGameSession,
-  declareMovement,
-  lockMovement,
-  rollInitiative,
-  startGame,
-} from '@/utils/gameplay/gameSessionCore';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 
 import {
   buildDeclareMovementIntent,
-  type IIntentTranslationAuthorityContext,
   translateIntentToEvents,
 } from '../intentTranslation';
+import {
+  advanceToNextMovementPhase,
+  authorityFor,
+  GUEST_PEER,
+  ORIGIN,
+  placedDuel,
+} from './intentTranslation.turnRulesFixtures.test-helpers';
 
 const FIXED_TIMESTAMP = '2026-12-12T00:00:00.000Z';
-const HOST_PEER = 'host-peer';
-const GUEST_PEER = 'guest-peer';
-const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
 const N1: IHexCoordinate = { q: 0, r: -1 };
 const N2: IHexCoordinate = { q: 0, r: -2 };
 const N3: IHexCoordinate = { q: 0, r: -3 };
@@ -79,105 +70,22 @@ const S2: IHexCoordinate = { q: 0, r: 2 };
 
 const PASSING_DICE_ROLLER: DiceRoller = () => roll2d6(() => 6);
 
-function fixtureUnits(
-  guestOverrides: Partial<IGameUnit> = {},
-): readonly IGameUnit[] {
-  return [
-    {
-      id: 'host-0',
-      name: 'Wasp',
-      side: GameSide.Player,
-      unitRef: 'wsp-1a',
-      pilotRef: 'p-host',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'guest-0',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'mad-3r',
-      pilotRef: 'p-guest',
-      gunnery: 4,
-      piloting: 5,
-      ...guestOverrides,
-    },
-  ];
-}
-
-function advanceToNextMovementPhase(session: IGameSession): IGameSession {
-  let next = session;
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = rollInitiative(next, GameSide.Player, () => 6);
-  return advancePhase(next);
-}
-
 function movementSessionWithGuest(options?: {
   readonly guestAbilities?: readonly string[];
   readonly priorTurnStand?: boolean;
   readonly eventBuilders?: readonly ((session: IGameSession) => IGameEvent)[];
   readonly environmentalConditions?: IEnvironmentalConditions;
 }): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: 6,
-      turnLimit: 30,
-      victoryConditions: ['destroy_all'],
-      optionalRules: [],
-      ...(options?.environmentalConditions
-        ? { environmentalConditions: options.environmentalConditions }
-        : {}),
+  let session = placedDuel({
+    matchId: 'match-f2-standup',
+    createdAt: FIXED_TIMESTAMP,
+    guest: {
+      name: 'Marauder',
+      unitRef: 'mad-3r',
+      ...(options?.guestAbilities ? { abilities: options.guestAbilities } : {}),
     },
-    fixtureUnits(
-      options?.guestAbilities ? { abilities: options.guestAbilities } : {},
-    ),
-    {
-      id: 'match-f2-standup',
-      createdAt: FIXED_TIMESTAMP,
-      hostPeerId: HOST_PEER,
-      guestPeerId: GUEST_PEER,
-      sideOwners: {
-        [GameSide.Player]: HOST_PEER,
-        [GameSide.Opponent]: GUEST_PEER,
-      },
-    },
-  );
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session, GameSide.Player, () => 6);
-  session = advancePhase(session); // Turn 1 Movement
-
-  // Place units via canonical Turn 1 movement, then advance to Turn 2 Movement.
-  const hostPos = session.currentState.units['host-0'].position;
-  session = declareMovement(
-    session,
-    'host-0',
-    hostPos,
-    { q: -4, r: 0 },
-    Facing.North,
-    MovementType.Stationary,
-    0,
-    0,
-    [{ q: -4, r: 0 }],
-  );
-  session = lockMovement(session, 'host-0');
-
-  const guestPos = session.currentState.units['guest-0'].position;
-  session = declareMovement(
-    session,
-    'guest-0',
-    guestPos,
-    ORIGIN,
-    Facing.North,
-    MovementType.Stationary,
-    0,
-    0,
-    [ORIGIN],
-  );
-  session = lockMovement(session, 'guest-0');
+    environmentalConditions: options?.environmentalConditions,
+  });
 
   if (options?.priorTurnStand) {
     session = appendEvent(session, stoodEventFor(session));
@@ -207,18 +115,6 @@ function stoodEventFor(session: IGameSession): IGameEvent {
     8,
     5,
   );
-}
-
-function authorityFor(
-  capability: IMovementCapability,
-  grid: IHexGrid = createHexGrid({ radius: 6 }),
-  diceRoller?: DiceRoller,
-): IIntentTranslationAuthorityContext {
-  return {
-    grid,
-    movementByUnit: new Map([['guest-0', capability]]),
-    ...(diceRoller ? { diceRoller } : {}),
-  };
 }
 
 describe('F2 P2P translateDeclareMovement standalone stand-up & environmental parity', () => {

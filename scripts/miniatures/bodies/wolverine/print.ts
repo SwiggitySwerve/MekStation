@@ -2,6 +2,7 @@
  * CC BY-NC-SA 4.0. The standing print is a single fused solid. */
 import type { IPinnedInput } from '../../sourceFiles';
 
+import { bounds } from '../measure';
 import {
   mapVertices,
   storedPoint,
@@ -30,11 +31,8 @@ function center(print: Mesh): Mesh {
   const body = upright(print, '-y');
   const thighs = body.flatMap((t) => crossings(t, [0, 0, 1], 40));
   if (!thighs.length) throw Error('Wolverine print has no thigh section');
-  const mid = (i: number) => {
-    const line = thighs.map((p) => p[i]);
-    return (Math.min(...line) + Math.max(...line)) / 2;
-  };
-  const pivot: Vec3 = [mid(0), mid(1), 0];
+  const { lo, hi } = bounds([thighs]);
+  const pivot: Vec3 = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, 0];
   return mapVertices(body, (p) => storedPoint(sub(p, pivot)));
 }
 

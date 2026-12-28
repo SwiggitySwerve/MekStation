@@ -1,7 +1,6 @@
 /**
  * A launcher on top of a shoulder can project over the center torso.
  * Keep a complete, isolated casing with the flank that supports it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';

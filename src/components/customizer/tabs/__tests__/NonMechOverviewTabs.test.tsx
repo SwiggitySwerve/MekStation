@@ -53,11 +53,6 @@ import {
   VehicleOverviewTab,
 } from '../NonMechOverviewTabs';
 
-// ---------------------------------------------------------------------------
-// Per-type fixtures — each builds a fresh store and wraps the wrapper in that
-// store's context, then exposes a `read()` accessor for chassis/model/name.
-// ---------------------------------------------------------------------------
-
 interface WrapperFixture {
   label: string;
   /** Whether this type has a tonnage. */

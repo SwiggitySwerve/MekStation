@@ -16,10 +16,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
 import { recordEvent } from '@/engine/__tests__/recordEvent';
-import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
-import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
@@ -53,8 +50,6 @@ import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '../getDefaultMatchStore';
-import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
-import { matchStreamRef } from '../history/GmCombatRewindPreview';
 import { recoverActiveMatches } from '../MatchRecovery';
 import {
   buildMatchHostBootstrapFromMeta,
@@ -63,6 +58,7 @@ import {
 import { SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
+import { rewindMatch } from './gmRewind.test-helpers';
 
 export const CREW_MATCH = 'coop-unit-control';
 export const CAMPAIGN_SESSION = 'campaign-crew';
@@ -563,43 +559,12 @@ export class CrewBattle {
 
   /** The GM rewinds the battle so that `sequence` is its last event. */
   async rewindTo(sequence: number): Promise<void> {
-    const db = getSQLiteService().getDatabase();
-    const branches = new SQLiteEventHistoryBranchStore(db);
-    const stream = matchStreamRef(CREW_MATCH);
-    const head = readEffectiveStreamHead(db, branches, stream);
-    const meta = await this.store.getMatchMeta(CREW_MATCH);
-    const targetRevision = revisionForMatchSequence(sequence);
-    const result = await commitGmCombatRewind(
-      buildGmCombatRewindCommitDeps({
-        store: this.store,
-        meta,
-        priorHeadRevision: head.revision,
-        nowIso: () => AT,
-      }),
-      {
-        actorId: meta.hostPlayerId,
-        role: 'gm',
-        gameId: CREW_MATCH,
-        ownedStateRefs: [`game:${CREW_MATCH}`],
-      },
-      {
-        matchId: CREW_MATCH,
-        targetRevision,
-        expectedBranchId: head.branchId,
-        expectedRevision: head.revision,
-        expectedDigest: head.digest,
-        expectedGeneration:
-          branches.readEffectiveHead(stream)?.effectiveGeneration ?? 0,
-        actor: meta.hostPlayerId,
-        reason: 'authorized combat rewind',
-      },
-    );
-    if (result.kind !== 'committed')
-      throw new Error(`rewind refused: ${JSON.stringify(result)}`);
-    await this.host.rebuildFromActivatedBranch({
-      branchId: result.activatedBranchId,
-      effectiveRevision: targetRevision,
-      effectiveGeneration: result.effectiveGeneration,
+    await rewindMatch({
+      store: this.store,
+      host: this.host,
+      matchId: CREW_MATCH,
+      targetRevision: revisionForMatchSequence(sequence),
+      nowIso: () => AT,
     });
   }
 

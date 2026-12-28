@@ -181,8 +181,6 @@ export default function MechBayPage(): React.ReactElement {
     <CampaignShell.CampaignPageFrameFromShell shell={shell} frame={frame}>
       {saveError ?? (
         <>
-          {/* Refit launch flow (CP3, design D6) — opens above the grid
-              when the player picks a unit's Refit affordance. */}
           <MechBay
             units={readinessProjection.units.map((entry) => entry.unit)}
             readinessByUnitId={readinessByUnitId}

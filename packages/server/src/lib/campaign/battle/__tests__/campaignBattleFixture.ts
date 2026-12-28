@@ -24,6 +24,7 @@ export function open({
   riderDesign = undefined as { id: string } | undefined,
   turnLimit = 24,
   victoryConditions = ['destroy_all'],
+  optionalRules = ['terrain:clear'],
 } = {}) {
   const player = {
     ...adaptUnitFromData(JSON.parse(JSON.stringify(playerDesign))),
@@ -78,7 +79,7 @@ export function open({
       mapRadius,
       turnLimit,
       victoryConditions,
-      optionalRules: ['terrain:clear'],
+      optionalRules,
       seed,
       houseRules: {
         baseId: 'mekstation',

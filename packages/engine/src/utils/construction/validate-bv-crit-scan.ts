@@ -34,6 +34,12 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
     if (!Array.isArray(slots)) continue;
     let prevSlotClean: string | null = null;
     let hvacSlot = 0;
+    /** Record one explosive slot here, when the location is a mech location. */
+    const addExplosive = (
+      penaltyCategory: CritScan['explosive'][number]['penaltyCategory'],
+    ): void => {
+      if (ml) r.explosive.push({ location: ml, slots: 1, penaltyCategory });
+    };
     for (const rawSlot of slots) {
       if (!rawSlot || typeof rawSlot !== 'string') {
         prevSlotClean = null;
@@ -161,8 +167,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           r.hasSupercharger = true;
         if (
           lo.includes('super-cooled myomer') ||
-          lo.includes('supercooledmyomer') ||
-          lo === 'issupercooledmyomer'
+          lo.includes('supercooledmyomer')
         )
           r.hasSCM = true;
         else if (lo.includes('null') && lo.includes('sig')) r.hasNullSig = true;
@@ -182,15 +187,9 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
         else if (lo.includes('partial') && lo.includes('wing'))
           r.hasPartialWing = true;
         else if (
-          lo.includes('umu') &&
           !lo.includes('ammo') &&
           !lo.includes('accumul') &&
-          (lo === 'umu' ||
-            lo === 'isumu' ||
-            lo === 'clumu' ||
-            lo.startsWith('umu ') ||
-            lo.startsWith('umu(') ||
-            /\bumu\b/.test(lo))
+          (lo === 'isumu' || lo === 'clumu' || /\bumu\b/.test(lo))
         )
           r.umuMP++;
         else if (
@@ -213,9 +212,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
             r.defEquipIds.push(clean);
           }
         } else if (
-          (lo.includes('chaff pod') ||
-            lo.includes('chaffpod') ||
-            lo === 'ischaffpod') &&
+          (lo.includes('chaff pod') || lo.includes('chaffpod')) &&
           !lo.includes('ammo')
         ) {
           if (clean !== prevSlotClean) r.defEquipIds.push(clean);
@@ -242,23 +239,13 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
         if (isPrototypeIJJ) {
           r.hasPrototypeIJJ = true;
           r.prototypeIJJCrits++;
-          if (ml)
-            r.explosive.push({
-              location: ml,
-              slots: 1,
-              penaltyCategory: 'reduced',
-            });
+          addExplosive('reduced');
         }
 
         // Improved Jump Jets — crit names vary: "Improved Jump Jet", "ImprovedJump Jet", "ISImprovedJump Jet"
         // Exclude prototype IJJ which has different heat rules.
         const isImprovedJJ =
-          !isPrototypeIJJ &&
-          (lo.includes('improved jump jet') ||
-            lo.includes('improvedjump jet') ||
-            lo === 'isimprovedjumpjet' ||
-            lo === 'climprovedjumpjet' ||
-            lo.replace(/\s+/g, '').includes('improvedjumpjet'));
+          !isPrototypeIJJ && lo.replace(/\s+/g, '').includes('improvedjumpjet');
         if (isImprovedJJ) {
           r.hasImprovedJJ = true;
           r.improvedJJCrits++;
@@ -274,15 +261,10 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           !lo.includes('partialwing') &&
           !lo.includes('partial wing') &&
           lo.length < 30 && // Equipment names are short; descriptive text is long
-          (lo === 'jump jet' ||
-            lo === 'isjumpjet' ||
-            lo === 'cljumpjet' ||
-            lo === 'is jump jet' ||
-            lo === 'clan jump jet' ||
-            (lo.replace(/\s+/g, '').includes('jumpjet') &&
-              !lo.includes('improved') &&
-              !lo.includes('prototype') &&
-              !lo.includes('mechanical')))
+          lo.replace(/\s+/g, '').includes('jumpjet') &&
+          !lo.includes('improved') &&
+          !lo.includes('prototype') &&
+          !lo.includes('mechanical')
         ) {
           r.standardJJCrits++;
         }
@@ -310,20 +292,12 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
         }
 
         // HarJel II/III (per-location armor BV multiplier)
-        if (
-          lo.includes('harjel iii') ||
-          lo.includes('harjel3') ||
-          lo === 'harjel iii self-repair system'
-        ) {
+        if (lo.includes('harjel iii') || lo.includes('harjel3')) {
           if (ml && !r.harjelIIILocs.includes(ml)) {
             r.harjelIIILocs.push(ml);
             r.defEquipIds.push(clean);
           }
-        } else if (
-          lo.includes('harjel ii') ||
-          lo.includes('harjel2') ||
-          lo === 'harjel ii self-repair system'
-        ) {
+        } else if (lo.includes('harjel ii') || lo.includes('harjel2')) {
           if (ml && !r.harjelIILocs.includes(ml)) {
             r.harjelIILocs.push(ml);
             r.defEquipIds.push(clean);
@@ -378,12 +352,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           lo.endsWith('pods') &&
           !lo.includes('ammo')
         ) {
-          if (ml)
-            r.explosive.push({
-              location: ml,
-              slots: 1,
-              penaltyCategory: 'standard',
-            });
+          addExplosive('standard');
         }
 
         // Gauss explosive (includes HAG / Silver Bullet Gauss whose crit names
@@ -392,7 +361,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           (lo.includes('gauss') ||
             lo.includes('magshot') ||
             /^hag\d/.test(normalizeCritName(clean)) ||
-            lo.includes('sbgr') ||
+            normalizeCritName(clean).includes('railgun') ||
             lo.includes('sbg')) &&
           !lo.includes('ammo')
         ) {
@@ -410,6 +379,13 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           }
         }
 
+        // A Gatling autocannon explodes, at the full penalty per slot
+        // (ISGAC4.java sets explosive; HeatTrackingBVCalculator spares only the
+        // other autocannons).
+        if (/^(?:is)?gac\d/.test(normalizeCritName(clean))) {
+          addExplosive('standard');
+        }
+
         // Improved Heavy Lasers: 1 BV per slot (reduced penalty) per MekBVCalculator
         if (
           /improved(?:heavy(?:small|medium|large)?|(?:small|medium|large)heavy)laser/.test(
@@ -417,12 +393,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           ) &&
           !lo.includes('ammo')
         ) {
-          if (ml)
-            r.explosive.push({
-              location: ml,
-              slots: 1,
-              penaltyCategory: 'reduced',
-            });
+          addExplosive('reduced');
         }
 
         // Extended Fuel Tank — explosive per MegaMek MiscType.java (misc.explosive = true)
@@ -435,12 +406,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           // Pinned MiscType.createLAMAdditionalFuel is explosive as well.
           lo === 'lam fuel tank'
         ) {
-          if (ml)
-            r.explosive.push({
-              location: ml,
-              slots: 1,
-              penaltyCategory: 'standard',
-            });
+          addExplosive('standard');
         }
 
         // Mek Taser — weapon itself is explosive per MegaMek ISMekTaser.java
@@ -452,45 +418,25 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           lo === 'isbattlemechtaser' ||
           lo === 'battlemech taser'
         ) {
-          if (ml)
-            r.explosive.push({
-              location: ml,
-              slots: 1,
-              penaltyCategory: 'reduced',
-            });
+          addExplosive('reduced');
         }
 
         // PPC Capacitor — explosive per MegaMek MiscType.F_PPC_CAPACITOR
         // Reduced penalty: 1 BV per slot per MekBVCalculator lines 231-233
         if (lo.includes('ppc capacitor') || lo.includes('ppccapacitor')) {
-          if (ml)
-            r.explosive.push({
-              location: ml,
-              slots: 1,
-              penaltyCategory: 'reduced',
-            });
+          addExplosive('reduced');
         }
 
         // Coolant Pod — explosive per MegaMek AmmoType COOLANT_POD
         // Reduced penalty: 1 BV per slot per MekBVCalculator lines 241-243
         if (lo.includes('coolant pod') && !lo.includes('emergency')) {
-          if (ml)
-            r.explosive.push({
-              location: ml,
-              slots: 1,
-              penaltyCategory: 'reduced',
-            });
+          addExplosive('reduced');
         }
 
         // TSEMP weapons — explosive per MegaMek TSEMPWeapon.java (explosive = true)
         // Reduced penalty: 1 BV per slot per MekBVCalculator (instanceof TSEMPWeapon)
         if (lo.includes('tsemp') && !lo.includes('ammo')) {
-          if (ml)
-            r.explosive.push({
-              location: ml,
-              slots: 1,
-              penaltyCategory: 'reduced',
-            });
+          addExplosive('reduced');
         }
 
         // B-Pod's explosive flag is insufficient: pinned EquipmentType.java:
@@ -530,12 +476,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           lo.includes('emergency coolant') ||
           lo.includes('emergencycoolant')
         ) {
-          if (ml)
-            r.explosive.push({
-              location: ml,
-              slots: 1,
-              penaltyCategory: 'reduced',
-            });
+          addExplosive('reduced');
         }
 
         // RISC Hyper Laser — explosive per MegaMek ISRISCHyperLaser.java (explosive = true)
@@ -545,12 +486,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           lo.includes('hyper') &&
           lo.includes('laser')
         ) {
-          if (ml)
-            r.explosive.push({
-              location: ml,
-              slots: 1,
-              penaltyCategory: 'reduced',
-            });
+          addExplosive('reduced');
         }
 
         // RISC Laser Pulse Module — explosive per MegaMek MiscType.F_RISC_LASER_PULSE_MODULE
@@ -614,8 +550,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
         ) {
           if (clean !== prevSlotClean) {
             r.defEquipIds.push(clean);
-            // Only Medium/Large shields impose weapon BV penalty (active shields).
-            // Small shields are passive — weapons in that arm fire normally.
+            // Medium and large shield arms count against mechanical jumping.
             const isActiveShield =
               (lo.includes('medium') || lo.includes('large')) &&
               !lo.includes('small');

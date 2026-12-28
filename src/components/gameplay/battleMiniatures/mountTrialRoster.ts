@@ -3,7 +3,6 @@
  * order. Facing comes from a disclosed arc or the design's own stock record,
  * never from geometry. This module owns the rule that matches a disclosed
  * weapon row to a stock mount, for the signature and the fitted body alike.
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 import { sha256 } from 'js-sha256';
 

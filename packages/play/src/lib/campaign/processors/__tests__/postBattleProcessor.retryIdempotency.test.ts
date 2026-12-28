@@ -12,40 +12,21 @@
  * kill/mission auto-awards can ever fire.
  */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { ILoan } from '@/types/campaign/Loan';
-import type {
-  ICombatOutcome,
-  IUnitCombatDelta,
-} from '@/types/combat/CombatOutcome';
-import type {
-  IPostBattleReport,
-  IUnitReport,
-} from '@/utils/gameplay/postBattleReport';
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
-import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
-import {
-  CombatEndReason,
-  COMBAT_OUTCOME_VERSION,
-  PilotFinalStatus,
-  UnitFinalStatus,
-} from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import { PilotType, PilotStatus } from '@/types/pilot/PilotInterfaces';
 
 import {
   campaignDayStores,
   useCampaignRosterStore,
   usePilotStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
-import { withIdentityManifest } from '../../__tests__/identityBattleUnitManifest';
 import { applyOutcomePrestige } from '../../prestige/applyOutcomePrestige';
 import { contractProcessor } from '../contractProcessor';
 import {
@@ -54,6 +35,14 @@ import {
   type ICampaignWithBattleState,
 } from '../postBattleProcessor';
 import * as battleHelpers from '../postBattleProcessor.helpers';
+import { outcomeFixture } from './planBattleOutcome.scenarios';
+import {
+  battleCampaign,
+  battleDelta,
+  battleReportRow,
+  closureLoans,
+  seedHeldPilot,
+} from './postBattleFixtures.test-helpers';
 
 const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
@@ -85,161 +74,29 @@ const prestigeMock = applyOutcomePrestige as jest.MockedFunction<
 // Fixtures (mirrors postBattleProcessor.test.ts)
 // ----------------------------------------------------------------------------
 
-/** Builds a minimal campaign carrying the battle-state extension fields. */
-function createTestCampaign(
-  overrides: Partial<ICampaignWithBattleState> = {},
-): ICampaignWithBattleState {
-  return {
-    id: 'camp-1',
-    name: 'Test Campaign',
-    currentDate: new Date('3025-06-15T00:00:00Z'),
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    shoppingList: { items: [] },
-    options: createDefaultCampaignOptions(),
-    campaignType: CampaignType.MERCENARY,
-    createdAt: '3024-12-01T00:00:00Z',
-    updatedAt: '3025-06-14T00:00:00Z',
-    unitCombatStates: {},
-    ...overrides,
-  };
-}
-
-/** Builds the after-action report with optional per-unit rows (D-8 kills). */
-function createTestReport(
-  matchId: string,
-  units: readonly IUnitReport[] = [],
-): IPostBattleReport {
-  return {
-    version: 1,
-    matchId,
-    winner: GameSide.Player,
-    reason: 'destruction',
-    turnCount: 5,
-    units,
-    mvpUnitId: null,
-    log: [],
-  };
-}
-
-/** Builds a player-side unit delta whose pilot survives unharmed. */
-function createDelta(
-  unitId: string,
-  overrides: Partial<IUnitCombatDelta> = {},
-): IUnitCombatDelta {
-  return {
-    unitId,
-    side: GameSide.Player,
-    destroyed: false,
-    finalStatus: UnitFinalStatus.Damaged,
-    armorRemaining: { CT: 20 },
-    internalsRemaining: { CT: 10 },
-    destroyedLocations: [],
-    destroyedComponents: [],
-    heatEnd: 0,
-    ammoRemaining: {},
-    pilotState: {
-      conscious: true,
-      wounds: 0,
-      killed: false,
-      finalStatus: PilotFinalStatus.Active,
-    },
-    ...overrides,
-  };
-}
-
 /** Builds an outcome carrying one player delta + report kill rows. */
 function createOutcome(
   matchId: string,
   units: readonly IUnitReport[] = [],
 ): ICombatOutcome {
-  return withIdentityManifest({
-    version: COMBAT_OUTCOME_VERSION,
+  return outcomeFixture({
     matchId,
-    contractId: null,
-    scenarioId: null,
-    endReason: CombatEndReason.Destruction,
-    report: createTestReport(matchId, units),
-    unitDeltas: [createDelta('unit-A')],
-    capturedAt: '3025-06-15T12:00:00Z',
+    units,
+    unitDeltas: [battleDelta('unit-A', GameSide.Player)],
   });
 }
 
 /** Builds a unit report row so kill attribution flows from the report. */
 function makeUnitReport(unitId: string, kills: number): IUnitReport {
   return {
-    unitId,
-    side: GameSide.Player,
+    ...battleReportRow(unitId, GameSide.Player, kills, 25, 5),
     designation: `Unit ${unitId}`,
-    damageDealt: 25,
-    damageReceived: 5,
-    kills,
-    heatProblems: 0,
-    physicalAttacks: 0,
-    xpPending: true,
   };
-}
-
-/** Roster entry factory — fresh zeroed counters per test. */
-function makeRosterEntry(id: string): ICampaignRosterEntry {
-  return {
-    pilotId: id,
-    pilotName: `Pilot ${id}`,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    hireDate: new Date('3025-01-01'),
-    injuries: [],
-  };
-}
-
-/** Seeds roster + vault so the XP path is live (entry + pilot non-null). */
-function seedRosterEntry(pilotId: string): void {
-  useCampaignRosterStore.setState({
-    campaignId: 'camp-1',
-    units: [],
-    pilots: [makeRosterEntry(pilotId)],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
-  usePilotStore.setState({
-    pilots: [
-      {
-        id: pilotId,
-        name: `Pilot ${pilotId}`,
-        type: PilotType.Persistent,
-        status: PilotStatus.Active,
-        skills: { gunnery: 4, piloting: 5 },
-        wounds: 0,
-        abilities: [],
-        createdAt: '3025-01-01T00:00:00Z',
-        updatedAt: '3025-01-01T00:00:00Z',
-      },
-    ],
-  });
 }
 
 /** Resets both Zustand stores to empty state. */
 function clearStores(): void {
-  useCampaignRosterStore.setState({
-    campaignId: null,
-    units: [],
-    pilots: [],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
+  useCampaignRosterStore.getState().reset();
   usePilotStore.setState({ pilots: [] });
 }
 
@@ -260,16 +117,15 @@ describe('postBattleProcessor retry idempotency (D-5)', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     clearStores();
-    prestigeMock.mockClear();
   });
 
   it('T3: a failed unit delta keeps the outcome queued with no side effects, and the retry applies once', () => {
-    seedRosterEntry('unit-A');
+    seedHeldPilot('unit-A');
     jest.spyOn(battleHelpers, 'applyUnitDelta').mockImplementationOnce(() => {
       throw new Error('unit data unavailable');
     });
     const outcome = createOutcome('match-partial-unit');
-    const campaign = createTestCampaign({ pendingBattleOutcomes: [outcome] });
+    const campaign = battleCampaign({ pendingBattleOutcomes: [outcome] });
     const result = postBattleProcessor.process(
       campaign,
       new Date('3025-06-15T00:00:00Z'),
@@ -311,12 +167,11 @@ describe('postBattleProcessor retry idempotency (D-5)', () => {
   });
 
   it('a failed apply leaves no pilot XP behind and the retry applies exactly once', () => {
-    // Control: a clean single apply with default options awards
-    // scenarioXP(1) + killXP(1) = 2 to the player-side winning pilot.
-    seedRosterEntry('unit-A');
+    // Control: a clean single apply with zero kills.
+    seedHeldPilot('unit-A');
     const controlOutcome = createOutcome('match-control');
     postBattleProcessor.process(
-      createTestCampaign({ pendingBattleOutcomes: [controlOutcome] }),
+      battleCampaign({ pendingBattleOutcomes: [controlOutcome] }),
       new Date('3025-06-15T00:00:00Z'),
     );
     const controlXp = rosterEntry('unit-A').xp;
@@ -325,9 +180,9 @@ describe('postBattleProcessor retry idempotency (D-5)', () => {
 
     // Day 1: prestige step throws → outcome must stay queued AND the
     // roster must be untouched (no committed XP from the failed apply).
-    seedRosterEntry('unit-A');
+    seedHeldPilot('unit-A');
     const outcome = createOutcome('match-retry');
-    const campaign = createTestCampaign({ pendingBattleOutcomes: [outcome] });
+    const campaign = battleCampaign({ pendingBattleOutcomes: [outcome] });
     prestigeMock.mockImplementationOnce(() => {
       throw new Error('induced mid-apply failure');
     });
@@ -364,16 +219,15 @@ describe('postBattleProcessor retry idempotency (D-5)', () => {
 describe('campaign kill/mission counters (D-8)', () => {
   afterEach(() => {
     clearStores();
-    prestigeMock.mockClear();
   });
 
   it('post-battle with 2 kills increments campaignKills by 2 and campaignMissions by 1', () => {
-    seedRosterEntry('unit-A');
+    seedHeldPilot('unit-A');
     const outcome = createOutcome('match-kills', [makeUnitReport('unit-A', 2)]);
 
     const { summary } = applyPostBattle(
       outcome,
-      createTestCampaign(),
+      battleCampaign(),
       campaignDayStores,
     );
 
@@ -386,10 +240,10 @@ describe('campaign kill/mission counters (D-8)', () => {
   });
 
   it('a unit with no report row still counts the mission with zero kills', () => {
-    seedRosterEntry('unit-A');
+    seedHeldPilot('unit-A');
     const outcome = createOutcome('match-no-kills', []);
 
-    applyPostBattle(outcome, createTestCampaign(), campaignDayStores);
+    applyPostBattle(outcome, battleCampaign(), campaignDayStores);
 
     const entry = rosterEntry('unit-A');
     expect(entry.campaignKills).toBe(0);
@@ -397,25 +251,31 @@ describe('campaign kill/mission counters (D-8)', () => {
   });
 });
 
+/** A running contract that pays 400 base and 600 on success. */
+const closingContract = (id: string, name: string) =>
+  createContract({
+    id,
+    name,
+    employerId: 'davion',
+    targetId: 'liao',
+    status: MissionStatus.ACTIVE,
+    paymentTerms: createPaymentTerms({
+      basePayment: new Money(400),
+      successPayment: new Money(600),
+    }),
+  });
+
 describe('contract payout commit point (M4)', () => {
   afterEach(() => {
     clearStores();
-    prestigeMock.mockClear();
   });
 
   it('posts the final payment and processed closure id when apply flips a contract terminal', () => {
-    const contract = createContract({
-      id: 'contract-close-at-apply',
-      name: 'Close at Apply',
-      employerId: 'davion',
-      targetId: 'liao',
-      status: MissionStatus.ACTIVE,
-      paymentTerms: createPaymentTerms({
-        basePayment: new Money(400),
-        successPayment: new Money(600),
-      }),
-    });
-    const campaign = createTestCampaign({
+    const contract = closingContract(
+      'contract-close-at-apply',
+      'Close at Apply',
+    );
+    const campaign = battleCampaign({
       missions: new Map([[contract.id, contract]]),
     });
     const outcome = {
@@ -428,9 +288,6 @@ describe('contract payout commit point (M4)', () => {
       (transaction) =>
         transaction.id.startsWith(`tx-contract-close-${contract.id}-`),
     );
-    const extensions = result.campaign as ICampaignWithBattleState & {
-      readonly processedFulfilledContractIds?: readonly string[];
-    };
 
     expect(result.campaign.finances.balance.amount).toBe(1000);
     expect(paymentTransactions).toHaveLength(1);
@@ -438,44 +295,26 @@ describe('contract payout commit point (M4)', () => {
       type: TransactionType.Income,
       amount: expect.objectContaining({ amount: 1000 }),
     });
-    expect(extensions.processedFulfilledContractIds).toContain(contract.id);
-    expect(extensions.pendingFulfilledContractIds ?? []).not.toContain(
+    expect(result.campaign.processedFulfilledContractIds).toContain(
+      contract.id,
+    );
+    expect(result.campaign.pendingFulfilledContractIds ?? []).not.toContain(
       contract.id,
     );
   });
 
   it('preserves the loan ledger while posting the final payment at apply', () => {
-    const loans = [
-      {
-        id: 'loan-apply-closure',
-        principal: new Money(120000),
-        annualRate: 0.08,
-        termMonths: 60,
-        monthlyPayment: new Money(2500),
-        remainingPrincipal: new Money(100000),
-        startDate: new Date('3025-01-01T00:00:00Z'),
-        nextPaymentDate: new Date('3025-07-01T00:00:00Z'),
-        paymentsRemaining: 48,
-        isDefaulted: false,
-      },
-    ] satisfies ILoan[];
-    const contract = createContract({
-      id: 'contract-close-preserve-apply-loans',
-      name: 'Preserve Apply Loans',
-      employerId: 'davion',
-      targetId: 'liao',
-      status: MissionStatus.ACTIVE,
-      paymentTerms: createPaymentTerms({
-        basePayment: new Money(400),
-        successPayment: new Money(600),
-      }),
-    });
+    const loans = closureLoans('loan-apply-closure');
+    const contract = closingContract(
+      'contract-close-preserve-apply-loans',
+      'Preserve Apply Loans',
+    );
     const result = applyPostBattle(
       {
         ...createOutcome('match-contract-close-preserve-apply-loans'),
         contractId: contract.id,
       },
-      createTestCampaign({
+      battleCampaign({
         missions: new Map([[contract.id, contract]]),
         finances: { transactions: [], balance: new Money(0), loans },
       }),
@@ -493,23 +332,13 @@ describe('contract payout commit point (M4)', () => {
   });
 
   it('does not post a second final payment when the following day pipeline drains', () => {
-    const contract = createContract({
-      id: 'contract-close-once',
-      name: 'Close Once',
-      employerId: 'davion',
-      targetId: 'liao',
-      status: MissionStatus.ACTIVE,
-      paymentTerms: createPaymentTerms({
-        basePayment: new Money(400),
-        successPayment: new Money(600),
-      }),
-    });
+    const contract = closingContract('contract-close-once', 'Close Once');
     const applied = applyPostBattle(
       {
         ...createOutcome('match-contract-close-once'),
         contractId: contract.id,
       },
-      createTestCampaign({ missions: new Map([[contract.id, contract]]) }),
+      battleCampaign({ missions: new Map([[contract.id, contract]]) }),
       campaignDayStores,
     );
     const balanceAfterApply = applied.campaign.finances.balance.amount;
@@ -529,12 +358,8 @@ describe('contract payout commit point (M4)', () => {
 
     expect(afterContractDrain.finances.balance.amount).toBe(balanceAfterApply);
     expect(paymentTransactions).toHaveLength(1);
-    expect(
-      (
-        afterContractDrain as ICampaignWithBattleState & {
-          readonly processedFulfilledContractIds?: readonly string[];
-        }
-      ).processedFulfilledContractIds,
-    ).toContain(contract.id);
+    expect(afterContractDrain.processedFulfilledContractIds).toContain(
+      contract.id,
+    );
   });
 });

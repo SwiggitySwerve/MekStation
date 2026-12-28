@@ -49,9 +49,8 @@ export function createInitialUnitState(
     }
   }
 
-  // Branch on `unit.unitType` to seed the per-type combat-behavior envelope.
-  // Throws when one of the four supported per-type discriminants is missing its
-  // construction-input block: throw, do not warn.
+  // A unit of a kind with its own construction block gets that kind's combat
+  // envelope; a missing block throws.
   const combatState = buildCombatStateForUnit(unit, condition);
 
   return {

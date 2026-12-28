@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import {
   buildEditableMechBVInput,
   buildEditableMechProjectionInput,
@@ -21,15 +18,12 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
+import { loadMechFile } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -38,30 +32,20 @@ beforeAll(async () => {
 });
 
 const loader = new UnitLoaderService();
-const load = (file: string) =>
-  loader.mapToUnitState(
-    parseUnit(
-      JSON.parse(
-        readFileSync(
-          join(process.cwd(), 'public/data/units/battlemechs', file),
-          'utf8',
-        ),
-      ),
-    ),
-    true,
-  );
-const score = (state: ReturnType<typeof load>) => {
-  const input = buildEditableMechBVInput(
+const load = (file: string) => loadMechFile(loader, file);
+const bvInput = (state: ReturnType<typeof load>) =>
+  buildEditableMechBVInput(
     projectEditableMech(
       buildEditableMechProjectionInput(state),
       Math.floor(state.engineRating / state.tonnage),
       state.id,
     ),
   );
+const score = (state: ReturnType<typeof load>) => {
+  const input = bvInput(state);
   const result = calculateUnitBV(input, input.id);
   if (!result.breakdown) throw new Error('Missing runtime BV breakdown');
   return {
-    bv: result.bv,
     defensiveEquipmentBV: mechBVTerms(result.breakdown).defensiveEquipmentBV,
   };
 };
@@ -160,13 +144,7 @@ it('retains the distinct Battle Armor APDS identity and BV', () => {
 
 it('caps excessive APDS ammunition at the surviving resolved weapon BV', () => {
   const state = load('6-dark-age/experimental/Jackalope JLP-KB.json');
-  const input = buildEditableMechBVInput(
-    projectEditableMech(
-      buildEditableMechProjectionInput(state),
-      Math.floor(state.engineRating / state.tonnage),
-      state.id,
-    ),
-  );
+  const input = bvInput(state);
   // Exercise the runtime critical consumer with the serializer's exact tokens.
   input.criticalSlots = {
     RIGHT_TORSO: [

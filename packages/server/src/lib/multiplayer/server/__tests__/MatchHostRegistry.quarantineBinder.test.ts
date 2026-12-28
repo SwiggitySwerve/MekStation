@@ -8,47 +8,10 @@
  */
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => {
-  const gameplay = jest.requireActual('@/types/gameplay/GameSessionInterfaces');
-  const hex = jest.requireActual('@/types/gameplay/HexGridInterfaces');
-  return {
-    adaptUnit: jest.fn(
-      async (
-        unitRef: string,
-        options: {
-          readonly side?: typeof gameplay.GameSide.Player;
-          readonly position?: { readonly q: number; readonly r: number };
-          readonly facing?: typeof hex.Facing.North;
-        } = {},
-      ) => ({
-        id: unitRef,
-        side: options.side ?? gameplay.GameSide.Player,
-        position: options.position ?? { q: 0, r: 0 },
-        facing: options.facing ?? hex.Facing.North,
-        heat: 0,
-        movementThisTurn: hex.MovementType.Stationary,
-        hexesMovedThisTurn: 0,
-        armor: { center_torso: 30 },
-        structure: { center_torso: 20 },
-        startingInternalStructure: { center_torso: 20 },
-        destroyedLocations: [],
-        destroyedEquipment: [],
-        ammo: [],
-        pilotWounds: 0,
-        pilotConscious: true,
-        destroyed: false,
-        hasRetreated: false,
-        hasEjected: false,
-        lockState: gameplay.LockState.Pending,
-        weapons: [],
-        walkMP: 4,
-        runMP: 6,
-        jumpMP: 0,
-        heatSinks: 10,
-        heatSinkType: 'single',
-        tonnage: 75,
-      }),
-    ),
-  };
+  const { adaptedUnitDouble } = jest.requireActual<
+    typeof import('./adaptedUnitDouble.test-helpers')
+  >('./adaptedUnitDouble.test-helpers');
+  return { adaptUnit: jest.fn(adaptedUnitDouble) };
 });
 
 import Database from 'better-sqlite3';

@@ -1,7 +1,6 @@
 /**
  * Trim a narrow center rack below the visor, retaining the painted brow.
  * Its two matching flank launchers remain on their original torso seats.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

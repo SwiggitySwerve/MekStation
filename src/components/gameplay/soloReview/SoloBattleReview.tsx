@@ -203,7 +203,7 @@ export function SoloBattleReview({
         }
       />
       <RecordedBattleRules session={session} />
-      <SoloBattleReplay session={session} openingState={openingState} />
+      <SoloBattleReplay session={session} source={source} />
     </div>
   );
 }

@@ -1,8 +1,3 @@
-/**
- * K13 PR3: the Acquisitions panel disables its advance button while a day
- * advance is in flight, and the button fires once when it is not.
- */
-
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';

@@ -118,12 +118,8 @@ export function QuickGameScreens({
   // Its result must not replace a battle opened elsewhere in the meantime.
   useEffect(() => () => useQuickGameStore.getState().stopBattle(), []);
 
-  // Parse an optional `?seed=N` debug override from the query string once
-  // the router has hydrated. Mirrors the MP WS upgrade
-  // handler's seed parse (`multiplayerHttpServer.js`): first value when the query
-  // key repeats, base-10 integer parse, finite-number guard - garbage input
-  // is silently dropped (never throws, never NaN-seeds) so the three start
-  // actions fall back to `Date.now()` via `createEngineForQuickGame`.
+  // An optional whole-number `?seed=N` from the address overrides the dice
+  // seed; anything else clears the override.
   useEffect(() => {
     if (!router.isReady) return;
 
@@ -139,14 +135,8 @@ export function QuickGameScreens({
     setSeedOverride(null);
   }, [router.isReady, router.query.seed, setSeedOverride]);
 
-  // Handle starting a new game
-  const handleStart = () => {
-    startNewGame();
-  };
-
-  // Show welcome screen if no game
   if (!game) {
-    return <QuickGameWelcome onStart={handleStart} />;
+    return <QuickGameWelcome onStart={() => startNewGame()} />;
   }
 
   if (game.step === QuickGameStep.Playing) {
@@ -157,24 +147,6 @@ export function QuickGameScreens({
       </>
     );
   }
-
-  // Route to appropriate view based on step
-  const renderContent = () => {
-    switch (game.step) {
-      case QuickGameStep.SelectUnits:
-      case QuickGameStep.ConfigureScenario:
-        return <QuickGameSetup />;
-
-      case QuickGameStep.Review:
-        return <QuickGameReview />;
-
-      case QuickGameStep.Results:
-        return <QuickGameResults />;
-
-      default:
-        return <QuickGameSetup />;
-    }
-  };
 
   return (
     <>
@@ -225,7 +197,15 @@ export function QuickGameScreens({
         )}
 
         {/* Main content */}
-        <main>{renderContent()}</main>
+        <main>
+          {game.step === QuickGameStep.Results ? (
+            <QuickGameResults />
+          ) : game.step === QuickGameStep.Review ? (
+            <QuickGameReview />
+          ) : (
+            <QuickGameSetup />
+          )}
+        </main>
       </div>
     </>
   );

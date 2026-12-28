@@ -45,15 +45,20 @@ const roster = [
   { pilotId: 'rested', wounds: 0 },
 ] as unknown as ICampaignRosterEntry[];
 
+/** A mercenary campaign with no crew of its own, fatigue on or off. */
+const source = (useFatigue: boolean | undefined) => ({
+  campaign: {
+    options: { useFatigue },
+    factionId: 'davion',
+    campaignType: CampaignType.MERCENARY,
+  } as never,
+  crew: [],
+});
+
 const launch = (useFatigue: boolean | undefined) =>
-  withCampaignConditions(prepared, undefined, roster, {
-    campaign: {
-      options: { useFatigue },
-      factionId: 'davion',
-      campaignType: CampaignType.MERCENARY,
-    } as never,
-    crew: [],
-  }).map((built) => built.crewFatigue);
+  withCampaignConditions(prepared, undefined, roster, source(useFatigue)).map(
+    (built) => built.crewFatigue,
+  );
 
 it("sends the campaign's own people out with their Toughness, and no enemy", () => {
   const ids = Array.from({ length: 400 }, (_, index) => `p${index}`);
@@ -105,14 +110,7 @@ describe('campaign fatigue at launch', () => {
       },
       undefined,
       roster,
-      {
-        campaign: {
-          options: { useFatigue: true },
-          factionId: 'davion',
-          campaignType: CampaignType.MERCENARY,
-        } as never,
-        crew: [],
-      },
+      source(true),
     );
     expect(late.crewFatigue).toEqual({
       points: 10,

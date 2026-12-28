@@ -49,14 +49,13 @@ const WEAPONS: ReadonlyArray<
 > = [
   // ISBATubeArtillery.java:64-68.
   [SQUAD_TUBE, 'piece', 3, 2],
-  // The battery off the map is a Thumper (`artillerySupport.ts`).
-  [/^artillery support$/, 'piece', 15, 21],
   [/^long[ -]?tom[ -]cannon$/, 'cannon', 20, 0],
   [/^sniper[ -]cannon$/, 'cannon', 10, 0],
   [/^thumper[ -]cannon$/, 'cannon', 5, 0],
   [/^(primitive prototype )?long[ -]?tom( artillery)?$/, 'piece', 25, 30],
   [/^sniper( artillery)?$/, 'piece', 20, 18],
-  [/^thumper( artillery)?$/, 'piece', 15, 21],
+  // The battery off the map is a Thumper (`artillerySupport.ts`).
+  [/^(thumper( artillery)?|artillery support)$/, 'piece', 15, 21],
   // CLArrowIV.java:62, ISArrowIV.java:58.
   [/^(clan arrow iv.*|arrow iv.*\(clan\))$/, 'piece', 20, 9],
   [/^(prototype )?arrow iv( launcher| system| missile)?$/, 'piece', 20, 8],
@@ -93,6 +92,19 @@ export function artilleryWeapon(
     : null;
   known.set(text, weapon);
   return weapon ?? undefined;
+}
+
+/**
+ * How a screen says the range of a piece or a cruise missile: their catalog
+ * ranges count map sheets, never hexes (ISArrowIV.java:56-59, LongTom.java:63-66).
+ * Undefined for a weapon with ranges in hexes, a cannon among them.
+ */
+export function mapSheetRangeText(
+  weaponId: string,
+  weaponName: string | undefined,
+): string | undefined {
+  const mapSheets = artilleryWeapon(weaponId, weaponName)?.mapSheets;
+  return mapSheets ? `${mapSheets} map sheets` : undefined;
 }
 
 /** The damage of a shot now: a squad fires one shell with all its tubes. */

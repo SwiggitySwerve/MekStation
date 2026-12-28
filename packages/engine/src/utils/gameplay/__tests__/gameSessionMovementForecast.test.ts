@@ -18,29 +18,19 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
-  AXIAL_DIRECTION_DELTAS,
   type Facing,
   GameEventType,
-  GameSide,
   MovementType,
   PSRTrigger,
   type IGameEvent,
   type IGameSession,
-  type IGameUnit,
-  type IHex,
   type IHexCoordinate,
   type IHexGrid,
-  type IMovementCapability,
   type IMovementDeclaredPayload,
   type IPSRTriggeredPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import {
-  advancePhase,
-  createGameSession,
-  startGame,
-} from '@/utils/gameplay/gameSession';
 import {
   buildInteractiveMovementTerrainEvents,
   forecastMovementChecks,
@@ -49,68 +39,20 @@ import {
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/gameState/initialization';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
+import {
+  CAPABILITY,
+  step,
+  sessionAtMovement,
+  makeGrid,
+} from './gameSessionMovementForecast.test-helpers';
+
 const ROAD = TerrainType.Road;
 const DIRT_ROAD = JSON.stringify([{ type: TerrainType.Road, level: 3 }]);
 const GRAVEL_ROAD = JSON.stringify([{ type: TerrainType.Road, level: 4 }]);
 const WATER_1 = JSON.stringify([{ type: TerrainType.Water, level: 1 }]);
-const CAPABILITY: IMovementCapability = { walkMP: 6, runMP: 9, jumpMP: 4 };
-
-function makeGrid(terrain: Readonly<Record<string, string>> = {}): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -8; q <= 8; q++) {
-    for (let r = -8; r <= 8; r++) {
-      const key = `${q},${r}`;
-      hexes.set(key, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: terrain[key] ?? TerrainType.Clear,
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius: 8 }, hexes };
-}
-
-function step(origin: IHexCoordinate, direction: Facing): IHexCoordinate {
-  const delta = AXIAL_DIRECTION_DELTAS[direction];
-  return { q: origin.q + delta.q, r: origin.r + delta.r };
-}
 
 function turnRight(facing: Facing): Facing {
   return ((facing + 1) % 6) as Facing;
-}
-
-function makeUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-  };
-}
-
-function sessionAtMovement(sequencedTurns: boolean): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: 8,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    },
-    [makeUnit('m1', GameSide.Player), makeUnit('opp', GameSide.Opponent)],
-  );
-  session = startGame(session, GameSide.Player);
-  session = advancePhase(session);
-  // Producer 4 is recorded at launch; the planners read only this flag.
-  return sequencedTurns
-    ? {
-        ...session,
-        currentState: { ...session.currentState, sequencedTurns: true },
-      }
-    : session;
 }
 
 interface IRoute {

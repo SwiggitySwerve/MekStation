@@ -2,10 +2,8 @@
  * Applied combat outcomes: the in-game application day and its retention.
  *
  * `ICombatOutcome.capturedAt` is a WALL-CLOCK instant ("when this outcome was
- * derived"); campaign code never compares it with a campaign date. A campaign's
- * date is an in-game date (a fresh campaign starts at the wall clock and then
- * advances one day per day processed; a campaign set in an era is centuries
- * away from it), so the two are different timelines. The campaign's own time for
+ * derived"); campaign code never compares it with a campaign date, which is an
+ * in-game date on a different timeline. The campaign's own time for
  * an applied outcome is `appliedOn`, stamped from `campaign.currentDate` by
  * `applyPostBattle` at the moment of application.
  *

@@ -145,17 +145,7 @@ export function occupantStateForHex(
   occupantId: string | null,
   occupants: ILOSCalculationOptions['occupants'],
 ): ILOSUnitOccupantState | undefined {
-  if (!occupantId || occupants === undefined) {
-    return undefined;
-  }
-
-  const mapLike = occupants as ReadonlyMap<string, ILOSUnitOccupantState>;
-  if (typeof mapLike.get === 'function') {
-    return mapLike.get(occupantId);
-  }
-  return (occupants as Readonly<Record<string, ILOSUnitOccupantState>>)[
-    occupantId
-  ];
+  return occupantId ? occupants?.[occupantId] : undefined;
 }
 
 export function damageableCoverProviderForGroundedDropShip(options: {

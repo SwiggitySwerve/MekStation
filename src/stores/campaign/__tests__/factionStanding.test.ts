@@ -18,10 +18,6 @@ import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
-import {
-  COMBAT_OUTCOME_VERSION,
-  CombatEndReason,
-} from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { acceptContractOffer } from '../campaignCommandActions';
@@ -32,6 +28,7 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '../useCampaignStore';
+import { battleWithoutUnits } from './battleWithoutUnits.test-helpers';
 
 const CONTRACT = 'contract-1';
 // A two-month contract: 1 + ln(1 + sqrt(2 / 6)) (FactionStandings.java:1321-1323).
@@ -138,25 +135,17 @@ it('counts a contract that a battle ends', () => {
     ...campaign(),
     missions: new Map([[CONTRACT, davionContract(MissionStatus.ACTIVE)]]),
   });
-  state().enqueueOutcome({
-    version: COMBAT_OUTCOME_VERSION,
-    matchId: 'match-1',
-    contractId: CONTRACT,
-    scenarioId: null,
-    endReason: CombatEndReason.ObjectiveMet,
-    capturedAt: '2026-01-01T00:00:00.000Z',
-    report: {
-      version: 1,
-      matchId: 'match-1',
-      winner: GameSide.Opponent,
-      reason: 'objective',
-      turnCount: 3,
-      units: [],
-      mvpUnitId: null,
-      log: [],
-    },
-    unitDeltas: [],
-  });
+  state().enqueueOutcome(
+    battleWithoutUnits(
+      'match-1',
+      {
+        contractId: CONTRACT,
+        scenarioId: null,
+        capturedAt: '2026-01-01T00:00:00.000Z',
+      },
+      { winner: GameSide.Opponent, turnCount: 3 },
+    ),
+  );
   state().retryOutcomeApplication('match-1');
 
   expect(contract().status).toBe(MissionStatus.FAILED);

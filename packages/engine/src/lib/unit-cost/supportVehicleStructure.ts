@@ -3,14 +3,14 @@
  * 48fcb2f64 common/verifier/SupportVeeStructure.java:123-128 rounds it DOWN to
  * the half ton (the kilogram under 5 t), where construction rounds it up.
  */
-import type { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import type { SupportVehicleMotionKind } from '@/utils/construction/vehicle/engine';
 
 import { isSmallSupportVehicle } from '@/utils/construction/vehicle/supportSize';
 import { unroundedSupportStructureWeight } from '@/utils/construction/vehicle/supportWeight';
 
 export function supportStructureTons(
   tonnage: number,
-  motionType: GroundMotionType,
+  motionType: SupportVehicleMotionKind,
   structuralTechRating: number | undefined,
   /** The chassis modifications mounted. */
   mounts: readonly { readonly key: string }[],

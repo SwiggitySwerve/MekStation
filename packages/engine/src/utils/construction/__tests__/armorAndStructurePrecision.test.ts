@@ -33,6 +33,7 @@ describe('calculateArmorWeight precision (Entity.java:13160-13162)', () => {
   });
 
   it('preserves genuine positive overshoots including sub-point gram overshoots', () => {
+    // 161 / 16 = 10.0625 → ceil 0.5 → 10.5
     expect(calculateArmorWeight(161, ArmorTypeEnum.STANDARD)).toBe(10.5);
     expect(calculateArmorWeight(160.001, ArmorTypeEnum.STANDARD)).toBe(10.5);
     expect(calculateArmorWeight(193, ArmorTypeEnum.FERRO_FIBROUS_CLAN)).toBe(

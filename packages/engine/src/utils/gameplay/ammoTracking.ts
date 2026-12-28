@@ -1,8 +1,3 @@
-/**
- * Ammo Tracking Module (Facade)
- * Re-exports from focused subdirectory modules.
- */
-
 export {
   initializeAmmoState,
   consumeAmmo,

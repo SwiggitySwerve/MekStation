@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import {
@@ -8,57 +7,22 @@ import {
 import {
   HardpointAnchorKind,
   HardpointFacing,
-  SectionCutMode,
   type ISectionCut,
   type ISeatHardpoint,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
-import {
-  sectionTreeForConfiguration,
-  SectionId as S,
-} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { ILauncherOutline } from '../gallery/launcherOutline';
-import type { IRemoval, IGalleryGeometry } from '../gallery/types';
+import type { IRemoval } from '../gallery/types';
 
 import { fitPodFaces, pairedBoardSocket, plateRoll } from '../gallery/pods';
 import { detailComparison } from '../gallery/registration';
 import { seatScene } from '../gallery/seatProjection';
 import { HEEL_INSET } from '../gallery/seats';
+import { armor, cut, geometry } from './podFixture.test-support';
 
-const geometry: IGalleryGeometry = {
-  configuration: C.BIPED,
-  sections: sectionTreeForConfiguration(C.BIPED).map((n) => n.id),
-  rigid: false,
-  cockpit: [0, 12, 90, 5, 3],
-  waist: 55,
-};
-const cut: ISectionCut = {
-  section: S.LEFT_UPPER_ARM,
-  group: G.Upper,
-  mode: SectionCutMode.CLIP_AND_CAP,
-  plane: { point: [-10, 0, 0], normal: [-1, 0, 0] },
-};
-function armor(width: number) {
-  return [G.Upper, G.Lower].map((group) => {
-    const mesh =
-      group === G.Upper
-        ? new BoxGeometry(width, 6, 20).translate(-15, 9, 40)
-        : new BoxGeometry(5, 5, 20).translate(0, 0, 10);
-    return {
-      group,
-      material: M.Armor,
-      positions: Float32Array.from(mesh.getAttribute('position').array),
-      normals: Float32Array.from(mesh.getAttribute('normal').array),
-      indices: Uint32Array.from(mesh.getIndex()!.array),
-    };
-  });
-}
 const body = armor(9);
 
 function seat(offset: number): ISeatHardpoint {

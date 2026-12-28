@@ -31,19 +31,7 @@ export interface ISkillType extends IEntity {
    */
   readonly description: string;
 
-  /**
-   * Base target number for skill checks using this skill.
-   *
-   * The target number is the difficulty threshold for skill checks. A character
-   * rolls 2d6 and adds their skill rating plus the linked attribute modifier.
-   * If the total meets or exceeds the target number, the check succeeds.
-   *
-   * Typical range: 2-6 (lower is easier, higher is harder)
-   *
-   * @example 4 // Standard difficulty
-   * @example 2 // Easy skill
-   * @example 6 // Very difficult skill
-   */
+  /** Base target number that a check with this skill rolls against. */
   readonly targetNumber: number;
 
   /**

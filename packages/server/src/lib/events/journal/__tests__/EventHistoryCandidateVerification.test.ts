@@ -4,15 +4,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { EventHistoryBranchErrorCode } from '@/lib/events/journal/EventHistoryBranchContract';
-
 import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
-import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
-import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
 import type {
@@ -29,6 +25,11 @@ import {
   digestBranchPath,
   verifyCandidatePath,
 } from '../EventHistoryCandidateVerification';
+import {
+  registry,
+  seedProbeStream,
+  codeOfAsync,
+} from './eventHistorySeed.test-helpers';
 
 const STREAM = { streamType: 'match', streamId: 'stream-1' } as const;
 const AT = '2026-09-02T00:00:00.000Z';
@@ -39,23 +40,6 @@ interface IProbeState {
 }
 
 type ProbePayload = { readonly amount: number };
-
-const registry = new ReplaySchemaRegistry({
-  events: [
-    {
-      eventType: 'probe_damage',
-      targetSchemaVersion: 1,
-      schemas: [
-        {
-          schemaVersion: 1,
-          schemaId: 'probe.damage.v1',
-          parse: (payload: unknown) => payload,
-        },
-      ],
-      transitions: [],
-    },
-  ],
-});
 
 const projector = (): ReplayProjector<IProbeState> =>
   new ReplayProjector<IProbeState>({
@@ -75,28 +59,6 @@ const projector = (): ReplayProjector<IProbeState> =>
       },
     ],
   });
-
-function codeOf(run: () => unknown): EventHistoryBranchErrorCode | 'no-throw' {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof EventHistoryBranchError) return error.code;
-    throw error;
-  }
-  return 'no-throw';
-}
-
-async function codeOfAsync(
-  run: () => Promise<unknown>,
-): Promise<EventHistoryBranchErrorCode | 'no-throw'> {
-  try {
-    await run();
-  } catch (error) {
-    if (error instanceof EventHistoryBranchError) return error.code;
-    throw error;
-  }
-  return 'no-throw';
-}
 
 describe('verifyCandidatePath', () => {
   let dir: string;
@@ -125,35 +87,9 @@ describe('verifyCandidatePath', () => {
     return new SQLiteEventJournal<ProbePayload>(db, () => AT);
   }
 
-  /** Four real events through the shipped writer, plus the genesis branch. */
+  /** The seeded probe stream, resolved at its head. */
   async function seedStream(): Promise<void> {
-    const result = await journal().append({
-      ...STREAM,
-      expectedBranchId: 'root',
-      expectedRevision: 0,
-      commandId: 'command-1',
-      principal: {
-        actorKind: 'human',
-        actorId: 'player-1',
-        authorityType: 'host',
-        authorityId: 'host-1',
-      },
-      events: [1, 2, 3, 4].map((index) => ({
-        eventId: `event-${index}`,
-        eventType: 'probe_damage',
-        eventVersion: 1,
-        correlationId: 'correlation-1',
-        causationEventIds: [],
-        occurredAt: AT,
-        payload: { amount: index },
-        entityRefs: [
-          { entityType: 'unit', entityId: 'unit-a', role: 'subject' },
-        ],
-      })),
-    });
-    expect(result.kind).toBe('committed');
-    // The first append installed the genesis branch; the backfill adds none.
-    expect(branches().backfillGenesisBranches()).toBe(0);
+    await seedProbeStream(db, AT);
     head = resolveBranchPath(branches(), STREAM, 'root', 4);
   }
 

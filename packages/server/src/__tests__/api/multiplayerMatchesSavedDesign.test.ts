@@ -2,8 +2,6 @@
  * A match with a saved design keeps the design it was created with: the
  * library may be edited or emptied before anyone opens the lobby.
  */
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -16,7 +14,6 @@ import {
   _resetMatchHostRegistry,
   getMatchHostRegistry,
 } from '@/lib/multiplayer/server/MatchHostRegistry';
-import handler from '@/pages/api/multiplayer/matches';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -31,6 +28,7 @@ import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { publicCatalogFetch } from '../../lib/multiplayer/server/__tests__/publicCatalogFetch.test-helpers';
+import { postCreateFromLoopback } from './loopbackCreate.test-helpers';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
   authenticateRequest: jest.fn().mockResolvedValue({
@@ -65,34 +63,6 @@ afterEach(async () => {
   await rm(folder, { recursive: true, force: true });
 });
 
-/** Sends a create request to the route and answers its status and body. */
-async function post(body: object) {
-  const result = { status: 0, body: undefined as unknown };
-  const res = {
-    status(code: number) {
-      result.status = code;
-      return this;
-    },
-    json(payload: unknown) {
-      result.body = payload;
-      return this;
-    },
-    setHeader() {
-      return this;
-    },
-  } as unknown as NextApiResponse;
-  await handler(
-    {
-      method: 'POST',
-      headers: { host: 'test.local' },
-      socket: { remoteAddress: '127.0.0.1' },
-      body,
-    } as unknown as NextApiRequest,
-    res,
-  );
-  return result;
-}
-
 it('battles with the design as it was at Create Match', async () => {
   const saved = getUnitRepository().create({
     chassis: 'Atlas',
@@ -102,7 +72,7 @@ it('battles with the design as it was at Create Match', async () => {
   if (!saved.success || !saved.data) throw new Error('not saved');
   const unitRef = saved.data.id;
 
-  const created = await post({
+  const created = await postCreateFromLoopback({
     config: { mapRadius: 6, turnLimit: 10 },
     layout: '1v1',
     displayName: 'Host',
@@ -115,7 +85,7 @@ it('battles with the design as it was at Create Match', async () => {
       },
     ],
   });
-  expect(created.status).toBe(201);
+  expect(created.statusCode).toBe(201);
   const { matchId } = created.body as { matchId: string };
   expect(getUnitRepository().delete(unitRef).success).toBe(true);
 

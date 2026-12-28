@@ -7,7 +7,7 @@
 import type { IGameUnit } from '@/types/gameplay';
 
 import { calculateTargetTerrainToHitModifier } from '@/simulation/runner/phases/weaponAttackTerrainModifiers';
-import { Facing, GameSide } from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 import {
   TerrainType,
   type ITerrainFeature,
@@ -25,12 +25,7 @@ import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { calculateStrafingTerrainModifier } from '@/utils/gameplay/toHit/environmentModifiers';
 
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
-import {
-  buildWeaponAttackSession,
-  makeGrid,
-  makeMediumLaser,
-  newEvents,
-} from './attackSessionFixtures';
+import { makeGrid, makeMediumLaser, newEvents } from './attackSessionFixtures';
 import {
   declaration,
   forecast,
@@ -38,8 +33,8 @@ import {
   plan,
   simulate,
 } from './rangedAttackAgreementFixtures';
+import { TARGET_HEX, twoHexBattle } from './twoHexBattle.test-helpers';
 
-const HEX = { q: 0, r: -2 };
 const laser = makeMediumLaser('laser');
 
 const INDUSTRY: ITerrainFeature = {
@@ -73,7 +68,9 @@ const vtol = (altitude: number): Partial<IGameUnit> => ({
 });
 
 const boardWith = (features: readonly ITerrainFeature[]) =>
-  makeGrid(8, [{ coord: HEX, terrain: terrainStringFromFeatures(features) }]);
+  makeGrid(8, [
+    { coord: TARGET_HEX, terrain: terrainStringFromFeatures(features) },
+  ]);
 
 const SMOKE: ITerrainFeature = { type: TerrainType.Smoke, level: 1 };
 const BUILDING: ITerrainFeature = {
@@ -88,35 +85,12 @@ const FUEL_TANK: ITerrainFeature = {
   fuelTankElevation: 3,
 };
 
-const battle = (
-  target: Partial<IGameUnit>,
-  optionalRules: readonly string[] = [],
-) =>
-  buildWeaponAttackSession({
-    optionalRules,
-    units: [
-      {
-        id: 'p1',
-        side: GameSide.Player,
-        position: { q: 0, r: 0 },
-        facing: Facing.North,
-      },
-      {
-        id: 'e1',
-        side: GameSide.Opponent,
-        position: HEX,
-        facing: Facing.South,
-        details: target,
-      },
-    ],
-  });
-
 /** The target number of the same shot at a hex with these features. */
 function targetNumbers(
   target: Partial<IGameUnit>,
   features: readonly ITerrainFeature[],
 ) {
-  const session = battle(target);
+  const session = twoHexBattle(target);
   const board = boardWith(features);
   const played = applyInteractiveSessionAttack(
     inputFor(session, [laser], board),
@@ -163,9 +137,9 @@ describe("the terrain of the target's hex", () => {
     ],
     [PLATOON, [FIELD], 'Target in planted fields: +1'],
   ])('names what it counted', (target, features, description) => {
-    const { e1 } = battle(target).currentState.units;
+    const { e1 } = twoHexBattle(target).currentState.units;
     expect(
-      calculateTargetTerrainToHitModifier(boardWith(features), HEX, e1)
+      calculateTargetTerrainToHitModifier(boardWith(features), TARGET_HEX, e1)
         ?.description,
     ).toBe(description);
   });
@@ -179,10 +153,10 @@ describe("the terrain of the target's hex", () => {
   ])('counts industry in a shot at the hex itself (%s)', (targetKind, aim) => {
     const shotAt = (features: readonly ITerrainFeature[]) => {
       const { shot } = previewHexAttack({
-        session: battle(MEK, [START_FIRES]),
+        session: twoHexBattle(MEK, [START_FIRES]),
         grid: boardWith(features),
         attackerId: 'p1',
-        hex: HEX,
+        hex: TARGET_HEX,
         targetKind,
         unitWeapons: [laser],
       }).weapons[0];
@@ -193,6 +167,34 @@ describe("the terrain of the target's hex", () => {
     const plain = shotAt([aim]);
     expect(shotAt([aim, INDUSTRY])).toBe(plain + 1);
     expect(shotAt([aim, FIELD, SMOKE])).toBe(plain);
+  });
+
+  // ComputeToHitIsImpossible.java:397-416 refuses a hex like any other target.
+  it('gives no shot at a hex to a Mek with destroyed sensors', () => {
+    const session = twoHexBattle(MEK);
+    const { p1 } = session.currentState.units;
+    const blind = {
+      ...p1,
+      componentDamage: { ...p1.componentDamage!, sensorHits: 2 },
+    };
+    const { units } = session.currentState;
+    const [weapon] = previewHexAttack({
+      session: {
+        ...session,
+        currentState: {
+          ...session.currentState,
+          units: { ...units, p1: blind },
+        },
+      },
+      grid: boardWith([BUILDING]),
+      attackerId: 'p1',
+      hex: TARGET_HEX,
+      targetKind: 'building',
+      unitWeapons: [laser],
+    }).weapons;
+
+    expect(weapon).toMatchObject({ blocked: 'Attacker sensors destroyed' });
+    expect(weapon.shot).toBeUndefined();
   });
 
   it('counts only woods and smoke in the hex a strafing run comes from', () => {

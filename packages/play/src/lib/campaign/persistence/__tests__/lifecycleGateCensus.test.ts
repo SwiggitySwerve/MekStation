@@ -89,7 +89,7 @@ const NO_BODY_CALLS: Record<string, readonly string[]> = {
 
 /**
  * A campaign route URL written as code (a quote or backtick right before it),
- * so a fetch whose URL sits in a variable is still counted. Comments are not.
+ * so a fetch whose URL sits in a variable is still counted.
  */
 const CAMPAIGN_FETCH = /[`'"]\/api\/campaigns[/`'"?]/g;
 

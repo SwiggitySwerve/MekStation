@@ -53,27 +53,34 @@ function renderHotkeys(
   return { camera, callbacks };
 }
 
+/** Mounts the hook beside the real dock and clicks its End Phase command. */
+async function openEndPhaseDialog() {
+  const { camera, callbacks } = renderHotkeys();
+  const onAction = jest.fn();
+  render(
+    <TacticalActionDock
+      ctx={{
+        activeUnitId: 'unit-a',
+        selectedUnitId: 'unit-a',
+        targetUnitId: null,
+        hoveredHex: null,
+        phase: GamePhase.WeaponAttack,
+        canAct: true,
+      }}
+      shellMode="combat"
+      onAction={onAction}
+    />,
+  );
+  const user = userEvent.setup();
+  const trigger = screen.getByTestId('command-btn-heat-end.end-phase');
+  await user.click(trigger);
+  return { camera, callbacks, onAction, trigger, user };
+}
+
 describe('useGameplayHotkeys', () => {
   it('leaves Escape and Tab ownership with the real tactical dialog', async () => {
-    const { camera, callbacks } = renderHotkeys();
-    const onAction = jest.fn();
-    render(
-      <TacticalActionDock
-        ctx={{
-          activeUnitId: 'unit-a',
-          selectedUnitId: 'unit-a',
-          targetUnitId: null,
-          hoveredHex: null,
-          phase: GamePhase.WeaponAttack,
-          canAct: true,
-        }}
-        shellMode="combat"
-        onAction={onAction}
-      />,
-    );
-    const user = userEvent.setup();
-    const trigger = screen.getByTestId('command-btn-heat-end.end-phase');
-    await user.click(trigger);
+    const { camera, callbacks, onAction, trigger, user } =
+      await openEndPhaseDialog();
     const dialog = screen.getByRole('dialog', { name: 'End Phase?' });
     const close = within(dialog).getByRole('button', { name: 'Close dialog' });
     const confirm = within(dialog).getByRole('button', {
@@ -160,24 +167,7 @@ describe('useGameplayHotkeys', () => {
   it.each(['Confirm End Phase', 'Cancel'])(
     'Space activates %s in the actual tactical dialog',
     async (label) => {
-      const { camera, callbacks } = renderHotkeys();
-      const onAction = jest.fn();
-      render(
-        <TacticalActionDock
-          ctx={{
-            activeUnitId: 'unit-a',
-            selectedUnitId: 'unit-a',
-            targetUnitId: null,
-            hoveredHex: null,
-            phase: GamePhase.WeaponAttack,
-            canAct: true,
-          }}
-          shellMode="combat"
-          onAction={onAction}
-        />,
-      );
-      const user = userEvent.setup();
-      await user.click(screen.getByTestId('command-btn-heat-end.end-phase'));
+      const { camera, callbacks, onAction, user } = await openEndPhaseDialog();
       screen.getByRole('button', { name: label }).focus();
 
       await user.keyboard(' ');

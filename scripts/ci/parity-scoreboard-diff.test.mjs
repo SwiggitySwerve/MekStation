@@ -85,7 +85,6 @@ test('summary first line gives numeric totals across families and explicit basel
     weight: { different: 4 },
     settings: {},
   };
-  current.families.mek.validity.rows = 5;
   assert.equal(
     renderSummary(diffScoreboards(current, null)).split('\n')[0],
     'BV exact=4/7; missing terms=8; validity matched=4/7 different=1 missing-local=1 failed-local=0; weight different=6; baseline: null',

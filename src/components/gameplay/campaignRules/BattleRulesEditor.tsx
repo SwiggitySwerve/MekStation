@@ -74,10 +74,9 @@ export function BattleRulesEditor({
   };
 
   const reset = (key: HouseRuleKey) => {
-    const { [key]: _previous, ...rest } = overrides;
-    emit(rest);
-    defaultRadios.current[key]?.focus();
     const definition = ruleDefinition(key);
+    select(key, definition.defaultValue);
+    defaultRadios.current[key]?.focus();
     setStatus(
       `${definition.label} reset to ${formatRuleValue(definition.defaultValue)}.`,
     );

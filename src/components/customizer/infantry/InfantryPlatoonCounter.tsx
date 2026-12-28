@@ -73,18 +73,6 @@ const THRESHOLD_STYLES: Record<
   },
 };
 
-// =============================================================================
-// Component
-// =============================================================================
-
-/**
- * Infantry platoon strength counter.
- *
- * Shows:
- *  - Large "current / max" trooper counter with threshold color
- *  - Horizontal strength bar
- *  - "No per-location armor" notice (TM reference)
- */
 export function InfantryPlatoonCounter({
   currentTroopers,
   className = '',

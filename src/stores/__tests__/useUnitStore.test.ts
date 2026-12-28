@@ -1,20 +1,3 @@
-/**
- * Characterization Tests for useUnitStore (createUnitStore)
- *
- * These tests capture CURRENT behavior before decomposition.
- * They are NOT prescriptive — they document what the code does today.
- *
- * Action groups covered:
- *   1. Armor allocation
- *   2. Equipment add/remove
- *   3. Engine changes
- *   4. Gyro changes
- *   5. Jump jet changes
- *   6. Heat sink changes
- *   7. Tech base switching
- *   8. Internal structure changes
- */
-
 import { StoreApi } from 'zustand';
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
@@ -73,10 +56,6 @@ function makeEquipmentItem(
     ...overrides,
   };
 }
-
-// =============================================================================
-// 1. Armor Allocation
-// =============================================================================
 
 describe('useUnitStore - Armor Allocation', () => {
   let store: StoreApi<UnitStore>;
@@ -588,8 +567,7 @@ describe('useUnitStore - Metadata', () => {
 describe('useUnitStore - Edge Cases', () => {
   it('should create store with custom walkMP', () => {
     const store = makeStore({ walkMP: 6 });
-    // 75 * 6 = 450, but engine rating capped at 400 by createDefaultUnitState
-    // NOTE: characterization test - createDefaultUnitState does NOT clamp
+    // 75 * 6 = 450: createDefaultUnitState does not cap the rating at 400.
     expect(store.getState().engineRating).toBe(450);
   });
 

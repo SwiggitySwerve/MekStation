@@ -1,24 +1,15 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IForce } from '@/types/campaign/Force';
-import type { ILoan } from '@/types/campaign/Loan';
 import type { IInjury } from '@/types/campaign/Person';
 
-import {
-  type ICampaign,
-  createDefaultCampaignOptions,
-} from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import {
-  MissionStatus,
-  CampaignPersonnelRole,
-  ForceRole,
-  FormationLevel,
-} from '@/types/campaign/enums';
+import { MissionStatus, CampaignPersonnelRole } from '@/types/campaign/enums';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { type IMission, createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
+
+import type { ICampaignWithBattleState } from '../planBattleOutcome';
 
 import {
   campaignDayStores,
@@ -30,80 +21,30 @@ import { contractProcessor } from '../contractProcessor';
 import { createDailyCostsProcessor } from '../dailyCostsProcessor';
 import { createHealingProcessor } from '../healingProcessor';
 import { registerBuiltinProcessors, _resetBuiltinRegistration } from '../index';
+import { closureLoans } from './postBattleFixtures.test-helpers';
+import {
+  createTestCampaign,
+  createTestForce,
+} from './processorSuite.test-helpers';
+import { makeRosterPilot } from './rosterPilot.test-helpers';
 
 const healingProcessor = createHealingProcessor(campaignDayStores);
 const dailyCostsProcessor = createDailyCostsProcessor(campaignDayStores);
 
-function createTestForce(id: string, unitIds: string[] = []): IForce {
-  return {
-    id,
-    name: `Force ${id}`,
-    parentForceId: undefined,
-    subForceIds: [],
-    unitIds,
-    forceType: ForceRole.STANDARD,
-    formationLevel: FormationLevel.LANCE,
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
-  };
-}
-
-/** Builds a minimal ICampaignRosterEntry for store population in tests. */
-function makeRosterEntry(
+const makeRosterEntry = (
   id: string,
   overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId: id,
-    pilotName: `Pilot ${id}`,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
+): ICampaignRosterEntry =>
+  makeRosterPilot(id, {
     hireDate: new Date('3025-01-01'),
     injuries: [],
     ...overrides,
-  };
-}
+  });
 
 /** Resets both Zustand stores to empty state between tests. */
 function clearStores(): void {
-  useCampaignRosterStore.setState({
-    campaignId: null,
-    units: [],
-    pilots: [],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
+  useCampaignRosterStore.getState().reset();
   usePilotStore.setState({ pilots: [] });
-}
-
-function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
-  return {
-    id: 'campaign-001',
-    name: 'Test Campaign',
-    currentDate: new Date('3025-06-15T00:00:00Z'),
-    factionId: 'mercenary',
-    forces: new Map<string, IForce>(),
-    rootForceId: 'force-root',
-    missions: new Map<string, IMission>(),
-    finances: { transactions: [], balance: new Money(1000000) },
-    factionStandings: {},
-    shoppingList: { items: [] },
-    options: createDefaultCampaignOptions(),
-    campaignType: CampaignType.MERCENARY,
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
-    ...overrides,
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: overrides?.unitCombatStates ?? {},
-  };
 }
 
 describe('healingProcessor', () => {
@@ -124,8 +65,6 @@ describe('healingProcessor', () => {
     };
 
     // Populate roster store so healingProcessor sees the Wounded entry.
-    // A DOCTOR entry must also be present — without one, getBestAvailableDoctor
-    // returns null, naturalHealing fires, and daysToHeal never reaches 0.
     useCampaignRosterStore.setState({
       campaignId: 'campaign-001',
       units: [],
@@ -167,6 +106,20 @@ describe('healingProcessor', () => {
   });
 });
 
+/** A contract already won, paying 400 base and 600 on success. */
+const fulfilledContract = (id: string, name: string) =>
+  createContract({
+    id,
+    name,
+    employerId: 'davion',
+    targetId: 'liao',
+    status: MissionStatus.SUCCESS,
+    paymentTerms: createPaymentTerms({
+      basePayment: new Money(400),
+      successPayment: new Money(600),
+    }),
+  });
+
 describe('contractProcessor', () => {
   it('should return events for expired contracts', () => {
     const missions = new Map<string, IMission>();
@@ -196,33 +149,20 @@ describe('contractProcessor', () => {
   });
 
   it('drains an unposted legacy fulfillment exactly once', () => {
-    const contract = createContract({
-      id: 'legacy-fulfilled-contract',
-      name: 'Legacy Fulfilled Contract',
-      employerId: 'davion',
-      targetId: 'liao',
-      status: MissionStatus.SUCCESS,
-      paymentTerms: createPaymentTerms({
-        basePayment: new Money(400),
-        successPayment: new Money(600),
-      }),
-    });
-    const campaign = {
+    const contract = fulfilledContract(
+      'legacy-fulfilled-contract',
+      'Legacy Fulfilled Contract',
+    );
+    const campaign: ICampaignWithBattleState = {
       ...createTestCampaign({
         missions: new Map([[contract.id, contract]]),
       }),
       pendingFulfilledContractIds: [contract.id],
       processedFulfilledContractIds: [],
-    } as ICampaign & {
-      readonly pendingFulfilledContractIds: readonly string[];
-      readonly processedFulfilledContractIds: readonly string[];
     };
 
     const drained = contractProcessor.process(campaign, campaign.currentDate)
-      .campaign as ICampaign & {
-      readonly pendingFulfilledContractIds?: readonly string[];
-      readonly processedFulfilledContractIds?: readonly string[];
-    };
+      .campaign as ICampaignWithBattleState;
     const afterRetry = contractProcessor.process(
       drained,
       drained.currentDate,
@@ -243,41 +183,18 @@ describe('contractProcessor', () => {
   });
 
   it('preserves the loan ledger while draining an unposted legacy fulfillment', () => {
-    const loans = [
-      {
-        id: 'loan-drain-closure',
-        principal: new Money(120000),
-        annualRate: 0.08,
-        termMonths: 60,
-        monthlyPayment: new Money(2500),
-        remainingPrincipal: new Money(100000),
-        startDate: new Date('3025-01-01T00:00:00Z'),
-        nextPaymentDate: new Date('3025-07-01T00:00:00Z'),
-        paymentsRemaining: 48,
-        isDefaulted: false,
-      },
-    ] satisfies ILoan[];
-    const contract = createContract({
-      id: 'legacy-fulfilled-contract-preserve-loans',
-      name: 'Legacy Fulfilled Contract Preserves Loans',
-      employerId: 'davion',
-      targetId: 'liao',
-      status: MissionStatus.SUCCESS,
-      paymentTerms: createPaymentTerms({
-        basePayment: new Money(400),
-        successPayment: new Money(600),
-      }),
-    });
-    const campaign = {
+    const loans = closureLoans('loan-drain-closure');
+    const contract = fulfilledContract(
+      'legacy-fulfilled-contract-preserve-loans',
+      'Legacy Fulfilled Contract Preserves Loans',
+    );
+    const campaign: ICampaignWithBattleState = {
       ...createTestCampaign({
         missions: new Map([[contract.id, contract]]),
         finances: { transactions: [], balance: new Money(1000000), loans },
       }),
       pendingFulfilledContractIds: [contract.id],
       processedFulfilledContractIds: [],
-    } as ICampaign & {
-      readonly pendingFulfilledContractIds: readonly string[];
-      readonly processedFulfilledContractIds: readonly string[];
     };
     const drained = contractProcessor.process(
       campaign,
@@ -352,13 +269,7 @@ describe('registerBuiltinProcessors', () => {
     registerBuiltinProcessors(campaignDayStores);
     const processors = getDayPipeline().getProcessors();
 
-    // 25 = 17 prior + financial, turnover, faction-standing,
-    // vocational-training (audit finding D-2, 2026-06-09 — these four
-    // were shipped and unit-tested but never registered in production),
-    // plus repair-progress from close-campaign-economic-loop, plus
-    // contract-morale (the monthly enemy-morale check, M2), contract-events
-    // (what else happens on a contract each month), aging, profit-shares,
-    // service and fatigue.
+    // Listed in full: finished processors were once never registered.
     expect(processors.map((p) => p.id).sort()).toEqual(
       [
         'healing',
@@ -409,24 +320,7 @@ describe('registerBuiltinProcessors', () => {
     registerBuiltinProcessors(campaignDayStores);
     const processors = getDayPipeline().getProcessors();
 
-    // Wave 5 (round-trip wiring) reordered the battle-effects block:
-    //   postBattle (350) → salvage (375) → repair (390) → contracts (400)
-    // so contracts see fully-applied salvage + repair state. Pipeline
-    // sorts ascending by phase. add-campaign-combat-loop adds three
-    // processors at the tail: scenario-generation (EVENTS=800),
-    // scenario-encounter-bridge (EVENTS+10=810), inventory-projection
-    // (CLEANUP=900). add-campaign-refit-and-prestige (Wave 4 CP3) adds
-    // the refit processor (UNITS=500) and the morale processor
-    // (EVENTS=800). Audit finding D-2 (2026-06-09) wires the four
-    // shipped-but-unregistered processors: turnover (PERSONNEL=100,
-    // after healing/auto-awards), financial (FINANCES=700, after
-    // dailyCosts), vocational-training (EVENTS=800), faction-standing
-    // (EVENTS=800, last EVENTS step per MekHQ). close-campaign-economic-loop
-    // adds repair-progress (UNITS=500). Expected order:
-    //   PERSONNEL × 5, MARKETS × 3, post-battle, salvage, repair,
-    //   contracts, contract-morale (MISSIONS+10), contract-events, maintenance,
-    //   repair-progress, refit (UNITS), service (FORCES), FINANCES × 4,
-    //   EVENTS × 7, EVENTS+10, CLEANUP.
+    // Salvage and repair run before contracts, so contracts see their state.
     expect(processors[0].phase).toBe(DayPhase.PERSONNEL);
     expect(processors[1].phase).toBe(DayPhase.PERSONNEL);
     expect(processors[2].phase).toBe(DayPhase.PERSONNEL);

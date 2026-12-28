@@ -1,9 +1,6 @@
 /**
- * Browser match logs, read once for every reconcile consumer. Each log is
- * the snapshot's match metadata and event records for one match id; its
- * events are rebuilt in sequence order and read through the gated history
- * check the file adapter uses (`analyzeEventHistory`: producer version,
- * Replay Library admission pipeline, opening and order checks).
+ * The match logs of a browser snapshot, in order, checked as a file history
+ * is.
  *
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
@@ -77,19 +74,13 @@ export function analyzeBrowserMatchLog(
   log: IBrowserMatchLog,
 ): BrowserLogAnalysis {
   const ordered = [...log.events].sort((a, b) => a.sequence - b.sequence);
-  let ndjson: string | null = null;
-  try {
-    ndjson = ordered.map(({ event }) => JSON.stringify(event)).join('\n');
-  } catch {
-    ndjson = null;
-  }
   const events = ordered.map(({ event }) => event as IGameEvent);
   let analysis: IEventHistoryAnalysis | null = null;
-  if (ndjson !== null && log.unreadable === 0) {
+  if (log.unreadable === 0) {
     try {
       analysis = analyzeEventHistory({
         events,
-        ndjson,
+        ndjson: ordered.map(({ event }) => JSON.stringify(event)).join('\n'),
         streamId: `browser/${matchId}`,
         expectedMatchId: matchId,
       });

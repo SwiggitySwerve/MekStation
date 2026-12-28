@@ -1,20 +1,10 @@
-/**
- * Tests for `persistQuickGame` + `buildQuickManifestEntry`. Per
- * `add-replay-library` PR 5 (quick-session spec — Quick Game Event Log
- * Persistence ADDED scenarios): completion → file written to
- * `simulation-reports/quick/<gameId>.jsonl` AND manifest entry appended
- * AND replaySource=Quick stamped on every event.
- *
- * Tests use a tmpdir cwd to avoid touching the real
- * `simulation-reports/` tree.
- */
-
 import { sha256 } from 'js-sha256';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { existsSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import {
   GameEventType,
   GamePhase,
@@ -23,63 +13,18 @@ import {
   type IGameCreatedPayload,
   type IGameEvent,
   type IGameUnit,
-  type ITurnStartedPayload,
 } from '@/types/gameplay';
 
 import { buildQuickManifestEntry, persistQuickGame } from '../persistQuickGame';
-import { toRecordableGameCreatedFixture } from './replayWriterFixtures';
+import {
+  toRecordableGameCreatedFixture,
+  unit,
+  writerEvents,
+} from './replayWriterFixtures';
 
 const FIXTURE_GAME_ID = 'quick-test-1';
 
-// Build a minimal IGameUnit shape — only the fields the manifest builder
-// reads (`bv`) need a real value; everything else is a placeholder so
-// the type-checker is happy without depending on the full IGameUnit
-// surface.
-function unit(id: string, bv: number): IGameUnit {
-  return {
-    id,
-    name: `unit-${id}`,
-    side: GameSide.Player,
-    bv,
-    type: 'mech',
-  } as unknown as IGameUnit;
-}
-
-function gameCreatedEvent(units: readonly IGameUnit[]): IGameEvent {
-  const payload: IGameCreatedPayload = {
-    config: {
-      mapRadius: 10,
-      turnLimit: 10,
-      victoryConditions: ['destruction'],
-      optionalRules: [],
-    },
-    units,
-  };
-  return {
-    id: `${FIXTURE_GAME_ID}-evt-0`,
-    gameId: FIXTURE_GAME_ID,
-    sequence: 0,
-    timestamp: new Date(0).toISOString(),
-    type: GameEventType.GameCreated,
-    turn: 0,
-    phase: GamePhase.Initiative,
-    payload,
-  };
-}
-
-function turnStartedEvent(sequence: number, turn: number): IGameEvent {
-  const payload: ITurnStartedPayload = {};
-  return {
-    id: `${FIXTURE_GAME_ID}-evt-${sequence}`,
-    gameId: FIXTURE_GAME_ID,
-    sequence,
-    timestamp: new Date(sequence * 1000).toISOString(),
-    type: GameEventType.TurnStarted,
-    turn,
-    phase: GamePhase.Initiative,
-    payload,
-  };
-}
+const { gameCreatedEvent, turnStartedEvent } = writerEvents(FIXTURE_GAME_ID);
 
 /** Writer fixtures use canonical units; pure metadata tests retain legacy BV. */
 function recordableGameCreatedEvent(units: readonly IGameUnit[]): IGameEvent {
@@ -224,16 +169,10 @@ describe('buildQuickManifestEntry', () => {
 describe('persistQuickGame (Node env)', () => {
   let cwd: string;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     // Each test gets its own tmpdir so concurrent tests don't trip the
     // file-mutex in `appendManifestEntry`.
-    cwd = await mkdtemp(path.join(tmpdir(), 'mekstation-pr5-'));
-  });
-
-  afterEach(async () => {
-    if (cwd !== '') {
-      await rm(cwd, { recursive: true, force: true });
-    }
+    cwd = makeTempFolder('mekstation-pr5-');
   });
 
   it('preserves supplied BV in the new replay metadata without mutating input events', async () => {
@@ -259,10 +198,9 @@ describe('persistQuickGame (Node env)', () => {
     if (loaded.kind !== 'loaded') throw new Error(JSON.stringify(loaded));
     expect(loaded.events).toEqual(saved);
     expect(loaded.sourceDigest).toBe(sha256(raw));
-    expect(await readFile(result.path!, 'utf8')).toBe(raw);
   });
 
-  it('loads already-written #2134 quickMeta history without migrating its bytes', async () => {
+  it('loads already-written quickMeta history without migrating its bytes', async () => {
     const created = gameCreatedEvent([]);
     const retained = {
       ...created,
@@ -271,17 +209,11 @@ describe('persistQuickGame (Node env)', () => {
     };
     // Noncanonical whitespace and trailing newline must remain evidence bytes.
     const raw = ` ${JSON.stringify(retained)} \n`;
-    const filePath = path.join(cwd, 'retained-quick.jsonl');
-    await writeFile(filePath, raw);
-    const loaded = loadReplayLibraryNdjson(
-      await readFile(filePath, 'utf8'),
-      'quick/retained',
-    );
+    const loaded = loadReplayLibraryNdjson(raw, 'quick/retained');
     expect(loaded.kind).toBe('loaded');
     if (loaded.kind !== 'loaded') throw new Error(JSON.stringify(loaded));
     expect(loaded.events).toEqual([retained]);
     expect(loaded.sourceDigest).toBe(sha256(raw));
-    expect(await readFile(filePath, 'utf8')).toBe(raw);
     expect(
       buildQuickManifestEntry({
         gameId: FIXTURE_GAME_ID,
@@ -358,10 +290,7 @@ describe('persistQuickGame (Node env)', () => {
     const written = await readFile(result.path!, 'utf-8');
     const lines = written.split('\n');
     expect(lines).toHaveLength(events.length);
-    // Round-trip through JSON.parse to assert the file is well-formed.
-    for (const line of lines) {
-      expect(() => JSON.parse(line)).not.toThrow();
-    }
+    expect(lines.map((line) => JSON.parse(line))).toMatchObject(events);
   });
 
   it('stamps replaySource=Quick on every persisted event', async () => {
@@ -441,9 +370,6 @@ describe('persistQuickGame (Node env)', () => {
   });
 
   it('audit W5.2: a payload-less game_created throws BEFORE any write — no orphan JSONL, no manifest', async () => {
-    // Mirror of the encounter pipeline defect: the old ordering wrote
-    // the JSONL first, then threw building the manifest entry off
-    // `payload.units` — leaving an orphan file the manifest never saw.
     const malformed = { ...gameCreatedEvent([]) } as unknown as Record<
       string,
       unknown
@@ -460,22 +386,7 @@ describe('persistQuickGame (Node env)', () => {
       }),
     ).rejects.toThrow();
 
-    let partitionFiles: string[] = [];
-    try {
-      partitionFiles = await readdir(
-        path.resolve(cwd, 'simulation-reports', 'quick'),
-      );
-    } catch {
-      // ENOENT — directory never created. Expected.
-    }
-    expect(partitionFiles).toHaveLength(0);
-
-    await expect(
-      readFile(
-        path.resolve(cwd, 'simulation-reports', 'replay-index.json'),
-        'utf-8',
-      ),
-    ).rejects.toThrow();
+    expect(existsSync(path.join(cwd, 'simulation-reports'))).toBe(false);
   });
 });
 

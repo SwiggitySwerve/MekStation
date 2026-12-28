@@ -1,11 +1,3 @@
-/**
- * The startup refusal, proven against the REAL server entrypoint
- * (umbrella task 20.2; plan item 28 "production config fails startup").
- *
- * This asserts the thing that actually protects a deploy: `server.js`
- * refuses to come up.
- */
-
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
@@ -13,7 +5,7 @@ const repoRoot = path.resolve(__dirname, '../../../../../..');
 const serverEntry = path.join(repoRoot, 'server.js');
 
 /** Boots server.js just far enough to hit the startup guards. */
-function boot(env: Record<string, string>): {
+function boot(env: Record<string, string | undefined>): {
   status: number | null;
   stderr: string;
 } {
@@ -54,8 +46,8 @@ describe('server startup rejects fault configuration', () => {
     expect(result.stderr).toContain('FAULT_CONTROLS_IN_PRODUCTION');
   });
 
-  it.each(['', '   '])(
-    'does not refuse a boot whose fault configuration is blank (%j)',
+  it.each([undefined, '', '   '])(
+    'does not refuse a boot whose fault configuration is unset or blank (%j)',
     (value) => {
       const result = boot({
         NODE_ENV: 'production',
@@ -76,15 +68,6 @@ describe('server startup rejects fault configuration', () => {
     });
 
     expect(result.stderr).toContain('invalid HOSTNAME');
-    expect(result.stderr).not.toContain('FAULT_CONTROLS_IN_PRODUCTION');
-  });
-
-  it('does not refuse a boot carrying no fault configuration', () => {
-    // The control. Without it every row above would pass against a
-    // server that fails to start for some entirely unrelated reason -
-    // which, on a machine with no build, it otherwise would.
-    const result = boot({ NODE_ENV: 'production' });
-
     expect(result.stderr).not.toContain('FAULT_CONTROLS_IN_PRODUCTION');
   });
 });

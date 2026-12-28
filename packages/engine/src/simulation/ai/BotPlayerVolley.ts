@@ -116,10 +116,8 @@ export function planVolley(
     (attacker.standUpHeatThisTurn ?? 0);
   const baseThreshold = heatBudgetBeforeSinks(attacker, behavior);
 
-  // Plan the fire list with
-  // ammo-runway conservation and weapon-mode selection. For the inert
-  // `Green`/`Regular` block this is the legacy `selectWeapons` order with
-  // every weapon in its default mode — byte-identical to pre-A2.
+  // Plan the fire list with ammo-runway conservation and weapon-mode
+  // selection.
   const heatHeadroom = Math.max(
     0,
     baseThreshold - attacker.heat - movementHeat,

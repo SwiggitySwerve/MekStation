@@ -25,9 +25,17 @@ describe('physicalAttacks', () => {
       }
     });
 
-    it.each(['hatchet', 'sword', 'mace', 'retractable-blade'] as const)(
-      'should disallow a %s if hand destroyed',
-      (attackType) => {
+    // Flails and lances need no working hand actuator.
+    it.each([
+      ['hatchet', false],
+      ['sword', false],
+      ['mace', false],
+      ['retractable-blade', false],
+      ['flail', true],
+      ['lance', true],
+    ] as const)(
+      'gates a %s with the hand destroyed (allowed: %s)',
+      (attackType, allowed) => {
         const result = canMeleeWeapon(
           makeInput({
             attackType,
@@ -37,7 +45,7 @@ describe('physicalAttacks', () => {
             },
           }),
         );
-        expect(result.allowed).toBe(false);
+        expect(result.allowed).toBe(allowed);
       },
     );
 
@@ -73,22 +81,6 @@ describe('physicalAttacks', () => {
       });
     });
 
-    it('allows flails and lances without a working hand actuator', () => {
-      const componentDamage = {
-        ...DEFAULT_COMPONENT_DAMAGE,
-        actuators: { [ActuatorType.HAND]: true },
-      };
-
-      expect(
-        canMeleeWeapon(makeInput({ attackType: 'flail', componentDamage }))
-          .allowed,
-      ).toBe(true);
-      expect(
-        canMeleeWeapon(makeInput({ attackType: 'lance', componentDamage }))
-          .allowed,
-      ).toBe(true);
-    });
-
     it('treats wrecking balls as torso-mounted physical weapons', () => {
       const result = canMeleeWeapon(
         makeInput({
@@ -109,60 +101,39 @@ describe('physicalAttacks', () => {
       expect(result.allowed).toBe(true);
     });
 
-    it('gates arm-mounted melee weapons against the selected arm location', () => {
-      const rightHandDestroyed: IComponentDamageState = {
-        ...DEFAULT_COMPONENT_DAMAGE,
-        actuatorsByLocation: {
-          right_arm: { [ActuatorType.HAND]: true },
-        },
-      };
+    const rightHandDestroyed: IComponentDamageState = {
+      ...DEFAULT_COMPONENT_DAMAGE,
+      actuatorsByLocation: {
+        right_arm: { [ActuatorType.HAND]: true },
+      },
+    };
 
-      expect(
-        canMeleeWeapon(
-          makeInput({
-            attackType: 'sword',
-            limb: 'leftArm',
-            componentDamage: rightHandDestroyed,
-          }),
-        ).allowed,
-      ).toBe(true);
-      expect(
-        canMeleeWeapon(
-          makeInput({
-            attackType: 'sword',
-            limb: 'rightArm',
-            componentDamage: rightHandDestroyed,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'MissingActuator',
-      });
-    });
-
-    it('gates arm-mounted melee weapons against the selected missing arm', () => {
-      expect(
-        canMeleeWeapon(
-          makeInput({
-            attackType: 'hatchet',
-            limb: 'rightArm',
-            attackerDestroyedLocations: ['left_arm'],
-          }),
-        ).allowed,
-      ).toBe(true);
-      expect(
-        canMeleeWeapon(
-          makeInput({
-            attackType: 'hatchet',
-            limb: 'leftArm',
-            attackerDestroyedLocations: ['left_arm'],
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'LimbMissing',
-      });
-    });
+    it.each([
+      [
+        'arm location',
+        { attackType: 'sword', componentDamage: rightHandDestroyed },
+        'leftArm',
+        'rightArm',
+        'MissingActuator',
+      ],
+      [
+        'missing arm',
+        { attackType: 'hatchet', attackerDestroyedLocations: ['left_arm'] },
+        'rightArm',
+        'leftArm',
+        'LimbMissing',
+      ],
+    ] as const)(
+      'gates arm-mounted melee weapons against the selected %s',
+      (_label, extra, goodLimb, badLimb, reasonCode) => {
+        expect(
+          canMeleeWeapon(makeInput({ ...extra, limb: goodLimb })).allowed,
+        ).toBe(true);
+        expect(
+          canMeleeWeapon(makeInput({ ...extra, limb: badLimb })),
+        ).toMatchObject({ allowed: false, reasonCode });
+      },
+    );
 
     it('disallows flails but allows wrecking balls on quad BattleMechs', () => {
       expect(

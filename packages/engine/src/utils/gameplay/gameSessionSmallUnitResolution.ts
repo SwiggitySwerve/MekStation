@@ -17,15 +17,13 @@ import type {
 } from './nativeAttackHitEvents';
 
 import { antiArmorPlatoonPoints, isAntiArmorBin } from './antiArmorMissiles';
+import { battleArmorDamage, weaponHitKind } from './damage/specialArmor';
 import {
   infernoCasualties,
   infernoTriples,
   isInfernoShot,
 } from './damage/targetHeat';
-import {
-  createAttackResolvedEvent,
-  createDamageAppliedEvent,
-} from './gameEvents';
+import { createDamageAppliedEvent } from './gameEvents';
 import { createEventBase } from './gameEvents/base';
 import { isPlatoonInOpen, platoonCasualties } from './infantry/platoonDamage';
 import {
@@ -33,38 +31,10 @@ import {
   trooperIndexOf,
   trooperLocation,
 } from './infantry/smallUnitLocations';
+import { reportHit } from './nativeAttackHitReport';
 import { terrainFeaturesAt } from './sessionTerrain';
 import { isTandemChargeBin, TANDEM_CHARGE_KILL_ROLL } from './tandemCharge';
 import { thinAirDamage } from './thinAir';
-
-/** Record that the shot hit, where, and what it did there. */
-function reportHit(
-  input: INativeAttackHit,
-  output: INativeHitEventWriter,
-  location: string | undefined,
-  damage: number,
-  targetHeat?: number,
-): void {
-  output.emit(
-    createAttackResolvedEvent({
-      gameId: output.gameId,
-      sequence: output.nextSequence,
-      turn: output.turn,
-      attackerId: input.attackerId,
-      targetId: input.targetId,
-      weaponId: input.weaponId,
-      roll: input.attackRollTotal,
-      toHitNumber: input.toHitNumber,
-      hit: true,
-      location,
-      damage,
-      targetHeat,
-      heat: input.weaponData.heat,
-      attackerArc: input.attackDirection,
-      ammoBinId: input.ammoBinId ?? null,
-    }),
-  );
-}
 
 /** Record what is left at the location that was hit. */
 function reportDamage(
@@ -105,9 +75,9 @@ export function platoonLosses(
   {
     areaEffect,
     gas,
-    aboard,
+    indoors,
     d6Roller,
-  }: Pick<INativeAttackHit, 'areaEffect' | 'gas' | 'aboard' | 'd6Roller'>,
+  }: Pick<INativeAttackHit, 'areaEffect' | 'gas' | 'indoors' | 'd6Roller'>,
 ): number {
   const casualties = platoonCasualties({
     points,
@@ -115,7 +85,7 @@ export function platoonLosses(
     inOpen:
       areaEffect === 'open' ||
       (!gas &&
-        !aboard &&
+        !indoors &&
         isPlatoonInOpen({
           terrainTypes: terrainFeaturesAt(grid, target.position).map(
             ({ type }) => type,
@@ -225,14 +195,26 @@ function hitTrooper(
   location: string,
   survivors: number,
 ): boolean {
-  const { armor } = input.targetState;
-  const damage = thinAirDamage(input.targetState, input.weaponData.damage);
+  const { armor, armorTypeByLocation } = input.targetState;
+  const bin = input.attackerState?.ammoState?.[input.ammoBinId ?? ''];
+  // Thin air doubles before the suit halves (TWDamageManager.java:2206-2216).
+  const incoming = thinAirDamage(input.targetState, input.weaponData.damage);
   const plate = armor[location] ?? 0;
+  const damage = battleArmorDamage(
+    incoming,
+    armorTypeByLocation?.[location],
+    input.hitKind ??
+      weaponHitKind(
+        input.weaponId,
+        input.weaponData.weaponName,
+        bin,
+        input.attackerState?.smallUnitWeaponsById?.[input.weaponId],
+      ),
+    plate,
+  );
   const pierced =
     damage > 0 &&
-    isTandemChargeBin(
-      input.attackerState?.ammoState?.[input.ammoBinId ?? ''],
-    ) &&
+    isTandemChargeBin(bin) &&
     input.d6Roller() + input.d6Roller() >= TANDEM_CHARGE_KILL_ROLL;
   const killed = pierced || damage > plate;
   reportHit(input, output, location, damage);

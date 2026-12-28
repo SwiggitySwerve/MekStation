@@ -1,10 +1,6 @@
 /**
- * Procedural Map Variety — preset distinctness and full-preset integration.
- *
- * Verifies the preset-distinctness guarantee from `add-procedural-map-variety`:
- * two different presets generated at the same seed, dimensions, and biome
- * produce measurably different terrain. Also confirms all 17 presets map to
- * feature directives without loss.
+ * Procedural Map Variety — every preset yields a terrain overlay, and two
+ * presets at the same seed, dimensions and biome give different terrain.
  */
 
 import type { BiomeType } from '@/utils/gameplay/terrainGeneratorTypes';
@@ -19,10 +15,6 @@ import {
 import { TerrainType, type IHexTerrain } from '@/types/gameplay/TerrainTypes';
 import { presetFeaturesToDirectives } from '@/utils/gameplay/terrainFeatures';
 import { generateTerrainMap } from '@/utils/gameplay/terrainGenerator';
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 /** Build a terrain-type histogram (fraction per type) for a generated grid. */
 function histogram(grid: readonly IHexTerrain[]): Map<TerrainType, number> {
@@ -69,10 +61,6 @@ const generate = (preset: (typeof MAP_PRESETS)[number]) =>
     seed: SEED,
   });
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
 describe('procedural map variety — preset mapping coverage', () => {
   it('produces at least one terrain-overlay directive for every preset', () => {
     // Every preset carries at least one non-elevation feature, so each maps
@@ -102,7 +90,6 @@ describe('Requirement: Preset Map Distinctness', () => {
     const denseWoods = woodsFraction(dense);
 
     // Dense forest must carry materially more woods than light forest.
-    expect(denseWoods).toBeGreaterThan(lightWoods);
     expect(denseWoods - lightWoods).toBeGreaterThan(0.1);
   });
 

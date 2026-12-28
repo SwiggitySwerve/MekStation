@@ -1,6 +1,5 @@
 /**
  * Add the triangles of a cap to the mesh.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '../miniatureAssets/format';
 import type { FrameVec3 } from './frames';

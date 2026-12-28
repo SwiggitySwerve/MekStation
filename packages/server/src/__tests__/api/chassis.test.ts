@@ -1,9 +1,11 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiRequest } from 'next';
 
 import type { IChassisIndex } from '@/types/unit/ChassisIndex';
 
 import handler from '@/pages/api/chassis';
 import { loadChassisIndex } from '@/services/units/chassis/chassisIndex.server';
+
+import { createMockRequest, createMockResponse } from './nextApiMocks';
 
 jest.mock('@/services/units/chassis/chassisIndex.server');
 jest.mock('@/services/forces/ForceRepository.helpers.server', () => ({
@@ -47,14 +49,9 @@ const index: IChassisIndex = {
 };
 
 async function request(method = 'GET', query: NextApiRequest['query'] = {}) {
-  const status = jest.fn().mockReturnThis();
-  const json = jest.fn().mockReturnThis();
-  const setHeader = jest.fn();
-  await handler(
-    { method, query } as NextApiRequest,
-    { status, json, setHeader } as unknown as NextApiResponse,
-  );
-  return { status, json, setHeader };
+  const res = createMockResponse();
+  await handler(createMockRequest({ method, query }), res);
+  return res;
 }
 
 beforeEach(() => {

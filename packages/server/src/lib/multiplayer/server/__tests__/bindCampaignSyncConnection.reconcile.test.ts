@@ -1,36 +1,14 @@
-import { EventEmitter } from 'node:events';
-
 import type { CampaignArtifactUseReader } from '@/lib/interventions/GmCampaignArtifactUseDurable';
-import type {
-  IClientMessage,
-  IServerMessage,
-} from '@/types/multiplayer/Protocol';
 
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import type { IMatchSocket } from '../ServerMatchSocketTypes';
-
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '../CampaignHostRegistry';
-
-class MockWireSocket extends EventEmitter implements IMatchSocket {
-  readonly sent: IServerMessage[] = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-
-  close(): void {
-    this.readyState = 3;
-    this.emit('close');
-  }
-
-  inbound(message: IClientMessage | Record<string, unknown>): void {
-    this.emit('message', JSON.stringify(message));
-  }
-}
+import {
+  MockWireSocket,
+  quietLogger,
+} from './campaignGrantChannel.test-helpers';
 
 async function makeRegistry(): Promise<CampaignHostRegistry> {
   const registry = new CampaignHostRegistry();
@@ -53,6 +31,17 @@ async function makeRegistry(): Promise<CampaignHostRegistry> {
   return registry;
 }
 
+function hostJoin() {
+  return {
+    kind: 'CampaignJoin',
+    matchId: 'campaign-sync-match-1',
+    ts: nowIso(),
+    playerId: 'host-player-1',
+    role: 'host',
+    roomCode: 'ABC234',
+  };
+}
+
 /**
  * Drain the microtask queue between inbound frames.
  *
@@ -64,12 +53,6 @@ async function flushAsyncHandlers(): Promise<void> {
     await Promise.resolve();
   }
 }
-
-const quietLogger = {
-  error: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-};
 
 describe('bindCampaignSyncConnection ReconcileBattle routing', () => {
   it('reconciles a host battle once and broadcasts the committed events to a joined guest', async () => {
@@ -101,14 +84,7 @@ describe('bindCampaignSyncConnection ReconcileBattle routing', () => {
       grantChannel: null,
     });
 
-    hostSocket.inbound({
-      kind: 'CampaignJoin',
-      matchId: 'campaign-sync-match-1',
-      ts: nowIso(),
-      playerId: 'host-player-1',
-      role: 'host',
-      roomCode: 'ABC234',
-    });
+    hostSocket.inbound(hostJoin());
     guestSocket.inbound({
       kind: 'CampaignJoin',
       matchId: 'campaign-sync-match-1',
@@ -152,7 +128,6 @@ describe('bindCampaignSyncConnection ReconcileBattle routing', () => {
     const campaignEvents = guestSocket.sent.filter(
       (message) => message.kind === 'CampaignEvent',
     );
-    expect(campaignEvents).toHaveLength(3);
     expect(campaignEvents).toEqual([
       expect.objectContaining({
         event: expect.objectContaining({ type: 'FundsChanged' }),
@@ -199,14 +174,7 @@ describe('bindCampaignSyncConnection ReconcileBattle routing', () => {
       artifactUse,
     });
 
-    hostSocket.inbound({
-      kind: 'CampaignJoin',
-      matchId: 'campaign-sync-match-1',
-      ts: nowIso(),
-      playerId: 'host-player-1',
-      role: 'host',
-      roomCode: 'ABC234',
-    });
+    hostSocket.inbound(hostJoin());
     await flushAsyncHandlers();
     hostSocket.sent.length = 0;
 

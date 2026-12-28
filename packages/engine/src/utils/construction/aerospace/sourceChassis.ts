@@ -9,6 +9,7 @@
  * All rules are pinned to MegaMek commit `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
  */
 
+import type { EngineType } from '@/types/construction/EngineType';
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import {
@@ -22,12 +23,9 @@ import {
 } from '@/services/conversion/blkEngineIdentity';
 import { parseJavaInt } from '@/services/conversion/BlkParserService.helpers';
 import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
-import {
-  EngineType,
-  isFusionEngineType,
-} from '@/types/construction/EngineType';
 import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 
+import { getWeightFreeEngineHeatSinks } from '../engineCalculations';
 import {
   capitalDriveWeight,
   capitalGravDeckWeight,
@@ -146,18 +144,6 @@ function resolveOriginalBuildYear(
 }
 
 /**
- * Engine-integral weight-free heat sinks for fighter engines.
- * MegaMek 48fcb2f64: Engine.java:480-495 (Fusion 10, Fission 5, Fuel Cell 1, else 0).
- */
-function fighterEngineFreeHeatSinks(engineType: EngineType | null): number {
-  if (!engineType) return 0;
-  if (isFusionEngineType(engineType)) return 10;
-  if (engineType === EngineType.FISSION) return 5;
-  if (engineType === EngineType.FUEL_CELL) return 1;
-  return 0;
-}
-
-/**
  * Engine-derived free heat sinks for Small Craft and DropShips.
  * MegaMek 48fcb2f64: TestSmallCraft.java:211-234.
  */
@@ -223,7 +209,10 @@ export function computeAerospaceSourceChassis(
           });
     if (engine === undefined) return undefined;
 
-    const freeHeatSinks = fighterEngineFreeHeatSinks(engineType);
+    // MegaMek 48fcb2f64: Engine.java:480-495 (engine-integral weight-free sinks).
+    const freeHeatSinks = engineType
+      ? getWeightFreeEngineHeatSinks(engineType)
+      : 0;
     return {
       verifier: 'TestAero',
       family,

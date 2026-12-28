@@ -39,13 +39,23 @@ import {
 } from '@/utils/construction/infantry/carryingWeight';
 import {
   buildFieldGun,
-  FIELD_GUN_CATALOG,
+  findFieldGunById,
+  offeredFieldGuns,
 } from '@/utils/construction/infantry/fieldGuns';
 
 function requiredFieldGun(id: string) {
-  const entry = FIELD_GUN_CATALOG.find((g) => g.id === id);
+  const entry = findFieldGunById(id);
   if (!entry) throw new Error(`Missing field gun catalog entry: ${id}`);
   return buildFieldGun(entry);
+}
+
+/** One squad layout in both the composition and the legacy flat fields. */
+function platoon(squads: number, troopersPerSquad: number) {
+  return {
+    platoonComposition: { squads, troopersPerSquad },
+    squadSize: troopersPerSquad,
+    numberOfSquads: squads,
+  };
 }
 
 describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity', () => {
@@ -61,9 +71,7 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
         patch: {
           infantryMotive: InfantryMotive.FOOT,
           motionType: SquadMotionType.FOOT,
-          platoonComposition: { squads: 4, troopersPerSquad: 7 },
-          squadSize: 7,
-          numberOfSquads: 4,
+          ...platoon(4, 7),
         },
         expectedExact: 2.38,
         expectedDesign: 2.5,
@@ -73,9 +81,7 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
         patch: {
           infantryMotive: InfantryMotive.JUMP,
           motionType: SquadMotionType.JUMP,
-          platoonComposition: { squads: 3, troopersPerSquad: 7 },
-          squadSize: 7,
-          numberOfSquads: 3,
+          ...platoon(3, 7),
         },
         expectedExact: 3.465,
         expectedDesign: 3.5,
@@ -85,9 +91,7 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
         patch: {
           infantryMotive: InfantryMotive.MOTORIZED,
           motionType: SquadMotionType.MOTORIZED,
-          platoonComposition: { squads: 4, troopersPerSquad: 7 },
-          squadSize: 7,
-          numberOfSquads: 4,
+          ...platoon(4, 7),
         },
         expectedExact: 5.46,
         expectedDesign: 5.5,
@@ -97,9 +101,7 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
         patch: {
           infantryMotive: InfantryMotive.MECHANIZED_WHEELED,
           motionType: SquadMotionType.WHEELED,
-          platoonComposition: { squads: 4, troopersPerSquad: 5 },
-          squadSize: 5,
-          numberOfSquads: 4,
+          ...platoon(4, 5),
         },
         expectedExact: 20,
         expectedDesign: 20,
@@ -109,9 +111,7 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
         patch: {
           infantryMotive: InfantryMotive.MECHANIZED_TRACKED,
           motionType: SquadMotionType.TRACKED,
-          platoonComposition: { squads: 3, troopersPerSquad: 6 },
-          squadSize: 6,
-          numberOfSquads: 3,
+          ...platoon(3, 6),
         },
         expectedExact: 18,
         expectedDesign: 18,
@@ -121,9 +121,7 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
         patch: {
           infantryMotive: InfantryMotive.MECHANIZED_HOVER,
           motionType: SquadMotionType.HOVER,
-          platoonComposition: { squads: 3, troopersPerSquad: 5 },
-          squadSize: 5,
-          numberOfSquads: 3,
+          ...platoon(3, 5),
         },
         expectedExact: 15,
         expectedDesign: 15,
@@ -133,9 +131,7 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
         patch: {
           infantryMotive: InfantryMotive.MECHANIZED_VTOL,
           motionType: SquadMotionType.VTOL,
-          platoonComposition: { squads: 4, troopersPerSquad: 4 },
-          squadSize: 4,
-          numberOfSquads: 4,
+          ...platoon(4, 4),
         },
         expectedExact: 30.4,
         expectedDesign: 30.5,
@@ -146,9 +142,7 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
           infantryMotive: InfantryMotive.FOOT,
           motionType: SquadMotionType.UMU,
           umuMP: 1,
-          platoonComposition: { squads: 2, troopersPerSquad: 6 },
-          squadSize: 6,
-          numberOfSquads: 2,
+          ...platoon(2, 6),
         },
         expectedExact: 1.62,
         expectedDesign: 2,
@@ -159,9 +153,7 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
           infantryMotive: InfantryMotive.FOOT,
           motionType: SquadMotionType.UMU,
           umuMP: 2,
-          platoonComposition: { squads: 2, troopersPerSquad: 6 },
-          squadSize: 6,
-          numberOfSquads: 2,
+          ...platoon(2, 6),
         },
         expectedExact: 3.54,
         expectedDesign: 4,
@@ -281,8 +273,8 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
       expect(fgRes.weightDesign).toBe(14.5);
     }
 
-    // All 13 approved editor field guns resolve cleanly without fallback.
-    for (const entry of FIELD_GUN_CATALOG) {
+    // Every offered field gun resolves cleanly without fallback.
+    for (const entry of offeredFieldGuns()) {
       const res = computeInfantryCarryingWeightFromState({
         ...base,
         fieldGuns: [buildFieldGun(entry)],
@@ -300,21 +292,15 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
   it('handles incomplete or invalid editor state honestly without fabricating fallback mass', () => {
     const base = createDefaultInfantryState();
 
-    const nanSquad = computeInfantryCarryingWeightFromState({
+    const nanState: InfantryState = {
       ...base,
       platoonComposition: { squads: 4, troopersPerSquad: Number.NaN },
       squadSize: Number.NaN,
-    });
-    expect(nanSquad.available).toBe(false);
-    expect(
-      Number.isNaN(
-        calculateInfantryTransportWeight({
-          ...base,
-          platoonComposition: { squads: 4, troopersPerSquad: Number.NaN },
-          squadSize: Number.NaN,
-        }),
-      ),
-    ).toBe(true);
+    };
+    expect(computeInfantryCarryingWeightFromState(nanState).available).toBe(
+      false,
+    );
+    expect(calculateInfantryTransportWeight(nanState)).toBeNaN();
 
     const zeroSquads = computeInfantryCarryingWeightFromState({
       ...base,

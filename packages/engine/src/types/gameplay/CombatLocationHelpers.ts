@@ -1,7 +1,5 @@
 import type { CombatLocation } from './CombatLocationTypes';
 
-import { MechLocation } from '../construction/CriticalSlotAllocation';
-
 const FRONT_COMBAT_LOCATION_BY_REAR = {
   center_torso_rear: 'center_torso',
   left_torso_rear: 'left_torso',
@@ -14,18 +12,6 @@ const rearByFront = new Map<string, string>(
     rear,
   ]),
 );
-
-const TRANSFER_LOCATION_BY_DESTROYED_LOCATION: Readonly<
-  Partial<Record<MechLocation, MechLocation>>
-> = {
-  [MechLocation.LEFT_ARM]: MechLocation.LEFT_TORSO,
-  [MechLocation.RIGHT_ARM]: MechLocation.RIGHT_TORSO,
-  [MechLocation.LEFT_LEG]: MechLocation.LEFT_TORSO,
-  [MechLocation.RIGHT_LEG]: MechLocation.RIGHT_TORSO,
-  [MechLocation.CENTER_LEG]: MechLocation.CENTER_TORSO,
-  [MechLocation.LEFT_TORSO]: MechLocation.CENTER_TORSO,
-  [MechLocation.RIGHT_TORSO]: MechLocation.CENTER_TORSO,
-};
 
 const TRANSFER_COMBAT_LOCATION_BY_DESTROYED_LOCATION: Readonly<
   Partial<Record<CombatLocation, CombatLocation>>
@@ -92,30 +78,6 @@ export function structureForConstruction(
 }
 
 /**
- * Check if a location is a limb.
- */
-export function isLimbLocation(location: MechLocation): boolean {
-  return (
-    location === MechLocation.LEFT_ARM ||
-    location === MechLocation.RIGHT_ARM ||
-    location === MechLocation.LEFT_LEG ||
-    location === MechLocation.RIGHT_LEG ||
-    location === MechLocation.CENTER_LEG
-  );
-}
-
-/**
- * Check if a location is a torso.
- */
-export function isTorsoLocation(location: MechLocation): boolean {
-  return (
-    location === MechLocation.CENTER_TORSO ||
-    location === MechLocation.LEFT_TORSO ||
-    location === MechLocation.RIGHT_TORSO
-  );
-}
-
-/**
  * Get the front version of a rear combat location.
  */
 export function getFrontCombatLocation(
@@ -124,15 +86,6 @@ export function getFrontCombatLocation(
   return isRearCombatLocation(location)
     ? FRONT_COMBAT_LOCATION_BY_REAR[location]
     : location;
-}
-
-/**
- * Get the damage transfer location for a destroyed limb.
- */
-export function getTransferLocation(
-  location: MechLocation,
-): MechLocation | null {
-  return TRANSFER_LOCATION_BY_DESTROYED_LOCATION[location] ?? null;
 }
 
 /**

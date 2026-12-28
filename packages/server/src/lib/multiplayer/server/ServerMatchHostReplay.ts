@@ -556,10 +556,6 @@ function sendLobbyBaseline(
   return true;
 }
 
-/**
- * Resolves the joining socket's admitted viewer. Null means the
- * principal is not a current member (or membership is unavailable).
- */
 type JoinViewerResolution =
   | { readonly kind: 'viewer'; readonly viewer: IAuthorizedViewer }
   | { readonly kind: 'refused' }

@@ -2,7 +2,6 @@
  * Sculpted armour for the assault and heavy studies. These measure the
  * occupied voxels, not part names or paint, so a renamed or recoloured slab
  * still fails: large flat planes, unarticulated limbs and plain faces.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   MechPartGroup,

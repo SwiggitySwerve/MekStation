@@ -16,7 +16,7 @@ import type { ISimulationResult } from '../core/types';
  *  - `mutual_destruction`   — every unit on both sides destroyed (NOT withdrawn)
  *  - `draw`                 — unresolved stop, including a critical-anomaly halt
  *  - `timeout`              — unresolved match reaches the effective configured limit, bounded by the ceiling
- *  - `forfeit`              — a side voluntarily concedes
+ *  - `forfeit`              — a side voluntarily concedes; the classifier below never returns it
  *  - `withdrawal`           — a side has no unit left on the map and some of them left it by its edge
  */
 export type MatchTerminalState =
@@ -51,24 +51,21 @@ export interface IMatchTerminalStateInputs {
   readonly haltedByCriticalAnomaly?: boolean;
   /** True when a side has nothing left on the map and some of its units left it. */
   readonly hadWithdrawal?: boolean;
-  /** True when one side issued a forfeit/concede command. */
-  readonly hadForfeit?: boolean;
 }
 
 /**
  * Pure deterministic classifier. Order of precedence (high → low):
  *
- *  1. forfeit — explicit concede command beats every other classification
- *  2. withdrawal — a side that got units away was not destroyed; the result's
+ *  1. withdrawal — a side that got units away was not destroyed; the result's
  *     `winner` still names who holds the field
- *  3. critical-anomaly halt — draw rather than timeout
- *  4. resolved winner — includes objective victories with both sides alive
- *  5. mutual_destruction — both sides at zero survivors AND both started
+ *  2. critical-anomaly halt — draw rather than timeout
+ *  3. resolved winner — includes objective victories with both sides alive
+ *  4. mutual_destruction — both sides at zero survivors AND both started
  *     with at least one unit
- *  6. player_victory / opfor_victory — one side eliminated, the other
+ *  5. player_victory / opfor_victory — one side eliminated, the other
  *     still has units
- *  7. timeout — turns reached the effective limit with units alive on both sides
- *  8. draw — unresolved fall-through
+ *  6. timeout — turns reached the effective limit with units alive on both sides
+ *  7. draw — unresolved fall-through
  *
  * It reads only the inputs above: it does not check that they agree with each
  * other, and emits no event. The runner stores the answer on
@@ -87,14 +84,7 @@ export function determineMatchTerminalState(
     winner = null,
     haltedByCriticalAnomaly = false,
     hadWithdrawal = false,
-    hadForfeit = false,
   } = inputs;
-
-  // 1. Explicit concede beats everything else — the side that forfeited
-  //    chose to end the match irrespective of unit counts.
-  if (hadForfeit) {
-    return 'forfeit';
-  }
 
   if (hadWithdrawal) {
     return 'withdrawal';

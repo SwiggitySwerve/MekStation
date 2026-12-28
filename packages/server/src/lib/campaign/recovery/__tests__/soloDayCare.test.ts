@@ -5,10 +5,6 @@
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 
 import {
-  readSoloSource,
-  soloDatabase,
-} from '@/lib/campaign/authority/soloAuthority';
-import {
   restart,
   withSoloDatabase,
 } from '@/lib/campaign/battle/__tests__/soloFixture';
@@ -27,16 +23,11 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { soloEnrollmentSchema } from '@/types/campaign/SoloEnrollment';
 
-import { recoverSoloCampaign } from '../../authority/soloRecovery';
+import { accept, body, facts, quoteFor, receiptNotes } from './soloDayReads';
 
 withSoloDatabase();
 
-type Access = ReturnType<typeof freshAccess>;
-
 const START = '3025-01-06T00:00:00.000Z';
-
-const body = (access: Access) =>
-  readSoloSource(soloDatabase(), access).record.body;
 
 /** The second pilot has two wounds, a week each; `extra` changes the save. */
 function enroll(
@@ -128,28 +119,6 @@ function enroll(
   });
   return access;
 }
-
-function quoteFor(access: Access, days: number) {
-  const desk = soloOperationDesk(access);
-  const title = days === 1 ? 'Rest for one day' : `Rest for ${days} days`;
-  return { desk, quote: desk.recovery!.find((row) => row.title === title)! };
-}
-
-function accept(access: Access, { desk, quote }: ReturnType<typeof quoteFor>) {
-  recoverSoloCampaign(access, {
-    kind: 'Recover',
-    quoteId: quote.id,
-    expected: desk.head,
-  });
-}
-
-const facts = (access: Access) => ({
-  desk: soloOperationDesk(access),
-  body: body(access),
-});
-
-const receiptNotes = (access: Access) =>
-  orderRows(soloOperationDesk(access).transactions).at(-1)!.notes ?? [];
 
 describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
   it('has a hired doctor treat the wounded, once', () => {

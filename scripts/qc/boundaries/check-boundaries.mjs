@@ -172,11 +172,11 @@ function duplicates(files) {
  */
 function mapChanges(main, here, places) {
   const at = (key) => {
-    const holds = (place) => places.has(place);
-    if (!key.startsWith('src/') || holds(key)) return key;
+    if (!key.startsWith('src/') || places.has(key)) return key;
     const moved = Object.keys(here.paths).filter(
       (root) =>
-        /^packages\/[^/]+\/src$/.test(root) && holds(`${root}/${logical(key)}`),
+        /^packages\/[^/]+\/src$/.test(root) &&
+        places.has(`${root}/${logical(key)}`),
     );
     return moved.length === 1 ? `${moved[0]}/${logical(key)}` : key;
   };

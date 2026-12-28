@@ -76,9 +76,6 @@ uses pinned `EquipmentType` values: 19 FERRO_ALUMINUM, 20 HEAVY_FERRO_ALUMINUM,
 heavy industrial and impact-resistant armor use 10, 14, 15 and 25 respectively;
 31 through 34 are Battle Armor codes, not aliases for those types. Small craft
 normalize missing or zero armor codes to AEROSPACE; fighters retain STANDARD.
-Codes 21 (light ferro-aluminum) and 27 (prototype ferro-aluminum) have no schema
-name and retain the existing STANDARD fallback. The one pinned code-27 source,
-Starfire SF-1X (Prototype), therefore remains an explicit armor-type parity gap.
 
 Armor code 7 is PATCHWORK; code 41 is AEROSPACE, never BAR. Support BAR codes
 43 through 51 use the existing shared code range and emit type BAR. Only an

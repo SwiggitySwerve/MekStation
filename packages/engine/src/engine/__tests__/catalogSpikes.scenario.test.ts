@@ -17,7 +17,7 @@ import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eli
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import { catalogBattle } from './catalogBattle';
-import { closeQuarters, type MeleeBattle } from './meleeBattle';
+import { closeQuarters, duel, strike, type MeleeBattle } from './meleeBattle';
 import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 import { hasMoved } from './unitCircumstances';
 
@@ -42,12 +42,7 @@ const broken = (events: readonly IGameEvent[]) =>
     .map(({ unitId, location }) => [unitId, location]);
 
 function ready(attacker = ATLAS): MeleeBattle {
-  const battle = closeQuarters(attacker, PORCUPINE);
-  for (const id of ['target', 'attacker']) {
-    hasMoved(battle.session, id, MovementType.Stationary, 0);
-  }
-  battle.session.completePhysicalAttack('target');
-  return battle;
+  return duel(attacker, PORCUPINE);
 }
 
 /** The attacker's right arm punches; `dice` follow the attack roll. */
@@ -55,12 +50,7 @@ function punch(
   dice: readonly number[],
   attacker = ATLAS,
 ): readonly IGameEvent[] {
-  const { session, load } = ready(attacker);
-  const from = session.getSession().events.length;
-  session.applyPhysicalAttack('attacker', 'target', 'punch', 'rightArm');
-  load([6, 6, ...dice].flatMap((die) => [die, 3]));
-  session.advancePhase();
-  return session.getSession().events.slice(from);
+  return strike(ready(attacker), 'punch', [6, 6, ...dice], 'rightArm').events;
 }
 
 describe('spikes', () => {
@@ -109,13 +99,8 @@ describe('spikes', () => {
   });
 
   it('cost a push 1 damage to each arm', () => {
-    const { session, load } = ready();
-    const from = session.getSession().events.length;
-    session.applyPhysicalAttack('attacker', 'target', 'push');
     // The punch location rolled for the spikes: 2, the left torso.
-    load([6, 6, 2].flatMap((die) => [die, 3]));
-    session.advancePhase();
-    const events = session.getSession().events.slice(from);
+    const { events } = strike(ready(), 'push', [6, 6, 2]);
     expect(damage(events).slice(0, 2)).toEqual([
       ['attacker', 'left_arm', 1],
       ['attacker', 'right_arm', 1],
@@ -176,7 +161,6 @@ describe('spikes', () => {
           unit.criticalSlotManifest ?? {},
         ]),
       ),
-      random: new SeededRandom(1),
       // All sixes: the head is struck and the spikes break.
       d6Roller: () => 6,
       grid: createRecoveredGridFromSession(live),

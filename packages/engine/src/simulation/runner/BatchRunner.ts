@@ -6,16 +6,8 @@ import { SimulationRunner } from './SimulationRunner';
 
 export class BatchRunner {
   /**
-   * Run `count` sequential simulations, each with a unique deterministic seed
-   * derived from baseConfig.seed + i.
-   *
-   * When `invariantRunner` is supplied (audit 2026-06-09 E-7), it is threaded
-   * into every per-run SimulationRunner so registered state invariants
-   * actually execute and surface in `result.violations`. Omitting it keeps
-   * the legacy behavior (a default EMPTY InvariantRunner — no checks run),
-   * which is what made the preset CLI's violation exit gate hollow before
-   * the fix. The same instance is shared across runs — InvariantRunner holds
-   * only the registration list and `runAll` is stateless per call.
+   * Without `invariantRunner` nothing is checked. A supplied one is shared by
+   * every run; `runAll` keeps no state between calls.
    */
   runBatch(
     count: number,

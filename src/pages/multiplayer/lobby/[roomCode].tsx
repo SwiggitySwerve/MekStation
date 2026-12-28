@@ -3,7 +3,7 @@
  */
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
@@ -456,16 +456,9 @@ export default function LobbyPage(): React.ReactElement {
   );
 
   const wsUrl = resolution ? buildWsUrl(resolution.matchId) : null;
-  const auth = useMemo(
-    () =>
-      tokenState
-        ? {
-            playerId: tokenState.token.playerId,
-            token: tokenState.token,
-          }
-        : null,
-    [tokenState],
-  );
+  const auth = tokenState
+    ? { playerId: tokenState.token.playerId, token: tokenState.token }
+    : null;
   // The door no longer answers for a finished battle. Its result stays here.
   const [left, setLeft] = useState(false);
   const live = useMultiplayerSession(

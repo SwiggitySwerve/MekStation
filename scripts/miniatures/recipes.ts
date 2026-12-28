@@ -1,7 +1,6 @@
 /**
  * The offline source allowlist. Names and matching stock IDs are reviewed
  * here once, never inferred from free text in the browser.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { z } from 'zod';
 
@@ -12,6 +11,7 @@ import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitPar
 
 import type { IModelTreatment, IPaintRegion } from './convert';
 
+import { proceduralPaint } from './bodies/proceduralPaint';
 import { partFinishes } from './bodies/sculpted';
 import { SCULPTED } from './bodies/sculptedBodies';
 import sources from './sources.json';
@@ -216,9 +216,9 @@ export function modelTreatment(
     ...row.treatment,
     ...entry.alignment,
   };
-  const sculpted = Object.values(SCULPTED).find(
-    (body) => body.sha256 === entry.sha256,
-  );
+  const sculpted =
+    proceduralPaint(entry) ??
+    Object.values(SCULPTED).find((body) => body.sha256 === entry.sha256);
   // Keep the furthest vertex inside its own hex at any camera heading.
   // Legs, arms and weapons share the same uniform conversion factor.
   const radius =
@@ -231,6 +231,7 @@ export function modelTreatment(
     ...(sculpted && {
       keepFaces: sculpted.keepFaces,
       boardParts: sculpted.boardParts,
+      repairs: sculpted.repairs,
       vertexFinishes: (mesh, remap) => partFinishes(sculpted, mesh, remap),
     }),
   };

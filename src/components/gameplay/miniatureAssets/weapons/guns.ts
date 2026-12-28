@@ -3,7 +3,6 @@
  * from the 2026-12-17 weapon study. Native module coordinates: the plug is
  * at the origin, the bore points along +Y and +Z is up. Keep every
  * expression as written: the reviewed GLB bytes depend on float rounding.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   M,

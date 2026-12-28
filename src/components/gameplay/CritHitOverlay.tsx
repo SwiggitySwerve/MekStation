@@ -8,8 +8,7 @@
  *
  * Per `add-damage-feedback-ui` task 3 + task 9.2:
  * - 600ms ring-burst animation (auto-clears)
- * - Stacking is queued (50ms stagger between bursts) so the same token
- *   never has more than one burst on-screen at once
+ * - Bursts on one token start 50ms apart and overlap on screen
  * - Colorblind-safe: BOTH a red/orange color AND the ⚠ glyph shape
  *   are rendered so deuteranopia / protanopia users still recognize
  *   the burst

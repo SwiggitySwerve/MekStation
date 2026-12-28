@@ -25,6 +25,11 @@ const unitsDir = join(process.cwd(), 'public/data/units/infantry');
 const index = JSON.parse(readFileSync(join(unitsDir, 'index.json'), 'utf8'))
   .units as ReadonlyArray<{ id: string; path: string }>;
 
+function infantry(data: ReturnType<RecordSheetService['extractData']>) {
+  if (data.unitType !== 'infantry') throw new Error('Expected infantry data');
+  return data;
+}
+
 function catalogSheet(id: string) {
   const entry = index.find((unit) => unit.id === id);
   if (!entry) throw new Error(`No catalog infantry unit ${id}`);
@@ -33,9 +38,7 @@ function catalogSheet(id: string) {
   ) as IUnitContract;
   const config = mapInfantryDefinition(definition);
   const state = { ...createDefaultInfantryState(config), ...config };
-  const data = service.extractData(buildInfantryUnitObject(state));
-  if (data.unitType !== 'infantry') throw new Error('Expected infantry data');
-  return data;
+  return infantry(service.extractData(buildInfantryUnitObject(state)));
 }
 
 const identity = {
@@ -112,11 +115,6 @@ describe('catalog infantry record-sheet weapons', () => {
     expect(mismatches).toEqual([]);
   });
 });
-
-function infantry(data: ReturnType<RecordSheetService['extractData']>) {
-  if (data.unitType !== 'infantry') throw new Error('Expected infantry data');
-  return data;
-}
 
 describe('unresolvable infantry weapons', () => {
   it('names an unknown primary weapon id and prints no damage for it', () => {

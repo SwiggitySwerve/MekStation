@@ -1,16 +1,34 @@
 import {
   GamePhase,
   type IGameSession,
+  type IMovementInterruptedPayload,
   type IPendingPSR,
 } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
 
 import { createPSRResolvedEvent, createPSRTriggeredEvent } from './gameEvents';
+import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
 import { forecastPsrTargetNumber } from './movement/movementCheckForecast';
 import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
 import { projectPsrTriggerTarget } from './pilotingSkillRolls/eventTargets';
+
+/** Append the event that cuts the declared move short. */
+export function appendMovementInterrupted(
+  session: IGameSession,
+  payload: IMovementInterruptedPayload,
+): IGameSession {
+  return appendEvent(
+    session,
+    createMovementInterruptedEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: session.currentState.turn,
+      payload,
+    }),
+  );
+}
 
 /** The trigger and the result of one roll, neither of which drops a unit. */
 export function appendRoll(
@@ -35,16 +53,19 @@ export function appendRoll(
     ground: null,
   });
   const { turn } = session.currentState;
+  const same = {
+    gameId: session.id,
+    turn,
+    phase,
+    unitId,
+    reason: psr.reason,
+    reasonCode: psr.reasonCode,
+  };
   const triggered = appendEvent(
     session,
     createPSRTriggeredEvent({
-      gameId: session.id,
+      ...same,
       sequence: session.events.length,
-      turn,
-      phase,
-      unitId,
-      reason: psr.reason,
-      reasonCode: psr.reasonCode,
       additionalModifier: psr.additionalModifier,
       triggerSource: psr.triggerSource,
       basePilotingSkill: piloting,
@@ -56,16 +77,7 @@ export function appendRoll(
       ? 0
       : rollSkillDice(d6Roller, hasPilotingAptitude(state.abilities)).total;
   const passed = targetNumber !== undefined && roll >= targetNumber;
-  const common = {
-    gameId: session.id,
-    sequence: triggered.events.length,
-    turn,
-    phase,
-    unitId,
-    reason: psr.reason,
-    reasonCode: psr.reasonCode,
-    roll,
-  };
+  const common = { ...same, sequence: triggered.events.length, roll };
   const resolved = appendEvent(
     triggered,
     createPSRResolvedEvent(

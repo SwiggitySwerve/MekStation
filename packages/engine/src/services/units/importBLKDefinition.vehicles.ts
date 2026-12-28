@@ -18,9 +18,9 @@ import {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
-import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { resolveVehicleClanArmor } from '@/utils/construction/vehicle/armor';
 import {
   resolveInstalledVehicleArmor,
   type InstalledVehicleArmorFailure,
@@ -220,10 +220,7 @@ export function projectVehicleBlkDefinition(
   // ArmorType.java:96-101 and BLKFile.java:501-525. Preserve a stated
   // armor side when the chassis or a mixed header cannot convey it.
   const chassis = resolveVehicleTechSide(unit);
-  const clanArmor =
-    unit.armorTechLevel === undefined
-      ? chassis.clan
-      : isClanTechLevel(unit.armorTechLevel);
+  const clanArmor = resolveVehicleClanArmor(unit.armorTechLevel, chassis.clan);
   const needsArmorSide =
     (chassis.mixed || clanArmor !== chassis.clan) &&
     isSideDependentArmorTag(String(armor.type));

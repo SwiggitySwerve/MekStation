@@ -21,6 +21,8 @@ feed it without validator changes or cached dates. The
 editor supplies armor identity and mixed-tech mode alongside its other types.
 Pinned `TestEntity.java:1471-1622` at `48fcb2f64` skips ammunition,
 deduplicates equipment types and exempts retrofittable EI/DNI cockpit mods.
+Armor that differs by location is checked type by type, each on its location's
+own tech side (`:1526-1557`).
 A single-tech design uses its own date side; mixed-tech small cockpits use
 the earliest side. The validation year (explicit campaign year when supplied,
 otherwise design introduction) permits dates through year + 5 inclusively.
@@ -30,8 +32,9 @@ campaign's own part limits (`campaignPartLimits`) take its place.
 
 A design's own year only warns, so it never stops a save. MegaMek refuses such
 a design; three published ones have the message (Zeus-X ZEU-X, Cudgel CDG-1B,
-Cougar XR) and must save as a copy. The comparison with MegaMek counts it as a
-refusal (`captureMechValidity`). A campaign's part limits stay errors.
+Cougar XR) and must save as a copy. Both comparisons with MegaMek
+(`captureMechValidity`, the runtime-parity status observer) count it as a
+refusal through `megaMekRefusals`. A campaign's part limits stay errors.
 
 `packages/engine/src/utils/validation/mechValidationProjection.ts` is the React-free owner of
 editor construction selections and the full `IValidatableUnit` projection.
@@ -56,7 +59,8 @@ The shared selections include `lamType`: pinned MegaMek `48fcb2f64`
 rounded up (Shadow Hawk SHD-X1/X2 require 9 t conversion and 55 t total).
 `getLAMConversionWeight` is the arithmetic owner.
 
-Campaign refit does not consume these construction selections.
+Campaign refit reads these selections through `useWeightValidation` and only
+saves an order for a design that passes; campaign part limits are separate.
 
 ## Introductory tech level legality
 

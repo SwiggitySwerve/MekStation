@@ -1,4 +1,3 @@
-/** @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md */
 // `npm run miniatures:fetch` against a made-up pack folder and a fake network:
 // writes, skips, resumes, and writes nothing from a bundle that fails a check.
 import {
@@ -112,6 +111,25 @@ function publishedBytes(fixture: IFixture): number {
   );
 }
 
+function expectInstalledBytes(fixture: ReturnType<typeof freshPack>) {
+  for (const file of fixture.files)
+    expect(readFileSync(join(fixture.dest, file.path)).equals(file.data)).toBe(
+      true,
+    );
+}
+
+function expectNothingFetched(
+  second: Awaited<ReturnType<typeof run>>,
+  fixture: ReturnType<typeof freshPack>,
+) {
+  expect(second.summary.ok).toBe(true);
+  expect(second.summary.bundlesFetched).toBe(0);
+  expect(second.summary.filesWritten).toBe(0);
+  expect(second.summary.filesPresent).toBe(fixture.files.length);
+  expect(second.summary.bytes).toBe(0);
+  expect(second.reads).toEqual(['index.json']);
+}
+
 it('fetches every file byte for byte and reports one summary line', async () => {
   const fixture = freshPack();
   const { summary, lines } = await run(fixture);
@@ -121,10 +139,7 @@ it('fetches every file byte for byte and reports one summary line', async () => 
   expect(summary.filesWritten).toBe(fixture.files.length);
   expect(summary.filesPresent).toBe(0);
   expect(written(fixture)).toEqual(allPaths(fixture));
-  for (const file of fixture.files)
-    expect(readFileSync(join(fixture.dest, file.path)).equals(file.data)).toBe(
-      true,
-    );
+  expectInstalledBytes(fixture);
   expect(lines[lines.length - 1]).toMatch(
     /5 bundles fetched, 18 files written, 0 files already present, \d+ bytes/,
   );
@@ -133,13 +148,7 @@ it('fetches every file byte for byte and reports one summary line', async () => 
 it('downloads nothing on a second run', async () => {
   const fixture = freshPack();
   await run(fixture);
-  const second = await run(fixture);
-  expect(second.summary.ok).toBe(true);
-  expect(second.summary.bundlesFetched).toBe(0);
-  expect(second.summary.filesWritten).toBe(0);
-  expect(second.summary.filesPresent).toBe(fixture.files.length);
-  expect(second.summary.bytes).toBe(0);
-  expect(second.reads).toEqual(['index.json']);
+  expectNothingFetched(await run(fixture), fixture);
 
   const forced = await run(fixture, { force: true });
   expect(forced.summary.bundlesFetched).toBe(5);
@@ -162,10 +171,7 @@ it('resumes: refetches only the bundles with a missing or wrong file', async () 
   expect(summary.bundlesFetched).toBe(2);
   expect(summary.filesWritten).toBe(2);
   expect(summary.filesPresent).toBe(fixture.files.length - 2);
-  for (const file of fixture.files)
-    expect(readFileSync(join(fixture.dest, file.path)).equals(file.data)).toBe(
-      true,
-    );
+  expectInstalledBytes(fixture);
 });
 
 it('writes nothing from a bundle with one flipped byte and names it', async () => {
@@ -568,17 +574,9 @@ describe('version 2 assembled pack fetch', () => {
     expect(written(fixture)).toContain(
       'miniature-mounts/trial-alpha-bare.studio.pieces.bin',
     );
-    for (const file of fixture.files)
-      expect(
-        readFileSync(join(fixture.dest, file.path)).equals(file.data),
-      ).toBe(true);
+    expectInstalledBytes(fixture);
 
-    const second = await run(fixture);
-    expect(second.summary.ok).toBe(true);
-    expect(second.summary.bundlesFetched).toBe(0);
-    expect(second.summary.filesWritten).toBe(0);
-    expect(second.summary.filesPresent).toBe(fixture.files.length);
-    expect(second.reads).toEqual(['index.json']);
+    expectNothingFetched(await run(fixture), fixture);
   });
 
   it('rejects a v2 bundle containing an unknown member extension and writes nothing from it', async () => {

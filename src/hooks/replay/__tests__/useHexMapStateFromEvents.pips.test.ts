@@ -40,12 +40,12 @@ import {
   makeUnit,
   requireHumanoidArmorPipState,
   requireMechToken,
+  requirePlayerPips,
 } from './useHexMapStateFromEvents.test-helpers';
 
 function requireQuadArmorPipState(
   state: ArmorPipState | undefined,
 ): Extract<ArmorPipState, { readonly archetype: 'quad' }> {
-  expect(state?.archetype).toBe('quad');
   if (state?.archetype !== 'quad') {
     throw new Error('Expected quad armor pip state');
   }
@@ -103,11 +103,7 @@ describe('deriveHexMapStateFromEvents canonical BattleMech pips and deployment f
         ];
 
         const state = deriveHexMapStateFromEvents(events, 1);
-        const mech = requireMechToken(
-          state.tokens.find((t) => t.unitId === 'player-1'),
-          'player-1',
-        );
-        const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+        const { pipState } = requirePlayerPips(state);
         expect(pipState.locations[pipKey]).toBe('structure');
       },
     );
@@ -157,11 +153,7 @@ describe('deriveHexMapStateFromEvents canonical BattleMech pips and deployment f
       ];
 
       const state = deriveHexMapStateFromEvents(events, 3);
-      const mech = requireMechToken(
-        state.tokens.find((t) => t.unitId === 'player-1'),
-        'player-1',
-      );
-      const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+      const { mech, pipState } = requirePlayerPips(state);
 
       expect(pipState.locations.centerTorso).toBe('partial');
       expect(pipState.locations.leftTorso).toBe('structure');
@@ -210,11 +202,7 @@ describe('deriveHexMapStateFromEvents canonical BattleMech pips and deployment f
       ];
 
       const state = deriveHexMapStateFromEvents(events, 1);
-      const mech = requireMechToken(
-        state.tokens.find((t) => t.unitId === 'player-1'),
-        'player-1',
-      );
-      const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+      const { mech, pipState } = requirePlayerPips(state);
 
       expect(mech.isDestroyed).toBe(true);
       expect(pipState.locations.centerTorso).toBe('destroyed');
@@ -236,11 +224,7 @@ describe('deriveHexMapStateFromEvents canonical BattleMech pips and deployment f
       ];
 
       const state = deriveHexMapStateFromEvents(events, 1);
-      const mech = requireMechToken(
-        state.tokens.find((t) => t.unitId === 'player-1'),
-        'player-1',
-      );
-      const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+      const { mech, pipState } = requirePlayerPips(state);
 
       expect(pipState.locations.leftTorso).toBe('destroyed');
       expect(pipState.locations.leftArm).toBe('destroyed');
@@ -263,11 +247,7 @@ describe('deriveHexMapStateFromEvents canonical BattleMech pips and deployment f
       ];
 
       const state = deriveHexMapStateFromEvents(events, 1);
-      const mech = requireMechToken(
-        state.tokens.find((t) => t.unitId === 'player-1'),
-        'player-1',
-      );
-      const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+      const { mech, pipState } = requirePlayerPips(state);
 
       expect(pipState.locations.head).toBe('destroyed');
       expect(mech.isDestroyed).toBe(false);
@@ -297,11 +277,7 @@ describe('deriveHexMapStateFromEvents canonical BattleMech pips and deployment f
       ];
 
       const state = deriveHexMapStateFromEvents(events, 2);
-      const mech = requireMechToken(
-        state.tokens.find((t) => t.unitId === 'player-1'),
-        'player-1',
-      );
-      const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+      const { pipState } = requirePlayerPips(state);
       expect(pipState.locations.leftLeg).toBe('destroyed');
     });
 
@@ -321,11 +297,7 @@ describe('deriveHexMapStateFromEvents canonical BattleMech pips and deployment f
       ];
 
       const state = deriveHexMapStateFromEvents(events, 1);
-      const mech = requireMechToken(
-        state.tokens.find((t) => t.unitId === 'player-1'),
-        'player-1',
-      );
-      const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+      const { pipState } = requirePlayerPips(state);
       expect(pipState.locations.leftTorso).toBe('destroyed');
       expect(pipState.locations.centerTorso).toBe('full');
     });
@@ -375,11 +347,7 @@ describe('deriveHexMapStateFromEvents canonical BattleMech pips and deployment f
       ];
 
       const state = deriveHexMapStateFromEvents(events, 3);
-      const mech = requireMechToken(
-        state.tokens.find((t) => t.unitId === 'player-1'),
-        'player-1',
-      );
-      const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+      const { mech, pipState } = requirePlayerPips(state);
 
       expect(pipState.locations.leftTorso).toBe('partial');
       expect(pipState.locations.rightTorso).toBe('structure');
@@ -419,11 +387,7 @@ describe('deriveHexMapStateFromEvents canonical BattleMech pips and deployment f
       ];
 
       const state = deriveHexMapStateFromEvents(events, 2);
-      const mech = requireMechToken(
-        state.tokens.find((t) => t.unitId === 'player-1'),
-        'player-1',
-      );
-      const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+      const { pipState } = requirePlayerPips(state);
       expect(pipState.locations.centerTorso).toBe('structure');
     });
 
@@ -452,11 +416,7 @@ describe('deriveHexMapStateFromEvents canonical BattleMech pips and deployment f
       ];
 
       const state = deriveHexMapStateFromEvents(events, 1);
-      const mech = requireMechToken(
-        state.tokens.find((t) => t.unitId === 'player-1'),
-        'player-1',
-      );
-      const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+      const { pipState } = requirePlayerPips(state);
       expect(pipState.locations.centerTorso).toBe('structure');
     });
   });
@@ -740,48 +700,25 @@ describe('deriveHexMapStateFromEvents canonical BattleMech pips and deployment f
         }),
       ];
 
-      const at4 = requireMechToken(
-        deriveHexMapStateFromEvents(events, 4).tokens.find(
-          (t) => t.unitId === 'player-1',
-        ),
-        'player-1',
-      );
-      expect(
-        requireHumanoidArmorPipState(at4.armorPipState).locations.leftTorso,
-      ).toBe('destroyed');
-      expect(
-        requireHumanoidArmorPipState(at4.armorPipState).locations.centerTorso,
-      ).toBe('destroyed');
-      expect(at4.isDestroyed).toBe(true);
+      const at = (cursor: number) =>
+        deriveHexMapStateFromEvents(events, cursor);
 
-      const at2 = requireMechToken(
-        deriveHexMapStateFromEvents(events, 2).tokens.find(
-          (t) => t.unitId === 'player-1',
-        ),
-        'player-1',
-      );
-      expect(
-        requireHumanoidArmorPipState(at2.armorPipState).locations.leftTorso,
-      ).toBe('structure');
-      expect(
-        requireHumanoidArmorPipState(at2.armorPipState).locations.centerTorso,
-      ).toBe('full');
-      expect(at2.isDestroyed).toBe(false);
+      const at4 = requirePlayerPips(at(4));
+      expect(at4.pipState.locations.leftTorso).toBe('destroyed');
+      expect(at4.pipState.locations.centerTorso).toBe('destroyed');
+      expect(at4.mech.isDestroyed).toBe(true);
 
-      const at1 = requireMechToken(
-        deriveHexMapStateFromEvents(events, 1).tokens.find(
-          (t) => t.unitId === 'player-1',
-        ),
-        'player-1',
+      const at2 = requirePlayerPips(at(2));
+      expect(at2.pipState.locations.leftTorso).toBe('structure');
+      expect(at2.pipState.locations.centerTorso).toBe('full');
+      expect(at2.mech.isDestroyed).toBe(false);
+
+      expect(requirePlayerPips(at(1)).pipState.locations.leftTorso).toBe(
+        'partial',
       );
-      expect(
-        requireHumanoidArmorPipState(at1.armorPipState).locations.leftTorso,
-      ).toBe('partial');
 
       const at0 = requireMechToken(
-        deriveHexMapStateFromEvents(events, 0).tokens.find(
-          (t) => t.unitId === 'player-1',
-        ),
+        at(0).tokens.find((t) => t.unitId === 'player-1'),
         'player-1',
       );
       expect(at0.armorPipState).toBeUndefined();
@@ -818,11 +755,7 @@ describe('deriveHexMapStateFromEvents canonical BattleMech pips and deployment f
         ];
 
         const state = deriveHexMapStateFromEvents(events, 1);
-        const mech = requireMechToken(
-          state.tokens.find((t) => t.unitId === 'player-1'),
-          'player-1',
-        );
-        const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+        const { pipState } = requirePlayerPips(state);
         expect(pipState.locations.leftArm).toBe('partial');
         expect(pipState.locations.centerTorso).toBe('structure');
       } finally {

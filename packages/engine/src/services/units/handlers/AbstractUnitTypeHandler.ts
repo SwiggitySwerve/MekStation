@@ -10,10 +10,7 @@ import type { IBaseUnit } from '@/types/unit/BaseUnitInterfaces';
 import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
-import {
-  type IBlkDocument,
-  BLK_UNIT_TYPE_MAP,
-} from '@/types/formats/BlkFormat';
+import { type IBlkDocument } from '@/types/formats/BlkFormat';
 import {
   type IUnitParseResult,
   type IUnitSerializeResult,
@@ -32,6 +29,7 @@ import {
   unitOverweightErrors,
 } from '@/utils/validation/unitWeight';
 
+import { BlkProjectionError } from '../importBLKDefinition.helpers';
 import {
   blkFailedEquipmentErrors,
   withNativeBlkFailedEquipment,
@@ -50,16 +48,6 @@ import {
   type IBlkHeaderTechnology,
   UnsupportedBlkTechnologyError,
 } from './unitHandlerShared';
-// Abstract Base Handler
-
-/**
- * Abstract base class for unit type handlers
- *
- * Provides common logic and template methods that concrete handlers
- * can override to implement unit-type-specific behavior.
- *
- * @template T The specific unit interface this handler works with
- */
 export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
   /** Unit type this handler supports */
   abstract readonly unitType: UnitType;
@@ -146,8 +134,17 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     errors.push(...commonFields.errors);
     warnings.push(...commonFields.warnings);
 
-    // Parse type-specific fields
-    const typeSpecificFields = this.parseTypeSpecificFields(document);
+    // Parse type-specific fields. A damaged block is a fault of the file.
+    let typeSpecificFields: ReturnType<typeof this.parseTypeSpecificFields>;
+    try {
+      typeSpecificFields = this.parseTypeSpecificFields(document);
+    } catch (error) {
+      if (!(error instanceof BlkProjectionError)) throw error;
+      return {
+        success: false,
+        error: { errors: [...errors, error.message], warnings },
+      };
+    }
     errors.push(...typeSpecificFields.errors);
     warnings.push(...typeSpecificFields.warnings);
 
@@ -515,18 +512,6 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     // Check alternate unit types
     if (this.alternateUnitTypes.includes(document.mappedUnitType)) {
       return true;
-    }
-
-    // Check raw unit type string against BLK type map
-    const rawType = document.unitType?.toLowerCase();
-    if (rawType) {
-      const mappedType = BLK_UNIT_TYPE_MAP[rawType];
-      if (
-        mappedType === this.unitType ||
-        this.alternateUnitTypes.some((type) => type === mappedType)
-      ) {
-        return true;
-      }
     }
 
     return false;

@@ -1,8 +1,8 @@
 /**
  * Shopping List Queue Management
  *
- * Immutable queue operations for acquisition requests.
- * All functions return new shopping lists, preserving the original.
+ * Immutable queue updates for acquisition requests; a list that needs no repair
+ * is handed back as it is.
  *
  * Based on MekHQ ShoppingList.java queue management patterns.
  */
@@ -61,10 +61,11 @@ export function createAcquisitionRequest(
     | 'ratedAs'
     | 'unitsPerRoll'
   >,
+  id = `req-${generateUUID()}`,
 ): IAcquisitionRequest {
   return {
     ...params,
-    id: `req-${generateUUID()}`,
+    id,
     status: 'pending',
     attempts: 0,
     rollPerItem: true,
@@ -244,10 +245,6 @@ export function takeFromRequest(
   );
 }
 
-/**
- * Find a request by ID
- * Returns the request or undefined if not found
- */
 export function findRequest(
   list: IShoppingList,
   requestId: string,
@@ -255,20 +252,12 @@ export function findRequest(
   return list.items.find((item) => item.id === requestId);
 }
 
-/**
- * Get all pending requests
- * Returns a readonly array of requests with status='pending'
- */
 export function getPendingRequests(
   list: IShoppingList,
 ): readonly IAcquisitionRequest[] {
   return list.items.filter((item) => item.status === 'pending');
 }
 
-/**
- * Get all in-transit requests
- * Returns a readonly array of requests with status='in_transit'
- */
 export function getInTransitRequests(
   list: IShoppingList,
 ): readonly IAcquisitionRequest[] {

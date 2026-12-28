@@ -3,8 +3,8 @@ import type { IGameState, IUnitToken } from '@/types/gameplay';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import {
-  createTacticalMapGameStateForTokens,
   overrideTacticalMapTokens,
+  tacticalMapCombatStateForTokens,
 } from './tactical-map.fixture-helpers';
 import { tacticalMapTokens } from './tactical-map.fixtures';
 
@@ -31,11 +31,4 @@ export const tacticalMapMountedBattleArmorTokens: readonly IUnitToken[] = [
 ];
 
 export const tacticalMapMountedBattleArmorCombatState: IGameState =
-  createTacticalMapGameStateForTokens(tacticalMapMountedBattleArmorTokens, {
-    unitOverrides: () => ({
-      prone: false,
-      shutdown: false,
-      hasRetreated: false,
-      gunnery: 4,
-    }),
-  });
+  tacticalMapCombatStateForTokens(tacticalMapMountedBattleArmorTokens);

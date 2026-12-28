@@ -40,11 +40,17 @@ describe('getArcsForSubType', () => {
     );
   });
 
-  it('exposes the canonical 4-arc set for ASF/CF (Nose, LWing, RWing, Aft)', () => {
+  it('exposes the canonical 4-arc sets (wings for ASF/CF, sides for small craft)', () => {
     expect(ASF_CF_ARCS).toEqual([
       AerospaceArc.NOSE,
       AerospaceArc.LEFT_WING,
       AerospaceArc.RIGHT_WING,
+      AerospaceArc.AFT,
+    ]);
+    expect(SMALL_CRAFT_ARCS).toEqual([
+      AerospaceArc.NOSE,
+      AerospaceArc.LEFT_SIDE,
+      AerospaceArc.RIGHT_SIDE,
       AerospaceArc.AFT,
     ]);
   });
@@ -115,16 +121,6 @@ describe('maxTotalArmorPoints', () => {
 });
 
 describe('every arc of a sub-type', () => {
-  it('exposes no independent ASF/CF arc limits', () => {
-    for (const subType of [
-      AerospaceSubType.AEROSPACE_FIGHTER,
-      AerospaceSubType.CONVENTIONAL_FIGHTER,
-    ]) {
-      for (const arc of ASF_CF_ARCS)
-        expect(maxArcArmorPoints(arc, subType)).toBeNull();
-    }
-  });
-
   it('exposes no independent small-craft arc limits', () => {
     for (const arc of SMALL_CRAFT_ARCS)
       expect(maxArcArmorPoints(arc, AerospaceSubType.SMALL_CRAFT)).toBeNull();

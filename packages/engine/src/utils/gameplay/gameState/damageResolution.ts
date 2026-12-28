@@ -79,14 +79,8 @@ export function applyDamageApplied(
   const newArmor = { ...unit.armor };
   const newStructure = { ...unit.structure };
 
-  // Bootstrap the retreat
-  // baseline. If a producer didn't seed `startingInternalStructure` for
-  // this location yet, capture the pre-damage value as the starting
-  // baseline. The first damage event for a location is the canonical
-  // moment to lock the starting points — by definition the location was
-  // at full structure before this hit. After bootstrap the value is
-  // immutable for the rest of the match (subsequent damage updates
-  // `structure`, never `startingInternalStructure`).
+  // Retreat baseline: when no `startingInternalStructure` was seeded for this
+  // location, the first damage event records the structure before it.
   const newStartingStructure: Record<string, number> = {
     ...(unit.startingInternalStructure ?? {}),
   };

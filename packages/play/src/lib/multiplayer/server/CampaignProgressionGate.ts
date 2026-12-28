@@ -1,12 +1,8 @@
 /**
- * N+1 scenario-launch clauses in front of participant convergence
- * (seam 17.3).
- *
- * `evaluateScenarioLaunch` used to answer convergence only. A campaign
- * whose combat outcome is still being replaced, or whose replacement
- * branch is still a candidate, must not launch the next scenario even
- * when every retained client has caught up. The extra readers live here
- * so `CampaignSyncSession` stays a session, not a journal/saga client.
+ * The scenario-launch clauses that run before participant convergence
+ * (seam 17.3): a campaign whose combat outcome is still being replaced, or
+ * whose replacement branch is still a candidate, must not launch the next
+ * scenario even when every retained client has caught up.
  *
  * Clause order is load-bearing: a candidate head is a stronger fact
  * than a pending saga, and a pending saga is a stronger fact than an
@@ -45,12 +41,6 @@ export const PROGRESSION_BLOCKED_REPLACEMENT_UNVERIFIED =
  */
 export const PROGRESSION_BLOCKED_BRANCH_NOT_ACTIVE =
   'branch-not-active' as const;
-
-/**
- * Domain status for an installed live head. The branch contract has no
- * `active` member; `effective` is that member.
- */
-export const PROGRESSION_BRANCH_ACTIVE_STATUS = 'effective' as const;
 
 export interface ICampaignParticipantConvergence {
   readonly participantId: string;
@@ -123,7 +113,7 @@ export type CampaignProgressionRefusal = Exclude<
 >;
 
 /**
- * The three N+1 clauses, or null when they do not refuse. Null means
+ * The three clauses, or null when they do not refuse. Null means
  * "continue to the retained-participant check", not "launch is ok".
  */
 export function evaluateCampaignProgressionClauses(input: {
@@ -139,7 +129,7 @@ export function evaluateCampaignProgressionClauses(input: {
     head === null
       ? null
       : input.readers.readBranch(input.campaignId, head.branchId);
-  if (branch !== null && branch.status !== PROGRESSION_BRANCH_ACTIVE_STATUS) {
+  if (branch !== null && branch.status !== 'effective') {
     return {
       ok: false,
       reason: PROGRESSION_BLOCKED_BRANCH_NOT_ACTIVE,
@@ -167,11 +157,7 @@ export function evaluateCampaignProgressionClauses(input: {
   }
 
   const artifactBranchId = saga?.candidateBranchId;
-  if (
-    artifactBranchId !== null &&
-    artifactBranchId !== undefined &&
-    artifactBranchId.length > 0
-  ) {
+  if (artifactBranchId) {
     const verdict = input.readers.readManifestVerdict(
       input.campaignId,
       artifactBranchId,

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
@@ -14,12 +13,13 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import { pairedBeltGuns } from '../gallery/beltGuns';
 import { beltRacks } from '../gallery/beltSeats';
-import { readGalleryJobs } from '../gallery/inputs';
 import { pairedLegLaunchers } from '../gallery/legLaunchers';
-import { prepareBody } from '../gallery/prepare';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { stripMesh } from '../gallery/stripMesh';
-import { galleryPrintFixture } from './galleryPrint.test-support';
+import {
+  galleryPrintFixture,
+  preparedBodyFixture,
+} from './galleryPrint.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 80;
@@ -29,16 +29,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 );
 const id = 'hatamoto-kaeru-htm-35x';
 const print = galleryPrintFixture(id);
-async function prepare() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([id]);
-  return prepareBody(job, recipes, directory, false);
-}
-let cached: ReturnType<typeof prepare> | undefined;
-const production = () => (cached ??= prepare());
+const production = preparedBodyFixture(id);
 itWithModels(
   'keeps an altered center insert and a rear-facing weapon out of the front bank',
   async () => {

@@ -72,7 +72,6 @@ describe('buildPosturePaletteEntries', () => {
     expect(standUp).toBeDefined();
     // getStandingCost(normal) with runMP 6 -> 2 MP.
     expect(standUp?.mpCost).toBe(2);
-    expect(standUp).toBeDefined();
     expect(standUp?.disabled).toBe(false);
     // getStandingCost(careful) with walkMP 4 (>2) -> whole walk allowance (4).
     expect(carefulStand?.mpCost).toBe(4);

@@ -9,10 +9,8 @@
  * pass for a journal that replays to different STATE - which is exactly
  * the failure a cutover must not ship.
  *
- * A mismatch does not retry and does not warn. It blocks, preserving
- * both evidence digests, and leaves the snapshot authoritative: the
- * campaign keeps working on the log that is still correct while a human
- * finds out why the two disagree.
+ * A mismatch persists both digests and blocks the campaign's commands until it
+ * is explicitly resolved; nothing retries or rolls back.
  */
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';

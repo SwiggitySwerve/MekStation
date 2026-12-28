@@ -118,11 +118,7 @@ export function getShutdownTN(
 ): number {
   if (heat >= HEAT_THRESHOLDS.AUTO_SHUTDOWN) return Infinity;
   if (heat < HEAT_THRESHOLDS.SHUTDOWN_CHECK) return 0; // No check needed
-  return (
-    4 +
-    Math.floor((heat - HEAT_THRESHOLDS.SHUTDOWN_CHECK) / 4) * 2 +
-    targetNumberModifier
-  );
+  return getStartupTN(heat, targetNumberModifier);
 }
 
 /**
@@ -136,7 +132,6 @@ export function getStartupTN(
   heat: number,
   targetNumberModifier: number = 0,
 ): number {
-  // Startup uses same formula but can always be attempted (even at 30+)
   if (heat < HEAT_THRESHOLDS.SHUTDOWN_CHECK) {
     return 4 + targetNumberModifier; // Base TN if somehow below threshold
   }

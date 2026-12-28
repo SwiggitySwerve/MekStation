@@ -1,12 +1,9 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import { liveEdges } from '@/components/gameplay/miniatureHierarchy/planarClip';
 import {
   legChainsForConfiguration,
@@ -21,14 +18,13 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
 import { clearArmShards } from '../gallery/cutsShard';
-import { readGalleryJobs } from '../gallery/inputs';
 import { detailComparison } from '../gallery/registration';
 import { repairLegs } from '../gallery/repairLegs';
-import { readGalleryRoster } from '../gallery/rosters';
 import { fitGallerySeats } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { readStockPrint } from './galleryPrint.test-support';
+import { pointsIn } from './meshPoints.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -45,33 +41,10 @@ function floorEdges(body: Body) {
   }
   return liveEdges(floor, { preserveMultiplicity: true }).edges.length;
 }
-function vertices(
-  body: Body,
-  include: (x: number, y: number, z: number) => boolean,
-) {
-  const points = new Set<string>();
-  for (const { positions: p, indices } of body)
-    for (const v of indices) {
-      const x = p[3 * v],
-        y = p[3 * v + 1],
-        z = p[3 * v + 2];
-      if (include(x, y, z)) points.add(pointKey(x, y, z));
-    }
-  return points;
-}
-
 itWithModels(
   'fits the raised Ostscout legs above the plume and the reaching arm below its antenna',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs(['ostscout-ott-7j']);
-    const rosters = new Map();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const print = selectGalleryPrint(job, recipes, rosters, directory);
+    const { print } = await readStockPrint('ostscout-ott-7j');
     expect(print.asset.id).toBe('ostscout-mid-jump');
     let reference: ISeatHardpoint[] | undefined;
     for (const {
@@ -118,8 +91,8 @@ itWithModels(
         expect(contact.shift).toBeLessThan(0.1);
       }
       reference = seats;
-      const mast = vertices(body, (x, _y, z) => x < -7 && z > 38);
-      const palm = vertices(body, (x, y, z) => x < -9 && y > 14 && z > 26);
+      const mast = pointsIn(body, (x, _y, z) => x < -7 && z > 38);
+      const palm = pointsIn(body, (x, y, z) => x < -9 && y > 14 && z > 26);
       expect(mast.size).toBeGreaterThan(0);
       expect(palm.size).toBeGreaterThan(0);
       for (const id of [S.LEFT_UPPER_ARM, S.LEFT_FOREARM, S.LEFT_HAND]) {
@@ -128,7 +101,7 @@ itWithModels(
           omitted.includes(c.section),
         );
         const result = segmentBodySurfaces(prepared, omitted, selected);
-        const remnant = vertices(result.surfaces, () => true);
+        const remnant = pointsIn(result.surfaces, () => true);
         expect([...mast].every((k) => remnant.has(k))).toBe(true);
         expect([...palm].every((k) => !remnant.has(k))).toBe(true);
         expect(countOpenSeams(prepared, result.surfaces, selected)).toBe(0);
@@ -143,7 +116,7 @@ itWithModels(
       ).entries()) {
         const sign = i ? 1 : -1;
         // Witness regions inside the actual sculpture, away from all joints.
-        const original = vertices(
+        const original = pointsIn(
           body,
           (x, y, z) => z <= 3.5 || z >= 23 || y < -3 || sign * x < -2.5,
         );
@@ -152,7 +125,7 @@ itWithModels(
           [14, 16],
           [7, 9],
         ].map(([lo, hi]) =>
-          vertices(
+          pointsIn(
             body,
             (x, y, z) => sign * x > 3 && y > 2 && z > lo && z < hi,
           ),
@@ -171,7 +144,7 @@ itWithModels(
           ).toBe(0);
           expect(stripMesh(result.surfaces, G.Lower).shells).toHaveLength(1);
           expect(floorEdges(result.surfaces)).toBe(0);
-          const remnant = vertices(result.surfaces, () => true);
+          const remnant = pointsIn(result.surfaces, () => true);
           expect([...original].every((k) => remnant.has(k))).toBe(true);
           for (const [part, band] of bands.entries())
             expect(

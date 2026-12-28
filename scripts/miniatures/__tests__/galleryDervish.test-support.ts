@@ -1,6 +1,5 @@
 /**
  * The real DV-6M meshes, read and measured once for every test in a file.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';

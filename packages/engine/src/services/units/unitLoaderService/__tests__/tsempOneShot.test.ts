@@ -1,20 +1,14 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
 
 import { UnitLoaderService } from '../unitLoader';
+import { mechJson } from './mechCatalog.test-helpers';
+import { issuesFor } from './slotIssues.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -29,15 +23,7 @@ it.each([
   '6-dark-age/experimental/Hellion G',
   '6-dark-age/standard/Celerity CLR-04-R',
 ])('%s mounts its TSEMP One-Shot on its crit slots', (path) => {
-  const state = new UnitLoaderService().mapToUnitState(
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/units/battlemechs', `${path}.json`),
-        'utf8',
-      ),
-    ),
-    true,
-  );
+  const state = new UnitLoaderService().mapToUnitState(mechJson(path), true);
   const mounts = state.equipment.filter(
     (item) => item.equipmentId === 'tsemp-one-shot-registry',
   );
@@ -47,15 +33,7 @@ it.each([
     getEquipmentLookupService().getById('tsemp-one-shot-registry')?.weight,
   ).toBe(4);
   expect(
-    getEquipmentSlotIssues(
-      state.equipment,
-      state.configuration,
-      state.engineType,
-      state.engineRating,
-      state.gyroType,
-      state.armActuators,
-      state.cockpitType,
-    )
+    issuesFor(state)
       .map((issue) => issue.message)
       .filter((message) => /TSEMP/.test(message)),
   ).toEqual([]);

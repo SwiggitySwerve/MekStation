@@ -8,11 +8,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import type { IPeer } from '@/lib/p2p/types';
 
 import { Button, Dialog, IconButton, Input, Notice } from '@/components/ui';
-import {
-  formatRoomCode,
-  getRoomCodePlaceholder,
-  isValidRoomCode,
-} from '@/lib/p2p/roomCodes';
+import { formatRoomCode, isValidRoomCode } from '@/lib/p2p/roomCodes';
 
 import { PeerList } from './PeerList';
 
@@ -101,8 +97,6 @@ function RoomCodeDisplay({
   const handleCopy = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(formattedCode);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     } catch {
       // Fallback for older browsers
       const textArea = document.createElement('textarea');
@@ -111,9 +105,9 @@ function RoomCodeDisplay({
       textArea.select();
       document.execCommand('copy');
       document.body.removeChild(textArea);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   }, [formattedCode]);
 
   return (
@@ -305,7 +299,7 @@ export function RoomCodeDialog({
               </p>
               <Input
                 type="text"
-                placeholder={getRoomCodePlaceholder()}
+                placeholder="ABC-DEF"
                 value={joinCode}
                 onChange={handleJoinCodeChange}
                 accent="cyan"

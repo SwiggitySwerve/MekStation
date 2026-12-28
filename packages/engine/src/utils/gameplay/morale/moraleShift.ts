@@ -58,15 +58,6 @@ export function opposingSide(side: GameSide): GameSide {
 }
 
 /**
- * Clamp an ordinal index into the valid `MORALE_LEVELS` range.
- */
-function clampOrdinal(ordinal: number): number {
-  if (ordinal < 0) return 0;
-  if (ordinal > MORALE_LEVELS.length - 1) return MORALE_LEVELS.length - 1;
-  return ordinal;
-}
-
-/**
  * Shift a `MoraleLevel` by `delta` ordinal steps, clamping at `ROUTED`
  * and `OVERWHELMING` (the extremes). A positive delta raises morale, a
  * negative delta lowers it.
@@ -76,7 +67,7 @@ export function shiftMoraleLevel(
   delta: number,
 ): MoraleLevel {
   const ordinal = MORALE_LEVELS.indexOf(level);
-  const next = clampOrdinal(ordinal + delta);
+  const next = Math.min(Math.max(ordinal + delta, 0), MORALE_LEVELS.length - 1);
   return itemAt(MORALE_LEVELS, next);
 }
 
@@ -201,14 +192,12 @@ export function computeMoraleShifts(
     return shifts;
   }
 
-  if (isVitalComponentEvent(event)) {
-    const payload = event.payload as
-      | IComponentDestroyedPayload
-      | ICriticalHitResolvedPayload;
-    const unit = state.units[payload.unitId];
+  const vitalUnitId = vitalCritUnitId(event);
+  if (vitalUnitId !== null) {
+    const unit = state.units[vitalUnitId];
     if (!unit) return [];
     // The spec caps the vital-crit shift to once per unit.
-    if (vitalCritCountedUnits.has(payload.unitId)) return [];
+    if (vitalCritCountedUnits.has(vitalUnitId)) return [];
     return [
       {
         side: unit.side,

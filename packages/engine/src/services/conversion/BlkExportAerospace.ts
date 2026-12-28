@@ -16,7 +16,6 @@
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
-import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 import armorOrder from '@/types/formats/blk-aerospace-armor.json';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
@@ -75,7 +74,7 @@ import {
   formatAerospaceArmor,
   formatArmorTechCode,
 } from './BlkExportServiceCore.formatters';
-import { tag } from './BlkExportServiceCore.writers';
+import { tag, writeEquipmentBlocks } from './BlkExportServiceCore.writers';
 import { writeEngineTags } from './BlkExportVehicleHelpers';
 
 export type { ExportableAerospaceUnit };
@@ -266,14 +265,12 @@ export function exportAerospaceUnit(
       locationMap[block].push(line);
     }
 
-    // Transporters
     const transporters = resolveTransporters(unit, nativeDoc, errors);
 
     if (errors.length > 0) {
       return { success: false, errors };
     }
 
-    // Header
     writeBlkCommonHeader(lines, blkUnitType, identity, { includeRole: true });
 
     // Motion type (required for SmallCraft: BLKSmallCraftFile.java:110-119)
@@ -352,11 +349,7 @@ export function exportAerospaceUnit(
           : sourceArmorTech !== undefined && sourceArmorTech >= 0
             ? String(sourceArmorTech)
             : isSmallCraft && sourceArmorTech !== undefined
-              ? formatArmorTechCode(
-                  isClanTechLevel(sourceArmorTech)
-                    ? TechBase.CLAN
-                    : TechBase.INNER_SPHERE,
-                )
+              ? formatArmorTechCode(TechBase.INNER_SPHERE)
               : formatArmorTechCode(
                   isClanChassis ? TechBase.CLAN : TechBase.INNER_SPHERE,
                 ));
@@ -376,13 +369,7 @@ export function exportAerospaceUnit(
     lines.push('');
 
     // Equipment blocks (preserving Fuselage / Body / Hull / Left Side / Right Side)
-    for (const block of blockOrder) {
-      const items = locationMap[block];
-      if (items && items.length > 0) {
-        lines.push(tag(`${block} Equipment`, items.join('\n')));
-        lines.push('');
-      }
-    }
+    writeEquipmentBlocks(lines, blockOrder, locationMap);
 
     // Trailing FWS, ConvFighter VSTOL, Omni, and SmallCraft metadata tags
     appendAerospaceTrailingMetadataTags(lines, unit, nativeDoc, metadata, {

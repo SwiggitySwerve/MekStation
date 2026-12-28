@@ -2,7 +2,7 @@
  * CampaignSyncSession — campaign sync session lifecycle (CO1).
  *
  * Wraps a `CampaignMatchHost` with the join / resync / disconnect
- * lifecycle the guest mirror needs (design D6). It is the campaign-tier
+ * lifecycle the guest mirror needs. It is the campaign-tier
  * analogue of the combat replay path (`ReplayStart` / `ReplayChunk` /
  * `ReplayEnd` followed by live `Event`s):
  *
@@ -61,9 +61,9 @@ import { ProgressionAckWait } from './progressionAckWait';
  * The resync gap threshold. When a reconnecting guest is more than this
  * many events behind the current log, the host sends a fresh
  * `CampaignSnapshotPublished` baseline instead of streaming the whole
- * tail (design D6 / spec scenario "Large-gap resync receives a fresh
- * snapshot"). Sized small so the contract is easy to exercise in tests;
- * a production deploy can tune it.
+ * tail (spec scenario "Large-gap resync receives a fresh snapshot").
+ * Sized small so the contract is easy to exercise in tests; a production
+ * deploy can tune it.
  */
 export const RESYNC_SNAPSHOT_GAP = 50;
 
@@ -169,9 +169,8 @@ export class CampaignSyncSession {
    *
    * Held in memory, so a rebuilt session starts with it empty and blocks
    * nobody until participants rejoin. That is the honest statement of
-   * what this process knows — a durable retained roster is 9.1's schema
-   * work, and a stored roster that disagreed with who is actually here
-   * would block launches on ghosts.
+   * what this process knows, and a stored roster that disagreed with who
+   * is actually here would block launches on ghosts.
    */
   private readonly retained = new Map<string, IRetainedParticipant>();
   /**
@@ -232,7 +231,7 @@ export class CampaignSyncSession {
   /**
    * Open a campaign whose invite has ALREADY expired - the state a
    * campaign is in after its match launched and the store cleared the
-   * code (`clearRoomCode`).
+   * code.
    *
    * Deliberately a separate entry point rather than a nullable argument
    * to `open`, because `open` always ends with a LIVE invite: minting
@@ -337,7 +336,7 @@ export class CampaignSyncSession {
   }
 
   /**
-   * The single wire application point (umbrella 11.1 and 12.1, U94): every
+   * The single wire application point: every
    * campaign log frame for one recipient passes this gate BEFORE
    * serialization. It withholds a frame whose scope the recipient is not
    * admitted to, and a full-state `CampaignSnapshotPublished` that
@@ -346,13 +345,10 @@ export class CampaignSyncSession {
    * caller from the campaign log (`seed`: the events before each snapshot's
    * sequence) and set by every frame the gate itself withholds.
    *
-   * Withheld frames still advance delivery bookkeeping: `noteDelivered`
-   * runs for every settled frame regardless of admission, and
-   * deliberately: a participant will never receive a fact the gate holds
-   * back, and convergence must not wait forever on it (the 11.1 trade-off
-   * owned by the delegated delivery-epoch change; recorded in the
-   * receipts). It runs when a frame is settled, after the sink took it,
-   * so the ack guard never accepts a frame that was not yet sent.
+   * Withheld frames still advance delivery bookkeeping (`noteDelivered` runs
+   * for every settled frame): a participant never receives a withheld fact,
+   * and convergence must not wait forever on it. A frame is settled after the
+   * sink took it, so the ack guard never accepts a frame not yet sent.
    */
   private admitToWire(
     sink: CampaignGuestSink,
@@ -370,21 +366,15 @@ export class CampaignSyncSession {
   }
 
   /**
-   * The ONE live-delivery attach point (finding #12, delivery
-   * unification). Every join arm — the host connection, a rejoining
-   * member, and the room-code guest served through grants — registers
-   * its socket sink here, so which arm admitted a client can no longer
-   * decide whether a committed event reaches them. Before this, the
-   * host arm subscribed an UNSCOPED sink directly on the host and the
-   * grant arm subscribed projection wakeups that pushed no raw frames;
-   * a committed command could then reach one arm's clients and not
-   * another's, which is exactly the live failure the finding recorded.
+   * The ONE live-delivery attach point. Every join arm — the host connection,
+   * a rejoining member, and the room-code guest served through grants —
+   * registers its socket sink here, so which arm admitted a client cannot
+   * decide whether a committed event reaches them.
    *
    * Admission runs per recipient through `admitToWire` (the GM viewer
    * admits every scope and every baseline, so host delivery is unchanged
-   * in content). Delivery bookkeeping advances regardless of admission —
-   * the recorded 11.1 trade-off: a withheld fact must not make
-   * convergence wait forever.
+   * in content). Delivery bookkeeping advances regardless of admission, so a
+   * withheld fact does not make convergence wait forever.
    *
    * Subscribes first, then reads the campaign log once and seeds the
    * gate's latch from it, so a full-state checkpoint published later (the
@@ -456,8 +446,8 @@ export class CampaignSyncSession {
    * rather than the session baseline. Seeded converged at the revision
    * their hydration reflects, exactly as `joinMember` seeds its own
    * members; without this the launch gate never waited on grant-arm
-   * clients at all (the bookkeeping half of finding #12), so they could
-   * be arbitrarily far behind while progression read as converged.
+   * clients at all, so they could be arbitrarily far behind while
+   * progression read as converged.
    *
    * Never the GM, for the same reason `joinMember` refuses to retain
    * them. Plain assignment, for `joinMember`'s rehydration reason.
@@ -597,11 +587,10 @@ export class CampaignSyncSession {
       // and the head never falls, so rehydration can only raise this.
       // Guarding a fall that cannot happen made a bad value permanent.
       //
-      // Never the GM: since the delivery unification the host arm
-      // hydrates through this method too, and retaining the campaign's
-      // own authority would gate the GM's next command on the GM's
-      // acknowledgement of their previous one - the authority waiting
-      // for itself.
+      // Never the GM: the host arm hydrates through this method too, and
+      // retaining the campaign's own authority would gate the GM's next
+      // command on the GM's acknowledgement of their previous one - the
+      // authority waiting for itself.
       this.retained.set(participantId, {
         acknowledged: revision,
         delivered: deliveredRevision,
@@ -715,9 +704,7 @@ export class CampaignSyncSession {
    * No monotonic clamp, because a fall cannot happen: the host commits
    * sequences in ascending order and this only ever sees the sequence it
    * was just handed, so a second connection for the same participant
-   * re-sets the same number rather than a lower one. A clamp here would
-   * be unreachable code that no test could ever turn red — which is the
-   * shape of the `Math.max` this file used to carry.
+   * re-sets the same number.
    */
   private noteDelivered = (
     participantId: string,
@@ -790,8 +777,8 @@ export class CampaignSyncSession {
    * head in flight - handed to a live connection, not yet acknowledged -
    * this waits for those acknowledgements (`progressionAckWait.ts`);
    * otherwise, and when the wait runs out, the verdict comes back as is.
-   * A `duplicate` of a command already committed never waits (master
-   * ruling 3): its answer stays the one it got before the wait existed.
+   * A `duplicate` of a command already committed never waits: its answer
+   * stays the one it got before the wait existed.
    */
   evaluateProgression = async <T>(
     evaluate: () => Promise<T>,
@@ -963,21 +950,15 @@ export class CampaignSyncSession {
 
   /**
    * Build the framing `CampaignSnapshotPublished` event delivered as a
-   * guest's baseline, PROJECTED for the viewer receiving it (umbrella
-   * 12.1). The framing `sequence` is `-1` so it is unambiguously a
-   * baseline frame and can never collide with a real log event
-   * (sequence 0+) — the guest's `applySnapshot` adopts the payload
-   * wholesale regardless of sequence.
+   * guest's baseline, PROJECTED for the viewer receiving it. The framing
+   * `sequence` is `-1` so it is unambiguously a baseline frame and can
+   * never collide with a real log event (sequence 0+) — the guest's
+   * `applySnapshot` adopts the payload wholesale regardless of sequence.
    *
-   * This used to serialize the FULL folded authoritative state to every
-   * admitted viewer. The 11.1
-   * boundary filters EVENTS, so a gm-scoped fact was withheld from a
-   * player's live stream and then handed to them anyway, folded into the
-   * baseline they hydrate from: the withheld fact's EFFECT arrived even
-   * though the fact did not. `projectCampaignStreamForGrant` had already
-   * reasoned this through for the grant arm; this is the legacy arm
-   * joining it on the shared contract rather than keeping a second
-   * policy.
+   * The full folded state must not go to every admitted viewer: the live
+   * boundary filters EVENTS, so a withheld gm-scoped fact would still arrive
+   * as its effect, folded into the baseline they hydrate from. The projection
+   * is the contract the grant arm uses (`projectCampaignStreamForGrant`).
    *
    * Only the STATE is projected. `matchId` and `revision` stay as they
    * were: the legacy client resumes by that number and the ack gate
@@ -985,9 +966,9 @@ export class CampaignSyncSession {
    * numbering is the deferral recorded in `campaignWireScopeBoundary`,
    * owned elsewhere. Narrowing the state does not touch it.
    *
-   * `savedThrough` is the revision the campaign's saved row includes
-   * (2.3.61): a host whose row is behind `revision` reads "Unsaved
-   * changes" after the fold rather than "Saved".
+   * `savedThrough` is the revision the campaign's saved row includes: a
+   * host whose row is behind `revision` reads "Unsaved changes" after the
+   * fold rather than "Saved".
    */
   private buildBaselineEvent(
     revision: number,

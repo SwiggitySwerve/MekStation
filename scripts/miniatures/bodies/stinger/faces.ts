@@ -2,9 +2,11 @@
  * Flat faces and slopes of the artist's shells, found again at every build, so that no
  * place on them is written down here.
  */
-import { areaVector, bounds, shells, weldCorners } from '../measure';
+import { areaVector, shells, weldCorners } from '../measure';
 import { dot, lerp, mul, sub, unit, type Mesh, type Vec3 } from '../mesh';
 import { type Cut } from '../printCut';
+
+export { middleOf } from '../measure';
 
 export interface IRoundFace {
   readonly at: Vec3;
@@ -80,9 +82,3 @@ export function backSlope(
   const [from, to] = [low, high].map((z) => Math.min(...depthsAt(mesh, x, z)));
   return [[x, from, low], unit([0, low - high, to - from])];
 }
-
-/** The middle of a shell's box. */
-export const middleOf = (mesh: Mesh): Vec3 => {
-  const { lo, hi } = bounds(mesh);
-  return lerp(lo, hi, 0.5);
-};

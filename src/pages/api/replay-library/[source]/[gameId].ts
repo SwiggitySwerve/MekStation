@@ -88,11 +88,6 @@ type BlockedResponse = {
 // Validation helpers
 // =============================================================================
 
-/**
- * Set of recognized `ReplaySource` enum values. Materialized once so the
- * per-request membership check is a single Set.has(). Reusing the enum's
- * `Object.values` keeps a future fifth variant zero-touch here.
- */
 const RECOGNIZED_REPLAY_SOURCES: ReadonlySet<string> = new Set(
   Object.values(ReplaySource),
 );
@@ -150,23 +145,16 @@ export default async function handler(
     if (rejectUnlessSameHost(req, res)) return;
   }
 
-  // `req.query` values are `string | string[] | undefined` — Next supplies
-  // arrays for catch-all routes. Reject array shapes early so downstream
-  // validation can assume a single string.
   const sourceRaw = req.query.source;
   const gameIdRaw = req.query.gameId;
-  if (typeof sourceRaw !== 'string') {
-    res
-      .status(400)
-      .json({ error: 'unknown replay source', code: 'BAD_SOURCE' });
-    return;
-  }
   if (!isReplayId(gameIdRaw)) {
     res.status(400).json({ error: 'invalid gameId', code: 'BAD_GAME_ID' });
     return;
   }
-
-  if (!RECOGNIZED_REPLAY_SOURCES.has(sourceRaw)) {
+  if (
+    typeof sourceRaw !== 'string' ||
+    !RECOGNIZED_REPLAY_SOURCES.has(sourceRaw)
+  ) {
     res
       .status(400)
       .json({ error: 'unknown replay source', code: 'BAD_SOURCE' });
@@ -206,12 +194,7 @@ export default async function handler(
     return;
   }
 
-  // Replay-safety PR 18: the load routes through the legacy adapter +
-  // composed baseline schemas + provenance + census projector,
-  // all-or-nothing. A single unsupported line blocks the WHOLE history
-  // with typed per-line evidence - the previous behavior (skip malformed
-  // lines, cast the rest unvalidated) presented partial replays as
-  // complete.
+  // One unreadable line blocks the whole replay, with per-line evidence.
   const sourceId = `${sourceRaw}/${gameIdRaw}`;
   const result = loadReplayLibraryNdjson(raw, sourceId);
   if (result.kind === 'blocked') {

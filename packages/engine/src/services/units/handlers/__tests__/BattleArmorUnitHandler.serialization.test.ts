@@ -26,10 +26,6 @@ describe('BattleArmorUnitHandler', () => {
     handler = createBattleArmorHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('serialize', () => {
     it('should include unit type in serialized output', () => {
       const doc = createMockBlkDocument();
@@ -86,8 +82,4 @@ describe('BattleArmorUnitHandler', () => {
       expect(serializeResult.data?.serialized?.rulesLevel).toBeDefined();
     });
   });
-
-  // ==========================================================================
-  // Factory Function
-  // ==========================================================================
 });

@@ -28,7 +28,6 @@ interface InfantryPreviewTabProps {
  * infantry platoon. Mounted only inside an `InfantryStoreContext`.
  */
 export function InfantryPreviewTab({
-  _readOnly = false,
   className = '',
 }: InfantryPreviewTabProps): React.ReactElement {
   const [paperSize, setPaperSize] = useState<PaperSize>(PaperSize.LETTER);

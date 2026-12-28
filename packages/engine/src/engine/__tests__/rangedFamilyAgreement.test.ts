@@ -10,7 +10,6 @@ import type {
   IGameUnit,
 } from '@/types/gameplay';
 
-import { legalDeclaredTargetIdsForPrimarySelection } from '@/simulation/runner/phases/weaponAttackMountLegality';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   Facing,
@@ -63,9 +62,11 @@ import {
   newEvents,
 } from './attackSessionFixtures';
 import {
+  primaryIdsFor,
   declaration,
   declaredBy,
   forecast,
+  inputFor,
   plan,
   simulate,
 } from './rangedAttackAgreementFixtures';
@@ -177,15 +178,8 @@ describe('native hit transport', () => {
     'applies the same $family hit once in both engines and on replay',
     ({ target }) => {
       const initial = battle({}, target);
-      const weaponRosters = new Map([['p1', [laser]]]);
-      const declared = applyInteractiveSessionAttack({
-        session: initial,
-        attackerId: 'p1',
-        targetId: 'e1',
-        weaponIds: [laser.id],
-        weaponsByUnit: weaponRosters,
-        grid,
-      });
+      const input = inputFor(initial, [laser], grid);
+      const declared = applyInteractiveSessionAttack(input);
       const shot = newEvents(initial, declared).find(
         (e) => e.type === GameEventType.AttackDeclared,
       );
@@ -196,7 +190,7 @@ describe('native hit transport', () => {
         shot,
         () => roll2d6(die),
         die,
-        weaponRosters,
+        input.weaponsByUnit,
         grid,
       );
       const runner = simulate(initial, laser, plan(laser), 4);
@@ -644,15 +638,7 @@ describe('blocked line of sight and requested trajectory', () => {
         weaponsByUnit,
       });
       expect(live !== session).toBe(permitted);
-      const primary = legalDeclaredTargetIdsForPrimarySelection({
-        currentState: session.currentState,
-        events: session.events,
-        unitId: 'p1',
-        attackEvent,
-        hydratedWeapons: [lrm],
-        weaponLookup: new Map([[lrm.id, lrm]]),
-        grid: board,
-      });
+      const primary = primaryIdsFor(session, attackEvent, lrm, board);
       const result = simulate(session, lrm, attackEvent, 1, board);
       if (permitted) {
         expect(declaration(result.events).toHitNumber).toBe(
@@ -697,15 +683,7 @@ describe('indirect plans against airborne aerospace on a clear line', () => {
           weaponsByUnit: new Map([['p1', [lrm]]]),
         }),
       ).toBe(session);
-      const primaryIds = legalDeclaredTargetIdsForPrimarySelection({
-        currentState: session.currentState,
-        events: session.events,
-        unitId: 'p1',
-        attackEvent,
-        hydratedWeapons: [lrm],
-        weaponLookup: new Map([[lrm.id, lrm]]),
-        grid,
-      });
+      const primaryIds = primaryIdsFor(session, attackEvent, lrm, grid);
       const result = simulate(session, lrm, attackEvent);
       expect(result.events).toMatchObject([
         {
@@ -747,14 +725,7 @@ it.each(['taking-off', 'landing', 'grounded'] as const)(
       },
     );
     const weapon = makeMediumLaser('short-test', { minRange: 4 });
-    const input = {
-      session,
-      attackerId: 'p1',
-      targetId: 'e1',
-      weaponIds: [weapon.id],
-      weaponsByUnit: new Map([['p1', [weapon]]]),
-      grid,
-    };
+    const input = inputFor(session, [weapon], grid);
     const projected = projectCommittedAttack({
       input,
       weaponAttacks: buildWeaponAttacks([weapon.id], [weapon]),

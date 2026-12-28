@@ -109,6 +109,19 @@ describe('buildInteractiveSessionUnitMaps', () => {
   });
 });
 
+/** The availability of one intact gun on the front. */
+const intactFrontProfile = () => ({
+  weaponLocations: [VehicleLocation.FRONT],
+  weaponLocationCounts: { [VehicleLocation.FRONT]: 1 },
+  jammableWeaponLocations: [VehicleLocation.FRONT],
+  jammableWeaponLocationCounts: { [VehicleLocation.FRONT]: 1 },
+  destroyableWeaponLocations: [VehicleLocation.FRONT],
+  destroyableWeaponLocationCounts: { [VehicleLocation.FRONT]: 1 },
+  weaponsByLocation: {
+    [VehicleLocation.FRONT]: [gun(VehicleLocation.FRONT)],
+  },
+});
+
 describe('gameUnitsWithAdaptedCombatSeeds', () => {
   it('derives represented vehicle weapon locations for crit availability', () => {
     const [unit] = gameUnitsWithAdaptedCombatSeeds(
@@ -117,17 +130,9 @@ describe('gameUnitsWithAdaptedCombatSeeds', () => {
       [],
     );
 
-    expect(unit.vehicleInit?.criticalAvailability).toEqual({
-      weaponLocations: [VehicleLocation.FRONT],
-      weaponLocationCounts: { [VehicleLocation.FRONT]: 1 },
-      jammableWeaponLocations: [VehicleLocation.FRONT],
-      jammableWeaponLocationCounts: { [VehicleLocation.FRONT]: 1 },
-      destroyableWeaponLocations: [VehicleLocation.FRONT],
-      destroyableWeaponLocationCounts: { [VehicleLocation.FRONT]: 1 },
-      weaponsByLocation: {
-        [VehicleLocation.FRONT]: [gun(VehicleLocation.FRONT)],
-      },
-    });
+    expect(unit.vehicleInit?.criticalAvailability).toEqual(
+      intactFrontProfile(),
+    );
   });
 
   it('keeps destroyed vehicle weapons unavailable for weapon crits but available for stabilizers', () => {
@@ -221,15 +226,7 @@ describe('gameUnitsWithAdaptedCombatSeeds', () => {
     );
 
     expect(unit.vehicleInit?.criticalAvailability).toEqual({
-      weaponLocations: [VehicleLocation.FRONT],
-      weaponLocationCounts: { [VehicleLocation.FRONT]: 1 },
-      jammableWeaponLocations: [VehicleLocation.FRONT],
-      jammableWeaponLocationCounts: { [VehicleLocation.FRONT]: 1 },
-      destroyableWeaponLocations: [VehicleLocation.FRONT],
-      destroyableWeaponLocationCounts: { [VehicleLocation.FRONT]: 1 },
-      weaponsByLocation: {
-        [VehicleLocation.FRONT]: [gun(VehicleLocation.FRONT)],
-      },
+      ...intactFrontProfile(),
       cargoLoaded: false,
       stabilizerHitLocations: [VehicleLocation.FRONT],
     });

@@ -1,17 +1,9 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { getWeightClass, MECH_WEIGHT_CLASSES } from '@/types/enums/WeightClass';
 
 import { getBreakGrappleAttackToHitModifiers } from './breakGrappleEligibility';
 import { getBrushOffAttackToHitModifiers } from './brushOffEligibility';
-import {
-  FLAIL_TO_HIT_MODIFIER,
-  HATCHET_TO_HIT_MODIFIER,
-  LANCE_TO_HIT_MODIFIER,
-  MACE_TO_HIT_MODIFIER,
-  RETRACTABLE_BLADE_TO_HIT_MODIFIER,
-  SWORD_TO_HIT_MODIFIER,
-  TOOL_TO_HIT_MODIFIERS,
-  WRECKING_BALL_TO_HIT_MODIFIER,
-} from './constants';
+import { WEAPON_TO_HIT_MODIFIERS } from './constants';
 import { getGrappleAttackToHitModifiers } from './grappleEligibility';
 import {
   armActuatorDown,
@@ -48,6 +40,18 @@ import {
   type IPhysicalModifier,
   type IPhysicalToHitResult,
 } from './types';
+
+/** The two weight classes a grapple or a break compares, light 1 to assault 4. */
+function grappleWeightClasses(input: IPhysicalAttackInput) {
+  const of = (tonnage: number | undefined): number | undefined =>
+    tonnage === undefined
+      ? undefined
+      : MECH_WEIGHT_CLASSES.indexOf(getWeightClass(tonnage));
+  return {
+    attackerWeightClass: input.attackerWeightClass ?? of(input.attackerTonnage),
+    targetWeightClass: input.targetWeightClass ?? of(input.targetTonnage),
+  };
+}
 
 export function calculateBrushOffToHit(
   input: IPhysicalAttackInput,
@@ -137,8 +141,7 @@ export function grappleToHitNumber(
     attackerHasActiveTsm: attackerHasActiveTsm(input),
     attackerUnitKind: grappleUnitKind(input.attackerUnitType),
     targetUnitKind: grappleUnitKind(input.targetUnitType),
-    attackerWeightClass: input.attackerWeightClass,
-    targetWeightClass: input.targetWeightClass,
+    ...grappleWeightClasses(input),
   });
 
   const modifiers: IPhysicalModifier[] = grappleModifiers.modifiers.map(
@@ -201,8 +204,7 @@ export function calculateBreakGrappleToHit(
       input.rightArmAesFunctional === true,
     attackerUnitKind: grappleUnitKind(input.attackerUnitType),
     targetUnitKind: grappleUnitKind(input.targetUnitType),
-    attackerWeightClass: input.attackerWeightClass,
-    targetWeightClass: input.targetWeightClass,
+    ...grappleWeightClasses(input),
   });
 
   if (breakGrappleModifiers.automaticSuccess) {
@@ -240,42 +242,10 @@ export function calculateMeleeWeaponToHit(
     return refusedToHit(restriction, input.pilotingSkill);
   }
 
-  let weaponMod = 0;
-  switch (input.attackType) {
-    case 'hatchet':
-      weaponMod = HATCHET_TO_HIT_MODIFIER;
-      break;
-    case 'sword':
-      weaponMod = SWORD_TO_HIT_MODIFIER;
-      break;
-    case 'mace':
-      weaponMod = MACE_TO_HIT_MODIFIER;
-      break;
-    case 'lance':
-      weaponMod = LANCE_TO_HIT_MODIFIER;
-      break;
-    case 'retractable-blade':
-      weaponMod = RETRACTABLE_BLADE_TO_HIT_MODIFIER;
-      break;
-    case 'flail':
-      weaponMod = FLAIL_TO_HIT_MODIFIER;
-      break;
-    case 'wrecking-ball':
-      weaponMod = WRECKING_BALL_TO_HIT_MODIFIER;
-      break;
-    case 'backhoe':
-    case 'chainsaw':
-    case 'dual-saw':
-    case 'combine':
-    case 'mining-drill':
-    case 'pile-driver':
-    case 'rock-cutter':
-    case 'spot-welder':
-    case 'chain-whip':
-    case 'vibroblade':
-      weaponMod = TOOL_TO_HIT_MODIFIERS[input.attackType];
-      break;
-  }
+  const weaponMod =
+    WEAPON_TO_HIT_MODIFIERS[
+      input.attackType as keyof typeof WEAPON_TO_HIT_MODIFIERS
+    ] ?? 0;
 
   const automaticSuccess = gunEmplacementAutomaticSuccess(input);
   if (automaticSuccess) return automaticSuccess;

@@ -2,7 +2,6 @@
  * The JR7-C, D, K and N carry a centre-torso SRM-4. Seat it on the dorsal
  * rack measured on the same artist's JR7-D print instead of the JR7-F chin
  * (owner ruling, 2026-12-20). The rack must stay on the armour after a head loss.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

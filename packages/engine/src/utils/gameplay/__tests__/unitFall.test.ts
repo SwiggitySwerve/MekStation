@@ -32,17 +32,14 @@ import {
   createUnitFellEvent,
 } from '../gameEvents';
 import { serializeEvent } from '../gameEvents/serialization';
-import {
-  createGameSession,
-  hydrateGameSessionFromEvents,
-  startGame,
-} from '../gameSessionCore';
+import { createGameSession, startGame } from '../gameSessionCore';
 import { appendEvent } from '../gameSessionEvents';
 import { attemptStandUp, resolvePendingPSRs } from '../gameSessionPSR';
 import { createHexGrid } from '../hexGrid';
 import { coordToKey } from '../hexMath';
 import { createDiceRoll } from '../hitLocation';
 import { appendUnitFall } from '../unitFall';
+import { rebuild } from './replayForms.test-helpers';
 
 /** A failed 5+ check, landing on the front with the hits on location 7. */
 const FALLS = [1, 1, 1];
@@ -147,12 +144,7 @@ function resolve(
   expect(drawn()).toBe(dice.length);
   // The log alone rebuilds the same battle, and every event can be stored.
   expect(() => after.events.map((e) => serializeEvent(e))).not.toThrow();
-  expect(
-    hydrateGameSessionFromEvents(
-      after.id,
-      JSON.parse(JSON.stringify(after.events)) as IGameEvent[],
-    ).currentState,
-  ).toEqual(after.currentState);
+  expect(rebuild(after).currentState).toEqual(after.currentState);
   return {
     after,
     added: after.events.slice(before.events.length),
@@ -171,24 +163,21 @@ const hitsOf = (events: readonly IGameEvent[]) =>
     ({ damage, location }) => [location, damage],
   );
 
-function board(
-  hexes: Readonly<Record<string, { elevation?: number; water?: number }>>,
-) {
+/** A board with depth-one water in the hex at `key`. */
+function waterAt(key: string) {
   const grid = createHexGrid({ radius: 4 });
-  for (const [key, { elevation = 0, water }] of Object.entries(hexes)) {
-    const hex = grid.hexes.get(key);
-    if (!hex) throw new Error(`No hex ${key}`);
-    grid.hexes.set(key, {
-      ...hex,
-      elevation,
-      terrain:
-        water === undefined
-          ? hex.terrain
-          : JSON.stringify([{ type: TerrainType.Water, level: water }]),
-    });
-  }
+  const hex = grid.hexes.get(key);
+  if (!hex) throw new Error(`No hex ${key}`);
+  grid.hexes.set(key, {
+    ...hex,
+    terrain: JSON.stringify([{ type: TerrainType.Water, level: 1 }]),
+  });
   return grid;
 }
+
+/** A battle after `p` fell once and is prone. */
+const down = () =>
+  resolve(owesCheck(battle()), [...FALLS, ...TORSO, ...PILOT_SAFE]).after;
 
 describe('a fall after a failed check', () => {
   it('damages the armor it reports and lets the pilot roll', () => {
@@ -271,9 +260,7 @@ describe('a fall after a failed check', () => {
 
   it('halves a fall in the water the unit stands in', () => {
     const before = owesCheck(battle());
-    const grid = board({
-      [coordToKey(before.currentState.units.p.position)]: { water: 1 },
-    });
+    const grid = waterAt(coordToKey(before.currentState.units.p.position));
     const { added } = resolve(
       before,
       [...FALLS, ...TORSO, ...PILOT_SAFE],
@@ -479,12 +466,7 @@ describe('a fall after a failed check', () => {
   });
 
   it('does not drop a unit that is already down', () => {
-    const down = resolve(owesCheck(battle()), [
-      ...FALLS,
-      ...TORSO,
-      ...PILOT_SAFE,
-    ]).after;
-    const { added } = resolve(owesCheck(down), []);
+    const { added } = resolve(owesCheck(down()), []);
     expect(added).toEqual([]);
   });
 
@@ -564,9 +546,6 @@ describe('the Core seatbelt check, a house rule', () => {
 });
 
 describe('a failed attempt to stand', () => {
-  const down = () =>
-    resolve(owesCheck(battle()), [...FALLS, ...TORSO, ...PILOT_SAFE]).after;
-
   it('drops the unit again with damage', () => {
     const before = down();
     const { roller } = script([1, 4, ...TORSO, 1, 1, 6, 6]);

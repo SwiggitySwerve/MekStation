@@ -9,7 +9,6 @@ import {
 } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
 import {
-  APP_IPC_CHANNELS,
   IDesktopSettings,
   IExportDataResult,
   MENU_IPC_CHANNELS,

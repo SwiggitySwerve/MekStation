@@ -55,14 +55,7 @@ function seedRoster(): void {
 beforeEach(() => {
   // Per PR4: clear roster store between tests so pilots from previous
   // tests don't leak into this test's billable-personnel count.
-  useCampaignRosterStore.setState({
-    campaignId: null,
-    units: [],
-    pilots: [],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
+  useCampaignRosterStore.getState().reset();
 });
 
 function filterByTransactionType(
@@ -105,9 +98,24 @@ function createTestCampaign(overrides: Partial<ICampaign> = {}): ICampaign {
     createdAt: '3020-01-01T00:00:00Z',
     updatedAt: '3025-06-15T00:00:00Z',
     ...overrides,
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
     unitCombatStates: overrides.unitCombatStates ?? {},
   };
+}
+
+function rootForces(...unitIds: string[]) {
+  const forces = new Map();
+  forces.set('force-root', {
+    id: 'force-root',
+    name: 'Root Force',
+    parentForceId: undefined,
+    subForceIds: [],
+    unitIds,
+    forceType: 'standard',
+    formationLevel: 'lance',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  });
+  return forces;
 }
 
 function createTestLoan(overrides: Partial<ILoan> = {}): ILoan {
@@ -125,14 +133,6 @@ function createTestLoan(overrides: Partial<ILoan> = {}): ILoan {
     ...overrides,
   };
 }
-
-// =============================================================================
-// financialProcessor metadata
-// =============================================================================
-
-// =============================================================================
-// Monthly salary processing
-// =============================================================================
 
 describe('financialProcessor - monthly salary', () => {
   it('should NOT process salaries on non-1st days', () => {
@@ -184,14 +184,6 @@ describe('financialProcessor - monthly overhead', () => {
   });
 });
 
-// =============================================================================
-// Monthly food & housing
-// =============================================================================
-
-// =============================================================================
-// Monthly loan payments
-// =============================================================================
-
 describe('financialProcessor - loan payments', () => {
   it('should deduct loan payment on 1st of month', () => {
     const loan = createTestLoan();
@@ -221,28 +213,6 @@ describe('financialProcessor - loan payments', () => {
     expect(result.campaign.finances.balance.amount).toBeLessThan(
       campaign.finances.balance.amount,
     );
-  });
-
-  it('should update loan after payment', () => {
-    const loan = createTestLoan({ paymentsRemaining: 6 });
-    const campaign = createTestCampaign({
-      finances: {
-        transactions: [],
-        balance: new Money(1000000),
-        loans: [loan],
-      },
-      options: {
-        ...createDefaultCampaignOptions(),
-        useRoleBasedSalaries: true,
-        useLoanSystem: true,
-        startingFunds: 500000,
-        useTaxes: false,
-      },
-    });
-
-    const firstOfMonth = new Date('3025-01-01T00:00:00Z');
-    const result = financialProcessor.process(campaign, firstOfMonth);
-
     const updatedLoans = result.campaign.finances.loans;
     expect(updatedLoans).toBeDefined();
     expect(updatedLoans![0].paymentsRemaining).toBe(5);
@@ -356,18 +326,7 @@ describe('financialProcessor - taxes', () => {
 
 describe('financialProcessor - daily maintenance', () => {
   it('should process maintenance costs every day when payForMaintenance is true', () => {
-    const forces = new Map();
-    forces.set('force-root', {
-      id: 'force-root',
-      name: 'Root Force',
-      parentForceId: undefined,
-      subForceIds: [],
-      unitIds: ['unit-001', 'unit-002'],
-      forceType: 'standard',
-      formationLevel: 'lance',
-      createdAt: '2026-01-01T00:00:00Z',
-      updatedAt: '2026-01-01T00:00:00Z',
-    });
+    const forces = rootForces('unit-001', 'unit-002');
 
     const campaign = createTestCampaign({
       forces,
@@ -393,18 +352,7 @@ describe('financialProcessor - daily maintenance', () => {
   });
 
   it('should NOT process maintenance when payForMaintenance is false', () => {
-    const forces = new Map();
-    forces.set('force-root', {
-      id: 'force-root',
-      name: 'Root Force',
-      parentForceId: undefined,
-      subForceIds: [],
-      unitIds: ['unit-001'],
-      forceType: 'standard',
-      formationLevel: 'lance',
-      createdAt: '2026-01-01T00:00:00Z',
-      updatedAt: '2026-01-01T00:00:00Z',
-    });
+    const forces = rootForces('unit-001');
 
     const campaign = createTestCampaign({
       forces,
@@ -462,18 +410,7 @@ describe('financialProcessor - negative balance', () => {
 
 describe('dailyCostsProcessor gate - double-deduction prevention', () => {
   it('should return early (no-op) when useRoleBasedSalaries is true', () => {
-    const forces = new Map();
-    forces.set('force-root', {
-      id: 'force-root',
-      name: 'Root Force',
-      parentForceId: undefined,
-      subForceIds: [],
-      unitIds: ['unit-001'],
-      forceType: 'standard',
-      formationLevel: 'lance',
-      createdAt: '2026-01-01T00:00:00Z',
-      updatedAt: '2026-01-01T00:00:00Z',
-    });
+    const forces = rootForces('unit-001');
 
     const campaign = createTestCampaign({
       forces,
@@ -499,18 +436,7 @@ describe('dailyCostsProcessor gate - double-deduction prevention', () => {
     // default-options campaign would be double-charged for salaries
     // and maintenance.
     seedRoster();
-    const forces = new Map();
-    forces.set('force-root', {
-      id: 'force-root',
-      name: 'Root Force',
-      parentForceId: undefined,
-      subForceIds: [],
-      unitIds: ['unit-001'],
-      forceType: 'standard',
-      formationLevel: 'lance',
-      createdAt: '2026-01-01T00:00:00Z',
-      updatedAt: '2026-01-01T00:00:00Z',
-    });
+    const forces = rootForces('unit-001');
 
     const campaign = createTestCampaign({
       forces,

@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 /**
  * Lock In writes the hexes entered along the committed path as `hexesMoved`,
  * so turning and terrain MP never count as distance for TMM or charges.
@@ -8,8 +10,7 @@
  * compiles while jumping). Turns add no distance (`TurnStep.java:76-80`).
  * Charge damage reads the same `delta_distance` (`ChargeAttackAction.java:520`).
  */
-import { describe, expect, it } from '@jest/globals';
-
+import { makeGameUnits as makeUnits } from '@/__tests__/helpers/roster';
 import {
   Facing,
   GameEventType,
@@ -17,13 +18,13 @@ import {
   MovementType,
   type IGameConfig,
   type IGameSession,
-  type IGameUnit,
   type IHexCoordinate,
   type IHexGrid,
   type IMovementCapability,
   type IMovementDeclaredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   advancePhase,
   createGameSession,
@@ -56,29 +57,6 @@ function makeConfig(): IGameConfig {
     victoryConditions: ['elimination'],
     optionalRules: [],
   };
-}
-
-function makeUnits(): readonly IGameUnit[] {
-  return [
-    {
-      id: 'unit-player',
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-player',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'unit-opponent',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'marauder-mad-3r',
-      pilotRef: 'pilot-opponent',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
 }
 
 function createMovementPhaseSession(): IGameSession {
@@ -296,17 +274,7 @@ describe('Lock In records hexes entered, not MP, as hexesMoved', () => {
       calculateChargeDamageToTarget({
         attackerTonnage: 50,
         pilotingSkill: 5,
-        componentDamage: {
-          engineHits: 0,
-          gyroHits: 0,
-          sensorHits: 0,
-          lifeSupport: 0,
-          cockpitHit: false,
-          actuators: {},
-          weaponsDestroyed: [],
-          heatSinksDestroyed: 0,
-          jumpJetsDestroyed: 0,
-        },
+        componentDamage: buildDefaultComponentDamageState(),
         attackType: 'charge',
         hexesMoved: result.hexesMovedThisTurn,
       }),

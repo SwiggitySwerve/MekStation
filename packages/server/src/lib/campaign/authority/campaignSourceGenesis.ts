@@ -205,11 +205,9 @@ export function campaignSnapshotCommand(input: {
 
 /**
  * Append the genesis snapshot and persist the journal-native marker.
- * Idempotency rides the journal's command identity: an IDENTICAL retried
- * genesis replays the cached committed batch (success again, nothing
- * double-appended, the marker upsert repeats harmlessly), while a
- * DIVERGENT retry or an already-populated stream reports
- * `already-journaled` without appending or overwriting.
+ * A replay of the same command succeeds and writes a fresh marker, which
+ * clears a first-command stamp, so a caller must guard an existing marker. A
+ * sequence or command-identity conflict reports `already-journaled`.
  */
 export async function appendCampaignGenesis(
   journal: IEventJournal<ICampaignJournalEnvelope>,

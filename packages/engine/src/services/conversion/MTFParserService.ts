@@ -220,16 +220,7 @@ export class MTFParserService {
         },
         cockpit: cockpitType,
         structure: parsedStructure,
-        armor: {
-          type: armorType,
-          allocation: armor.allocation,
-          ...(armor.typeByLocation
-            ? { typeByLocation: armor.typeByLocation }
-            : {}),
-          ...(armor.techBaseByLocation
-            ? { techBaseByLocation: armor.techBaseByLocation }
-            : {}),
-        },
+        armor: { ...armor, type: armorType },
         heatSinks: {
           type: heatSink.type,
           count: heatSinks.count,

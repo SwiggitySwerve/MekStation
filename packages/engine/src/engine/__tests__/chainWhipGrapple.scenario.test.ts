@@ -6,8 +6,8 @@
  */
 import type { IAIPlayer } from '@/simulation/ai/IAIPlayer';
 
+import { physicalOptionsByTarget } from '@/lib/battle-session/planning/physicalAttackOptions';
 import { COMBAT_PHYSICAL_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatPhysicalBaselineSchemaPack';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
   GamePhase,
@@ -29,6 +29,7 @@ import { applyEvent } from '@/utils/gameplay/gameState';
 import { applyMovementDeclared } from '@/utils/gameplay/gameState/actionLocking';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
@@ -42,11 +43,14 @@ import {
   evaluateWeaponMountArc,
 } from '@/utils/gameplay/weaponMountFiringArc';
 
-import { closeQuarters, type MeleeBattle } from './meleeBattle';
+import {
+  declared,
+  duel as adjacentDuel,
+  strike,
+  type MeleeBattle,
+} from './meleeBattle';
 import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
-import { hasMoved } from './unitCircumstances';
 
-const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** 40 tons, lance left, chain whip right, Triple Strength Myomer. */
 const NIGHT_STALKER = 'battlemechs/6-dark-age/standard/Night Stalker NSR-K7';
 
@@ -55,22 +59,10 @@ const PROTO = 'protomechs/Gorgon';
 /** Attack 6 + 6, location 5 + 5 = 10 (the left arm), grapple roll 6 + 6. */
 const ARM_HIT_AND_GRAPPLE = [6, 6, 5, 5, 6, 6];
 
-function duel(): MeleeBattle {
-  const battle = closeQuarters(NIGHT_STALKER, ATLAS);
-  for (const id of ['target', 'attacker']) {
-    hasMoved(battle.session, id, MovementType.Stationary, 0);
-  }
-  battle.session.completePhysicalAttack('target');
-  return battle;
-}
+const duel = () => adjacentDuel(NIGHT_STALKER);
 
-function whip({ session, load }: MeleeBattle, dice: readonly number[]) {
-  const from = session.getSession().events.length;
-  session.applyPhysicalAttack('attacker', 'target', 'chain-whip', 'rightArm');
-  // The battle takes the first face of each pair of dice.
-  load(dice.flatMap((die) => [die, 3]));
-  session.advancePhase();
-  return session.getSession().events.slice(from);
+function whip(battle: MeleeBattle, dice: readonly number[]) {
+  return strike(battle, 'chain-whip', dice, 'rightArm').events;
 }
 
 const strikes = (events: readonly IGameEvent[]) =>
@@ -85,6 +77,80 @@ const stateOf = ({ session }: MeleeBattle): IGameState =>
 const inPhase = (state: IGameState, phase: GamePhase): IGameState => ({
   ...state,
   phase,
+});
+
+// GrappleAttackAction.java:258-263: 'Meks and ProtoMeks grapple each other.
+it.each([
+  ["a 'Mech grapples a ProtoMech", NIGHT_STALKER, PROTO],
+  ["a ProtoMech grapples a 'Mech", PROTO, NIGHT_STALKER],
+])('%s', (_name, attacker, target) => {
+  const battle = adjacentDuel(attacker, target, undefined, [
+    'tacops_grappling',
+  ]);
+
+  expect(strike(battle, 'grapple', [6, 6]).resolved).toMatchObject({
+    attackType: 'grapple',
+    hit: true,
+  });
+});
+
+// GrappleAttackAction.getWeaponMod, BreakGrappleAttackAction: classes apart.
+describe('a grapple between a 40-ton and a 100-ton Mech', () => {
+  const shownFor = (
+    battle: MeleeBattle,
+    id: string,
+    at: string,
+    type: string,
+  ) => {
+    const live = battle.session.getSession();
+    const tonnages = new Map(
+      ['attacker', 'target'].map((unit) => [
+        unit,
+        battle.session.getUnitTonnage(unit)!,
+      ]),
+    );
+    return physicalOptionsByTarget(
+      live,
+      tonnages,
+      id,
+      createRecoveredGridFromSession(live),
+    )[at]?.find(({ attackType }) => attackType === type)?.toHit;
+  };
+
+  const weightClass = (value: number) =>
+    expect.arrayContaining([
+      expect.objectContaining({ name: 'Weight class difference', value }),
+    ]);
+
+  it('adds two classes to the lighter one, shown and rolled, and takes two from the heavier one breaking free', () => {
+    const battle = adjacentDuel(NIGHT_STALKER, undefined, undefined, [
+      'tacops_grappling',
+    ]);
+    const shown = shownFor(battle, 'attacker', 'target', 'grapple');
+    expect(shown?.modifiers).toEqual(weightClass(2));
+
+    const grapple = strike(battle, 'grapple', [6, 6]);
+    expect(grapple.declared?.toHitNumber).toBe(shown?.finalToHit);
+    expect(grapple.resolved).toMatchObject({
+      hit: true,
+      toHitNumber: shown?.finalToHit,
+    });
+
+    const { session } = battle;
+    while (
+      session.getSession().currentState.phase !== GamePhase.PhysicalAttack
+    ) {
+      session.advancePhase();
+    }
+    session.completePhysicalAttack('attacker');
+    const free = shownFor(battle, 'target', 'attacker', 'break-grapple');
+    expect(free?.modifiers).toEqual(weightClass(-2));
+    const from = session.getSession().events.length;
+    session.applyPhysicalAttack('target', 'attacker', 'break-grapple');
+    expect(declared(session.getSession().events.slice(from))[0]).toMatchObject({
+      toHitNumber: free?.finalToHit,
+    });
+  });
 });
 
 describe('a chain whip that hits an arm', () => {
@@ -318,10 +384,7 @@ describe('a chain whip that hits an arm', () => {
   // TWGameManager.java:14663-14680: a ProtoMech by either arm or its legs.
   it('grapples a ProtoMech by the limb it hits', () => {
     const lash = (location: readonly [number, number]) => {
-      const battle = closeQuarters(NIGHT_STALKER, PROTO);
-      for (const id of ['target', 'attacker'])
-        hasMoved(battle.session, id, MovementType.Stationary, 0);
-      battle.session.completePhysicalAttack('target');
+      const battle = adjacentDuel(NIGHT_STALKER, PROTO);
       const events = whip(battle, [6, 6, ...location, 6, 6]);
       const struck = events.find(
         ({ type, payload }) =>
@@ -369,7 +432,6 @@ describe('a chain whip that hits an arm', () => {
       } as unknown as IAIPlayer,
       events,
       gameId: live.id,
-      random: new SeededRandom(1),
       d6Roller: () => dice.shift() ?? 3,
     });
     expect(strikes(events)).toMatchObject([

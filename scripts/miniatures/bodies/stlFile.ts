@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 
 import { hash } from '../digest';
 import { readStl } from '../stl';
-import { fromIndexed, stored, weldKey, type Mesh } from './mesh';
+import { areaVector, fromIndexed, stored, weldKey, type Mesh } from './mesh';
 
 export interface IStlFile {
   readonly bytes: Buffer;
@@ -21,16 +21,12 @@ export const isFiniteMesh = (mesh: Mesh): boolean =>
  * the reader does: a thin one still carries edges its neighbours need. */
 export function encodeStl(mesh: Mesh): IStlFile {
   if (!isFiniteMesh(mesh)) throw Error('a coordinate is not a finite number');
-  const edges = ([a, b, c]: Mesh[number]): Vector3 =>
-    new Vector3(...b)
-      .sub(new Vector3(...a))
-      .cross(new Vector3(...c).sub(new Vector3(...a)));
   const faces = mesh.filter((t) => new Set(t.map(weldKey)).size === 3);
   const bytes = Buffer.alloc(84 + 50 * faces.length);
   bytes.writeUInt32LE(faces.length, 80);
   faces.forEach((t, i) => {
     let offset = 84 + 50 * i;
-    const n = edges(t).normalize();
+    const n = new Vector3(...areaVector(t)).normalize();
     for (const v of [[n.x, n.y, n.z], ...t])
       for (const c of v) {
         bytes.writeFloatLE(stored(c), offset);

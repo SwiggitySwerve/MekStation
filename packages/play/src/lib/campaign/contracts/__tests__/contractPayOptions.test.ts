@@ -9,8 +9,10 @@ import type { IContractTermSteps } from '@/types/campaign/contracts/contractTerm
 import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import {
   type ICampaign,
+  createCampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 
 import { generateAtBContracts } from '../../contractMarket';
@@ -61,6 +63,16 @@ const TODAY = {
   transport: 0.5,
   battleLoss: 0.3,
 };
+
+/** A mercenary company on `date` under these options. */
+const company = (options: Partial<ICampaignOptions>, date: string) =>
+  createCampaign(
+    'Company',
+    'MERC',
+    options,
+    CampaignType.MERCENARY,
+    new Date(date),
+  );
 
 describe('contract pay multipliers', () => {
   it('leave an offer as it was at 1 or when an older save has none', () => {
@@ -133,17 +145,9 @@ describe('contract pay multipliers', () => {
     const offers = (options: Partial<ICampaignOptions>, random = () => 0.5) =>
       generateAtBContracts(
         {
-          options: {
-            ...createDefaultCampaignOptions(),
-            ...options,
-          },
-          currentDate: new Date('3025-01-01T00:00:00.000Z'),
-          factionStandings: {},
+          ...company(options, '3025-01-01T00:00:00.000Z'),
           currentSystemId: 'galatea',
-          factionId: 'MERC',
-          forces: new Map(),
-          missions: new Map(),
-        } as unknown as ICampaign,
+        },
         1,
         0,
         0,
@@ -157,13 +161,12 @@ describe('contract pay multipliers', () => {
         today: Partial<ICampaignOptions> = {},
       ) => {
         const contract = offers(options);
-        const campaign = {
-          options: { ...createDefaultCampaignOptions(), ...today },
-          currentDate: new Date('3025-01-02T00:00:00.000Z'),
+        const campaign: ICampaign = {
+          ...company(today, '3025-01-02T00:00:00.000Z'),
           missions: new Map([
             [contract.id, { ...contract, status: MissionStatus.ACTIVE }],
           ]),
-        } as unknown as ICampaign;
+        };
         const system = starMap().resolveId(contract.systemId)!;
         return [
           repairSupportShare(campaign),

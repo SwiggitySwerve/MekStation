@@ -1,11 +1,3 @@
-/**
- * Campaign journal-authority resolver. Answers the production
- * constant `CAMPAIGN_JOURNAL_AUTHORITY_ENABLED`, which is on; no
- * environment key overrides it (U35d deleted the e2e fixture arm). The
- * campaign PUT create, the adopt route and co-op match creation read it
- * through this function.
- */
-
 import { CAMPAIGN_JOURNAL_AUTHORITY_ENABLED } from './JournalCampaignEventStore';
 
 /**

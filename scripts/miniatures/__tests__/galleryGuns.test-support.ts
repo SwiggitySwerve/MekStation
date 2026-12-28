@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
@@ -27,6 +26,50 @@ export function row(location: L, names: readonly string[]): IMiniatureMount[] {
     isRearMounted: false,
   }));
 }
+/** `row` with ids that also carry the gun's name. */
+export function namedRow(
+  location: L,
+  names: readonly string[],
+): IMiniatureMount[] {
+  return row(location, names).map((gun, i) => ({
+    ...gun,
+    instanceId: `${location}:${i}:${gun.name}`,
+  }));
+}
+/** A Medium Laser in every slot of `sections`. */
+export const laserBattery = (make = row) =>
+  sections.flatMap(([location, count]) =>
+    make(location, Array<string>(count).fill(laser)),
+  );
+/** Four SRM 4 and then four LRM 15 in every section with room, the second
+ * with one LRM 10 where it fills eight slots. */
+export const launcherBanks = () =>
+  [rack, 'LRM 15'].map((name) =>
+    sections.flatMap(([location, count]) =>
+      count < 8
+        ? []
+        : row(
+            location,
+            count === 8 && name === 'LRM 15'
+              ? [name, name, 'LRM 10']
+              : Array(4).fill(name),
+          ),
+    ),
+  );
+/** The guns most builds use, with their slots. */
+export const ORDINARY_GUNS = [
+  [laser, 1],
+  ['Machine Gun', 1],
+  ['SRM 2', 1],
+  [rack, 1],
+  ['LRM 5', 1],
+  ['SRM 6', 2],
+  ['LRM 10', 2],
+  ['Large Laser', 2],
+  ['LRM 15', 3],
+  ['PPC', 3],
+  ['AC/5', 4],
+] as const;
 
 const launchers = [
   'SRM 2',
@@ -101,19 +144,7 @@ function ordinaryRows() {
   const rows: { location: L; names: readonly string[] }[] = [];
   for (const [location, count] of sections) {
     const add = (names: readonly string[]) => rows.push({ location, names });
-    for (const [gun, slots] of [
-      [laser, 1],
-      ['Machine Gun', 1],
-      ['SRM 2', 1],
-      [rack, 1],
-      ['LRM 5', 1],
-      ['SRM 6', 2],
-      ['LRM 10', 2],
-      ['Large Laser', 2],
-      ['LRM 15', 3],
-      ['PPC', 3],
-      ['AC/5', 4],
-    ] as const) {
+    for (const [gun, slots] of ORDINARY_GUNS) {
       for (let n = 1; n <= Math.min(4, Math.floor(count / slots)); n++)
         add(Array(n).fill(gun));
     }

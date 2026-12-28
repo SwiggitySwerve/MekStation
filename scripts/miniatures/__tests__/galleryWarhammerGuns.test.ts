@@ -1,6 +1,5 @@
 /**
  * The Warhammer keeps both arm bores and the right shoulder bay.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Triangle, Vector3 } from 'three';
 
@@ -24,20 +23,20 @@ import { MechPartMaterial } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import { hangingBacks } from '../gallery/gunBacks';
-import { measureLevel } from '../gallery/measure';
 import { createGalleryVerifier } from '../gallery/verify';
 import { contactPoints, crosses, meshTree } from '../mounts/checks';
 import { weaponSizeFailures } from '../weaponSizeCheck';
 import {
   checkOrdinaryGuns,
   laser,
-  rack,
+  launcherBanks,
   row,
   sections,
 } from './galleryGuns.test-support';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
+  measureBothLevels,
 } from './galleryPrint.test-support';
 import { sectionArmor } from './sectionArmor.test-support';
 
@@ -112,16 +111,8 @@ const load = galleryPrintFixture(BODY);
 async function measure() {
   const { body } = exactGalleryPrint(BODY).job;
   const print = await load();
-  const { geometry, asset, stockId, stock } = print;
-  const loadouts = stock.map((row) => row.roster.loadout);
-  const input = { asset, geometry, body, stockId, loadouts, views: false };
-  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
-  const board = await measureLevel(
-    input,
-    MountLevel.Board,
-    print.board,
-    studio.record.table.hardpoints,
-  );
+  const { stock } = print;
+  const { studio, board } = await measureBothLevels(body, print);
   return { stock, [MountLevel.Studio]: studio, [MountLevel.Board]: board };
 }
 let cached: ReturnType<typeof measure> | undefined;
@@ -282,21 +273,7 @@ for (const level of LEVELS) {
             loadout: full,
           }),
         ).toEqual([]);
-      const banks = [
-        full,
-        ...[rack, 'LRM 15'].map((name) =>
-          sections.flatMap(([loc, count]) =>
-            count < 8
-              ? []
-              : row(
-                  loc,
-                  count === 8 && name === 'LRM 15'
-                    ? [name, name, 'LRM 10']
-                    : Array(4).fill(name),
-                ),
-          ),
-        ),
-      ];
+      const banks = [full, ...launcherBanks()];
       for (const bank of banks.slice(1))
         expect(verifier.checkLoadout(bank)).toEqual([]);
 

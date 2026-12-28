@@ -6,19 +6,17 @@ import {
   GameEventType,
   GamePhase,
   type IGameEvent,
-  type IGameSession,
   type IUnitShockedPayload,
 } from '@/types/gameplay';
 import { weaponTargetBlockedReason } from '@/utils/gameplay/attackLegality';
 import { empInterferenceHeat } from '@/utils/gameplay/empInterference';
 import { deriveState } from '@/utils/gameplay/gameState';
-import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { calculatePSRModifiers } from '@/utils/gameplay/pilotingSkillRolls';
 import { PSRTrigger } from '@/utils/gameplay/pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
 import { shockInterferenceHeat, shockWorth } from '@/utils/gameplay/tasers';
 
-import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { catalogBattle, place, type ICatalogBattle } from './catalogBattle';
 
 const AQUAGLADIUS = 'battlemechs/4-clan-invasion/standard/Aquagladius AQS-3';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -220,20 +218,7 @@ describe('Electric Discharge armor in a frenzy', () => {
       buildings: cf ? [{ ...HOUSE, cf }] : [],
     });
     const { session } = battle;
-    if (cf) {
-      const held = session as unknown as { session: IGameSession };
-      const { currentState, events } = held.session;
-      const { attacker, target: struck } = currentState.units;
-      const inside = {
-        ...currentState,
-        units: {
-          attacker: { ...attacker, position: HOUSE },
-          target: { ...struck, position: HOUSE },
-        },
-      };
-      stampFoldRevision(inside, events);
-      held.session = { ...held.session, currentState: inside };
-    }
+    if (cf) place(session, { attacker: HOUSE, target: HOUSE });
     session.advancePhase();
     if (session.getActiveUnitId() === 'target')
       session.passActivation('target');
@@ -307,19 +292,9 @@ describe('what a taser may be fired at', () => {
       const [first, second] = attacker.weapons
         .filter(({ name }) => /taser/i.test(name))
         .map(({ id }) => id);
-      const held = session as unknown as { session: IGameSession };
-      const { currentState, events } = held.session;
-      const { units } = currentState;
+      const { currentState, events } = session.getSession();
       // The second enemy stands in the first one's hex.
-      const beside = {
-        ...currentState,
-        units: {
-          ...units,
-          foe: { ...units.foe, position: units.target.position },
-        },
-      };
-      stampFoldRevision(beside, events);
-      held.session = { ...held.session, currentState: beside };
+      place(session, { foe: currentState.units.target.position });
       const from = events.length;
       try {
         session.applyVolley('attacker', [

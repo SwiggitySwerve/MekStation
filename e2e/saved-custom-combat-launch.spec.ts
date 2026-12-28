@@ -27,6 +27,10 @@ import {
 
 import atlas from '../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
+import {
+  addSavedDesignToRoster,
+  submitWizardForId,
+} from './helpers/savedDesignWizard';
 
 /** Canonical `Atlas AS7-D` left-arm armor; the saved design moves it to 30. */
 const CANONICAL_LEFT_ARM_ARMOR = atlas.armor.allocation.LEFT_ARM;
@@ -263,40 +267,18 @@ test('server-saved custom unit launches through production combat to a durable p
       expect(customId).toMatch(/^custom-/);
       expect(CUSTOM_LEFT_ARM_ARMOR).not.toBe(CANONICAL_LEFT_ARM_ARMOR);
 
-      const catalog = await request.get('/api/units/custom/combat-catalog');
-      expect(catalog.ok()).toBe(true);
-      expect((await catalog.json()).customCombatRefs).toContain(customId);
-
-      await page.goto('/gameplay/campaigns/create');
-      await page.getByTestId('campaign-name-input').fill(name);
-      await page.getByTestId('wizard-next-btn').click();
-      await page.getByTestId('wizard-next-btn').click();
-      await page.getByTestId('wizard-next-btn').click();
-      await page
-        .getByRole('button', { name: `Add saved design ${name}`, exact: true })
-        .click();
-      const selected = page.locator('[data-unit-source="custom"]');
-      await expect(selected).toHaveAttribute('data-unit-ref', customId);
-      const rosterId = (await selected.getAttribute('data-testid'))?.replace(
-        /^roster-unit-/,
-        '',
+      const { selected, rosterId } = await addSavedDesignToRoster(
+        page,
+        request,
+        name,
+        customId,
       );
-      expect(rosterId).toBeTruthy();
-      expect(rosterId).not.toBe(customId);
       await page.getByTestId('add-pilot-btn').click();
       const pilotAssignment = selected.locator('select');
       await pilotAssignment.selectOption({ index: 1 });
       await expect(pilotAssignment).not.toHaveValue('');
       await page.getByTestId('wizard-next-btn').click();
-      const savedResponse = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'PUT' &&
-          response.url().includes('/api/campaigns/') &&
-          response.ok(),
-      );
-      await page.getByTestId('wizard-submit-btn').click();
-      const saved = await savedResponse;
-      campaignId = new URL(saved.url()).pathname.split('/').pop()!;
+      campaignId = await submitWizardForId(page);
       await page.waitForURL(new RegExp(`/gameplay/campaigns/${campaignId}`));
 
       const rosterBefore = await readRosterUnit(request, campaignId, rosterId!);

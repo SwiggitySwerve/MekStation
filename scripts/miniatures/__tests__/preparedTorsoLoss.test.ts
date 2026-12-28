@@ -4,7 +4,6 @@
  * Without a repair, a plane is capped by matching outline points exactly, and
  * one mismatch in the last digits leaves the torso open. The game repairs that,
  * but these planes sit where no mismatch occurs, so they need no repair.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { PREPARED_HARDPOINTS } from '@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry';

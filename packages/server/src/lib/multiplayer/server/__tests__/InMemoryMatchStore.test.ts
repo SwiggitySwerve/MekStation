@@ -1,10 +1,3 @@
-/**
- * InMemoryMatchStore unit tests.
- *
- * Covers: create, append (incl. sequence collision), get, getMatchMeta,
- * updateMatchMeta, closeMatch idempotency, MatchNotFoundError surfacing.
- */
-
 import {
   MatchNotFoundError,
   MatchStoreSequenceCollisionError,

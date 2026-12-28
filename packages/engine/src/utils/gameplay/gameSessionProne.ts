@@ -1,18 +1,13 @@
 import { GamePhase, GameStatus, type IGameSession } from '@/types/gameplay';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 
-import { isHeldByChainWhip } from './chainWhipHold';
+import { isHeldInGrapple } from './chainWhipHold';
 import {
   createGoProneMovementDeclaredEvent,
   createMovementLockedEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
-
-const GO_PRONE_UNIT_TYPES = new Set<string>([
-  UnitType.BATTLEMECH,
-  UnitType.OMNIMECH,
-  UnitType.INDUSTRIALMECH,
-]);
+import { getGoProneMpCost } from './movement/hullDownExit';
 
 export function canUnitGoProne(
   unit: Pick<
@@ -25,16 +20,10 @@ export function canUnitGoProne(
     | 'isChainWhipGrappled'
   >,
 ): boolean {
-  if (isHeldByChainWhip(unit)) return false;
+  if (isHeldInGrapple(unit)) return false;
   if (unit.prone === true) return false;
   if (unit.isStuck === true) return false;
-  return unit.unitType === undefined || GO_PRONE_UNIT_TYPES.has(unit.unitType);
-}
-
-export function getGoProneMpCost(
-  unit: Pick<IGameSession['currentState']['units'][string], 'hullDown'>,
-): number {
-  return unit.hullDown === true ? 0 : 1;
+  return unit.unitType === undefined || isMechUnit({ unitType: unit.unitType });
 }
 
 export function goProne(session: IGameSession, unitId: string): IGameSession {

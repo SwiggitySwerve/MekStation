@@ -17,6 +17,7 @@ import type { JsonObject } from '../../json';
 import type { BlkFile, BlkTags } from '../../source';
 
 import {
+  countOrZero,
   componentTechBases,
   getText,
   locationEquipment,
@@ -117,11 +118,6 @@ export function cockpitType(code: string | undefined): string {
   return COCKPITS.get(truncate(number)) ?? 'STANDARD';
 }
 
-/** A count that is zero when the block is absent or not a number. */
-function count(tags: BlkTags, ...names: readonly string[]): number {
-  return truncate(parseNumber(getText(tags, ...names)) ?? 0);
-}
-
 function requireBlock(
   { tags, path: source }: BlkFile,
   label: string,
@@ -138,19 +134,19 @@ function readSystems(source: BlkFile, subType: SubType, tonnage: number) {
   const { tags } = source;
   const fighter =
     subType === 'AerospaceFighter' || subType === 'ConventionalFighter';
-  const safeThrust = count(tags, 'SafeThrust', 'safeThrust');
-  const fuel = count(tags, 'fuel', 'Fuel');
+  const safeThrust = countOrZero(tags, 'SafeThrust', 'safeThrust');
+  const fuel = countOrZero(tags, 'fuel', 'Fuel');
   // Aero.java:804-808 derives the structure of a fighter; FixedWingSupport.java:135-138
   // uses thrust alone; BLKSmallCraftFile.java:125-128 reads it.
   let integrity = safeThrust;
   if (fighter) integrity = Math.max(Math.floor(tonnage / 10), safeThrust);
   else if (subType === 'SmallCraft')
-    integrity = count(tags, 'SI', 'si', 'structural_integrity');
+    integrity = countOrZero(tags, 'SI', 'si', 'structural_integrity');
   // BLKAeroSpaceFighterFile.java:91-102 requires both heat sink blocks.
   if (fighter) requireBlock(source, 'heatsinks', ['heatsinks', 'Heatsinks']);
-  const heatSinks = count(tags, 'heatsinks', 'Heatsinks');
+  const heatSinks = countOrZero(tags, 'heatsinks', 'Heatsinks');
   if (fighter) requireBlock(source, 'sink_type', ['sink_type', 'heat_sinks']);
-  const sinkType = count(tags, 'sink_type', 'heat_sinks');
+  const sinkType = countOrZero(tags, 'sink_type', 'heat_sinks');
   return {
     movement: { safeThrust, maxThrust: calculateMaxThrust(safeThrust) },
     fuel,
@@ -176,10 +172,10 @@ function smallCraftFields(
   tags: BlkTags,
   transporters: JsonObject['transporters'],
 ) {
-  const crew = count(tags, 'crew');
-  const passengers = count(tags, 'passengers');
-  const escapePods = count(tags, 'escapepods', 'escape_pods');
-  const lifeBoats = count(tags, 'lifeboats', 'life_boats');
+  const crew = countOrZero(tags, 'crew');
+  const passengers = countOrZero(tags, 'passengers');
+  const escapePods = countOrZero(tags, 'escapepods', 'escape_pods');
+  const lifeBoats = countOrZero(tags, 'lifeboats', 'life_boats');
   return {
     crew,
     passengers,

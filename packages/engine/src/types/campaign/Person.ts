@@ -58,12 +58,6 @@ export interface IInjury {
   /** Optional description of how the injury occurred */
   readonly description?: string;
 
-  /** Optional modifier to skill checks while injured */
-  readonly skillModifier?: number;
-
-  /** Optional modifier to attribute checks while injured */
-  readonly attributeModifier?: number;
-
   /** A doctor has worked on this injury, so rest cannot leave it permanent. */
   readonly treated?: boolean;
 

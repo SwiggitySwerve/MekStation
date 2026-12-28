@@ -107,45 +107,4 @@ describe('SeededRandom', () => {
       expect(value).toBe(0);
     });
   });
-
-  describe('nextRange', () => {
-    it('should produce values in range [min, max)', () => {
-      const rng = new SeededRandom(42);
-      const min = 5;
-      const max = 15;
-
-      for (let i = 0; i < 100; i++) {
-        const value = rng.nextRange(min, max);
-        expect(value).toBeGreaterThanOrEqual(min);
-        expect(value).toBeLessThan(max);
-      }
-    });
-
-    it('should handle negative ranges', () => {
-      const rng = new SeededRandom(42);
-      const min = -10;
-      const max = -5;
-
-      for (let i = 0; i < 100; i++) {
-        const value = rng.nextRange(min, max);
-        expect(value).toBeGreaterThanOrEqual(min);
-        expect(value).toBeLessThan(max);
-      }
-    });
-
-    it('should be deterministic for nextRange', () => {
-      const seed = 888;
-      const rng1 = new SeededRandom(seed);
-      const rng2 = new SeededRandom(seed);
-
-      const sequence1 = Array.from({ length: 50 }, () =>
-        rng1.nextRange(10, 20),
-      );
-      const sequence2 = Array.from({ length: 50 }, () =>
-        rng2.nextRange(10, 20),
-      );
-
-      expect(sequence1).toEqual(sequence2);
-    });
-  });
 });

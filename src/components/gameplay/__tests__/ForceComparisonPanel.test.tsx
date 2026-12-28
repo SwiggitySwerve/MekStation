@@ -44,24 +44,18 @@ describe('ForceComparisonPanel', () => {
         opponent={makeSummary(GameSide.Opponent)}
       />,
     );
-    expect(
-      screen.getByTestId('force-comparison-row-totalBV'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId('force-comparison-row-totalTonnage'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId('force-comparison-row-heatDissipation'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId('force-comparison-row-avgGunnery'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId('force-comparison-row-avgPiloting'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId('force-comparison-row-weaponDamagePerTurnPotential'),
-    ).toBeInTheDocument();
+    for (const metric of [
+      'totalBV',
+      'totalTonnage',
+      'heatDissipation',
+      'avgGunnery',
+      'avgPiloting',
+      'weaponDamagePerTurnPotential',
+    ]) {
+      expect(
+        screen.getByTestId(`force-comparison-row-${metric}`),
+      ).toBeInTheDocument();
+    }
   });
 
   it('renders delta badges with severity attribute when both sides are configured', () => {

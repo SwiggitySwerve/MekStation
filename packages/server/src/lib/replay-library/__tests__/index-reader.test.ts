@@ -1,18 +1,4 @@
-/**
- * Tests for the central replay-index reader.
- *
- * Covers the three Central Replay Index Reader spec scenarios:
- *   1. Reader returns typed entries (1 swarm + 1 quick fixture)
- *   2. Reader skips unrecognized variants and logs at debug
- *   3. Missing index → backfill stub invoked, return value passed through
- *
- * Tests stage fixtures into `os.tmpdir()` and pass the parent as `cwd` so the
- * reader resolves to a clean tmp `simulation-reports/replay-index.json`.
- */
-
-import { promises as fs } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { readFile } from 'node:fs/promises';
 
 import type {
   IQuickReplayManifestEntry,
@@ -20,29 +6,17 @@ import type {
   ISwarmReplayManifestEntry,
 } from '@/lib/replay-library/types';
 
-import { makeTempFolder } from '@/test-utils/tempFolders';
 import { GameSide, ReplaySource } from '@/types/gameplay';
 import { disableTestMode, enableTestMode } from '@/utils/logger';
 
+import { scanReplayDirectory } from '../backfill-scan';
 import { readReplayIndex } from '../index-reader';
+import { resolveIndexPath } from '../index-writer';
+import { makeTmpCwd, writeIndexJson } from './backfill-scan.test-helpers';
 
-// ---------------------------------------------------------------------------
-// Test fixture factory — builds an isolated tmpdir per test so concurrent
-// runs cannot stomp each other (jest --runInBand is not assumed).
-// ---------------------------------------------------------------------------
-async function makeTmpCwd(): Promise<string> {
-  const dir = makeTempFolder('replay-library-reader-');
-  await fs.mkdir(path.join(dir, 'simulation-reports'), { recursive: true });
-  return dir;
-}
+jest.mock('../backfill-scan', () => ({ scanReplayDirectory: jest.fn() }));
 
-async function writeIndex(cwd: string, contents: unknown): Promise<void> {
-  await fs.writeFile(
-    path.join(cwd, 'simulation-reports', 'replay-index.json'),
-    JSON.stringify(contents, null, 2),
-    'utf8',
-  );
-}
+const backfillScan = jest.mocked(scanReplayDirectory);
 
 const swarmFixture: ISwarmReplayManifestEntry = {
   id: 'sim-1',
@@ -74,6 +48,7 @@ describe('readReplayIndex', () => {
 
   beforeEach(() => {
     enableTestMode();
+    backfillScan.mockReset();
     consoleDebugSpy = jest.spyOn(console, 'debug').mockImplementation();
   });
 
@@ -84,44 +59,25 @@ describe('readReplayIndex', () => {
 
   it('returns typed entries that narrow on replaySource', async () => {
     const cwd = await makeTmpCwd();
-    await writeIndex(cwd, [swarmFixture, quickFixture]);
+    await writeIndexJson(cwd, [swarmFixture, quickFixture]);
 
     const entries = await readReplayIndex({ cwd });
 
-    expect(entries).toHaveLength(2);
-    // Discriminant narrowing must work post-load — the reader returns a
-    // typed `IReplayManifestEntry[]` so consumers can narrow without casts.
-    const swarm = entries[0];
-    expect(swarm.replaySource).toBe(ReplaySource.Swarm);
-    if (swarm.replaySource === ReplaySource.Swarm) {
-      expect(swarm.configName).toBe('duel-3kbv-temperate');
-      expect(swarm.seed).toBe(42);
-    } else {
-      throw new Error('expected swarm narrowing');
-    }
-    const quick = entries[1];
-    expect(quick.replaySource).toBe(ReplaySource.Quick);
-    if (quick.replaySource === ReplaySource.Quick) {
-      expect(quick.aiVariant).toBe('aggressive-v2');
-    } else {
-      throw new Error('expected quick narrowing');
-    }
+    expect(entries).toEqual([swarmFixture, quickFixture]);
   });
 
   it('skips entries with unrecognized replaySource and logs at debug', async () => {
     const cwd = await makeTmpCwd();
     // The future-variant entry uses a `replaySource` value not in the current
     // enum (`'lan-coop'`). Reader must filter it but preserve the recognized
-    // entries. `as unknown as IReplayManifestEntry` is the only way to
-    // construct an entry the type system would otherwise reject — the whole
-    // point of this test is to assert runtime forward-compat.
+    // entries.
     const futureVariant = {
       ...swarmFixture,
       id: 'future-99',
       replaySource: 'lan-coop',
     } as unknown as IReplayManifestEntry;
 
-    await writeIndex(cwd, [swarmFixture, futureVariant, quickFixture]);
+    await writeIndexJson(cwd, [swarmFixture, futureVariant, quickFixture]);
 
     const entries = await readReplayIndex({ cwd });
 
@@ -143,30 +99,44 @@ describe('readReplayIndex', () => {
     });
   });
 
+  it('leaves an entry of an unknown source as it is when it repairs the list', async () => {
+    const cwd = await makeTmpCwd();
+    const unrecorded = { ...quickFixture, bvTotal: 0 };
+    const futureVariant = {
+      ...swarmFixture,
+      id: 'future-99',
+      replaySource: 'lan-coop',
+      path: 'lan-coop/future-99.jsonl',
+      bvTotal: 0,
+    };
+    await writeIndexJson(cwd, [unrecorded, futureVariant]);
+
+    const entries = await readReplayIndex({ cwd, repairStored: true });
+
+    expect(entries.map((e) => e.id)).toEqual(['quick-1']);
+    const stored = JSON.parse(
+      await readFile(resolveIndexPath(cwd), 'utf8'),
+    ) as unknown[];
+    expect(stored).toEqual([{ ...unrecorded, bvTotal: null }, futureVariant]);
+  });
+
   it('falls back to the backfill scan when replay-index.json is missing', async () => {
     const cwd = await makeTmpCwd();
-    // Sanity — confirm the file is genuinely absent before invoking.
-    await expect(
-      fs.access(path.join(cwd, 'simulation-reports', 'replay-index.json')),
-    ).rejects.toThrow();
-
-    // Inject a stub the test can assert on. PR 3 wires the real scan; this
-    // test pins the contract that "missing file → invoke fallback, return
-    // its array".
     const backfillResult: readonly IReplayManifestEntry[] = [swarmFixture];
-    const backfillScan = jest.fn(() => Promise.resolve(backfillResult));
+    backfillScan.mockResolvedValue(backfillResult);
 
-    const entries = await readReplayIndex({ cwd, backfillScan });
+    const entries = await readReplayIndex({ cwd });
 
     expect(backfillScan).toHaveBeenCalledTimes(1);
+    expect(backfillScan).toHaveBeenCalledWith({ cwd });
     expect(entries).toEqual(backfillResult);
   });
 
   it('logs the indexPath at debug when the missing-file fallback fires', async () => {
     const cwd = await makeTmpCwd();
-    const backfillScan = jest.fn(() => Promise.resolve([]));
+    backfillScan.mockResolvedValue([]);
 
-    await readReplayIndex({ cwd, backfillScan });
+    await readReplayIndex({ cwd });
 
     // The missing-file branch logs a debug message; presence is the contract.
     // Logger silences `debug` in production but emits in test mode (we set it

@@ -4,16 +4,12 @@
  * MTF and imported again.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import React from 'react';
 
 import { getMTFExportService } from '@/services/conversion/MTFExportService';
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
-import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { createUnitStore, UnitStoreContext } from '@/stores/unit/useUnitStore';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
@@ -23,43 +19,25 @@ import {
   type UnitState,
 } from '@/unit-editor/unitState';
 import { yearsObsolete } from '@/utils/gameplay/quirkModifiers/campaignQuirks';
-import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { DesignQuirksCard } from '../DesignQuirksCard';
+import { load, save } from './quirkCard.test-helpers';
 
 jest.unmock('@/services/conversion/MTFExportService');
 jest.unmock('@/services/conversion/MTFParserService');
+
 // The browser fetches the equipment catalog; Jest reads it from disk.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
 });
 beforeEach(() => localStorage.clear());
-
-const load = (file: unknown) =>
-  new UnitLoaderService().mapToUnitState(parseUnit(file), false);
-
-const save = (state: UnitState) =>
-  JSON.parse(
-    JSON.stringify(
-      serializeCustomUnitState(state, {
-        id: 'custom-quirks',
-        chassis: state.chassis,
-        variant: 'Quirked',
-        era: Era.STAR_LEAGUE,
-      }),
-    ),
-  ) as Record<string, unknown> & { quirks?: string[] };
 
 /** The quirks an MTF export of the saved design imports with. */
 function throughMtf(saved: Record<string, unknown>): readonly string[] {

@@ -127,10 +127,8 @@ export function weaponStatusForAttack(
       : {}),
     ...(weapon.underWater ? { underWater: weapon.underWater } : {}),
     isTorpedo: weapon.isTorpedo,
-    // Audit B-1 (W1.1): carry the called-shot election into the committed
-    // projection so its hydrated attacker state matches declareAttack's and
-    // the engine's AttackDeclared enrichment never stamps a number missing
-    // the +3 modifier.
+    // The called-shot election must survive enrichment, or AttackDeclared is
+    // stamped with a number that lacks its modifier.
     calledShot: weapon.calledShot,
     teammateCalledShot: weapon.teammateCalledShot,
   };

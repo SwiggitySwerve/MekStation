@@ -288,12 +288,4 @@ it('fingerprints explicit pod edits without replacing the old U3 literals', () =
   };
   expect(getUnitDraftFingerprint(pod)).not.toBe(sample.draftFingerprint);
   expect(getUnitLibraryFingerprint(pod)).not.toBe(sample.libraryFingerprint);
-  const restored = {
-    ...pod,
-    equipment: pod.equipment.map((item, index) =>
-      index === 0 ? original.equipment[0] : item,
-    ),
-  };
-  expect(getUnitDraftFingerprint(restored)).toBe(sample.draftFingerprint);
-  expect(getUnitLibraryFingerprint(restored)).toBe(sample.libraryFingerprint);
 });

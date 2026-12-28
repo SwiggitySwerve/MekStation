@@ -1,19 +1,8 @@
 /**
- * Tier 1 Handler Invariants — Parity-Style Golden Tests
- *
- * Each block locks down a handler's calculate*() output against a hand-derived
- * exact value computed from the production formula. Tests assert RULE INVARIANTS
- * (BV must be a non-negative integer, BV scales linearly with armor, etc.) plus
- * exact golden values for canonical fixtures, NOT internal call shapes.
- *
- * When a handler's BV/weight/cost formula changes intentionally, update the
- * golden value in the relevant block. When it changes UNINTENTIONALLY, the
- * golden trips and surfaces the regression.
- *
- * Capital ships (JumpShip, SpaceStation, WarShip) get extra coverage because
- * they're BV-load-bearing and were recently refactored (#423).
- *
- * @see src/services/units/handlers/__tests__/PR-C2 plan
+ * Tier 1 handler tests, split by unit family across the Tier1Invariants suites.
+ * Some lock a hand-derived exact value, others only an invariant (a finite
+ * integer BV, a relative order). The capital ships get extra coverage: their BV
+ * is load-bearing and was refactored (#423).
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
@@ -23,27 +12,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createJumpShipHandler } from '../JumpShipUnitHandler';
 import { createSpaceStationHandler } from '../SpaceStationUnitHandler';
 import { createWarShipHandler } from '../WarShipUnitHandler';
-
-// ============================================================================
-// Shared invariant assertions
-// ============================================================================
-
-/**
- * BV is a non-negative integer (Math.round'd in production).
- * Every Tier 1 handler MUST satisfy this — broken if a handler returns NaN,
- * negative, or non-integer BV.
- */
-function assertBVInvariants(bv: number, label: string): void {
-  expect(Number.isFinite(bv)).toBe(true);
-  expect(Number.isInteger(bv)).toBe(true);
-  expect(bv).toBeGreaterThanOrEqual(0);
-  // BV should be useful, not microscopic — if a unit returns BV<10 it usually
-  // means a missing input was zeroed. Skip this for ProtoMech/Infantry which
-  // delegate to external calc and may yield small values for stub fixtures.
-  if (label !== 'ProtoMech' && label !== 'Infantry') {
-    expect(bv).toBeGreaterThan(0);
-  }
-}
+import { assertPositiveIntegerBV } from './tier1BVInvariants.test-helpers';
 
 // ============================================================================
 // SpaceStationUnitHandler — capital ship, MegaMek JumpShipBVCalculator (0.7)
@@ -224,7 +193,7 @@ describe('WarShipUnitHandler Tier 1 Invariants', () => {
   it('BV is finite, integer, > 0 for canonical McKenna', () => {
     const result = handler.parse(makeDoc());
     expect(result.success).toBe(true);
-    assertBVInvariants(handler.calculateBV(result.data!.unit), 'WarShip');
+    assertPositiveIntegerBV(handler.calculateBV(result.data!.unit));
   });
 
   it('unarmed WarShip BV matches MegaMek defensive formula ((armor*25 + SI*20) * 0.8)', () => {

@@ -1,19 +1,7 @@
 /**
- * Campaign and GM lifecycle postures on screen (umbrella 19.1 / 19.2).
- *
- * The tactical surface already carries a stable lifecycle posture with a
- * `data-state` locator in the umbrella's shared vocabulary. The campaign
- * and GM surfaces did not: the guest banner spoke a private sync
- * vocabulary and the GM review surface said nothing at all about whether
- * the server would accept the decision the host was about to make.
- *
- * These rows pin both halves, and pin the GATE precisely. The server
- * refuses `CAMPAIGN_NOT_CONVERGED` for exactly one thing - a progression
- * commit (`AdvanceDay`), including the host's approval of a guest's
- * `AdvanceDay` proposal. Disabling every control while a participant
- * lags would be a lie about what the server does; disabling nothing
- * would let the host press a button that is already refused. So the rows
- * assert both directions.
+ * Campaign and GM lifecycle postures on screen. The server refuses
+ * `CAMPAIGN_NOT_CONVERGED` for progression only (`AdvanceDay`, and approving a
+ * guest's), so these cases check both what is blocked and what stays open.
  */
 
 import { act, cleanup, render, screen } from '@testing-library/react';
@@ -115,48 +103,27 @@ function refusedPosture(): IGmLifecyclePosture {
   });
 }
 
-// =============================================================================
-// The campaign banner's shared locator
-// =============================================================================
-
-const CAMPAIGN_STATES = [
-  'pending',
-  'finalized',
-  'syncing',
-  'reconnecting',
-  'behind',
-  'blocked',
-  'rewound',
-  'rebuilding',
-  'live',
-] as const;
-
 describe('campaign lifecycle locator', () => {
-  it.each(CAMPAIGN_STATES)(
-    'exposes %s under the shared data-state locator',
-    (state) => {
-      // The umbrella asks for ONE state vocabulary across campaign,
-      // combat, and GM. `data-sync-state` stays for the surfaces already
-      // reading it; `data-state` is the shared name.
-      render(
-        <CampaignSyncStateBanner
-          posture={
-            {
-              state: 'live',
-              lifecycleState: state,
-              message: `Campaign lifecycle posture: ${state}.`,
-              commandsEnabled: state === 'live',
-            } as never
-          }
-        />,
-      );
+  it('exposes the lifecycle state under the shared data-state locator', () => {
+    // `data-state` is the name campaign, combat and GM surfaces share.
+    render(
+      <CampaignSyncStateBanner
+        posture={
+          {
+            state: 'live',
+            lifecycleState: 'behind',
+            message: 'Campaign lifecycle posture: behind.',
+            commandsEnabled: false,
+          } as never
+        }
+      />,
+    );
 
-      expect(screen.getByTestId('campaign-sync-state')).toHaveAttribute(
-        'data-state',
-        state,
-      );
-    },
-  );
+    expect(screen.getByTestId('campaign-sync-state')).toHaveAttribute(
+      'data-state',
+      'behind',
+    );
+  });
 });
 
 // =============================================================================

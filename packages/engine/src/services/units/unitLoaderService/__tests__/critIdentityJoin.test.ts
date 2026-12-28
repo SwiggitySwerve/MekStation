@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
@@ -8,28 +5,17 @@ import { TechBase } from '@/types/enums/TechBase';
 
 import { resolveEquipmentId } from '../equipmentResolution';
 import { UnitLoaderService } from '../unitLoader';
+import { mechJson as mech } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
 });
-
-const mech = (path: string) =>
-  JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'public/data/units/battlemechs', `${path}.json`),
-      'utf8',
-    ),
-  );
 
 // FU-101 (blocked-classes.json): MTF crit tokens that resolved to nothing,
 // although the catalog already holds the pinned MegaMek 48fcb2f6 item with

@@ -11,19 +11,26 @@ import {
   getDefensiveEquipmentKind,
   getOffensiveBVRole,
 } from '../battleValueEquipment';
-import { isAmmunitionEquipmentId as isAmmo } from '../equipmentBV/catalogLoader';
+import {
+  isAmmunitionEquipmentId as isAmmo,
+  isSavedAmmoBin,
+} from '../equipmentBV/catalogLoader';
 
 export type VehicleBVMount = Pick<IVehicleMountedEquipment, 'equipmentId'> &
   Partial<
     Pick<
       IVehicleMountedEquipment,
-      'isAmmo' | 'isRearMounted' | 'isTurretMounted' | 'isSponsonMounted'
+      | 'isAmmo'
+      | 'name'
+      | 'isRearMounted'
+      | 'isTurretMounted'
+      | 'isSponsonMounted'
     >
   > & { readonly location: unknown; readonly bvOverride?: number };
 
 /** Shared mount classification for editor-state and domain-unit BV paths. */
 function isAmmoMount(item: VehicleBVMount): boolean {
-  return item.isAmmo ?? isAmmo(item.equipmentId);
+  return item.isAmmo ?? isSavedAmmoBin(item.equipmentId, item.name);
 }
 
 /**
@@ -61,6 +68,7 @@ export function partitionVehicleBVMounts(
       defensiveEquipment.push({
         id: item.equipmentId,
         location: String(item.location),
+        ...(isAmmoMount(item) ? { isAmmo: true } : {}),
       });
     } else if (isAmmoMount(item)) {
       ammo.push({

@@ -1,20 +1,6 @@
 /**
- * Durable campaign-session restart fields.
- *
- * Role, revocation, acknowledgement cursor, and force ownership already
- * live in their own tables. What a restart still forgot is the pair the
- * readiness projection is validated against: the monotonic
- * `readiness_revision` and the `active_branch` the session was on.
- *
- * These are SESSION facts, not per-participant ones. Putting them on
- * `campaign_session_participant` would copy the same counter onto every
- * seat and invite those copies to diverge. Readiness itself stays a
- * computed projection from live state; this row only remembers
- * the revision and branch a restart must recompute against.
- *
- * ADDITIVE ONLY: no foreign keys into campaigns, matches, or
- * participants. A session row records what to remember, and never
- * becomes a second authority on whether the campaign exists.
+ * What a session must remember over a restart. These are session facts, so they
+ * are not copied to every seat; readiness itself is computed again.
  */
 
 const nonempty = (column: string): string => `length(trim(${column})) > 0`;

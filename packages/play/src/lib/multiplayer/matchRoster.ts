@@ -34,10 +34,6 @@ export interface IMatchRosterSeatRow extends IMatchRosterSeatInput {
   >;
 }
 
-function sideForSeatSide(sideIndex: number): BootstrapSide {
-  return itemAt(ALL_GAME_SIDES, sideIndex);
-}
-
 function defaultUnitRefForSide(side: BootstrapSide): string {
   return side === 'player' ? 'atlas-as7-d' : 'marauder-mad-3r';
 }
@@ -81,7 +77,7 @@ export function buildRosterSeatRows(
   const rows: IMatchRosterSeatRow[] = [];
 
   spec.sides.forEach((sideLabel, sideIndex) => {
-    const side = sideForSeatSide(sideIndex);
+    const side: BootstrapSide = itemAt(ALL_GAME_SIDES, sideIndex);
     const seats = itemAt(spec.seats, sideIndex);
     for (let seatNumber = 1; seatNumber <= seats; seatNumber += 1) {
       const sideSeatIndex = (sideCounts.get(side) ?? 0) + 1;

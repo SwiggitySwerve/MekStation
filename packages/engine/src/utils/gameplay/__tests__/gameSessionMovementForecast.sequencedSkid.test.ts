@@ -13,115 +13,20 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import {
-  AXIAL_DIRECTION_DELTAS,
-  type Facing,
-  GameSide,
-  MovementType,
-  PSRTrigger,
-  type IGameSession,
-  type IGameUnit,
-  type IHex,
-  type IHexCoordinate,
-  type IHexGrid,
-  type IMovementCapability,
-  type IMovementDeclaredPayload,
-} from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import {
-  advancePhase,
-  createGameSession,
-  startGame,
-} from '@/utils/gameplay/gameSession';
+import { PSRTrigger, type IGameSession } from '@/types/gameplay';
 import {
   buildInteractiveMovementTerrainEvents,
   forecastMovementChecks,
   type IInteractiveMovementTerrainInput,
 } from '@/utils/gameplay/gameSessionMovementTerrain';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
-const CAPABILITY: IMovementCapability = { walkMP: 6, runMP: 9, jumpMP: 4 };
-
-function makeGrid(paved: readonly IHexCoordinate[]): IHexGrid {
-  const pavedKeys = new Set(paved.map(coordToKey));
-  const hexes = new Map<string, IHex>();
-  for (let q = -8; q <= 8; q++) {
-    for (let r = -8; r <= 8; r++) {
-      const key = `${q},${r}`;
-      hexes.set(key, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: pavedKeys.has(key) ? TerrainType.Pavement : TerrainType.Clear,
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius: 8 }, hexes };
-}
-
-function step(origin: IHexCoordinate, direction: Facing): IHexCoordinate {
-  const delta = AXIAL_DIRECTION_DELTAS[direction];
-  return { q: origin.q + delta.q, r: origin.r + delta.r };
-}
-
-function rotate(facing: Facing, by: number): Facing {
-  return (((facing + by) % 6) + 6) % 6;
-}
-
-function makeUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-  };
-}
-
-function sessionAtMovement(sequencedTurns: boolean): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: 8,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    },
-    [makeUnit('m1', GameSide.Player), makeUnit('opp', GameSide.Opponent)],
-  );
-  session = startGame(session, GameSide.Player);
-  session = advancePhase(session);
-  return sequencedTurns
-    ? {
-        ...session,
-        currentState: { ...session.currentState, sequencedTurns: true },
-      }
-    : session;
-}
-
-function movement(
-  session: IGameSession,
-  grid: IHexGrid,
-  declared: Omit<
-    IMovementDeclaredPayload,
-    'unitId' | 'movementType' | 'heatGenerated'
-  >,
-): IInteractiveMovementTerrainInput {
-  const mover = session.currentState.units.m1;
-  return {
-    grid,
-    declared: {
-      unitId: 'm1',
-      movementType: MovementType.Run,
-      heatGenerated: 2,
-      ...declared,
-    },
-    fromFacing: mover.facing,
-    mover: { ...mover, position: declared.to, facing: declared.facing },
-    capability: CAPABILITY,
-  };
-}
+import {
+  step,
+  sessionAtMovement,
+  makePavedGrid,
+  rotate,
+  movement,
+} from './gameSessionMovementForecast.test-helpers';
 
 function skidSteps(
   session: IGameSession,
@@ -155,7 +60,7 @@ describe('forecastMovementChecks: producer-4 skid grouping', () => {
       const a = step(position, facing);
       const turned = rotate(facing, 2);
       const b = step(a, turned);
-      const input = movement(session, makeGrid([a]), {
+      const input = movement(session, makePavedGrid([a]), {
         from: position,
         to: b,
         facing: turned,
@@ -178,7 +83,7 @@ describe('forecastMovementChecks: producer-4 skid grouping', () => {
       const { position, facing } = session.currentState.units.m1;
       const turned = rotate(facing, 1);
       const a = step(position, turned);
-      const input = movement(session, makeGrid([position]), {
+      const input = movement(session, makePavedGrid([position]), {
         from: position,
         to: a,
         facing: turned,

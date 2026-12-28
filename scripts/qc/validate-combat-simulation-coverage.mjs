@@ -46,7 +46,6 @@ function createAggregate() {
 }
 
 function pct(metric) {
-  if (metric.total === 0) return 0;
   return Number(((metric.covered / metric.total) * 100).toFixed(2));
 }
 
@@ -65,13 +64,12 @@ for (const [prefix, floors] of Object.entries(FLOORS)) {
 
   for (const [metricName, floor] of Object.entries(floors)) {
     const metric = aggregate[metricName];
-    const actual = pct(metric);
-
     if (metric.total === 0) {
       failures.push(`${prefix} ${metricName}: no coverage entries found`);
       continue;
     }
 
+    const actual = pct(metric);
     if (actual < floor) {
       failures.push(
         `${prefix} ${metricName}: ${actual}% is below floor ${floor}%`,

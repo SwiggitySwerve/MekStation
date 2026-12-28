@@ -2,7 +2,6 @@
  * Restore two independent arm sockets where a single partial strip would
  * force both stock weapons onto the same plug. Accept only a complete
  * bilateral measurement corroborated by the other detail level.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 

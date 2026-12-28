@@ -1,11 +1,3 @@
-/**
- * Conventional Infantry family adapter — unit tests.
- *
- * Covers `selectInfantryTemplate` (per-unit block key) and
- * `bindInfantry` (catalogued text IDs, platoon `PipCounts`, and the
- * 30-value damage row).
- */
-
 import type { IInfantryRecordSheetData } from '@/types/printing';
 
 import { INFANTRY_TEMPLATE_IDS } from '../../templateElementIds';
@@ -43,6 +35,7 @@ function platoon(
       longRange: 3,
     },
     secondaryWeapons: [],
+    fieldGuns: [],
     antiMechTraining: false,
     gunnery: 4,
     antiMech: 5,
@@ -63,17 +56,6 @@ describe('computeInfantryPipCounts', () => {
 });
 
 describe('bindInfantry', () => {
-  it('binds only catalogued template element IDs', () => {
-    const { texts } = bindInfantry(platoon());
-    const catalogIds = new Set<string>(Object.values(INFANTRY_TEMPLATE_IDS));
-    const damagePrefix = INFANTRY_TEMPLATE_IDS.damagePrefix;
-    for (const id of Object.keys(texts)) {
-      // damage_N IDs are the numbered family — accept the prefix match.
-      const ok = catalogIds.has(id) || id.startsWith(damagePrefix);
-      expect(ok).toBe(true);
-    }
-  });
-
   it('binds the header type, role, BV, armor kit, and PrintInfantry transport weight', () => {
     const { texts } = bindInfantry(platoon());
     expect(texts[INFANTRY_TEMPLATE_IDS.type]).toBe('Foot Platoon (Rifle)');
@@ -122,15 +104,17 @@ describe('bindInfantry', () => {
 
     const withGun = bindInfantry(
       platoon({
-        fieldGun: {
-          name: 'Field Gun (AC/2)',
-          count: 4,
-          damage: 2,
-          minimumRange: 4,
-          shortRange: 8,
-          mediumRange: 16,
-          longRange: 24,
-        },
+        fieldGuns: [
+          {
+            name: 'Field Gun (AC/2)',
+            count: 4,
+            damage: 2,
+            minimumRange: 4,
+            shortRange: 8,
+            mediumRange: 16,
+            longRange: 24,
+          },
+        ],
       }),
     );
     expect(withGun.texts[INFANTRY_TEMPLATE_IDS.fieldGunType]).toBe(

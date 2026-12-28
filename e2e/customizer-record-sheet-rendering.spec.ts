@@ -1,6 +1,8 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
+import { loadStock } from './helpers/customizerStock';
+import { noDocumentOverflow } from './helpers/noDocumentOverflow';
 import {
   blockNextPopup,
   expectPrintedPaper,
@@ -79,17 +81,11 @@ async function loadLocustBesideAtlas(page: Page) {
 }
 
 async function addCanonicalUnit(page: Page, chassis: string, variant: string) {
-  await page
-    .getByRole('button', { name: 'Add Unit (Ctrl+O)', exact: true })
-    .click();
-  const dialog = page.getByRole('dialog', { name: 'Add Unit', exact: true });
-  await dialog.getByRole('combobox').first().selectOption('canonical');
-  await dialog
-    .getByPlaceholder('Search by chassis or variant...')
-    .fill(`${chassis} ${variant}`);
-  await dialog.getByText(variant, { exact: true }).click();
-  await dialog.getByRole('button', { name: 'Load Unit', exact: true }).click();
-  await expect(dialog).toBeHidden();
+  await loadStock(page, `${chassis} ${variant}`, variant, true);
+  await openPreview(page);
+}
+
+async function openPreview(page: Page) {
   await page.getByRole('tab', { name: 'Preview', exact: true }).click();
   await expect(
     page.getByRole('tab', { name: 'Preview', exact: true }),
@@ -121,14 +117,6 @@ async function waitTwoAnimationFrames(page: Page) {
         });
       }),
   );
-}
-
-async function noDocumentOverflow(page: Page) {
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
 }
 
 async function backingSize(page: Page) {
@@ -209,7 +197,6 @@ async function expectSheetType(page: Page, name: string) {
 }
 
 function expectNonemptyPdf(filePath: string) {
-  expect(statSync(filePath).size).toBeGreaterThan(0);
   expect(readFileSync(filePath).subarray(0, 4).toString('latin1')).toBe('%PDF');
 }
 
@@ -972,7 +959,6 @@ test('a failed canvas export surfaces Retry and recovers to a one-page PDF @cust
   await download.saveAs(letterPath);
   expect(await download.failure()).toBeNull();
   expect(download.suggestedFilename()).toMatch(/Atlas-AS7-D\.pdf$/i);
-  expectNonemptyPdf(letterPath);
   expectSinglePagePdf(letterPath, LETTER_PAGE_BOX);
   await expect(alert).toBeHidden();
 
@@ -1157,11 +1143,7 @@ async function loadCanonicalPreview(
   variant: string,
 ) {
   await openCanonicalSheetUnit(page, chassis, variant);
-  await page.getByRole('tab', { name: 'Preview', exact: true }).click();
-  await expect(
-    page.getByRole('tab', { name: 'Preview', exact: true }),
-  ).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByLabel('Current zoom', { exact: true })).toBeVisible();
+  await openPreview(page);
 }
 
 /** The BV the editor's status bar shows on this page (the "Battle Value" group of the unit status banner). */

@@ -3,7 +3,6 @@
  * original print and each weapon mount built on it, cut with the runtime's own
  * segmentation at both levels of detail. Each side has its own test file, so
  * that two Jest workers can share the work: the sides' cuts are independent.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  *   Scenario: Side-torso loss on the Catapult C1
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';

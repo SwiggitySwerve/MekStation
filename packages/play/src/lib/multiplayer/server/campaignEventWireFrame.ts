@@ -1,9 +1,8 @@
 /**
  * The one campaign event -> wire frame mapping.
  *
- * Every join arm used to build this frame for itself, which is how the
- * arms could drift apart. Shared so the host arm, the member arm, and
- * the room-code guest arm serialize a committed event identically: a
+ * Shared so the host arm, the member arm, and the room-code guest arm
+ * serialize a committed event identically: a
  * CampaignSnapshotPublished rides the CampaignSnapshot kind (the client
  * treats it as a baseline), everything else rides CampaignEvent.
  */

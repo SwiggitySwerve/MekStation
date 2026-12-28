@@ -14,6 +14,7 @@ import {
   supportVehicleSlotErrors,
   type VehicleSlotUnit,
 } from '../itemSlots';
+import { validateVehicleSourceRules } from '../sourceRules';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -58,10 +59,7 @@ function loadCanonicalVehicleSlots(
   if (projected.unitType === UnitType.SUPPORT_VEHICLE) {
     return supportVehicleSlotErrors(projected);
   }
-  return combatVehicleSlotErrors(
-    projected,
-    projected.unitType === UnitType.VTOL,
-  );
+  return combatVehicleSlotErrors(projected);
 }
 
 // Bandit (C) Hovercraft G (mm-data 3058Uu): pinned Java reports
@@ -305,41 +303,23 @@ describe('vehicle item slots (Tank.getFreeSlots, TestSupportVehicle)', () => {
     ]);
   });
 
-  it('matches pinned Java on canonical overrun vehicles in loaded and resolved editor forms', () => {
-    const cases: readonly (readonly [string, string])[] = [
-      [
-        "Debbie 'The Warcrime Wagon'.json",
-        'Not enough item slots available! Using 10 slot(s) too many.',
-      ],
-      [
-        'Bandit (C) Hovercraft G.json',
-        'Not enough item slots available! Using 2 slot(s) too many.',
-      ],
-      [
-        'Brunel Dump Truck (LRM).json',
-        'Not enough item slots available! Using 4 slot(s) too many.',
-      ],
-      [
-        'Brunel Dump Truck (AC).json',
-        'Not enough item slots available! Using 14 slot(s) too many.',
-      ],
-    ];
-    for (const [file, expected] of cases) {
-      expect(loadCanonicalVehicleSlots(file, 'none')).toEqual([expected]);
-      expect(loadCanonicalVehicleSlots(file, 'ammo')).toEqual([expected]);
-    }
-    // Debbie, Brunel LRM and Brunel AC have no Clan CASE source-identity-only mount,
-    // so stripping every mount's sourceIdentity also yields the exact Java overrun.
-    expect(
-      loadCanonicalVehicleSlots("Debbie 'The Warcrime Wagon'.json", 'all'),
-    ).toEqual(['Not enough item slots available! Using 10 slot(s) too many.']);
-    expect(
-      loadCanonicalVehicleSlots('Brunel Dump Truck (LRM).json', 'all'),
-    ).toEqual(['Not enough item slots available! Using 4 slot(s) too many.']);
-    expect(
-      loadCanonicalVehicleSlots('Brunel Dump Truck (AC).json', 'all'),
-    ).toEqual(['Not enough item slots available! Using 14 slot(s) too many.']);
-  });
+  // The Bandit's Clan CASE mount exists only as source identity, so only the
+  // other three keep the exact Java overrun with every sourceIdentity stripped.
+  it.each([
+    ["Debbie 'The Warcrime Wagon'.json", 10, ['none', 'ammo', 'all']],
+    ['Bandit (C) Hovercraft G.json', 2, ['none', 'ammo']],
+    ['Brunel Dump Truck (LRM).json', 4, ['none', 'ammo', 'all']],
+    ['Brunel Dump Truck (AC).json', 14, ['none', 'ammo', 'all']],
+  ] as const)(
+    'matches pinned Java on the canonical overrun of %s by %i slots in loaded and resolved editor forms',
+    (file, over, forms) => {
+      for (const form of forms) {
+        expect(loadCanonicalVehicleSlots(file, form)).toEqual([
+          `Not enough item slots available! Using ${over} slot(s) too many.`,
+        ]);
+      }
+    },
+  );
 
   it.each([
     'Ranger Armored Fighting Vehicle VV1.json',
@@ -362,6 +342,37 @@ describe('vehicle item slots (Tank.getFreeSlots, TestSupportVehicle)', () => {
       expect(loadCanonicalVehicleSlots(file, 'all')).toEqual([]);
     },
   );
+
+  // VTOL extends Tank (VTOL.java:75), so Tank.getFreeSlots charges an Inner
+  // Sphere XL engine two slots and a Clan one a single slot.
+  it.each([
+    [false, ['Not enough item slots available! Using 1 slot(s) too many.']],
+    [true, []],
+  ])('charges a VTOL engine by its side (Clan: %s)', (clanEngine, expected) => {
+    const state = mapToVehicleState(
+      JSON.parse(
+        readFileSync(
+          join(
+            process.cwd(),
+            'public/data/units/vehicles/Aeron Strike VTOL (BAP).json',
+          ),
+          'utf8',
+        ),
+      ),
+    );
+    const unit = projectEditorVehicleSourceRuleInput(state);
+    const laser = { equipmentId: 'medium-laser', location: 'Front' };
+
+    const { errors } = validateVehicleSourceRules({
+      ...unit,
+      clanEngine,
+      equipment: [...unit.equipment, laser, laser],
+    });
+
+    expect(errors.filter((error) => error.includes('item slots'))).toEqual(
+      expected,
+    );
+  });
 
   describe('Java ammoType:rackSize grouping and bin distinctions (Tank.java:2650-2662, TestSupportVehicle.java:1618-1641)', () => {
     // 10 t combat vehicle: 5 + floor(10/5) = 7 available slots.
@@ -492,28 +503,25 @@ describe('vehicle item slots (Tank.getFreeSlots, TestSupportVehicle)', () => {
     );
     it('groups shared launcher/ammo catalog IDs as ammo when explicit isAmmo is supplied', () => {
       // Hwacha HW1 (50 t SV, 10 slots): 3x MRM 20 (9 slots) + 5x mrm-20 ammo bins (1 slot) = 10 -> valid.
-      expect(
-        supportVehicleSlotErrors({
-          ...brunel,
-          tonnage: 50,
-          equipment: [
-            ...Array(3).fill({
-              equipmentId: 'mrm-20',
-              location: 'Turret',
-              isAmmo: false,
-            }),
-            {
-              equipmentId: 'advanced-fire-control',
-              location: 'Body',
-              isAmmo: false,
-            },
-            ...Array(5).fill({
-              equipmentId: 'mrm-20',
-              location: 'Body',
-              isAmmo: true,
-            }),
-          ],
+      const hwacha = [
+        ...Array(3).fill({
+          equipmentId: 'mrm-20',
+          location: 'Turret',
+          isAmmo: false,
         }),
+        {
+          equipmentId: 'advanced-fire-control',
+          location: 'Body',
+          isAmmo: false,
+        },
+        ...Array(5).fill({
+          equipmentId: 'mrm-20',
+          location: 'Body',
+          isAmmo: true,
+        }),
+      ];
+      expect(
+        supportVehicleSlotErrors({ ...brunel, tonnage: 50, equipment: hwacha }),
       ).toEqual([]);
       // Adding a distinct MRM 10 ammo bin (MRM:10) pushes it to 11/10 -> 1 too many.
       expect(
@@ -521,21 +529,7 @@ describe('vehicle item slots (Tank.getFreeSlots, TestSupportVehicle)', () => {
           ...brunel,
           tonnage: 50,
           equipment: [
-            ...Array(3).fill({
-              equipmentId: 'mrm-20',
-              location: 'Turret',
-              isAmmo: false,
-            }),
-            {
-              equipmentId: 'advanced-fire-control',
-              location: 'Body',
-              isAmmo: false,
-            },
-            ...Array(5).fill({
-              equipmentId: 'mrm-20',
-              location: 'Body',
-              isAmmo: true,
-            }),
+            ...hwacha,
             { equipmentId: 'mrm-10', location: 'Body', isAmmo: true },
           ],
         }),

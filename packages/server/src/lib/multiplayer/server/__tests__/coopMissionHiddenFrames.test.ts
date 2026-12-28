@@ -6,7 +6,6 @@
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IHexGrid } from '@/types/gameplay';
 
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import {
@@ -22,20 +21,6 @@ import {
   type ICrewOptions,
 } from './coopUnitControl.test-helpers';
 import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
-
-// The browser match log does not exist on the server.
-jest.mock('@/lib/p2p/matchLogStorage', () => {
-  const actual = jest.requireActual<typeof import('@/lib/p2p/matchLogStorage')>(
-    '@/lib/p2p/matchLogStorage',
-  );
-  return {
-    ...actual,
-    matchLogStorage: {
-      ...actual.matchLogStorage,
-      appendEvent: jest.fn(async () => undefined),
-    },
-  };
-});
 
 let battle: CrewBattle;
 
@@ -74,10 +59,7 @@ const named = (meta: IMatchMeta): IMatchMeta => ({
 
 /** Every player unit declares; the computer then moves the enemy. */
 async function fightOn(): Promise<void> {
-  for (let step = 0; step < 3; step += 1) {
-    if (battle.state.phase === GamePhase.Movement) break;
-    await battle.nextPhase('host');
-  }
+  await battle.untilPhase(GamePhase.Movement);
   await battle.passUntil(() => battle.activeUnitId === null);
   await battle.idle();
 }

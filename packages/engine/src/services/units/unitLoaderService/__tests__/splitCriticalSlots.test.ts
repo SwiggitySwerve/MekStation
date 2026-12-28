@@ -1,25 +1,18 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
 import { getAvailableSlotIndices } from '@/utils/construction/slotOperations/queries';
 import { buildSlotsByLocation } from '@/utils/validation/slotValidationUtils';
 
 import crab from '../../../../../../../public/data/units/battlemechs/3-succession-wars/standard/King Crab KGC-0000.json';
 import atlas from '../../../../../../../public/data/units/battlemechs/4-clan-invasion/advanced/Atlas AS7-S2.json';
 import { UnitLoaderService } from '../unitLoader';
+import { issuesFor } from './slotIssues.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -28,16 +21,6 @@ beforeAll(async () => {
 
 const load = (source: Parameters<UnitLoaderService['mapToUnitState']>[0]) =>
   new UnitLoaderService().mapToUnitState(source, true);
-const issuesFor = (state: ReturnType<typeof load>) =>
-  getEquipmentSlotIssues(
-    state.equipment,
-    state.configuration,
-    state.engineType,
-    state.engineRating,
-    state.gyroType,
-    state.armActuators,
-    state.cockpitType,
-  );
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
 

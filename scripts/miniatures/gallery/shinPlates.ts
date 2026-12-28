@@ -1,7 +1,6 @@
 /**
  * Center a pair of B-pod previews on the visible shin plates. The plates
  * establish contact and attitude, never a bore or an artist weapon removal.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Triangle, Vector3 } from 'three';
 

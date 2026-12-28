@@ -58,27 +58,8 @@ export interface IBotBehavior {
   readonly safeHeatThreshold: number;
 
   /**
-   * Opt-in tactical posture rule for source-backed voluntary go-prone
-   * movement. When enabled, `BotPlayer` may choose a same-hex `goProne`
-   * movement step instead of returning no movement when a standing unit has
-   * no non-stationary legal destinations. Default/variant presets leave this
-   * unset so existing AI traces remain unchanged.
-   */
-  readonly voluntaryGoProneWhenStationary?: boolean;
-
-  /**
-   * The AI difficulty tier
-   * this bot plays at. The tier name keys into the AI Difficulty Tier
-   * Registry (`AITierRegistry.ts`), which supplies the movement-scoring
-   * parameters (pathfinder enable flag + cover / LOS-denial / terrain-cost
-   * weights).
-   *
-   * Optional for backward compatibility: when absent, the bot resolves to
-   * the `Regular` tier, which runs the legacy straight-line move scorer
-   * byte-for-byte. Every existing bot, test fixture, and the swarm harness
-   * keep their pre-change behavior until a caller opts into `Veteran` /
-   * `Elite`. The tier is player-selectable per scenario and serializes with
-   * the game-session config.
+   * AI difficulty tier: picks this bot's row in `AI_TIER_REGISTRY`
+   * (`AITierCatalog.ts`). `Regular` when absent.
    */
   readonly tier?: AITierName;
 }

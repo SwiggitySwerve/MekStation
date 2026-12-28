@@ -203,7 +203,6 @@ describe('aerospacePayload (pinned MegaMek 48fcb2f64)', () => {
   });
 
   it('applies exact TestSmallCraft vs per-mount ceil TestAdvancedAerospace ammo rounding', () => {
-    // IS Machine Gun Ammo - Half: weight = 0.5 t, shotsPerTon = 100
     // IS Ammo LRM-5: weight = 1 t, shotsPerTon = 24
     // Shots round up to whole bins: 25 shots of LRM-5 are 2 bins. Small Craft and
     // DropShips add the exact bin weight; larger craft round each mount up to 0.5 t.
@@ -364,77 +363,47 @@ describe('aerospacePayload (pinned MegaMek 48fcb2f64)', () => {
     expect(result.weights.miscEquip).toBe(0);
   });
 
-  it('returns discriminated unavailable diagnostics for unresolved tokens, invalid sizes, invalid ammo counts, and missing jumpDriveWeight', () => {
-    const unresolved = computeAerospacePayload(
-      makeBlk({
-        equipmentByLocation: { Nose: ['NonExistentHyperCannon9000'] },
-      }),
-    );
-    expect(unresolved.available).toBe(false);
-    if (!unresolved.available) {
-      expect(
-        unresolved.diagnostics.some((d) => d.code === 'unresolved-equipment'),
-      ).toBe(true);
-    }
-
-    const badSize = computeAerospacePayload(
-      makeBlk({
+  it.each([
+    [
+      'unresolved-equipment',
+      { equipmentByLocation: { Nose: ['NonExistentHyperCannon9000'] } },
+    ],
+    [
+      'invalid-mount-size',
+      {
         unitType: 'Dropship',
         mappedUnitType: UnitType.DROPSHIP,
         tonnage: 2000,
         equipmentByLocation: { Hull: ['MASH Equipment:SIZE:-2'] },
-      }),
-    );
-    expect(badSize.available).toBe(false);
-    if (!badSize.available) {
-      expect(
-        badSize.diagnostics.some((d) => d.code === 'invalid-mount-size'),
-      ).toBe(true);
-    }
-
-    const badShots = computeAerospacePayload(
-      makeBlk({
+      },
+    ],
+    [
+      'invalid-ammo-shots',
+      {
         unitType: 'Dropship',
         mappedUnitType: UnitType.DROPSHIP,
         tonnage: 2000,
         equipmentByLocation: { Nose: ['IS Ammo LRM-5:abc'] },
-      }),
-    );
-    expect(badShots.available).toBe(false);
-    if (!badShots.available) {
-      expect(
-        badShots.diagnostics.some((d) => d.code === 'invalid-ammo-shots'),
-      ).toBe(true);
-    }
-
-    const missingDrive = computeAerospacePayload(
-      makeBlk({
+      },
+    ],
+    [
+      'missing-variable-mass-context',
+      {
         unitType: 'Jumpship',
         mappedUnitType: UnitType.JUMPSHIP,
         tonnage: 100_000,
         equipmentByLocation: { Hull: ['SmartRoboticControlSystem'] },
-      }),
-    );
-    expect(missingDrive.available).toBe(false);
-    if (!missingDrive.available) {
-      expect(
-        missingDrive.diagnostics.some(
-          (d) => d.code === 'missing-variable-mass-context',
-        ),
-      ).toBe(true);
-    }
-
-    const ambiguous = computeAerospacePayload(
-      makeBlk({
-        type: 'Unknown',
-        equipmentByLocation: { Nose: ['lb-2-x-ac'] },
-      }),
-    );
-    expect(ambiguous.available).toBe(false);
-    if (!ambiguous.available) {
-      expect(
-        ambiguous.diagnostics.some((d) => d.code === 'ambiguous-equipment'),
-      ).toBe(true);
-    }
+      },
+    ],
+    [
+      'ambiguous-equipment',
+      { type: 'Unknown', equipmentByLocation: { Nose: ['lb-2-x-ac'] } },
+    ],
+  ])('returns unavailable with an %s diagnostic', (code, overrides) => {
+    const result = computeAerospacePayload(makeBlk(overrides));
+    expect(result).toMatchObject({
+      available: false,
+      diagnostics: expect.arrayContaining([expect.objectContaining({ code })]),
+    });
   });
 });

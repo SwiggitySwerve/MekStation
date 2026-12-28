@@ -284,15 +284,13 @@ export function ejectionEvents(
 ): readonly IGameEvent[] {
   const { phase, turn, units } = session.currentState;
   const unit = units[unitId];
-  const recorded = recordedBattlefield(session.events, session.currentState);
-  const ejection =
-    unit &&
-    resolveEjection(unit, {
-      phase: session.currentState.phase,
-      ...recorded,
-      ...input,
-      turn,
-    });
+  if (!unit) return [];
+  const ejection = resolveEjection(unit, {
+    phase,
+    ...recordedBattlefield(session.events, session.currentState),
+    ...input,
+    turn,
+  });
   return ejection
     ? recordEjection(ejection, {
         gameId: session.id,

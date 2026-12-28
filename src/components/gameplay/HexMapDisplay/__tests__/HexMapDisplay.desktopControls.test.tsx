@@ -6,8 +6,6 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import { readFileSync } from 'fs';
-import path from 'path';
 import React from 'react';
 
 import type { MapProjectionMode } from '@/types/gameplay';
@@ -368,25 +366,22 @@ describe('Edge map view controls without a battle surface', () => {
     expect(onOuterKeyDown).not.toHaveBeenCalled();
   });
 
-  it.each([['map-view-toggle', 'View options', 'reset-view-btn']])(
-    'closes %s on Escape, restores focus, and keeps Escape local',
-    (toggleId, panelName, innerId) => {
-      const { onOuterKeyDown } = renderControls();
-      const toggle = screen.getByTestId(toggleId);
-      fireEvent.click(toggle);
-      const inner = screen.getByTestId(innerId);
-      inner.focus();
-      fireEvent.keyDown(inner, { key: 'Escape' });
-      expect(screen.queryByRole('group', { name: panelName })).toBeNull();
-      expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      expect(toggle).toHaveFocus();
-      expect(onOuterKeyDown).not.toHaveBeenCalled();
+  it('closes map-view-toggle on Escape, restores focus, and keeps Escape local', () => {
+    const { onOuterKeyDown } = renderControls();
+    const toggle = screen.getByTestId('map-view-toggle');
+    fireEvent.click(toggle);
+    const inner = screen.getByTestId('reset-view-btn');
+    inner.focus();
+    fireEvent.keyDown(inner, { key: 'Escape' });
+    expect(screen.queryByRole('group', { name: 'View options' })).toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveFocus();
+    expect(onOuterKeyDown).not.toHaveBeenCalled();
 
-      // Closed: Escape reaches the map's own handlers again.
-      fireEvent.keyDown(toggle, { key: 'Escape' });
-      expect(onOuterKeyDown).toHaveBeenCalledTimes(1);
-    },
-  );
+    // Closed: Escape reaches the map's own handlers again.
+    fireEvent.keyDown(toggle, { key: 'Escape' });
+    expect(onOuterKeyDown).toHaveBeenCalledTimes(1);
+  });
 
   it.each([
     [0, 'strip'],
@@ -772,32 +767,4 @@ describe('PlayableBattle map controls at every width', () => {
       'rail',
     );
   });
-});
-
-/**
- * jsdom does not lay out, so the desktop sizes are read from the module's
- * own rules: a 48px strip of 44px targets on a translucent surface, flyouts
- * that open leftwards in a scrolling region, and a 48px compact row.
- */
-describe('Desktop map view control sizes', () => {
-  const css = readFileSync(
-    path.join(__dirname, '..', 'HexMapDisplay.desktopControls.module.css'),
-    'utf8',
-  );
-  function rule(selector: string): Record<string, string> {
-    const escaped = selector
-      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      .replace(/ /g, '\\s+');
-    const match = new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(
-      css.replace(/\/\*[\s\S]*?\*\//g, ''),
-    );
-    if (!match) throw new Error(`no rule for ${selector}`);
-    return Object.fromEntries(
-      match[1]
-        .split(';')
-        .map((part) => part.split(':').map((s) => s.trim()))
-        .filter(([key, value]) => key && value)
-        .map(([key, ...rest]) => [key, rest.join(':')]),
-    );
-  }
 });

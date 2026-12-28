@@ -34,9 +34,8 @@ beforeEach(() => {
 });
 const checkerPath = path.join(repoRoot, 'scripts/qc/check-domain-ownership.ts');
 /** Runs the checker the way the npm script does (tsx). */
-const runCli = (args: string[], cwd?: string) =>
+const runCli = (args: string[]) =>
   spawnSync(process.execPath, ['--import', 'tsx', checkerPath, ...args], {
-    cwd,
     encoding: 'utf8',
   });
 

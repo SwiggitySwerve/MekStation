@@ -1,6 +1,5 @@
 /**
  * Three recessed laser inserts sharing a profile across the chest and wrist.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

@@ -559,10 +559,11 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
   });
 
   it('retains paid stand MP when entering hull-down after standalone stand and consumes standalone stand on goProne', () => {
-    // Walk 3 biped: 2 (paid stand) + 2 (standing hull-down entry) = 4 > 3 -> rejected.
+    // 2 (paid stand) + 2 (standing hull-down entry) = 4 of the turn. Past the
+    // walk MP that is a run (MoveStep.java:2460-2540); run 3 cannot pay it.
     const walk3 = createHumanMovementSession({
-      walkMP: 3,
-      runMP: 5,
+      walkMP: 2,
+      runMP: 3,
       rollSequence: [6, 6],
     });
     makeUnitProneFacingNorth(walk3, 'p0');
@@ -754,104 +755,102 @@ describe('F2: applyInteractiveSessionMovement forwards real environmentalConditi
       jumpMP: 5,
     });
     // 5 jump MP at 1.5 G: 5 / 1.5 rounds to 3.
-    const conditions = [createEnvironmentalConditions({ gravity: 1.5 })];
+    const env = createEnvironmentalConditions({ gravity: 1.5 });
 
-    for (const env of conditions) {
-      const session = sessionWithEnvironment(base, env);
-      const unit = session.currentState.units.p0;
-      const cap = base.getMovementCapability('p0')!;
-      const grid = createHexGrid({ radius: 6 });
-      const n3 = stepNorth(unit.position, 3);
-      const n4 = stepNorth(unit.position, 4);
+    const session = sessionWithEnvironment(base, env);
+    const unit = session.currentState.units.p0;
+    const cap = base.getMovementCapability('p0')!;
+    const grid = createHexGrid({ radius: 6 });
+    const n3 = stepNorth(unit.position, 3);
+    const n4 = stepNorth(unit.position, 4);
 
-      const preview3 = deriveMovementRangeHexForDestination(
-        unit,
-        MovementType.Jump,
-        grid,
-        cap,
-        n3,
-        'normal',
-        { environmentalConditions: env },
-      );
-      const preview4 = deriveMovementRangeHexForDestination(
-        unit,
-        MovementType.Jump,
-        grid,
-        cap,
-        n4,
-        'normal',
-        { environmentalConditions: env },
-      );
-      expect(preview3).toMatchObject({ reachable: true, mpCost: 3 });
-      expect(preview4).toMatchObject({
-        reachable: false,
-        movementInvalidReason: 'InsufficientMP',
-      });
+    const preview3 = deriveMovementRangeHexForDestination(
+      unit,
+      MovementType.Jump,
+      grid,
+      cap,
+      n3,
+      'normal',
+      { environmentalConditions: env },
+    );
+    const preview4 = deriveMovementRangeHexForDestination(
+      unit,
+      MovementType.Jump,
+      grid,
+      cap,
+      n4,
+      'normal',
+      { environmentalConditions: env },
+    );
+    expect(preview3).toMatchObject({ reachable: true, mpCost: 3 });
+    expect(preview4).toMatchObject({
+      reachable: false,
+      movementInvalidReason: 'InsufficientMP',
+    });
 
-      const envelope = deriveReachableHexes(
-        unit,
-        MovementType.Jump,
-        grid,
-        cap,
-        'normal',
-        { environmentalConditions: env },
-      );
-      expect(
-        envelope.some(
-          (hex) => hex.hex.q === n3.q && hex.hex.r === n3.r && hex.reachable,
-        ),
-      ).toBe(true);
-      expect(
-        envelope.some(
-          (hex) => hex.hex.q === n4.q && hex.hex.r === n4.r && hex.reachable,
-        ),
-      ).toBe(false);
+    const envelope = deriveReachableHexes(
+      unit,
+      MovementType.Jump,
+      grid,
+      cap,
+      'normal',
+      { environmentalConditions: env },
+    );
+    expect(
+      envelope.some(
+        (hex) => hex.hex.q === n3.q && hex.hex.r === n3.r && hex.reachable,
+      ),
+    ).toBe(true);
+    expect(
+      envelope.some(
+        (hex) => hex.hex.q === n4.q && hex.hex.r === n4.r && hex.reachable,
+      ),
+    ).toBe(false);
 
-      const commit4 = validateCommittedMovement({
-        grid,
-        unit,
-        to: n4,
-        facing: Facing.North,
-        movementType: MovementType.Jump,
-        capability: cap,
-        environmentalConditions: env,
-      });
-      expect(commit4).toMatchObject({
-        valid: false,
-        reason: 'InsufficientMP',
-      });
+    const commit4 = validateCommittedMovement({
+      grid,
+      unit,
+      to: n4,
+      facing: Facing.North,
+      movementType: MovementType.Jump,
+      capability: cap,
+      environmentalConditions: env,
+    });
+    expect(commit4).toMatchObject({
+      valid: false,
+      reason: 'InsufficientMP',
+    });
 
-      const applied4 = applyInteractiveSessionMovement({
-        session,
-        grid,
-        movementByUnit: new Map<string, IMovementCapability>([['p0', cap]]),
-        unitId: 'p0',
-        to: n4,
-        facing: Facing.North,
-        movementType: MovementType.Jump,
-      });
-      const invalid4 = applied4.events
-        .slice(session.events.length)
-        .find((e) => e.type === GameEventType.MovementInvalid);
-      expect(invalid4).toBeDefined();
-      expect((invalid4!.payload as IMovementInvalidPayload).reason).toBe(
-        'InsufficientMP',
-      );
+    const applied4 = applyInteractiveSessionMovement({
+      session,
+      grid,
+      movementByUnit: new Map<string, IMovementCapability>([['p0', cap]]),
+      unitId: 'p0',
+      to: n4,
+      facing: Facing.North,
+      movementType: MovementType.Jump,
+    });
+    const invalid4 = applied4.events
+      .slice(session.events.length)
+      .find((e) => e.type === GameEventType.MovementInvalid);
+    expect(invalid4).toBeDefined();
+    expect((invalid4!.payload as IMovementInvalidPayload).reason).toBe(
+      'InsufficientMP',
+    );
 
-      const applied3 = applyInteractiveSessionMovement({
-        session,
-        grid,
-        movementByUnit: new Map<string, IMovementCapability>([['p0', cap]]),
-        unitId: 'p0',
-        to: n3,
-        facing: Facing.North,
-        movementType: MovementType.Jump,
-      });
-      const declared3 = applied3.events
-        .slice(session.events.length)
-        .find((e) => e.type === GameEventType.MovementDeclared);
-      expect(declared3).toBeDefined();
-      expect((declared3!.payload as IMovementDeclaredPayload).mpUsed).toBe(3);
-    }
+    const applied3 = applyInteractiveSessionMovement({
+      session,
+      grid,
+      movementByUnit: new Map<string, IMovementCapability>([['p0', cap]]),
+      unitId: 'p0',
+      to: n3,
+      facing: Facing.North,
+      movementType: MovementType.Jump,
+    });
+    const declared3 = applied3.events
+      .slice(session.events.length)
+      .find((e) => e.type === GameEventType.MovementDeclared);
+    expect(declared3).toBeDefined();
+    expect((declared3!.payload as IMovementDeclaredPayload).mpUsed).toBe(3);
   });
 });

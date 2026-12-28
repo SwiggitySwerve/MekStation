@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 
 /** A repeated selector or output directory must never silently replace the first. */

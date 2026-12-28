@@ -48,11 +48,6 @@ import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
 const RECOVERY_MATCH_ID = 'boot-recovery-canonical-units';
 const SKIP_WARNING = /not found in the (server )?canonical catalog/;
 
-async function flushInitialEventPersist(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
-}
-
 /** The listener is not bound yet: every HTTP-to-self request fails. */
 function mockPreListenFetch(): typeof fetch {
   return (async () => {
@@ -174,7 +169,7 @@ async function launchedStoreInMovement(
     store,
     producer === 'legacy' ? { ...bootstrap, sequencedTurns: false } : bootstrap,
   );
-  await flushInitialEventPersist();
+  await host.whenOpeningSaved();
   expect(host.getSessionForTests().currentState.sequencedTurns ?? false).toBe(
     producer === 'current',
   );

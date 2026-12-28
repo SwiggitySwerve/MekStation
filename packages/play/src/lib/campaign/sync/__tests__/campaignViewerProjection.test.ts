@@ -21,6 +21,7 @@ import {
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import { replayCampaignEvents } from '../applyCampaignEvent';
+import { scopedHire } from './scopedHire.test-helpers';
 
 const CAMPAIGN_ID = 'campaign-viewer-projection';
 const GM_ID = 'gm-player';
@@ -47,22 +48,11 @@ function snapshot(sequence: number, balance: number): ICampaignEvent {
   };
 }
 
-/** One scoped hire - the fact whose EFFECT must follow its scope. */
-function hire(
+const hire = (
   sequence: number,
   scope: ICampaignEvent['scope'],
   pilotId: string,
-): ICampaignEvent {
-  return {
-    type: 'PilotHired',
-    sequence,
-    campaignId: CAMPAIGN_ID,
-    ts: '2026-01-01T00:00:01.000Z',
-    authorPlayerId: GM_ID,
-    scope,
-    payload: { pilot: { pilotId, name: 'Ghost' }, cost: 1 },
-  };
-}
+) => scopedHire(CAMPAIGN_ID, sequence, scope, pilotId);
 
 describe('campaignViewerVisibleEvents - the visibility set', () => {
   it('omits a fact the viewer is not admitted to', () => {
@@ -162,8 +152,9 @@ describe('campaignBaselineReachesViewer - the baseline law', () => {
   });
 
   it('keys on the author, not the sequence', () => {
-    // A migration import at any sequence is refused; a genesis at seq 0
-    // is not - so the law cannot be "refuse the first row".
+    // A migration import at any sequence is refused, and the genesis rows
+    // above are admitted at seq 0 - so the law cannot be "refuse the first
+    // row".
     expect(
       campaignBaselineReachesViewer(
         baselineBy(7, CAMPAIGN_MIGRATION_AUTHOR_ID),
@@ -171,13 +162,6 @@ describe('campaignBaselineReachesViewer - the baseline law', () => {
         false,
       ),
     ).toBe(false);
-    expect(
-      campaignBaselineReachesViewer(
-        baselineBy(0, GM_ID),
-        admitsPlayerOne,
-        false,
-      ),
-    ).toBe(true);
   });
 
   it('the visibility set drops a migration baseline and every baseline after it', () => {

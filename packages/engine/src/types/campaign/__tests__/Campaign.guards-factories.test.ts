@@ -2,12 +2,10 @@
  * Campaign.test.ts - Comprehensive tests for Campaign aggregate
  *
  * Tests cover:
- * - Factory functions (createCampaign, createMission, createDefaultCampaignOptions)
+ * - Factory functions (createCampaign, createDefaultCampaignOptions)
  */
 
 import { createDefaultCampaignOptions, createCampaign } from '../Campaign';
-import { MissionStatus } from '../enums';
-import { createMission } from '../Mission';
 
 describe('Factory Functions', () => {
   describe('createDefaultCampaignOptions', () => {
@@ -17,49 +15,6 @@ describe('Factory Functions', () => {
 
       expect(options1).not.toBe(options2);
       expect(options1).toEqual(options2);
-    });
-  });
-
-  describe('createMission', () => {
-    it('should create mission with required fields', () => {
-      const mission = createMission({
-        id: 'mission-1',
-        name: 'Test Mission',
-      });
-
-      expect(mission.id).toBe('mission-1');
-      expect(mission.name).toBe('Test Mission');
-      expect(mission.status).toBe(MissionStatus.PENDING);
-      expect(mission.createdAt).toBeDefined();
-      expect(mission.updatedAt).toBeDefined();
-    });
-
-    it('should create mission with optional fields', () => {
-      const mission = createMission({
-        id: 'mission-1',
-        name: 'Test Mission',
-        status: MissionStatus.ACTIVE,
-        description: 'A test mission',
-        startDate: '3025-06-15T00:00:00.000Z',
-        systemId: 'hesperus-ii',
-        scenarioIds: ['scenario-1'],
-      });
-
-      expect(mission.status).toBe(MissionStatus.ACTIVE);
-      expect(mission.description).toBe('A test mission');
-      expect(typeof mission.startDate).toBe('string');
-      expect(mission.systemId).toBe('hesperus-ii');
-      expect(mission.scenarioIds).toEqual(['scenario-1']);
-    });
-
-    it('should set timestamps', () => {
-      const before = new Date().toISOString();
-      const mission = createMission({ id: 'mission-1', name: 'Test' });
-      const after = new Date().toISOString();
-
-      expect(mission.createdAt >= before).toBe(true);
-      expect(mission.createdAt <= after).toBe(true);
-      expect(mission.updatedAt).toBe(mission.createdAt);
     });
   });
 

@@ -12,7 +12,8 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { removePlatoonSwarmState, removeSquadSwarmState } from '../attackLinks';
+import { detachedSwarmer } from '../attackLinks';
+import { hexEquals } from '../hexMath';
 
 /** Break the link between an attached squad and its host. */
 export function releaseSwarm(
@@ -21,29 +22,9 @@ export function releaseSwarm(
 ): IGameState['units'] {
   const squad = units[squadId];
   if (!squad) return units;
-  const { combatState } = squad;
   const next: Record<string, IUnitGameState> = {
     ...units,
-    [squadId]: {
-      ...squad,
-      isSwarming: false,
-      ...(combatState?.kind === 'squad'
-        ? {
-            combatState: {
-              ...combatState,
-              state: removeSquadSwarmState(combatState.state),
-            },
-          }
-        : {}),
-      ...(combatState?.kind === 'platoon'
-        ? {
-            combatState: {
-              ...combatState,
-              state: removePlatoonSwarmState(combatState.state),
-            },
-          }
-        : {}),
-    },
+    [squadId]: detachedSwarmer(squad),
   };
   for (const [id, unit] of Object.entries(next)) {
     if (unit.swarmedByUnitId === squadId) {
@@ -114,11 +95,7 @@ export function followSwarmHosts(state: IGameState): IGameState {
   for (const host of Object.values(state.units)) {
     if (host.swarmedByUnitId === undefined) continue;
     const squad = state.units[host.swarmedByUnitId];
-    if (
-      !squad ||
-      (squad.position.q === host.position.q &&
-        squad.position.r === host.position.r)
-    ) {
+    if (!squad || hexEquals(squad.position, host.position)) {
       continue;
     }
     units ??= { ...state.units };

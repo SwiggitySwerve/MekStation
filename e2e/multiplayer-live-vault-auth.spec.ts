@@ -29,6 +29,11 @@ import {
 
 import { createMatch } from './helpers/createMatch';
 import {
+  e2eRunId,
+  RUN_ID_HEADER,
+  seedIdentity,
+} from './helpers/gmTwoPlayerMatchFlow';
+import {
   advancePhase,
   deferToOtherSeat,
   holdPosition,
@@ -54,14 +59,8 @@ import {
   reviewShots,
 } from './helpers/sharedBattle';
 
-const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 const HOST_PASSWORD = 'HostPassword123!';
 const GUEST_PASSWORD = 'GuestPassword123!';
-
-interface ISeededIdentity {
-  readonly id: string;
-  readonly displayName: string;
-}
 
 interface ITokenResponse {
   readonly token: string;
@@ -564,27 +563,6 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
   await expect(
     page.getByLabel('Shooting Results', { exact: true }),
   ).toContainText('1 of');
-}
-
-function e2eRunId(): string {
-  const runId = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  if (!runId) {
-    throw new Error('PLAYWRIGHT_E2E_RUN_ID missing from Playwright config');
-  }
-  return runId;
-}
-
-async function seedIdentity(
-  request: APIRequestContext,
-  displayName: string,
-  password: string,
-): Promise<ISeededIdentity> {
-  const response = await request.post('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: e2eRunId() },
-    data: { displayName, password },
-  });
-  expect(response.status(), await response.text()).toBe(201);
-  return (await response.json()) as ISeededIdentity;
 }
 
 async function deleteIdentities(

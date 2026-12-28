@@ -58,27 +58,10 @@ describe('calculateLightModifier', () => {
     expect(calculateLightModifier('daylight')).toBeNull();
   });
 
-  it('should return +1 for dawn', () => {
-    const mod = calculateLightModifier('dawn');
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(1);
-    expect(mod!.source).toBe('environmental');
-  });
-
-  it('should return +1 for dusk', () => {
-    const mod = calculateLightModifier('dusk');
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(1);
-  });
-
-  it('should return +2 for night', () => {
-    const mod = calculateLightModifier('night');
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(2);
-    expect(mod!.source).toBe('environmental');
-  });
-
   it.each<{ readonly light: LightCondition; readonly expected: number }>([
+    { light: 'dawn', expected: 1 },
+    { light: 'dusk', expected: 1 },
+    { light: 'night', expected: 2 },
     { light: 'full_moon', expected: 2 },
     { light: 'glare', expected: 2 },
     { light: 'moonless', expected: 3 },

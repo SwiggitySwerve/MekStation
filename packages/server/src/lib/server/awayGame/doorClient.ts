@@ -15,6 +15,10 @@ import type {
 
 import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import {
+  isDoorAddress,
+  type IDoorAddress,
+} from '@/lib/multiplayer/doorAddress';
+import {
   DEVICE_APPROVAL_UNCONFIRMED,
   DEVICE_DECLINED,
   DEVICE_TRY_LATER,
@@ -30,7 +34,6 @@ import {
 
 import { welcomePath } from '../homeDoorWelcome';
 import { campaignRecordSchema, type ICampaignRecord } from './campaignCopy';
-import { isDoorAddress, type IDoorAddress } from './doorAddress';
 import {
   challengeSchema,
   declinedSchema,
@@ -43,8 +46,6 @@ import {
   type IDoorIdentity,
   type IDoorWaiting,
 } from './doorAnswers';
-
-export type { IDoorIdentity } from './doorAnswers';
 
 // The door names its cookie after the match, so the session kept here is the
 // whole `name=value` pair.

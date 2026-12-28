@@ -275,3 +275,29 @@ it('places zero-slot equipment with an empty slot array and preserves Add as una
   unit.getState().addEquipment(laser);
   expect(unit.getState().equipment.at(-1)?.location).toBeUndefined();
 });
+
+// MiscType supercharger: a tenth of the engine weight, to the half ton above.
+it('mounts a Supercharger from the catalog at the weight its engine gives', () => {
+  const unit = createNewUnitStore({
+    name: 'Supercharged',
+    tonnage: 75,
+    walkMP: 4,
+    techBase: TechBase.INNER_SPHERE,
+  });
+  expect(unit.getState().engineRating).toBe(300);
+
+  unit.getState().addEquipment({
+    ...laser,
+    id: 'supercharger',
+    name: 'Supercharger',
+    category: EquipmentCategory.MOVEMENT,
+    weight: 0,
+    variableEquipmentId: 'supercharger',
+  });
+
+  // A 300 standard fusion engine weighs 19 tons.
+  expect(unit.getState().equipment.at(-1)).toMatchObject({
+    weight: 2,
+    criticalSlots: 1,
+  });
+});

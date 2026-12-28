@@ -206,6 +206,15 @@ function readFluff({ fluff, text, systemManufacturers }: MtfSource) {
   };
 }
 
+/**
+ * These files state jump MP and have no jet. MegaMek counts a mek's jets
+ * (Mek.java:2013-2019), so the owner had the catalog hold 0 for these two.
+ */
+const NO_JET_DESIGNS: ReadonlySet<string> = new Set([
+  'hatamoto-kaeru-htm-35x',
+  'spindrift-aquatic-securitymech-sdt-1a',
+]);
+
 /** Converts the lines of one file; undefined for a file without a chassis name. */
 export function convertMtf(
   lines: readonly string[],
@@ -252,9 +261,10 @@ export function convertMtf(
     sections,
   );
   const isClan = techBase(tech) === 'CLAN';
+  const id = unitId(chassis, model);
 
   return {
-    id: unitId(chassis, model),
+    id,
     chassis,
     model,
     // Every MTF file holds a mek; the Omni suffix has a field of its own.
@@ -270,7 +280,9 @@ export function convertMtf(
     heatSinks,
     movement: {
       walk: parseIntText(text.get('walk_mp') ?? '') ?? 0,
-      jump: parseIntText(text.get('jump_mp') ?? '') ?? 0,
+      jump: NO_JET_DESIGNS.has(id)
+        ? 0
+        : (parseIntText(text.get('jump_mp') ?? '') ?? 0),
     },
     equipment: [
       ...addSlotWeapons(listed, sections, { tonnage, isClan }, warn),

@@ -85,6 +85,7 @@ import {
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
+import { canUnitGoProne } from '@/utils/gameplay/gameSessionProne';
 import { withGhostTargetRolls } from '@/utils/gameplay/ghostTargetOrders';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -95,6 +96,7 @@ import {
   checkedMovementStatePatch,
   type AltitudeDirection,
 } from '@/utils/gameplay/movement/altitudeOrder';
+import { inPlaceOrderType } from '@/utils/gameplay/movement/postureInPlace';
 import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
 import { type VictoryWinner } from '@/utils/gameplay/objectives/customVictory';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
@@ -135,7 +137,6 @@ import {
   completeInteractiveSessionPhysicalAttackCommand,
   declareInteractiveSessionWithdrawal,
   ejectInteractiveSessionUnit,
-  goInteractiveSessionProne,
   requestInteractiveSessionSpot,
   pivotInteractiveSessionTurret,
   twistInteractiveSessionTorso,
@@ -678,7 +679,7 @@ export class InteractiveSession
     publicationStorage?: IOutcomePublicationStorage,
   ): Promise<InteractiveSession> {
     const playerAdapted = adapted.filter((u) => u.side === GameSide.Player);
-    const opponentAdapted = adapted.filter((u) => u.side === GameSide.Opponent);
+    const opponentAdapted = adapted.filter((u) => u.side !== GameSide.Player);
 
     // Older local saves keep the original recovery policy. A recorded
     // seed alone starts their streams at zero. Only the local recorder
@@ -854,9 +855,17 @@ export class InteractiveSession
     attemptInteractiveSessionStandUp(this.runtimeContext, unitId, mode);
   };
 
+  /** The Go Prone button: the move order that only drops where the unit is. */
   goProne = (unitId: string): void => {
     assertActiveUnit(this.session, unitId);
-    goInteractiveSessionProne(this.runtimeContext, unitId);
+    const { phase, units } = this.session.currentState;
+    const unit = units[unitId];
+    if (!unit || phase !== GamePhase.Movement || !canUnitGoProne(unit)) return;
+    const { position, facing } = unit;
+    const gait = inPlaceOrderType(unit, 'goProne');
+    this.applyMovement(unitId, position, facing, gait, [position], undefined, {
+      goProneAttempt: true,
+    });
   };
 
   activateMovementEnhancement = (
@@ -1239,15 +1248,9 @@ export class InteractiveSession
   };
 
   /**
-   * End the match by surrender from `side`. Appends a `GameEnded` event with
-   * `reason: 'concede'` and the OPPOSITE side as winner.
-   *
-   * Spec scenario "Concede rejected after completion": when the session is not
-   * in `GameStatus.Active` (e.g., already `Completed` because the AI just
-   * destroyed the player force, or the session is still in `Setup`), the call
-   * SHALL throw `Error('Game is not active')` rather than silently no-op.
-   * Surfacing the contract violation is what lets tests + UI guards catch a
-   * wrongly-routed concede press.
+   * End the match by surrender from `side`. Throws `Error('Game is not active')`
+   * outside `GameStatus.Active`. A sole opponent (in a free-for-all, a sole
+   * one still standing) wins by `concede`; otherwise `side` withdraws.
    *
    * Every entry point that may transition the session into `Completed` (concede
    * here, advancePhase / runAITurn / applyAttack indirectly via the auto-end

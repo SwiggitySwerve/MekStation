@@ -1,7 +1,6 @@
 /**
  * Welding a body, finding its shells and counting its open seams give the
  * same answer in the same order as the plain versions of those rules.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

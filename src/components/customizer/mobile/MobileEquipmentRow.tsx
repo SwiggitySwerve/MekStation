@@ -10,14 +10,13 @@ import React, { useCallback, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { TechBaseBadge } from '@/components/ui/Badge';
-import { EquipmentCategory } from '@/types/equipment';
 import { getCategoryIndicatorClass } from '@/utils/colors/equipmentColors';
-import {
-  equipmentRowName,
-  type IEquipmentTechSide,
-} from '@/utils/equipment/equipmentTechSide';
+import { equipmentRowName } from '@/utils/equipment/equipmentTechSide';
+import { mapSheetRangeText } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { getLocationShorthand } from '@/utils/mech/locationUtils';
 import { formatTonnage } from '@/utils/physical/tonnage';
+
+import type { LoadoutEquipmentItem } from '../equipment/GlobalLoadoutTray.types';
 
 import { GlobalLoadoutTrayPlacementStatus } from '../equipment/GlobalLoadoutTrayPlacementStatus';
 import { MobileLocationMenu } from './MobileLocationMenu';
@@ -26,31 +25,8 @@ import { MobileLocationMenu } from './MobileLocationMenu';
 // Types
 // =============================================================================
 
-export interface MobileEquipmentItem {
-  instanceId: string;
-  name: string;
-  category: EquipmentCategory;
-  weight: number;
-  criticalSlots: number;
-  heat?: number;
-  damage?: number | string;
-  ranges?: {
-    minimum: number;
-    short: number;
-    medium: number;
-    long: number;
-  };
-  isAllocated: boolean;
-  location?: string;
-  /** The other locations of an item that fills slots in several. */
-  otherLocations?: readonly string[];
-  isRemovable: boolean;
-  isOmniPodMounted?: boolean;
-  /** Whether this weapon is compatible with a Targeting Computer */
-  targetingComputerCompatible?: boolean;
-  /** Set when another technology has an item of the same name. */
-  techTwin?: IEquipmentTechSide;
-}
+/** A loadout item as the mobile list shows it. */
+export type MobileEquipmentItem = Omit<LoadoutEquipmentItem, 'equipmentId'>;
 
 /** Available location for quick assignment */
 export interface AvailableLocationOption {
@@ -67,7 +43,6 @@ interface MobileEquipmentRowProps {
   isOmni?: boolean;
   onSelect?: () => void;
   onRemove?: () => void;
-  onEditLocation?: () => void;
   onUnassign?: () => void;
   /** Quick assign to a location (for unassigned items) */
   onQuickAssign?: (location: string) => void;
@@ -206,14 +181,17 @@ function LocationCell({
 }
 
 function RangeCell({
+  name,
   ranges,
 }: {
+  readonly name: string;
   readonly ranges: MobileEquipmentItem['ranges'];
 }): React.ReactElement {
   return (
     <div className="border-edge-box text-text-theme-secondary w-[44px] flex-shrink-0 border-l text-center font-mono text-xs">
       {ranges
-        ? `${ranges.short}/${ranges.medium}/${ranges.long}`
+        ? (mapSheetRangeText(name, name) ??
+          `${ranges.short}/${ranges.medium}/${ranges.long}`)
         : DISPLAY_DASH}
     </div>
   );
@@ -354,7 +332,6 @@ export function MobileEquipmentRow({
   isOmni = false,
   onSelect,
   onRemove,
-  onEditLocation: _onEditLocation,
   onUnassign,
   onQuickAssign,
   availableLocations = [],
@@ -416,7 +393,7 @@ export function MobileEquipmentRow({
         )}
       </button>
       <LocationCell item={item} />
-      <RangeCell ranges={item.ranges} />
+      <RangeCell name={item.name} ranges={item.ranges} />
       <HeatCell heat={item.heat} />
       <NumberCell value={item.criticalSlots} widthClass="w-[20px]" />
       <NumberCell value={formatTonnage(item.weight, 1)} widthClass="w-[28px]" />

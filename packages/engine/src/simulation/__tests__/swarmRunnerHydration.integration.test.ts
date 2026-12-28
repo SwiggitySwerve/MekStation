@@ -1,23 +1,6 @@
 /**
- * Phase 1 of `add-always-on-event-log` — integration test for task 1.4.
- *
- * The CLI swarm runner MUST pass a `UnitHydrationMap` to
- * `SimulationRunner` so the synthetic single-medium-laser fallback at
- * `createMinimalUnitState` no longer applies. The runtime contract is
- * verified end-to-end by running an Atlas-vs-Atlas swarm-style match
- * (1v1, hydrated) and asserting that the resulting `result.events`
- * contains `AttackDeclared` events whose union of weapon ids reflects
- * the Atlas's full 7-mount loadout (4× medium-laser, AC/20, LRM-20,
- * SRM-6) — NOT the single synthetic `player-1-weapon-1` id the
- * fallback path emits.
- *
- * Note: per the existing per-mount fire loop in
- * `runner/phases/weaponAttack.ts`, each `AttackDeclared` event in the
- * runtime stream carries `weapons: [singleWeaponId]` (one event per
- * mount). The "weapons.length === 7" intent in the spec scenario maps
- * to "7 distinct mount ids appear across the AttackDeclared events
- * emitted by one Atlas actor over a multi-turn run". This test asserts
- * the latter — the runtime-grounded version of the spec contract.
+ * A hydrated Atlas fires its own four weapon types, not the synthetic weapon
+ * of an unhydrated unit.
  */
 
 import type { IAttackDeclaredPayload } from '@/types/gameplay/GameSessionInterfaces';

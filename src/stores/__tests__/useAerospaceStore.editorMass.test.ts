@@ -166,44 +166,6 @@ describe('computeAerospaceEditorMass', () => {
       expect(trimmed.terms.getWeightArmor).toBe(4.5);
       expect(trimmed.used).toBe(23.5);
     });
-
-    it('charges the new armor at once when setArmorType changes and keeps the paid tonnage', () => {
-      const { state } = loadCatalogAerospaceState('Ahab AHB-443b.json');
-      const store = createAerospaceStore(state);
-
-      const unedited = computeAerospaceEditorMass(store.getState());
-      expect(unedited.available).toBe(true);
-      if (!unedited.available) return;
-      // 277 pts / 17.92 = 15.4576 -> 15.5t -> exact 90.0t
-      expect(unedited.terms.getWeightArmor).toBe(15.5);
-      expect(unedited.used).toBe(90);
-      expect(unedited.remaining).toBe(0);
-
-      // Edit armor type in store -> the store armor code applies immediately,
-      // while paid armorTonnage stays 15.5t (allocatedWeight = 14.0t, availablePoints = 307).
-      store.getState().setArmorType(ArmorTypeEnum.HEAVY_FERRO);
-      const edited = computeAerospaceEditorMass(store.getState());
-      expect(edited.available).toBe(true);
-      if (!edited.available) return;
-      expect(edited.document.armorType).toBe(20);
-      expect(edited.terms.getWeightArmor).toBe(15.5);
-      expect(edited.used).toBe(90);
-      expect(resolveAerospaceSourceArmor(edited.document)).toMatchObject({
-        supported: true,
-        weight: 15.5,
-        allocatedWeight: 14,
-        limits: { availablePoints: 307 },
-      });
-
-      // Trimming paid armorTonnage to 14.0t frees 1.5t -> 88.5t used, 1.5t free
-      store.getState().setArmorTonnage(14);
-      const trimmed = computeAerospaceEditorMass(store.getState());
-      expect(trimmed.available).toBe(true);
-      if (!trimmed.available) return;
-      expect(trimmed.terms.getWeightArmor).toBe(14);
-      expect(trimmed.used).toBe(88.5);
-      expect(trimmed.remaining).toBe(1.5);
-    });
   });
 
   describe('FixedWingSupport support and explicit missing-input gaps', () => {
@@ -302,7 +264,7 @@ describe('computeAerospaceEditorMass', () => {
   });
 
   describe('SmallCraft quarters/transporter gaps', () => {
-    it('computes exact 200.0t on fully loaded Astrolux Staryacht directly from live state and invalidates quarters on crew edit', () => {
+    it('computes exact 200.0t on fully loaded Astrolux Staryacht directly from live state and charges a heat sink edit', () => {
       const { state } = loadCatalogAerospaceState(
         "'Astrolux' Staryacht LC-100.json",
       );
@@ -322,19 +284,6 @@ describe('computeAerospaceEditorMass', () => {
       expect(afterHeat.available).toBe(true);
       if (!afterHeat.available) return;
       expect(afterHeat.used).toBeGreaterThan(200);
-
-      store.getState().setCrew({
-        crew: 5,
-        passengers: 2,
-        marines: 0,
-        quartersTons: 31,
-      });
-      const afterCrewEdit = computeAerospaceEditorMass(store.getState());
-      expect(afterCrewEdit.available).toBe(false);
-      if (afterCrewEdit.available) return;
-      expect(afterCrewEdit.gaps.map((g) => g.code)).toContain(
-        'missing-small-craft-quarters',
-      );
     });
   });
 

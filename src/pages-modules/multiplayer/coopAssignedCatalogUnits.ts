@@ -73,12 +73,14 @@ export interface IUseCoopAssignedCatalogUnitsInput {
   readonly fetchImpl?: typeof fetch;
 }
 
+const defaultFetch: typeof fetch = (...args) => fetch(...args);
+
 /** Null until the list for this match and bearer has been read. */
 export function useCoopAssignedCatalogUnits({
   matchId,
   wireToken,
   enabled,
-  fetchImpl = (...args) => fetch(...args),
+  fetchImpl = defaultFetch,
 }: IUseCoopAssignedCatalogUnitsInput): AssignedCatalogKnowledge | null {
   const [answer, setAnswer] = useState<{
     readonly matchId: string;
@@ -101,9 +103,7 @@ export function useCoopAssignedCatalogUnits({
     return () => {
       cancelled = true;
     };
-    // fetchImpl is a port; a new function identity is not a new question.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, answered, matchId, wireToken]);
+  }, [enabled, answered, matchId, wireToken, fetchImpl]);
 
   return answered ? answer.knowledge : null;
 }

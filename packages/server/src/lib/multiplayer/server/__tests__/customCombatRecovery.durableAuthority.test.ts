@@ -19,7 +19,6 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';
 import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
 import {
   getUnitRepository,
@@ -34,7 +33,6 @@ import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { LIVE_TURN_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 
-import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { DurableMatchStore } from '../DurableMatchStore';
 import {
   rebuildSessionFromEvents,
@@ -45,41 +43,16 @@ import {
   DEFAULT_SERVER_RANDOM_SEED,
 } from '../matchUnitBootstrap';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
+import {
+  createdPayload,
+  libraryPayload,
+  persistCustomUnit,
+} from './customAtlas.test-helpers';
 
 const MATCH_ID = 'custom-combat-durable-authority';
 const AT = '3025-09-09T00:00:00.000Z';
 const PLAYER_INSTANCE_ID = 'player-1-custom-atlas';
 const OPPONENT_INSTANCE_ID = 'opponent-1-custom-atlas';
-
-function libraryPayload(leftArm: number): Record<string, unknown> {
-  return {
-    ...atlas,
-    id: 'ignored-inner-id',
-    variant: 'Durable Pattern',
-    armor: {
-      ...atlas.armor,
-      allocation: {
-        ...atlas.armor.allocation,
-        LEFT_ARM: leftArm,
-      },
-    },
-  };
-}
-
-function persistCustomUnit(leftArm: number): string {
-  const created = getUnitRepository().create({
-    chassis: 'Atlas',
-    variant: `AS7-DURABLE-${leftArm}`,
-    data: libraryPayload(leftArm),
-    notes: 'custom combat durable recovery fixture',
-  });
-  if (!created.success || !created.data) {
-    throw new Error(
-      `custom unit create failed: ${created.error?.message ?? 'unknown'}`,
-    );
-  }
-  return created.data.id;
-}
 
 function matchMeta(unitRef: string): IMatchMeta {
   return {
@@ -153,16 +126,6 @@ async function persistLaunchedSession(
   return events;
 }
 
-function createdPayload(events: readonly IGameEvent[]): IGameCreatedPayload {
-  const created = events.find(
-    (event) => event.type === GameEventType.GameCreated,
-  );
-  if (!created) {
-    throw new Error('expected GameCreated in the persisted log');
-  }
-  return created.payload as IGameCreatedPayload;
-}
-
 function customUnitFromPayload(
   payload: IGameCreatedPayload,
   instanceId: string,
@@ -198,7 +161,7 @@ describe('custom combat durable match recovery', () => {
   it.each<LaunchProducer>(['current', 'legacy'])(
     'recovers original construction after store reopen and library edit/delete (%s opening)',
     async (producer) => {
-      const unitRef = persistCustomUnit(30);
+      const unitRef = persistCustomUnit('AS7-DURABLE-30', 30);
       const original = readServerCustomCombatDefinition(unitRef);
       if (original?.unitType !== 'BattleMech')
         throw new Error('Expected Mech construction');
@@ -255,7 +218,7 @@ describe('custom combat durable match recovery', () => {
       const eventSequences = launchedEvents.map((event) => event.sequence);
 
       const mutated = getUnitRepository().update(unitRef, {
-        data: libraryPayload(10),
+        data: libraryPayload(10, 'AS7-DURABLE-30'),
         notes: 'library mutation after launch',
       });
       expect(mutated.success).toBe(true);
@@ -328,15 +291,7 @@ describe('custom combat durable match recovery', () => {
   );
 
   it('refuses recovery of a present invalid recorded snapshot', async () => {
-    const unitRef = persistCustomUnit(34);
-    const snapshot = parseCustomCombatDefinition(
-      { ...atlas, id: unitRef },
-      unitRef,
-    );
-    if (!snapshot || snapshot.unitType !== 'BattleMech') {
-      throw new Error('expected a valid snapshot for the corrupt-history case');
-    }
-
+    const unitRef = persistCustomUnit('AS7-DURABLE-34', 34);
     const events = await persistLaunchedSession(store, unitRef);
     const payload = createdPayload(events);
     const player = customUnitFromPayload(payload, PLAYER_INSTANCE_ID);
@@ -353,8 +308,11 @@ describe('custom combat durable match recovery', () => {
               ? {
                   ...player,
                   customUnitDefinition: {
-                    ...snapshot,
-                    engine: { ...snapshot.engine, extra: true },
+                    ...player.customUnitDefinition,
+                    engine: {
+                      ...player.customUnitDefinition.engine,
+                      extra: true,
+                    },
                   },
                 }
               : unit,

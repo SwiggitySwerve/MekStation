@@ -1,7 +1,6 @@
 /**
  * A turned shoulder and its staggered waist row occupy distinct contact
  * patches. Keep the launcher first for stock and custom loadout assignment.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {

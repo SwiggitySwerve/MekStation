@@ -38,6 +38,10 @@ import {
   REPAIR_COST_PER_TON_BY_DAMAGE,
 } from '@/types/campaign/Salvage';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
+import {
+  structureForConstruction,
+  sumLocationValues,
+} from '@/types/gameplay/CombatLocationHelpers';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { trooperIndexOf } from '@/utils/gameplay/infantry/smallUnitLocations';
 
@@ -86,10 +90,7 @@ function isSalvageablePart(componentName: string): boolean {
   const lower = componentName.toLowerCase();
   return !NON_SALVAGEABLE_KEYWORDS.some((kw) => lower.includes(kw));
 }
-export function classifyDamageLevel(
-  delta: IUnitCombatDelta,
-  initialStructurePerLocation: Readonly<Record<string, number>> | null = null,
-): DamageLevel {
+export function classifyDamageLevel(delta: IUnitCombatDelta): DamageLevel {
   if (delta.destroyed || delta.finalStatus === UnitFinalStatus.Destroyed) {
     return DamageLevel.Destroyed;
   }
@@ -100,22 +101,23 @@ export function classifyDamageLevel(
   ) {
     return DamageLevel.Destroyed;
   }
+  const opening = delta.openingStructure;
   // A limb that was blown off keeps its points, but it is off the unit.
-  const standing = Object.entries(delta.internalsRemaining).map(
-    ([place, left]) => (delta.destroyedLocations.includes(place) ? 0 : left),
+  const standing = Object.entries(
+    structureForConstruction(delta.internalsRemaining, opening),
+  ).map(([place, left]) =>
+    delta.destroyedLocations.includes(place) ? 0 : left,
   );
   let structureLostPct = 0;
-  if (initialStructurePerLocation) {
-    const baselineTotal = Object.values(initialStructurePerLocation).reduce(
-      (sum, v) => sum + v,
-      0,
-    );
+  if (opening) {
+    const baselineTotal = sumLocationValues(opening);
     if (baselineTotal > 0) {
       const remainingTotal = standing.reduce((sum, v) => sum + v, 0);
       structureLostPct =
         Math.max(0, baselineTotal - remainingTotal) / baselineTotal;
     }
   } else {
+    // No recorded opening: nothing was lost, or the outcome predates it.
     const zeroLocs = standing.filter((v) => v <= 0).length;
     structureLostPct = Math.min(1.0, zeroLocs * 0.14);
   }
@@ -183,7 +185,6 @@ function salvageUnitMultiplier(
 function buildPartCandidates(
   delta: IUnitCombatDelta,
   matchId: string,
-  damageLevel: DamageLevel,
   priceOptions: Partial<ICampaignOptions>,
   design: IDesignTechnology,
   unitTonnage: number | undefined,
@@ -196,8 +197,7 @@ function buildPartCandidates(
       listPrice('component', name) *
         salvagePartMultiplier(priceOptions, name, design),
     );
-    const partLevel =
-      damageLevel === DamageLevel.Destroyed ? DamageLevel.Heavy : damageLevel;
+    const partLevel = DamageLevel.Heavy;
     const recoveryPercentage = computeRecoveryPercentage(partLevel);
     const recoveredValue = Math.round(originalValue * recoveryPercentage);
     candidates.push({
@@ -261,16 +261,18 @@ export function squadWreckIsLost(
   const die = () => Math.floor(random() * 6) + 1;
   return die() + die() < 10;
 }
+interface IAggregationOptions {
+  /** The campaign's options, for its price settings. */
+  readonly priceOptions?: Partial<ICampaignOptions>;
+  readonly campaign?: SalvageDiceCampaign;
+  readonly lookup?: UnitMetadataLookup;
+  readonly newPrices?: SalvageNewPrices;
+  readonly hostileTerritory?: boolean;
+}
+
 export function aggregateSalvageCandidates(
   outcome: ICombatOutcome,
-  options?: {
-    /** The campaign's options, for its price settings. */
-    readonly priceOptions?: Partial<ICampaignOptions>;
-    readonly campaign?: SalvageDiceCampaign;
-    readonly lookup?: UnitMetadataLookup;
-    readonly newPrices?: SalvageNewPrices;
-    readonly hostileTerritory?: boolean;
-  },
+  options?: IAggregationOptions,
 ): ISalvagePool {
   const lookup = options?.lookup ?? DEFAULT_LOOKUP;
   const hostileTerritory = options?.hostileTerritory ?? false;
@@ -324,7 +326,6 @@ export function aggregateSalvageCandidates(
         ...buildPartCandidates(
           delta,
           outcome.matchId,
-          damageLevel,
           priceOptions,
           price ?? meta ?? {},
           meta?.tonnage,
@@ -347,12 +348,7 @@ export function aggregateSalvageCandidates(
 export function computeSalvage(
   outcome: ICombatOutcome,
   contract: IContract | null,
-  options?: {
-    readonly priceOptions?: Partial<ICampaignOptions>;
-    readonly campaign?: SalvageDiceCampaign;
-    readonly lookup?: UnitMetadataLookup;
-    readonly newPrices?: SalvageNewPrices;
-    readonly hostileTerritory?: boolean;
+  options?: IAggregationOptions & {
     /** The employer takes every wreck and pays the share, as on exchange. */
     readonly clanSalvageClause?: boolean;
   },

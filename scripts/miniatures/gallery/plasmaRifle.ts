@@ -2,7 +2,6 @@
  * A plasma rifle may have two intersecting, individually supported shells.
  * Both hide the other's mounting surface. Check their axes separately and
  * recover the exact pair as one stock piece.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {

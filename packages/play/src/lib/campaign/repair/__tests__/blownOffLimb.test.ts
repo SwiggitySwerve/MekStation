@@ -9,15 +9,12 @@ import {
   createInitialCombatState,
   type IUnitCombatState,
 } from '@/types/campaign/UnitCombatState';
-import {
-  PilotFinalStatus,
-  UnitFinalStatus,
-} from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay';
+import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 
 import hunchback from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Hunchback HBK-4G.json';
 import { battleCondition } from '../../battle/battleCondition';
 import { unitMaxStateFromAdapted } from '../../maxState/unitMaxStateResolver';
+import { unitDelta } from '../../processors/__tests__/planBattleOutcome.scenarios';
 import { applyUnitDelta } from '../../processors/postBattleProcessor.helpers';
 import { repairProgressProcessor } from '../../processors/repairProgressProcessor';
 import { soloWorkshopOrders } from '../../recovery/soloWorkshop';
@@ -42,27 +39,18 @@ const WHOLE = createInitialCombatState({
 });
 
 /** A battle that took the left arm off with this much structure left. */
-const armOff = (structure: number): IUnitCombatDelta => ({
-  unitId: 'unit-1',
-  side: GameSide.Player,
-  destroyed: false,
-  finalStatus: UnitFinalStatus.Crippled,
-  armorRemaining: { ...WHOLE.currentArmorPerLocation, left_arm: 0 },
-  internalsRemaining: {
-    ...WHOLE.currentStructurePerLocation,
-    left_arm: structure,
-  },
-  destroyedLocations: ['left_arm'],
-  destroyedComponents: [],
-  heatEnd: 0,
-  ammoRemaining: WHOLE.ammoRemaining,
-  pilotState: {
-    conscious: true,
-    wounds: 0,
-    killed: false,
-    finalStatus: PilotFinalStatus.Active,
-  },
-});
+const armOff = (structure: number): IUnitCombatDelta =>
+  unitDelta('unit-1', {
+    finalStatus: UnitFinalStatus.Crippled,
+    armorRemaining: { ...WHOLE.currentArmorPerLocation, left_arm: 0 },
+    internalsRemaining: {
+      ...WHOLE.currentStructurePerLocation,
+      left_arm: structure,
+    },
+    destroyedLocations: ['left_arm'],
+    heatEnd: 0,
+    ammoRemaining: WHOLE.ammoRemaining,
+  });
 
 const after = (delta: IUnitCombatDelta, before = WHOLE): IUnitCombatState =>
   applyUnitDelta(before, delta, 'match-1', NOW, false, undefined, limits);
@@ -285,7 +273,10 @@ it('needs no work once the game master has given it back', () => {
 });
 
 it('counts as lost when salvage grades the wreck', () => {
-  expect(
-    classifyDamageLevel(armOff(STRUCTURE), limits.maxStructurePerLocation),
-  ).toBe(classifyDamageLevel(armOff(0), limits.maxStructurePerLocation));
+  const grade = (structure: number) =>
+    classifyDamageLevel({
+      ...armOff(structure),
+      openingStructure: limits.maxStructurePerLocation,
+    });
+  expect(grade(STRUCTURE)).toBe(grade(0));
 });

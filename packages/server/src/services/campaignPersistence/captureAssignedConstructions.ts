@@ -6,6 +6,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import { isOpenRefitOrder } from '@/lib/campaign/refit/refitPipeline';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
+import { readCampaignPayloadRow } from './CampaignReads';
 import {
   deleteCampaignUnitConstruction,
   keepReplacedConstruction,
@@ -53,9 +54,7 @@ export function validateAssignmentClaims(record: SerializedCampaign): void {
 
 /** A later save of an old roster cannot establish what its original catalog contained. */
 function priorAssignments(db: Database.Database, campaignId: string) {
-  const previous = db
-    .prepare('SELECT payload FROM campaigns WHERE id = ?')
-    .get(campaignId) as { payload: string } | undefined;
+  const previous = readCampaignPayloadRow(db, campaignId);
   const record: SerializedCampaign | undefined =
     previous && JSON.parse(previous.payload);
   return new Map(

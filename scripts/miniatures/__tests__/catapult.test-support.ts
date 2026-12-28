@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
@@ -167,16 +166,19 @@ export function printedHipTops(original: Surfaces): IHipTop[] {
   const mesh = stripMesh(original, G.Upper);
   return sideShellsOnWaist(original, mesh).map((shell) => ({
     id: shell.id,
-    shapes: shell.triangles.map((t) =>
-      inOrder(
-        [0, 1, 2].map((j) => {
-          const i = 3 * mesh.indices[3 * t + j];
-          const p = mesh.positions;
-          return pointKey(p[i], p[i + 1], p[i + 2]);
-        }),
-      ).join('|'),
-    ),
+    shapes: shell.triangles.map((t) => triangleShape(mesh, t)),
   }));
+}
+
+/** The corner positions of triangle `t`, as `drawnTriangles` names a shape. */
+function triangleShape(mesh: IStripMesh, t: number): string {
+  return inOrder(
+    [0, 1, 2].map((j) => {
+      const i = 3 * mesh.indices[3 * t + j];
+      const p = mesh.positions;
+      return pointKey(p[i], p[i + 1], p[i + 2]);
+    }),
+  ).join('|');
 }
 
 interface ILevel {
@@ -274,7 +276,7 @@ export interface ISizedShell {
 }
 
 /** Print shells the bare body lacks, apart from the hip tops. */
-function gunShellIds(level: ILevel): number[] {
+export function gunShellIds(level: ILevel): number[] {
   const print = stripMesh(level.original, G.Upper),
     bare = stripMesh(level.body, G.Upper);
   const tops = printedHipTops(level.original).map((t) => t.id);
@@ -389,15 +391,7 @@ function printWithout(
   const mesh = stripMesh(level.original, G.Upper);
   const gone = new Set(
     detached.flatMap((id) =>
-      mesh.shells[id].triangles.map((t) =>
-        inOrder(
-          [0, 1, 2].map((j) => {
-            const i = 3 * mesh.indices[3 * t + j];
-            const p = mesh.positions;
-            return pointKey(p[i], p[i + 1], p[i + 2]);
-          }),
-        ).join('|'),
-      ),
+      mesh.shells[id].triangles.map((t) => triangleShape(mesh, t)),
     ),
   );
   return drawnTriangles(level.original).filter((t) => !gone.has(t.shape));

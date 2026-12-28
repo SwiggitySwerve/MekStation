@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { act, renderHook } from '@testing-library/react';
 import React from 'react';
 
@@ -16,7 +15,6 @@ function installedEntry(id: string): (typeof installed.models)[number] {
 }
 const panther = installedEntry('trial-panther-new-kit');
 const wasp3s = installedEntry('trial-wasp-3s');
-const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const depictedTag = { family: 'sensor', name: 'ISTAG', location: 'Head' };
 /** A generated entry of any shape that still names its id. */
 type IEntry = Readonly<Record<string, unknown>> & { readonly id: string };
@@ -61,26 +59,21 @@ describe('the installed mount pack', () => {
 
 describe('an inconsistent generated entry', () => {
   const unknownBase = {
-    ...clone(panther),
+    ...panther,
     id: 'trial-stale',
     mountTrial: {
-      ...clone(panther.mountTrial),
+      ...panther.mountTrial,
       stockId: 'atlas-as7-d',
       baseId: 'no-such-print',
     },
   };
 
   it('is skipped with a warning instead of taking the page down', () => {
-    let loaded: ReturnType<typeof loadWith> | undefined;
-    expect(() => {
-      loaded = loadWith({
-        version: 1,
-        models: [unknownBase, ...installed.models],
-      });
-    }).not.toThrow();
-    const { rejectedAssemblies, armMountTrial, availableModels } =
-      loaded!.catalog;
-    const { warn } = loaded!;
+    const { catalog, warn } = loadWith({
+      version: 1,
+      models: [unknownBase, ...installed.models],
+    });
+    const { rejectedAssemblies, armMountTrial, availableModels } = catalog;
     expect(rejectedAssemblies()).toEqual([
       { id: 'trial-stale', stockId: 'atlas-as7-d', reason: 'unknown-base' },
     ]);
@@ -98,54 +91,50 @@ describe('an inconsistent generated entry', () => {
   it.each<[string, IEntry, string]>([
     [
       'a print that does not match the base',
-      { ...clone(panther), sourceHash: '0'.repeat(64) },
+      { ...panther, sourceHash: '0'.repeat(64) },
       'source-mismatch',
     ],
     [
       'a design outside the gallery',
       {
-        ...clone(panther),
-        mountTrial: { ...clone(panther.mountTrial), stockId: 'no-such-mech' },
+        ...panther,
+        mountTrial: { ...panther.mountTrial, stockId: 'no-such-mech' },
       },
       'unknown-design',
     ],
     [
       'an id already used by a gallery print',
-      { ...clone(panther), id: panther.mountTrial.baseId },
+      { ...panther, id: panther.mountTrial.baseId },
       'name-collision',
     ],
     [
       'an unservable file name',
-      { ...clone(panther), id: 'Trial Panther' },
+      { ...panther, id: 'Trial Panther' },
       'malformed',
     ],
-    ['a missing digest', { ...clone(panther), board: undefined }, 'malformed'],
-    [
-      'a missing mount record',
-      { ...clone(panther), mountTrial: 7 },
-      'malformed',
-    ],
+    ['a missing digest', { ...panther, board: undefined }, 'malformed'],
+    ['a missing mount record', { ...panther, mountTrial: 7 }, 'malformed'],
     [
       'a print credited to another source with the same file hash',
-      { ...clone(panther), source: 'atlas-r3' },
+      { ...panther, source: 'atlas-r3' },
       'source-mismatch',
     ],
     [
       'a geometry digest without a triangle count',
       {
-        ...clone(panther),
+        ...panther,
         board: { sha256: panther.board.sha256, bytes: panther.board.bytes },
       },
       'malformed',
     ],
     [
       'the reserved id of the fitted-equipment option',
-      { ...clone(panther), id: 'fitted' },
+      { ...panther, id: 'fitted' },
       'name-collision',
     ],
     [
       'an id used by a gallery print of another body',
-      { ...clone(panther), id: 'atlas-r3' },
+      { ...panther, id: 'atlas-r3' },
       'name-collision',
     ],
     ...(
@@ -164,8 +153,8 @@ describe('an inconsistent generated entry', () => {
     ).map(([shape, depicted]): [string, IEntry, string] => [
       `a depicted list given as ${shape}`,
       {
-        ...clone(panther),
-        mountTrial: { ...clone(panther.mountTrial), depicted },
+        ...panther,
+        mountTrial: { ...panther.mountTrial, depicted },
       },
       'malformed',
     ]),
@@ -184,9 +173,9 @@ describe('an inconsistent generated entry', () => {
     ['an id that only starts with the reserved word', {}, 'fitted-pnt-9r'],
   ])('keeps an entry with %s', (_, trial, id) => {
     const entry = {
-      ...clone(panther),
+      ...panther,
       id,
-      mountTrial: { ...clone(panther.mountTrial), ...trial },
+      mountTrial: { ...panther.mountTrial, ...trial },
     };
     const { catalog } = loadWith({ version: 1, models: [entry] });
     expect(catalog.rejectedAssemblies()).toEqual([]);
@@ -194,7 +183,7 @@ describe('an inconsistent generated entry', () => {
   });
 
   it('drops every entry for a design that has two, in any order', () => {
-    const twin = { ...clone(wasp3s), id: 'trial-wasp-3s-twin' };
+    const twin = { ...wasp3s, id: 'trial-wasp-3s-twin' };
     for (const models of [
       [wasp3s, twin, panther],
       [twin, panther, wasp3s],
@@ -216,8 +205,8 @@ describe('an inconsistent generated entry', () => {
 
   it('drops every entry that shares one asset id across designs', () => {
     const other = {
-      ...clone(panther),
-      mountTrial: { ...clone(panther.mountTrial), stockId: 'panther-pnt-8z' },
+      ...panther,
+      mountTrial: { ...panther.mountTrial, stockId: 'panther-pnt-8z' },
     };
     const { catalog } = loadWith({ version: 1, models: [panther, other] });
     expect(catalog.armMountTrial('panther-pnt-9r')).toBeUndefined();
@@ -245,7 +234,7 @@ describe('an inconsistent generated entry', () => {
       'mekstation.miniatures.v1',
       JSON.stringify({ 'wasp-wsp-3s': wasp3s.id }),
     );
-    const stale = { ...clone(wasp3s), sourceHash: '0'.repeat(64) };
+    const stale = { ...wasp3s, sourceHash: '0'.repeat(64) };
     const { catalog, preferences } = loadWith({ version: 1, models: [stale] });
     const { result } = renderHook(() => preferences.useMiniatureChoices());
     expect(result.current.has('wasp-wsp-3s')).toBe(false);
@@ -274,9 +263,9 @@ describe('manifest version 2 assembled mounts and pack helpers', () => {
     studioPieces: { sha256: 'f'.repeat(64), bytes: 600 },
   };
   const assembledPanther = {
-    ...clone(panther),
+    ...panther,
     mountTrial: {
-      ...clone(panther.mountTrial),
+      ...panther.mountTrial,
       parts: { body: 'panther-bare', pieces: ['right-arm|ppc@1'] },
     },
   };
@@ -307,7 +296,7 @@ describe('manifest version 2 assembled mounts and pack helpers', () => {
     const validManifest = {
       version: 2,
       mountBodies: [pantherBody],
-      models: [assembledPanther, clone(wasp3s)],
+      models: [assembledPanther, wasp3s],
     };
     expect(mountPartsErrors(validManifest)).toEqual([]);
 
@@ -324,10 +313,10 @@ describe('manifest version 2 assembled mounts and pack helpers', () => {
   it('drops assembled mounts with missing body, mismatched baseId, bad body digests, or empty pieces', async () => {
     const { mountPartsErrors } = await import('../pack');
     const missingBody = {
-      ...clone(wasp3s),
+      ...wasp3s,
       id: 'trial-wasp-missing-body',
       mountTrial: {
-        ...clone(wasp3s.mountTrial),
+        ...wasp3s.mountTrial,
         parts: { body: 'no-such-body', pieces: ['left-arm|ml@1'] },
       },
     };
@@ -337,19 +326,19 @@ describe('manifest version 2 assembled mounts and pack helpers', () => {
       baseId: 'atlas-r3',
     };
     const wrongBaseMount = {
-      ...clone(wasp3s),
+      ...wasp3s,
       id: 'trial-wasp-wrong-base',
       mountTrial: {
-        ...clone(wasp3s.mountTrial),
+        ...wasp3s.mountTrial,
         stockId: 'wasp-wsp-1a',
         parts: { body: 'wrong-base-bare', pieces: ['right-arm|ml@1'] },
       },
     };
     const emptyPieces = {
-      ...clone(panther),
+      ...panther,
       id: 'trial-panther-empty',
       mountTrial: {
-        ...clone(panther.mountTrial),
+        ...panther.mountTrial,
         stockId: 'panther-pnt-8z',
         parts: { body: 'panther-bare', pieces: [] },
       },
@@ -360,10 +349,10 @@ describe('manifest version 2 assembled mounts and pack helpers', () => {
       board: { sha256: 'a'.repeat(64), bytes: 1000 }, // missing surfaceHash
     };
     const badDigestMount = {
-      ...clone(panther),
+      ...panther,
       id: 'trial-panther-bad-digest',
       mountTrial: {
-        ...clone(panther.mountTrial),
+        ...panther.mountTrial,
         stockId: 'panther-pnt-10k',
         parts: { body: 'bad-digest-bare', pieces: ['right-arm|ppc@1'] },
       },

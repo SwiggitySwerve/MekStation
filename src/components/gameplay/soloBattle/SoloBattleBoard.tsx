@@ -63,6 +63,8 @@ function useArrivalScroll() {
   return board;
 }
 
+/** Presentational: it proposes CampaignActions through props and never
+ * resolves an action, drives an engine, fetches or navigates. */
 export function SoloBattleBoard(
   props: ISoloBattleBoardProps,
 ): React.ReactElement | null {

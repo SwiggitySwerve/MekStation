@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 
 import { isDeepStrictEqual } from 'node:util';
-import { gunzipSync } from 'node:zlib';
 
 import { isJsonRecord, putBaseVersion } from './browserWriteComparison';
+import { bodyText } from './sentBody';
 
 const CAPTURE_KEY = 'campaign-unload-put-evidence';
 export const UNLOAD_TIMING_KEY = 'campaign-unload-trial';
@@ -175,9 +175,7 @@ export async function readCapturedPuts(
       ? put
       : {
           ...put,
-          postData: gunzipSync(Buffer.from(packedPostData, 'base64')).toString(
-            'utf8',
-          ),
+          postData: bodyText(Buffer.from(packedPostData, 'base64'), 'gzip'),
         },
   );
 }

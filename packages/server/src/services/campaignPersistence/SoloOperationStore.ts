@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
 import { soloEncounterSelectionSchema } from '@/types/campaign/SoloEncounter';
 import { soloOperationSchema } from '@/types/campaign/SoloOperations';
-export { settledSoloOperations } from './SoloSettlementStore';
+
 import { captureSoloStagingEvidence } from './SoloStagingEvidence';
 
 const savedOperationSchema = z.strictObject({

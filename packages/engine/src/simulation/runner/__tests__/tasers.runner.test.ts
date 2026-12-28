@@ -15,17 +15,10 @@ import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import { BotPlayer } from '../../ai/BotPlayer';
 import { DEFAULT_BEHAVIOR } from '../../ai/types';
-import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { runAttackPhase, runPhysicalAttackPhase } from '../phases';
 import { runnerConstruction } from '../SimulationRunner.nativeUnits';
-
-/** Every die is a 5. */
-class Fives extends SeededRandom {
-  override next(): number {
-    return 4.5 / 6;
-  }
-}
+import { Loaded } from './loadedDice.test-helpers';
 
 const PHALANX = 'battlearmor/Phalanx Battle Armor (B)(Sqd4)';
 
@@ -46,7 +39,7 @@ it.each([
   const squad = build('squad', GameSide.Player, PHALANX, 1);
   const other = build('target', GameSide.Opponent, file, 0);
   const events: IGameEvent[] = [];
-  const random = new Fives(1);
+  const random = new Loaded(5);
   const state: IGameState = {
     gameId: 'tasers',
     status: GameStatus.Active,
@@ -124,7 +117,7 @@ it.each([
       ]),
     });
   const events: IGameEvent[] = [];
-  const random = new Fives(1);
+  const random = new Loaded(5);
   runPhysicalAttackPhase({
     botPlayer: new BotPlayer(random, DEFAULT_BEHAVIOR),
     invariantRunner: new InvariantRunner(),

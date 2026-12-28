@@ -1,7 +1,6 @@
 /**
  * The device switch for prepared weapon mounts. Any screen that offers
  * battle appearances may render it; the state lives in `preferences.ts`.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import React, { useId } from 'react';
 

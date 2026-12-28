@@ -21,21 +21,8 @@ import { z } from 'zod';
 
 import type { SPADesignationType } from '@/types/spa/SPADefinition';
 
-/**
- * The canonical designation kinds. These are the slugs the catalog uses
- * for `designationType` — `SPADesignationKind` is `SPADesignationType`, so a
- * catalog entry's declaration maps 1:1 to a variant of `ISPADesignation`.
- */
-export const SPA_DESIGNATION_KINDS = [
-  'weapon_type',
-  'weapon_category',
-  'range_bracket',
-  'target',
-  'terrain',
-  'skill',
-  'unit_type',
-] as const satisfies readonly SPADesignationType[];
-
+/** The kinds are the slugs the catalog uses for `designationType`, so a catalog
+ * entry's declaration maps 1:1 to a variant of `ISPADesignation`. */
 export type SPADesignationKind = SPADesignationType;
 
 /**
@@ -301,16 +288,9 @@ const LEGACY_DESIGNATION_MIGRATORS: Readonly<
  * a typed `ISPADesignation`. Returns `null` when the shape is unknown so
  * the repository can drop unrecognized rows rather than crash.
  *
- * Rules:
- *   - kind === 'weapon_type'      → wraps `value` as both id and label
- *   - kind === 'weapon_category'  → maps the legacy capitalized string
- *     ("Energy" → "energy") to the typed enum, defaults to 'energy'
- *   - kind === 'range_bracket'    → lowercases and accepts short/medium/
- *     long/extreme; falls back to 'short' on bad input
- *   - kind === 'target'           → preserves `value` as `targetUnitId`
- *   - kind === 'terrain'          → wraps `value` as `terrainTypeId`
- *   - kind === 'skill'            → wraps `value` as `skillId`
- *   - kind === 'unknown'          → returns null (stub default)
+ * An unknown weapon category becomes 'energy' and an unknown range bracket
+ * 'short'. Weapon ids are lowercased with spaces as underscores; terrain and
+ * skill ids are lowercased.
  *
  * Used at the repository read boundary so rows persisted with the old
  * shape come back to callers as the typed union.

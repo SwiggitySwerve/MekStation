@@ -12,15 +12,9 @@ import path from 'node:path';
 
 import type { ICorrectableBattlesResponse } from '@/types/campaign/BattleCorrection';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
-import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { readNewestCampaignBackup } from '@/lib/campaign/authority/campaignBackupFiles';
 import { savedBody } from '@/lib/campaign/battle/campaignBattleCorrection';
-import { creditBattlePilots } from '@/lib/campaign/battle/creditBattlePilots';
-import { planCoopBattle } from '@/lib/campaign/coop/coopBattleResult';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
-import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import { campaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotRecords';
 import {
   outcomeFixture,
   unitDelta,
@@ -38,28 +32,18 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { getPilotRepository, getPilotService } from '@/services/pilots';
-import { applyCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import {
-  COMBAT_OUTCOME_VERSION,
-  CombatEndReason,
-  PilotFinalStatus,
-  UnitFinalStatus,
-} from '@/types/combat/CombatOutcome';
+import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay';
 import { PilotType } from '@/types/pilot';
 
-import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
+import { campaignBattleFixture, WHOLE } from './campaignBattleFixture';
 
 let mockJournal = true;
 jest.mock('@/lib/campaign/sync/campaignJournalAuthorityEnabled', () => ({
   isCampaignJournalAuthorityEnabled: () => mockJournal,
 }));
-useCampaignE2eEnvironment();
 
 const ID = 'corrected';
-const WHOLE = { CT: 10, LT: 8 };
 let folder: string;
 let pilotId: string;
 
@@ -99,6 +83,12 @@ const record = (): SerializedCampaign => {
   return read.record;
 };
 const vaultPilot = () => getPilotRepository().getById(pilotId)!;
+const { first, lostBattle, count } = campaignBattleFixture(
+  ID,
+  () => pilotId,
+  record,
+  put,
+);
 
 async function put(body: SerializedCampaign['body']): Promise<void> {
   const now = readCampaign(ID);
@@ -112,143 +102,6 @@ async function put(body: SerializedCampaign['body']): Promise<void> {
     baseVersion,
   });
   expect(saved).toMatchObject({ status: 200 });
-}
-
-function first(): SerializedCampaign {
-  const campaign = buildPopulatedCampaign();
-  const root = campaign.forces.get(campaign.rootForceId)!;
-  return buildSerializedCampaign(
-    {
-      ...campaign,
-      id: ID,
-      forces: new Map([[root.id, { ...root, unitIds: ['unit-a'] }]]),
-      unitMaxStates: {
-        'unit-a': {
-          maxArmorPerLocation: WHOLE,
-          maxStructurePerLocation: WHOLE,
-          maxAmmoPerBin: {},
-        },
-      },
-    } as unknown as typeof campaign,
-    'device',
-    1,
-    {
-      campaignId: ID,
-      units: [
-        {
-          unitId: 'unit-a',
-          unitRef: 'locust-lct-1v',
-          unitSource: 'canonical',
-          unitName: 'Locust LCT-1V',
-          chassisVariant: 'LCT-1V',
-          readiness: 'Ready',
-          pilotId,
-        },
-      ],
-      pilots: [
-        {
-          pilotId,
-          pilotName: 'Natasha',
-          status: CampaignPilotStatus.Active,
-          wounds: 0,
-          recoveryTime: 0,
-          xp: 0,
-          campaignXpEarned: 0,
-          campaignKills: 0,
-          campaignMissions: 0,
-          primaryRole: CampaignPersonnelRole.PILOT,
-          rankIndex: 0,
-          hireDate: '3025-01-01T00:00:00.000Z',
-          injuries: [],
-        },
-      ],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-    } as unknown as Parameters<typeof buildSerializedCampaign>[3],
-  );
-}
-
-/** The company's Locust is destroyed and its pilot dies; the enemy wins. */
-function lostBattle(matchId: string, crew = pilotId): ICombatOutcome {
-  const unit = (unitId: string, side: GameSide, lost: boolean) => ({
-    unitId,
-    side,
-    destroyed: lost,
-    finalStatus: lost ? UnitFinalStatus.Destroyed : UnitFinalStatus.Intact,
-    armorRemaining: lost ? { CT: 0, LT: 0 } : WHOLE,
-    internalsRemaining: lost ? { CT: 0, LT: 3 } : WHOLE,
-    destroyedLocations: lost ? ['CT'] : [],
-    destroyedComponents: [],
-    heatEnd: 0,
-    ammoRemaining: {},
-    ...(side === GameSide.Player && { pilotRef: crew }),
-    pilotState: {
-      conscious: !lost,
-      wounds: lost ? 6 : 0,
-      killed: lost,
-      finalStatus: lost ? PilotFinalStatus.KIA : PilotFinalStatus.Active,
-    },
-  });
-  return {
-    version: COMBAT_OUTCOME_VERSION,
-    matchId,
-    contractId: null,
-    scenarioId: null,
-    endReason: CombatEndReason.Destruction,
-    report: {
-      version: 1,
-      matchId,
-      winner: GameSide.Opponent,
-      reason: 'destruction',
-      turnCount: 4,
-      units: [
-        {
-          unitId: 'unit-a',
-          side: GameSide.Player,
-          designation: 'Locust LCT-1V',
-          damageDealt: 3,
-          damageReceived: 30,
-          kills: 0,
-          heatProblems: 0,
-          physicalAttacks: 0,
-          xpPending: true,
-        },
-      ],
-      mvpUnitId: null,
-      log: [],
-    },
-    unitDeltas: [
-      unit('unit-a', GameSide.Player, true),
-      {
-        ...unit('ally-a', GameSide.Player, true),
-        pilotRef: undefined,
-        playedBy: 'computer',
-      },
-      unit('enemy-a', GameSide.Opponent, false),
-    ],
-    capturedAt: '2026-12-24T12:00:00.000Z',
-  };
-}
-
-/** Counts a battle as the browser does: the pilots first, then the campaign. */
-async function count(outcome: ICombatOutcome): Promise<void> {
-  const repository = getPilotRepository();
-  const pilots = record().body.rosterProjection!.pilots.map(
-    (entry) => repository.getById(entry.pilotId)!,
-  );
-  const settled = planCoopBattle(
-    record(),
-    outcome,
-    pilots,
-    '2026-12-24T12:01:00.000Z',
-  );
-  creditBattlePilots(repository, pilots, settled.plan, settled.roster);
-  await put(settled.body);
-  applyCampaignPilotRecords(
-    getSQLiteService().getDatabase(),
-    campaignPilotRecords(ID, settled.roster),
-  );
 }
 
 const spare = (baseVersion: number, matchId = 'battle-1') => ({

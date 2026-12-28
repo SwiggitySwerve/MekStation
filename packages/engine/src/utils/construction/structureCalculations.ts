@@ -69,19 +69,39 @@ export function frankenLocationKey(location: MechLocation): string {
   return LOCATION_SERIALIZED_KEY[location] ?? location;
 }
 
-/** The tonnage of the 'Mech a location came from: the stated value (a quad's
- * front and rear legs also answer to the arm and leg names), else the default
- * (MegaMek 48fcb2f64 Mek.java:655-676). */
+/** The donor tonnage stated for a location key; a quad's front and rear legs
+ * also answer to the arm and leg names. */
+export function declaredDonorTonnage(
+  locationTonnage: Readonly<Record<string, number>>,
+  key: string,
+): number | undefined {
+  const nativeAlias = QUAD_NATIVE_KEY_BY_ALIAS[key];
+  return (
+    locationTonnage[key] ??
+    (nativeAlias !== undefined ? locationTonnage[nativeAlias] : undefined)
+  );
+}
+
+/** The tonnage whose structure table row a donor uses: its own when the table
+ * has one, else the next five up, within 10 to 200. */
+export function frankenTableTonnage(donorTonnage: number): number {
+  const sanitized = Math.max(10, Math.ceil(donorTonnage));
+  return STRUCTURE_POINTS_TABLE[sanitized] !== undefined
+    ? sanitized
+    : Math.max(10, Math.min(200, Math.floor((sanitized + 4) / 5) * 5));
+}
+
+/** The tonnage of the 'Mech a location came from: the stated value, else the
+ * default (MegaMek 48fcb2f64 Mek.java:655-676). */
 export function frankenDonorTonnage(
   tonnage: number,
   locationTonnage: Readonly<Record<string, number>>,
   location: MechLocation,
 ): number {
-  const key = frankenLocationKey(location);
-  const nativeAlias = QUAD_NATIVE_KEY_BY_ALIAS[key];
-  const declared =
-    locationTonnage[key] ??
-    (nativeAlias !== undefined ? locationTonnage[nativeAlias] : undefined);
+  const declared = declaredDonorTonnage(
+    locationTonnage,
+    frankenLocationKey(location),
+  );
   return declared === undefined
     ? defaultFrankenTonnage(tonnage)
     : Math.max(10, Math.ceil(declared));
@@ -134,11 +154,7 @@ export function calculateFrankenStructurePoints(
       locationTonnage,
       location,
     );
-    const tableTonnage =
-      STRUCTURE_POINTS_TABLE[donorTonnage] !== undefined
-        ? donorTonnage
-        : Math.max(10, Math.min(200, Math.floor((donorTonnage + 4) / 5) * 5));
-    const row = STRUCTURE_POINTS_TABLE[tableTonnage];
+    const row = STRUCTURE_POINTS_TABLE[frankenTableTonnage(donorTonnage)];
     if (!row) continue;
     if (location === MechLocation.HEAD) total += row.head;
     else if (location === MechLocation.CENTER_TORSO) total += row.centerTorso;

@@ -11,7 +11,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import customHandler from '@/pages/api/units/custom/[id]';
-import handler from '@/pages/api/units/import';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -23,6 +22,7 @@ import { getUnitRepository } from '@/services/units/UnitRepository';
 import { UnitContract } from '@/types/contracts';
 
 import { parseImportResponse } from '../apiTestHelpers';
+import { postBlk as post } from './postBlk.test-helpers';
 
 /** The definition fields a capital source states, as the catalog spells them. */
 const SOURCE_FIELDS = [
@@ -93,15 +93,6 @@ const sourceFacts = (definition: Fields) => ({
     location,
   })),
 });
-
-async function post(sourceText: string) {
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: 'POST',
-  });
-  req.body = { sourceFormat: 'blk', sourceText };
-  await handler(req, res);
-  return res;
-}
 
 async function custom(method: 'GET' | 'PUT', id: string, body?: unknown) {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({

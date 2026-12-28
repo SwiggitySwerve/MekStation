@@ -1,35 +1,8 @@
 /**
- * S7-a1 of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.7
- * preparation): the mirror must be able to represent a REAL match
- * launch.
- *
- * WHAT WAS MEASURED. The R2.combat residual lane's incidental finding
- * F1 (`evidence/r2-combat-residual-rows-local-20260915.json`) called
- * `mirrorMatchBatchToJournal` with the in-memory events of a real
- * `buildMatchHostBootstrapFromMeta` launch and got
- * `JCS cannot represent undefined`: a live launch log carries
- * own-enumerable properties whose value is `undefined`
- * (`game_created.actorId`, `payload.config.seed`, and each unit's
- * `movementMode` / `initiativeEquipment` / `c3Equipment`), and
- * `EventJournalCanonicalizer`'s `default:` arm refuses any `typeof`
- * outside {boolean, number, string, object}.
- *
- * WHY IT MATTERS RATHER THAN BEING COSMETIC. `DurableMatchStore`
- * persists an event as `JSON.stringify(event)` and reads it back with
- * `JSON.parse` — so the store's own durable form of a launch event is
- * already the event MINUS its undefined properties. The mirror is the
- * only reader that sees the in-memory form, and it is the one that
- * refuses it. Without the round trip every match's launch batch would
- * miss the mirror and be counted as a failure.
- *
- * WHAT THIS SUITE PINS. That a real launch batch mirrors; that its
- * mirrored payload is identical to the store's round-tripped form (so
- * the mirrored digest describes what the store persists); that the
- * tripwire stays clean for it; and that a genuinely non-representable
- * value is STILL refused typed rather than smuggled through.
- *
- * Real boundary only, as S1/S5/S6 did: temp-file SQLite opened the way
- * production opens it.
+ * The journal mirror must represent a real match launch. A launch log holds
+ * `undefined` properties; the mirror drops them as the store's JSON round trip
+ * does, and still refuses, typed, any other value the journal cannot hold.
+ * Real temp-file SQLite, opened as production opens it.
  */
 
 import Database from 'better-sqlite3';
@@ -37,7 +10,6 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
@@ -51,13 +23,9 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import {
-  getUnitRepository,
-  resetUnitRepository,
-} from '@/services/units/UnitRepository';
+import { resetUnitRepository } from '@/services/units/UnitRepository';
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 
-import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { storeExpectedRevision } from '../matchCommitJournalHead';
 import { mirrorMatchBatchToJournal } from '../MatchStreamJournalMirror';
@@ -65,72 +33,19 @@ import {
   buildMatchHostBootstrapFromMeta,
   DEFAULT_SERVER_RANDOM_SEED,
 } from '../matchUnitBootstrap';
+import {
+  atlasDuelMeta,
+  persistCustomAtlas,
+} from './customAtlasDuel.test-helpers';
 
 const MATCH_ID = 'match-launch-mirror';
-const AT = '3025-09-15T00:00:00.000Z';
-const MAP_RADIUS = 4;
-
-/**
- * The unit the launch is built from, persisted through the production
- * repository exactly as the R2.combat residual lane's fixture does —
- * the catalog refs the default bootstrap uses are not resolvable in a
- * jest process, and F1 was measured on this path.
- */
-function persistCustomUnit(): string {
-  const created = getUnitRepository().create({
-    chassis: 'Atlas',
-    variant: 'AS7-LAUNCH-MIRROR',
-    data: { ...atlas, id: 'ignored-inner-id', variant: 'Launch Mirror' },
-    notes: 'launch mirror fixture',
-  });
-  if (!created.success || !created.data) {
-    throw new Error(
-      `custom unit create failed: ${created.error?.message ?? 'unknown'}`,
-    );
-  }
-  return created.data.id;
-}
-
-function matchMeta(unitRef: string): IMatchMeta {
-  return {
-    matchId: MATCH_ID,
-    hostPlayerId: 'p1',
-    playerIds: ['p1', 'p2'],
-    sideAssignments: [
-      { playerId: 'p1', side: 'player' },
-      { playerId: 'p2', side: 'opponent' },
-    ],
-    status: 'active',
-    createdAt: AT,
-    updatedAt: AT,
-    config: { mapRadius: MAP_RADIUS, turnLimit: 5 },
-    unitBootstrap: [
-      {
-        unitId: 'player-1-launch',
-        unitRef,
-        side: 'player',
-        pilotRef: 'pilot-player',
-        gunnery: 3,
-        piloting: 4,
-        startHex: { q: -2, r: 0 },
-      },
-      {
-        unitId: 'opponent-1-launch',
-        unitRef,
-        side: 'opponent',
-        pilotRef: 'pilot-opponent',
-        gunnery: 4,
-        piloting: 5,
-        startHex: { q: 2, r: 0 },
-      },
-    ],
-  };
-}
 
 /** The production launch log: the events a real `InteractiveSession`
  * emits at construction, through the production bootstrap builder. */
 async function launchEvents(): Promise<readonly IGameEvent[]> {
-  const bootstrap = await buildMatchHostBootstrapFromMeta(matchMeta(unitRef));
+  const bootstrap = await buildMatchHostBootstrapFromMeta(
+    atlasDuelMeta(MATCH_ID, 'launch', unitRef),
+  );
   const session = new InteractiveSession(
     bootstrap.mapRadius,
     bootstrap.turnLimit,
@@ -194,12 +109,16 @@ beforeEach(async () => {
   getSQLiteService({ path: campaignPath }).initialize();
   _setCombatJournalAuthorityModeForTests('enabled');
   _resetJournalMirrorFailuresForTests();
-  unitRef = persistCustomUnit();
+  unitRef = persistCustomAtlas(
+    'AS7-LAUNCH-MIRROR',
+    'Launch Mirror',
+    'launch mirror fixture',
+  );
   store = new DurableMatchStore({
     path: path.join(sqliteDir, 'multiplayer-matches.db'),
     capabilityDb: primary,
   });
-  await store.createMatch(matchMeta(unitRef));
+  await store.createMatch(atlasDuelMeta(MATCH_ID, 'launch', unitRef));
 });
 
 afterEach(async () => {

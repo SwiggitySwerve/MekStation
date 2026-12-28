@@ -12,24 +12,9 @@ import {
 } from '@/types/gameplay';
 
 import { LONG_PRESS_MS, useMapMenuTrigger } from '../useMapMenuTrigger';
+import { installTestPointerEvent } from './pointerEvent.test-helpers';
 
-// jsdom has no PointerEvent, so `pointerType` would never reach listeners.
-class TestPointerEvent extends MouseEvent {
-  readonly pointerType: string;
-  readonly isPrimary: boolean;
-  constructor(type: string, init: PointerEventInit = {}) {
-    super(type, init);
-    this.pointerType = init.pointerType ?? '';
-    this.isPrimary = init.isPrimary ?? false;
-  }
-}
-const originalPointerEvent = window.PointerEvent;
-beforeAll(() => {
-  window.PointerEvent = TestPointerEvent as unknown as typeof PointerEvent;
-});
-afterAll(() => {
-  window.PointerEvent = originalPointerEvent;
-});
+installTestPointerEvent();
 afterEach(() => jest.useRealTimers());
 
 function token(

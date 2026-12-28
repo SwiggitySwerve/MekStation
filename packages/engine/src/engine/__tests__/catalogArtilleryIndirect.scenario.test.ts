@@ -29,6 +29,7 @@ import {
   type ICatalogBattle,
   type ICatalogBattleSetting,
 } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 
 const ATLAS_C3 = 'battlemechs/3-succession-wars/experimental/Atlas C 3';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -63,11 +64,6 @@ function shell(battle: ICatalogBattle, hex = targetHex(battle)) {
   session.advancePhase();
   return session.getSession().events.slice(from);
 }
-
-const of = <Payload>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map((event) => event.payload as Payload);
 
 /** Play on to the landing after the next turn's movement, with this roll. */
 function landWith(battle: ICatalogBattle, roll: readonly [number, number]) {

@@ -21,20 +21,7 @@ import {
   filterCommandsForHex,
   groupCommandsByCategory,
 } from '../useCommandRegistry';
-
-function makeCtx(
-  overrides: Partial<ITacticalCommandContext> = {},
-): ITacticalCommandContext {
-  return {
-    activeUnitId: 'unit-a',
-    selectedUnitId: 'unit-a',
-    targetUnitId: null,
-    hoveredHex: null,
-    phase: GamePhase.Movement,
-    canAct: true,
-    ...overrides,
-  };
-}
+import { makeCtx } from './tacticalCommandFixtures.test-helpers';
 
 describe('buildCommandRegistry', () => {
   it('Initiative phase surfaces the begin-round phase command', () => {

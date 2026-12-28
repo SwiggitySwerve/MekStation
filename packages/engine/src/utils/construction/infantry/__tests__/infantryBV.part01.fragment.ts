@@ -10,6 +10,12 @@ import {
 } from '../infantryBV';
 import { baseInput } from './infantryBV.test.helpers';
 
+const rifle15: InfantryWeaponRef = {
+  id: 'inf-laser-rifle',
+  bvOverride: 15,
+  damageDivisor: 1,
+};
+
 describe('Infantry Per-Trooper BV - Primary Weapon', () => {
   it('primary Laser Rifle (BV 12, divisor 1) contributes 12', () => {
     const weapon: InfantryWeaponRef = {
@@ -122,42 +128,23 @@ describe('Infantry Per-Trooper BV - Armor Kit Modifier', () => {
 });
 
 describe('Infantry Platoon BV - Motive Multiplier', () => {
-  it('Foot multiplier = 1.0', () => {
-    expect(getInfantryMotiveMultiplier(InfantryMotive.FOOT)).toBe(1.0);
-  });
-
-  it('Jump multiplier = 1.1', () => {
-    expect(getInfantryMotiveMultiplier(InfantryMotive.JUMP)).toBe(1.1);
-  });
-
-  it('Motorized multiplier = 1.05', () => {
-    expect(getInfantryMotiveMultiplier(InfantryMotive.MOTORIZED)).toBe(1.05);
-  });
-
-  it('Mechanized variants all = 1.15', () => {
-    expect(getInfantryMotiveMultiplier(InfantryMotive.MECHANIZED_TRACKED)).toBe(
-      1.15,
-    );
-    expect(getInfantryMotiveMultiplier(InfantryMotive.MECHANIZED_WHEELED)).toBe(
-      1.15,
-    );
-    expect(getInfantryMotiveMultiplier(InfantryMotive.MECHANIZED_HOVER)).toBe(
-      1.15,
-    );
-    expect(getInfantryMotiveMultiplier(InfantryMotive.MECHANIZED_VTOL)).toBe(
-      1.15,
-    );
+  it.each([
+    [InfantryMotive.FOOT, 1.0],
+    [InfantryMotive.JUMP, 1.1],
+    [InfantryMotive.MOTORIZED, 1.05],
+    [InfantryMotive.MECHANIZED_TRACKED, 1.15],
+    [InfantryMotive.MECHANIZED_WHEELED, 1.15],
+    [InfantryMotive.MECHANIZED_HOVER, 1.15],
+    [InfantryMotive.MECHANIZED_VTOL, 1.15],
+  ])('%s multiplier = %s', (motive, multiplier) => {
+    expect(getInfantryMotiveMultiplier(motive)).toBe(multiplier);
   });
 
   it('Foot 28-trooper perTrooperBV 15 -> platoonBV 420 (pre-pilot)', () => {
     const input = baseInput({
       motive: InfantryMotive.FOOT,
       totalTroopers: 28,
-      primaryWeapon: {
-        id: 'inf-laser-rifle',
-        bvOverride: 15,
-        damageDivisor: 1,
-      },
+      primaryWeapon: rifle15,
       gunnery: 4,
       piloting: 5,
     });
@@ -190,11 +177,7 @@ describe('Infantry Anti-Mech Training Multiplier', () => {
     const input = baseInput({
       motive: InfantryMotive.FOOT,
       totalTroopers: 28,
-      primaryWeapon: {
-        id: 'inf-laser-rifle',
-        bvOverride: 15,
-        damageDivisor: 1,
-      },
+      primaryWeapon: rifle15,
       hasAntiMechTraining: true,
       gunnery: 4,
       piloting: 5,

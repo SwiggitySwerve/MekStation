@@ -8,7 +8,6 @@ import type {
   IInterventionLedgerCommand,
   IInterventionLedgerImplementer,
   IInterventionLedgerPreview,
-  IInterventionLedgerRecord,
 } from '@/types/interventions';
 
 import type { InterventionLedger } from './InterventionLedger';
@@ -28,12 +27,6 @@ type CampaignPreview = IInterventionLedgerPreview<
 
 type CampaignCommand =
   IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload>;
-
-type CampaignRecord = IInterventionLedgerRecord<
-  IGmPrivateMetadata,
-  IGmCampaignPublicEffect,
-  IGmCampaignInterventionDomainPayload
->;
 
 const CAMPAIGN_INTERVENTION_DOMAINS = [
   'post-combat',
@@ -78,6 +71,10 @@ export function createGmCampaignInterventionImplementer(
         );
       }
 
+      const effects = [
+        projected.effect,
+        ...(projected.additionalEffects ?? []),
+      ];
       return {
         domain,
         kind: command.kind,
@@ -95,22 +92,16 @@ export function createGmCampaignInterventionImplementer(
         },
         domainPayload: {
           correction: command.payload.correction,
-          projectedEffects: [
-            projected.effect,
-            ...(projected.additionalEffects ?? []),
-          ],
+          projectedEffects: effects,
         },
-        projectedEvents: [
-          projected.effect,
-          ...(projected.additionalEffects ?? []),
-        ],
+        projectedEvents: [...effects],
         conflicts: [],
       };
     },
     apply(record, state): IGmCampaignInterventionState {
       return applyGmCampaignProjectedEffects(
         state,
-        projectCampaignEffectsForRecord(record as CampaignRecord),
+        projectCampaignEffectsForRecord(record),
       );
     },
   };

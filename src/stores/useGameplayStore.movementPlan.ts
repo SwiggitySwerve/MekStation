@@ -80,11 +80,13 @@ export function commitPlannedMovementLogic(
     plannedMovement.facing,
     plannedMovement.movementType,
     plannedMovement.path,
-    undefined,
+    plannedMovement.standUpMode,
     {
       backward: plannedMovement.backward,
       backwardHexes: plannedMovement.backwardHexes,
       stayProne: plannedMovement.stayProne,
+      hullDownEntryAttempt: plannedMovement.hullDownEntryAttempt,
+      goProneAttempt: plannedMovement.goProneAttempt,
       ...order,
     },
   );
@@ -255,9 +257,8 @@ export function standActiveUnitLogic(
 }
 
 /**
- * Commit MegaMek's standing HULL_DOWN posture transition as a same-hex
- * walking movement declaration. The engine owns MP/heat legality and rejects
- * non-Mek-style or damaged-gyro branches before state changes.
+ * The Hull Down button: a standing or prone 'Mech goes hull down where it is.
+ * The engine decides whether it may, and whether that is a walk or a run.
  */
 export function enterHullDownActiveUnitLogic(get: GetFn, set: SetFn): void {
   const { interactiveSession, session, ui } = get();
@@ -277,9 +278,7 @@ export function enterHullDownActiveUnitLogic(get: GetFn, set: SetFn): void {
   const unitId = ui.selectedUnitId;
   const beforeSession = interactiveSession.getSession();
   const unitState = beforeSession.currentState.units[unitId];
-  if (!unitState || unitState.prone === true || unitState.hullDown === true) {
-    return;
-  }
+  if (!unitState || unitState.hullDown === true) return;
 
   const beforeEventCount = beforeSession.events.length;
   interactiveSession.applyMovement(
@@ -311,11 +310,7 @@ export function enterHullDownActiveUnitLogic(get: GetFn, set: SetFn): void {
   });
 }
 
-/**
- * Commit MegaMek's 0 MP GO_PRONE posture transition from hull-down to prone.
- * This uses `MovementDeclared` so replay, lock-state, and map state all share
- * the same authoritative path as ordinary movement actions.
- */
+/** The Go Prone button: the drop where the unit is. */
 export function goProneActiveUnitLogic(get: GetFn, set: SetFn): void {
   const { interactiveSession, session, ui } = get();
   if (!interactiveSession || !ui.selectedUnitId) return;
@@ -331,21 +326,8 @@ export function goProneActiveUnitLogic(get: GetFn, set: SetFn): void {
     return;
   }
 
-  const unitId = ui.selectedUnitId;
-  const beforeSession = interactiveSession.getSession();
-  const unitState = beforeSession.currentState.units[unitId];
-  if (unitState?.hullDown !== true || unitState.prone === true) return;
-
-  const beforeEventCount = beforeSession.events.length;
-  interactiveSession.applyMovement(
-    unitId,
-    unitState.position,
-    unitState.facing,
-    MovementType.Stationary,
-    [unitState.position],
-    undefined,
-    { goProneAttempt: true },
-  );
+  const beforeEventCount = interactiveSession.getSession().events.length;
+  interactiveSession.goProne(ui.selectedUnitId);
 
   const nextSession = interactiveSession.getSession();
   const declared = nextSession.events

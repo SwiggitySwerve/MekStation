@@ -37,7 +37,7 @@ import type {
   IIndirectFireResult,
   ISpotterCandidate,
 } from './indirectFire';
-import type { ILOSCalculationOptions, ILOSResult } from './lineOfSight';
+import type { ILOSCalculationOptions } from './lineOfSight';
 
 import { isGroundToAirAerospaceAttack } from './aerospace/groundToAir';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
@@ -61,7 +61,6 @@ export interface IRepresentedTargetBeaconStatus {
 
 export type LegacyIndirectMarkerUnitState = IUnitGameState & {
   readonly narcMarkedByTeams?: readonly string[];
-  readonly iNarcMarkedByTeams?: readonly string[];
 };
 
 export type AirborneAeroSpottingUnitState = IUnitGameState & {
@@ -253,26 +252,12 @@ export function extractTargetIndirectBeaconStatus(
     ...narcMarkedTeams(targetUnit),
     ...(legacyTargetMarkers.narcMarkedByTeams ?? []),
   ];
-  const canonicalINarcMarkedByTeams = iNarcHomingTeams(targetUnit);
-  const inarcMarkedByTeams: readonly string[] = [
-    ...canonicalINarcMarkedByTeams,
-    ...(legacyTargetMarkers.iNarcMarkedByTeams ?? []),
-  ];
+  const inarcMarkedByTeams = iNarcHomingTeams(targetUnit);
 
   return {
     narcMarkedByTeams,
     inarcMarkedByTeams,
     tagDesignated: targetUnit.tagDesignated === true,
-  };
-}
-
-export function createOffMapBlockedLosResult(): ILOSResult {
-  return {
-    hasLOS: false,
-    interveningHexes: [],
-    interveningTerrainEffects: [],
-    minimumWaterDepth: 0,
-    damageableCoverProviders: [],
   };
 }
 

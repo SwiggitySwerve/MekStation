@@ -99,10 +99,9 @@ function declaredWeaponIds(
 }
 
 function capacitorOrders(
-  log: IOrderLog,
   unit: IUnitGameState,
+  declared: readonly string[],
 ): readonly IEquipmentOrder[] {
-  const declared = declaredWeaponIds(log, unit.id);
   return ppcCapacitorMounts(unit).flatMap(
     ({ weaponId, location, working }): IEquipmentOrder[] => {
       const charge = unit.ppcCapacitors?.[weaponId];
@@ -304,7 +303,7 @@ function activationOrders(
     ...coolantPodOrders(unit),
     ...ammoDumpOrders(unit),
     ...shieldOrders(unit),
-    ...capacitorOrders(log, unit),
+    ...capacitorOrders(unit, declared),
     ...vibrobladeOrders(unit),
     ...crewSwapOrders(unit),
     ...aiming,

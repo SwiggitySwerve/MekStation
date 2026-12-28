@@ -2,7 +2,6 @@
  * Non-biped miniature layouts: the armless bird-legged strider and the
  * four-legged quad.
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  */
 

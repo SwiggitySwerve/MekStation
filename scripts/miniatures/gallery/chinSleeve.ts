@@ -1,7 +1,6 @@
 /**
  * Cut a projected laser out of its own optical sleeve. The buried end
  * can cross the visor paint mask. Never discard the whole sleeve.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Line3, Vector3 } from 'three';
 

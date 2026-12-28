@@ -28,45 +28,15 @@ describe('useVaultImport', () => {
   });
 
   describe('initial state', () => {
-    it('should start with idle step', () => {
+    it('should start idle with no file, preview, conflicts, result or error', () => {
       const { result } = renderHook(() => useVaultImport());
 
       expect(result.current.step).toBe('idle');
-    });
-
-    it('should start with no file selected', () => {
-      const { result } = renderHook(() => useVaultImport());
-
       expect(result.current.file).toBeNull();
-    });
-
-    it('should start with no preview', () => {
-      const { result } = renderHook(() => useVaultImport());
-
       expect(result.current.preview).toBeNull();
-    });
-
-    it('should start with no conflicts', () => {
-      const { result } = renderHook(() => useVaultImport());
-
       expect(result.current.conflicts).toEqual([]);
-    });
-
-    it('should start with no result', () => {
-      const { result } = renderHook(() => useVaultImport());
-
       expect(result.current.result).toBeNull();
-    });
-
-    it('should start with no error', () => {
-      const { result } = renderHook(() => useVaultImport());
-
       expect(result.current.error).toBeNull();
-    });
-
-    it('should start not importing', () => {
-      const { result } = renderHook(() => useVaultImport());
-
       expect(result.current.importing).toBe(false);
     });
   });
@@ -85,7 +55,7 @@ describe('useVaultImport', () => {
       expect(result.current.step).toBe('idle');
     });
 
-    it('should set file on valid selection', async () => {
+    it('should preview a valid file', async () => {
       const { result } = renderHook(() => useVaultImport());
       const file = createMockFile('test.mekbundle');
 
@@ -94,38 +64,8 @@ describe('useVaultImport', () => {
       });
 
       expect(result.current.file).toBe(file);
-    });
-
-    it('should transition to preview step on valid file', async () => {
-      const { result } = renderHook(() => useVaultImport());
-      const file = createMockFile('test.mekbundle');
-
-      await act(async () => {
-        await result.current.selectFile(file);
-      });
-
       expect(result.current.step).toBe('preview');
-    });
-
-    it('should preview bundle after reading', async () => {
-      const { result } = renderHook(() => useVaultImport());
-      const file = createMockFile('test.mekbundle');
-
-      await act(async () => {
-        await result.current.selectFile(file);
-      });
-
       expect(mockPreviewBundle).toHaveBeenCalledWith(mockBundleContent);
-    });
-
-    it('should set preview data on successful preview', async () => {
-      const { result } = renderHook(() => useVaultImport());
-      const file = createMockFile('test.mekbundle');
-
-      await act(async () => {
-        await result.current.selectFile(file);
-      });
-
       expect(result.current.preview).toEqual({
         valid: true,
         contentType: 'unit',
@@ -239,21 +179,6 @@ describe('useVaultImport', () => {
         handlers,
         { conflictResolution: 'ask' },
       );
-    });
-
-    it('should set result on success', async () => {
-      const { result } = renderHook(() => useVaultImport());
-      const file = createMockFile('test.mekbundle');
-      const handlers = createMockHandlers();
-
-      await act(async () => {
-        await result.current.selectFile(file);
-      });
-
-      await act(async () => {
-        await result.current.importFile(handlers);
-      });
-
       expect(result.current.result).toEqual({
         success: true,
         data: {
@@ -316,7 +241,7 @@ describe('useVaultImport', () => {
     });
 
     it('should return to preview with the error after an unsuccessful import result', async () => {
-      mockImportFromString.mockResolvedValue({
+      mockImportFromString.mockResolvedValueOnce({
         success: false,
         error: { message: 'Validation failed' },
       });
@@ -340,11 +265,6 @@ describe('useVaultImport', () => {
       expect(result.current.preview).toBe(preview);
       expect(result.current.file).toBe(file);
       expect(result.current.importing).toBe(false);
-
-      mockImportFromString.mockResolvedValue({
-        success: true,
-        data: { importedCount: 1, skippedCount: 0, replacedCount: 0 },
-      });
 
       await act(async () => {
         await result.current.importFile(handlers);

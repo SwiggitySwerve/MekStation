@@ -112,7 +112,9 @@ async function readToken(response: IMatchResponse): Promise<IMatchToken> {
   return (await response.json()) as IMatchToken;
 }
 
-async function readMatch(response: IMatchResponse): Promise<IMatchHandle> {
+export async function readMatch(
+  response: IMatchResponse,
+): Promise<IMatchHandle> {
   const body = (await response.json()) as {
     readonly matchId: string;
     readonly roomCode?: string;

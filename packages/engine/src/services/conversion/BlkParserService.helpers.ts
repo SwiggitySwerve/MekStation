@@ -8,13 +8,12 @@ import {
 } from '../../types/formats/BlkFormat';
 import { AerospaceSubType } from '../../types/unit/AerospaceInterfaces';
 import { UnitType } from '../../types/unit/BattleMechInterfaces';
+import { javaTrim } from './MTFParser.types';
 
 export type BlkRawTags = Record<string, string | string[]>;
 
 /** Java String.trim / Double.parseDouble remove only characters through U+0020. */
-export function trimBlkWhitespace(value: string): string {
-  return value.replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '');
-}
+export const trimBlkWhitespace = javaTrim;
 
 function removeBlkComments(content: string): string {
   return content
@@ -133,9 +132,9 @@ export function mapBlkUnitType(unitTypeStr: string): UnitType | undefined {
 
 /**
  * Structural integrity for an aerospace unit: the single SI rule owner.
- * The BLK parser and the aerospace handlers call it directly; the aerospace
- * store and the definition mapper call it through
- * aerospaceStructuralIntegrity.
+ * The aerospace handlers call it on a parsed document, whose own
+ * structuralIntegrity is the raw tag; the aerospace store and the definition
+ * mapper call it through aerospaceStructuralIntegrity.
  *
  * Fighters, conventional fighters and FixedWingSupport always derive SI and
  * ignore any structural_integrity tag, as MegaMek does: its fighter loaders
@@ -256,7 +255,7 @@ function digitValue(digit: string): number {
  * for tab to carriage return, U+001C-U+001F and space separators other than
  * the no-break spaces U+00A0, U+2007 and U+202F.
  */
-function isJavaBlank(text: string): boolean {
+export function isJavaBlank(text: string): boolean {
   return (
     /^[\t-\r\u001c-\u001f\p{Zs}\p{Zl}\p{Zp}]*$/u.test(text) &&
     !/[\u00a0\u2007\u202f]/.test(text)

@@ -18,12 +18,6 @@ import {
   type IWeaponEquipmentFlags,
 } from './specialWeaponMechanics';
 
-export function isFlightPathAffectedByINarcECM(
-  attacker: IGameState['units'][string] | undefined,
-): boolean {
-  return hasINarcPodType(attacker, 'ecm');
-}
-
 export function iNarcHomingTeams(
   unit: IGameState['units'][string] | undefined,
 ): readonly string[] {
@@ -43,14 +37,7 @@ export function iNarcHomingTeams(
       }
     ).iNarcMarkedByTeams ?? [];
 
-  const teams: string[] = [];
-  for (const teamId of [...homingPodTeams, ...legacyTeams]) {
-    if (!teams.includes(teamId)) {
-      teams.push(teamId);
-    }
-  }
-
-  return teams;
+  return Array.from(new Set([...homingPodTeams, ...legacyTeams]));
 }
 
 function lostLocation(
@@ -147,7 +134,7 @@ export function missileShotContext(
         target.position,
         ew,
         state.ecmLineEndsOnly,
-      ) || isFlightPathAffectedByINarcECM(attacker),
+      ) || hasINarcPodType(attacker, 'ecm'),
     attackerStealthActive: isStealthArmorActive(attacker),
     // A Streak, or an improved ATM, then rolls on the cluster table
     // (StreakHandler.java:201, CLIATMHandler.java:418).

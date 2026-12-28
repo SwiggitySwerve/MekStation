@@ -1,10 +1,3 @@
-/**
- * Copy-only cutover adapter for replay logs, replay indexes, simulation
- * snapshots and vault exports kept as files. See RULES.md.
- *
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
-
 export {
   BACKUP_FILES_DIR,
   BACKUP_RECEIPT_NAME,

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   applyFrame,
@@ -6,18 +5,13 @@ import {
 } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { readGalleryJobs } from '../gallery/inputs';
 import { pairedLaunchBays } from '../gallery/launchBays';
 import { prepareBody } from '../gallery/prepare';
-import {
-  readGalleryRoster,
-  rosterStatus,
-  type IGalleryRoster,
-} from '../gallery/rosters';
+import { rosterStatus } from '../gallery/rosters';
 import { distance } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -104,20 +98,8 @@ itWithModels(
 itWithModels(
   'keeps every original bay if one coarse tube is blocked or its stock request is missing',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs([id]);
-    const rosters = new Map<string, IGalleryRoster>();
-    for (const variant of job.body.variantIds)
-      rosters.set(variant, await readGalleryRoster(variant, C.BIPED));
-    const { geometry, studio, board } = selectGalleryPrint(
-      job,
-      recipes,
-      rosters,
-      directory,
-    );
+    const { rosters, print } = await readStockPrint(id);
+    const { geometry, studio, board } = print;
     const status = rosterStatus(rosters.get(id)!, false);
     const low = board.original;
     const missing = { ...status, weapons: status.weapons.slice(1) };

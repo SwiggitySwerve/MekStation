@@ -10,7 +10,6 @@ import type {
   IAttackInvalidPayload,
   IAttackResolvedPayload,
   IDamageAppliedPayload,
-  IGameEvent,
   IToHitModifier,
 } from '@/types/gameplay';
 
@@ -36,6 +35,7 @@ import {
   type ICatalogBattle,
   type ICatalogBattleSetting,
 } from './catalogBattle';
+import { of as payloads } from './catalogSupport.test-helpers';
 
 /** Three Mech Mortar 8 and their shaped-charge rounds. */
 const OSTEON = 'battlemechs/5-civil-war/standard/Osteon A';
@@ -50,11 +50,6 @@ const WOODS = [
   { q: -2, r: 1 },
   { q: -2, r: 2 },
 ];
-
-const payloads = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map(({ payload }) => payload as T);
 
 const mortarOf = ({ attacker }: ICatalogBattle) =>
   attacker.weapons.find(({ name }) => /Mortar \d/.test(name))!.id;

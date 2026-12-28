@@ -14,6 +14,7 @@ export interface ISentMessage {
   kind: string;
   lastSeq?: number;
   deliveryCursor?: number;
+  deliverySequence?: number;
 }
 
 function mockSocketFactory(): {
@@ -50,7 +51,12 @@ function mockSocketFactory(): {
   return { factory, last: () => sockets[sockets.length - 1], sentByClient };
 }
 
-export function openReadyClient(options: { reconnect?: boolean } = {}) {
+/**
+ * A client whose first `SessionJoin` is still unanswered. Unlike
+ * `openReadyClient`, no empty replay is injected, so the replay a test
+ * sends IS the from-zero answer to the connection's only join.
+ */
+export function openJoiningClient(options: { reconnect?: boolean } = {}) {
   const sockets = mockSocketFactory();
   const errors: { reason?: string }[] = [];
   const applied: unknown[] = [];
@@ -66,6 +72,12 @@ export function openReadyClient(options: { reconnect?: boolean } = {}) {
   client.on('error', (e) => errors.push(e as { reason?: string }));
   client.on('event', (e) => applied.push(e));
   sockets.last().fireOpen();
+  return { sockets, errors, applied, sentByClient: sockets.sentByClient };
+}
+
+export function openReadyClient(options: { reconnect?: boolean } = {}) {
+  const ready = openJoiningClient(options);
+  const { sockets } = ready;
   // Both frames carry their required fields. Without them the schema
   // rejects the frame, the client never leaves its replay window, and
   // every assertion about "no gap" below would pass because nothing was
@@ -83,5 +95,5 @@ export function openReadyClient(options: { reconnect?: boolean } = {}) {
     ts: nowIso(),
     toSeq: 0,
   });
-  return { sockets, errors, applied, sentByClient: sockets.sentByClient };
+  return ready;
 }

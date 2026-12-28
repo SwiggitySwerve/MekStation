@@ -322,11 +322,6 @@ export class ControlledLoopbackPerformanceRunner {
     return this.measured.length;
   }
 
-  /** Every latency including warm-up - evidence only, never the gate. */
-  public get allLatencies(): readonly number[] {
-    return this.samples.map((sample) => sample.latencyMs);
-  }
-
   /**
    * Nearest-rank p95 and p99 over the MEASURED population.
    *

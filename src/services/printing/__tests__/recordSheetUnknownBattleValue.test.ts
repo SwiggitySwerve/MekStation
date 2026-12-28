@@ -260,19 +260,6 @@ describe('infantry field gun ranges the editor does not carry', () => {
       }),
     );
 
-  it('stay absent instead of 0', () => {
-    const data = fieldGunUnit();
-    expect(data.fieldGun).toBeDefined();
-    const { minimumRange, shortRange, mediumRange, longRange } =
-      data.fieldGun ?? {};
-    expect([minimumRange, shortRange, mediumRange, longRange]).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
-  });
-
   it('print as dashes on the template, like the unknown damage', () => {
     const texts = bindInfantry(fieldGunUnit()).texts;
     expect([
@@ -308,11 +295,8 @@ describe('infantry field gun ranges the editor does not carry', () => {
         },
       }),
     );
-    expect(data.fieldGun).toMatchObject({
-      minimumRange: 0,
-      shortRange: 6,
-      mediumRange: 12,
-      longRange: 18,
-    });
+    expect(data.fieldGuns).toMatchObject([
+      { minimumRange: 0, shortRange: 6, mediumRange: 12, longRange: 18 },
+    ]);
   });
 });

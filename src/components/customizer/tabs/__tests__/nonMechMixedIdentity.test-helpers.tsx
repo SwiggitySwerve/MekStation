@@ -38,7 +38,6 @@ import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { clearAllVehicleStores } from '@/stores/vehicleStoreRegistry';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import {
-  getEditorDraftFingerprint,
   getEditorLibraryFingerprint,
   getEditorSaveState,
 } from '@/unit-editor/unitSaveStateAdapters';
@@ -49,8 +48,6 @@ export async function roundTripNonMechLibrary(
   definition: IUnitContract,
 ): Promise<{
   loaded: IUnitTechBaseIdentity & { techBase: TechBase };
-  draft: string;
-  library: string;
   saved: IUnitContract;
   reopened: IUnitTechBaseIdentity & { techBase: TechBase };
   secondSave: IUnitContract;
@@ -145,8 +142,8 @@ export async function roundTripNonMechLibrary(
       chassisTechBase: initial.state.chassisTechBase,
       techBase: initial.state.techBase,
     };
-    const draft = getEditorDraftFingerprint(initial);
-    const library = getEditorLibraryFingerprint(initial);
+    // The canonical identity must serialize; the save only fingerprints the copy.
+    getEditorLibraryFingerprint(initial);
     await act(async () => hook.result.current.openSaveDialog(opened.tab.id));
     await act(async () =>
       hook.result.current.handleSaveDialogSave(
@@ -183,8 +180,6 @@ export async function roundTripNonMechLibrary(
     expect(second?.currentVersion).toBe(2);
     return {
       loaded,
-      draft,
-      library,
       saved,
       reopened: reopenedIdentity,
       secondSave: UnitContract.parse(JSON.parse(second?.data ?? 'null')),

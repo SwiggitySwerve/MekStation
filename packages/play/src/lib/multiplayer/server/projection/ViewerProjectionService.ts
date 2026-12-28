@@ -33,6 +33,8 @@ import {
 import {
   VIEWER_PROJECTION_MESSAGES,
   ViewerProjectionError,
+  notAViewer,
+  projectionFailed,
   type IViewerProjectionRequest,
   type IViewerSafeFact,
   type IViewerSafeProjection,
@@ -116,17 +118,6 @@ function freezeFact(
 }
 
 /**
- * Maps a projector throw onto the constant projection-failed refusal
- * so inner error messages (and any payload they named) cannot leak.
- */
-function throwProjectionFailed(): never {
-  throw new ViewerProjectionError(
-    'projection-failed',
-    VIEWER_PROJECTION_MESSAGES.projectionFailed,
-  );
-}
-
-/**
  * Runs the audience `project` function and refuses the WHOLE request
  * if it throws. Does not attach the inner error as `cause`.
  */
@@ -135,11 +126,11 @@ function projectPayload(
   payload: unknown,
   viewer: IAuthorizedViewer,
 ): JsonValue {
-  if (decision.kind === 'hidden') throwProjectionFailed();
+  if (decision.kind === 'hidden') throw projectionFailed();
   try {
     return decision.project(payload, viewer);
   } catch {
-    throwProjectionFailed();
+    throw projectionFailed();
   }
 }
 
@@ -175,16 +166,7 @@ export class ViewerProjectionService {
     viewer: IAuthorizedViewer,
     request: IViewerProjectionRequest,
   ): Promise<IViewerProjectionWithIdentities> {
-    if (!isAuthorizedViewer(viewer))
-      throw new ViewerProjectionError(
-        'not-a-viewer',
-        VIEWER_PROJECTION_MESSAGES.notAViewer,
-      );
-    if (!streamBelongsToViewer(viewer, request.streamId))
-      throw new ViewerProjectionError(
-        'wrong-session',
-        VIEWER_PROJECTION_MESSAGES.wrongSession,
-      );
+    this.assertScope(viewer, request.streamId);
 
     const projector = this.deps.registry.projectorFor(request.streamType);
     const storedEvents = await this.readAuthorizedStream(request);
@@ -212,6 +194,19 @@ export class ViewerProjectionService {
   }
 
   /**
+   * The brand check, then the stream scope against the viewer's own fields.
+   * A subclass calls this before any read of its own.
+   */
+  protected assertScope(viewer: IAuthorizedViewer, streamId: string): void {
+    if (!isAuthorizedViewer(viewer)) throw notAViewer();
+    if (!streamBelongsToViewer(viewer, streamId))
+      throw new ViewerProjectionError(
+        'wrong-session',
+        VIEWER_PROJECTION_MESSAGES.wrongSession,
+      );
+  }
+
+  /**
    * Reads the journal only AFTER viewer + scope + registry succeeded.
    * Journal infrastructure errors become projection-failed so Zod or
    * storage messages cannot leak through this boundary.
@@ -231,7 +226,7 @@ export class ViewerProjectionService {
       });
     } catch (error) {
       if (error instanceof ViewerProjectionError) throw error;
-      throwProjectionFailed();
+      throw projectionFailed();
     }
   }
 
@@ -250,7 +245,7 @@ export class ViewerProjectionService {
     const identified: IIdentifiedViewerFact[] = [];
     for (const stored of storedEvents) {
       const decision = projector.decisionFor(stored.eventType);
-      if (decision === undefined) throwProjectionFailed();
+      if (decision === undefined) throw projectionFailed();
       // D12 boundary note: the WHOLE stored payload is handed to the
       // registered projector. No `campaign` projector is registered today,
       // but one added here would route stored campaign envelopes --

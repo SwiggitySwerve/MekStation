@@ -353,9 +353,6 @@ export interface IUnitValidationRegistry {
     rule: IUnitValidationRuleDefinition,
   ): void;
 
-  /** Unregister a rule by ID */
-  unregister(ruleId: string): void;
-
   /** Get all rules applicable to a unit type, in execution order */
   getRulesForUnitType(unitType: UnitType): readonly IUnitValidationRule[];
 

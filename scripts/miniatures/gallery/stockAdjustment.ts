@@ -1,6 +1,5 @@
 /**
  * Replay a measured loadout on the same carrier at both resolutions.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';

@@ -10,10 +10,7 @@ import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/mo
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import {
-  LEVELS,
-  MountLevel,
-} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   inBounds,
@@ -31,13 +28,20 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import { measureLevel } from '../gallery/measure';
 import { createGalleryVerifier } from '../gallery/verify';
 import { contactPoints, meshTree } from '../mounts/checks';
 import { weaponSizeFailures } from '../weaponSizeCheck';
 import {
+  laser,
+  laserBattery,
+  row,
+  sections,
+  ORDINARY_GUNS,
+} from './galleryGuns.test-support';
+import {
   exactGalleryPrint,
   galleryPrintFixture,
+  measureBothLevels,
 } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -46,49 +50,13 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 const reference = 'locust-lct-1v';
 const load = galleryPrintFixture(reference);
-const sections = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
-const laser = 'Medium Laser';
-function row(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    instanceId: location + '-' + i,
-    location,
-    name,
-    equipmentId: name,
-    isRearMounted: false,
-  }));
-}
-const battery = sections.flatMap(([location, slots]) =>
-  row(location, Array(slots).fill(laser)),
-);
+const battery = laserBattery();
 
 async function measure() {
   const { body } = exactGalleryPrint(reference).job;
   const print = await load();
-  const { asset, geometry, stockId, stock } = print;
-  const input = {
-    asset,
-    geometry,
-    body,
-    stockId,
-    loadouts: stock.map((s) => s.roster.loadout),
-    views: false,
-  };
-  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
-  const board = await measureLevel(
-    input,
-    MountLevel.Board,
-    print.board,
-    studio.record.table.hardpoints,
-  );
+  const { stock } = print;
+  const { studio, board } = await measureBothLevels(body, print);
   return { stock, studio, board, tonnage: body.tonnage };
 }
 let cached: ReturnType<typeof measure> | undefined;
@@ -145,11 +113,7 @@ for (const level of LEVELS) {
       // The chin follows the printed barrel's downward slope. Measure yaw
       // in the horizontal plane, including the later forward points.
       for (const seat of table.hardpoints) {
-        if (
-          seat.anchor.kind !== 'seat' ||
-          seat.facing !== HardpointFacing.FRONT
-        )
-          continue;
+        if (seat.facing !== HardpointFacing.FRONT) continue;
         const [x, y] = seat.anchor.rest.forward;
         expect(Math.atan2(Math.abs(x), y)).toBeLessThanOrEqual(Math.PI / 36);
       }
@@ -273,19 +237,7 @@ for (const level of LEVELS) {
             names,
             verifier.checkLoadout(row(location, names)),
           ]).toEqual([location, names, []]);
-        for (const [name, cost] of [
-          [laser, 1],
-          ['Machine Gun', 1],
-          ['SRM 2', 1],
-          ['SRM 4', 1],
-          ['SRM 6', 2],
-          ['LRM 5', 1],
-          ['LRM 10', 2],
-          ['LRM 15', 3],
-          ['Large Laser', 2],
-          ['PPC', 3],
-          ['AC/5', 4],
-        ] as const)
+        for (const [name, cost] of ORDINARY_GUNS)
           for (let n = 1; n <= Math.min(4, Math.floor(slots / cost)); n++)
             check(Array(n).fill(name));
         if (slots < 8) continue;

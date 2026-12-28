@@ -1,6 +1,5 @@
 /**
  * Ranged weapons on the prepared Catapult, including both moving pods.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IChassisHardpointTable } from '@/components/gameplay/miniatureHierarchy/hardpoints';

@@ -1,9 +1,8 @@
 /**
  * Tests for the campaign event reducer (CO1).
  *
- * Each event type advances the authoritative state correctly; the
- * reducer is pure (input never mutated); a snapshot replaces state
- * wholesale.
+ * Ledger events advance the authoritative state, a funds change leaves its
+ * input unmutated, and a snapshot replaces state wholesale.
  */
 
 import type {

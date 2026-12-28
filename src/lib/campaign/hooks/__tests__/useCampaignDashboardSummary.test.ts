@@ -122,14 +122,7 @@ describe('campaign dashboard active-contract summary', () => {
   afterEach(() => {
     resetCampaignStore();
     act(() => {
-      useCampaignRosterStore.setState({
-        campaignId: null,
-        units: [],
-        pilots: [],
-        missions: [],
-        activeMissionId: null,
-        missionCount: 0,
-      });
+      useCampaignRosterStore.getState().reset();
     });
   });
 

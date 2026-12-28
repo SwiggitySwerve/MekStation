@@ -81,7 +81,6 @@ export function maxTotalArmorPoints(
   tonnage: number,
   subType: AerospaceSubType,
 ): number | null {
-  // Small-craft totals require SI, shape and armor identity, not tonnage alone.
   if (subType === AerospaceSubType.SMALL_CRAFT) return null;
   // Pinned MegaMek 48fcb2f64 TestAero.maxArmorPoints:187-197,
   // TestEntity.getMaximumArmorPoints:1206-1210; MML 62bf1936 UnitUtil:789-793.

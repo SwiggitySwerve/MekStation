@@ -3,8 +3,6 @@ import { describe, it, expect } from '@jest/globals';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
-import { Money } from '@/types/campaign/Money';
-import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 
 import { campaignDayStores } from '../../__tests__/campaignDayStores.test-helpers';
 import { isPrisonerEventDay } from '../../events/prisoner/prisonerEventProcessor';
@@ -62,12 +60,6 @@ describe('randomEventsProcessor', () => {
         employerId: 'Davion',
         targetId: 'Liao',
         status: MissionStatus.ACTIVE,
-        paymentTerms: createPaymentTerms({
-          basePayment: new Money(0),
-          successPayment: new Money(0),
-          partialPayment: new Money(0),
-          failurePayment: new Money(0),
-        }),
       });
       // Far more prisoners than the guards can hold, so a check always reports.
       const campaign = {

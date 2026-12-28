@@ -1278,7 +1278,6 @@ describe('representative real pinned mm-data units and edited copies', () => {
   const realMtfCases: ReadonlyArray<{
     readonly label: string;
     readonly path: string;
-    readonly expectedCatalogGap?: readonly string[];
   }> = [
     {
       label: 'Atlas AS7-A',
@@ -1419,12 +1418,12 @@ describe('representative real pinned mm-data units and edited copies', () => {
 
   it.each(realMtfCases)(
     'validates pinned MTF $label cleanly and catches unknown crit/nocrit edits',
-    ({ path, expectedCatalogGap }) => {
+    ({ path }) => {
       const raw = readPinnedMmData(path);
       const parsed = parseMtf(raw);
       const clean = evaluateMtfFailedEquipment(parsed);
       expect(clean.profile).toBe('mek');
-      expect(clean.failedEquipment).toEqual(expectedCatalogGap ?? []);
+      expect(clean.failedEquipment).toEqual([]);
 
       // Replace an actual critical-slot -Empty- within the location's real slot count
       // (Head and Legs have 6 real slots; lines 7-12 in MTF files are unused padding).

@@ -2,7 +2,6 @@
  * The JR7-F print carries the JR7-D family on two short, one-piece arms.
  * @spec docs/miniature-weapon-mounts.md
  */
-import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
@@ -19,14 +18,21 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import { measureLevel } from '../gallery/measure';
 import { createGalleryVerifier } from '../gallery/verify';
 import { segmentBodySurfaces } from '../meshMemory';
 import { contactPoints, meshTree } from '../mounts/checks';
 import { weaponSizeFailures } from '../weaponSizeCheck';
 import {
+  laser,
+  laserBattery,
+  row,
+  sections,
+  ORDINARY_GUNS,
+} from './galleryGuns.test-support';
+import {
   exactGalleryPrint,
   galleryPrintFixture,
+  measureBothLevels,
 } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -35,45 +41,15 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 const reference = 'jenner-jr7-d';
 const load = galleryPrintFixture(reference);
-const laser = 'Medium Laser';
-const sections = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
 
-function row(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    instanceId: `${location}-${i}`,
-    equipmentId: name,
-    name,
-    location,
-    isRearMounted: false,
-  }));
-}
-const battery = sections.flatMap(([location, count]) =>
-  row(location, Array(count).fill(laser)),
-);
+const battery = laserBattery();
 
 async function measure() {
   const { body } = exactGalleryPrint(reference).job;
   const { tonnage } = body;
   const print = await load();
-  const { geometry, asset, stockId, stock } = print;
-  const loadouts = stock.map(({ roster }) => roster.loadout);
-  const input = { asset, geometry, body, stockId, loadouts, views: false };
-  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
-  const board = await measureLevel(
-    input,
-    MountLevel.Board,
-    print.board,
-    studio.record.table.hardpoints,
-  );
+  const { asset, stock } = print;
+  const { studio, board } = await measureBothLevels(body, print);
   function fixture(level: MountLevel, found: typeof studio) {
     const { table } = found.record;
     return {
@@ -248,19 +224,7 @@ for (const level of LEVELS) {
           expect([location, names, issues]).toEqual([location, names, []]);
         }
         // Slot counts only bound the ordinary rows. The full battery is a fit test.
-        for (const [gun, cost] of [
-          [laser, 1],
-          ['Machine Gun', 1],
-          ['SRM 2', 1],
-          ['SRM 4', 1],
-          ['LRM 5', 1],
-          ['SRM 6', 2],
-          ['LRM 10', 2],
-          ['Large Laser', 2],
-          ['LRM 15', 3],
-          ['PPC', 3],
-          ['AC/5', 4],
-        ] as const) {
+        for (const [gun, cost] of ORDINARY_GUNS) {
           const limit =
             gun === laser ? slots : Math.min(4, Math.floor(slots / cost));
           for (let n = 1; n <= limit; n++) check(Array(n).fill(gun));

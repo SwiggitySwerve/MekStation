@@ -1,10 +1,3 @@
-/**
- * Navigation Helper Functions for E2E Tests
- *
- * Provides reusable navigation utilities for Playwright tests.
- * Handles route navigation with proper wait states.
- */
-
 import { type Page } from '@playwright/test';
 
 /**
@@ -26,6 +19,24 @@ export async function gotoWithRetry(page: Page, path: string): Promise<void> {
         throw error;
       }
       await page.waitForTimeout(500 * attempt);
+    }
+  }
+}
+
+/**
+ * Navigate and wait for `load`, with three tries. Next.js dev mode compiles
+ * each route on first hit (3-4s on cold cache); `page.goto` can return
+ * ERR_ABORTED when a subsequent navigation interrupts the still-compiling
+ * first one.
+ */
+export async function gotoUntilLoaded(page: Page, url: string): Promise<void> {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
+      return;
+    } catch (err) {
+      if (attempt === 3) throw err;
+      await page.waitForTimeout(750 * attempt);
     }
   }
 }

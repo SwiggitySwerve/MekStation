@@ -54,14 +54,6 @@ export interface IInfantryMP {
   readonly jumpMP: number;
 }
 
-/**
- * Movement mode descriptor used by construction summaries.
- *
- * `vertical` is used for Mechanized VTOL platoons so UI/record-sheet consumers
- * can distinguish VTOL movement from ground MP that merely happens to be 6.
- */
-export type InfantryMovementMode = 'ground' | 'jump' | 'vertical';
-
 // Platoon Composition
 
 /**
@@ -74,26 +66,6 @@ export interface IPlatoonComposition {
   readonly squads: number;
   /** Troopers per squad (1–10) */
   readonly troopersPerSquad: number;
-}
-
-// Armor Kit
-
-/**
- * Armor kit applied to a platoon.
- * Sneak variants require Foot motive.
- * EnvironmentalSealing enables vacuum / underwater deployment.
- */
-export enum InfantryArmorKitType {
-  STANDARD = 'Standard',
-  FLAK = 'Flak',
-  CAMO = 'Camo',
-  SNOW_CAMO = 'SnowCamo',
-  ENVIRONMENTAL_SEALING = 'EnvironmentalSealing',
-  SNEAK_CAMO = 'SneakCamo',
-  SNEAK_IR = 'SneakIR',
-  SNEAK_ECM = 'SneakECM',
-  CLAN = 'Clan',
-  NONE = 'None',
 }
 
 // Weapon Table Entry
@@ -183,8 +155,10 @@ export interface IInfantryFieldGun extends IFieldGun {
 export interface IFieldGunCatalogEntry {
   /** Stable equipment ID */
   readonly id: string;
-  /** Display name */
+  /** The name a saved platoon and a unit file hold */
   readonly name: string;
+  /** The name the editor shows, where the list offers the gun */
+  readonly label?: string;
   /** Deployed weapon tonnage for transport/reference display */
   readonly tonnage: number;
   /** Minimum crew required */
@@ -194,8 +168,6 @@ export interface IFieldGunCatalogEntry {
   /** MegaMek's internal name of that bin (`AmmoType.java`, 48fcb2f64) */
   readonly ammoName?: string;
 }
-
-// Spec-name infantry construction shape
 
 // Anti-Mech Training
 
@@ -245,74 +217,6 @@ export const MOTIVE_MP: Record<InfantryMotive, IInfantryMP> = {
   [InfantryMotive.MECHANIZED_WHEELED]: { groundMP: 4, jumpMP: 0 },
   [InfantryMotive.MECHANIZED_HOVER]: { groundMP: 5, jumpMP: 0 },
   [InfantryMotive.MECHANIZED_VTOL]: { groundMP: 1, jumpMP: 5 },
-};
-
-/**
- * Full construction profile for each motive.
- */
-export interface IInfantryMotiveProfile {
-  readonly motive: InfantryMotive;
-  readonly defaultComposition: IPlatoonComposition;
-  readonly movement: IInfantryMP;
-  readonly movementMode: InfantryMovementMode;
-  /** Mechanized transport adds platoon-scale protection without mech armor */
-  readonly hasMechanizedArmor: boolean;
-}
-
-/** Motive defaults, movement, and construction flags in one table. */
-export const INFANTRY_MOTIVE_PROFILES: Record<
-  InfantryMotive,
-  IInfantryMotiveProfile
-> = {
-  [InfantryMotive.FOOT]: {
-    motive: InfantryMotive.FOOT,
-    defaultComposition: PLATOON_DEFAULTS[InfantryMotive.FOOT],
-    movement: MOTIVE_MP[InfantryMotive.FOOT],
-    movementMode: 'ground',
-    hasMechanizedArmor: false,
-  },
-  [InfantryMotive.JUMP]: {
-    motive: InfantryMotive.JUMP,
-    defaultComposition: PLATOON_DEFAULTS[InfantryMotive.JUMP],
-    movement: MOTIVE_MP[InfantryMotive.JUMP],
-    movementMode: 'jump',
-    hasMechanizedArmor: false,
-  },
-  [InfantryMotive.MOTORIZED]: {
-    motive: InfantryMotive.MOTORIZED,
-    defaultComposition: PLATOON_DEFAULTS[InfantryMotive.MOTORIZED],
-    movement: MOTIVE_MP[InfantryMotive.MOTORIZED],
-    movementMode: 'ground',
-    hasMechanizedArmor: false,
-  },
-  [InfantryMotive.MECHANIZED_TRACKED]: {
-    motive: InfantryMotive.MECHANIZED_TRACKED,
-    defaultComposition: PLATOON_DEFAULTS[InfantryMotive.MECHANIZED_TRACKED],
-    movement: MOTIVE_MP[InfantryMotive.MECHANIZED_TRACKED],
-    movementMode: 'ground',
-    hasMechanizedArmor: true,
-  },
-  [InfantryMotive.MECHANIZED_WHEELED]: {
-    motive: InfantryMotive.MECHANIZED_WHEELED,
-    defaultComposition: PLATOON_DEFAULTS[InfantryMotive.MECHANIZED_WHEELED],
-    movement: MOTIVE_MP[InfantryMotive.MECHANIZED_WHEELED],
-    movementMode: 'ground',
-    hasMechanizedArmor: true,
-  },
-  [InfantryMotive.MECHANIZED_HOVER]: {
-    motive: InfantryMotive.MECHANIZED_HOVER,
-    defaultComposition: PLATOON_DEFAULTS[InfantryMotive.MECHANIZED_HOVER],
-    movement: MOTIVE_MP[InfantryMotive.MECHANIZED_HOVER],
-    movementMode: 'ground',
-    hasMechanizedArmor: true,
-  },
-  [InfantryMotive.MECHANIZED_VTOL]: {
-    motive: InfantryMotive.MECHANIZED_VTOL,
-    defaultComposition: PLATOON_DEFAULTS[InfantryMotive.MECHANIZED_VTOL],
-    movement: MOTIVE_MP[InfantryMotive.MECHANIZED_VTOL],
-    movementMode: 'vertical',
-    hasMechanizedArmor: true,
-  },
 };
 
 /**

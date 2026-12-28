@@ -129,9 +129,9 @@ function matchUnit(
   const ofDesign = rosterUnits.filter(
     (rosterUnit) => rosterUnit.unitRef === design,
   );
-  const inForce = force.members
-    ? ofDesign.filter((rosterUnit) => force.members!.has(rosterUnit.unitId))
-    : [];
+  const inForce = ofDesign.filter((rosterUnit) =>
+    force.members?.has(rosterUnit.unitId),
+  );
   const candidates = (inForce.length > 0 ? inForce : ofDesign).map(
     (rosterUnit) => rosterUnit.unitId,
   );

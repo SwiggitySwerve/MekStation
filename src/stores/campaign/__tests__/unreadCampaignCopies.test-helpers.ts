@@ -116,3 +116,24 @@ export function leaveOldCopy(
 ): void {
   localStorage.setItem(key, JSON.stringify({ state: serialize(campaign) }));
 }
+
+/** Browser storage with room for `free` more characters; returns how to undo it. */
+export function limitStorage(free: number): () => void {
+  const used = (): number =>
+    Object.keys(localStorage).reduce(
+      (sum, key) => sum + key.length + localStorage.getItem(key)!.length,
+      0,
+    );
+  const room = used() + free;
+  const write = Storage.prototype.setItem;
+  const spy = jest
+    .spyOn(Storage.prototype, 'setItem')
+    .mockImplementation(function (this: Storage, key, value) {
+      const old = this.getItem(key);
+      const freed = old === null ? 0 : key.length + old.length;
+      if (used() - freed + key.length + value.length > room)
+        throw new DOMException('exceeded the quota', 'QuotaExceededError');
+      write.call(this, key, value);
+    });
+  return () => spy.mockRestore();
+}

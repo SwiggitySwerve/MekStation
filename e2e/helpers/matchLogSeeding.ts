@@ -1,14 +1,6 @@
 /**
  * Match-log IndexedDB seeding for the recovery-rehydration seam trust
  * anchor (`e2e/active-session-recovery.spec.ts`).
- *
- * Pure move (`add-seam-trust-anchor-journeys`, W2 group 2 task 2.1) of
- * the inline `seedMatchLog` machinery that spec file previously owned,
- * parameterized over the match id, the event stream, and the
- * `matches` row fields so both the legacy two-unit fixture and the
- * mirrored-canonical-ref roster (task 2.2, the #1019-class trust
- * anchor) can share one seeder without duplicating the raw
- * `indexedDB.open` transaction machinery.
  */
 
 import type { Page } from '@playwright/test';
@@ -57,13 +49,6 @@ export interface PersistedMatchEventSummary {
 }
 
 export interface BuildSeededEventsOptions {
-  /** Defaults to a fixed 3025 timestamp so seeded fixtures stay deterministic. */
-  readonly timestamp?: string;
-  readonly firstSide?: SeededGameSide;
-  readonly mapRadius?: number;
-  readonly turnLimit?: number;
-  readonly victoryConditions?: readonly string[];
-  readonly optionalRules?: readonly string[];
   /**
    * Persisted `IGameConfig.seed` (`packages/engine/src/types/gameplay/GameSessionUnitTypes.ts`)
    * for the route-level recovered-continuation determinism scenario
@@ -90,12 +75,13 @@ export function buildGameCreatedAndStartedEvents(
   units: readonly SeededGameUnit[],
   options: BuildSeededEventsOptions = {},
 ): readonly SeededGameEvent[] {
-  const timestamp = options.timestamp ?? '3025-01-01T00:00:00.000Z';
+  // Fixed so seeded fixtures stay deterministic.
+  const timestamp = '3025-01-01T00:00:00.000Z';
   const config = {
-    mapRadius: options.mapRadius ?? 7,
-    turnLimit: options.turnLimit ?? 30,
-    victoryConditions: options.victoryConditions ?? ['elimination'],
-    optionalRules: options.optionalRules ?? [],
+    mapRadius: 7,
+    turnLimit: 30,
+    victoryConditions: ['elimination'],
+    optionalRules: [],
     // Only stamped when the caller supplies one — a fixture with no
     // `seed` option persists no `config.seed` key at all, so every
     // pre-existing fixture (task 2.1/2.2) round-trips byte-identical
@@ -124,7 +110,7 @@ export function buildGameCreatedAndStartedEvents(
       turn: 1,
       phase: 'initiative',
       visibility: 'public',
-      payload: { firstSide: options.firstSide ?? 'player' },
+      payload: { firstSide: 'player' },
     },
   ];
 }

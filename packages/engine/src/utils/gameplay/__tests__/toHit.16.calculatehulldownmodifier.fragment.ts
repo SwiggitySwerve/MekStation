@@ -8,19 +8,12 @@ import {
   createTestTargetState,
 } from './toHit.test-helpers';
 
-// =============================================================================
-// Hull-Down Position Tests
-// =============================================================================
-
 describe('calculateHullDownModifier', () => {
-  it('should set source to terrain', () => {
-    const mod = calculateHullDownModifier(true, true);
-    expect(mod?.source).toBe('terrain');
-  });
-
-  it('should include hull-down description', () => {
-    const mod = calculateHullDownModifier(true, true);
-    expect(mod?.description).toContain('hull-down');
+  it('should be a terrain modifier named hull-down', () => {
+    expect(calculateHullDownModifier(true, true)).toMatchObject({
+      source: 'terrain',
+      description: expect.stringContaining('hull-down'),
+    });
   });
 });
 

@@ -121,8 +121,6 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     if (orders) return { kind: 'Fly', unitId, orders };
     // A pass flies the aircraft straight on.
     if (isInFlight(unit)) return pass;
-  }
-  if (phase === GamePhase.Movement) {
     if (
       shouldClearRotaryJams(unit, maps.weaponsByUnit.get(unitId) ?? []) &&
       mayGiveUnitOrder(session, unitId, 'clear-jam')
@@ -196,7 +194,11 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       ...cargoAt(to),
     };
   }
-  if (holdsFireToLeave({ ...session, ...maps, grid }, unitId))
+  // `chooseAIPhysicalAttack` holds the blows itself.
+  if (
+    phase !== GamePhase.PhysicalAttack &&
+    holdsFireToLeave({ ...session, ...maps, grid }, unitId)
+  )
     return clearedJam(session, unitId) ?? pass;
   if (phase === GamePhase.WeaponAttack) {
     const bombing = chooseAIBombing(

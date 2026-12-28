@@ -1,7 +1,6 @@
 /**
  * Reassign complete artist shells between existing motion groups without
  * changing their corners, winding, shading or paint.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

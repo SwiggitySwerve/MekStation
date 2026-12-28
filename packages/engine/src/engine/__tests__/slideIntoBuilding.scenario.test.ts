@@ -18,6 +18,7 @@ import {
 } from '@/utils/gameplay/terrainEncoding';
 
 import { catalogBattle } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 
 /** 60 tons. */
 const TANK = 'vehicles/Manticore Heavy Tank';
@@ -26,9 +27,6 @@ const HOVER = 'vehicles/Saracen Medium Hover Tank';
 const VTOL = 'vehicles/Red Kite Attack VTOL';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const PLATOON = 'infantry/foot-platoon-rifle';
-
-const of = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events.filter((event) => event.type === type).map((e) => e.payload as T);
 
 interface IScene {
   readonly unit?: string;

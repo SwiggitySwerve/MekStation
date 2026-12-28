@@ -86,17 +86,28 @@ it('queues represented inferno coordinate minefield heat when domino displacemen
   });
 });
 
-it('suppresses represented coordinate minefield fallout for detonated state during domino displacement', () => {
+it.each<{ name: string; minefield: IRepresentedMinefieldState }>([
+  {
+    name: 'suppresses represented coordinate minefield fallout for detonated state during domino displacement',
+    minefield: {
+      type: 'conventional',
+      damagePerLeg: 5,
+      detonated: true,
+      source: 'event',
+    },
+  },
+  ...EXPLICIT_UNSUPPORTED_MINEFIELD_VARIANT_TYPES.map((type) => ({
+    name: `does not treat ${type} coordinate minefield variants as represented domino fallout`,
+    minefield: {
+      type,
+      damagePerLeg: 5,
+      source: 'scenario',
+    } satisfies IRepresentedMinefieldState,
+  })),
+])('$name', ({ minefield }) => {
   const mineCoord = { q: 1, r: 3 };
   const state = createDominoChargeState({
-    minefields: {
-      '1,3': {
-        type: 'conventional',
-        damagePerLeg: 5,
-        detonated: true,
-        source: 'event',
-      },
-    },
+    minefields: { '1,3': minefield },
   });
   const { events, result } = runPhaseWithState(
     'charge',
@@ -122,60 +133,9 @@ it('suppresses represented coordinate minefield fallout for detonated state duri
   expect(
     events.filter((event) => event.type === GameEventType.MinefieldChanged),
   ).toEqual([]);
-  expect(result.minefields?.['1,3']).toEqual({
-    type: 'conventional',
-    damagePerLeg: 5,
-    detonated: true,
-    source: 'event',
-  });
+  expect(result.minefields?.['1,3']).toEqual(minefield);
   expectPendingPSR(result, 'domino-tail', PSRTrigger.DominoEffect, {
     reason: 'Domino effect',
     additionalModifier: 0,
   });
 });
-
-it.each(EXPLICIT_UNSUPPORTED_MINEFIELD_VARIANT_TYPES)(
-  'does not treat %s coordinate minefield variants as represented domino fallout',
-  (variantType) => {
-    const mineCoord = { q: 1, r: 3 };
-    const nonConventionalMinefield: IRepresentedMinefieldState = {
-      type: variantType,
-      damagePerLeg: 5,
-      source: 'scenario',
-    };
-    const state = createDominoChargeState({
-      minefields: {
-        '1,3': nonConventionalMinefield,
-      },
-    });
-    const { events, result } = runPhaseWithState(
-      'charge',
-      state,
-      createDominoChargeGrid(),
-      {
-        random: scriptedD6Random(Array.from({ length: 28 }, () => 6)),
-      },
-    );
-
-    expect(resolvedPayload(events).displacements).toContainEqual({
-      unitId: 'domino-tail',
-      from: { q: 1, r: 2 },
-      to: mineCoord,
-      reason: 'domino',
-    });
-    expect(result.units['domino-tail']).toMatchObject({
-      position: mineCoord,
-      damageThisPhase: 0,
-      armor: state.units['domino-tail'].armor,
-    });
-    expect(damageEventsFor(events, 'domino-tail')).toEqual([]);
-    expect(
-      events.filter((event) => event.type === GameEventType.MinefieldChanged),
-    ).toEqual([]);
-    expect(result.minefields?.['1,3']).toEqual(nonConventionalMinefield);
-    expectPendingPSR(result, 'domino-tail', PSRTrigger.DominoEffect, {
-      reason: 'Domino effect',
-      additionalModifier: 0,
-    });
-  },
-);

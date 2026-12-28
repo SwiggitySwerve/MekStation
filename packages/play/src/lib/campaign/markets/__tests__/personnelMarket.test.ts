@@ -1,18 +1,14 @@
-import type { IFinances } from '@/types/campaign/IFinances';
 import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 
-import {
-  type ICampaign,
-  createDefaultCampaignOptions,
-} from '@/types/campaign/Campaign';
-import { CampaignType } from '@/types/campaign/CampaignType';
+import { type ICampaign } from '@/types/campaign/Campaign';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   PersonnelMarketStyle,
   MarketExperienceLevel,
 } from '@/types/campaign/markets/marketTypes';
-import { Money } from '@/types/campaign/Money';
 
+import { createTestCampaign as createMarketCampaign } from '../../__tests__/marketCampaign.test-helpers';
+import { createSeededRandom } from '../../events/eventProbability';
 import {
   getExpirationDays,
   calculateDailyRecruits,
@@ -24,51 +20,25 @@ import {
   addDays,
   generatePersonnelForDay,
   removeExpiredOffers,
-  type RandomFn,
 } from '../personnelMarket';
 
 // =============================================================================
 // Test Helpers
 // =============================================================================
 
-function createSeededRandom(seed: number): RandomFn {
-  let state = seed;
-  return () => {
-    state = (1103515245 * state + 12345) & 0x7fffffff;
-    return state / 0x7fffffff;
-  };
-}
-
 function createTestCampaign(overrides?: {
   personnelMarketStyle?: PersonnelMarketStyle;
   currentDate?: Date;
 }): ICampaign {
-  const options = {
-    ...createDefaultCampaignOptions(),
-    personnelMarketStyle:
-      overrides?.personnelMarketStyle ?? PersonnelMarketStyle.MEKHQ,
-  };
-
+  const base = createMarketCampaign();
   return {
-    id: 'campaign-001',
-    name: 'Test Campaign',
-    currentDate: overrides?.currentDate ?? new Date('3025-06-15T00:00:00Z'),
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'force-root',
-    missions: new Map(),
-    finances: {
-      transactions: [],
-      balance: new Money(1000000),
-    } as IFinances,
-    factionStandings: {},
-    shoppingList: { items: [] },
-    options,
-    campaignType: CampaignType.MERCENARY,
-    createdAt: '2026-01-26T10:00:00Z',
-    updatedAt: '2026-01-26T10:00:00Z',
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: {},
+    ...base,
+    currentDate: overrides?.currentDate ?? base.currentDate,
+    options: {
+      ...base.options,
+      personnelMarketStyle:
+        overrides?.personnelMarketStyle ?? PersonnelMarketStyle.MEKHQ,
+    },
   };
 }
 
@@ -93,20 +63,13 @@ function createTestOffer(
 
 describe('Personnel Market', () => {
   describe('getExpirationDays', () => {
-    it('should return 3 for ELITE', () => {
-      expect(getExpirationDays(MarketExperienceLevel.ELITE)).toBe(3);
-    });
-
-    it('should return 7 for VETERAN', () => {
-      expect(getExpirationDays(MarketExperienceLevel.VETERAN)).toBe(7);
-    });
-
-    it('should return 14 for REGULAR', () => {
-      expect(getExpirationDays(MarketExperienceLevel.REGULAR)).toBe(14);
-    });
-
-    it('should return 30 for GREEN', () => {
-      expect(getExpirationDays(MarketExperienceLevel.GREEN)).toBe(30);
+    it.each([
+      ['ELITE', MarketExperienceLevel.ELITE, 3],
+      ['VETERAN', MarketExperienceLevel.VETERAN, 7],
+      ['REGULAR', MarketExperienceLevel.REGULAR, 14],
+      ['GREEN', MarketExperienceLevel.GREEN, 30],
+    ])('should return the days for %s', (_, level, days) => {
+      expect(getExpirationDays(level)).toBe(days);
     });
   });
 
@@ -165,40 +128,15 @@ describe('Personnel Market', () => {
       expect(skills).not.toHaveProperty('gunnery');
     });
 
-    it('should set skill level 5 for GREEN', () => {
-      const skills = generateDefaultSkills(
-        CampaignPersonnelRole.PILOT,
-        MarketExperienceLevel.GREEN,
-      );
-      expect(skills.gunnery).toBe(5);
-      expect(skills.piloting).toBe(5);
-    });
-
-    it('should set skill level 4 for REGULAR', () => {
-      const skills = generateDefaultSkills(
-        CampaignPersonnelRole.PILOT,
-        MarketExperienceLevel.REGULAR,
-      );
-      expect(skills.gunnery).toBe(4);
-      expect(skills.piloting).toBe(4);
-    });
-
-    it('should set skill level 3 for VETERAN', () => {
-      const skills = generateDefaultSkills(
-        CampaignPersonnelRole.PILOT,
-        MarketExperienceLevel.VETERAN,
-      );
-      expect(skills.gunnery).toBe(3);
-      expect(skills.piloting).toBe(3);
-    });
-
-    it('should set skill level 2 for ELITE', () => {
-      const skills = generateDefaultSkills(
-        CampaignPersonnelRole.PILOT,
-        MarketExperienceLevel.ELITE,
-      );
-      expect(skills.gunnery).toBe(2);
-      expect(skills.piloting).toBe(2);
+    it.each([
+      [5, 'GREEN', MarketExperienceLevel.GREEN],
+      [4, 'REGULAR', MarketExperienceLevel.REGULAR],
+      [3, 'VETERAN', MarketExperienceLevel.VETERAN],
+      [2, 'ELITE', MarketExperienceLevel.ELITE],
+    ])('should set skill level %i for %s', (skill, _, level) => {
+      const skills = generateDefaultSkills(CampaignPersonnelRole.PILOT, level);
+      expect(skills.gunnery).toBe(skill);
+      expect(skills.piloting).toBe(skill);
     });
 
     it('should set technician level based on experience for support', () => {
@@ -218,40 +156,16 @@ describe('Personnel Market', () => {
   });
 
   describe('calculateHireCost', () => {
-    it('should calculate combat REGULAR as 50000', () => {
-      expect(
-        calculateHireCost(
-          CampaignPersonnelRole.PILOT,
-          MarketExperienceLevel.REGULAR,
-        ),
-      ).toBe(50000);
-    });
+    const { PILOT, MEK_TECH } = CampaignPersonnelRole;
+    const { GREEN, REGULAR, ELITE } = MarketExperienceLevel;
 
-    it('should calculate combat GREEN as 25000', () => {
-      expect(
-        calculateHireCost(
-          CampaignPersonnelRole.PILOT,
-          MarketExperienceLevel.GREEN,
-        ),
-      ).toBe(25000);
-    });
-
-    it('should calculate combat ELITE as 200000', () => {
-      expect(
-        calculateHireCost(
-          CampaignPersonnelRole.PILOT,
-          MarketExperienceLevel.ELITE,
-        ),
-      ).toBe(200000);
-    });
-
-    it('should calculate support REGULAR as 30000', () => {
-      expect(
-        calculateHireCost(
-          CampaignPersonnelRole.MEK_TECH,
-          MarketExperienceLevel.REGULAR,
-        ),
-      ).toBe(30000);
+    it.each([
+      ['combat REGULAR', PILOT, REGULAR, 50000],
+      ['combat GREEN', PILOT, GREEN, 25000],
+      ['combat ELITE', PILOT, ELITE, 200000],
+      ['support REGULAR', MEK_TECH, REGULAR, 30000],
+    ])('should price %s', (_, role, level, cost) => {
+      expect(calculateHireCost(role, level)).toBe(cost);
     });
   });
 

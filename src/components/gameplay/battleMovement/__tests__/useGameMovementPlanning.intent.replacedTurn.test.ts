@@ -104,17 +104,13 @@ function optionsAt(
   return options;
 }
 
-function renderComposer(
-  unit: IUnitGameState,
-  grid: IHexGrid,
-  capability: IMovementCapability = wolverine,
-) {
+function renderComposer(unit: IUnitGameState, grid: IHexGrid) {
   return renderHook(() =>
     useIntentComposerMap({
       active: true,
       unitId: unit.id,
       unit,
-      capability,
+      capability: wolverine,
       grid,
       environmentalConditions: undefined,
       optionalRules: [],
@@ -125,10 +121,8 @@ function renderComposer(
 const intent = () => useGameplayStore.getState().movementIntent;
 
 function locomotionTurnMp(state: IMovementIntentState): number | undefined {
-  const locomotion = state.items.find((item) => item.kind === 'locomotion');
-  return locomotion?.kind === 'locomotion'
-    ? locomotion.finalFacingMpCost
-    : undefined;
+  return state.items.find((item) => item.kind === 'locomotion')
+    ?.finalFacingMpCost;
 }
 
 describe('a picked final facing after a non-lateral waypoint', () => {

@@ -102,13 +102,24 @@ describe('equipment slots in manifest', () => {
     expect(result.updatedComponentDamage).toEqual(DEFAULT_COMPONENT_DAMAGE);
   });
 
-  it('shield equipment critical preserves shield function after the slot is hit', () => {
+  it.each([
+    [
+      'shield equipment critical preserves shield function after the slot is hit',
+      'Medium Shield',
+      'Equipment hit: Medium Shield',
+    ],
+    [
+      'Blue Shield equipment critical is represented only by generic shield preservation',
+      'Blue Shield Particle Field Damper',
+      'Equipment hit: Blue Shield Particle Field Damper',
+    ],
+  ])('%s', (_name, componentName, effect) => {
     const manifest = buildCriticalSlotManifest({
       right_torso: [
         {
           slotIndex: 0,
           componentType: 'equipment',
-          componentName: 'Medium Shield',
+          componentName,
           destroyed: false,
         },
       ],
@@ -125,11 +136,11 @@ describe('equipment slots in manifest', () => {
     expect(result.hits).toHaveLength(1);
     expect(result.hits[0].effect).toEqual({
       type: CriticalEffectType.EquipmentHit,
-      equipmentHit: 'Medium Shield',
+      equipmentHit: componentName,
     });
     expect(result.updatedManifest.right_torso).toEqual([
       expect.objectContaining({
-        componentName: 'Medium Shield',
+        componentName,
         destroyed: true,
       }),
     ]);
@@ -139,53 +150,8 @@ describe('equipment slots in manifest', () => {
         type: 'critical_hit_resolved',
         payload: expect.objectContaining({
           componentType: 'equipment',
-          componentName: 'Medium Shield',
-          effect: 'Equipment hit: Medium Shield',
-          destroyed: false,
-        }),
-      }),
-    ]);
-  });
-
-  it('Blue Shield equipment critical is represented only by generic shield preservation', () => {
-    const manifest = buildCriticalSlotManifest({
-      right_torso: [
-        {
-          slotIndex: 0,
-          componentType: 'equipment',
-          componentName: 'Blue Shield Particle Field Damper',
-          destroyed: false,
-        },
-      ],
-    });
-    const result = resolveCriticalHits(
-      'unit-1',
-      'right_torso',
-      manifest,
-      DEFAULT_COMPONENT_DAMAGE,
-      makeDiceRoller([1]),
-      1,
-    );
-
-    expect(result.hits).toHaveLength(1);
-    expect(result.hits[0].effect).toEqual({
-      type: CriticalEffectType.EquipmentHit,
-      equipmentHit: 'Blue Shield Particle Field Damper',
-    });
-    expect(result.updatedManifest.right_torso).toEqual([
-      expect.objectContaining({
-        componentName: 'Blue Shield Particle Field Damper',
-        destroyed: true,
-      }),
-    ]);
-    expect(result.updatedComponentDamage).toEqual(DEFAULT_COMPONENT_DAMAGE);
-    expect(result.events).toEqual([
-      expect.objectContaining({
-        type: 'critical_hit_resolved',
-        payload: expect.objectContaining({
-          componentType: 'equipment',
-          componentName: 'Blue Shield Particle Field Damper',
-          effect: 'Equipment hit: Blue Shield Particle Field Damper',
+          componentName,
+          effect,
           destroyed: false,
         }),
       }),

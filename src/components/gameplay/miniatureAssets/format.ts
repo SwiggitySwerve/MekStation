@@ -1,7 +1,6 @@
 /**
  * The miniature subset of binary glTF 2.0. The offline converter and the
  * two battle views use this contract without importing Three.js or Node.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type {
   MechPartGroup,

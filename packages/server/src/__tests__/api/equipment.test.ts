@@ -16,6 +16,7 @@ import { parseSuccessResponse, parseErrorResponse } from './apiTestHelpers';
 // Mock the equipment lookup service
 jest.mock('@/services/equipment/EquipmentLookupService', () => {
   const _mock_equipmentLookupService = {
+    initialize: jest.fn(),
     getById: jest.fn(),
     query: jest.fn(),
   };
@@ -108,76 +109,27 @@ describe('/api/equipment', () => {
       expect(data.count).toBe(2);
     });
 
-    it('should filter by rules level', async () => {
+    it.each([
+      [
+        'rules level',
+        { rulesLevel: RulesLevel.STANDARD },
+        { rulesLevel: RulesLevel.STANDARD },
+      ],
+      ['search term', { search: 'laser' }, { nameQuery: 'laser' }],
+      ['maxWeight', { maxWeight: '5.5' }, { maxWeight: 5.5 }],
+      ['maxSlots', { maxSlots: '3' }, { maxSlots: 3 }],
+    ])('should filter by %s', async (_label, query, criteria) => {
       mockQuery.mockReturnValue([]);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
-        query: { rulesLevel: RulesLevel.STANDARD },
+        query,
       });
 
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          rulesLevel: RulesLevel.STANDARD,
-        }),
-      );
-    });
-
-    it('should filter by search term', async () => {
-      mockQuery.mockReturnValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { search: 'laser' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          nameQuery: 'laser',
-        }),
-      );
-    });
-
-    it('should filter by maxWeight', async () => {
-      mockQuery.mockReturnValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { maxWeight: '5.5' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          maxWeight: 5.5,
-        }),
-      );
-    });
-
-    it('should filter by maxSlots', async () => {
-      mockQuery.mockReturnValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { maxSlots: '3' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          maxSlots: 3,
-        }),
-      );
+      expect(mockQuery).toHaveBeenCalledWith(expect.objectContaining(criteria));
     });
 
     it('should combine multiple filters', async () => {
@@ -202,40 +154,16 @@ describe('/api/equipment', () => {
       });
     });
 
-    it('should ignore invalid category values', async () => {
+    it.each([
+      ['category', { category: 'INVALID_CATEGORY' }],
+      ['techBase', { techBase: 'INVALID_TECH' }],
+      ['rulesLevel', { rulesLevel: 'INVALID_LEVEL' }],
+    ])('should ignore invalid %s values', async (_label, query) => {
       mockQuery.mockReturnValue([]);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
-        query: { category: 'INVALID_CATEGORY' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith({});
-    });
-
-    it('should ignore invalid techBase values', async () => {
-      mockQuery.mockReturnValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { techBase: 'INVALID_TECH' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith({});
-    });
-
-    it('should ignore invalid rulesLevel values', async () => {
-      mockQuery.mockReturnValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { rulesLevel: 'INVALID_LEVEL' },
+        query,
       });
 
       await handler(req, res);

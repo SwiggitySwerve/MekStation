@@ -1,41 +1,14 @@
 import type { ICommandCommitResult } from '@/types/command-screen';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { buildPlayerSafeCommandResultEvent } from '@/lib/command-screen';
 import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
-import {
-  ServerMatchHost,
-  type IMatchSocket,
-} from '@/lib/multiplayer/server/ServerMatchHost';
+import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-interface IRecordedSend {
-  readonly payload: string;
-  readonly parsed: IServerMessage;
-}
-
-function makeSocket(): IMatchSocket & { readonly sent: IRecordedSend[] } {
-  const sent: IRecordedSend[] = [];
-  let closed = false;
-  return {
-    send(data: string) {
-      sent.push({
-        payload: data,
-        parsed: JSON.parse(data) as IServerMessage,
-      });
-    },
-    close() {
-      closed = true;
-    },
-    get readyState() {
-      return closed ? 3 : 1;
-    },
-    sent,
-  } as IMatchSocket & { readonly sent: IRecordedSend[] };
-}
+import { socket } from './sequencedHost.test-helpers';
 
 async function makeHost(): Promise<{
   readonly host: ServerMatchHost;
@@ -107,7 +80,7 @@ function makeGmCorrectionResult(): ICommandCommitResult<
 describe('command-result events and the bounded replay', () => {
   it('includes a newly persisted event in a previously bounded replay', async () => {
     const { host, store, matchId } = await makeHost();
-    const replay = makeSocket();
+    const replay = socket();
     host.boundReplayToEffectiveHead(host.highestSeq());
     const firstNew = host.highestSeq() + 1;
     await host.handleIntent({
@@ -120,7 +93,7 @@ describe('command-result events and the bounded replay', () => {
     const added = await store.getEvents(matchId, firstNew);
     expect(added.map((entry) => entry.type)).toContain(GameEventType.GameEnded);
     await host.sendReplay(replay, firstNew, 'guest-player');
-    const events = replay.sent.flatMap(({ parsed }) =>
+    const events = replay.sent.flatMap((parsed) =>
       parsed.kind === 'ReplayChunk' ? parsed.events : [],
     );
     expect(events).toEqual(

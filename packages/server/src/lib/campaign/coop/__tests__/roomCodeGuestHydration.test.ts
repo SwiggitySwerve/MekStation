@@ -4,7 +4,6 @@
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
-import type { IContract } from '@/types/campaign/Mission';
 
 import {
   buildCampaignSourcePrivateEnvelope,
@@ -15,9 +14,6 @@ import { buildScopedCampaignSnapshot } from '@/lib/campaign/delivery/buildScoped
 import { appendCampaignCommandBatch } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
-import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { Money } from '@/types/campaign/Money';
-import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
 import {
@@ -27,6 +23,7 @@ import {
   issueTestGrant,
   mintGrantPrincipal,
   openCampaignDeliveryHarness,
+  privateContract,
 } from '../../delivery/__tests__/grantProjectionHarness';
 import {
   composeRoomCodeGuestState,
@@ -172,35 +169,6 @@ describe('room-code guest hydration source-only private envelope', () => {
     '1250000',
     'sourcePrivate',
   ];
-
-  /** A full contract; source-only in its entirety. */
-  function privateContract(id: string): IContract {
-    return {
-      id,
-      name: 'Garrison Duty on Galatea',
-      status: MissionStatus.ACTIVE,
-      type: 'contract',
-      systemId: 'galatea',
-      scenarioIds: [],
-      createdAt: EVENT_TS,
-      updatedAt: EVENT_TS,
-      employerId: 'house-davion',
-      targetId: 'house-liao',
-      paymentTerms: createPaymentTerms({
-        basePayment: new Money(1_250_000),
-        successPayment: new Money(500_000),
-        partialPayment: new Money(250_000),
-        failurePayment: new Money(0),
-        salvagePercent: 35,
-        transportPayment: new Money(100_000),
-        supportPayment: new Money(75_000),
-      }),
-      salvageRights: 'Integrated',
-      commandRights: 'Independent',
-      moraleLevel: AtBMoraleLevel.OVERWHELMING,
-      atbContractType: AtBContractType.GARRISON_DUTY,
-    } as IContract;
-  }
 
   /** The compact wire fact, byte-for-byte what the guest may see. */
   const COMPACT_CONTRACT = {

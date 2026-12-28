@@ -1,5 +1,4 @@
 import { useRouter } from 'next/router';
-import { useCallback } from 'react';
 
 import { Button, Card } from '@/components/ui';
 
@@ -61,33 +60,20 @@ interface EncounterWatchReplayButtonProps {
   gameSessionId: string | undefined;
 }
 
-/**
- * Per `add-replay-step-and-effect-animations` (encounter-system delta —
- * "Encounter Detail Watch Replay Link"). Renders a Watch Replay action
- * that routes the user to `/gameplay/games/<gameSessionId>/replay` when
- * the battle of the loaded encounter is over. Hidden when `gameSessionId` is
- * `undefined`: the caller passes none before the replay is stored.
- *
- * Uses `next/router`'s `push` (D7) to keep the encounter store warm
- * across the navigation — the watcher who hits the back button lands
- * on the same encounter detail page without a re-fetch.
- */
+/** Hidden until the replay is stored. */
 export function EncounterWatchReplayButton({
   gameSessionId,
 }: EncounterWatchReplayButtonProps): React.ReactElement | null {
   const router = useRouter();
-
-  const handleClick = useCallback(() => {
-    if (gameSessionId === undefined) return;
-    void router.push('/gameplay/games/' + gameSessionId + '/replay');
-  }, [router, gameSessionId]);
 
   if (gameSessionId === undefined) return null;
 
   return (
     <Button
       variant="primary"
-      onClick={handleClick}
+      onClick={() =>
+        void router.push('/gameplay/games/' + gameSessionId + '/replay')
+      }
       data-testid="encounter-watch-replay-link"
     >
       Watch Replay

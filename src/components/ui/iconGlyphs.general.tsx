@@ -62,12 +62,6 @@ export const generalGlyphs = {
   'chevron-right': <path d="m9 5 7 7-7 7" />,
   'chevrons-left': <path d="m12 5-7 7 7 7m7-14-7 7 7 7" />,
   'chevrons-right': <path d="m5 5 7 7-7 7m7-14 7 7-7 7" />,
-  'panel-right': (
-    <>
-      <rect x="2" y="2" width="20" height="20" rx="2" />
-      <path d="M16 2v20" />
-    </>
-  ),
   'panel-right-close': (
     <>
       <rect x="2" y="2" width="20" height="20" rx="2" />
@@ -151,12 +145,6 @@ export const generalGlyphs = {
   'arrow-down': <path d="M12 3v18m-7-7 7 7 7-7" />,
   'arrow-left': <path d="M21 12H3m7-7-7 7 7 7" />,
   'arrow-right': <path d="M3 12h18m-7-7 7 7-7 7" />,
-  'external-link': (
-    <>
-      <path d="M14 3h7v7m0-7L10 14" />
-      <path d="M10 3H3v18h18v-7" />
-    </>
-  ),
   info: (
     <>
       <circle cx="12" cy="12" r="10" />
@@ -201,12 +189,6 @@ export const generalGlyphs = {
     <>
       <rect x="4" y="10" width="16" height="12" rx="2" />
       <path d="M8 10V6a4 4 0 0 1 8 0v4" />
-    </>
-  ),
-  unlock: (
-    <>
-      <rect x="4" y="10" width="16" height="12" rx="2" />
-      <path d="M8 10V6a4 4 0 0 1 8 0" />
     </>
   ),
   home: <path d="M2 12 12 2l10 10M5 9v12h5v-6h4v6h5V9" />,

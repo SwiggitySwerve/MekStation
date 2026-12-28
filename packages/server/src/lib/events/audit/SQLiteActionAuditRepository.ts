@@ -28,13 +28,8 @@ import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteCons
 
 const ROW_COLUMNS = `command_id, campaign_session_id, match_id, stream_type, stream_id, command_digest, actor_principal_id, actor_participant_id, actor_role, lifecycle_state, safe_reason_code, correlation_id, created_at, updated_at, published_receipt_id, committed_first_revision, committed_last_revision, committed_event_count`;
 
-const INSERT_SQL = `INSERT INTO action_audit (
-  command_id, campaign_session_id, match_id, stream_type, stream_id,
-  command_digest, actor_principal_id, actor_participant_id, actor_role,
-  lifecycle_state, safe_reason_code, correlation_id, created_at, updated_at,
-  published_receipt_id, committed_first_revision, committed_last_revision,
-  committed_event_count
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`;
+const INSERT_SQL = `INSERT INTO action_audit (${ROW_COLUMNS})
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`;
 
 export class SQLiteActionAuditRepository implements IActionAuditRepository {
   public constructor(private readonly db: Database.Database) {}

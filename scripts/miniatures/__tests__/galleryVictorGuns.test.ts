@@ -1,7 +1,6 @@
 /** Victor 9D print with the complete 9B family of loadouts.
  * @spec docs/miniature-weapon-mounts.md#gallery-bodies-connection-points-gun-size-and-length-extra-points-loss-cuts
  */
-import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
@@ -25,14 +24,19 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import { hangingBacks } from '../gallery/gunBacks';
 import { readGalleryJobs } from '../gallery/inputs';
-import { measureLevel } from '../gallery/measure';
 import { prepareBody } from '../gallery/prepare';
 import { createGalleryVerifier } from '../gallery/verify';
 import { contactPoints, crosses, meshTree } from '../mounts/checks';
 import { weaponSizeFailures } from '../weaponSizeCheck';
 import {
+  checkOrdinaryGuns,
+  laserBattery,
+  launcherBanks,
+} from './galleryGuns.test-support';
+import {
   exactGalleryPrint,
   galleryPrintFixture,
+  measureBothLevels,
 } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -46,53 +50,15 @@ const load = galleryPrintFixture(reference);
 async function measure() {
   const { body } = exactGalleryPrint(reference).job;
   const print = await load();
-  const { geometry, asset, stockId, stock } = print;
+  const { asset, stock } = print;
   expect(asset.id).toBe(assetId);
-  const input = {
-    asset,
-    geometry,
-    body,
-    stockId,
-    loadouts: stock.map((s) => s.roster.loadout),
-    views: false,
-  };
-  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
-  const board = await measureLevel(
-    input,
-    MountLevel.Board,
-    print.board,
-    studio.record.table.hardpoints,
-  );
+  const { studio, board } = await measureBothLevels(body, print);
   return { studio, board, stock, tonnage: body.tonnage };
 }
 let cached: ReturnType<typeof measure> | undefined;
 const measured = () => (cached ??= measure());
 
-const sections = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
-const laser = 'Medium Laser',
-  rack = 'SRM 4',
-  large = 'LRM 15';
-function row(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    instanceId: location + '-' + i,
-    location,
-    name,
-    equipmentId: name,
-    isRearMounted: false,
-  }));
-}
-const full = sections.flatMap(([location, n]) =>
-  row(location, Array(n).fill(laser)),
-);
+const full = laserBattery();
 
 itWithModels(
   'measures the companion and both shins without the 9A or 9A1 in the selection',
@@ -227,21 +193,7 @@ for (const level of LEVELS) {
           (section) => [section, meshTree(without(section))],
         ),
       );
-      const banks = [
-        full,
-        ...[rack, large].map((name) =>
-          sections.flatMap(([location, count]) =>
-            count < 8
-              ? []
-              : row(
-                  location,
-                  count === 8 && name === large
-                    ? [large, large, 'LRM 10']
-                    : Array(4).fill(name),
-                ),
-          ),
-        ),
-      ];
+      const banks = [full, ...launcherBanks()];
       for (const loadout of [...banks, ...stock.map((s) => s.roster.loadout)]) {
         assembleCustomMount(
           { ...options, loadout },
@@ -309,53 +261,7 @@ for (const level of LEVELS) {
         level,
         tonnage,
       );
-      for (const [location, count] of sections) {
-        const check = (names: string[]) =>
-          expect([
-            location,
-            names,
-            verifier.checkLoadout(row(location, names)),
-          ]).toEqual([location, names, []]);
-        for (const [gun, slots] of [
-          [laser, 1],
-          ['Machine Gun', 1],
-          ['SRM 2', 1],
-          [rack, 1],
-          ['LRM 5', 1],
-          ['SRM 6', 2],
-          ['LRM 10', 2],
-          ['Large Laser', 2],
-          [large, 3],
-          ['PPC', 3],
-          ['AC/5', 4],
-        ] as const) {
-          for (let n = 1; n <= Math.min(4, Math.floor(count / slots)); n++)
-            check(Array(n).fill(gun));
-        }
-        if (count >= 2) {
-          const mixed = [laser, rack, 'Machine Gun'].slice(0, count);
-          check(mixed);
-          check(mixed.reverse());
-        }
-        if (count < 8) continue;
-        for (const third of ['SRM 2', rack, 'SRM 6', 'LRM 5', 'LRM 10']) {
-          for (let i = 0; i < 3; i++) {
-            const names = [large, large];
-            names.splice(i, 0, third);
-            check(names);
-          }
-        }
-        for (const names of [
-          ['LRM 10', 'Large Laser', 'SRM 2', 'LRM 5'],
-          ['AC/5', 'PPC', laser],
-          [large, laser, rack, 'LRM 10'],
-        ]) {
-          check(names);
-          check([...names].reverse());
-        }
-        for (let mask = 0; mask < 16; mask++)
-          check([0, 1, 2, 3].map((i) => (mask & (1 << i) ? rack : laser)));
-      }
+      checkOrdinaryGuns(verifier);
     },
   );
 }

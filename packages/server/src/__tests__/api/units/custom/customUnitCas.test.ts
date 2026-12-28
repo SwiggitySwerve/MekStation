@@ -2,10 +2,6 @@
  * Optimistic compare-and-swap for custom unit overwrites, against a real
  * SQLite database: the repository with the PUT and revert routes.
  */
-import type { NextApiRequest, NextApiResponse } from 'next';
-
-import { createMocks } from 'node-mocks-http';
-
 import handler from '@/pages/api/units/custom/[id]';
 import revertHandler from '@/pages/api/units/custom/[id]/revert/[version]';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
@@ -15,7 +11,11 @@ import {
 } from '@/services/units/UnitRepository';
 import { UnitErrorCode } from '@/types/persistence/UnitPersistence';
 
-import { closeTestDb, openTestDb } from '../../databaseRoutes.test-helpers';
+import {
+  call,
+  closeTestDb,
+  openTestDb,
+} from '../../databaseRoutes.test-helpers';
 
 const TEST_DB_PATH = './data/test-custom-unit-cas.db';
 
@@ -48,17 +48,8 @@ function edit(armor: number) {
   return { chassis: 'Marauder', variant: 'MAD-CAS', tonnage: 75, armor };
 }
 
-async function put(id: string, body: Record<string, unknown>) {
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: 'PUT',
-    query: { id },
-    body,
-  });
-  await handler(req, res);
-  return {
-    status: res._getStatusCode(),
-    body: JSON.parse(res._getData() as string) as Record<string, unknown>,
-  };
+function put(id: string, body: Record<string, unknown>) {
+  return call(handler, 'PUT', { id }, body);
 }
 
 beforeEach(() => {
@@ -209,17 +200,8 @@ describe('PUT /api/units/custom/:id baseVersion CAS', () => {
 });
 
 describe('POST /api/units/custom/:id/revert/:version baseVersion CAS', () => {
-  async function restoreFirst(id: string, body: Record<string, unknown>) {
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-      method: 'POST',
-      query: { id, version: '1' },
-      body,
-    });
-    await revertHandler(req, res);
-    return {
-      status: res._getStatusCode(),
-      body: JSON.parse(res._getData() as string) as Record<string, unknown>,
-    };
+  function restoreFirst(id: string, body: Record<string, unknown>) {
+    return call(revertHandler, 'POST', { id, version: '1' }, body);
   }
 
   /** A design whose page was opened at version 2 and then saved elsewhere. */

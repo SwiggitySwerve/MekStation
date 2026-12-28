@@ -10,12 +10,6 @@ import { expect, type Page } from '@playwright/test';
 import { e2eRunId } from './gmTwoPlayerMatchFlow';
 import { completePhase } from './gmTwoPlayerTurns';
 
-export interface IIntentTap {
-  readonly inject: (frame: unknown) => void;
-  readonly sent: readonly string[];
-  readonly install: () => Promise<void>;
-}
-
 /** Lockstep with `ViewerDeliveryCursors.MAX_VIEWER_UNACKED`. */
 export const VIEWER_UNACKED_CAP = 64;
 export interface IViewerIssuedAck {

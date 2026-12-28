@@ -10,9 +10,6 @@
  *   cross-section caps for `CLIP_AND_CAP` cuts.
  * - `REMOVE_SHELLS` arm/pod cuts on Panther and Catapult C1 remove the limb
  *   without gouging the torso shell, and leg cuts never clip hanging arms.
- *
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { readFileSync } from 'node:fs';
 

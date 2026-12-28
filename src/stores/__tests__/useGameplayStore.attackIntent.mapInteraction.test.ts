@@ -1,7 +1,6 @@
 /**
- * Selecting an attack target alone (change `attack-phase-intent-composer`)
- * must not leave a hit probability on screen. Uses a stubbed
- * InteractiveSession so the store logic is under test, not the engine.
+ * Selecting only an attack target must not show a hit probability. The
+ * InteractiveSession is stubbed so the store logic is under test, not the engine.
  */
 
 import type { InteractiveSession } from '@/engine/GameEngine';

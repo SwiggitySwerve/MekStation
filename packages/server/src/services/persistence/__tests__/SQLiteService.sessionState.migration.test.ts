@@ -42,12 +42,6 @@ function plain<T extends object>(row: T): T {
   return Object.assign({}, row);
 }
 
-function columnNames(db: Database.Database): string[] {
-  return (
-    db.prepare(`PRAGMA table_info(${TABLE})`).all() as { name: string }[]
-  ).map((column) => column.name);
-}
-
 function schemaSnapshot(db: Database.Database): Array<{
   name: string;
   type: string;
@@ -62,6 +56,12 @@ function schemaSnapshot(db: Database.Database): Array<{
       )
       .all(TABLE) as Array<{ name: string; type: string; sql: string }>
   ).map((row) => plain(row));
+}
+
+function storedRows(db: Database.Database): object[] {
+  return (db.prepare(`SELECT * FROM ${TABLE}`).all() as object[]).map((row) =>
+    plain(row),
+  );
 }
 
 describe('campaign session state SQLite migration', () => {
@@ -94,56 +94,16 @@ describe('campaign session state SQLite migration', () => {
       name: 'campaign_session_schema',
     });
 
-    // Quoted from SQLiteService.sessionState.migration.ts:
-    // campaign_id, session_id, readiness_revision, active_branch
-    expect(columnNames(db)).toStrictEqual([
-      'campaign_id',
-      'session_id',
-      'readiness_revision',
-      'active_branch',
-    ]);
-
     db.prepare(SESSION_INSERT).run(validSession());
+    const seeded = storedRows(db);
     const schemaBefore = schemaSnapshot(db);
-    const countBefore = plain(
-      db.prepare(`SELECT COUNT(*) AS c FROM ${TABLE}`).get() as { c: number },
-    );
 
     resetSQLiteService();
     const reopened = database();
     expect(schemaSnapshot(reopened)).toStrictEqual(schemaBefore);
-    expect(
-      plain(
-        reopened.prepare(`SELECT COUNT(*) AS c FROM ${TABLE}`).get() as {
-          c: number;
-        },
-      ),
-    ).toStrictEqual(countBefore);
 
     reopened.exec(CAMPAIGN_SESSION_STATE_MIGRATION.up);
     expect(schemaSnapshot(reopened)).toStrictEqual(schemaBefore);
-    expect(
-      plain(
-        reopened.prepare(`SELECT COUNT(*) AS c FROM ${TABLE}`).get() as {
-          c: number;
-        },
-      ),
-    ).toStrictEqual(countBefore);
-  });
-
-  it('preserves rows across re-apply', () => {
-    const db = database();
-    db.prepare(SESSION_INSERT).run(validSession());
-    const seeded = (db.prepare(`SELECT * FROM ${TABLE}`).all() as object[]).map(
-      (row) => plain(row),
-    );
-
-    db.exec(CAMPAIGN_SESSION_STATE_MIGRATION.up);
-
-    expect(
-      (db.prepare(`SELECT * FROM ${TABLE}`).all() as object[]).map((row) =>
-        plain(row),
-      ),
-    ).toStrictEqual(seeded);
+    expect(storedRows(reopened)).toStrictEqual(seeded);
   });
 });

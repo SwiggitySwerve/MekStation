@@ -45,6 +45,21 @@ function campaignWithId(id: string): ICampaign {
   return { id } as ICampaign;
 }
 
+/** A route whose campaign came back from storage. */
+function renderCachedRoute() {
+  return renderHook(() =>
+    useCampaignRouteLoader({
+      campaign: campaignWithId('cached-campaign'),
+      isClient: true,
+      router: {
+        query: { id: 'cached-campaign' },
+        asPath: '/gameplay/campaigns/cached-campaign',
+      },
+      rehydratedCampaignId: 'cached-campaign',
+    }),
+  );
+}
+
 describe('useCampaignRouteLoader route identity boundary', () => {
   beforeEach(() => {
     mockLoadCampaign.mockReset().mockResolvedValue();
@@ -115,17 +130,7 @@ describe('useCampaignRouteLoader route identity boundary', () => {
     // Per campaign-authority "Stale cache is refreshed, not trusted": a
     // rehydrated cache with no in-session server validation (baseVersion 0)
     // must be refetch-replaced even though the route already matches.
-    const { result } = renderHook(() =>
-      useCampaignRouteLoader({
-        campaign: campaignWithId('cached-campaign'),
-        isClient: true,
-        router: {
-          query: { id: 'cached-campaign' },
-          asPath: '/gameplay/campaigns/cached-campaign',
-        },
-        rehydratedCampaignId: 'cached-campaign',
-      }),
-    );
+    const { result } = renderCachedRoute();
 
     await waitFor(() => {
       expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
@@ -138,17 +143,7 @@ describe('useCampaignRouteLoader route identity boundary', () => {
   it('does not clobber dirty local state with a validation refetch', () => {
     mockPersistenceState.dirty = true;
 
-    renderHook(() =>
-      useCampaignRouteLoader({
-        campaign: campaignWithId('cached-campaign'),
-        isClient: true,
-        router: {
-          query: { id: 'cached-campaign' },
-          asPath: '/gameplay/campaigns/cached-campaign',
-        },
-        rehydratedCampaignId: 'cached-campaign',
-      }),
-    );
+    renderCachedRoute();
 
     expect(mockLoadCampaign).not.toHaveBeenCalled();
   });
@@ -156,17 +151,7 @@ describe('useCampaignRouteLoader route identity boundary', () => {
   it('does not revalidate once the session has a server base version', () => {
     mockPersistenceState.baseVersion = 3;
 
-    renderHook(() =>
-      useCampaignRouteLoader({
-        campaign: campaignWithId('cached-campaign'),
-        isClient: true,
-        router: {
-          query: { id: 'cached-campaign' },
-          asPath: '/gameplay/campaigns/cached-campaign',
-        },
-        rehydratedCampaignId: 'cached-campaign',
-      }),
-    );
+    renderCachedRoute();
 
     expect(mockLoadCampaign).not.toHaveBeenCalled();
   });
@@ -181,17 +166,7 @@ describe('useCampaignRouteLoader route identity boundary', () => {
       message: 'This campaign uses contract rules newer than this copy reads.',
     };
 
-    const { rerender } = renderHook(() =>
-      useCampaignRouteLoader({
-        campaign: campaignWithId('cached-campaign'),
-        isClient: true,
-        router: {
-          query: { id: 'cached-campaign' },
-          asPath: '/gameplay/campaigns/cached-campaign',
-        },
-        rehydratedCampaignId: 'cached-campaign',
-      }),
-    );
+    const { rerender } = renderCachedRoute();
     await waitFor(() => {
       expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
     });

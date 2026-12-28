@@ -15,8 +15,6 @@ export function getScopeDisplay(link: IShareLink): string {
       return 'Folder';
     case 'item':
       return 'Single Item';
-    default:
-      return link.scopeType;
   }
 }
 

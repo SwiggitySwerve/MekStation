@@ -182,12 +182,9 @@ it('applies the squad allowance separately from the individual suit cap', () => 
       ),
     );
   // 2.56 + (4 x 0.172) = 3.248, while the individual limit remains 0.75.
-  expect(
-    extra(172).validation.errors.some((e) => e.includes('Trooper 1 Weight')),
-  ).toBe(true);
-  expect(
-    extra(172).validation.errors.some((e) => /^Squad Weight:/.test(e)),
-  ).toBe(false);
+  const { errors } = extra(172).validation;
+  expect(errors.some((e) => e.includes('Trooper 1 Weight'))).toBe(true);
+  expect(errors.some((e) => /^Squad Weight:/.test(e))).toBe(false);
   // 4 x 173 kg brings 2,560 kg to 3,252 kg, 2 kg beyond the squad allowance.
   const aboveAllowance = extra(173);
   expect(aboveAllowance.unit.remainingTonnage).toBe(-0.252);

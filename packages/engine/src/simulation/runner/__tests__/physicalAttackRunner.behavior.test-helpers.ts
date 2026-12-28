@@ -42,6 +42,8 @@ import type {
 } from '../../ai/IAIPlayer';
 import type { IViolation } from '../../invariants/types';
 
+import { BotPlayer } from '../../ai/BotPlayer';
+import { DEFAULT_BEHAVIOR } from '../../ai/types';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { runPhysicalAttackPhase } from '../phases/physicalAttack';
@@ -236,7 +238,6 @@ export function createPhysicalGrid(
     waterTarget?: boolean;
     blockDfaDisplacement?: boolean;
     blockChargeDisplacement?: boolean;
-    prohibitChargeDisplacement?: boolean;
     chargeDisplacementTerrain?: string;
   } = {},
 ): IHexGrid {
@@ -262,9 +263,7 @@ export function createPhysicalGrid(
       options.blockDfaDisplacement || options.blockChargeDisplacement
         ? 'blocker-1'
         : null,
-    terrain:
-      options.chargeDisplacementTerrain ??
-      (options.prohibitChargeDisplacement ? 'impassable' : TerrainType.Clear),
+    terrain: options.chargeDisplacementTerrain ?? TerrainType.Clear,
     elevation: options.displacementElevation ?? 0,
   });
   hexes.set('2,0', {
@@ -456,6 +455,22 @@ export function createFriendlyDfaMissGrid(): IHexGrid {
 const isMovementAttack = (attackType: PhysicalAttackType) =>
   attackType === 'charge' || attackType === 'dfa';
 
+/** The default two-unit state with the overrides on each side. */
+function stateWithOverrides(
+  attacker?: Partial<IUnitGameState>,
+  target?: Partial<IUnitGameState>,
+): IGameState {
+  const baseState = createState();
+  return {
+    ...baseState,
+    units: {
+      ...baseState.units,
+      'player-1': { ...baseState.units['player-1'], ...attacker },
+      'opponent-1': { ...baseState.units['opponent-1'], ...target },
+    },
+  };
+}
+
 /** A unit, out cold, on every hex the grid marks as taken by an absent one. */
 function withBlockers(state: IGameState, grid?: IHexGrid): IGameState {
   const units = { ...state.units };
@@ -490,22 +505,8 @@ export function runPhase(
 } {
   const events: IGameEvent[] = [];
   const violations: IViolation[] = [];
-  const baseState = createState();
   const state = withBlockers(
-    {
-      ...baseState,
-      units: {
-        ...baseState.units,
-        'player-1': {
-          ...baseState.units['player-1'],
-          ...options.attacker,
-        },
-        'opponent-1': {
-          ...baseState.units['opponent-1'],
-          ...options.target,
-        },
-      },
-    },
+    stateWithOverrides(options.attacker, options.target),
     options.grid,
   );
 
@@ -582,24 +583,12 @@ export function runAutomaticPhase(
 } {
   const events: IGameEvent[] = [];
   const violations: IViolation[] = [];
-  const baseState = createState();
-  const state = {
-    ...baseState,
-    units: {
-      ...baseState.units,
-      'player-1': {
-        ...baseState.units['player-1'],
-        ...options.attacker,
-      },
-      'opponent-1': {
-        ...baseState.units['opponent-1'],
-        ...options.target,
-      },
-    },
-  };
+  const state = stateWithOverrides(options.attacker, options.target);
+  const random = new SeededRandom(11);
 
   const result = runPhysicalAttackPhase({
     state,
+    botPlayer: new BotPlayer(random, DEFAULT_BEHAVIOR),
     invariantRunner: new InvariantRunner(),
     violations,
     events,
@@ -607,7 +596,7 @@ export function runAutomaticPhase(
     grid: options.grid,
     movementCapabilitiesByUnit: options.movementCapabilitiesByUnit,
     early: options.early,
-    random: new SeededRandom(11),
+    random,
   });
 
   return { initialState: state, result, events };
@@ -646,6 +635,34 @@ export function expectPendingPSR(
 export function expectUnmoved(state: IGameState): void {
   expect(state.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
   expect(state.units['player-1'].position).toEqual({ q: 0, r: 0 });
+}
+
+/**
+ * The attack was refused for `location`: nothing rolled, damaged or displaced,
+ * no piloting rolls owed, and both units stand where they started.
+ */
+export function expectRefused(
+  { initialState, result, events }: ReturnType<typeof runPhase>,
+  attackType: PhysicalAttackType,
+  location: string,
+): void {
+  const resolved = resolvedPayload(events);
+  expect(resolved).toMatchObject({
+    attackType,
+    roll: 0,
+    toHitNumber: Infinity,
+    hit: false,
+    damage: 0,
+    location,
+  });
+  expect(resolved.displacements).toBeUndefined();
+  for (const unitId of ['player-1', 'opponent-1']) {
+    expect(damageEventsFor(events, unitId)).toHaveLength(0);
+    expect(result.units[unitId].pendingPSRs).toHaveLength(0);
+    expect(result.units[unitId].position).toEqual(
+      initialState.units[unitId].position,
+    );
+  }
 }
 
 export function declaredByPlayer1(

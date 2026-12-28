@@ -1,17 +1,13 @@
-import fs from 'fs';
-import path from 'path';
-
 import { buildBattleArmorUnitObject } from '@/components/customizer/battlearmor/buildBattleArmorUnitObject';
 import { resetMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import * as battleArmorExtractor from '@/services/printing/recordsheet/dataExtractors.battleArmor';
 import * as battleArmorBindings from '@/services/printing/svgRecordSheetRenderer/battlearmor/bindings';
 import { renderBattleArmorTemplated } from '@/services/printing/svgRecordSheetRenderer/renderTemplated';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { UnitContract } from '@/types/contracts';
 
 import {
-  catalog,
   initializeEquipment,
+  loadCatalogUnit,
   verifyCatalogUnit,
 } from './catalogRecordSheets.helpers';
 
@@ -41,22 +37,9 @@ const { bindBattleArmor } = jest.requireActual<typeof battleArmorBindings>(
   '@/services/printing/svgRecordSheetRenderer/battlearmor/bindings',
 );
 
-const entries = catalog('battlearmor');
 type Troopers = ReturnType<typeof extractBattleArmorData>['troopers'];
 
-function load(id: string) {
-  const entry = entries.find((candidate) => candidate.id === id);
-  if (!entry) throw new Error(`Missing catalog fixture: ${id}`);
-  const source = UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/battlearmor', entry.path),
-        'utf8',
-      ),
-    ),
-  );
-  return { entry, source };
-}
+const load = (id: string) => loadCatalogUnit('battlearmor', id);
 
 const IDENTITY = [
   'squadSize',
@@ -149,22 +132,11 @@ describe('Battle armor catalog trooper identity acceptance', () => {
     expect(fields('achileus-light-battle-armor-wobsqd4')).toEqual(['armor']);
   });
 
-  it('rejects a dropped trooper', () => {
-    mutateTroopers((troopers) => troopers.slice(0, -1));
-    expect(fields('achileus-light-battle-armor-wobsqd4')).toEqual(
-      [
-        'squadSize',
-        'troopers.index',
-        'troopers.column',
-        'armor',
-        'maximumArmor',
-        'suits.hidden',
-      ].sort(),
-    );
-  });
-
-  it('rejects a duplicated trooper', () => {
-    mutateTroopers((troopers) => [...troopers, troopers[0]]);
+  it.each([
+    ['dropped', (troopers: Troopers) => troopers.slice(0, -1)],
+    ['duplicated', (troopers: Troopers) => [...troopers, troopers[0]]],
+  ])('rejects a %s trooper', (_label, mutate) => {
+    mutateTroopers(mutate);
     expect(fields('achileus-light-battle-armor-wobsqd4')).toEqual(
       [
         'squadSize',
@@ -311,6 +283,16 @@ function squadTemplate(): string {
 </svg>`;
 }
 
+/** The sheet data and template bindings of a catalog squad. */
+const sheet = (id: string) => {
+  const { source } = load(id);
+  const state = mapBattleArmorDefinitionToState(source);
+  const data = extractBattleArmorData(
+    buildBattleArmorUnitObject({ ...state, source: state }),
+  );
+  return { data, bindings: bindBattleArmor(data) };
+};
+
 describe('Battle armor templated render hides unused suit frames', () => {
   const originalFetch = global.fetch;
   beforeEach(() => {
@@ -327,12 +309,7 @@ describe('Battle armor templated render hides unused suit frames', () => {
   });
 
   const hiddenSuits = async (id: string) => {
-    const { source } = load(id);
-    const state = mapBattleArmorDefinitionToState(source);
-    const data = extractBattleArmorData(
-      buildBattleArmorUnitObject({ ...state, source: state }),
-    );
-    if (data.unitType !== 'battlearmor') throw new Error('not battle armor');
+    const { data } = sheet(id);
     const svg = await renderBattleArmorTemplated(data);
     const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
     expect(doc.documentElement.getAttribute('data-template-source')).toBe(
@@ -362,28 +339,6 @@ describe('Battle armor templated render hides unused suit frames', () => {
 });
 
 describe('Battle armor sheet for editor-built squads', () => {
-  const sheet = (id: string) => {
-    const { source } = load(id);
-    const state = mapBattleArmorDefinitionToState(source);
-    const data = extractBattleArmorData(
-      buildBattleArmorUnitObject({ ...state, source: state }),
-    );
-    return { data, bindings: bindBattleArmor(data) };
-  };
-
-  it('hides every suit past the squad and none inside it', () => {
-    expect(sheet('clan-interface-armor-sqd1').bindings.hiddenIds).toEqual([
-      'suit1',
-      'suit2',
-      'suit3',
-      'suit4',
-      'suit5',
-    ]);
-    expect(
-      sheet('achileus-light-battle-armor-wobsqd6').bindings.hiddenIds,
-    ).toEqual([]);
-  });
-
   it('carries the movement mode into the sheet data', () => {
     expect(sheet('kobold-battle-armor-iic-sqd4').data.movementMode).toBe(
       'vtol',

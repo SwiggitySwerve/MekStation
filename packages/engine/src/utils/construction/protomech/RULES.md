@@ -138,9 +138,7 @@ fixed Piloting 5. The optional Piloting argument stays accepted but has no
 effect. The sum of defense and offense is rounded before applying the skill
 factor, then the final value is rounded. Point BV sums those final values.
 
-Saved cached breakdowns and movement remain untouched during hydration and
-identity edits. Existing recomputation and BV-affecting actions use these
-rules; this is not a save migration.
+The cached BV rule above covers the skill adjustment too.
 
 ## Explosive-equipment BV
 
@@ -148,8 +146,7 @@ rules; this is not a save migration.
 `ProtoMekBVCalculator` does not override it. The local compatibility breakdown
 field `explosivePenalty` is therefore exactly zero, independent of equipment
 names, count, chassis or movement. Generic Mech critical-slot penalties do not
-apply here. Saved cached breakdowns remain intact during hydration and identity
-edits.
+apply here.
 
 ## Engine rating
 
@@ -207,11 +204,8 @@ store supply current topology and original points. Source validation retains
 all armor and reports excessive or unusable points as construction errors.
 Opening saved state or unrelated edits never redistributes armor.
 
-Explicit allocation fills the lesser of total capacity and summed location
-capacity, proportionally to each cap, with leftover points in enum order.
-This deterministic maximum-budget choice is MekStation policy, not proof of
-MegaMekLab's partial-budget allocator. BV refreshes through the existing store
-action.
+Explicit allocation is the Auto armor allocation below. The store's default
+budget is the legal total, and BV refreshes through the existing store action.
 
 ## Normal-engine mass
 
@@ -307,6 +301,11 @@ once per launcher; its two built-in shots add no separate ammo term
 
 ## Main Gun and arm placement
 
+An ammunition bin takes no slot and counts toward no location's weight limit
+(`TestProtoMek.java:572-585`), and weighs what its ammunition record says
+(492-502). A bin that has its launcher's id is told apart by its name
+(`isSavedAmmoBin`, `equipmentBV/catalogLoader.ts`).
+
 `mainGun.ts` owns the slot and weight limits of the Main Gun and the arms, the
 slot classification of a mount and the weapon-legality test, from
 `TestProtoMek.java`: `maxSlotsByLocation` (606-629),
@@ -320,11 +319,10 @@ take no slot. An enabled Main Gun may be empty.
 There is no approved-weapon list, no "heavy weapon" arm class and no "a weapon
 must be assigned" finding: none exists upstream.
 
-Weapon legality (`F_PROTO_WEAPON`) comes from the catalog's `allowedUnitTypes`,
-which only the Java-derived `-registry` entries carry. A weapon is rejected only
-when the catalog describes it and omits `ProtoMech`. Most plain entries that
-canonical units resolve to carry no list, so an absent list is unknown, not
-illegal; canonical weapon mounts depend on this. Catalog weights of
+Weapon legality (`F_PROTO_WEAPON`) comes from the catalog's `allowedUnitTypes`:
+placement rejects a weapon whose list omits `ProtoMech`, whatever its id suffix
+(the picker is stricter). An absent list is unknown, not illegal; canonical
+weapon mounts depend on this. Catalog weights of
 variable-weight miscellany (magnetic clamp, partial wing) and ProtoMech quad
 melee are unknown and add no weight. The catalog also lists the mech weights of
 the Clan LRM-10 and LRM-15 (2.5 and 3.5 t) where Java mounts them at 2.0 and
@@ -422,8 +420,7 @@ display value: it calls that owner with the standard atmosphere (+2, as
 The `glidingWings` store field is a legacy inert field (MegaMek has no "+2 jump
 on a glider" rule). It stays in state, saved units and BV cache keys so nothing
 persisted changes, and nothing reads it for a rule. The editor has no control
-for it. Not implemented: the in-game Partial Wing atmosphere bonus (gameplay
-movement).
+for it.
 
 ## Resolved zero-misc diagnostic projection
 

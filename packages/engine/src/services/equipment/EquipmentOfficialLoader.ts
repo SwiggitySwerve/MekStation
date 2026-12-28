@@ -169,9 +169,6 @@ export async function loadOfficialEquipmentSource(
         ammoFile,
       )) as IEquipmentFile<IRawAmmunitionData> | null;
       if (ammoData && Array.isArray(ammoData.items)) {
-        // Schema-bridge gate. Ammunition files in the corpus today don't
-        // carry `$schema` headers, so the default validator
-        // (`AmmunitionContract`) handles the entire directory.
         validateShapeFromFile(
           ammoFile,
           ammoData.$schema,

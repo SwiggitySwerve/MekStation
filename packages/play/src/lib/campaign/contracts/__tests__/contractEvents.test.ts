@@ -1,5 +1,6 @@
 import type { RandomFn } from '../contractRandomHelpers';
 
+import { createSeededRandom } from '../../events/eventProbability';
 import {
   ContractEventType,
   BetrayalSubType,
@@ -21,14 +22,6 @@ function createSequenceRandom(values: number[]): RandomFn {
     const value = values[index % values.length];
     index++;
     return value;
-  };
-}
-
-function createSeededRandom(seed: number): RandomFn {
-  let state = seed;
-  return () => {
-    state = (1103515245 * state + 12345) & 0x7fffffff;
-    return state / 0x7fffffff;
   };
 }
 

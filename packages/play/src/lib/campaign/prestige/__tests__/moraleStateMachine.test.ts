@@ -1,7 +1,3 @@
-/**
- * Tests for the company morale state machine.
- */
-
 import type { IMoraleSignals } from '@/types/campaign/Prestige';
 
 import { MoraleState, moraleRank } from '@/types/campaign/Prestige';
@@ -198,7 +194,6 @@ describe('evaluateMoraleTransition', () => {
       signals({ recentVictories: 3, payMet: true }),
       OCCURRED_AT,
     );
-    expect(result.transition).not.toBeNull();
     expect(result.transition?.from).toBe(MoraleState.Steady);
     expect(result.transition?.to).toBe(MoraleState.High);
     expect(result.transition?.occurredAt).toBe(OCCURRED_AT);

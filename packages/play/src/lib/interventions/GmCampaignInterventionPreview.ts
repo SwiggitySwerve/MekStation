@@ -19,8 +19,7 @@ import {
   unitConditionSummary,
 } from '@/lib/campaign/repair/unitConditionCorrection';
 import { salvagePool } from '@/lib/campaign/salvage/storedSalvage';
-import { formatCBills } from '@/types/campaign/Money';
-import { Money } from '@/types/campaign/Money';
+import { formatCBills, Money } from '@/types/campaign/Money';
 import { TransactionType } from '@/types/campaign/Transaction';
 
 import {
@@ -392,29 +391,22 @@ function buildBaseUnitStateEffect(
 
   const beforeCombatState = state.unitCombatStates[correction.unitId];
   const beforeConfiguration = state.unitConfigurations?.[correction.unitId];
-  const combatState = resolveObjectCorrection({
+  const combatStateChange = {
     before: beforeCombatState,
     replacement: correction.combatState,
     patch: correction.combatStatePatch,
     remove: correction.removeCombatState,
-  });
-  const configuration = resolveObjectCorrection({
+  };
+  const configurationChange = {
     before: beforeConfiguration,
     replacement: correction.configuration,
     patch: correction.configurationPatch,
     remove: correction.removeConfiguration,
-  });
-
-  const touchesCombatState = correctionTouchesObject({
-    replacement: correction.combatState,
-    patch: correction.combatStatePatch,
-    remove: correction.removeCombatState,
-  });
-  const touchesConfiguration = correctionTouchesObject({
-    replacement: correction.configuration,
-    patch: correction.configurationPatch,
-    remove: correction.removeConfiguration,
-  });
+  };
+  const combatState = resolveObjectCorrection(combatStateChange);
+  const configuration = resolveObjectCorrection(configurationChange);
+  const touchesCombatState = correctionTouchesObject(combatStateChange);
+  const touchesConfiguration = correctionTouchesObject(configurationChange);
 
   if (!touchesCombatState && !touchesConfiguration) {
     return failure(

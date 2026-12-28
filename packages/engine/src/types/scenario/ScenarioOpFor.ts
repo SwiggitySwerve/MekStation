@@ -59,10 +59,6 @@ export interface IOpForGeneratorConfig {
   readonly minLanceSize: number;
   /** Maximum lance size */
   readonly maxLanceSize: number;
-  /** Weight class restrictions */
-  readonly weightClassRestrictions?: readonly string[];
-  /** Excluded unit chassis */
-  readonly excludedChassis?: readonly string[];
 }
 
 /**

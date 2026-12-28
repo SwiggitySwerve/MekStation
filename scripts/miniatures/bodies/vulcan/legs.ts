@@ -1,18 +1,17 @@
 import { type AddPart, type Vec3, add, lerp } from '../mesh';
-import { xdrum, ball, slab, beam } from '../shapes';
+import { xdrum, ball, slab, beam, eachSide } from '../shapes';
 import { hull } from '../solids';
 
 // Both feet flare out from the hips. The stance is 32 units wide,
 // with an eight-unit step and both knees six units ahead of the ankle.
 export function legs(part: AddPart): void {
-  for (const s of [1, -1] as const) {
-    const side = s > 0 ? 'right' : 'left';
+  eachSide((s, tag) => {
     const hip: Vec3 = [10 * s, 0, 54];
     const ankle: Vec3 = [16 * s, 4 * s, 9];
     const knee: Vec3 = [14 * s, ankle[1] + 6, 30];
     const heel = ankle[1] - 7;
     const toe = ankle[1] + 13;
-    const addLeg: AddPart = (name, mesh) => part(name + '-' + side, mesh),
+    const addLeg: AddPart = (name, mesh) => part(name + tag, mesh),
       x = ankle[0],
       fy = 3.6;
     addLeg('hip-drum', xdrum([7 * s, hip[1], hip[2]], 3.5, 8, s, 20));
@@ -191,5 +190,5 @@ export function legs(part: AddPart): void {
         ]),
       );
     }
-  }
+  });
 }

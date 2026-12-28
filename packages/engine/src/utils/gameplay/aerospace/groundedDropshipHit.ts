@@ -140,8 +140,6 @@ function drawValidatedD6(d6Roller: D6Roller, label: string): number {
   return value;
 }
 
-// Shape helper
-
 /**
  * Derive explicit DropShip hull shape (`isSpheroid`) from a known motion type.
  * Returns `undefined` when missing or unrecognized (e.g. landed `'Wheeled'`
@@ -239,33 +237,26 @@ const SMALL_CRAFT_FRONT_TABLE: SmallCraftTable = {
   12: AerospaceArc.NOSE,
 };
 
-const SMALL_CRAFT_SIDE_LEFT_TABLE: SmallCraftTable = {
-  2: AerospaceArc.NOSE,
-  3: AerospaceArc.NOSE,
-  4: AerospaceArc.NOSE,
-  5: AerospaceArc.LEFT_SIDE,
-  6: AerospaceArc.LEFT_SIDE,
-  7: AerospaceArc.LEFT_SIDE,
-  8: AerospaceArc.LEFT_SIDE,
-  9: AerospaceArc.LEFT_SIDE,
-  10: AerospaceArc.AFT,
-  11: AerospaceArc.AFT,
-  12: AerospaceArc.AFT,
-};
+/** The table of the side `near`, the one that was struck. */
+function smallCraftSide(near: AerospaceArc): SmallCraftTable {
+  const { NOSE, AFT } = AerospaceArc;
+  return {
+    2: NOSE,
+    3: NOSE,
+    4: NOSE,
+    5: near,
+    6: near,
+    7: near,
+    8: near,
+    9: near,
+    10: AFT,
+    11: AFT,
+    12: AFT,
+  };
+}
 
-const SMALL_CRAFT_SIDE_RIGHT_TABLE: SmallCraftTable = {
-  2: AerospaceArc.NOSE,
-  3: AerospaceArc.NOSE,
-  4: AerospaceArc.NOSE,
-  5: AerospaceArc.RIGHT_SIDE,
-  6: AerospaceArc.RIGHT_SIDE,
-  7: AerospaceArc.RIGHT_SIDE,
-  8: AerospaceArc.RIGHT_SIDE,
-  9: AerospaceArc.RIGHT_SIDE,
-  10: AerospaceArc.AFT,
-  11: AerospaceArc.AFT,
-  12: AerospaceArc.AFT,
-};
+const SMALL_CRAFT_SIDE_LEFT_TABLE = smallCraftSide(AerospaceArc.LEFT_SIDE);
+const SMALL_CRAFT_SIDE_RIGHT_TABLE = smallCraftSide(AerospaceArc.RIGHT_SIDE);
 
 const SMALL_CRAFT_REAR_TABLE: SmallCraftTable = {
   2: AerospaceArc.AFT,
@@ -313,7 +304,18 @@ export function resolveSmallCraftHitLocationArc(
   }
 }
 
-// Primary grounded DropShip hit-location owner
+/**
+ * The side a spheroid's own die turns to the shot: 1 its front, 6 its rear
+ * (`SmallCraft.java:427-440`).
+ */
+export function spheroidSide(
+  from: AerospaceAttackDirection,
+  roll: number,
+): AerospaceAttackDirection {
+  if (roll === 1) return AerospaceAttackDirection.FRONT;
+  if (roll === 6) return AerospaceAttackDirection.REAR;
+  return from;
+}
 
 /**
  * Resolve a grounded DropShip weapon hit (`HIT_NORMAL`) deterministically.
@@ -350,11 +352,7 @@ export function rollGroundedDropshipHit(
       input.d6Roller,
       'spheroid direction',
     );
-    if (spheroidDirectionRoll === 1) {
-      direction = AerospaceAttackDirection.FRONT;
-    } else if (spheroidDirectionRoll === 6) {
-      direction = AerospaceAttackDirection.REAR;
-    }
+    direction = spheroidSide(incomingDirection, spheroidDirectionRoll);
   }
 
   const arc = resolveSmallCraftHitLocationArc(direction, locationRoll.total);

@@ -1,6 +1,3 @@
-/**
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
 import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';

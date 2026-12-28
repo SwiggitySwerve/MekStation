@@ -3,13 +3,9 @@
  * or the server refuses it: the stores, the save route and SQLite are the real
  * ones.
  */
-import type { NextApiRequest, NextApiResponse } from 'next';
-
-import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
-import campaignHandler from '@/pages/api/campaigns/[id]';
 import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
 import {
   getSQLiteService,
@@ -37,6 +33,7 @@ import { Money } from '@/types/campaign/Money';
 import { TransactionType } from '@/types/campaign/Transaction';
 import { PilotType } from '@/types/pilot';
 
+import { send } from './campaignRouteFetch.test-helpers';
 import { skipPauses } from './storeApi.test-helpers';
 
 const START = 5_000_000;
@@ -44,22 +41,6 @@ const PRICE = 2_000_000;
 const persistence = () => useCampaignPersistenceStore.getState();
 const live = () => campaignStore().getState().campaign!;
 const originalFetch = global.fetch;
-
-async function send(url: string, init?: RequestInit): Promise<Response> {
-  const [, id] = /^\/api\/campaigns\/([^/]+)$/.exec(url) ?? [];
-  if (!id)
-    return { ok: false, status: 404, json: async () => ({}) } as Response;
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: (init?.method ?? 'GET') as RequestMethod,
-    query: { id: decodeURIComponent(id) },
-    headers: Object.fromEntries(new Headers(init?.headers)),
-    body: init?.body ? (JSON.parse(String(init.body)) as Body) : undefined,
-  });
-  await campaignHandler(req, res);
-  const status = res._getStatusCode();
-  const body = res._getJSONData() as unknown;
-  return { ok: status < 300, status, json: async () => body } as Response;
-}
 
 let pilotId: string;
 const pilot = () => getPilotRepository().getById(pilotId)!;

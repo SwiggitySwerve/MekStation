@@ -1,9 +1,6 @@
 /**
- * Delivery-epoch insert/row guards.
- *
- * Closed identity law lives here so the SQLite adapter stays a
- * persistence seam. generateOpaqueEpochId uses crypto randomness only;
- * it MUST NOT hash principal, session, stream, or generation.
+ * Delivery-epoch insert/row guards. Epoch ids come from crypto randomness only,
+ * never hashed from principal, session, stream or generation.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -22,10 +19,6 @@ import {
   type IDeliveryEpochRequest,
   type IDeliveryMapping,
 } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
-import {
-  isSqliteUniqueConstraintError,
-  sqliteConstraintMessage,
-} from '@/services/persistence/sqliteConstraintErrors';
 
 export interface IDeliveryEpochRow {
   readonly delivery_epoch_id: string;
@@ -54,31 +47,6 @@ export interface IDeliveryEpochTuple {
   readonly streamId: string;
   readonly projectorVersion: number;
   readonly effectiveGeneration: number;
-}
-
-const MAX_SEQUENCE_ALLOC_ATTEMPTS = 8;
-const MAX_EPOCH_ID_ATTEMPTS = 5;
-
-/**
- * True when the unique failure is the (epoch, identity) mapping key.
- * Distinguishes reuse-of-same-event from a sequence-slot collision.
- */
-export function isIdentityUniqueViolation(error: unknown): boolean {
-  return (
-    isSqliteUniqueConstraintError(error) &&
-    sqliteConstraintMessage(error).includes('projected_event_identity')
-  );
-}
-
-/**
- * True when the unique failure is the (epoch, sequence) mapping key.
- * Callers retry allocation; they must not leave the colliding slot.
- */
-export function isSequenceUniqueViolation(error: unknown): boolean {
-  return (
-    isSqliteUniqueConstraintError(error) &&
-    sqliteConstraintMessage(error).includes('delivery_sequence')
-  );
 }
 
 /**
@@ -207,5 +175,3 @@ export function hydrateMappingRow(row: IDeliveryMappingRow): IDeliveryMapping {
     deliverySequence: row.delivery_sequence,
   });
 }
-
-export { MAX_EPOCH_ID_ATTEMPTS, MAX_SEQUENCE_ALLOC_ATTEMPTS };

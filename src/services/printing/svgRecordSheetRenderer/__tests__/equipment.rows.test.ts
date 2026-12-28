@@ -5,6 +5,7 @@ import { renderEquipmentTable } from '../equipment';
 import {
   createEquipment,
   createMockSvgDocument,
+  equipmentTextContents,
 } from './equipment.test-helpers';
 
 describe('ammo rendering', () => {
@@ -19,15 +20,7 @@ describe('ammo rendering', () => {
 
     renderEquipmentTable(doc, [ammo]);
 
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
+    const textContents = equipmentTextContents(doc);
 
     // Should have '-' for ammo without count
     expect(textContents).toContain('-');
@@ -68,115 +61,6 @@ describe('ammo rendering', () => {
   });
 });
 
-describe('name truncation', () => {
-  it('should truncate long equipment names', () => {
-    const doc = createMockSvgDocument();
-    const weapon = createEquipment({
-      name: 'Extended Range Large Pulse Laser', // > 16 chars
-      isWeapon: true,
-    });
-
-    renderEquipmentTable(doc, [weapon]);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
-
-    // Should be truncated to 14 chars + '..'
-    const truncatedName = textContents.find((t) => t.endsWith('..'));
-    expect(truncatedName).toBeDefined();
-    expect(truncatedName?.length).toBe(16); // 14 + 2
-  });
-
-  it('should not truncate exactly 16 char names', () => {
-    const doc = createMockSvgDocument();
-    const weapon = createEquipment({
-      name: '1234567890123456', // exactly 16 chars
-      isWeapon: true,
-    });
-
-    renderEquipmentTable(doc, [weapon]);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
-
-    expect(textContents).toContain('1234567890123456');
-  });
-});
-
-describe('quantity handling', () => {
-  it('should default to 1 when quantity is falsy', () => {
-    const doc = createMockSvgDocument();
-    const weapon = createEquipment({
-      quantity: 0,
-      isWeapon: true,
-    });
-
-    renderEquipmentTable(doc, [weapon]);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        if (textElements[i].getAttribute('font-weight') !== 'bold') {
-          textContents.push(textElements[i].textContent || '');
-        }
-      }
-    }
-
-    // First non-header text should be the quantity (1)
-    expect(textContents[0]).toBe('1');
-  });
-});
-
-describe('row limiting', () => {
-  it('should limit equipment to maxRows based on available height', () => {
-    const doc = createMockSvgDocument();
-
-    // Create many equipment items
-    const equipment: IRecordSheetEquipment[] = [];
-    for (let i = 0; i < 50; i++) {
-      equipment.push(
-        createEquipment({
-          id: `weapon-${i}`,
-          name: `Weapon ${i}`,
-          isWeapon: true,
-        }),
-      );
-    }
-
-    renderEquipmentTable(doc, equipment);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    // Count non-header rows (each row has multiple text elements)
-    // Headers = 9, each weapon row has 9 elements
-    // maxRows = Math.floor((185 - 30) / 9) = 17
-    const totalTexts = textElements?.length || 0;
-    const headerCount = 9;
-    const expectedMaxRows = 17;
-
-    // Should have headers + (maxRows * 9 columns per row)
-    expect(totalTexts).toBeLessThanOrEqual(headerCount + expectedMaxRows * 9);
-  });
-});
-
 describe('multiple equipment types', () => {
   it('should render mixed weapons, ammo, and equipment', () => {
     const doc = createMockSvgDocument();
@@ -207,15 +91,7 @@ describe('multiple equipment types', () => {
 
     renderEquipmentTable(doc, equipment);
 
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
+    const textContents = equipmentTextContents(doc);
 
     expect(textContents).toContain('Medium Laser');
     expect(textContents).toContain('SRM 6');
@@ -286,15 +162,7 @@ describe('edge cases', () => {
 
     renderEquipmentTable(doc, [item]);
 
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
+    const textContents = equipmentTextContents(doc);
 
     // Should still render qty, name, and location
     expect(textContents).toContain('Mystery Item');

@@ -19,6 +19,7 @@ import {
   collectRuntimePackages,
   collectTurbopackExternals,
   createPackageSourcePreflight,
+  isOutside,
   runtimeLoaders,
 } from './runtime-packages.mjs';
 import { bundleServerRuntime } from './server-runtime-bundle.mjs';
@@ -48,19 +49,10 @@ function assertExists(filePath, label) {
   }
 }
 
-function isPathOutside(parent, candidate) {
-  const relative = path.relative(path.resolve(parent), path.resolve(candidate));
-  return (
-    path.isAbsolute(relative) ||
-    relative === '..' ||
-    relative.startsWith(`..${path.sep}`)
-  );
-}
-
 function assertSafeDestinationPath(boundary, candidate, label) {
   const resolvedBoundary = path.resolve(boundary);
   const resolvedCandidate = path.resolve(candidate);
-  if (isPathOutside(resolvedBoundary, resolvedCandidate)) {
+  if (isOutside(resolvedBoundary, resolvedCandidate)) {
     throw new Error(
       `Unsafe hydration destination (${label}) escapes ${rel(resolvedBoundary)}: ${rel(resolvedCandidate)}`,
     );
@@ -219,40 +211,12 @@ function dropTracedTypeScript() {
 function validateHydrationDestinations(runtimePackages = []) {
   assertSafeDestinationPath(root, standaloneDir, 'Next standalone output');
 
-  const destinations = [
-    [standaloneConfigPath, 'standalone config'],
-    [generatedServerPath, 'standalone server'],
-    [path.join(standaloneDir, 'tsconfig.json'), 'standalone TypeScript config'],
-    ...['src', 'packages', ...imageSourceFiles].map((source) => [
-      path.join(standaloneDir, source),
-      `server source ${source}`,
-    ]),
-    [
-      path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR),
-      'prebuilt server runtime',
-    ],
-    ...runtimeLoaders.map((dirName) => [
-      path.join(standaloneDir, 'node_modules', dirName),
-      `runtime loader ${dirName}`,
-    ]),
-    ...runtimePackages.map((source) => [
-      path.join(standaloneDir, path.relative(root, source)),
-      `runtime package ${rel(source)}`,
-    ]),
-    [path.join(standaloneDir, 'public'), 'public assets'],
-    [path.join(standaloneDir, '.next', 'static'), 'Next static assets'],
-  ];
-
-  for (const [destination, label] of destinations) {
-    assertSafeDestinationPath(standaloneDir, destination, label);
-  }
-
-  const sourceTargetPairs = [
-    ...imageSourceFiles.map((source) => [
-      path.join(root, source),
-      path.join(standaloneDir, source),
-      `server source ${source}`,
-    ]),
+  const imagePairs = imageSourceFiles.map((source) => [
+    path.join(root, source),
+    path.join(standaloneDir, source),
+    `server source ${source}`,
+  ]);
+  const copyPairs = [
     ...runtimeLoaders.map((dirName) => [
       path.join(root, 'node_modules', dirName),
       path.join(standaloneDir, 'node_modules', dirName),
@@ -274,7 +238,28 @@ function validateHydrationDestinations(runtimePackages = []) {
       'Next static assets',
     ],
   ];
-  for (const [source, target, label] of sourceTargetPairs) {
+
+  const toDestination = ([, target, label]) => [target, label];
+  const destinations = [
+    [standaloneConfigPath, 'standalone config'],
+    [generatedServerPath, 'standalone server'],
+    [path.join(standaloneDir, 'tsconfig.json'), 'standalone TypeScript config'],
+    ...['src', 'packages'].map((source) => [
+      path.join(standaloneDir, source),
+      `server source ${source}`,
+    ]),
+    ...imagePairs.map(toDestination),
+    [
+      path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR),
+      'prebuilt server runtime',
+    ],
+    ...copyPairs.map(toDestination),
+  ];
+
+  for (const [destination, label] of destinations) {
+    assertSafeDestinationPath(standaloneDir, destination, label);
+  }
+  for (const [source, target, label] of [...imagePairs, ...copyPairs]) {
     assertDistinctRealpaths(source, target, label);
   }
 }
@@ -304,7 +289,7 @@ async function main() {
         `Required runtime input excluded by deployment policy: ${rel(file)}`,
       );
     }
-    if (!isPathOutside(nextDir, file)) {
+    if (!isOutside(nextDir, file)) {
       throw new Error(
         `Runtime input comes from generated Next output: ${rel(file)}`,
       );
@@ -447,7 +432,7 @@ async function main() {
   const requireStandalone = createRequire(generatedServerPath);
   for (const request of runtimePackages.requests) {
     const resolved = requireStandalone.resolve(request);
-    if (isPathOutside(standaloneDir, resolved)) {
+    if (isOutside(standaloneDir, resolved)) {
       throw new Error(
         `Runtime package ${request} resolved outside standalone output: ${resolved}`,
       );

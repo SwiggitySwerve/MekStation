@@ -5,14 +5,6 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-/**
- * Co-op mission launch route probes for the staged multiplayer/co-op work.
- *
- * Pins the current honest state: the launch page renders the picker, but
- * cannot launch until the other player's participation choice is synced
- * from co-op state. Task 5.3 will flip this once CO1 participation
- * broadcast wiring lands.
- */
 import React from 'react';
 
 import type { ICampaignSyncWebSocket } from '@/lib/campaign/coop/campaignSyncTransport';
@@ -307,6 +299,30 @@ const TURNED_BACK = {
     'force-guest': { result: 'turnedBack' as const, unitIds: ['u-guest-1'] },
   },
 };
+
+/** A shared campaign whose guest has already picked to deploy their force. */
+function shareMissionWithGuest(name: string) {
+  const campaign = makeSoloLaunchCampaign(name);
+  const own = makeForce(campaign.rootForceId, ['u-host-1']);
+  const theirs = makeForce('force-guest', ['u-guest-1']);
+  mockGetCampaign.mockReturnValue({
+    ...campaign,
+    forces: new Map([
+      [own.id, own],
+      [theirs.id, theirs],
+    ]),
+    coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
+  });
+  publishCoopParticipation({
+    matchId: 'match-launch-1',
+    missionId: 'mission-alpha',
+    playerId: 'guest',
+    role: 'guest',
+    choice: 'deploy',
+    forceId: theirs.id,
+  });
+  return campaign;
+}
 
 describe('CoopMissionLaunchPage - staged participation sync', () => {
   beforeEach(() => {
@@ -856,25 +872,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     ['its own ground', '', 'clear'],
     ['the ground the host picks', 'heavy_woods', 'heavy_woods'],
   ])('launches a co-op mission on %s', async (_name, pick, terrain) => {
-    const campaign = makeSoloLaunchCampaign('Ground');
-    const own = makeForce(campaign.rootForceId, ['u-host-1']);
-    const theirs = makeForce('force-guest', ['u-guest-1']);
-    mockGetCampaign.mockReturnValue({
-      ...campaign,
-      forces: new Map([
-        [own.id, own],
-        [theirs.id, theirs],
-      ]),
-      coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
-    });
-    publishCoopParticipation({
-      matchId: 'match-launch-1',
-      missionId: 'mission-alpha',
-      playerId: 'guest',
-      role: 'guest',
-      choice: 'deploy',
-      forceId: theirs.id,
-    });
+    shareMissionWithGuest('Ground');
     await act(async () => {
       render(<CoopMissionLaunchPage />);
     });
@@ -955,25 +953,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       { fogOfWar: true, fogDetail: 'identified' },
     ],
   ])('launches a co-op mission %s', async (_name, pick, hidden) => {
-    const campaign = makeSoloLaunchCampaign('Hidden');
-    const own = makeForce(campaign.rootForceId, ['u-host-1']);
-    const theirs = makeForce('force-guest', ['u-guest-1']);
-    mockGetCampaign.mockReturnValue({
-      ...campaign,
-      forces: new Map([
-        [own.id, own],
-        [theirs.id, theirs],
-      ]),
-      coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
-    });
-    publishCoopParticipation({
-      matchId: 'match-launch-1',
-      missionId: 'mission-alpha',
-      playerId: 'guest',
-      role: 'guest',
-      choice: 'deploy',
-      forceId: theirs.id,
-    });
+    shareMissionWithGuest('Hidden');
     let page!: ReturnType<typeof render>;
     const open = async () => {
       await act(async () => {
@@ -1097,25 +1077,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
   });
 
   it('launches a co-op mission and has the server settle it', async () => {
-    const campaign = makeSoloLaunchCampaign('Settle');
-    const own = makeForce(campaign.rootForceId, ['u-host-1']);
-    const theirs = makeForce('force-guest', ['u-guest-1']);
-    mockGetCampaign.mockReturnValue({
-      ...campaign,
-      forces: new Map([
-        [own.id, own],
-        [theirs.id, theirs],
-      ]),
-      coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
-    });
-    publishCoopParticipation({
-      matchId: 'match-launch-1',
-      missionId: 'mission-alpha',
-      playerId: 'guest',
-      role: 'guest',
-      choice: 'deploy',
-      forceId: theirs.id,
-    });
+    const campaign = shareMissionWithGuest('Settle');
     mockRequestCoopSettlement.mockRejectedValueOnce(
       new Error('The server could not settle this battle.'),
     );
@@ -1600,6 +1562,16 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
   const CAMPAIGN = 'campaign-coop-1';
   const TS = '2026-10-18T00:00:00.000Z';
 
+  /** Stores the guest's credential for `MATCH`, over any host one. */
+  function storeGuestToken(): void {
+    storeCoopCampaignToken({
+      matchId: MATCH,
+      playerId: 'pid-guest-1',
+      wireToken: 'wire',
+      displayName: 'Guest',
+    });
+  }
+
   interface ILaunchSocket extends ICampaignSyncWebSocket {
     readonly sent: string[];
     open(): void;
@@ -1844,14 +1816,20 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     );
   });
 
-  it('launches only once the server has confirmed the host picked something else', async () => {
+  /** The host page connected, both picks confirmed and Launch open. */
+  async function confirmedDualDeploy() {
     const { rootForce } = await mountHost();
-    const socket = sockets[0];
+    const [socket] = sockets;
     socket.open();
     await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
     await act(async () => socket.inject(guestPick('deploy')));
     const launch = screen.getByTestId('coop-launch-mission');
     await waitFor(() => expect(launch).toBeEnabled());
+    return { rootForce, socket, launch };
+  }
+
+  it('launches only once the server has confirmed the host picked something else', async () => {
+    const { rootForce, socket, launch } = await confirmedDualDeploy();
 
     fireEvent.click(screen.getByTestId('participation-command-hq'));
     expect(launch).toBeDisabled();
@@ -1865,13 +1843,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
   });
 
   it("does not take what stood before for the answer to the host's own pick", async () => {
-    const { rootForce } = await mountHost();
-    const [socket] = sockets;
-    socket.open();
-    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
-    await act(async () => socket.inject(guestPick('deploy')));
-    const launch = screen.getByTestId('coop-launch-mission');
-    await waitFor(() => expect(launch).toBeEnabled());
+    const { rootForce, socket, launch } = await confirmedDualDeploy();
 
     const hq = screen.getByTestId('participation-command-hq');
     fireEvent.click(hq);
@@ -1887,13 +1859,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
 
   /** Launch is open: both play, and the host now sends the guest to Command HQ. */
   async function hostMovesGuestToCommandHq() {
-    const { rootForce } = await mountHost();
-    const [socket] = sockets;
-    socket.open();
-    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
-    await act(async () => socket.inject(guestPick('deploy')));
-    const launch = screen.getByTestId('coop-launch-mission');
-    await waitFor(() => expect(launch).toBeEnabled());
+    const { socket, launch } = await confirmedDualDeploy();
 
     fireEvent.change(screen.getByTestId('mission-force-pid-guest-1'), {
       target: { value: 'command-hq' },
@@ -1938,13 +1904,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
   });
 
   it('sends an unanswered pick again after the connection drops, so launch comes back', async () => {
-    const { rootForce } = await mountHost();
-    const [socket] = sockets;
-    socket.open();
-    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
-    await act(async () => socket.inject(guestPick('deploy')));
-    const launch = screen.getByTestId('coop-launch-mission');
-    await waitFor(() => expect(launch).toBeEnabled());
+    const { rootForce, socket, launch } = await confirmedDualDeploy();
 
     fireEvent.change(screen.getByLabelText('Terrain'), {
       target: { value: 'heavy_woods' },
@@ -2225,12 +2185,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
   });
 
   it('shows a guest the ground the host chose', async () => {
-    storeCoopCampaignToken({
-      matchId: MATCH,
-      playerId: 'pid-guest-1',
-      wireToken: 'wire',
-      displayName: 'Guest',
-    });
+    storeGuestToken();
     mockGetCampaign.mockReturnValue({
       ...makeSoloLaunchCampaign('Guest ground'),
       coopSession: createGuestCoopSession(MATCH, 'ABC234'),
@@ -2260,12 +2215,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
   });
 
   it('tells a guest that forces arrive later, and reads the results once', async () => {
-    storeCoopCampaignToken({
-      matchId: MATCH,
-      playerId: 'pid-guest-1',
-      wireToken: 'wire',
-      displayName: 'Guest',
-    });
+    storeGuestToken();
     const guestCampaign = {
       ...makeTravelCampaign(),
       coopSession: createGuestCoopSession(MATCH, 'ABC234'),
@@ -2328,12 +2278,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
   });
 
   it('shows a guest the host in Command HQ when the chosen force was turned back', async () => {
-    storeCoopCampaignToken({
-      matchId: MATCH,
-      playerId: 'pid-guest-1',
-      wireToken: 'wire',
-      displayName: 'Guest',
-    });
+    storeGuestToken();
     mockGetCampaign.mockReturnValue({
       ...makeTravelCampaign(TURNED_BACK),
       coopSession: createGuestCoopSession(MATCH, 'ABC234'),
@@ -2383,12 +2328,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
           json: async () => ({ battles }),
         }) as Response,
     );
-    storeCoopCampaignToken({
-      matchId: MATCH,
-      playerId: 'pid-guest-1',
-      wireToken: 'wire',
-      displayName: 'Guest',
-    });
+    storeGuestToken();
     mockGetCampaign.mockReturnValue({
       ...makeSoloLaunchCampaign('Guest waits'),
       coopSession: createGuestCoopSession(MATCH, 'ABC234'),
@@ -2566,12 +2506,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
 
   it("reads the campaign again when the host's forces change, and only then", async () => {
     mockLoadPersistedCampaign.mockReset().mockResolvedValue(true);
-    storeCoopCampaignToken({
-      matchId: MATCH,
-      playerId: 'pid-guest-1',
-      wireToken: 'wire',
-      displayName: 'Guest',
-    });
+    storeGuestToken();
     const base = createCampaign('Co-op Guest', 'mercenary');
     const root = makeForce(base.rootForceId, ['u-host-1']);
     const guestCampaign = {

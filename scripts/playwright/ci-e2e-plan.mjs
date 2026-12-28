@@ -117,12 +117,7 @@ export const prCensusArgs = (suites) => [
   ...SNAPSHOT_ARGS,
 ];
 
-export const prTaskArgs = (
-  suite,
-  list,
-  output = `test-results/${suite.name}`,
-) => [
-  ...suite.files.map((f) => `e2e/${f}`),
+const taskArgs = (suite, list, output) => [
   `--test-list=${list}`,
   '--project=chromium',
   `--workers=${suite.workers}`,
@@ -131,16 +126,16 @@ export const prTaskArgs = (
   `--output=${output}`,
 ];
 
+export const prTaskArgs = (
+  suite,
+  list,
+  output = `test-results/${suite.name}`,
+) => [...suite.files.map((f) => `e2e/${f}`), ...taskArgs(suite, list, output)];
+
 export const nightlyCensusArgs = () => [...SNAPSHOT_ARGS];
 
-export const nightlyTaskArgs = (suite, list) => [
-  `--test-list=${list}`,
-  '--project=chromium',
-  `--workers=${suite.workers}`,
-  ...suite.options,
-  ...nightlyCensusArgs(),
-  `--output=test-results/${suite.name}`,
-];
+export const nightlyTaskArgs = (suite, list) =>
+  taskArgs(suite, list, `test-results/${suite.name}`);
 
 /**
  * Nightly mode: `--suite-set nightly --shard=<i>/<n>` and nothing else. The

@@ -2,7 +2,6 @@
  * Keep an artist's measured multi-port assembly as one stock piece.
  * An equipment rating need not count the tubes in the print. Custom
  * replacements still use the normal sculptor.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ICustomWeaponPlacement } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';

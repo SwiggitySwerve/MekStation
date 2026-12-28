@@ -42,7 +42,10 @@ import {
   sharedPhysicalTargetRestriction,
   standardInfantryUnitType,
 } from './restrictionValidationShared';
-import { canThrash } from './thrashEligibility';
+import {
+  canThrash,
+  thrashBlockingTerrainsForFeatures,
+} from './thrashEligibility';
 import { canTrip } from './tripEligibility';
 
 export function canBrushOffPhysical(
@@ -114,10 +117,9 @@ export function canGrapplePhysical(
     attackerIsAirborneVTOLorWIGE:
       input.attackerIsAirborne || input.attackerIsAirborneVTOLOrWiGE,
     commonImpossibleReasonCode:
-      input.commonPhysicalImpossibleReasonCode ??
-      (input.attackerGrappledTargetId !== undefined
+      input.attackerGrappledTargetId !== undefined
         ? 'LockedInGrapple'
-        : undefined),
+        : undefined,
     targetIsFriendly: input.targetIsFriendly,
     attackerIsBipedMek,
     attackerIsProtoMek,
@@ -179,10 +181,9 @@ export function canBreakGrapplePhysical(
     attackerIsAirborneVTOLorWIGE:
       input.attackerIsAirborne || input.attackerIsAirborneVTOLOrWiGE,
     commonImpossibleReasonCode:
-      input.commonPhysicalImpossibleReasonCode ??
-      (input.attackerGrappledTargetId !== undefined
+      input.attackerGrappledTargetId !== undefined
         ? 'LockedInGrapple'
-        : undefined),
+        : undefined,
     attackerChainWhipGrappled: input.attackerChainWhipGrappled,
     attackerIsMek,
     attackerIsProtoMek,
@@ -256,7 +257,11 @@ export function canThrashPhysical(
       input.elevationDifference === undefined
         ? undefined
         : input.elevationDifference === 0,
-    blockingTerrains: input.thrashBlockingTerrains,
+    blockingTerrains:
+      input.thrashBlockingTerrains ??
+      thrashBlockingTerrainsForFeatures(
+        input.terrainContext?.attackerTerrainFeatures ?? [],
+      ),
     targetIsBuildingFuelTankOrHex:
       input.targetObjectType !== undefined &&
       input.targetObjectType !== 'entity',

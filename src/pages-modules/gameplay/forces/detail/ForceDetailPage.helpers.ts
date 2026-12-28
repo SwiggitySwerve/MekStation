@@ -1,5 +1,5 @@
 import type { UnitInfo } from '@/components/force';
-import type { IForce, IForceValidation } from '@/types/force';
+import type { IForce } from '@/types/force';
 
 import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { type IPilot } from '@/types/pilot';
@@ -62,17 +62,6 @@ function resolveOptionalBV(
     throw new Error(`Invalid BV for unit ${unitRef}: ${String(bv)}`);
   }
   return validBV;
-}
-
-interface ForceDetailRefreshDeps {
-  /** A saved change is in the store already; after any other, load the list. */
-  readonly saved: boolean;
-  readonly forceId: string | null;
-  readonly loadForces: () => Promise<void>;
-  readonly getForce: (id: string) => IForce | undefined;
-  readonly validateForce: (id: string) => Promise<IForceValidation | null>;
-  readonly setForce: (force: IForce | null) => void;
-  readonly setValidation: (validation: IForceValidation | null) => void;
 }
 
 export function buildPilotMap(pilots: readonly IPilot[]): Map<string, IPilot> {
@@ -195,100 +184,6 @@ export function buildAvailableUnits(
       weightClass: mapWeightClass(unit.weightClass),
     };
   });
-}
-
-export async function refreshForceDetail({
-  saved,
-  forceId,
-  loadForces,
-  getForce,
-  validateForce,
-  setForce,
-  setValidation,
-}: ForceDetailRefreshDeps): Promise<void> {
-  if (!forceId) return;
-  if (!saved) await loadForces();
-  setForce(getForce(forceId) ?? null);
-  setValidation(await validateForce(forceId));
-}
-
-export async function deleteForceAndNavigate(params: {
-  readonly forceId: string | null;
-  readonly deleteForce: (id: string) => Promise<boolean>;
-  readonly setIsDeleting: (isDeleting: boolean) => void;
-  readonly setIsDeleteModalOpen: (isOpen: boolean) => void;
-  readonly showToast: (toast: {
-    message: string;
-    variant: 'success' | 'error';
-  }) => void;
-  readonly navigateToForces: () => void;
-}): Promise<void> {
-  const {
-    forceId,
-    deleteForce,
-    setIsDeleting,
-    setIsDeleteModalOpen,
-    showToast,
-    navigateToForces,
-  } = params;
-  if (!forceId) return;
-
-  setIsDeleting(true);
-  const success = await deleteForce(forceId);
-  setIsDeleting(false);
-
-  if (success) {
-    showToast({ message: 'Force deleted successfully', variant: 'success' });
-    navigateToForces();
-  } else {
-    showToast({ message: 'Failed to delete force', variant: 'error' });
-  }
-  setIsDeleteModalOpen(false);
-}
-
-export async function saveForceDetails(params: {
-  readonly forceId: string | null;
-  readonly updates: {
-    name: string;
-    description?: string;
-    affiliation?: string;
-  };
-  readonly updateForce: (
-    id: string,
-    updates: { name: string; description?: string; affiliation?: string },
-  ) => Promise<boolean>;
-  readonly getForce: (id: string) => IForce | undefined;
-  readonly setForce: (force: IForce | null) => void;
-  readonly setIsSaving: (isSaving: boolean) => void;
-  readonly setIsEditModalOpen: (isOpen: boolean) => void;
-  readonly showToast: (toast: {
-    message: string;
-    variant: 'success' | 'error';
-  }) => void;
-}): Promise<void> {
-  const {
-    forceId,
-    updates,
-    updateForce,
-    getForce,
-    setForce,
-    setIsSaving,
-    setIsEditModalOpen,
-    showToast,
-  } = params;
-  if (!forceId) return;
-
-  setIsSaving(true);
-  const success = await updateForce(forceId, updates);
-  setIsSaving(false);
-
-  if (success) {
-    showToast({ message: 'Force details updated', variant: 'success' });
-    setIsEditModalOpen(false);
-    setForce(getForce(forceId) ?? null);
-  } else {
-    showToast({ message: 'Failed to update force', variant: 'error' });
-  }
 }
 
 export async function handleAssignmentResult(

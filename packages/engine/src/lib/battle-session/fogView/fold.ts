@@ -2,7 +2,6 @@ import type {
   IGameCreatedPayload,
   IGameEvent,
   IGameState,
-  IGameUnit,
   IUnitGameState,
 } from '@/types/gameplay';
 /**
@@ -89,6 +88,8 @@ export class FogViewFold {
   private view: IFogView | null = null;
   private shown = 0;
   private lastTold: readonly IGameEvent[] = [];
+  /** What was in sight before the exits now being recorded, one after another. */
+  private beforeExits: SideKnowledge | null = null;
 
   public constructor(private readonly options: IFogFoldOptions) {
     this.state = createInitialGameState(options.gameId);
@@ -122,6 +123,11 @@ export class FogViewFold {
       this.createdAt = event.timestamp;
     }
     const before = contactsOf(this.knowledge, this.options.audience);
+    // Exits recorded together happen at once: a squad clinging to a fleeing
+    // 'Mech, or a side's last unit, takes its own sight along with it.
+    const leaving = event.type === GameEventType.UnitRetreated;
+    const sawLeaving = leaving ? (this.beforeExits ?? before) : before;
+    this.beforeExits = leaving ? sawLeaving : null;
     const released = this.fold(event);
     if (!this.opening) return null;
     this.knowledge = knowledgeAfter(
@@ -132,7 +138,7 @@ export class FogViewFold {
       this.options.audience !== 'watcher',
     );
     const source = this.source(this.opening);
-    const audience = this.eventAudience(source, inSight(before));
+    const audience = this.eventAudience(source, inSight(sawLeaving));
     this.flights.after(this.state.units, audience);
     const view = buildFogView(source, this.copy);
     const changes = viewChanges(this.view ?? {}, view);
@@ -218,12 +224,8 @@ export class FogViewFold {
     return buildVisibilityState(this.state, {
       grid: this.grid.at(opening, this.state),
       optionalRules: opening.config.optionalRules,
-      rosterUnits: this.roster(),
+      rosterUnits: opening.units ?? [],
     });
-  }
-
-  private roster(): readonly IGameUnit[] {
-    return this.opening?.units ?? [];
   }
 
   private source(opening: IGameCreatedPayload): IFogViewSource {
@@ -234,7 +236,7 @@ export class FogViewFold {
       session: {
         config,
         createdAt: this.createdAt,
-        units: this.roster(),
+        units: opening.units ?? [],
         currentState: this.state,
         events: this.log,
       },
@@ -245,7 +247,7 @@ export class FogViewFold {
   }
 
   private eventAudience(
-    { audience, contacts }: IFogViewSource,
+    { audience, contacts, opening }: IFogViewSource,
     before: ReadonlySet<string>,
   ): IFogEventAudience {
     const { units } = this.state;
@@ -255,7 +257,6 @@ export class FogViewFold {
     };
     const detail = (id: string): FogDetail | null =>
       owns(id) ? 'exact' : (contacts[id]?.detail ?? null);
-    const opening = this.opening;
     return {
       audience,
       sides: battleSides(units),
@@ -266,7 +267,7 @@ export class FogViewFold {
       seesHex: (id, hex) => {
         if (owns(id)) return true;
         const unit = units[id];
-        if (!unit || !opening) return false;
+        if (!unit) return false;
         const state = this.visibility(opening);
         // Watchers see a unit where every other side does.
         return battleSides(units)

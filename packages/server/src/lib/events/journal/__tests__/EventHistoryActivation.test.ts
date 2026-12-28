@@ -21,6 +21,7 @@ import { EventHistoryCorrectionLeaseError } from '../EventHistoryCorrectionLease
 import { SQLiteEventHistoryBranchStore } from '../SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '../SQLiteEventHistoryCorrectionLeaseStore';
 import { SQLiteEventJournal } from '../SQLiteEventJournal';
+import { seedProbeStream } from './eventHistorySeed.test-helpers';
 
 const STREAM = { streamType: 'match', streamId: 'stream-1' } as const;
 const AT = '2026-09-02T00:00:00.000Z';
@@ -72,7 +73,7 @@ describe('activateCandidateBranch', () => {
     now = 1_000_000;
     await seedStream();
     seedCandidate();
-    sealManifest();
+    manifests().sealArtifactManifest(STREAM, CANDIDATE, INVALIDATIONS, AT);
   });
 
   afterEach(async () => {
@@ -95,34 +96,7 @@ describe('activateCandidateBranch', () => {
   }
 
   async function seedStream(): Promise<void> {
-    const journal = new SQLiteEventJournal<{ amount: number }>(db, () => AT);
-    const result = await journal.append({
-      ...STREAM,
-      expectedBranchId: 'root',
-      expectedRevision: 0,
-      commandId: 'command-1',
-      principal: {
-        actorKind: 'human',
-        actorId: 'player-1',
-        authorityType: 'host',
-        authorityId: 'host-1',
-      },
-      events: [1, 2, 3, 4].map((index) => ({
-        eventId: `event-${index}`,
-        eventType: 'probe_damage',
-        eventVersion: 1,
-        correlationId: 'correlation-1',
-        causationEventIds: [],
-        occurredAt: AT,
-        payload: { amount: index },
-        entityRefs: [
-          { entityType: 'unit', entityId: 'unit-a', role: 'subject' },
-        ],
-      })),
-    });
-    expect(result.kind).toBe('committed');
-    // The first append installed the genesis branch; the backfill adds none.
-    expect(branches().backfillGenesisBranches()).toBe(0);
+    await seedProbeStream(db, AT);
     const head = db
       .prepare(
         `SELECT stream_revision AS revision, event_digest AS digest
@@ -151,10 +125,6 @@ describe('activateCandidateBranch', () => {
        VALUES ('match', 'stream-1', ?, 'root', 1, ?, ?, ?, 'building',
                'host-1', 'correction-rebuild:lease:1:rewind', ?)`,
     ).run(branchId, BASE_REVISION, `event-${BASE_REVISION}`, base, AT);
-  }
-
-  function sealManifest(branchId = CANDIDATE): void {
-    manifests().sealArtifactManifest(STREAM, branchId, INVALIDATIONS, AT);
   }
 
   function acquire(owner = 'host-1'): IHeldCorrectionLease {
@@ -259,8 +229,7 @@ describe('activateCandidateBranch', () => {
     acquire('host-2');
     const before = census();
 
-    // The old owner resumes with the lease it still remembers. Only the
-    // epoch reveals the takeover, and nothing it touches may move.
+    // The old owner resumes with its stale lease; nothing may move.
     expect(codeOf(() => activate(first))).toBe('stale-correction-lease');
     expect(census()).toEqual(before);
   });
@@ -336,10 +305,9 @@ describe('activateCandidateBranch', () => {
   it('rolls back the whole activation when a write fails part-way through', () => {
     const held = acquire();
     // A supersession row already occupies this candidate's slot for the
-    // prior branch. Demote, promote and the head repoint all succeed; the
-    // activation's own supersession INSERT then collides on the primary
-    // key. Every write is synchronous, so all of it is ONE transaction and
-    // the failure takes the whole thing back out.
+    // prior branch. Demote and promote succeed, then the activation's own
+    // supersession INSERT collides on the primary key before the head is
+    // repointed; one transaction must take both earlier writes back out.
     db.prepare(
       `INSERT INTO event_history_supersessions
          (stream_type, stream_id, superseded_branch_id, replacement_branch_id,
@@ -371,9 +339,7 @@ describe('activateCandidateBranch', () => {
   it('serial order - activation first: the next lease is refused on generation', () => {
     activate(acquire());
 
-    // The fence, seen from the other side. The stream now answers at
-    // generation 2, so a correction that still names 1 is refused; nothing
-    // else had to be built to stop it.
+    // The late correction still names the superseded branch.
     let reason = 'none';
     try {
       leases().acquireCorrectionLease({

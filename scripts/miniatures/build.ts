@@ -1,11 +1,12 @@
 /**
  * Build the same-origin GLB pack using only local, hash-pinned STL inputs.
  * No network, artist scripts, archive extraction or changes to unit data.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+
+import type { MiniatureLevel } from '@/components/gameplay/miniatureAssets/format';
 
 import { decodeMiniature } from '@/components/gameplay/miniatureAssets/decode';
 import {
@@ -35,7 +36,6 @@ import { assemble } from './stl';
 
 const changes =
   'MekStation adaptation. Print bases removed where present. Reoriented, scaled, simplified, split for posing, shaded, painted and converted to binary glTF with a rendered preview. Each adaptation retains the source terms.';
-const levels = ['board', 'studio'] as const;
 
 function sourceIndex(paths: readonly string[], recipes: readonly IRecipe[]) {
   return findSourceFiles(
@@ -78,7 +78,7 @@ async function compile(
     license,
     changes,
   ].join(' | ');
-  const levelFiles = async (level: (typeof levels)[number]) => {
+  const levelFiles = async (level: MiniatureLevel) => {
     const identity = { id, sourceHash, level };
     const geometry = await prepareSculpture(
       raw,

@@ -1,5 +1,5 @@
 /**
- * S1b client half of the contract-rules reader gate: every campaign request
+ * Contract-rules reader gate, client side: every campaign request
  * that serves or accepts a body declares this build's reader level, and a
  * refusal (426, or 422 for an unreadable version) is shown with the server's
  * sentence, keeps the unsaved changes, and does not retry.
@@ -11,6 +11,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import {
+  LIFECYCLE_UNSUPPORTED_CODE,
+  lifecycleRefusalBody,
+} from '@/lib/campaign/persistence/lifecycleReaderGate';
 import {
   LIFECYCLE_RULES_READER_MAX,
   LIFECYCLE_RULES_REQUEST_HEADER,
@@ -33,20 +37,18 @@ import {
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
-const SENTENCE =
-  'This campaign uses contract rules newer than this copy of MekStation reads (it needs rules 2; this copy reads rules 1). Reload this page to update, then try again. Nothing was changed.';
+const REFUSAL = lifecycleRefusalBody({
+  kind: 'refuse',
+  status: 426,
+  code: LIFECYCLE_UNSUPPORTED_CODE,
+  reason: 'lifecycle-rules-unsupported',
+  requiredLifecycleRules: 3,
+  readerLifecycleRules: 2,
+  source: 'stored',
+});
+const SENTENCE = REFUSAL.error;
 
-function refusal426(): Response {
-  return jsonResponse(426, {
-    kind: 'refused',
-    code: 'CAMPAIGN_LIFECYCLE_RULES_UNSUPPORTED',
-    reason: 'lifecycle-rules-unsupported',
-    error: SENTENCE,
-    requiredLifecycleRules: 3,
-    readerLifecycleRules: 2,
-    source: 'stored',
-  });
-}
+const refusal426 = (): Response => jsonResponse(426, REFUSAL);
 
 function headerOf(call: unknown[]): unknown {
   const init = call[1] as RequestInit | undefined;

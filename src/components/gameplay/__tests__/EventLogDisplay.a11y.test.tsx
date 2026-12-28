@@ -2,27 +2,13 @@
  * Accessibility of the event log (perf P3): the windowed list, its keyboard
  * paging, and the search box, in every state a player meets.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import React from 'react';
 
 import { axe } from '@/__tests__/helpers/axe';
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 
-import { ACTORS, makeLog } from './EventLogDisplay.windowing.test-helpers';
-
-function renderLog(
-  count: number,
-  props: Partial<React.ComponentProps<typeof EventLogDisplay>> = {},
-) {
-  return render(
-    <EventLogDisplay
-      events={makeLog(count)}
-      actorLookup={ACTORS}
-      maxHeight={150}
-      {...props}
-    />,
-  );
-}
+import { ACTORS, renderLog } from './EventLogDisplay.windowing.test-helpers';
 
 describe('EventLogDisplay accessibility (perf P3)', () => {
   it.each([

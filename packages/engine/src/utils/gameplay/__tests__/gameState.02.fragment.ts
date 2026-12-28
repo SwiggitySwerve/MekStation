@@ -4,10 +4,6 @@ import {
   GameSide,
   LockState,
   MovementType,
-  type IGameEvent,
-  type IGameUnit,
-  type IGameConfig,
-  type IGameCreatedPayload,
   type IPhaseChangedPayload,
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
@@ -19,65 +15,11 @@ import {
  */
 
 import { createInitialGameState, applyEvent } from '../gameState';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestEvent(overrides: Partial<IGameEvent> = {}): IGameEvent {
-  return {
-    id: 'event-1',
-    gameId: 'game-1',
-    sequence: 1,
-    timestamp: '2024-01-01T00:00:00Z',
-    type: GameEventType.GameCreated,
-    turn: 0,
-    phase: GamePhase.Initiative,
-    payload: {},
-    ...overrides,
-  } as IGameEvent;
-}
-
-// =============================================================================
-// createInitialUnitState Tests
-// =============================================================================
+import { createTestEvent, createOneUnitState } from './gameState.test-helpers';
 
 describe('applyEvent - PhaseChanged', () => {
   it('should update phase and reset lock states', () => {
-    let state = createInitialGameState('game-1');
-
-    // Create a unit
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createOneUnitState();
 
     // Change phase
     const phaseEvent = createTestEvent({
@@ -97,17 +39,7 @@ describe('applyEvent - PhaseChanged', () => {
   });
 
   it('should reset movement tracking when entering movement phase', () => {
-    let state = createInitialGameState('game-1');
-
-    // Create a unit and set some movement values
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    let state = createOneUnitState();
 
     // Manually set movement values for testing
     state = {

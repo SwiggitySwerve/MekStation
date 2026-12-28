@@ -2,7 +2,6 @@
  * The sliding blade, its rail and the hand belong to one printed forearm.
  * A laser pod in its place has no wrist. Register the complete artist
  * assembly at the shared upper arm and shoulder ball, keeping the torso.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

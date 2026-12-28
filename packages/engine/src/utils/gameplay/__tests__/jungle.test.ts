@@ -2,11 +2,7 @@
  * Jungle hexes, levels 1 light, 2 heavy and 3 ultra heavy. MegaMek 48fcb2f64a1b;
  * each block names its source.
  */
-import type {
-  IUnitGameState,
-  ITerrainFeature,
-  MovementTravelMode,
-} from '@/types/gameplay';
+import type { ITerrainFeature, MovementTravelMode } from '@/types/gameplay';
 
 import { readShotCover } from '@/lib/battle-session/planning/shotCover';
 import { MovementType, TerrainType } from '@/types/gameplay';
@@ -14,6 +10,7 @@ import { MovementType, TerrainType } from '@/types/gameplay';
 import type { IMovementCostContext } from '../movement/costContext';
 
 import { ejectionTargetNumber } from '../ejection';
+import { createInitialUnitState } from '../gameState/initialization';
 import { ignitionModifier, isIgnitable } from '../hexFire';
 import { damagedWoodsTerrain, hexTargetKinds } from '../hexTarget';
 import { isPlatoonInOpen } from '../infantry/platoonDamage';
@@ -34,6 +31,7 @@ import {
   calculateTargetTerrainModifier,
 } from '../toHit/environmentModifiers';
 import { lowestAltitude } from '../vehicleAltitude';
+import { turnUnit } from './sequencedRoster';
 
 const { Jungle, Road, Rough } = TerrainType;
 const jungle = (level: number): ITerrainFeature => ({ type: Jungle, level });
@@ -136,13 +134,7 @@ describe('piloting in jungle', () => {
 
   // TWGameManager.java:30636
   it('makes a landing after an ejection harder than woods do', () => {
-    const pilot = {
-      piloting: 5,
-      pilotConscious: true,
-      position: { q: 1, r: 1 },
-      facing: 0,
-      structure: {},
-    } as unknown as IUnitGameState;
+    const pilot = createInitialUnitState(turnUnit('p'), { q: 1, r: 1 });
     const target = (level: number) =>
       ejectionTargetNumber(pilot, {
         grid: createGridFromHexTerrain(3, [

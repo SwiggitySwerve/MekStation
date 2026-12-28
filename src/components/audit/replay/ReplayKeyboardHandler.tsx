@@ -8,48 +8,20 @@ import { useEffect, useCallback } from 'react';
 import { isInteractiveControl } from '@/components/gameplay/help/tacticalShortcuts';
 import { type PlaybackState } from '@/hooks/replay';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 export interface ReplayKeyboardHandlerProps {
-  /** Play handler */
   onPlay: () => void;
-  /** Pause handler */
   onPause: () => void;
-  /** Step forward handler */
   onStepForward: () => void;
-  /** Step backward handler */
   onStepBackward: () => void;
-  /** Speed up handler */
   onSpeedUp: () => void;
-  /** Speed down handler */
   onSpeedDown: () => void;
-  /** Go to start handler */
   onGoToStart: () => void;
-  /** Go to end handler */
   onGoToEnd: () => void;
-  /** Current playback state */
   playbackState: PlaybackState;
   /** Whether keyboard shortcuts are enabled (default: true) */
   enabled?: boolean;
 }
 
-// =============================================================================
-// Keyboard Shortcut Map
-// =============================================================================
-
-/**
- * Keyboard shortcuts for the replay player.
- *
- * Space = play/pause
- * Left Arrow = step backward
- * Right Arrow = step forward
- * Home = go to start
- * End = go to end
- * +/= = speed up
- * -/_ = slow down
- */
 const SHORTCUTS: Record<string, readonly string[]> = {
   PLAY_PAUSE: ['Space', ' '],
   STEP_BACKWARD: ['ArrowLeft'],
@@ -60,13 +32,6 @@ const SHORTCUTS: Record<string, readonly string[]> = {
   SPEED_DOWN: ['Minus', '-', '_'],
 };
 
-// =============================================================================
-// Hook Implementation
-// =============================================================================
-
-/**
- * Custom hook for handling replay keyboard shortcuts.
- */
 export function useReplayKeyboardShortcuts({
   onPlay,
   onPause,
@@ -100,7 +65,6 @@ export function useReplayKeyboardShortcuts({
       const key = event.key;
       const code = event.code;
 
-      // Play/Pause - Space
       if (
         SHORTCUTS.PLAY_PAUSE.includes(key) ||
         SHORTCUTS.PLAY_PAUSE.includes(code)
@@ -114,7 +78,6 @@ export function useReplayKeyboardShortcuts({
         return;
       }
 
-      // Step Backward - Left Arrow
       if (
         SHORTCUTS.STEP_BACKWARD.includes(key) ||
         SHORTCUTS.STEP_BACKWARD.includes(code)
@@ -124,7 +87,6 @@ export function useReplayKeyboardShortcuts({
         return;
       }
 
-      // Step Forward - Right Arrow
       if (
         SHORTCUTS.STEP_FORWARD.includes(key) ||
         SHORTCUTS.STEP_FORWARD.includes(code)
@@ -134,7 +96,6 @@ export function useReplayKeyboardShortcuts({
         return;
       }
 
-      // Go to Start - Home
       if (
         SHORTCUTS.GO_TO_START.includes(key) ||
         SHORTCUTS.GO_TO_START.includes(code)
@@ -144,7 +105,6 @@ export function useReplayKeyboardShortcuts({
         return;
       }
 
-      // Go to End - End
       if (
         SHORTCUTS.GO_TO_END.includes(key) ||
         SHORTCUTS.GO_TO_END.includes(code)
@@ -154,7 +114,6 @@ export function useReplayKeyboardShortcuts({
         return;
       }
 
-      // Speed Up - +/=
       if (
         SHORTCUTS.SPEED_UP.includes(key) ||
         SHORTCUTS.SPEED_UP.includes(code)
@@ -164,7 +123,6 @@ export function useReplayKeyboardShortcuts({
         return;
       }
 
-      // Speed Down - -/_
       if (
         SHORTCUTS.SPEED_DOWN.includes(key) ||
         SHORTCUTS.SPEED_DOWN.includes(code)
@@ -198,18 +156,11 @@ export function useReplayKeyboardShortcuts({
   }, [enabled, handleKeyDown]);
 }
 
-// =============================================================================
-// Keyboard Shortcut Help
-// =============================================================================
-
 export interface KeyboardShortcut {
   key: string;
   description: string;
 }
 
-/**
- * List of available keyboard shortcuts for display in help UI.
- */
 export const KEYBOARD_SHORTCUTS: KeyboardShortcut[] = [
   { key: 'Space', description: 'Play / Pause' },
   { key: '←', description: 'Step Backward' },
@@ -220,9 +171,6 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcut[] = [
   { key: '-', description: 'Slow Down' },
 ];
 
-/**
- * Component to display keyboard shortcuts help.
- */
 export function KeyboardShortcutsHelp({
   className = '',
 }: {

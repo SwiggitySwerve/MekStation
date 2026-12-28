@@ -1,12 +1,7 @@
-/**
- * Unit Position Tests
- *
- * Tests for unit position management utilities.
- */
-
+import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { Facing } from '@/types/gameplay';
 
-import { getFacingName, getFacingAbbreviation } from '../unitPosition';
+import { getFacingName } from '../unitPosition';
 
 describe('getFacingName', () => {
   it('should return correct names for all facings', () => {
@@ -19,13 +14,13 @@ describe('getFacingName', () => {
   });
 });
 
-describe('getFacingAbbreviation', () => {
+describe('HEX6_LABELS', () => {
   it('should return correct abbreviations for all facings', () => {
-    expect(getFacingAbbreviation(Facing.North)).toBe('N');
-    expect(getFacingAbbreviation(Facing.Northeast)).toBe('NE');
-    expect(getFacingAbbreviation(Facing.Southeast)).toBe('SE');
-    expect(getFacingAbbreviation(Facing.South)).toBe('S');
-    expect(getFacingAbbreviation(Facing.Southwest)).toBe('SW');
-    expect(getFacingAbbreviation(Facing.Northwest)).toBe('NW');
+    expect(HEX6_LABELS[Facing.North]).toBe('N');
+    expect(HEX6_LABELS[Facing.Northeast]).toBe('NE');
+    expect(HEX6_LABELS[Facing.Southeast]).toBe('SE');
+    expect(HEX6_LABELS[Facing.South]).toBe('S');
+    expect(HEX6_LABELS[Facing.Southwest]).toBe('SW');
+    expect(HEX6_LABELS[Facing.Northwest]).toBe('NW');
   });
 });

@@ -9,12 +9,11 @@ import {
   type IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 
-import { DurableMatchStore } from '../DurableMatchStore';
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import {
   SEAT_UPDATE_MAX_ATTEMPTS,
   updateMatchSeats,
 } from '../lobby/seatUpdate';
+import { bothMatchStores } from './bothMatchStores.test-helpers';
 import { raceMetaWrites } from './matchMetaRace.test-helpers';
 
 const AT = '2026-01-01T00:00:00.000Z';
@@ -32,26 +31,7 @@ function makeMeta(matchId: string): IMatchMeta {
   };
 }
 
-const builders: ReadonlyArray<
-  readonly [string, () => { store: IMatchStore; close: () => void }]
-> = [
-  [
-    'InMemoryMatchStore',
-    () => ({
-      store: new InMemoryMatchStore({ quiet: true }),
-      close: () => undefined,
-    }),
-  ],
-  [
-    'DurableMatchStore',
-    () => {
-      const durable = new DurableMatchStore({ path: ':memory:' });
-      return { store: durable, close: () => durable.close() };
-    },
-  ],
-];
-
-describe.each(builders)('%s updateMatchSeats', (_name, build) => {
+describe.each(bothMatchStores)('%s updateMatchSeats', (_name, build) => {
   let store: IMatchStore;
   let close: () => void;
 

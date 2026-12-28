@@ -256,18 +256,8 @@ export class ArmorPipLayout {
   }
 
   private processGroupedByFive(pipCount: number, staggered: boolean): void {
-    processGroupedByFiveLayout(
-      {
-        pipCount,
-        staggered,
-        bounds: this.bounds,
-        avgHeight: this.avgHeight,
-        avgWidth: this.avgWidth,
-        regions: this.regions,
-        negativeRegions: this.negativeRegions,
-        drawPip: (x, y, radius) => this.drawPip(x, y, radius),
-      },
-      () => this.process(pipCount, staggered),
+    processGroupedByFiveLayout(this.layoutParams(pipCount, staggered), () =>
+      this.process(pipCount, staggered),
     );
   }
 
@@ -276,7 +266,19 @@ export class ArmorPipLayout {
     staggered: boolean,
     fitBiped = false,
   ): void {
-    const layout: ProcessLayoutParams = {
+    const layout = this.layoutParams(pipCount, staggered);
+    if (fitBiped) {
+      processBipedLayout(layout, this.group, this.strokeWidth);
+    } else {
+      processStandardLayout(layout);
+    }
+  }
+
+  private layoutParams(
+    pipCount: number,
+    staggered: boolean,
+  ): ProcessLayoutParams {
+    return {
       pipCount,
       staggered,
       bounds: this.bounds,
@@ -286,11 +288,6 @@ export class ArmorPipLayout {
       negativeRegions: this.negativeRegions,
       drawPip: (x, y, radius) => this.drawPip(x, y, radius),
     };
-    if (fitBiped) {
-      processBipedLayout(layout, this.group, this.strokeWidth);
-    } else {
-      processStandardLayout(layout);
-    }
   }
 
   private drawPip(x: number, y: number, radius: number): void {

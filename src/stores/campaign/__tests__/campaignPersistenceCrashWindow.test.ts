@@ -1,23 +1,10 @@
 /**
- * Discard-time flush of pending campaign mutations (task 1.6, P-A)
- *
- * A client mutation only arms a 2s debounce (`markDirty` ->
- * `AUTO_SAVE_DEBOUNCE_MS`); a hard reload or tab close inside that window
- * discarded every mutation since the last PUT. These rows pin the flush:
- * one bounded, best-effort, never-acknowledged keepalive PUT of the
- * CURRENT in-memory envelope, skipped with a typed diagnostic when the
- * browser would reject the body outright.
- *
- * The first block exercises the store action DIRECTLY, without a DOM
- * event - which is why it is an action rather than a listener body. The
- * second drives the same behaviour through the real `pagehide` and
- * `visibilitychange` events the wiring module registers, so the listener
- * install/uninstall pair is covered by the same file.
+ * Discard-time flush of pending campaign changes: one bounded keepalive PUT of
+ * the current envelope, never taken as an answer, and skipped with a diagnostic
+ * when it is too large for the browser.
  */
 
 import type { StoreApi } from 'zustand';
-
-import { createStore } from 'zustand/vanilla';
 
 import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -34,13 +21,16 @@ import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '../campaignPersistenceWiring';
-import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   AUTO_SAVE_DEBOUNCE_MS,
   KEEPALIVE_FLUSH_BODY_CAP_BYTES,
   useCampaignPersistenceStore,
   __resetCampaignPersistenceCoordinationForTests,
 } from '../useCampaignPersistenceStore';
+import {
+  type MarkedStubCampaignStore,
+  registerMarkedStubCampaignStore,
+} from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({
   toast: jest.fn(),
@@ -48,47 +38,21 @@ jest.mock('@/components/shared/Toast', () => ({
 
 // --- Live-campaign seam ---
 
-interface MockCampaignStore {
-  campaign: ICampaign | null;
-  pendingWrite: IPendingWrite | null;
-  setPendingWrite: (marker: IPendingWrite | null) => void;
-  updateCampaign: (updates: Partial<ICampaign>) => void;
-  switchCampaign: (campaign: ICampaign) => void;
-}
-
-type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
-
 const switchCampaignSpy = jest.fn();
 
-function makeMockCampaignStore(
-  initial: ICampaign | null,
-): StoreApi<MockCampaignStore> {
-  return createStore<MockCampaignStore>((set, get) => ({
-    campaign: initial,
-    pendingWrite: null,
-    setPendingWrite: (marker) => set({ pendingWrite: marker }),
-    updateCampaign: (updates) => {
-      const current = get().campaign;
-      set({
-        campaign: current ? { ...current, ...updates } : (updates as ICampaign),
-      });
-    },
-    switchCampaign: (nextCampaign) => {
-      switchCampaignSpy(nextCampaign);
-      set({ campaign: nextCampaign });
-    },
-  }));
-}
-
-/** The mock campaign store most recently registered (for its marker). */
-let registeredStore: StoreApi<MockCampaignStore>;
+/** The campaign store stand-in most recently registered (for its marker). */
+let registeredStore: StoreApi<MarkedStubCampaignStore>;
 
 function registerLiveCampaign(campaign: ICampaign | null): void {
-  registeredStore = makeMockCampaignStore(campaign);
-  const store = registeredStore;
-  registerCampaignStoreAccessor(
-    () => store as unknown as ReturnType<MockAccessor>,
-  );
+  const store = registerMarkedStubCampaignStore(campaign, {
+    // These rows flush a document that keeps no cache key.
+    setCachedCampaignKey: () => undefined,
+    switchCampaign: (nextCampaign) => {
+      switchCampaignSpy(nextCampaign);
+      store.setState({ campaign: nextCampaign });
+    },
+  });
+  registeredStore = store;
 }
 
 // --- Fetch capture ---
@@ -217,15 +181,6 @@ async function drainMicrotasks(): Promise<void> {
   }
 }
 
-interface FlushBody {
-  envelope: { campaignId: string; version: number; body: { name: string } };
-  baseVersion: number;
-}
-
-function parseFlushBody(request: CapturedRequest): FlushBody {
-  return JSON.parse(String(request.init.body));
-}
-
 describe('pending client mutations are flushed before the document is discarded', () => {
   let campaign: ICampaign;
 
@@ -256,7 +211,7 @@ describe('pending client mutations are flushed before the document is discarded'
     expect(request.init.method).toBe('PUT');
     expect(request.init.keepalive).toBe(true);
 
-    const payload = parseFlushBody(request);
+    const payload = parsePutBody(request);
     expect(payload.baseVersion).toBe(BASE_VERSION);
     expect(payload.envelope.campaignId).toBe(campaign.id);
     expect(payload.envelope.version).toBe(BASE_VERSION + 1);
@@ -313,12 +268,8 @@ describe('pending client mutations are flushed before the document is discarded'
 
     flush();
 
-    // A silent no-op, NOT a skip diagnostic: the over-cap reason is the
-    // only condition the store reports, because it is the only one where
-    // pending work was measured and then abandoned. Here the whole PUT
-    // path is closed - `runSave` already refuses an unadopted copy - so a
-    // flush would be the FIRST write to make the server hold a record the
-    // D8 adoption gate says it must not acquire by accident.
+    // An unadopted copy is never written, and that is not reported: only an
+    // oversized body is.
     expect(captured).toHaveLength(0);
     expect(useCampaignPersistenceStore.getState().flushSkip).toBeNull();
     // Still dirty, and the armed timer is left alone - it is harmless,
@@ -439,11 +390,9 @@ describe('the document-discard events that drive the flush', () => {
       });
     });
     // Installing the real wiring subscribes this live store to markDirty.
-    const liveStore = makeMockCampaignStore(campaign);
     uninstallCampaignPersistenceWiring();
-    registerCampaignStoreAccessor(
-      () => liveStore as unknown as ReturnType<MockAccessor>,
-    );
+    registerLiveCampaign(campaign);
+    const liveStore = registeredStore;
     installCampaignPersistenceWiring();
     const saving = useCampaignPersistenceStore.getState().saveCampaign();
     await drainMicrotasks();
@@ -461,7 +410,7 @@ describe('the document-discard events that drive the flush', () => {
 
     expect(putRequests()).toHaveLength(2);
     expect(putRequests()[1].init.keepalive).toBe(true);
-    expect(parseFlushBody(putRequests()[1])).toMatchObject({
+    expect(parsePutBody(putRequests()[1])).toMatchObject({
       baseVersion: BASE_VERSION + 1,
       envelope: { body: { name: 'Edit the first save did not contain' } },
     });

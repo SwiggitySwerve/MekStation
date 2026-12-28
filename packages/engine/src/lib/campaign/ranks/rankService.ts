@@ -62,13 +62,8 @@ const ROLE_TO_PROFESSION: ReadonlyMap<CampaignPersonnelRole, Profession> =
   ]);
 
 /**
- * Maps a CampaignPersonnelRole to its corresponding Profession.
- *
  * Used to determine which rank name column to use for a given person.
  * Unmapped roles (civilians, support staff, unassigned) default to CIVILIAN.
- *
- * @param role - The personnel role to map
- * @returns The corresponding Profession enum value
  */
 export function mapRoleToProfession(role: CampaignPersonnelRole): Profession {
   return ROLE_TO_PROFESSION.get(role) ?? Profession.CIVILIAN;
@@ -86,11 +81,7 @@ function resolveRankName(
 }
 
 /**
- * Gets the display rank name by index and role directly.
- *
  * @param rankIndex - The rank index (0-50)
- * @param role - The personnel role for profession mapping
- * @param rankSystem - The rank system to look up names in
  * @returns The display rank name, or 'None' when the rank has no name
  */
 export function getRankNameByIndex(
@@ -121,13 +112,6 @@ export function namedRankIndexes(
   );
 }
 
-/**
- * Checks if a roster entry holds an officer rank.
- *
- * @param entry - The roster entry to check
- * @param rankSystem - The rank system defining the officer cutoff
- * @returns true if the entry's rank index is at or above the officer cut
- */
 export function isOfficer(
   entry: ICampaignRosterEntry,
   rankSystem: IRankSystem,
@@ -136,10 +120,6 @@ export function isOfficer(
 }
 
 /**
- * Checks if a rank index is at officer level.
- *
- * @param rankIndex - The rank index to check
- * @param rankSystem - The rank system defining the officer cutoff
  * @returns true if the rank index is at or above the officer cut
  */
 export function isOfficerByIndex(
@@ -183,14 +163,11 @@ export interface TimeInRankResult {
 }
 
 /**
- * Calculates how long a roster entry has held their current rank.
- *
  * Uses entry.lastPromotionDate if available, otherwise falls back to
  * entry.hireDate.
  *
  * @param entry - The roster entry to check
  * @param currentDate - ISO date string for the current date
- * @returns An object with days, months, years, and a formatted display string
  */
 export function getTimeInRank(
   entry: ICampaignRosterEntry,

@@ -62,35 +62,38 @@ export interface ILegacyWeaponLegalityMatchSets {
   readonly equipmentLegacyIds: ReadonlySet<string>;
 }
 
-/**
- * Separate exact installation-ID entries from legacy display-name entries,
- * credit un-ID'd manifest-destroyed mounts, and flag ambiguous legacy names.
- */
-export function analyzeLegacyNameOnlyWeaponEntries(input: {
+interface ILegacyWeaponEntriesInput {
   readonly entries: readonly string[] | undefined;
   readonly roster: readonly IWeaponIdentityCandidate[];
   readonly manifest?: CriticalSlotManifest;
   readonly destroyedLocations?: readonly string[];
   readonly weaponLocationById?: Readonly<Record<string, string>>;
   readonly canonicalizeLocation?: CanonicalLocationFn;
-}): ILegacyWeaponEntriesAnalysis {
+}
+
+/**
+ * Separate exact installation-ID entries from legacy display-name entries,
+ * credit un-ID'd manifest-destroyed mounts, and flag ambiguous legacy names.
+ */
+export function analyzeLegacyNameOnlyWeaponEntries(
+  input: ILegacyWeaponEntriesInput,
+): ILegacyWeaponEntriesAnalysis {
   const exactWeaponIds = new Set<string>();
   const nameOnlyCounts = new Map<string, number>();
   const manifestAccountedCounts = new Map<string, number>();
   const remainingNameOnlyCounts = new Map<string, number>();
   const ambiguousNames = new Set<string>();
   const candidatesByName = new Map<string, INameOnlyCandidates>();
+  const analysis: ILegacyWeaponEntriesAnalysis = {
+    exactWeaponIds,
+    nameOnlyCounts,
+    manifestAccountedCounts,
+    remainingNameOnlyCounts,
+    ambiguousNames,
+    candidatesByName,
+  };
 
-  if (!input.entries || input.entries.length === 0) {
-    return {
-      exactWeaponIds,
-      nameOnlyCounts,
-      manifestAccountedCounts,
-      remainingNameOnlyCounts,
-      ambiguousNames,
-      candidatesByName,
-    };
-  }
+  if (!input.entries || input.entries.length === 0) return analysis;
 
   const canonicalize: CanonicalLocationFn =
     input.canonicalizeLocation ?? ((loc) => loc ?? undefined);
@@ -201,24 +204,14 @@ export function analyzeLegacyNameOnlyWeaponEntries(input: {
     }
   }
 
-  return {
-    exactWeaponIds,
-    nameOnlyCounts,
-    manifestAccountedCounts,
-    remainingNameOnlyCounts,
-    ambiguousNames,
-    candidatesByName,
-  };
+  return analysis;
 }
 
-function resolveLegacyNameOnlyDestroyedWeaponIds(input: {
-  readonly entries: readonly string[] | undefined;
-  readonly roster: readonly IWeaponIdentityCandidate[];
-  readonly manifest?: CriticalSlotManifest;
-  readonly destroyedLocations?: readonly string[];
-  readonly weaponLocationById?: Readonly<Record<string, string>>;
-  readonly canonicalizeLocation: CanonicalLocationFn;
-}): ReadonlySet<string> {
+function resolveLegacyNameOnlyDestroyedWeaponIds(
+  input: ILegacyWeaponEntriesInput & {
+    readonly canonicalizeLocation: CanonicalLocationFn;
+  },
+): ReadonlySet<string> {
   const matchedIds = new Set<string>();
   if (!input.entries?.length || input.roster.length === 0) {
     return matchedIds;
@@ -250,22 +243,15 @@ export function buildLegacyWeaponLegalityMatchSets(input: {
   readonly roster: readonly IWeaponIdentityCandidate[];
   readonly canonicalizeLocation: CanonicalLocationFn;
 }): ILegacyWeaponLegalityMatchSets {
+  const { weaponsDestroyed, destroyedEquipment, ...shared } = input;
   return {
     criticalLegacyIds: resolveLegacyNameOnlyDestroyedWeaponIds({
-      entries: input.weaponsDestroyed,
-      roster: input.roster,
-      manifest: input.manifest,
-      destroyedLocations: input.destroyedLocations,
-      weaponLocationById: input.weaponLocationById,
-      canonicalizeLocation: input.canonicalizeLocation,
+      ...shared,
+      entries: weaponsDestroyed,
     }),
     equipmentLegacyIds: resolveLegacyNameOnlyDestroyedWeaponIds({
-      entries: input.destroyedEquipment,
-      roster: input.roster,
-      manifest: input.manifest,
-      destroyedLocations: input.destroyedLocations,
-      weaponLocationById: input.weaponLocationById,
-      canonicalizeLocation: input.canonicalizeLocation,
+      ...shared,
+      entries: destroyedEquipment,
     }),
   };
 }

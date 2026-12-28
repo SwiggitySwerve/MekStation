@@ -1,37 +1,10 @@
-const MAX_SAFE_INTEGER = 9007199254740991;
-
-const nonempty = (column: string): string => `length(trim(${column})) > 0`;
-const safeIntegerRange = (column: string, minimum: number): string =>
-  `typeof(${column}) = 'integer' AND ${column} BETWEEN ${minimum} AND ${MAX_SAFE_INTEGER}`;
-const safePositive = (column: string): string => safeIntegerRange(column, 1);
-const digest = (column: string): string =>
-  `length(${column}) = 64 AND ${column} NOT GLOB '*[^0-9a-f]*'`;
+import { digest, nonempty, safePositive } from './migrationChecks';
 
 /**
- * Append-once action-audit provenance.
- *
- * ADDITIVE ONLY: one new table, no foreign keys into journal or
- * checkpoint tables, and no column/trigger changes on them. Audit never
- * duplicates gameplay history; accepted rows LINK to a committed batch
- * by command_id plus the stored revision range.
- *
- * PK is command_id. The journal already treats command_id as the global
- * command identity, readByCommandId needs a unique key, and a conflicting
- * retry is defined as the same command_id with a different digest or
- * terminal state. campaign_session_id / stream_type / stream_id are
- * required identity attributes compared on retry; they do not form a
- * composite PK because the same command_id must not exist in two sessions.
- *
- * State machine (minimal): INSERT only accepted | rejected | vetoed |
- * timed-out (already terminal). published is a one-time stamp on an
- * accepted row via UPDATE of published_receipt_id + lifecycle_state.
- * Failure rows cannot carry a committed range or a published receipt.
- *
- * Safe reason codes are a closed id-free set. Private free-text reasons
- * belong in the separate private-record storage class, not this table.
- *
- * This seam is the table plus repository plus proofs. Live intent/command
- * wiring is owned by later PRs.
+ * Append-once action audit, one row per command. `command_id` is the global key,
+ * so one command cannot be in two sessions. An accepted row may be stamped
+ * published once. Reason codes are a closed id-free set; private free text
+ * belongs in the private-record table.
  */
 const REJECT_REASONS =
   "'invalid-request', 'no-viewer', 'scope-escalation', 'wrong-session', 'command-rejected'";

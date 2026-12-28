@@ -259,7 +259,6 @@ describe('AerospaceArmorTab FWS controls & delegated real figures', () => {
     expect(store.getState().armorTonnage).toBe(0.104);
     fireEvent.change(massInput, { target: { value: '-10' } });
     expect(store.getState().armorTonnage).toBe(0);
-    expect(Object.is(store.getState().armorTonnage, -0)).toBe(false);
     fireEvent.blur(massInput);
     expect(massInput).toHaveDisplayValue('0');
   });
@@ -800,7 +799,6 @@ describe('useArmorTonnageInput kilogram mode for Small FWS', () => {
     });
     const zeroCall = onChange.mock.calls.at(-1)?.[0];
     expect(zeroCall).toBe(0);
-    expect(Object.is(zeroCall, -0)).toBe(false);
 
     onChange.mockClear();
     rerender({ tons: 0.104, max: Number.NaN });

@@ -10,7 +10,10 @@
  * looks at family names (those stay 16.1).
  */
 
-import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactTypes';
+import type {
+  EventHistoryArtifactKind,
+  IAffectedArtifact,
+} from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 
 export interface ICampaignArtifactIdentity {
@@ -23,10 +26,8 @@ export interface ICampaignArtifactIdentity {
  * sourceRevision — the history the replacement superseded — not a
  * generation number the header does not carry.
  */
-export interface InvalidatedCampaignArtifactRefusal {
+export interface InvalidatedCampaignArtifactRefusal extends ICampaignArtifactIdentity {
   readonly kind: 'invalidated-artifact';
-  readonly artifactKind: EventHistoryArtifactKind;
-  readonly artifactId: string;
   readonly branchId: string;
   readonly revision: number;
 }
@@ -41,11 +42,7 @@ export interface ICampaignArtifactUseStores {
     candidateBranchId: string,
   ) => {
     readonly header: { readonly candidateBranchId: string };
-    readonly entries: readonly {
-      readonly artifactKind: EventHistoryArtifactKind;
-      readonly artifactId: string;
-      readonly sourceRevision: number;
-    }[];
+    readonly entries: readonly IAffectedArtifact[];
   } | null;
 }
 

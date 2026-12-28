@@ -5,6 +5,7 @@
 import 'fake-indexeddb/auto';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { toast as showToast } from '@/components/shared/Toast';
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import { CAMPAIGN_SAVE_MAX_BYTES } from '@/lib/campaign/persistence/campaignSaveLimit';
 import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
@@ -34,8 +35,10 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { toast } = require('@/components/shared/Toast') as { toast: jest.Mock };
+const toast = jest.mocked(showToast);
+
+/** Lets the requests a publish started finish. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 const MATCH = 'match-full';
 
@@ -258,9 +261,6 @@ describe('saving and opening a campaign while the browser storage is full', () =
 });
 
 describe('a battle result offered while the browser storage is full', () => {
-  /** Lets the requests a publish started finish. */
-  const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
-
   it('reaches the server at once, and is taken when it is offered again', async () => {
     await openSavedCampaign();
     limitStorage(100);
@@ -547,12 +547,12 @@ describe('another campaign is opened while a result is on its way', () => {
     }) as unknown as typeof fetch;
     limitStorage(100);
     expect(publish()).toBe(false);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await settled();
     expect(sent).toEqual([id]);
 
     expect(await persistence().loadCampaign(other)).toBe(true);
     cutOff();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await settled();
 
     expect(campaignStore().campaign?.id).toBe(other);
     expect(campaignStore().pendingBattleOutcomes).toEqual([]);
@@ -696,7 +696,6 @@ describe('a roster copy the browser had no room to renew', () => {
 });
 
 describe('applying on a review page opened by its own address', () => {
-  const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
   const applied = () => server.record?.body.processedBattleIds ?? [];
   const apply = async () => {
     const result = await applyReviewedOutcome(getCampaignStore(), outcome);

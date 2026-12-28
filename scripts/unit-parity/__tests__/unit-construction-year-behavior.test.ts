@@ -1,21 +1,12 @@
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
+import derivation from '../../../config/reference-policy/derivation.json';
 import { BlkParserService } from '../../../packages/engine/src/services/conversion/BlkParserService';
 import { resetEquipmentLoader } from '../../../packages/engine/src/services/equipment/EquipmentLoaderService';
 import {
   getEquipmentLookupService,
   resetEquipmentLookupService,
 } from '../../../packages/engine/src/services/equipment/EquipmentLookupService';
-import {
-  getEquipmentRegistry,
-  resetEquipmentRegistry,
-} from '../../../packages/engine/src/services/equipment/EquipmentRegistry';
-import { resetHandlerInitialization } from '../../../packages/engine/src/services/units/handlers/initializeHandlers';
+import { resetEquipmentRegistry } from '../../../packages/engine/src/services/equipment/EquipmentRegistry';
 import { UnitLoaderService } from '../../../packages/engine/src/services/units/unitLoaderService';
-import { resetUnitTypeRegistry } from '../../../packages/engine/src/services/units/UnitTypeRegistry';
-import { resetUnitValidationRules } from '../../../packages/engine/src/services/validation/initializeUnitValidation';
-import { resetUnitValidationOrchestrator } from '../../../packages/engine/src/services/validation/UnitValidationOrchestrator';
 import { evaluateBlkFailedEquipment } from '../../../packages/engine/src/utils/validation/failedEquipment';
 import {
   getMechValidationTonnage,
@@ -24,7 +15,6 @@ import {
 import {
   BEHAVIOR_CELL_IDS,
   BEHAVIOR_GOAL_PINS,
-  type IValidationOutcome,
 } from '../unit-construction-behavior';
 import {
   compareSettings,
@@ -37,8 +27,8 @@ import acceptance from '../unit-construction-settings-acceptance.json';
 import { renderMechCalculations } from '../unit-construction-validity';
 import { captureConstructionWeights } from '../unit-construction-weights';
 import {
-  YEAR_INTRO_CELL_IDS,
   YEAR_NON_INTRO_CELL_IDS,
+  YEAR_INTRO_CELL_IDS,
   YEAR_RULE_PINS,
   buildSubtypeYearProbeDesigns,
   isIntroYearError,
@@ -49,6 +39,13 @@ import {
   type YearIntroCellId,
   type YearSettingKey,
 } from '../unit-construction-year-behavior';
+import {
+  okOutcome,
+  registerCatalogHooks,
+  VERIFIER_SETTINGS,
+} from './unit-construction-behavior.test-helpers';
+
+const { goalPins } = derivation;
 
 // Equipment catalog reads public/data/equipment/official from disk under jsdom.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -89,29 +86,24 @@ const YEAR_KEYS: readonly YearSettingKey[] = [
   'gameYear',
 ];
 
-const okOutcome = (
-  isValid: boolean,
-  errors: readonly string[] = isValid ? [] : ['opaque-validation-error'],
-  handlerName = 'InjectedHandler',
-): IValidationOutcome => ({
-  stage: 'ok',
-  isValid,
-  errors,
-  warnings: [],
-  handlerName,
-});
-
-function makeSyntheticYearEvaluator(opts: {
-  readonly introYear: number;
-  readonly componentName: string;
-  readonly margin: number;
+/** By default: the ER Medium Laser of 3052 on a BattleMek, with a margin of 5 years. */
+function makeSyntheticYearEvaluator({
+  introYear = 3052,
+  componentName = 'ER Medium Laser',
+  prefix = 'VAL-BM-011: ',
+  margin = 5,
+  ...opts
+}: {
+  readonly introYear?: number;
+  readonly componentName?: string;
+  readonly margin?: number;
   readonly prefix?: string;
   readonly ignoreValidationYear?: boolean;
   readonly rejectNegativeSentinelWithEra?: boolean;
   readonly rejectZeroSentinelWithEra?: boolean;
   readonly disableIntroCheck?: boolean;
-}): NonNullable<IYearBehaviorProbeOptions['evaluate']> {
-  const errMsg = `${opts.prefix ?? ''}${opts.componentName} has intro date of ${opts.introYear}`;
+} = {}): NonNullable<IYearBehaviorProbeOptions['evaluate']> {
+  const errMsg = `${prefix}${componentName} has intro date of ${introYear}`;
   return (req) => {
     if (req.probeCase === 'baseline') return okOutcome(true);
     if (req.probeCase === 'overweight') {
@@ -134,44 +126,18 @@ function makeSyntheticYearEvaluator(opts: {
       req.validationYear > 0
         ? req.validationYear
         : req.unitYear;
-    if (opts.introYear > effectiveYear + opts.margin) {
+    if (introYear > effectiveYear + margin) {
       return okOutcome(false, [errMsg]);
     }
     return okOutcome(true);
   };
 }
 
-beforeEach(async () => {
-  resetHandlerInitialization();
-  resetUnitTypeRegistry();
-  resetUnitValidationRules();
-  resetUnitValidationOrchestrator();
-  await getEquipmentRegistry().initialize();
-  await getEquipmentLookupService().initialize();
-});
-
-afterEach(() => {
-  resetEquipmentLookupService();
-  resetEquipmentRegistry();
-  resetEquipmentLoader();
-  resetHandlerInitialization();
-  resetUnitTypeRegistry();
-  resetUnitValidationRules();
-  resetUnitValidationOrchestrator();
-});
+registerCatalogHooks();
 
 describe('pinned Java citations, consumer completeness, and module hygiene', () => {
   test('matches goalPins in config/reference-policy/derivation.json and covers all 6 ordinary verifier classes across all 3 year keys', () => {
-    const raw = fs.readFileSync(
-      path.join(process.cwd(), 'config/reference-policy/derivation.json'),
-      'utf8',
-    );
-    const match = /"goalPins"\s*:\s*\{[\s\S]*?\}/.exec(raw);
-    expect(match).not.toBeNull();
-    const parsed = JSON.parse(`{${match![0]}}`) as {
-      goalPins: Record<string, string>;
-    };
-    expect(BEHAVIOR_GOAL_PINS.megamek).toBe(parsed.goalPins.megamek);
+    expect(BEHAVIOR_GOAL_PINS.megamek).toBe(goalPins.megamek);
 
     const spec = settingSpec('showIncorrectIntroYear');
     expect(spec).toBeDefined();
@@ -182,7 +148,7 @@ describe('pinned Java citations, consumer completeness, and module hygiene', () 
       for (const cls of expectedClasses) {
         const pin = YEAR_RULE_PINS[key][cls];
         expect(pin).toBeDefined();
-        expect(pin.megamekCommit).toBe(parsed.goalPins.megamek);
+        expect(pin.megamekCommit).toBe(goalPins.megamek);
         expect(pin.site).toMatch(/Test\w+\.java:\d+/);
         expect(pin.xmlSite).toMatch(
           /TestXMLOption\.java:\d+|UnitVerifierOptions\.xml:\d+|EntityVerifier\.java:\d+|TestEntity\.java:\d+/,
@@ -475,9 +441,6 @@ describe('exact year error attribution, non-circular margin discovery, and adver
     (margin) => {
       const opts = withEvaluator(
         makeSyntheticYearEvaluator({
-          introYear: 3052,
-          componentName: 'ER Medium Laser',
-          prefix: 'VAL-BM-011: ',
           margin,
         }),
       );
@@ -513,9 +476,6 @@ describe('exact year error attribution, non-circular margin discovery, and adver
   test('fails closed as drift when observed margin exceeds search bracket (>=16)', () => {
     const opts = withEvaluator(
       makeSyntheticYearEvaluator({
-        introYear: 3052,
-        componentName: 'ER Medium Laser',
-        prefix: 'VAL-BM-011: ',
         margin: 25,
       }),
     );
@@ -532,10 +492,6 @@ describe('exact year error attribution, non-circular margin discovery, and adver
   test('observes showIncorrectIntroYear=false when validator is alive but intro-year check is disabled, and reports gap for margin and gameYear', () => {
     const opts = withEvaluator(
       makeSyntheticYearEvaluator({
-        introYear: 3052,
-        componentName: 'ER Medium Laser',
-        prefix: 'VAL-BM-011: ',
-        margin: 5,
         disableIntroCheck: true,
       }),
     );
@@ -575,10 +531,6 @@ describe('exact year error attribution, non-circular margin discovery, and adver
       'TestMek',
       withEvaluator(
         makeSyntheticYearEvaluator({
-          introYear: 3052,
-          componentName: 'ER Medium Laser',
-          prefix: 'VAL-BM-011: ',
-          margin: 5,
           ignoreValidationYear: true,
         }),
       ),
@@ -593,12 +545,7 @@ describe('exact year error attribution, non-circular margin discovery, and adver
       'TestMek',
       withEvaluator((req) => {
         if (req.probeCase === 'override-tighten') return okOutcome(true);
-        return makeSyntheticYearEvaluator({
-          introYear: 3052,
-          componentName: 'ER Medium Laser',
-          prefix: 'VAL-BM-011: ',
-          margin: 5,
-        })(req);
+        return makeSyntheticYearEvaluator()(req);
       }),
     );
     expect(noTighten.status).toBe('unsupported-fallback');
@@ -611,10 +558,6 @@ describe('exact year error attribution, non-circular margin discovery, and adver
       'TestMek',
       withEvaluator(
         makeSyntheticYearEvaluator({
-          introYear: 3052,
-          componentName: 'ER Medium Laser',
-          prefix: 'VAL-BM-011: ',
-          margin: 5,
           rejectNegativeSentinelWithEra: true,
         }),
       ),
@@ -629,10 +572,6 @@ describe('exact year error attribution, non-circular margin discovery, and adver
       'TestMek',
       withEvaluator(
         makeSyntheticYearEvaluator({
-          introYear: 3052,
-          componentName: 'ER Medium Laser',
-          prefix: 'VAL-BM-011: ',
-          margin: 5,
           rejectZeroSentinelWithEra: true,
         }),
       ),
@@ -649,12 +588,7 @@ describe('exact year error attribution, non-circular margin discovery, and adver
         if (req.probeCase === 'sentinel-minus-one-early') {
           return okOutcome(true);
         }
-        return makeSyntheticYearEvaluator({
-          introYear: 3052,
-          componentName: 'ER Medium Laser',
-          prefix: 'VAL-BM-011: ',
-          margin: 5,
-        })(req);
+        return makeSyntheticYearEvaluator()(req);
       }),
     );
     expect(sentinelDisables.status).toBe('drift');
@@ -667,12 +601,7 @@ describe('exact year error attribution, non-circular margin discovery, and adver
       'TestMek',
       withEvaluator((req) => {
         if (req.probeCase === 'sentinel-zero-early') return okOutcome(true);
-        return makeSyntheticYearEvaluator({
-          introYear: 3052,
-          componentName: 'ER Medium Laser',
-          prefix: 'VAL-BM-011: ',
-          margin: 5,
-        })(req);
+        return makeSyntheticYearEvaluator()(req);
       }),
     );
     expect(zeroDisables.status).toBe('drift');
@@ -688,9 +617,6 @@ describe('exact year error attribution, non-circular margin discovery, and adver
       withEvaluator(
         makeSyntheticYearEvaluator({
           introYear: 3058,
-          componentName: 'ER Medium Laser',
-          prefix: 'VAL-BM-011: ',
-          margin: 5,
         }),
       ),
     );
@@ -704,10 +630,7 @@ describe('exact year error attribution, non-circular margin discovery, and adver
       'TestMek',
       withEvaluator(
         makeSyntheticYearEvaluator({
-          introYear: 3052,
           componentName: 'Other Laser',
-          prefix: 'VAL-BM-011: ',
-          margin: 5,
         }),
       ),
     );
@@ -833,6 +756,7 @@ describe('exact year error attribution, non-circular margin discovery, and adver
           introYear: 2443,
           componentName: 'AC/10',
           margin: req.subtype === 'Tank' ? 5 : 3,
+          prefix: '',
         })(req),
       ),
     );
@@ -843,32 +767,7 @@ describe('exact year error attribution, non-circular margin discovery, and adver
 
 describe('integration seam with compareSettings', () => {
   test('plugs yearBehaviorLocalSetting into LocalSettingFn across all 7 ordinary cells and infantry', () => {
-    const baseSettings: Record<string, unknown> = {
-      getWeightCeilingEngine: 'HALF_TON',
-      getWeightCeilingStructure: 'HALF_TON',
-      getWeightCeilingArmor: 'HALF_TON',
-      getWeightCeilingControls: 'HALF_TON',
-      getWeightCeilingWeapons: 'TON',
-      getWeightCeilingTargComp: 'TON',
-      getWeightCeilingGyro: 'HALF_TON',
-      getWeightCeilingTurret: 'HALF_TON',
-      getWeightCeilingLifting: 'HALF_TON',
-      getWeightCeilingPowerAmp: 'HALF_TON',
-      getMaxOverweight: 0,
-      getMinUnderweight: 1,
-      showOverweightedEntity: true,
-      showUnderweightEntity: false,
-      showCorrectArmor: true,
-      showCorrectCritical: true,
-      showFailedEquip: true,
-      showIncorrectIntroYear: true,
-      getIntroYearMargin: 5,
-      skip: false,
-      getTargetingComputerCrits: 0,
-      getPrintSize: 70,
-      gameYear: -1,
-      ammoTechLevel: 1,
-    };
+    const baseSettings: Record<string, unknown> = VERIFIER_SETTINGS;
 
     const rows: ISettingsRow[] = [
       ...ORDINARY_CELLS.map(([family, verifierClass]) => ({
@@ -932,9 +831,6 @@ describe('integration seam with compareSettings', () => {
           ? yearBehaviorLocalSetting(key, ctx, {
               checkCatalog: () => ({ ok: true }),
               evaluate: makeSyntheticYearEvaluator({
-                introYear: 3052,
-                componentName: 'ER Medium Laser',
-                prefix: 'VAL-BM-011: ',
                 margin: 3,
               }),
             })
@@ -954,10 +850,6 @@ describe('integration seam with compareSettings', () => {
           ? yearBehaviorLocalSetting(key, ctx, {
               checkCatalog: () => ({ ok: true }),
               evaluate: makeSyntheticYearEvaluator({
-                introYear: 3052,
-                componentName: 'ER Medium Laser',
-                prefix: 'VAL-BM-011: ',
-                margin: 5,
                 ignoreValidationYear: true,
               }),
             })

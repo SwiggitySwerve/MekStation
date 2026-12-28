@@ -1,30 +1,8 @@
-/**
- * QuickSimResultPanel — full result display for a Quick Resolve batch.
- *
- * Renders the four sections from the spec:
- *   1. "Most Likely Outcome" headline + win-probability stacked bar
- *   2. Turn-count histogram with mean/median/p25-p75/p90 overlays
- *   3. Casualty breakdown — two columns (Player / Opponent) with
- *      mech-destroyed and heat-shutdown frequencies, plus per-unit
- *      survival rows sorted descending by survival rate
- *   4. Collapsible "Raw Data" block with totalRuns, erroredRuns,
- *      baseSeed, and a "Copy seed" button
- *
- * Optional `partial` flag renders a "Partial results (cancelled)"
- * banner above the headline. Optional `onRerun` adds a rerun button to
- * the header. Optional `unitMeta` enriches the per-unit survival rows
- * with human designations and side ownership; without it the rows fall
- * back to the unit id and merge under "Player" by default.
- */
 import React from 'react';
 
 import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-
-// =============================================================================
-// Display helpers
-// =============================================================================
 
 /** "0.624" → "62%" with no decimal. Spec uses integer percentages. */
 function pct(value: number): string {
@@ -41,8 +19,7 @@ function confidenceLabel(probability: number): 'High' | 'Moderate' | 'Low' {
   return 'Low';
 }
 
-function sideLabel(side: GameSide | 'draw'): string {
-  if (side === 'draw') return 'Draw';
+function sideLabel(side: GameSide): string {
   return side === GameSide.Player ? 'Player' : 'Opponent';
 }
 
@@ -69,10 +46,6 @@ function buildHeadline(result: IBatchResult): string {
 function buildBarAriaLabel(result: IBatchResult): string {
   return `Win probabilities: Player ${pct(result.winProbability.player)}, Opponent ${pct(result.winProbability.opponent)}, Draw ${pct(result.winProbability.draw)}`;
 }
-
-// =============================================================================
-// Win Probability Bar
-// =============================================================================
 
 interface WinProbabilityBarProps {
   result: IBatchResult;

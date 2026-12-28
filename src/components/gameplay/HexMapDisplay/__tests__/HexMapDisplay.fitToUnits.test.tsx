@@ -4,12 +4,7 @@ import type { IUnitToken } from '@/types/gameplay';
 
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { HEX_WIDTH, hexToPixel } from '@/constants/hexMap';
-import {
-  Facing,
-  GameSide,
-  MovementType,
-  TokenUnitType,
-} from '@/types/gameplay';
+import { GameSide, MovementType } from '@/types/gameplay';
 import { hexDistance, hexesInRange } from '@/utils/gameplay/hexMath';
 
 import type { MapInteractionState } from '../useMapInteraction';
@@ -26,28 +21,17 @@ import {
   fitCameraToHexes,
   formatViewBox,
 } from '../useMapInteraction.camera';
-import { parseLayerTransform } from './mapViewport.test-helpers';
+import { makeFitToken as token } from './mapTokens.test-helpers';
+import {
+  inside,
+  screenCentre,
+  stubSizerFromMount,
+} from './mapViewport.test-helpers';
 
 const RADIUS = 5;
 /** The phone-sized map zooms in on its units only on a board this wide. */
 const PHONE_RADIUS = 7;
 const VIEWPORT = { width: 900, height: 600 };
-
-function token(overrides: Partial<IUnitToken>): IUnitToken {
-  return {
-    unitId: 'u',
-    name: 'Unit',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: 'U',
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
 
 const TOKENS: readonly IUnitToken[] = [
   token({ unitId: 'own-a', position: { q: -2, r: 1 } }),
@@ -68,34 +52,11 @@ const TOKENS: readonly IUnitToken[] = [
 ];
 
 // A browser lays the sizer svg out before the first paint; jsdom does not,
-// so give it a box from the start (the mount-time fit reads it). The rect
-// carries the camera layer's preview transform, as a browser's would.
+// so give it a box from the start (the mount-time fit reads it).
 let sizerBox = { ...VIEWPORT };
 beforeEach(() => {
   sizerBox = { ...VIEWPORT };
-  const real = SVGElement.prototype.getBoundingClientRect;
-  jest
-    .spyOn(SVGElement.prototype, 'getBoundingClientRect')
-    .mockImplementation(function (this: SVGElement) {
-      if (this.getAttribute('data-testid') !== 'map-viewport-sizer') {
-        return real.call(this);
-      }
-      const layer = this.parentElement as HTMLElement;
-      const { x, y, scale } = parseLayerTransform(layer.style.transform);
-      const width = sizerBox.width * scale;
-      const height = sizerBox.height * scale;
-      return {
-        left: x,
-        top: y,
-        x,
-        y,
-        width,
-        height,
-        right: x + width,
-        bottom: y + height,
-        toJSON: () => ({}),
-      } as DOMRect;
-    });
+  stubSizerFromMount(() => sizerBox);
 });
 
 afterEach(() => jest.restoreAllMocks());
@@ -618,19 +579,8 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     expect(screen.queryByTestId('corner-panel')).not.toBeNull();
     expect(interaction!.zoom).toBeGreaterThan(1);
 
-    const inside = (p: { x: number; y: number }, r: typeof panelRect) =>
-      p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
-    const screenCentre = (viewBox: string, t: IUnitToken) => {
-      const [vx, vy, vw, vh] = viewBox.split(' ').map(Number);
-      const s = Math.min(sizerBox.width / vw, sizerBox.height / vh);
-      const world = hexToPixel(t.position.q, t.position.r);
-      return {
-        x: (world.x - vx) * s + (sizerBox.width - vw * s) / 2,
-        y: (world.y - vy) * s + (sizerBox.height - vh * s) / 2,
-      };
-    };
     for (const t of column) {
-      const centre = screenCentre(sizerViewBox()!, t);
+      const centre = screenCentre(sizerViewBox()!, t, sizerBox);
       expect(inside(centre, { x: 0, y: 0, width: 375, height: 224 })).toBe(
         true,
       );
@@ -651,6 +601,7 @@ describe('HexMapDisplay fit-to-units default camera', () => {
         screenCentre(
           formatViewBox(cameraViewBox({ ...rowOnly, viewBox: board })),
           column[0],
+          sizerBox,
         ),
         panelRect,
       ),

@@ -312,13 +312,12 @@ it('leaves every step to the player once switched off', () => {
   );
   expect(useTacticalSettingsStore.getState().automaticSteps).toBe(false);
   while (playersChoice(battle)) choose(battle);
-  const { length } = battle.getSession().events;
   expect(screen.getByTestId('sp-advance-phase-button')).toBeEnabled();
-  expect(battle.getSession().events).toHaveLength(length);
 });
 
-it('gives a unit that fell on the way back to the player with its MP left', () => {
-  const battle = start(3);
+/** A mounted seed-3 battle, stepped until the player's unit is to move. */
+function toPlayerMovement(piloting = 4): InteractiveSession {
+  const battle = start(3, piloting);
   store().setInteractiveSession(battle);
   render(<GameSessionPage />);
   for (let step = 0; step < 6 && battle.getActiveUnitId() !== MINE; step++) {
@@ -326,6 +325,11 @@ it('gives a unit that fell on the way back to the player with its MP left', () =
     else press();
   }
   expect(battle.getState().phase).toBe(GamePhase.Movement);
+  return battle;
+}
+
+it('gives a unit that fell on the way back to the player with its MP left', () => {
+  const battle = toPlayerMovement();
   expect(store().ui.selectedUnitId).toBe(MINE);
 
   const before = battle.getSession();
@@ -374,14 +378,7 @@ it('gives a unit that fell on the way back to the player with its MP left', () =
 
 /** The player's Locust, to move and lying where it stands. */
 function proneBattle(piloting: number, mpSpent?: number): InteractiveSession {
-  const battle = start(3, piloting);
-  store().setInteractiveSession(battle);
-  render(<GameSessionPage />);
-  for (let step = 0; step < 6 && battle.getActiveUnitId() !== MINE; step++) {
-    if (playersChoice(battle)) choose(battle);
-    else press();
-  }
-  expect(battle.getState().phase).toBe(GamePhase.Movement);
+  const battle = toPlayerMovement(piloting);
   const before = battle.getSession();
   const { turn, phase } = before.currentState;
   let session = appendEvent(

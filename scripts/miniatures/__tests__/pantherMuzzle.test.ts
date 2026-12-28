@@ -3,7 +3,6 @@
  * length of the artist's print, as `muzzle` data on both forearm seats (source
  * beside `muzzles` in `../mounts/hardpoints.ts`). Without that data the PPC
  * falls back to the much shorter length of the size table.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

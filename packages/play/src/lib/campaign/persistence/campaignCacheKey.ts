@@ -39,21 +39,10 @@ export type CampaignCacheVerdict =
   | { readonly kind: 'replace'; readonly reason: CampaignCacheReplaceReason };
 
 /**
- * Decides whether a cached copy may stand.
- *
  * A cache is usable only when it names the SAME instance at the SAME
- * revision as the record the server just returned. Everything else is
- * replaced whole.
- *
- * Note what is deliberately NOT special-cased: a cache whose revision is
- * AHEAD of the server's is replaced like any other divergence. It is
- * tempting to treat that as "local work worth keeping", but a cache
- * cannot be ahead of its own source unless something has gone wrong -
- * the record was rolled back, restored from a backup, or the copy came
- * from a different lineage wearing the same id - and in every one of
- * those cases the server is the authority. Unsaved local work is
- * protected by the dirty-state exemption at the call site, which is a
- * fact about the SESSION, not a claim about the cache.
+ * revision as the server's record. One that is AHEAD is replaced too: the
+ * record was rolled back or restored, or the copy is of another lineage under
+ * the same id. Unsaved edits are the call site's dirty-state exemption.
  */
 export function evaluateCampaignCache(
   cached: ICampaignCacheKey | null,
@@ -63,9 +52,6 @@ export function evaluateCampaignCache(
     return { kind: 'replace', reason: 'unkeyed' };
   }
   if (cached.instanceId === null || cached.instanceId !== server.instanceId) {
-    // A copy with no instance cannot say which server it came from, and
-    // one naming a different server is a different campaign lineage
-    // regardless of how similar its contents look.
     return { kind: 'replace', reason: 'instance-changed' };
   }
   if (cached.revision !== server.revision) {

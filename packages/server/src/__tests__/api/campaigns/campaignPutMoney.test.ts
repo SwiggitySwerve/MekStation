@@ -44,8 +44,6 @@ import {
 import { Money } from '@/types/campaign/Money';
 import { PilotType } from '@/types/pilot';
 
-import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
-
 let mockJournal = true;
 jest.mock('@/lib/campaign/sync/campaignJournalAuthorityEnabled', () => ({
   isCampaignJournalAuthorityEnabled: () => mockJournal,
@@ -129,8 +127,6 @@ async function put(
   };
 }
 
-useCampaignE2eEnvironment();
-
 let folder: string;
 beforeEach(async () => {
   folder = await mkdtemp(path.join(tmpdir(), 'put-money-'));
@@ -166,15 +162,17 @@ const ordered = (price: number) => (campaign: ICampaign) => ({
   }),
   shoppingList: { items: [order('o-1')] },
 });
-const refunded = (price: number) => (campaign: ICampaign) => ({
-  ...campaign,
-  finances: refundOrder(campaign, {
-    orderId: 'o-1',
-    price,
-    description: 'Cancelled',
-  }),
-  shoppingList: { items: [] },
-});
+const refunded =
+  (price: number, orderId = 'o-1') =>
+  (campaign: ICampaign) => ({
+    ...campaign,
+    finances: refundOrder(campaign, {
+      orderId,
+      price,
+      description: 'Cancelled',
+    }),
+    shoppingList: { items: [] },
+  });
 const income = (campaign: ICampaign) => ({
   ...campaign,
   finances: recordTransaction(campaign.finances, {
@@ -479,21 +477,12 @@ it('refunds the found part of an order, and never more than was paid', async () 
   await put(envelope(waiting), 1);
   // One of the two lasers was found and became a batch of its own.
   const batch = batchId('o-1', new Date('3025-02-01T00:00:00.000Z'), 0, 1);
-  const cancel = (campaign: ICampaign, orderId: string, price: number) => ({
-    ...campaign,
-    finances: refundOrder(campaign, {
-      orderId,
-      price,
-      description: 'Cancelled',
-    }),
-    shoppingList: { items: [] },
-  });
-  const half = cancel(waiting, batch, two / 2);
-  const tooMuch = cancel(half, 'o-1', two);
+  const half = refunded(two / 2, batch)(waiting);
+  const tooMuch = refunded(two)(half);
   expect((await put(envelope(tooMuch), 2)).body.error).toMatch(/refund/);
   expect((await put(envelope(half), 2)).status).toBe(200);
   expect((await put(envelope(tooMuch), 3)).body.error).toMatch(/refund/);
-  const rest = cancel(half, 'o-1', two / 2);
+  const rest = refunded(two / 2)(half);
   expect((await put(envelope(rest), 3)).status).toBe(200);
 });
 

@@ -4,13 +4,8 @@
  * about each unreadable token, and keeps every other location in place.
  * Observations: BlkArmorInt.pinned-cases.json.
  */
-import type { NextApiRequest, NextApiResponse } from 'next';
-
-import { createMocks } from 'node-mocks-http';
-
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
-import handler from '@/pages/api/units/import';
 import {
   BLK_ARMOR_CASES,
   BLK_ARMOR_LENGTH_CASES,
@@ -39,15 +34,7 @@ import {
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 
 import { parseImportResponse } from '../apiTestHelpers';
-
-async function post(sourceText: string) {
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: 'POST',
-  });
-  req.body = { sourceFormat: 'blk', sourceText };
-  await handler(req, res);
-  return res;
-}
+import { postBlk as post } from './postBlk.test-helpers';
 
 async function importCase(family: string, lines: readonly string[]) {
   const res = await post(blkArmorCaseText(family, lines));
@@ -164,38 +151,26 @@ it('imports infantry with negative armor, as MegaMek ignores the block', async (
   });
 });
 
-it('keeps the later tank locations in place after a non-numeric token', async () => {
+it.each([
+  [
+    'keeps the later tank locations in place after a non-numeric token',
+    'nonnum_mid',
+    /^line \d+ "abc": armor is not an integer; /,
+  ],
+  [
+    'keeps the tank locations in place after a value with a trailing no-break space',
+    'nbsp_trail_mid',
+    /^line \d+ "12\\u00a0": armor is not an integer; /,
+  ],
+])('%s', async (_name, caseName, warning) => {
   const { id, data, armor, warnings } = await importCase(
     'tank',
-    caseLines('tank', 'nonnum_mid'),
+    caseLines('tank', caseName),
   );
   expect(armor.armor).toMatchObject({
     byLocation: { FRONT: 0, RIGHT: 13, LEFT: 14, REAR: 15, TURRET: 0 },
   });
-  expect(warnings).toContainEqual(
-    expect.stringMatching(/^line \d+ "abc": armor is not an integer; /),
-  );
-  const reopened = mapToVehicleState(await reopenSaved('vehicles', id, data));
-  expect(reopened.armorAllocation).toMatchObject({
-    [VehicleLocation.FRONT]: 0,
-    [VehicleLocation.RIGHT]: 13,
-    [VehicleLocation.LEFT]: 14,
-    [VehicleLocation.REAR]: 15,
-    [VehicleLocation.TURRET]: 0,
-  });
-});
-
-it('keeps the tank locations in place after a value with a trailing no-break space', async () => {
-  const { id, data, armor, warnings } = await importCase(
-    'tank',
-    caseLines('tank', 'nbsp_trail_mid'),
-  );
-  expect(armor.armor).toMatchObject({
-    byLocation: { FRONT: 0, RIGHT: 13, LEFT: 14, REAR: 15, TURRET: 0 },
-  });
-  expect(warnings).toContainEqual(
-    expect.stringMatching(/^line \d+ "12\\u00a0": armor is not an integer; /),
-  );
+  expect(warnings).toContainEqual(expect.stringMatching(warning));
   const reopened = mapToVehicleState(await reopenSaved('vehicles', id, data));
   expect(reopened.armorAllocation).toMatchObject({
     [VehicleLocation.FRONT]: 0,

@@ -75,6 +75,15 @@ function makeFwsState(
   };
 }
 
+function noseOnly(points: number) {
+  return {
+    [AerospaceLocation.NOSE]: points,
+    [AerospaceLocation.LEFT_WING]: 0,
+    [AerospaceLocation.RIGHT_WING]: 0,
+    [AerospaceLocation.AFT]: 0,
+  };
+}
+
 function fwsValidationInputFromState(
   state: AerospaceEditorMassState,
 ): AerospaceValidationInput {
@@ -111,32 +120,37 @@ function armorErrors(input: AerospaceValidationInput): string[] {
     .map((e) => e.message);
 }
 
+/** A native Aerodyne SmallCraft with no armor and no SI, fresh on every call. */
+function smallCraftDoc(): IBlkDocument {
+  return {
+    blockVersion: 1,
+    version: 'MAM0',
+    unitType: 'SmallCraft',
+    mappedUnitType: UnitType.SMALL_CRAFT,
+    name: 'Zero Cap Craft',
+    model: 'ZC-1',
+    year: 3050,
+    type: 'IS Level 2',
+    motionType: 'Aerodyne',
+    tonnage: 100,
+    safeThrust: 0,
+    structuralIntegrity: 0,
+    heatsinks: 0,
+    sinkType: 0,
+    fuel: 0,
+    armorType: 41,
+    armor: [0, 0, 0, 0],
+    crew: 6,
+    transporters: ['crewquarters:42:0:1'],
+    equipmentByLocation: {},
+    rawTags: { UnitType: 'SmallCraft' },
+  };
+}
+
 describe('Component armor tonnage caps (isOverWeightCap / assessWeightCap) vs whole-unit tonnage', () => {
   describe('sourceValidation.ts:66 (native BLK sourceArmorErrors)', () => {
     it('accepts zero armor on a zero-cap SmallCraft (SI=0) and rejects positive armor over 0t cap', () => {
-      const zeroCapSmallCraft: IBlkDocument = {
-        blockVersion: 1,
-        version: 'MAM0',
-        unitType: 'SmallCraft',
-        mappedUnitType: UnitType.SMALL_CRAFT,
-        name: 'Zero Cap Craft',
-        model: 'ZC-1',
-        year: 3050,
-        type: 'IS Level 2',
-        motionType: 'Aerodyne',
-        tonnage: 100,
-        safeThrust: 0,
-        structuralIntegrity: 0,
-        heatsinks: 0,
-        sinkType: 0,
-        fuel: 0,
-        armorType: 41,
-        armor: [0, 0, 0, 0],
-        crew: 6,
-        transporters: ['crewquarters:42:0:1'],
-        equipmentByLocation: {},
-        rawTags: { UnitType: 'SmallCraft' },
-      };
+      const zeroCapSmallCraft = smallCraftDoc();
 
       const validErrors = validateAerospaceSource(zeroCapSmallCraft).filter(
         (e) => /Total armor/.test(e),
@@ -178,18 +192,6 @@ describe('Component armor tonnage caps (isOverWeightCap / assessWeightCap) vs wh
         rawTags: { UnitType: 'Warship', kf_core: '1', sail: '0' },
       };
 
-      expect(
-        validateAerospaceSource(zeroCapWarship).filter((e) =>
-          /Total armor/.test(e),
-        ),
-      ).toEqual([]);
-      expect(
-        validateAerospaceSource({
-          ...zeroCapWarship,
-          rawTags: { ...zeroCapWarship.rawTags, armorWeight: '0.5' },
-        }),
-      ).toContain('Total armor, 0.5 tons, is greater than the maximum: 0.0');
-
       // TestAdvancedAerospace.java:150: floor(1 * 500 / 1800, HALF_TON) = 0.0
       const zeroCapJumpship: IBlkDocument = {
         ...zeroCapWarship,
@@ -198,42 +200,27 @@ describe('Component armor tonnage caps (isOverWeightCap / assessWeightCap) vs wh
         tonnage: 500,
         rawTags: { UnitType: 'Jumpship', kf_core: '1', sail: '0' },
       };
-      expect(
-        validateAerospaceSource(zeroCapJumpship).filter((e) =>
-          /Total armor/.test(e),
-        ),
-      ).toEqual([]);
-      expect(
-        validateAerospaceSource({
-          ...zeroCapJumpship,
-          rawTags: { ...zeroCapJumpship.rawTags, armorWeight: '0.5' },
-        }),
-      ).toContain('Total armor, 0.5 tons, is greater than the maximum: 0.0');
+      for (const craft of [zeroCapWarship, zeroCapJumpship]) {
+        expect(
+          validateAerospaceSource(craft).filter((e) => /Total armor/.test(e)),
+        ).toEqual([]);
+        expect(
+          validateAerospaceSource({
+            ...craft,
+            rawTags: { ...craft.rawTags, armorWeight: '0.5' },
+          }),
+        ).toContain('Total armor, 0.5 tons, is greater than the maximum: 0.0');
+      }
     });
 
     it('keeps strict 0t armor cap tolerance (no +0.25t whole-unit aero allowance)', () => {
       // SI=8 Aerodyne SmallCraft -> maxArmorWeight = floor(8 * 4.5, 0.5) = 36.0 t
       const overByQuarterTon: IBlkDocument = {
-        blockVersion: 1,
-        version: 'MAM0',
-        unitType: 'SmallCraft',
-        mappedUnitType: UnitType.SMALL_CRAFT,
+        ...smallCraftDoc(),
         name: 'Strict Cap Craft',
         model: 'SC-1',
-        year: 3050,
-        type: 'IS Level 2',
-        motionType: 'Aerodyne',
         tonnage: 200,
-        safeThrust: 0,
         structuralIntegrity: 8,
-        heatsinks: 0,
-        sinkType: 0,
-        fuel: 0,
-        armorType: 41,
-        armor: [0, 0, 0, 0],
-        crew: 6,
-        transporters: ['crewquarters:42:0:1'],
-        equipmentByLocation: {},
         rawTags: { UnitType: 'SmallCraft', armorWeight: '36.25' },
       };
 
@@ -289,7 +276,7 @@ describe('Component armor tonnage caps (isOverWeightCap / assessWeightCap) vs wh
   });
 
   describe('validationRules.ts:355 (live SmallCraft editor armor cap)', () => {
-    const baseSmallCraftInput: AerospaceValidationInput = {
+    const baseSmallCraftInput = {
       tonnage: 200,
       subType: AerospaceSubType.SMALL_CRAFT,
       engineType: AerospaceEngineType.FUSION,
@@ -307,42 +294,24 @@ describe('Component armor tonnage caps (isOverWeightCap / assessWeightCap) vs wh
         armorType: ArmorTypeEnum.STANDARD,
         armorTonnage: 0,
       },
-    };
+    } satisfies AerospaceValidationInput;
 
-    it('accepts 0t armor when small-craft maximumTonnage is 0 (SI=0) and rejects > 0t strictly', () => {
+    it('accepts 0t armor when small-craft maximumTonnage is 0 (SI=0) and rejects from a hundredth of a ton', () => {
+      const errorsAt = (armorTonnage: number) =>
+        armorErrors({
+          ...baseSmallCraftInput,
+          smallCraftArmor: {
+            ...baseSmallCraftInput.smallCraftArmor,
+            armorTonnage,
+          },
+        });
+
       expect(armorErrors(baseSmallCraftInput)).toEqual([]);
-
-      expect(
-        armorErrors({
-          ...baseSmallCraftInput,
-          smallCraftArmor: {
-            ...baseSmallCraftInput.smallCraftArmor!,
-            armorTonnage: 0.004,
-          },
-        }),
-      ).toEqual([]);
-
-      expect(
-        armorErrors({
-          ...baseSmallCraftInput,
-          smallCraftArmor: {
-            ...baseSmallCraftInput.smallCraftArmor!,
-            armorTonnage: 0.005,
-          },
-        }),
-      ).toEqual([
+      expect(errorsAt(0.004)).toEqual([]);
+      expect(errorsAt(0.005)).toEqual([
         'Armor tonnage (0.01t) exceeds the small-craft maximum of 0t',
       ]);
-
-      expect(
-        armorErrors({
-          ...baseSmallCraftInput,
-          smallCraftArmor: {
-            ...baseSmallCraftInput.smallCraftArmor!,
-            armorTonnage: 0.25,
-          },
-        }),
-      ).toEqual([
+      expect(errorsAt(0.25)).toEqual([
         'Armor tonnage (0.25t) exceeds the small-craft maximum of 0t',
       ]);
     });
@@ -372,6 +341,25 @@ describe('Component armor tonnage caps (isOverWeightCap / assessWeightCap) vs wh
   });
 });
 
+/** Tonnage and a nose-only arc map, with no full editor state. */
+function minimalFwsInput(
+  tonnage: number,
+  nose: number,
+): AerospaceValidationInput {
+  return {
+    tonnage,
+    isFixedWingSupport: true,
+    subType: AerospaceSubType.CONVENTIONAL_FIGHTER,
+    engineType: AerospaceEngineType.ICE,
+    safeThrust: 4,
+    structuralIntegrity: 4,
+    fuelTons: 5,
+    arcArmor: { [AerospaceArc.NOSE]: nose },
+    quartersTons: 0,
+    crewCount: 0,
+  };
+}
+
 describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)', () => {
   describe('minimal FWS validateAerospaceUnit input (tonnage + arcArmor without full editor state)', () => {
     it.each([
@@ -383,18 +371,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
     ] as const)(
       'enforces TestSupportVehicle.maxArmorFactor (%s t -> max %i) without fabricating missing material facts',
       (tonnage, maxArmor) => {
-        const base: AerospaceValidationInput = {
-          tonnage,
-          isFixedWingSupport: true,
-          subType: AerospaceSubType.CONVENTIONAL_FIGHTER,
-          engineType: AerospaceEngineType.ICE,
-          safeThrust: 4,
-          structuralIntegrity: 4,
-          fuelTons: 5,
-          arcArmor: { [AerospaceArc.NOSE]: maxArmor },
-          quartersTons: 0,
-          crewCount: 0,
-        };
+        const base = minimalFwsInput(tonnage, maxArmor);
 
         // At FWS max (notably 54 > CF max 50 at 50 t): valid and no fabricated BAR/ACM errors.
         expect(armorErrors(base)).toEqual([]);
@@ -412,18 +389,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
     );
 
     it('rejects 80 pts on a 50t FWS (previously skipped) and rejects NaN/negative/fractional arc values', () => {
-      const base: AerospaceValidationInput = {
-        tonnage: 50,
-        isFixedWingSupport: true,
-        subType: AerospaceSubType.CONVENTIONAL_FIGHTER,
-        engineType: AerospaceEngineType.ICE,
-        safeThrust: 4,
-        structuralIntegrity: 4,
-        fuelTons: 5,
-        arcArmor: { [AerospaceArc.NOSE]: 80 },
-        quartersTons: 0,
-        crewCount: 0,
-      };
+      const base = minimalFwsInput(50, 80);
       expect(armorErrors(base)).toEqual([
         'Total armor (80) exceeds maximum (54)',
       ]);
@@ -446,16 +412,18 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
   });
 
   describe('full live editor FWS state via shared projection + validateFixedWingSupportSourceArmor', () => {
+    const armoredChassisMount = {
+      id: 'acm-1',
+      equipmentId: 'Armored Chassis',
+      name: 'Armored Chassis',
+      location: AerospaceLocation.FUSELAGE,
+    };
+
     it('enforces max armor points, BAR over-allocation, and BAR tech-rating max (including at 0 pts) without duplicate errors', () => {
       // 1) Over max armor (55 > 54 on 50t): reported once, no duplicate over-allocation.
       const overMax = makeFwsState({
         tonnage: 50,
-        armorAllocation: {
-          [AerospaceLocation.NOSE]: 55,
-          [AerospaceLocation.LEFT_WING]: 0,
-          [AerospaceLocation.RIGHT_WING]: 0,
-          [AerospaceLocation.AFT]: 0,
-        },
+        armorAllocation: noseOnly(55),
       });
       expect(armorErrors(fwsValidationInputFromState(overMax))).toEqual([
         'Total armor (55) exceeds maximum (54)',
@@ -466,12 +434,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
         tonnage: 4.999,
         barRating: 2,
         armorTechRating: 1, // Tech B: 0.025 t/pt -> 6 pts = 0.15 t -> floor(0.15/0.025) = 5
-        armorAllocation: {
-          [AerospaceLocation.NOSE]: 6,
-          [AerospaceLocation.LEFT_WING]: 0,
-          [AerospaceLocation.RIGHT_WING]: 0,
-          [AerospaceLocation.AFT]: 0,
-        },
+        armorAllocation: noseOnly(6),
       });
       expect(armorErrors(fwsValidationInputFromState(smallOver))).toEqual([
         'Armor allocated (6) exceeds the 5 points its armor tonnage provides',
@@ -493,12 +456,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
         tonnage: 100,
         barRating: 10,
         armorTechRating: 2,
-        armorAllocation: {
-          [AerospaceLocation.NOSE]: 0,
-          [AerospaceLocation.LEFT_WING]: 0,
-          [AerospaceLocation.RIGHT_WING]: 0,
-          [AerospaceLocation.AFT]: 0,
-        },
+        armorAllocation: noseOnly(0),
       });
       expect(armorErrors(fwsValidationInputFromState(bar10TechCZero))).toEqual([
         'BAR 10 exceeds maximum for armor tech rating C.',
@@ -527,12 +485,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
         barMaterialRating: 7,
         barRating: 5,
         armorTechRating: 1, // Tech B max BAR is 5
-        armorAllocation: {
-          [AerospaceLocation.NOSE]: 0,
-          [AerospaceLocation.LEFT_WING]: 0,
-          [AerospaceLocation.RIGHT_WING]: 0,
-          [AerospaceLocation.AFT]: 0,
-        },
+        armorAllocation: noseOnly(0),
       });
       expect(armorErrors(fwsValidationInputFromState(splitBarTechB))).toEqual([
         'BAR 5 exceeds maximum for armor tech rating B.',
@@ -548,25 +501,17 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
         ),
       ).toEqual([]);
 
-      // BAR material with absent protection -> single BAR range error.
-      const barNoProtection = makeFwsState({
-        usesBarArmor: true,
-        barMaterialRating: 7,
-        barRating: undefined,
-      });
-      expect(armorErrors(fwsValidationInputFromState(barNoProtection))).toEqual(
-        ['Armor must have a BAR between 2 and 10.'],
-      );
-
-      // BAR material with invalid protection (11) -> single BAR range error (NO repeated gap!).
-      const barInvalidProtection = makeFwsState({
-        usesBarArmor: true,
-        barMaterialRating: 7,
-        barRating: 11,
-      });
-      expect(
-        armorErrors(fwsValidationInputFromState(barInvalidProtection)),
-      ).toEqual(['Armor must have a BAR between 2 and 10.']);
+      // BAR material with absent or invalid protection (11) -> single BAR range error (NO repeated gap!).
+      for (const barRating of [undefined, 11]) {
+        const badProtection = makeFwsState({
+          usesBarArmor: true,
+          barMaterialRating: 7,
+          barRating,
+        });
+        expect(armorErrors(fwsValidationInputFromState(badProtection))).toEqual(
+          ['Armor must have a BAR between 2 and 10.'],
+        );
+      }
 
       // Invalid BAR material (11) paired with valid protection (6) at Tech B:
       // must NOT silently infer BAR 6 material and fabricate a Tech B BAR 6 error!
@@ -576,12 +521,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
         barMaterialRating: 11,
         barRating: 6,
         armorTechRating: 1, // Tech B would reject BAR 6 if wrongly inferred!
-        armorAllocation: {
-          [AerospaceLocation.NOSE]: 10,
-          [AerospaceLocation.LEFT_WING]: 0,
-          [AerospaceLocation.RIGHT_WING]: 0,
-          [AerospaceLocation.AFT]: 0,
-        },
+        armorAllocation: noseOnly(10),
       });
       expect(
         armorErrors(
@@ -601,19 +541,9 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
       expect(missingBothErrors).toEqual([
         'Fixed-Wing Support requires BAR rating (2-10)',
       ]);
-      expect(missingBothErrors).not.toContain(
-        'Advanced armor requires the Armored Chassis Mod.',
-      );
     });
 
     it('validates non-BAR Commercial and Standard armor (including separate protection, Armored Chassis Mod, and no BAR tech-rating requirement)', () => {
-      const armoredChassisMount = {
-        id: 'acm-1',
-        equipmentId: 'Armored Chassis',
-        name: 'Armored Chassis',
-        location: AerospaceLocation.FUSELAGE,
-      };
-
       // Commercial (10) with separate protection barRating=5 at Tech A (0), missing Armored Chassis Mod:
       const commercialMissingAcm = makeFwsState({
         usesBarArmor: false,
@@ -678,7 +608,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
         'Advanced armor requires the Armored Chassis Mod.',
       ]);
 
-      // Non-BAR with contradictory barMaterialRating or out-of-range barRating surfaces explicit error.
+      // Non-BAR with contradictory barMaterialRating surfaces explicit error.
       const nonBarWithContradictoryMaterial = makeFwsState({
         usesBarArmor: false,
         armorType: ArmorTypeEnum.COMMERCIAL,
@@ -703,13 +633,6 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
     });
 
     it('preserves explicit mixed tech, opposite armor side, and refuses unknown mixed chassisTechBase', () => {
-      const armoredChassisMount = {
-        id: 'acm-1',
-        equipmentId: 'Armored Chassis',
-        name: 'Armored Chassis',
-        location: AerospaceLocation.FUSELAGE,
-      };
-
       // Mixed (IS Chassis) + Clan FF at 150t, 143 pts -> 7.5t -> floor(7.5/0.052)=144 >= 143 (VALID).
       const mixedIsWithClanFf = makeFwsState({
         tonnage: 150,
@@ -749,12 +672,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
       const smallMixedClanFf = makeFwsState({
         ...mixedIsWithClanFf,
         tonnage: 4.999,
-        armorAllocation: {
-          [AerospaceLocation.NOSE]: 8,
-          [AerospaceLocation.LEFT_WING]: 0,
-          [AerospaceLocation.RIGHT_WING]: 0,
-          [AerospaceLocation.AFT]: 0,
-        },
+        armorAllocation: noseOnly(8),
       });
       expect(
         armorErrors(fwsValidationInputFromState(smallMixedClanFf)),
@@ -775,12 +693,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
         tonnage: 50,
         techBaseMode: TechBaseMode.MIXED,
         chassisTechBase: undefined,
-        armorAllocation: {
-          [AerospaceLocation.NOSE]: 55, // > 54 max
-          [AerospaceLocation.LEFT_WING]: 0,
-          [AerospaceLocation.RIGHT_WING]: 0,
-          [AerospaceLocation.AFT]: 0,
-        },
+        armorAllocation: noseOnly(55), // > 54 max
       });
       expect(
         armorErrors(fwsValidationInputFromState(mixedUnknownChassis)),
@@ -798,12 +711,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
         barRating: 5,
         structuralTechRating: undefined,
         armorTechRating: undefined,
-        armorAllocation: {
-          [AerospaceLocation.NOSE]: 6,
-          [AerospaceLocation.LEFT_WING]: 0,
-          [AerospaceLocation.RIGHT_WING]: 0,
-          [AerospaceLocation.AFT]: 0,
-        },
+        armorAllocation: noseOnly(6),
       });
       expect(
         armorErrors(fwsValidationInputFromState(missingTechRating)),
@@ -818,12 +726,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
         barRating: 10,
         structuralTechRating: 2,
         armorTechRating: 9,
-        armorAllocation: {
-          [AerospaceLocation.NOSE]: 10,
-          [AerospaceLocation.LEFT_WING]: 0,
-          [AerospaceLocation.RIGHT_WING]: 0,
-          [AerospaceLocation.AFT]: 0,
-        },
+        armorAllocation: noseOnly(10),
       });
       expect(
         armorErrors(fwsValidationInputFromState(invalidArmorTechWithStructC)),
@@ -839,12 +742,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
         barRating: undefined,
         structuralTechRating: undefined,
         armorTechRating: undefined,
-        armorAllocation: {
-          [AerospaceLocation.NOSE]: 9, // > 8 max
-          [AerospaceLocation.LEFT_WING]: 0,
-          [AerospaceLocation.RIGHT_WING]: 0,
-          [AerospaceLocation.AFT]: 0,
-        },
+        armorAllocation: noseOnly(9), // > 8 max
       });
       expect(
         armorErrors(
@@ -874,12 +772,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
           tonnage: 4.999,
           barRating: 2,
           armorTechRating: 1,
-          armorAllocation: {
-            [AerospaceLocation.NOSE]: 6,
-            [AerospaceLocation.LEFT_WING]: 0,
-            [AerospaceLocation.RIGHT_WING]: 0,
-            [AerospaceLocation.AFT]: 0,
-          },
+          armorAllocation: noseOnly(6),
         }),
         makeFwsState({
           tonnage: 50,
@@ -898,13 +791,12 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
 
       for (const state of states) {
         const projected = projectAerospaceEditorMassDocument(state);
-        expect(projected.document).toBeDefined();
+        const { document, gaps } = projected;
+        if (!document)
+          throw new Error(`No projection: ${JSON.stringify(gaps)}`);
         const nativeProjectedDoc: IBlkDocument = {
-          ...projected.document!,
-          rawTags: {
-            UnitType: projected.document!.unitType,
-            ...projected.document!.rawTags,
-          },
+          ...document,
+          rawTags: { UnitType: document.unitType, ...document.rawTags },
         };
         const sourceArmorErrs = validateAerospaceSource(
           nativeProjectedDoc,

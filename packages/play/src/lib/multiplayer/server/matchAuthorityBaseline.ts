@@ -82,7 +82,7 @@ export function digestRetainedMatchHistory(
 ): string {
   const material = retained.map((event) => ({
     sequence: sequenceOf(event),
-    type: typeOf(event),
+    type: event.type ?? '',
   }));
   return sha256Sync(canonicalizeJsonV1(material));
 }
@@ -100,9 +100,4 @@ function sequenceOf(event: IGameEvent): number {
     );
   }
   return sequence;
-}
-
-function typeOf(event: IGameEvent): string {
-  const type = (event as { type?: unknown }).type;
-  return typeof type === 'string' ? type : '';
 }

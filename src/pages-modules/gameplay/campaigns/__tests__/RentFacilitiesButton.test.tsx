@@ -3,23 +3,17 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import type { IContract } from '@/types/campaign/Mission';
 
-import { applyPreset } from '@/lib/campaign/presetService';
-import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { loadStarMap } from '@/lib/starmap/starMap';
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
-import { CampaignPreset } from '@/types/campaign/CampaignPreset';
-import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
 import { RentFacilitiesButton } from '../RentFacilitiesButton';
+import { createRentingCampaign } from './rentingCampaign.test-support';
 
 beforeAll(loadStarMap);
 
@@ -27,20 +21,7 @@ const state = () => campaignStore().getState();
 const contract = () => state().campaign!.missions.get('job') as IContract;
 
 function open(options: object): void {
-  window.localStorage.clear();
-  resetCampaignStore();
-  useCampaignRosterStore.getState().reset();
-  useCampaignPersistenceStore.getState().reset();
-  registerBuiltinProcessors(campaignDayStores);
-  state().createCampaign('Gray Dawn', 'mercenary', {
-    ...applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY),
-    payForSalaries: false,
-    payForMaintenance: false,
-    useRoleBasedSalaries: false,
-    useTurnover: false,
-    useRandomEvents: false,
-    ...options,
-  });
+  createRentingCampaign(options);
   const campaign = state().campaign!;
   state().switchCampaign({
     ...campaign,

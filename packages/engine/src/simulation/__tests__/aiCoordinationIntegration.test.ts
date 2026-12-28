@@ -10,9 +10,10 @@
  *     coordination wiring present — the determinism contract (task 6.3).
  */
 
-import type { IHex, IHexGrid, IMovementCapability } from '@/types/gameplay';
+import type { IMovementCapability } from '@/types/gameplay';
 
 import { Facing, MovementType } from '@/types/gameplay';
+import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 
 import type { IAILanceContext } from '../ai/BotPlayer';
 import type { IAIUnitState, IBotBehavior, IWeapon } from '../ai/types';
@@ -24,22 +25,6 @@ import { SeededRandom } from '../core/SeededRandom';
 // =============================================================================
 // Fixtures
 // =============================================================================
-
-function makeGrid(radius: number): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) > radius) continue;
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius }, hexes };
-}
 
 function weapon(overrides: Partial<IWeapon> = {}): IWeapon {
   return {
@@ -156,7 +141,6 @@ describe('Elite lance focus-fires where a Veteran lance spreads damage', () => {
     // Both Elite units concentrate fire on the same finishable target.
     expect(attack1!.payload.targetId).toBe('weakEnemy');
     expect(attack2!.payload.targetId).toBe('weakEnemy');
-    expect(attack1!.payload.targetId).toBe(attack2!.payload.targetId);
   });
 
   it('a Veteran lance does not coordinate — units pick independently', () => {
@@ -211,7 +195,7 @@ describe('Elite lance advances in formation; Veteran lets a unit wander ahead', 
     // ahead of the centroid pays the cohesion penalty. With the lance
     // context the Elite unit picks a destination no further from the
     // centroid than the same unit's pick under a Veteran (no-cohesion) bot.
-    const grid = makeGrid(20);
+    const grid = createMinimalGrid(20);
     const capability: IMovementCapability = { walkMP: 6, runMP: 9, jumpMP: 0 };
 
     // Lance: three units clustered at the rear, one mover that could sprint.
@@ -279,7 +263,7 @@ describe('Elite lance advances in formation; Veteran lets a unit wander ahead', 
 
 describe('Veteran-tier determinism — coordination wiring is inert', () => {
   it('Veteran movement decisions are identical with and without a lance context', () => {
-    const grid = makeGrid(16);
+    const grid = createMinimalGrid(16);
     const capability: IMovementCapability = { walkMP: 5, runMP: 8, jumpMP: 0 };
     const mover = unit({ unitId: 'mover', position: { q: 0, r: 0 } });
     const enemy = unit({ unitId: 'enemy', position: { q: 0, r: 8 } });
@@ -307,7 +291,7 @@ describe('Veteran-tier determinism — coordination wiring is inert', () => {
     // The determinism golden traces run on the legacy tiers — confirm Green
     // (the strictest legacy tier) is also unaffected by an inert context.
     const green: IBotBehavior = { ...VETERAN, tier: 'Green' };
-    const grid = makeGrid(14);
+    const grid = createMinimalGrid(14);
     const capability: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
     const mover = unit({ unitId: 'mover', position: { q: 0, r: 0 } });
     const enemy = unit({ unitId: 'enemy', position: { q: 0, r: 7 } });

@@ -4,9 +4,7 @@
  * so the target's Prototype and Poor Workmanship add nothing.
  */
 import {
-  Facing,
   GameEventType,
-  GameSide,
   type ICriticalHitResolvedPayload,
   TerrainType,
 } from '@/types/gameplay';
@@ -15,36 +13,21 @@ import { SAMPLE_VEHICLE_INIT } from '@/utils/gameplay/gameState/__tests__/initia
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
 
-import { buildWeaponAttackSession, makeGrid } from './attackSessionFixtures';
-
-const AT = { q: 0, r: -2 };
+import { makeGrid } from './attackSessionFixtures';
+import { TARGET_HEX, twoHexBattle } from './twoHexBattle.test-helpers';
 
 /** The criticals of a fire check failed on 7 and then a roll of `total`. */
 function criticals(total: number, unitQuirks: readonly string[]) {
-  const session = buildWeaponAttackSession({
-    optionalRules: [START_FIRES],
-    units: [
-      {
-        id: 'p1',
-        side: GameSide.Player,
-        position: { q: 0, r: 0 },
-        facing: Facing.North,
-      },
-      {
-        id: 'e1',
-        side: GameSide.Opponent,
-        position: AT,
-        facing: Facing.South,
-        details: {
-          unitType: UnitType.VEHICLE,
-          vehicleInit: SAMPLE_VEHICLE_INIT,
-          unitQuirks,
-        },
-      },
-    ],
-  });
+  const session = twoHexBattle(
+    {
+      unitType: UnitType.VEHICLE,
+      vehicleInit: SAMPLE_VEHICLE_INIT,
+      unitQuirks,
+    },
+    [START_FIRES],
+  );
   const terrain = JSON.stringify([{ type: TerrainType.Fire, level: 1 }]);
-  const grid = makeGrid(4, [{ coord: AT, terrain }]);
+  const grid = makeGrid(4, [{ coord: TARGET_HEX, terrain }]);
   const faces = [3, 4, total - 6, 6];
   return burnUnitsInFire(session, () => faces.shift() ?? 5, grid)
     .events.filter(({ type }) => type === GameEventType.CriticalHitResolved)

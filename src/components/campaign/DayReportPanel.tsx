@@ -31,13 +31,13 @@ interface DayReportPanelProps {
   onDismiss: () => void;
 }
 
-function aggregateCosts(reports: DayReport[]): DailyCostBreakdown {
+type ShownCosts = Omit<DailyCostBreakdown, 'personnelCount' | 'unitCount'>;
+
+function aggregateCosts(reports: DayReport[]): ShownCosts {
   let salariesTotal = 0;
   let maintenanceTotal = 0;
   let loanRepaymentTotal = 0;
   const bills = new Map<TransactionType, Money>();
-  let maxPersonnel = 0;
-  let maxUnits = 0;
 
   for (const report of reports) {
     salariesTotal += report.costs.salaries.amount;
@@ -45,8 +45,6 @@ function aggregateCosts(reports: DayReport[]): DailyCostBreakdown {
     loanRepaymentTotal += report.costs.loanRepayment.amount;
     for (const { type, amount } of report.costs.otherBills ?? [])
       bills.set(type, (bills.get(type) ?? Money.ZERO).add(amount));
-    maxPersonnel = Math.max(maxPersonnel, report.costs.personnelCount);
-    maxUnits = Math.max(maxUnits, report.costs.unitCount);
   }
 
   const otherBills = Array.from(bills, ([type, amount]) => ({ type, amount }));
@@ -59,8 +57,6 @@ function aggregateCosts(reports: DayReport[]): DailyCostBreakdown {
       (sum, { amount }) => sum.add(amount),
       new Money(salariesTotal + maintenanceTotal + loanRepaymentTotal),
     ),
-    personnelCount: maxPersonnel,
-    unitCount: maxUnits,
   };
 }
 
@@ -121,7 +117,7 @@ function Sentences({
 }
 
 interface DayReportDayBodyProps {
-  costs: DailyCostBreakdown;
+  costs: ShownCosts;
   healedPersonnel: readonly HealedPersonEvent[];
   expiredContracts: readonly ExpiredContractEvent[];
   turnoverDepartures: readonly TurnoverDepartureEvent[];
@@ -133,7 +129,7 @@ interface DayReportDayBodyProps {
 }
 
 /** Each bill that was paid, with the word its icon stands for. */
-function billsOf(costs: DailyCostBreakdown): readonly {
+function billsOf(costs: ShownCosts): readonly {
   readonly type: TransactionType;
   readonly word?: string;
   readonly amount: Money;
@@ -266,9 +262,8 @@ function DayReportDayBody({
   );
 }
 
-type ReportEvents = Pick<
+type ReportEvents = { readonly costs: ShownCosts } & Pick<
   DayReport,
-  | 'costs'
   | 'healedPersonnel'
   | 'expiredContracts'
   | 'turnoverDepartures'
@@ -298,22 +293,16 @@ export function DayReportPanel({
   }
 
   const isMultiDay = reports.length > 1;
-  const costs = isMultiDay ? aggregateCosts(reports) : reports[0].costs;
-  const healedPersonnel = isMultiDay
-    ? collectHealedPersonnel(reports)
-    : reports[0].healedPersonnel;
-  const expiredContracts = isMultiDay
-    ? firstBy(
-        reports.flatMap((report) => report.expiredContracts),
-        (event) => event.contractId,
-      )
-    : reports[0].expiredContracts;
-  const turnoverDepartures = isMultiDay
-    ? firstBy(
-        reports.flatMap((report) => report.turnoverDepartures),
-        (event) => event.personId,
-      )
-    : reports[0].turnoverDepartures;
+  const costs = aggregateCosts(reports);
+  const healedPersonnel = collectHealedPersonnel(reports);
+  const expiredContracts = firstBy(
+    reports.flatMap((report) => report.expiredContracts),
+    (event) => event.contractId,
+  );
+  const turnoverDepartures = firstBy(
+    reports.flatMap((report) => report.turnoverDepartures),
+    (event) => event.personId,
+  );
   const battlesNotFought = reports.flatMap(
     (report) => report.battlesNotFought ?? [],
   );

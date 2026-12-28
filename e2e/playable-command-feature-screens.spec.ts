@@ -12,6 +12,10 @@ import {
   expectCanonicalAtlasCustomizerStats,
   expectCanonicalAtlasStoredConfiguration,
 } from './fixtures/campaignUnits';
+import {
+  seedTravelCampaign,
+  waitForCampaignStoresReady,
+} from './helpers/campaignFlow';
 import { seedCampaignWithRoster } from './helpers/campaignSeeders';
 import { seedLedgerCharge, stampGuestCoopSession } from './helpers/gmLedger';
 import {
@@ -34,12 +38,6 @@ interface EvidenceScreen {
   readonly readyMarker: string;
   readonly route: string;
   readonly routeKind: 'product' | 'harness';
-}
-
-interface SeededCampaign {
-  readonly campaignId: string;
-  readonly initialDate: string;
-  readonly startingFunds: number;
 }
 
 const evidenceDir = path.resolve(
@@ -206,78 +204,14 @@ function writeEvidenceProvenanceReadme(
   fs.writeFileSync(path.join(evidenceDir, 'README.md'), lines.join('\n'));
 }
 
-async function waitForCampaignStoresReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const stores = (
-        window as unknown as {
-          __ZUSTAND_STORES__?: { campaign?: unknown; campaignRoster?: unknown };
-        }
-      ).__ZUSTAND_STORES__;
-      return Boolean(stores?.campaign && stores.campaignRoster);
-    },
-    undefined,
-    { timeout: 15_000 },
-  );
-}
-
-async function seedTravelCampaign(page: Page): Promise<SeededCampaign> {
-  await page.goto('/gameplay/campaigns');
-  await waitForCampaignStoresReady(page);
-
-  return page.evaluate(() => {
-    type StoreApi = {
-      getState: () => Record<string, any>;
-    };
-    type ExposedStore = StoreApi | (() => StoreApi);
-    const resolveStore = (store: ExposedStore): StoreApi =>
-      typeof (store as StoreApi).getState === 'function'
-        ? (store as StoreApi)
-        : (store as () => StoreApi)();
-
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: ExposedStore;
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.campaign) {
-      throw new Error('Campaign store is not exposed');
-    }
-
-    const campaignStore = resolveStore(stores.campaign);
-    const campaignState = campaignStore.getState();
-    const startingFunds = 2_000_000;
-    const campaignId = campaignState.createCampaign(
-      'E2E Starmap Logistics Evidence',
-      'Davion',
-      {
-        startingFunds,
-        payForMaintenance: false,
-        payForSalaries: false,
-        unitMarketMethod: 'none',
-        personnelMarketStyle: 'disabled',
-        contractMarketMethod: 'none',
-      },
-    );
-    const initialDate = '3025-01-01T00:00:00.000Z';
-    campaignState.updateCampaign({
-      currentDate: new Date(initialDate),
-      currentSystemId: 'terra',
-      updatedAt: initialDate,
-    });
-
-    return { campaignId, initialDate, startingFunds };
-  });
-}
-
 async function captureStarmapScreens(
   page: Page,
   manifestScreens: EvidenceScreen[],
 ): Promise<void> {
-  const seeded = await seedTravelCampaign(page);
+  const seeded = await seedTravelCampaign(
+    page,
+    'E2E Starmap Logistics Evidence',
+  );
   await persistCampaignThroughDashboard(page, seeded.campaignId);
 
   try {

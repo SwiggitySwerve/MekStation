@@ -18,11 +18,11 @@ import { readinessVariant } from '@/components/campaign/RosterStateCards';
 import { Badge } from '@/components/ui/Badge';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
+import { plural } from '@/utils/formatting/plural';
 
 import {
   ELIGIBILITY_LABEL,
   isBelowLimit,
-  plural,
   repairHours,
   repairTarget,
   unmatchedParts,

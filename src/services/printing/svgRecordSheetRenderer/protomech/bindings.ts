@@ -1,21 +1,7 @@
 /**
- * ProtoMech family — template bindings.
- *
- * Pure function mapping an `IProtoMechRecordSheetData` to the
- * `{ texts, pips }` structure consumed by `TemplateRecordSheetRenderer`.
- * Text targets are keyed against the Phase-0 `PROTOMECH_TEMPLATE_IDS`
- * catalog; pip groups carry a typed `PipCounts` contract covering both
- * armor and internal structure per location.
- *
- * Wave-1 renders one ProtoMech per page (the customizer's single-unit
- * context), so bindings consume the first proto in the point.
- *
- * Internal structure is derived from the canonical Total Warfare
- * ProtoMech IS table by tonnage (mirroring MegaMek `ProtoMek`
- * `headStructure` / `legStructure` / `autoSetInternal`) — the
- * record-sheet data carries only armor, not structure.
- *
- * No I/O, no DOM, no asset access — a deterministic pure function.
+ * Maps a ProtoMech sheet to text and pip bindings. Only the first ProtoMech of
+ * the point is printed; internal structure comes from the tonnage table (the
+ * sheet data carries only armor).
  */
 
 import type { IProtoMechRecordSheetData } from '@/types/printing';
@@ -88,62 +74,24 @@ export function computeProtoMechPipCounts(
     isQuad ? ProtoChassis.QUAD : ProtoChassis.BIPED,
     hasMainGun,
   );
-  const headIS = structure[ProtoMechLocation.HEAD];
-  const counts: ProtoMechPipCounts = {
-    HD: { armor: armor?.Head?.current ?? 0, structure: headIS },
-    T: {
-      armor: armor?.Torso?.current ?? 0,
-      structure: structure[ProtoMechLocation.TORSO],
-    },
-    L: {
-      armor: armor?.Legs?.current ?? 0,
-      structure: structure[ProtoMechLocation.LEGS],
-    },
+  const location = (points: number | undefined, at: ProtoMechLocation) => ({
+    armor: points ?? 0,
+    structure: structure[at],
+  });
+
+  return {
+    HD: location(armor?.Head?.current, ProtoMechLocation.HEAD),
+    T: location(armor?.Torso?.current, ProtoMechLocation.TORSO),
+    L: location(armor?.Legs?.current, ProtoMechLocation.LEGS),
+    ...(!isQuad && {
+      LA: location(armor?.['Left Arm']?.current, ProtoMechLocation.LEFT_ARM),
+      RA: location(armor?.['Right Arm']?.current, ProtoMechLocation.RIGHT_ARM),
+    }),
+    ...(hasMainGun && {
+      MG: location(armor?.['Main Gun']?.current, ProtoMechLocation.MAIN_GUN),
+    }),
   };
-  const mutable = counts as {
-    -readonly [K in keyof ProtoMechPipCounts]: ProtoMechPipCounts[K];
-  };
-
-  if (!isQuad) {
-    mutable.LA = {
-      armor: armor?.['Left Arm']?.current ?? 0,
-      structure: structure[ProtoMechLocation.LEFT_ARM],
-    };
-    mutable.RA = {
-      armor: armor?.['Right Arm']?.current ?? 0,
-      structure: structure[ProtoMechLocation.RIGHT_ARM],
-    };
-  }
-
-  if (hasMainGun) {
-    mutable.MG = {
-      armor: armor?.['Main Gun']?.current ?? 0,
-      structure: structure[ProtoMechLocation.MAIN_GUN],
-    };
-  }
-
-  return counts;
 }
-
-/** Template armor pip-group element ID per location code. */
-const ARMOR_PIP_GROUP: Record<string, string> = {
-  HD: PROTOMECH_TEMPLATE_IDS.armorPipsHD,
-  T: PROTOMECH_TEMPLATE_IDS.armorPipsT,
-  L: PROTOMECH_TEMPLATE_IDS.armorPipsL,
-  LA: PROTOMECH_TEMPLATE_IDS.armorPipsLA,
-  RA: PROTOMECH_TEMPLATE_IDS.armorPipsRA,
-  MG: PROTOMECH_TEMPLATE_IDS.armorPipsMG,
-};
-
-/** Template structure pip-group element ID per location code. */
-const STRUCTURE_PIP_GROUP: Record<string, string> = {
-  HD: PROTOMECH_TEMPLATE_IDS.structurePipsHD,
-  T: PROTOMECH_TEMPLATE_IDS.structurePipsT,
-  L: PROTOMECH_TEMPLATE_IDS.structurePipsL,
-  LA: PROTOMECH_TEMPLATE_IDS.structurePipsLA,
-  RA: PROTOMECH_TEMPLATE_IDS.structurePipsRA,
-  MG: PROTOMECH_TEMPLATE_IDS.structurePipsMG,
-};
 
 /**
  * Bind a ProtoMech unit to its canonical template. Produces header /
@@ -196,18 +144,16 @@ export function bindProtoMech(
     if (!entry) {
       continue;
     }
-    const armorGroup = ARMOR_PIP_GROUP[code];
-    if (armorGroup && entry.armor > 0) {
+    if (entry.armor > 0) {
       pips.push({
-        groupId: armorGroup,
+        groupId: PROTOMECH_TEMPLATE_IDS[`armorPips${code}`],
         count: entry.armor,
         className: 'pip armor',
       });
     }
-    const structureGroup = STRUCTURE_PIP_GROUP[code];
-    if (structureGroup && entry.structure > 0) {
+    if (entry.structure > 0) {
       pips.push({
-        groupId: structureGroup,
+        groupId: PROTOMECH_TEMPLATE_IDS[`structurePips${code}`],
         count: entry.structure,
         className: 'pip structure',
       });

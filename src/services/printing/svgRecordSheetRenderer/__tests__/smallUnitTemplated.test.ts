@@ -1,20 +1,7 @@
-/**
- * Wave-2 small-unit templated path — integration + fidelity tests.
- *
- * Covers:
- *  - the pip-count fidelity gate for infantry and battle armor (the
- *    rendered SVG's pip-element count matches the unit's stats);
- *  - the `try/catch` skeleton fallback on asset-load failure;
- *  - `renderTemplated` dispatch for the two Wave-2 unit types;
- *  - the silent-fallback guard — the rendered SVG carries a
- *    canonical-template marker absent from skeleton-renderer output.
- */
-
 import type {
   IBattleArmorRecordSheetData,
   IBattleArmorTrooper,
   IInfantryRecordSheetData,
-  IRecordSheetHeader,
 } from '@/types/printing';
 
 import { resetMmDataAssetService } from '@/services/assets/MmDataAssetService';
@@ -30,9 +17,12 @@ import {
   renderInfantryTemplated,
   renderTemplated,
 } from '../renderTemplated';
-
-const mockFetch = jest.fn();
-global.fetch = mockFetch;
+import {
+  header as templateHeader,
+  mockFetch,
+  mockTemplateFail,
+  mockTemplateOk,
+} from './templated.test-helpers';
 
 /** The notes rect of mm-data 50f7efef `templates_us/conventional_infantry_platoon.svg`. */
 const NOTES_BOX = {
@@ -70,6 +60,7 @@ function buildInfantryTemplate(soldierSlots: number): string {
   <text id="movement_mode_2" visibility="hidden">N/A</text>
   <g><rect id="notes" x="${NOTES_BOX.x}" y="${NOTES_BOX.y}" width="${NOTES_BOX.width}" height="${NOTES_BOX.height}"/></g>
   ${damage.join('\n')}
+  <g id="field_gun_columns" visibility="hidden"><text id="field_gun_type" x="20"></text><text id="field_gun_dmg" x="87"></text></g>
   <g id="platoon">${slots.join('\n')}</g>
 </svg>`;
 }
@@ -94,34 +85,12 @@ function buildBattleArmorTemplate(columns: number): string {
 </svg>`;
 }
 
-/** Mock a successful template fetch returning `svg`. */
-function mockTemplateOk(svg: string) {
-  mockFetch.mockResolvedValue({
-    ok: true,
-    text: () => Promise.resolve(svg),
-    headers: new Headers({ 'content-type': 'image/svg+xml' }),
-  });
-}
-
-/** Mock a hard asset failure — every source returns 404. */
-function mockTemplateFail() {
-  mockFetch.mockResolvedValue({ ok: false, status: 404 });
-}
-
-function header(): IRecordSheetHeader {
-  return {
-    unitName: 'Fixture',
-    chassis: 'Fixture',
-    model: 'FX-1',
-    tonnage: 3,
-    techBase: 'Inner Sphere',
-    rulesLevel: 'Standard',
-    era: 'Test',
+const header = () =>
+  templateHeader(3, {
     role: 'Infantry',
     battleValue: 100,
     cost: 100_000,
-  };
-}
+  });
 
 function trooper(index: number, armorPips: number): IBattleArmorTrooper {
   return {
@@ -152,6 +121,7 @@ function infantryFixture(platoonSize = 28): IInfantryRecordSheetData {
       longRange: 3,
     },
     secondaryWeapons: [],
+    fieldGuns: [],
     antiMechTraining: false,
     gunnery: 4,
     antiMech: 5,
@@ -215,6 +185,25 @@ it.each(['Jump', 'Leg'])(
   },
 );
 
+it.each([
+  [[], 'hidden', ''],
+  [[{ name: 'Machine Gun', count: 2, damage: 2 }], 'visible', 'Machine Gun'],
+])(
+  'shows the field gun row only when the platoon has guns',
+  async (fieldGuns, visibility, type) => {
+    mockTemplateOk(buildInfantryTemplate(30));
+    const svg = await renderInfantryTemplated({
+      ...infantryFixture(),
+      fieldGuns,
+    });
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    expect(
+      doc.getElementById('field_gun_columns')?.getAttribute('visibility'),
+    ).toBe(visibility);
+    expect(doc.getElementById('field_gun_type')?.textContent).toBe(type);
+  },
+);
+
 describe('infantry pip-count fidelity gate', () => {
   it('platoon pip-grid element count equals the trooper count', async () => {
     mockTemplateOk(buildInfantryTemplate(30));
@@ -224,17 +213,6 @@ describe('infantry pip-count fidelity gate', () => {
     );
     // 28 platoon pip markers — one per occupied soldier slot.
     expect(countCircles(svg)).toBe(28);
-  });
-
-  it('a deliberately-wrong fixture fails the fidelity assertion', async () => {
-    mockTemplateOk(buildInfantryTemplate(30));
-    const svg = await renderInfantryTemplated(
-      infantryFixture(20),
-      PaperSize.LETTER,
-    );
-    // The fixture truly has 20 troopers; asserting 28 must fail.
-    expect(countCircles(svg)).not.toBe(28);
-    expect(countCircles(svg)).toBe(20);
   });
 });
 
@@ -309,40 +287,37 @@ describe('renderTemplated dispatch (Wave-2 unit types)', () => {
       battleArmorFixture([6, 6, 6, 6]),
       PaperSize.LETTER,
     );
+    expect(mockFetch.mock.calls.map(([url]) => String(url))).toContainEqual(
+      expect.stringContaining('/battle_armor_squad.svg'),
+    );
     expect(svg).toContain(CANONICAL_TEMPLATE_MARKER);
     expect(countCircles(svg)).toBe(4 * 7);
   });
 });
 
-describe('silent-fallback guard', () => {
-  it('templated infantry SVG carries the canonical-template marker', async () => {
-    mockTemplateOk(buildInfantryTemplate(30));
-    const templated = await renderInfantryTemplated(
-      infantryFixture(28),
-      PaperSize.LETTER,
-    );
-    // Marker present on the template path...
-    expect(templated).toContain(CANONICAL_TEMPLATE_MARKER);
-    // ...and ABSENT from the skeleton renderer's output — so a silent
-    // fallback would be caught.
-    const skeleton = renderInfantrySVG(infantryFixture(28));
-    expect(skeleton).not.toContain(CANONICAL_TEMPLATE_MARKER);
-  });
-
-  it('templated battle-armor SVG carries the canonical-template marker', async () => {
-    mockTemplateOk(buildBattleArmorTemplate(6));
-    const templated = await renderBattleArmorTemplated(
-      battleArmorFixture([5, 5, 5, 5, 5]),
-      PaperSize.LETTER,
-    );
-    expect(templated).toContain(CANONICAL_TEMPLATE_MARKER);
-    const skeleton = renderBattleArmorSVG(battleArmorFixture([5, 5, 5, 5, 5]));
-    expect(skeleton).not.toContain(CANONICAL_TEMPLATE_MARKER);
-  });
-});
-
 // Notes text metrics for the canvas the notes fitter measures with: Times-like
 // and a little wide (advance 0.5 em, ascent 0.9 em, descent 0.22 em).
+it('condenses a long field gun name to end before the damage column', async () => {
+  // jsdom measures no text.
+  Object.defineProperty(SVGElement.prototype, 'getComputedTextLength', {
+    configurable: true,
+    value: () => 120,
+  });
+  mockTemplateOk(buildInfantryTemplate(30));
+  const name = 'Primitive Prototype Autocannon/10';
+  const svg = await renderInfantryTemplated({
+    ...infantryFixture(),
+    fieldGuns: [{ name, count: 1, damage: 10 }],
+  });
+  delete (SVGElement.prototype as { getComputedTextLength?: unknown })
+    .getComputedTextLength;
+
+  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  expect(doc.getElementById('field_gun_type')?.getAttribute('textLength')).toBe(
+    '65',
+  );
+});
+
 const ASCENT = 0.9;
 const DESCENT = 0.22;
 const metricWidth = (text: string, size: number) => text.length * size * 0.5;

@@ -34,6 +34,7 @@ import {
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { orderAtOnce } from './helpers/gmTwoPlayerOrders';
+import { unitIdOnSide } from './helpers/gmTwoPlayerRewind';
 import { focusChip, holdPosition } from './helpers/gmTwoPlayerTurns';
 
 const HOST_PASSWORD = 'AuthorityOrderHost123!';
@@ -139,27 +140,6 @@ function assertContiguousBatch(
   expect(receipt.event_count).toBeGreaterThan(1);
 }
 
-/** Sides are absolute: host force is `player`, guest force is `opponent`. */
-async function unitIdOnSide(
-  page: Page,
-  side: 'player' | 'opponent',
-): Promise<string> {
-  const tokens = page.locator('[data-testid^="unit-token-"]');
-  await expect
-    .poll(() => tokens.count(), { timeout: 30_000 })
-    .toBeGreaterThan(0);
-  const total = await tokens.count();
-  for (let index = 0; index < total; index += 1) {
-    const token = tokens.nth(index);
-    const label = (await token.getAttribute('aria-label')) ?? '';
-    if (!label.includes(`side ${side}`)) continue;
-    const testId = (await token.getAttribute('data-testid')) ?? '';
-    if (testId.startsWith('unit-token-'))
-      return testId.slice('unit-token-'.length);
-  }
-  throw new Error(`No rendered token on side ${side}`);
-}
-
 test('E2E-04 a multi-event combat batch is committed before any context renders it @authority-order @E2E-04', async ({
   browser,
   request,
@@ -170,7 +150,6 @@ test('E2E-04 a multi-event combat batch is committed before any context renders 
   let identityIds: readonly string[] = [];
   try {
     const launched = await launchOneVersusOne({
-      browser,
       request,
       hostPage,
       guestPage,
@@ -265,7 +244,6 @@ test('E2E-07 concurrent owned commands serialize into two non-interleaved batche
   let identityIds: string[] = [];
   try {
     const launched = await launchOneVersusOne({
-      browser,
       request,
       hostPage,
       guestPage,

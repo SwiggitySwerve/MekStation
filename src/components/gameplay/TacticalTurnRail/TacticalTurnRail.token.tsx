@@ -6,8 +6,6 @@
  * cells cannot act. The accessible name and tooltip include the status.
  * Active (inset force ring, live dot, `aria-current`), selected (amber
  * outline, `aria-pressed`) and keyboard focus (strong outline) stay distinct.
- *
- * Wave 7.0 Gate 4 invariant: clicks call `onClick` → `setSelectedUnit` only.
  */
 
 import React from 'react';
@@ -37,6 +35,7 @@ import {
 const UNAVAILABLE_ICON: Partial<Record<UnitRailStatus, AppIconName>> = {
   destroyed: 'close',
   withdrawn: 'arrow-right',
+  captured: 'prisoner',
   skipped: 'remove',
 };
 

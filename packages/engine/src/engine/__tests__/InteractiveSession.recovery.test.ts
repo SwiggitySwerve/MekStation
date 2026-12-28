@@ -16,10 +16,6 @@
  * bootstrap parity").
  */
 
-import type { IWeapon } from '@/simulation/ai/types';
-
-import type { IAdaptedUnit } from '../types';
-
 // Mock the CompendiumAdapter so the test is deterministic and doesn't
 // depend on the on-disk catalog. The recovery path consumes `adaptUnit`
 // the same way the bootstrap path does, so mocking here proves the
@@ -33,15 +29,14 @@ jest.mock('../adapters/CompendiumAdapter', () => {
   };
 });
 
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameSide,
   GameEventType,
   GamePhase,
-  LockState,
   type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
@@ -51,7 +46,9 @@ import {
 } from '@/utils/gameplay/gameSessionCore';
 import { disableTestMode, enableTestMode } from '@/utils/logger';
 
+import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
+import { makeRecoveryUnit } from './recoveryUnit.test-helpers';
 
 // The logger is silent under Jest unless a test asks for its output.
 beforeAll(enableTestMode);
@@ -62,74 +59,6 @@ const adapterModule = require('../adapters/CompendiumAdapter') as {
   __mockAdaptUnit: jest.Mock;
 };
 const mockAdaptUnit = adapterModule.__mockAdaptUnit;
-
-function makeWeapon(id: string): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-  };
-}
-
-function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
-  return {
-    id,
-    side,
-    position: side === GameSide.Player ? { q: 0, r: -2 } : { q: 0, r: 2 },
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 31,
-      left_torso: 22,
-      right_torso: 22,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    structure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    startingInternalStructure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    weapons: [makeWeapon(`${id}-medium-laser`)],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  };
-}
 
 // Older sessions may have game-unit ids equal to catalog refs. The
 // recovery path must also support newer deployed ids whose `unitRef`
@@ -193,17 +122,16 @@ describe('InteractiveSession.fromSessionAsync — gap #2 recovery parity', () =>
     mockAdaptUnit.mockReset();
   });
 
+  /** The catalog stub: a fresh adapted unit under the ref asked for. */
+  const adaptByRef = async (
+    unitRef: string,
+    options: { side: GameSide } = { side: GameSide.Player },
+  ) => makeRecoveryUnit(unitRef, options.side, `${unitRef}-medium-laser`);
+
   it('rebuilds per-unit adapted state for every game unit (bootstrap parity)', async () => {
     // Stub adaptUnit to return a fresh adapted unit per call so the
     // recovery path's derive loop has a deterministic catalog.
-    mockAdaptUnit.mockImplementation(
-      async (
-        _unitRef: string,
-        options: { side: GameSide } = { side: GameSide.Player },
-      ) => {
-        return makeAdaptedUnit(_unitRef, options.side);
-      },
-    );
+    mockAdaptUnit.mockImplementation(adaptByRef);
 
     const units = makeFourUnits();
     const session = makeSessionWith(units);
@@ -228,14 +156,7 @@ describe('InteractiveSession.fromSessionAsync — gap #2 recovery parity', () =>
   });
 
   it('aliases recovered adapted-unit ids to deployed game-unit ids while looking up canonical unitRefs', async () => {
-    mockAdaptUnit.mockImplementation(
-      async (
-        unitRef: string,
-        options: { side: GameSide } = { side: GameSide.Player },
-      ) => {
-        return makeAdaptedUnit(unitRef, options.side);
-      },
-    );
+    mockAdaptUnit.mockImplementation(adaptByRef);
 
     const units: readonly IGameUnit[] = [
       {
@@ -292,7 +213,11 @@ describe('InteractiveSession.fromSessionAsync — gap #2 recovery parity', () =>
           options: { side: GameSide } = { side: GameSide.Player },
         ) => {
           if (unitRef === 'missing') return null;
-          return makeAdaptedUnit(unitRef, options.side);
+          return makeRecoveryUnit(
+            unitRef,
+            options.side,
+            `${unitRef}-medium-laser`,
+          );
         },
       );
 
@@ -355,12 +280,13 @@ describe('InteractiveSession.fromSessionAsync — gap #2 recovery parity', () =>
     // the constructor only sees pre-built `playerUnits` / `opponentUnits`
     // arrays; the derive helper only runs when `fromSessionAsync` is
     // the entry point.
-    //
-    // Concretely: a constructor call doesn't invoke the (mocked)
-    // adaptUnit module, so the mock stays at 0 invocations.
     mockAdaptUnit.mockClear();
-    const playerAdapted = [makeAdaptedUnit('p1', GameSide.Player)];
-    const opponentAdapted = [makeAdaptedUnit('o1', GameSide.Opponent)];
+    const playerAdapted = [
+      makeRecoveryUnit('p1', GameSide.Player, 'p1-medium-laser'),
+    ];
+    const opponentAdapted = [
+      makeRecoveryUnit('o1', GameSide.Opponent, 'o1-medium-laser'),
+    ];
     const units: IGameUnit[] = [
       {
         id: 'p1',
@@ -382,21 +308,11 @@ describe('InteractiveSession.fromSessionAsync — gap #2 recovery parity', () =>
       },
     ];
 
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { SeededRandom } = require('@/simulation/core/SeededRandom') as {
-      SeededRandom: new (seed: number) => unknown;
-    };
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { createMinimalGrid } = require('../GameEngine.helpers') as {
-      createMinimalGrid: (radius: number) => unknown;
-    };
-
     const fromBootstrap = new InteractiveSession(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       7,
       30,
-      new SeededRandom(0) as never,
-      createMinimalGrid(7) as never,
+      new SeededRandom(0),
+      createMinimalGrid(7),
       playerAdapted,
       opponentAdapted,
       units,

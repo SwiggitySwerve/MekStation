@@ -1,12 +1,6 @@
 /**
  * Tax Service - Tax calculation and monthly overhead costs
  *
- * Provides tax and overhead calculation functions:
- * - calculateTaxes: Calculate taxes on profits (0 if negative/zero profit or useTaxes=false)
- * - calculateProfits: Calculate profits = currentBalance - startingCapital - principal owed
- * - calculateMonthlyOverhead: Calculate overhead = 5% of total salary
- * - calculateFoodAndHousing: Calculate food and housing costs per roster entry (2 tiers: officer, enlisted)
- *
  * Tax formula:
  *   taxes = (profits + taxes paid) × (taxRate / 100) - taxes paid,
  *   never below 0, and 0 when useTaxes=false
@@ -14,11 +8,8 @@
  * Overhead formula:
  *   overhead = totalSalary × (overheadPercent / 100)
  *
- * Prisoners and dependents have a cheaper tier in MekHQ; nobody on a roster is
- * one here.
- *
- * NPC domain matrix (finance = PROCESS): NPC roster entries (statblockData present)
- * still incur food/housing costs — all living entries consume resources.
+ * Food and housing have an officer and an enlisted price; MekHQ's cheaper tier
+ * is not modelled. NPCs are charged like other people on the roster.
  *
  * @module lib/finances/taxService
  */
@@ -74,7 +65,6 @@ export interface IFoodAndHousing {
  * calculateTaxes(campaignLoss) // => Money.ZERO
  */
 export function calculateTaxes(campaign: ICampaign): Money {
-  // Return zero if taxes are disabled
   if (!campaign.options.useTaxes) {
     return Money.ZERO;
   }

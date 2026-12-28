@@ -354,21 +354,7 @@ describe('a unit that was beyond repair', () => {
     currentArmorPerLocation: { ...MAX.maxArmorPerLocation, left_arm: 6 },
     destroyedComponents: [LASER],
   };
-  const openRepair: IRepairTicket = {
-    ticketId: 'order-1',
-    unitId: 'unit-1',
-    kind: 'armor',
-    location: 'left_arm',
-    pointsToRestore: 10,
-    expectedHours: 1,
-    partsRequired: [
-      { partId: 'standard-armor-pt', quantity: 10, matched: false },
-    ],
-    source: 'combat',
-    matchId: 'match-1',
-    createdAt: '3025-01-20T00:00:00.000Z',
-    status: 'queued',
-  };
+  const openRepair = armorOrder();
 
   /** The campaign after each correction in turn, as the ledger applies it. */
   const corrected = (
@@ -456,20 +442,11 @@ it('leaves work on a repair whose hours are already done', () => {
         },
         {
           repairQueue: [
-            {
-              ticketId: 'order-1',
-              unitId: 'unit-1',
-              kind: 'armor',
-              location: 'left_arm',
-              pointsToRestore: 10,
-              expectedHours: 1,
+            armorOrder({
               remainingHours: 0.1,
               partsRequired: [],
-              source: 'combat',
-              matchId: 'match-1',
-              createdAt: '3025-01-20T00:00:00.000Z',
               status: 'in-progress',
-            },
+            }),
           ],
         },
       ),

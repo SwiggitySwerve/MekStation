@@ -1,7 +1,6 @@
 /**
  * The 9B carries two short laser sleeves under its lowered hand and an
  * AC/20 with a broad breech. Front-only projection lands on the fingers.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Triangle, Vector3 } from 'three';
 

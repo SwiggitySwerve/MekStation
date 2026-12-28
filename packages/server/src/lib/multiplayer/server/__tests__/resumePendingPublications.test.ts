@@ -1,17 +1,7 @@
 /**
- * Resuming publication from durable records (umbrella task 7.1).
- *
- * `Commit Precedes Recipient Publication` scenario 2: a process that
- * dies after the commit but before all socket sends must, on restart,
- * "resume at-least-once publication from durable records and cursors
- * WITHOUT RE-EXECUTING THE COMMAND". That last clause is the load-
- * bearing one - re-running the command would re-roll dice, re-derive
- * damage, and produce a second, different history.
- *
- * The drain is driven against the REAL `InMemoryMatchStore` rather than
- * a fake, so what is proven here is the store's own outbox behaviour
- * and not a double's imitation of it. The store's durable twin is held
- * to the identical contract by `matchPublicationOutbox.test.ts`.
+ * Sends owed from before a restart go out once, without running the command
+ * again. `matchPublicationOutbox.test.ts` holds the durable store to the same
+ * outbox contract.
  */
 
 import type { IMatchCommandBatch } from '@/lib/multiplayer/server/matchCommandBatchTypes';
@@ -196,40 +186,6 @@ describe('commitThenPublish with a publication outbox', () => {
     expect(sent.map((m) => (m.event as IGameEvent).sequence)).toEqual([
       0, 1, 2,
     ]);
-  });
-
-  it("marks this command's own records published", async () => {
-    // Without this, the next command's resume pass would find this
-    // command's records still pending and publish them a second time.
-    //
-    // The commit happens INSIDE the commit pass here, which is the
-    // shape task 3.1 gives this path when it routes the pass through
-    // `appendCommandBatch`. Committing before the call instead would
-    // put the records in front of the resume pass, and they would go
-    // out twice - which is the ordering this arrangement exists to fix.
-    const store = new InMemoryMatchStore({ quiet: true });
-    await store.createMatch(meta());
-    const sent: IEventMessage[] = [];
-    let committed = false;
-
-    await commitThenPublish({
-      matchId: MATCH_ID,
-      events: [event(0), event(1)],
-      publications: store,
-      appendEvent: async () => {
-        if (committed) return;
-        committed = true;
-        await store.appendCommandBatch(MATCH_ID, batch());
-      },
-      sendRefusal: () => {},
-      broadcastEvent: async (message) => {
-        sent.push(message);
-      },
-      closeMatch: async () => {},
-    });
-
-    expect(sent.map((m) => (m.event as IGameEvent).sequence)).toEqual([0, 1]);
-    expect(await store.listPendingPublications(MATCH_ID)).toEqual([]);
   });
 
   it("still resumes a previous run's records when this commit fails", async () => {

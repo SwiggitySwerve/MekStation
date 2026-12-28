@@ -107,7 +107,6 @@ export function calculateLargeAerospaceFirePool(
   const byArc = new Map(input.arcs.map((arc) => [arc.arc, arc]));
   if (
     input.arcs.length !== locations.length ||
-    byArc.size !== locations.length ||
     locations.some((arc) => !byArc.has(arc))
   ) {
     throw new Error(

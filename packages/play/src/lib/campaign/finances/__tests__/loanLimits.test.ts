@@ -7,6 +7,7 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { MarketExperienceLevel as Level } from '@/types/campaign/markets/marketTypes';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
+import { rosterEntry } from '../../processors/__tests__/planBattleOutcome.scenarios';
 import { companyValue } from '../companyValue';
 import { loanCollateral, loanLimits, loanRefusal } from '../loanLimits';
 
@@ -33,12 +34,12 @@ function campaign(changes: object = {}, options: object = {}) {
 }
 
 const people = (...levels: Level[]) =>
-  levels.map((experienceLevel, index) => ({
-    pilotId: `p${index}`,
-    primaryRole: CampaignPersonnelRole.TECH,
-    status: 'active',
-    experienceLevel,
-  })) as unknown as readonly ICampaignRosterEntry[];
+  levels.map((experienceLevel, index) =>
+    rosterEntry(`p${index}`, {
+      primaryRole: CampaignPersonnelRole.TECH,
+      experienceLevel,
+    }),
+  );
 
 const limitsOf = (
   roster: readonly ICampaignRosterEntry[],

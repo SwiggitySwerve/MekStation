@@ -1,7 +1,6 @@
 /**
  * Keep a single offset center gun's bearing and the articulated hip
  * fairings out of side damage on bodies with shoulder stubs.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';

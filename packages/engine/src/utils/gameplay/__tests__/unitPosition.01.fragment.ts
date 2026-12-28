@@ -1,9 +1,3 @@
-/**
- * Unit Position Tests
- *
- * Tests for unit position management utilities.
- */
-
 import { Facing } from '@/types/gameplay';
 
 import { oppositeFacing } from '../movement/backwardMove';
@@ -12,10 +6,6 @@ import {
   rotateFacingClockwise,
   rotateFacingCounterClockwise,
 } from '../unitPosition';
-
-// =============================================================================
-// Facing Operations Tests
-// =============================================================================
 
 describe('rotateFacingClockwise', () => {
   it('should rotate one step clockwise by default', () => {
@@ -84,39 +74,24 @@ describe('oppositeFacing', () => {
     expect(oppositeFacing(Facing.Southeast)).toBe(Facing.Northwest);
     expect(oppositeFacing(Facing.Northwest)).toBe(Facing.Southeast);
   });
-
-  it('should be symmetric', () => {
-    for (let f = 0; f < 6; f++) {
-      const facing = f as Facing;
-      expect(oppositeFacing(oppositeFacing(facing))).toBe(facing);
-    }
-  });
 });
 
-describe('shortestRotation() size', () => {
-  it('should return 0 for same facing', () => {
-    expect(Math.abs(shortestRotation(Facing.North, Facing.North))).toBe(0);
-    expect(Math.abs(shortestRotation(Facing.South, Facing.South))).toBe(0);
+describe('shortestRotation()', () => {
+  // Signed steps; a three-step tie turns clockwise.
+  it.each([
+    [Facing.North, Facing.North, 0],
+    [Facing.South, Facing.South, 0],
+    [Facing.North, Facing.Northeast, 1],
+    [Facing.North, Facing.Northwest, -1],
+    [Facing.North, Facing.Southeast, 2],
+    [Facing.North, Facing.Southwest, -2],
+    [Facing.North, Facing.South, 3],
+    [Facing.Northeast, Facing.Southwest, 3],
+  ])('should turn from %s to %s by %i', (from, to, steps) => {
+    expect(shortestRotation(from, to)).toBe(steps);
   });
 
-  it('should return 1 for adjacent facings', () => {
-    expect(Math.abs(shortestRotation(Facing.North, Facing.Northeast))).toBe(1);
-    expect(Math.abs(shortestRotation(Facing.North, Facing.Northwest))).toBe(1);
-  });
-
-  it('should return 2 for two steps apart', () => {
-    expect(Math.abs(shortestRotation(Facing.North, Facing.Southeast))).toBe(2);
-    expect(Math.abs(shortestRotation(Facing.North, Facing.Southwest))).toBe(2);
-  });
-
-  it('should return 3 for opposite facings', () => {
-    expect(Math.abs(shortestRotation(Facing.North, Facing.South))).toBe(3);
-    expect(Math.abs(shortestRotation(Facing.Northeast, Facing.Southwest))).toBe(
-      3,
-    );
-  });
-
-  it('should be symmetric', () => {
+  it('should be symmetric in size', () => {
     for (let f1 = 0; f1 < 6; f1++) {
       for (let f2 = 0; f2 < 6; f2++) {
         expect(Math.abs(shortestRotation(f1 as Facing, f2 as Facing))).toBe(
@@ -124,30 +99,5 @@ describe('shortestRotation() size', () => {
         );
       }
     }
-  });
-});
-
-describe('shortestRotation() direction', () => {
-  it('should return 0 for same facing', () => {
-    expect(Math.sign(shortestRotation(Facing.North, Facing.North))).toBe(0);
-  });
-
-  it('should return 1 for clockwise rotation', () => {
-    expect(Math.sign(shortestRotation(Facing.North, Facing.Northeast))).toBe(1);
-    expect(Math.sign(shortestRotation(Facing.North, Facing.Southeast))).toBe(1);
-  });
-
-  it('should return -1 for counter-clockwise rotation', () => {
-    expect(Math.sign(shortestRotation(Facing.North, Facing.Northwest))).toBe(
-      -1,
-    );
-    expect(Math.sign(shortestRotation(Facing.North, Facing.Southwest))).toBe(
-      -1,
-    );
-  });
-
-  it('should prefer clockwise for opposite facing', () => {
-    // When equal, clockwise should be preferred (returns 1)
-    expect(Math.sign(shortestRotation(Facing.North, Facing.South))).toBe(1);
   });
 });

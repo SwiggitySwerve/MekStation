@@ -42,12 +42,11 @@ const lasers = (battle: ICatalogBattle) =>
 
 interface IShot {
   readonly call?: CalledShot;
-  readonly aim?: 'left_leg';
   readonly dice?: readonly number[];
 }
 
 /** Declare one Medium Laser through the volley path and resolve it. */
-function shoot(battle: ICatalogBattle, { call, aim, dice = [] }: IShot = {}) {
+function shoot(battle: ICatalogBattle, { call, dice = [] }: IShot = {}) {
   const [id] = lasers(battle);
   const from = battle.session.getSession().events.length;
   battle.session.applyVolley('attacker', [
@@ -55,7 +54,6 @@ function shoot(battle: ICatalogBattle, { call, aim, dice = [] }: IShot = {}) {
       targetId: 'target',
       weaponIds: [id],
       modesByWeaponId: {},
-      aimedLocation: aim,
       calledShots: call && { [id]: call },
     },
   ]);

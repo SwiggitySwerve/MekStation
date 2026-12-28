@@ -1,17 +1,6 @@
 /**
- * Host-view freshness for `CampaignCoopRouteSurfaceConnected`
- * (roadmap R2.authority-host, slices H0/H1/H2).
- *
- * The GM/host browser subscribes to the same campaign-sync frame stream
- * a guest does — with the all-scopes grant, so it sees strictly more —
- * yet it never folded those frames back into the campaign object the
- * rest of its own dashboard reads. The
- * consequence, as recorded on 2026-08-22: "the GM/host
- * browser does not see an approved co-op proposal in its OWN campaign
- * surfaces until a reload". These rows reproduce that, and design D9 —
- * "GM view is a grant property, not a hosting property ... same
- * mechanism, no special path" — is why the fix is the projection every
- * viewer already shares, not a second host-flavoured pipeline.
+ * The host's browser shows a committed co-op change without a reload: it takes
+ * the same frame stream and projection as a guest, with the all-scopes grant.
  */
 
 import { act, cleanup, render, screen } from '@testing-library/react';
@@ -19,7 +8,6 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import type {
   CampaignSyncFrameHandler,
   ICampaignSyncTransport,
-  ICampaignSyncWebSocket,
   IConnectStoredCampaignSyncOptions,
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -54,9 +42,12 @@ import {
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
 import { FactionStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
-import { HEARTBEAT_INTERVAL_MS } from '@/types/multiplayer/Protocol';
 
 import { CampaignCoopRouteSurfaceConnected } from '../CampaignCoopRouteSurfaceConnected';
+import {
+  mockCampaignSocket,
+  type IMockCampaignSocket,
+} from './coopSurfaceSocket.test-helpers';
 
 // Only the connect factory is faked: every other transport export (the
 // frame decoders the surface folds through) stays real, so these rows
@@ -576,50 +567,12 @@ function errorFrame(
 
 // --- The quiet window over a real bound transport ---
 
-interface IMockSocket extends ICampaignSyncWebSocket {
-  readonly sentRaw: string[];
-  inject(message: unknown): void;
-}
-
 interface IBoundConnection {
-  readonly sockets: IMockSocket[];
+  readonly sockets: IMockCampaignSocket[];
   readonly transports: ICampaignSyncTransport[];
   readonly connects: IConnectStoredCampaignSyncOptions[];
   /** Delivers a frame on the newest socket. */
   readonly inject: (message: unknown) => void;
-}
-
-function mockSocket(): IMockSocket {
-  const socket: IMockSocket = {
-    readyState: 1,
-    onopen: null,
-    onmessage: null,
-    onerror: null,
-    onclose: null,
-    sentRaw: [],
-    send(data: string) {
-      socket.sentRaw.push(data);
-    },
-    close() {
-      clearInterval(beat);
-      socket.readyState = 3;
-      socket.onclose?.({});
-    },
-    inject(message: unknown) {
-      socket.onmessage?.({ data: JSON.stringify(message) });
-    },
-  };
-  // The server beats every socket, so a quiet channel is never a silent one.
-  const beat = setInterval(
-    () =>
-      socket.inject({
-        kind: 'Heartbeat',
-        matchId: MATCH_ID,
-        ts: '3025-01-01T00:00:00.000Z',
-      }),
-    HEARTBEAT_INTERVAL_MS,
-  );
-  return socket;
 }
 
 /**
@@ -630,7 +583,7 @@ function installBoundTransport(
   role: 'host' | 'guest',
   expectedCampaignId: string | null = CAMPAIGN_ID,
 ): IBoundConnection {
-  const sockets: IMockSocket[] = [];
+  const sockets: IMockCampaignSocket[] = [];
   const transports: ICampaignSyncTransport[] = [];
   const connects: IConnectStoredCampaignSyncOptions[] = [];
   connectMock.mockImplementation((input) => {
@@ -647,7 +600,7 @@ function installBoundTransport(
       roomCode: input.roomCode,
       lastSeq: input.lastSeq,
       socketFactory: () => {
-        const socket = mockSocket();
+        const socket = mockCampaignSocket(MATCH_ID);
         sockets.push(socket);
         return socket;
       },
@@ -798,7 +751,7 @@ describe('CampaignCoopRouteSurfaceConnected - a guest on a bound transport', () 
       fundsChangedFrame(1, 900_000),
     );
 
-    const acks = connection.sockets[0].sentRaw
+    const acks = connection.sockets[0].sent
       .map((raw) => JSON.parse(raw) as Record<string, unknown>)
       .filter((frame) => frame.kind === 'CampaignAck');
     expect(storedBalance()).toBe(900_000);

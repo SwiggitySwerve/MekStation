@@ -98,19 +98,13 @@ export const DEFAULT_COMPONENT_VALUES: IComponentValues = {
 // Helper Functions
 // =============================================================================
 
-function getModeButtonClass(isActive: boolean, isDisabled: boolean): string {
+function getButtonClass(
+  isActive: boolean,
+  isDisabled: boolean,
+  base: string = styles.button.baseLarge,
+): string {
   return [
-    styles.button.baseLarge,
-    isActive ? '' : styles.button.inactive,
-    isDisabled ? styles.button.disabled : styles.button.enabled,
-  ]
-    .filter(Boolean)
-    .join(' ');
-}
-
-function getSegmentButtonClass(isActive: boolean, isDisabled: boolean): string {
-  return [
-    styles.button.base,
+    base,
     isActive ? '' : styles.button.inactive,
     isDisabled ? styles.button.disabled : styles.button.enabled,
   ]
@@ -136,7 +130,6 @@ interface SegmentedButtonProps {
   value: TechBase;
   onChange: (value: TechBase) => void;
   disabled?: boolean;
-  size?: 'small' | 'normal';
 }
 
 interface ComponentRowProps {
@@ -156,12 +149,9 @@ function TechBaseSegmentedButton({
   value,
   onChange,
   disabled = false,
-  size = 'normal',
 }: SegmentedButtonProps) {
   const isIS = value === TechBase.INNER_SPHERE;
   const isClan = value === TechBase.CLAN;
-  const buttonClass =
-    size === 'small' ? getSegmentButtonClass : getModeButtonClass;
 
   return (
     <div className={styles.container.buttonGroup}>
@@ -169,7 +159,7 @@ function TechBaseSegmentedButton({
         type="button"
         onClick={() => onChange(TechBase.INNER_SPHERE)}
         disabled={disabled}
-        className={`${buttonClass(isIS, disabled)} ${isIS ? styles.techBase.innerSphere : ''}`}
+        className={`${getButtonClass(isIS, disabled, styles.button.base)} ${isIS ? styles.techBase.innerSphere : ''}`}
       >
         IS
       </button>
@@ -177,7 +167,7 @@ function TechBaseSegmentedButton({
         type="button"
         onClick={() => onChange(TechBase.CLAN)}
         disabled={disabled}
-        className={`${buttonClass(isClan, disabled)} ${styles.button.borderLeft} ${isClan ? styles.techBase.clan : ''}`}
+        className={`${getButtonClass(isClan, disabled, styles.button.base)} ${styles.button.borderLeft} ${isClan ? styles.techBase.clan : ''}`}
       >
         Clan
       </button>
@@ -219,7 +209,6 @@ function ComponentRow({
           value={techBase}
           onChange={onChange}
           disabled={disabled}
-          size="small"
         />
       </div>
     </div>
@@ -279,7 +268,7 @@ export function TechBaseConfiguration({
               onClick={() => onModeChange(TechBaseMode.INNER_SPHERE)}
               disabled={readOnly}
               title="All components use Inner Sphere technology"
-              className={`${getModeButtonClass(isIS, readOnly)} ${isIS ? styles.techBase.innerSphere : ''}`}
+              className={`${getButtonClass(isIS, readOnly)} ${isIS ? styles.techBase.innerSphere : ''}`}
             >
               Inner Sphere
             </button>
@@ -288,7 +277,7 @@ export function TechBaseConfiguration({
               onClick={() => onModeChange(TechBaseMode.CLAN)}
               disabled={readOnly}
               title="All components use Clan technology"
-              className={`${getModeButtonClass(isClan, readOnly)} ${styles.button.borderLeft} ${isClan ? styles.techBase.clan : ''}`}
+              className={`${getButtonClass(isClan, readOnly)} ${styles.button.borderLeft} ${isClan ? styles.techBase.clan : ''}`}
             >
               Clan
             </button>
@@ -297,7 +286,7 @@ export function TechBaseConfiguration({
               onClick={() => onModeChange(TechBaseMode.MIXED)}
               disabled={readOnly}
               title="Configure each component's tech base individually"
-              className={`${getModeButtonClass(isMixed, readOnly)} ${styles.button.borderLeft} ${isMixed ? styles.techBase.mixed : ''}`}
+              className={`${getButtonClass(isMixed, readOnly)} ${styles.button.borderLeft} ${isMixed ? styles.techBase.mixed : ''}`}
             >
               Mixed
             </button>

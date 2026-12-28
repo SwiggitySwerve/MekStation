@@ -4,7 +4,6 @@
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
-import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
 import { createAcquisitionProcessor } from '@/lib/campaign/processors/acquisitionProcessor';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
@@ -20,47 +19,12 @@ import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionType
 import { campaignDateFrom } from '@/types/campaign/campaignStart';
 import { Money } from '@/types/campaign/Money';
 
+import { componentTicket, NOW, UNIT } from './repairParts.test-helpers';
+
 const acquisitionProcessor = createAcquisitionProcessor();
 
-const UNIT = 'roster-1';
-const NOW = '3025-06-01T00:00:00.000Z';
 /** The longest delivery of an available part is three months. */
 const DELIVERY_DAYS = 100;
-
-/** The names a battle records are the critical-slot texts of the unit file. */
-function componentTicket(name: string): IRepairTicket {
-  const [ticket] = buildTicketsFromUnitState({
-    state: {
-      unitId: UNIT,
-      currentArmorPerLocation: { CT: 10 },
-      currentStructurePerLocation: { CT: 6 },
-      destroyedLocations: [],
-      destroyedComponents: [
-        {
-          location: 'unknown',
-          slot: -1,
-          componentType: 'unknown',
-          name,
-          destroyedAt: 'match-1',
-        },
-      ],
-      heatEnd: 0,
-      ammoRemaining: {},
-      combatReady: true,
-      lastCombatOutcomeId: 'match-1',
-      lastUpdated: NOW,
-    },
-    maxState: {
-      unitId: UNIT,
-      maxArmorPerLocation: { CT: 10 },
-      maxStructurePerLocation: { CT: 6 },
-      maxAmmoPerBin: {},
-    },
-    matchId: 'match-1',
-    createdAt: NOW,
-  });
-  return ticket;
-}
 
 function seed(updates: Partial<ICampaign> = {}): ICampaign {
   const store = campaignStore();

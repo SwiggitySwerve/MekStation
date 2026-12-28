@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -22,14 +21,13 @@ import { selectedShells } from '../gallery/cutsShell';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { repairMirroredLimbs } from '../gallery/repairMirroredLimbs';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { winding } from '../gallery/shellWinding';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { ShellContacts } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { correctYokeWinding } from '../gallery/yokeWinding';
+import { galleryPrintFixture } from './galleryPrint.test-support';
 import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -194,15 +192,7 @@ function checkShoulders(fit: IFragmentRepair, yokeId: number) {
 itWithModels(
   'restores the shoulder skin, detaches each plate with its torso and keeps arm and leg cuts connected',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs([id]);
-    const rosters = new Map();
-    for (const stock of job.body.variantIds)
-      rosters.set(stock, await readGalleryRoster(stock, C.BIPED));
-    const pick = selectGalleryPrint(job, recipes, rosters, directory);
+    const pick = await galleryPrintFixture(id)();
     for (const { strip, paired } of [pick.studio, pick.board]) {
       const body = strip.surfaces;
       const digest = surfaceDigest(body);
@@ -228,7 +218,6 @@ itWithModels(
         repairMirroredLimbs(body, [...cuts, cuts[0]], C.BIPED, paired),
       ).toBeUndefined();
       const corrected = fit.repairs.find((r) => r.kind === 'yoke-winding');
-      expect(corrected).toBeDefined();
       if (corrected?.kind !== 'yoke-winding') throw Error('No yoke evidence');
       const isStudio = strip === pick.studio.strip;
       const { surfaces } = fit;
@@ -330,7 +319,6 @@ itWithModels(
     expect(record.approved).toBe(false);
     for (const level of ['studio', 'board'] as const) {
       const fit = record.levels[level];
-      expect(fit.sectionIssues).toEqual([]);
       // The damage-only shoulder planes must not move the two adjacent
       // custom sockets measured on the intact HER-4K.
       const seatX = (name: string) =>

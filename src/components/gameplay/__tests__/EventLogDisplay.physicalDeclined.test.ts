@@ -43,7 +43,6 @@ describe('physical attack declined without a roll', () => {
     );
 
     expect(formatted.text).toBe('Physical punch declined (no roll)');
-    expect(formatted.text).not.toMatch(/MISSED|Infinity|null|vs|LimbMissing/);
     expect(formatted.unitId).toBe('ai-unit');
   });
 

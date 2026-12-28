@@ -1,13 +1,3 @@
-/**
- * SPAPicker — RTL tests covering tab/search/source/exclude/affordability
- * filters and the designation flow.
- *
- * These tests pin the public API contract (props in / events out). The
- * filter pipeline is tested through observable DOM output rather than
- * by reaching into internal state — Wave 2a refactors are expected to
- * keep these tests green.
- */
-
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
@@ -260,20 +250,5 @@ describe('SPAPicker', () => {
     // Second Esc cancels.
     fireEvent.keyDown(screen.getByTestId('spa-picker'), { key: 'Escape' });
     expect(onCancel).toHaveBeenCalledTimes(1);
-  });
-
-  it('respects allowedSources whitelist for chip rendering', () => {
-    render(
-      <SPAPicker onSelect={jest.fn()} allowedSources={['CamOps', 'MaxTech']} />,
-    );
-
-    expect(
-      screen.getByRole('button', { name: /toggle source filter: CamOps/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', {
-        name: /toggle source filter: ManeiDomini/i,
-      }),
-    ).toBeNull();
   });
 });

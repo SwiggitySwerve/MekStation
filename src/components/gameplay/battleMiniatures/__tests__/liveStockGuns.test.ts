@@ -90,15 +90,9 @@ const stock = (
 const signal = new AbortController().signal;
 const drawn = async (request: IBodyRequest) =>
   (await loadBattleParts(request, signal))!;
-const assetOf = (parts: Awaited<ReturnType<typeof drawn>>) =>
-  (parts[0] as { assetId?: string }).assetId;
+const assetOf = (parts: Awaited<ReturnType<typeof drawn>>) => parts[0].assetId;
 const triangles = (parts: Awaited<ReturnType<typeof drawn>>) =>
-  parts.reduce(
-    (n, p) =>
-      n +
-      ((p as { skin?: { indices: Uint32Array } }).skin?.indices.length ?? 0),
-    0,
-  );
+  parts.reduce((n, p) => n + (p.skin?.indices.length ?? 0), 0);
 
 /** The print's own surfaces, for the cuts of a damaged or custom mech. */
 const printSurfaces = surfaces(
@@ -118,7 +112,6 @@ const custom: IBodyRequest = {
 };
 
 beforeEach(() => {
-  jest.clearAllMocks();
   jest.mocked(resolveCustomBody).mockResolvedValue(recipe);
   jest.mocked(loadAssetSurfaces).mockResolvedValue(printSurfaces);
 });
@@ -149,12 +142,11 @@ it('refuses a body whose points are missing or belong to another print', async (
 
 it('draws a stock version without its own print from the bare body', async () => {
   serve(packed());
-  const armed = await drawn(stock('orion-on1-m'));
+  const request = stock('orion-on1-m');
+  const armed = await drawn(request);
   expect(assetOf(armed)).toBe(id);
   expect(loadModel).not.toHaveBeenCalled();
-  const one = await drawn(
-    stock('orion-on1-m', { weapons: stock('orion-on1-m').weapons!.slice(1) }),
-  );
+  const one = await drawn({ ...request, weapons: request.weapons!.slice(1) });
   expect(triangles(armed)).toBeGreaterThan(triangles(one));
 });
 

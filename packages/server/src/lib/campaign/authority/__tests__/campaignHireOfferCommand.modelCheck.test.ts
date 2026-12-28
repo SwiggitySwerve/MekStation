@@ -3,10 +3,8 @@ import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAut
  * Exhaustive bounded model check of the live durable personnel hire command
  * (`executeCampaignCommand` -> `appendDurableHireOffer`) against real SQLite.
  *
- * Unlike `unitMarketPurchase.modelCheck.test.ts` (which exercises a standalone
- * unit-market module not yet wired to UI callers), this suite drives the live
- * user-reachable campaign market money path: reading the offer from the
- * persisted `campaigns` source row, validating against projected journal state,
+ * It drives the user-reachable campaign market money path: reading the offer
+ * from the persisted `campaigns` source row, validating against projected journal state,
  * appending `FundsChanged` + `PilotHired`, removing the offer from
  * `personnelMarket`, recording `tx-hire-<offerId>`, and updating both the
  * payload balance and summary column in one immediate SQLite transaction.
@@ -112,7 +110,6 @@ interface IStoredRow {
 
 interface IParsedRecord {
   readonly version: number;
-  readonly sourceReplayFence?: { readonly rootPublicRevision: number };
   readonly body: {
     readonly currentDate: string;
     readonly personnelMarket: readonly { readonly id: string }[];

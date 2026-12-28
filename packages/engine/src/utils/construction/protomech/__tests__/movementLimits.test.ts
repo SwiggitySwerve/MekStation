@@ -62,11 +62,6 @@ describe('protoMaxWalkMP (the engine bound)', () => {
     // A quad or glider's factor is 2 lower: walk 23 is (35 - 2) x 15 = 495; walk 24 is 510.
     expect(protoMaxWalkMP(15, ProtoChassis.QUAD)).toBe(23);
   });
-
-  it('is far above the old weight-class walk caps (8, 6, 4, 3)', () => {
-    expect(protoMaxWalkMP(3, ProtoChassis.BIPED)).toBeGreaterThan(8);
-    expect(protoMaxWalkMP(9, ProtoChassis.BIPED)).toBeGreaterThan(4);
-  });
 });
 
 describe('protoJumpLimit', () => {

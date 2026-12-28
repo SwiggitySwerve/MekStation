@@ -2,7 +2,6 @@
  * On a stepped flank battery the lower guns slope down through the waist.
  * Board simplification leaves enough of each shaft to guide a preview,
  * without reliably preserving the lip or the exact studio support depth.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

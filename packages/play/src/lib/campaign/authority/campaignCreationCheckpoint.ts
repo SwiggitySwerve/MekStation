@@ -3,12 +3,9 @@
  *
  * A process restart between the acknowledgement and the first socket must not
  * leave a campaign that reports itself created and has no durable GM. So
- * creation awaits all six authority pieces first. This runs the six stages IN
- * ORDER, awaits each one, and returns `failed` with the stage that
- * refused - so a caller that has not yet acknowledged creation can stay
- * on a truthful failure rather than exposing a half-built campaign. It
- * commits nothing after a refusal, which is what makes the ordering
- * observable rather than decorative.
+ * creation is acknowledged only when all six authority pieces are done; a
+ * stage that refuses returns `failed` with that stage and stops later work, so
+ * a caller never exposes a half-built campaign as created.
  *
  * WHAT IT REUSES rather than rebuilds: the stored envelope comes from
  * `CampaignPersistenceService`, the genesis proof is the journal-native

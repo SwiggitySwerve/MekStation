@@ -52,6 +52,7 @@ export const STATUS_AVAILABILITY: Record<UnitRailStatus, RailAvailability> = {
   skipped: 'unavailable',
   destroyed: 'unavailable',
   withdrawn: 'unavailable',
+  captured: 'unavailable',
 };
 
 /** Filled cell for a unit that can still act, per force. */
@@ -95,5 +96,7 @@ export const STATUS_CELL_CLASS: Record<UnitRailStatus, string> = {
   destroyed:
     'border-dashed bg-transparent border-tactical-danger/50 text-tactical-danger',
   withdrawn:
+    'border-dashed bg-transparent border-tactical-border-strong/60 text-tactical-text-muted italic',
+  captured:
     'border-dashed bg-transparent border-tactical-border-strong/60 text-tactical-text-muted italic',
 };

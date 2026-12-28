@@ -41,13 +41,9 @@ import zeus from '../../../../../public/data/units/battlemechs/4-clan-invasion/s
 import { EditorLoadDiagnostics } from '../UnrecoveredCriticalSlotsNotice';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 jest.mock('@/services/units/UnitNameValidator', () => ({
   unitNameValidator: {
@@ -198,21 +194,18 @@ it.each(cases)(
     expect(onSave).not.toHaveBeenCalled();
     const draft = getUnitDraftFingerprint(before),
       library = getUnitLibraryFingerprint(before);
-    const warnings = screen.getAllByRole('note', {
+    const warning = screen.getByRole('note', {
       name: 'Source armor kept read-only',
     });
-    expect(warnings).toHaveLength(1);
-    for (const warning of warnings) {
-      expect(warning).toHaveTextContent(
-        `The editor shows Standard armor. Saving keeps ${name} armor unless you change the armor type.`,
-      );
-      expect(warning).toHaveTextContent(
-        'Displayed weight and BV may differ from the original.',
-      );
-    }
+    expect(warning).toHaveTextContent(
+      `The editor shows Standard armor. Saving keeps ${name} armor unless you change the armor type.`,
+    );
+    expect(warning).toHaveTextContent(
+      'Displayed weight and BV may differ from the original.',
+    );
     if (type === 'PATCHWORK') {
       expect(
-        within(warnings[0])
+        within(warning)
           .getAllByRole('listitem')
           .map((item) => item.textContent),
       ).toEqual([

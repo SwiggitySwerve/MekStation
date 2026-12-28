@@ -7,7 +7,6 @@ import type {
   IInterventionLedgerCommand,
   IInterventionLedgerImplementer,
   IInterventionLedgerPreview,
-  IInterventionLedgerRecord,
 } from '@/types/interventions';
 
 import type { InterventionLedger } from './InterventionLedger';
@@ -27,12 +26,6 @@ type CombatPreview = IInterventionLedgerPreview<
 
 type CombatCommand =
   IInterventionLedgerCommand<IGmCombatInterventionCommandPayload>;
-
-type CombatRecord = IInterventionLedgerRecord<
-  IGmPrivateMetadata,
-  IGmCombatPublicEffect,
-  IGmCombatInterventionDomainPayload
->;
 
 const COMBAT_DOMAIN = 'combat' as const;
 
@@ -92,7 +85,7 @@ export function createGmCombatInterventionImplementer(): IInterventionLedgerImpl
     apply(record, state): IGmCombatInterventionState {
       return applyGmCombatProjectedEffects(
         state,
-        projectCombatEffectsForRecord(record as CombatRecord),
+        projectCombatEffectsForRecord(record),
       );
     },
   };

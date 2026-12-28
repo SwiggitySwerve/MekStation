@@ -10,6 +10,7 @@ import type {
   IGameEvent,
   IWeaponStatus,
 } from '@/types/gameplay';
+import type { IDestroyedArtemisFcsState } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
 import {
@@ -307,17 +308,14 @@ it('gives a Thunderbolt its whole damage at any range in the air', () => {
 it('drops to the plain value once the Artemis system is destroyed', () => {
   const { weapon } = battleOf('aerospace/Eisensturm EST-OC', /^LRM 20/);
   expect(weapon.attackValues).toEqual([16, 16, 16, 0]);
+  const lost: IDestroyedArtemisFcsState = {
+    kind: 'artemis_iv',
+    location: 'nose',
+    componentName: 'Artemis IV FCS',
+    linkedWeaponId: weapon.id,
+  };
   const [left] = applyDestroyedArtemisFcsToWeapons(
-    {
-      destroyedArtemisFcs: [
-        {
-          kind: 'artemis_iv',
-          location: 'nose',
-          slotIndex: 0,
-          linkedWeaponId: weapon.id,
-        },
-      ],
-    } as unknown as Parameters<typeof applyDestroyedArtemisFcsToWeapons>[0],
+    { destroyedArtemisFcs: [lost] },
     [weapon],
   );
   expect(left.attackValues).toEqual([12, 12, 12, 0]);

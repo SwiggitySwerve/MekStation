@@ -33,7 +33,6 @@ import {
 } from './indirectFire';
 import {
   buildSpotterCandidatesFromGameState,
-  createOffMapBlockedLosResult,
   extractTargetIndirectBeaconStatus,
   isAirborneIndirectAttacker,
   isAirborneIndirectTarget,
@@ -41,6 +40,7 @@ import {
   mapIndirectFireResultToResolution,
   resolveIndirectFireLosContext,
 } from './indirectFireSpotters';
+import { createOffMapBlockedLosResult } from './lineOfSight';
 import {
   calculateOccupiedLOS,
   losOptionsForEndpoints,
@@ -235,7 +235,6 @@ export function resolveRepresentedIndirectFire(
     {
       attackerEntityId: attackerId,
       attackerTeamId,
-      attackerPosition: attackerUnit.position,
       targetPosition: targetHex,
       weaponId,
       weaponName,

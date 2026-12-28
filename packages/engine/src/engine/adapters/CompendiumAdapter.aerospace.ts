@@ -52,6 +52,16 @@ import {
   aerospaceMountArc,
 } from './CompendiumAdapter.weapons';
 
+/** The pilot and lifecycle state every adapted unit starts a battle with. */
+export const OPENING_PILOT_STATE = {
+  pilotWounds: 0,
+  pilotConscious: true,
+  destroyed: false,
+  hasRetreated: false,
+  hasEjected: false,
+  lockState: LockState.Pending,
+};
+
 /**
  * Bombs the design can be loaded with: one for each 5 tons of a fighter, one
  * for each hardpoint of a support aircraft (AeroSpaceFighter.java:57,
@@ -281,12 +291,7 @@ export function tryAdaptAerospaceUnit(
     ammo,
     ammoState,
     ammoConstruction: ammoConstructionFromState(ammoState, weapons),
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    hasRetreated: false,
-    hasEjected: false,
-    lockState: LockState.Pending,
+    ...OPENING_PILOT_STATE,
     tonnage,
     // Large craft have no such seat (SmallCraft.java:148, Jumpship.java:292).
     ...(unitType !== UnitType.SMALL_CRAFT && { autoEject: true as const }),

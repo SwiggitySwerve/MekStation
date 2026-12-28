@@ -1,4 +1,3 @@
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { act, renderHook } from '@testing-library/react';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -17,12 +16,10 @@ jest.mock('@/services/units/CanonicalUnitService', () => ({
 }));
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
+  const promise = new Promise<T>((res) => {
     resolve = res;
-    reject = rej;
   });
-  return { promise, resolve, reject };
+  return { promise, resolve };
 }
 
 const mount = (id: string): IMiniatureMount => ({

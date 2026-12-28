@@ -6,33 +6,15 @@ import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
 import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { REAR_ARMOR_FIELD_BY_LOCATION } from '@/services/units/unitLoaderService/componentMappers';
 import {
   MechConfiguration,
   getLocationsForConfig,
-  hasRearArmor,
 } from '@/types/construction/MechConfigurationSystem';
 import { getArmorFaceMaximums } from '@/utils/armor/armorFaceMaximums';
 import { getMaxArmorForLocation } from '@/utils/construction/armorCalculations';
 import { formatTons } from '@/utils/formatting';
 import { tonnageDifference } from '@/utils/physical/tonnage';
-
-function getRearValue(
-  armorAllocation: IArmorAllocation,
-  location: MechLocation,
-): number | undefined {
-  if (!hasRearArmor(location)) return undefined;
-  switch (location) {
-    case MechLocation.CENTER_TORSO:
-      return armorAllocation.centerTorsoRear;
-    case MechLocation.LEFT_TORSO:
-      return armorAllocation.leftTorsoRear;
-    case MechLocation.RIGHT_TORSO:
-      return armorAllocation.rightTorsoRear;
-    default:
-      return undefined;
-  }
-}
 
 export function buildArmorData(
   tonnage: number,
@@ -47,14 +29,14 @@ export function buildArmorData(
       configuration,
       frankenStructure,
     });
-    const hasRear = hasRearArmor(location);
-    const rear = getRearValue(armorAllocation, location);
+    const rearKey = REAR_ARMOR_FIELD_BY_LOCATION[location];
+    const rear = rearKey ? armorAllocation[rearKey] : undefined;
 
     return {
       location,
       current: armorAllocation[location] ?? 0,
       maximum: maxArmor,
-      ...(hasRear && rear !== undefined
+      ...(rear !== undefined
         ? {
             rear,
             rearMaximum: getArmorFaceMaximums(

@@ -67,12 +67,13 @@ function singleAimedProjectile({ id, name, mode }: IAimedWeapon): boolean {
 }
 
 /** Direct fire that is neither pulse nor a Hyper-Assault Gauss rifle
- * (Compute.java:7408-7436). */
+ * (Compute.java:7408-7436). A Gatling autocannon counts as pulse
+ * (ISGAC4.java flags F_PULSE). */
 function computerAimsWeapon(weapon: IAimedWeapon): boolean {
   return (
     singleAimedProjectile(weapon) &&
     weapon.mode !== 'Pulse' &&
-    !/pulse/i.test(weapon.name) &&
+    !/pulse|^(?:is)?gac\//i.test(weapon.name) &&
     targetingComputerAidsShot({ weaponType: weapon.name }, false)
   );
 }

@@ -190,15 +190,11 @@ export function createEdgeState(edgePoints: number): IEdgeState {
 }
 
 /**
- * Check if a pilot can use Edge for a specific trigger.
+ * Check if a pilot has an Edge point left to use.
  */
-export function canUseEdge(
-  edgeState: IEdgeState | undefined,
-  trigger: EdgeTriggerType,
-): boolean {
+export function canUseEdge(edgeState: IEdgeState | undefined): boolean {
   if (!edgeState) return false;
-  if (edgeState.remainingPoints <= 0) return false;
-  return trigger in EDGE_TRIGGERS;
+  return edgeState.remainingPoints > 0;
 }
 
 /**
@@ -264,7 +260,7 @@ export function resolveEdgeBattleMechTrigger(
     };
   }
 
-  if (!edgeState || !canUseEdge(edgeState, trigger)) {
+  if (!edgeState || !canUseEdge(edgeState)) {
     return {
       used: false,
       trigger,

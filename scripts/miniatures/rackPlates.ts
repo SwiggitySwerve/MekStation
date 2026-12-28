@@ -11,8 +11,6 @@
  * CI does not run this: it needs the model files and several minutes. Run
  * --check after any change to fitting or launcher geometry. CI only judges the
  * committed records, in galleryRackPlates.test.ts.
- *
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { fork } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';

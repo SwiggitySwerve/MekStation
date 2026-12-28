@@ -15,6 +15,7 @@ import type { MovementHeatProfile } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
 
+import { formatSigned } from './formatSigned';
 import { MovementHeatPreview } from './MovementHeatPreview';
 
 export interface CommitMoveButtonProps {
@@ -124,10 +125,6 @@ function formatModeLabel(mode: string): string {
     default:
       return mode.charAt(0).toUpperCase() + mode.slice(1).replace(/_/g, ' ');
   }
-}
-
-function formatSigned(value: number): string {
-  return value > 0 ? `+${value}` : String(value);
 }
 
 function MovementCommitSummary({

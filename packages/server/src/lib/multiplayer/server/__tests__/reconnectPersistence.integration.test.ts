@@ -62,8 +62,7 @@ it('persists spectator removal across SQLite reopen while retaining M-M12 viewer
       opponentUnits: [],
       gameUnits: [],
     });
-    await Promise.resolve();
-    await Promise.resolve();
+    await host.whenOpeningSaved();
     const frames: unknown[] = [];
     const socket = {
       send(data: string) {

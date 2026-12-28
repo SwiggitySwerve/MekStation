@@ -1,8 +1,3 @@
-/**
- * Heat Utility Module
- * Calculates terrain-based heat effects for BattleMech combat.
- */
-
 import type {
   IEnvironmentalConditions,
   IHexCoordinate,

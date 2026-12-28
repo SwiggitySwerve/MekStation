@@ -41,6 +41,5 @@ Authority: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,
 `BLKTankFile.java:94-123,181-200`, `BLKLargeSupportTankFile.java:107,122-141`,
 `BLKSupportTankFile.java:119-126`, `BLKVTOLFile.java:127-139`,
 `SuperHeavyTank.java:66-74`, and `Tank.java:122-130`.
-Acceptance compares pinned mm-data `50f7efef0c9f775b0258f8283525ed4f906e1985`
-to `UL-16/coord-r3/oracle/full.jsonl`; Body and the unarmored aerospace
-Wings/Body pseudo-locations are omitted, with their Java zero values checked.
+Body and the unarmored aerospace Wings/Body pseudo-locations are omitted; Java
+gives them zero armor (pinned mm-data `50f7efef0c9f775b0258f8283525ed4f906e1985`).

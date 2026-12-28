@@ -1,34 +1,12 @@
 /**
  * /api/campaigns/[id]/grants — the share surface's server endpoint.
  *
- * GET lists the grants on a campaign this server owns (including revoked
- * ones, which carry `revokedAt`). POST issues a new grant. DELETE
- * revokes one by `grantId`, and removes its holder from the running co-op
- * session as Remove Player does.
- *
- * TWO independent gates, because they answer different questions:
- *
- * - Source authority (`not-source`): does THIS SERVER own the campaign as a
- *   source? A property of the campaign. Every browser this server serves
- *   reads the same answer, co-op guests included, so it authorizes
- *   nobody on its own.
- * - Caller authority (`not-campaign-gm`): is the VERIFIED CALLER the
- *   campaign's active GM? Sharing is the GM's administration surface -
- *   the roster names every grantee principal and the DELETE withdraws
- *   another participant's access - so it is gated on the same durable
- *   `campaign_session_participant` seat the campaign socket admits on.
- *
- * Without the caller gate, any client that knew a campaign id could read
- * every grantee's principal id, issue itself a grant, or revoke another
- * player's access.
- *
- * The refusal reasons map to distinct statuses so a caller can tell "you
- * do not own this" from "there is no such campaign" from "that request
- * was malformed".
- *
- * The issuer's PRIVATE key never reaches this route: the client signs
- * the token with its unlocked vault identity and this endpoint only pins
- * the public half at issue time.
+ * GET lists the grants on a campaign this server owns (revoked ones carry
+ * `revokedAt`), POST issues one and DELETE revokes one by `grantId`, removing
+ * its holder from the running co-op session. `campaignShareService` checks
+ * both that this server is the source and that the verified caller is the
+ * campaign's GM; the first alone authorizes nobody. The issuer's PRIVATE key
+ * never reaches this route: the client signs the token itself.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

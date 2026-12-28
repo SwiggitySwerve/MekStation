@@ -16,6 +16,7 @@ import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 
 import { CommitMoveButton } from './CommitMoveButton';
 import { FacingPicker } from './FacingPicker';
+import { MOVEMENT_TYPE_LABEL } from './movementTypeLabels';
 import {
   PhysicalAttackPanel,
   type PhysicalAttackIntent,
@@ -103,32 +104,15 @@ function MovementModeReadout({
     >
       <span className="text-text-theme-primary font-semibold">Mode:</span>{' '}
       <span data-testid="movement-mode-readout-active">
-        {formatMovementMode(movementType)}
+        {Object.hasOwn(MOVEMENT_TYPE_LABEL, movementType)
+          ? MOVEMENT_TYPE_LABEL[movementType]
+          : movementType}
       </span>
       <span className="text-text-theme-muted ml-3">
         Walk {walkMP} MP / Run {runMP} MP / Jump {jumpMP} MP
       </span>
     </div>
   );
-}
-
-function formatMovementMode(movementType: MovementType): string {
-  switch (movementType) {
-    case MovementType.Walk:
-      return 'Walk';
-    case MovementType.Run:
-      return 'Run';
-    case MovementType.Sprint:
-      return 'Sprint';
-    case MovementType.Evade:
-      return 'Evade';
-    case MovementType.Jump:
-      return 'Jump';
-    case MovementType.Stationary:
-      return 'Stationary';
-    default:
-      return movementType;
-  }
 }
 
 interface PhysicalAttackPlanningSectionProps {

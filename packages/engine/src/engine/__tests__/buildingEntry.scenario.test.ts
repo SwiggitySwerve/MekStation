@@ -13,7 +13,6 @@ import {
   PSRTrigger,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   terrainFeaturesFromString,
@@ -26,6 +25,7 @@ import {
   type CatalogUnitFile,
   type ICatalogBattle,
 } from './catalogBattle';
+import { expectReplay } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const PLATOON = 'infantry/foot-platoon-rifle';
@@ -120,11 +120,6 @@ const factorAfter = (events: readonly IGameEvent[]) =>
         ({ type }) => type === TerrainType.Building,
       )?.constructionFactor ?? 0,
   );
-
-function expectReplay(battle: ICatalogBattle): void {
-  const { id, events, currentState } = battle.session.getSession();
-  expect(deriveState(id, events)).toEqual(currentState);
-}
 
 describe('a unit that breaks through a wall', () => {
   it('takes a tenth of the factor when it fails its roll, and moves on', () => {

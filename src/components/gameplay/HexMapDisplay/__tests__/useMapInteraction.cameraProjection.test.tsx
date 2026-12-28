@@ -22,6 +22,7 @@ import { hexToPixel } from '@/constants/hexMap';
 
 import { projectMapPoint } from '../projection';
 import { useMapInteraction } from '../useMapInteraction';
+import { sizedSvg } from './mapViewport.test-helpers';
 
 /**
  * Mount the hook with a patched viewport rect (the sizer svg the camera
@@ -31,27 +32,13 @@ import { useMapInteraction } from '../useMapInteraction';
 function setupInteraction(
   radius: number,
   mode: 'topDown' | 'isometric2d' = 'topDown',
-  size = 800,
 ) {
   const result = renderHook(() => useMapInteraction(radius, mode));
   if (!result.result.current.viewportSizerRef.current) {
-    const fakeSvg = {
-      getBoundingClientRect: () => ({
-        x: 0,
-        y: 0,
-        left: 0,
-        top: 0,
-        width: size,
-        height: size,
-        right: size,
-        bottom: size,
-        toJSON: () => ({}),
-      }),
-    } as unknown as SVGSVGElement;
     (
       result.result.current
         .viewportSizerRef as React.MutableRefObject<SVGSVGElement>
-    ).current = fakeSvg;
+    ).current = sizedSvg(800, 800);
   }
   return result;
 }

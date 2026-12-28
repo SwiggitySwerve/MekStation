@@ -9,10 +9,8 @@
  * - a campaign with a journal stream answers the journal's effective head
  *   - the branch and revision `readEffectiveStreamHead` reads, the same
  *   seam the correction lease compares against;
- * - `no-authoritative-stream` means the campaign has no journal stream,
- *   and nothing else;
- * - a journaled campaign whose effective head is missing is refused, never
- *   answered `no-authoritative-stream` (that answer launches ungated).
+ * - only a campaign with no journal stream may launch ungated; a missing
+ *   effective head is refused (route cases: campaignLaunchHeadRoute.test.ts).
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -22,7 +20,7 @@ import path from 'node:path';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
+import { disjointCampaign } from '@/__tests__/api/campaigns/campaignRouteFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import {
   appendCampaignCommandBatch,
@@ -48,23 +46,12 @@ import { appendCampaignGenesis } from '../campaignSourceGenesis';
 const NOW = '3025-07-04T00:00:00.000Z';
 
 /**
- * Persists one campaign whose forces claim disjoint units (the shared
- * fixture gives both forces the same unit ids, which the genesis
- * projection rejects as a double claim) and returns the stored envelope.
- * Nothing is appended to the journal.
+ * Persists one campaign whose forces claim disjoint units and returns the
+ * stored envelope. Nothing is appended to the journal.
  */
 function seedCampaign(): SerializedCampaign {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
-  const disjoint = {
-    ...campaign,
-    forces: new Map(
-      forces.map((force, index) => [
-        force.id,
-        { ...force, unitIds: [`unit-${index}`] },
-      ]),
-    ),
-  };
+  const disjoint = disjointCampaign();
+  const forces = Array.from(disjoint.forces.values());
   const roster = {
     campaignId: disjoint.id,
     units: forces.map((_, index) => ({
@@ -106,7 +93,6 @@ async function appendFirst(record: SerializedCampaign): Promise<void> {
   expect(genesis.kind).toBe('genesis-appended');
 }
 
-/** Appends one CampaignDayAdvanced event at `sequence` (revision + 1). */
 async function appendDayAdvanced(
   campaignId: string,
   sequence: number,

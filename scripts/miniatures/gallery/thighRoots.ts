@@ -1,7 +1,6 @@
 /**
  * Replace both thigh cuts of a biped print, each beside its own hip wall.
  * Separate from the leg chains so those stay free of the section checks.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

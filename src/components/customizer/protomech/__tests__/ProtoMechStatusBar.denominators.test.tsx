@@ -14,11 +14,8 @@
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import fs from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
-import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import {
   createProtoMechStore,
   ProtoMechStoreContext,
@@ -26,23 +23,9 @@ import {
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 
 import { ProtoMechStatusBar } from '../ProtoMechStatusBar';
+import { open } from './protoMechStore.test-helpers';
 
 type Store = ReturnType<typeof createProtoMechStore>;
-
-function open(file: string): Store {
-  return createProtoMechStore(
-    mapProtoMechDefinitionToState(
-      JSON.parse(
-        fs
-          .readFileSync(
-            path.join(process.cwd(), 'public/data/units/protomechs', file),
-            'utf8',
-          )
-          .replace(/^\uFEFF/, ''),
-      ),
-    ),
-  );
-}
 
 function renderStatusBar(store: Store) {
   return render(
@@ -70,7 +53,7 @@ function openChecks(): HTMLElement {
 describe('ProtoMechStatusBar Point BV vs single-unit denominators (F5)', () => {
   it('uses live pointSize (3) instead of hardcoded 5', () => {
     const store = open('Basilisk 2.json');
-    store.getState().setPointSize(3);
+    store.setState({ pointSize: 3 });
 
     renderStatusBar(store);
     const singleBvItem = getStatusItemByLabel('BV');
@@ -83,9 +66,9 @@ describe('ProtoMechStatusBar Point BV vs single-unit denominators (F5)', () => {
     expect(screen.queryByText('5-proto aggregate')).toBeNull();
   });
 
-  it('scales Point BV for pointSize 1 and 5 via calculateProtoPointBV', () => {
+  it('scales Point BV for pointSize 1 and 5', () => {
     const store = open('Basilisk 2.json');
-    store.getState().setPointSize(1);
+    store.setState({ pointSize: 1 });
     const { unmount } = renderStatusBar(store);
     expect(
       within(getStatusItemByLabel('Point BV')).getByText('237'),
@@ -95,7 +78,7 @@ describe('ProtoMechStatusBar Point BV vs single-unit denominators (F5)', () => {
     ).toBeInTheDocument();
     unmount();
 
-    store.getState().setPointSize(5);
+    store.setState({ pointSize: 5 });
     renderStatusBar(store);
     expect(
       within(getStatusItemByLabel('Point BV')).getByText('1185'),
@@ -137,7 +120,7 @@ describe('ProtoMechStatusBar Point BV vs single-unit denominators (F5)', () => {
 describe('ProtoMechStatusBar live single-unit construction mass (F5)', () => {
   it('displays single-unit used and design mass in whole kg independently of pointSize', () => {
     const store = open('Basilisk ProtoMech (Quad) B.json');
-    store.getState().setPointSize(3);
+    store.setState({ pointSize: 3 });
 
     renderStatusBar(store);
     const weightItem = getStatusItemByLabel('Weight');

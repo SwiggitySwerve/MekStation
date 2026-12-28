@@ -188,7 +188,6 @@ function seed(data: Record<string, unknown>) {
     variant: String(data.model ?? ''),
     data,
   });
-  expect(result.success).toBe(true);
   if (!result.success) throw new Error(result.error.message);
   expect(result.data.version).toBe(1);
   return result.data.id;
@@ -352,7 +351,6 @@ describe('capital custom-record read-only lifecycle', () => {
       await waitFor(() =>
         expect(pdf).toHaveBeenCalledWith(sheet, {
           paperSize: PaperSize.LETTER,
-          includePilotData: false,
         }),
       );
       await userEvent.click(screen.getByRole('button', { name: 'Print' }));
@@ -398,7 +396,7 @@ describe('capital custom-record read-only lifecycle', () => {
         success: true,
       });
       expect(getUnitRepository().getById(id)).toBeNull();
-      expect(getVersionRepository().getVersionCount(id)).toBe(0);
+      expect(getVersionRepository().getVersionHistory(id)).toHaveLength(0);
     },
   );
 

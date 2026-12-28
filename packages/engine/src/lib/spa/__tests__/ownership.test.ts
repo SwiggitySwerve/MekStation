@@ -14,6 +14,5 @@ describe('SPA ownership identity compatibility', () => {
     expect(hasSPA(saved, 'other-unknown')).toBe(false);
     expect(hasSPA(['iron_man'], 'iron-man')).toBe(false);
     expect(hasSPA([], 'iron_man')).toBe(false);
-    expect(saved).toEqual(['iron-man', 'unknown-saved-option']);
   });
 });

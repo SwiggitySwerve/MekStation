@@ -443,7 +443,7 @@ describe('CampaignHostRegistry', () => {
   });
 
   it('boots a LAUNCHED campaign whose invite the store already cleared', async () => {
-    // Launching sets `clearRoomCode`, so an active co-op campaign has
+    // Launching clears the code, so an active co-op campaign has
     // no invite in the store. Requiring one to rehydrate made the
     // campaign unreachable the moment it launched - the members inside
     // could not cold-recover after a restart.
@@ -479,7 +479,6 @@ describe('CampaignHostRegistry', () => {
   });
 
   it('lets the returning GM clear a rebuild pause', async () => {
-    // A pause nothing can lift is an outage, not a pause.
     const store = new InMemoryMatchStore({ quiet: true });
     await store.createMatch(matchMeta());
     const registry = new CampaignHostRegistry({ matchStore: store });
@@ -570,13 +569,11 @@ describe('CampaignHostRegistry', () => {
 
   describe('durable readiness revision and active branch', () => {
     let dir: string;
-    let dbPath: string;
 
     beforeEach(async () => {
       dir = await mkdtemp(path.join(tmpdir(), 'campaign-host-session-'));
-      dbPath = path.join(dir, 'session.db');
       resetSQLiteService();
-      getSQLiteService({ path: dbPath }).initialize();
+      getSQLiteService({ path: path.join(dir, 'session.db') }).initialize();
     });
 
     afterEach(async () => {

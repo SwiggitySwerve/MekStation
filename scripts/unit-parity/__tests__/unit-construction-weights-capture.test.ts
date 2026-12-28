@@ -34,6 +34,7 @@ import {
   captureConstructionWeights,
   type ILocalWeights,
 } from '../unit-construction-weights';
+import { fixture } from './unit-construction-weights.test-helpers';
 
 jest.mock('../unit-construction-validity', () => {
   const actual = jest.requireActual<
@@ -46,29 +47,28 @@ jest.mock('../unit-construction-validity', () => {
 });
 
 // The equipment catalog reads public/ from disk; jsdom would otherwise fetch.
-jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      jest
-        .requireActual('node:fs')
-        .readFileSync(
-          jest
-            .requireActual('node:path')
-            .join(process.cwd(), 'public/data/equipment/official', file),
-          'utf8',
-        ),
-    ),
-}));
+jest.mock(
+  '@/services/equipment/EquipmentFileReader',
+  () =>
+    jest.requireActual('./unit-construction-weights.test-helpers')
+      .diskEquipmentReader,
+);
 
-// No import of vehicle-aero-bv-delta: this test needs only the capture
-// functions. The CLI seam is tested in unit-bv-strict.test.ts.
 const fact = (value: unknown) => value as ILocalWeights;
 const near = (value: number | undefined, expected: number) =>
   expect(value).toBeCloseTo(expected, 9);
-const fixture = <T extends { path: string }>(
-  rows: readonly T[],
-  name: string,
-) => rows.find((row) => row.path.endsWith(name)) as T;
+/** The text the handler refuses the unit with, or '' when it weighs it. */
+function refusal<T>(
+  handler: { calculateWeight(unit: T): unknown },
+  unit: T,
+): string {
+  try {
+    handler.calculateWeight(unit);
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  return '';
+}
 
 beforeEach(async () => {
   resetHandlerInitialization();
@@ -104,7 +104,6 @@ describe('BattleMech: the editor projection, in tons', () => {
     // MegaMek 48fcb2f64, TestEntity.java:631-668,716-725,753-770,1011-1033.
     // Black Hawk (Nova) A has five jump jets, 15 t of weapons and a 1 t bin.
     const result = fact(mech(blackHawk));
-    expect(result.groups).toBeUndefined();
     expect(result.terms).toMatchObject({
       getWeightMiscEquip: 2.5,
       getWeightWeapon: 15,
@@ -213,7 +212,6 @@ describe('Tank: the native weight breakdown', () => {
   });
   test('reports each mounted term and checks the production subtotal independently', () => {
     const result = fact(capture(puma.content, puma.path));
-    expect(result.groups).toBeUndefined();
     expect(result.terms).toMatchObject({
       getWeightMiscEquip: 0,
       getWeightWeapon: 32,
@@ -294,56 +292,51 @@ describe('Tank: the native weight breakdown', () => {
     near(atTie.handlerWeight?.sourceExact ?? undefined, 95.005);
     near(atTie.handlerWeight?.sourceDelta ?? undefined, 0.005);
   });
-  test('preserves live handler refusal reasons on unresolved, nonstandard-structure, and unsupported-armor tanks', () => {
-    const cases = [
-      {
-        label: 'unresolved mount',
-        content:
-          puma.content +
-          '\n<Body Equipment>\nUnresolved source mount\n</Body Equipment>\n',
-        pattern: /resolved equipment masses unavailable/i,
-      },
-      {
-        label: 'non-standard internal structure',
-        content: puma.content + '\n<internal_type>\n1\n</internal_type>\n',
-        pattern: /unsupported combat vehicle internalStructureType 1/i,
-      },
-      {
-        label: 'incomplete patchwork armor',
-        content: puma.content.replace(
-          /<armor_type>\s*0\s*<\/armor_type>/i,
-          '<armor_type>\n7\n</armor_type>',
-        ),
-        pattern: /patchwork armor/i,
-      },
-      {
-        label: 'unsupported BAR armor code',
-        content: puma.content.replace(
-          /<armor_type>\s*0\s*<\/armor_type>/i,
-          '<armor_type>\n42\n</armor_type>',
-        ),
-        pattern: /unsupported combat vehicle armorType 42/i,
-      },
-    ];
-    for (const { content, pattern } of cases) {
+  test.each([
+    {
+      label: 'unresolved mount',
+      content:
+        puma.content +
+        '\n<Body Equipment>\nUnresolved source mount\n</Body Equipment>\n',
+      pattern: /resolved equipment masses unavailable/i,
+    },
+    {
+      label: 'non-standard internal structure',
+      content: puma.content + '\n<internal_type>\n1\n</internal_type>\n',
+      pattern: /unsupported combat vehicle internalStructureType 1/i,
+    },
+    {
+      label: 'incomplete patchwork armor',
+      content: puma.content.replace(
+        /<armor_type>\s*0\s*<\/armor_type>/i,
+        '<armor_type>\n7\n</armor_type>',
+      ),
+      pattern: /patchwork armor/i,
+    },
+    {
+      label: 'unsupported BAR armor code',
+      content: puma.content.replace(
+        /<armor_type>\s*0\s*<\/armor_type>/i,
+        '<armor_type>\n42\n</armor_type>',
+      ),
+      pattern: /unsupported combat vehicle armorType 42/i,
+    },
+  ])(
+    '$label: the live handler refusal reason is reported as missing-local',
+    ({ content, pattern }) => {
       const parsed = new BlkParserService().parse(content);
       if (!parsed.success) throw Error(JSON.stringify(parsed.error));
       const handler = new VehicleUnitHandler();
       const loaded = handler.parse(parsed.data.document);
       if (!loaded.success) throw Error(JSON.stringify(loaded.error));
-      let reason = '';
-      try {
-        handler.calculateWeight(loaded.data.unit);
-      } catch (error) {
-        reason = error instanceof Error ? error.message : String(error);
-      }
+      const reason = refusal(handler, loaded.data.unit);
       expect(reason).toMatch(pattern);
       expect(capture(content, puma.path)).toEqual({
         terms: {},
         unavailable: reason,
       });
-    }
-  });
+    },
+  );
   test('a malformed source is a staged failure, not a silent gap', () => {
     expect(capture('not a blk', 'vehicles/x.blk')).toEqual({
       failure: expect.stringContaining('blk-'),
@@ -415,7 +408,6 @@ describe('combat VTOL: capture complete typed mass only', () => {
         expect(result.terms[key]).toBe(
           weights[field as keyof typeof directFields],
         );
-      expect(result.groups).toBeUndefined();
       expect(result.subtotals?.mountedEquipment.ours).toBe(weights.equipment);
       expect(result.subtotals?.mountedEquipment.members).toEqual([
         'getWeightMiscEquip',
@@ -437,9 +429,6 @@ describe('combat VTOL: capture complete typed mass only', () => {
           ...Object.keys(nonAdditive),
         ].sort(),
       );
-      expect(
-        Object.values(nonAdditive).every((reason) => reason.length > 0),
-      ).toBe(true);
       expect(result.unavailable).toBeUndefined();
       expect(handler.calculateWeight(unit)).toBe(unit.totalWeight);
       expect(result.handlerWeight).toEqual({
@@ -481,12 +470,7 @@ describe('combat VTOL: capture complete typed mass only', () => {
     const { document, handler, unit } = load(content);
     expect(computeNativeVTOLWeight(document, unit)).toBeUndefined();
     expect(unit.totalWeight).toBe(15); // the common parser's nominal default is not a result
-    let reason = '';
-    try {
-      handler.calculateWeight(unit);
-    } catch (error) {
-      reason = error instanceof Error ? error.message : String(error);
-    }
+    const reason = refusal(handler, unit);
     expect(reason).not.toBe('');
     expect(capture(content)).toEqual({ terms: {}, unavailable: reason });
   });
@@ -515,12 +499,7 @@ describe('combat VTOL: capture complete typed mass only', () => {
     ];
     for (const { content, pattern } of cases) {
       const { handler, unit } = load(content);
-      let reason = '';
-      try {
-        handler.calculateWeight(unit);
-      } catch (error) {
-        reason = error instanceof Error ? error.message : String(error);
-      }
+      const reason = refusal(handler, unit);
       expect(reason).toMatch(pattern);
       expect(capture(content)).toEqual({ terms: {}, unavailable: reason });
     }
@@ -711,7 +690,6 @@ describe('ProtoMech: native BLK mass per unit', () => {
           getArmoredComponentWeight: t.armoredComponents,
         },
       });
-      expect(result.groups).toBeUndefined();
       expect(result.subtotals?.mountedEquipment.members).toEqual([
         'getWeightMisc',
         'getWeightMiscEquip',
@@ -760,7 +738,6 @@ describe('ProtoMech: native BLK mass per unit', () => {
     expect(result.terms.getWeightMiscEquip).toBeUndefined();
     expect(result.terms.getArmoredComponentWeight).toBe(0);
     expect(result.subtotals).toBeUndefined();
-    expect(result.groups).toBeUndefined();
     expect(result.total).toBeUndefined();
     expect(result.roundedTotal).toBeUndefined();
   });

@@ -4,6 +4,7 @@ import type {
   IPrisoner,
   IPrisonerRansomOffer,
 } from '@/types/campaign/Prisoner';
+import type { IPilotSkills } from '@/types/pilot/PilotInterfaces';
 
 import { PILOT_TEMPLATES } from '@/constants/PilotConstants';
 import {
@@ -49,10 +50,9 @@ export const RANSOM_VALUES: Record<`${PilotExperienceLevel}`, number> = {
 };
 
 /** A prisoner's skills; a regular's where the battle recorded none. */
-export function prisonerSkills(prisoner: IPrisoner): {
-  readonly gunnery: number;
-  readonly piloting: number;
-} {
+export function prisonerSkills(
+  prisoner: IPrisoner,
+): Pick<IPilotSkills, 'gunnery' | 'piloting'> {
   const regular = PILOT_TEMPLATES[PilotExperienceLevel.Regular].skills;
   return {
     gunnery: prisoner.gunnery ?? regular.gunnery,

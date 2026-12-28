@@ -1,5 +1,7 @@
-import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
+import {
+  handler,
+  load,
+} from '@/services/units/handlers/__tests__/ProtoMechEquipmentSource.test-helpers';
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import { ProtoChassis as C } from '@/types/unit/ProtoMechInterfaces';
 
@@ -83,26 +85,17 @@ describe.each(['ProtoMek', 'ProtoMech', 'Protomech'])(
     ] as const)(
       'retains armor and adds construction errors at %s t %s',
       (weight, motion, armor, diagnostic) => {
-        const tags = {
-          UnitType: spelling,
-          Name: 'Armor test',
-          year: '3060',
-          type: 'Clan Level 2',
-          Tonnage: weight,
-          motion_type: motion,
-          cruiseMP: '4',
-          armor: armor.join('\n'),
-        };
-        const parsed = new BlkParserService().parse(
-          Object.entries(tags)
-            .map(([key, value]) => `<${key}>\n${value}\n</${key}>`)
-            .join('\n'),
+        const unit = load(
+          {
+            Name: 'Armor test',
+            type: 'Clan Level 2',
+            tonnage: weight,
+            motion_type: motion,
+            cruiseMP: '4',
+            armor: armor.join('\n'),
+          },
+          spelling,
         );
-        if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-        const handler = new ProtoMechUnitHandler();
-        const result = handler.parse(parsed.data.document);
-        if (!result.success) throw new Error(result.error.errors.join('; '));
-        const unit = result.data.unit;
         expect(unit.armorByLocation).toEqual({
           [L.HEAD]: armor[0],
           [L.TORSO]: armor[1],

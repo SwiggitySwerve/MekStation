@@ -20,6 +20,7 @@ import { itemAt } from '@/utils/indexed';
 
 import {
   canonicalJson,
+  compareText,
   encodeSqliteTuple,
   encodeSqliteValue,
   hashSortedLines,
@@ -70,17 +71,7 @@ function readSchema(db: Database.Database): ISqliteSchemaEntry[] {
     .all() as ISqliteSchemaEntry[];
   return rows
     .map((row) => ({ ...row }))
-    .sort((a, b) =>
-      a.type === b.type
-        ? a.name < b.name
-          ? -1
-          : a.name > b.name
-            ? 1
-            : 0
-        : a.type < b.type
-          ? -1
-          : 1,
-    );
+    .sort((a, b) => compareText(a.type, b.type) || compareText(a.name, b.name));
 }
 
 function keyColumnsFor(

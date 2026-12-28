@@ -1,13 +1,3 @@
-/**
- * VehicleRecordSheetPreview — on-canvas vehicle record sheet preview
- *
- * The mech `RecordSheetPreview` hard-calls `useUnitStore` and crashes inside a
- * non-mech customizer. This is the vehicle equivalent: it reads ONLY the
- * vehicle store (`useVehicleStore`), builds an `IVehicleUnitConfig`-shaped
- * object, and renders it through `RecordSheetService.extractData` →
- * `renderPreview` onto a canvas.
- */
-
 import React from 'react';
 
 import { PAPER_DIMENSIONS, PaperSize } from '@/types/printing';
@@ -21,7 +11,6 @@ import { useVehicleRecordSheetUnit } from './useVehicleRecordSheetUnit';
 interface VehicleRecordSheetPreviewProps {
   /** Paper size for rendering. */
   paperSize?: PaperSize;
-  /** Display scale factor. */
   scale?: number;
   /** CSS class name. */
   className?: string;
@@ -33,7 +22,6 @@ interface VehicleRecordSheetPreviewProps {
  */
 export function VehicleRecordSheetPreview({
   paperSize = PaperSize.LETTER,
-  scale = 0.75,
   className = '',
 }: VehicleRecordSheetPreviewProps): React.ReactElement {
   const unitObject = useVehicleRecordSheetUnit();
@@ -51,7 +39,6 @@ export function VehicleRecordSheetPreview({
       testId="vehicle-record-sheet-canvas"
       width={width}
       height={height}
-      scale={scale}
       className={className}
     />
   );

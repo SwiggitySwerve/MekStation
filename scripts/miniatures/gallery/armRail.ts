@@ -1,7 +1,6 @@
 /**
  * A lowered forearm can end in a closed, round insert next to a fist.
  * Measure its rail and use the inset as a preview without claiming a cut.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

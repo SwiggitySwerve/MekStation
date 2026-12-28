@@ -1,6 +1,5 @@
 /**
  * Compare the physical shaft of a separate gun across two artist meshes.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

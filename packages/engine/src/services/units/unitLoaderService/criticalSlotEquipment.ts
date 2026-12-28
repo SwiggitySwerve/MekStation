@@ -105,20 +105,16 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
   // A saved targeting computer carries no mass: size it from the listed
   // weapons with the existing owner before it claims its cells.
   const restoredMapped = recalculateTargetingComputers(
-    mapped.map((item, index) =>
-      restoreSerializedFrameSlot(
-        itemAt(serialized, index),
+    mapped.map((item, index) => {
+      const source = itemAt(serialized, index);
+      return restoreSerializedFrameSlot(
+        source,
         restoreSerializedHeatSink(
-          itemAt(serialized, index),
-          restoreSerializedCategory(
-            itemAt(serialized, index),
-            item,
-            resolvedByLocation,
-            entries,
-          ),
+          source,
+          restoreSerializedCategory(source, item, resolvedByLocation, entries),
         ),
-      ),
-    ),
+      );
+    }),
   );
   const normalizedMapped = restoredMapped.map((listed) => {
     const restored = sizeListedDistributedEnhancement(
@@ -282,10 +278,8 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
     sourceWeapon?: ISourceCriticalWeapon,
   ): ICriticalSlotRecoveryInput => {
     const cells = refreshCriticalSlotCoverage(sourceCells, equipment).cells;
-    const current =
-      cells.find(
-        (cell) => cell.location === entry.location && cell.slot === entry.slot,
-      ) ?? entry;
+    // Every entry is one of sourceCells, which the refresh keeps in order.
+    const current = itemAt(cells, sourceCells.indexOf(entry));
     return {
       ...recognitionInput,
       equipment,
@@ -447,16 +441,12 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
       });
 
   const finalInput: ICriticalSlotRecognitionInput = {
-    criticalSlots,
+    ...recognitionInput,
     equipment: restoredEquipment,
-    unitTechBase,
-    unitTechBaseMode,
-    tonnage,
-    systems,
   };
-  const { missing } = recognizeResolvedCriticalSlotEntries(
-    finalInput,
-    resolvedByLocation,
+  const { missing } = refreshCriticalSlotCoverage(
+    sourceCells,
+    restoredEquipment,
   );
   const unrecoveredCriticalSlots = missing.map(({ text, location, slot }) => ({
     text,

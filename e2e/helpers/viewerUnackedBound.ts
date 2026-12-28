@@ -17,7 +17,6 @@ import {
   type IMatchHandle,
   type IMatchToken,
 } from './gmTwoPlayerMatchFlow';
-import { type IIntentTap } from './viewerUnackedBoundEvidence';
 export {
   assertContiguousFromZero,
   deliveryRowsFor,
@@ -88,36 +87,23 @@ export function installAckSwallow(
   };
 }
 
-/** Pass-through tap that can inject on the page's own socket. */
-export function installIntentTap(page: Page, socketUrls: string[]): IIntentTap {
-  const sent: string[] = [];
-  let serverHandle: { send: (message: string) => void } | null = null;
-  return {
-    sent,
-    inject: (frame: unknown) => {
-      if (!serverHandle) {
-        throw new Error('inject called before the socket route was taken');
-      }
-      serverHandle.send(JSON.stringify(frame));
+/** Forwards the match socket both ways, noting its URL for the credential sweep. */
+export function relayMatchSocket(
+  page: Page,
+  socketUrls: string[],
+): Promise<void> {
+  return page.routeWebSocket(
+    (url) => {
+      if (url.pathname !== '/api/multiplayer/socket') return false;
+      socketUrls.push(url.toString());
+      return true;
     },
-    install: () =>
-      page.routeWebSocket(
-        (url) => {
-          if (url.pathname !== '/api/multiplayer/socket') return false;
-          socketUrls.push(url.toString());
-          return true;
-        },
-        (route) => {
-          const server = route.connectToServer();
-          serverHandle = server;
-          route.onMessage((message) => {
-            sent.push(String(message));
-            server.send(message);
-          });
-          server.onMessage((message) => route.send(message));
-        },
-      ),
-  };
+    (route) => {
+      const server = route.connectToServer();
+      route.onMessage((message) => server.send(message));
+      server.onMessage((message) => route.send(message));
+    },
+  );
 }
 
 /**
@@ -182,13 +168,8 @@ export async function launchThreeViewersToMovement(input: {
   const p1Password = 'ResilienceP1-123!';
   const p2Password = P2_VAULT_PASSWORD;
   const { request, gmPage, p1Page, p2Page } = input;
-  const browser = gmPage.context().browser();
-  if (!browser) {
-    throw new Error('launchThreeViewersToMovement needs a browser-backed page');
-  }
 
   const launched = await launchOneVersusOne({
-    browser,
     request,
     hostPage: gmPage,
     guestPage: p1Page,

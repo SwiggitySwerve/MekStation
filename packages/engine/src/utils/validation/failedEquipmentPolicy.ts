@@ -136,21 +136,19 @@ export function buildFailedEquipmentEvaluation(
       errors: [],
     };
   }
-  const ignoreList =
-    options?.ignoreList ?? FAILED_EQUIPMENT_IGNORE_BY_PROFILE[profile];
-  const ignoredFailedEquipment: string[] = [];
-  const unignored: string[] = [];
-  for (const name of loaderFailedEquipment) {
-    if (isIgnoredFailedEquipment(name, profile, ignoreList)) {
-      ignoredFailedEquipment.push(name);
-    } else {
-      unignored.push(name);
-    }
-  }
-  const failedEquipment = options?.showFailedEquip === false ? [] : unignored;
-  const errors = failedEquipment.map(
-    (name) => `Equipment that Failed to Load: ${name}`,
+  const policy = {
+    profile,
+    ignoreList: options?.ignoreList,
+    showFailedEquip: options?.showFailedEquip,
+  };
+  const ignoredFailedEquipment = loaderFailedEquipment.filter((name) =>
+    isIgnoredFailedEquipment(name, profile, options?.ignoreList),
   );
+  const failedEquipment = filterUnignoredFailedEquipment(
+    loaderFailedEquipment,
+    policy,
+  );
+  const errors = failedEquipmentErrors(loaderFailedEquipment, policy);
   return {
     profile,
     verifierChecksFailedEquipment: true,

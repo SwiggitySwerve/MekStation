@@ -1,15 +1,10 @@
-/**
- * MTF Export Service Tests
- *
- * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
- */
-
 import {
   type MTFExportService,
   getMTFExportService,
 } from '@/services/conversion/MTFExportService';
 import { MTFParserService } from '@/services/conversion/MTFParserService';
-import { type ISerializedUnit } from '@/types/unit/UnitSerialization';
+
+import { createMinimalUnit } from './MTFExportService.test-helpers';
 
 describe('MTFExportService', () => {
   let service: MTFExportService;
@@ -18,42 +13,19 @@ describe('MTFExportService', () => {
     service = getMTFExportService();
   });
 
-  // ============================================================================
-
   describe('OmniMech Round-Trip', () => {
     const parser = new MTFParserService();
 
     it('should preserve isOmniPodMounted through export and re-parse', () => {
-      const unit: ISerializedUnit = {
-        id: 'test-omni-pod',
+      const unit = createMinimalUnit({
         chassis: 'Test OmniMech',
         model: 'A',
-        unitType: 'BattleMech',
-        configuration: 'BIPED',
         techBase: 'CLAN',
-        rulesLevel: 'STANDARD',
         era: 'Clan Invasion',
         year: 3050,
-        tonnage: 50,
         isOmni: true,
         baseChassisHeatSinks: 10,
         engine: { type: 'XL', rating: 250 },
-        gyro: { type: 'STANDARD' },
-        cockpit: 'Standard',
-        structure: { type: 'STANDARD' },
-        armor: {
-          type: 'STANDARD',
-          allocation: {
-            HEAD: 9,
-            CENTER_TORSO: { front: 20, rear: 10 },
-            LEFT_TORSO: { front: 16, rear: 8 },
-            RIGHT_TORSO: { front: 16, rear: 8 },
-            LEFT_ARM: 12,
-            RIGHT_ARM: 12,
-            LEFT_LEG: 16,
-            RIGHT_LEG: 16,
-          },
-        },
         heatSinks: { type: 'DOUBLE', count: 10 },
         movement: { walk: 5, jump: 0 },
         equipment: [
@@ -68,36 +40,16 @@ describe('MTFExportService', () => {
             isOmniPodMounted: false,
           },
         ],
-        criticalSlots: {
-          HEAD: [
-            'Life Support',
-            'Sensors',
-            'Cockpit',
-            null,
-            'Sensors',
-            'Life Support',
-          ],
-          LEFT_ARM: [],
-          RIGHT_ARM: [],
-          LEFT_TORSO: [],
-          RIGHT_TORSO: [],
-          CENTER_TORSO: [],
-          LEFT_LEG: [],
-          RIGHT_LEG: [],
-        },
-      };
+      });
 
-      // Export to MTF
       const exportResult = service.export(unit);
       expect(exportResult.success).toBe(true);
 
-      // Parse the exported MTF
       const parseResult = parser.parse(exportResult.content!);
       expect(parseResult.success).toBe(true);
       expect(parseResult.unit).toBeDefined();
       const parsedUnit = parseResult.unit!;
 
-      // Verify equipment isOmniPodMounted is preserved
       const equipment = parsedUnit.equipment ?? [];
 
       // Note: Parser normalizes equipment IDs to lowercase-with-dashes

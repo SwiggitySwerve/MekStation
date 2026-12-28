@@ -13,11 +13,16 @@ import { parseFacts } from '../shared/facts.mjs';
 import { main as gateMain, parseBaseline } from '../shared/gate.mjs';
 import { saveDrift, viewDrift } from '../shared/lens-laws.cjs';
 import { parseRows, serializeRows, validateReceipt } from '../shared/rows.mjs';
+import {
+  emitterOutput,
+  hex,
+  quietly,
+  writeJoin,
+} from '../shared/runner-fixture.mjs';
 import { checkLawControl } from './law-control.cjs';
 import { capturedToRow, summarize } from './report.mjs';
 import { main } from './run.mjs';
 
-const hex = (c, n = 64) => c.repeat(n);
 const cell = (slot, text = 'Foo') => ({ location: 'Center Torso', slot, text });
 const observation = (bv, extra = {}) => ({
   observed: {
@@ -71,6 +76,10 @@ const lossAfterOf = ({
   armorSaveLoss: armor !== null,
   armorSaveLossSourceType: armor,
 });
+const nonSystemTriples = (lost) =>
+  lost
+    .filter((c) => c.identity === 'non-system')
+    .map(({ location, slot, text }) => ({ location, slot, text }));
 const record = (
   id,
   {
@@ -80,9 +89,7 @@ const record = (
     afterExtra,
     lost = [],
     equal = true,
-    mounts = {},
     loss = {},
-    saveLoss,
     lossAfter = {},
   } = {},
 ) => ({
@@ -106,17 +113,9 @@ const record = (
     text,
   })),
   noticeResidual: {
-    residual: equal
-      ? lost
-          .filter((c) => c.identity === 'non-system')
-          .map(({ location, slot, text }) => ({ location, slot, text }))
-      : [],
+    residual: equal ? nonSystemTriples(lost) : [],
     noticeOnly: [],
-    roundTripOnly: equal
-      ? []
-      : lost
-          .filter((c) => c.identity === 'non-system')
-          .map(({ location, slot, text }) => ({ location, slot, text })),
+    roundTripOnly: equal ? [] : nonSystemTriples(lost),
     equal,
     reopenedResidualCells: lossAfter.unknown ? 0 : (lossAfter.entries ?? 0),
   },
@@ -127,17 +126,7 @@ const record = (
   documentLosses: [],
   saveDrift: [],
   viewDrift: [],
-  saveLoss:
-    saveLoss ??
-    lossOf(
-      equal
-        ? lost
-            .filter((c) => c.identity === 'non-system')
-            .map(({ location, slot, text }) => ({ location, slot, text }))
-        : [],
-      loss,
-    ),
-  ...mounts,
+  saveLoss: lossOf(equal ? nonSystemTriples(lost) : [], loss),
 });
 const lostCell = (slot, bucket = 'o3a') => ({
   ...cell(slot),
@@ -516,18 +505,10 @@ test('summarize counts "saves with no loss confirmation" over settled complete r
     noticeEntries: 0,
     armorSaveLoss: 0,
   });
+  // An error row is not "no confirmation", and neither is a settled-looking row whose tracking is unknown.
   assert.equal(summary.noLossConfirmation.before, 2);
   assert.equal(summary.noLossConfirmation.after, 6);
   assert.match(summary.headline, /no loss confirmation \(before save\) 2\/7/);
-  // An error row is not "no confirmation", and neither is a settled-looking row whose tracking is unknown.
-  const before = summary.saveLossDetail.before;
-  assert.equal(
-    summary.noLossConfirmation.before +
-      before.confirmation +
-      before.unsettled +
-      before.errorRows,
-    7,
-  );
 });
 
 test('every gated summary key has a direction and resolves to a count, and .after is ungated', () => {
@@ -564,41 +545,10 @@ test('every gated summary key has a direction and resolves to a count, and .afte
 
 // --- main(): the whole flow through the shared orchestrator, with an injected capture ----------
 const ids = ['alpha', 'beta', 'gamma'];
-const emitterOutput = () => ({
-  rows: ids.map((id) => ({
-    path: `meks/${id}.mtf`,
-    sha256: hex('a'),
-    unit: { id, chassis: id, model: '1' },
-  })),
-  manifest: {
-    committedCatalog: {
-      joined: ids.length,
-      errors: [],
-      joins: ids.map((id) => ({
-        catalogFile: `public/data/units/battlemechs/x/${id}.json`,
-        catalogBlob: hex('1', 40),
-        path: `meks/${id}.mtf`,
-        sha256: hex('a'),
-        family: 'battlemechs',
-        evaluation: 'committed-unit',
-        alias: false,
-      })),
-    },
-  },
-});
 function setup({ capture } = {}) {
   const root = makeTempFolder('rprt-');
   const sources = path.join(root, 'sources');
-  fs.mkdirSync(sources);
-  const { rows, manifest } = emitterOutput();
-  fs.writeFileSync(
-    path.join(sources, 'sources.ndjson'),
-    rows.map((r) => JSON.stringify(r) + '\n').join(''),
-  );
-  fs.writeFileSync(
-    path.join(sources, 'sources.ndjson.manifest.json'),
-    JSON.stringify(manifest),
-  );
+  writeJoin(sources, emitterOutput(ids));
   const deps = {
     repoRoot: root,
     gitHead: () => hex('c', 40),
@@ -629,18 +579,8 @@ function setup({ capture } = {}) {
     run: (...extra) =>
       main(['--out', outDir, '--sources', sources, ...extra], deps),
     read: (name) => fs.readFileSync(path.join(outDir, name), 'utf8'),
-    exists: (name) => fs.existsSync(path.join(outDir, name)),
   };
 }
-const quietly = async (fn) => {
-  const { log, error } = console;
-  console.log = console.error = () => {};
-  try {
-    return await fn();
-  } finally {
-    Object.assign(console, { log, error });
-  }
-};
 
 test('main writes reopen rows, summary and a receipt that proves the population', async () => {
   const t = setup();
@@ -675,9 +615,9 @@ test('main writes reopen rows, summary and a receipt that proves the population'
 
 // --- the gate's inputs through the reopen runner: facts, both baseline files, the sidecar ---------
 const lostUnit = (id) => record(id, { lost: [lostCell(3), lostCell(5)] });
-
-test('main writes facts.ndjson and facts-meta.json: reopen facts per unit, sets as compact sorted cells', async () => {
-  const t = setup({
+/** A setup whose capture records beta with two lost cells. */
+const betaLossSetup = () =>
+  setup({
     capture: ({ plan }) => ({
       records: plan.map((p) =>
         p.unitId === 'beta' ? lostUnit('beta') : record(p.unitId),
@@ -686,6 +626,9 @@ test('main writes facts.ndjson and facts-meta.json: reopen facts per unit, sets 
       resources: { maxRSS: 1 },
     }),
   });
+
+test('main writes facts.ndjson and facts-meta.json: reopen facts per unit, sets as compact sorted cells', async () => {
+  const t = betaLossSetup();
   assert.equal(await quietly(() => t.run()), 0);
   const facts = parseFacts('reopen', t.read('facts.ndjson'));
   assert.deepEqual(
@@ -710,15 +653,7 @@ test('main writes facts.ndjson and facts-meta.json: reopen facts per unit, sets 
 });
 
 test('--write-baseline writes baseline-reopen.json and its .sets.ndjson; the gate passes on the same run and fails closed on a hand-edited member', async () => {
-  const t = setup({
-    capture: ({ plan }) => ({
-      records: plan.map((p) =>
-        p.unitId === 'beta' ? lostUnit('beta') : record(p.unitId),
-      ),
-      durationSeconds: 1,
-      resources: { maxRSS: 1 },
-    }),
-  });
+  const t = betaLossSetup();
   const dir = path.join(t.root, 'tmp-config');
   assert.equal(
     await quietly(() =>

@@ -1,3 +1,3 @@
 import { defineCatalogFamilyParity } from './catalogRecordSheets.helpers';
 
-defineCatalogFamilyParity('battlearmor');
+defineCatalogFamilyParity('battlearmor', 1188);

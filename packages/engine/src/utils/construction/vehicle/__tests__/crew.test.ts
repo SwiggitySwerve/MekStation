@@ -1,4 +1,5 @@
 import { EngineType } from '@/types/construction/EngineType';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -22,6 +23,39 @@ const NAVAL_CREW_MOTION_TYPES = [
   GroundMotionType.HYDROFOIL,
 ] satisfies GroundMotionType[];
 
+/** A 50 t tracked combat vehicle with no mounts, plus the overrides. */
+function crewState(
+  overrides: Partial<VehicleCrewState> = {},
+): VehicleCrewState {
+  return {
+    unitType: UnitType.VEHICLE,
+    tonnage: 50,
+    motionType: GroundMotionType.TRACKED,
+    engineType: EngineType.STANDARD,
+    equipment: [],
+    turret: null,
+    secondaryTurret: null,
+    isOmni: false,
+    ...overrides,
+  };
+}
+
+function crewMount(
+  equipmentId: string,
+  name: string,
+  location: VehicleLocation,
+): VehicleCrewState['equipment'][number] {
+  return {
+    id: 'mount-0',
+    equipmentId,
+    name,
+    location,
+    isRearMounted: false,
+    isTurretMounted: false,
+    isSponsonMounted: false,
+  };
+}
+
 /**
  * Explicit combat Tank facts (no mounts): crew is Compute.getFullCrewSize's
  * ceil(weight / 15) + additionalNonGunner(0), MegaMek 48fcb2f64
@@ -32,16 +66,13 @@ function combatCrew(
   motionType: GroundMotionType,
   configuredCrew = 0,
 ): number | null {
-  const state: VehicleCrewState & { crewSize: number } = {
-    unitType:
-      motionType === GroundMotionType.VTOL ? UnitType.VTOL : UnitType.VEHICLE,
-    tonnage,
-    motionType,
-    engineType: EngineType.STANDARD,
-    equipment: [],
-    turret: null,
-    secondaryTurret: null,
-    isOmni: false,
+  const state = {
+    ...crewState({
+      unitType:
+        motionType === GroundMotionType.VTOL ? UnitType.VTOL : UnitType.VEHICLE,
+      tonnage,
+      motionType,
+    }),
     crewSize: configuredCrew,
   };
   return computeVehicleCrewFigures(state, () => undefined).requiredCrew;
@@ -89,26 +120,9 @@ describe('vehicle crew construction (derived, Compute.getFullCrewSize)', () => {
   });
 
   it('is unknown while a non-ammunition mount is unresolved (M16)', () => {
-    const state: VehicleCrewState = {
-      unitType: UnitType.VEHICLE,
-      tonnage: 50,
-      motionType: GroundMotionType.TRACKED,
-      engineType: EngineType.STANDARD,
-      equipment: [
-        {
-          id: 'mount-0',
-          equipmentId: 'unknown-mount',
-          name: 'Unknown',
-          location: 'Front' as never,
-          isRearMounted: false,
-          isTurretMounted: false,
-          isSponsonMounted: false,
-        },
-      ],
-      turret: null,
-      secondaryTurret: null,
-      isOmni: false,
-    };
+    const state = crewState({
+      equipment: [crewMount('unknown-mount', 'Unknown', VehicleLocation.FRONT)],
+    });
     expect(computeVehicleCrewFigures(state, () => undefined).requiredCrew).toBe(
       null,
     );
@@ -127,29 +141,20 @@ describe('vehicle crew construction (derived, Compute.getFullCrewSize)', () => {
       category: EquipmentCategory.MISC_EQUIPMENT,
       weight: 3.5,
     } as IEquipmentItem;
-    const state: VehicleCrewState = {
-      unitType: UnitType.VEHICLE,
-      tonnage: 50,
-      motionType: GroundMotionType.TRACKED,
-      engineType: EngineType.STANDARD,
+    const state = crewState({
       equipment: [
         {
-          id: 'mount-0',
-          equipmentId: 'mash-equipment',
-          name: 'MASH Equipment',
-          location: 'Body' as never,
-          isRearMounted: false,
-          isTurretMounted: false,
-          isSponsonMounted: false,
+          ...crewMount(
+            'mash-equipment',
+            'MASH Equipment',
+            VehicleLocation.BODY,
+          ),
           ...(sourceId === undefined
             ? {}
             : { sourceIdentity: { sourceId, resolvedId: 'mash-equipment' } }),
         },
       ],
-      turret: null,
-      secondaryTurret: null,
-      isOmni: false,
-    };
+    });
     expect(
       computeVehicleCrewFigures(state, (id) =>
         id === 'mash-equipment' ? mash : undefined,

@@ -25,8 +25,6 @@ export type ButtonVariant =
 
 interface ButtonProps extends React.ComponentPropsWithRef<'button'> {
   variant?: ButtonVariant;
-  /** Has no effect: every button has one size. Do not write it in new code. */
-  size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
@@ -65,7 +63,6 @@ export function buttonClasses(variant: ButtonVariant = 'secondary'): string {
 export function Button({
   children,
   variant = 'secondary',
-  size: _size,
   isLoading = false,
   leftIcon,
   rightIcon,

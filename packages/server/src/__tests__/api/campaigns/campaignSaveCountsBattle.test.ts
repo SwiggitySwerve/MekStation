@@ -175,7 +175,7 @@ function sendFromOlderPage(
     deriveCoopBattleConsequences({
       outcome,
       campaign: { id: ID, rngSeed: record().body.rngSeed },
-      playerSide: GameSide.Player,
+      missions: new Map(record().body.missions),
       missionPayout: 0,
       designations: {},
     }),

@@ -63,6 +63,9 @@ const aliases = {
   'ac-2-ap-ammo': 'ARMOR_PIERCING_MUNITION_MUTATOR',
   'ac-5-ap-ammo': 'ARMOR_PIERCING_MUNITION_MUTATOR',
   'ac-2-precision-ammo': 'PRECISION_MUNITION_MUTATOR',
+  'ac-5-precision-ammo': 'PRECISION_MUNITION_MUTATOR',
+  'ac-10-precision-ammo': 'PRECISION_MUNITION_MUTATOR',
+  'ac-20-precision-ammo': 'PRECISION_MUNITION_MUTATOR',
   'lrm-fragmentation-ammo': 'FRAGMENTATION_MUNITION_MUTATOR_FOR_LRM',
   'lrm-thunder-ammo': 'THUNDER_MUNITION_MUTATOR',
   'lrm-swarm-ammo': 'SWARM_MUNITION_MUTATOR',
@@ -179,12 +182,11 @@ export function matchSource(item, file, records) {
   }
   if (candidates.length > 1) {
     // Imported rows can have the wrong techBase; an explicit identity wins.
-    const tech =
-      /^clan[- ]/i.test(item.id) || /(?:^Clan |\(Clan\)$)/.test(item.name)
-        ? 'CLAN'
-        : item.techBase === 'CLAN'
-          ? 'CLAN'
-          : 'IS';
+    const clan =
+      /^clan[- ]/i.test(item.id) ||
+      /(?:^Clan |\(Clan\)$)/.test(item.name) ||
+      item.techBase === 'CLAN';
+    const tech = clan ? 'CLAN' : 'IS';
     const sameTech = candidates.filter(
       (record) => record.tech === tech || record.tech === 'ALL',
     );

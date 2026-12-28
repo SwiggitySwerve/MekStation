@@ -1,22 +1,12 @@
 import { expect, test } from '@playwright/test';
 
 import { PROTECTED_SLOT_COLORS } from '../src/components/customizer/protected/protectedSlotColors';
+import { loadStock } from './helpers/customizerStock';
 
 test('critical panels use the workspace and keep slot names readable @customizer', async ({
   page,
 }, testInfo) => {
-  await page.goto('/customizer');
-  await page
-    .getByRole('button', { name: 'Load from Library', exact: true })
-    .click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('combobox').first().selectOption('canonical');
-  await page
-    .getByPlaceholder('Search by chassis or variant...')
-    .fill('Atlas AS7-D');
-  await page.getByText('AS7-D', { exact: true }).click();
-  await page.getByRole('button', { name: 'Load Unit', exact: true }).click();
-  await dialog.waitFor({ state: 'hidden' });
+  await loadStock(page);
   await page.getByRole('tab', { name: 'Critical Slots', exact: true }).click();
   const measurements = [];
   for (const layout of [

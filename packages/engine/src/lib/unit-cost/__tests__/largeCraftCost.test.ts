@@ -3,34 +3,10 @@
  * files and the real equipment catalog. Each total is summed by hand from the
  * pinned MegaMek rules (48fcb2f64, cost/*CostCalculator.java).
  */
-import fs from 'node:fs';
-import path from 'node:path';
 
-import {
-  createEquipmentPriceLookup,
-  type IPricedEquipment,
-} from '../priceLookup';
 import { calculateUnitCost } from '../unitCost';
-
-const DATA = path.join(process.cwd(), 'public/data');
-
-function catalogItems(directory: string): IPricedEquipment[] {
-  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) return catalogItems(file);
-    return (
-      (
-        JSON.parse(fs.readFileSync(file, 'utf8')) as {
-          items?: IPricedEquipment[];
-        }
-      ).items ?? []
-    );
-  });
-}
-
-const priceOf = createEquipmentPriceLookup(
-  catalogItems(path.join(DATA, 'equipment/official')),
-);
+import { priceOf } from './mechCost.test-helpers';
+import { unitFile } from './unitFile.test-support';
 
 it.each([
   // DropShip. Bridge to fire control 245000 + 200000 + 360000 (72 aboard)
@@ -59,8 +35,6 @@ it.each([
   // drop shuttle bays); weapons 6897000 = 1058327000 x 5
   ['capital/Alliance Space Station (2713)', 5_291_635_000],
 ])('prices %s', (name, total) => {
-  const unit: unknown = JSON.parse(
-    fs.readFileSync(path.join(DATA, 'units', `${name}.json`), 'utf8'),
-  );
+  const unit = unitFile(name);
   expect(calculateUnitCost(unit, priceOf)).toEqual({ total, unpriced: [] });
 });

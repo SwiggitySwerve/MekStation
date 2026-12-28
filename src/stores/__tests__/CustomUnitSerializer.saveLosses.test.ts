@@ -34,13 +34,9 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { getVersion: jest.fn() },
 }));
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -783,10 +779,6 @@ describe('weapon quirks stay with their weapon', () => {
   });
 });
 
-// Deliberate recorded-payload change (S1, parity/s1-mech-serializer-spread):
-// a custom mech saved from a quirked canon unit now records its unit quirks in
-// the GameCreated combat snapshot, and its weapon quirks. The snapshot omits
-// the publication source.
 it('records unit and weapon quirks, not the source, in the combat snapshot', () => {
   const original = source('2-star-league/advanced/Sentinel STN-3L.json');
   expect(original).toMatchObject({

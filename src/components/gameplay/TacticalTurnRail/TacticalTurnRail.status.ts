@@ -40,6 +40,7 @@ const STATUS_LABEL: Record<Exclude<UnitRailStatus, 'completed'>, string> = {
   skipped: 'Skipped',
   destroyed: 'Eliminated',
   withdrawn: 'Withdrawn',
+  captured: 'Captured',
 };
 
 type QueueView = Pick<
@@ -65,6 +66,7 @@ export function deriveUnitStatus(
 ): UnitRailStatus {
   const state = unitStates[unitId];
   if (state?.destroyed) return 'destroyed';
+  if (state?.hasRetreated && state.capturedBy !== undefined) return 'captured';
   if (state?.hasRetreated || state?.isWithdrawing) return 'withdrawn';
   // A unit shut down by order still acts in movement, to start up.
   const down =

@@ -35,14 +35,8 @@ interface ISwampUnstuckPSROptions {
 const QUICKSAND_UNSTUCK_MODIFIER = 3;
 
 /**
- * Per `enrich-movement-declared-with-chain-and-displacement` (piloting-skill-rolls
- * delta — Movement-Step PSR Trigger-Source Stamping): when a PSR fires
- * during the resolution of a specific movement step, callers pass the
- * step's 0-based ordinal so the resulting `triggerSource` is the
- * canonical `'movement-step:<index>'` form. When omitted, the factory
- * falls back to the legacy `PSRTrigger.*` enum value — preserving the
- * existing free-string semantics for non-movement-step PSR callers
- * (recovery, post-phase damage, heat, gyro destroyed, etc.).
+ * `'movement-step:<index>'` for a PSR raised by a movement step (0-based).
+ * Without a step index the factory keeps its `PSRTrigger` value as the source.
  */
 export function movementStepTriggerSource(
   stepIndex: number | undefined,
@@ -106,13 +100,8 @@ export function createShutdownPSR(entityId: string): IPendingPSR {
  * Create a pending PSR for standing up.
  *
  * @param entityId - The unit attempting to stand
- * @param stepIndex - Optional movement-step ordinal (per the PR-C
- *   piloting-skill-rolls delta). When provided, overrides
- *   `triggerSource` to `'movement-step:<index>'` so consumers can
- *   correlate the AttemptStand PSR back to the originating step in
- *   `movement_declared.payload.steps`. Existing callers that don't
- *   yet thread step context through pass `undefined` and keep the
- *   legacy `PSRTrigger.StandingUp` source.
+ * @param stepIndex - Optional movement-step ordinal; when given,
+ *   `triggerSource` is `'movement-step:<index>'`.
  */
 export function createStandingUpPSR(
   entityId: string,
@@ -131,10 +120,8 @@ export function createStandingUpPSR(
 /**
  * Create a pending PSR for entering rubble terrain.
  *
- * @param stepIndex - Optional movement-step ordinal (per the PR-C
- *   piloting-skill-rolls delta). Same semantics as
- *   `createStandingUpPSR` — when provided, overrides `triggerSource`
- *   to `'movement-step:<index>'`.
+ * @param stepIndex - Optional movement-step ordinal; when given,
+ *   `triggerSource` is `'movement-step:<index>'`.
  */
 export function createRubblePSR(
   entityId: string,
@@ -169,23 +156,6 @@ export function createBackwardLevelPSR(
     additionalModifier: 0,
     triggerSource:
       movementStepTriggerSource(stepIndex) ?? PSRTrigger.BackwardLevelChange,
-  };
-}
-
-/**
- * Create a pending PSR for running through rough terrain.
- */
-export function createRunningRoughTerrainPSR(
-  entityId: string,
-  stepIndex?: number,
-): IPendingPSR {
-  const movementStepSource = movementStepTriggerSource(stepIndex);
-  return {
-    entityId,
-    reason: 'Running through rough terrain',
-    reasonCode: PSRTrigger.RunningRoughTerrain,
-    additionalModifier: 0,
-    triggerSource: movementStepSource ?? PSRTrigger.RunningRoughTerrain,
   };
 }
 
@@ -245,30 +215,10 @@ export function createEnteringWaterPSR(
 }
 
 /**
- * Create a pending PSR for exiting water.
- */
-export function createExitingWaterPSR(
-  entityId: string,
-  stepIndex?: number,
-): IPendingPSR {
-  const movementStepSource = movementStepTriggerSource(stepIndex);
-  return {
-    entityId,
-    reason: 'Exiting water',
-    reasonCode: PSRTrigger.ExitingWater,
-    additionalModifier: 0,
-    triggerSource: movementStepSource ?? PSRTrigger.ExitingWater,
-  };
-}
-
-/**
  * Create a pending PSR for skidding on pavement/ice.
  *
- * @param stepIndex - Optional movement-step ordinal (per the PR-C
- *   piloting-skill-rolls delta). Skid PSRs canonically fire DURING
- *   step resolution, so future runner wiring SHOULD pass the step
- *   index. Existing callers that pass `undefined` keep the legacy
- *   `PSRTrigger.Skidding` source.
+ * @param stepIndex - Optional movement-step ordinal; when given,
+ *   `triggerSource` is `'movement-step:<index>'`.
  */
 export function createSkiddingPSR(
   entityId: string,

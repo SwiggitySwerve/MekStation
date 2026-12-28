@@ -39,6 +39,7 @@ import {
   mintHolder,
   seedJournalCampaign,
   storedCampaign,
+  repairsSpend,
 } from './campaignRouteFixture';
 
 const CAMPAIGN_ID = 'campaign-command-route';
@@ -80,14 +81,9 @@ function storeCampaignRow(
   seedRow(record);
 }
 
-function spend(amount: number, intentId = 'intent-route'): ICampaignIntent {
-  return {
-    campaignId: CAMPAIGN_ID,
-    intentId,
-    kind: 'SpendFunds',
-    payload: { amount, reason: 'repairs' },
-  } as unknown as ICampaignIntent;
-}
+const repairs = repairsSpend(CAMPAIGN_ID);
+const spend = (amount: number, intentId = 'intent-route') =>
+  repairs(amount, intentId);
 
 const post = (body: Body, wire?: string) =>
   postCommand(CAMPAIGN_ID, body, wire);

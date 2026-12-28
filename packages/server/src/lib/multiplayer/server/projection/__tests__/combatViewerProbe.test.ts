@@ -1,19 +1,3 @@
-/**
- * The combat viewer probe: what one audience's view of a history digests
- * to (add-authoritative-history-branches; umbrella 13.5).
- *
- * The impact derivation asks "did what this viewer sees change?" and can
- * only answer it through a probe. This is the combat one, and it is a
- * composition rather than a new rule: `audienceDigest` already fogs and
- * field-projects exactly the way the live broadcaster does, and it is
- * consumed here UNTOUCHED so the field policy keeps its one owner.
- *
- * The non-vacuity control matters more than the equality: digests that
- * agree prove nothing unless disagreeing was possible. So the GM and a
- * player must come out different, and an authority-only field must be
- * the thing that makes them different.
- */
-
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
 import type { IMatchAudienceInput } from '@/lib/multiplayer/server/projection/audienceDigest';
 import type {
@@ -45,7 +29,6 @@ const AUDIENCE: IMatchAudienceInput = {
   ],
 };
 
-/** Fog-off never reads state; it is threaded so the day fog lands is a flip. */
 const STATE = { units: {}, phase: GamePhase.Movement } as unknown as IGameState;
 
 function gameEvent(overrides: Partial<IGameEvent> = {}): IGameEvent {
@@ -108,9 +91,6 @@ describe('combatViewerProbe', () => {
   });
 
   it('answers the same twice for the same events', () => {
-    // The derivation refuses a probe that will not reproduce, so the
-    // probe has to earn that: no shared mutable cache across calls, no
-    // dependence on call order.
     const events = [
       projectable(gameEvent({ id: 'event-1', sequence: 0 })),
       projectable(gameEvent({ id: 'event-2', sequence: 1 })),

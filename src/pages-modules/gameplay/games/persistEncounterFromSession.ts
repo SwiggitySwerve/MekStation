@@ -1,38 +1,16 @@
 /**
- * Browser-side persist trigger for encounter-driven game sessions.
- *
- * Per `link-encounters-to-replays` PR 3 (game-session-management spec —
- * Encounter Game Event Log Persistence ADDED): when the gameplay page
- * sees a session reach `Completed` status with `config.encounterId`
- * set, this helper builds the `IPersistEncounterGameInput` body from
- * the session's accumulated event log + the `encounterMeta` snapshot
- * stamped on the `GameCreated` payload, then POSTs to
- * `/api/replay-library/encounter`.
- *
- * Extracted as a standalone helper (rather than inlined in the page
- * component) for two reasons:
- *
- *   1. The page already has a dense pile of effect hooks; adding a
- *      ~60-LOC body-builder + winner-derivation block inline made the
- *      hook hard to read.
- *   2. Unit-testing the persist trigger in isolation is far simpler
- *      than mounting the full gameplay page and faking an interactive
- *      session — the helper takes a session-shaped input and returns a
- *      promise.
- *
- * The helper is a pure function except for the `fetch` call. Callers
- * inject a `fetch`-shape function (`fetchImpl`) so tests can spy
- * without touching `global.fetch` and races with concurrent tests.
- *
- * Returns the parsed `Response`-like outcome so callers can branch on
- * status / log warnings. The function NEVER throws — network errors
- * are surfaced as a `{ ok: false, error }` result so the caller's
- * "warn but don't block UI" pattern stays trivial.
+ * Posts a finished encounter battle to the Replay Library
+ * (`/api/replay-library/encounter`). A failed request comes back as
+ * `{ ok: false }` instead of throwing.
  */
 
-import type { IGameSession } from '@/types/gameplay';
+import type {
+  DuelSide,
+  IGameCreatedPayload,
+  IGameSession,
+} from '@/types/gameplay';
 
-import { GameSide } from '@/types/gameplay';
+import { GameEventType, GameSide } from '@/types/gameplay';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 
 export interface IPersistEncounterFromSessionResult {
@@ -54,7 +32,7 @@ export interface IPersistEncounterFromSessionOptions {
 export function buildEncounterPersistBody(session: IGameSession): {
   readonly gameId: string;
   readonly events: IGameSession['events'];
-  readonly winner: 'player' | 'opponent' | 'draw' | null;
+  readonly winner: DuelSide | 'draw' | null;
   readonly encounterId: string;
   readonly encounterName: string;
   readonly templateType: string | null;
@@ -67,31 +45,19 @@ export function buildEncounterPersistBody(session: IGameSession): {
   // to empty strings + null template if the event is missing
   // (defensive — should never happen for encounter-launched sessions
   // but the persist must never throw).
-  const created = session.events.find((e) => e.type === 'game_created');
-  const meta = (
-    created?.payload as
-      | {
-          encounterMeta?: {
-            encounterId?: string;
-            encounterName?: string;
-            templateType?: string | null;
-            playerForceSummary?: string;
-            opponentSummary?: string;
-          };
-        }
-      | undefined
-  )?.encounterMeta;
+  const created = session.events.find(
+    (e) => e.type === GameEventType.GameCreated,
+  );
+  // An older log carries no snapshot; the fallbacks below cover it.
+  const meta = (created?.payload as IGameCreatedPayload | undefined)
+    ?.encounterMeta;
 
-  // Winner derivation mirrors what the Library row will display:
-  // `'player' | 'opponent' | 'draw' | null`. The session result is
-  // already on `currentState.result` for Completed sessions.
-  const result = session.currentState.result;
-  let winner: 'player' | 'opponent' | 'draw' | null = null;
-  if (result) {
-    if (result.winner === 'draw') winner = 'draw';
-    else if (result.winner === GameSide.Player) winner = 'player';
-    else if (result.winner === GameSide.Opponent) winner = 'opponent';
-  }
+  // The Library records a two-sided winner or a draw; anything else is null.
+  const won = session.currentState.result?.winner;
+  const winner =
+    won === 'draw' || won === GameSide.Player || won === GameSide.Opponent
+      ? won
+      : null;
 
   return {
     gameId: session.id,
@@ -108,11 +74,8 @@ export function buildEncounterPersistBody(session: IGameSession): {
 }
 
 /**
- * Fire-and-forget POST that surfaces Replay Library persist outcome.
- *
- * Caller MUST guard against double-fire (the page does this via a
- * `useRef` inside the effect — server-side dedup in the route handler
- * is the durable backstop).
+ * POST that surfaces the Replay Library persist outcome. The caller attempts
+ * each session once; the route also removes duplicates.
  */
 export async function persistEncounterFromSession(
   session: IGameSession,

@@ -52,12 +52,11 @@ function projectMatchWirePayloadUnchanged(
  * The single public decision reused for ordinary catalog entries.
  * Frozen so a caller cannot swap kind after module load.
  */
-const MATCH_WIRE_PUBLIC_IDENTITY: IPublicAudienceDecision = Object.freeze({
+const PUBLIC: IPublicAudienceDecision = Object.freeze({
   kind: 'public',
   project: projectMatchWirePayloadUnchanged,
 });
 
-const PUBLIC = MATCH_WIRE_PUBLIC_IDENTITY;
 const SEALED_TO_ACTOR_UNTIL_REVEALED = Object.freeze({
   kind: 'sealed-to-actor-until-revealed' as const,
   project: projectMatchWirePayloadUnchanged,

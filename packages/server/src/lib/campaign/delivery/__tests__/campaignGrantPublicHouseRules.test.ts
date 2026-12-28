@@ -95,9 +95,7 @@ function savedState(
       ...rest.pilots,
       [SECRET_PILOT]: { pilotId: SECRET_PILOT, name: 'Ghost' },
     },
-    ...(houseRules === undefined
-      ? {}
-      : { houseRules: houseRules as CampaignHouseRules }),
+    houseRules: houseRules as CampaignHouseRules,
   };
 }
 

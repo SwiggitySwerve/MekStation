@@ -3,72 +3,16 @@
  * mech keeps the weight class its recorded tonnage implies, as in a local
  * battle, so a light mech is not drawn at the default medium size.
  */
-import type { IGameUnit, IMechToken, IUnitGameState } from '@/types/gameplay';
+import type { IMechToken } from '@/types/gameplay';
 
-import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { WeightClass } from '@/types/enums/WeightClass';
-import {
-  Facing,
-  GameEventType,
-  GameSide,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { deriveHexMapStateFromEvents } from '../useHexMapStateFromEvents';
-import { makeEvent, makeUnit } from './useHexMapStateFromEvents.test-helpers';
-
-type RecordedUnit = Partial<Pick<IGameUnit, 'tonnage' | 'unitType' | 'isQuad'>>;
-
-/** The token a recorded battle shows for one unit. */
-function replayToken(unit: RecordedUnit) {
-  const created = makeEvent({
-    sequence: 0,
-    type: GameEventType.GameCreated,
-    payload: {
-      config: {
-        mapRadius: 5,
-        turnLimit: 0,
-        victoryConditions: ['destruction'],
-        optionalRules: [],
-      },
-      units: [
-        makeUnit({ id: 'u1', name: 'Unit', side: GameSide.Player, ...unit }),
-      ],
-    },
-  });
-  return deriveHexMapStateFromEvents([created], 0).tokens[0];
-}
-
-/** The token a local battle shows for the same unit. */
-function localToken({ tonnage, unitType, isQuad }: RecordedUnit) {
-  const state: IUnitGameState = {
-    id: 'u1',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    isQuad,
-  };
-  return unitStateToToken('u1', state, {
-    name: 'Unit',
-    side: GameSide.Player,
-    unitType,
-    tonnage,
-  });
-}
+import {
+  localToken,
+  type RecordedUnit,
+  replayToken,
+} from './useHexMapStateFromEvents.test-helpers';
 
 const size = (token: object) => (token as IMechToken).weightClass;
 

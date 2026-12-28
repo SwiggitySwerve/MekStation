@@ -23,31 +23,34 @@ export interface IGmRewindPoint {
  * Every way a preview can be refused. A closed set, so a caller can
  * branch on it and a surface can phrase each one for the GM.
  */
-export type GmCombatRewindPreviewRefusal =
+const PREVIEW_REFUSALS = [
   /** The caller is not the owning GM (from the shared authority rule). */
-  | 'gm-role-required'
-  | 'actor-mismatch'
-  | 'state-not-owned'
+  'gm-role-required',
+  'actor-mismatch',
+  'state-not-owned',
   /** The request carried replacement events; this rewind truncates only. */
-  | 'replacement-events-unsupported'
+  'replacement-events-unsupported',
   /** Another correction holds the lease; the history is moving. */
-  | 'PROJECTION_REBUILDING'
+  'PROJECTION_REBUILDING',
   /** The campaign already took delivery, or the match is over. */
-  | 'campaign-receipt-delivered'
-  | 'match-completed'
+  'campaign-receipt-delivered',
+  'match-completed',
   /** The branch machinery has no effective head for this match at all. */
-  | 'no-authoritative-history'
+  'no-authoritative-history',
   /** The match hides information, and its host plays on a side of it. */
-  | 'fog-preview-unsupported'
+  'fog-preview-unsupported',
   /** The head the GM named is not the one the authority holds. */
-  | 'STALE_BRANCH'
-  | 'STALE_REVISION'
-  | 'STALE_GENERATION'
+  'STALE_BRANCH',
+  'STALE_REVISION',
+  'STALE_GENERATION',
   /** The target sits outside the branch it would truncate. */
-  | 'rewind-target-above-head'
-  | 'rewind-target-below-branch-base'
+  'rewind-target-above-head',
+  'rewind-target-below-branch-base',
   /** The target would keep only part of an order. */
-  | 'rewind-target-inside-order';
+  'rewind-target-inside-order',
+] as const;
+
+export type GmCombatRewindPreviewRefusal = (typeof PREVIEW_REFUSALS)[number];
 
 export type GmCombatRewindPreviewResult =
   | {
@@ -71,30 +74,11 @@ export type GmCombatRewindPreviewResult =
     };
 
 export const GM_COMBAT_REWIND_COMMIT_REFUSALS = [
-  'gm-role-required',
-  'actor-mismatch',
-  'state-not-owned',
-  'replacement-events-unsupported',
-  'PROJECTION_REBUILDING',
-  'campaign-receipt-delivered',
-  'match-completed',
-  'no-authoritative-history',
-  'fog-preview-unsupported',
-  'STALE_BRANCH',
-  'STALE_REVISION',
-  'STALE_GENERATION',
-  'rewind-target-above-head',
-  'rewind-target-below-branch-base',
-  'rewind-target-inside-order',
+  ...PREVIEW_REFUSALS,
   'candidate-verification-failed',
   'generation-exhausted',
   'correction-lease-held',
-] as const satisfies readonly (
-  | GmCombatRewindPreviewRefusal
-  | 'candidate-verification-failed'
-  | 'generation-exhausted'
-  | 'correction-lease-held'
-)[];
+] as const;
 
 export type GmCombatRewindCommitRefusal =
   (typeof GM_COMBAT_REWIND_COMMIT_REFUSALS)[number];
@@ -108,7 +92,7 @@ export type GmCombatRewindCommitResult =
       readonly effectiveGeneration: number;
       readonly invalidations: readonly IAffectedArtifact[];
       /**
-       * Set only by the commit route (M-H4): the rewind is committed, but
+       * Set only by the commit route: the rewind is committed, but
        * the live host still serves the superseded session. It retries on
        * its next command or join; a restart folds the branch on boot.
        */

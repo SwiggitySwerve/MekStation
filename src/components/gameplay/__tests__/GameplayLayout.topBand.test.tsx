@@ -31,7 +31,7 @@ function session(withMorale: boolean): IGameSession {
   } as unknown as IGameSession;
 }
 
-function renderBand(withMorale: boolean): void {
+function renderBand(shown: IGameSession): void {
   render(
     <GameplayTopBand
       projection={{
@@ -43,7 +43,7 @@ function renderBand(withMorale: boolean): void {
         unresolvedUnits: [],
         blockers: [],
       }}
-      session={session(withMorale)}
+      session={shown}
       shellMode="combat"
       playerSide={GameSide.Player}
       isHiddenFromViewer={() => false}
@@ -55,7 +55,7 @@ function renderBand(withMorale: boolean): void {
 
 describe('GameplayTopBand morale', () => {
   it('shows morale inside the turn rail', () => {
-    renderBand(true);
+    renderBand(session(true));
     const rail = screen.getByTestId('tactical-turn-rail');
     expect(within(rail).getByTestId('morale-level-player')).toHaveTextContent(
       'Confident',
@@ -63,7 +63,7 @@ describe('GameplayTopBand morale', () => {
   });
 
   it('shows no morale without battle morale', () => {
-    renderBand(false);
+    renderBand(session(false));
     expect(screen.queryByTestId('morale-indicator')).toBeNull();
   });
 });

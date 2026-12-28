@@ -57,6 +57,8 @@ export interface BudgetResolverProps {
    * the world-change recompose state (the draft costs more than every budget).
    */
   readonly lockBlocked: boolean;
+  /** Why Lock In is blocked, for its tooltip and name. */
+  readonly blockedReason?: string | null;
   /** Nothing composed: Lock-In needs no budget pick and commits Stationary. */
   readonly stationaryLockIn?: boolean;
   /** Pick (highlight) a mode — never auto-called; explicit player choice. */
@@ -205,6 +207,7 @@ export function BudgetResolver({
   pendingMode,
   finalFacing,
   lockBlocked,
+  blockedReason = null,
   stationaryLockIn = false,
   onPickMode,
   onLockIn,
@@ -239,7 +242,7 @@ export function BudgetResolver({
       ? affordableBudgets.find((budget) => budget.mode === pendingMode)
       : undefined;
   const lockInLabel = lockBlocked
-    ? 'Lock in movement (blocked: no valid movement mode)'
+    ? `Lock in movement (blocked: ${blockedReason ?? 'no valid movement mode'})`
     : stationaryLockIn
       ? 'Hold Position (lock in as Stationary)'
       : pendingMode === null

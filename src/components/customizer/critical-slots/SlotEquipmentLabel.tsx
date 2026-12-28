@@ -31,7 +31,7 @@ export function SlotEquipmentLabel({
         {getSingleSlotDisplayName(slot, isOmni)}
       </span>
       {merged && !isSlotContinuation(slot) && (
-        <span className="block text-xs font-normal">
+        <span className="text-text-theme-secondary block text-xs font-normal">
           {slot.totalSlots} slots
         </span>
       )}

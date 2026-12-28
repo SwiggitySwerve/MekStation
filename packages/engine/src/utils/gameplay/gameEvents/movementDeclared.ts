@@ -14,10 +14,12 @@ import {
   type StandUpMode,
 } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';
+import { normalizeNonNegativeInteger } from '@/utils/gameplay/movement/altitudeControlAccounting';
 import {
   movementAnimationModeForType,
   normalizeMovementEventPath,
 } from '@/utils/gameplay/movement/eventPath';
+import { calculateMovementHeat } from '@/utils/gameplay/movement/modifiers';
 
 import type { IGameplayEventContext } from './eventContext';
 
@@ -55,6 +57,8 @@ export interface IMovementDeclaredEventOptions {
   readonly afterFall?: true;
   readonly hullDownEntryAttempt?: boolean;
   readonly goProneAttempt?: boolean;
+  /** MP the drop takes, part of the move's MP. */
+  readonly goProneMpCost?: number;
   readonly conversionStepCount?: number;
   readonly conversionMpCost?: number;
   readonly altitudeControlStepCount?: number;
@@ -121,12 +125,14 @@ export function movementDeclaredPayload(
     options?.conversionStepCount,
     options?.conversionMpCost,
   );
-  const conversionMpCost = normalizedMpCost(options?.conversionMpCost);
+  const conversionMpCost = normalizeNonNegativeInteger(
+    options?.conversionMpCost,
+  );
   const altitudeControlStepCount = normalizedStepCount(
     options?.altitudeControlStepCount,
     options?.altitudeControlMpCost,
   );
-  const altitudeControlMpCost = normalizedMpCost(
+  const altitudeControlMpCost = normalizeNonNegativeInteger(
     options?.altitudeControlMpCost,
   );
   const conversionSteps = buildConversionSteps(
@@ -134,6 +140,45 @@ export function movementDeclaredPayload(
     conversionStepCount,
     conversionMpCost,
   );
+  // A choice made in place: its step after any conversion, and no displacement.
+  const inPlace = (kind: 'goProne' | 'hullDown', mpCost: number) => ({
+    steps: [
+      ...conversionSteps,
+      { kind, index: conversionSteps.length, at: from, mpCost },
+    ],
+    // The hexes of an order cut short earlier in the turn stay
+    // (MovePathHandler.java:1070).
+    hexesMoved: options?.hexesMoved ?? 0,
+    straightHexes: 0,
+    turningMpCost: 0,
+    netDisplacement: 0,
+  });
+  // Going prone is the last step (GoProneStep.java:55-59). A move that leaves
+  // its hex keeps its own distance figures; otherwise the MP left over is the
+  // turn's.
+  const goProneFigures = () => {
+    const mpCost = options?.goProneMpCost ?? 0;
+    if ((path?.length ?? 0) > 1) {
+      return {
+        steps: [
+          ...conversionSteps,
+          {
+            kind: 'goProne' as const,
+            index: conversionSteps.length,
+            at: to,
+            mpCost,
+          },
+        ],
+      };
+    }
+    return {
+      ...inPlace('goProne', mpCost),
+      turningMpCost: Math.max(
+        0,
+        mpUsed - mpCost - conversionMpCost - altitudeControlMpCost,
+      ),
+    };
+  };
   return {
     unitId,
     from,
@@ -175,38 +220,12 @@ export function movementDeclaredPayload(
     ...(options?.hullDownEntryAttempt
       ? {
           hullDownEntryAttempt: true,
-          steps: [
-            ...conversionSteps,
-            {
-              kind: 'hullDown' as const,
-              index: conversionSteps.length,
-              at: from,
-              mpCost: mpUsed,
-            },
-          ],
-          hexesMoved: 0,
-          straightHexes: 0,
-          turningMpCost: 0,
-          netDisplacement: 0,
+          // A move that ends hull down keeps its own distance figures.
+          ...((path?.length ?? 0) > 1 ? {} : inPlace('hullDown', mpUsed)),
         }
       : {}),
     ...(options?.goProneAttempt
-      ? {
-          goProneAttempt: true,
-          steps: [
-            ...conversionSteps,
-            {
-              kind: 'goProne' as const,
-              index: conversionSteps.length,
-              at: from,
-              mpCost: 0,
-            },
-          ],
-          hexesMoved: 0,
-          straightHexes: 0,
-          turningMpCost: 0,
-          netDisplacement: 0,
-        }
+      ? { goProneAttempt: true, ...goProneFigures() }
       : {}),
   };
 }
@@ -220,6 +239,8 @@ export function createGoProneMovementDeclaredEvent(
   facing: Facing,
   mpCost = 1,
 ): IGameEvent {
+  // From its feet the drop is 1 MP walked, with a walk's heat.
+  const walked = mpCost > 0;
   const step: IGoProneStep = {
     kind: 'goProne',
     index: 0,
@@ -231,14 +252,14 @@ export function createGoProneMovementDeclaredEvent(
     from: { q: at.q, r: at.r },
     to: { q: at.q, r: at.r },
     facing,
-    movementType: MovementType.Stationary,
+    movementType: walked ? MovementType.Walk : MovementType.Stationary,
     path: [{ q: at.q, r: at.r }],
     mpUsed: mpCost,
-    heatGenerated: 0,
+    heatGenerated: walked ? calculateMovementHeat(MovementType.Walk, 0) : 0,
     goProneAttempt: true,
     hexesMoved: 0,
     straightHexes: 0,
-    turningMpCost: mpCost,
+    turningMpCost: 0,
     netDisplacement: 0,
     steps: [step],
   };
@@ -264,11 +285,6 @@ function normalizedStepCount(
     return Math.max(0, Math.floor(stepCount));
   }
   return mpCost !== undefined && mpCost > 0 ? 1 : 0;
-}
-
-function normalizedMpCost(mpCost: number | undefined): number {
-  if (mpCost === undefined || !Number.isFinite(mpCost)) return 0;
-  return Math.max(0, Math.floor(mpCost));
 }
 
 function movementDeclaredInput(

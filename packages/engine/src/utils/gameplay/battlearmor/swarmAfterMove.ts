@@ -12,23 +12,23 @@ import {
   type IHexGrid,
   type IMovementDeclaredPayload,
   type IPendingPSR,
+  type IPSRResolvedPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
 
 import type { D6Roller } from '../diceTypes';
 
 import { skillsInBattle } from '../crewSeats';
-import { createPSRResolvedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionEvents';
 import { isBurning } from '../hexFire';
 import { depthUnderSurface } from '../movement/fallDrop';
 import { effectiveSessionGrid, terrainFeaturesAt } from '../sessionTerrain';
 import { appendImplantReactions } from '../suicideImplants';
-import { pilotingTargetFor, unitFallEvents } from '../unitFall';
+import { unitFallEvents } from '../unitFall';
 import { getUnitOperability } from '../unitOperability';
 import { swarmHostId } from './swarm';
 import { appendSwarmEnd, drownSwarmer } from './swarmDislodge';
-import { resolveJumpShakeOff } from './swarmSession';
+import { appendSwarmedCheck, resolveJumpShakeOff } from './swarmSession';
 import { DROP_ON_SWARM_REASON } from './swarmShakeOff';
 
 interface IAfterMove {
@@ -54,6 +54,36 @@ function movesOf(
 }
 
 /**
+ * Whether a roll is due for the unit's Go Prone order: it is prone, did not
+ * fall on the way there, and has not rolled for that drop yet
+ * (MovePathHandler.java:5088-5120).
+ */
+function droppedByOrder(
+  { events, currentState }: ICombatLog,
+  host: IUnitGameState,
+): boolean {
+  if (!host.prone) return false;
+  let ordered = false;
+  for (const { type, turn, payload } of events) {
+    if (turn !== currentState.turn) continue;
+    if ((payload as { unitId?: string } | undefined)?.unitId !== host.id) {
+      continue;
+    }
+    if (type === GameEventType.MovementDeclared) {
+      const { steps } = payload as IMovementDeclaredPayload;
+      if (steps?.some(({ kind }) => kind === 'goProne')) ordered = true;
+    } else if (
+      type === GameEventType.UnitFell ||
+      (type === GameEventType.PSRResolved &&
+        (payload as IPSRResolvedPayload).reason === DROP_ON_SWARM_REASON)
+    ) {
+      ordered = false;
+    }
+  }
+  return ordered;
+}
+
+/**
  * A swarmed 'Mech that drops prone rolls its piloting skill with its hex's
  * modifier. On a success it falls on the infantry; on a failure it is prone
  * and they hold on (MovePathHandler.java:5096-5120, Entity.java:9680-9693,
@@ -73,39 +103,39 @@ function dropOnSwarmer<Log extends ICombatLog>(
     additionalModifier: 0,
     triggerSource: squadId,
   };
-  const targetNumber = pilotingTargetFor(
-    unit,
-    piloting,
-    check,
-    log.config.optionalRules,
-    { grid: effectiveSessionGrid(log, grid) },
-  );
-  const roll = d6Roller() + d6Roller();
-  const passed = roll >= targetNumber;
-  const { turn, phase } = log.currentState;
-  const rolled = appendEvent(
-    log,
-    createPSRResolvedEvent({
-      gameId: log.id,
-      sequence: log.events.length,
-      turn,
-      phase,
-      unitId: unit.id,
-      targetNumber,
-      roll,
-      modifiers: targetNumber - piloting,
-      passed,
-      reason: check.reason,
-    }),
-  );
-  if (!passed) return rolled;
-  return unitFallEvents(rolled, {
+  const rolled = appendSwarmedCheck(log, unit, piloting, check, {
+    d6Roller,
+    grid: effectiveSessionGrid(log, grid),
+  });
+  if (!rolled.passed) return rolled.log;
+  return unitFallEvents(rolled.log, {
     unitId: unit.id,
-    pilotingTarget: targetNumber,
+    pilotingTarget: rolled.targetNumber,
     d6Roller,
     grid,
     reason: check.reason,
-  }).reduce<Log>(appendEvent, rolled);
+  }).reduce<Log>(appendEvent, rolled.log);
+}
+
+/**
+ * The roll of a host that has just dropped prone by order, for each squad on
+ * it. A move a mine broke off makes it at once, before the host's next order.
+ */
+export function resolveDropOnSwarmers<Log extends ICombatLog>(
+  log: Log,
+  hostId: string,
+  input: IAfterMove,
+): Log {
+  let current = log;
+  for (const { id: squadId } of Object.values(log.currentState.units)) {
+    const squad = current.currentState.units[squadId];
+    const host = current.currentState.units[hostId];
+    if (!squad || !host || swarmHostId(squad) !== hostId) continue;
+    if (droppedByOrder(current, host)) {
+      current = dropOnSwarmer(current, host, squadId, input);
+    }
+  }
+  return current;
 }
 
 /**
@@ -145,11 +175,7 @@ export function resolveSwarmsAfterMovement<Log extends ICombatLog>(
       current = drownSwarmer(current, squadId);
       continue;
     }
-    if (
-      moves.some(({ steps }) => steps?.some(({ kind }) => kind === 'goProne'))
-    ) {
-      current = dropOnSwarmer(current, host, squadId, input);
-    }
+    current = resolveDropOnSwarmers(current, host.id, input);
     // MovePathHandler.java:2028-2045: battle armor stays on in a fire.
     if (
       platoon &&

@@ -1,13 +1,12 @@
 /** A fighter over a ground battle, for the rules and the screens of strafing and bombing. */
-import type { IBombLoad, IGameSession, IHexCoordinate } from '@/types/gameplay';
+import type { IBombLoad, IHexCoordinate } from '@/types/gameplay';
 
 import { GamePhase, GameSide } from '@/types/gameplay';
-import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 
 import type { InteractiveSession } from '../InteractiveSession';
 
 import { GameEngine } from '../GameEngine';
-import { adapted, pilot } from './catalogBattle';
+import { adapted, pilot, place } from './catalogBattle';
 
 const MECH = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 export const STRAFER = 'fighter';
@@ -17,25 +16,7 @@ export const fighter = adapted(
   STRAFER,
 );
 
-/** Stand the units where the test wants them; deployment picks its own hexes. */
-export function place(
-  session: InteractiveSession,
-  places: Readonly<Record<string, IHexCoordinate>>,
-): void {
-  const held = session as unknown as { session: IGameSession };
-  const { currentState, events } = held.session;
-  const placed = {
-    ...currentState,
-    units: Object.fromEntries(
-      Object.entries(currentState.units).map(([id, unit]) => [
-        id,
-        { ...unit, position: places[id] ?? unit.position },
-      ]),
-    ),
-  };
-  stampFoldRevision(placed, events);
-  held.session = { ...held.session, currentState: placed };
-}
+export { place };
 
 /** The weapon phase after the fighter flew north at `altitude`. */
 export function overflown(

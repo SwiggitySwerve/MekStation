@@ -48,34 +48,23 @@ function normalizedMounts<
   ).map(({ instanceId, ...mount }) => ({ ...mount, id: instanceId }));
 }
 
+function withNormalizedMounts<
+  M extends { readonly id: string; readonly linkedAmmoId?: string },
+  S extends object,
+>(state: S & { readonly equipment: readonly M[] }) {
+  return { ...state, equipment: normalizedMounts(state.equipment) };
+}
+
 function normalizedEditor(editor: NonMechEditor): NonMechEditor {
   switch (editor.store) {
     case 'infantry':
       return editor;
     case 'vehicle':
-      return {
-        ...editor,
-        state: {
-          ...editor.state,
-          equipment: normalizedMounts(editor.state.equipment),
-        },
-      };
+      return { ...editor, state: withNormalizedMounts(editor.state) };
     case 'aerospace':
-      return {
-        ...editor,
-        state: {
-          ...editor.state,
-          equipment: normalizedMounts(editor.state.equipment),
-        },
-      };
+      return { ...editor, state: withNormalizedMounts(editor.state) };
     case 'battlearmor':
-      return {
-        ...editor,
-        state: {
-          ...editor.state,
-          equipment: normalizedMounts(editor.state.equipment),
-        },
-      };
+      return { ...editor, state: withNormalizedMounts(editor.state) };
     case 'protomech':
       return {
         ...editor,

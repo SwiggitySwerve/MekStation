@@ -117,16 +117,10 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
   describe('retains Mixed chassis, Level 5, bare IS 3025, bare Clan, and family Level 4', () => {
     it('preserves Mixed chassis and isMixedTech across pinned mixed-blk-technology fixtures', () => {
       for (const source of mixedFixtures.fixtures) {
-        const { unit } = loadNative(source.blk);
-        const expected = decodeBlkUnitTechnology(
-          parseDoc(source.blk).type,
-          parseDoc(source.blk).year,
-        );
+        const { doc, unit } = loadNative(source.blk);
+        const expected = decodeBlkUnitTechnology(doc.type, doc.year);
         expect(getUnitSourceTechnology(unit)).toEqual(expected);
         expect(getUnitSourceTechnology(unit).isMixedTech).toBe(true);
-        expect(toCompoundTechLevel(getUnitSourceTechnology(unit))).toBe(
-          toCompoundTechLevel(expected),
-        );
       }
     });
 

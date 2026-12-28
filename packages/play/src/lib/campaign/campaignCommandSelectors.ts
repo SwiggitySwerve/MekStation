@@ -64,13 +64,7 @@ export function selectPersonnelMarket(
   return extended.personnelMarket ?? EMPTY_PERSONNEL_OFFERS;
 }
 
-/**
- * Read the current campaign balance. Returns `Money.ZERO` for a campaign
- * with no finances (defensive — finances are always present on a real
- * campaign).
- *
- * @param campaign - the live campaign
- */
+/** The current campaign balance; `Money.ZERO` for a null campaign. */
 export function selectBalance(campaign: ICampaign | null): Money {
   return campaign?.finances.balance ?? Money.ZERO;
 }
@@ -102,8 +96,8 @@ export function selectBillablePilotCount(
 }
 
 /**
- * Sum the `dailyRepayment` of every active loan on the campaign. This is
- * the figure the daily-cost pipeline adds to the daily drain.
+ * The instalments due today, rounded and with final payments capped, whether
+ * or not they can be paid.
  *
  * @param campaign - the live campaign
  */
@@ -150,23 +144,9 @@ export function selectActiveLoans(
  */
 function getActiveContracts(campaign: ICampaign): readonly IContract[] {
   const now = campaign.currentDate.getTime();
-  const contracts: IContract[] = [];
-
-  Array.from(campaign.missions.values()).forEach((mission) => {
-    if (!isContract(mission)) return;
-
-    const contract = mission as IContract;
-    if (!contract.endDate) {
-      contracts.push(contract);
-    } else {
-      const endTime = new Date(contract.endDate).getTime();
-      if (endTime > now) {
-        contracts.push(contract);
-      }
-    }
-  });
-
-  return contracts;
+  return Array.from(campaign.missions.values())
+    .filter(isContract)
+    .filter(({ endDate }) => !endDate || new Date(endDate).getTime() > now);
 }
 
 /**

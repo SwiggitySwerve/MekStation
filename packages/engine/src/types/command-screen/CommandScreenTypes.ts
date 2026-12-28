@@ -176,17 +176,6 @@ export interface IPlayerCommandResult<TPublic = unknown> {
   readonly committedAt: string;
 }
 
-export interface ICommandDiagnosticMetadata {
-  readonly domain: CommandScreenDomain;
-  readonly commandId: string;
-  readonly previewId?: string;
-  readonly status: CommandPreviewStatus | CommandCommitStatus;
-  readonly authority: CommandScreenAuthority;
-  readonly subjectRefIds: readonly string[];
-  readonly reasonCodes: readonly string[];
-  readonly userVisibleStateChanged: boolean;
-}
-
 export interface ICommandAuthorityProjection {
   readonly screenId: string;
   readonly domain: CommandScreenDomain;

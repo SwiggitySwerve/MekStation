@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { strictCatalogFetch } from '@/lib/multiplayer/server/__tests__/publicCatalogFetch.test-helpers';
 import { datedMechRow } from '@/services/units/__tests__/eraLabels.test-helpers';
 import { CanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
@@ -15,15 +16,15 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
 
 describe('canonical era labels, search and filters', () => {
   let root: string;
+  const originalFetch = global.fetch;
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'era-labels-'));
-    global.fetch = jest.fn().mockImplementation(async (url: string) => ({
-      ok: true,
-      json: async () =>
-        JSON.parse(fs.readFileSync(path.join(root, 'public', url), 'utf8')),
-    }));
+    global.fetch = strictCatalogFetch(root);
   });
-  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+  afterEach(() => {
+    global.fetch = originalFetch;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
 
   it('uses identical year labels across every family in both services and search', async () => {
     for (const family of UNIT_FAMILIES) {

@@ -248,12 +248,39 @@ function partnersOf(place: MechLocation): MechLocation[] {
 
 type Part = readonly [section: Section, slots: readonly SlotWeapon[]];
 
+/** WeaponType.java:2619-2621: only a weapon of 8 slots or more can be split. */
+function canSplit({ count, isPhysical }: SlotWeapon): boolean {
+  return count >= 8 && !isPhysical;
+}
+
+/**
+ * The list entries behind the first of a split weapon whose slots, all
+ * together, make one mount: a file can name such a mount once per location.
+ */
+function repeatedEntries(
+  listed: readonly Mount[],
+  slots: readonly SlotWeapon[],
+): ReadonlySet<Mount> {
+  return new Set(
+    slots
+      .filter(
+        (weapon) =>
+          canSplit(weapon) &&
+          slots.filter(({ id }) => id === weapon.id).length === weapon.count,
+      )
+      .flatMap(({ listKeys }) =>
+        listed.filter(({ id }) => listKeys.has(nameKey(id))).slice(1),
+      ),
+  );
+}
+
 /** The free slots that belong to the mount which starts at `weapon`, by location. */
 function findParts(
   sections: readonly Section[],
   start: Section,
-  { id, count, isSpread, isPhysical }: SlotWeapon,
+  weapon: SlotWeapon,
 ): Part[] {
+  const { id, count, isSpread } = weapon;
   const take = (section: Section, size: number): Part => [
     section,
     section.free.filter((slot) => slot.id === id).slice(0, size),
@@ -265,8 +292,7 @@ function findParts(
 
   const main = take(start, count);
   const missing = count - main[1].length;
-  // WeaponType.java:2619-2621: only a weapon of 8 slots or more can be split.
-  if (missing === 0 || count < 8 || isPhysical) return [main];
+  if (missing === 0 || !canSplit(weapon)) return [main];
   for (const place of partnersOf(start.place)) {
     const partner = sections.find((section) => section.place === place);
     if (!partner) continue;
@@ -301,6 +327,11 @@ export function addSlotWeapons(
       compareSourceCriticalLocations(left.place, right.place),
     );
 
+  // Read before the mounts below take their slots.
+  const repeated = repeatedEntries(
+    listed,
+    sections.flatMap(({ free }) => free),
+  );
   const unmatched = [...listed];
   const added: Mount[] = [];
   for (const section of sections) {
@@ -338,5 +369,5 @@ export function addSlotWeapons(
       });
     }
   }
-  return [...listed, ...added];
+  return [...listed.filter((mount) => !repeated.has(mount)), ...added];
 }

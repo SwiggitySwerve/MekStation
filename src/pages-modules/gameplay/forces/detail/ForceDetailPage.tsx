@@ -12,12 +12,9 @@ import { IForce, IForceValidation } from '@/types/force';
 import {
   buildAvailableUnits,
   buildPilotMap,
-  deleteForceAndNavigate,
   getAssignedPilotIds,
   getAssignedUnitIds,
   handleAssignmentResult,
-  refreshForceDetail,
-  saveForceDetails,
 } from './ForceDetailPage.helpers';
 import { EditNameModal } from './ForceDetailPage.modals';
 import {
@@ -107,16 +104,13 @@ export default function ForceDetailPage(): React.ReactElement {
   }, []);
 
   const refresh = useCallback(
-    (saved: boolean) =>
-      refreshForceDetail({
-        saved,
-        forceId,
-        loadForces,
-        getForce,
-        validateForce,
-        setForce,
-        setValidation,
-      }),
+    // A saved change is in the store already; after any other, load the list.
+    async (saved: boolean) => {
+      if (!forceId) return;
+      if (!saved) await loadForces();
+      setForce(getForce(forceId) ?? null);
+      setValidation(await validateForce(forceId));
+    },
     [forceId, getForce, loadForces, validateForce],
   );
 
@@ -208,18 +202,21 @@ export default function ForceDetailPage(): React.ReactElement {
     }
   }, [cloneForce, force, router, showToast]);
 
-  const handleDelete = useCallback(
-    () =>
-      deleteForceAndNavigate({
-        forceId,
-        deleteForce,
-        setIsDeleting,
-        setIsDeleteModalOpen,
-        showToast,
-        navigateToForces: () => router.push('/gameplay/forces'),
-      }),
-    [deleteForce, forceId, router, showToast],
-  );
+  const handleDelete = useCallback(async () => {
+    if (!forceId) return;
+
+    setIsDeleting(true);
+    const success = await deleteForce(forceId);
+    setIsDeleting(false);
+
+    if (success) {
+      showToast({ message: 'Force deleted successfully', variant: 'success' });
+      router.push('/gameplay/forces');
+    } else {
+      showToast({ message: 'Failed to delete force', variant: 'error' });
+    }
+    setIsDeleteModalOpen(false);
+  }, [deleteForce, forceId, router, showToast]);
 
   const handleSaveDetails = useCallback(
     async (updates: {
@@ -227,16 +224,19 @@ export default function ForceDetailPage(): React.ReactElement {
       description?: string;
       affiliation?: string;
     }) => {
-      await saveForceDetails({
-        forceId,
-        updates,
-        updateForce,
-        getForce,
-        setForce,
-        setIsSaving,
-        setIsEditModalOpen,
-        showToast,
-      });
+      if (!forceId) return;
+
+      setIsSaving(true);
+      const success = await updateForce(forceId, updates);
+      setIsSaving(false);
+
+      if (success) {
+        showToast({ message: 'Force details updated', variant: 'success' });
+        setIsEditModalOpen(false);
+        setForce(getForce(forceId) ?? null);
+      } else {
+        showToast({ message: 'Failed to update force', variant: 'error' });
+      }
     },
     [forceId, getForce, showToast, updateForce],
   );

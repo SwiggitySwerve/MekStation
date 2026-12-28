@@ -19,6 +19,7 @@ import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 import { computeVehicleLocationStructurePoints } from '@/utils/construction/vehicle/structure';
 import { computeSupportTransportWeights } from '@/utils/construction/vehicle/supportTransport';
 import { ARMORED_MOTIVE_SYSTEM_IDS } from '@/utils/construction/vehicle/variableEquipmentMass';
+import { getEditorVehicleJumpMP } from '@/utils/construction/vehicle/vehicleBVMovement';
 import { vehicleSixSideClass } from '@/utils/gameplay/vehicleSixSides';
 
 import type { IAdaptedUnit } from '../types';
@@ -189,7 +190,10 @@ export function adaptVehicleConstruction(
     bv: bv.breakdown.final,
     walkMP: vehicle.movement.cruiseMP,
     runMP: vehicle.movement.flankMP,
-    jumpMP: vehicle.movement.jumpMP,
+    jumpMP: getEditorVehicleJumpMP({
+      jumpMP: vehicle.movement.jumpMP,
+      equipment: vehicle.equipment,
+    }),
     equipment: vehicle.equipment.map((mount) => ({
       ...mount,
       id: mount.equipmentId,

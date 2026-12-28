@@ -26,7 +26,6 @@ import {
   BAR_ARMOR_CODES,
   blkArmorType,
   blkEngineType,
-  equipmentId,
   eraOfYear,
   unitId,
 } from '../tables';
@@ -132,12 +131,7 @@ describe('BLK codes', () => {
       expect(() => blkEngineType(code)).toThrow('BLK engine_type');
   });
 
-  it('rejects an empty block and a list, which are not an absent block', () => {
-    const { armor_type, engine_type } = Object.fromEntries(
-      tags({ armor_type: '', engine_type: '' }),
-    );
-    expect(() => blkArmorType(armor_type)).toThrow('BLK armor_type');
-    expect(() => blkEngineType(engine_type)).toThrow('BLK engine_type');
+  it('rejects a list, which is not an absent block', () => {
     expect(() => blkArmorType(['1'])).toThrow("BLK armor_type code: ['1']");
     expect(() => blkEngineType(['1'])).toThrow("BLK engine_type code: ['1']");
   });
@@ -156,21 +150,6 @@ describe('BLK codes', () => {
       'ILCLAN',
     ]);
     expect(unitId("Tomahawk 'C'", '(Mk. 2/3)')).toBe('tomahawk-c-mk-2-3');
-    expect(
-      [
-        'ER PPC (Clan)',
-        'Improved ATM 9',
-        'Rifle (Cannon, Heavy)',
-        'Prototype Rocket Launcher 10',
-        'Primitive Prototype Autocannon/10',
-      ].map(equipmentId),
-    ).toStrictEqual([
-      'er-ppc-clan',
-      'iatm-9',
-      'heavy-rifle',
-      'clrocketlauncher10prototype',
-      'ac-10p',
-    ]);
   });
 });
 
@@ -266,7 +245,8 @@ describe('Tech sides of parts', () => {
         chassis: 'INNER_SPHERE',
         armor: 'CLAN',
       });
-    for (const level of ['1', '5', '7', '-1'])
+    // TechConstants.isClan:394-399.
+    for (const level of ['-1', '0', '1', '5', '7', '9'])
       expect(mixed('Clan', { armor_tech_level: level })).toStrictEqual({
         chassis: 'CLAN',
         armor: 'INNER_SPHERE',

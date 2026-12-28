@@ -13,8 +13,6 @@ import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
 import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
 import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
-import { buildTicketsFromUnitState } from '@/lib/campaign/repair/repairQueueBuilder';
-import { applyCompletedRepair } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
@@ -23,6 +21,7 @@ import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
 import galahad from '../../../../../../../public/data/units/battlemechs/1-age-of-war/advanced/Galahad GLH-1D.json';
 import { buildMissionReadinessProjection } from '../missionReadinessProjection';
 import { selectUnitReadiness } from '../selectUnitReadiness';
+import { afterEveryRepair } from './afterEveryRepair.test-helpers';
 
 const design = adaptUnitFromData(galahad as never);
 const limits: IUnitMaxState = unitMaxStateFromAdapted('unit-1', design);
@@ -194,20 +193,12 @@ describe.each([
   });
 
   it('deploys again once the repair is done, with no further step', () => {
-    let repaired = state;
-    for (const ticket of buildTicketsFromUnitState({
+    const repaired = afterEveryRepair(
       state,
-      maxState: limits,
-      matchId: 'match-1',
-      createdAt: '3025-01-01T00:00:00.000Z',
-    })) {
-      repaired = applyCompletedRepair(
-        repaired,
-        ticket,
-        limits,
-        '3025-01-02T00:00:00.000Z',
-      );
-    }
+      limits,
+      '3025-01-01T00:00:00.000Z',
+      '3025-01-02T00:00:00.000Z',
+    );
     expect(whyUnitStaysHome(repaired, limits)).toBeUndefined();
     expect(
       selectUnitReadiness({

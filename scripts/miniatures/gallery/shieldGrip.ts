@@ -2,7 +2,6 @@
  * The hatchet shaft crosses the curled fingers, with a gap to the palm.
  * Require the entire hand chain and a shaft enclosed by that hand. This
  * must never waive the palm rule for the ordinary single-tool selector.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Ray, Vector3 } from 'three';
 

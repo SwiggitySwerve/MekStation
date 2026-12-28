@@ -7,6 +7,29 @@ export function tag(name: string, value: string): string {
   return `<${name}>\n${value}\n</${name}>`;
 }
 
+/** One `<X Equipment>` block for each listed location that has lines. */
+export function writeEquipmentBlocks(
+  lines: string[],
+  blockOrder: readonly string[],
+  blocks: Readonly<Record<string, readonly string[]>>,
+): void {
+  for (const block of blockOrder) {
+    const items = blocks[block];
+    if (items && items.length > 0) {
+      lines.push(tag(`${block} Equipment`, items.join('\n')));
+      lines.push('');
+    }
+  }
+}
+
+export function pushOptionalTag(
+  lines: string[],
+  name: string,
+  value: number | undefined,
+): void {
+  if (value !== undefined) lines.push(tag(name, value.toString()));
+}
+
 export function writeLicenseHeader(lines: string[]): void {
   lines.push(
     '#MegaMek Data (C) 2025 by The MegaMek Team is licensed under CC BY-NC-SA 4.0.',

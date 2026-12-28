@@ -50,7 +50,11 @@ import {
   formatArmorTechCode,
   formatMotionType,
 } from './BlkExportServiceCore.formatters';
-import { tag } from './BlkExportServiceCore.writers';
+import {
+  pushOptionalTag,
+  tag,
+  writeEquipmentBlocks,
+} from './BlkExportServiceCore.writers';
 import {
   formatVehicleEquipmentLine,
   getArmorMap,
@@ -148,6 +152,10 @@ export function exportVehicleUnit(
     // Resolve and validate support BAR & tech ratings before emitting.
     let barRating: number | undefined;
     let armorTypeCode: number;
+    const installedArmorCode = (): number =>
+      typeof unit.armorType === 'number'
+        ? unit.armorType
+        : encodeBlkArmorType(unit.armorType);
     if (isSupport) {
       const rawBar = 'barRating' in unit ? unit.barRating : undefined;
       const usesBarFlag =
@@ -175,10 +183,7 @@ export function exportVehicleUnit(
         }
         armorTypeCode = material === undefined ? 0 : barArmorTypeCode(material);
       } else {
-        armorTypeCode =
-          typeof unit.armorType === 'number'
-            ? unit.armorType
-            : encodeBlkArmorType(unit.armorType);
+        armorTypeCode = installedArmorCode();
       }
       // BLKFile.java:501-525. Native zero denotes an unstated rating.
       if (rawBar != null && rawBar !== 0) {
@@ -186,10 +191,7 @@ export function exportVehicleUnit(
         barRating = rawBar;
       }
     } else {
-      armorTypeCode =
-        typeof unit.armorType === 'number'
-          ? unit.armorType
-          : encodeBlkArmorType(unit.armorType);
+      armorTypeCode = installedArmorCode();
     }
 
     let structuralTechRating: number | undefined;
@@ -264,7 +266,6 @@ export function exportVehicleUnit(
       return { success: false, errors };
     }
 
-    // Header
     writeBlkCommonHeader(lines, blkUnitType, identity, { includeRole: true });
 
     // Movement
@@ -343,13 +344,7 @@ export function exportVehicleUnit(
     lines.push('');
 
     // Equipment blocks
-    for (const block of allowedBlocks) {
-      const items = locationMap[block];
-      if (items && items.length > 0) {
-        lines.push(tag(`${block} Equipment`, items.join('\n')));
-        lines.push('');
-      }
-    }
+    writeEquipmentBlocks(lines, allowedBlocks, locationMap);
 
     // Transporters (BLKFile.java:858-878)
     if (transporters.length > 0) {
@@ -358,17 +353,9 @@ export function exportVehicleUnit(
     }
 
     // Support BAR and tech ratings (BLKFile.java:1060-1068)
-    if (barRating !== undefined) {
-      lines.push(tag('barrating', barRating.toString()));
-    }
-    if (structuralTechRating !== undefined) {
-      lines.push(
-        tag('structural_tech_rating', structuralTechRating.toString()),
-      );
-    }
-    if (engineTechRating !== undefined) {
-      lines.push(tag('engine_tech_rating', engineTechRating.toString()));
-    }
+    pushOptionalTag(lines, 'barrating', barRating);
+    pushOptionalTag(lines, 'structural_tech_rating', structuralTechRating);
+    pushOptionalTag(lines, 'engine_tech_rating', engineTechRating);
 
     // Omni, allowances, and chassis flags (BLKFile.java:943-945,1272-1305)
     if ('isOmni' in unit && unit.isOmni) {

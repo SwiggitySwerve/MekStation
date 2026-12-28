@@ -1,18 +1,14 @@
 import {
   Facing,
-  GameEventType,
   IGameEvent,
   IJumpStep,
   IMovementStep,
-  IStandUpStep,
   MovementType,
 } from '@/types/gameplay';
 
 import {
-  act,
   cleanupReplayAnimationTest,
   Harness,
-  makeEvent,
   makeLegacyMovementEvent,
   makeMovementEvent,
   mockedUsePrefersReducedMotion,
@@ -168,58 +164,16 @@ describe('useReplayMovementAnimations core scenarios', () => {
     it('does not call enqueue for any step when reduced motion is preferred', () => {
       mockedUsePrefersReducedMotion.mockReturnValue(true);
 
-      const steps: IMovementStep[] = [
-        {
-          kind: 'forward',
-          index: 0,
-          direction: 'forward',
-          from: { q: 0, r: 0 },
-          to: { q: 1, r: 0 },
-          mpCost: 1,
-          terrainEntered: 'clear',
-          elevationDelta: 0,
-        },
-        {
-          kind: 'forward',
-          index: 1,
-          direction: 'forward',
-          from: { q: 1, r: 0 },
-          to: { q: 2, r: 0 },
-          mpCost: 1,
-          terrainEntered: 'clear',
-          elevationDelta: 0,
-        },
-        {
-          kind: 'forward',
-          index: 2,
-          direction: 'forward',
-          from: { q: 2, r: 0 },
-          to: { q: 3, r: 0 },
-          mpCost: 1,
-          terrainEntered: 'clear',
-          elevationDelta: 0,
-        },
-        {
-          kind: 'forward',
-          index: 3,
-          direction: 'forward',
-          from: { q: 3, r: 0 },
-          to: { q: 4, r: 0 },
-          mpCost: 1,
-          terrainEntered: 'clear',
-          elevationDelta: 0,
-        },
-        {
-          kind: 'forward',
-          index: 4,
-          direction: 'forward',
-          from: { q: 4, r: 0 },
-          to: { q: 5, r: 0 },
-          mpCost: 1,
-          terrainEntered: 'clear',
-          elevationDelta: 0,
-        },
-      ];
+      const steps: IMovementStep[] = Array.from({ length: 5 }, (_, index) => ({
+        kind: 'forward',
+        index,
+        direction: 'forward',
+        from: { q: index, r: 0 },
+        to: { q: index + 1, r: 0 },
+        mpCost: 1,
+        terrainEntered: 'clear',
+        elevationDelta: 0,
+      }));
       const events: IGameEvent[] = [makeMovementEvent(1, 'player-1', steps)];
 
       render(<Harness events={events} currentSequence={1} />);

@@ -1,11 +1,3 @@
-/**
- * Campaign Bay Selectors — unit tests
- *
- * Covers: selectors return the expected projections from a
- * populated campaign and empty arrays from a
- * battle-free campaign.
- */
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignInventory } from '@/types/campaign/CampaignInventory';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';

@@ -1,7 +1,6 @@
 /**
  * A shoulder gun may be welded into its carrier, or have an independent
  * sleeve inside a shroud. Measure the muzzle before shortening either one.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   applyFrame,

@@ -28,13 +28,9 @@ import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { serializeCustomLibraryState } from '../unitLibrarySave';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -420,8 +416,7 @@ describe('an unedited save keeps installed movement equipment', () => {
     expect(gridCells(again.criticalSlots, TSM_TOKEN)).toEqual([]);
   });
 
-  // Each guarded variant keeps every Triple Strength Myomer cell and an
-  // unrelated unknown cell in the residual, and installs no system.
+  // Uninstalled TSM cells stay residual. Unknown cells stay source-only.
   it.each([
     ['an incomplete system', locustWith([['RIGHT_TORSO', 2, null]])],
     ['a surplus cell', locustWith([['LEFT_ARM', 4, TSM_TOKEN]])],

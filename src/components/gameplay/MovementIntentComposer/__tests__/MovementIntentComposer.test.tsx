@@ -17,9 +17,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import {
   Facing,
   GamePhase,
+  GameSide,
   MovementType,
   type IMovementCapability,
   type ITacticalCommandContext,
@@ -40,13 +42,13 @@ const capability: IMovementCapability = {
   movementHeatProfile: 'mek',
 };
 
-const proneUnit = {
+const proneUnit = createTacticalMapUnitState({
   id: 'unit-a',
+  side: GameSide.Player,
   position: { q: 0, r: 0 },
   facing: Facing.North,
-  heat: 0,
   prone: true,
-} as unknown as IUnitGameState;
+});
 
 function commandContext(
   overrides: Partial<ITacticalCommandContext> = {},
@@ -74,8 +76,6 @@ function context(
     capability,
     unit: proneUnit,
     commandContext: commandContext(),
-    startHex: { q: 0, r: 0 },
-    startFacing: Facing.North,
     movementHeatProfile: 'mek',
     ...overrides,
   };
@@ -129,11 +129,9 @@ describe('MovementIntentComposer', () => {
     expect(lock).not.toHaveAccessibleDescription(/destination replaces/i);
   });
 
-  it('composes Careful Stand and totals it against the damaged budgets', () => {
+  it('composes Stand Up and totals it against the damaged budgets', () => {
     render(<MovementIntentComposer context={context()} />);
 
-    // Careful Stand is offered for the prone unit (walk 2 -> careful needs >2,
-    // so Careful Stand is illegal here; Stand Up at 2 MP is the legal stand).
     fireEvent.click(screen.getByTestId('posture-action-STAND_UP'));
 
     // 2 MP: all that Walk has, and Run has 1 left.

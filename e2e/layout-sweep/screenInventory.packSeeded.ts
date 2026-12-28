@@ -11,15 +11,9 @@ import {
 } from './screenInventory.types';
 
 // ============================================================================
-// Pack-seeded screens (18) -- W4-gated (group 5). Swept as of this change
-// (task 5.1): the gate (task 5.0) verified `e2e/helpers/scenarioPackLoading.ts`
-// exports `loadCampaignPack`/`loadEncounterPack` and the navigation/combat
-// pilot packs exist with manifest entries, plus D10a's discovery precondition
-// (the navigation pack's missions screen surfaces the mission launch-briefing
-// affordance) -- confirmed green via `navigation-briefing.parity.spec.ts`, no
-// reclassify-to-excluded fallback needed. `class` stays "pack-seeded" (route
-// taxonomy is unchanged by whether this change currently sweeps a class);
-// `PACK_SEEDED_SWEPT_ENTRIES` below is the sweep spec's iteration surface.
+// Pack-seeded screens: the campaign template routes, one discovered mission
+// screen and one combat session. `PACK_SEEDED_SWEPT_ENTRIES` in
+// `screenInventory.ts` is what the sweep spec iterates.
 // ============================================================================
 
 const CAMPAIGN_SUBROUTE_LABELS: ReadonlyArray<readonly [string, string]> = [

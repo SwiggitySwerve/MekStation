@@ -4,7 +4,6 @@
  * studio left plane passed just outside the inner corner of the rear shoulder
  * fin and left a chip of it in the air. Stop each cut in the empty band under
  * the antenna, and move a plane inward only as far as needed to take a chip.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Triangle, Vector3 } from 'three';
 

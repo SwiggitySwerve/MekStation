@@ -8,7 +8,7 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { entryAt } from '@/utils/indexed';
 
 import { armsHoldTorso } from './armFlip';
@@ -184,12 +184,7 @@ export function normalizeFacing(facing: number): Facing {
 }
 
 function isBattleMechLike(unitType: string | undefined): boolean {
-  return (
-    unitType === undefined ||
-    unitType === UnitType.BATTLEMECH ||
-    unitType === UnitType.OMNIMECH ||
-    unitType === UnitType.INDUSTRIALMECH
-  );
+  return unitType === undefined || isMechUnit({ unitType });
 }
 
 export function isAlreadyTwisted(

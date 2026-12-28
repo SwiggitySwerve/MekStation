@@ -39,7 +39,9 @@ import {
   advanceDayInUi,
   campaignDateText,
   openDashboard,
+  recordCampaignPuts,
   seedSavedCampaign,
+  waitForCampaignPut,
 } from './helpers/campaignFlow';
 
 // File-scope `test.setTimeout` is a no-op — it changes "the currently
@@ -101,20 +103,6 @@ async function withGate(
   }
 }
 
-/** Timestamp every campaign PUT the page issues, in order. */
-function recordCampaignPuts(page: Page, campaignId: string): number[] {
-  const issuedAt: number[] = [];
-  page.on('request', (request) => {
-    if (
-      request.method() === 'PUT' &&
-      request.url().includes(`/api/campaigns/${campaignId}`)
-    ) {
-      issuedAt.push(Date.now());
-    }
-  });
-  return issuedAt;
-}
-
 /**
  * The unauthenticated server-authority read for one campaign. Takes a
  * request context rather than a page because the discard case reads the
@@ -127,16 +115,6 @@ async function serverRecord(
   const response = await api.get(`/api/campaigns/${campaignId}`);
   expect(response.status()).toBe(200);
   return (await response.json()) as CampaignRecord;
-}
-
-/** Wait for the next campaign PUT response. */
-function waitForCampaignPut(page: Page, campaignId: string) {
-  return page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PUT' &&
-      response.url().includes(`/api/campaigns/${campaignId}`),
-    { timeout: 30_000 },
-  );
 }
 
 /**
@@ -286,8 +264,8 @@ test('RED ARM: without the discard listeners the same mutation never reaches the
   request,
 }, testInfo) => {
   const campaignId = await seedSavedCampaign(page, 'Crash Window Red Arm');
-  // Drop exactly the two registrations `campaignPersistenceWiring` makes for
-  // the fix, and nothing else. Applies from the next navigation onward.
+  // The next load blocks all window pagehide and document visibilitychange
+  // registrations, those `campaignPersistenceWiring` makes for the fix included.
   await page.addInitScript(() => {
     const drop = (
       target: EventTarget,

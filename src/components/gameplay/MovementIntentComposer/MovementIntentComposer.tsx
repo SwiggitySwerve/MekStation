@@ -48,7 +48,11 @@ import {
 } from '../help/tacticalShortcuts';
 import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
 import { BudgetResolver } from './BudgetResolver';
-import { movementDecision, type ComposerNextStep } from './movementDecision';
+import {
+  draftRefusalText,
+  movementDecision,
+  type ComposerNextStep,
+} from './movementDecision';
 import { posturePrice, PosturePalette } from './PosturePalette';
 import { buildPosturePaletteEntries } from './posturePaletteSource';
 import { StandAgain } from './StandAgain';
@@ -161,10 +165,16 @@ export function MovementIntentComposer({
     stationaryLockIn,
     overEveryBudget,
     nextStep,
+    refusal,
   } = useMemo(
     () =>
-      movementDecision(movementIntent.items.length, budgetOptions, pendingMode),
-    [movementIntent.items.length, budgetOptions, pendingMode],
+      movementDecision(
+        movementIntent.items.length,
+        budgetOptions,
+        pendingMode,
+        draftRefusalText(movementIntent, unit),
+      ),
+    [movementIntent, budgetOptions, pendingMode, unit],
   );
 
   // What the draft costs at the speed being composed for: the picked mode, else
@@ -183,13 +193,26 @@ export function MovementIntentComposer({
 
   // Live Intersection: the highest remaining MP across still-affordable budgets
   // gates the posture palette (an action costing more than this fits nowhere).
+  // A new non-Evade posture replaces any drafted non-Evade posture, so its MP
+  // is not double-charged against replacement options.
+  const draftedNonEvadeMp = movementIntent.items.reduce(
+    (sum, item) =>
+      item.kind === 'posture' && item.action !== 'EVADE'
+        ? sum + item.mpCost
+        : sum,
+    0,
+  );
   const bestRemainingMp = useMemo(
     () =>
       affordableBudgets.reduce(
-        (best, budget) => Math.max(best, budget.budgetMp - budget.ledgerMp),
+        (best, budget) =>
+          Math.max(
+            best,
+            budget.budgetMp - Math.max(0, budget.ledgerMp - draftedNonEvadeMp),
+          ),
         0,
       ),
-    [affordableBudgets],
+    [affordableBudgets, draftedNonEvadeMp],
   );
 
   const postureEntries = useMemo(
@@ -212,6 +235,7 @@ export function MovementIntentComposer({
       cargoMode,
       unit.position,
       unit.facing,
+      unit,
     )?.destination;
 
   const stayingProne = turnsWhileProne(movementIntent);
@@ -359,6 +383,7 @@ export function MovementIntentComposer({
         <div className="min-w-0">
           <PosturePalette
             entries={postureEntries}
+            refusal={refusal}
             onAddPosture={handleAddPosture}
             dropOf={dropOf}
           />
@@ -383,11 +408,16 @@ export function MovementIntentComposer({
           pendingMode={effectivePendingMode}
           finalFacing={context.finalFacing}
           lockBlocked={overEveryBudget}
+          blockedReason={refusal}
           stationaryLockIn={stationaryLockIn}
           hint={
             stayingProne && !selectSameHexTurn(movementIntent)
               ? 'Pick a new facing to turn while prone.'
-              : lockInHint(nextStep, Boolean(selectSameHexTurn(movementIntent)))
+              : (refusal ??
+                lockInHint(
+                  nextStep,
+                  Boolean(selectSameHexTurn(movementIntent)),
+                ))
           }
           feedback={showDeclinedFeedback ? DECLINED_LOCK_IN_FEEDBACK : null}
           onPickMode={handlePickMode}

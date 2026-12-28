@@ -25,6 +25,7 @@ import { indexBy, type SqliteLinkCollector } from './sqliteLinkCollector';
 import {
   integer,
   type ISqliteLinkRow,
+  parseJsonObject,
   type SqliteLinkReader,
   text,
   textSha256,
@@ -45,7 +46,6 @@ export interface IParsedCampaign {
 }
 
 export interface ICampaignIndex {
-  readonly rows: Map<string, ISqliteLinkRow[]>;
   readonly parsed: Map<string, IParsedCampaign>;
 }
 
@@ -76,18 +76,16 @@ const ids = (values: unknown): string[] =>
   Array.isArray(values)
     ? values.filter((value): value is string => typeof value === 'string')
     : [];
+/** The value when it is an array, else an empty list. */
+const list = <T>(values: readonly T[] | undefined): readonly T[] =>
+  Array.isArray(values) ? values : [];
 
 function parseEnvelope(payload: string | null): SerializedCampaign | null {
-  if (payload === null) return null;
-  try {
-    const value: unknown = JSON.parse(payload);
-    const body = (value as SerializedCampaign | null)?.body;
-    return body && typeof body === 'object' && !Array.isArray(body)
-      ? (value as SerializedCampaign)
-      : null;
-  } catch {
-    return null;
-  }
+  const value = parseJsonObject<SerializedCampaign>(payload);
+  const body = value?.body;
+  return body && typeof body === 'object' && !Array.isArray(body)
+    ? value
+    : null;
 }
 
 function rosterIdentity(
@@ -129,22 +127,15 @@ function identify(
       schemaVersion !== null && schemaVersion < CURRENT_CAMPAIGN_SCHEMA_VERSION,
     payloadSha256: textSha256(row.cells.payload),
     parsed: record !== null,
-    roster: (Array.isArray(roster?.units) ? roster.units : []).map((unit) =>
-      rosterIdentity(unit as Record<string, unknown>, states),
+    roster: list(roster?.units).map((unit) =>
+      rosterIdentity(unit as unknown as Record<string, unknown>, states),
     ),
-    rosterPilotIds: (Array.isArray(roster?.pilots) ? roster.pilots : []).map(
-      (pilot) => String(pilot.pilotId),
+    rosterPilotIds: list(roster?.pilots).map((pilot) => String(pilot.pilotId)),
+    forceIds: list(body?.forces).map(([id]) => String(id)),
+    missionIds: list(body?.missions).map(([id]) => String(id)),
+    pendingOutcomeMatchIds: list(body?.pendingBattleOutcomes).map((outcome) =>
+      String(outcome?.matchId),
     ),
-    forceIds: (Array.isArray(body?.forces) ? body.forces : []).map(([id]) =>
-      String(id),
-    ),
-    missionIds: (Array.isArray(body?.missions) ? body.missions : []).map(
-      ([id]) => String(id),
-    ),
-    pendingOutcomeMatchIds: (Array.isArray(body?.pendingBattleOutcomes)
-      ? body.pendingBattleOutcomes
-      : []
-    ).map((outcome) => String(outcome?.matchId)),
     processedBattleIds: ids(body?.processedBattleIds),
     coopSession: coop
       ? {
@@ -209,7 +200,7 @@ export function scanCampaigns(
       });
     }
   }
-  return { rows, parsed };
+  return { parsed };
 }
 
 /**
@@ -227,16 +218,9 @@ function deployedRosterUnits(
   const deployed = new Map<string, Set<string>>();
   for (const row of reader.table('solo_battles').rows) {
     const campaignId = text(row.cells.campaign_id);
-    let manifest: unknown;
-    try {
-      manifest = (
-        JSON.parse(text(row.cells.save) ?? 'null') as {
-          deployment?: { unitManifest?: unknown };
-        } | null
-      )?.deployment?.unitManifest;
-    } catch {
-      continue;
-    }
+    const manifest = parseJsonObject<{
+      deployment?: { unitManifest?: unknown };
+    }>(text(row.cells.save))?.deployment?.unitManifest;
     if (campaignId === null || !manifest || typeof manifest !== 'object')
       continue;
     for (const entry of Object.values(manifest)) {

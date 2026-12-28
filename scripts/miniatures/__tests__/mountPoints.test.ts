@@ -385,6 +385,13 @@ describe('points file', () => {
   });
 });
 
+const slot = (x: number) => ({
+  style: 'laser.s2' as const,
+  frame: { ...IDENTITY_FRAME, origin: [x, 0, 0] as const },
+});
+/** Two medium lasers side by side on one seat. */
+const laserPair = () => ({ slots: [slot(-4), slot(4)] });
+
 describe('weapon size check', () => {
   const laser = (instanceId: string): IMiniatureMount => ({
     instanceId,
@@ -411,14 +418,10 @@ describe('weapon size check', () => {
   });
 
   it('names two guns on one point', () => {
-    const slot = (x: number) => ({
-      style: 'laser.s2' as const,
-      frame: { ...IDENTITY_FRAME, origin: [x, 0, 0] as const },
-    });
     const shared = {
       ...seat,
       barrelFit: undefined,
-      weaponLayouts: [{ slots: [slot(-4), slot(4)] }],
+      weaponLayouts: [laserPair()],
     };
     expect(check([laser('a'), laser('b')], [shared])).toEqual([
       'probe-1: two guns on one point arm: Medium Laser (Right Arm), Medium Laser (Right Arm)',
@@ -539,11 +542,7 @@ describe('a moved seat', () => {
   );
 
   it('drops single-gun layouts and keeps the pair brackets', () => {
-    const slot = (x: number) => ({
-      style: 'laser.s2' as const,
-      frame: { ...IDENTITY_FRAME, origin: [x, 0, 0] as const },
-    });
-    const pair = { slots: [slot(-4), slot(4)] };
+    const pair = laserPair();
     const from = {
       ...seat,
       barrelFit: undefined,

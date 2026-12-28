@@ -1,30 +1,8 @@
 /**
- * The COMMIT half of a GM combat rewind.
- *
- * Preview answered "what would break?". This module does the correction:
- * fence the stream, cut a candidate at the approved target, prove it,
- * seal the blast radius, and activate. The route (3b-iv-b) authorizes
- * the caller and wires the same deps shape the preview route already
- * uses; this file never opens a database of its own.
- *
- * ORDER IS THE CONTRACT. A delivered campaign receipt is asked BEFORE
- * any write because presence is the whole 13.4 rule - once a campaign
- * spent the outcome, no combat-only truncation can unmake that spend,
- * and a lease or branch written first would have to be cleaned up for
- * a rewind that was never allowed. The lease opens the rebuild window
- * the shipped 14.3 gate already watches (`refuseDuringHistoryRebuild`
- * via `readMatchStreamRebuild`); this module adds no second gate. The
- * lease is released in `finally` so every refusal reopens the stream
- * the same way a successful activation does.
- *
- * REWIND IS TRUNCATION ONLY. The candidate is cut at `targetRevision`
- * (`baseRevision` on the build request), not at the fenced head - a
- * cut at the head would replay history forward and leave nothing taken
- * back. Replacement events wait for their own journal change.
- *
- * GM here means the match's current host, the same
- * identity the preview module re-checks through
- * `evaluateGmInterventionAuthority`.
+ * The COMMIT half of a GM combat rewind. A campaign receipt is asked for
+ * before any write. The candidate is cut at the target, not at the head, so
+ * history is only truncated. The lease opens the rebuild window other
+ * commands watch and is always released. This file opens no database.
  */
 
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
@@ -39,9 +17,7 @@ import {
   createCorrectionCandidateBranch,
 } from '@/lib/events/journal/EventHistoryCandidateBuild';
 import { verifyCandidatePath } from '@/lib/events/journal/EventHistoryCandidateVerification';
-import { readActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { deriveAndSealCandidateImpact } from '@/lib/events/journal/EventHistoryImpactDerivation';
-import { evaluateGmInterventionAuthority } from '@/lib/interventions/GmInterventionAuthority';
 
 import {
   readRewindBoundary,
@@ -53,8 +29,12 @@ import {
   type IGmCombatRewindCommitDeps,
   type IGmCombatRewindCommitRequest,
 } from './GmCombatRewindCommitTypes';
-import { isBelowRewindFloor, matchStreamRef } from './GmCombatRewindPreview';
-import { splitsAnOrder } from './gmRewindPoints';
+import {
+  matchStreamRef,
+  missingHistoryRefusal,
+  readRewindTarget,
+  rewindAuthorityRefusal,
+} from './GmCombatRewindPreview';
 
 export {
   type IGmCombatRewindCommitDeps,
@@ -73,71 +53,30 @@ export async function commitGmCombatRewind<TState>(
   authority: IGmAuthorityContext,
   request: IGmCombatRewindCommitRequest,
 ): Promise<GmCombatRewindCommitResult> {
-  const decision = evaluateGmInterventionAuthority(authority, {
-    domain: 'combat',
-    kind: 'undo',
-    actorId: request.actor,
-    targetRefs: [`game:${request.matchId}`],
-  });
-  if (decision.status === 'rejected') {
-    return refuseCommit(decision.code, decision.reason);
-  }
+  const denied = rewindAuthorityRefusal(
+    authority,
+    request.actor,
+    request.matchId,
+  );
+  if (denied) return denied;
 
-  if ('replacementEvents' in request) {
-    return refuseCommit(
-      'replacement-events-unsupported',
-      'This rewind truncates history; replacement events are not yet supported',
-    );
-  }
-
-  const stream = matchStreamRef(request.matchId);
   const refusal = rewindBoundaryRefusal(
     deps.db,
     await readRewindBoundary(deps, request.matchId, request.actor),
   );
   if (refusal) return refusal;
 
-  if (deps.branches.readEffectiveHead(stream) === null) {
-    return refuseCommit(
-      'no-authoritative-history',
-      `Match '${request.matchId}' has no authoritative history to rewind; nothing has been recorded against its stream`,
-    );
-  }
+  const missing = missingHistoryRefusal(deps.branches, request.matchId);
+  if (missing) return missing;
 
-  const priorHead = readActiveBranchHead(
-    deps.branches,
-    stream,
-    deps.priorHeadRevision,
+  const target = readRewindTarget(
+    deps,
+    request.matchId,
+    request.targetRevision,
   );
-  if (request.targetRevision >= deps.priorHeadRevision) {
-    return refuseCommit(
-      'rewind-target-above-head',
-      `Revision ${request.targetRevision} is not below the head at ${deps.priorHeadRevision}; there is nothing to take back`,
-    );
-  }
-  const parent = deps.branches.requireBranch(stream, priorHead.branchId);
-  if (isBelowRewindFloor(request.targetRevision, parent.baseRevision)) {
-    return refuseCommit(
-      'rewind-target-below-branch-base',
-      `Revision ${request.targetRevision} precedes branch '${parent.branchId}' base revision ${parent.baseRevision}`,
-    );
-  }
-  if (
-    splitsAnOrder(
-      deps.db,
-      deps.branches,
-      stream,
-      parent.branchId,
-      request.targetRevision,
-    )
-  ) {
-    return refuseCommit(
-      'rewind-target-inside-order',
-      `Revision ${request.targetRevision} lies inside an order`,
-    );
-  }
+  if ('kind' in target) return target;
 
-  return runCorrection(deps, request, stream);
+  return runCorrection(deps, request, matchStreamRef(request.matchId));
 }
 
 /**
@@ -169,7 +108,6 @@ async function runCorrection<TState>(
       fencingEpoch: lease.fencingEpoch,
     };
     blockStrandedCandidates(deps, stream);
-    await deps.onLeaseHeld?.(lease);
 
     const now = deps.nowIso();
     const candidate = createCorrectionCandidateBranch(deps.db, deps.leases, {
@@ -211,7 +149,6 @@ async function runCorrection<TState>(
       verification: deps.verification,
     });
 
-    await deps.onLeaseHeld?.(lease);
     // Verification and impact analysis can yield to a terminal command,
     // a campaign delivery or a change of host or seats. Refresh the match
     // facts, then hold the journal write lock from the final inbox check

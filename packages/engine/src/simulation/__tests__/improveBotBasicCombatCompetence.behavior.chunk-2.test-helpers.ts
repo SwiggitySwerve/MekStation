@@ -1,20 +1,11 @@
 /**
- * Behavior tests for improve-bot-basic-combat-competence.
- *
- * Covers tasks:
- *   - 1.3 BotPlayer honors overridden safeHeatThreshold
- *   - 2.4 Scoring: assault intact > crippled light; +4 TN < +2 TN
- *   - 3.3 Firing-arc filtering: rear vs front-mounted weapons, torso twist
- *   - 4.4 Weapon ordering: PPC+ML heat pressure drops PPC; LRM min range
- *   - 6.5 Move scoring: LoS bonus, forward-arc bonus
- *   - 7.4 Two-bot skirmish: fixed-seed determinism
- *   - 8.1-8.4 Edge cases (no in-arc weapons, above-threshold single weapon,
- *             all out of range, all destroyed)
+ * Behavior tests for improve-bot-basic-combat-competence: heat culling, move
+ * scoring and repeat-seed checks.
  */
 
 import { describe, it, expect } from '@jest/globals';
 
-import type { IHex, IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type { IHexCoordinate } from '@/types/gameplay';
 
 import {
   applyHeatBudget,
@@ -22,70 +13,19 @@ import {
 } from '@/simulation/ai/AttackAI';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { MoveAI, scoreMove } from '@/simulation/ai/MoveAI';
-import {
-  DEFAULT_BEHAVIOR,
-  type IAIUnitState,
-  type IMove,
-  type IWeapon,
-} from '@/simulation/ai/types';
+import { DEFAULT_BEHAVIOR, type IMove } from '@/simulation/ai/types';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { Facing, MovementType } from '@/types/gameplay';
+
+import {
+  makeGrid,
+  makeUnit,
+  makeWeapon,
+} from './botCombatFixtures.test-helpers';
 
 // =============================================================================
 // Test Fixtures
 // =============================================================================
-
-function makeWeapon(overrides: Partial<IWeapon> & { id: string }): IWeapon {
-  return {
-    name: overrides.id,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    ammoPerTon: 0,
-    destroyed: false,
-    ...overrides,
-  };
-}
-
-function makeUnit(
-  overrides: Partial<IAIUnitState> & { unitId: string },
-): IAIUnitState {
-  return {
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    weapons: [],
-    ammo: {},
-    destroyed: false,
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    ...overrides,
-  };
-}
-
-function makeGrid(
-  radius: number,
-  terrainOverrides: Map<string, string> = new Map(),
-): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) > radius) continue;
-      const key = `${q},${r}`;
-      hexes.set(key, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: terrainOverrides.get(key) ?? 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius }, hexes };
-}
 
 function makeMove(
   overrides: Partial<IMove> & { destination: IHexCoordinate; facing: Facing },

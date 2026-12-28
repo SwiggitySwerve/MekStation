@@ -1,33 +1,24 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   SectionId as S,
   sectionSubtree,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { IStripResult } from '../gallery/types';
 
-import { readGalleryJobs } from '../gallery/inputs';
 import { pairedRoofBattery } from '../gallery/roofBattery';
-import {
-  readGalleryRoster,
-  rosterStatus,
-  type IGalleryRoster,
-} from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
+import { rosterStatus } from '../gallery/rosters';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { readStockPrint } from './galleryPrint.test-support';
+import { glassDigest } from './glassDigest.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -36,21 +27,11 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 const id = 'omega-shp-4x';
 
 async function loadPrint() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([id]);
-  const rosters = new Map<string, IGalleryRoster>();
-  for (const variant of job.body.variantIds)
-    rosters.set(variant, await readGalleryRoster(variant, C.BIPED));
-  const print = selectGalleryPrint(job, recipes, rosters, directory);
+  const { rosters, print } = await readStockPrint(id);
   return { print, roster: rosters.get(id)! };
 }
 let cached: ReturnType<typeof loadPrint> | undefined;
 const omega = () => (cached ??= loadPrint());
-const glass = (s: IStripResult['surfaces']) =>
-  surfaceDigest(s.filter((p) => p.material === M.Eye));
 
 // Independent observations in the converted pose. The center gun slopes
 // down, both arms turn in and neither shoulder matches the center pitch.
@@ -76,7 +57,7 @@ itWithModels(
         after = stripMesh(strip.surfaces, G.Upper);
       expect(before.shells).toHaveLength(38);
       expect(after.shells).toHaveLength(25);
-      expect(glass(strip.surfaces)).toBe(glass(original));
+      expect(glassDigest(strip.surfaces)).toBe(glassDigest(original));
       expect(
         strip.removals.reduce((sum, r) => sum + r.removedTriangles, 0),
       ).toBe((before.indices.length - after.indices.length) / 3);

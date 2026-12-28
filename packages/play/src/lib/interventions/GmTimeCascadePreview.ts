@@ -6,6 +6,7 @@ import type {
   IGmTimeCascadeInterventionState,
   IGmTimeCascadeProjectedEffect,
 } from '@/types/interventions';
+import type { IGmTimeCascadeStateSnapshot } from '@/types/interventions/GmTimeCascadeInterventionTypes';
 
 import { rehearseDays, type IDayRehearsal } from '@/lib/campaign/dayRehearsal';
 import { starMap } from '@/lib/starmap/starMap';
@@ -182,28 +183,15 @@ function depart(
 
 function computeChangedStateRefs(
   before: IGmTimeCascadeInterventionState,
-  after: ICampaign,
+  after: ICampaignWithCommand,
 ): readonly string[] {
   const refs = CAMPAIGN_ROOT_FIELDS.filter(
-    (field) =>
-      snapshotValue(readCampaignField(before, field)) !==
-      snapshotValue(readCampaignField(after, field)),
+    (field) => snapshotValue(before[field]) !== snapshotValue(after[field]),
   ).map((field) => campaignFieldRef(before.id, field));
   return uniqueRefs(refs);
 }
 
-function readCampaignField(
-  campaign: ICampaignWithCommand,
-  field: (typeof CAMPAIGN_ROOT_FIELDS)[number],
-): unknown {
-  return campaign[field];
-}
-
-function snapshotState(campaign: ICampaign): {
-  readonly currentDate: string;
-  readonly updatedAt: string;
-  readonly currentSystemId?: string;
-} {
+function snapshotState(campaign: ICampaign): IGmTimeCascadeStateSnapshot {
   return {
     currentDate: campaign.currentDate.toISOString(),
     updatedAt: campaign.updatedAt,

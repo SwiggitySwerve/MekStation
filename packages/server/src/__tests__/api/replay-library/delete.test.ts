@@ -12,21 +12,24 @@ import path from 'node:path';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import handler from '@/pages/api/replay-library/[source]/[gameId]';
 
-let cwd: string;
+const inherited = process.env.REPLAY_LIBRARY_ROOT;
+let library: string;
 let recording: string;
 
 beforeEach(async () => {
   _resetRateLimitBucketsForTests();
-  cwd = await mkdtemp(path.join(tmpdir(), 'delete-route-'));
-  recording = path.join(cwd, 'simulation-reports', 'quick', 'one.jsonl');
+  library = await mkdtemp(path.join(tmpdir(), 'delete-route-'));
+  recording = path.join(library, 'simulation-reports', 'quick', 'one.jsonl');
   await mkdir(path.dirname(recording), { recursive: true });
   await writeFile(recording, '{}');
-  jest.spyOn(process, 'cwd').mockReturnValue(cwd);
+  // The route really deletes, so it must not see a library of this machine.
+  process.env.REPLAY_LIBRARY_ROOT = library;
 });
 
 afterEach(async () => {
-  jest.restoreAllMocks();
-  await rm(cwd, { recursive: true, force: true });
+  if (inherited === undefined) delete process.env.REPLAY_LIBRARY_ROOT;
+  else process.env.REPLAY_LIBRARY_ROOT = inherited;
+  await rm(library, { recursive: true, force: true });
 });
 
 /** Sends one DELETE and returns the status. */

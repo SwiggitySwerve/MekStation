@@ -1,4 +1,3 @@
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import {
   describe,
   expect,
@@ -8,6 +7,8 @@ import {
   afterEach,
 } from '@jest/globals';
 
+import { makeGameUnits as makeUnits } from '@/__tests__/helpers/roster';
+
 if (typeof globalThis.structuredClone === 'undefined') {
   Object.defineProperty(globalThis, 'structuredClone', {
     value: <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T,
@@ -16,20 +17,14 @@ if (typeof globalThis.structuredClone === 'undefined') {
   });
 }
 
+import type { IAdaptedUnit } from '@/engine/types';
 import type { IWeapon } from '@/simulation/ai/types';
 
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameSide,
-  LockState,
   type IGameEvent,
-  type IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
   nowIso,
   type IIntent,
@@ -37,83 +32,10 @@ import {
 } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-
-interface IRecordedSend {
-  parsed: IServerMessage;
-}
-
-type AppendMatchEvent = (
-  matchId: string,
-  event: IGameEvent,
-) => Promise<{
-  matchId: string;
-  sequence: number;
-  event: IGameEvent;
-  savedAt: string;
-}>;
-type GetEventsForMatch = (matchId: string) => Promise<IGameEvent[]>;
-type GetLastSequence = (matchId: string) => Promise<number>;
-
-type MatchLogStorageMock = {
-  appendEvent: jest.MockedFunction<AppendMatchEvent>;
-  getEventsForMatch: jest.MockedFunction<GetEventsForMatch>;
-  getLastSequence: jest.MockedFunction<GetLastSequence>;
-};
-
-function makeSocket(): IMatchSocket & {
-  sent: IRecordedSend[];
-  closed: boolean;
-  clear: () => void;
-} {
-  const sent: IRecordedSend[] = [];
-  let closed = false;
-  return {
-    send(data: string) {
-      sent.push({ parsed: JSON.parse(data) as IServerMessage });
-    },
-    close() {
-      closed = true;
-    },
-    get readyState() {
-      return closed ? 3 : 1;
-    },
-    sent,
-    get closed() {
-      return closed;
-    },
-    clear() {
-      sent.length = 0;
-    },
-  } as IMatchSocket & {
-    sent: IRecordedSend[];
-    closed: boolean;
-    clear: () => void;
-  };
-}
-
-function makeUnits(): readonly IGameUnit[] {
-  return [
-    {
-      id: 'unit-player',
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-player',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'unit-opponent',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'marauder-mad-3r',
-      pilotRef: 'pilot-opponent',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
-}
+import { ServerMatchHost } from '../ServerMatchHost';
+import { openActiveDuel } from './activeDuel.test-helpers';
+import { MockWireSocket } from './campaignGrantChannel.test-helpers';
+import { isolationAdaptedUnit } from './matchIsolationFixtures';
 
 function makeWeapon(id: string): IWeapon {
   return {
@@ -130,97 +52,20 @@ function makeWeapon(id: string): IWeapon {
   };
 }
 
-function makeAdaptedUnit(id: string, side: GameSide) {
+function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
+  const position = side === GameSide.Player ? { q: 0, r: -2 } : { q: 0, r: 2 };
   return {
-    id,
-    side,
-    position: side === GameSide.Player ? { q: 0, r: -2 } : { q: 0, r: 2 },
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 31,
-      left_torso: 22,
-      right_torso: 22,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    structure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
+    ...isolationAdaptedUnit(id, side, position),
     weapons: [makeWeapon(`${id}-medium-laser`)],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
   };
 }
 
-async function makeActiveHost(matchId: string) {
-  const store = new InMemoryMatchStore({ quiet: true });
-  const now = new Date().toISOString();
-  const seats = defaultSeats('1v1').map((seat) => {
-    if (seat.slotId === 'alpha-1') {
-      return {
-        ...seat,
-        occupant: { playerId: 'pid_host', displayName: 'Host' },
-        ready: true,
-      };
-    }
-    if (seat.slotId === 'bravo-1') {
-      return {
-        ...seat,
-        occupant: { playerId: 'pid_guest', displayName: 'Guest' },
-        ready: true,
-      };
-    }
-    return seat;
-  });
-  await store.createMatch({
-    matchId,
-    hostPlayerId: 'pid_host',
-    playerIds: ['pid_host', 'pid_guest'],
-    sideAssignments: [
-      { playerId: 'pid_host', side: 'player' },
-      { playerId: 'pid_guest', side: 'opponent' },
-    ],
-    status: 'active',
-    createdAt: now,
-    updatedAt: now,
-    config: { mapRadius: 4, turnLimit: 30 },
-    layout: '1v1',
-    seats,
-  });
-  const host = ServerMatchHost.create(matchId, store, {
-    mapRadius: 4,
-    turnLimit: 30,
-    random: new SeededRandom(1),
-    grid: createMinimalGrid(4),
+const makeActiveHost = (matchId: string) =>
+  openActiveDuel(matchId, { playerId: 'pid_guest', displayName: 'Guest' }, 30, {
     playerUnits: [makeAdaptedUnit('unit-player', GameSide.Player)],
     opponentUnits: [makeAdaptedUnit('unit-opponent', GameSide.Opponent)],
     gameUnits: makeUnits(),
   });
-  await Promise.resolve();
-  await Promise.resolve();
-  return { host, store, matchId };
-}
 
 function isGameEvent(value: unknown): value is IGameEvent {
   return (
@@ -263,39 +108,8 @@ async function advanceHostToEventCount(
 }
 
 describe('reconnect persistence integration', () => {
-  const localLogs = new Map<string, IGameEvent[]>();
-  let mockedMatchLogStorage: MatchLogStorageMock;
-
   beforeEach(() => {
     jest.useFakeTimers();
-    mockedMatchLogStorage = {
-      appendEvent: jest.spyOn(matchLogStorage, 'appendEvent'),
-      getEventsForMatch: jest.spyOn(matchLogStorage, 'getEventsForMatch'),
-      getLastSequence: jest.spyOn(matchLogStorage, 'getLastSequence'),
-    } as unknown as MatchLogStorageMock;
-    localLogs.clear();
-    mockedMatchLogStorage.appendEvent.mockReset();
-    mockedMatchLogStorage.getEventsForMatch.mockReset();
-    mockedMatchLogStorage.getLastSequence.mockReset();
-    mockedMatchLogStorage.appendEvent.mockImplementation(
-      async (matchId: string, event: IGameEvent) => {
-        const events = localLogs.get(matchId) ?? [];
-        events.push(event);
-        localLogs.set(matchId, events);
-        return {
-          matchId,
-          sequence: event.sequence,
-          event,
-          savedAt: '2026-04-30T00:00:00.000Z',
-        };
-      },
-    );
-    mockedMatchLogStorage.getEventsForMatch.mockImplementation(
-      async (matchId: string) => localLogs.get(matchId) ?? [],
-    );
-    mockedMatchLogStorage.getLastSequence.mockImplementation(
-      async (matchId: string) => localLogs.get(matchId)?.at(-1)?.sequence ?? -1,
-    );
   });
   afterEach(() => {
     jest.restoreAllMocks();
@@ -304,8 +118,8 @@ describe('reconnect persistence integration', () => {
 
   it('catches a dropped guest up via replay-stream after reconnect (task 10.2)', async () => {
     const { host, store, matchId } = await makeActiveHost('test-match-10-2');
-    const hostSock = makeSocket();
-    const guestSock = makeSocket();
+    const hostSock = new MockWireSocket();
+    const guestSock = new MockWireSocket();
     host.attachSocket(hostSock, 'pid_host');
     host.attachSocket(guestSock, 'pid_guest');
     const hostEvents = await advanceHostToEventCount(host, store, matchId, 15);
@@ -315,7 +129,7 @@ describe('reconnect persistence integration', () => {
     host.detachSocket(guestSock);
     await Promise.resolve();
     await Promise.resolve();
-    const reconnectedGuestSock = makeSocket();
+    const reconnectedGuestSock = new MockWireSocket();
     host.attachSocket(reconnectedGuestSock, 'pid_guest');
     await host.handleSessionJoin(
       reconnectedGuestSock,
@@ -328,7 +142,7 @@ describe('reconnect persistence integration', () => {
     await Promise.resolve();
 
     const replayedEvents = reconnectedGuestSock.sent.flatMap((send) =>
-      replayEventsFrom(send.parsed),
+      replayEventsFrom(send),
     );
     const expectedTail = hostEvents.slice(guestHeld.length);
     expect(replayedEvents.map((event) => event.id)).toEqual(
@@ -338,8 +152,8 @@ describe('reconnect persistence integration', () => {
 
   it('lets a dropped host rejoin inside the grace window and replays its missed tail (task 10.4)', async () => {
     const { host, store, matchId } = await makeActiveHost('test-match-10-4');
-    const hostSock = makeSocket();
-    const guestSock = makeSocket();
+    const hostSock = new MockWireSocket();
+    const guestSock = new MockWireSocket();
     host.attachSocket(hostSock, 'pid_host');
     host.attachSocket(guestSock, 'pid_guest');
     const hostEvents = await advanceHostToEventCount(host, store, matchId, 10);
@@ -349,7 +163,7 @@ describe('reconnect persistence integration', () => {
     jest.advanceTimersByTime(10000);
     await Promise.resolve();
 
-    const hostSock2 = makeSocket();
+    const hostSock2 = new MockWireSocket();
     host.attachSocket(hostSock2, 'pid_host');
     await host.handleSessionJoin(
       hostSock2,
@@ -362,9 +176,9 @@ describe('reconnect persistence integration', () => {
     await Promise.resolve();
 
     const replayedEvents = hostSock2.sent.flatMap((send) =>
-      replayEventsFrom(send.parsed),
+      replayEventsFrom(send),
     );
-    expect(hostSock2.sent.map((send) => send.parsed.kind)).toEqual(
+    expect(hostSock2.sent.map((send) => send.kind)).toEqual(
       expect.arrayContaining(['ReplayStart', 'ReplayEnd']),
     );
     expect(replayedEvents.map((event) => event.id)).toEqual(

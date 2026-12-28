@@ -16,21 +16,14 @@ import {
   type IGameConfig,
   type IGameEvent,
   type IGameUnit,
-  MovementType,
   RangeBracket,
   WeaponCategory,
 } from '@/types/gameplay';
 import { Facing } from '@/types/gameplay';
-import {
-  advancePhase,
-  createGameSession,
-  declareAttack,
-  declareMovement,
-  type DiceRoller,
-  lockMovement,
-  resolveAllAttacks,
-  startGame,
-} from '@/utils/gameplay/gameSession';
+import { declareAttack, resolveAllAttacks } from '@/utils/gameplay/gameSession';
+
+import { mockDiceRoller } from './diceRoller.test-helpers';
+import { stationaryWeaponPhase } from './wireSession.test-helpers';
 
 const config: IGameConfig = {
   mapRadius: 10,
@@ -71,25 +64,8 @@ const smallLaser = [
     shortRange: 1,
     mediumRange: 2,
     longRange: 3,
-    isCluster: false,
   },
 ];
-
-function mockDiceRoller(
-  rolls: Array<{ dice: [number, number]; total: number }>,
-): DiceRoller {
-  let i = 0;
-  return () => {
-    const r = rolls[i] ?? rolls[rolls.length - 1];
-    i++;
-    return {
-      dice: r.dice,
-      total: r.total,
-      isSnakeEyes: r.total === 2,
-      isBoxcars: r.total === 12,
-    };
-  };
-}
 
 /**
  * Place attacker and target at specified positions + facings, advance to
@@ -101,35 +77,10 @@ function setupAttack(
   targetPos: { q: number; r: number },
   targetFacing: Facing,
 ) {
-  let session = createGameSession(config, units);
-  session = startGame(session, GameSide.Player);
-  session = advancePhase(session); // movement
-
-  session = declareMovement(
-    session,
-    'attacker',
-    attackerPos,
-    attackerPos,
-    attackerFacing,
-    MovementType.Stationary,
-    0,
-    0,
-  );
-  session = lockMovement(session, 'attacker');
-  session = declareMovement(
-    session,
-    'target',
-    targetPos,
-    targetPos,
-    targetFacing,
-    MovementType.Stationary,
-    0,
-    0,
-  );
-  session = lockMovement(session, 'target');
-
-  session = advancePhase(session); // weapon attack
-  return session;
+  return stationaryWeaponPhase(config, units, [
+    [attackerPos, attackerFacing],
+    [targetPos, targetFacing],
+  ]);
 }
 
 describe('wire-firing-arc-resolution — smoke test', () => {

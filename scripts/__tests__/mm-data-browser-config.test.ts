@@ -153,10 +153,7 @@ describe('mm-data browser manifest synchronization', () => {
       'node scripts/mm-data/sync-browser-config.mjs',
     );
 
-    const entrypoints: Record<
-      string,
-      { beforeSync?: string[]; afterSync: string[] }
-    > = {
+    const entrypoints: Record<string, { afterSync: string[] }> = {
       dev: {
         afterSync: [],
       },
@@ -179,10 +176,6 @@ describe('mm-data browser manifest synchronization', () => {
       }
       const syncIndex = command.indexOf(syncCommand);
       expect(syncIndex).toBeGreaterThanOrEqual(0);
-      for (const prerequisite of contract.beforeSync ?? []) {
-        expect(command).toContain(prerequisite);
-        expect(command.indexOf(prerequisite)).toBeLessThan(syncIndex);
-      }
       for (const downstreamCommand of contract.afterSync) {
         expect(command).toContain(downstreamCommand);
         expect(syncIndex).toBeLessThan(command.indexOf(downstreamCommand));

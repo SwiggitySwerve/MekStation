@@ -15,23 +15,17 @@
           "getWeightControls": 2.5,
           "getWeightHeatSinks": 2,
           "getWeightArmor": 7.5,
-          "getWeightMisc": 1.5,
           "getWeightMiscEquip": 2,
           "getWeightWeapon": 12,
           "getWeightAmmo": 1.5,
           "getWeightPowerAmp": 0,
           "getWeightCarryingSpace": 0,
-          "getArmoredComponentWeight": 0,
           "getTankWeightTurret": 1.5,
           "getTankWeightDualTurret": 0,
           "getTankWeightLifting": 0,
-          "calculateWeightExact": 50,
           "calculateWeight": 50
         },
-        "valid": true,
-        "armorPoints": 134,
-        "armorPointsMultiplier": 1.12,
-        "mounts": []
+        "valid": true
       }
     },
     {
@@ -45,23 +39,17 @@
           "getWeightControls": 2.5,
           "getWeightHeatSinks": 2,
           "getWeightArmor": 7,
-          "getWeightMisc": 1.5,
           "getWeightMiscEquip": 0,
           "getWeightWeapon": 12.5,
           "getWeightAmmo": 3.5,
           "getWeightPowerAmp": 0,
           "getWeightCarryingSpace": 0,
-          "getArmoredComponentWeight": 0,
           "getTankWeightTurret": 1.5,
           "getTankWeightDualTurret": 0,
           "getTankWeightLifting": 0,
-          "calculateWeightExact": 50,
           "calculateWeight": 50
         },
-        "valid": true,
-        "armorPoints": 124,
-        "armorPointsMultiplier": 1.12,
-        "mounts": []
+        "valid": true
       }
     },
     {
@@ -75,48 +63,17 @@
           "getWeightControls": 2,
           "getWeightHeatSinks": 0,
           "getWeightArmor": 8.5,
-          "getWeightMisc": 1,
           "getWeightMiscEquip": 0.5,
           "getWeightWeapon": 10,
           "getWeightAmmo": 1,
           "getWeightPowerAmp": 0,
           "getWeightCarryingSpace": 0,
-          "getArmoredComponentWeight": 0,
           "getTankWeightTurret": 1,
           "getTankWeightDualTurret": 0,
           "getTankWeightLifting": 0,
-          "calculateWeightExact": 40,
           "calculateWeight": 40
         },
-        "valid": true,
-        "armorPoints": 144,
-        "armorPointsMultiplier": 1.06,
-        "mounts": [
-          {
-            "name": "ISLMGA",
-            "mass": 0.5,
-            "location": 2,
-            "sponson": true,
-            "ammo": false,
-            "class": "ISLightMGA"
-          },
-          {
-            "name": "ISLMGA",
-            "mass": 0.5,
-            "location": 3,
-            "sponson": true,
-            "ammo": false,
-            "class": "ISLightMGA"
-          },
-          {
-            "name": "SponsonTurret",
-            "mass": 0.5,
-            "location": 0,
-            "sponson": false,
-            "ammo": false,
-            "class": "MiscType"
-          }
-        ]
+        "valid": true
       }
     }
   ]

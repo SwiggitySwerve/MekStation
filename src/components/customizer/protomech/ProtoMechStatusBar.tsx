@@ -13,7 +13,7 @@
  *   - Walk / Flank / Jump MP
  *   - Total armor and internal structure allocated
  *   - Single-unit BV 2.0 from {@link calculateProtoMechBV}
- *   - Point BV from {@link calculateProtoPointBV} using live `pointSize` (1–5),
+ *   - Point BV, the single-unit BV times live `pointSize` (1–5),
  *     never fabricating a count when missing or invalid
  */
 
@@ -27,7 +27,6 @@ import {
 } from '@/types/unit/ProtoMechInterfaces';
 import {
   calculateProtoMechBV,
-  calculateProtoPointBV,
   computeProtoArmorLimits,
   computeProtoWeightBreakdown,
   isProtoUltraheavyTonnage,
@@ -59,8 +58,6 @@ interface ProtoMechStatusBarProps {
   sectionBar?: (checks: React.ReactNode) => React.ReactNode;
   /** Gunnery skill override (defaults to 4 = baseline) */
   gunnery?: number;
-  /** Piloting skill override (defaults to 5 = baseline) */
-  piloting?: number;
   /** Opens a Build Status correction's tab and focuses its control. */
   onNavigate?: (field: IFamilyBuildField) => void;
 }
@@ -118,7 +115,6 @@ export function ProtoMechStatusBar({
   className = '',
   sectionBar = (checks) => checks,
   gunnery = 4,
-  piloting = 5,
   onNavigate,
 }: ProtoMechStatusBarProps): React.ReactElement {
   // Store slices — one hook per slice so only the relevant fields trigger
@@ -302,21 +298,13 @@ export function ProtoMechStatusBar({
   );
 
   const breakdown = useMemo(
-    () => calculateProtoMechBV(bvUnit, { gunnery, piloting }),
-    [bvUnit, gunnery, piloting],
+    () => calculateProtoMechBV(bvUnit, { gunnery }),
+    [bvUnit, gunnery],
   );
 
   const validPointCount = resolvePointCount(pointSize);
-  const pointBV = useMemo(
-    () =>
-      validPointCount === null
-        ? null
-        : calculateProtoPointBV(
-            Array.from({ length: validPointCount }, () => bvUnit),
-            { gunnery, piloting },
-          ),
-    [validPointCount, bvUnit, gunnery, piloting],
-  );
+  const pointBV =
+    validPointCount === null ? null : breakdown.final * validPointCount;
 
   const pointBvValue = pointBV !== null ? pointBV : 'Unavailable';
   const pointBvSubValue =

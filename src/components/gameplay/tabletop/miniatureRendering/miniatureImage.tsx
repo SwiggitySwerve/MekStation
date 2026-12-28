@@ -1,6 +1,5 @@
 /** Turn the posed depth buffer into a local SVG image. Only painted spans
  * participate in hit testing. Transparent corners never steal a hex click.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import React, { useMemo, useSyncExternalStore } from 'react';
 

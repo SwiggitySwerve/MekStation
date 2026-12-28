@@ -66,7 +66,6 @@ export function TacticalLifecycleStateBanner({
       {onReconnect && (
         <Button
           variant="secondary"
-          size="sm"
           className="max-sm:self-start"
           onClick={onReconnect}
         >

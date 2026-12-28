@@ -2,7 +2,6 @@
  * Raised details on a flat cartridge can split one depth region into
  * several when each row is normalized against its most prominent point.
  * Require agreement with both absolute depth maps and the actual triangles.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { type Quaternion, Ray, Vector3 } from 'three';
 

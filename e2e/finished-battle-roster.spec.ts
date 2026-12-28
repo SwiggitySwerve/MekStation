@@ -687,7 +687,6 @@ for (const [ending, hostOutcome, guestOutcome] of [
       const guestUnit =
         ending === 'host concedes' ? 'BattleMaster BLR-1G' : 'Marauder MAD-3R';
       const { identityIds, match } = await launchOneVersusOne({
-        browser,
         request,
         hostPage: host,
         guestPage: guest,
@@ -791,7 +790,6 @@ for (const device of ['phone', 'desktop'])
     let ids: readonly string[] = [];
     try {
       const { identityIds } = await launchOneVersusOne({
-        browser,
         request,
         hostPage: host,
         guestPage: guest,

@@ -1,6 +1,3 @@
-import fs from 'fs';
-import path from 'path';
-
 import { buildVehicleUnitObject } from '@/components/customizer/vehicle/buildVehicleUnitObject';
 import * as vehicleExtractor from '@/services/printing/recordsheet/dataExtractors.vehicle';
 import * as vehicleBindings from '@/services/printing/svgRecordSheetRenderer/vehicle/bindings';
@@ -8,11 +5,10 @@ import { renderVehicleSVG } from '@/services/printing/svgRecordSheetRenderer/veh
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { UnitContract } from '@/types/contracts';
 
 import {
-  catalog,
   initializeEquipment,
+  loadCatalogUnit,
   verifyCatalogUnit,
 } from './catalogRecordSheets.helpers';
 
@@ -36,22 +32,9 @@ const { bindVehicle } = jest.requireActual<typeof vehicleBindings>(
   '@/services/printing/svgRecordSheetRenderer/vehicle/bindings',
 );
 
-const entries = catalog('vehicles');
 type VehicleState = ReturnType<typeof mapToVehicleState>;
 
-function load(id: string) {
-  const entry = entries.find((candidate) => candidate.id === id);
-  if (!entry) throw new Error(`Missing catalog fixture: ${id}`);
-  const source = UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/vehicles', entry.path),
-        'utf8',
-      ),
-    ),
-  );
-  return { entry, source };
-}
+const load = (id: string) => loadCatalogUnit('vehicles', id);
 
 /** Distinct armor per location exposes compensating swaps; catalog stays untouched. */
 function distinct(id: string) {
@@ -436,9 +419,7 @@ describe('Vehicle BAR armor type for editor-built units', () => {
     };
     const { data, armorType } = sheet(changed);
     expect(data.barRating).toBeUndefined();
-    expect(armorType).toBe(String(ArmorTypeEnum.FERRO_FIBROUS_IS));
-    expect(armorType).not.toMatch(/^BAR/);
-    expect(armorType).not.toBe('undefined');
+    expect(armorType).toBe(ArmorTypeEnum.FERRO_FIBROUS_IS);
   });
 
   it('prints no BAR for a new support vehicle with ordinary armor', () => {

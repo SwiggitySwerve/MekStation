@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
@@ -496,14 +495,12 @@ describe('recessed launchers on measured rims', () => {
           )!;
           const corner = Math.max(...grid.map(({ x, z }) => x + z));
           expect(notch).toBeCloseTo(corner + (Math.SQRT2 * diameter) / 2, 4);
-        } else expect(notch).toBeLessThanOrEqual(5.0001);
-        if (styles[0] === style('LRM 20')) {
           const front = points.filter(([, y]) => Math.abs(y - 1.5) < 1e-5);
           expect(
             Math.max(...front.map((p) => p[0])) -
               Math.min(...front.map((p) => p[0])),
           ).toBeGreaterThan(5);
-        }
+        } else expect(notch).toBeLessThanOrEqual(5.0001);
       }
     },
   );

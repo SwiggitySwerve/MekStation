@@ -13,6 +13,11 @@ import { isPPCCapacitorCompatibleBVWeapon } from '../equipmentBV/weaponLinks';
 import { getEquipmentEntry, getAmmunitionEntry } from '../equipmentBVResolver';
 export { getDefensiveEquipmentKind as getAerospaceDefensiveEquipmentKind };
 
+/** Explicit ammunition facts and physical source-bin identity are additive. */
+export function isAerospaceAmmo(item: IAerospaceBVEquipment): boolean {
+  return item.isAmmo === true || isAmmunitionEquipmentId(item.id);
+}
+
 export function calculateMountedAerospaceDefensiveBV(
   equipment: readonly IAerospaceBVEquipment[],
   largeAerospace = false,
@@ -48,7 +53,7 @@ export function calculateMountedAerospaceExplosivePenalty(
   for (const item of input.equipment) {
     const entry = getEquipmentEntry(item.id);
     if (entry?.id === 'case' || entry?.id === 'caseii') hasCase = true;
-    if (isAmmunitionEquipmentId(item.id)) {
+    if (isAerospaceAmmo(item)) {
       if (!isNonExplosiveAmmo(item.id) && !item.id.endsWith(':0')) {
         ammoTypes.add(
           getAmmunitionEntry(item.id)?.id ??

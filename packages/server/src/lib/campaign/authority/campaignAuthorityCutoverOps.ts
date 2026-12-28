@@ -1,13 +1,6 @@
 /**
  * Operator-driven cutover and rollback for one campaign.
  *
- * The state machine, the parity gate and the rollback law all shipped in
- * 5.2/5.7 and all three are correct. What never existed is anything that
- * CALLS them: `runCampaignShadowParity` and `rollbackToSnapshotAuthority`
- * had no production caller anywhere in `src/` or `scripts/`, so a campaign
- * that reached `shadowing` had no route to `journal` or `blocked`, and a
- * campaign that needed to go back to its snapshot had no route at all.
- * A decision nothing can invoke is not a decision.
  *
  * These are the two composition points, and deliberately nothing more:
  * they read the marker, supply the one input the runner refuses to invent

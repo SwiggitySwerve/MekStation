@@ -1,6 +1,5 @@
 /**
  * Pixel positions shared by the local sheet renderer and its aligned viewer.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 const column = 300;
 const cell = { width: column - 10, height: 278 };

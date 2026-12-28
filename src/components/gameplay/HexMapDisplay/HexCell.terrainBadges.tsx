@@ -98,9 +98,8 @@ function formatTerrainBadgeFeature(feature: ITerrainFeature): string {
 }
 
 function formatTerrainBadgeLabel(
-  terrainFeatures: readonly ITerrainFeature[],
+  displayFeatures: readonly ITerrainFeature[],
 ): string {
-  const displayFeatures = sortTerrainFeaturesForDisplay(terrainFeatures);
   if (displayFeatures.length === 0) return formatTerrainBadge(null);
 
   const visibleBadges = displayFeatures

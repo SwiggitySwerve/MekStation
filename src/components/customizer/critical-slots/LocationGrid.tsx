@@ -91,53 +91,40 @@ export function LocationGrid({
 
       {/* Slots */}
       <div className={`p-1 ${styles.criticalSlotRows}`}>
-        {entries.map((entry) =>
-          isSuperheavy && entry.isDoubleSlot ? (
+        {entries.map((entry) => {
+          const rowProps = {
+            isAssignable: assignableSlots.includes(entry.index),
+            isSelected: !!(
+              selectedEquipmentId &&
+              entry.primary.equipmentId === selectedEquipmentId
+            ),
+            compact,
+            onClick: () => onSlotClick(entry.index),
+            onDrop: (equipmentId: string) =>
+              onEquipmentDrop(entry.index, equipmentId),
+            onRemove: () => onEquipmentRemove(entry.index),
+            onDragStart: onEquipmentDragStart,
+          };
+          return isSuperheavy && entry.isDoubleSlot ? (
             <DoubleSlotRow
               key={entry.index}
+              {...rowProps}
               entry={entry}
-              isAssignable={assignableSlots.includes(entry.index)}
-              isSelected={
-                !!(
-                  selectedEquipmentId &&
-                  entry.primary.equipmentId === selectedEquipmentId
-                )
-              }
               isPairable={
                 entry.primary.type === 'equipment' &&
                 entry.primary.totalSlots === 1 &&
                 !entry.secondary
               }
-              compact={compact}
-              onClick={() => onSlotClick(entry.index)}
-              onDrop={(equipmentId) =>
-                onEquipmentDrop(entry.index, equipmentId)
-              }
-              onRemove={() => onEquipmentRemove(entry.index)}
-              onDragStart={onEquipmentDragStart}
             />
           ) : (
             <SlotRow
               key={entry.index}
+              {...rowProps}
               slot={entry.primary}
-              isAssignable={assignableSlots.includes(entry.index)}
-              isSelected={
-                !!(
-                  selectedEquipmentId &&
-                  entry.primary.equipmentId === selectedEquipmentId
-                )
-              }
-              compact={compact}
               isOmni={isOmni}
-              onClick={() => onSlotClick(entry.index)}
-              onDrop={(equipmentId) =>
-                onEquipmentDrop(entry.index, equipmentId)
-              }
-              onRemove={() => onEquipmentRemove(entry.index)}
-              onDragStart={onEquipmentDragStart}
             />
-          ),
-        )}
+          );
+        })}
       </div>
       {footer}
     </div>

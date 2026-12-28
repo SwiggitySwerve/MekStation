@@ -12,27 +12,11 @@ import { BattleSurface } from '@/components/gameplay/compactBattle/BattleSurface
 import { FacingPickerOverlay } from '@/components/gameplay/overlays/FacingPickerOverlay';
 import { Facing } from '@/types/gameplay';
 
+import { ALL_FACINGS, LABELS } from './facingPicker.test-helpers';
+
 const DESKTOP = { desktop: true } as unknown as React.ContextType<
   typeof BattleSurface
 >;
-
-const ALL_FACINGS = [
-  Facing.North,
-  Facing.Northeast,
-  Facing.Southeast,
-  Facing.South,
-  Facing.Southwest,
-  Facing.Northwest,
-] as const;
-
-const LABELS: Record<Facing, string> = {
-  [Facing.North]: 'N',
-  [Facing.Northeast]: 'NE',
-  [Facing.Southeast]: 'SE',
-  [Facing.South]: 'S',
-  [Facing.Southwest]: 'SW',
-  [Facing.Northwest]: 'NW',
-};
 
 const HEX: IHexCoordinate = { q: 0, r: 0 };
 

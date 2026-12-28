@@ -118,6 +118,7 @@ const GUARDED: Record<string, RegExp> = {
   'playwright.config.ts':
     /assertPortNotReserved\(e2ePort, 'MEKSTATION_E2E_PORT'\)/,
   'scripts/next/run-dev.mjs': /resolveDevPort\(process\.env\.PORT\)/,
+  'scripts/perf/standalone-runner.mjs': /return assertPortNotReserved\(port\)/,
   'scripts/server/validate-multiplayer-packaged-socket.mjs':
     /avoidReservedPort\(4200[\s\S]*assertPortNotReserved\(/,
   'e2e/campaign-two-device-drive.spec.ts':

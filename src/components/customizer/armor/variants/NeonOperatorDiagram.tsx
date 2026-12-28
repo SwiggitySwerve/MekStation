@@ -11,6 +11,7 @@ import {
   renderArmorLocationStates,
   useArmorVariantLayout,
 } from '../shared/ArmorVariantRenderHelpers';
+import { VariantTargetingReticle } from '../shared/VariantDiagramChrome';
 import { ArmorLegendSwatches } from '../shared/VariantStyles';
 import { BipedArmorDiagram } from './BipedArmorDiagram';
 import {
@@ -85,26 +86,10 @@ function ConfiguredNeonOperatorDiagram(
           ),
         )}
 
-        {hoveredLocation &&
-          (() => {
-            const hoveredPos = getPosition(hoveredLocation);
-            if (!hoveredPos) return null;
-            return (
-              <g className="pointer-events-none">
-                <circle
-                  cx={hoveredPos.center.x}
-                  cy={hoveredPos.center.y}
-                  r={40}
-                  fill="none"
-                  stroke="rgba(34, 211, 238, 0.3)"
-                  strokeWidth="1"
-                  strokeDasharray="8 4"
-                  className="animate-spin"
-                  style={{ animationDuration: '8s' }}
-                />
-              </g>
-            );
-          })()}
+        <VariantTargetingReticle
+          visible
+          position={hoveredLocation ? getPosition(hoveredLocation) : null}
+        />
       </ArmorDiagramSvgFrame>
 
       <div className="mt-4 flex items-center justify-center gap-3 text-xs">

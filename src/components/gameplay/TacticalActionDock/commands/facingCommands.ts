@@ -154,29 +154,26 @@ export const CLEAR_WEAPON_JAM_COMMAND = 'facing.clear-weapon-jam';
 const IN_PLACE_TURN_DETAIL =
   "Turns one hexside in place and ends this unit's movement for the turn.";
 
-const FacingRotateLeftCommand: ITacticalCommand = {
-  id: 'facing.rotate-left',
-  category: 'facing',
-  label: 'Rotate Left',
-  phaseConstraints: [GamePhase.Movement],
-  requiresConfirmation: true,
-  confirmationDetail: IN_PLACE_TURN_DETAIL,
-  undoable: false,
-  availability: activeUnitTurnAvailability,
-  commit: commitStaticAction('facing-left'),
-};
+/** One of the two in-place turns. */
+function rotateCommand(
+  side: 'left' | 'right',
+  label: string,
+): ITacticalCommand {
+  return {
+    id: `facing.rotate-${side}`,
+    category: 'facing',
+    label,
+    phaseConstraints: [GamePhase.Movement],
+    requiresConfirmation: true,
+    confirmationDetail: IN_PLACE_TURN_DETAIL,
+    undoable: false,
+    availability: activeUnitTurnAvailability,
+    commit: commitStaticAction(`facing-${side}`),
+  };
+}
 
-const FacingRotateRightCommand: ITacticalCommand = {
-  id: 'facing.rotate-right',
-  category: 'facing',
-  label: 'Rotate Right',
-  phaseConstraints: [GamePhase.Movement],
-  requiresConfirmation: true,
-  confirmationDetail: IN_PLACE_TURN_DETAIL,
-  undoable: false,
-  availability: activeUnitTurnAvailability,
-  commit: commitStaticAction('facing-right'),
-};
+const FacingRotateLeftCommand = rotateCommand('left', 'Rotate Left');
+const FacingRotateRightCommand = rotateCommand('right', 'Rotate Right');
 
 const FacingTorsoTwistCommand: ITacticalCommand = {
   id: 'facing.torso-twist',

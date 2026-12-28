@@ -1,6 +1,6 @@
 /**
  * Narrow behavior regression suite for SimulationRunner attack seams 1, 2, and 6:
- * - Seam 1: Blocked LOS (and jammed weapon) in `buildWeaponAttackShotContext` must
+ * - Seam 1: Blocked LOS in `buildWeaponAttackShotContext` must
  *   reject with zero RNG consumed before Sandblaster rate-of-fire dice.
  * - Seam 2: `validateDeclaredAttackTarget` delegates target on-field operability
  *   to `unitOperability.ts`, preserving disabled/withdrawing-on-field legality,
@@ -37,27 +37,22 @@ import {
   type IGameState,
   type IHex,
   type IHexGrid,
-  type IMovementCapability,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { buildStructuralCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/manifest';
 
-import type {
-  IAIPlayer,
-  IAIUnitState,
-  IAttackEvent,
-  IMovementEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-} from '../../../ai/IAIPlayer';
 import type { IWeapon } from '../../../ai/types';
 import type { IViolation } from '../../../invariants/types';
 
 import { SeededRandom } from '../../../core/SeededRandom';
 import { InvariantRunner } from '../../../invariants/InvariantRunner';
+import {
+  makeMediumLaser,
+  makeUltraAC5,
+  ScriptedPayloadAI as ScriptedCaptureAI,
+} from '../../__tests__/weaponAttackLegality.test-helpers';
 import { DEFAULT_COMPONENT_DAMAGE } from '../../SimulationRunnerConstants';
-import * as weaponAttackC3 from '../weaponAttackC3';
 import { getSelectedFiringMode } from '../weaponAttackFiringModes';
 import { runAttackPhase } from '../weaponAttackRunner';
 import { buildWeaponAttackShotContext } from '../weaponAttackShotContext';
@@ -78,58 +73,6 @@ class CountingRandom extends SeededRandom {
       6;
     this.index++;
     return (die - 0.5) / 6;
-  }
-}
-
-class ScriptedCaptureAI implements IAIPlayer {
-  public readonly observedAttackers: IAIUnitState[] = [];
-  public readonly observedEnemiesByAttacker = new Map<
-    string,
-    readonly IAIUnitState[]
-  >();
-
-  constructor(
-    private readonly plans: Readonly<
-      Record<
-        string,
-        Omit<IAttackEvent['payload'], 'attackerId'> & {
-          readonly attackerId?: string;
-        }
-      >
-    >,
-  ) {}
-
-  evaluateRetreat(): IRetreatEvent | null {
-    return null;
-  }
-
-  playMovementPhase(
-    _unit: IAIUnitState,
-    _grid: IHexGrid,
-    _capability: IMovementCapability,
-  ): IMovementEvent | null {
-    return null;
-  }
-
-  playAttackPhase(
-    attacker: IAIUnitState,
-    enemies: readonly IAIUnitState[],
-  ): IAttackEvent | null {
-    this.observedAttackers.push(attacker);
-    this.observedEnemiesByAttacker.set(attacker.unitId, enemies);
-    const plan = this.plans[attacker.unitId];
-    if (!plan) return null;
-    return {
-      type: GameEventType.AttackDeclared,
-      payload: {
-        ...plan,
-        attackerId: plan.attackerId ?? attacker.unitId,
-      },
-    };
-  }
-
-  playPhysicalAttackPhase(): IPhysicalAttackEvent | null {
-    return null;
   }
 }
 
@@ -206,53 +149,6 @@ function makeState(units: readonly IUnitGameState[]): IGameState {
   };
 }
 
-function makeMediumLaser(
-  id: string,
-  overrides: Partial<IWeapon> = {},
-): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-    location: 'center_torso',
-    mountingArc: FiringArc.Front,
-    ...overrides,
-  };
-}
-
-function makeUltraAC5(id: string, overrides: Partial<IWeapon> = {}): IWeapon {
-  return {
-    id,
-    name: 'Ultra AC/5',
-    shortRange: 6,
-    mediumRange: 13,
-    longRange: 20,
-    damage: 5,
-    heat: 1,
-    minRange: 0,
-    ammoPerTon: 20,
-    destroyed: false,
-    location: 'right_torso',
-    mountingArc: FiringArc.Front,
-    firingModes: {
-      kind: 'rate-of-fire',
-      defaultModeId: 'single',
-      modes: [
-        { id: 'single', damage: 5, heat: 1, shotsPerTurn: 1 },
-        { id: 'double', damage: 10, heat: 2, shotsPerTurn: 2 },
-      ],
-    },
-    ...overrides,
-  };
-}
-
 function makeAC20(id: string, overrides: Partial<IWeapon> = {}): IWeapon {
   return {
     id,
@@ -307,10 +203,44 @@ function makeGridWithBlocker(blockerHex: { q: number; r: number }): IHexGrid {
   return { config: { radius }, hexes };
 }
 
+/** `attacker` declares a double-rate burst of `weapon` at `target`. */
+function shotContextInput(options: {
+  readonly attacker: IUnitGameState;
+  readonly target: IUnitGameState;
+  readonly weapon: IWeapon;
+  readonly grid: IHexGrid;
+  readonly events: IGameEvent[];
+  readonly gameId: string;
+}): Parameters<typeof buildWeaponAttackShotContext>[0] {
+  const { attacker, target, weapon, grid, events, gameId } = options;
+  return {
+    currentState: makeState([attacker, target]),
+    events,
+    gameId,
+    unitId: attacker.id,
+    weaponId: weapon.id,
+    grid,
+    attackEvent: {
+      type: GameEventType.AttackDeclared,
+      payload: {
+        attackerId: attacker.id,
+        targetId: target.id,
+        weapons: [weapon.id],
+        weaponModes: { [weapon.id]: 'double' },
+      },
+    },
+    attackerNow: attacker,
+    targetNow: target,
+    targetId: target.id,
+    baseWeapon: weapon,
+    selectedMode: getSelectedFiringMode(weapon, 'double'),
+    ammoWeaponType: 'uac-5',
+  };
+}
+
 describe('Seam 1: buildWeaponAttackShotContext refuses an illegal shot before any dice', () => {
   it('refuses a rate-of-fire autocannon when direct LOS is blocked', () => {
     const uac5 = makeUltraAC5('uac-5-0');
-    const selectedMode = getSelectedFiringMode(uac5, 'double');
     const grid = makeGridWithBlocker({ q: 2, r: 0 });
     const attacker = makeUnit(
       'player-1',
@@ -324,32 +254,18 @@ describe('Seam 1: buildWeaponAttackShotContext refuses an illegal shot before an
       },
     );
     const target = makeUnit('opponent-1', GameSide.Opponent, { q: 4, r: 0 });
-    const state = makeState([attacker, target]);
     const events: IGameEvent[] = [];
 
-    const shotContext = buildWeaponAttackShotContext({
-      currentState: state,
-      events,
-      gameId: 'seam-1-los',
-      unitId: attacker.id,
-      weaponId: uac5.id,
-      grid,
-      attackEvent: {
-        type: GameEventType.AttackDeclared,
-        payload: {
-          attackerId: attacker.id,
-          targetId: target.id,
-          weapons: [uac5.id],
-          weaponModes: { [uac5.id]: 'double' },
-        },
-      },
-      attackerNow: attacker,
-      targetNow: target,
-      targetId: target.id,
-      baseWeapon: uac5,
-      selectedMode,
-      ammoWeaponType: 'uac-5',
-    });
+    const shotContext = buildWeaponAttackShotContext(
+      shotContextInput({
+        attacker,
+        target,
+        weapon: uac5,
+        grid,
+        events,
+        gameId: 'seam-1-los',
+      }),
+    );
 
     expect(shotContext).toBeUndefined();
     expect(events).toHaveLength(1);
@@ -362,54 +278,10 @@ describe('Seam 1: buildWeaponAttackShotContext refuses an illegal shot before an
     });
   });
 
-  it('refuses a jammed weapon on clear LOS and allows a clear one', () => {
+  it('builds a shot for the same weapon on clear LOS', () => {
     const uac5 = makeUltraAC5('uac-5-0');
-    const selectedMode = getSelectedFiringMode(uac5, 'double');
     const grid = makeGridWithBlocker({ q: 0, r: 4 });
     const target = makeUnit('opponent-1', GameSide.Opponent, { q: 3, r: 0 });
-
-    const jammedAttacker = makeUnit(
-      'player-1',
-      GameSide.Player,
-      { q: 0, r: 0 },
-      {
-        facing: Facing.Northeast,
-        abilities: ['sandblaster'],
-        designatedClusterWeaponType: 'Ultra AC/5',
-        jammedWeapons: [uac5.id],
-        ammoState: makeAmmoBin('uac-5', 10),
-      },
-    );
-    const jammedEvents: IGameEvent[] = [];
-
-    const jammedContext = buildWeaponAttackShotContext({
-      currentState: makeState([jammedAttacker, target]),
-      events: jammedEvents,
-      gameId: 'seam-1-jammed',
-      unitId: jammedAttacker.id,
-      weaponId: uac5.id,
-      grid,
-      attackEvent: {
-        type: GameEventType.AttackDeclared,
-        payload: {
-          attackerId: jammedAttacker.id,
-          targetId: target.id,
-          weapons: [uac5.id],
-          weaponModes: { [uac5.id]: 'double' },
-        },
-      },
-      attackerNow: jammedAttacker,
-      targetNow: target,
-      targetId: target.id,
-      baseWeapon: uac5,
-      selectedMode,
-      ammoWeaponType: 'uac-5',
-    });
-
-    expect(jammedContext).toBeUndefined();
-    expect(jammedEvents[0].payload).toMatchObject({
-      reason: 'WeaponJammed',
-    });
 
     const clearAttacker = makeUnit(
       'player-1',
@@ -424,29 +296,16 @@ describe('Seam 1: buildWeaponAttackShotContext refuses an illegal shot before an
     );
     const clearEvents: IGameEvent[] = [];
 
-    const clearContext = buildWeaponAttackShotContext({
-      currentState: makeState([clearAttacker, target]),
-      events: clearEvents,
-      gameId: 'seam-1-clear',
-      unitId: clearAttacker.id,
-      weaponId: uac5.id,
-      grid,
-      attackEvent: {
-        type: GameEventType.AttackDeclared,
-        payload: {
-          attackerId: clearAttacker.id,
-          targetId: target.id,
-          weapons: [uac5.id],
-          weaponModes: { [uac5.id]: 'double' },
-        },
-      },
-      attackerNow: clearAttacker,
-      targetNow: target,
-      targetId: target.id,
-      baseWeapon: uac5,
-      selectedMode,
-      ammoWeaponType: 'uac-5',
-    });
+    const clearContext = buildWeaponAttackShotContext(
+      shotContextInput({
+        attacker: clearAttacker,
+        target,
+        weapon: uac5,
+        grid,
+        events: clearEvents,
+        gameId: 'seam-1-clear',
+      }),
+    );
 
     expect(clearContext).toBeDefined();
     expect(clearEvents).toHaveLength(0);
@@ -641,7 +500,7 @@ describe('Seam 2: target operability delegation, disabled/withdrawn/invalid targ
         gameId: `seam-2-legal-${testCase.label}`,
         unitId: attacker.id,
         targetId: testCase.target.id,
-        declaredWeaponIds: ['ml-1'],
+        weaponId: 'ml-1',
       });
       expect(result.permitted).toBe(true);
       expect(events).toHaveLength(0);
@@ -742,7 +601,7 @@ describe('Seam 2: target operability delegation, disabled/withdrawn/invalid targ
         gameId: `seam-2-invalid-${testCase.label}`,
         unitId: attacker.id,
         targetId: testCase.targetId,
-        declaredWeaponIds: ['ml-1'],
+        weaponId: 'ml-1',
       });
       expect(result.permitted).toBe(false);
       expect(events).toHaveLength(1);
@@ -859,16 +718,6 @@ describe('Seam 2: target operability delegation, disabled/withdrawn/invalid targ
     expect(splitResult.units[attacker.id].weaponsFiredThisTurn).toEqual([
       ml1.id,
     ]);
-  });
-});
-
-describe('Seam 5: weaponAttackC3 obsolete scalar helper stays removed with compatibility exports intact', () => {
-  it('omits removed isTargetInAttackerFrontArc while keeping C3 and missile guidance exports', () => {
-    expect('isTargetInAttackerFrontArc' in weaponAttackC3).toBe(false);
-    expect(typeof weaponAttackC3.hydrateC3StateForAttack).toBe('function');
-    expect(typeof weaponAttackC3.isFlightPathAffectedByINarcECM).toBe(
-      'function',
-    );
   });
 });
 

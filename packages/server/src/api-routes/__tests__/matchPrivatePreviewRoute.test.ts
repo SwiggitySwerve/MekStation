@@ -17,19 +17,14 @@
  *   player, in the private access audit.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import type { IActionAuditInsert } from '@/lib/events/audit/IActionAuditRepository';
 import type { IPrivateRecordOpenView } from '@/lib/events/privacy/IPrivateRecordRepository';
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IVaultIdentity } from '@/types/vault';
 
 import { HostAsGmMembershipSource } from '@/api-routes/hostAsGmMembershipSource';
 import exportHandler from '@/api-routes/matchHistoryExportRoute';
 import privatePreviewHandler from '@/api-routes/matchPrivatePreviewRoute';
 import { SQLiteActionAuditRepository } from '@/lib/events/audit/SQLiteActionAuditRepository';
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
@@ -42,9 +37,18 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { generateKeyPair } from '@/services/vault/IdentityService';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
+
+import type { IRecordedAnswer } from '../../__tests__/api/nextApiMocks';
+
+import {
+  type IHolder,
+  mintMatchHolder,
+} from '../../__tests__/api/holders.test-helpers';
+import {
+  activeMatchMeta,
+  bearerRequest,
+  isRecord,
+} from '../../__tests__/api/matchFixtures.test-helpers';
 
 const MATCH_ID = 'match-private-preview';
 const OTHER_MATCH_ID = 'match-private-preview-other';
@@ -54,66 +58,6 @@ const SUMMARY = 'GM rewind preview to revision 2';
 const OTHER_SUMMARY = 'GM rewind preview for another match';
 const GM_FIRST_REV = 7001;
 const GM_LAST_REV = 7003;
-
-interface IHolder {
-  readonly playerId: string;
-  readonly wire: string;
-}
-
-interface IResult {
-  statusCode: number;
-  body: unknown;
-  headers: Record<string, unknown>;
-}
-
-/** Minimal Next req/res pair capturing exactly what the handler wrote. */
-function mockReqRes(
-  query: Record<string, unknown>,
-  method = 'GET',
-  wire?: string,
-): { req: NextApiRequest; res: NextApiResponse; result: IResult } {
-  const result: IResult = { statusCode: 0, body: undefined, headers: {} };
-  const req = {
-    method,
-    headers: wire ? { authorization: `Bearer ${wire}` } : {},
-    query,
-  } as unknown as NextApiRequest;
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(payload: unknown) {
-      result.body = payload;
-      return this;
-    },
-    setHeader(name: string, value: unknown) {
-      result.headers[name] = value;
-      return this;
-    },
-  } as unknown as NextApiResponse;
-  return { req, res, result };
-}
-
-async function mintHolder(name: string, matchId = MATCH_ID): Promise<IHolder> {
-  const keys = await generateKeyPair();
-  const identity: IVaultIdentity = {
-    id: `identity-${name}`,
-    displayName: name,
-    publicKey: Buffer.from(keys.publicKey).toString('base64'),
-    privateKey: Buffer.from(keys.privateKey).toString('base64'),
-    friendCode: 'AAAA-BBBB-CCCC-DDDD',
-    createdAt: AT,
-  };
-  const token = await issuePlayerToken(identity, {
-    scope: { kind: 'match', id: matchId },
-  });
-  return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function asRecord(value: unknown): Record<string, unknown> {
   if (!isRecord(value)) throw new Error('expected a JSON object body');
@@ -151,13 +95,14 @@ describe('GET /api/matches/:id/private-preview', () => {
   beforeEach(async () => {
     resetSQLiteService();
     getSQLiteService({ path: ':memory:' }).initialize();
-    host = await mintHolder('host');
-    player = await mintHolder('player');
-    stranger = await mintHolder('stranger');
+    host = await mintMatchHolder('host', MATCH_ID);
+    player = await mintMatchHolder('player', MATCH_ID);
+    stranger = await mintMatchHolder('stranger', MATCH_ID);
     store = new DurableMatchStore({ path: ':memory:' });
     _setDefaultMatchStoreForTests(store);
-    await store.createMatch(activeMeta(MATCH_ID));
-    await store.createMatch(activeMeta(OTHER_MATCH_ID));
+    for (const id of [MATCH_ID, OTHER_MATCH_ID]) {
+      await store.createMatch(activeMatchMeta(id, host, player, AT));
+    }
     privateRepo = new SQLitePrivateRecordRepository(
       getSQLiteService().getDatabase(),
     );
@@ -171,41 +116,6 @@ describe('GET /api/matches/:id/private-preview', () => {
     _resetDefaultMatchStore();
     resetSQLiteService();
   });
-
-  function activeMeta(matchId: string): IMatchMeta {
-    const seats = defaultSeats('1v1').map((seat) => {
-      if (seat.slotId === 'alpha-1') {
-        return {
-          ...seat,
-          occupant: { playerId: host.playerId, displayName: 'Host' },
-          ready: true,
-        };
-      }
-      if (seat.slotId === 'bravo-1') {
-        return {
-          ...seat,
-          occupant: { playerId: player.playerId, displayName: 'Player' },
-          ready: true,
-        };
-      }
-      return seat;
-    });
-    return {
-      matchId,
-      hostPlayerId: host.playerId,
-      playerIds: [host.playerId, player.playerId],
-      sideAssignments: [
-        { playerId: host.playerId, side: 'player' },
-        { playerId: player.playerId, side: 'opponent' },
-      ],
-      status: 'active',
-      createdAt: AT,
-      updatedAt: AT,
-      config: { mapRadius: 4, turnLimit: 5 },
-      layout: '1v1',
-      seats,
-    };
-  }
 
   /** The record the rewind-preview route writes, written the same way. */
   async function storeDraft(
@@ -232,8 +142,8 @@ describe('GET /api/matches/:id/private-preview', () => {
   }
 
   /**
-   * One GM-authored and one player-authored audit row, so the timeline
-   * this export carries is non-empty and the GM/player redaction
+   * One GM-authored audit row, projected for the GM and for the player, so
+   * the timeline this export carries is non-empty and the redaction
    * difference is observable rather than vacuous.
    */
   function seedTimeline(): void {
@@ -268,20 +178,19 @@ describe('GET /api/matches/:id/private-preview', () => {
     ref?: string,
     method = 'GET',
     id: string = MATCH_ID,
-  ): Promise<IResult> {
-    const { req, res, result } = mockReqRes(
+  ): Promise<IRecordedAnswer> {
+    const { req, res, result } = bearerRequest(
       ref === undefined ? { id } : { id, ref },
-      method,
       wire,
+      method,
     );
     await privatePreviewHandler(req, res);
     return result;
   }
 
-  async function getExport(wire: string): Promise<IResult> {
-    const { req, res, result } = mockReqRes(
+  async function getExport(wire: string): Promise<IRecordedAnswer> {
+    const { req, res, result } = bearerRequest(
       { id: MATCH_ID, streamType: 'match' },
-      'GET',
       wire,
     );
     await exportHandler(req, res);

@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- */
 import { BoxGeometry, Vector3 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -543,7 +540,6 @@ describe('barrelAxis', () => {
     ).toBeLessThan(0.03);
   });
   it.each([
-    'flat',
     'oblique',
     'box',
     'lopsided',

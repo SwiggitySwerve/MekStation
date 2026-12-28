@@ -21,6 +21,7 @@ import { hexDistance } from '@/utils/gameplay/hexMath';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { GameEngine } from '../GameEngine';
+import { InteractiveSession } from '../InteractiveSession';
 import { finishSpectatorBattle } from '../spectatorTurn';
 import { adapted, pilot } from './catalogBattle';
 
@@ -63,6 +64,23 @@ it('starts every side at the same distance from its neighbours, facing in', () =
   ].map(([a, b]) => hexDistance(units[a!]!.position, units[b!]!.position));
   expect(gaps).toEqual([10, 10, 10]);
   expect(new Set(units.map(({ facing }) => facing)).size).toBe(3);
+});
+
+it('gives every side its weapons, movement and tonnage back on recovery', async () => {
+  const live = freeForAll(4);
+  live.advancePhase();
+  const units = SIDES.map((side) => adapted(LOCUST, side, `${side}-1-locust`));
+  const recovered = await InteractiveSession.fromLocalSessionWithUnits(
+    live.getSession(),
+    units,
+  );
+  const built = (session: InteractiveSession) =>
+    units.map(({ id }) => ({
+      weapons: session.getBuiltWeapons(id).length,
+      walkMP: session.getMovementCapability(id)?.walkMP,
+      tons: session.getUnitTonnage(id),
+    }));
+  expect(built(recovered)).toEqual(built(live));
 });
 
 it('lets one unit of each side act in turn, the lowest roll first', () => {

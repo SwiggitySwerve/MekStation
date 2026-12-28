@@ -40,7 +40,7 @@ export function isMissileWeapon(weaponId: string): boolean {
  * weapons MegaMek flags both ballistic and direct fire. Artillery is not.
  */
 export function isDirectFireBallisticWeapon(weaponType: string): boolean {
-  return /\bu?r?h?v?ac\b|autocannon|gauss|machine[ -]?gun|\brifle \(/i.test(
+  return /\bu?r?g?h?v?ac\b|autocannon|gauss|rail[ -]?gun|machine[ -]?gun|\brifle \(/i.test(
     weaponType,
   );
 }
@@ -280,7 +280,6 @@ export function calculateClusterModifiers(
   // LRMHandler.java:249-343, MissileWeaponHandler.java:145-245): once linked
   // Artemis guidance with Artemis-capable ammo is active, the Narc branch is
   // never reached, even when ECM or stealth cancels the Artemis bonus.
-  // `hasArtemis*` flags are hydrated only with Artemis-capable ammo.
   const artemisGuidanceLinked =
     isArtemisCompatibleMissileWeapon(weaponId) &&
     (equipment.hasArtemisIV === true ||

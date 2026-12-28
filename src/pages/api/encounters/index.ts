@@ -18,10 +18,8 @@ import {
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
 import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
-import {
-  getEncounterRepository,
-  type IEncounterOperationResult,
-} from '@/services/encounter/EncounterRepository';
+import { type IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
+import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 
 // =============================================================================
@@ -67,20 +65,8 @@ export default async function handler(
 /**
  * GET /api/encounters - List all encounters
  *
- * Response shape (post repair-broken-encounter-drafts PR 2):
- *   {
- *     encounters: IEncounter[],         // hydrated (forces resolved or null)
- *     count: number,
- *     rawForceIds: Record<id, {         // raw stored force-id strings
- *       playerForceId: string | null,   // for broken-pill detection on the
- *       opponentForceId: string | null  // list page (no extra round-trip).
- *     }>,
- *   }
- *
- * `rawForceIds` is sourced directly from the encounter repository (NOT the
- * service) because the service-layer hydration would have already collapsed
- * the broken refs to null and we'd lose the "the row stored a forceId"
- * signal needed to detect orphans.
+ * `rawForceIds` comes from the repository, not the service: hydration turns a
+ * broken force reference into null, which hides that the row stored an id.
  */
 function handleGet(
   encounterService: ReturnType<typeof getEncounterService>,

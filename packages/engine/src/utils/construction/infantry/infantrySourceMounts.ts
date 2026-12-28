@@ -11,7 +11,6 @@ import type {
   resolveInfantryProtection,
 } from './infantryBVAdapter';
 
-import { getNativeAmmoBVGroup } from '../battleValueAmmo';
 import {
   getAmmunitionEntry,
   getEquipmentEntry,
@@ -21,6 +20,7 @@ import {
   fieldGunAmmoLines,
   resolveFieldGunAssignmentIdentity,
   resolveFieldGunIdentity,
+  ammoGroup,
 } from './fieldGuns';
 import { buildProtectionAndOffenseTags } from './infantrySourceTags';
 import { resolveInfantryOffenseSource } from './platoonComposition';
@@ -125,14 +125,48 @@ export function mapInfantryMountedInstallations(
   });
 }
 
+/**
+ * Whether a platoon's line is a bin: the catalog's record of that name says so,
+ * or, for a name the catalog lacks, the name itself does.
+ */
 export const isInfantrySourceAmmo = (
   mount: Pick<InfantryEquipmentRow, 'id' | 'name'>,
-): boolean =>
-  getEquipmentEntry((mount.name ?? mount.id).replace(/:Shots\d+#/i, ''))
-    ?.shotsPerTon !== undefined;
+): boolean => {
+  const line = mount.name ?? mount.id;
+  const entry = getEquipmentEntry(line.replace(/:Shots\d+#/i, ''));
+  return entry
+    ? entry.shotsPerTon !== undefined
+    : /ammo|pods$|rounds$|:Shots\d+#/i.test(line);
+};
 
-const ammoGroup = (mount: Pick<InfantryEquipmentRow, 'id' | 'name'>) =>
-  getNativeAmmoBVGroup(mount.name ?? mount.id);
+/**
+ * A platoon's field gun lines by name, guns apart from bins: its `FIELD_GUNS`
+ * equipment rows, or the `fieldGuns` list of a unit that has no such row
+ * (BLKInfantryFile.java:229-230).
+ */
+export function platoonFieldGunLines(unit: {
+  readonly equipment?: readonly {
+    readonly id?: string;
+    readonly name?: string;
+    readonly location?: string;
+  }[];
+  readonly fieldGuns?: readonly {
+    readonly id?: string;
+    readonly name?: string;
+  }[];
+}): { readonly guns: string[]; readonly bins: string[] } {
+  const rows = (unit.equipment ?? []).filter(
+    ({ location }) => location === FIELD_GUNS,
+  );
+  const names = (rows.length > 0 ? rows : (unit.fieldGuns ?? [])).flatMap(
+    ({ id, name }) => name ?? id ?? [],
+  );
+  const isBin = (name: string) => isInfantrySourceAmmo({ id: name, name });
+  return {
+    guns: names.filter((name) => !isBin(name)),
+    bins: names.filter(isBin),
+  };
+}
 
 interface InternalMountRow {
   readonly assignmentId?: string;
@@ -328,7 +362,8 @@ export function infantryEditedEquipment(
 /**
  * Remove one exact installation by assignment id from `mountedInstallations`.
  * Removing a `FIELD_GUNS` weapon that leaves no remaining weapon firing its
- * ammo group also prunes orphaned `FIELD_GUNS` ammo bins for that group.
+ * ammo group also prunes orphaned `FIELD_GUNS` ammo bins for that group. A
+ * gun with no known group takes every bin when it was the last gun.
  */
 export function removeMountedInstallationRow(
   installations: readonly IInfantryMountedInstallation[],
@@ -339,30 +374,60 @@ export function removeMountedInstallationRow(
     throw new TypeError(`Missing infantry installation assignment "${id}"`);
   }
   const remaining = installations.filter((inst) => inst.id !== id);
-  if (
-    target.location !== FIELD_GUNS ||
-    isInfantrySourceAmmo({ id: target.equipmentId, name: target.name })
-  ) {
-    return remaining;
-  }
-  const removedGroup = ammoGroup({ id: target.equipmentId, name: target.name });
-  if (removedGroup === undefined) return remaining;
-  const stillFired = remaining.some(
-    (inst) =>
-      inst.location === FIELD_GUNS &&
-      !isInfantrySourceAmmo({ id: inst.equipmentId, name: inst.name }) &&
-      ammoGroup({ id: inst.equipmentId, name: inst.name }) === removedGroup,
+  const row = (inst: IInfantryMountedInstallation) => ({
+    id: inst.equipmentId,
+    name: inst.name,
+  });
+  const isBin = (inst: IInfantryMountedInstallation) =>
+    isInfantrySourceAmmo(row(inst));
+  if (target.location !== FIELD_GUNS || isBin(target)) return remaining;
+  const guns = remaining.filter(
+    (inst) => inst.location === FIELD_GUNS && !isBin(inst),
   );
-  if (stillFired) return remaining;
+  const removedGroup = ammoGroup(row(target));
+  // Nothing says what an unknown gun fired. Once no unknown gun is left, a bin
+  // goes with it unless a gun left behind fires it.
+  const isUnknown = (inst: IInfantryMountedInstallation) =>
+    unknownFieldGunLines([inst.name]).length > 0;
+  if (isUnknown(target) && !guns.some(isUnknown)) {
+    const fired = new Set(guns.map((inst) => ammoGroup(row(inst))));
+    return remaining.filter(
+      (inst) =>
+        inst.location !== FIELD_GUNS ||
+        guns.includes(inst) ||
+        fired.has(ammoGroup(row(inst))),
+    );
+  }
+  if (removedGroup === undefined) {
+    return guns.length > 0
+      ? remaining
+      : remaining.filter((inst) => inst.location !== FIELD_GUNS);
+  }
+  if (guns.some((inst) => ammoGroup(row(inst)) === removedGroup))
+    return remaining;
   return remaining.filter(
     (inst) =>
-      !(
-        inst.location === FIELD_GUNS &&
-        isInfantrySourceAmmo({ id: inst.equipmentId, name: inst.name }) &&
-        ammoGroup({ id: inst.equipmentId, name: inst.name }) === removedGroup
-      ),
+      inst.location !== FIELD_GUNS ||
+      guns.includes(inst) ||
+      ammoGroup(row(inst)) !== removedGroup,
   );
 }
+
+/**
+ * The field gun lines that name nothing in the catalog. What such a gun is
+ * worth is unknown, so no total may be given without it.
+ */
+export const unknownFieldGunLines = (names: readonly string[]): string[] =>
+  names.filter((name) => !getEquipmentEntry(name.replace(/:Shots\d+#/i, '')));
+
+/** The mounted `FIELD_GUNS` rows, guns and bins, the catalog lacks. */
+export const unknownFieldGunInstallations = (
+  installations: readonly IInfantryMountedInstallation[] | undefined,
+): IInfantryMountedInstallation[] =>
+  (installations ?? []).filter(
+    ({ location, name }) =>
+      location === FIELD_GUNS && unknownFieldGunLines([name]).length > 0,
+  );
 
 // BLKInfantryFile.java:229-230; BLKFile.java:252-365 (48fcb2f64).
 // Bins belong to the platoon: the shared ammo owner matches and caps them.
@@ -370,18 +435,24 @@ export function infantrySourceFieldGuns(
   names: readonly string[],
 ): InfantryFieldGunMount[] {
   const guns: InfantryFieldGunMount[] = [];
-  const ammo: NonNullable<InfantryFieldGunMount['ammo']> = [];
+  const bins: { id: string; name: string }[] = [];
   for (const name of names) {
     const id = name.replace(/:Shots\d+#/i, '');
     const entry = getEquipmentEntry(id);
     // Generic lookup preserves weapon precedence for colliding catalog IDs.
     if (entry?.shotsPerTon !== undefined) {
       const bin = getAmmunitionEntry(id);
-      if (bin) ammo.push({ id: bin.id });
+      if (bin) bins.push({ id: bin.id, name: id });
     } else if (entry) guns.push({ id: entry.id });
     else resolveEquipmentBV(id); // Preserve the resolver's unresolved diagnostic.
   }
-  if (guns[0]) guns[0].ammo = ammo;
+  if (guns[0])
+    guns[0].ammo = bins.map((bin) => ({
+      id: bin.id,
+      weaponTypeOverride: guns.find(
+        (gun) => ammoGroup(gun) === ammoGroup({ id: bin.name, name: bin.name }),
+      )?.id,
+    }));
   return guns;
 }
 

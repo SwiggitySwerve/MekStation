@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- */
 import type { IMiniatureSurface } from '../format';
 
 import {
@@ -19,16 +16,7 @@ import {
   type IPieceLibrary,
 } from '../pieceLibrary';
 import { merge, surfaceDigest } from '../surfaces';
-
-function tri(group: G, material: M, offset: number): IMiniatureSurface {
-  return {
-    group,
-    material,
-    positions: new Float32Array([offset, 0, 0, offset + 1, 0, 0, offset, 1, 0]),
-    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
-    indices: new Uint32Array([0, 1, 2]),
-  };
-}
+import { tri } from './triangle.test-support';
 
 describe('assembleMount and assembleMountSurfaces', () => {
   // Decoded body GLB arrives grouped lower-first, then upper.
@@ -65,6 +53,14 @@ describe('assembleMount and assembleMountSurfaces', () => {
     srmSurface,
   ]);
   const expectedHash = surfaceDigest(expectedMerged);
+  const request: Parameters<typeof assembleMountSurfaces>[0] = {
+    mountId: 'trial-panther-9r',
+    level: 'board',
+    body: bodySurfaces,
+    library,
+    pieces: ['right-arm|ppc@1', 'left-leg#bracket@1', 'center-torso|srm4@1'],
+    surfaceHash: expectedHash,
+  };
 
   it('reorders body by bodyOrder, merges pieces in order, verifies surfaceDigest, stamps mountId, and never mutates inputs', () => {
     const bodyPosBefore = bodySurfaces.map(
@@ -74,14 +70,7 @@ describe('assembleMount and assembleMountSurfaces', () => {
       library.pieces.get('right-arm|ppc@1')![0].positions,
     );
 
-    const surfaces = assembleMountSurfaces({
-      mountId: 'trial-panther-9r',
-      level: 'board',
-      body: bodySurfaces,
-      library,
-      pieces: ['right-arm|ppc@1', 'left-leg#bracket@1', 'center-torso|srm4@1'],
-      surfaceHash: expectedHash,
-    });
+    const surfaces = assembleMountSurfaces(request);
     expect(surfaces.map((s) => `${s.group}/${s.material}`)).toEqual([
       'upper/armor',
       'lower/frame',
@@ -90,14 +79,7 @@ describe('assembleMount and assembleMountSurfaces', () => {
     ]);
     expect(surfaceDigest(surfaces)).toBe(expectedHash);
 
-    const parts = assembleMount({
-      mountId: 'trial-panther-9r',
-      level: 'board',
-      body: bodySurfaces,
-      library,
-      pieces: ['right-arm|ppc@1', 'left-leg#bracket@1', 'center-torso|srm4@1'],
-      surfaceHash: expectedHash,
-    });
+    const parts = assembleMount(request);
     expect(parts.length).toBe(4);
     expect(parts.every((p) => p.assetId === 'trial-panther-9r')).toBe(true);
 
@@ -221,42 +203,27 @@ describe('assembleMount and assembleMountSurfaces', () => {
       AssemblyCheck.GLINT,
     );
 
-    const helmetLibBoard: IPieceLibrary = {
-      ...library,
-      pieces: new Map([['bad-helmet|head@1', [tri(G.Upper, M.Helmet, 10)]]]),
-    };
-    expectCheck(
-      () =>
-        assembleMountSurfaces({
-          mountId: 'trial-panther-9r',
-          level: 'board',
-          body: bodySurfaces,
-          library: helmetLibBoard,
-          pieces: ['bad-helmet|head@1'],
-          surfaceHash: expectedHash,
-        }),
-      AssemblyCheck.HELMET,
-    );
-
-    const helmetLibStudio: IPieceLibrary = {
-      ...library,
-      level: 'studio',
-      pieces: new Map([['bad-helmet|head@1', [tri(G.Upper, M.Helmet, 10)]]]),
-    };
-    expectCheck(
-      () =>
-        assembleMountSurfaces({
-          mountId: 'trial-panther-9r',
-          level: 'studio',
-          body: bodySurfaces,
-          library: helmetLibStudio,
-          pieces: ['bad-helmet|head@1'],
-          surfaceHash: expectedHash,
-        }),
-      AssemblyCheck.HELMET,
-      'trial-panther-9r',
-      'studio',
-    );
+    for (const level of ['board', 'studio'] as const) {
+      const helmetLib: IPieceLibrary = {
+        ...library,
+        level,
+        pieces: new Map([['bad-helmet|head@1', [tri(G.Upper, M.Helmet, 10)]]]),
+      };
+      expectCheck(
+        () =>
+          assembleMountSurfaces({
+            mountId: 'trial-panther-9r',
+            level,
+            body: bodySurfaces,
+            library: helmetLib,
+            pieces: ['bad-helmet|head@1'],
+            surfaceHash: expectedHash,
+          }),
+        AssemblyCheck.HELMET,
+        'trial-panther-9r',
+        level,
+      );
+    }
 
     // Studio level legitimately permits Glint weapon-optic specular highlights.
     const studioOptic = tri(G.Upper, M.Glint, 12);
@@ -318,19 +285,7 @@ describe('assembleMount and assembleMountSurfaces', () => {
       ]),
     };
     expectCheck(
-      () =>
-        assembleMountSurfaces({
-          mountId: 'trial-panther-9r',
-          level: 'board',
-          body: bodySurfaces,
-          library: oneBitLib,
-          pieces: [
-            'right-arm|ppc@1',
-            'left-leg#bracket@1',
-            'center-torso|srm4@1',
-          ],
-          surfaceHash: expectedHash,
-        }),
+      () => assembleMountSurfaces({ ...request, library: oneBitLib }),
       AssemblyCheck.DIGEST,
     );
   });

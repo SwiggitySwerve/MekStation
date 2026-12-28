@@ -1,3 +1,4 @@
+import { resetAnimationQueueAroundEach } from './HexMapDisplay.movementAnimation.test-helpers';
 import * as H from './HexMapDisplay.terrainLabels.test-helpers';
 
 const {
@@ -11,23 +12,12 @@ const {
   fireEvent,
   render,
   screen,
-  useAnimationQueue,
 } = H;
 
 type IHexTerrain = H.IHexTerrain;
 type MapProjectionMode = H.MapProjectionMode;
 describe('HexMapDisplay terrain and elevation labels', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('renders the full terrain vocabulary with readable top-down elevation badges and isometric stacks', () => {
     const terrainMatrix = buildTerrainMatrix();
@@ -133,7 +123,6 @@ describe('HexMapDisplay terrain and elevation labels', () => {
           ? [terrainBadge, elevationBadge]
           : [terrainBadge];
       for (const badge of projectionBadges) {
-        expect(badge).not.toBeNull();
         if (!badge) throw new Error('Expected terrain projection badge');
         assertTerrainElevationProjectionMetadata(badge, layeredTerrain);
         expect(badge).toHaveAttribute(

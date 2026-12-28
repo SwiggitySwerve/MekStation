@@ -1,12 +1,10 @@
 import type { CapitalShipBVType, IAerospaceBVInput } from './aerospaceBVTypes';
-import type {
-  IDropShipBVUnit,
-  IDropShipDefensiveBVBreakdown,
-} from './dropShipBV';
 
-import { calculateAerospaceDefensiveBV } from './aerospaceBVCalculator';
-import { assertLargeAerospaceDefenseInputs } from './aerospaceBVInputGuards';
-import { resolveAerospaceArmorTypeKey } from './aerospaceBVUnitAdapter';
+import {
+  calculateLargeAerospaceDefenseOnly,
+  type IDropShipBVUnit,
+  type IDropShipDefensiveBVBreakdown,
+} from './dropShipBV';
 
 /** Capital families share the existing minimal large-aerospace defense facts. */
 export interface ICapitalShipBVUnit
@@ -20,21 +18,10 @@ export type ICapitalShipDefensiveBVBreakdown = IDropShipDefensiveBVBreakdown;
 export function calculateCapitalShipDefensiveBV(
   unit: ICapitalShipBVUnit,
 ): ICapitalShipDefensiveBVBreakdown {
-  assertLargeAerospaceDefenseInputs('Capital ship', unit);
-  return {
-    ...calculateAerospaceDefensiveBV({
-      subType: unit.unitType,
-      structuralIntegrity: unit.structuralIntegrity,
-      totalArmorPoints: unit.totalArmorPoints,
-      armorType: resolveAerospaceArmorTypeKey(unit.armorType),
-      defensiveEquipmentBV: unit.defensiveEquipmentBV,
-      equipment: (unit.equipment ?? []).map((item) => ({
-        id: item.equipmentId,
-        location: item.location ?? item.arc ?? '',
-      })),
-    }),
-    calculationScope: 'defensive-only',
-    offensive: undefined,
-    final: undefined,
-  };
+  return calculateLargeAerospaceDefenseOnly(
+    'Capital ship',
+    unit,
+    unit.unitType,
+    unit.defensiveEquipmentBV,
+  );
 }

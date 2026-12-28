@@ -412,7 +412,6 @@ describe('a body built from a downloaded print', () => {
   };
   const build = (...sources: string[]): string =>
     buildBody('copy', join(dir, 'out', 'copy.stl'), sources, bodies);
-  beforeEach(() => make.mockClear());
 
   it('is built from the file with the pinned hash, whatever its name', () => {
     writeFileSync(join(dir, 'renamed.stl'), print.bytes);

@@ -83,33 +83,14 @@ function main() {
 
   const sourceHash = sha256(source);
   const target = readFileOrNull(targetPath);
-  const targetHash = target === null ? null : sha256(target);
   const matches = target !== null && source.equals(target);
 
-  if (check) {
-    if (!matches) {
-      throw new Error(
-        target === null
-          ? `Missing browser manifest: ${displayPath(root, targetPath)}`
-          : `Browser manifest drift: ${displayPath(root, targetPath)} does not match ${displayPath(root, sourcePath)}`,
-      );
-    }
-    console.log(
-      JSON.stringify(
-        {
-          mode: 'check',
-          status: 'ok',
-          action: 'unchanged',
-          source: displayPath(root, sourcePath),
-          target: displayPath(root, targetPath),
-          sourceSha256: sourceHash,
-          targetSha256: targetHash,
-        },
-        null,
-        2,
-      ),
+  if (check && !matches) {
+    throw new Error(
+      target === null
+        ? `Missing browser manifest: ${displayPath(root, targetPath)}`
+        : `Browser manifest drift: ${displayPath(root, targetPath)} does not match ${displayPath(root, sourcePath)}`,
     );
-    return;
   }
 
   if (!matches) {
@@ -120,7 +101,7 @@ function main() {
   console.log(
     JSON.stringify(
       {
-        mode: 'sync',
+        mode: check ? 'check' : 'sync',
         status: 'ok',
         action: matches ? 'unchanged' : 'written',
         source: displayPath(root, sourcePath),

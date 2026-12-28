@@ -189,9 +189,7 @@ export class EquipmentNameResolver {
     return this.equipmentById.get(id);
   };
 
-  isSystemComponent = (itemType: string): boolean => {
-    return isMTFCriticalSlotSystemName(itemType);
-  };
+  isSystemComponent = isMTFCriticalSlotSystemName;
 
   getMappings = (): Record<string, string> => {
     return { ...MEGAMEKLAB_TYPE_MAP };

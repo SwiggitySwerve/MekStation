@@ -8,7 +8,6 @@ const cases = [
   {
     name: 'Chalchiuhtotolin Support Tank (Bombast Laser)',
     java: 911,
-    cause: 'targeting',
     armorCode: 1,
     vtol: false,
     // mm-data 50f7efe: vehicles/3085u/Cutting Edge/Chalchiuhtotolin Support Tank (Bombast Laser).blk
@@ -119,7 +118,6 @@ const cases = [
   {
     name: 'Winston Combat Vehicle (Support)',
     java: 1830,
-    cause: 'targeting',
     armorCode: 6,
     vtol: false,
     // mm-data 50f7efe: vehicles/3145/NTNU/Winston Combat Vehicle (Support).blk
@@ -232,7 +230,6 @@ const cases = [
   {
     name: 'Winston Combat Vehicle (TSEMP)',
     java: 2565,
-    cause: 'targeting',
     armorCode: 6,
     vtol: false,
     // mm-data 50f7efe: vehicles/3145/NTNU/Winston Combat Vehicle (TSEMP).blk
@@ -341,7 +338,6 @@ const cases = [
   {
     name: 'Gulltoppr OmniMonitor (A)',
     java: 3668,
-    cause: 'targeting',
     armorCode: 0,
     vtol: false,
     // mm-data 50f7efe: vehicles/3145/Steiner/Gulltoppr OmniMonitor (A).blk
@@ -496,7 +492,6 @@ const cases = [
   {
     name: 'Behemoth Heavy Tank (Kurita Upgrade)',
     java: 1789,
-    cause: 'targeting',
     armorCode: 26,
     vtol: false,
     // mm-data 50f7efe: vehicles/Rec Guides ilClan/Vol 31/Behemoth Heavy Tank (Kurita Upgrade).blk
@@ -608,7 +603,6 @@ const cases = [
   {
     name: 'Minion Advanced Tactical Vehicle Silver Bullet',
     java: 560,
-    cause: 'targeting',
     armorCode: 3,
     vtol: false,
     // mm-data 50f7efe: vehicles/XTRs/Gladiators/Minion Advanced Tactical Vehicle Silver Bullet.blk
@@ -703,7 +697,6 @@ const cases = [
   {
     name: 'Strix Stealth VTOL',
     java: 688,
-    cause: 'targeting',
     armorCode: 22,
     vtol: true,
     // mm-data 50f7efe: vehicles/XTRs/Republic I/Strix Stealth VTOL.blk
@@ -833,7 +826,6 @@ it.each(cases)(
     if (result?.kind !== 'vehicle') throw new Error('Expected family BV');
     expect(result.breakdown.final).toBe(row.java);
     expect(unit.equipment.map((mount) => mount.equipmentId)).toEqual(nativeIds);
-    if (row.cause === 'targeting')
-      expect(hasBVTargetingComputer(nativeIds)).toBe(true);
+    expect(hasBVTargetingComputer(nativeIds)).toBe(true);
   },
 );

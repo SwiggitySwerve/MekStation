@@ -8,6 +8,7 @@ import type { BattlePanel } from './BattleSurface';
 
 import { LockInSummary } from '../MovementIntentComposer/LockInSummary';
 import { MovementSpeed } from '../MovementIntentComposer/MovementSpeed';
+import { RefusedMark } from '../MovementIntentComposer/RefusedMark';
 import { OrderStep, type MovementDecision } from './BattleOrderLabels';
 import { battleStyles as styles } from './battleStyles';
 import { useBattleSurface } from './BattleSurface';
@@ -90,9 +91,8 @@ export function OrdersOpener({
       {...battlePanelTrigger(panel, show)('orders')}
       title={
         decision
-          ? open
-            ? 'Hide movement speeds'
-            : 'Show movement speeds'
+          ? (decision.refusal ??
+            (open ? 'Hide movement speeds' : 'Show movement speeds'))
           : name
       }
     >
@@ -115,6 +115,7 @@ export function OrdersOpener({
           size="toolbar"
         />
       )}
+      {decision?.refusal && <RefusedMark />}
       {start && (
         <span className="sr-only">
           Move

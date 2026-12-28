@@ -52,7 +52,7 @@ describe('useGameMovementPlanning legend mode selection', () => {
 
   it('does not seed jump movement when the live capability has no jump MP', () => {
     const { session, interactiveSession } = buildMovementPlanningHookFixture({
-      jumpMP: 0,
+      capability: { jumpMP: 0 },
     });
     const { result } = renderHook(() =>
       useGameMovementPlanning({

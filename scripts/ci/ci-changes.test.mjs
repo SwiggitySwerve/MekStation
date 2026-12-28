@@ -31,6 +31,20 @@ const root = path.resolve(
 
 const allTrue = Object.fromEntries(GATES.map((gate) => [gate, true]));
 
+/** A git runner and a file writer bound to the fixture folder `dir`. */
+const fixtureTools = (dir) => ({
+  git: (...args) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=ci', '-c', 'user.email=ci@example.invalid', ...args],
+      { cwd: dir, encoding: 'utf8' },
+    ).trim(),
+  write: (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  },
+});
+
 test('no unit diff produces no data-keyed specs', () => {
   assert.deepEqual(dataSpecsForDiff(root, 'HEAD', 'HEAD'), {
     specs: [],
@@ -46,16 +60,7 @@ test('data-keyed selection never picks env-gated tooling or nightly-only specs',
   // PRs (§69); they come back in `nightly` for the Branch Nightly warning.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-changes-data-'));
   try {
-    const git = (...args) =>
-      execFileSync(
-        'git',
-        ['-c', 'user.name=ci', '-c', 'user.email=ci@example.invalid', ...args],
-        { cwd: dir, encoding: 'utf8' },
-      ).trim();
-    const write = (file, text) => {
-      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-      fs.writeFileSync(path.join(dir, file), text);
-    };
+    const { git, write } = fixtureTools(dir);
     const unit = 'public/data/units/battlemechs/Foo FOO-1.json';
     const uses = "const unit = 'foo-foo-1';\n";
     git('init', '-q');
@@ -106,16 +111,7 @@ test('data-keyed selection never picks env-gated tooling or nightly-only specs',
 test('flow-keyed selection reads the diff and both revisions of the map', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-changes-flows-'));
   try {
-    const git = (...args) =>
-      execFileSync(
-        'git',
-        ['-c', 'user.name=ci', '-c', 'user.email=ci@example.invalid', ...args],
-        { cwd: dir, encoding: 'utf8' },
-      ).trim();
-    const write = (file, text) => {
-      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-      fs.writeFileSync(path.join(dir, file), text);
-    };
+    const { git, write } = fixtureTools(dir);
     const map = (specs) =>
       JSON.stringify({
         flows: [
@@ -124,11 +120,12 @@ test('flow-keyed selection reads the diff and both revisions of the map', () => 
         ],
       });
     git('init', '-q');
+    // A non-ASCII name: without -z Git quotes it and no rule matches.
     write(
       'config/playwright/shared-flows.json',
       map(['e2e/a.spec.ts', 'e2e/b.spec.ts']),
     );
-    write('src/a/x.ts', 'export const x = 1;\n');
+    write('src/a/Büffel.ts', 'export const x = 1;\n');
     write('server.js', '\n');
     git('add', '-A');
     git('commit', '-qm', 'base');
@@ -138,11 +135,11 @@ test('flow-keyed selection reads the diff and both revisions of the map', () => 
     const nightlyOnly = flowSpecsForDiff(dir, base, 'HEAD');
     assert.deepEqual(nightlyOnly.specs, []);
     assert.deepEqual(nightlyOnly.nightly, [{ id: 'mp', file: 'server.js' }]);
-    write('src/a/x.ts', 'export const x = 2;\n');
+    write('src/a/Büffel.ts', 'export const x = 2;\n');
     write('config/playwright/shared-flows.json', map(['e2e/a.spec.ts']));
     git('commit', '-qam', 'head');
     assert.deepEqual(flowSpecsForDiff(dir, base, 'HEAD'), {
-      flows: [{ id: 'a', file: 'src/a/x.ts' }],
+      flows: [{ id: 'a', file: 'src/a/Büffel.ts' }],
       specs: ['e2e/a.spec.ts'],
       dropped: ['e2e/b.spec.ts'],
       nightly: [{ id: 'mp', file: 'server.js' }],
@@ -429,10 +426,7 @@ test('the packaging gate is on outside pull requests and when detection fails', 
 test('importClosure follows aliases, relative paths, mocks and side-effect imports', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-changes-'));
   try {
-    const write = (file, text) => {
-      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-      fs.writeFileSync(path.join(dir, file), text);
-    };
+    const { write } = fixtureTools(dir);
     write(
       'entry.test.ts',
       [
@@ -549,9 +543,11 @@ test('a gallery-only change leaves the model pack unfetched, and a gallery modul
 });
 
 test('a snapshot-only change runs the suite that owns the snapshot', () => {
+  const suite =
+    'src/services/printing/__tests__/catalogRecordSheets.battlemechs.1.test.ts';
   const snap =
-    'src/services/printing/__tests__/__snapshots__/catalogRecordSheets.battlemechs.1.test.ts.snap';
-  assert.ok(fs.existsSync(path.join(root, snap)));
+    suite.replace('__tests__/', '__tests__/__snapshots__/') + '.snap';
+  assert.ok(fs.existsSync(path.join(root, suite)));
   assert.equal(decide(root, [snap]).gates.corpus, true);
 });
 

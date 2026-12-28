@@ -12,75 +12,31 @@ import {
   SkeletonFormSection,
 } from '@/components/common/SkeletonLoader';
 
-describe('SkeletonInput', () => {
+describe.each([
+  ['SkeletonInput', SkeletonInput, 'w-full', 'w-32', 'custom-class'],
+  ['SkeletonSelect', SkeletonSelect, 'w-full', 'w-48', 'my-select'],
+  ['SkeletonText', SkeletonText, 'w-16', 'w-24', 'text-skeleton'],
+])('%s', (_name, Skeleton, defaultWidth, width, className) => {
   it('should render with default props', () => {
-    const { container } = render(<SkeletonInput />);
+    const { container } = render(<Skeleton />);
 
     const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveClass('w-full');
+    expect(skeleton).toHaveClass(defaultWidth);
     expect(skeleton).toHaveClass('animate-pulse');
   });
 
   it('should apply custom width', () => {
-    const { container } = render(<SkeletonInput width="w-32" />);
+    const { container } = render(<Skeleton width={width} />);
 
     const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveClass('w-32');
+    expect(skeleton).toHaveClass(width);
   });
 
   it('should apply custom className', () => {
-    const { container } = render(<SkeletonInput className="custom-class" />);
+    const { container } = render(<Skeleton className={className} />);
 
     const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveClass('custom-class');
-  });
-});
-
-describe('SkeletonSelect', () => {
-  it('should render with default props', () => {
-    const { container } = render(<SkeletonSelect />);
-
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveClass('w-full');
-    expect(skeleton).toHaveClass('animate-pulse');
-  });
-
-  it('should apply custom width', () => {
-    const { container } = render(<SkeletonSelect width="w-48" />);
-
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveClass('w-48');
-  });
-
-  it('should apply custom className', () => {
-    const { container } = render(<SkeletonSelect className="my-select" />);
-
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveClass('my-select');
-  });
-});
-
-describe('SkeletonText', () => {
-  it('should render with default props', () => {
-    const { container } = render(<SkeletonText />);
-
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveClass('w-16');
-    expect(skeleton).toHaveClass('animate-pulse');
-  });
-
-  it('should apply custom width', () => {
-    const { container } = render(<SkeletonText width="w-24" />);
-
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveClass('w-24');
-  });
-
-  it('should apply custom className', () => {
-    const { container } = render(<SkeletonText className="text-skeleton" />);
-
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveClass('text-skeleton');
+    expect(skeleton).toHaveClass(className);
   });
 });
 

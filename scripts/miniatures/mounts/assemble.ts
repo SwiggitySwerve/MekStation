@@ -2,7 +2,6 @@
  * Prepare a body from its recipe, place every occupant at its seat and
  * encode complete board and studio models. Generic: every body-specific
  * decision comes from the recipe.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type {
@@ -329,15 +328,12 @@ export interface IKeyedPiece {
  * occupant piece, and `<seatId>#<carrier>@<revision>` for a fixture. The
  * seat ID is the prefix up to the first `/`, `|` or `#`. */
 export function pieceKey(recipe: IMountRecipe, piece: IPlacedPiece): string {
-  if (piece.fixture) {
+  if (piece.fixture || piece.carrier) {
     const carrier = recipe.carriers.find((c) => c.id === piece.carrier);
-    if (!carrier) throw Error('Unknown fixture carrier ' + piece.carrier);
-    return piece.path + '@' + carrier.revision;
-  }
-  if (piece.carrier) {
-    const carrier = recipe.carriers.find((c) => c.id === piece.carrier);
-    if (!carrier) throw Error('Unknown carrier ' + piece.carrier);
-    return piece.path + '|' + carrier.id + '@' + carrier.revision;
+    const kind = piece.fixture ? 'fixture carrier ' : 'carrier ';
+    if (!carrier) throw Error('Unknown ' + kind + piece.carrier);
+    const key = piece.fixture ? piece.path : piece.path + '|' + carrier.id;
+    return key + '@' + carrier.revision;
   }
   if (piece.module) {
     return piece.path + '|' + piece.module + '@' + MODULE_REVISION;

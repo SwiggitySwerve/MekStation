@@ -76,12 +76,8 @@ async function handler(
 
   const store = getDefaultMatchStore();
 
-  // harden-multiplayer-transport (M2), design D3: ensure server-startup
-  // match recovery has run before this process serves a match. The
-  // call is idempotent — only the first hit actually recovers; every
-  // later call is a cheap no-op. Fire-and-forget so a slow recovery
-  // never delays the response (a recovered host is registered for the
-  // subsequent WebSocket upgrade).
+  // Starts match recovery (only the first call recovers). Not awaited, so the
+  // answer is not delayed.
   void bootstrapMultiplayerServer();
 
   if (req.method === 'GET') {

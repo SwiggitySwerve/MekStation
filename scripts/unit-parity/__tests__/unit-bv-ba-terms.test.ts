@@ -13,6 +13,17 @@ import {
 import { projectBAMounts } from '../../../packages/engine/src/utils/construction/battlearmor/battleArmorMounts';
 import { calculateBattleValueForUnit } from '../../../packages/engine/src/utils/construction/battleValueCalculations';
 
+const mount = (equipmentId: string, unitLocation?: string) => ({
+  id: 'm',
+  equipmentId,
+  name: equipmentId,
+  unitLocation,
+  location: 'Right Arm' as never,
+  isAPMount: false,
+  isTurretMounted: false,
+  isModular: false,
+});
+
 test('BA exposes movement factors even on empty pools and the native squad factor', () => {
   const b = calculateBattleArmorBV(
     baseInput({
@@ -40,7 +51,6 @@ test('BA trace carries each modeled trooper without inventing native mount ident
     'trooper.4.armorBV': b.perTrooper.defensive.armorBV,
   });
   expect(trace['trooper.5.baseBV']).toBeUndefined();
-  expect(trace['weapon.unknown']).toBeUndefined();
 });
 
 // battlearmor/3058Uu/Cavalier BA [SRM] (Sqd4).blk, reduced to its BV tags (see
@@ -56,22 +66,9 @@ const blk = (tags: Record<string, string>) =>
   })
     .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
     .join('\n');
-const cavalierTrace = (squad: string) => {
-  const parsed = new BlkParserService().parse(
-    blk({
-      type: 'IS Level 2',
-      motion_type: 'Jump',
-      cruiseMP: '1',
-      jumpingMP: '3',
-      armor_type: '28',
-      armor: '9',
-      'Trooper Count': '4',
-      weightclass: '2',
-      chassis: 'biped',
-      'Squad Equipment': squad,
-      slotless_equipment: 'BAJumpJet',
-    }),
-  );
+/** Parses a squad's tags, loads it and returns its battle value terms. */
+const traceTags = (tags: Record<string, string>) => {
+  const parsed = new BlkParserService().parse(blk(tags));
   if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
   const loaded = handler.parse(parsed.data.document);
   if (!loaded.success) throw new Error(loaded.error.errors.join('; '));
@@ -82,6 +79,20 @@ const cavalierTrace = (squad: string) => {
     trace: battleArmorBVTerms(result.breakdown),
   };
 };
+const cavalierTrace = (squad: string) =>
+  traceTags({
+    type: 'IS Level 2',
+    motion_type: 'Jump',
+    cruiseMP: '1',
+    jumpingMP: '3',
+    armor_type: '28',
+    armor: '9',
+    'Trooper Count': '4',
+    weightclass: '2',
+    chassis: 'biped',
+    'Squad Equipment': squad,
+    slotless_equipment: 'BAJumpJet',
+  });
 const ammoKeys = (trace: Record<string, number | undefined>) =>
   Object.keys(trace)
     .filter((key) => /(?:^|\.)ammo\.(?:available|cap)\./.test(key))
@@ -185,20 +196,8 @@ const achileusTags = {
   chassis: 'biped',
 };
 const manipulators = 'BABasicManipulator:LA\nBABasicManipulator:RA';
-const traceOf = (tags: Record<string, string>) => {
-  const parsed = new BlkParserService().parse(
-    blk({ ...achileusTags, ...tags }),
-  );
-  if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-  const loaded = handler.parse(parsed.data.document);
-  if (!loaded.success) throw new Error(loaded.error.errors.join('; '));
-  const result = calculateBattleValueForUnit(loaded.data.unit);
-  if (result?.kind !== 'battlearmor') throw new Error('Missing BA dispatch');
-  return {
-    breakdown: result.breakdown,
-    trace: battleArmorBVTerms(result.breakdown),
-  };
-};
+const traceOf = (tags: Record<string, string>) =>
+  traceTags({ ...achileusTags, ...tags });
 /** Folded per-location values of `[trooper.N.]weapon.*` terms, descending. */
 const weaponValues = (
   trace: Record<string, number | undefined>,
@@ -522,16 +521,6 @@ test('BA without complete native weapon facts emits no section terms', () => {
 });
 
 test('BA mounts without a native unit location make the native facts incomplete', () => {
-  const mount = (equipmentId: string, unitLocation?: string) => ({
-    id: 'm',
-    equipmentId,
-    name: equipmentId,
-    unitLocation,
-    location: 'Right Arm' as never,
-    isAPMount: false,
-    isTurretMounted: false,
-    isModular: false,
-  });
   expect(
     projectBAMounts([mount(`${DAVID}:RA`, 'Squad')], 4).nativeWeaponsComplete,
   ).toBe(true);
@@ -1321,16 +1310,6 @@ test('BA mean of the per-trooper equipment values equals the averaged offensive 
 });
 
 test('BA misc mounts without a numbered native location add no fact', () => {
-  const mount = (equipmentId: string, unitLocation?: string) => ({
-    id: 'm',
-    equipmentId,
-    name: equipmentId,
-    unitLocation,
-    location: 'Right Arm' as never,
-    isAPMount: false,
-    isTurretMounted: false,
-    isModular: false,
-  });
   const facts = (equipmentId: string, unitLocation?: string) =>
     projectBAMounts([mount(equipmentId, unitLocation)], 4).nativeEquipment;
   expect(facts('BASearchlight', 'Squad')).toEqual([

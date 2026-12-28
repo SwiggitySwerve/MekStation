@@ -43,6 +43,7 @@ import {
   seedMatchLog,
   type SeededGameUnit,
 } from './helpers/matchLogSeeding';
+import { readRecoverySnapshot } from './helpers/recoverySnapshot';
 import {
   battleMenu,
   declineActivation,
@@ -248,67 +249,6 @@ async function expectEventLogCount(page: Page, count: number): Promise<void> {
 }
 
 /**
- * Snapshot of the mirrored-roster recovery invariants, read from the
- * exposed gameplay store INSIDE the browser realm so
- * `interactiveSession.getMovementCapability(...)` — a real class method,
- * not a structured-clonable value — can be invoked before the result is
- * serialized back to Node for `expect()`.
- */
-interface MirroredRosterSnapshot {
-  readonly isLoading: boolean | undefined;
-  readonly error: string | null | undefined;
-  readonly sessionId: string | undefined;
-  readonly status: string | undefined;
-  readonly hasInteractiveSession: boolean;
-  readonly deployedCapabilityPresent: Record<string, boolean>;
-  readonly bareCanonicalRefCapabilityPresent: boolean;
-  readonly unitCount: number;
-  readonly eventTypes: readonly string[];
-}
-
-async function readMirroredRosterSnapshot(
-  page: Page,
-  deployedIds: readonly string[],
-  bareCanonicalRef: string,
-): Promise<MirroredRosterSnapshot> {
-  return page.evaluate(
-    ({ ids, bareRef }) => {
-      const stores = (
-        window as unknown as { __ZUSTAND_STORES__?: ExposedZustandStores }
-      ).__ZUSTAND_STORES__;
-      const state = stores?.gameplay?.getState();
-      const interactiveSession = state?.interactiveSession;
-
-      const deployedCapabilityPresent: Record<string, boolean> = {};
-      for (const id of ids) {
-        deployedCapabilityPresent[id] =
-          !!interactiveSession &&
-          interactiveSession.getMovementCapability(id) !== null;
-      }
-
-      return {
-        isLoading: state?.isLoading,
-        error: state?.error,
-        sessionId: state?.session?.id,
-        status: state?.session?.currentState?.status,
-        hasInteractiveSession:
-          interactiveSession !== null && interactiveSession !== undefined,
-        deployedCapabilityPresent,
-        bareCanonicalRefCapabilityPresent:
-          !!interactiveSession &&
-          interactiveSession.getMovementCapability(bareRef) !== null,
-        unitCount: Object.keys(state?.session?.currentState?.units ?? {})
-          .length,
-        eventTypes: (state?.session?.events ?? []).map(
-          (event) => event.type ?? '',
-        ),
-      };
-    },
-    { ids: deployedIds, bareRef: bareCanonicalRef },
-  );
-}
-
-/**
  * Hard-asserts every recovery-rehydration invariant for the
  * mirrored-canonical-ref roster (spec scenarios "Cold route mount
  * recovers the seeded match", "Mirrored canonical refs survive
@@ -362,7 +302,7 @@ async function expectMirroredRosterRecovered(
 
   await expect(page.getByTestId('game-error')).toHaveCount(0);
 
-  const snapshot = await readMirroredRosterSnapshot(
+  const snapshot = await readRecoverySnapshot(
     page,
     deployedIds,
     bareCanonicalRef,

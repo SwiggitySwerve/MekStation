@@ -10,6 +10,7 @@
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IWeapon } from '@/simulation/ai/types';
 
+import { makeGameUnits } from '@/__tests__/helpers/roster';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
@@ -21,7 +22,6 @@ import {
   MovementType,
   PSRTrigger,
   type IGameSession,
-  type IGameUnit,
 } from '@/types/gameplay';
 import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents';
 
@@ -72,29 +72,6 @@ function adapted(id: string, side: GameSide): IAdaptedUnit {
   };
 }
 
-function gameUnits(): IGameUnit[] {
-  return [
-    {
-      id: PSR_FIXTURE_PLAYER,
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-player',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: PSR_FIXTURE_OPPONENT,
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'marauder-mad-3r',
-      pilotRef: 'pilot-opponent',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
-}
-
 /** A host session with a seeded roller (the authority that rolls). */
 export function makePsrFixtureHost(seed = 7): InteractiveSession {
   return new InteractiveSession(
@@ -104,7 +81,7 @@ export function makePsrFixtureHost(seed = 7): InteractiveSession {
     createMinimalGrid(MAP_RADIUS),
     [adapted(PSR_FIXTURE_PLAYER, GameSide.Player)],
     [adapted(PSR_FIXTURE_OPPONENT, GameSide.Opponent)],
-    gameUnits(),
+    makeGameUnits(),
     {},
     new SeededD6Roller(seed).asD6Roller(),
   );

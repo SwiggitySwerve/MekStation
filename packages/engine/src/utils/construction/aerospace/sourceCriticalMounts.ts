@@ -7,6 +7,7 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
+import { FIGHTER_BLOCK_ORDER } from '@/services/conversion/BlkExportAerospaceHelpers';
 import { parseBlkLineList } from '@/services/conversion/BlkParserService.helpers';
 import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
 import { stripBlkSlotlessEquipmentLine } from '@/utils/validation/failedEquipmentBlkSyntax';
@@ -45,37 +46,17 @@ import {
 import { isTargetingComputerEntry } from './aerospaceVariableMass';
 import { resolveAeroAmmoGroup } from './sourceCriticalAmmo';
 
-/** Exact `Aero.java:86-93, 147` location load order in `BLKAeroSpaceFighterFile`/`BLKConvFighterFile`. */
-const FIGHTER_CANONICAL_LOCATIONS: readonly string[] = [
-  'Nose',
-  'Left Wing',
-  'Right Wing',
-  'Aft',
-  'Wings',
-  'Fuselage',
-];
-
 const BLUE_SHIELD_EQUIPMENT_ID = 'blue-shield-particle-field-damper';
+
+const ZERO_SLOT_AERO_ARMOR_PATTERN =
+  /^(?:is|clan)-?(?:reactive|reflective|ferro-?lamellor|anti-penetrative|ballistic-reinforced)(?:-registry)?$/i;
 
 /**
  * `MiscType.java:1090-1097`: Aero armor placeholders that take 0 critical slots
  * even if referenced in `<slotless_equipment>`.
  */
-const ZERO_SLOT_AERO_ARMOR_MISC_IDS: ReadonlySet<string> = new Set([
-  'reactive-armor',
-  'is-reflective-registry',
-  'clan-reflective-registry',
-  'clan-ferro-lamellor-registry',
-]);
-
-const ZERO_SLOT_AERO_ARMOR_PATTERN =
-  /^(?:is|clan)-?(?:reactive|reflective|ferro-?lamellor|anti-penetrative|ballistic-reinforced)(?:-registry)?$/i;
-
 function isZeroSlotAeroArmorMisc(id: string): boolean {
-  return (
-    ZERO_SLOT_AERO_ARMOR_MISC_IDS.has(id) ||
-    ZERO_SLOT_AERO_ARMOR_PATTERN.test(id)
-  );
+  return id === 'reactive-armor' || ZERO_SLOT_AERO_ARMOR_PATTERN.test(id);
 }
 
 function getLocationLines(
@@ -122,7 +103,8 @@ export function collectFromPrecomputedPayload(
   const ammoMounts: AeroCriticalAmmoMount[] = [];
   let hasBlueShield = false;
 
-  for (const loc of FIGHTER_CANONICAL_LOCATIONS) {
+  // Exact `Aero.java:86-93, 147` location load order in `BLKAeroSpaceFighterFile`/`BLKConvFighterFile`.
+  for (const loc of FIGHTER_BLOCK_ORDER) {
     for (const mount of byArc.get(loc) ?? []) {
       if (mount.kind === 'weapon') {
         weapons.push({
@@ -179,7 +161,7 @@ export function collectLocatedMountsFallback(
   const unresolved: string[] = [];
   let hasBlueShield = false;
 
-  for (const loc of FIGHTER_CANONICAL_LOCATIONS) {
+  for (const loc of FIGHTER_BLOCK_ORDER) {
     const lines = getLocationLines(document.equipmentByLocation, loc);
     for (const rawLine of lines) {
       const parsed = parseAerospaceBlkMountLine(rawLine);
@@ -310,17 +292,9 @@ export function evaluateSlotlessEquipment(
   locatedWeapons: readonly AeroCriticalWeaponMount[],
   targetingComputerBasisTons: number,
 ): SlotlessEvaluationResult {
-  if (!blkLoaderSupportsSlotlessEquipment(document)) {
-    return {
-      unallocatedNames: [],
-      unallocatedIds: [],
-      slotlessAmmo: [],
-      hasBlueShield: false,
-      unresolved: [],
-      gaps: [],
-    };
-  }
-  const slotlessLines = parseBlkLineList(document.rawTags?.slotless_equipment);
+  const slotlessLines = blkLoaderSupportsSlotlessEquipment(document)
+    ? parseBlkLineList(document.rawTags?.slotless_equipment)
+    : undefined;
   if (!slotlessLines || slotlessLines.length === 0) {
     return {
       unallocatedNames: [],
@@ -403,9 +377,7 @@ export function evaluateSlotlessEquipment(
         clanChassis,
         targetingComputerBasisTons,
       );
-      if (slots === undefined) {
-        gaps.push(`Missing criticalSlots for slotless ammo "${lookupToken}"`);
-      } else if (slots > 0) {
+      if (slots !== undefined && slots > 0) {
         unallocatedNames.push(lookupToken);
         unallocatedIds.push(ammo.entry.id);
       }

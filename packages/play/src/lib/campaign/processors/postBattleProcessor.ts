@@ -50,7 +50,7 @@ function applyOutcome(
   // F1: refused while the vault never loaded, before anything is computed; the
   // outcome stays queued (each caller's catch reports it) and the entry points
   // load the vault first (loadPilotVaultFor). An already-applied outcome is
-  // skipped by the plan without reading the vault.
+  // exempt from this check; the plan skips it.
   if (
     !isBattleOutcomeApplied(campaign, outcome.matchId) &&
     outcomesAwaitPilotVault(campaign, [outcome], stores)
@@ -161,8 +161,7 @@ export function createPostBattleProcessor(
     phase: DayPhase.MISSIONS - 50,
     displayName: 'Post-Battle Processing',
     process(campaign: ICampaign, date: Date): IDayProcessorResult {
-      const queue =
-        (campaign as ICampaignWithBattleState).pendingBattleOutcomes ?? [];
+      const queue = campaign.pendingBattleOutcomes ?? [];
       // T1: manifests of battles that never produced an outcome age out on
       // the campaign calendar (the same window as retained outcomes).
       const extended: ICampaignWithBattleState = withPrunedBattleUnitManifests(

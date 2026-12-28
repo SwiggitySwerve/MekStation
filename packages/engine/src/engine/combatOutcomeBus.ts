@@ -13,16 +13,11 @@
  *   - synchronous delivery (subscribers run during `publish`),
  *   - idempotent at the publish site (callers track per-match dedupe).
  *
- * This isn't a general event bus — it carries one event type. If we
- * grow more session-scoped events we'll generalize, but for the campaign
- * round-trip a single channel is the right surface area.
  */
 
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { logger } from '@/utils/logger';
-
-// Event Payload
 
 /**
  * Payload published whenever a session resolves to `Completed` and an
@@ -33,8 +28,6 @@ export interface ICombatOutcomeReadyEvent {
   readonly matchId: string;
   readonly outcome: ICombatOutcome;
 }
-
-// Subscriber Bookkeeping
 
 type CombatOutcomeListener = (event: ICombatOutcomeReadyEvent) => void;
 

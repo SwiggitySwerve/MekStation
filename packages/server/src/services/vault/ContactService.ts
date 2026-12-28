@@ -1,10 +1,3 @@
-/**
- * Contact Service
- *
- * Handles contact management including adding, updating, and removing contacts.
- * Provides validation and lookup by friend code.
- */
-
 import type {
   IContact,
   IAddContactOptions,
@@ -23,9 +16,6 @@ import {
 } from './ContactRepository';
 import { getIdentityRepository } from './IdentityRepository';
 
-/**
- * Service for managing vault contacts
- */
 export class ContactService {
   private repository: ContactRepository;
 
@@ -33,15 +23,11 @@ export class ContactService {
     this.repository = repository ?? getContactRepository();
   }
 
-  /**
-   * Add a new contact by friend code
-   */
   readonly addContact = async (
     options: IAddContactOptions,
   ): Promise<IAddContactResult> => {
     const { friendCode, nickname, notes, trusted } = options;
 
-    // Validate friend code format
     if (!isValidFriendCode(friendCode)) {
       return {
         success: false,
@@ -52,7 +38,6 @@ export class ContactService {
       };
     }
 
-    // Check if adding self
     const identity = await getIdentityRepository().getActive();
     if (identity?.friendCode.toUpperCase() === friendCode.toUpperCase()) {
       return {
@@ -64,7 +49,6 @@ export class ContactService {
       };
     }
 
-    // Check if contact already exists
     const existing = await this.repository.getByFriendCode(
       friendCode.toUpperCase(),
     );
@@ -83,7 +67,6 @@ export class ContactService {
       'hex',
     );
 
-    // Create the contact
     // Note: displayName defaults to friend code until we get actual info from peer
     const contact = await this.repository.create({
       friendCode: friendCode.toUpperCase(),

@@ -11,12 +11,14 @@ import {
   GameSide,
   GameStatus,
   type IGameConfig,
+  type IGameEndedPayload,
   type IUnitGameState,
   type IDamageAppliedPayload,
   type ICriticalHitPayload,
 } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import {
+  ALL_GAME_SIDES,
   battleSides,
   isFreeForAll,
   lastSideStanding,
@@ -68,6 +70,38 @@ type OutcomeWinner = IGameOutcome['winner'];
 interface IOutcomeDecision {
   readonly winner: OutcomeWinner;
   readonly reason: VictoryReason;
+}
+
+type GameEndedReason = IGameEndedPayload['reason'];
+
+export function gameOutcomeWinnerToGameEndedWinner(
+  winner: IGameOutcome['winner'],
+): GameSide | 'draw' {
+  return ALL_GAME_SIDES.find((side) => `${side}` === winner) ?? 'draw';
+}
+
+export function gameOutcomeReasonToGameEndedReason(
+  reason: IGameOutcome['reason'],
+): GameEndedReason {
+  switch (reason) {
+    case 'concede':
+      return 'concede';
+    case 'turn_limit':
+      return 'turn_limit';
+    case 'objective':
+      return 'objective';
+    case 'elimination':
+    case 'mutual_destruction':
+      return 'destruction';
+    case 'aborted':
+      // Legacy adapter behavior: an abort also becomes destruction.
+      // Correcting its semantics is a follow-up; preserve seeded outcomes.
+      return 'destruction';
+    default: {
+      const exhaustive: never = reason;
+      throw new Error(`Unhandled game outcome reason: ${exhaustive}`);
+    }
+  }
 }
 
 /**

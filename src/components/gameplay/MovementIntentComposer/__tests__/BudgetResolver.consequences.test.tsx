@@ -15,8 +15,7 @@ import type { IBudgetOption } from '@/types/gameplay';
 import { MovementType, PSRTrigger } from '@/types/gameplay';
 
 import { BudgetResolver } from '../BudgetResolver';
-
-type IForecast = NonNullable<IBudgetOption['checks']>[number];
+import { skid } from './budgetResolver.test-helpers';
 
 function budget(
   mode: MovementType,
@@ -32,15 +31,6 @@ function budget(
     ...extra,
   };
 }
-
-const skid: IForecast = {
-  reason: 'Running on pavement while turning',
-  reasonCode: 'skid',
-  hex: { q: 3, r: -1 },
-  step: 4,
-  targetNumber: 7,
-  additionalModifier: 1,
-};
 
 function renderResolver(
   budgets: readonly IBudgetOption[],

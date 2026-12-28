@@ -132,7 +132,6 @@ async function importLoadAndValidateMtf(mtfText: string) {
     .flatMap((rule) => rule.errors);
   return {
     parsed: parsed.unit,
-    definition: imported.data.definition,
     state,
     projected,
     validation,

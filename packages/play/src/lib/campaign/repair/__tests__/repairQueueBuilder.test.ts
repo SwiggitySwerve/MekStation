@@ -1,7 +1,3 @@
-/**
- * Tests for repairQueueBuilder pure helpers.
- */
-
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type {
   IUnitCombatState,
@@ -93,16 +89,19 @@ describe('estimateRepairHours', () => {
   });
 });
 
+const build = (state: IUnitCombatState, maxState: IUnitMaxState) =>
+  buildTicketsFromUnitState({
+    state,
+    maxState,
+    matchId: TEST_MATCH_ID,
+    createdAt: FIXED_TIMESTAMP,
+  });
+
 describe('buildTicketsFromUnitState', () => {
   it('returns empty array for an intact unit', () => {
     const maxState = makeMaxState('u1');
     const state = makeIntactState('u1', maxState);
-    const tickets = buildTicketsFromUnitState({
-      state,
-      maxState,
-      matchId: TEST_MATCH_ID,
-      createdAt: FIXED_TIMESTAMP,
-    });
+    const tickets = build(state, maxState);
     expect(tickets).toEqual([]);
   });
 
@@ -116,12 +115,7 @@ describe('buildTicketsFromUnitState', () => {
         LT: 13,
       },
     };
-    const tickets = buildTicketsFromUnitState({
-      state,
-      maxState,
-      matchId: TEST_MATCH_ID,
-      createdAt: FIXED_TIMESTAMP,
-    });
+    const tickets = build(state, maxState);
     expect(tickets).toHaveLength(1);
     const t = tickets[0];
     expect(t.kind).toBe('armor');
@@ -147,12 +141,7 @@ describe('buildTicketsFromUnitState', () => {
         CT: 14,
       },
     };
-    const tickets = buildTicketsFromUnitState({
-      state,
-      maxState,
-      matchId: TEST_MATCH_ID,
-      createdAt: FIXED_TIMESTAMP,
-    });
+    const tickets = build(state, maxState);
     expect(tickets).toHaveLength(1);
     const t = tickets[0];
     expect(t.kind).toBe('structure');
@@ -177,12 +166,7 @@ describe('buildTicketsFromUnitState', () => {
       },
       destroyedLocations: ['LT'],
     };
-    const tickets = buildTicketsFromUnitState({
-      state,
-      maxState,
-      matchId: TEST_MATCH_ID,
-      createdAt: FIXED_TIMESTAMP,
-    });
+    const tickets = build(state, maxState);
     // Expect 2 tickets: 1 armor + 1 structure for LT.
     const armorTickets = tickets.filter((t) => t.kind === 'armor');
     const structureTickets = tickets.filter((t) => t.kind === 'structure');
@@ -206,12 +190,7 @@ describe('buildTicketsFromUnitState', () => {
         },
       ],
     };
-    const tickets = buildTicketsFromUnitState({
-      state,
-      maxState,
-      matchId: TEST_MATCH_ID,
-      createdAt: FIXED_TIMESTAMP,
-    });
+    const tickets = build(state, maxState);
     expect(tickets).toHaveLength(1);
     const t = tickets[0];
     expect(t.kind).toBe('component');
@@ -231,12 +210,7 @@ describe('buildTicketsFromUnitState', () => {
         'srm6-lt': 15, // full
       },
     };
-    const tickets = buildTicketsFromUnitState({
-      state,
-      maxState,
-      matchId: TEST_MATCH_ID,
-      createdAt: FIXED_TIMESTAMP,
-    });
+    const tickets = build(state, maxState);
     expect(tickets).toHaveLength(1);
     const t = tickets[0];
     expect(t.kind).toBe('ammo');
@@ -254,18 +228,8 @@ describe('buildTicketsFromUnitState', () => {
         LT: 13,
       },
     };
-    const first = buildTicketsFromUnitState({
-      state,
-      maxState,
-      matchId: TEST_MATCH_ID,
-      createdAt: FIXED_TIMESTAMP,
-    });
-    const second = buildTicketsFromUnitState({
-      state,
-      maxState,
-      matchId: TEST_MATCH_ID,
-      createdAt: FIXED_TIMESTAMP,
-    });
+    const first = build(state, maxState);
+    const second = build(state, maxState);
     expect(first[0].ticketId).toBe(second[0].ticketId);
   });
 
@@ -293,12 +257,7 @@ describe('buildTicketsFromUnitState', () => {
       ],
       ammoRemaining: { 'ac20-rt': 0, 'srm6-lt': 10 },
     };
-    const tickets = buildTicketsFromUnitState({
-      state,
-      maxState,
-      matchId: TEST_MATCH_ID,
-      createdAt: FIXED_TIMESTAMP,
-    });
+    const tickets = build(state, maxState);
     const counts = tickets.reduce<Record<string, number>>((acc, t) => {
       acc[t.kind] = (acc[t.kind] ?? 0) + 1;
       return acc;

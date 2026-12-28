@@ -1,7 +1,3 @@
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -19,15 +15,11 @@ import { buildEquippedModel, type IEquippedPart } from '../equippedModel';
 import { describeMountStyle } from '../mountStyle';
 import { stockStateMounts } from '../stock/sourceCellMounts';
 
-jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
-}));
+jest.mock('@/services/equipment/EquipmentFileReader', () =>
+  jest.requireActual(
+    '../../../../../../scripts/miniatures/__tests__/localEquipment.test-support',
+  ),
+);
 
 const items = workshopItems(workshopEntries());
 
@@ -62,14 +54,6 @@ it('places the editor mounts of every stock design on its workshop body', () => 
       });
       const state = loader.mapToUnitState(parseUnit(unit, id), true);
       const equipment = stockStateMounts(state);
-      for (const mount of equipment.filter(({ instanceId }) =>
-        instanceId.startsWith('source:'),
-      )) {
-        const { style } = describeMountStyle(mount);
-        if (style.family === 'jump' && !style.internal) summary.sourceJets++;
-        else if (style.internal) summary.sourceAddOns++;
-        else errors.push(id + ' unexpected source fitting ' + mount.name);
-      }
       // Detail and paint do not change the list of mounted instances.
       const parts = buildEquippedModel(item.model, {
         equipment,
@@ -87,7 +71,13 @@ it('places the editor mounts of every stock design on its workshop body', () => 
         errors.push(id + ' duplicate mount');
       for (const mount of equipment) {
         summary.mounts++;
-        summary.byStyle[describeMountStyle(mount).basis]++;
+        const { style, basis } = describeMountStyle(mount);
+        summary.byStyle[basis]++;
+        if (mount.instanceId.startsWith('source:')) {
+          if (style.family === 'jump' && !style.internal) summary.sourceJets++;
+          else if (style.internal) summary.sourceAddOns++;
+          else errors.push(id + ' unexpected source fitting ' + mount.name);
+        }
         if (mount.isRearMounted) summary.rear++;
         const part = byId.get(mount.instanceId);
         if (mount.location) summary.placed++;

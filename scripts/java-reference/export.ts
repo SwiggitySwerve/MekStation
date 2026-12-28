@@ -266,8 +266,7 @@ export function selfcheck(rows: readonly Row[]): string[] {
       const row = byPath.get(file);
       if (row === undefined) return [`${file}: missing`];
       if (row.status !== 'loaded' || row.stageFailure !== undefined) {
-        const failure = truthy(row.failure) ? row.failure : row.stageFailure;
-        return [`${file}: ${text(failure)}`];
+        return [`${file}: ${text(failureOf(row))}`];
       }
       const total = (row.battleValue as JsonObject).total;
       if (

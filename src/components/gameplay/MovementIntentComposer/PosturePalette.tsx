@@ -21,11 +21,15 @@ import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 
 import type { IPosturePaletteEntry } from './composer.types';
 
+import { RefusedMark } from './RefusedMark';
+
 export interface PosturePaletteProps {
   readonly entries: readonly IPosturePaletteEntry[];
   readonly onAddPosture: (action: PostureActionType, mpCost: number) => void;
   /** What takes a drafted posture back; nothing for one that is not drafted. */
   readonly dropOf?: (action: PostureActionType) => (() => void) | undefined;
+  /** Why the drafted posture cannot go with the drafted route. */
+  readonly refusal?: string | null;
 }
 
 /** A square of glass like the board's other tools. */
@@ -52,16 +56,20 @@ export function PostureButton({
   entry,
   onAddPosture,
   onDrop,
+  refusal = null,
   testId = `posture-action-${entry.action}`,
 }: {
   readonly testId?: string;
   readonly entry: IPosturePaletteEntry;
   /** Set while this order is drafted and can be taken back here. */
   readonly onDrop?: () => void;
+  /** Why it cannot stay drafted beside the route; it can still be taken back. */
+  readonly refusal?: string | null;
   readonly onAddPosture: (action: PostureActionType, mpCost: number) => void;
 }): React.ReactElement {
   const chosen = onDrop !== undefined;
   const disabled = entry.disabled && !chosen;
+  const refused = chosen ? refusal : null;
   const reasonId = disabled
     ? `posture-disabled-reason-${entry.action}`
     : undefined;
@@ -84,13 +92,14 @@ export function PostureButton({
         aria-describedby={reasonId}
         // Pointer users get the real reason too (keyboard/AT get aria-label
         // and the described-by reason).
-        title={`${entry.label} · ${disabled ? entry.disabledReason : posturePrice(entry)}`}
+        title={`${entry.label} · ${refused ?? (disabled ? entry.disabledReason : posturePrice(entry))}`}
         aria-label={`${entry.label}, ${posturePrice(entry)}${
           disabled ? ` (unavailable: ${entry.disabledReason ?? ''})` : ''
-        }`}
+        }${refused ? `. ${refused}` : ''}`}
         className={ICON_ORDER}
       >
         <AppIcon name={POSTURE_ICON[entry.action]} className="size-6" />
+        {refused && <RefusedMark />}
       </button>
       {disabled && entry.disabledReason && (
         <span id={reasonId} className="sr-only">
@@ -105,6 +114,7 @@ export function PosturePalette({
   entries,
   onAddPosture,
   dropOf,
+  refusal = null,
 }: PosturePaletteProps): React.ReactElement {
   // A turn while prone is the whole move: nothing else fits beside it.
   const offered = dropOf?.('TURN_PRONE')
@@ -138,6 +148,8 @@ export function PosturePalette({
             entry={entry}
             onAddPosture={onAddPosture}
             onDrop={dropOf?.(entry.action)}
+            // Evading goes with any route.
+            refusal={entry.action === 'EVADE' ? null : refusal}
           />
         ))}
       </div>

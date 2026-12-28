@@ -14,12 +14,6 @@ import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreN
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
-import {
-  COMBAT_OUTCOME_VERSION,
-  CombatEndReason,
-  type ICombatOutcome,
-} from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   installCampaignPersistenceWiring,
@@ -33,6 +27,7 @@ import {
 } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { createCampaignStore } from '../useCampaignStore';
+import { emptyCombatOutcome } from './emptyCombatOutcome.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -47,27 +42,7 @@ function row(campaign: ICampaign, version: number): SerializedCampaign {
   };
 }
 
-function outcome(): ICombatOutcome {
-  return {
-    version: COMBAT_OUTCOME_VERSION,
-    matchId: 'lost-battle',
-    contractId: null,
-    scenarioId: 'scenario-1',
-    endReason: CombatEndReason.ObjectiveMet,
-    capturedAt: '2026-11-10T00:00:00.000Z',
-    report: {
-      version: 1,
-      matchId: 'lost-battle',
-      winner: GameSide.Player,
-      reason: 'objective',
-      turnCount: 1,
-      units: [],
-      mvpUnitId: null,
-      log: [],
-    },
-    unitDeltas: [],
-  };
-}
+const outcome = () => emptyCombatOutcome('lost-battle');
 
 interface Put {
   envelope: SerializedCampaign;
@@ -506,19 +481,8 @@ describe('pending battle outcomes through a new document', () => {
     await debounce();
 
     // A server install cannot silently union unclaimed local pending entries.
-    expect(
-      puts.map((put) => ({
-        baseVersion: put.baseVersion,
-        pendingBattleOutcomes: put.envelope.body.pendingBattleOutcomes,
-      })),
-    ).not.toContainEqual({ baseVersion: 5, pendingBattleOutcomes: [battle] });
     expect(remote.body.pendingBattleOutcomes).toEqual([]);
     expect(store.getState().pendingBattleOutcomes).toEqual([]);
-    expect(
-      puts.every(
-        (put) => put.envelope.body.pendingBattleOutcomes?.length === 0,
-      ),
-    ).toBe(true);
     expect(puts).toHaveLength(0);
     store.getState().updateCampaign({ name: 'Edit after authoritative load' });
     await debounce();
@@ -527,21 +491,12 @@ describe('pending battle outcomes through a new document', () => {
     expect(remote.body.pendingBattleOutcomes).toEqual([]);
   });
 
-  it('clears the timer armed by authoritative replacement before any debounce callback', async () => {
-    remote = { ...remote, version: 5 };
-    reload();
-    await persistence().loadCampaign(remote.campaignId);
-    expect(persistence().dirty).toBe(false);
-    expect(jest.getTimerCount()).toBe(0);
-    await jest.advanceTimersByTimeAsync(20_000);
-    expect(puts).toEqual([]);
-  });
-
   it('does not classify a server-load replacement as an edit or arm its debounce', async () => {
     remote = { ...remote, version: 5 };
     reload();
     const markDirty = jest.spyOn(persistence(), 'markDirty');
     await persistence().loadCampaign(remote.campaignId);
+    expect(persistence().dirty).toBe(false);
     expect(markDirty).not.toHaveBeenCalled();
     expect(jest.getTimerCount()).toBe(0);
     await jest.advanceTimersByTimeAsync(20_000);

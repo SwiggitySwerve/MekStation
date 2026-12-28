@@ -12,13 +12,12 @@ import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { projectAerospaceEditorMassDocument } from '@/utils/construction/aerospace/editorMassDocument';
 import {
   aerospaceEngineTypeForEngine,
-  engineTypeForAerospaceEngine,
   isClanAerospaceChassis,
   resolveAerospaceActiveEngineType,
 } from '@/utils/construction/aerospace/engineRating';
 
 describe('coupled editor engine identity single owner', () => {
-  it('agrees across aerospaceEngineTypeForEngine, engineTypeForAerospaceEngine, resolveAerospaceActiveEngineType, and editorMassDocument', () => {
+  it('agrees across aerospaceEngineTypeForEngine, resolveAerospaceActiveEngineType, and editorMassDocument', () => {
     expect(isClanAerospaceChassis({ techBase: TechBase.CLAN })).toBe(true);
     expect(isClanAerospaceChassis({ techBase: TechBase.INNER_SPHERE })).toBe(
       false,
@@ -90,11 +89,5 @@ describe('coupled editor engine identity single owner', () => {
         true,
       ),
     ).toBe(EngineType.STANDARD);
-    expect(
-      engineTypeForAerospaceEngine(AerospaceEngineType.XL, {
-        techBase: TechBase.INNER_SPHERE,
-        engineType: EngineType.XL_CLAN,
-      }),
-    ).toBe(EngineType.XL_CLAN);
   });
 });

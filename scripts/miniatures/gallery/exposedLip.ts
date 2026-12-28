@@ -1,7 +1,6 @@
 /**
  * The visible perimeter of a removable plate can be smaller than the
  * artist's casting, which passes through neighboring armor at its edge.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { Vector3 } from 'three';
 

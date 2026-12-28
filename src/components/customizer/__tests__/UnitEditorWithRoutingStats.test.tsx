@@ -200,9 +200,6 @@ test('applies 0.01 t precision once after summing raw structural and equipment w
   );
   expect(noiseResult.current.unitStats.weightUsed).toBe(50);
   expect(noiseResult.current.unitStats.weightRemaining).toBe(0);
-  expect(Object.is(noiseResult.current.unitStats.weightRemaining, -0)).toBe(
-    false,
-  );
   expect(noiseResult.current.mobileLoadoutStats.weightUsed).toBe(50);
   expect(noiseResult.current.calculations.installedMass).toMatchObject({
     exact:

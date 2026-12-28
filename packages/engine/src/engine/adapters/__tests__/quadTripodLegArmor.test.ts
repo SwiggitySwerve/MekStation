@@ -7,16 +7,9 @@
  */
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
-import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
-import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
-import { GameSide } from '@/types/gameplay';
+import { requiredCatalogUnit as load } from '@/__tests__/helpers/catalogUnits.test-helpers';
 
-function load(ref: string): IFullUnit {
-  const unit = catalogUnitById(ref);
-  if (!unit) throw new Error(`Missing fixture ${ref}`);
-  return unit;
-}
+import { enginePaths } from './bothEnginePaths.test-helpers';
 
 type CatalogArmor = {
   type: string;
@@ -58,23 +51,6 @@ function withCustomizerQuadKeys(unit: IFullUnit): IFullUnit {
   } as unknown as IFullUnit;
 }
 
-const enginePaths: readonly [
-  string,
-  (unit: IFullUnit) => Readonly<Record<string, number>>,
-][] = [
-  ['compendium adapter', (unit) => adaptUnitFromData(unit).armor],
-  [
-    'simulation runner',
-    (unit) =>
-      runnerConstruction({
-        runnerUnitId: 'u1',
-        side: GameSide.Player,
-        position: { q: 0, r: 0 },
-        fullUnit: unit,
-      }).state.armor,
-  ],
-];
-
 const cases: readonly [
   string,
   () => IFullUnit,
@@ -113,10 +89,10 @@ const cases: readonly [
   ],
 ];
 
-describe.each(enginePaths)('%s', (_path, armorOf) => {
+describe.each(enginePaths)('%s', (_path, build) => {
   it.each(cases)('keeps every leg location of %s', (_name, unitOf, legs) => {
     const unit = unitOf();
-    const armor = armorOf(unit);
+    const { armor } = build(unit);
 
     expect(armor).toMatchObject(legs);
     expect(

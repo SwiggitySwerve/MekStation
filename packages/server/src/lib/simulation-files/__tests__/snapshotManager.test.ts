@@ -1,8 +1,3 @@
-/**
- * SnapshotManager Tests
- * TDD tests for snapshot persistence and loading.
- */
-
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -14,10 +9,6 @@ import type { ISimulationRunResult } from '@/simulation/runner/types';
 import { SnapshotManager } from '@/lib/simulation-files/SnapshotManager';
 import { makeTempFolder } from '@/test-utils/tempFolders';
 
-// Test directory
-const TEST_SNAPSHOT_DIR = path.join(makeTempFolder('mek-snapshots-'), 'test');
-
-// Helper to create test result
 function createTestResult(
   seed: number,
   violations: IViolation[] = [],
@@ -35,7 +26,6 @@ function createTestResult(
   };
 }
 
-// Helper to create test config
 function createTestConfig(): ISimulationConfig {
   return {
     seed: 12345,
@@ -51,21 +41,12 @@ function createTestConfig(): ISimulationConfig {
 describe('SnapshotManager', () => {
   let manager: SnapshotManager;
 
+  let snapshotDir: string;
+
   beforeEach(() => {
-    // Use test directory
-    manager = new SnapshotManager(TEST_SNAPSHOT_DIR);
-
-    // Clean test directory
-    if (fs.existsSync(TEST_SNAPSHOT_DIR)) {
-      fs.rmSync(TEST_SNAPSHOT_DIR, { recursive: true, force: true });
-    }
-  });
-
-  afterEach(() => {
-    // Clean up test directory
-    if (fs.existsSync(TEST_SNAPSHOT_DIR)) {
-      fs.rmSync(TEST_SNAPSHOT_DIR, { recursive: true, force: true });
-    }
+    // Not made yet, so that saving has to create it.
+    snapshotDir = path.join(makeTempFolder('mek-snapshots-'), 'test');
+    manager = new SnapshotManager(snapshotDir);
   });
 
   describe('saveFailedScenario', () => {
@@ -87,7 +68,13 @@ describe('SnapshotManager', () => {
         message: 'Multiple units at same position',
         context: { position: { q: 0, r: 0 } },
       };
-      const result = createTestResult(12345, [violation]);
+      const second: IViolation = {
+        invariant: 'checkHeatNonNegative',
+        severity: 'critical',
+        message: 'Negative heat value',
+        context: {},
+      };
+      const result = createTestResult(12345, [violation, second]);
       const config = createTestConfig();
 
       const filepath = manager.saveFailedScenario(result, config);
@@ -98,8 +85,7 @@ describe('SnapshotManager', () => {
       expect(snapshot.seed).toBe(12345);
       expect(snapshot.config).toEqual(config);
       expect(snapshot.events).toEqual([]);
-      expect(snapshot.violations).toHaveLength(1);
-      expect(snapshot.violations[0]).toEqual(violation);
+      expect(snapshot.violations).toEqual([violation, second]);
       expect(snapshot.timestamp).toBeDefined();
       expect(new Date(snapshot.timestamp).getTime()).toBeGreaterThan(0);
     });
@@ -112,7 +98,6 @@ describe('SnapshotManager', () => {
 
       const content = fs.readFileSync(filepath, 'utf-8');
 
-      // Check for indentation
       expect(content).toContain('  "seed"');
       expect(content).toContain('  "config"');
     });
@@ -152,15 +137,14 @@ describe('SnapshotManager', () => {
     });
 
     it('should throw error if file does not exist', () => {
-      const fakePath = path.join(TEST_SNAPSHOT_DIR, 'nonexistent.json');
+      const fakePath = path.join(snapshotDir, 'nonexistent.json');
 
       expect(() => manager.loadSnapshot(fakePath)).toThrow();
     });
 
     it('should throw error if JSON is invalid', () => {
-      // Create invalid JSON file
-      fs.mkdirSync(TEST_SNAPSHOT_DIR, { recursive: true });
-      const filepath = path.join(TEST_SNAPSHOT_DIR, 'invalid.json');
+      fs.mkdirSync(snapshotDir, { recursive: true });
+      const filepath = path.join(snapshotDir, 'invalid.json');
       fs.writeFileSync(filepath, 'not valid json', 'utf-8');
 
       expect(() => manager.loadSnapshot(filepath)).toThrow();

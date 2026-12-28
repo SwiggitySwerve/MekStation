@@ -1,9 +1,13 @@
 import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
 import { catalogEquipmentId } from '@/services/units/catalogEquipmentId';
+import {
+  LOCATION_SLOT_COUNTS,
+  MechLocation,
+} from '@/types/construction/CriticalSlotAllocation';
 import { itemAt } from '@/utils/indexed';
 
-import { normalizeLocation } from './MTFLocations';
+import { MTF_LOCATION_NAMES, normalizeLocation } from './MTFLocations';
 import {
   findMtfLine,
   javaTrim,
@@ -11,37 +15,9 @@ import {
   parseMtfInteger,
 } from './MTFParser.types';
 
-const LOCATION_HEADERS: Record<string, string> = {
-  'Left Arm:': 'LEFT_ARM',
-  'Right Arm:': 'RIGHT_ARM',
-  'Left Torso:': 'LEFT_TORSO',
-  'Right Torso:': 'RIGHT_TORSO',
-  'Center Torso:': 'CENTER_TORSO',
-  'Head:': 'HEAD',
-  'Left Leg:': 'LEFT_LEG',
-  'Right Leg:': 'RIGHT_LEG',
-  'Front Left Leg:': 'FRONT_LEFT_LEG',
-  'Front Right Leg:': 'FRONT_RIGHT_LEG',
-  'Rear Left Leg:': 'REAR_LEFT_LEG',
-  'Rear Right Leg:': 'REAR_RIGHT_LEG',
-  'Center Leg:': 'CENTER_LEG',
-};
-
-const SLOT_COUNTS: Record<string, number> = {
-  HEAD: 6,
-  CENTER_TORSO: 12,
-  LEFT_TORSO: 12,
-  RIGHT_TORSO: 12,
-  LEFT_ARM: 12,
-  RIGHT_ARM: 12,
-  LEFT_LEG: 6,
-  RIGHT_LEG: 6,
-  FRONT_LEFT_LEG: 6,
-  FRONT_RIGHT_LEG: 6,
-  REAR_LEFT_LEG: 6,
-  REAR_RIGHT_LEG: 6,
-  CENTER_LEG: 6,
-};
+const LOCATION_HEADERS: Record<string, string> = Object.fromEntries(
+  Object.entries(MTF_LOCATION_NAMES).map(([key, name]) => [`${name}:`, key]),
+);
 
 export interface ParsedMTFHeader {
   chassis: string;
@@ -174,7 +150,9 @@ function padSlots(
   slots: (string | null)[],
   location: string,
 ): (string | null)[] {
-  const expectedCount = SLOT_COUNTS[location] || 12;
+  const expectedCount =
+    LOCATION_SLOT_COUNTS[MechLocation[location as keyof typeof MechLocation]] ||
+    12;
   const result = [...slots];
 
   if (result.length > expectedCount) {

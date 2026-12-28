@@ -1,20 +1,18 @@
 /**
  * Every drawn gun has its table size, and every gun its own point.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import type {
-  IChassisHardpointTable,
-  ISeatHardpoint,
-} from '../../miniatureHierarchy/hardpoints';
+import type { ISeatHardpoint } from '../../miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '../../miniatureWorkshop/loadout/types';
 import type { ModuleStyle } from '../weapons';
 
-import { applyFrame, invertFrame } from '../../miniatureHierarchy/frames';
 import {
-  ChassisSource,
+  applyFrame,
+  IDENTITY_FRAME,
+  invertFrame,
+} from '../../miniatureHierarchy/frames';
+import {
   HardpointAnchorKind,
   HardpointFacing,
   SeatRole,
@@ -36,6 +34,7 @@ import {
 } from '../weaponGeometry';
 import { sculptModule } from '../weapons';
 import { gunBox, gunExtents, gunFactors } from '../weaponSize';
+import { cannon, laser, probeTable } from './rightArm.test-support';
 
 const rest = {
   origin: [12, 2, 28],
@@ -73,31 +72,6 @@ const extra = (id: string, x: number, room = 100) =>
     [x, 2, 28],
     1,
   );
-
-const table = (...hardpoints: ISeatHardpoint[]): IChassisHardpointTable => ({
-  version: 1,
-  chassisId: 'probe',
-  source: ChassisSource.PREPARED_BODY,
-  configuration: MechConfiguration.BIPED,
-  sections: [SectionId.RIGHT_FOREARM],
-  joints: [],
-  hardpoints,
-});
-
-const mount = (
-  instanceId: string,
-  equipmentId: string,
-  name: string,
-  weight: number,
-): IMiniatureMount => ({
-  instanceId,
-  equipmentId,
-  name,
-  weight,
-  location: MechLocation.RIGHT_ARM,
-});
-const laser = (id: string) => mount(id, 'medium-laser', 'Medium Laser', 1);
-const cannon = (id: string) => mount(id, 'ac-20', 'AC/20', 14);
 
 /** Extents of a weapon in the seat's own axes, in body units. */
 function extents(weapon: ReturnType<typeof surfaces>, at: ISeatHardpoint) {
@@ -216,12 +190,7 @@ describe('a launcher of one round has the table opening', () => {
           slots: [
             {
               style,
-              frame: {
-                origin: [0, 0, 0],
-                forward: [0, 1, 0],
-                up: [0, 0, 1],
-                scale: 1,
-              },
+              frame: IDENTITY_FRAME,
               plate: { columns: 1, width: 4, height: 4, front: 1 },
             },
           ],
@@ -266,15 +235,14 @@ describe('one gun per connection point', () => {
   const assemble = (
     seats: readonly ISeatHardpoint[],
     loadout: readonly IMiniatureMount[],
-    tonnage = 55,
   ) =>
     assembleCustomMount({
       assetId: 'probe',
       level: 'board',
       bodySurfaces: [],
-      table: table(...seats),
+      table: probeTable(seats),
       loadout,
-      tonnage,
+      tonnage: 55,
     });
   const points = (r: ReturnType<typeof assemble>) =>
     r.placements.map((p) => p.hardpointId);

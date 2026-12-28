@@ -64,7 +64,6 @@ export interface IEligibilityContext {
   readonly tacOpsGrapplingEnabled?: boolean;
   readonly grappleSide?: 'left' | 'right' | 'both';
   readonly attackerGrappledTargetId?: string;
-  readonly targetGrappledTargetId?: string;
   readonly attackerIsGrappleAttacker?: boolean;
   readonly targetIsGrappleAttacker?: boolean;
   readonly attackerChainWhipGrappled?: boolean;

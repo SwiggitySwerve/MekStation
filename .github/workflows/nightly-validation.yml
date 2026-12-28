@@ -106,8 +106,7 @@ jobs:
           SWARM_THROUGHPUT_RUN_COUNT: '1000'
           SWARM_THROUGHPUT_TIME_BUDGET_MS: '180000'
           # Wall-clock budgets for the contended shared CI runner: 3x
-          # the local-dev defaults per the repo perf-budget convention
-          # (see the 750 -> 2250 widening comment in integration.test.ts).
+          # the local-dev defaults per the repo perf-budget convention.
           # These widen TIME budgets only — batch COUNTS stay at their
           # full defaults, which is what makes the statistical proofs
           # non-vacuous. A 3x budget still fails loudly on
@@ -118,10 +117,8 @@ jobs:
           SIMULATION_PROFILE_TIME_BUDGET_MS: '360000'
 
   # ---------------------------------------------------------------
-  # Full Playwright suite on chromium (E-1 remainder). The PR
-  # e2e-smoke lane is bounded to ONE spec file for the ~5-minute PR
-  # budget; this lane runs the entire e2e/ directory against the
-  # self-booted Next dev server (playwright.config.ts webServer).
+  # Full Playwright suite on chromium (E-1 remainder): the entire e2e/
+  # directory against the built standalone server.
   #
   # --ignore-snapshots: no screenshot baselines are committed. The lane
   # proves the functional flows in every spec.

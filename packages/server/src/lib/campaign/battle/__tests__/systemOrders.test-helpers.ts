@@ -1,7 +1,6 @@
 /** Campaign battles in which the player's unit may be given a system order. */
 import { findBattle } from '@/__tests__/helpers/findBattle';
-import { readCatalogUnit } from '@/engine/__tests__/catalogBattle';
-import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { adapted } from '@/engine/__tests__/catalogBattle';
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import {
   GamePhase,
@@ -33,7 +32,7 @@ const HANSE = 'vehicles/Hanse MBT';
 const MANTICORE = 'vehicles/Manticore Heavy Tank';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const HARPAGOS = 'battlemechs/6-dark-age/experimental/Harpagos Unknown';
-const COLOSSUS = 'battlemechs/4-clan-invasion/standard/Colossus CLS-5S';
+export const COLOSSUS = 'battlemechs/4-clan-invasion/standard/Colossus CLS-5S';
 
 export function battleOf(
   player: string,
@@ -48,11 +47,6 @@ export function battleOf(
     mapRadius: 5,
     seed,
   });
-  const adapted = (file: string, side: GameSide, id: string) => {
-    const unit = adaptUnitFromData(readCatalogUnit(file), { side });
-    if (!unit) throw new Error(`Unit did not load: ${file}`);
-    return { ...unit, id };
-  };
   return createCampaignBattle({
     sequencedTurns: true,
     matchId: session.id,
@@ -199,6 +193,22 @@ export function meleeAmmunitionBattle(): ICampaignBattle {
   );
 }
 
+/** Plays until `done` holds, the battle ends, or 90 steps pass. */
+function advance(
+  battle: ICampaignBattle,
+  done: (battle: ICampaignBattle) => unknown,
+): ICampaignBattle {
+  for (
+    let step = 0;
+    step < 90 &&
+    battle.session.currentState.status === 'active' &&
+    !done(battle);
+    step++
+  )
+    battle = stepCampaignAutomation(battle);
+  return battle;
+}
+
 const jammed = ({ session }: ICampaignBattle): boolean =>
   mayOrderTurretJamCleared(session, playerId);
 
@@ -208,13 +218,7 @@ export const jammedTankBattle = (): Promise<ICampaignBattle> =>
     needs: 'a jammed turret on a tank that can still shoot',
     firstSeed: 118,
     seeds: 400,
-    play: (seed) => {
-      let battle = battleOf(DEMOLISHER, ATLAS, seed);
-      const over = () => battle.session.currentState.status !== 'active';
-      for (let step = 0; step < 90 && !over() && !jammed(battle); step++)
-        battle = stepCampaignAutomation(battle);
-      return battle;
-    },
+    play: (seed) => advance(battleOf(DEMOLISHER, ATLAS, seed), jammed),
     fits: jammed,
   });
 
@@ -231,13 +235,7 @@ export const jammedGunBattle = async (): Promise<
     needs: 'a jammed gun on a tank that can still shoot',
     firstSeed: 20,
     seeds: 400,
-    play: (seed) => {
-      let battle = battleOf(MANTICORE, ATLAS, seed);
-      const over = () => battle.session.currentState.status !== 'active';
-      for (let step = 0; step < 90 && !over() && !jammedGun(battle); step++)
-        battle = stepCampaignAutomation(battle);
-      return battle;
-    },
+    play: (seed) => advance(battleOf(MANTICORE, ATLAS, seed), jammedGun),
     fits: (battle) => jammedGun(battle) !== undefined,
   });
   return [found, jammedGun(found) ?? ''];

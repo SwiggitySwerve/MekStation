@@ -1,6 +1,5 @@
 /**
  * UrbanMech gun positions on the gallery's plated twin-lens arm and barrel body.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
@@ -36,6 +35,7 @@ import { stripMesh } from '../gallery/stripMesh';
 import { urbanmechLensPlate } from '../gallery/urbanmechUpperLens';
 import { createGalleryVerifier } from '../gallery/verify';
 import { crosses, meshTree } from '../mounts/checks';
+import { laser, row, sections } from './galleryGuns.test-support';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
@@ -47,16 +47,6 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 const reference = 'urbanmech-um-r60';
 const load = galleryPrintFixture(reference);
-const sections = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
 const extraGuns: Readonly<Record<string, readonly string[]>> = {
   'urbanmech-um-r27': ['la-side', 'ra-side', 'ra-top'],
   'urbanmech-um-r60b': ['la-side'],
@@ -64,17 +54,6 @@ const extraGuns: Readonly<Record<string, readonly string[]>> = {
   'urbanmech-um-r60r': ['la-side', 'la-top', 'ra-side', 'ra-top'],
   'urbanmech-um-r68': ['ra-top'],
 };
-const laser = 'Medium Laser';
-function row(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    instanceId: location + '-' + i,
-    equipmentId: name,
-    name,
-    location,
-    isRearMounted: false,
-  }));
-}
-
 async function measure() {
   const { job, recipes, directory } = exactGalleryPrint(reference);
   const print = await load();

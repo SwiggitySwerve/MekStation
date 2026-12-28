@@ -27,19 +27,15 @@ describe('SQLiteEventJournal batched relation loading', () => {
   });
 
   function makeBatch(options: {
-    readonly streamId?: string;
-    readonly expectedRevision?: number;
-    readonly count?: number;
-    readonly withRelations?: boolean;
+    readonly expectedRevision: number;
+    readonly count: number;
   }): Journal.IAppendEventBatch<Payload> {
     const commandId = `cmd-${sequence++}`;
-    const count = options.count ?? 1;
-    const withRelations = options.withRelations ?? true;
     return {
       streamType: 'test',
-      streamId: options.streamId ?? 'alpha',
+      streamId: 'alpha',
       expectedBranchId: 'root',
-      expectedRevision: options.expectedRevision ?? 0,
+      expectedRevision: options.expectedRevision,
       commandId,
       principal: {
         actorKind: 'human',
@@ -47,36 +43,32 @@ describe('SQLiteEventJournal batched relation loading', () => {
         authorityType: 'host',
         authorityId: 'host-1',
       },
-      events: Array.from({ length: count }, (_unused, index) => ({
+      events: Array.from({ length: options.count }, (_unused, index) => ({
         eventId: `${commandId}-ev-${index}`,
         eventType: 'TestEvent',
         eventVersion: 1,
         correlationId: 'corr-1',
         causationEventIds:
-          withRelations && index % 3 !== 0
-            ? [`cause-z-${index}`, `cause-a-${index}`]
-            : [],
+          index % 3 !== 0 ? [`cause-z-${index}`, `cause-a-${index}`] : [],
         occurredAt: NOW,
         payload: { value: `${commandId}-${index}`, index },
-        entityRefs: withRelations
-          ? [
-              {
-                entityType: 'unit',
-                entityId: `unit-${index}`,
-                role: 'target',
-              },
-              {
-                entityType: 'campaign',
-                entityId: options.streamId ?? 'alpha',
-                role: 'subject',
-              },
-              {
-                entityType: 'unit',
-                entityId: `unit-${index}`,
-                role: 'actor',
-              },
-            ]
-          : [],
+        entityRefs: [
+          {
+            entityType: 'unit',
+            entityId: `unit-${index}`,
+            role: 'target',
+          },
+          {
+            entityType: 'campaign',
+            entityId: 'alpha',
+            role: 'subject',
+          },
+          {
+            entityType: 'unit',
+            entityId: `unit-${index}`,
+            role: 'actor',
+          },
+        ],
       })),
     };
   }
@@ -89,40 +81,9 @@ describe('SQLiteEventJournal batched relation loading', () => {
     return res;
   }
 
-  function countRelationPrepares<T>(fn: () => T): {
-    readonly result: T;
-    readonly causationQueries: number;
-    readonly entityRefQueries: number;
-  } {
-    let causationQueries = 0;
-    let entityRefQueries = 0;
-    const spy = jest.spyOn(db, 'prepare').mockImplementation(function (
-      this: Database.Database,
-      sql: string,
-    ) {
-      if (
-        sql.includes('FROM event_journal_causations') &&
-        !sql.includes('EXISTS')
-      ) {
-        causationQueries += 1;
-      }
-      if (
-        sql.includes('FROM event_journal_entity_refs') &&
-        !sql.includes('EXISTS')
-      ) {
-        entityRefQueries += 1;
-      }
-      return Database.prototype.prepare.call(this, sql);
-    });
-    try {
-      const result = fn();
-      return { result, causationQueries, entityRefQueries };
-    } finally {
-      spy.mockRestore();
-    }
-  }
-
-  async function countRelationPreparesAsync<T>(fn: () => Promise<T>): Promise<{
+  async function countRelationPreparesAsync<T>(
+    fn: () => T | Promise<T>,
+  ): Promise<{
     readonly result: T;
     readonly causationQueries: number;
     readonly entityRefQueries: number;
@@ -161,7 +122,7 @@ describe('SQLiteEventJournal batched relation loading', () => {
     const b3 = await commit(makeBatch({ expectedRevision: 8, count: 4 }));
     const expected = [...b1.events, ...b2.events, ...b3.events];
 
-    const streamRead = countRelationPrepares(() =>
+    const streamRead = await countRelationPreparesAsync(() =>
       journal.readStreamPage({
         streamType: 'test',
         streamId: 'alpha',
@@ -174,7 +135,7 @@ describe('SQLiteEventJournal batched relation loading', () => {
     expect(streamRead.causationQueries).toBe(1);
     expect(streamRead.entityRefQueries).toBe(1);
 
-    const emptyRead = countRelationPrepares(() =>
+    const emptyRead = await countRelationPreparesAsync(() =>
       journal.readStreamPage({
         streamType: 'test',
         streamId: 'alpha',
@@ -237,7 +198,6 @@ describe('SQLiteEventJournal batched relation loading', () => {
     const b2 = await commit(makeBatch({ expectedRevision: 5, count: 5 }));
     const all = [...b1.events, ...b2.events];
 
-    // Verify exact paged walk matches full read
     const paged: Journal.IStoredEvent<Payload>[] = [];
     let afterRevision = 0;
     for (;;) {
@@ -253,7 +213,6 @@ describe('SQLiteEventJournal batched relation loading', () => {
       afterRevision = page[page.length - 1].streamRevision;
     }
     expect(paged).toEqual(all);
-    // Normalization order check on every event
     for (const ev of paged) {
       expect([...ev.causationEventIds].sort()).toEqual(ev.causationEventIds);
     }
@@ -317,9 +276,7 @@ describe('SQLiteEventJournal batched relation loading', () => {
   });
 
   it('chunks relation queries safely when hydrating a command batch larger than 500 events', async () => {
-    const big = await commit(
-      makeBatch({ expectedRevision: 0, count: 505, withRelations: true }),
-    );
+    const big = await commit(makeBatch({ expectedRevision: 0, count: 505 }));
     const receiptRead = await countRelationPreparesAsync(() =>
       journal.getCommandReceipt(big.receipt.commandId),
     );

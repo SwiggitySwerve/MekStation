@@ -209,11 +209,7 @@ export function hydratePartialWingJumpBonusFromFullUnit(
 ): number | undefined {
   if (!isBattleMechPartialWingHost(fullUnit)) return undefined;
 
-  const hasPartialWing =
-    movementEnhancementsContainSignal(fullUnit, isPartialWingSignal) ||
-    equipmentSignalsFromFullUnit(fullUnit).some((signal) =>
-      isPartialWingSignal(signal.id),
-    );
+  const hasPartialWing = hasMountedItem(fullUnit, isPartialWingSignal);
   if (!hasPartialWing) return undefined;
 
   const tonnage = fullUnit.tonnage;

@@ -27,6 +27,8 @@ it.each([
     store.getState().setTechBase(target);
     const live = store.getState();
     expect(live.techBaseMode).toBeUndefined();
+    const liveKg = live.weightPerTrooper;
+    expect(Number.isFinite(liveKg)).toBe(true);
     const saved = save(live);
     expect(saved.techBase).toBe(token);
     expect(saved.clanChassis).toBe(target === TechBase.CLAN);
@@ -39,6 +41,7 @@ it.each([
       expect(reopened.techBaseMode).not.toBe(TechBaseMode.MIXED);
       expect(reopened.techBase).toBe(target);
       expect(reopened.sourceArmorTech).toBeUndefined();
+      expect(reopened.weightPerTrooper).toBe(liveKg);
       expect(save(reopened).techBase).toBe(token);
     }
   },

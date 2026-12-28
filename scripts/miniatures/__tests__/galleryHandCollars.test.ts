@@ -1,8 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { BoxGeometry } from 'three';
-
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
-
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
@@ -33,29 +28,12 @@ import { makeSeat, seatContact } from '../gallery/seats';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { box } from './armorBox.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
-
-function box(
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  d: number,
-  h: number,
-): IMiniatureSurface {
-  const shape = new BoxGeometry(w, d, h).translate(x, y, z);
-  return {
-    group: G.Upper,
-    material: M.Armor,
-    positions: Float32Array.from(shape.getAttribute('position').array),
-    normals: Float32Array.from(shape.getAttribute('normal').array),
-    indices: Uint32Array.from(shape.getIndex()!.array),
-  };
-}
 
 function fixture(sign: number) {
   const left = sign < 0;
@@ -213,7 +191,6 @@ itWithModels(
     await expectListedGaps(record);
     for (const level of [record.levels.studio, record.levels.board]) {
       expect(level.registrationIssues).toEqual([]);
-      expect(level.sectionIssues).toEqual([]);
       expect(level.probeIssues).toEqual([]);
       expect(level.customIssues).toEqual([]);
       const wrist = level.table.sectionCuts!.find(

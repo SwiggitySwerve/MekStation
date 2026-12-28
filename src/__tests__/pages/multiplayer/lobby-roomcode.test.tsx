@@ -338,6 +338,15 @@ afterEach(() => {
   document.cookie = 'mekstation_door=; Max-Age=0; Path=/';
 });
 
+/** A connection that was lost and has a retry on the way. */
+const reconnecting = {
+  blockedBySequenceCollision: false,
+  pendingIntentCount: 0,
+  ready: false,
+  reconnectScheduled: true,
+  recoveringFromGap: false,
+};
+
 describe('Multiplayer lobby page — surface swap on status', () => {
   beforeEach(() => {
     mockCapabilityInputs.length = 0;
@@ -351,7 +360,6 @@ describe('Multiplayer lobby page — surface swap on status', () => {
       status: 'ready',
       intentError: { reason: 'Choose your unit first.' },
     };
-    mockFetch();
     render(<LobbyPage />);
     await unlockVault();
     expect(
@@ -360,9 +368,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
   });
 
   it('keeps the room code away from the invitation for friends at home', async () => {
-    window.sessionStorage.clear();
     mockSession = { ...baseSession('lobby'), status: 'ready' };
-    mockFetch();
     render(<LobbyPage />);
     await unlockVault();
 
@@ -866,13 +872,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
         ...base,
         status: 'connecting',
         lobbyState: stage === 'joining' ? null : base.lobbyState,
-        clientLifecycle: {
-          blockedBySequenceCollision: false,
-          pendingIntentCount: 0,
-          ready: false,
-          reconnectScheduled: true,
-          recoveringFromGap: false,
-        },
+        clientLifecycle: reconnecting,
         reconnectNow,
       };
       render(<LobbyPage />);
@@ -906,14 +906,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
         status: 'connecting',
         lobbyState: stage === 'joining' ? null : base.lobbyState,
         mirrorSession: null,
-        clientLifecycle: {
-          blockedBySequenceCollision: false,
-          pendingIntentCount: 0,
-          ready: false,
-          reconnectScheduled: true,
-          recoveringFromGap: false,
-          loadFailed,
-        },
+        clientLifecycle: { ...reconnecting, loadFailed },
       };
       render(<LobbyPage />);
       await unlockVault();
@@ -1143,13 +1136,6 @@ describe('Multiplayer lobby page — surface swap on status', () => {
 describe('a friend returning at the home door', () => {
   const identity = '/api/door/identity';
   const readSeat = jest.fn();
-  const reconnecting = {
-    blockedBySequenceCollision: false,
-    pendingIntentCount: 0,
-    ready: false,
-    reconnectScheduled: true,
-    recoveringFromGap: false,
-  };
 
   beforeEach(() => {
     window.sessionStorage.clear();
@@ -2042,7 +2028,6 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
   );
 
   it('moves the open home network from the pause to the menu when they are back', async () => {
-    mockFetch();
     const server = global.fetch;
     global.fetch = jest.fn(async (input: RequestInfo | URL) =>
       String(input) === '/api/multiplayer/home-door'

@@ -64,11 +64,11 @@ function makeState(): IGmCampaignInterventionState {
     },
     repairQueue: [makeRepairTicket()],
     salvageAllocations: {
-      'match-1': makeSalvageAllocation({ processed: false }),
+      'match-1': makeSalvageAllocation(),
     },
-    partsInventory: [makeInventoryItem({ quantity: 3 })],
+    partsInventory: [makeInventoryItem()],
     unitCombatStates: {
-      'unit-1': makeCombatState({ combatReady: false }),
+      'unit-1': makeCombatState(),
     },
     unitConfigurations: {
       'unit-1': makeConfig({ jumpMP: 0 }),
@@ -86,9 +86,6 @@ function makeLedger(): InterventionLedger<IGmCampaignInterventionState> {
 function makeCommand(
   domain: GmCampaignInterventionDomain,
   payload: IGmCampaignInterventionCommandPayload,
-  overrides: Partial<
-    IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload>
-  > = {},
 ): IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload> {
   return {
     domain,
@@ -97,7 +94,6 @@ function makeCommand(
     targetRefs: [`campaign:campaign-1:${payload.correction.family}`],
     payload,
     causedBy: ['player-action-1'],
-    ...overrides,
   };
 }
 
@@ -671,9 +667,7 @@ describe('GM campaign intervention implementer', () => {
   );
 });
 
-function makeSalvageAllocation(
-  overrides: Partial<ISalvageAllocation> = {},
-): ISalvageAllocation {
+function makeSalvageAllocation(): ISalvageAllocation {
   const candidate = {
     source: 'part' as const,
     unitId: 'enemy-1',
@@ -713,7 +707,6 @@ function makeSalvageAllocation(
     },
     splitMethod: 'contract',
     processed: false,
-    ...overrides,
   };
 }
 
@@ -737,25 +730,20 @@ function makeRepairTicket(
   };
 }
 
-function makeInventoryItem(
-  overrides: Partial<IPartsInventoryItem> = {},
-): IPartsInventoryItem {
+function makeInventoryItem(): IPartsInventoryItem {
   return {
     inventoryId: 'inventory-1',
     partId: 'medium-laser',
     partName: 'Medium Laser',
-    quantity: 1,
+    quantity: 3,
     source: 'salvage',
     acquiredAt: '3025-02-01T00:00:00.000Z',
     unitId: 'enemy-1',
     location: 'RA',
-    ...overrides,
   };
 }
 
-function makeCombatState(
-  overrides: Partial<IUnitCombatState> = {},
-): IUnitCombatState {
+function makeCombatState(): IUnitCombatState {
   return {
     unitId: 'unit-1',
     currentArmorPerLocation: {
@@ -770,10 +758,9 @@ function makeCombatState(
     destroyedComponents: [],
     heatEnd: 0,
     ammoRemaining: {},
-    combatReady: true,
+    combatReady: false,
     lastCombatOutcomeId: 'match-1',
     lastUpdated: '3025-02-01T00:00:00.000Z',
-    ...overrides,
   };
 }
 

@@ -414,12 +414,8 @@ test('save, reload and restore history retain exact library versions and undo on
   }
 });
 
-test('explicit Structure URL overrides a saved Preview tab while omitted tabs restore it @customizer', async ({
-  page,
-}) => {
-  await load(page, 'Atlas', 'AS7-D', true);
-  const before = await draft(page);
-  const unitId = new URL(page.url()).pathname.split('/')[2];
+/** Open the Preview tab and wait until the stored unit tab remembers it. */
+async function selectPreviewAndWait(page: Page, unitId: string) {
   await page.getByRole('tab', { name: 'Preview', exact: true }).click();
   await expect
     .poll(() =>
@@ -433,6 +429,15 @@ test('explicit Structure URL overrides a saved Preview tab while omitted tabs re
       }, unitId),
     )
     .toBe('preview');
+}
+
+test('explicit Structure URL overrides a saved Preview tab while omitted tabs restore it @customizer', async ({
+  page,
+}) => {
+  await load(page, 'Atlas', 'AS7-D', true);
+  const before = await draft(page);
+  const unitId = new URL(page.url()).pathname.split('/')[2];
+  await selectPreviewAndWait(page, unitId);
   await page.goto(`/customizer/${unitId}/structure`);
   const structure = page.getByRole('tab', { name: 'Structure', exact: true });
   await expect(structure).toHaveAttribute('aria-selected', 'true');
@@ -442,19 +447,7 @@ test('explicit Structure URL overrides a saved Preview tab while omitted tabs re
   await page.reload();
   await expect(structure).toHaveAttribute('aria-selected', 'true');
   expect((await draft(page)).equipment).toEqual(before.equipment);
-  await page.getByRole('tab', { name: 'Preview', exact: true }).click();
-  await expect
-    .poll(() =>
-      page.evaluate((id) => {
-        const stored = JSON.parse(
-          localStorage.getItem('megamek-tab-manager')!,
-        ).state;
-        return stored.tabs.find(
-          (tab: { id: string; lastSubTab?: string }) => tab.id === id,
-        )?.lastSubTab;
-      }, unitId),
-    )
-    .toBe('preview');
+  await selectPreviewAndWait(page, unitId);
   await page.goto(`/customizer/${unitId}`);
   await expect(
     page.getByRole('tab', { name: 'Preview', exact: true }),

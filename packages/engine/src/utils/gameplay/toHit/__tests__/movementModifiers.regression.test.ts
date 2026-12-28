@@ -1,11 +1,8 @@
 /**
  * Regression guard — Target Movement Modifier (TMM) bracket table.
  *
- * Bug #2 from `fix-combat-rule-accuracy`: TMM originally used
- * `ceil(hexesMoved / 5)` which diverges from the TechManual p.115 bracket
- * table at multiple boundaries (e.g., 5 hexes: formula → 1 vs. bracket → 2).
- * The canonical bracket table is now in `toHit/constants.ts` TMM_BRACKETS.
- * This suite asserts every documented bracket boundary.
+ * This suite asserts every bracket boundary of the TechManual p.115 table,
+ * held in `toHit/constants.ts` TMM_BRACKETS.
  *
  * Canonical brackets (per TechManual p.115):
  * 0-2 → +0, 3-4 → +1, 5-6 → +2, 7-9 → +3, 10-17 → +4, 18-24 → +5, 25+ → +6.

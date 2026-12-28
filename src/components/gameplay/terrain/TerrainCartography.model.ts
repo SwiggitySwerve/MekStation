@@ -27,6 +27,8 @@ import {
 /** Rooftop layouts drawn for each building class. */
 export const BUILDING_VARIANT_COUNT = 3;
 
+export type BuildingVisualKey = Extract<TerrainVisualKey, `${string}-building`>;
+
 const BUILDING_VISUAL_KEYS: ReadonlySet<TerrainVisualKey> = new Set([
   'light-building',
   'medium-building',
@@ -86,12 +88,13 @@ export function terrainVariantIndex(
   hex: IHexCoordinate,
   count: number,
 ): number {
-  if (count <= 1) return 0;
   const hash = Math.imul(hex.q, 73856093) ^ Math.imul(hex.r, 19349663);
   return Math.abs(hash) % count;
 }
 
-export function isBuildingVisualKey(key: TerrainVisualKey): boolean {
+export function isBuildingVisualKey(
+  key: TerrainVisualKey,
+): key is BuildingVisualKey {
   return BUILDING_VISUAL_KEYS.has(key);
 }
 

@@ -13,7 +13,6 @@
 import {
   expect,
   test,
-  type APIRequestContext,
   type Browser,
   type BrowserContextOptions,
   type ConsoleMessage,
@@ -22,9 +21,13 @@ import {
 import fs from 'node:fs';
 import path from 'node:path';
 
+import {
+  campaignIdFromUrl,
+  expectGuestDashboardSynced,
+} from './helpers/coopCampaign';
+import { deleteIdentities, seedIdentity } from './helpers/gmTwoPlayerMatchFlow';
 import { expectClickable, expectNoHorizontalOverflow } from './helpers/layout';
 
-const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 const HOST_PASSWORD = 'HostPassword123!';
 const GUEST_PASSWORD = 'GuestPassword123!';
 const GUEST_SPEND_AMOUNT = 50_000;
@@ -48,11 +51,6 @@ const EVIDENCE_DIR = path.join(
 interface IAuditViewport {
   readonly name: string;
   readonly contextOptions: BrowserContextOptions;
-}
-
-interface ISeededIdentity {
-  readonly id: string;
-  readonly displayName: string;
 }
 
 interface ITokenResponse {
@@ -99,14 +97,6 @@ const MOBILE_AUDIT_VIEWPORT: IAuditViewport = {
 const evidenceEntries: IAuditEvidenceEntry[] = [];
 let evidenceSequence = 1;
 
-function e2eRunId(): string {
-  const runId = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  if (!runId) {
-    throw new Error('PLAYWRIGHT_E2E_RUN_ID missing from Playwright config');
-  }
-  return runId;
-}
-
 function ensureEvidenceDir(): void {
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
 }
@@ -117,39 +107,6 @@ function slug(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-}
-
-function campaignIdFromUrl(page: Page): string {
-  const match = /\/gameplay\/campaigns\/([^/?#]+)/.exec(page.url());
-  if (!match?.[1]) {
-    throw new Error(`Campaign id missing from URL ${page.url()}`);
-  }
-  return decodeURIComponent(match[1]);
-}
-
-async function seedIdentity(
-  request: APIRequestContext,
-  displayName: string,
-  password: string,
-): Promise<ISeededIdentity> {
-  const response = await request.post('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: e2eRunId() },
-    data: { displayName, password },
-  });
-  expect(response.status(), await response.text()).toBe(201);
-  return (await response.json()) as ISeededIdentity;
-}
-
-async function deleteIdentities(
-  request: APIRequestContext,
-  ids: readonly string[],
-): Promise<void> {
-  if (ids.length === 0) return;
-  const response = await request.delete('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: e2eRunId() },
-    data: { ids },
-  });
-  expect(response.status(), await response.text()).toBe(200);
 }
 
 async function openContextPage(
@@ -235,23 +192,191 @@ async function captureSurface({
   });
 }
 
-async function expectGuestDashboardSynced(page: Page): Promise<void> {
-  await expect(page.getByTestId('coop-session-badge')).toContainText(
+/** Checks and captures the co-op controls on the campaigns page, then the join dialog. */
+async function auditCoopEntry(
+  hostPage: Page,
+  viewport: IAuditViewport,
+): Promise<void> {
+  await expectClickable(
+    hostPage.getByTestId('create-coop-campaign-btn'),
+    `${viewport.name} create co-op`,
+  );
+  await expectClickable(
+    hostPage.getByTestId('join-coop-campaign-btn'),
+    `${viewport.name} join co-op`,
+  );
+  await expect(
+    hostPage.getByTestId('create-coop-password-input'),
+  ).toBeVisible();
+  await captureSurface({
+    assertions: [
+      'create and join controls reachable',
+      'host password input visible',
+      'no horizontal overflow',
+    ],
+    page: hostPage,
+    screen: 'create entry',
+    viewport,
+  });
+
+  await hostPage.getByTestId('join-coop-campaign-btn').click();
+  await expect(hostPage.getByTestId('join-coop-dialog')).toBeVisible();
+  await expect(
+    hostPage.getByTestId('join-coop-submit-btn'),
+    `${viewport.name} empty join submit guarded`,
+  ).toBeDisabled();
+  await expect(
+    hostPage.getByTestId('join-coop-submit-btn'),
+    `${viewport.name} empty join submit in viewport`,
+  ).toBeInViewport({ timeout: 20_000 });
+  await expect(hostPage.getByTestId('join-coop-room-code-input')).toBeVisible();
+  await expect(hostPage.getByTestId('join-coop-password-input')).toBeVisible();
+  await captureSurface({
+    assertions: [
+      'join dialog visible',
+      'room code and password fields visible',
+      'join submit disabled until fields are valid',
+      'Escape closes the dialog',
+      'no horizontal overflow',
+    ],
+    page: hostPage,
+    screen: 'join dialog',
+    viewport,
+  });
+  await hostPage.keyboard.press('Escape');
+  await expect(hostPage.getByTestId('join-coop-dialog')).toHaveCount(0);
+}
+
+/** Checks and captures the host's co-op dashboard. */
+async function auditHostDashboard(
+  hostPage: Page,
+  viewport: IAuditViewport,
+): Promise<void> {
+  await expect(hostPage.getByTestId('coop-session-badge')).toContainText(
+    'Co-op session: Host',
+    { timeout: 20_000 },
+  );
+  await expect(hostPage.getByTestId('host-gm-review-surface')).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(hostPage.getByTestId('guest-proposal-surface')).toHaveCount(0);
+  await captureSurface({
+    assertions: [
+      'host badge visible',
+      'GM review surface visible',
+      'guest proposal surface absent',
+      'no horizontal overflow',
+    ],
+    page: hostPage,
+    screen: 'host dashboard',
+    viewport,
+  });
+}
+
+/** Takes one guest spend proposal from the finances page to the host's approval. */
+async function auditGuestProposal(
+  {
+    hostPage,
+    guestPage,
+  }: { readonly hostPage: Page; readonly guestPage: Page },
+  guestCampaignId: string,
+  initialGuestBalance: number,
+  viewport: IAuditViewport,
+): Promise<void> {
+  await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}/finances`);
+  await expect(guestPage.getByTestId('guest-proposal-surface')).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(
+    guestPage.getByTestId('host-command-authority-private'),
+  ).toHaveCount(0);
+  await expectClickable(
+    guestPage.getByTestId('guest-action-SpendFunds'),
+    `${viewport.name} guest spend proposal`,
+  );
+  await captureSurface({
+    assertions: [
+      'guest proposal surface visible',
+      'spend proposal button reachable',
+      'host-private controls absent',
+      'no horizontal overflow',
+    ],
+    page: guestPage,
+    screen: 'guest finances before proposal',
+    viewport,
+  });
+
+  await guestPage.getByTestId('guest-action-SpendFunds').click();
+  await expect(guestPage.getByTestId('guest-proposal-pending')).toBeVisible({
+    timeout: 20_000,
+  });
+  const pendingProposal = hostPage
+    .locator('[data-testid^="pending-proposal-"]')
+    .first();
+  await expect(pendingProposal).toBeVisible({ timeout: 20_000 });
+  await captureSurface({
+    assertions: [
+      'host sees pending guest proposal',
+      'approve/veto controls reachable',
+      'no horizontal overflow',
+    ],
+    page: hostPage,
+    screen: 'host pending proposal',
+    viewport,
+  });
+  await expectClickable(
+    hostPage.locator('[data-testid^="approve-"]').first(),
+    `${viewport.name} approve pending proposal`,
+  );
+  await hostPage.locator('[data-testid^="approve-"]').first().click();
+  await expect(guestPage.getByTestId('guest-proposal-committed')).toBeVisible({
+    timeout: 20_000,
+  });
+  await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}`);
+  await expectGuestDashboardSynced(guestPage);
+  await expect
+    .poll(() => readGuestMirrorBalance(guestPage), { timeout: 20_000 })
+    .toBe(initialGuestBalance - GUEST_SPEND_AMOUNT);
+  await captureSurface({
+    assertions: [
+      'proposal reaches committed terminal state',
+      'guest mirror balance reflects approved spend',
+      'no horizontal overflow',
+    ],
+    page: guestPage,
+    screen: 'guest dashboard after approved proposal',
+    viewport,
+  });
+}
+
+/** Checks and captures the guest's view of the mission launch page. */
+async function auditGuestMissionLaunch(
+  guestPage: Page,
+  missionLaunchPath: string,
+  viewport: IAuditViewport,
+): Promise<void> {
+  await guestPage.goto(missionLaunchPath);
+  await expect(guestPage.getByTestId('coop-join-mission')).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(guestPage.getByTestId('coop-launch-mission')).toHaveCount(0);
+  await expect(guestPage.getByTestId('coop-session-badge')).toContainText(
     'Co-op session: Guest',
     { timeout: 20_000 },
   );
-  await expect(page.getByTestId('guest-mirror-sync-summary')).toBeVisible({
-    timeout: 20_000,
+  await expect(
+    guestPage.getByTestId('host-command-authority-private'),
+  ).toHaveCount(0);
+  await captureSurface({
+    assertions: [
+      'guest mission launch surface visible',
+      'GM-private host controls absent',
+      'no horizontal overflow',
+    ],
+    page: guestPage,
+    screen: 'guest mission launch',
+    viewport,
   });
-  await expect(page.getByTestId('campaign-sync-state')).toHaveAttribute(
-    'data-sync-state',
-    'live',
-    { timeout: 20_000 },
-  );
-  await expect(page.getByTestId('host-gm-review-surface')).toHaveCount(0);
-  await expect(page.getByTestId('host-command-authority-private')).toHaveCount(
-    0,
-  );
 }
 
 async function readGuestMirrorBalance(page: Page): Promise<number> {
@@ -334,58 +459,7 @@ test.describe('co-op campaign UI audit', () => {
 
         await hostPage.goto('/gameplay/campaigns');
         await hostPage.waitForLoadState('domcontentloaded');
-        await expectClickable(
-          hostPage.getByTestId('create-coop-campaign-btn'),
-          `${viewport.name} create co-op`,
-        );
-        await expectClickable(
-          hostPage.getByTestId('join-coop-campaign-btn'),
-          `${viewport.name} join co-op`,
-        );
-        await expect(
-          hostPage.getByTestId('create-coop-password-input'),
-        ).toBeVisible();
-        await captureSurface({
-          assertions: [
-            'create and join controls reachable',
-            'host password input visible',
-            'no horizontal overflow',
-          ],
-          page: hostPage,
-          screen: 'create entry',
-          viewport,
-        });
-
-        await hostPage.getByTestId('join-coop-campaign-btn').click();
-        await expect(hostPage.getByTestId('join-coop-dialog')).toBeVisible();
-        await expect(
-          hostPage.getByTestId('join-coop-submit-btn'),
-          `${viewport.name} empty join submit guarded`,
-        ).toBeDisabled();
-        await expect(
-          hostPage.getByTestId('join-coop-submit-btn'),
-          `${viewport.name} empty join submit in viewport`,
-        ).toBeInViewport({ timeout: 20_000 });
-        await expect(
-          hostPage.getByTestId('join-coop-room-code-input'),
-        ).toBeVisible();
-        await expect(
-          hostPage.getByTestId('join-coop-password-input'),
-        ).toBeVisible();
-        await captureSurface({
-          assertions: [
-            'join dialog visible',
-            'room code and password fields visible',
-            'join submit disabled until fields are valid',
-            'Escape closes the dialog',
-            'no horizontal overflow',
-          ],
-          page: hostPage,
-          screen: 'join dialog',
-          viewport,
-        });
-        await hostPage.keyboard.press('Escape');
-        await expect(hostPage.getByTestId('join-coop-dialog')).toHaveCount(0);
+        await auditCoopEntry(hostPage, viewport);
 
         await hostPage
           .getByTestId('create-coop-password-input')
@@ -427,29 +501,7 @@ test.describe('co-op campaign UI audit', () => {
         const roomCode = created.roomCode ?? created.meta.roomCode ?? null;
         expect(roomCode).toMatch(/^[A-Z0-9]{6}$/);
 
-        await expect(hostPage.getByTestId('coop-session-badge')).toContainText(
-          'Co-op session: Host',
-          { timeout: 20_000 },
-        );
-        await expect(
-          hostPage.getByTestId('host-gm-review-surface'),
-        ).toBeVisible({
-          timeout: 20_000,
-        });
-        await expect(
-          hostPage.getByTestId('guest-proposal-surface'),
-        ).toHaveCount(0);
-        await captureSurface({
-          assertions: [
-            'host badge visible',
-            'GM review surface visible',
-            'guest proposal surface absent',
-            'no horizontal overflow',
-          ],
-          page: hostPage,
-          screen: 'host dashboard',
-          viewport,
-        });
+        await auditHostDashboard(hostPage, viewport);
 
         const guestIdentity = await seedIdentity(
           request,
@@ -502,76 +554,12 @@ test.describe('co-op campaign UI audit', () => {
           viewport,
         });
 
-        await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}/finances`);
-        await expect(
-          guestPage.getByTestId('guest-proposal-surface'),
-        ).toBeVisible({
-          timeout: 20_000,
-        });
-        await expect(
-          guestPage.getByTestId('host-command-authority-private'),
-        ).toHaveCount(0);
-        await expectClickable(
-          guestPage.getByTestId('guest-action-SpendFunds'),
-          `${viewport.name} guest spend proposal`,
+        await auditGuestProposal(
+          { hostPage, guestPage },
+          guestCampaignId,
+          initialGuestBalance,
+          viewport,
         );
-        await captureSurface({
-          assertions: [
-            'guest proposal surface visible',
-            'spend proposal button reachable',
-            'host-private controls absent',
-            'no horizontal overflow',
-          ],
-          page: guestPage,
-          screen: 'guest finances before proposal',
-          viewport,
-        });
-
-        await guestPage.getByTestId('guest-action-SpendFunds').click();
-        await expect(
-          guestPage.getByTestId('guest-proposal-pending'),
-        ).toBeVisible({
-          timeout: 20_000,
-        });
-        const pendingProposal = hostPage
-          .locator('[data-testid^="pending-proposal-"]')
-          .first();
-        await expect(pendingProposal).toBeVisible({ timeout: 20_000 });
-        await captureSurface({
-          assertions: [
-            'host sees pending guest proposal',
-            'approve/veto controls reachable',
-            'no horizontal overflow',
-          ],
-          page: hostPage,
-          screen: 'host pending proposal',
-          viewport,
-        });
-        await expectClickable(
-          hostPage.locator('[data-testid^="approve-"]').first(),
-          `${viewport.name} approve pending proposal`,
-        );
-        await hostPage.locator('[data-testid^="approve-"]').first().click();
-        await expect(
-          guestPage.getByTestId('guest-proposal-committed'),
-        ).toBeVisible({
-          timeout: 20_000,
-        });
-        await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}`);
-        await expectGuestDashboardSynced(guestPage);
-        await expect
-          .poll(() => readGuestMirrorBalance(guestPage), { timeout: 20_000 })
-          .toBe(initialGuestBalance - GUEST_SPEND_AMOUNT);
-        await captureSurface({
-          assertions: [
-            'proposal reaches committed terminal state',
-            'guest mirror balance reflects approved spend',
-            'no horizontal overflow',
-          ],
-          page: guestPage,
-          screen: 'guest dashboard after approved proposal',
-          viewport,
-        });
 
         const missionLaunchPath = `/gameplay/campaigns/${guestCampaignId}/missions/audit-mission/launch`;
         await hostPage.goto(missionLaunchPath);
@@ -594,30 +582,7 @@ test.describe('co-op campaign UI audit', () => {
           viewport,
         });
 
-        await guestPage.goto(missionLaunchPath);
-        await expect(guestPage.getByTestId('coop-join-mission')).toBeVisible({
-          timeout: 20_000,
-        });
-        await expect(guestPage.getByTestId('coop-launch-mission')).toHaveCount(
-          0,
-        );
-        await expect(guestPage.getByTestId('coop-session-badge')).toContainText(
-          'Co-op session: Guest',
-          { timeout: 20_000 },
-        );
-        await expect(
-          guestPage.getByTestId('host-command-authority-private'),
-        ).toHaveCount(0);
-        await captureSurface({
-          assertions: [
-            'guest mission launch surface visible',
-            'GM-private host controls absent',
-            'no horizontal overflow',
-          ],
-          page: guestPage,
-          screen: 'guest mission launch',
-          viewport,
-        });
+        await auditGuestMissionLaunch(guestPage, missionLaunchPath, viewport);
 
         const mobileViewport = MOBILE_AUDIT_VIEWPORT;
         mobileEntryPage = await openContextPage(browser, mobileViewport);
@@ -628,90 +593,13 @@ test.describe('co-op campaign UI audit', () => {
         await mobileEntryPage
           .getByTestId('create-coop-campaign-btn')
           .scrollIntoViewIfNeeded();
-        await expectClickable(
-          mobileEntryPage.getByTestId('create-coop-campaign-btn'),
-          `${mobileViewport.name} create co-op`,
-        );
-        await expectClickable(
-          mobileEntryPage.getByTestId('join-coop-campaign-btn'),
-          `${mobileViewport.name} join co-op`,
-        );
-        await expect(
-          mobileEntryPage.getByTestId('create-coop-password-input'),
-        ).toBeVisible();
-        await captureSurface({
-          assertions: [
-            'create and join controls reachable',
-            'host password input visible',
-            'no horizontal overflow',
-          ],
-          page: mobileEntryPage,
-          screen: 'create entry',
-          viewport: mobileViewport,
-        });
-
-        await mobileEntryPage.getByTestId('join-coop-campaign-btn').click();
-        await expect(
-          mobileEntryPage.getByTestId('join-coop-dialog'),
-        ).toBeVisible();
-        await expect(
-          mobileEntryPage.getByTestId('join-coop-submit-btn'),
-          `${mobileViewport.name} empty join submit guarded`,
-        ).toBeDisabled();
-        await expect(
-          mobileEntryPage.getByTestId('join-coop-submit-btn'),
-          `${mobileViewport.name} empty join submit in viewport`,
-        ).toBeInViewport({ timeout: 20_000 });
-        await expect(
-          mobileEntryPage.getByTestId('join-coop-room-code-input'),
-        ).toBeVisible();
-        await expect(
-          mobileEntryPage.getByTestId('join-coop-password-input'),
-        ).toBeVisible();
-        await captureSurface({
-          assertions: [
-            'join dialog visible',
-            'room code and password fields visible',
-            'join submit disabled until fields are valid',
-            'Escape closes the dialog',
-            'no horizontal overflow',
-          ],
-          page: mobileEntryPage,
-          screen: 'join dialog',
-          viewport: mobileViewport,
-        });
-        await mobileEntryPage.keyboard.press('Escape');
-        await expect(
-          mobileEntryPage.getByTestId('join-coop-dialog'),
-        ).toHaveCount(0);
+        await auditCoopEntry(mobileEntryPage, mobileViewport);
 
         await applyViewport(hostPage, mobileViewport);
         await applyViewport(guestPage, mobileViewport);
 
         await hostPage.goto(`/gameplay/campaigns/${guestCampaignId}`);
-        await expect(hostPage.getByTestId('coop-session-badge')).toContainText(
-          'Co-op session: Host',
-          { timeout: 20_000 },
-        );
-        await expect(
-          hostPage.getByTestId('host-gm-review-surface'),
-        ).toBeVisible({
-          timeout: 20_000,
-        });
-        await expect(
-          hostPage.getByTestId('guest-proposal-surface'),
-        ).toHaveCount(0);
-        await captureSurface({
-          assertions: [
-            'host badge visible',
-            'GM review surface visible',
-            'guest proposal surface absent',
-            'no horizontal overflow',
-          ],
-          page: hostPage,
-          screen: 'host dashboard',
-          viewport: mobileViewport,
-        });
+        await auditHostDashboard(hostPage, mobileViewport);
 
         await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}`);
         await expectGuestDashboardSynced(guestPage);
@@ -729,76 +617,12 @@ test.describe('co-op campaign UI audit', () => {
           viewport: mobileViewport,
         });
 
-        await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}/finances`);
-        await expect(
-          guestPage.getByTestId('guest-proposal-surface'),
-        ).toBeVisible({
-          timeout: 20_000,
-        });
-        await expect(
-          guestPage.getByTestId('host-command-authority-private'),
-        ).toHaveCount(0);
-        await expectClickable(
-          guestPage.getByTestId('guest-action-SpendFunds'),
-          `${mobileViewport.name} guest spend proposal`,
+        await auditGuestProposal(
+          { hostPage, guestPage },
+          guestCampaignId,
+          mobileInitialGuestBalance,
+          mobileViewport,
         );
-        await captureSurface({
-          assertions: [
-            'guest proposal surface visible',
-            'spend proposal button reachable',
-            'host-private controls absent',
-            'no horizontal overflow',
-          ],
-          page: guestPage,
-          screen: 'guest finances before proposal',
-          viewport: mobileViewport,
-        });
-
-        await guestPage.getByTestId('guest-action-SpendFunds').click();
-        await expect(
-          guestPage.getByTestId('guest-proposal-pending'),
-        ).toBeVisible({
-          timeout: 20_000,
-        });
-        const mobilePendingProposal = hostPage
-          .locator('[data-testid^="pending-proposal-"]')
-          .first();
-        await expect(mobilePendingProposal).toBeVisible({ timeout: 20_000 });
-        await captureSurface({
-          assertions: [
-            'host sees pending guest proposal',
-            'approve/veto controls reachable',
-            'no horizontal overflow',
-          ],
-          page: hostPage,
-          screen: 'host pending proposal',
-          viewport: mobileViewport,
-        });
-        await expectClickable(
-          hostPage.locator('[data-testid^="approve-"]').first(),
-          `${mobileViewport.name} approve pending proposal`,
-        );
-        await hostPage.locator('[data-testid^="approve-"]').first().click();
-        await expect(
-          guestPage.getByTestId('guest-proposal-committed'),
-        ).toBeVisible({
-          timeout: 20_000,
-        });
-        await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}`);
-        await expectGuestDashboardSynced(guestPage);
-        await expect
-          .poll(() => readGuestMirrorBalance(guestPage), { timeout: 20_000 })
-          .toBe(mobileInitialGuestBalance - GUEST_SPEND_AMOUNT);
-        await captureSurface({
-          assertions: [
-            'proposal reaches committed terminal state',
-            'guest mirror balance reflects approved spend',
-            'no horizontal overflow',
-          ],
-          page: guestPage,
-          screen: 'guest dashboard after approved proposal',
-          viewport: mobileViewport,
-        });
 
         await hostPage.goto(missionLaunchPath);
         await expect(hostPage.getByTestId('coop-launch-mission')).toBeVisible({
@@ -819,30 +643,11 @@ test.describe('co-op campaign UI audit', () => {
           viewport: mobileViewport,
         });
 
-        await guestPage.goto(missionLaunchPath);
-        await expect(guestPage.getByTestId('coop-join-mission')).toBeVisible({
-          timeout: 20_000,
-        });
-        await expect(guestPage.getByTestId('coop-launch-mission')).toHaveCount(
-          0,
+        await auditGuestMissionLaunch(
+          guestPage,
+          missionLaunchPath,
+          mobileViewport,
         );
-        await expect(guestPage.getByTestId('coop-session-badge')).toContainText(
-          'Co-op session: Guest',
-          { timeout: 20_000 },
-        );
-        await expect(
-          guestPage.getByTestId('host-command-authority-private'),
-        ).toHaveCount(0);
-        await captureSurface({
-          assertions: [
-            'guest mission launch surface visible',
-            'GM-private host controls absent',
-            'no horizontal overflow',
-          ],
-          page: guestPage,
-          screen: 'guest mission launch',
-          viewport: mobileViewport,
-        });
 
         expect(
           [

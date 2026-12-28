@@ -73,27 +73,15 @@ export function buildHexCellRenderModel(
   const {
     combatInfo,
     combatLosBlockerFor,
-    elevation,
     elevationLabel,
-    elevationStackMetrics,
     hex,
-    isIsometricOccluder,
-    isUnreachableHover,
     movementInfo,
-    occluderElevation,
-    occludedUnitIds,
     occluderLabel,
-    occlusionReasons,
     overlayState,
     pathIndex,
     tacticalProjectionBlockedReasons,
     tacticalProjectionCombatStatus,
     tacticalProjectionExplanation,
-    tacticalProjectionIntent,
-    tacticalProjectionMovementCostReasons,
-    tacticalProjectionMovementCostStatus,
-    tacticalProjectionMovementHazardReasons,
-    tacticalProjectionMovementHazardStatus,
     tacticalProjectionMovementStatus,
     tacticalProjectionSourceReferences,
     tacticalProjectionStatus,
@@ -127,14 +115,7 @@ export function buildHexCellRenderModel(
   const movementLabel = movementInfo ? formatMovementLabel(movementInfo) : null;
   const combatLabel = combatInfo ? formatCombatLabel(combatInfo) : null;
   const pathLabel = formatPathLabel(pathIndex);
-  const projectionLabelParts = buildProjectionLabelParts({
-    tacticalProjectionBlockedReasons,
-    tacticalProjectionCombatStatus,
-    tacticalProjectionExplanation,
-    tacticalProjectionIntent,
-    tacticalProjectionMovementStatus,
-    tacticalProjectionStatus,
-  });
+  const projectionLabelParts = buildProjectionLabelParts(options);
   const hexLabel = buildHexLabel({
     buildingStructureLabel,
     combatLabel,
@@ -171,32 +152,11 @@ export function buildHexCellRenderModel(
     : undefined;
 
   const rootAttributes = buildRootAttributes({
-    combatInfo,
+    ...options,
     combatLosBlockerReasons,
     combatLosBlockerTargetHexes,
-    elevation,
-    elevationStackMetrics,
-    hex,
     hexLabel,
-    isIsometricOccluder,
-    isUnreachableHover,
-    movementInfo,
-    occluderElevation,
     movementOptions,
-    occludedUnitIds,
-    occlusionReasons,
-    overlayState,
-    tacticalProjectionBlockedReasons,
-    tacticalProjectionCombatStatus,
-    tacticalProjectionExplanation,
-    tacticalProjectionIntent,
-    tacticalProjectionMovementCostReasons,
-    tacticalProjectionMovementCostStatus,
-    tacticalProjectionMovementHazardReasons,
-    tacticalProjectionMovementHazardStatus,
-    tacticalProjectionMovementStatus,
-    tacticalProjectionSourceReferences,
-    tacticalProjectionStatus,
     terrainBuildingCfAttribute,
     terrainBuildingIdAttribute,
     terrainBuildingLevelAttribute,
@@ -205,22 +165,13 @@ export function buildHexCellRenderModel(
     terrainFeatures,
     terrainType,
     terrainTypes,
-    pathIndex,
   });
   const overlayAttributes = buildOverlayAttributes({
+    ...options,
     overlayBlockedReasons,
     overlayLabel,
     overlayRuleReferences,
     overlaySourceReferences,
-    tacticalProjectionCombatStatus,
-    tacticalProjectionExplanation,
-    tacticalProjectionMovementCostReasons,
-    tacticalProjectionMovementCostStatus,
-    tacticalProjectionMovementHazardReasons,
-    tacticalProjectionMovementHazardStatus,
-    tacticalProjectionMovementStatus,
-    tacticalProjectionStatus,
-    overlayState,
   });
 
   return {

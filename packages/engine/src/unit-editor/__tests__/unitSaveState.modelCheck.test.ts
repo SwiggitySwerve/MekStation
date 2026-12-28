@@ -89,13 +89,7 @@ function initial(cleanBaseline: Draft | undefined): ISaveModel {
   };
 }
 
-/**
- * `completionDraft` is what the caller reports as the current editor content
- * when a library save completes. The correct caller passes the live draft.
- */
-function spec(
-  completionDraft: (s: ISaveModel) => Draft,
-): IStateMachineSpec<ISaveModel, SaveAction> {
+function spec(): IStateMachineSpec<ISaveModel, SaveAction> {
   return {
     initialState: initial(undefined),
     extraInitialStates: [initial('A')],
@@ -132,7 +126,6 @@ function spec(
             { id: 'custom-unit', version: 1 },
             { draft: s.pending, library: lib(s.pending) },
           );
-          const reported = completionDraft(s);
           return {
             ...s,
             pending: null,
@@ -140,7 +133,8 @@ function spec(
             save: transitionUnitSaveState(s.save, {
               type: 'librarySaved',
               receipt,
-              current: { draft: reported, library: lib(s.draft) },
+              // A completed save reports the live draft, not the submitted one.
+              current: { draft: s.draft, library: lib(s.draft) },
             }),
           };
         }
@@ -212,7 +206,7 @@ function spec(
 
 describe('unit save state under pending library saves', () => {
   it('keeps browser, library and modification facts honest in every interleaving', () => {
-    const result = verifyStateMachine(spec((s) => s.draft));
+    const result = verifyStateMachine(spec());
     if (!result.proved) throw new Error(formatModelCheckFailure(result));
     expect(result.truncated).toBe(false);
     // Every combination is reachable and `save` is fixed by the other fields:
@@ -227,11 +221,6 @@ describe('unit save state under pending library saves', () => {
 
 describe('unit save state with legacy receipts and baselines', () => {
   // Receipts written before draft fingerprints also predate writer versions.
-  const legacy: ILibrarySaveReceipt = {
-    id: 'custom-unit',
-    version: 1,
-    fingerprint: lib('A'),
-  };
   const hydrated = (receipt: ILibrarySaveReceipt, isModified?: boolean) =>
     getUnitSaveState({ isModified, librarySave: receipt }, lib('A'), 'A');
 

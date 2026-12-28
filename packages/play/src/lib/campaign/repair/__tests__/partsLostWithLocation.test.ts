@@ -3,7 +3,6 @@
  * repair asks for, and in the next battle. Catalog units throughout.
  */
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
-import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
@@ -12,11 +11,6 @@ import {
   type IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
-import {
-  PilotFinalStatus,
-  UnitFinalStatus,
-} from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import { resolveCriticalHits } from '@/utils/gameplay/criticalHitResolution';
 
@@ -28,6 +22,7 @@ import manticore from '../../../../../../../public/data/units/vehicles/Manticore
 import { battleCondition } from '../../battle/battleCondition';
 import { breakParts } from '../../maintenance/maintenanceDamage';
 import { unitMaxStateFromAdapted } from '../../maxState/unitMaxStateResolver';
+import { unitDelta } from '../../processors/__tests__/planBattleOutcome.scenarios';
 import { applyUnitDelta } from '../../processors/postBattleProcessor.helpers';
 import { buildTicketsFromUnitState } from '../repairQueueBuilder';
 import { applyCompletedRepair } from '../repairTicketLifecycle';
@@ -55,18 +50,13 @@ function battle(
   before = whole(limits),
   matchId = 'match-1',
 ): IUnitCombatState {
-  const delta: IUnitCombatDelta = {
-    unitId: limits.unitId,
-    side: GameSide.Player,
-    destroyed: false,
-    finalStatus: UnitFinalStatus.Damaged,
+  const delta = unitDelta(limits.unitId, {
     armorRemaining: before.currentArmorPerLocation,
     internalsRemaining: {
       ...before.currentStructurePerLocation,
       ...Object.fromEntries(places.map((place) => [place, 0])),
     },
     destroyedLocations: [...before.destroyedLocations, ...places],
-    destroyedComponents: [],
     criticalHits,
     heatEnd: 0,
     ammoRemaining: before.ammoRemaining,
@@ -80,13 +70,7 @@ function battle(
         destroyedLocations: before.destroyedLocations as [string, ...string[]],
       }),
     },
-    pilotState: {
-      conscious: true,
-      wounds: 0,
-      killed: false,
-      finalStatus: PilotFinalStatus.Active,
-    },
-  };
+  });
   return applyUnitDelta(before, delta, matchId, NOW, false, undefined, limits);
 }
 

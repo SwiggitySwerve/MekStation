@@ -18,7 +18,6 @@ import { highestAssignedSequence } from '@/lib/campaign/delivery/participantDeli
 import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
 
-import { compareText } from '../sqlite/sqliteCanonical';
 import {
   groupBy,
   type IDeliveryContext,
@@ -48,9 +47,7 @@ export function checkDeliveryCursors(ctx: IDeliveryContext): {
     epochRows.map((row) => [str(row, 'delivery_epoch_id'), row]),
   );
 
-  for (const [epochId, rows] of [
-    ...groupBy(mappingRows, 'delivery_epoch_id'),
-  ].sort(([a], [b]) => compareText(a, b))) {
+  for (const [epochId, rows] of groupBy(mappingRows, 'delivery_epoch_id')) {
     if (!epochs.has(epochId)) {
       report(
         ctx,
@@ -74,25 +71,20 @@ export function checkDeliveryCursors(ctx: IDeliveryContext): {
       );
   }
 
+  const streamKey = (row: (typeof epochRows)[number]) =>
+    JSON.stringify([
+      str(row, 'campaign_session_id'),
+      str(row, 'stream_type'),
+      str(row, 'stream_id'),
+    ]);
   const generations = new Map(
     rowsOf(reader, 'delivery_generation').map((row) => [
-      JSON.stringify([
-        str(row, 'campaign_session_id'),
-        str(row, 'stream_type'),
-        str(row, 'stream_id'),
-      ]),
+      streamKey(row),
       int(row, 'effective_generation') ?? 1,
     ]),
   );
   for (const row of epochRows) {
-    const recorded =
-      generations.get(
-        JSON.stringify([
-          str(row, 'campaign_session_id'),
-          str(row, 'stream_type'),
-          str(row, 'stream_id'),
-        ]),
-      ) ?? 1;
+    const recorded = generations.get(streamKey(row)) ?? 1;
     const generation = int(row, 'effective_generation') ?? 0;
     if (generation > recorded)
       report(

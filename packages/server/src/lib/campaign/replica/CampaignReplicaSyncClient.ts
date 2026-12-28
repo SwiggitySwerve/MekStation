@@ -2,21 +2,15 @@
  * The consuming device's own sync client (design D6, needed by task 4.5).
  *
  * D6 says the replica DEVICE's server process stores the scoped stream
- * it receives. Everything needed for that existed except the part that
- * actually goes and gets it: the grant channel serves a source, the
- * replica store ingests, but nothing dialled out from a consuming
- * device. This is that dialler - the piece that makes "each downstream
- * device has its own kind of server" true across two real processes
- * rather than only within one.
+ * it receives; this is the part that dials the source and fetches it.
  *
  * Deliberate properties:
  *
  * - It RESUMES. The cursor comes from the replica store, so a restart
  *   continues where it left off instead of re-backfilling from zero,
  *   and the source can enforce exactly-once against it.
- * - It is strictly downstream. It only ever reads frames and writes its
- *   OWN replica stream; it holds no path back into the source, so a
- *   fault here cannot propagate upstream.
+ * - It writes only its OWN replica stream. Cursor acknowledgements go
+ *   upstream; source campaign events stay untouched.
  * - Ingest failure is FATAL to the connection, not silently skipped. A
  *   gap or collision means the local copy no longer matches the source,
  *   and continuing to append onto a diverged stream would bury that.
@@ -247,15 +241,11 @@ export class CampaignReplicaSyncClient {
   }
 
   /**
-   * Reports the applied high-water mark so the source can resume this
-   * participant from it. Sent only AFTER a successful ingest - an
-   * acknowledgement for something not yet durable here would let a
-   * later resume skip it.
+   * Reports the applied high-water mark to the source. Sent only AFTER a
+   * successful ingest - the source reads it as "this is on that device".
    *
-   * Fire-and-forget by design: the durable cursor is an optimisation,
-   * and a failed acknowledgement costs a fuller backfill next time,
-   * which the replica applies idempotently. Making the sync connection
-   * depend on it would trade a real guarantee for a convenience.
+   * Fire-and-forget by design: a failed send is made up by the next
+   * acknowledgement, and the sync connection does not depend on it.
    */
   private acknowledge(deliveryEpochId: string, ackedSequence: number): void {
     if (this.connection.status === 'disconnected') return;

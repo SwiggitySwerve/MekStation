@@ -42,7 +42,6 @@ function loadState(raw: unknown): UnitState {
 }
 
 function validateMechState(state: UnitState) {
-  initializeUnitValidationRules();
   const selections = getMechConstructionSelections(state);
   const { weights } = getEditorMechWeight(
     state.tonnage,

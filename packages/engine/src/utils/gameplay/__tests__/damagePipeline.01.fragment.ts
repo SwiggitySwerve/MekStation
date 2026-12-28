@@ -1,109 +1,17 @@
-/**
- * Damage Pipeline Integration Tests
- *
- * Tests for Phase 3: Wire Damage Pipeline
- * Covers: armor absorption, structure penetration, transfer chain,
- * side torso cascade, head full damage, damageThisPhase tracking
- */
-
 import {
   GameSide,
   GameEventType,
-  type IGameConfig,
-  type IGameUnit,
   type ICriticalHitResolvedPayload,
 } from '@/types/gameplay';
 
-import {
-  resolveDamage,
-  applyDamageWithTransfer,
-  type IUnitDamageState,
-} from '../damage';
+import { resolveDamage, applyDamageWithTransfer } from '../damage';
 import { createGameSession } from '../gameSession';
 import { emitCriticalEvents } from '../gameSessionAttackResolutionHelpers';
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function createTestConfig(): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-  };
-}
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'test',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    heatSinks: 10,
-    // Seed ammo bins so ammo-consuming weapon tests (AC/20, etc.) can
-    // fire. Per wire-ammo-consumption, firing with no matching non-empty
-    // bin emits AttackInvalid instead of AttackResolved.
-    ammoConstruction: [
-      {
-        binId: 'bin-ac20-1',
-        weaponType: 'AC/20',
-        location: 'rt',
-        maxRounds: 40,
-        damagePerRound: 20,
-        isExplosive: true,
-      },
-    ],
-    ...overrides,
-  };
-}
-
-function createTestDamageState(
-  overrides: Partial<IUnitDamageState> = {},
-): IUnitDamageState {
-  return {
-    armor: {
-      head: 9,
-      center_torso: 20,
-      left_torso: 15,
-      right_torso: 15,
-      left_arm: 10,
-      right_arm: 10,
-      left_leg: 12,
-      right_leg: 12,
-      center_torso_rear: 0,
-      left_torso_rear: 0,
-      right_torso_rear: 0,
-    },
-    rearArmor: {
-      center_torso: 10,
-      left_torso: 7,
-      right_torso: 7,
-    },
-    structure: {
-      head: 3,
-      center_torso: 16,
-      left_torso: 12,
-      right_torso: 12,
-      left_arm: 8,
-      right_arm: 8,
-      left_leg: 12,
-      right_leg: 12,
-      center_torso_rear: 16,
-      left_torso_rear: 12,
-      right_torso_rear: 12,
-    },
-    destroyedLocations: [],
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    ...overrides,
-  };
-}
+import {
+  createTestConfig,
+  createTestDamageState,
+  createTestUnit,
+} from './damagePipeline.test-helpers';
 
 describe('emitCriticalEvents - linked critical metadata', () => {
   it('preserves represented linked-equipment critical weapon ids through session emission', () => {

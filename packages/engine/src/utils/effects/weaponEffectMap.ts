@@ -3,6 +3,7 @@ import {
   type AttackVisualCategory,
   type IGameEvent,
 } from '@/types/gameplay';
+import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { strikesNobody } from '@/utils/gameplay/chainWhipHold';
 
 import {
@@ -17,7 +18,6 @@ import {
   isRotaryKey,
   isUltraKey,
   missileTubeCount,
-  payloadHasVisualSubtype,
   physicalMetadata,
 } from './weaponEffectClassifiers';
 import {
@@ -26,7 +26,6 @@ import {
   WEAPON_EFFECT_FALLBACK_CASES,
   attackImpactDelayMs,
   type AttackEffectPrimitiveKind,
-  type AttackEffectMetadataSource,
   type AttackEffectPayloadHints,
   type AttackWeaponEffectPayload,
   type PhysicalAttackEffectPayload,
@@ -45,6 +44,14 @@ export type {
   WeaponEffectDescriptor,
 } from './weaponEffectDescriptors';
 
+/** The category of each weapon of the official catalog, by its id. */
+const CATALOG_CATEGORIES: ReadonlyMap<unknown, unknown> = new Map(
+  WEAPON_CATALOG_FILES.flatMap((file) => file.items ?? []).map((item) => [
+    item.id,
+    item.category,
+  ]),
+);
+
 export function resolveWeaponEffect(
   payload: AttackWeaponEffectPayload,
 ): WeaponEffectDescriptor {
@@ -52,8 +59,33 @@ export function resolveWeaponEffect(
   return describeEffect(
     payload,
     normalizeWeaponKey(payload.visualSubtype ?? fallbackKey),
-    categoryFromWeaponKey(fallbackKey),
+    categoryFromCatalog(payload) ?? categoryFromWeaponKey(fallbackKey),
   );
+}
+
+/**
+ * The category the catalog gives a weapon; a battle names a mount
+ * `<attacker>-<catalog id>-<count>`. Null for one it does not list.
+ */
+function categoryFromCatalog({
+  attackerId,
+  weaponId,
+}: AttackWeaponEffectPayload): AttackVisualCategory | null {
+  if (!weaponId) return null;
+  const mount = attackerId ? weaponId.replace(`${attackerId}-`, '') : weaponId;
+  const uncounted = mount.replace(/-\d+$/, '');
+  const id = CATALOG_CATEGORIES.has(uncounted) ? uncounted : mount;
+  switch (CATALOG_CATEGORIES.get(id)) {
+    case 'Ballistic':
+    case 'Artillery':
+      return 'ballistic';
+    case 'Missile':
+      return 'missile';
+    case 'Energy':
+      return isLaserKey(id) ? 'laser' : 'energy';
+    default:
+      return null;
+  }
 }
 
 export function resolvePhysicalAttackEffect(
@@ -81,27 +113,14 @@ function describeEffect(
     payload.visualCategory ?? payload.weaponCategory ?? payload.category,
   );
   const category = explicitCategory ?? fallbackCategory;
-  const projectileResult = projectileCountFor(payload, subtype, category);
-  const staggerResult = staggerMsFor(
-    payload,
-    subtype,
-    category,
-    projectileResult.value,
-  );
-  const colorResult = colorFor(payload, subtype, category);
+  const projectileCount = projectileCountFor(payload, subtype, category);
 
   return buildDescriptor({
     category,
     subtype,
-    color: colorResult.value,
-    projectileCount: projectileResult.value,
-    staggerMs: staggerResult.value,
-    metadataSource: {
-      category: explicitCategory ? 'event' : 'fallback',
-      color: colorResult.source,
-      projectiles: projectileResult.source,
-      stagger: staggerResult.source,
-    },
+    color: colorFor(payload, subtype, category),
+    projectileCount,
+    staggerMs: staggerMsFor(payload, subtype, category, projectileCount),
   });
 }
 
@@ -137,7 +156,6 @@ function buildDescriptor(params: {
   readonly color: string;
   readonly projectileCount: number;
   readonly staggerMs: number;
-  readonly metadataSource: WeaponEffectDescriptor['metadataSource'];
 }): WeaponEffectDescriptor {
   const physical = physicalMetadata(params.subtype);
   const primitive = primitiveForCategory(params.category);
@@ -156,7 +174,6 @@ function buildDescriptor(params: {
     ringStrokeWidth: physical.ringStrokeWidth,
     showArc: physical.showArc,
     originShockwave: physical.originShockwave,
-    metadataSource: params.metadataSource,
   };
 }
 
@@ -213,50 +230,38 @@ function colorFor(
   payload: AttackEffectPayloadHints,
   key: string,
   category: AttackVisualCategory,
-): { readonly value: string; readonly source: AttackEffectMetadataSource } {
+): string {
   if (payload.visualColor) {
-    return { value: payload.visualColor, source: 'event' };
+    return payload.visualColor;
   }
 
   if (category === 'missile') {
-    return { value: ATTACK_EFFECT_COLORS.missileYellow, source: 'fallback' };
+    return ATTACK_EFFECT_COLORS.missileYellow;
   }
   if (category === 'ballistic') {
-    return { value: ATTACK_EFFECT_COLORS.ballisticCyan, source: 'fallback' };
+    return ATTACK_EFFECT_COLORS.ballisticCyan;
   }
   if (category === 'physical') {
-    return { value: ATTACK_EFFECT_COLORS.physicalWhite, source: 'fallback' };
+    return ATTACK_EFFECT_COLORS.physicalWhite;
   }
   if (isErKey(key)) {
-    return {
-      value: ATTACK_EFFECT_COLORS.laserErRedOrange,
-      source: payloadHasVisualSubtype(payload) ? 'event' : 'fallback',
-    };
+    return ATTACK_EFFECT_COLORS.laserErRedOrange;
   }
   if (isPulseKey(key)) {
-    return {
-      value: ATTACK_EFFECT_COLORS.laserPulseIr,
-      source: payloadHasVisualSubtype(payload) ? 'event' : 'fallback',
-    };
+    return ATTACK_EFFECT_COLORS.laserPulseIr;
   }
   if (category === 'energy') {
-    return {
-      value: ATTACK_EFFECT_COLORS.energyGreen,
-      source: payloadHasVisualSubtype(payload) ? 'event' : 'fallback',
-    };
+    return ATTACK_EFFECT_COLORS.energyGreen;
   }
 
-  return {
-    value: ATTACK_EFFECT_COLORS.laserGreen,
-    source: payloadHasVisualSubtype(payload) ? 'event' : 'fallback',
-  };
+  return ATTACK_EFFECT_COLORS.laserGreen;
 }
 
 function projectileCountFor(
   payload: AttackEffectPayloadHints & { readonly projectileCount?: number },
   key: string,
   category: AttackVisualCategory,
-): { readonly value: number; readonly source: AttackEffectMetadataSource } {
+): number {
   const eventCount = firstPositiveInteger([
     payload.projectileCount,
     payload.totalProjectiles,
@@ -264,16 +269,16 @@ function projectileCountFor(
     payload.salvoSize,
     payload.burstCount,
   ]);
-  if (eventCount !== null) return { value: eventCount, source: 'event' };
+  if (eventCount !== null) return eventCount;
 
   if (category === 'missile') {
-    return { value: missileTubeCount(key), source: 'fallback' };
+    return missileTubeCount(key);
   }
   if (category === 'ballistic') {
-    if (isRotaryKey(key)) return { value: 5, source: 'fallback' };
-    if (isUltraKey(key)) return { value: 2, source: 'fallback' };
+    if (isRotaryKey(key)) return 5;
+    if (isUltraKey(key)) return 2;
   }
-  return { value: 1, source: 'fallback' };
+  return 1;
 }
 
 function staggerMsFor(
@@ -281,20 +286,20 @@ function staggerMsFor(
   key: string,
   category: AttackVisualCategory,
   projectileCount: number,
-): { readonly value: number; readonly source: AttackEffectMetadataSource } {
+): number {
   const eventStagger = firstPositiveInteger([
     payload.staggerMs,
     payload.visualStaggerMs,
     payload.projectileStaggerMs,
   ]);
-  if (eventStagger !== null) return { value: eventStagger, source: 'event' };
+  if (eventStagger !== null) return eventStagger;
 
-  if (projectileCount <= 1) return { value: 0, source: 'fallback' };
-  if (category === 'missile') return { value: 30, source: 'fallback' };
+  if (projectileCount <= 1) return 0;
+  if (category === 'missile') return 30;
   if (category === 'ballistic') {
-    if (isUltraKey(key)) return { value: 80, source: 'fallback' };
-    if (isRotaryKey(key)) return { value: 40, source: 'fallback' };
+    if (isUltraKey(key)) return 80;
+    if (isRotaryKey(key)) return 40;
   }
 
-  return { value: 0, source: 'fallback' };
+  return 0;
 }

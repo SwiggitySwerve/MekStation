@@ -7,19 +7,15 @@ import {
 import { attachedGroups } from '../bodies/attach';
 import { griffin } from '../bodies/griffin';
 import list from '../bodies/griffin/parts.json';
-import { bounds, type IBounds } from '../bodies/measure';
-import {
-  add,
-  cross,
-  dot,
-  mul,
-  sub,
-  toIndexed,
-  unit,
-  type Mesh,
-} from '../bodies/mesh';
+import { bounds } from '../bodies/measure';
+import { add, cross, dot, mul, sub, unit, type Mesh } from '../bodies/mesh';
 import { rayHits } from '../gallery/rayHits';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
+import {
+  expectLegsBelowWaist,
+  meshSurface,
+  partQueries,
+} from './bodySurface.test-support';
 
 const names = griffin.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -103,24 +99,14 @@ describe('Griffin parts', () => {
       'ct-rear-flap',
       'ct-rear-lug',
     ]);
-    for (const name of names.filter((n) => !n.startsWith('ct-')))
-      expect([name, griffin.finish(name).group]).toEqual([
-        name,
-        /^[lr]l-/.test(name) ? G.Lower : G.Upper,
-      ]);
+    expectLegsBelowWaist(griffin);
   });
 });
 
 describeSoundBody('griffin', list);
 
 describeBody('griffin', ({ parts }) => {
-  const matching = (pattern: RegExp) =>
-    parts.filter((p) => pattern.test(p.name));
-  const box = (pattern: RegExp): IBounds => {
-    const found = matching(pattern);
-    if (!found.length) throw Error('Missing part ' + pattern);
-    return bounds(found.flatMap((p) => p.mesh));
-  };
+  const { box, matching } = partQueries(parts);
 
   it('plants both heels and both toes with the left foot in front', () => {
     for (const leg of ['ll', 'rl'])
@@ -182,12 +168,7 @@ describeBody('griffin', ({ parts }) => {
   it('points five jets back and down, with nothing behind them', () => {
     const jets = matching(/^(ct|lt|rt)-frame-jet(-low)?$/);
     expect(jets).toHaveLength(5);
-    const surface = {
-      group: G.Upper,
-      material: M.Armor,
-      normals: new Float32Array(),
-      ...toIndexed(parts.flatMap((p) => p.mesh)),
-    };
+    const surface = meshSurface(parts.flatMap((p) => p.mesh));
     const faceOf = ([a, b, c]: Mesh[number]) => cross(sub(b, a), sub(c, a));
     for (const { name, mesh } of jets) {
       // The outlet is the largest face that looks back and down.

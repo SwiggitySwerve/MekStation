@@ -1,5 +1,4 @@
 /** The gallery and the prepared arm assemblies use the same studio camera.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import sharp from 'sharp';
 

@@ -17,9 +17,9 @@ import type {
 } from './gameSessionMidMoveChecks';
 
 import { createTerrainChangedEvent } from './gameEvents';
-import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
 import { movementCheckEvent } from './gameSessionMidMoveChecks';
+import { appendMovementInterrupted } from './gameSessionMoveRoll';
 import { walkedTo } from './gameSessionMoveStop';
 import { resolvePSRNow } from './gameSessionPSRResolution';
 import { computeHexTargetTerrainChange } from './hexTarget';
@@ -111,14 +111,6 @@ function breakIce(
     ...walked,
     ...counted,
   };
-  const stopped = appendEvent(
-    open,
-    createMovementInterruptedEvent({
-      gameId: open.id,
-      sequence: open.events.length,
-      turn,
-      payload: ended,
-    }),
-  );
+  const stopped = appendMovementInterrupted(open, ended);
   return { session: drop(stopped), ended };
 }

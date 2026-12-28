@@ -22,52 +22,22 @@ import {
 
 describe('Piloting Skill Rolls', () => {
   describe('resolvePSR', () => {
-    it('should pass when 2d6 >= piloting skill (no modifiers)', () => {
-      const psr: IPendingPSR = createPlainPSR('unit-1');
-      const roller = makeDiceSequence([4, 3]); // total = 7
+    it.each<[string, [number, number], number, boolean]>([
+      ['pass when 2d6 >= piloting skill (no modifiers)', [4, 3], 7, true],
+      ['fail when 2d6 < piloting skill', [1, 2], 3, false],
+      ['pass when roll exactly meets target number', [3, 2], 5, true],
+    ])('should %s', (_label, dice, total, passed) => {
       const result = resolvePSR({
         pilotingSkill: 5,
-        psr,
+        psr: createPlainPSR('unit-1'),
         componentDamage: DEFAULT_COMP_DAMAGE,
         pilotWounds: 0,
-        diceRoller: roller,
+        diceRoller: makeDiceSequence(dice),
       });
 
       expect(result.targetNumber).toBe(5);
-      expect(result.roll).toBe(7);
-      expect(result.passed).toBe(true);
-    });
-
-    it('should fail when 2d6 < piloting skill', () => {
-      const psr: IPendingPSR = createPlainPSR('unit-1');
-      const roller = makeDiceSequence([1, 2]); // total = 3
-      const result = resolvePSR({
-        pilotingSkill: 5,
-        psr,
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        diceRoller: roller,
-      });
-
-      expect(result.targetNumber).toBe(5);
-      expect(result.roll).toBe(3);
-      expect(result.passed).toBe(false);
-    });
-
-    it('should pass when roll exactly meets target number (meet-or-beat)', () => {
-      const psr: IPendingPSR = createPlainPSR('unit-1');
-      const roller = makeDiceSequence([3, 2]); // total = 5
-      const result = resolvePSR({
-        pilotingSkill: 5,
-        psr,
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        diceRoller: roller,
-      });
-
-      expect(result.targetNumber).toBe(5);
-      expect(result.roll).toBe(5);
-      expect(result.passed).toBe(true);
+      expect(result.roll).toBe(total);
+      expect(result.passed).toBe(passed);
     });
 
     it('should add gyro damage modifier (+3 per hit)', () => {
@@ -116,23 +86,19 @@ describe('Piloting Skill Rolls', () => {
     // to the base piloting roll, so the target is piloting + modifiers + 3.
     it('targets piloting skill + 3 for the reactor-shutdown PSR', () => {
       const psr: IPendingPSR = createShutdownPSR('unit-1');
-      const failed = resolvePSR({
-        pilotingSkill: 5,
-        psr,
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        diceRoller: makeDiceSequence([3, 4]),
-      });
+      const resolveWith = (dice: [number, number]) =>
+        resolvePSR({
+          pilotingSkill: 5,
+          psr,
+          componentDamage: DEFAULT_COMP_DAMAGE,
+          pilotWounds: 0,
+          diceRoller: makeDiceSequence(dice),
+        });
+      const failed = resolveWith([3, 4]);
       expect(failed.targetNumber).toBe(8);
       expect(failed.passed).toBe(false);
 
-      const passed = resolvePSR({
-        pilotingSkill: 5,
-        psr,
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        diceRoller: makeDiceSequence([4, 4]),
-      });
+      const passed = resolveWith([4, 4]);
       expect(passed.passed).toBe(true);
       expect(passed.modifiers).toContainEqual(
         expect.objectContaining({
@@ -153,21 +119,19 @@ describe('Piloting Skill Rolls', () => {
       expect(result.targetNumber).toBe(11);
     });
 
-    it('uses source-backed fixed MASC/Supercharger target numbers without piloting modifiers', () => {
-      const psr: IPendingPSR = createMASCFailurePSR('unit-1', 2);
-      const compDamage: IComponentDamageState = {
-        ...DEFAULT_COMP_DAMAGE,
-        gyroHits: 1,
-      };
-      const roller = makeDiceSequence([3, 3]); // total = 6
-      const result = resolvePSR({
+    const resolveFixedTarget = (psr: IPendingPSR, dice: [number, number]) =>
+      resolvePSR({
         pilotingSkill: 3,
         psr,
-        componentDamage: compDamage,
+        componentDamage: { ...DEFAULT_COMP_DAMAGE, gyroHits: 1 },
         pilotWounds: 2,
-        diceRoller: roller,
+        diceRoller: makeDiceSequence(dice),
         unitQuirks: [UNIT_QUIRK_IDS.STABLE],
       });
+
+    it('uses source-backed fixed MASC/Supercharger target numbers without piloting modifiers', () => {
+      const psr: IPendingPSR = createMASCFailurePSR('unit-1', 2);
+      const result = resolveFixedTarget(psr, [3, 3]); // total = 6
 
       expect(getMASCOrSuperchargerFailureTargetNumber(2)).toBe(7);
       expect(psr.fixedTargetNumber).toBe(7);
@@ -185,19 +149,7 @@ describe('Piloting Skill Rolls', () => {
         triggerSource: 'system_check',
         fixedTargetNumber: 7,
       };
-      const compDamage: IComponentDamageState = {
-        ...DEFAULT_COMP_DAMAGE,
-        gyroHits: 1,
-      };
-      const roller = makeDiceSequence([3, 5]); // total = 8
-      const result = resolvePSR({
-        pilotingSkill: 3,
-        psr,
-        componentDamage: compDamage,
-        pilotWounds: 2,
-        diceRoller: roller,
-        unitQuirks: [UNIT_QUIRK_IDS.STABLE],
-      });
+      const result = resolveFixedTarget(psr, [3, 5]); // total = 8
 
       expect(result.targetNumber).toBe(8);
       expect(result.roll).toBe(8);
@@ -211,16 +163,18 @@ describe('Piloting Skill Rolls', () => {
       ]);
     });
 
-    it('should apply DFA miss +4 modifier', () => {
-      const psr: IPendingPSR = createDFAMissPSR('unit-1');
-      const roller = makeDiceSequence([5, 4]); // total = 9
-      const result = resolvePSR({
+    const resolveDFA = (psr: IPendingPSR) =>
+      resolvePSR({
         pilotingSkill: 5,
         psr,
         componentDamage: DEFAULT_COMP_DAMAGE,
         pilotWounds: 0,
-        diceRoller: roller,
+        diceRoller: makeDiceSequence([5, 4]), // total = 9
       });
+
+    it('should apply DFA miss +4 modifier', () => {
+      const psr: IPendingPSR = createDFAMissPSR('unit-1');
+      const result = resolveDFA(psr);
 
       expect(result.targetNumber).toBe(9); // 5 + 4
       expect(result.passed).toBe(true); // 9 >= 9
@@ -228,14 +182,7 @@ describe('Piloting Skill Rolls', () => {
 
     it('should apply source-backed DFA attacker +4 modifier', () => {
       const psr: IPendingPSR = createDFAAttackerPSR('unit-1');
-      const roller = makeDiceSequence([5, 4]); // total = 9
-      const result = resolvePSR({
-        pilotingSkill: 5,
-        psr,
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        diceRoller: roller,
-      });
+      const result = resolveDFA(psr);
 
       expect(psr).toMatchObject({
         reason: 'Executed DFA',

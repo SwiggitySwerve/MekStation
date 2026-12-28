@@ -293,6 +293,17 @@ it('keeps personal crew names distinct from repeated role labels on the fallback
   expect(svg).toContain('Commander Cmdr Vance');
 });
 
+/** The vehicle record sheet input hook, reading from this store. */
+const renderVehicleSheetHook = (store: ReturnType<typeof createVehicleStore>) =>
+  renderHook(useVehicleRecordSheetUnit, {
+    wrapper: ({ children }) =>
+      React.createElement(
+        VehicleStoreContext.Provider,
+        { value: store },
+        children,
+      ),
+  });
+
 it('the live vehicle sheet follows engine edits and retains the unrated support identity', () => {
   const store = createVehicleStore(
     createDefaultVehicleState({
@@ -301,33 +312,23 @@ it('the live vehicle sheet follows engine edits and retains the unrated support 
       techBase: TechBase.INNER_SPHERE,
     }),
   );
-  const { result, unmount } = renderHook(useVehicleRecordSheetUnit, {
-    wrapper: ({ children }) =>
-      React.createElement(
-        VehicleStoreContext.Provider,
-        { value: store },
-        children,
-      ),
-  });
-  try {
-    for (const [unitType, engineType, engineRating, name] of [
-      [UnitType.VEHICLE, EngineType.STANDARD, 200, '200 Fusion'],
-      [UnitType.VEHICLE, EngineType.XL_IS, 200, '200 XL'],
-      [UnitType.VEHICLE, EngineType.XL_IS, 250, '250 XL'],
-      [UnitType.SUPPORT_VEHICLE, EngineType.ICE, 0, 'ICE'],
-      [UnitType.SUPPORT_VEHICLE, VehicleOnlyEngineType.NONE, 0, 'None'],
-    ] as const) {
-      act(() => store.setState({ unitType, engineType, engineRating }));
-      const data = VehicleRecordSheetDataSchema.parse(
-        service.extractData(result.current),
-      );
-      expect(data.header.engineDescription).toBe(name);
-      expect(bindVehicle(data).texts.engineType).toBe(name);
-      expect(renderVehicleSVG(data)).toContain(name);
-    }
-  } finally {
-    unmount();
+  const { result, unmount } = renderVehicleSheetHook(store);
+  for (const [unitType, engineType, engineRating, name] of [
+    [UnitType.VEHICLE, EngineType.STANDARD, 200, '200 Fusion'],
+    [UnitType.VEHICLE, EngineType.XL_IS, 200, '200 XL'],
+    [UnitType.VEHICLE, EngineType.XL_IS, 250, '250 XL'],
+    [UnitType.SUPPORT_VEHICLE, EngineType.ICE, 0, 'ICE'],
+    [UnitType.SUPPORT_VEHICLE, VehicleOnlyEngineType.NONE, 0, 'None'],
+  ] as const) {
+    act(() => store.setState({ unitType, engineType, engineRating }));
+    const data = VehicleRecordSheetDataSchema.parse(
+      service.extractData(result.current),
+    );
+    expect(data.header.engineDescription).toBe(name);
+    expect(bindVehicle(data).texts.engineType).toBe(name);
+    expect(renderVehicleSVG(data)).toContain(name);
   }
+  unmount();
 });
 
 it('prints the active fighter engine and omits its rating on support craft and the engine on small craft', () => {
@@ -398,29 +399,19 @@ it('preserves the vehicle owner weight flag through live preview/export and sche
       techBase: TechBase.INNER_SPHERE,
     }),
   );
-  const { result, unmount } = renderHook(useVehicleRecordSheetUnit, {
-    wrapper: ({ children }) =>
-      React.createElement(
-        VehicleStoreContext.Provider,
-        { value: store },
-        children,
-      ),
-  });
-  try {
-    for (const isSuperheavy of [false, true, false]) {
-      act(() => store.setState({ isSuperheavy }));
-      expect(result.current).toMatchObject({ isSuperheavy });
-      const data = VehicleRecordSheetDataSchema.parse(
-        service.extractData(result.current),
-      );
-      expect(data).toMatchObject({ isSuperheavy });
-      expect(selectVehicleTemplate(data)).toBe(
-        `vehicle_noturret_${isSuperheavy ? 'superheavy' : 'standard'}`,
-      );
-    }
-  } finally {
-    unmount();
+  const { result, unmount } = renderVehicleSheetHook(store);
+  for (const isSuperheavy of [false, true, false]) {
+    act(() => store.setState({ isSuperheavy }));
+    expect(result.current).toMatchObject({ isSuperheavy });
+    const data = VehicleRecordSheetDataSchema.parse(
+      service.extractData(result.current),
+    );
+    expect(data).toMatchObject({ isSuperheavy });
+    expect(selectVehicleTemplate(data)).toBe(
+      `vehicle_noturret_${isSuperheavy ? 'superheavy' : 'standard'}`,
+    );
   }
+  unmount();
 });
 
 it.each([
@@ -778,7 +769,7 @@ it('keeps explicit empty field-gun ammo pools on infantry state dispatch', () =>
   ).toBe(computeInfantryStateBV(source)?.final);
   const data = service.extractData(buildInfantryUnitObject(source));
   if (data.unitType !== 'infantry') throw new Error('Wrong sheet');
-  expect(data.fieldGun?.ammoRounds).toBe(20);
+  expect(data.fieldGuns[0]?.ammoRounds).toBe(20);
 });
 
 it('carries ProtoMech equipment locations into the printed model', () => {

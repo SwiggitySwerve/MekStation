@@ -1,5 +1,5 @@
 import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
-import type { FogAudience } from '@/types/gameplay/FogView';
+import type { FogAudience, IFogViewState } from '@/types/gameplay/FogView';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { GameEventType, GameSide } from '@/types/gameplay';
@@ -127,9 +127,7 @@ describe.each(HIDDEN_PAIRS)('what %s learns of %s', (audience, id) => {
     const { views } = recordedFold(audience);
     let step = -1;
     for (const [index, event] of events.entries()) {
-      const found = views[index]?.state.fogView as
-        | { contacts: Record<string, { detail: never }> }
-        | undefined;
+      const found = views[index]?.state.fogView as IFogViewState | undefined;
       const detail = found?.contacts[id]?.detail;
       const next = detail === undefined ? -1 : FOG_DETAILS.indexOf(detail);
       if (next === step) continue;

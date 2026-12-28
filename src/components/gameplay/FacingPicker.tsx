@@ -67,6 +67,15 @@ export function FacingPicker({
   selected,
   onSelect,
 }: FacingPickerProps): React.ReactElement {
+  const cell = (facing: Facing, arrow: FacingButtonProps['arrow']) => (
+    <FacingButton
+      facing={facing}
+      label={FACING_LABELS[facing]}
+      arrow={arrow}
+      selected={selected === facing}
+      onClick={() => onSelect(facing)}
+    />
+  );
   // Layout reasoning: 3-column grid lets us anchor N at top-center,
   // S at bottom-center, with NE/SE/NW/SW on the diagonal corners. This
   // mirrors a hex's actual six-edge geometry (flat-top hexes used by
@@ -80,52 +89,16 @@ export function FacingPicker({
       data-layout="grid"
     >
       <div />
-      <FacingButton
-        facing={Facing.North}
-        label={FACING_LABELS[Facing.North]}
-        arrow="north"
-        selected={selected === Facing.North}
-        onClick={() => onSelect(Facing.North)}
-      />
+      {cell(Facing.North, 'north')}
       <div />
-      <FacingButton
-        facing={Facing.Northwest}
-        label={FACING_LABELS[Facing.Northwest]}
-        arrow="northwest"
-        selected={selected === Facing.Northwest}
-        onClick={() => onSelect(Facing.Northwest)}
-      />
+      {cell(Facing.Northwest, 'northwest')}
       <div />
-      <FacingButton
-        facing={Facing.Northeast}
-        label={FACING_LABELS[Facing.Northeast]}
-        arrow="northeast"
-        selected={selected === Facing.Northeast}
-        onClick={() => onSelect(Facing.Northeast)}
-      />
-      <FacingButton
-        facing={Facing.Southwest}
-        label={FACING_LABELS[Facing.Southwest]}
-        arrow="southwest"
-        selected={selected === Facing.Southwest}
-        onClick={() => onSelect(Facing.Southwest)}
-      />
+      {cell(Facing.Northeast, 'northeast')}
+      {cell(Facing.Southwest, 'southwest')}
       <div />
-      <FacingButton
-        facing={Facing.Southeast}
-        label={FACING_LABELS[Facing.Southeast]}
-        arrow="southeast"
-        selected={selected === Facing.Southeast}
-        onClick={() => onSelect(Facing.Southeast)}
-      />
+      {cell(Facing.Southeast, 'southeast')}
       <div />
-      <FacingButton
-        facing={Facing.South}
-        label={FACING_LABELS[Facing.South]}
-        arrow="south"
-        selected={selected === Facing.South}
-        onClick={() => onSelect(Facing.South)}
-      />
+      {cell(Facing.South, 'south')}
       <div />
     </div>
   );

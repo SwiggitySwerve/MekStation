@@ -1,13 +1,8 @@
 /**
- * Units tab condition and exit display.
- *
- * A Quick Game Wolverine that retreated after 23 turns showed "Operational,
- * 99% armor", and a damaged opponent showed 100%. The damage bucket overrode
- * the exit, the demo wrapper's short keys (`ct`, `lt`) matched only `head` in
- * live state, and generated opponents carry empty wrapper maxima. The row
- * must read the exit from the unit lifecycle and measure armor and structure
- * against the opening's recorded construction maxima, with rear armor, and
- * say "unavailable" rather than 100% when no valid maxima exist.
+ * Units tab condition and exit display. The exit is read from the unit
+ * lifecycle, damage is measured against the opening's recorded construction
+ * maxima (rear armor included), and a unit without valid maxima reads
+ * "unavailable", never 100%.
  */
 
 import { render, screen, within } from '@testing-library/react';

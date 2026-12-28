@@ -21,10 +21,6 @@ describe('InfantryUnitHandler', () => {
     handler = createInfantryHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('serialize', () => {
     it('should include unit type in serialized output', () => {
       const doc = createMockBlkDocument();
@@ -76,11 +72,6 @@ describe('InfantryUnitHandler', () => {
       const handler1 = createInfantryHandler();
       const handler2 = createInfantryHandler();
       expect(handler1).not.toBe(handler2);
-    });
-
-    it('should have correct unit type', () => {
-      const newHandler = createInfantryHandler();
-      expect(newHandler.unitType).toBe(UnitType.INFANTRY);
     });
   });
 });

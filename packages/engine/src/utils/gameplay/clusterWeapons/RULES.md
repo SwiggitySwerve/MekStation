@@ -1,7 +1,6 @@
 # Cluster table ownership
 
-`hitTable.ts` owns cluster counts and both lookup policies. `resolution.ts`
-preserves its public lookup export by forwarding to that owner, and
+`hitTable.ts` owns the one-roll lookup and the multi-roll split, and
 `clusterWeapons/index.ts` is the one export list. The owner imports no types or
 consumers. The gameplay lookup keeps a ceiling fallback and integer-roll
 clamping.
@@ -33,10 +32,8 @@ All shared consumers use these counts: missile/AMS resolution, selected
 autocannon rates, battle-armor damage/vibroclaws and expected-damage previews.
 The expected-damage caches derive from the same table.
 
-The one-roll gameplay lookup keeps its own selection for fractional, nonpositive, nonfinite and
-untabulated sizes. Validation keeps its floor policy, capped at the 20 column
-for untabulated sizes. Neither policy is native parity for unsupported inputs.
-Fractional/nonfinite rolls, complete ProtoMech combat, ammo
+The one-roll gameplay lookup keeps its own selection for fractional, nonpositive,
+nonfinite and untabulated sizes, which is not native parity. Fractional/nonfinite rolls, complete ProtoMech combat, ammo
 eligibility/consumption and full source BV are unverified.
 
 ## Large racks (21-30 and 40)
@@ -66,21 +63,19 @@ landedProjectiles)`, the conversion from the launcher total hydrated into
 `IWeapon.damage` (LRM 16 = 16) to the damage of the projectiles that landed.
 The runner's missile-cluster and Streak resolution and the selected-AMS session
 cluster share it. Code whose input is already damage per
-hit (`resolution.ts`, `streak.ts`, battle-armor `damagePerMissile`,
-`missileMechanics.ts`) does not use it. The single-missile AMS path
+hit (battle-armor `damagePerMissile`, `missileMechanics.ts`) does not use it. The single-missile AMS path
 (`weaponAttackAMS.ts`, `projectileCount === 0 ? 0 : damage`) is the same
 conversion for a rack of one, written as a conditional; it stays separate
 because the owner would return `NaN` for non-finite damage where it returns 0.
 
 ## Missile rack identification
 
-`missileRack.ts` owns `missileRackSize(weaponId, weaponName)` and
-`isMissileClusterWeapon(weaponId, weaponName)`: the rack read from the
-mount-stripped id, the full id, then the name, and the LRM/SRM/MRM/ATM/MML
-family check. The runner's missile-cluster and Streak resolution and the
-selected-AMS session cluster share it; a test pins it against their earlier
-copies over the whole weapon
-catalog. The family list mirrors `isMissileWeapon`:
+`missileRack.ts` owns `missileRackSize(weaponId, weaponName, range?)` and
+`isMissileClusterWeapon`: the rack, halved for an Extended LRM inside its minimum,
+and the LRM/SRM/MRM/ATM/MML, torpedo and rocket check, both read from
+`weaponTypeText`. The runner's missile-cluster and Streak resolution and the
+selected-AMS session cluster share them; a test pins them against their earlier
+copies over the whole weapon catalog. The family list mirrors `isMissileWeapon`:
 `missileRack.ts` cannot import `specialWeaponMechanics` (which imports this
 module's facade), but `missileMechanics` can import `missileRack.ts` directly,
 so this file could become the one family owner. UAC, RAC and LB-X are not

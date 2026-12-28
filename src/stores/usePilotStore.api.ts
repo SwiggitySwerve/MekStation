@@ -1,13 +1,4 @@
-/**
- * REST/CRUD action helpers for `usePilotStore`.
- *
- * Each function takes Zustand's `set` / `get` directly (typed against the
- * shared `PilotStore` shape) so the main store can compose them as thin
- * pass-throughs while keeping per-file LOC under the lint budget.
- *
- * A change shows the pilot the server returns (`changePilot`); it does not load
- * the list again.
- */
+// A change shows the pilot the server returns (`changePilot`), not a reload.
 
 import type { PilotWriteCampaign } from '@/lib/campaign/personnel/campaignPilotRecords';
 
@@ -88,23 +79,11 @@ const findPilot = (get: PilotGetFn, id: string): IPilot | undefined =>
   get().pilots.find((pilot) => pilot.id === id);
 
 /**
- * Load every pilot from the REST endpoint and replace the in-memory list
- * (row 2.3.32).
- *
- * A load applies its list unless a newer one already has: an older one
- * answered last would roll the vault back. A load sent later was sent after
- * every earlier mutation landed, so it holds them all. An older list still
- * applies while no newer one has, so a newer load that fails doesn't leave
- * the vault older than a list the client got. An older load resolves once
- * the latest one has, so a caller that awaits a load finds the vault at least
- * that new. Each GET is aborted after PILOT_REQUEST_TIMEOUT_MS, so a latest
- * load that never answers fails and doesn't hold the older ones.
- *
- * A pilot whose award save may have landed after the server handled the
- * load, or whose vault holds a grant or battle record not yet saved, keeps the
- * vault's awards and battle records beside those of the list. Records an earlier page could not save
- * are put back the same way, and sent again. A pilot changed since the load was
- * sent stays as the change left it, unless the list holds a later state.
+ * Load every pilot and replace the list. A load applies unless a newer one
+ * already has, and an older load resolves once the latest one has; each GET
+ * times out after PILOT_REQUEST_TIMEOUT_MS. Awards and battle records not yet
+ * saved stay beside the list's, as does a change made since the load was sent
+ * unless the list holds a later state.
  */
 export function loadPilotsLogic(
   set: PilotSetFn,
@@ -614,22 +593,13 @@ export function resetPilotRequestsForTests(): void {
 
 /**
  * Save the awards and battle records the vault holds for a pilot, without
- * reloading the list. The server adds them to those it has. A reload
- * answered before a sibling pilot's award save landed would replace it with a
- * list that lacks that award (row 2.3.20).
- *
- * A pilot's saves go out one after another, so an older list never lands
- * after a newer one. Each carries the vault's awards from when it was asked
- * for: a save queued behind an earlier one must not pick up awards of a later
- * day that is still uncommitted and may be rolled back. Each PUT is aborted
- * after PILOT_REQUEST_TIMEOUT_MS, so a hung request fails like any other and
- * does not hold that pilot's later saves. False, without a request, when the
- * pilot is not in the vault. What it sends is also kept in the browser until
- * the server has it (unsavedPilotRecords).
- *
- * `campaign` is the one the records were written for, as this page knows it.
- * The server refuses a page from before its last battle correction; what the
- * page held is then dropped and the pilots are read again.
+ * reloading the list (a reload could drop a sibling's unsaved award). A pilot's
+ * saves go out one after another, each carrying what the vault held when asked
+ * (not awards of a later, uncommitted day) and aborted after
+ * PILOT_REQUEST_TIMEOUT_MS; it is kept in the browser until the server has it.
+ * False, without a request, when the pilot is not in the vault. `campaign` is
+ * the one the records were written for: the server refuses a page from before
+ * its last battle correction, which then drops what it held and reads again.
  */
 export function savePilotAwardsLogic(
   id: string,

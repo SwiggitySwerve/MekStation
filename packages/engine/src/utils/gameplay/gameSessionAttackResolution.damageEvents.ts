@@ -34,14 +34,9 @@ import {
 } from './damage';
 import { mountJamRoll } from './directionalTorsoMounts';
 import { type firingArcToString } from './firingArc';
-import {
-  createDamageAppliedEvent,
-  createLocationDestroyedEvent,
-  createPilotHitEvent,
-  createPSRTriggeredEvent,
-  createTransferDamageEvent,
-} from './gameEvents';
+import { createPilotHitEvent, createPSRTriggeredEvent } from './gameEvents';
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
+import { appendLocationDamageEvents } from './gameSessionAttackResolution.locationEvents';
 import {
   appendNeuralFeedbackEvents,
   withBufferedFeedback,
@@ -58,9 +53,6 @@ import { criticalSlotsNow } from './weaponExplosion';
 
 export type AttackDamageResult = ReturnType<typeof resolveDamagePipeline>;
 
-type AttackLocationDamage =
-  AttackDamageResult['result']['locationDamages'][number];
-
 /** The struck unit is added at each roll, as the hit has left it by then. */
 export type CriticalEdgeOptionsFactory = () =>
   | Omit<ICriticalRollOptions, 'target'>
@@ -76,39 +68,6 @@ function edgeLeft(recorded?: number, spent?: number): number | undefined {
     : Math.min(recorded, spent);
 }
 
-function newlyDestroyedLocations(
-  previousDestroyedLocations: readonly CombatLocation[],
-  currentDestroyedLocations: readonly CombatLocation[],
-): readonly CombatLocation[] {
-  const previousDestroyedSet = new Set<CombatLocation>(
-    previousDestroyedLocations,
-  );
-  return currentDestroyedLocations.filter(
-    (location) => !previousDestroyedSet.has(location),
-  );
-}
-
-function cascadedArmForLocationDamage(
-  locationDamage: AttackLocationDamage,
-  newlyDestroyed: readonly CombatLocation[],
-): CombatLocation | undefined {
-  if (
-    locationDamage.location === 'left_torso' &&
-    newlyDestroyed.includes('left_arm' as CombatLocation)
-  ) {
-    return 'left_arm' as CombatLocation;
-  }
-
-  if (
-    locationDamage.location === 'right_torso' &&
-    newlyDestroyed.includes('right_arm' as CombatLocation)
-  ) {
-    return 'right_arm' as CombatLocation;
-  }
-
-  return undefined;
-}
-
 export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
   readonly session: Log;
   readonly damageResult: AttackDamageResult;
@@ -117,92 +76,24 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
   readonly targetId: string;
   readonly d6Roller: D6Roller;
 }): Log {
-  let currentSession = input.session;
-  const newlyDestroyed = newlyDestroyedLocations(
-    input.previousDestroyedLocations,
-    input.damageResult.state.destroyedLocations,
-  );
-
-  const { locationDamages } = input.damageResult.result;
-  for (const locationDamage of locationDamages) {
-    currentSession = appendEvent(
-      currentSession,
-      createDamageAppliedEvent({
-        gameId: currentSession.id,
-        sequence: currentSession.events.length,
-        turn: input.turn,
-        unitId: input.targetId,
-        location: locationDamage.location,
-        damage: locationDamage.damage,
-        ...phaseDamageField(locationDamage),
-        armorRemaining: locationDamage.armorRemaining,
-        structureRemaining: locationDamage.structureRemaining,
-        locationDestroyed: locationDamage.destroyed,
-        ...(locationDamage === locationDamages[0]
-          ? mountJamRoll(
-              currentSession.currentState.units[input.targetId],
-              locationDamage,
-              input.d6Roller,
-            )
-          : {}),
-      }),
-    );
-
-    if (locationDamage.destroyed) {
-      const cascadedArm = cascadedArmForLocationDamage(
-        locationDamage,
-        newlyDestroyed,
-      );
-      currentSession = appendEvent(
-        currentSession,
-        createLocationDestroyedEvent({
-          gameId: currentSession.id,
-          sequence: currentSession.events.length,
-          turn: input.turn,
-          unitId: input.targetId,
-          location: locationDamage.location,
-          cascadedTo: cascadedArm,
-          viaTransfer: locationDamage !== locationDamages[0],
-        }),
-      );
-
-      if (cascadedArm) {
-        currentSession = appendEvent(
-          currentSession,
-          createLocationDestroyedEvent({
-            gameId: currentSession.id,
-            sequence: currentSession.events.length,
-            turn: input.turn,
-            unitId: input.targetId,
-            location: cascadedArm,
-            viaTransfer: false,
-          }),
-        );
-      }
-    }
-
-    if (
-      locationDamage.transferredDamage > 0 &&
-      locationDamage.transferLocation
-    ) {
-      currentSession = appendEvent(
-        currentSession,
-        createTransferDamageEvent({
-          gameId: currentSession.id,
-          sequence: currentSession.events.length,
-          turn: input.turn,
-          unitId: input.targetId,
-          fromLocation: locationDamage.location,
-          toLocation: locationDamage.transferLocation,
-          damage: locationDamage.transferredDamage,
-        }),
-      );
-    }
-  }
+  const located = appendLocationDamageEvents({
+    ...input,
+    unitId: input.targetId,
+    extraFields: (locationDamage, session, isFirst) => ({
+      ...phaseDamageField(locationDamage),
+      ...(isFirst
+        ? mountJamRoll(
+            session.currentState.units[input.targetId],
+            locationDamage,
+            input.d6Roller,
+          )
+        : {}),
+    }),
+  });
 
   // Engine slots that went with a side torso.
   return emitCriticalEvents(
-    currentSession,
+    located,
     input.damageResult.criticalEvents ?? [],
     input.turn,
     input.targetId,
@@ -226,6 +117,8 @@ export function emitDamageCriticalEvents(input: {
   readonly buildTargetCriticalEdgeOptions: CriticalEdgeOptionsFactory;
   /** The bin the hit's round came from. */
   readonly roundBin?: IAmmoSlotState;
+  /** What a glancing blow adds to the critical rolls. */
+  readonly glancingModifier?: number;
   /** Of the critical roll a pop-up mine adds; undefined for other weapons. */
   readonly mineModifier?: number;
 }): { session: IGameSession; damageResult: AttackDamageResult } {
@@ -294,10 +187,7 @@ export function emitDamageCriticalEvents(input: {
         input.turn,
         input.targetId,
       );
-      recordLostLocation(
-        locationDamage.location as CombatLocation,
-        criticalResult,
-      );
+      recordLostLocation(locationDamage.location, criticalResult);
       manifest = criticalResult.updatedManifest;
       targetComponentDamage = criticalResult.updatedComponentDamage;
       const beforeExplosions = currentSession;
@@ -356,27 +246,25 @@ export function emitDamageCriticalEvents(input: {
 
   // A hit without damage lists no location and scores no critical
   // (TWDamageManager.java:796).
-  if (
-    input.hitLocationRollTotal === 2 &&
-    firstHit &&
-    !armorNegatedHit(firstHit)
-  ) {
-    const tacLocation = checkTACTrigger(2, input.arcString);
-    if (tacLocation)
-      rollUnopened(
-        tacLocation,
-        hardenedCriticalModifier(
-          firstHit,
-          input.targetStateForDamage.armorTypeByLocation,
-        ),
-      );
-  }
+  const tacLocation = checkTACTrigger(
+    input.hitLocationRollTotal,
+    input.arcString,
+  );
+  if (tacLocation && firstHit && !armorNegatedHit(firstHit))
+    rollUnopened(
+      tacLocation,
+      hardenedCriticalModifier(
+        firstHit,
+        input.targetStateForDamage.armorTypeByLocation,
+      ),
+    );
   const extraRoll =
     input.mineModifier ??
     armorPiercingCriticalModifier(
       input.roundBin,
       firstHit,
       input.targetStateForDamage.armorTypeByLocation,
+      input.glancingModifier,
     );
   if (firstHit && !firstHit.destroyed && extraRoll !== undefined)
     rollUnopened(firstHit.location as CombatLocation, extraRoll);
@@ -396,7 +284,6 @@ export function emitDamageCriticalEvents(input: {
 /** Ask for the phase-damage check on the hit that crosses its threshold. */
 export function emitDamagePsrEvents(input: {
   readonly session: IGameSession;
-  readonly damageResult: AttackDamageResult;
   readonly preAttackDamageThisPhase: number;
   readonly turn: number;
   readonly targetId: string;

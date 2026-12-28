@@ -12,6 +12,7 @@ import {
   type IDamageAppliedPayload,
   type IPhysicalAttackDeclaredPayload,
   type IPhysicalAttackResolvedPayload,
+  expectDeclarationRefused,
 } from './battlemechPhysicalCombat.behavior.test-helpers';
 
 describe('BattleMech physical combat behavior validation lane', () => {
@@ -30,25 +31,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
         targetMovementComplete: false,
       }),
     );
-    const rejection = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = rejection?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      rejected.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'charge',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetMovementIncomplete',
-    });
+    expectDeclarationRefused(rejected, 'charge', 'TargetMovementIncomplete');
   });
 
   it('rejects DFA declarations against targets that have not completed movement', () => {
@@ -66,25 +49,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
         targetMovementComplete: false,
       }),
     );
-    const rejection = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = rejection?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      rejected.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'dfa',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetMovementIncomplete',
-    });
+    expectDeclarationRefused(rejected, 'dfa', 'TargetMovementIncomplete');
   });
 
   it('allows DFA declarations against immobile targets that have not completed movement', () => {
@@ -134,25 +99,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
         hexesMoved: 4,
       }),
     );
-    const rejection = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = rejection?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      rejected.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'dfa',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'AttackerInfantry',
-    });
+    expectDeclarationRefused(rejected, 'dfa', 'AttackerInfantry');
   });
 
   it('rejects DFA declarations against DropShip targets before scheduling resolution', () => {
@@ -173,25 +120,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
         hexesMoved: 4,
       }),
     );
-    const rejection = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = rejection?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      rejected.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'dfa',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetDropShip',
-    });
+    expectDeclarationRefused(rejected, 'dfa', 'TargetDropShip');
   });
 
   it('rejects push declarations after arm-mounted weapons fired', () => {
@@ -206,24 +135,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       }),
     );
 
-    const declarations = session.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
-    );
-    const rejection = session.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = rejection?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'WeaponFiredThisTurn',
-    });
+    expectDeclarationRefused(session, 'push', 'WeaponFiredThisTurn');
   });
 
   it('derives push arm-fire rejection from hydrated attacker weapon locations', () => {
@@ -238,24 +150,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       physicalContext({ pushDestinationValid: true }),
     );
 
-    const declarations = session.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
-    );
-    const rejection = session.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = rejection?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'WeaponFiredThisTurn',
-    });
+    expectDeclarationRefused(session, 'push', 'WeaponFiredThisTurn');
   });
 
   it('does not reject push declarations after hydrated torso-mounted weapon fire', () => {

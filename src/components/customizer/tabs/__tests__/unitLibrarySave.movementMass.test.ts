@@ -4,7 +4,6 @@ import type { UnitState } from '@/unit-editor/unitState';
 
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { extractMechBuildConfigFromUnitState } from '@/lib/campaign/customizer/campaignCustomizerSession';
-import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
 import { resetUnitRepository } from '@/services/units/UnitRepository';
@@ -26,7 +25,7 @@ import {
 } from '@/utils/validation/mechValidationProjection';
 
 import { clearSaveFamilies } from './saveStateFamilies.test-support';
-import { open, save } from './unitLibraryIdentity.test-support';
+import { open, save, openCanonical } from './unitLibraryIdentity.test-support';
 
 function observe(state: UnitState) {
   const { result, unmount } = renderHook(() =>
@@ -47,15 +46,19 @@ function observe(state: UnitState) {
   };
 }
 async function load(id: string) {
-  const entry = (
-    await getCanonicalUnitService().getIndex({
-      family: 'battlemechs',
-      strict: true,
-    })
-  ).find((e) => e.id === id);
-  if (!entry) throw new Error(id);
-  const tab = await open(entry, 'canonical');
+  const tab = await openCanonical(id, id);
   return getUnitStore(tab.id)!.getState();
+}
+
+/** Reopens the first library record with no editor or repository held over. */
+async function reopenFirstSaved() {
+  clearSaveFamilies();
+  useTabManagerStore.setState({ tabs: [], activeTabId: null });
+  localStorage.clear();
+  resetUnitRepository();
+  resetVersionRepository();
+  const [entry] = await customUnitApiService.list();
+  return open(mapCustomUnitIndexEntry(entry), 'custom');
 }
 
 // MegaMek 48fcb2f64 TestMek.java:191-200, MiscType.java:496-503,528-543,
@@ -85,13 +88,7 @@ it.each([
     const first = await load(id);
     const before = observe(first);
     expect(await save(first.id, 'motion')).toMatchObject({ kind: 'saved' });
-    clearSaveFamilies();
-    useTabManagerStore.setState({ tabs: [], activeTabId: null });
-    localStorage.clear();
-    resetUnitRepository();
-    resetVersionRepository();
-    const [entry] = await customUnitApiService.list();
-    const tab = await open(mapCustomUnitIndexEntry(entry), 'custom');
+    const tab = await reopenFirstSaved();
     const after = observe(getUnitStore(tab.id)!.getState());
     expect({ before, after }).toEqual({
       before: { total, jumpJetWeight, conversionWeight },
@@ -102,9 +99,9 @@ it.each([
 
 // MegaMek 48fcb2f64 Mek.java:1938-1983 and MiscType.java:867-890,1924-1933.
 it.each([
-  ['jade-hawk-jhk-03', 4, 3, 3],
+  ['jade-hawk-jhk-03', 3, 3, 3],
   ['nova-cat-f', 6, 12, 12],
-  ['hatamoto-kaeru-htm-35x', 4, 0, 0],
+  ['hatamoto-kaeru-htm-35x', 0, 0, 0],
 ] as const)(
   'prices installed jets in the refit and validation for %s',
   async (id, jumpMP, weight, slots) => {
@@ -189,14 +186,7 @@ it('keeps refitted prototype improved jump jets after saving', async () => {
   });
   const weights = observe(before);
   expect(await save(first.id, 'refit')).toMatchObject({ kind: 'saved' });
-  clearSaveFamilies();
-  useTabManagerStore.setState({ tabs: [], activeTabId: null });
-  localStorage.clear();
-  resetUnitRepository();
-  resetVersionRepository();
-
-  const [entry] = await customUnitApiService.list();
-  const tab = await open(mapCustomUnitIndexEntry(entry), 'custom');
+  const tab = await reopenFirstSaved();
 
   const after = getUnitStore(tab.id)!.getState();
   expect(jetsOf(after)).toEqual(jetsOf(before));

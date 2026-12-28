@@ -6,8 +6,6 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {
   buildArmorByLocation,
-  getExpectedTorsoArmorMax,
-  createArmorLocationEntry,
   type IArmorAllocationInput,
 } from '@/utils/validation/armorValidationUtils';
 
@@ -283,30 +281,6 @@ describe('Armor Validation Utilities', () => {
         expect(result20.head.max).toBe(9);
         expect(result100.head.max).toBe(9);
       });
-    });
-  });
-
-  describe('getExpectedTorsoArmorMax', () => {
-    it('should return 75% for front armor', () => {
-      // For 50-ton mech, CT max is 32
-      const front = getExpectedTorsoArmorMax(50, 'centerTorso', true);
-      expect(front).toBe(Math.round(32 * 0.75));
-    });
-
-    it('should return 25% for rear armor', () => {
-      // For 50-ton mech, CT max is 32
-      const rear = getExpectedTorsoArmorMax(50, 'centerTorso', false);
-      expect(rear).toBe(Math.round(32 * 0.25));
-    });
-  });
-
-  describe('createArmorLocationEntry', () => {
-    it('should create a valid armor location entry', () => {
-      const entry = createArmorLocationEntry(15, 24, 'Center Torso');
-
-      expect(entry.current).toBe(15);
-      expect(entry.max).toBe(24);
-      expect(entry.displayName).toBe('Center Torso');
     });
   });
 });

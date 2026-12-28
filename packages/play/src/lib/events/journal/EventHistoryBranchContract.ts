@@ -92,9 +92,7 @@ export const EVENT_HISTORY_BRANCH_TRANSITIONS: Readonly<
 });
 
 /** One immutable branch record. */
-export interface IEventHistoryBranch {
-  readonly streamType: string;
-  readonly streamId: string;
+export interface IEventHistoryBranch extends IEventHistoryStreamRef {
   readonly branchId: string;
   readonly parentBranchId: string | null;
   readonly ancestorDepth: number;
@@ -108,9 +106,7 @@ export interface IEventHistoryBranch {
 }
 
 /** The branch a stream is currently answering from, and its generation. */
-export interface IEventHistoryEffectiveHead {
-  readonly streamType: string;
-  readonly streamId: string;
+export interface IEventHistoryEffectiveHead extends IEventHistoryStreamRef {
   readonly branchId: string;
   readonly effectiveGeneration: number;
   readonly installedAt: string;
@@ -124,9 +120,7 @@ export interface IEventHistoryEffectiveStreamHead {
 }
 
 /** One immutable supersession fact binding a generation step. */
-export interface IEventHistorySupersession {
-  readonly streamType: string;
-  readonly streamId: string;
+export interface IEventHistorySupersession extends IEventHistoryStreamRef {
   readonly supersededBranchId: string;
   readonly replacementBranchId: string;
   readonly priorGeneration: number;
@@ -177,10 +171,10 @@ export class EventHistoryBranchError extends Error {
 /**
  * The capability that permits minting a branch.
  *
- * Production holds the refusing one. There is no setter, no environment
- * read, and no default that permits: a path that can create a branch has
- * to have been handed this object explicitly, which makes every such path
- * greppable.
+ * Surfaces default to the refusing one; the lease-checked correction build
+ * (`EventHistoryCandidateBuild`) owns a permitting one. There is no setter, no
+ * environment read and no default that permits, so every creating path is
+ * handed this object explicitly and is greppable.
  */
 export interface IBranchCreationSeam {
   readonly allowsBranchCreation: boolean;

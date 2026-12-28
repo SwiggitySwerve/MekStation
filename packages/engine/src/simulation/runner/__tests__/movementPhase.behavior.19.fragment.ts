@@ -56,12 +56,12 @@ it('commits scripted voluntary go-prone as a same-hex movement step', () => {
     unitId: 'player-1',
     from: { q: 0, r: 0 },
     to: { q: 0, r: 0 },
-    movementType: MovementType.Stationary,
+    movementType: MovementType.Walk,
     mpUsed: 1,
-    heatGenerated: 0,
+    heatGenerated: 1,
     hexesMoved: 0,
     straightHexes: 0,
-    turningMpCost: 1,
+    turningMpCost: 0,
     netDisplacement: 0,
     steps: [
       expect.objectContaining({
@@ -141,7 +141,7 @@ it("throws swarming infantry off when the 'Mech drops prone on them", () => {
     unitId: 'player-1',
     from: { q: 0, r: 0 },
     to: { q: 0, r: 0 },
-    movementType: MovementType.Stationary,
+    movementType: MovementType.Walk,
     steps: [expect.objectContaining({ kind: 'goProne' })],
   });
   expect(dismountPayload).toEqual({

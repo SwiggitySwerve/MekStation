@@ -32,7 +32,7 @@ import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import {
   buildFieldGun,
-  FIELD_GUN_CATALOG,
+  offeredFieldGuns,
   findFieldGunById,
 } from '@/utils/construction/infantry/fieldGuns';
 import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
@@ -97,13 +97,13 @@ it('keeps the weapon name of a loaded file', () => {
   expect(block(state, 'Primary')).toEqual(['InfantryAssaultRifle']);
 });
 
-it('writes each added field gun as the Inner Sphere gun the editor offers', () => {
+it('writes each added field gun as the Inner Sphere gun', () => {
+  const ids =
+    'mg flamer ac2 ac5 ac10 ac20 lrm5 lrm10 lrm15 lrm20 srm2 srm4 srm6';
   const state = platoon({
-    fieldGuns: FIELD_GUN_CATALOG.map((gun, index) => ({
-      ...buildFieldGun(gun, 0),
-      assignmentId: undefined,
-      id: `gun-${index}`,
-    })) as unknown as InfantryState['fieldGuns'],
+    fieldGuns: ids
+      .split(' ')
+      .map((id) => buildFieldGun(findFieldGunById(id)!, 0)),
   });
   expect(block(state, 'Field Guns Equipment')).toEqual([
     'IS Machine Gun',
@@ -174,7 +174,7 @@ it.each(getInfantryWeaponTable().map((weapon) => [weapon.name, weapon.id]))(
 );
 
 it('imports a file that names the field gun "LRM 5"', async () => {
-  const gun = FIELD_GUN_CATALOG.find((entry) => entry.name === 'LRM 5');
+  const gun = findFieldGunById('lrm5');
   if (!gun) throw new Error('no LRM 5');
   const file = getBlkExportService().export(
     platoon({
@@ -208,7 +208,7 @@ describe('the rounds of an added field gun', () => {
   });
 
   it('are one full bin of the catalog for every gun', () => {
-    for (const gun of FIELD_GUN_CATALOG) {
+    for (const gun of offeredFieldGuns()) {
       const bin = gun.ammoName ? getEquipmentEntry(gun.ammoName) : undefined;
       expect([gun.id, bin?.shotsPerTon ?? 0]).toEqual([
         gun.id,

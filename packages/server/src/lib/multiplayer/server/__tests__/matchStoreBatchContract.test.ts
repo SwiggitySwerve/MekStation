@@ -1,15 +1,7 @@
 /**
- * The batch contract, run against BOTH stores (umbrella task 2.2).
- *
- * `InMemoryMatchStore` is the dev/test adapter and `DurableMatchStore`
- * is production. A dev adapter that answers differently is worse than
- * none — every test written against it would be describing a store
- * production does not have, and the difference would only surface once
- * something real depended on it.
- *
- * So the contract is written once and both stores are made to pass it.
- * If they ever diverge, this file is where it shows, rather than in a
- * downstream test that happens to use one of them.
+ * The batch contract. `InMemoryMatchStore` (dev/test) and `DurableMatchStore`
+ * (production) must both pass the same cases, so a test written against one
+ * describes the other.
  */
 
 import Database from 'better-sqlite3';
@@ -24,6 +16,10 @@ import type {
   IParticipantAckAuthorization,
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
+import type {
+  IMatchCommandBatch,
+  MatchBatchAppendResult,
+} from '@/lib/multiplayer/server/matchCommandBatchTypes';
 
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { JournalCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
@@ -37,7 +33,10 @@ import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal'
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { hasHistoryBranchStore } from '@/lib/events/storeCapabilityPorts';
 import { mintVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import * as CampaignSessionParticipantStore from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import {
+  MatchNotFoundError,
+  type IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -47,31 +46,6 @@ import {
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-
-jest.mock(
-  '@/services/campaignPersistence/CampaignSessionParticipantStore',
-  () => {
-    const actual = jest.requireActual<
-      typeof import('@/services/campaignPersistence/CampaignSessionParticipantStore')
-    >('@/services/campaignPersistence/CampaignSessionParticipantStore');
-    return {
-      ...actual,
-      isRevokedCampaignSessionParticipant: jest.fn(
-        actual.isRevokedCampaignSessionParticipant,
-      ),
-    };
-  },
-);
-
-import type {
-  IMatchCommandBatch,
-  MatchBatchAppendResult,
-} from '@/lib/multiplayer/server/matchCommandBatchTypes';
-
-import {
-  MatchNotFoundError,
-  type IMatchMeta,
-} from '@/lib/multiplayer/server/IMatchStore';
 
 import { createCampaignSessionMembershipPort } from '../campaignSessionMembershipPort';
 import { DurableMatchStore } from '../DurableMatchStore';
@@ -415,6 +389,13 @@ function matchFileHasBranchTable(): boolean {
   }
 }
 
+/** Matches an `EventHistoryBranchError` that carries `code`. */
+const branchError = (code: string): Error =>
+  expect.objectContaining({
+    constructor: EventHistoryBranchError,
+    code,
+  }) as Error;
+
 describe.each(portStores)('%s optional capability ports', (_name, build) => {
   beforeEach(async () => {
     closeables = [];
@@ -440,11 +421,8 @@ describe.each(portStores)('%s optional capability ports', (_name, build) => {
     }
   });
 
-  it('exposes the three optional ports', () => {
-    const store = build();
-    expect(typeof store.readBranch).toBe('function');
-    expect(typeof store.bindCampaignSessionParticipant).toBe('function');
-    expect(typeof store.readParticipantDeliveryCursor).toBe('function');
+  it('exposes the optional branch read', () => {
+    expect(typeof build().readBranch).toBe('function');
   });
 
   it('readEffectiveHead is null until an effective branch exists', () => {
@@ -452,25 +430,15 @@ describe.each(portStores)('%s optional capability ports', (_name, build) => {
   });
 
   it('requireBranch on an unknown branch throws EventHistoryBranchError unknown-branch', () => {
-    try {
-      build().requireBranch(STREAM, 'no-such-branch');
-      throw new Error('expected EventHistoryBranchError');
-    } catch (error) {
-      expect(error).toBeInstanceOf(EventHistoryBranchError);
-      expect((error as EventHistoryBranchError).code).toBe('unknown-branch');
-    }
+    expect(() => build().requireBranch(STREAM, 'no-such-branch')).toThrow(
+      branchError('unknown-branch'),
+    );
   });
 
   it('createBranch honors the disabled production seam', () => {
-    try {
-      build().createBranch(sampleBranch());
-      throw new Error('expected EventHistoryBranchError');
-    } catch (error) {
-      expect(error).toBeInstanceOf(EventHistoryBranchError);
-      expect((error as EventHistoryBranchError).code).toBe(
-        'branch-creation-disabled',
-      );
-    }
+    expect(() => build().createBranch(sampleBranch())).toThrow(
+      branchError('branch-creation-disabled'),
+    );
   });
 
   it('bind then active membership, revoke hides it, isRevoked true', () => {
@@ -629,9 +597,6 @@ describe.each(portStores)('%s optional capability ports', (_name, build) => {
   if (_name === 'DurableMatchStore') {
     it('the durable store keeps branch rows in the campaign database, never in the match file', () => {
       const store = build();
-      expect(() => store.createBranch(sampleBranch())).toThrow(
-        EventHistoryBranchError,
-      );
       const seeded = sampleBranch();
       new SQLiteEventHistoryBranchStore(
         getSQLiteService().getDatabase(),
@@ -667,7 +632,7 @@ describe('JournalCampaignEventStore branch port absence', () => {
   });
 });
 
-describe('campaignSessionMembershipPort isRevoked forwarding', () => {
+describe('campaignSessionMembershipPort isRevoked', () => {
   let dir: string;
 
   beforeEach(async () => {
@@ -678,14 +643,15 @@ describe('campaignSessionMembershipPort isRevoked forwarding', () => {
 
   afterEach(async () => {
     resetSQLiteService();
-    jest.clearAllMocks();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  it('isRevoked calls isRevokedCampaignSessionParticipant', () => {
-    createCampaignSessionMembershipPort().isRevoked('c', 's', 'p');
-    expect(
-      CampaignSessionParticipantStore.isRevokedCampaignSessionParticipant,
-    ).toHaveBeenCalledWith('c', 's', 'p');
+  it('isRevoked is true only once the seat of the participant was revoked', () => {
+    const port = createCampaignSessionMembershipPort();
+    const seat = { campaignId: 'c', sessionId: 's', participantId: 'p' };
+    port.bind({ ...seat, seat: 'player' });
+    expect(port.isRevoked('c', 's', 'p')).toBe(false);
+    port.revoke({ ...seat, revokedAt: new Date().toISOString() });
+    expect(port.isRevoked('c', 's', 'p')).toBe(true);
   });
 });

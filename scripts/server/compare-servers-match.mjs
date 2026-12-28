@@ -40,7 +40,6 @@ export async function driveMatch({
   const result = {
     socketAddressIsThisServer:
       url.port === String(port) && url.pathname === '/api/multiplayer/socket',
-    refused: {},
   };
 
   /** The status or close code of an upgrade that must not be served. */

@@ -27,10 +27,7 @@ import type {
 } from '@/types/campaign/SoloCampaign';
 
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
-import {
-  readSoloSource,
-  soloDatabase,
-} from '@/lib/campaign/authority/soloAuthority';
+import { readSoloSource } from '@/lib/campaign/authority/soloAuthority';
 import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';
 import { registerSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import {
@@ -128,9 +125,7 @@ function workspaceDatabase(workspace: IIsolatedWorkspace): Database.Database {
   const service = getSQLiteService();
   if (resolve(service.getConfig().path) !== workspace.databasePath)
     refuse('This process is bound to another database');
-  const db = soloDatabase();
-  if (db !== service.getDatabase()) refuse('Unexpected database handle');
-  return db;
+  return service.getDatabase();
 }
 
 // -----------------------------------------------------------------------------

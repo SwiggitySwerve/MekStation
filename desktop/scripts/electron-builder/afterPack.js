@@ -45,11 +45,17 @@ async function rmWithRetry(
   }
 }
 
-async function cpWithRetry(src, dest, { retries = 8, baseDelayMs = 200 } = {}) {
+async function cpWithRetry(
+  src,
+  dest,
+  filter,
+  { retries = 8, baseDelayMs = 200 } = {},
+) {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       await fs.mkdir(path.dirname(dest), { recursive: true });
       await fs.cp(src, dest, {
+        filter,
         recursive: true,
         force: true,
         errorOnExist: false,
@@ -98,10 +104,11 @@ exports.default = async function afterPack(context) {
 
   // Remove any stale folder (e.g., incremental local builds) before copying.
   await rmWithRetry(publicDestDir);
-  await cpWithRetry(publicSrcDir, publicDestDir);
-
-  const { pruneDeploymentFiles } =
+  const { isDesktopPublicFile, pruneDeploymentFiles } =
     await import('../../../scripts/next/deployment-files.mjs');
+  await cpWithRetry(publicSrcDir, publicDestDir, (file) =>
+    isDesktopPublicFile(path.relative(publicSrcDir, file)),
+  );
   pruneDeploymentFiles(path.join(resourcesDir, 'next-standalone'));
 
   console.log('[afterPack] Public assets copy complete');

@@ -17,6 +17,7 @@ import { GamePhase, type ITacticalCommand } from '@/types/gameplay';
 import {
   activeUnitTurnAvailability,
   commitStaticAction,
+  requireActiveAndTarget,
 } from './commandDescriptorHelpers';
 
 export function buildWeaponAttackCommands(
@@ -50,14 +51,8 @@ const WeaponFocusTargetCommand: ITacticalCommand = {
   requiresConfirmation: false,
   undoable: true,
   targetsEnemy: true,
-  availability(ctx) {
-    const unavailable = activeUnitTurnAvailability(ctx);
-    if (!unavailable.available) return unavailable;
-    if (!ctx.targetUnitId) {
-      return { available: false, reason: 'Choose a target first.' };
-    }
-    return { available: true };
-  },
+  // A refusal keeps the command visible so the player learns the gating fact.
+  availability: requireActiveAndTarget,
   commit(ctx) {
     return {
       actionId: 'composer-focus-target',
@@ -67,23 +62,8 @@ const WeaponFocusTargetCommand: ITacticalCommand = {
 };
 
 const WeaponDeclareAttackCommand: ITacticalCommand = {
-  id: 'weapon.declare-attack',
-  category: 'weapon',
+  ...WeaponFocusTargetCommand,
   label: 'Declare Attack',
-  phaseConstraints: [GamePhase.WeaponAttack],
-  requiresConfirmation: false,
-  undoable: true,
-  targetsEnemy: true,
-  availability(ctx) {
-    const unavailable = activeUnitTurnAvailability(ctx);
-    if (!unavailable.available) return unavailable;
-    if (!ctx.targetUnitId) {
-      // Disabled-with-reason — the command stays visible so the player
-      // learns the gating fact.
-      return { available: false, reason: 'Choose a target first.' };
-    }
-    return { available: true };
-  },
   commit: commitStaticAction('declare-attack'),
 };
 

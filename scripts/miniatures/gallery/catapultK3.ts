@@ -1,6 +1,5 @@
 /**
  * The K3 carries level ER PPCs on its own closed housings.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureAsset } from '@/components/gameplay/miniatureAssets/pack';
 

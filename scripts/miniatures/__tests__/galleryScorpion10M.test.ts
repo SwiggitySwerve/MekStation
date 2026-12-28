@@ -6,7 +6,6 @@
  * LRM 10 in the Left Torso and the Heavy PPC in the Right Torso. The rack
  * stands over the hull centerline, so the fit must give it to the left torso
  * explicitly, keep the artist pieces as stock and drop each with its side.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
@@ -33,10 +32,10 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import type { ICatapultCandidate } from '../gallery/catapultCarrier';
 
 import { detailComparison } from '../gallery/registration';
-import { tableSized } from '../gallery/tableSized';
 import { createGalleryVerifier } from '../gallery/verify';
 import { crosses, meshTree } from '../mounts/checks';
 import { exactStockFit } from '../reviewStock';
+import { mockPrinted } from './recordedTableSized.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 55;
@@ -50,17 +49,9 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 );
 jest.setTimeout(300_000);
 
-/** Every artist piece that was scaled to the table, in its printed size. */
-const mockPrinted: Parameters<typeof tableSized>[] = [];
-jest.mock('../gallery/tableSized', () => {
-  const real = jest.requireActual('../gallery/tableSized');
-  return {
-    tableSized: (...args: Parameters<typeof tableSized>) => {
-      mockPrinted.push(args);
-      return real.tableSized(...args);
-    },
-  };
-});
+jest.mock('../gallery/tableSized', () =>
+  jest.requireActual('./recordedTableSized.test-support'),
+);
 
 const ID = 'scorpion-scp-10m';
 const LRM = 'mount:Left Torso:lrm-10:0';
@@ -140,11 +131,10 @@ describeWithModels('Scorpion SCP-10M own print', () => {
         return [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
       };
       const own = inSeat(rack.surfaces);
-      const [wide, , high] = inSeat(
-        mockPrinted.find(
-          (call) => call[1] === seat('lt-roof') && call[3] === level,
-        )![0].surfaces,
-      );
+      const printed = mockPrinted.find(
+        (call) => call[1] === seat('lt-roof') && call[3] === level,
+      )![0].surfaces;
+      const [wide, , high] = inSeat(printed);
       const size = gunExtents('missile.lrm.s2.r10', level, SIZING);
       const across = Math.sqrt((size.width / wide) * (size.height / high));
       expect(own[0]).toBeCloseTo(wide * across, 4);
@@ -163,11 +153,7 @@ describeWithModels('Scorpion SCP-10M own print', () => {
       expect(surfaceDigest(empty.surfaces)).toBe(surfaceDigest(body));
       // Nothing of the printed rack stays on the bare deck inside its
       // footprint.
-      const print = bounds(
-        mockPrinted.find(
-          (call) => call[1] === seat('lt-roof') && call[3] === level,
-        )![0].surfaces,
-      );
+      const print = bounds(printed);
       // It stands where the print stood; its base may sink, never lift.
       expect(r.lo[2]).toBeLessThanOrEqual(print.lo[2] + 1e-4);
       const above = body.some(({ positions }) => {

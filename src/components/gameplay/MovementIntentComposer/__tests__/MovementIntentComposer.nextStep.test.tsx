@@ -10,12 +10,13 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import {
   Facing,
   GamePhase,
+  GameSide,
   type IMovementCapability,
   type ITacticalCommandContext,
-  type IUnitGameState,
 } from '@/types/gameplay';
 
 import type { IPosturePaletteEntry } from '../composer.types';
@@ -32,13 +33,13 @@ const capability: IMovementCapability = {
   movementHeatProfile: 'mek',
 };
 
-const proneUnit = {
+const proneUnit = createTacticalMapUnitState({
   id: 'unit-a',
+  side: GameSide.Player,
   position: { q: 0, r: 0 },
   facing: Facing.North,
-  heat: 0,
   prone: true,
-} as unknown as IUnitGameState;
+});
 
 function commandContext(): ITacticalCommandContext {
   return {
@@ -61,8 +62,6 @@ function context(): IMovementComposerContext {
     capability,
     unit: proneUnit,
     commandContext: commandContext(),
-    startHex: { q: 0, r: 0 },
-    startFacing: Facing.North,
     movementHeatProfile: 'mek',
   };
 }

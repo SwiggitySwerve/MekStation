@@ -1,16 +1,5 @@
 /**
  * Interactive Session — construction-time setup collaborator.
- *
- * Extracted from `InteractiveSession` so the constructor stays a thin
- * wiring step. This module owns the two pieces of construction-time
- * derivation: building the per-unit lookup maps (weapons / movement /
- * gunnery / piloting / tonnage, with movement and tonnage projected by
- * `utils/gameplay/adaptedUnitProjection`) and assembling the `IGameConfig`
- * from the raw constructor arguments + campaign linkage.
- *
- * Both functions are pure with respect to their inputs. Behaviour is
- * preserved exactly — the 65t tonnage stand-in and the
- * `victoryConditions: ['elimination']` default are unchanged.
  */
 
 import type { IWeapon } from '@/simulation/ai/types';
@@ -278,22 +267,14 @@ function vehicleCriticalAvailabilityFromWeapons(
     return undefined;
   }
 
-  const weaponLocations = uniqueVehicleLocations(
-    mountedWeapons.map((weapon) => weapon.vehicleMountLocation),
-  );
-  const weaponLocationCounts = countVehicleLocations(
-    mountedWeapons.map((weapon) => weapon.vehicleMountLocation),
-  );
-  const liveWeaponLocations = uniqueVehicleLocations(
-    mountedWeapons
-      .filter((weapon) => !weapon.destroyed)
-      .map((weapon) => weapon.vehicleMountLocation),
-  );
-  const liveWeaponLocationCounts = countVehicleLocations(
-    mountedWeapons
-      .filter((weapon) => !weapon.destroyed)
-      .map((weapon) => weapon.vehicleMountLocation),
-  );
+  const mounted = mountedWeapons.map((weapon) => weapon.vehicleMountLocation);
+  const live = mountedWeapons
+    .filter((weapon) => !weapon.destroyed)
+    .map((weapon) => weapon.vehicleMountLocation);
+  const weaponLocations = uniqueVehicleLocations(mounted);
+  const weaponLocationCounts = countVehicleLocations(mounted);
+  const liveWeaponLocations = uniqueVehicleLocations(live);
+  const liveWeaponLocationCounts = countVehicleLocations(live);
 
   return {
     weaponLocations,

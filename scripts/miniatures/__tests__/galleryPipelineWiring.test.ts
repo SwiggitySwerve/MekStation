@@ -2,7 +2,6 @@
  * The Whitworth leg cuts, the Atlas R3 dish cut and the Assassin pod fit
  * have direct tests of their own. These cases run the whole preparation
  * of each body, so dropping a registration fails here.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
@@ -195,16 +194,9 @@ itWithModels(
   600000,
 );
 
-const assassin = galleryPrintFixture(
-  'assassin-asn-21',
-  C.BIPED,
-  'assassin-asn-21',
-);
-
 itWithModels(
   'seats the Assassin launchers in the artist pods through the gallery preparation',
   async () => {
-    await assassin();
     const { job, recipes, directory } = exactGalleryPrint(
       'assassin-asn-21',
       'assassin-asn-21',

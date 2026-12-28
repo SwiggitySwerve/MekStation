@@ -84,10 +84,6 @@ const mockedCommit = commitGmCombatRewind as jest.MockedFunction<
   typeof commitGmCombatRewind
 >;
 
-// =============================================================================
-// Fixtures
-// =============================================================================
-
 const HOST_ID = 'pid_3yJ8Qw1aBcDeFgHiJkLmNoPqRsTuVwXyZ';
 const GUEST_ID = 'pid_guest';
 const TOKEN_KEY = 'mekstation.multiplayer.token.ROOM01';

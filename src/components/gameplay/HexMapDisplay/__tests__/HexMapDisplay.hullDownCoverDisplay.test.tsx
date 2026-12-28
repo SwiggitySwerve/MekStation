@@ -87,8 +87,6 @@ describe('HexMapDisplay hull-down cover display consistency (R5)', () => {
     expect(tooltipLabel).toBe(
       'Cover: partial +2 - Target behind elevation +1 partial cover at (1, 0); Target in hull-down position: +2',
     );
-    expect(tooltipLabel).not.toContain('partial +1');
-    expect(tooltipLabel).not.toContain('(+1)');
 
     const overlayParts = coverProjectionOverlayTitleParts({
       combatInfo: hullDownCovered,

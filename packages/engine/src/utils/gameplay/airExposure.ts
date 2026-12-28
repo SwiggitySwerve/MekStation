@@ -24,6 +24,7 @@ import { applyEvent } from './gameState/eventDispatch';
 import { createInitialGameState } from './gameState/initialization';
 import { harmCrew } from './hullBreach';
 import { terrainStringFromFeatures } from './terrainEncoding';
+import { unitsPresent } from './transport/passengers';
 
 const PLATOON_TURNS = 30;
 const VEHICLE_TURNS = 90;
@@ -43,14 +44,16 @@ function turnsItLasts(unit: IUnitGameState): number | undefined {
 }
 
 /**
- * Whether the bad air cannot reach the unit: it is inside a hardened building
- * (`isShelteredFromAtmosphere`, TaintedAtmosphereRules.java). A unit carried by
- * a sealed one is sheltered too, but no battle carries units yet.
+ * Whether the bad air cannot reach the unit (`isShelteredFromAtmosphere`,
+ * TaintedAtmosphereRules.java:316-321): aboard, its vehicle is sealed;
+ * otherwise it is inside a hardened building.
  */
 export function isShelteredFromAir(
   log: IMoment,
   unit: IUnitGameState,
 ): boolean {
+  const ride = log.currentState.passengers?.[unit.id];
+  if (ride) return log.currentState.units[ride.carrierId]?.airSeal !== 'none';
   const building = standingBuildingOf(
     terrainStringFromFeatures(
       airborneTerrainFeaturesFromSession(log, unit.position),
@@ -77,8 +80,9 @@ function turnsSheltered(
       (event.payload as IPhaseChangedPayload).fromPhase === GamePhase.End
     ) {
       const then = { events: events.slice(0, index), currentState: state };
+      const present = unitsPresent(state);
       for (const unitId of unitIds) {
-        const unit = state.units[unitId];
+        const unit = present[unitId];
         if (unit && isShelteredFromAir(then, unit))
           turns.set(unitId, (turns.get(unitId) ?? 0) + 1);
       }
@@ -93,8 +97,9 @@ export function resolveAirExposure(
   session: IGameSession,
   d6Roller: D6Roller,
 ): IGameSession {
-  const { turn, units } = session.currentState;
-  const due = Object.values(units).filter(
+  const { turn } = session.currentState;
+  // Those aboard a vehicle are exposed with it (TaintedAtmosphereHandler.java:231).
+  const due = Object.values(unitsPresent(session.currentState)).filter(
     (unit) =>
       !unit.destroyed &&
       !unit.hasRetreated &&

@@ -12,10 +12,6 @@ import * as Schemas from './EventJournalSchemas';
 
 type StreamHead = readonly [revision: number, digest: string | null];
 type CommitGate = Readonly<{ enter(): void; wait: Promise<void> }>;
-type ReceiptEntry<TPayload> = Readonly<{
-  batch: Journal.ICommittedEventBatch<TPayload>;
-  digest: string;
-}>;
 const ignore = (): undefined => undefined;
 
 function clone<T>(value: T): T {
@@ -28,7 +24,10 @@ export class InMemoryEventJournal<
   private readonly eventIds = new Set<string>();
   private readonly events: Journal.IStoredEvent<TPayload>[] = [];
   private readonly heads = new Map<string, StreamHead>();
-  private readonly receipts = new Map<string, ReceiptEntry<TPayload>>();
+  private readonly receipts = new Map<
+    string,
+    Journal.ICommittedEventBatch<TPayload>
+  >();
   private failCommit = false;
   private gate: CommitGate | null = null;
   private nextCommitPosition = 1;
@@ -130,7 +129,7 @@ export class InMemoryEventJournal<
   public async getCommandReceipt(
     commandId: string,
   ): Promise<Journal.ICommandReceipt | null> {
-    const receipt = this.receipts.get(commandId)?.batch.receipt;
+    const receipt = this.receipts.get(commandId)?.receipt;
     return receipt ? clone(receipt) : null;
   }
 
@@ -163,8 +162,8 @@ export class InMemoryEventJournal<
     const { command: input, digest } = identity;
     const existing = this.receipts.get(input.commandId);
     if (existing) {
-      return existing.digest === digest
-        ? clone(existing.batch)
+      return existing.receipt.commandDigest === digest
+        ? clone(existing)
         : { kind: 'command-identity-conflict', commandId: input.commandId };
     }
 
@@ -244,7 +243,7 @@ export class InMemoryEventJournal<
     const batch = { kind: 'committed' as const, receipt, events };
     this.events.push(...events);
     newEventIds.forEach((eventId) => this.eventIds.add(eventId));
-    this.receipts.set(input.commandId, { batch, digest });
+    this.receipts.set(input.commandId, batch);
     this.heads.set(key, [final.streamRevision, final.eventDigest]);
     return clone(batch);
   }

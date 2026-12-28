@@ -1,8 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { GroundMotionType as M } from '@/types/unit/BaseUnitInterfaces';
 
 import {
@@ -10,19 +5,6 @@ import {
   VehicleStructureType as S,
 } from '../structure';
 
-jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
-}));
-beforeAll(async () => {
-  await getEquipmentRegistry().initialize();
-  await getEquipmentLookupService().initialize();
-});
 // MegaMek 48fcb2f64 TestTank.java:88-95; Structure.java:75-108;
 // BLKTankFile.java:94-123 uses the shared native superheavy thresholds.
 it.each<[number, S, M, number]>([

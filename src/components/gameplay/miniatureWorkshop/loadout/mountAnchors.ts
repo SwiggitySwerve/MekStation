@@ -1,7 +1,6 @@
 /**
  * Original presentation surfaces. A unit file identifies the section and
  * allocation order. Exact offsets within a section are art direction.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 

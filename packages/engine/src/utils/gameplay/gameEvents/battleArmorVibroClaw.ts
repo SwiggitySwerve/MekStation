@@ -16,20 +16,8 @@ import {
   type IBattleArmorEventContext,
 } from './battleArmorCommon';
 
-interface ICreateVibroClawAttackResolvedEventInput extends IBattleArmorEventContext {
-  readonly targetUnitId: string;
-  /** Total damage dealt (missileHits × claws). */
-  readonly damage: number;
-  /** Cluster-table hits rolled against the surviving trooper count. */
-  readonly missileHits: number;
-  /** Claw count used for the attack. */
-  readonly vibroClawCount: number;
-  /** Surviving troopers in the attacking squad at resolution time. */
-  readonly survivingTroopers: number;
-}
-
 export function createVibroClawAttackResolvedEvent(
-  input: ICreateVibroClawAttackResolvedEventInput,
+  input: IBattleArmorEventContext & IVibroClawAttackResolvedPayload,
 ): IGameEvent {
   const payload: IVibroClawAttackResolvedPayload = {
     unitId: input.unitId,

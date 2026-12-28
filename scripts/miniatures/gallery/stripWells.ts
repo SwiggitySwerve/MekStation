@@ -1,7 +1,6 @@
 /**
  * A recessed rack can be welded directly into a broad armor shell. Use the
  * lip plane and the complete set of equally deep blind holes as evidence.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

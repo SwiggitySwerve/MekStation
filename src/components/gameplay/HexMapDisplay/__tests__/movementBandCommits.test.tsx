@@ -6,23 +6,17 @@
 import { render, screen } from '@testing-library/react';
 import React, { Profiler } from 'react';
 
-import type { IMechToken, IMovementRangeHex } from '@/types/gameplay';
+import type { IMechToken } from '@/types/gameplay';
 
-import { buildMovementBands } from '@/lib/battle-session/planning/movementBands';
 import { WeightClass } from '@/types/enums/WeightClass';
-import {
-  Facing,
-  GameSide,
-  MovementType,
-  TokenUnitType,
-} from '@/types/gameplay';
-import { hexDistance, hexesInRange } from '@/utils/gameplay/hexMath';
+import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import type { IMovementTrace } from '../../turnSequence/movementTraceModel';
 
 import { MovementBands } from '../../turnSequence/MovementBandsLayer';
 import { HexMapDisplay } from '../HexMapDisplay';
 import { MovementMarkBounds } from '../TabletopContext';
+import { sixHexReach } from './movementBands.test-helpers';
 
 const origin = { q: 0, r: 2 };
 const tokens: readonly IMechToken[] = [
@@ -40,19 +34,7 @@ const tokens: readonly IMechToken[] = [
     isDestroyed: false,
   },
 ];
-const range: readonly IMovementRangeHex[] = hexesInRange(origin, 6)
-  .filter((hex) => hexDistance(hex, origin) > 0)
-  .filter((hex) => hexDistance(hex, { q: 0, r: 0 }) <= 6)
-  .map((hex) => {
-    const mpCost = hexDistance(hex, origin);
-    return {
-      hex,
-      mpCost,
-      reachable: true,
-      movementType: mpCost > 4 ? MovementType.Run : MovementType.Walk,
-    };
-  });
-const bands = buildMovementBands(range, origin);
+const { range, bands } = sixHexReach(origin);
 // Straight routes north, one per column, so some of them cross a mark.
 const routes: readonly IMovementTrace[] = [-3, -2, -1, 0, 1, 2, 3].map((q) => ({
   id: `route-${q}`,

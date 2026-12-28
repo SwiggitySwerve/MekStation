@@ -1,7 +1,6 @@
 /**
  * Corroborate a matched pair of tilted five-tube chest plates after
  * simplification breaks the lip around individual board openings.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';

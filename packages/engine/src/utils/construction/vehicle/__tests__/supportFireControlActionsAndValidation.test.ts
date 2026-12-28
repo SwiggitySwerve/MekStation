@@ -27,7 +27,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import type { IEquipmentItem } from '@/types/equipment';
 import type { IVehicleAllowanceSourceContext } from '@/types/unit/VehicleInterfaces';
 
 import {
@@ -40,10 +39,11 @@ import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { EngineType } from '@/types/construction/EngineType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { RulesLevel, TechBase } from '@/types/enums';
+import { TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
+import { makeItem } from '@/utils/construction/vehicle/__tests__/supportEditorWeight.test-helpers';
 import {
   makeSupportValidationInput,
   readCanonicalVehicle,
@@ -73,33 +73,12 @@ function findPinnedSmallSupport(suffix: string) {
   return row;
 }
 
-function makeItem(
-  id: string,
-  weight: number,
-  category: EquipmentCategory = EquipmentCategory.ENERGY_WEAPON,
-  heat = 0,
-): IEquipmentItem {
-  return {
-    id,
-    name: id,
-    category,
-    weight,
-    heat,
-    criticalSlots: 1,
-    techBase: TechBase.INNER_SPHERE,
-    rulesLevel: RulesLevel.STANDARD,
-    introductionYear: 3025,
-    costCBills: 1000,
-    battleValue: 1,
-  };
-}
-
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
 });
 
-describe('Handoff 1: importBLKDefinition combat guard for <baseChassisFireConWeight>', () => {
+describe('importBLKDefinition combat guard for <baseChassisFireConWeight>', () => {
   it('ignores stray <baseChassisFireConWeight> tags on combat Tank and combat VTOL BLKs', async () => {
     const combatTankBlk = [
       '<BlockVersion>\n1\n</BlockVersion>',
@@ -178,7 +157,7 @@ describe('Handoff 1: importBLKDefinition combat guard for <baseChassisFireConWei
   });
 });
 
-describe('Handoff 3: consolidated IVehicleAllowanceSourceContext owner', () => {
+describe('consolidated IVehicleAllowanceSourceContext owner', () => {
   it('shares IVehicleAllowanceSourceContext from VehicleInterfaces across turret context helpers', () => {
     const allowanceContext: IVehicleAllowanceSourceContext = {
       isOmni: true,
@@ -211,7 +190,7 @@ describe('Handoff 3: consolidated IVehicleAllowanceSourceContext owner', () => {
   });
 });
 
-describe('Handoff 4: VAL-VEHICLE-FIRE-CONTROL shared with mountedWeight owner (TestSupportVehicle.java:1144-1161)', () => {
+describe('VAL-VEHICLE-FIRE-CONTROL shared with mountedWeight owner (TestSupportVehicle.java:1144-1161)', () => {
   it('enforces exact /10.0 limit for Basic & Advanced Fire Control, all weapons, sub-cent precision, and IEEE-754 boundary', () => {
     // Sub-hundredth overload (+0.0001 t over 0.01 t) must fail; exact boundary passes.
     expect(

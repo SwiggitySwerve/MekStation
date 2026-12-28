@@ -9,6 +9,8 @@ import type {
 
 import { GamePhase } from '@/types/gameplay';
 import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
+import { indirectReach } from '@/utils/gameplay/artillery/indirectFire';
 import { isOperationalWeaponStatus } from '@/utils/gameplay/combatProjection';
 import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
 import { hexDistance } from '@/utils/gameplay/hexMath';
@@ -69,6 +71,16 @@ export function useSelectedCombatProjectionState({
   };
 }
 
+/**
+ * How many hexes a weapon reaches. A piece's catalog ranges count map sheets,
+ * so it reaches as far as its indirect fire does.
+ */
+function reachInHexes(weapon: IWeaponStatus): number {
+  const shell = artilleryWeapon(weapon.id, weapon.name);
+  if (shell?.mapSheets) return indirectReach(shell, []);
+  return Math.max(weapon.ranges.long, weapon.ranges.extreme ?? 0);
+}
+
 export function useSelectedWeaponMaxRange({
   hasConfiguredWeaponList,
   operationalWeapons,
@@ -85,12 +97,7 @@ export function useSelectedWeaponMaxRange({
   return useMemo(() => {
     if (hasConfiguredWeaponList) {
       if (operationalWeapons.length === 0) return radius;
-      return Math.max(
-        0,
-        ...operationalWeapons.map((weapon) =>
-          Math.max(weapon.ranges.long, weapon.ranges.extreme ?? 0),
-        ),
-      );
+      return Math.max(0, ...operationalWeapons.map(reachInHexes));
     }
     if (!selectedUnitPosition) return radius;
     // With no weapon data the overlay conveys facing alone. A board radius
@@ -119,20 +126,11 @@ export function useSelectedWeaponVisibleFiringArcs({
 }): readonly UiFiringArc[] | undefined {
   return useMemo(() => {
     if (!hasConfiguredWeaponList) return undefined;
-    if (operationalWeapons.length === 0) return [];
-    if (
-      operationalWeapons.some(
-        (weapon) => representedWeaponMountArcs(weapon) === undefined,
-      )
-    ) {
-      return undefined;
-    }
-
     const arcs = new Set<UiFiringArc>();
     for (const weapon of operationalWeapons) {
-      for (const arc of representedWeaponMountArcs(weapon) ?? []) {
-        arcs.add(firingArcToUiArc(arc));
-      }
+      const mountArcs = representedWeaponMountArcs(weapon);
+      if (mountArcs === undefined) return undefined;
+      for (const arc of mountArcs) arcs.add(firingArcToUiArc(arc));
     }
     return Array.from(arcs);
   }, [hasConfiguredWeaponList, operationalWeapons]);

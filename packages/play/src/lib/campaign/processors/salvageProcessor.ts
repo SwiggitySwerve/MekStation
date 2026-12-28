@@ -1,11 +1,11 @@
 /**
  * Salvage Processor
  *
- * Day-pipeline plugin that drains the campaign's freshly-processed
- * `processedBattleIds` (populated by `postBattleProcessor`) and computes
- * an `ISalvageAllocation` per outcome via the salvage engine. Persists
- * each allocation onto the campaign's salvage extension and emits a
- * `SalvageAllocated` event the UI surfaces in the day report.
+ * Day-pipeline plugin that reads the retained (`recentlyAppliedOutcomes`) and
+ * pending (`pendingBattleOutcomes`) outcomes, computes an
+ * `ISalvageAllocation` for each through the salvage engine, persists it on the
+ * campaign's salvage extension and emits a `salvage_allocated` event the UI
+ * surfaces in the day report. It leaves both queues as they are.
  *
  * Idempotency: each allocation carries a `processed` flag *and* the
  * processor tracks `salvageReportedBattleIds`. Either guard prevents
@@ -39,7 +39,6 @@ import type {
 import type { ICampaignWithBattleState } from './postBattleProcessor';
 
 import { contractUnderOptions } from '../contracts/contractTerms';
-import { enemyKeepsField } from '../contracts/interception';
 import { DayPhase } from '../dayPipeline';
 import { employerKeepsClanSalvage } from '../salvage/clanSalvageClause';
 import {
@@ -49,6 +48,7 @@ import {
 } from '../salvage/salvageEngine';
 import { storedAllocation } from '../salvage/storedSalvage';
 import { wreckFacts } from '../salvage/wreckDesigns';
+import { playerHoldsField } from './postBattleProcessor.helpers';
 
 /**
  * Optional fields the salvage processor reads / writes on the campaign.
@@ -95,9 +95,9 @@ export interface ISalvageProcessed {
  * Process one outcome. Returns the updated campaign + a summary + the
  * day events to surface. Idempotent on `(matchId, salvageReportedBattleIds)`.
  *
- * Outcomes without a contractId (standalone skirmish) still get a
- * recorded allocation — but it's empty. We still mark the matchId as
- * processed so reruns are no-ops.
+ * Outcomes without a contractId (standalone skirmish) still get a recorded
+ * allocation: both awards are empty, the pool is kept, and the matchId is
+ * marked as processed so reruns are no-ops.
  *
  * What the enemies' designs are called and cost comes from a caller that can
  * read them. A design without a price is valued from an estimate.
@@ -114,23 +114,26 @@ function processOutcome(
   summary: ISalvageProcessed;
   events: IDayEvent[];
 } {
+  /** The campaign as it was, with why nothing was allocated. */
+  const unallocated = (skippedReason: string, skippedDuplicate = false) => ({
+    campaign,
+    summary: {
+      matchId: outcome.matchId,
+      allocationCreated: false,
+      mercenaryCandidateCount: 0,
+      employerCandidateCount: 0,
+      skippedDuplicate,
+      skippedReason,
+    },
+    events: [],
+  });
+
   const reported = campaign.salvageReportedBattleIds ?? [];
   if (
     reported.includes(outcome.matchId) ||
     campaign.salvageAllocations?.[outcome.matchId]?.processed
   ) {
-    return {
-      campaign,
-      summary: {
-        matchId: outcome.matchId,
-        allocationCreated: false,
-        mercenaryCandidateCount: 0,
-        employerCandidateCount: 0,
-        skippedDuplicate: true,
-        skippedReason: 'already-processed',
-      },
-      events: [],
-    };
+    return unallocated('already-processed', true);
   }
 
   // Resolve the contract for this outcome (if any).
@@ -146,21 +149,10 @@ function processOutcome(
       // Salvage terms of a contract this build cannot process are not
       // applied (S1b); the outcome is left unallocated, not guessed at.
       if (isContractInert(mission)) {
-        return {
-          campaign,
-          summary: {
-            matchId: outcome.matchId,
-            allocationCreated: false,
-            mercenaryCandidateCount: 0,
-            employerCandidateCount: 0,
-            skippedDuplicate: false,
-            skippedReason: 'inert-contract',
-          },
-          events: [],
-        };
+        return unallocated('inert-contract');
       }
       contract = contractUnderOptions(campaign.options, mission);
-      if (enemyKeepsField(mission, outcome))
+      if (!playerHoldsField(campaign.missions, outcome))
         field = { ...outcome, unitDeltas: [] };
     }
   }
@@ -180,18 +172,7 @@ function processOutcome(
       `[salvageProcessor] Failed to compute salvage for ${outcome.matchId}:`,
       err,
     );
-    return {
-      campaign,
-      summary: {
-        matchId: outcome.matchId,
-        allocationCreated: false,
-        mercenaryCandidateCount: 0,
-        employerCandidateCount: 0,
-        skippedDuplicate: false,
-        skippedReason: `error:${message}`,
-      },
-      events: [],
-    };
+    return unallocated(`error:${message}`);
   }
 
   // Even empty allocations (standalone skirmish, no opponent kills) are
@@ -254,16 +235,13 @@ function payExchangedSalvage(
   { exchangePaid, pool }: ISalvageAllocation,
 ): ICampaign['finances'] {
   if (!exchangePaid) return finances;
-  return {
-    ...finances,
-    ...recordTransaction(finances, {
-      id: `tx-salvage-exchange-${pool.battleId}`,
-      type: TransactionType.Salvage,
-      amount: new Money(exchangePaid),
-      date: currentDate,
-      description: 'Share of the salvage, paid in cash by the employer',
-    }),
-  };
+  return recordTransaction(finances, {
+    id: `tx-salvage-exchange-${pool.battleId}`,
+    type: TransactionType.Salvage,
+    amount: new Money(exchangePaid),
+    date: currentDate,
+    description: 'Share of the salvage, paid in cash by the employer',
+  });
 }
 
 /**

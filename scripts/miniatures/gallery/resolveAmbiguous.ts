@@ -2,7 +2,6 @@
  * A measured muzzle may share a search window with a row of fingers or
  * an instrument probe. Keep every ambiguous part unless the complete
  * non-weapon assembly can be accounted for independently of its paint.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

@@ -65,6 +65,7 @@ describe('calculateDefensiveBV — inputs that move the total', () => {
   });
 
   it('explosive penalties reduce defensive base BV', () => {
+    // base = 250 + 120 + 25 - 50 = 345; ×1.2 = 414
     expect(defensive({ explosivePenalties: 50 })).toBe(414);
   });
 });

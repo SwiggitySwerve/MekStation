@@ -63,7 +63,6 @@ async function launchedServerEnv(): Promise<NodeJS.ProcessEnv> {
   await createMainWindow({
     appPath: path.join(root, 'app'),
     config: {
-      autoSaveInterval: 30000,
       developmentMode: false,
       enableAutoUpdater: false,
       enableSystemTray: false,

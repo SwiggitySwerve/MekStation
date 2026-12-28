@@ -1,7 +1,6 @@
 import '@/lib/p2p/localBattleHost';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import type { IGameSessionChannel } from '@/lib/p2p';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { toast } from '@/components/shared/Toast';
@@ -21,6 +20,8 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { logger } from '@/utils/logger';
 
+import { makeChannel } from './p2pReconnect.test-helpers';
+
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 jest.mock('@/lib/p2p/matchLogStorage', () => ({
   ...jest.requireActual('@/lib/p2p/matchLogStorage'),
@@ -37,25 +38,7 @@ function setup(options: IUseP2PReconnectSessionOptions = {}) {
   const heldSnapshot = JSON.stringify(held);
   useGameplayStore.getState().setInteractiveSession(original);
   useGameplayStore.getState().setSession(held);
-  let replay: Parameters<IGameSessionChannel['onReplayStream']>[0] = () =>
-    undefined;
-  const channel: IGameSessionChannel = {
-    broadcastEvent: jest.fn(),
-    onPeerEvent: jest.fn(() => jest.fn()),
-    broadcastIntent: jest.fn(),
-    onPeerIntent: jest.fn(() => jest.fn()),
-    broadcastRejection: jest.fn(),
-    onPeerRejection: jest.fn(() => jest.fn()),
-    broadcastReconnectRequest: jest.fn(),
-    onReconnectRequest: jest.fn(() => jest.fn()),
-    broadcastReplayStream: jest.fn(),
-    onReplayStream: (callback) => {
-      replay = callback;
-      return jest.fn();
-    },
-    broadcastReconnectReject: jest.fn(),
-    onReconnectReject: jest.fn(() => jest.fn()),
-  };
+  const { channel, emitReplay } = makeChannel();
   const persistReplayEvent = jest.fn().mockResolvedValue(undefined);
   const setLive = jest.fn();
   const setHydratedSession = jest.fn();
@@ -97,14 +80,7 @@ function setup(options: IUseP2PReconnectSessionOptions = {}) {
     adoptRebuiltSession,
     deleteEventsForMatch,
     replay: (received: readonly IGameEvent[]) =>
-      act(() =>
-        replay({
-          kind: 'replay-stream',
-          matchId: 'match-1',
-          events: received,
-          done: true,
-        }),
-      ),
+      act(() => emitReplay(received)),
   };
 }
 

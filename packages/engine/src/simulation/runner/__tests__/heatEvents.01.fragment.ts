@@ -1,16 +1,3 @@
-/**
- * Phase 4 of `add-combat-fidelity-suite` — per-event-type unit tests
- * for `runHeatPhase`'s heat lifecycle event chain plus the ammo
- * consumption + explosion seam in `runAttackPhase`.
- *
- * Determinism strategy:
- *   - `SeededRandom` controls the to-hit / hit-location / shutdown /
- *     ammo-explosion rolls used inside the runner phases.
- *   - Tests assert structural event-shape (count, ordering, payload
- *     shape) rather than exact-slot-destroyed predicates so they
- *     stay stable across seed sweeps.
- */
-
 import { EVADE_HEAT_BONUS, RUN_HEAT, SPRINT_HEAT } from '@/constants/heat';
 import {
   GameEventType,
@@ -230,7 +217,12 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
     const events: IGameEvent[] = [];
     const random = new SeededRandom(42);
 
-    runHeatPhase({ state, events, gameId: state.gameId, random });
+    const newState = runHeatPhase({
+      state,
+      events,
+      gameId: state.gameId,
+      random,
+    });
 
     const shutdownCheck = events.find(
       (e) => e.type === GameEventType.ShutdownCheck,
@@ -241,6 +233,7 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
     expect(payload.automatic).toBe(true);
     expect(payload.shutdownOccurred).toBe(true);
     expect(payload.heatLevel).toBeGreaterThanOrEqual(30);
+    expect(newState.units['player-1'].shutdown).toBe(true);
   });
 
   it('queues a fixed-TN shutdown PSR when auto-shutdown fires', () => {

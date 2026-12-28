@@ -35,31 +35,6 @@ const createTestForce = (overrides?: Partial<IForce>): IForce => {
 };
 
 // =============================================================================
-// Mock localStorage for persistence tests
-// =============================================================================
-
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-
-  return {
-    getItem: (key: string) => store[key] || null,
-    setItem: (key: string, value: string) => {
-      store[key] = value;
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', {
-  value: localStorageMock,
-});
-
-// =============================================================================
 // Tests
 // =============================================================================
 
@@ -68,17 +43,9 @@ describe('useForcesStore', () => {
 
   beforeEach(() => {
     forceIdCounter = 0;
-    localStorageMock.clear();
+    localStorage.clear();
     store = createForcesStore('test-campaign');
   });
-
-  // ===========================================================================
-  // Store Creation
-  // ===========================================================================
-
-  // ===========================================================================
-  // CRUD Operations
-  // ===========================================================================
 
   describe('CRUD Operations', () => {
     describe('addForce', () => {
@@ -119,13 +86,13 @@ describe('useForcesStore', () => {
         expect(updated?.name).toBe('Updated Name');
       });
 
-      it('should update updatedAt timestamp', async () => {
-        const force = createTestForce();
+      it('should update updatedAt timestamp', () => {
+        const force = createTestForce({
+          updatedAt: '2000-01-01T00:00:00.000Z',
+        });
         const originalUpdatedAt = force.updatedAt;
         store.getState().addForce(force);
 
-        // Wait 10ms to ensure timestamp changes
-        await new Promise((resolve) => setTimeout(resolve, 10));
         store.getState().updateForce(force.id, { name: 'New Name' });
 
         const updated = store.getState().getForce(force.id);
@@ -239,8 +206,8 @@ describe('useForcesStore', () => {
       store1.getState().addForce(force1);
       store2.getState().addForce(force2);
 
-      const stored1 = localStorageMock.getItem('forces-campaign-1');
-      const stored2 = localStorageMock.getItem('forces-campaign-2');
+      const stored1 = localStorage.getItem('forces-campaign-1');
+      const stored2 = localStorage.getItem('forces-campaign-2');
 
       expect(stored1).toBeTruthy();
       expect(stored2).toBeTruthy();
@@ -251,15 +218,12 @@ describe('useForcesStore', () => {
       const force = createTestForce({ name: 'Test Force' });
       store.getState().addForce(force);
 
-      const stored = localStorageMock.getItem('forces-test-campaign');
+      const stored = localStorage.getItem('forces-test-campaign');
       const parsed = JSON.parse(stored!) as {
         state?: { forces?: [string, IForce][] };
       };
 
-      expect(parsed.state?.forces).toBeDefined();
-      expect(Array.isArray(parsed.state?.forces)).toBe(true);
-      expect(parsed.state?.forces).toHaveLength(1);
-      expect(parsed.state?.forces?.[0]).toEqual([force.id, expect.any(Object)]);
+      expect(parsed.state?.forces).toEqual([[force.id, expect.any(Object)]]);
     });
 
     it('should deserialize array to Map', () => {
@@ -284,7 +248,7 @@ describe('useForcesStore', () => {
     it('should persist empty Map correctly', () => {
       store.getState().clear();
 
-      const stored = localStorageMock.getItem('forces-test-campaign');
+      const stored = localStorage.getItem('forces-test-campaign');
       const parsed = JSON.parse(stored!) as {
         state?: { forces?: [string, IForce][] };
       };

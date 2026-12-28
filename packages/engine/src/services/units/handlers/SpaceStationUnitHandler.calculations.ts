@@ -1,9 +1,3 @@
-/**
- * Space Station Unit Handler - Calculation Functions
- *
- * BV calculation and validation methods.
- */
-
 import type { ISpaceStation } from './SpaceStationUnitHandler.types';
 
 /**

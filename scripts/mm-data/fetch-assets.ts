@@ -18,21 +18,13 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { MmDataAssetConfig } from '../../src/services/assets/MmDataAssetService';
+
 import {
   getExpectedAssets,
   readManifestVersion,
   versionMismatchWarning,
 } from './asset-list.mjs';
-
-interface AssetConfig {
-  version: string;
-  repository: string;
-  basePath: string;
-  cdnBase: string;
-  rawBase: string;
-  directories: string[];
-  patterns: Record<string, string[]>;
-}
 
 // Parse CLI arguments
 const args = process.argv.slice(2);
@@ -52,7 +44,7 @@ const LOCAL_MM_DATA = path.join(
 );
 
 // Load config
-function loadConfig(): AssetConfig {
+function loadConfig(): MmDataAssetConfig {
   const content = fs.readFileSync(CONFIG_PATH, 'utf-8');
   return JSON.parse(content);
 }
@@ -60,7 +52,7 @@ function loadConfig(): AssetConfig {
 // Download a single file with fallback
 async function downloadFile(
   assetPath: string,
-  config: AssetConfig,
+  config: MmDataAssetConfig,
   version: string,
   refetch: boolean,
 ): Promise<{ success: boolean; source: string; error?: string }> {
@@ -178,15 +170,11 @@ async function main() {
 
     const results = await Promise.all(
       batch.map(async (assetPath) => {
-        if (useLocal) {
-          return {
-            path: assetPath,
-            result: await copyFromLocal(assetPath, refetch),
-          };
-        }
         return {
           path: assetPath,
-          result: await downloadFile(assetPath, config, version, refetch),
+          result: await (useLocal
+            ? copyFromLocal(assetPath, refetch)
+            : downloadFile(assetPath, config, version, refetch)),
         };
       }),
     );

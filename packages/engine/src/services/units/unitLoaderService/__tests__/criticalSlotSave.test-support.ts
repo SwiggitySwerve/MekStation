@@ -70,11 +70,7 @@ export function legacyCriticalSlots(current: UnitState): UnitState {
     bvContext,
     unrecoveredCriticalSlots: [
       ...(state.unrecoveredCriticalSlots ?? []),
-      ...sourceOnlySlots.map(({ text, location, slot }) => ({
-        text,
-        location,
-        slot,
-      })),
+      ...cells(sourceOnlySlots),
     ],
   };
 }

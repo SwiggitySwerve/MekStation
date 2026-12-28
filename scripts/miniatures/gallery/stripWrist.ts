@@ -1,6 +1,5 @@
 /**
  * Keep the upper half of a detached knuckle out of the torso barrel scan.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

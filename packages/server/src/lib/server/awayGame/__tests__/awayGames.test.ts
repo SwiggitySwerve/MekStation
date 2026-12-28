@@ -6,7 +6,6 @@
  */
 import fs from 'node:fs';
 import { request } from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
 
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
@@ -35,10 +34,12 @@ import {
   unlockIdentity,
   verifyMessage,
 } from '@/services/vault/IdentityService';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { createGameEndedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { logger } from '@/utils/logger';
 
+import { send } from '../../__tests__/homeDoor.test-helpers';
 import { createHomeDoor, type IHomeDoor } from '../../homeDoor';
 import { AwayGameBook } from '../awayGameBook';
 import { createAwayGames, type IAwayGames } from '../awayGames';
@@ -119,11 +120,14 @@ const openFor = (campaignId?: string) =>
     campaignId,
   });
 
-const newGames = (dialDoor = connect) =>
+const newGames = (
+  dialDoor = connect,
+  build: Parameters<typeof createAwayGames>[0]['build'] = BUILD,
+) =>
   createAwayGames({
     store: friend,
     book: new AwayGameBook(friend.getDatabase()),
-    build: BUILD,
+    build,
     saveReplay: async (matchId) => {
       if (libraryWorks) saved.push(matchId);
       return libraryWorks;
@@ -186,7 +190,7 @@ const endBattle = async (): Promise<void> => {
 
 beforeAll(async () => {
   jest.spyOn(logger, 'warn').mockImplementation(() => {});
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'away-games-'));
+  root = makeTempFolder('away-games-');
   playedFile = path.join(root, 'played.db');
   const store = new DurableMatchStore({ path: playedFile });
   // The record is the match log alone; the leader's journal is not in it.
@@ -243,19 +247,11 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
-afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
-
 it('keeps Robin’s return separate from Blair’s game at the same address', async () => {
   const address = HOST + ':3816';
   expect(await join()).toMatchObject({ ok: true });
   const other = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
-  await leader.createMatch({
-    ...warmReconnectMeta,
-    matchId: other,
-    roomCode: 'DEF567',
-    status: 'lobby',
-  });
-  await door.open({ address: '127.0.0.1', matchId: other, roomCode: 'DEF567' });
+  await openLobby(other, 'DEF567');
   const code = openDoor().code;
   expect(await games.join({ address, code, name: 'Blair' })).toMatchObject({
     ok: true,
@@ -642,14 +638,7 @@ it('says when both computers run different rules', async () => {
     ...process.env,
     NEXT_PUBLIC_RULES_FINGERPRINT: 'theirs',
   });
-  games = createAwayGames({
-    store: friend,
-    book: new AwayGameBook(friend.getDatabase()),
-    build: { ...BUILD, rulesFingerprint: 'mine' },
-    saveReplay: async () => true,
-    connect,
-    askMs: ASK_MS,
-  });
+  games = newGames(connect, { ...BUILD, rulesFingerprint: 'mine' });
   await join();
   await until(() => games.list()[0]?.notice !== null);
   expect(games.list()[0]?.notice).toContain('different rules');
@@ -761,31 +750,15 @@ it('sends the browser in once, on a link from another site', async () => {
   if (!way.ok) throw new Error(way.error);
   const url = new URL(way.value);
   expect(url.hostname).toBe(HOST);
-  const visit = (headers: Record<string, string> = {}) =>
-    new Promise<{ status: number; cookies: string[]; body: string }>(
-      (resolve, reject) =>
-        request(
-          {
-            host: '127.0.0.1',
-            port: openDoor().port,
-            path: url.pathname + url.search,
-            headers: { 'Sec-Fetch-Site': 'cross-site', ...headers },
-          },
-          (res) => {
-            let body = '';
-            res.on('data', (chunk) => (body += chunk));
-            res.on('end', () =>
-              resolve({
-                status: res.statusCode ?? 0,
-                cookies: res.headers['set-cookie'] ?? [],
-                body,
-              }),
-            );
-          },
-        )
-          .on('error', reject)
-          .end(),
+  const visit = async (headers: Record<string, string> = {}) => {
+    const reply = await send(
+      openDoor().port,
+      'GET',
+      url.pathname + url.search,
+      { 'Sec-Fetch-Site': 'cross-site', ...headers },
     );
+    return { ...reply, cookies: reply.headers['set-cookie'] ?? [] };
+  };
   expect(await visit({ Host: 'evil.example' })).toMatchObject({ status: 403 });
   const first = await visit();
   expect(first).toMatchObject({ status: 200 });

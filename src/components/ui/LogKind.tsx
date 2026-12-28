@@ -166,11 +166,6 @@ export const LOG_KINDS = kinds({
   shutdown: { icon: 'power', word: 'Shut down', className: 'text-amber-400' },
   mission: { icon: 'mission', word: 'Mission', className: 'text-cyan-400' },
   unit: { icon: 'mech', word: 'Unit', className: 'text-cyan-400' },
-  pilotCheck: {
-    icon: 'pilot',
-    word: 'Pilots',
-    className: 'text-text-theme-secondary',
-  },
   roll: { icon: 'roll', word: 'Rolled', className: '' },
   target: { icon: 'to-hit', word: 'Needed', className: '' },
   search: { icon: 'search', word: 'Searched for', className: 'text-cyan-400' },
@@ -237,6 +232,7 @@ const UNIT_END_KINDS: Readonly<Record<string, LogKind>> = {
   ejected: 'ejected',
   retreated: 'withdrawal',
   withdrawn: 'withdrawal',
+  captured: 'captured',
   shutdown: 'shutdown',
   operational: 'intact',
 };

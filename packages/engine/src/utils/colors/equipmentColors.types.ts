@@ -27,18 +27,24 @@ export interface CategoryColorDefinition {
   readonly accentBorder: string;
 }
 
+/** The neutral classes Structural and Misc equipment share. */
+const NEUTRAL_EQUIPMENT = {
+  badgeVariant: 'slate',
+  slotBg: 'bg-slate-700',
+  slotBorder: 'border-slate-400',
+  slotText: 'text-white',
+  slotHoverBg: 'hover:bg-slate-600',
+  indicatorBg: 'bg-slate-500',
+  accentBorder: 'border-l-slate-500',
+} as const;
+
 // SINGLE SOURCE OF TRUTH: Equipment Category Colors
 
 /**
  * Color definitions for each equipment category.
  *
- * Color assignments avoid conflicts with system components:
- * - Engine uses Orange → Ballistic uses Amber instead
- * - Gyro uses Purple → Structural uses Lime instead
- * - Actuator uses Blue → Electronics uses Teal instead
- * - Cockpit uses Yellow-600 → Ammo uses a brown-amber (amber-600)
- * - The app selection accent is amber-400, so Energy uses a paler, reduced
- *   opacity yellow-300 and Ammo a deeper amber; neither reuses the exact accent
+ * Keep equipment distinct from the fixed systems, and Energy and Ammo away from
+ * the amber selection accent.
  */
 export const EQUIPMENT_CATEGORY_COLORS: Record<
   EquipmentCategory,
@@ -154,23 +160,11 @@ export const EQUIPMENT_CATEGORY_COLORS: Record<
 
   [EquipmentCategory.STRUCTURAL]: {
     label: 'Structural',
-    badgeVariant: 'slate',
-    slotBg: 'bg-slate-700',
-    slotBorder: 'border-slate-400',
-    slotText: 'text-white',
-    slotHoverBg: 'hover:bg-slate-600',
-    indicatorBg: 'bg-slate-500',
-    accentBorder: 'border-l-slate-500',
+    ...NEUTRAL_EQUIPMENT,
   },
 
   [EquipmentCategory.MISC_EQUIPMENT]: {
     label: 'Misc',
-    badgeVariant: 'slate',
-    slotBg: 'bg-slate-700',
-    slotBorder: 'border-slate-400',
-    slotText: 'text-white',
-    slotHoverBg: 'hover:bg-slate-600',
-    indicatorBg: 'bg-slate-500',
-    accentBorder: 'border-l-slate-500',
+    ...NEUTRAL_EQUIPMENT,
   },
 };

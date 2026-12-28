@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { makeTempFolder } from '../../packages/engine/src/test-utils/tempFolders';
 import {
   BOUNDARY_GATE,
+  commitStaged,
   copyHookScripts,
   linkLintStaged,
 } from './support/hook-scripts';
@@ -19,15 +20,13 @@ const repoRoot = path.resolve(__dirname, '../..');
 const hookPath = path.join(repoRoot, '.husky', 'pre-commit');
 const packagePath = path.join(repoRoot, 'package.json');
 
-// Returns the hook's non-blank lines that do not start with `#`, trimmed and
-// prefixed with their 1-based line number ("17: npm run build").
+// Returns the hook's non-blank lines that do not start with `#`, trimmed.
 function hookCommandLines(): string[] {
   return fs
     .readFileSync(hookPath, 'utf8')
     .split(/\r?\n/)
-    .map((line, index) => ({ line: line.trim(), number: index + 1 }))
-    .filter(({ line }) => line !== '' && !line.startsWith('#'))
-    .map(({ line, number }) => `${number}: ${line}`);
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('#'));
 }
 
 function expectInstalledEntryPoint(manifestPath: string): void {
@@ -38,9 +37,9 @@ function expectInstalledEntryPoint(manifestPath: string): void {
     typeof manifest.bin === 'string'
       ? manifest.bin
       : manifest.bin['lint-staged'];
-  const invocation = hookCommandLines()
-    .map((line) => line.replace(/^\d+: /, ''))
-    .find((line) => /^node node_modules\/lint-staged\//.test(line));
+  const invocation = hookCommandLines().find((line) =>
+    /^node node_modules\/lint-staged\//.test(line),
+  );
   expect(invocation).toBe(
     `node node_modules/lint-staged/${bin} --no-stash $hide_flag || exit $?`,
   );
@@ -56,7 +55,7 @@ describe('pre-commit hook (OD-precommit-drop-full-build)', () => {
   it('keeps the local lint-staged --no-stash call; no lint-staged task typechecks', () => {
     expect(
       hookCommandLines().some((line) =>
-        /^\d+: node node_modules\/lint-staged\/bin\/lint-staged\.js --no-stash \$hide_flag \|\| exit \$\?$/.test(
+        /^node node_modules\/lint-staged\/bin\/lint-staged\.js --no-stash \$hide_flag \|\| exit \$\?$/.test(
           line,
         ),
       ),
@@ -73,14 +72,12 @@ describe('pre-commit hook (OD-precommit-drop-full-build)', () => {
 
   // The behaviour fixtures use a stand-in gate, so pin the real one's path.
   it('runs the package boundary gate, which exists', () => {
-    expect(
-      hookCommandLines().map((line) => line.replace(/^\d+: /, '')),
-    ).toContain(`node ${BOUNDARY_GATE} || exit $?`);
+    expect(hookCommandLines()).toContain(`node ${BOUNDARY_GATE} || exit $?`);
     expect(fs.existsSync(path.join(repoRoot, BOUNDARY_GATE))).toBe(true);
   });
 
   it('runs its steps in order: partial-stage, lint-staged, staged parents, then one typecheck', () => {
-    const lines = hookCommandLines().map((line) => line.replace(/^\d+: /, ''));
+    const lines = hookCommandLines();
     const at = (pattern: RegExp) =>
       lines.findIndex((line) => pattern.test(line));
     const partial = at(/check-partial-stage\.mjs/);
@@ -119,10 +116,7 @@ describe('pre-commit hook requires a local lint-staged install', () => {
   const movedEntryPoint =
     'pre-commit: installed lint-staged has no bin/lint-staged.js';
 
-  function refusal(
-    packageExists: boolean,
-    hook = fs.readFileSync(hookPath, 'utf8'),
-  ) {
+  function refusal(packageExists: boolean) {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'precommit-noinstall-'));
     try {
       const init = spawnSync('git', ['init', '--quiet'], {
@@ -130,6 +124,7 @@ describe('pre-commit hook requires a local lint-staged install', () => {
         encoding: 'utf8',
       });
       expect(init.status).toBe(0);
+      const hook = fs.readFileSync(hookPath, 'utf8');
       fs.writeFileSync(path.join(cwd, '.git/hooks/pre-commit'), hook, {
         mode: 0o755,
       });
@@ -240,14 +235,7 @@ describe('pre-commit hook leaves the shared stash stack alone', () => {
     git(['init', '--quiet'], cwd);
     fs.writeFileSync(path.join(cwd, 'probe.json'), 'before\n');
     git(['add', 'probe.json'], cwd);
-    const tree = git(['write-tree'], cwd);
-    const commit = git(
-      ['hash-object', '-t', 'commit', '-w', '--stdin'],
-      cwd,
-      `tree ${tree}\nauthor Fixture <fixture@example.invalid> 0 +0000\n` +
-        `committer Fixture <fixture@example.invalid> 0 +0000\n\nfixture\n`,
-    );
-    git(['update-ref', 'HEAD', commit], cwd);
+    commitStaged(cwd);
     fs.writeFileSync(path.join(cwd, 'probe.json'), 'after\n');
     git(['add', 'probe.json'], cwd);
     const formatter = path.join(cwd, 'formatter.cjs');

@@ -6,49 +6,11 @@
  * shared owners (`getLiveWeaponLegality`, `workingHeatSinkCapacity`).
  */
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 
-import {
-  createDemoHeatSinks,
-  createDemoMaxArmor,
-  createDemoMaxStructure,
-  createDemoPilotNames,
-  createDemoSession,
-  createDemoUnitSpas,
-  createDemoWeapons,
-} from '@/__fixtures__/gameplay';
-import { RecordSheetBody } from '@/components/gameplay/GameplayLayout.sections';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 
-const OWN = 'unit-player-1';
-
-function renderSheet(
-  stateOverrides: Record<string, unknown>,
-  unitOverrides: Record<string, unknown> = {},
-) {
-  const session = createDemoSession();
-  const unit = {
-    ...session.units.find((candidate) => candidate.id === OWN)!,
-    ...unitOverrides,
-  };
-  const state = { ...session.currentState.units[OWN], ...stateOverrides };
-  return render(
-    <RecordSheetBody
-      selectedUnitId={OWN}
-      selectedUnit={state}
-      selectedUnitInfo={{ name: unit.name, side: unit.side }}
-      selectedUnitFromSession={unit}
-      selectedUnitFogContact={null}
-      maxArmor={createDemoMaxArmor()}
-      maxStructure={createDemoMaxStructure()}
-      unitWeapons={createDemoWeapons()}
-      pilotNames={createDemoPilotNames()}
-      heatSinks={createDemoHeatSinks()}
-      unitSpas={createDemoUnitSpas()}
-      visibleEvents={[]}
-    />,
-  );
-}
+import { renderSheet } from './recordSheetBody.test-helpers';
 
 it.each([
   [1, '1 hex'],

@@ -147,7 +147,6 @@ describe('Infantry cold BLK import, detached edits, motion identity, and custom 
       });
 
       const cases: Array<{
-        readonly label: string;
         readonly doc: IUnitContract;
         readonly expectedHandlerMotion: SquadMotionType;
         readonly expectedContractMotion: string;
@@ -155,35 +154,30 @@ describe('Infantry cold BLK import, detached edits, motion identity, and custom 
         readonly blkTransform?: (blk: string) => string;
       }> = [
         {
-          label: 'Motorized SCUBA',
           doc: frogmenDoc,
           expectedHandlerMotion: SquadMotionType.UMU,
           expectedContractMotion: 'UMU',
           expectedMotive: 'Motorized SCUBA',
         },
         {
-          label: 'Submarine',
           doc: subDoc,
           expectedHandlerMotion: SquadMotionType.UMU,
           expectedContractMotion: 'SUBMARINE',
           expectedMotive: 'Submarine',
         },
         {
-          label: 'Microlite',
           doc: microliteDoc,
           expectedHandlerMotion: SquadMotionType.VTOL,
           expectedContractMotion: 'VTOL',
           expectedMotive: 'Microlite',
         },
         {
-          label: 'Microcopter',
           doc: copterDoc,
           expectedHandlerMotion: SquadMotionType.VTOL,
           expectedContractMotion: 'VTOL',
           expectedMotive: 'Microcopter',
         },
         {
-          label: 'Micro-Copter hyphenated',
           doc: copterDoc,
           expectedHandlerMotion: SquadMotionType.VTOL,
           expectedContractMotion: 'VTOL',

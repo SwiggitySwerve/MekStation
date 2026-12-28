@@ -1,19 +1,17 @@
 /** C3 company networks of several masters (MegaMek 48fcb2f64, C3Util.java:505-597). */
 import { c3NetworkStateSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import {
-  Facing,
   GameSide,
   type IGameState,
   type IHexCoordinate,
   type IUnitGameState,
-  LockState,
-  MovementType,
   RangeBracket,
 } from '@/types/gameplay';
 
 import type { CriticalSlotManifest } from '../../criticalHitResolution/types';
 import type { C3UnitRole, IC3NetworkState } from '../types';
 
+import { unitWith } from '../../__tests__/unitFlagDomain.test-helpers';
 import { assignC3Network } from '../assignment';
 import { c3CompanyHead, getUnitNetwork } from '../state';
 import { hydrateC3NetworkStateFromGameState } from '../stateHydration';
@@ -25,22 +23,7 @@ function unit(
   computers: readonly string[] = ['LEFT_TORSO'],
 ): IUnitGameState {
   return {
-    id,
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
+    ...unitWith(id, GameSide.Player),
     c3Equipment: computers.map((sourceLocation) => ({
       role,
       sourceEquipmentId: `c3-computer-${role}`,

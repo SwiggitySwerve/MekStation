@@ -24,25 +24,13 @@ import {
   createInteractiveSessionStub,
   GameplayLayout,
 } from './addInteractiveCombatCoreUI.smoke.test-helpers';
+import { size } from './viewport.test-helpers';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
 const ATLAS = 'Atlas AS7-D';
 const WINGMATE = 'Blackjack BJ-1';
 const original = { width: window.innerWidth, height: window.innerHeight };
-
-function size(width: number, height: number): void {
-  Object.defineProperty(window, 'innerWidth', {
-    configurable: true,
-    writable: true,
-    value: width,
-  });
-  Object.defineProperty(window, 'innerHeight', {
-    configurable: true,
-    writable: true,
-    value: height,
-  });
-}
 
 function play({ wingmate = false } = {}) {
   const base = createDemoSession();

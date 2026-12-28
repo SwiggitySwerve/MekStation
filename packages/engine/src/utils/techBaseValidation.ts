@@ -32,10 +32,7 @@ import {
 // Re-export shared types/registry so existing consumers keep working.
 export { type ComponentSelections } from './techBaseValidation.types';
 
-export {
-  getValidatedSelectionUpdates,
-  getSelectionWithMemory,
-} from './techBaseValidation.helpers';
+export { getSelectionWithMemory } from './techBaseValidation.helpers';
 
 /** Mixed components retain their own legal family independently of chassis. */
 function getMixedSelection<T>(

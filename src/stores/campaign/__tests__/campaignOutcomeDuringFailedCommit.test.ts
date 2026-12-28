@@ -13,12 +13,7 @@ import { createPostBattleProcessor } from '@/lib/campaign/processors/postBattleP
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
-import {
-  COMBAT_OUTCOME_VERSION,
-  CombatEndReason,
-  type ICombatOutcome,
-} from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { type ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import {
   installCampaignPersistenceWiring,
@@ -31,6 +26,7 @@ import {
 } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { createCampaignStore } from '../useCampaignStore';
+import { emptyCombatOutcome } from './emptyCombatOutcome.test-helpers';
 
 const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
@@ -45,30 +41,8 @@ jest.mock('@/lib/campaign/processors', () => ({
 const HOST = 'rollback-outcome-host';
 const persistence = () => useCampaignPersistenceStore.getState();
 
-function outcome(matchId: string): ICombatOutcome {
-  return {
-    version: COMBAT_OUTCOME_VERSION,
-    matchId,
-    contractId: null,
-    scenarioId: 'scenario-1',
-    capturedAt: '2026-11-10T00:00:00.000Z',
-    endReason: CombatEndReason.ObjectiveMet,
-    report: {
-      version: 1,
-      matchId,
-      winner: GameSide.Player,
-      reason: 'objective',
-      turnCount: 1,
-      units: [],
-      mvpUnitId: null,
-      log: [],
-    },
-    unitDeltas: [],
-  };
-}
-
-const first = outcome('battle-before-snapshot');
-const late = outcome('battle-after-snapshot');
+const first = emptyCombatOutcome('battle-before-snapshot');
+const late = emptyCombatOutcome('battle-after-snapshot');
 
 beforeAll(loadStarMap);
 

@@ -60,7 +60,7 @@ function sprintingAttackerDetails(
 
 function emitAttackInvalid(options: {
   currentState: IGameState;
-  declaredWeaponIds: readonly string[];
+  weaponId: string;
   details: string;
   events: IGameEvent[];
   gameId: string;
@@ -70,7 +70,7 @@ function emitAttackInvalid(options: {
 }): void {
   const {
     currentState,
-    declaredWeaponIds,
+    weaponId,
     details,
     events,
     gameId,
@@ -78,26 +78,23 @@ function emitAttackInvalid(options: {
     targetId,
     unitId,
   } = options;
-  const weaponIds = declaredWeaponIds.length > 0 ? declaredWeaponIds : [null];
-  for (const weaponId of weaponIds) {
-    events.push(
-      createGameEvent(
-        gameId,
-        events.length,
-        GameEventType.AttackInvalid,
-        currentState.turn,
-        GamePhase.WeaponAttack,
-        {
-          attackerId: unitId,
-          targetId,
-          ...(weaponId ? { weaponId } : {}),
-          reason,
-          details,
-        },
-        unitId,
-      ),
-    );
-  }
+  events.push(
+    createGameEvent(
+      gameId,
+      events.length,
+      GameEventType.AttackInvalid,
+      currentState.turn,
+      GamePhase.WeaponAttack,
+      {
+        attackerId: unitId,
+        targetId,
+        ...(weaponId ? { weaponId } : {}),
+        reason,
+        details,
+      },
+      unitId,
+    ),
+  );
 }
 
 export function validateDeclaredAttackTarget(options: {
@@ -107,67 +104,52 @@ export function validateDeclaredAttackTarget(options: {
   unitId: string;
   targetId: string;
   firedTargetIds?: readonly string[];
-  declaredWeaponIds: readonly string[];
-}): { permitted: true; target: IUnitGameState } | { permitted: false } {
-  const { currentState, declaredWeaponIds, events, gameId, targetId, unitId } =
-    options;
+  weaponId: string;
+}): { permitted: boolean } {
+  const { currentState, weaponId, events, gameId, targetId, unitId } = options;
   const attacker = entryAt(currentState.units, unitId);
   const target = currentState.units[targetId];
-  const details =
-    invalidTargetDetails(attacker, target, targetId) ??
-    chainWhipTargetBlockedReason(attacker, targetId) ??
-    stealthSecondaryTargetBlockedReason(
-      target,
-      isSecondaryTarget(
-        targetId,
-        options.firedTargetIds,
-        primaryTargetLimit(attacker),
-      ),
-    );
+  // In order: the first that names a reason refuses the declaration.
+  const refusals = [
+    {
+      reason: 'InvalidTarget',
+      details: () =>
+        invalidTargetDetails(attacker, target, targetId) ??
+        chainWhipTargetBlockedReason(attacker, targetId) ??
+        stealthSecondaryTargetBlockedReason(
+          target,
+          isSecondaryTarget(
+            targetId,
+            options.firedTargetIds,
+            primaryTargetLimit(attacker),
+          ),
+        ),
+    },
+    {
+      reason: 'AttackerEvading',
+      details: () => evadingAttackerDetails(attacker, unitId),
+    },
+    {
+      reason: 'AttackerSprinted',
+      details: () => sprintingAttackerDetails(attacker, unitId),
+    },
+  ] as const;
 
-  if (details) {
+  for (const refusal of refusals) {
+    const details = refusal.details();
+    if (!details) continue;
     emitAttackInvalid({
       currentState,
-      declaredWeaponIds,
+      weaponId,
       details,
       events,
       gameId,
-      reason: 'InvalidTarget',
+      reason: refusal.reason,
       targetId,
       unitId,
     });
     return { permitted: false };
   }
 
-  const attackerDetails = evadingAttackerDetails(attacker, unitId);
-  if (attackerDetails) {
-    emitAttackInvalid({
-      currentState,
-      declaredWeaponIds,
-      details: attackerDetails,
-      events,
-      gameId,
-      reason: 'AttackerEvading',
-      targetId,
-      unitId,
-    });
-    return { permitted: false };
-  }
-
-  const sprintingAttackerReason = sprintingAttackerDetails(attacker, unitId);
-  if (sprintingAttackerReason) {
-    emitAttackInvalid({
-      currentState,
-      declaredWeaponIds,
-      details: sprintingAttackerReason,
-      events,
-      gameId,
-      reason: 'AttackerSprinted',
-      targetId,
-      unitId,
-    });
-    return { permitted: false };
-  }
-
-  return { permitted: true, target: target as IUnitGameState };
+  return { permitted: true };
 }

@@ -1,10 +1,3 @@
-/**
- * Tests for the guest campaign mirror store (CO1, task 4.5).
- *
- * Covers: a host-broadcast event advances the mirror, and a stale,
- * malformed or foreign one does not.
- */
-
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
@@ -82,22 +75,23 @@ describe('the fold each apply returns', () => {
 });
 
 describe('useCampaignMirrorStore — host broadcast advances the mirror', () => {
-  it('applySnapshot seeds the mirror from a baseline', () => {
+  function mirroringStore() {
     const store = useCampaignMirrorStore.getState();
     store.beginMirror(
       { hostPeerId: HOST_PEER, guestPeerId: GUEST_PEER },
       GUEST_PEER,
     );
+    return store;
+  }
+
+  it('applySnapshot seeds the mirror from a baseline', () => {
+    const store = mirroringStore();
     store.applySnapshot(snapshotEvent(-1, 800_000));
     expect(useCampaignMirrorStore.getState().campaign?.balance).toBe(800_000);
   });
 
   it('a host-broadcast CampaignDayAdvanced event advances the mirror', () => {
-    const store = useCampaignMirrorStore.getState();
-    store.beginMirror(
-      { hostPeerId: HOST_PEER, guestPeerId: GUEST_PEER },
-      GUEST_PEER,
-    );
+    const store = mirroringStore();
     store.applySnapshot(snapshotEvent(-1, 0));
     store.applyEvent(dayEvent(0, 1));
     store.applyEvent(dayEvent(1, 2));
@@ -106,11 +100,7 @@ describe('useCampaignMirrorStore — host broadcast advances the mirror', () => 
   });
 
   it('ignores an out-of-order / duplicate event', () => {
-    const store = useCampaignMirrorStore.getState();
-    store.beginMirror(
-      { hostPeerId: HOST_PEER, guestPeerId: GUEST_PEER },
-      GUEST_PEER,
-    );
+    const store = mirroringStore();
     store.applySnapshot(snapshotEvent(-1, 0));
     store.applyEvent(dayEvent(0, 1));
     // Re-applying sequence 0 (a reconnect-race duplicate) is dropped.

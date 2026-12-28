@@ -17,10 +17,7 @@ function renderToolbar({
 }: {
   onExportPDF?: () => Promise<void>;
   onPrint?: () => Promise<void>;
-} = {}): {
-  onExportPDF: jest.Mock;
-  onPrint: jest.Mock;
-} {
+} = {}) {
   render(
     <PreviewToolbar
       onExportPDF={onExportPDF}
@@ -30,10 +27,7 @@ function renderToolbar({
     />,
   );
 
-  return {
-    onExportPDF: onExportPDF as jest.Mock,
-    onPrint: onPrint as jest.Mock,
-  };
+  return { onPrint };
 }
 
 describe('PreviewToolbar', () => {

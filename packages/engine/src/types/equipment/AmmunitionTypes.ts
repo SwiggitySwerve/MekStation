@@ -93,16 +93,3 @@ export interface IAmmunition extends Pick<
    */
   readonly flags?: readonly EquipmentFlag[];
 }
-
-// ============================================================================
-// AMMUNITION DATA - DEPRECATED
-// All data now loaded from JSON files via EquipmentLookupService
-// ============================================================================
-
-/**
- * All ammunition types combined
- * @deprecated Use EquipmentLookupService.getAllAmmunition() instead.
- */
-export const ALL_AMMUNITION: readonly IAmmunition[] = [] as const;
-
-// CASE PROTECTION - Kept as these are structural, not equipment

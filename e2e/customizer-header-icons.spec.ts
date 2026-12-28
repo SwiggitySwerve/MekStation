@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 
+import { loadStock } from './helpers/customizerStock';
+
 async function readSymbol(button: Locator) {
   return button.evaluate((element) => {
     const svg = element.querySelector('svg');
@@ -29,18 +31,7 @@ test('customizer header symbols stay legible and preserve their actions @customi
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1351, height: 912 });
-  await page.goto('/customizer');
-  await page
-    .getByRole('button', { name: 'Load from Library', exact: true })
-    .click();
-  const library = page.getByRole('dialog');
-  await library.getByRole('combobox').first().selectOption('canonical');
-  await page
-    .getByPlaceholder('Search by chassis or variant...')
-    .fill('Atlas AS7-D');
-  await page.getByText('AS7-D', { exact: true }).click();
-  await page.getByRole('button', { name: 'Load Unit', exact: true }).click();
-  await library.waitFor({ state: 'hidden' });
+  await loadStock(page);
   await page.getByRole('tab', { name: 'Critical Slots', exact: true }).click();
   const unitUrl = page.url();
   const header = page.getByTestId('customizer-command-header');

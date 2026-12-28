@@ -99,10 +99,6 @@ function pendingTerrainEffect(
   context: ITraceContext,
 ): PendingTerrainEffect | undefined {
   const losDensity = interveningLosDensity(feature);
-  if (losDensity <= 0) {
-    return undefined;
-  }
-
   if (
     !terrainFeatureAffectsLOS({
       feature,

@@ -1,6 +1,5 @@
 /**
  * Run `work` over every item with at most `limit` calls in flight.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 export async function inPool<T>(
   items: readonly T[],

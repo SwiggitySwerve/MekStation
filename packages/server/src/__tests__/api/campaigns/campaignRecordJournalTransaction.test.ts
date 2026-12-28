@@ -28,13 +28,6 @@
  * the extension returns, still inside the writer's transaction.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
-import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
@@ -53,23 +46,20 @@ import {
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
-import idHandler from '@/pages/api/campaigns/[id]';
 import {
   readCampaignMigrationMarker,
   writeCampaignMigrationMarker,
 } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
+import { callId } from './campaignItemRoute';
 import {
   disjointCampaign,
   envelopeOf,
   journal,
   NOW,
+  useTempCampaignDatabase,
 } from './campaignJournalEffectsFixture';
 
 const mockCreateSwitch = jest.fn(() => false);
@@ -81,23 +71,7 @@ jest.mock('@/lib/campaign/sync/campaignJournalAuthorityEnabled', () => ({
   isCampaignJournalAuthorityEnabled: () => mockCreateSwitch(),
 }));
 
-type Mocks = ReturnType<typeof createMocks<NextApiRequest, NextApiResponse>>;
-
 const INJECTED = 'u35b injected failure after the row write';
-
-/** Invokes the live item route and resolves once the handler returns. */
-function callId(
-  method: RequestMethod,
-  id: string,
-  body?: Body,
-): Promise<Mocks> {
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method,
-    query: { id },
-    body,
-  });
-  return idHandler(req, res).then(() => ({ req, res }));
-}
 
 /**
  * An envelope the genesis projection accepts: each force gets one unit of
@@ -147,24 +121,15 @@ function editedEnvelope(record: SerializedCampaign): SerializedCampaign {
   };
 }
 
-/** Counts the campaign stream's committed journal events, optionally by type. */
-function eventCount(campaignId: string, eventType?: string): number {
-  const db = getSQLiteService().getDatabase();
-  const row = (
-    eventType === undefined
-      ? db
-          .prepare(
-            `SELECT COUNT(*) AS count FROM event_journal_events
-              WHERE stream_type = ? AND stream_id = ?`,
-          )
-          .get(CAMPAIGN_STREAM_TYPE, campaignId)
-      : db
-          .prepare(
-            `SELECT COUNT(*) AS count FROM event_journal_events
-              WHERE stream_type = ? AND stream_id = ? AND event_type = ?`,
-          )
-          .get(CAMPAIGN_STREAM_TYPE, campaignId, eventType)
-  ) as { readonly count: number };
+/** Counts the campaign stream's committed journal events. */
+function eventCount(campaignId: string): number {
+  const row = getSQLiteService()
+    .getDatabase()
+    .prepare(
+      `SELECT COUNT(*) AS count FROM event_journal_events
+        WHERE stream_type = ? AND stream_id = ?`,
+    )
+    .get(CAMPAIGN_STREAM_TYPE, campaignId) as { readonly count: number };
   return row.count;
 }
 
@@ -232,21 +197,10 @@ function injectFailureAfterExtension(): jest.SpyInstance {
 }
 
 describe('U35b the journal owns the campaign record transaction', () => {
-  useCampaignE2eEnvironment();
-  let dir: string;
-
-  beforeEach(async () => {
+  beforeEach(() => {
     mockCreateSwitch.mockReturnValue(false);
-    dir = await mkdtemp(path.join(tmpdir(), 'u35b-record-'));
-    resetSQLiteService();
-    getSQLiteService({ path: path.join(dir, 'u35b.db') }).initialize();
   });
-
-  afterEach(async () => {
-    jest.restoreAllMocks();
-    resetSQLiteService();
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
-  });
+  useTempCampaignDatabase('u35b-record-');
 
   it('(g3) a whole-envelope PUT on a journal-native campaign appends a checkpoint of the stored record', async () => {
     const id = 'u35b-g3';

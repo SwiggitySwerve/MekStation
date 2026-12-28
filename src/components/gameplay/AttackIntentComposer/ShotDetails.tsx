@@ -262,6 +262,11 @@ function ShotMath({
           </b>
         </span>
       )}
+      {stats?.sheets && (
+        <span className={styles.figure} title="Longest range">
+          Range <b>{stats.sheets}</b>
+        </span>
+      )}
       {status?.ranges.minimum ? (
         <ShotReading
           className={styles.figure}

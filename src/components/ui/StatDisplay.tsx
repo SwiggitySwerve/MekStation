@@ -1,7 +1,3 @@
-/**
- * StatDisplay Component
- * Reusable components for displaying key-value statistics.
- */
 import React from 'react';
 
 // Single stat row
@@ -62,29 +58,6 @@ export function StatGrid({
   return (
     <div className={`grid ${colClasses[cols]} gap-6 ${className}`}>
       {children}
-    </div>
-  );
-}
-
-/** One number with its name, and an icon for what it counts. */
-export function StatCard({
-  label,
-  value,
-  icon,
-}: {
-  label: string;
-  value: React.ReactNode;
-  icon?: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <div className="bg-surface-base/50 border-edge-box rounded-box flex items-center justify-between gap-3 border px-4 py-3">
-      <div className="min-w-0">
-        <p className="text-text-theme-secondary text-sm">{label}</p>
-        <p className="text-text-theme-primary text-section tabular-nums">
-          {value}
-        </p>
-      </div>
-      {icon && <div className="text-accent">{icon}</div>}
     </div>
   );
 }

@@ -2,14 +2,9 @@ import type { TabInfo } from '@/stores/useTabManagerStore';
 import type { IUnitContract } from '@/types/contracts';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
-import {
-  getCanonicalUnitService,
-  resetCanonicalUnitService,
-} from '@/services/units/CanonicalUnitService';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
-import { resetUnitRepository } from '@/services/units/UnitRepository';
-import { resetVersionRepository } from '@/services/units/VersionRepository';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
 import { getBattleArmorStore } from '@/stores/battleArmorStoreRegistry';
 import { getInfantryStore } from '@/stores/infantryStoreRegistry';
@@ -26,8 +21,12 @@ import {
   getLibrarySaveStore,
 } from '../MultiUnitTabsUnitState';
 import { getLibrarySaveReadiness } from '../unitLibrarySave';
-import { clearSaveFamilies } from './saveStateFamilies.test-support';
-import { open, save, writes } from './unitLibraryIdentity.test-support';
+import {
+  coldReopen,
+  open,
+  save,
+  writes,
+} from './unitLibraryIdentity.test-support';
 
 async function catalog(family: UnitFamily, id: string) {
   const service = getCanonicalUnitService();
@@ -171,14 +170,9 @@ describe.each(FAMILY_CASES)('$family $id', ({ family, id }) => {
       expect(installations(saved)).toEqual(installations(definition));
       // Infantry has no mass; a save must not invent one.
       expect(saved.tonnage).toBe(definition.tonnage);
-      const { byLocation, byArc, ...rest } = armorFacts(saved);
-      const source = armorFacts(definition);
-      expect(rest).toEqual({
-        type: source.type,
-        perTrooper: source.perTrooper,
-      });
-      expect(byArc).toEqual(source.byArc);
-      expect(byLocation).toEqual(source.byLocation);
+      expect(armorFacts(saved)).toEqual(armorFacts(definition));
+      // An explicit zero movement value stays distinct from a missing one.
+      expect(saved.movement).toEqual(definition.movement);
     }
     expect(v2.currentVersion).toBe(2);
 
@@ -190,28 +184,7 @@ describe.each(FAMILY_CASES)('$family $id', ({ family, id }) => {
     }
     expect(editorFingerprint(again)).toBe(editorFingerprint(reopened));
   });
-
-  it('keeps explicit zero and missing movement values distinct', async () => {
-    const { definition, v1, v2 } = await roundTrip(family, id);
-    expect(v1.movement).toEqual(definition.movement);
-    expect(v2.movement).toEqual(definition.movement);
-  });
 });
-
-/** Drop every editor store, tab, draft and repository cache; keep the database. */
-async function coldReopen(customId: string): Promise<TabInfo> {
-  clearSaveFamilies();
-  useTabManagerStore.setState({ tabs: [], activeTabId: null });
-  localStorage.clear();
-  resetUnitRepository();
-  resetVersionRepository();
-  resetCanonicalUnitService();
-  const listed = (await customUnitApiService.list()).find(
-    (row) => row.id === customId,
-  );
-  if (!listed) throw new Error(`${customId} missing from the library`);
-  return open(mapCustomUnitIndexEntry(listed), 'custom');
-}
 
 function only<T>(items: readonly T[], match: (item: T) => boolean): T {
   const found = items.filter(match);
@@ -279,8 +252,7 @@ const EDIT_CASES: ReadonlyArray<{
     expected: (rows) => replaceOne(rows, 'is-ba-ecm|BODY|Squad||'),
   },
   {
-    // The editor removes field guns by weapon type (InfantryFieldGunsTab); a
-    // single gun of three identical ones cannot be removed alone.
+    // Every gun is taken away, as a gun count of zero does.
     family: 'infantry',
     id: 'clan-field-gun-point-motorized-ac5-basic',
     edit: 'removes the AC/5 field guns',
@@ -291,7 +263,7 @@ const EDIT_CASES: ReadonlyArray<{
         'ac5',
         'ac5',
       ]);
-      state.removeFieldGun('ac5');
+      state.setFieldGuns([]);
     },
     expected: (rows) => rows.filter((row) => !row.includes('|FIELD_GUNS|')),
   },

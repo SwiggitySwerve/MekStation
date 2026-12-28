@@ -64,30 +64,23 @@ export function processCritAmmoSlot(args: {
         ? 0.5
         : 1;
     const pr = resolveAmmoByPattern(clean);
-    if (pr && pr.bv > 0) {
-      r.ammo.push({
-        id: clean,
-        bv: pr.bv * binScale,
-        weaponType: pr.weaponType,
-        location: loc,
-      });
-    } else {
+    let priced: { bv: number; weaponType: string } | null = pr;
+    if (!(pr && pr.bv > 0)) {
       const ar = resolveAmmoBV(clean);
       if (ar.resolved && ar.battleValue > 0) {
-        r.ammo.push({
-          id: clean,
-          bv: ar.battleValue * binScale,
+        priced = {
+          bv: ar.battleValue,
           weaponType: normalizeWeaponKey(ar.weaponType),
-          location: loc,
-        });
-      } else if (pr) {
-        r.ammo.push({
-          id: clean,
-          bv: pr.bv * binScale,
-          weaponType: pr.weaponType,
-          location: loc,
-        });
+        };
       }
+    }
+    if (priced) {
+      r.ammo.push({
+        id: clean,
+        bv: priced.bv * binScale,
+        weaponType: priced.weaponType,
+        location: loc,
+      });
     }
     // AMS/APDS ammo — accumulate BV for defensive equipment (capped at AMS weapon BV)
     if (record?.category === 'AMS')

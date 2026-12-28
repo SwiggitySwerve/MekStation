@@ -1,7 +1,6 @@
 /** Hand-cut half and quarter steps for the two voxel studies. Every run
  * rests on a face of the named host, which keeps its stride and group.
  * Arms, the missile rack and the crest gun are left for the attachment engine.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import { MechPartMaterial, type Vec3 } from '../../../tabletop/mechKitParts';
 import { ATLAS_STUDY, MARAUDER_STUDY } from '../../recipe';

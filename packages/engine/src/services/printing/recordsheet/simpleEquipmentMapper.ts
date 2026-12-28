@@ -1,6 +1,7 @@
 import type { IRecordSheetEquipment } from '@/types/printing';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { isSavedAmmoBin } from '@/utils/construction/equipmentBV/catalogLoader';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import { smallUnitEquipmentName } from '@/utils/construction/smallUnitEquipmentName';
 
@@ -38,7 +39,12 @@ export function mapSimpleRecordSheetEquipment(
     const sourceId = eq.equipmentId ?? eq.id;
     const entry = sourceId ? getEquipmentEntry(sourceId) : undefined;
     const catalogId = entry?.id ?? sourceId;
-    const weapon = lookupWeapon(allWeapons, eq.name, catalogId, false);
+    const bin =
+      eq.isAmmo === true ||
+      (sourceId !== undefined && isSavedAmmoBin(sourceId, eq.name));
+    const weapon = bin
+      ? undefined
+      : lookupWeapon(allWeapons, eq.name, catalogId, false);
     const ammoCount = lookupAmmoShots(ammunition, eq.name, catalogId);
     const resolved =
       weapon || ammoCount !== undefined
@@ -46,7 +52,8 @@ export function mapSimpleRecordSheetEquipment(
             {
               ...eq,
               id: catalogId ?? String(index),
-              isAmmo: eq.isAmmo ?? (!weapon && ammoCount !== undefined),
+              isAmmo:
+                eq.isAmmo ?? (bin || (!weapon && ammoCount !== undefined)),
             },
             weapon,
             ammunition,

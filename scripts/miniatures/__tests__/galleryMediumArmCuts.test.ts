@@ -1,13 +1,9 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
-
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   sectionSubtree,
   SectionId as S,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { galleryCutPlan } from '../gallery/cuts';
@@ -19,27 +15,11 @@ import {
   closedCascade,
   createSectionGeometryCheck,
 } from '../gallery/verifySections';
+import { upperCorners } from './bodyShapes.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
-
-function vertices(
-  body: readonly IMiniatureSurface[],
-  inside: (x: number, y: number, z: number) => boolean,
-) {
-  const result = new Set<string>();
-  for (const { group, positions: p, indices } of body) {
-    if (group !== G.Upper) continue;
-    for (const i of indices) {
-      const x = p[3 * i],
-        y = p[3 * i + 1],
-        z = p[3 * i + 2];
-      if (inside(x, y, z)) result.add([x, y, z].join(','));
-    }
-  }
-  return result;
-}
 
 it('keeps unsupported cuts unchanged', () => {
   const cuts = Object.freeze([]);
@@ -88,11 +68,11 @@ for (const [model, arm] of [
             ? (x: number, y: number, z: number) =>
                 x > -6.9 && x < -3.8 && y > 3.7 && z > 35
             : (x: number, y: number, z: number) => x > 10.8 && y < 0 && z > 35;
-        expect(vertices(body, gone).size).toBeGreaterThan(30);
-        expect(vertices(stump.surfaces, gone).size).toBe(0);
-        const armor = vertices(body, keep);
+        expect(upperCorners(body, gone).size).toBeGreaterThan(30);
+        expect(upperCorners(stump.surfaces, gone).size).toBe(0);
+        const armor = upperCorners(body, keep);
         expect(armor.size).toBeGreaterThan(10);
-        expect(vertices(stump.surfaces, keep)).toEqual(armor);
+        expect(upperCorners(stump.surfaces, keep)).toEqual(armor);
         expect(cuts).toHaveLength(before.length);
         before.forEach((c, i) => {
           if (c.section !== arm) expect(cuts[i]).toBe(c);

@@ -28,10 +28,7 @@ export interface TabSpec<TState = unknown> {
   /** Human-readable tab label rendered in the tab bar */
   readonly label: string;
 
-  /**
-   * Optional SVG icon node.  When present it is rendered to the left of the
-   * label (desktop) or instead of the label (mobile ≤ sm).
-   */
+  /** Optional SVG icon node, shown before the label in spread mode. */
   readonly icon?: React.ReactNode;
 
   /**

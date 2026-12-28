@@ -472,7 +472,10 @@ describe('unit-numeric-bv', () => {
       };
     };
 
-    const clean = auditBattleValue(
+    // The 2-suit row, clean unless a case overrides it.
+    const baRow = (
+      overrides: Partial<Parameters<typeof makeDeltaRow>[0]> = {},
+    ) =>
       makeDeltaRow({
         family: 'battlearmor',
         concreteFamily: 'BattleArmor',
@@ -490,27 +493,16 @@ describe('unit-numeric-bv', () => {
         oursTotal: 62,
         runtimeTotal: 62,
         handlerTotal: 62,
-      }),
-    );
+        ...overrides,
+      });
+    const clean = auditBattleValue(baRow());
     expect(summarizeCalculations(clean).findings).toBe(0);
 
     // Trooper 1 diverges while last trooper (top-level) matches: firstFinding must
     // point directly to trooper 1's weaponBV stage, not summaryModifier or total.
     const trooperBug = auditBattleValue(
-      makeDeltaRow({
-        family: 'battlearmor',
-        concreteFamily: 'BattleArmor',
-        javaTerms: makeBaTerms(10),
+      baRow({
         oursTerms: makeBaTerms(12),
-        javaAggregates: {
-          defensiveValue: 16,
-          offensiveValue: 14,
-          baseBV: 61.6,
-          adjustedBV: 62,
-        },
-        javaTotal: 62,
-        oursDefensive: 16,
-        oursOffensive: 14,
         oursTotal: 64,
         runtimeTotal: 64,
         handlerTotal: 64,
@@ -527,24 +519,7 @@ describe('unit-numeric-bv', () => {
       ),
     );
     const missingTrooper = auditBattleValue(
-      makeDeltaRow({
-        family: 'battlearmor',
-        concreteFamily: 'BattleArmor',
-        javaTerms: makeBaTerms(10),
-        oursTerms: missingTrooperTerms,
-        javaAggregates: {
-          defensiveValue: 16,
-          offensiveValue: 14,
-          baseBV: 61.6,
-          adjustedBV: 62,
-        },
-        javaTotal: 62,
-        oursDefensive: 16,
-        oursOffensive: 14,
-        oursTotal: 62,
-        runtimeTotal: 62,
-        handlerTotal: 62,
-      }),
+      baRow({ oursTerms: missingTrooperTerms }),
     );
     expect(summarizeCalculations(missingTrooper).firstFinding).toBe(
       'bv.ba.trooper.2.stage.armorBV',
@@ -556,23 +531,9 @@ describe('unit-numeric-bv', () => {
 
     // Non-positive squad strength is invalid, never treated as valid integer 0.
     const zeroStrength = auditBattleValue(
-      makeDeltaRow({
-        family: 'battlearmor',
-        concreteFamily: 'BattleArmor',
+      baRow({
         javaTerms: { ...makeBaTerms(10), 'squad.strength': 0 },
         oursTerms: { ...makeBaTerms(10), 'squad.strength': 0 },
-        javaAggregates: {
-          defensiveValue: 16,
-          offensiveValue: 14,
-          baseBV: 61.6,
-          adjustedBV: 62,
-        },
-        javaTotal: 62,
-        oursDefensive: 16,
-        oursOffensive: 14,
-        oursTotal: 62,
-        runtimeTotal: 62,
-        handlerTotal: 62,
       }),
     );
     expect(summarizeCalculations(zeroStrength).firstFinding).toBe(

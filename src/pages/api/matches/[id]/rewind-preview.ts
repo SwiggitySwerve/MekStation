@@ -1,63 +1,22 @@
 /**
  * /api/matches/[id]/rewind-preview — what a GM rewind would touch, before
- * anything is touched (add-authoritative-history-branches; umbrella 13.4).
+ * anything is touched.
  *
- * POST returns `GmCombatRewindPreviewResult` VERBATIM. No envelope: both
- * arms already carry `kind`, so a wrapper would only add a second thing
- * to unwrap. Status carries the class, body carries the answer:
+ * POST returns `GmCombatRewindPreviewResult` verbatim; both arms carry `kind`:
  *
  *   200  a preview
  *   403  the caller is not this match's GM
  *   404  no authoritative history for this match (or no such match)
  *   409  every other typed refusal
  *
- * TWO BODY SHAPES, ONE ADAPTER RULE. Anything the PREVIEW produced is
- * the union above. Anything rejected before it ran - a malformed body,
- * an unauthenticated caller, the wrong method - uses the existing
- * `{ error }` shape from `routeHelpers`, exactly as
- * `campaigns/[id]/commands` does. A client tells them apart by whether
- * `kind` is present: present means domain, absent means transport.
+ * Anything rejected before the preview ran (a malformed body, no sign-in, the
+ * wrong method) answers `{ error }` instead: `kind` present means domain,
+ * absent means transport.
  *
- * A KNOWN WART, recorded rather than smoothed over:
- * `replacement-events-unsupported` exists in BOTH shapes. The body guard
- * below refuses `replacementEvents` with a 400 `{ error, reason }`
- * because that is a malformed request and it is the shape
- * `commands.ts` uses for the same class of thing (`author-not-accepted`).
- * The module keeps its own 409 arm because the module is callable
- * directly - the dialog surface injects its own producer and never comes
- * through here - so deleting either one would leave a caller unguarded.
- *
- * "GM" ON THIS ROUTE MEANS THE MATCH'S CURRENT HOST. The viewer is
- * branded first (server-derived, active, human membership). Campaign
- * GMs now resolve as `role: 'gm'` from the durable
- * `campaign_session_participant` seat; a tactical host still resolves
- * as `player`. This route then derives preview authority from
- * `meta.hostPlayerId`, the same privileged identity the lobby already
- * enforces host-only intents against, so a tactical host remains the
- * rewind GM without changing live-wire field policy for non-campaign
- * matches. `projectEventForViewerClass` keys on membership role; only
- * a campaign GM row changes that projection.
- *
- * `campaignSessionId` IS the matchId for combat - `authorizeHumanAction`
- * passes its third argument straight through to the resolver. That is
- * the established convention here, not something this route bends.
- *
- * A successful preview then stores one server-only GM review record
- * through GmPrivatePreviewRecordWriter. The write lives HERE, not in
- * previewGmCombatRewind: that module is a pure consult so its storage
- * census stays true, and an unfinalized preview is reachable only
- * through this authorized GM path. Refusals write nothing. The record
- * ITSELF is never copied onto the response, a player frame, a snapshot,
- * a history read, or an export: the 200 carries only `privateRefs`, the
- * opaque handles of what was just written, so the GM can read its own
- * draft back through `GET /api/matches/:id/private-preview`, which
- * re-authorizes each one. A handle is not a permission and carries no
- * content.
- *
- * THE HISTORY IS THE JOURNAL'S (U21). The preview materializes the
- * prior head and the candidate through `matchJournalBranchSegmentReader`
- * - the journal the commit anchors its candidate to - so what the GM
- * approves here is computed from the history the commit will verify.
+ * "GM" here means the match's current host (`meta.hostPlayerId`), so a
+ * tactical host is the rewind GM. The stored GM review record never leaves
+ * the server: a 200 carries only `privateRefs`, opaque handles that
+ * `/private-preview` re-authorizes one by one.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

@@ -1,11 +1,4 @@
-import React, { useMemo, useState } from 'react';
-/**
- * Campaign Activity Log Page
- *
- * Full activity list for one campaign. Both this log and the
- * dashboard card call `useCampaignActivityFeed` so they cannot drift
- * by one surface still reading the browser FIFO.
- */
+import React, { useState } from 'react';
 
 import type { ICampaignActivityDisplayRow } from '@/lib/campaign/activity/campaignActivityDisplay';
 import type { ActivityLogCategory } from '@/types/campaign/ActivityLog';
@@ -52,15 +45,16 @@ export default function CampaignActivityLogPage(): React.ReactElement {
   const [category, setCategory] = useState<ActivityLogCategory | 'all'>('all');
   const [search, setSearch] = useState('');
 
-  const filtered = useMemo<readonly ICampaignActivityDisplayRow[]>(() => {
-    if (notice && !notice.keepsEntries) return [];
-    const lowerSearch = search.trim().toLowerCase();
-    return rows.filter((entry) => {
-      if (category !== 'all' && entry.category !== category) return false;
-      if (lowerSearch === '') return true;
-      return entry.message.toLowerCase().includes(lowerSearch);
-    });
-  }, [rows, notice, category, search]);
+  const lowerSearch = search.trim().toLowerCase();
+  const filtered: readonly ICampaignActivityDisplayRow[] =
+    notice && !notice.keepsEntries
+      ? []
+      : rows.filter(
+          (entry) =>
+            (category === 'all' || entry.category === category) &&
+            (lowerSearch === '' ||
+              entry.message.toLowerCase().includes(lowerSearch)),
+        );
 
   const pending = renderPendingCampaignPage(shell, {
     title: 'Activity Log',

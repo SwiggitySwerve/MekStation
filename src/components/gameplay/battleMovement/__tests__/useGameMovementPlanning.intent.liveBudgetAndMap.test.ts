@@ -18,7 +18,6 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 import { act, renderHook } from '@testing-library/react';
 
 import type {
-  IEnvironmentalConditions,
   IGameEvent,
   IGameSession,
   IHexCoordinate,
@@ -30,7 +29,6 @@ import type {
 
 import {
   addPostureActionReducer,
-  appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
 } from '@/lib/battle-session/planning/movementIntent';
 import { buildIntentEnvelopeHexes } from '@/lib/battle-session/planning/movementIntentRoutes';
@@ -87,14 +85,7 @@ const baseUnit: IUnitGameState = {
   lockState: LockState.Pending,
 };
 
-function makeSession(params: {
-  readonly unit?: IUnitGameState;
-  readonly events?: readonly IGameEvent[];
-  readonly turn?: number;
-  readonly environmentalConditions?: IEnvironmentalConditions;
-}): IGameSession {
-  const unit = params.unit ?? baseUnit;
-  const turn = params.turn ?? 1;
+function makeSession(events: readonly IGameEvent[]): IGameSession {
   return {
     id: 'map-f2-session',
     createdAt: '2026-12-12T00:00:00.000Z',
@@ -104,13 +95,10 @@ function makeSession(params: {
       turnLimit: 10,
       victoryConditions: ['elimination'],
       optionalRules: [],
-      ...(params.environmentalConditions
-        ? { environmentalConditions: params.environmentalConditions }
-        : {}),
     },
     units: [
       {
-        id: unit.id,
+        id: baseUnit.id,
         name: 'Shadow Hawk',
         side: GameSide.Player,
         unitRef: 'shd-2h',
@@ -119,31 +107,19 @@ function makeSession(params: {
         piloting: 5,
       },
     ],
-    events: params.events ?? [],
+    events,
     currentState: {
       gameId: 'map-f2-session',
       status: GameStatus.Active,
-      turn,
+      turn: 1,
       phase: GamePhase.Movement,
       initiativeWinner: GameSide.Player,
       firstMover: GameSide.Player,
       activationIndex: 0,
-      units: { [unit.id]: unit },
-      turnEvents: params.events ?? [],
+      units: { [baseUnit.id]: baseUnit },
+      turnEvents: events,
     },
   };
-}
-
-function stoodEvent(turn = 1, seq = 1): IGameEvent {
-  return createUnitStoodEvent(
-    'map-f2-session',
-    seq,
-    turn,
-    GamePhase.Movement,
-    'unit-a',
-    8,
-    5,
-  );
 }
 
 function envelopeModesForHex(
@@ -179,15 +155,8 @@ describe('useIntentComposerMap & buildIntentEnvelopeHexes live stand-up & enviro
     movementHeatProfile: 'mek',
   };
 
-  beforeEach(() => {
-    useGameplayStore.setState({
-      movementIntent: INITIAL_MOVEMENT_INTENT_STATE,
-      plannedMovement: null,
-    });
-  });
-
-  it('preserves exactly one stand charge in map envelopes after standalone UnitStood (no double-subtraction) and drops Walk once exceeded', () => {
-    const { result } = renderHook(() =>
+  const renderStoodJumper = () =>
+    renderHook(() =>
       useIntentComposerMap({
         active: true,
         unitId: baseUnit.id,
@@ -199,6 +168,16 @@ describe('useIntentComposerMap & buildIntentEnvelopeHexes live stand-up & enviro
         hasJustStood: true,
       }),
     );
+
+  beforeEach(() => {
+    useGameplayStore.setState({
+      movementIntent: INITIAL_MOVEMENT_INTENT_STATE,
+      plannedMovement: null,
+    });
+  });
+
+  it('preserves exactly one stand charge in map envelopes after standalone UnitStood (no double-subtraction) and drops Walk once exceeded', () => {
+    const { result } = renderStoodJumper();
 
     // Empty intent after 2 MP paid stand:
     // - S(2) = 2 (stand) + 0 (free turn) + 2 (entries) = 4 MP -> MUST be in Walk AND Run envelope (proves NO double-subtraction!).
@@ -260,18 +239,7 @@ describe('useIntentComposerMap & buildIntentEnvelopeHexes live stand-up & enviro
   });
 
   it('handles multi-leg post-stand move and runMP === 1 without double-charging or leaking reach', () => {
-    const { result } = renderHook(() =>
-      useIntentComposerMap({
-        active: true,
-        unitId: baseUnit.id,
-        unit: baseUnit,
-        capability: jumperCap,
-        grid: largeGrid,
-        environmentalConditions: undefined,
-        optionalRules: [],
-        hasJustStood: true,
-      }),
-    );
+    const { result } = renderStoodJumper();
 
     // Leg 1: click S(1) (1 MP with free turn -> 2 stand + 1 leg = 3 MP; Walk still has 1 MP left).
     act(() => {
@@ -422,25 +390,30 @@ describe('useIntentComposerMap & buildIntentEnvelopeHexes live stand-up & enviro
     expect(hasAnyMode(envelopeWithStand, MovementType.Jump)).toBe(false);
 
     // Consumed stand in live session -> full Walk 4 and Jump 4 restored!
-    const consumedSession = makeSession({
-      turn: 1,
-      events: [
-        stoodEvent(1, 1),
-        createMovementDeclaredEvent(
-          'map-f2-session',
-          2,
-          1,
-          'unit-a',
-          ORIGIN,
-          ORIGIN,
-          Facing.North,
-          MovementType.Stationary,
-          0,
-          0,
-          [ORIGIN],
-        ),
-      ],
-    });
+    const consumedSession = makeSession([
+      createUnitStoodEvent(
+        'map-f2-session',
+        1,
+        1,
+        GamePhase.Movement,
+        'unit-a',
+        8,
+        5,
+      ),
+      createMovementDeclaredEvent(
+        'map-f2-session',
+        2,
+        1,
+        'unit-a',
+        ORIGIN,
+        ORIGIN,
+        Facing.North,
+        MovementType.Stationary,
+        0,
+        0,
+        [ORIGIN],
+      ),
+    ]);
     const { result } = renderHook(() =>
       useIntentComposerMap({
         active: true,

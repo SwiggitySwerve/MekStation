@@ -3,9 +3,7 @@ import {
   FiringArc,
   GameSide,
   LockState,
-  MovementType,
   TokenUnitType,
-  type IUnitGameState,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -24,6 +22,7 @@ import {
   weaponUsesSecondaryFacing,
   type IAttackerArcContext,
 } from '../weaponMountFiringArc';
+import { unitWith } from './unitFlagDomain.test-helpers';
 
 function mechContext(
   overrides: Partial<IAttackerArcContext> = {},
@@ -40,10 +39,7 @@ function mechContext(
 
 describe('weaponMountFiringArc — single pure mount-aware facing/arc owner', () => {
   it('distinguishes twisted torso/head/arm mounts from untwisted leg mounts', () => {
-    const ctx = mechContext({
-      facing: Facing.North,
-      secondaryFacing: Facing.Northeast,
-    });
+    const ctx = mechContext();
 
     for (const loc of [
       'HD',
@@ -88,10 +84,7 @@ describe('weaponMountFiringArc — single pure mount-aware facing/arc owner', ()
   });
 
   it('evaluates torso, arm, leg, and rear-mounted weapons accurately under torso twist', () => {
-    const ctx = mechContext({
-      facing: Facing.North,
-      secondaryFacing: Facing.Northeast,
-    });
+    const ctx = mechContext();
     const weapons = [
       { id: 'ct-front', location: 'CT', mountingArc: FiringArc.Front },
       { id: 'ct-rear', location: 'CT', mountingArc: FiringArc.Rear },
@@ -139,11 +132,7 @@ describe('weaponMountFiringArc — single pure mount-aware facing/arc owner', ()
   });
 
   it('never applies a twist twice when secondaryFacing, torsoTwist, or composedTwist coexist', () => {
-    const bothSet = mechContext({
-      facing: Facing.North,
-      secondaryFacing: Facing.Northeast,
-      torsoTwist: 'left',
-    });
+    const bothSet = mechContext({ torsoTwist: 'left' });
     expect(resolveAttackerTorsoFacing(bothSet)).toBe(Facing.Northeast);
     // (1,1) = 150° is Right of Northeast, would falsely be Front if twisted twice to Southeast (120°).
     expect(
@@ -163,11 +152,7 @@ describe('weaponMountFiringArc — single pure mount-aware facing/arc owner', ()
     ).toBe(true);
 
     // Explicit composedTwist overrides secondaryFacing cleanly without stacking.
-    const composed = mechContext({
-      facing: Facing.North,
-      secondaryFacing: Facing.Northeast,
-      composedTwist: Facing.Northwest,
-    });
+    const composed = mechContext({ composedTwist: Facing.Northwest });
     expect(resolveAttackerTorsoFacing(composed)).toBe(Facing.Northwest);
 
     // Extended 2-hexside torso twist (ext_twist: North -> Southeast) works directly via secondaryFacing.
@@ -183,8 +168,6 @@ describe('weaponMountFiringArc — single pure mount-aware facing/arc owner', ()
 
   it('locks torso facing to primary facing when prone and preserves unrelated represented unit types', () => {
     const proneCtx = mechContext({
-      facing: Facing.North,
-      secondaryFacing: Facing.Northeast,
       torsoTwist: 'left',
       composedTwist: Facing.Northeast,
       prone: true,
@@ -201,13 +184,7 @@ describe('weaponMountFiringArc — single pure mount-aware facing/arc owner', ()
 
     // A vehicle's secondary facing is its turret's.
     expect(
-      resolveAttackerTorsoFacing(
-        mechContext({
-          facing: Facing.North,
-          secondaryFacing: Facing.Northeast,
-          combatStateKind: 'vehicle',
-        }),
-      ),
+      resolveAttackerTorsoFacing(mechContext({ combatStateKind: 'vehicle' })),
     ).toBe(Facing.Northeast);
 
     // Unrelated represented types stay on primary facing regardless of secondaryFacing/composedTwist.
@@ -223,8 +200,6 @@ describe('weaponMountFiringArc — single pure mount-aware facing/arc owner', ()
       { unitType: UnitType.BATTLE_ARMOR },
     ]) {
       const ctx = mechContext({
-        facing: Facing.North,
-        secondaryFacing: Facing.Northeast,
         composedTwist: Facing.Northeast,
         ...nonMech,
       });
@@ -264,10 +239,7 @@ describe('weaponMountFiringArc — single pure mount-aware facing/arc owner', ()
   });
 
   it('derives summary facing/arc from legs for leg-only selections and from torso otherwise', () => {
-    const ctx = mechContext({
-      facing: Facing.North,
-      secondaryFacing: Facing.Northeast,
-    });
+    const ctx = mechContext();
     expect(resolveAttackerSummaryFacing(ctx, [{ location: 'LL' }])).toBe(
       Facing.North,
     );
@@ -290,26 +262,11 @@ describe('weaponMountFiringArc — single pure mount-aware facing/arc owner', ()
   });
 
   it('adapts IUnitGameState cleanly via attackerArcContextFromUnitState', () => {
-    const unit: IUnitGameState = {
-      id: 'u1',
-      side: GameSide.Player,
-      position: { q: 0, r: 0 },
-      facing: Facing.North,
+    const unit = unitWith('u1', GameSide.Player, {
       secondaryFacing: Facing.Northeast,
-      heat: 0,
-      movementThisTurn: MovementType.Stationary,
-      hexesMovedThisTurn: 0,
-      armor: {},
-      structure: {},
-      destroyedLocations: [],
-      destroyedEquipment: [],
-      ammo: {},
-      pilotWounds: 0,
-      pilotConscious: true,
-      destroyed: false,
       prone: false,
       lockState: LockState.Planning,
-    };
+    });
     const ctx = attackerArcContextFromUnitState('u1', unit, {
       unitType: UnitType.BATTLEMECH,
     });

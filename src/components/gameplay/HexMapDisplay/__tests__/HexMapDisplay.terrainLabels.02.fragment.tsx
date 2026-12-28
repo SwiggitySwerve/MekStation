@@ -1,3 +1,4 @@
+import { resetAnimationQueueAroundEach } from './HexMapDisplay.movementAnimation.test-helpers';
 import * as H from './HexMapDisplay.terrainLabels.test-helpers';
 
 const {
@@ -11,23 +12,12 @@ const {
   fireEvent,
   render,
   screen,
-  useAnimationQueue,
 } = H;
 
 type IHexTerrain = H.IHexTerrain;
 type MapInteractionState = H.MapInteractionState;
 describe('HexMapDisplay terrain and elevation labels', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('exposes capped isometric stack metadata for very tall terrain', () => {
     const tallBuilding: IHexTerrain = {

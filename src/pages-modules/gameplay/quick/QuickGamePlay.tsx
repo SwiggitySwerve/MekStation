@@ -1,7 +1,6 @@
 /**
  * Quick Game Play Component
- * Launches auto-resolved battle via GameEngine and displays progress.
- * Transitions to Results step when battle completes.
+ * Opens or recovers the tactical battle, or shows auto-resolve progress.
  */
 
 import { useRouter } from 'next/router';
@@ -26,10 +25,6 @@ import {
 import { GameStatus } from '@/types/gameplay';
 
 import { useQuickGameSession } from '../../../components/quickgame/useQuickGameSession';
-
-// =============================================================================
-// Unit Card Component
-// =============================================================================
 
 interface UnitCardProps {
   unit: IQuickGameUnit;
@@ -386,35 +381,35 @@ export function QuickGamePlay(): React.ReactElement {
           </Card>
 
           <div className="mt-6 grid gap-4 md:grid-cols-2">
-            <Card>
-              <div className="border-edge-box border-b p-3">
-                <h3 className="text-sm font-semibold text-cyan-400">
-                  Your Force
-                </h3>
-              </div>
-              <div className="space-y-2 p-3">
-                {game.playerForce.units.map((unit) => (
-                  <UnitCard key={unit.instanceId} unit={unit} isPlayer />
-                ))}
-              </div>
-            </Card>
-
-            <Card>
-              <div className="border-edge-box border-b p-3">
-                <h3 className="text-sm font-semibold text-red-400">
-                  Enemy Force
-                </h3>
-              </div>
-              <div className="space-y-2 p-3">
-                {game.opponentForce?.units.map((unit) => (
-                  <UnitCard
-                    key={unit.instanceId}
-                    unit={unit}
-                    isPlayer={false}
-                  />
-                ))}
-              </div>
-            </Card>
+            {[
+              {
+                title: 'Your Force',
+                color: 'text-cyan-400',
+                units: game.playerForce.units,
+                isPlayer: true,
+              },
+              {
+                title: 'Enemy Force',
+                color: 'text-red-400',
+                units: game.opponentForce?.units,
+                isPlayer: false,
+              },
+            ].map(({ title, color, units, isPlayer }) => (
+              <Card key={title}>
+                <div className="border-edge-box border-b p-3">
+                  <h3 className={`text-sm font-semibold ${color}`}>{title}</h3>
+                </div>
+                <div className="space-y-2 p-3">
+                  {units?.map((unit) => (
+                    <UnitCard
+                      key={unit.instanceId}
+                      unit={unit}
+                      isPlayer={isPlayer}
+                    />
+                  ))}
+                </div>
+              </Card>
+            ))}
           </div>
         </div>
       </div>

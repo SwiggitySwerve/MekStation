@@ -1,7 +1,6 @@
 /**
  * Inputs for measuring a converted artist miniature. Each detail level has
  * its own vertex and triangle indices but uses the same model coordinates.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';

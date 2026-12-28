@@ -9,6 +9,7 @@ import {
   GamePhase,
   Facing,
   MovementType,
+  type IMovementDeclaredPayload,
 } from '@/types/gameplay';
 
 import {
@@ -17,10 +18,6 @@ import {
   createMovementDeclaredEvent,
   createMovementLockedEvent,
 } from '../gameEvents';
-
-// =============================================================================
-// generateEventId Tests
-// =============================================================================
 
 describe('Movement Event Factories', () => {
   describe('createMovementDeclaredEvent', () => {
@@ -62,15 +59,7 @@ describe('Movement Event Factories', () => {
         8,
         2,
       );
-      const payload = event.payload as {
-        unitId: string;
-        from: { q: number; r: number };
-        to: { q: number; r: number };
-        facing: Facing;
-        movementType: MovementType;
-        mpUsed: number;
-        heatGenerated: number;
-      };
+      const payload = event.payload as IMovementDeclaredPayload;
 
       expect(payload.unitId).toBe('unit-1');
       expect(payload.from).toEqual(from);
@@ -94,10 +83,7 @@ describe('Movement Event Factories', () => {
         5,
         5,
       );
-      const payload = event.payload as {
-        movementType: MovementType;
-        heatGenerated: number;
-      };
+      const payload = event.payload as IMovementDeclaredPayload;
 
       expect(payload.movementType).toBe(MovementType.Jump);
       expect(payload.heatGenerated).toBe(5);
@@ -117,12 +103,7 @@ describe('Movement Event Factories', () => {
         0,
         0,
       );
-      const payload = event.payload as {
-        from: { q: number; r: number };
-        to: { q: number; r: number };
-        mpUsed: number;
-        heatGenerated: number;
-      };
+      const payload = event.payload as IMovementDeclaredPayload;
 
       expect(payload.from).toEqual(position);
       expect(payload.to).toEqual(position);
@@ -142,22 +123,14 @@ describe('Movement Event Factories', () => {
         position,
         Facing.North,
       );
-      const payload = event.payload as {
-        from: { q: number; r: number };
-        to: { q: number; r: number };
-        movementType: MovementType;
-        mpUsed: number;
-        heatGenerated: number;
-        hexesMoved?: number;
-        steps?: readonly unknown[];
-      };
+      const payload = event.payload as IMovementDeclaredPayload;
 
       expect(event.type).toBe(GameEventType.MovementDeclared);
       expect(payload.from).toEqual(position);
       expect(payload.to).toEqual(position);
-      expect(payload.movementType).toBe(MovementType.Stationary);
+      expect(payload.movementType).toBe(MovementType.Walk);
       expect(payload.mpUsed).toBe(1);
-      expect(payload.heatGenerated).toBe(0);
+      expect(payload.heatGenerated).toBe(1);
       expect(payload.hexesMoved).toBe(0);
       expect(payload.steps).toEqual([
         { kind: 'goProne', index: 0, at: position, mpCost: 1 },
@@ -175,11 +148,7 @@ describe('Movement Event Factories', () => {
         Facing.North,
         0,
       );
-      const payload = event.payload as {
-        mpUsed: number;
-        turningMpCost?: number;
-        steps?: readonly unknown[];
-      };
+      const payload = event.payload as IMovementDeclaredPayload;
 
       expect(payload.mpUsed).toBe(0);
       expect(payload.turningMpCost).toBe(0);

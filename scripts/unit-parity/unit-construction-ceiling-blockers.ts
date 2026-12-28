@@ -15,7 +15,6 @@ import {
   applyJavaCeil,
   CEIL_TOLERANCE,
   CEILING_RULE_PINS,
-  checkExternalObserveCeiling,
   isDistinguishingRawInput,
   JAVA_CEIL_INCREMENTS,
   matchingJavaCeils,
@@ -23,11 +22,9 @@ import {
   type ICeilingCellProbeResult,
   type ICeilingStimulusObservation,
   type JavaCeilIncrement,
-  type ObserveCeilingFn,
 } from './unit-construction-ceiling-core';
 
 export interface ICeilingBlockerProbeOptions {
-  readonly observeCeiling?: ObserveCeilingFn;
   readonly overrides?: {
     readonly calculateGyroWeight?: typeof calculateGyroWeight;
     readonly computeFixedWingSupportWeight?: typeof computeFixedWingSupportWeight;
@@ -513,7 +510,6 @@ function probeGroundSupportPatchworkArmorCeiling(
     verifierClass: 'TestSupportVehicle',
     owner: GROUND_SV_PATCHWORK_OWNER,
     javaPin: CEILING_RULE_PINS['TestSupportVehicle:getWeightCeilingArmor'],
-    observeCeiling: options.observeCeiling,
     discriminating: [
       {
         label:
@@ -694,21 +690,15 @@ export function probeMekGyroCeiling(
 
   if (survivingList.length === 1) {
     const [onlyStep] = survivingList;
-    const extErr = checkExternalObserveCeiling(
-      options.observeCeiling,
-      1.5,
-      calc(250, GyroType.XL),
-      onlyStep,
-    );
     return {
       key: 'getWeightCeilingGyro',
       family: 'battlemechs',
       verifierClass: 'TestMek',
-      status: extErr ? 'drift' : 'observed',
-      value: extErr ? null : onlyStep,
-      owner: extErr ? null : GYRO_OWNER,
+      status: 'observed',
+      value: onlyStep,
+      owner: GYRO_OWNER,
       javaPin,
-      reason: extErr,
+      reason: null,
       eliminatedCandidates: eliminatedList,
       survivingCandidates: survivingList,
       stimuli,

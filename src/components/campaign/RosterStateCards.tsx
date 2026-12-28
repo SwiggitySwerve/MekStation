@@ -107,21 +107,16 @@ export function computeDamagePercent(
       ? 0
       : points[location];
 
-  for (const [location, max] of Object.entries(maxState.maxArmorPerLocation)) {
-    if (max <= 0) continue;
-    const current = held(combatState.currentArmorPerLocation, location) ?? max;
-    maxPoints += max;
-    lostPoints += Math.min(max, Math.max(0, max - current));
-  }
-
-  for (const [location, max] of Object.entries(
-    maxState.maxStructurePerLocation,
-  )) {
-    if (max <= 0) continue;
-    const current =
-      held(combatState.currentStructurePerLocation, location) ?? max;
-    maxPoints += max;
-    lostPoints += Math.min(max, Math.max(0, max - current));
+  for (const [currentPoints, maximums] of [
+    [combatState.currentArmorPerLocation, maxState.maxArmorPerLocation],
+    [combatState.currentStructurePerLocation, maxState.maxStructurePerLocation],
+  ] as const) {
+    for (const [location, max] of Object.entries(maximums)) {
+      if (max <= 0) continue;
+      const current = held(currentPoints, location) ?? max;
+      maxPoints += max;
+      lostPoints += Math.min(max, Math.max(0, max - current));
+    }
   }
 
   if (maxPoints <= 0) return null;

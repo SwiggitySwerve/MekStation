@@ -20,7 +20,18 @@ import type {
   IPlatoonComposition,
 } from '@/types/unit/InfantryInterfaces';
 
-import { findFieldGunById } from '@/utils/construction/infantry/fieldGuns';
+import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
+import {
+  ammoGroup,
+  fieldArtilleryKind,
+  findFieldGunById,
+  resolveMountedFieldGunEntry,
+} from '@/utils/construction/infantry/fieldGuns';
+import {
+  isInfantrySourceAmmo,
+  platoonFieldGunLines,
+  unknownFieldGunLines,
+} from '@/utils/construction/infantry/infantrySourceMounts';
 import {
   resolveInfantryWeapon,
   UnresolvedInfantryWeaponError,
@@ -30,6 +41,7 @@ import {
 import type { IBaseRecordSheetUnitConfig } from './types';
 
 import { extractHeader } from './dataExtractors';
+import { mapSimpleRecordSheetEquipment } from './simpleEquipmentMapper';
 
 type InfantryWeaponObjectInput = Partial<IInfantryWeaponSheet> & {
   readonly id?: string;
@@ -43,13 +55,11 @@ type InfantrySecondaryWeaponInput = Partial<IInfantrySecondaryWeaponSheet> & {
   readonly weaponId?: string;
 };
 
-type InfantryFieldGunInput =
-  | (Partial<IInfantryFieldGunSheet> &
-      Partial<IFieldGun> &
-      Partial<IInfantryFieldGun> & {
-        readonly equipmentId?: string;
-      })
-  | undefined;
+type InfantryFieldGunInput = Partial<IInfantryFieldGunSheet> &
+  Partial<IFieldGun> &
+  Partial<IInfantryFieldGun> & {
+    readonly equipmentId?: string;
+  };
 
 type InfantryWeaponCatalogEntry = IResolvedInfantryWeapon | undefined;
 
@@ -67,6 +77,12 @@ const MOTIVE_TYPE_BY_HINT: ReadonlyMap<string, InfantryRecordSheetMotiveType> =
 
 /** Infantry-specific unit config fields. */
 export interface IInfantryUnitConfig extends IBaseRecordSheetUnitConfig {
+  /** The unit's equipment rows; the field gun lines are read from them. */
+  readonly equipment?: readonly {
+    readonly id?: string;
+    readonly name?: string;
+    readonly location?: string;
+  }[];
   /** Total troopers in the platoon. */
   platoonSize?: number;
   /** Construction composition. */
@@ -91,6 +107,8 @@ export interface IInfantryUnitConfig extends IBaseRecordSheetUnitConfig {
   fieldGun?: InfantryFieldGunInput;
   /** The infantry store keeps mounted field guns as an array. */
   fieldGuns?: readonly InfantryFieldGunInput[];
+  /** The ammunition bins mounted with the field guns, by name. */
+  fieldGunBins?: readonly string[];
   /** Specialization badge string (anti-mech, marine, scuba, mountain, xct). */
   specialization?: string;
   antiMechTraining?: boolean;
@@ -168,8 +186,8 @@ function buildWeaponSheet(
   raw: InfantryWeaponInput | undefined,
   id: string | undefined,
   fallbackName: string,
+  catalog = findWeapon(raw, id),
 ): IInfantryWeaponSheet {
-  const catalog = findWeapon(raw, id);
   if (catalog instanceof UnresolvedInfantryWeaponError) {
     const { reference } = catalog;
     return {
@@ -232,63 +250,120 @@ function resolveInfantryDamage(
 function buildSecondaryWeapons(
   unit: IInfantryUnitConfig,
 ): readonly IInfantrySecondaryWeaponSheet[] {
+  const sheet = (
+    raw: InfantryWeaponInput | undefined,
+    id: string | undefined,
+    ratio: number | undefined,
+    count: number | undefined,
+  ) => {
+    const found = findWeapon(raw, id);
+    return {
+      ...buildWeaponSheet(raw, id, 'Secondary', found),
+      perTrooperRatio: ratio ?? editorOf(found)?.secondaryRatio ?? 4,
+      count,
+    };
+  };
+
   if (unit.secondaryWeapons && unit.secondaryWeapons.length > 0) {
-    return unit.secondaryWeapons.map((raw) => {
-      const weapon = buildWeaponSheet(raw, raw.id ?? raw.weaponId, 'Secondary');
-      const catalog = findWeapon(raw, raw.id ?? raw.weaponId);
-      return {
-        ...weapon,
-        perTrooperRatio:
-          raw.perTrooperRatio ?? editorOf(catalog)?.secondaryRatio ?? 4,
-        count: raw.count,
-      };
-    });
+    return unit.secondaryWeapons.map((raw) =>
+      sheet(raw, raw.id ?? raw.weaponId, raw.perTrooperRatio, raw.count),
+    );
   }
 
   if (!unit.secondaryWeapon && !unit.secondaryWeaponId) return [];
 
-  const weapon = buildWeaponSheet(
-    unit.secondaryWeapon,
-    unit.secondaryWeaponId,
-    'Secondary',
-  );
-  const catalog = findWeapon(unit.secondaryWeapon, unit.secondaryWeaponId);
-
   return [
-    {
-      ...weapon,
-      perTrooperRatio: editorOf(catalog)?.secondaryRatio ?? 4,
-      count: unit.secondaryWeaponCount,
-    },
+    sheet(
+      unit.secondaryWeapon,
+      unit.secondaryWeaponId,
+      undefined,
+      unit.secondaryWeaponCount,
+    ),
   ];
 }
 
-function resolveFieldGun(
+/** One entry per kind of gun, each with its own count and figures. */
+function resolveFieldGuns(
   unit: IInfantryUnitConfig,
   platoonSize: number,
-): IInfantryFieldGunSheet | undefined {
-  const firstGun = unit.fieldGun ?? unit.fieldGuns?.[0];
-  if (!firstGun) return undefined;
+): readonly IInfantryFieldGunSheet[] {
+  // A gun the catalog lacks may stand only among the equipment rows; it prints
+  // by name, without figures.
+  const { guns: lines } = platoonFieldGunLines(unit);
+  const given = (unit.fieldGuns ?? []).filter(
+    ({ name }) =>
+      name === undefined || !isInfantrySourceAmmo({ id: name, name }),
+  );
+  const listed = [
+    ...given,
+    ...unknownFieldGunLines(lines)
+      .filter((line) => !given.some(({ name }) => name === line))
+      .map((name): InfantryFieldGunInput => ({ name, weaponId: name })),
+  ];
+  const kinds = new Map<
+    string | undefined,
+    [InfantryFieldGunInput, ...InfantryFieldGunInput[]]
+  >();
+  for (const gun of unit.fieldGun ? [unit.fieldGun] : listed) {
+    const weaponId = gun.weaponId ?? gun.equipmentId;
+    const kind = kinds.get(weaponId);
+    if (kind) kind.push(gun);
+    else kinds.set(weaponId, [gun]);
+  }
 
-  const weaponId = firstGun.weaponId ?? firstGun.equipmentId;
-  const catalog = weaponId ? findFieldGunById(weaponId) : undefined;
-  const fieldGunCount =
-    firstGun.count ??
-    (unit.fieldGuns && unit.fieldGuns.length > 0
-      ? unit.fieldGuns.length
-      : Math.max(1, Math.floor(platoonSize / 7)));
+  // `:Shots6#` marks a part-full bin (BLKFile.java:279-287).
+  const shots = (bin: string): number =>
+    Number(
+      /:Shots(\d+)#/i.exec(bin)?.[1] ??
+        getEquipmentEntry(bin)?.shotsPerTon ??
+        0,
+    );
 
-  return {
-    name: firstGun.name ?? catalog?.name ?? weaponId ?? 'Field Gun',
-    count: fieldGunCount,
-    damage: firstGun.damage ?? '-',
-    // The editor's field gun carries no ranges; unknown stays absent, not 0.
-    minimumRange: firstGun.minimumRange,
-    shortRange: firstGun.shortRange,
-    mediumRange: firstGun.mediumRange,
-    longRange: firstGun.longRange,
-    ammoRounds: firstGun.ammoRounds ?? catalog?.defaultAmmoRounds,
-  };
+  return Array.from(kinds, ([weaponId, guns]) => {
+    const [gun] = guns;
+    const catalog = weaponId ? findFieldGunById(weaponId) : undefined;
+    const name = gun.name ?? catalog?.name ?? weaponId ?? 'Field Gun';
+    const [figures] = mapSimpleRecordSheetEquipment(
+      [{ name, equipmentId: weaponId, location: '' }],
+      'small-unit',
+    );
+    const mount = { id: weaponId, name };
+    const entry = resolveMountedFieldGunEntry(mount);
+    // A piece's ranges are map sheets and print as they are
+    // (PrintInfantry.java:419-421, MegaMekLab 62bf19360382).
+    const range = (value: number | string | undefined): number | undefined =>
+      typeof value === 'number' ? value : undefined;
+    // PrintInfantry.writeFieldGuns (MegaMekLab 62bf19360382).
+    const kind = fieldArtilleryKind(mount);
+    const code = kind === 'cannon' ? '[DB,AE]' : '[AE,S,F]';
+    const group = ammoGroup(mount);
+    return {
+      // The name a player knows the gun by; a file holds MegaMek's.
+      name: entry?.label ?? name,
+      count:
+        gun.count ??
+        (listed.length > 0
+          ? guns.length
+          : Math.max(1, Math.floor(platoonSize / 7))),
+      damage:
+        gun.damage ??
+        (kind && figures ? `${figures.damage} ${code}` : figures?.damage) ??
+        '-',
+      // An unknown range stays absent, not 0.
+      minimumRange: gun.minimumRange ?? range(figures?.minimum),
+      shortRange: gun.shortRange ?? range(figures?.short),
+      mediumRange: gun.mediumRange ?? range(figures?.medium),
+      longRange: gun.longRange ?? range(figures?.long),
+      // A gun the catalog lacks has no bins to count.
+      ammoRounds:
+        unit.fieldGunBins && entry
+          ? unit.fieldGunBins
+              .filter((bin) => ammoGroup({ name: bin }) === group)
+              .reduce((sum, bin) => sum + shots(bin), 0)
+          : (gun.ammoRounds ?? catalog?.defaultAmmoRounds),
+      crew: entry?.crewRequired,
+    };
+  });
 }
 
 /**
@@ -322,7 +397,7 @@ export function extractInfantryData(
       'Rifle',
     ),
     secondaryWeapons: buildSecondaryWeapons(unit),
-    fieldGun: resolveFieldGun(unit, platoonSize),
+    fieldGuns: resolveFieldGuns(unit, platoonSize),
     specialization,
     antiMechTraining,
     gunnery: unit.gunnery ?? 5,

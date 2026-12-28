@@ -76,7 +76,6 @@ export function validateTonnage(tonnage: number): ConstructionStepResult {
     if (tonnage % step !== 0) {
       errors.push(`Tonnage must be a multiple of ${step} (got ${tonnage})`);
     }
-    // Warn for tonnages in the "gap" between standard and superheavy (101-104)
     if (tonnage > 100 && tonnage < 105) {
       errors.push(
         `Tonnage 101-104 is invalid. Superheavy mechs start at 105 tons (got ${tonnage})`,

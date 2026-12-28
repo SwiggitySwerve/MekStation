@@ -2,7 +2,6 @@
  * Binary STL has no shared vertices or declared coordinate convention.
  * Weld exact copies before decimation. Adjacent hard faces get separate
  * lighting normals after decimation, so they aren't simplification seams.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 export interface IIndexedMesh {
   readonly positions: Float32Array;

@@ -8,7 +8,10 @@ import type {
   IInterventionLedgerRecord,
 } from '@/types/interventions';
 
-import { definedObjectPatch } from './gmInterventionHelpers';
+import {
+  definedObjectPatch,
+  projectedEffectsForRecord,
+} from './gmInterventionHelpers';
 
 type CombatRecord = IInterventionLedgerRecord<
   IGmPrivateMetadata,
@@ -29,15 +32,7 @@ type ObjectiveStateEffect = Extract<
 export function projectCombatEffectsForRecord(
   record: CombatRecord,
 ): readonly IGmCombatProjectedEffect[] {
-  if (!record.domainPayload) return [];
-
-  return record.domainPayload.projectedEffects.map(
-    (effect) =>
-      ({
-        ...effect,
-        interventionId: record.id,
-      }) as IGmCombatProjectedEffect,
-  );
+  return projectedEffectsForRecord(record);
 }
 
 export function applyGmCombatProjectedEffects(
@@ -53,19 +48,19 @@ function applyGmCombatProjectedEffect(
 ): IGmCombatInterventionState {
   switch (effect.family) {
     case 'reposition-facing':
+    case 'heat-ammo':
       return appendGmCombatEvent(
-        patchUnit(state, effect.unitId, definedObjectPatch(effect.after)),
+        patchUnit(
+          state,
+          effect.unitId,
+          definedObjectPatch<IGmCombatInterventionUnitState>(effect.after),
+        ),
         effect,
       );
     case 'damage-critical':
     case 'attack-resolution':
       return appendGmCombatEvent(
         patchUnit(state, effect.unitId, damagePatch(state, effect)),
-        effect,
-      );
-    case 'heat-ammo':
-      return appendGmCombatEvent(
-        patchUnit(state, effect.unitId, definedObjectPatch(effect.after)),
         effect,
       );
     case 'turn-order':

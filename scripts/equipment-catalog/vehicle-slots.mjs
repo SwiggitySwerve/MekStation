@@ -120,12 +120,13 @@ export function insertField(text, id, slots, key = 'vehicleSlots') {
   return text;
 }
 
-// Same pin check as generate.mjs: only one sweep-facts extraction reproduces the
-// committed catalog (follow-up 112), so an input must match source-pins.json.
-export function assertPinnedInputs(files, pins) {
+// Only one sweep-facts extraction reproduces the committed catalog (follow-up
+// 112), so an input must match source-pins.json. generate.mjs uses this too.
+export function assertPinnedInputs(files, pins, mustExist = true) {
   for (const file of files) {
     const name = file.replaceAll('\\', '/').split('/').at(-1);
-    if (!existsSync(file) || hash('sha256', readFileSync(file)) !== pins[name])
+    const missing = mustExist && !existsSync(file);
+    if (missing || hash('sha256', readFileSync(file)) !== pins[name])
       throw Error(`Pinned input changed: ${name}`);
   }
 }

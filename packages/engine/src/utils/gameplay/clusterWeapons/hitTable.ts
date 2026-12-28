@@ -1,8 +1,4 @@
 import { itemAt } from '@/utils/indexed';
-/**
- * Cluster Hit Table
- * Standard BattleTech cluster hit table (TotalWarfare/MegaMek canonical).
- */
 
 /**
  * Hits per tabulated rack size for 2d6 rolls 2 through 12, in the layout of

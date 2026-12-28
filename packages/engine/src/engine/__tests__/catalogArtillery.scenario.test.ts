@@ -2,7 +2,6 @@ import { COMBAT_RANGED_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatRa
 import {
   GameEventType,
   type IDamageAppliedPayload,
-  type IGameEvent,
   type IHexAttackDeclaredPayload,
   type IHexAttackResolvedPayload,
   type IHexCoordinate,
@@ -12,6 +11,7 @@ import { previewHexAttack } from '@/utils/gameplay/hexAttack';
 
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { damageTo, of } from './catalogSupport.test-helpers';
 
 const ATLAS_C3 = 'battlemechs/3-succession-wars/experimental/Atlas C 3';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -58,16 +58,6 @@ function shell(
   return session.getSession().events.slice(from);
 }
 
-const of = <Payload>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map((event) => event.payload as Payload);
-
-const damageTo = (events: readonly IGameEvent[], unitId: string) =>
-  of<IDamageAppliedPayload>(events, GameEventType.DamageApplied)
-    .filter((payload) => payload.unitId === unitId)
-    .reduce((sum, { damage }) => sum + damage, 0);
-
 describe('artillery from the catalog', () => {
   it('hits every unit in the blast, friend and foe, in groups of 5', () => {
     const battle = catalogBattle(ATLAS_C3, 8);
@@ -94,7 +84,6 @@ describe('artillery from the catalog', () => {
       GameEventType.DamageApplied,
     ).filter(({ unitId }) => unitId === 'target');
     expect(hits.map(({ damage }) => damage)).toEqual([5, 5, 5, 5]);
-    // The next hex takes 10 less.
     expect(damageTo(events, 'attacker')).toBe(0);
     const live = battle.session.getSession();
     expect(deriveState(live.id, live.events)).toEqual(live.currentState);

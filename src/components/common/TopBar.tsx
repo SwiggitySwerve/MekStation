@@ -7,7 +7,7 @@ import React, { useState, useEffect } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { PROJECT_REPOSITORY_URL } from '@/constants/projectLinks';
-import { useMobileSidebarSelector } from '@/stores/useNavigationStore';
+import { useMobileSidebarStore } from '@/stores/useNavigationStore';
 
 import { CustomizerAppMenu } from './CustomizerAppMenu';
 import { getGameplayNavItems } from './gameplayNavItems';
@@ -21,9 +21,9 @@ type DropdownId = MenuName | `compact-${MenuName}`;
 
 const TopBar: React.FC = () => {
   const router = useRouter();
-  const isMobileOpen = useMobileSidebarSelector((state) => state.isOpen);
-  const openMobile = useMobileSidebarSelector((state) => state.open);
-  const closeMobile = useMobileSidebarSelector((state) => state.close);
+  const isMobileOpen = useMobileSidebarStore((state) => state.isOpen);
+  const openMobile = useMobileSidebarStore((state) => state.open);
+  const closeMobile = useMobileSidebarStore((state) => state.close);
 
   // Single state to track which dropdown is open (only one at a time)
   const [openDropdown, setOpenDropdown] = useState<DropdownId | null>(null);
@@ -90,6 +90,60 @@ const TopBar: React.FC = () => {
     isPathActive(item.href),
   );
 
+  // The links of one navigation. Both navigations are mounted at once, so each
+  // keeps its own dropdown ids.
+  const renderNavigation = (iconOnly: boolean) => {
+    const id = (name: MenuName): DropdownId =>
+      iconOnly ? `compact-${name}` : name;
+    return (
+      <>
+        <NavLink
+          href="/"
+          icon={<AppIcon name="home" />}
+          label="Dashboard"
+          isActive={isPathActive('/')}
+          iconOnly={iconOnly}
+        />
+        <DropdownMenu
+          label="Browse"
+          icon={<AppIcon name="book" />}
+          items={browseItems}
+          isAnyActive={isAnyBrowseActive}
+          isPathActive={isPathActive}
+          {...menuState(id('browse'))}
+          iconOnly={iconOnly}
+        />
+        <DropdownMenu
+          label="Tools"
+          icon={<AppIcon name="customizer" />}
+          items={toolsItems}
+          isAnyActive={isAnyToolsActive}
+          isPathActive={isPathActive}
+          {...menuState(id('tools'))}
+          iconOnly={iconOnly}
+        />
+        <DropdownMenu
+          label="Gameplay"
+          icon={<AppIcon name="gameplay" />}
+          items={gameplayItems}
+          isAnyActive={isAnyGameplayActive}
+          isPathActive={isPathActive}
+          {...menuState(id('gameplay'))}
+          iconOnly={iconOnly}
+        />
+        <DropdownMenu
+          label="History"
+          icon={<AppIcon name="clock" />}
+          items={historyItems}
+          isAnyActive={isAnyHistoryActive}
+          isPathActive={isPathActive}
+          {...menuState(id('history'))}
+          iconOnly={iconOnly}
+        />
+      </>
+    );
+  };
+
   if (router.pathname.startsWith('/customizer')) {
     return (
       <header
@@ -136,91 +190,12 @@ const TopBar: React.FC = () => {
 
           {/* Center: Desktop Navigation (with labels) */}
           <nav className="hidden flex-1 items-center justify-center gap-1 lg:flex">
-            <NavLink
-              href="/"
-              icon={<AppIcon name="home" />}
-              label="Dashboard"
-              isActive={isPathActive('/')}
-            />
-            <DropdownMenu
-              label="Browse"
-              icon={<AppIcon name="book" />}
-              items={browseItems}
-              isAnyActive={isAnyBrowseActive}
-              isPathActive={isPathActive}
-              {...menuState('browse')}
-            />
-            <DropdownMenu
-              label="Tools"
-              icon={<AppIcon name="customizer" />}
-              items={toolsItems}
-              isAnyActive={isAnyToolsActive}
-              isPathActive={isPathActive}
-              {...menuState('tools')}
-            />
-            <DropdownMenu
-              label="Gameplay"
-              icon={<AppIcon name="gameplay" />}
-              items={gameplayItems}
-              isAnyActive={isAnyGameplayActive}
-              isPathActive={isPathActive}
-              {...menuState('gameplay')}
-            />
-            <DropdownMenu
-              label="History"
-              icon={<AppIcon name="clock" />}
-              items={historyItems}
-              isAnyActive={isAnyHistoryActive}
-              isPathActive={isPathActive}
-              {...menuState('history')}
-            />
+            {renderNavigation(false)}
           </nav>
 
           {/* Center: Tablet Navigation (icons only) */}
           <nav className="hidden flex-1 items-center justify-center gap-1 md:flex lg:hidden">
-            <NavLink
-              href="/"
-              icon={<AppIcon name="home" />}
-              label="Dashboard"
-              isActive={isPathActive('/')}
-              iconOnly
-            />
-            <DropdownMenu
-              label="Browse"
-              icon={<AppIcon name="book" />}
-              items={browseItems}
-              isAnyActive={isAnyBrowseActive}
-              isPathActive={isPathActive}
-              {...menuState('compact-browse')}
-              iconOnly
-            />
-            <DropdownMenu
-              label="Tools"
-              icon={<AppIcon name="customizer" />}
-              items={toolsItems}
-              isAnyActive={isAnyToolsActive}
-              isPathActive={isPathActive}
-              {...menuState('compact-tools')}
-              iconOnly
-            />
-            <DropdownMenu
-              label="Gameplay"
-              icon={<AppIcon name="gameplay" />}
-              items={gameplayItems}
-              isAnyActive={isAnyGameplayActive}
-              isPathActive={isPathActive}
-              {...menuState('compact-gameplay')}
-              iconOnly
-            />
-            <DropdownMenu
-              label="History"
-              icon={<AppIcon name="clock" />}
-              items={historyItems}
-              isAnyActive={isAnyHistoryActive}
-              isPathActive={isPathActive}
-              {...menuState('compact-history')}
-              iconOnly
-            />
+            {renderNavigation(true)}
           </nav>
 
           {/* Right: Actions */}

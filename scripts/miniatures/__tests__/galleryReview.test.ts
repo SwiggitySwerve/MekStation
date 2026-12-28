@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- */
 import '@testing-library/jest-dom';
 import { fireEvent, within } from '@testing-library/react';
 

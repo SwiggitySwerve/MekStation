@@ -13,10 +13,7 @@ function makeUniversalContext(
 ): IUnitValidationContext {
   return {
     unitType,
-    unitCategory:
-      unitType === UnitType.AEROSPACE
-        ? UnitCategory.AEROSPACE
-        : UnitCategory.MECH,
+    unitCategory: UnitCategory.MECH,
     techBase: TechBase.INNER_SPHERE,
     cache: new Map(),
     options: {},

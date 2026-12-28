@@ -8,7 +8,7 @@
  * escalated copies, JSON round-trips) fail `isAuthorizedViewer`;
  * viewer contexts are non-serializable; non-human principals fail
  * typed and cannot borrow/convert into viewer authority; membership
- * revision changes invalidate the revision-bound cache; and a healthy
+ * revision changes reach the next resolved context; and a healthy
  * authorized control resolves throughout.
  */
 
@@ -37,14 +37,12 @@ const HUMAN_ROW: IMembershipRecord = {
 
 class FakeMembershipSource implements IMembershipSource {
   public rows = new Map<string, IMembershipRecord>();
-  public revisions = new Map<string, number>();
 
   public set(row: IMembershipRecord): void {
     this.rows.set(
       JSON.stringify([row.principalId, row.campaignSessionId]),
       row,
     );
-    this.revisions.set(row.campaignSessionId, row.membershipRevision);
   }
 
   async lookupMembership(
@@ -54,10 +52,6 @@ class FakeMembershipSource implements IMembershipSource {
     return (
       this.rows.get(JSON.stringify([principalId, campaignSessionId])) ?? null
     );
-  }
-
-  async currentMembershipRevision(campaignSessionId: string): Promise<number> {
-    return this.revisions.get(campaignSessionId) ?? 0;
   }
 }
 
@@ -218,28 +212,31 @@ describe('authorized viewer contract', () => {
     }).toThrow();
   });
 
-  it('the cache is revision-bound: membership changes invalidate contexts', async () => {
+  it('membership changes reach the next resolved context', async () => {
     const source = new FakeMembershipSource();
     source.set(HUMAN_ROW);
     const resolver = new AuthorizedViewerResolver(source);
     const principal = mintVerifiedPrincipal('user-gm');
 
     const first = await resolver.resolve(principal, 'session-1');
-    const second = await resolver.resolve(principal, 'session-1');
-    expect(second).toBe(first);
-    expect(resolver.lookups).toBe(1);
+    expect(first).toMatchObject({
+      role: 'gm',
+      participantId: 'participant-gm',
+      ownedForceIds: ['force-1'],
+      membershipRevision: 3,
+    });
 
-    // Membership changes: ownership shrinks, revision bumps.
-    source.set({
-      ...HUMAN_ROW,
+    // The role, the seat and the ownership change.
+    const narrowed = {
+      role: 'player',
+      participantId: 'participant-2',
       ownedForceIds: [],
       membershipRevision: 4,
-    });
-    const third = await resolver.resolve(principal, 'session-1');
-    expect(third).not.toBe(first);
-    expect(third.membershipRevision).toBe(4);
-    expect(third.ownedForceIds).toEqual([]);
-    expect(resolver.lookups).toBe(2);
+    } as const;
+    source.set({ ...HUMAN_ROW, ...narrowed });
+    expect(await resolver.resolve(principal, 'session-1')).toMatchObject(
+      narrowed,
+    );
 
     // Revocation after the bump: the context disappears entirely.
     source.set({ ...HUMAN_ROW, membershipRevision: 5, active: false });

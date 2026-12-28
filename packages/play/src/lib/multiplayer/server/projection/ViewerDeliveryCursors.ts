@@ -1,17 +1,6 @@
 /**
- * Per-viewer delivery sequence.
- *
- * `multiplayer-sync` requires the server to "assign a gapless delivery
- * sequence independently for each viewer projection stream". Today the
- * wire carries the global AUTHORITY sequence instead, and under fog a
- * viewer's slice of it is full of holes — holes that both leak how many
- * events were concealed (see `fogStreams`) and make
- * client-side gap detection impossible, because a hole is
- * indistinguishable from a legitimately withheld event.
- *
- * This assigns the other number: one counter per viewer, incremented
- * once per frame actually sent to them, with no relationship to the
- * authority sequence at all.
+ * Per-viewer delivery sequence: one counter per viewer, incremented once
+ * per frame sent to them, unrelated to the authority sequence.
  *
  * WHY IT IS ASSIGNED AT SEND TIME, not at filter time. A frame that the
  * publication boundary omits, or that fog withholds, never reaches the
@@ -25,7 +14,7 @@
 import { logger } from '@/utils/logger';
 
 /**
- * Per-viewer unacked-frame cap (E2E-14 product bound).
+ * Per-viewer unacked-frame cap.
  *
  * A healthy client acks the contiguous applied head within a handful
  * of frames. 64 is large enough that a brief hitch or one phase-advance

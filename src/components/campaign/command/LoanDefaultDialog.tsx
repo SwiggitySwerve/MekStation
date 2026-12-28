@@ -197,9 +197,7 @@ export function LoanDefaultDialog({
                   Chosen: {formatCBills(valueOf(choice))} of{' '}
                   {formatCBills(collateral)}
                 </p>
-                <Button size="sm" onClick={chooseAll}>
-                  Choose All
-                </Button>
+                <Button onClick={chooseAll}>Choose All</Button>
               </div>
               {why && (
                 <p id="loan-default-why" className="text-text-theme-secondary">

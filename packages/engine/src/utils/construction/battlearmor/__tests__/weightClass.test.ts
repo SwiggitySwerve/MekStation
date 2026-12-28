@@ -89,20 +89,65 @@ function parseQuadBlkWithTurret(turretTag?: string): BattleArmorBlkSource {
   return parsed.data!.document;
 }
 
-describe('Battle Armor weightClass single owner', () => {
-  const cases: readonly [
-    BattleArmorWeightClassCode,
-    BAWeightClass,
-    BattleArmorWeightClass,
-    string,
-  ][] = [
-    [0, BAWeightClass.PA_L, BattleArmorWeightClass.PA_L, '0'],
-    [1, BAWeightClass.LIGHT, BattleArmorWeightClass.LIGHT, '1'],
-    [2, BAWeightClass.MEDIUM, BattleArmorWeightClass.MEDIUM, '2'],
-    [3, BAWeightClass.HEAVY, BattleArmorWeightClass.HEAVY, '3'],
-    [4, BAWeightClass.ASSAULT, BattleArmorWeightClass.ASSAULT, '4'],
-  ];
+function parseUnitWithArmor(
+  code: BattleArmorWeightClassCode,
+  armorPoints: number,
+) {
+  const blk = [
+    '<UnitType>',
+    'BattleArmor',
+    '</UnitType>',
+    '<Name>',
+    `Cap Test ${code}`,
+    '</Name>',
+    '<year>',
+    '3060',
+    '</year>',
+    '<type>',
+    'IS Level 2',
+    '</type>',
+    '<Trooper Count>',
+    '4',
+    '</Trooper Count>',
+    '<weightclass>',
+    String(code),
+    '</weightclass>',
+    '<chassis>',
+    'biped',
+    '</chassis>',
+    '<motion_type>',
+    'Leg',
+    '</motion_type>',
+    '<cruiseMP>',
+    '1',
+    '</cruiseMP>',
+    '<armor>',
+    String(armorPoints),
+    '</armor>',
+  ].join('\n');
+  const parsed = blkParser.parse(blk);
+  expect(parsed.success).toBe(true);
+  const handled = baHandler.parse(parsed.data!.document);
+  expect(handled.success).toBe(true);
+  return handled.data!.unit;
+}
 
+// [code, BA enum, personnel enum, armor cap, formatted code]
+const cases: readonly [
+  BattleArmorWeightClassCode,
+  BAWeightClass,
+  BattleArmorWeightClass,
+  number,
+  string,
+][] = [
+  [0, BAWeightClass.PA_L, BattleArmorWeightClass.PA_L, 2, '0'],
+  [1, BAWeightClass.LIGHT, BattleArmorWeightClass.LIGHT, 6, '1'],
+  [2, BAWeightClass.MEDIUM, BattleArmorWeightClass.MEDIUM, 10, '2'],
+  [3, BAWeightClass.HEAVY, BattleArmorWeightClass.HEAVY, 14, '3'],
+  [4, BAWeightClass.ASSAULT, BattleArmorWeightClass.ASSAULT, 18, '4'],
+];
+
+describe('Battle Armor weightClass single owner', () => {
   it('defines canonical 0..4 bounds and 5 table entries', () => {
     expect(BATTLE_ARMOR_WEIGHT_CLASS_MIN_CODE).toBe(0);
     expect(BATTLE_ARMOR_WEIGHT_CLASS_MAX_CODE).toBe(4);
@@ -112,7 +157,7 @@ describe('Battle Armor weightClass single owner', () => {
 
   it.each(cases)(
     'round-trips code %i <-> %s <-> %s across enum facades, handler, and BLK formatter',
-    (code, baEnum, personnelEnum, formattedCode) => {
+    (code, baEnum, personnelEnum, _cap, formattedCode) => {
       expect(isBattleArmorWeightClassCode(code)).toBe(true);
       expect(battleArmorCodeToBAWeightClass(code)).toBe(baEnum);
       expect(battleArmorCodeToPersonnelWeightClass(code)).toBe(personnelEnum);
@@ -123,43 +168,7 @@ describe('Battle Armor weightClass single owner', () => {
       expect(formatBAWeightClass(personnelEnum)).toBe(formattedCode);
       expect(formatBAWeightClass(baEnum)).toBe(formattedCode);
 
-      const blk = [
-        '<UnitType>',
-        'BattleArmor',
-        '</UnitType>',
-        '<Name>',
-        `Suit ${code}`,
-        '</Name>',
-        '<year>',
-        '3060',
-        '</year>',
-        '<type>',
-        'IS Level 2',
-        '</type>',
-        '<Trooper Count>',
-        '4',
-        '</Trooper Count>',
-        '<weightclass>',
-        String(code),
-        '</weightclass>',
-        '<chassis>',
-        'biped',
-        '</chassis>',
-        '<motion_type>',
-        'Leg',
-        '</motion_type>',
-        '<cruiseMP>',
-        '1',
-        '</cruiseMP>',
-        '<armor>',
-        '2',
-        '</armor>',
-      ].join('\n');
-      const parsed = blkParser.parse(blk);
-      expect(parsed.success).toBe(true);
-      const handled = baHandler.parse(parsed.data!.document);
-      expect(handled.success).toBe(true);
-      expect(handled.data?.unit.baWeightClass).toBe(personnelEnum);
+      expect(parseUnitWithArmor(code, 2).baWeightClass).toBe(personnelEnum);
     },
   );
 
@@ -259,63 +268,7 @@ describe('Shared Battle Armor <Turret> header decode', () => {
 });
 
 describe('Battle Armor editor-vs-source armor cap parity (BattleArmor.java:1592-1600, TestBattleArmor.java:576)', () => {
-  const capCases: readonly [
-    BattleArmorWeightClassCode,
-    BAWeightClass,
-    BattleArmorWeightClass,
-    number,
-  ][] = [
-    [0, BAWeightClass.PA_L, BattleArmorWeightClass.PA_L, 2],
-    [1, BAWeightClass.LIGHT, BattleArmorWeightClass.LIGHT, 6],
-    [2, BAWeightClass.MEDIUM, BattleArmorWeightClass.MEDIUM, 10],
-    [3, BAWeightClass.HEAVY, BattleArmorWeightClass.HEAVY, 14],
-    [4, BAWeightClass.ASSAULT, BattleArmorWeightClass.ASSAULT, 18],
-  ];
-
-  function parseUnitWithArmor(
-    code: BattleArmorWeightClassCode,
-    armorPoints: number,
-  ) {
-    const blk = [
-      '<UnitType>',
-      'BattleArmor',
-      '</UnitType>',
-      '<Name>',
-      `Cap Test ${code}`,
-      '</Name>',
-      '<year>',
-      '3060',
-      '</year>',
-      '<type>',
-      'IS Level 2',
-      '</type>',
-      '<Trooper Count>',
-      '4',
-      '</Trooper Count>',
-      '<weightclass>',
-      String(code),
-      '</weightclass>',
-      '<chassis>',
-      'biped',
-      '</chassis>',
-      '<motion_type>',
-      'Leg',
-      '</motion_type>',
-      '<cruiseMP>',
-      '1',
-      '</cruiseMP>',
-      '<armor>',
-      String(armorPoints),
-      '</armor>',
-    ].join('\n');
-    const parsed = blkParser.parse(blk);
-    expect(parsed.success).toBe(true);
-    const handled = baHandler.parse(parsed.data!.document);
-    expect(handled.success).toBe(true);
-    return handled.data!.unit;
-  }
-
-  it.each(capCases)(
+  it.each(cases)(
     'aligns BA_WEIGHT_CLASS_LIMITS, validateArmor, and validateBattleArmorSource at code %i (%s / %s) cap=%i',
     (code, baEnum, personnelEnum, expectedCap) => {
       expect(BA_WEIGHT_CLASS_LIMITS[baEnum].maxArmorPoints).toBe(expectedCap);

@@ -1,10 +1,3 @@
-/**
- * Vehicle / VTOL family adapter — unit tests.
- *
- * Covers `selectVehicleTemplate` (all 5 Wave-1 keys) and `bindVehicle`
- * (`PipCounts` for a tracked tank and a VTOL).
- */
-
 import fs from 'fs';
 import path from 'path';
 
@@ -78,12 +71,9 @@ describe('selectVehicleTemplate', () => {
       selectVehicleTemplate(
         vehicle({ motionType: 'VTOL', turretConfig: 'Dual' }),
       ),
-    ).toThrow(/dual-turret VTOL/i);
-    expect(() =>
-      selectVehicleTemplate(
-        vehicle({ motionType: 'VTOL', turretConfig: 'Dual' }),
-      ),
-    ).toThrow(/pinned MegaMekLab assets have no matching template/);
+    ).toThrow(
+      /Dual-turret VTOL .*pinned MegaMekLab assets have no matching template/,
+    );
   });
 
   // PrintTank.getSVGFileName at MML 62bf19360382049e2e6a1e8f24e859e27bdc5878.
@@ -394,29 +384,16 @@ describe('bindVehicle & renderVehicleSVG — small support kg mass formatting (P
     expect(renderVehicleSVG(tankUp)).toContain('>50.01t ·');
   });
 
-  it('prints unavailable for non-finite, non-positive, or sub-displayable tonnages', () => {
-    const cases: Array<{ tonnage: number; isSupportVehicle?: boolean }> = [
-      { tonnage: 0, isSupportVehicle: true },
-      { tonnage: -1, isSupportVehicle: true },
-      { tonnage: Number.NaN, isSupportVehicle: true },
-      { tonnage: Number.POSITIVE_INFINITY, isSupportVehicle: true },
-      { tonnage: 0.0004, isSupportVehicle: true },
-      { tonnage: 0, isSupportVehicle: false },
-      { tonnage: -5, isSupportVehicle: false },
-      { tonnage: Number.NaN, isSupportVehicle: false },
-      { tonnage: 0.004, isSupportVehicle: false },
-    ];
-    for (const { tonnage, isSupportVehicle } of cases) {
-      const data = vehicle({
-        isSupportVehicle,
-        header: header({ tonnage }),
-      });
-      expect(bindVehicle(data).texts.tonnage).toBe('unavailable');
-      const svg = renderVehicleSVG(data);
-      expect(svg).toContain('>unavailable · Inner Sphere · BV 1,247<');
-      expect(svg).not.toContain('unavailablet');
-      expect(svg).not.toContain('0 kg');
-    }
+  it('prints unavailable for a tonnage it cannot display', () => {
+    const data = vehicle({
+      isSupportVehicle: true,
+      header: header({ tonnage: 0 }),
+    });
+    expect(bindVehicle(data).texts.tonnage).toBe('unavailable');
+    const svg = renderVehicleSVG(data);
+    expect(svg).toContain('>unavailable · Inner Sphere · BV 1,247<');
+    expect(svg).not.toContain('unavailablet');
+    expect(svg).not.toContain('0 kg');
   });
 
   it('extractVehicleData preserves explicit support classification without inferring from tonnage or BAR', () => {

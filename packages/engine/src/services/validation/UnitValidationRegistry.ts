@@ -147,21 +147,6 @@ export class UnitValidationRegistry implements IUnitValidationRegistry {
     this.clearCache();
   };
 
-  unregister = (ruleId: string): void => {
-    this.universalRules.delete(ruleId);
-
-    Array.from(this.categoryRules.values()).forEach((categoryMap) => {
-      categoryMap.delete(ruleId);
-    });
-
-    Array.from(this.unitTypeRules.values()).forEach((unitTypeMap) => {
-      unitTypeMap.delete(ruleId);
-    });
-
-    this.allRulesById.delete(ruleId);
-    this.clearCache();
-  };
-
   /**
    * Get all rules applicable to a unit type: universal, then category, then
    * unit-type rules. Within a level, lower priority runs first and equal

@@ -27,8 +27,6 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import {
   _resetCampaignSyncTransportsForTest,
   registerCampaignSyncTransport,
-  type CampaignSyncFrameHandler,
-  type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import { COOP_GUEST_MARKET_REFUSAL } from '@/lib/campaign/markets/offerLifecycle';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
@@ -37,6 +35,8 @@ import { SAMPLE_CANDIDATES } from '@/stores/campaign/__fixtures__/commandFixture
 import { SAMPLE_OFFERS } from '@/stores/campaign/__fixtures__/commandFixtures';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { createCampaign } from '@/types/campaign/Campaign';
+
+import { createFakeHostTransport } from './coopCampaign.test-support';
 
 const CAMPAIGN_ID = 'campaign-k14b-market';
 const MATCH_ID = 'match-k14b-market';
@@ -82,35 +82,12 @@ function campaignOf(mode: 'host' | 'guest'): ICampaign {
 }
 
 /**
- * A host-role transport for MATCH_ID that records each host intent and
- * answers it with `answer(intent)`; `null` leaves the intent unanswered.
+ * A host transport for MATCH_ID, registered; returns the intents it is sent.
  */
 function fakeHostTransport(
   answer: (intent: Record<string, unknown>) => IServerMessage | null,
 ): Record<string, unknown>[] {
-  const listeners = new Set<CampaignSyncFrameHandler>();
-  const sent: Record<string, unknown>[] = [];
-  const transport: ICampaignSyncTransport = {
-    matchId: MATCH_ID,
-    playerId: 'pid_host',
-    role: 'host',
-    sendProposal: jest.fn(),
-    sendDecision: jest.fn(),
-    sendHostIntent: (intent) => {
-      sent.push(intent as unknown as Record<string, unknown>);
-      const reply = answer(intent as unknown as Record<string, unknown>);
-      if (reply === null) return;
-      Promise.resolve().then(() => listeners.forEach((l) => l(reply)));
-    },
-    sendParticipation: jest.fn(),
-    onFrame: (handler) => {
-      listeners.add(handler);
-      return () => listeners.delete(handler);
-    },
-    onError: () => () => undefined,
-    close: jest.fn(),
-    lastSeq: () => 0,
-  };
+  const { transport, sent } = createFakeHostTransport(MATCH_ID, answer);
   registerCampaignSyncTransport(transport);
   return sent;
 }

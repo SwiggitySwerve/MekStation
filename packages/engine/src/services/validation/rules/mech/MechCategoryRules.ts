@@ -15,9 +15,11 @@ import {
   type IUnitValidationRuleResult,
   type IUnitValidationError,
 } from '@/types/validation/UnitValidationInterfaces';
+import { UnitCategory } from '@/types/validation/UnitValidationInterfaces';
 import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
 import { formatTonnage } from '@/utils/physical/tonnage';
 import {
+  getUnitTypesInCategory,
   isMechType,
   requiresMinimumHeatSinks,
 } from '@/utils/validation/UnitCategoryMapper';
@@ -25,12 +27,7 @@ import { evaluateUnitWeightInputs } from '@/utils/validation/unitWeight';
 
 import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
-const MECH_UNIT_TYPES = [
-  UnitType.BATTLEMECH,
-  UnitType.OMNIMECH,
-  UnitType.INDUSTRIALMECH,
-  UnitType.PROTOMECH,
-];
+const MECH_UNIT_TYPES = getUnitTypesInCategory(UnitCategory.MECH);
 
 interface IRequiredComponent {
   readonly id: string;

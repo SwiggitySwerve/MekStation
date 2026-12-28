@@ -36,6 +36,7 @@ import { logger } from '@/utils/logger';
 
 import { settleBattle } from '../contracts/contractBattles';
 import { recordContractResult } from '../contracts/contractCompletion';
+import { enemyKeepsField } from '../contracts/interception';
 import { fatigueAfterBattle, fatigueOptions } from '../fatigue/fatigue';
 import { medicalBattleDamage } from '../medical/battleDamage';
 import {
@@ -61,9 +62,6 @@ import { createDailyRandom } from '../utils/campaignRng';
  * returns null because we want to *preserve* the existing roster entry
  * status (the pilot may have been on extended recovery before the
  * battle and a clean Active flip would lose that context).
- *
- * `Captured` (POW) has no `CampaignPilotStatus` representation today —
- * MIA is the closest analog; future-state wants a dedicated POW status.
  */
 function pilotFinalToRosterStatus(
   finalStatus: PilotFinalStatus,
@@ -80,11 +78,9 @@ function pilotFinalToRosterStatus(
     case PilotFinalStatus.KIA:
       return CampaignPilotStatus.KIA;
     case PilotFinalStatus.MIA:
-      return CampaignPilotStatus.MIA;
+    // No POW variant on CampaignPilotStatus — collapse to MIA so the
+    // pilot is at least excluded from the active roster.
     case PilotFinalStatus.Captured:
-      // No POW variant on CampaignPilotStatus — collapse to MIA so the
-      // pilot is at least excluded from the active roster. Tracked for
-      // future-state expansion.
       return CampaignPilotStatus.MIA;
     default:
       return null;
@@ -100,12 +96,6 @@ function pilotFinalToRosterStatus(
  * XP: `battleXP` ignores the vault pilot, so a roster entry earns the same XP
  * with or without one. The XP goes on the roster
  * patch (`xp`, `campaignXpEarned`); nothing is written to the vault pilot.
- *
- * Per audit finding D-8 (2026-06-09, W3.4): the patch also increments
- * `campaignMissions` (every applied outcome counts as one mission for
- * the pilot) and `campaignKills` by `killCount` — the unit's kill total
- * from the after-action report — so kill/mission auto-awards
- * (`awards/categoryCheckers.ts`) can ever fire.
  *
  * Returns `null` when the pilot id can't be resolved to a roster entry —
  * non-fatal; the rest of the outcome continues processing. Also for somebody
@@ -140,8 +130,6 @@ export function applyPilotDelta(context: {
 
   if (!isRosterPilotPresent(entry)) return null;
 
-  // 1. XP (`battleXP`). It does not read `pilot`: an entry without a vault
-  // pilot earns XP too.
   const xpDelta = battleXP(entry, campaign.options, {
     killed: delta.pilotState.finalStatus === PilotFinalStatus.KIA,
     kills: killCount,
@@ -491,29 +479,47 @@ export function applyUnitDelta(
 }
 
 /**
- * A destroyed player unit, or one whose pilot ejected, is a wreck on the
- * field. MekHQ recovers it only when the player controls the field
- * (`assignFoundEntity(wreck, !control)`, ResolveScenarioTracker.java:637);
- * the post-battle winner stands in for control here. A unit that retreated
- * is never lost (ResolveScenarioTracker.java:595).
+ * A destroyed player unit, one whose pilot ejected, or a squad the enemy
+ * carried off (MekHQ counts a captured unit among the wrecks,
+ * GameVictoryEvent.getGraveyardEntities) is left to whoever holds the field.
+ * MekHQ recovers it only when the player controls the field
+ * (`assignFoundEntity(wreck, !control)`, ResolveScenarioTracker.java:637;
+ * see `playerHoldsField`). A unit that retreated is never lost
+ * (ResolveScenarioTracker.java:595).
  */
 export function isLostOnField(
   outcome: ICombatOutcome,
   delta: IUnitCombatDelta,
-  wonByPlayer: boolean,
+  holdsField: boolean,
 ): boolean {
+  const exit = readDeltaExitReason(outcome, delta);
   return (
     delta.side === GameSide.Player &&
-    !wonByPlayer &&
+    !holdsField &&
     (delta.destroyed ||
       delta.finalStatus === UnitFinalStatus.Destroyed ||
-      readDeltaExitReason(outcome, delta) === 'ejected')
+      exit === 'ejected' ||
+      exit === 'captured')
   );
 }
 
 // Contract Application
 
-/** Contract progression and kill XP both use the recorded player's result. */
+/**
+ * Whether the player holds the field of this battle, and so recovers wrecks and
+ * takes prisoners: they won, and it was not a battle they were intercepted in.
+ */
+export function playerHoldsField(
+  missions: ReadonlyMap<string, IMission>,
+  outcome: ICombatOutcome,
+): boolean {
+  const mission = outcome.contractId
+    ? missions.get(outcome.contractId)
+    : undefined;
+  return playerWon(outcome) && !enemyKeepsField(mission, outcome);
+}
+
+/** Whether the recorded result is a victory for the player. */
 export function playerWon(outcome: ICombatOutcome): boolean {
   return battleResultForSide(outcome.report.winner) === 'victory';
 }
@@ -580,11 +586,8 @@ export function applyContractDelta(
   // soft terminal: flip to PARTIAL so downstream payout logic treats
   // it as a draw outcome rather than leaving the mission Active.
   let nextStatus = previousStatus;
-  if (outcome.endReason === CombatEndReason.ObjectiveMet) {
-    nextStatus = playerWon(outcome)
-      ? MissionStatus.SUCCESS
-      : MissionStatus.FAILED;
-  } else if (
+  if (
+    outcome.endReason === CombatEndReason.ObjectiveMet ||
     outcome.endReason === CombatEndReason.Destruction ||
     outcome.endReason === CombatEndReason.Concede
   ) {
@@ -612,13 +615,9 @@ export function applyContractDelta(
   const updated = moved.mission;
   missions.set(updated.id, updated);
 
-  // A flip
-  // from a non-terminal status (Active / Pending) to any terminal one
-  // (Success / Partial / Failed) signals contract fulfillment.
-  // Status that didn't change at all does NOT publish — re-runs are
-  // a no-op for the bus.
-  const isTerminal = isTerminalMissionStatus(nextStatus);
-  const flippedToTerminal = isTerminal && previousStatus !== nextStatus;
+  // The previous status was not terminal (returned above), so a terminal one
+  // here signals contract fulfillment.
+  const flippedToTerminal = isTerminalMissionStatus(nextStatus);
 
   return { contract: updated, previousStatus, flippedToTerminal };
 }

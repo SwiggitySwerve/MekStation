@@ -178,14 +178,10 @@ jest.mock('../PilotRepository', () => ({
   },
 }));
 
-import { getAllSPAs, isOfferedSPA } from '@/lib/spa';
+import { getAllSPAs, getSPADefinition, isOfferedSPA } from '@/lib/spa';
 
 // Import AFTER mock so PilotService binds to it.
 import { PilotService, resetPilotService } from '../PilotService';
-
-// =============================================================================
-// Helpers
-// =============================================================================
 
 function makePilot(startingXp: number): IPilot {
   resetPilotService();
@@ -209,12 +205,6 @@ function getCheapPurchasable() {
 
 function getOriginOnly() {
   return getAllSPAs().find((s) => s.isOriginOnly && isOfferedSPA(s));
-}
-
-function getFlaw() {
-  return getAllSPAs().find(
-    (s) => s.isFlaw && s.xpCost !== null && s.xpCost < 0 && isOfferedSPA(s),
-  );
 }
 
 beforeEach(() => {
@@ -245,10 +235,6 @@ describe('PilotService.createRandom', () => {
     ).toEqual([]);
   });
 });
-
-// =============================================================================
-// purchaseSPA
-// =============================================================================
 
 describe('PilotService.purchaseSPA', () => {
   it('sells Fit to an Unfit pilot, who then is Unfit no more', () => {
@@ -292,10 +278,16 @@ describe('PilotService.purchaseSPA', () => {
     'gives %s only to a pilot still being created',
     (flaw) => {
       const { id } = makePilot(0);
-      expect(new PilotService().purchaseSPA(id, flaw).success).toBe(false);
+      const refused = new PilotService().purchaseSPA(id, flaw);
+      expect(refused.success).toBe(false);
+      expect(refused.errorCode).toBe(PilotErrorCode.ValidationError);
+      expect(refused.error).toMatch(/creation/i);
       mockRepo.isInCreation.mockReturnValue(true);
       expect(new PilotService().purchaseSPA(id, flaw).success).toBe(true);
-      expect(mockPilots.get(id)!.career?.xp).toBeGreaterThan(0);
+      const { career } = mockPilots.get(id)!;
+      expect(career?.xp).toBe(Math.abs(getSPADefinition(flaw)!.xpCost!));
+      // A flaw's experience can be spent but was never earned.
+      expect(career?.totalXpEarned).toBe(0);
     },
   );
 
@@ -379,36 +371,6 @@ describe('PilotService.purchaseSPA', () => {
     expect(mockPilots.get(pilot.id)!.abilities).toHaveLength(0);
   });
 
-  it('credits XP when purchasing a flaw inside the creation flow', () => {
-    mockRepo.isInCreation.mockReturnValue(true);
-    const flaw = getFlaw();
-    expect(flaw).toBeDefined();
-    const grant = Math.abs(flaw!.xpCost!);
-    const pilot = makePilot(0);
-    const service = new PilotService();
-
-    const result = service.purchaseSPA(pilot.id, flaw!.id);
-
-    expect(result.success).toBe(true);
-    const updated = mockPilots.get(pilot.id)!;
-    expect(updated.career!.xp).toBe(grant);
-    // totalXpEarned MUST remain at the original starting value — flaws
-    // grant spendable XP but aren't lifetime-earned XP.
-    expect(updated.career!.totalXpEarned).toBe(0);
-  });
-
-  it('rejects flaw purchase outside the creation flow', () => {
-    const flaw = getFlaw();
-    const pilot = makePilot(0);
-    const service = new PilotService();
-
-    const result = service.purchaseSPA(pilot.id, flaw!.id);
-
-    expect(result.success).toBe(false);
-    expect(result.errorCode).toBe(PilotErrorCode.ValidationError);
-    expect(result.error).toMatch(/creation/i);
-  });
-
   it('rejects origin-only entries when not in the creation flow', () => {
     const origin = getOriginOnly();
     expect(origin).toBeDefined();
@@ -460,10 +422,6 @@ describe('PilotService.purchaseSPA', () => {
     expect(ref?.designation).toEqual(designation);
   });
 
-  // -------------------------------------------------------------------
-  // Wave 2b — designation validation
-  // -------------------------------------------------------------------
-
   it('rejects purchase of a designation-required SPA without a designation', () => {
     const spa = getAllSPAs().find((s) => s.id === 'weapon_specialist')!;
     const pilot = makePilot(500);
@@ -495,10 +453,6 @@ describe('PilotService.purchaseSPA', () => {
     expect(result.error).toMatch(/Designation type mismatch/i);
   });
 });
-
-// =============================================================================
-// removeSPA
-// =============================================================================
 
 describe('PilotService.removeSPA', () => {
   it('rejects removal outside the creation flow', () => {
@@ -534,21 +488,5 @@ describe('PilotService.removeSPA', () => {
     // XP should be back to (initial - cost) + cost = initial.
     expect(mockPilots.get(pilot.id)!.career!.xp).toBe(cost + 100);
     expect(mockPilots.get(pilot.id)!.abilities).toHaveLength(0);
-  });
-
-  it('claws back credit when removing a flaw inside the creation flow', () => {
-    mockRepo.isInCreation.mockReturnValue(true);
-    const flaw = getFlaw();
-    const grant = Math.abs(flaw!.xpCost!);
-    const pilot = makePilot(0);
-    const service = new PilotService();
-
-    service.purchaseSPA(pilot.id, flaw!.id);
-    expect(mockPilots.get(pilot.id)!.career!.xp).toBe(grant);
-
-    const result = service.removeSPA(pilot.id, flaw!.id);
-
-    expect(result.success).toBe(true);
-    expect(mockPilots.get(pilot.id)!.career!.xp).toBe(0);
   });
 });

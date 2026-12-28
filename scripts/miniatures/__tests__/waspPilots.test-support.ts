@@ -10,19 +10,11 @@ const PILOTS = ['wsp-1', 'wsp-3a', 'wsp-3s', 'wsp-1l'];
  * approvals to the live file. Named, because every live assembly is approved.
  */
 export function waspPilots(): IMountRecipe {
-  const r = JSON.parse(
-    JSON.stringify(readBodyRecipe(BODY_DIRECTORY + '/wasp-wsp-1l.json')),
-  ) as IMountRecipe;
+  const r = readBodyRecipe(BODY_DIRECTORY + '/wasp-wsp-1l.json');
   const pilot = (id: string) => PILOTS.includes(id);
-  r.seats = r.seats.filter(
-    (s) => s.id === 'right-elbow',
-  ) as IMountRecipe['seats'];
-  r.assemblies = r.assemblies.filter((a) =>
-    pilot(a.id),
-  ) as IMountRecipe['assemblies'];
-  r.approvals = r.approvals.filter((p) =>
-    pilot(p.assembly),
-  ) as IMountRecipe['approvals'];
+  r.seats = r.seats.filter((s) => s.id === 'right-elbow');
+  r.assemblies = r.assemblies.filter((a) => pilot(a.id));
+  r.approvals = r.approvals.filter((p) => pilot(p.assembly));
   const pilots = PILOTS.join();
   if (
     r.assemblies.map((a) => a.id).join() !== pilots ||

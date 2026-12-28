@@ -1,13 +1,11 @@
 /**
  * Characterization of the base flank MP seen by every vehicle consumer.
  *
- * One cruise -> flank table, asserted through each site that derives flank
- * from cruise: the construction owner, engine validation, the store actions
- * (cruise and engine-rating edits), the default state, the BV state adapter,
- * the status bar (value and title) and the new-unit template summary.
- * Changing the rounding rule is one edit to FLANK_BY_CRUISE; a site that
- * disagrees with the table fails on its own line. The default state has a
- * fixed cruise of 4, where floor and ceil agree, so that site is pinned at
+ * One cruise -> flank table, asserted through the engine-rating edit, the
+ * default state, the BV state adapter, the status bar (value and title) and the
+ * new-unit template summary. `useVehicleStore.flank.test.ts` covers the
+ * construction owner, engine validation and the cruise edit. The default state
+ * has a fixed cruise of 4, where floor and ceil agree, so that site is pinned at
  * cruise 4 only.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -17,18 +15,9 @@ import { VEHICLE_TEMPLATES } from '@/components/customizer/tabs/NewTabModal.cons
 import { UnitSetupForm } from '@/components/customizer/tabs/UnitSetupForm';
 import { VehicleStatusBar } from '@/components/customizer/vehicle/VehicleStatusBar';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
-import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import {
-  setCruiseMPLogic,
-  setEngineRatingLogic,
-} from '@/unit-editor/vehicleActions';
+import { setEngineRatingLogic } from '@/unit-editor/vehicleActions';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
-import {
-  computeFlankMP,
-  validateVehicleEngine,
-} from '@/utils/construction/vehicle/engine';
 import { toVehicleBVInput } from '@/utils/construction/vehicle/vehicleBVAdapter';
 
 jest.mock('@/stores/useVehicleStore');
@@ -68,36 +57,6 @@ function renderBar(cruiseMP: number) {
 }
 
 describe('vehicle base flank consumers', () => {
-  it.each(FLANK_BY_CRUISE)(
-    'owner computeFlankMP(%s) is %s',
-    (cruise, flank) => {
-      expect(computeFlankMP(cruise)).toBe(flank);
-    },
-  );
-
-  it.each(FLANK_BY_CRUISE)(
-    'engine validation reports flank for cruise %s as %s',
-    (cruise, flank) => {
-      expect(
-        validateVehicleEngine(
-          20,
-          cruise,
-          EngineType.STANDARD,
-          GroundMotionType.TRACKED,
-        ).flankMP,
-      ).toBe(flank);
-    },
-  );
-
-  it.each(FLANK_BY_CRUISE)(
-    'cruise edit gives cruise %s flank %s',
-    (cruise, flank) => {
-      expect(
-        setCruiseMPLogic(baseState() as VehicleStore, cruise).flankMP,
-      ).toBe(flank);
-    },
-  );
-
   it('engine-rating edit derives flank from the resulting cruise', () => {
     // Rating 60 on 20 t tracked gives cruise 3 (rating 60 = cruise 3 * 20 t).
     const edit = setEngineRatingLogic(baseState() as VehicleStore, 60);

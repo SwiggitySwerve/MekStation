@@ -17,6 +17,7 @@ import {
   computeInfantrySourceConstruction,
   INFANTRY_ORIGINAL_ARMOR_POINTS,
 } from './infantry/sourceWeight';
+import { sourceMassGapReasons } from './sourceMassGaps';
 
 export interface IBlkSourceMass {
   readonly family: 'aerospace' | 'battleArmor' | 'infantry';
@@ -131,21 +132,11 @@ export function incompleteSourceMassReason(
   if (
     mass.weightRounded !== undefined &&
     mass.weightDesign !== undefined &&
-    (mass.family !== 'infantry' ||
-      (mass.weightCharged !== undefined && Number.isFinite(mass.weightCharged)))
+    (mass.family !== 'infantry' || constructionCharge(mass) !== undefined)
   )
     return undefined;
   return (
-    [
-      ...new Set(
-        [
-          mass.unavailable,
-          mass.quantityGaps?.weightDesign,
-          mass.quantityGaps?.weightRounded,
-          ...Object.values(mass.termGaps ?? {}),
-          ...(mass.unresolved ?? []),
-        ].filter(Boolean),
-      ),
-    ].join('; ') || 'Required construction inputs are missing'
+    sourceMassGapReasons(mass).join('; ') ||
+    'Required construction inputs are missing'
   );
 }

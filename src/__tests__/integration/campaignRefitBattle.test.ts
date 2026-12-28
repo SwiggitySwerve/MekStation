@@ -159,6 +159,15 @@ function saveRefitDesign(changes: Partial<typeof atlas> = {}) {
   };
 }
 
+const twoPpcWork = (): IRefitWork => ({
+  ...WORK,
+  parts: Array.from({ length: 2 }, () => ({
+    partId: 'ppc',
+    value: 200_000,
+    stock: { partId: 'ppc', name: 'PPC', quantity: 1 },
+  })),
+});
+
 /** The save each refit order makes for itself. */
 const saveOrder = jest.fn();
 
@@ -475,23 +484,8 @@ describe('with a PPC in stores', () => {
     acquiredAt: '3025-01-01T00:00:00.000Z',
     quality: 'B',
   });
-  const work: IRefitWork = {
-    ...WORK,
-    parts: Array.from({ length: 2 }, () => ({
-      partId: 'ppc',
-      value: 200_000,
-      stock: { partId: 'ppc', name: 'PPC', quantity: 1 },
-    })),
-  };
-  const order = async () => {
-    const design = saveRefitDesign();
-    return commitRefitOrder({
-      unitId: UNIT,
-      work,
-      targetConfiguration: target,
-      saveDesign: async () => design,
-    });
-  };
+  const work = twoPpcWork();
+  const order = async () => orderRefit(saveRefitDesign(), work);
   const stock = (quantity: number) =>
     campaignStore()
       .getState()
@@ -602,14 +596,7 @@ it('names the extinct parts a campaign that bars them would wait for', () => {
 });
 
 describe('with PPCs on their way to stores', () => {
-  const need: IRefitWork = {
-    ...WORK,
-    parts: Array.from({ length: 2 }, () => ({
-      partId: 'ppc',
-      value: 200_000,
-      stock: { partId: 'ppc', name: 'PPC', quantity: 1 },
-    })),
-  };
+  const need = twoPpcWork();
   const orders = () => live().shoppingList?.items ?? [];
   const spare = (
     quantity: number,

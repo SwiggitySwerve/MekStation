@@ -11,9 +11,7 @@
  *
  * Covers task 4.3's flows at the surface level:
  *   - Movement-phase dock inside the Orders panel
- *   - Disabled-with-reason for canAct=false (visible state lock)
- *   - Slot identity preserved (Wave 7.0 gate)
- *   - Confirm-gated commands carry the irreversible-action class
+ *   - Command counts, visibility and the confirmation of irreversible orders
  *   - The orders menu of a hex or unit, by right click and by key
  *
  * @tags @smoke @game @wave-7-2

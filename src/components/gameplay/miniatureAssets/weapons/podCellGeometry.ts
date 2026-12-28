@@ -1,6 +1,5 @@
 /**
  * Shared dimensions for the emitted launcher and its carrier clearance check.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 

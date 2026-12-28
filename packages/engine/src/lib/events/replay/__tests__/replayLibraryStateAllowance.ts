@@ -42,9 +42,9 @@ export function expectLibraryRecordingSourceAtEveryBoundary(
   loaded: readonly IGameEvent[],
   live: IGameState,
   source: ReplaySource,
-): readonly number[] {
+): void {
   expect(loaded).toHaveLength(original.length);
-  const counts = original.map((_, index) => {
+  original.forEach((_, index) => {
     const end = index + 1;
     const control = hydrateGameSessionFromEvents(
       gameId,
@@ -54,12 +54,11 @@ export function expectLibraryRecordingSourceAtEveryBoundary(
       gameId,
       loaded.slice(0, end),
     ).currentState;
-    return expectLibraryStateWithRecordingSource(control, replayed, source);
+    expectLibraryStateWithRecordingSource(control, replayed, source);
   });
   expectLibraryStateWithRecordingSource(
     live,
     hydrateGameSessionFromEvents(gameId, loaded).currentState,
     source,
   );
-  return counts;
 }

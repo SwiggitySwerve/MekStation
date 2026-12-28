@@ -401,7 +401,12 @@ it('does not invent Weight Free from unknown equipment or amplifier mass', () =>
 it.each(reference.cases)(
   'matches observed Java turret terms: $name',
   (referenceCase) => {
-    const equipment = referenceCase.mounts.map((m) =>
+    // Cases with the same mounts name the case that holds the list.
+    const mounts =
+      referenceCase.mounts ??
+      reference.cases.find((c) => c.name === referenceCase.mountsOf)?.mounts;
+    if (!mounts) throw new Error('Missing projected Java mounts');
+    const equipment = mounts.map((m) =>
       mount(
         m.id,
         m.location === 'primary'
@@ -422,7 +427,7 @@ it.each(reference.cases)(
           referenceCase.baseChassisSecondaryTurretWeight,
       },
       (id) => {
-        const observed = referenceCase.mounts.find((m) => m.id === id);
+        const observed = mounts.find((m) => m.id === id);
         if (!observed) throw new Error(`Missing projected Java mount ${id}`);
         // Only mechanism terms are compared: these projected classifications do not
         // certify weapon identity or power amplifiers.
@@ -437,9 +442,7 @@ it.each(reference.cases)(
     );
     expect(result).toMatchObject(referenceCase.expected);
     expect(result.issues).toEqual([]);
-    expect(result.equipment).toBe(
-      referenceCase.mounts.reduce((sum, m) => sum + m.weight, 0),
-    );
+    expect(result.equipment).toBe(mounts.reduce((sum, m) => sum + m.weight, 0));
   },
 );
 

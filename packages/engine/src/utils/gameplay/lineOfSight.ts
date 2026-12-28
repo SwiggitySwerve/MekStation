@@ -22,7 +22,7 @@ import { isFoliageType } from './foliage';
 import { coordToKey, hexEquals, hexLine } from './hexMath';
 import {
   defenderFavorableDividedResult,
-  hexLineWithPerpendicularNudge,
+  dividedInterveningHexes,
   interveningHexesForLine,
   isDividedLosBearing,
   losSeverity,
@@ -64,6 +64,17 @@ export function lineOfSightOptionsFromOptionalRules(
       'tacopslos1',
       'advancedcombattacopslos1',
     ),
+  };
+}
+
+/** The blocked line of a unit or target that is off the map. */
+export function createOffMapBlockedLosResult(): ILOSResult {
+  return {
+    hasLOS: false,
+    interveningHexes: [],
+    interveningTerrainEffects: [],
+    minimumWaterDepth: 0,
+    damageableCoverProviders: [],
   };
 }
 
@@ -247,20 +258,15 @@ function traceLine(
   };
 
   if (isDividedLosBearing(from, to)) {
-    const clockwiseLine = hexLineWithPerpendicularNudge(from, to, 1);
-    const counterClockwiseLine = hexLineWithPerpendicularNudge(from, to, -1);
+    const [clockwise, counterClockwise] = dividedInterveningHexes(from, to);
     return defenderFavorableDividedResult(
       calculateLOSForInterveningHexes({
         ...sharedOptions,
-        interveningHexes: interveningHexesForLine(clockwiseLine, from, to),
+        interveningHexes: clockwise,
       }),
       calculateLOSForInterveningHexes({
         ...sharedOptions,
-        interveningHexes: interveningHexesForLine(
-          counterClockwiseLine,
-          from,
-          to,
-        ),
+        interveningHexes: counterClockwise,
       }),
     );
   }

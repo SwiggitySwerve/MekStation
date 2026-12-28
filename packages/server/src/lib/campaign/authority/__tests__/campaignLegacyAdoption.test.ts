@@ -14,8 +14,8 @@
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 
+import { disjointCampaign as adoptableCampaign } from '@/__tests__/api/campaigns/campaignRouteFixture';
 import { evaluateCampaignAdoptionOffer } from '@/lib/campaign/authority/campaignAdoptionOffer';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
@@ -36,24 +36,6 @@ import {
 import { authoritativeStateFromSerializedCampaign } from '../campaignSourceGenesis';
 
 const NOW = '3025-01-03T00:00:00.000Z';
-
-/**
- * The shared fixture gives both forces the same unitIds, which the
- * projection rejects as a double claim — re-map to disjoint memberships.
- */
-function adoptableCampaign() {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
-  return {
-    ...campaign,
-    forces: new Map(
-      forces.map((force, index) => [
-        force.id,
-        { ...force, unitIds: [`unit-${index}`] },
-      ]),
-    ),
-  };
-}
 
 /** A browser copy that has been played for a while: version 7. */
 function browserEnvelope(version = 7) {

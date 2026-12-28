@@ -30,28 +30,22 @@ describe('resolveOrIssueRoomCodeGuestGrant', () => {
   });
 
   it('issues a campaign-scope grant and reuses it on rejoin', () => {
-    const first = resolveOrIssueRoomCodeGuestGrant({
-      grantStore: harness.grantStore,
-      campaignId: CAMPAIGN_ID,
-      participantId: PARTICIPANT,
-      issuer: { publicKey: ISSUER_PUBLIC_KEY },
-      issuedAt: ISSUED_AT,
-      nowIso: ISSUED_AT,
-      expiresAt: EXPIRES_AT,
-    });
+    const resolve = () =>
+      resolveOrIssueRoomCodeGuestGrant({
+        grantStore: harness.grantStore,
+        campaignId: CAMPAIGN_ID,
+        participantId: PARTICIPANT,
+        issuer: { publicKey: ISSUER_PUBLIC_KEY },
+        issuedAt: ISSUED_AT,
+        nowIso: ISSUED_AT,
+        expiresAt: EXPIRES_AT,
+      });
+    const first = resolve();
     expect(first.issued).toBe(true);
     expect(first.grant.scopes).toEqual(ROOM_CODE_GUEST_GRANT_SCOPES);
     expect(first.grant.scopes).not.toContain('gm');
 
-    const second = resolveOrIssueRoomCodeGuestGrant({
-      grantStore: harness.grantStore,
-      campaignId: CAMPAIGN_ID,
-      participantId: PARTICIPANT,
-      issuer: { publicKey: ISSUER_PUBLIC_KEY },
-      issuedAt: ISSUED_AT,
-      nowIso: ISSUED_AT,
-      expiresAt: EXPIRES_AT,
-    });
+    const second = resolve();
     expect(second.issued).toBe(false);
     expect(second.grant.grantId).toBe(first.grant.grantId);
     const forParticipant = harness.grantStore

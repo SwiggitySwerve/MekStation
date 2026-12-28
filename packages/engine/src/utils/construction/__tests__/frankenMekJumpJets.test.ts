@@ -7,7 +7,11 @@ import type { UnitState } from '@/unit-editor/unitState';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { createJumpJetEquipmentList } from '@/utils/equipment/jumpJetUtils';
 
-import { load } from '../../../services/units/__tests__/UnitLoaderService.frankenBV.test-helpers';
+import {
+  load,
+  temax,
+  withDonors,
+} from '../../../services/units/__tests__/UnitLoaderService.frankenBV.test-helpers';
 import { getEditorMechWeight } from '../editorMechWeight';
 import { JumpJetType } from '../movementCalculations';
 
@@ -15,26 +19,8 @@ const jumpJetWeight = (state: UnitState): number =>
   getEditorMechWeight(state.tonnage, state, 0, state.configuration).weights
     .jumpJetWeight;
 
-function withDonors(
-  state: UnitState,
-  donors: Record<string, number>,
-): UnitState {
-  const frankenStructure = state.frankenStructure;
-  if (!frankenStructure) throw new Error('Expected a FrankenMek');
-  return {
-    ...state,
-    frankenStructure: {
-      ...frankenStructure,
-      locationTonnage: { ...frankenStructure.locationTonnage, ...donors },
-    },
-  };
-}
-
 describe('FrankenMek jump jet weight', () => {
-  // 65t; loaded source cells hold 2 jets in the left torso and 1 in each leg.
-  const temax = () =>
-    load('5-civil-war/standard/Temax Cat Ninjabolt TMC-NB.json');
-
+  // Loaded source cells hold 2 jets in the left torso and 1 in each leg.
   it('keeps the published weight: the 90t right leg is capped at the 65t center torso', () => {
     expect(jumpJetWeight(temax())).toBe(4);
   });

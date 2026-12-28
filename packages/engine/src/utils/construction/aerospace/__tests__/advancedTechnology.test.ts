@@ -43,12 +43,6 @@ function makeNativeBlk(
     ...(overrides.armorType !== undefined
       ? { armorType: overrides.armorType }
       : {}),
-    ...(overrides.armorTech !== undefined
-      ? { armorTech: overrides.armorTech }
-      : {}),
-    ...(overrides.internalType !== undefined
-      ? { internalType: overrides.internalType }
-      : {}),
     ...(overrides.transporters !== undefined
       ? { transporters: overrides.transporters }
       : {}),
@@ -229,29 +223,19 @@ const testEquipmentResolver: AdvancedAerospaceEquipmentTechResolver = (
 describe('advancedAerospaceTechnology evaluator (pinned MegaMek 48fcb2f64)', () => {
   describe('native vs projection and family applicability gates', () => {
     it('returns not-applicable for fighters and fixed-wing support', () => {
-      const asf = makeNativeBlk({
-        unitType: 'AeroSpaceFighter',
-        mappedUnitType: UnitType.AEROSPACE,
-      });
-      const cf = makeNativeBlk({
-        unitType: 'ConvFighter',
-        mappedUnitType: UnitType.CONVENTIONAL_FIGHTER,
-      });
-      const fws = makeNativeBlk({
-        unitType: 'FixedWingSupport',
-        mappedUnitType: UnitType.CONVENTIONAL_FIGHTER,
-      });
-
-      expect(isNativeAdvancedAerospaceSource(asf)).toBe(false);
-      expect(evaluateAdvancedAerospaceTechnology(asf).status).toBe(
-        'not-applicable',
-      );
-      expect(evaluateAdvancedAerospaceTechnology(cf).status).toBe(
-        'not-applicable',
-      );
-      expect(evaluateAdvancedAerospaceTechnology(fws).status).toBe(
-        'not-applicable',
-      );
+      for (const [unitType, mappedUnitType] of [
+        ['AeroSpaceFighter', UnitType.AEROSPACE],
+        ['ConvFighter', UnitType.CONVENTIONAL_FIGHTER],
+        ['FixedWingSupport', UnitType.CONVENTIONAL_FIGHTER],
+      ] as const) {
+        const craft = makeNativeBlk({ unitType, mappedUnitType });
+        if (unitType === 'AeroSpaceFighter') {
+          expect(isNativeAdvancedAerospaceSource(craft)).toBe(false);
+        }
+        expect(evaluateAdvancedAerospaceTechnology(craft).status).toBe(
+          'not-applicable',
+        );
+      }
     });
 
     it('distinguishes non-native catalog projections as unsupported (never valid)', () => {
@@ -365,16 +349,17 @@ describe('advancedAerospaceTechnology evaluator (pinned MegaMek 48fcb2f64)', () 
       }
 
       // originalBuildYear override: 3051 fails, 3052 passes with gameYear=-1
-      const orig3051 = makeNativeBlk({
-        ...mutated,
-        originalBuildYear: 3051,
-        rawTags: { ...mutated.rawTags, originalBuildYear: '3051' },
-      });
-      const orig3052 = makeNativeBlk({
-        ...mutated,
-        originalBuildYear: 3052,
-        rawTags: { ...mutated.rawTags, originalBuildYear: '3052' },
-      });
+      const builtIn = (originalBuildYear: number) =>
+        makeNativeBlk({
+          ...mutated,
+          originalBuildYear,
+          rawTags: {
+            ...mutated.rawTags,
+            originalBuildYear: String(originalBuildYear),
+          },
+        });
+      const orig3051 = builtIn(3051);
+      const orig3052 = builtIn(3052);
       expect(
         evaluateAdvancedAerospaceTechnology(orig3051, {
           validationYear: -1,
@@ -420,30 +405,19 @@ describe('advancedAerospaceTechnology evaluator (pinned MegaMek 48fcb2f64)', () 
           'Nose Equipment': ['(B) ISERPPC', 'CLMediumPulseLaser'],
         },
       });
-      expect(
-        evaluateAdvancedAerospaceTechnology(dsMut, {
-          validationYear: -1,
-          resolveEquipmentTech: testEquipmentResolver,
-        }).status,
-      ).toBe('invalid');
-      expect(
-        evaluateAdvancedAerospaceTechnology(dsMut, {
-          validationYear: 0,
-          resolveEquipmentTech: testEquipmentResolver,
-        }).status,
-      ).toBe('invalid');
-      expect(
-        evaluateAdvancedAerospaceTechnology(dsMut, {
-          validationYear: 2734,
-          resolveEquipmentTech: testEquipmentResolver,
-        }).status,
-      ).toBe('invalid');
-      expect(
-        evaluateAdvancedAerospaceTechnology(dsMut, {
-          validationYear: 2735,
-          resolveEquipmentTech: testEquipmentResolver,
-        }).status,
-      ).toBe('valid');
+      for (const [validationYear, status] of [
+        [-1, 'invalid'],
+        [0, 'invalid'],
+        [2734, 'invalid'],
+        [2735, 'valid'],
+      ] as const) {
+        expect(
+          evaluateAdvancedAerospaceTechnology(dsMut, {
+            validationYear,
+            resolveEquipmentTech: testEquipmentResolver,
+          }).status,
+        ).toBe(status);
+      }
 
       const dsNeg = makeNativeBlk({
         ...dsMut,
@@ -513,18 +487,14 @@ describe('advancedAerospaceTechnology evaluator (pinned MegaMek 48fcb2f64)', () 
           'Nose Equipment': ['CLMediumPulseLaser', 'ISERMediumLaser'],
         },
       });
-      expect(
-        evaluateAdvancedAerospaceTechnology(wsMut, {
-          validationYear: -1,
-          resolveEquipmentTech: testEquipmentResolver,
-        }).status,
-      ).toBe('invalid');
-      expect(
-        evaluateAdvancedAerospaceTechnology(wsMut, {
-          validationYear: 2819,
-          resolveEquipmentTech: testEquipmentResolver,
-        }).status,
-      ).toBe('invalid');
+      for (const validationYear of [-1, 2819]) {
+        expect(
+          evaluateAdvancedAerospaceTechnology(wsMut, {
+            validationYear,
+            resolveEquipmentTech: testEquipmentResolver,
+          }).status,
+        ).toBe('invalid');
+      }
       const at2820 = evaluateAdvancedAerospaceTechnology(wsMut, {
         validationYear: 2820,
         resolveEquipmentTech: testEquipmentResolver,
@@ -548,18 +518,17 @@ describe('advancedAerospaceTechnology evaluator (pinned MegaMek 48fcb2f64)', () 
           'Nose Equipment': ['ISERLargeLaser', 'CLSmallPulseLaser'],
         },
       });
-      expect(
-        evaluateAdvancedAerospaceTechnology(ssMut, {
-          validationYear: 2604,
-          resolveEquipmentTech: testEquipmentResolver,
-        }).status,
-      ).toBe('invalid');
-      expect(
-        evaluateAdvancedAerospaceTechnology(ssMut, {
-          validationYear: 2605,
-          resolveEquipmentTech: testEquipmentResolver,
-        }).status,
-      ).toBe('valid');
+      for (const [validationYear, status] of [
+        [2604, 'invalid'],
+        [2605, 'valid'],
+      ] as const) {
+        expect(
+          evaluateAdvancedAerospaceTechnology(ssMut, {
+            validationYear,
+            resolveEquipmentTech: testEquipmentResolver,
+          }).status,
+        ).toBe(status);
+      }
 
       // Modular SpaceStation chassis TAs (SpaceStation.java:80-104,129-135)
       const kfAdapter = makeNativeBlk({
@@ -856,11 +825,7 @@ describe('advancedAerospaceTechnology evaluator (pinned MegaMek 48fcb2f64)', () 
 
       // CLAMS Ammo (Clan Standard ammo) on IS Level 2 with Stage 1 bypassed: legal under TestEntity.java:1271-1287!
       const withClanStdAmmo = makeNativeBlk({
-        unitType: 'SmallCraft',
-        mappedUnitType: UnitType.SMALL_CRAFT,
-        year: 2400,
-        type: 'IS Level 2',
-        armorType: 41,
+        ...withClanAdv,
         rawTags: { 'Nose Equipment': ['CLAMS Ammo:24'] },
       });
       const resAmmo = evaluateAdvancedAerospaceTechnology(withClanStdAmmo, {

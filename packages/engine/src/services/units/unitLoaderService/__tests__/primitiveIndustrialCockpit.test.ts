@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
@@ -23,13 +20,9 @@ import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -38,19 +31,16 @@ beforeAll(async () => {
 
 // MegaMek 48fcb2f64 Mek.java:3785-3793; TestMek.java:238-242.
 // Native identity, earliest date, mass and slots.
-it.each([mapCockpitType])(
-  'preserves the Primitive Industrial definition',
-  (map) => {
-    const type = map('PRIMITIVE_INDUSTRIAL');
-    expect(type).toBe('Primitive Industrial');
-    expect(getCockpitDefinition(type)).toMatchObject({
-      introductionYear: 2295,
-      weight: 5,
-      headSlots: 5,
-      otherSlots: 0,
-    });
-  },
-);
+it('preserves the Primitive Industrial definition', () => {
+  const type = mapCockpitType('PRIMITIVE_INDUSTRIAL');
+  expect(type).toBe('Primitive Industrial');
+  expect(getCockpitDefinition(type)).toMatchObject({
+    introductionYear: 2295,
+    weight: 5,
+    headSlots: 5,
+    otherSlots: 0,
+  });
+});
 
 // MegaMek 48fcb2f64 Mek.java:1720-1734 (calculateWalk): a primitive cockpit's rating is
 // divided by 1.2 and rounded up to five before dividing by tonnage.

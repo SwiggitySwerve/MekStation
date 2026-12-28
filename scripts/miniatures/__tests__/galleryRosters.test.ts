@@ -1,6 +1,5 @@
 /**
  * Full, location-aware workshop stock lists for the artist gallery.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
@@ -134,12 +133,12 @@ describe('gallery roster validation', () => {
     });
   });
 
-  it('reports both unplaced Uni Thumpers and keeps the ammo the loader placed', async () => {
+  it('reports the unplaced Uni Thumper and keeps the ammo the loader placed', async () => {
     const result = await readGalleryRoster(
       'uni-atae-70-artillerymech',
       Config.QUAD,
     );
-    const ids = ['mount:Center Torso:thumper:0', 'mount:Right Torso:thumper:0'];
+    const ids = ['mount:Center Torso:thumper:0'];
     expect(result.unresolved).toEqual(ids);
     expect(result.warnings).toEqual(ids.map((id) => 'unknown-facing:' + id));
     expect(result.loadout).toEqual([

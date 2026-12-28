@@ -10,26 +10,18 @@ import type {
   ICombatOutcome,
   IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
-import type { IPilot, IPilotBattleRecord } from '@/types/pilot';
-import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
+import type { IPilotBattleRecord } from '@/types/pilot';
 
-import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   createGuestCoopSession,
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { Money } from '@/types/campaign/Money';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
   PilotFinalStatus,
-  UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import {
   campaignDayStores,
@@ -43,6 +35,14 @@ import {
   createPostBattleProcessor,
   type ICampaignWithBattleState,
 } from '../postBattleProcessor';
+import {
+  battleCampaign,
+  battleDelta,
+  battleReportRow,
+  newRosterEntry,
+  newVaultPilot,
+  seedBattleStores,
+} from './postBattleFixtures.test-helpers';
 
 const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
@@ -67,72 +67,7 @@ const NPC = 'pilot-npc';
 function campaign(
   overrides: Partial<ICampaignWithBattleState> = {},
 ): ICampaignWithBattleState {
-  return {
-    id: 'camp-1',
-    name: 'Records Co.',
-    currentDate: CAMPAIGN_DATE,
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    shoppingList: { items: [] },
-    options: createDefaultCampaignOptions(),
-    campaignType: CampaignType.MERCENARY,
-    createdAt: '3024-12-01T00:00:00Z',
-    updatedAt: '3025-06-14T00:00:00Z',
-    unitCombatStates: {},
-    ...overrides,
-  };
-}
-
-function delta(
-  unitId: string,
-  side: GameSide,
-  pilotRef?: string,
-  pilotState: Partial<IUnitCombatDelta['pilotState']> = {},
-): IUnitCombatDelta {
-  return {
-    unitId,
-    ...(pilotRef ? { pilotRef } : {}),
-    side,
-    destroyed: false,
-    finalStatus: UnitFinalStatus.Damaged,
-    armorRemaining: { CT: 20 },
-    internalsRemaining: { CT: 10 },
-    destroyedLocations: [],
-    destroyedComponents: [],
-    heatEnd: 0,
-    ammoRemaining: {},
-    pilotState: {
-      conscious: true,
-      wounds: 0,
-      killed: false,
-      finalStatus: PilotFinalStatus.Active,
-      ...pilotState,
-    },
-  };
-}
-
-function unitReport(
-  unitId: string,
-  side: GameSide,
-  kills: number,
-  damageDealt: number,
-  damageReceived: number,
-): IUnitReport {
-  return {
-    unitId,
-    side,
-    designation: unitId,
-    damageDealt,
-    damageReceived,
-    kills,
-    heatProblems: 0,
-    physicalAttacks: 0,
-    xpPending: true,
-  };
+  return battleCampaign({ name: 'Records Co.', ...overrides });
 }
 
 /** The vault pilot, an NPC roster pilot and an opponent fought this battle. */
@@ -154,73 +89,29 @@ function outcome(
       reason: 'destruction',
       turnCount: 5,
       units: [
-        unitReport('unit-vault', GameSide.Player, vaultKills, 48, 9),
-        unitReport('unit-npc', GameSide.Player, 1, 20, 4),
-        unitReport('unit-opp', GameSide.Opponent, 0, 13, 68),
+        battleReportRow('unit-vault', GameSide.Player, vaultKills, 48, 9),
+        battleReportRow('unit-npc', GameSide.Player, 1, 20, 4),
+        battleReportRow('unit-opp', GameSide.Opponent, 0, 13, 68),
       ],
       mvpUnitId: null,
       log: [],
     },
     unitDeltas: [
-      delta('unit-vault', GameSide.Player, VAULT, pilotState),
-      delta('unit-npc', GameSide.Player, NPC),
-      delta('unit-opp', GameSide.Opponent, 'pilot-opp'),
+      battleDelta('unit-vault', GameSide.Player, VAULT, pilotState),
+      battleDelta('unit-npc', GameSide.Player, NPC),
+      battleDelta('unit-opp', GameSide.Opponent, 'pilot-opp'),
     ],
     capturedAt: '2026-12-11T09:30:00Z',
   });
 }
 
-function rosterEntry(pilotId: string): ICampaignRosterEntry {
-  return {
-    pilotId,
-    pilotName: pilotId,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    hireDate: new Date('3025-01-01'),
-    injuries: [],
-  };
-}
-
-function vaultPilot(): IPilot {
-  return {
-    id: VAULT,
-    name: 'Vault Pilot',
-    type: PilotType.Persistent,
-    status: PilotStatus.Active,
-    skills: { gunnery: 4, piloting: 5 },
-    wounds: 0,
-    abilities: [],
-    awards: [],
-    battleRecords: [],
-    createdAt: '3025-01-01T00:00:00Z',
-    updatedAt: '3025-01-01T00:00:00Z',
-  };
-}
-
 let saves: jest.Mock;
 
 function seed(): void {
-  useCampaignRosterStore.setState({
-    campaignId: 'camp-1',
-    units: [],
-    pilots: [rosterEntry(VAULT), rosterEntry(NPC)],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
-  saves = jest.fn(() => Promise.resolve(true));
-  usePilotStore.setState({
-    pilots: [vaultPilot()],
-    vaultLoaded: true,
-    savePilotAwards: saves,
-  });
+  saves = seedBattleStores(
+    [newRosterEntry(VAULT), newRosterEntry(NPC)],
+    [newVaultPilot(VAULT, { name: 'Vault Pilot' })],
+  );
 }
 
 const records = (): readonly IPilotBattleRecord[] =>
@@ -422,8 +313,7 @@ describe('F1: an empty vault that no load has filled refuses the apply (review r
       campaign({ pendingBattleOutcomes: [outcome('match-unloaded')] }),
       CAMPAIGN_DATE,
     );
-    const queued = (result.campaign as ICampaignWithBattleState)
-      .pendingBattleOutcomes;
+    const queued = result.campaign.pendingBattleOutcomes;
     expect(queued?.map((o) => o.matchId)).toEqual(['match-unloaded']);
     const failed = result.events.find(
       (e) => e.type === 'post_battle_apply_failed',

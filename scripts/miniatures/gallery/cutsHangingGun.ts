@@ -1,7 +1,6 @@
 /**
  * A downward gun arm may bend well inboard of its shoulder. Keep the
  * separate barrel, elbow and armor intact when the fitted plane cuts them open.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

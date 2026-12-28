@@ -52,12 +52,7 @@ interface CatalogProtoMechRecord {
 const CATALOG_DIR = path.join(process.cwd(), 'public/data/units/protomechs');
 const CATALOG_FILES = fs
   .readdirSync(CATALOG_DIR)
-  .filter(
-    (file) =>
-      file.endsWith('.json') &&
-      file !== 'index.json' &&
-      file !== 'units-manifest.json',
-  )
+  .filter((file) => file.endsWith('.json') && file !== 'index.json')
   .sort();
 
 const CATALOG_RECORDS: readonly CatalogProtoMechRecord[] = CATALOG_FILES.map(

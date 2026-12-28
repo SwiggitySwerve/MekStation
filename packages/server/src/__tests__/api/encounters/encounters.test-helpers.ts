@@ -1,17 +1,4 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
-/**
- * Encounters API Routes Tests
- *
- * Comprehensive tests for all encounter API endpoints:
- * - /api/encounters (list, create)
- * - /api/encounters/[id] (get, update, delete)
- * - /api/encounters/[id]/clone
- * - /api/encounters/[id]/launch
- * - /api/encounters/[id]/validate
- * - /api/encounters/[id]/template
- * - /api/encounters/[id]/player-force
- * - /api/encounters/[id]/opponent-force
- */
+import type { NextApiRequest } from 'next';
 
 import cloneHandler from '@/pages/api/encounters/[id]/clone';
 import encounterByIdHandler from '@/pages/api/encounters/[id]/index';
@@ -29,7 +16,7 @@ import { ENCOUNTER_SESSION_BODY_LIMIT } from '@/services/encounter/encounterLife
 import {
   type IEncounterOperationResult,
   EncounterErrorCode,
-} from '@/services/encounter/EncounterRepository';
+} from '@/services/encounter/encounterOperationResult';
 import {
   type IEncounter,
   type ICreateEncounterInput,
@@ -40,6 +27,8 @@ import {
   VictoryConditionType,
 } from '@/types/encounter';
 import { GameEventType, GamePhase } from '@/types/gameplay';
+
+import { createMockRequest, createMockResponse } from '../nextApiMocks';
 
 // =============================================================================
 // Mocks
@@ -97,34 +86,6 @@ jest.mock('@/services/encounter/EncounterRepository', () => {
 // Test Helpers
 // =============================================================================
 
-function createMockRequest(
-  overrides: Partial<NextApiRequest> = {},
-): NextApiRequest {
-  return {
-    method: 'GET',
-    query: {},
-    body: {},
-    headers: {},
-    ...overrides,
-  } as NextApiRequest;
-}
-
-interface MockNextApiResponse extends NextApiResponse {
-  status: jest.Mock;
-  json: jest.Mock;
-  setHeader: jest.Mock;
-}
-
-function createMockResponse(): MockNextApiResponse {
-  const res: Partial<MockNextApiResponse> = {
-    status: jest.fn().mockReturnThis(),
-    json: jest.fn().mockReturnThis(),
-    setHeader: jest.fn().mockReturnThis(),
-  };
-  // Cast through Partial to satisfy the interface while only implementing what we need for tests
-  return res as MockNextApiResponse;
-}
-
 function createMockEncounter(overrides: Partial<IEncounter> = {}): IEncounter {
   return {
     id: 'encounter-1',
@@ -170,10 +131,6 @@ function createErrorResult(
     errorCode: code,
   };
 }
-
-// =============================================================================
-// Tests: /api/encounters
-// =============================================================================
 
 describe('GET /api/encounters', () => {
   beforeEach(() => {
@@ -324,10 +281,6 @@ describe('Unsupported methods /api/encounters', () => {
     });
   });
 });
-
-// =============================================================================
-// Tests: /api/encounters/[id]
-// =============================================================================
 
 describe('GET /api/encounters/[id]', () => {
   beforeEach(() => {
@@ -569,10 +522,6 @@ describe('Unsupported methods /api/encounters/[id]', () => {
   });
 });
 
-// =============================================================================
-// Tests: /api/encounters/[id]/clone
-// =============================================================================
-
 describe('POST /api/encounters/[id]/clone', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -698,75 +647,48 @@ describe('POST /api/encounters/[id]/clone', () => {
   });
 });
 
-// =============================================================================
-// Tests: /api/encounters/[id]/launch
-// =============================================================================
-
 describe('POST /api/encounters/[id]/launch', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('should launch encounter and return game session ID', async () => {
-    const encounter = createMockEncounter({
-      status: EncounterStatus.Launched,
-      gameSessionId: 'session-123',
-    });
-    const result = createSuccessResult();
-
-    mockEncounterService.launchEncounter.mockReturnValue(result);
-    mockEncounterService.getEncounter.mockReturnValue(encounter);
-
-    const req = createMockRequest({
-      method: 'POST',
-      query: { id: 'encounter-1' },
-    });
-    const res = createMockResponse();
-
-    await launchHandler(req, res);
-
-    expect(mockEncounterService.launchEncounter).toHaveBeenCalledWith(
-      'encounter-1',
-      {},
-    );
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({
-      ...result,
-      encounter,
-      gameSessionId: 'session-123',
-    });
-  });
-
-  it('should forward campaign launch linkage from the request body', async () => {
-    const encounter = createMockEncounter({
-      status: EncounterStatus.Launched,
-      gameSessionId: 'session-123',
-    });
-    const result = createSuccessResult();
-
-    mockEncounterService.launchEncounter.mockReturnValue(result);
-    mockEncounterService.getEncounter.mockReturnValue(encounter);
-
-    const req = createMockRequest({
-      method: 'POST',
-      query: { id: 'encounter-1' },
-      body: {
-        campaignId: 'campaign-1',
-        contractId: 'contract-1',
-        scenarioId: 'scenario-1',
-      },
-    });
-    const res = createMockResponse();
-
-    await launchHandler(req, res);
-
-    expect(mockEncounterService.launchEncounter).toHaveBeenCalledWith(
-      'encounter-1',
+  it.each([
+    ['should launch encounter and return game session ID', {}, {}],
+    [
+      'should forward campaign launch linkage from the request body',
       {
         campaignId: 'campaign-1',
         contractId: 'contract-1',
         scenarioId: 'scenario-1',
       },
+      {
+        campaignId: 'campaign-1',
+        contractId: 'contract-1',
+        scenarioId: 'scenario-1',
+      },
+    ],
+  ])('%s', async (_name, body, options) => {
+    const encounter = createMockEncounter({
+      status: EncounterStatus.Launched,
+      gameSessionId: 'session-123',
+    });
+    const result = createSuccessResult();
+
+    mockEncounterService.launchEncounter.mockReturnValue(result);
+    mockEncounterService.getEncounter.mockReturnValue(encounter);
+
+    const req = createMockRequest({
+      method: 'POST',
+      query: { id: 'encounter-1' },
+      body,
+    });
+    const res = createMockResponse();
+
+    await launchHandler(req, res);
+
+    expect(mockEncounterService.launchEncounter).toHaveBeenCalledWith(
+      'encounter-1',
+      options,
     );
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
@@ -845,10 +767,6 @@ describe('POST /api/encounters/[id]/launch', () => {
   });
 });
 
-// =============================================================================
-// Tests: /api/encounters/[id]/validate
-// =============================================================================
-
 describe('GET /api/encounters/[id]/validate', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -922,10 +840,6 @@ describe('GET /api/encounters/[id]/validate', () => {
     expect(res.status).toHaveBeenCalledWith(405);
   });
 });
-
-// =============================================================================
-// Tests: /api/encounters/[id]/template
-// =============================================================================
 
 describe('PUT /api/encounters/[id]/template', () => {
   beforeEach(() => {
@@ -1050,28 +964,46 @@ describe('PUT /api/encounters/[id]/template', () => {
   });
 });
 
-// =============================================================================
-// Tests: /api/encounters/[id]/player-force
-// =============================================================================
+// The two force routes share this contract; their DELETE rows differ and stay apart.
+const forceSides = [
+  {
+    side: 'player',
+    label: 'Player',
+    handler: playerForceHandler,
+    setter: mockEncounterService.setPlayerForce,
+    forceKey: 'playerForce',
+    forceId: 'force-1',
+  },
+  {
+    side: 'opponent',
+    label: 'Opponent',
+    handler: opponentForceHandler,
+    setter: mockEncounterService.setOpponentForce,
+    forceKey: 'opponentForce',
+    forceId: 'force-2',
+  },
+] as const;
 
-describe('PUT /api/encounters/[id]/player-force', () => {
+describe.each(forceSides)('PUT /api/encounters/[id]/$side-force', (row) => {
+  const { side, label, handler, setter, forceKey, forceId } = row;
+  const forceName = `${label} Force`;
+
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('should set player force', async () => {
-    const forceId = 'force-1';
+  it(`should set ${side} force`, async () => {
     const encounter = createMockEncounter({
-      playerForce: {
+      [forceKey]: {
         forceId,
-        forceName: 'Player Force',
+        forceName,
         totalBV: 5000,
         unitCount: 4,
       },
     });
     const result = createSuccessResult();
 
-    mockEncounterService.setPlayerForce.mockReturnValue(result);
+    setter.mockReturnValue(result);
     mockEncounterService.getEncounter.mockReturnValue(encounter);
 
     const req = createMockRequest({
@@ -1081,12 +1013,9 @@ describe('PUT /api/encounters/[id]/player-force', () => {
     });
     const res = createMockResponse();
 
-    await playerForceHandler(req, res);
+    await handler(req, res);
 
-    expect(mockEncounterService.setPlayerForce).toHaveBeenCalledWith(
-      'encounter-1',
-      forceId,
-    );
+    expect(setter).toHaveBeenCalledWith('encounter-1', forceId);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ ...result, encounter });
   });
@@ -1099,21 +1028,21 @@ describe('PUT /api/encounters/[id]/player-force', () => {
     });
     const res = createMockResponse();
 
-    await playerForceHandler(req, res);
+    await handler(req, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
       error: 'Missing required field: forceId',
     });
-    expect(mockEncounterService.setPlayerForce).not.toHaveBeenCalled();
+    expect(setter).not.toHaveBeenCalled();
   });
 
-  it('should handle set player force errors', async () => {
+  it(`should handle set ${side} force errors`, async () => {
     const result = createErrorResult(
       'Force not found',
       EncounterErrorCode.NotFound,
     );
-    mockEncounterService.setPlayerForce.mockReturnValue(result);
+    setter.mockReturnValue(result);
 
     const req = createMockRequest({
       method: 'PUT',
@@ -1122,7 +1051,7 @@ describe('PUT /api/encounters/[id]/player-force', () => {
     });
     const res = createMockResponse();
 
-    await playerForceHandler(req, res);
+    await handler(req, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
@@ -1187,7 +1116,9 @@ describe('DELETE /api/encounters/[id]/player-force', () => {
   });
 });
 
-describe('Player force - missing ID and exceptions', () => {
+describe.each(forceSides)('$label force - missing ID and exceptions', (row) => {
+  const { handler, setter, forceId } = row;
+
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -1196,11 +1127,11 @@ describe('Player force - missing ID and exceptions', () => {
     const req = createMockRequest({
       method: 'PUT',
       query: {},
-      body: { forceId: 'force-1' },
+      body: { forceId },
     });
     const res = createMockResponse();
 
-    await playerForceHandler(req, res);
+    await handler(req, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
@@ -1209,18 +1140,18 @@ describe('Player force - missing ID and exceptions', () => {
   });
 
   it('should handle service exceptions', async () => {
-    mockEncounterService.setPlayerForce.mockImplementation(() => {
+    setter.mockImplementation(() => {
       throw new Error('Service error');
     });
 
     const req = createMockRequest({
       method: 'PUT',
       query: { id: 'encounter-1' },
-      body: { forceId: 'force-1' },
+      body: { forceId },
     });
     const res = createMockResponse();
 
-    await playerForceHandler(req, res);
+    await handler(req, res);
 
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith({ error: 'Service error' });
@@ -1233,93 +1164,10 @@ describe('Player force - missing ID and exceptions', () => {
     });
     const res = createMockResponse();
 
-    await playerForceHandler(req, res);
+    await handler(req, res);
 
     expect(res.setHeader).toHaveBeenCalledWith('Allow', ['PUT', 'DELETE']);
     expect(res.status).toHaveBeenCalledWith(405);
-  });
-});
-
-// =============================================================================
-// Tests: /api/encounters/[id]/opponent-force
-// =============================================================================
-
-describe('PUT /api/encounters/[id]/opponent-force', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('should set opponent force', async () => {
-    const forceId = 'force-2';
-    const encounter = createMockEncounter({
-      opponentForce: {
-        forceId,
-        forceName: 'Opponent Force',
-        totalBV: 5000,
-        unitCount: 4,
-      },
-    });
-    const result = createSuccessResult();
-
-    mockEncounterService.setOpponentForce.mockReturnValue(result);
-    mockEncounterService.getEncounter.mockReturnValue(encounter);
-
-    const req = createMockRequest({
-      method: 'PUT',
-      query: { id: 'encounter-1' },
-      body: { forceId },
-    });
-    const res = createMockResponse();
-
-    await opponentForceHandler(req, res);
-
-    expect(mockEncounterService.setOpponentForce).toHaveBeenCalledWith(
-      'encounter-1',
-      forceId,
-    );
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({ ...result, encounter });
-  });
-
-  it('should reject set without forceId', async () => {
-    const req = createMockRequest({
-      method: 'PUT',
-      query: { id: 'encounter-1' },
-      body: {},
-    });
-    const res = createMockResponse();
-
-    await opponentForceHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'Missing required field: forceId',
-    });
-    expect(mockEncounterService.setOpponentForce).not.toHaveBeenCalled();
-  });
-
-  it('should handle set opponent force errors', async () => {
-    const result = createErrorResult(
-      'Force not found',
-      EncounterErrorCode.NotFound,
-    );
-    mockEncounterService.setOpponentForce.mockReturnValue(result);
-
-    const req = createMockRequest({
-      method: 'PUT',
-      query: { id: 'encounter-1' },
-      body: { forceId: 'nonexistent' },
-    });
-    const res = createMockResponse();
-
-    await opponentForceHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      error: 'Force not found',
-      errorCode: EncounterErrorCode.NotFound,
-    });
   });
 });
 
@@ -1371,59 +1219,6 @@ describe('DELETE /api/encounters/[id]/opponent-force', () => {
       error: 'Cannot clear force from active encounter',
       errorCode: EncounterErrorCode.InvalidStatus,
     });
-  });
-});
-
-describe('Opponent force - missing ID and exceptions', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('should reject with missing ID', async () => {
-    const req = createMockRequest({
-      method: 'PUT',
-      query: {},
-      body: { forceId: 'force-2' },
-    });
-    const res = createMockResponse();
-
-    await opponentForceHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'Missing or invalid encounter ID',
-    });
-  });
-
-  it('should handle service exceptions', async () => {
-    mockEncounterService.setOpponentForce.mockImplementation(() => {
-      throw new Error('Service error');
-    });
-
-    const req = createMockRequest({
-      method: 'PUT',
-      query: { id: 'encounter-1' },
-      body: { forceId: 'force-2' },
-    });
-    const res = createMockResponse();
-
-    await opponentForceHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(500);
-    expect(res.json).toHaveBeenCalledWith({ error: 'Service error' });
-  });
-
-  it('should reject unsupported methods', async () => {
-    const req = createMockRequest({
-      method: 'POST',
-      query: { id: 'encounter-1' },
-    });
-    const res = createMockResponse();
-
-    await opponentForceHandler(req, res);
-
-    expect(res.setHeader).toHaveBeenCalledWith('Allow', ['PUT', 'DELETE']);
-    expect(res.status).toHaveBeenCalledWith(405);
   });
 });
 

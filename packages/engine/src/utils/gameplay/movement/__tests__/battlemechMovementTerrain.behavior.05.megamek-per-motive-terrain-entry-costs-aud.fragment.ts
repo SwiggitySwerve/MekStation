@@ -2,42 +2,21 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { MovementTravelMode } from '@/types/gameplay';
 
-import type {
-  IHexCoordinate,
-  IHexGrid,
-} from './battlemechMovementTerrain.test-helpers';
-
 import {
   TerrainType,
-  coordToKey,
   createHexGrid,
+  setHex,
   getHexMovementCost,
   terrainStringFromFeatures,
 } from './battlemechMovementTerrain.test-helpers';
 
 describe('MegaMek per-motive terrain entry costs (audit 2026-06-09 C-3/C-4)', () => {
-  // Tag-based variant of setHex for multi-feature / leveled terrain strings.
-  function setHexTag(
-    grid: IHexGrid,
-    coord: IHexCoordinate,
-    terrainTag: string,
-  ): IHexGrid {
-    const key = coordToKey(coord);
-    const existingHex = grid.hexes.get(key);
-    if (!existingHex) {
-      throw new Error(`Hex at ${key} does not exist in grid`);
-    }
-    const hexes = new Map(grid.hexes);
-    hexes.set(key, { ...existingHex, terrain: terrainTag });
-    return { ...grid, hexes };
-  }
-
   function costFor(
     terrainTag: string,
     movementType: MovementTravelMode,
   ): number {
     let grid = createHexGrid({ radius: 3 });
-    grid = setHexTag(grid, { q: 1, r: 0 }, terrainTag);
+    grid = setHex(grid, { q: 1, r: 0 }, { terrain: terrainTag });
     return getHexMovementCost(grid, { q: 1, r: 0 }, movementType, {
       q: 0,
       r: 0,

@@ -5,9 +5,9 @@
  * half the usual points against a platoon.
  */
 import type {
+  IAttackDeclaredPayload,
   IDamageAppliedPayload,
   IGameEvent,
-  IUnitGameState,
 } from '@/types/gameplay';
 
 import {
@@ -25,6 +25,7 @@ import {
   type CatalogUnitFile,
   type ICatalogBattle,
 } from './catalogBattle';
+import { of as payloads } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const PLATOON = 'infantry/clan-foot-point-flamer';
@@ -71,10 +72,6 @@ function fire(
   return { battle, events };
 }
 
-const payloads = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map(({ payload }) => payload as T);
 const damageTo = (events: readonly IGameEvent[]) =>
   payloads<IDamageAppliedPayload>(events, GameEventType.DamageApplied).filter(
     ({ unitId }) => unitId !== 'attacker',
@@ -135,6 +132,43 @@ describe('tandem-charge SRMs', () => {
     },
   );
 
+  // SRMTandemChargeHandler.java: a glancing hit makes the roll -4, and the
+  // blow itself takes 2 more (TWDamageManager.java:3179).
+  // A BattleMech's criticals start at 8 and a tank's at 6 (Tank.java:2062), so
+  // each takes the highest roll that -6 leaves short and -4 does not.
+  it.each([
+    ['a BattleMech', ATLAS, [6, 6]],
+    ['a tank', TANK, [6, 5]],
+  ] as const)(
+    'roll at -6 on a glancing hit on a low-profile %s',
+    (_name, file, crit) => {
+      const quirks = { ...readCatalogUnit(file), quirks: ['low_profile'] };
+      // The two missiles make the same rolls.
+      const rolled = (attack: readonly [number, number]) => {
+        const battle = catalogBattle(TANDEM, 3, quirks);
+        const hit = [3, 4, ...single(...crit, 1, 1, 1, 1)];
+        const { events } = battle.fire(
+          [srmOf(battle).id],
+          [...attack, 1, 1, ...hit, ...hit],
+        );
+        const [declared] = payloads<IAttackDeclaredPayload>(
+          events,
+          GameEventType.AttackDeclared,
+        );
+        return {
+          events,
+          toHit: declared.weaponAttacks![0].toHitNumber!,
+        };
+      };
+      const clean = rolled([6, 6]);
+      expect(criticals(clean.events).length).toBeGreaterThan(0);
+      // A roll of exactly the number needed is a glancing hit.
+      const glancing = rolled([clean.toHit - 1, 1]);
+      expect(damageTo(glancing.events).length).toBeGreaterThan(0);
+      expect(criticals(glancing.events)).toEqual([]);
+    },
+  );
+
   it('roll for a critical on a tank whose armor held', () => {
     // Location 7 and its critical roll of 12, less 2.
     const dice = [3, 4, ...single(6, 6, 1, 1, 1, 1)];
@@ -180,11 +214,7 @@ describe('tandem-charge SRMs', () => {
     ['ATLAS', 0],
     ['TANDEM', 1],
   ] as const)('do so in the simulator: %s, %i', (rounds, killed) => {
-    const inSimulator = (
-      target: string,
-      dice: readonly number[],
-      change: Partial<IUnitGameState> = {},
-    ) => {
+    const inSimulator = (target: string, dice: readonly number[]) => {
       const battle = catalogBattle(
         rounds === 'TANDEM' ? TANDEM : ATLAS,
         3,
@@ -204,7 +234,6 @@ describe('tandem-charge SRMs', () => {
             ...scene.state.units,
             'opponent-1': {
               ...battle.session.getSession().currentState.units.target,
-              ...change,
               id: 'opponent-1',
               position: { q: 3, r: 0 },
             },

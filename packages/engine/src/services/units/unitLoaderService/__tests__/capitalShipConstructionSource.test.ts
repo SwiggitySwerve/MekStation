@@ -113,77 +113,66 @@ describe('capital native BLK routing and real-catalog parity', () => {
   );
 
   it('catches real overweight violations on previously silent armor, LF-battery, JumpShip and Space Station ships', () => {
+    const expectOverweight = (
+      filename: string,
+      tabId: string,
+      extraTons: number,
+      diagnostic: string,
+    ) => {
+      const ship = readCapital(filename) as IUnitContract & {
+        readonly transporters: readonly string[];
+      };
+      const cargo = `cargobay:${extraTons}:1:1`;
+      const overweight = {
+        ...ship,
+        transporters: [...ship.transporters, cargo],
+      } as IUnitContract;
+      expect(
+        mapCapitalDefinitionToView(overweight, tabId).constructionErrors,
+      ).toContain(diagnostic);
+    };
+
     // 1. HEAVY_FERRO_ALUMINUM DropShip (Achilles 3088: 4500/4500 t) made overweight by +100 t cargo
-    const achilles = readCapital('Achilles (3088).json') as unknown as Record<
-      string,
-      unknown
-    >;
-    const overweightHeavyDrop = {
-      ...achilles,
-      transporters: [
-        ...(achilles.transporters as string[]),
-        'cargobay:100:1:1',
-      ],
-    } as unknown as IUnitContract;
-    expect(
-      mapCapitalDefinitionToView(overweightHeavyDrop, 'tab-heavy')
-        .constructionErrors,
-    ).toContain('Weight: 4600.0 is greater than 4500.0');
+    expectOverweight(
+      'Achilles (3088).json',
+      'tab-heavy',
+      100,
+      'Weight: 4600.0 is greater than 4500.0',
+    );
 
     // 2. FERRO_CARBIDE WarShip (Aegis 2372: 750000/750000 t) made overweight by +500 t cargo
-    const aegis = readCapital(
+    expectOverweight(
       'Aegis Heavy Cruiser (2372).json',
-    ) as unknown as Record<string, unknown>;
-    const overweightFerroCarbide = {
-      ...aegis,
-      transporters: [...(aegis.transporters as string[]), 'cargobay:500:1:1'],
-    } as unknown as IUnitContract;
-    expect(
-      mapCapitalDefinitionToView(overweightFerroCarbide, 'tab-fc')
-        .constructionErrors,
-    ).toContain('Weight: 750500.0 is greater than 750000.0');
+      'tab-fc',
+      500,
+      'Weight: 750500.0 is greater than 750000.0',
+    );
 
     // 3. LF-battery WarShip (Avatar 2531: 830000/830000 t incl. 8300 t LF battery):
     //    adding +10 t cargo overflows ONLY when LF battery mass is actually counted.
-    const avatar = readCapital(
+    expectOverweight(
       'Avatar Heavy Cruiser (2531).json',
-    ) as unknown as Record<string, unknown>;
-    const overweightLfWarship = {
-      ...avatar,
-      transporters: [...(avatar.transporters as string[]), 'cargobay:10:1:1'],
-    } as unknown as IUnitContract;
-    expect(
-      mapCapitalDefinitionToView(overweightLfWarship, 'tab-lf')
-        .constructionErrors,
-    ).toContain('Weight: 830010.0 is greater than 830000.0');
+      'tab-lf',
+      10,
+      'Weight: 830010.0 is greater than 830000.0',
+    );
 
     // 4. JumpShip (Tramp 2755 LF: 249998.5/250000 t incl. 2500 t LF battery):
     //    adding +10 t cargo overflows ONLY when JumpShip + LF battery are validated.
-    const tramp = readCapital(
+    expectOverweight(
       'Tramp JumpShip (2755) (LF).json',
-    ) as unknown as Record<string, unknown>;
-    const overweightJumpShip = {
-      ...tramp,
-      transporters: [...(tramp.transporters as string[]), 'cargobay:10:1:1'],
-    } as unknown as IUnitContract;
-    expect(
-      mapCapitalDefinitionToView(overweightJumpShip, 'tab-js')
-        .constructionErrors,
-    ).toContain('Weight: 250008.5 is greater than 250000.0');
+      'tab-js',
+      10,
+      'Weight: 250008.5 is greater than 250000.0',
+    );
 
     // 5. Space Station (Crucible Station: 6000/6000 t): adding +50 t cargo overflows.
-    const crucible = readCapital('Crucible Station.json') as unknown as Record<
-      string,
-      unknown
-    >;
-    const overweightStation = {
-      ...crucible,
-      transporters: [...(crucible.transporters as string[]), 'cargobay:50:1:1'],
-    } as unknown as IUnitContract;
-    expect(
-      mapCapitalDefinitionToView(overweightStation, 'tab-ss')
-        .constructionErrors,
-    ).toContain('Weight: 6050.0 is greater than 6000.0');
+    expectOverweight(
+      'Crucible Station.json',
+      'tab-ss',
+      50,
+      'Weight: 6050.0 is greater than 6000.0',
+    );
   });
 
   it('reproduces real invalid catalog ships (overweight DropShip & WarShip)', () => {

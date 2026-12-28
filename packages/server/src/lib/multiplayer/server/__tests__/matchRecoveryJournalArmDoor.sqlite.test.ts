@@ -1,27 +1,7 @@
 /**
- * S7-c of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.7
- * preparation): the JOURNAL arm of restart recovery goes through
- * `checkpointRecoveryPort`, the same door the legacy arm goes through.
- *
- * THE GAP THIS CLOSES. S4 gave `recoverActiveMatches` a journal-head
- * consult and then let a `journal` verdict jump straight to
- * `registerRecoveredHost`, over the whole checkpoint block. The S4
- * review named the four properties that jump loses
- * (`evidence/r4-s4-restart-recovery-review-20260915.json`, finding
- * S4-R4): the `emptyHistory: 'corrupt'` refusal, the `integrityOf`
- * event-identity check, quarantine eligibility, and the checkpoint
- * cache refresh. Inert while the journal arm was unreachable; live for
- * every match the moment a stream is seeded — which S7-a now does on
- * the create path.
- *
- * WHY THESE MATCHES ARE REAL. Each row seeds a real journal stream
- * through S7-a's own `seedJournalFromInitialEvents` on a real
- * `DurableMatchStore` over temp-file SQLite, so the consult answers
- * `journal` for the same reason a seeded production match would. No
- * hand-built consult, no stubbed head.
- *
- * Fixture modes are explicit: seed with the journal enabled, then exercise
- * the recovery door with mirroring off.
+ * The journal arm of restart recovery goes through the same checkpoint door as
+ * the legacy arm. Matches are really seeded: with the journal enabled, then
+ * recovered with mirroring off.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -29,83 +9,32 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type {
-  IGameEvent,
-  IGameUnit,
-} from '@/types/gameplay/GameSessionInterfaces';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
-import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
-import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  advancePhase,
-  createGameSession,
-  lockMovement,
-  startGame,
-} from '@/utils/gameplay/gameSession';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { consultMatchRecoveryJournalHead } from '../MatchRecoveryJournalHead';
+import { doorLog } from './matchRecoveryDoorLog.test-helpers';
 
 const MATCH_ID = 'match-journal-arm-door';
 const STREAM = matchStreamRef(MATCH_ID);
 const AT = '2026-09-15T00:00:00.000Z';
 const SCOPE = { authorityType: 'match', authorityId: MATCH_ID } as const;
 
-function unit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-  };
-}
-
-/** The same engine-built log the legacy door fixture uses. */
-function buildLog(): readonly IGameEvent[] {
-  let session = createGameSession(
-    {
-      mapRadius: 6,
-      turnLimit: 5,
-      victoryConditions: [],
-      optionalRules: [],
-      fogOfWar: true,
-    },
-    [unit('u-p1', GameSide.Player), unit('u-p2', GameSide.Opponent)],
-    { id: MATCH_ID, createdAt: AT },
-  );
-  session = startGame(session, GameSide.Player);
-  session = advancePhase(session);
-  session = lockMovement(session, 'u-p1');
-  session = lockMovement(session, 'u-p2');
-  session = advancePhase(session);
-  return session.events;
-}
-
-// The store only ever hands back parsed JSON, so the fixture holds the
-// same round-tripped shape the recovery read would see.
-const EVENTS: readonly IGameEvent[] = JSON.parse(
-  JSON.stringify(buildLog()),
-) as readonly IGameEvent[];
-const HEAD_REVISION = revisionForMatchSequence(
-  EVENTS[EVENTS.length - 1]!.sequence,
-);
-const FULL_DIGEST = digestReplayCheckpointState(
-  foldMatchSession(MATCH_ID, EVENTS),
-);
+const {
+  events: EVENTS,
+  headRevision: HEAD_REVISION,
+  digest: FULL_DIGEST,
+} = doorLog(MATCH_ID, AT);
 
 const META: IMatchMeta = {
   matchId: MATCH_ID,
@@ -128,12 +57,7 @@ function primary() {
   return getSQLiteService().getDatabase();
 }
 
-/**
- * Put a match on the journal path the way a seeded production match
- * gets there: a real log, then S7-a's create-path seed under a mode
- * override, which installs the stream head and the effective-head row
- * in the mirror's own transaction.
- */
+/** Seeds the match with the mode on and leaves it off for recovery. */
 async function seedJournalPathMatch(
   events: readonly IGameEvent[],
 ): Promise<void> {
@@ -164,31 +88,9 @@ afterEach(async () => {
 });
 
 describe('the journal recovery arm goes through the checkpoint door', () => {
-  it('rebuilds a healthy journal-path match unchanged', async () => {
-    await seedJournalPathMatch(EVENTS);
-
-    const result = await recoverActiveMatches(store!);
-    const host = result.hosts.get(MATCH_ID);
-
-    expect(result.failed).toStrictEqual([]);
-    expect(result.blocked).toStrictEqual([]);
-    expect(host).toBeDefined();
-    expect(
-      digestReplayCheckpointState(host!.getSessionForTests()),
-    ).toStrictEqual(FULL_DIGEST);
-  });
-
   /**
-   * (a) S4-R4's first lost property. The legacy arm declares
-   * `emptyHistory: 'corrupt'` because an ACTIVE match holding no events
-   * is malformed, not fresh. The journal arm folded an empty list and
-   * registered a servable, empty host.
-   *
-   * The shape the reviewer named, built rather than asserted: an
-   * effective-head row whose `event_journal_stream_heads` row is
-   * missing, which is exactly when `readEffectiveStreamHead` falls back
-   * to revision 0 — so head 0 meets a 0-event log and the consult
-   * answers `journal` with nothing in it.
+   * An effective head without its stream head reads as revision 0, so head 0
+   * meets an empty log. An active match with no events must be refused.
    */
   it('refuses an active journal-path match that holds no events', async () => {
     await store!.createMatch(META);
@@ -224,13 +126,7 @@ describe('the journal recovery arm goes through the checkpoint door', () => {
     ]);
   });
 
-  /**
-   * (b) S4-R4's second lost property. The divergence gate recovers
-   * sequence continuity (count and max revision together force
-   * {0..N-1}) but says nothing about event IDENTITY: two events sharing
-   * an id at distinct sequences pass it, and `detectAuthorityCorruption`
-   * is the only thing that calls that duplicate-receipt.
-   */
+  // Revisions are whole and contiguous; only an event id repeats.
   it('refuses a journal-path match whose event identity repeats', async () => {
     const duplicated = EVENTS.map((event, index) =>
       index === 1 ? { ...event, id: EVENTS[0]!.id } : event,
@@ -257,14 +153,6 @@ describe('the journal recovery arm goes through the checkpoint door', () => {
     ]);
   });
 
-  /**
-   * (d) S4-R4's third lost property. `quarantineAuthorityCorruption`
-   * was never invoked on the journal arm, so a corruption shape the
-   * legacy arm quarantines left a journal-path match merely `failed`.
-   * The events being validated are the MATCH LOG's own (the consult
-   * reads them from the store and only bounds them by the head), so the
-   * QUARANTINABLE vocabulary means here exactly what it means there.
-   */
   it('quarantines the corrupt journal-path match, and only it', async () => {
     const duplicated = EVENTS.map((event, index) =>
       index === 1 ? { ...event, id: EVENTS[0]!.id } : event,

@@ -27,6 +27,7 @@ import { lightUpTargetOf } from '@/utils/gameplay/searchlights';
 
 import { FALL_ON_UNIT } from './shownEvents.nested';
 import {
+  publicRule,
   each,
   isRecord,
   one,
@@ -86,47 +87,35 @@ const DISPLACEMENT: IRule = {
 export const displacements: Field = each(DISPLACEMENT);
 
 /** How it flies is seen; its thrust, fuel and bombs are on its sheet. */
-const FLIGHT: IRule = {
-  roles: {},
-  when: () => true,
-  fields: {
-    velocity: 'contact',
-    altitude: 'contact',
-    facings: 'contact',
-    straightHexes: 'exact',
-    thrustInOneHex: 'exact',
-    overThrust: 'exact',
-    fuel: 'exact',
-    exit: 'contact',
-    entered: 'contact',
-    bombs: 'exact',
-    bayBombs: 'exact',
-  } satisfies Record<
-    keyof NonNullable<IMovementDeclaredPayload['flight']>,
-    Field
-  >,
-};
+const FLIGHT: IRule = publicRule({
+  velocity: 'contact',
+  altitude: 'contact',
+  facings: 'contact',
+  straightHexes: 'exact',
+  thrustInOneHex: 'exact',
+  overThrust: 'exact',
+  fuel: 'exact',
+  exit: 'contact',
+  entered: 'contact',
+  bombs: 'exact',
+  bayBombs: 'exact',
+} satisfies Record<
+  keyof NonNullable<IMovementDeclaredPayload['flight']>,
+  Field
+>);
 
 /** A take-off is seen; whether the gear held is on its sheet. */
-const TAKE_OFF: IRule = {
-  roles: {},
-  when: () => true,
-  fields: {
-    kind: 'contact',
-    failed: 'contact',
-    gearHit: 'exact',
-  } satisfies Record<keyof ITakeOffMove, Field>,
-};
+const TAKE_OFF: IRule = publicRule({
+  kind: 'contact',
+  failed: 'contact',
+  gearHit: 'exact',
+} satisfies Record<keyof ITakeOffMove, Field>);
 
 /** So is a landing. */
-const LANDING: IRule = {
-  roles: {},
-  when: () => true,
-  fields: {
-    kind: 'contact',
-    gearHit: 'exact',
-  } satisfies Record<keyof ILandingMove, Field>,
-};
+const LANDING: IRule = publicRule({
+  kind: 'contact',
+  gearHit: 'exact',
+} satisfies Record<keyof ILandingMove, Field>);
 
 /** The owner's steps, less any aimed at a unit it does not see. */
 const ownSteps: Field = (value, cut) =>
@@ -166,6 +155,12 @@ const LIGHT_OR_ORDER: IRule = {
       cut.reads('unit', 'owner') ? unitsInSight(value, cut) : ownOf(value, cut),
   } satisfies Record<keyof IEquipmentSwitchedPayload, Field>,
 };
+
+const ATTACK_LOCK = orderRule({
+  unitId: 'owner',
+  clearTurretJam: 'owner',
+  clearedWeaponJam: 'owner',
+} satisfies Record<keyof IAttackLockedPayload, Field>);
 
 export const MOVEMENT_RULES = {
   [GameEventType.MovementDeclared]: moveRule({
@@ -275,6 +270,8 @@ export const MOVEMENT_RULES = {
       unitId: 'contact',
       retreatEdge: 'contact',
       turn: 'contact',
+      // Whoever sees the squad sees what it clings to: they share a hex.
+      capturedBy: 'contact',
     } satisfies Record<keyof IUnitRetreatedPayload, Field>),
     leaves: () => true,
   } as IRule,
@@ -293,16 +290,8 @@ export const MOVEMENT_RULES = {
     unitId: 'owner',
     peerId: unitInSightOrNone,
   } satisfies Record<keyof IC3NetworkChosenPayload, Field>),
-  [GameEventType.AttackLocked]: orderRule({
-    unitId: 'owner',
-    clearTurretJam: 'owner',
-    clearedWeaponJam: 'owner',
-  } satisfies Record<keyof IAttackLockedPayload, Field>),
-  [GameEventType.PhysicalAttackLocked]: orderRule({
-    unitId: 'owner',
-    clearTurretJam: 'owner',
-    clearedWeaponJam: 'owner',
-  } satisfies Record<keyof IAttackLockedPayload, Field>),
+  [GameEventType.AttackLocked]: ATTACK_LOCK,
+  [GameEventType.PhysicalAttackLocked]: ATTACK_LOCK,
   [GameEventType.SpottingDeclared]: orderRule(
     {
       unitId: 'owner',

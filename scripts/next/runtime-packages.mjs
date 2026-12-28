@@ -15,7 +15,7 @@ function packageName(request) {
   return name;
 }
 
-function isOutside(parent, candidate) {
+export function isOutside(parent, candidate) {
   const relative = path.relative(parent, candidate);
   return (
     path.isAbsolute(relative) ||

@@ -12,6 +12,7 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import {
   parseBlkMovementMode,
   readBlkFieldLines,
+  readBlkArmorTechLevel,
   readBlkInteger,
 } from '@/services/conversion/blkConstructionFields';
 import { TechBase } from '@/types/enums/TechBase';
@@ -146,11 +147,8 @@ export function parseBattleArmorBlkTurret(
   rawTags: BattleArmorBlkSource['rawTags'],
 ): ParsedBATurretHeader {
   const turretRaw = readRawTagInsensitive(rawTags, 'Turret');
-  if (turretRaw === undefined || turretRaw === '') {
-    return { turretCapacity: 0, modularTurret: false };
-  }
-  const colon = turretRaw.indexOf(':');
-  if (colon < 0) {
+  const colon = turretRaw?.indexOf(':') ?? -1;
+  if (turretRaw === undefined || colon < 0) {
     return { turretCapacity: 0, modularTurret: false };
   }
   const sizeStr = turretRaw.slice(colon + 1).trim();
@@ -338,18 +336,10 @@ export function parseBattleArmorBlkHeader(
       ? 'Invalid BattleArmor armor_type tag'
       : undefined;
 
-  const armorTechLevelField = readBlkInteger(
+  const selectedArmorTech = readBlkArmorTechLevel(
     document.rawTags,
-    'armor_tech_level',
-  );
-  const armorTechField = readBlkInteger(
-    document.rawTags,
-    'armor_tech',
     document.armorTech,
   );
-  const selectedArmorTech = armorTechLevelField.present
-    ? armorTechLevelField
-    : armorTechField;
 
   const turret = parseBattleArmorBlkTurret(document.rawTags);
   const miscTurretWeight =

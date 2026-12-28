@@ -1,14 +1,6 @@
 /**
- * Wave 4 C3 PR3 — the store's Skip, Next Turn and Advance actions must go
- * through the interactive session's guarded phase advance.
- *
- * Before this change `handleSkipAction` and `handleNextTurnAction` called the
- * raw `advancePhase` on the store's session copy. That flipped the phase with
- * a bare PhaseChanged: declared weapon attacks were never resolved, queued
- * PSRs were never drained, the morale pass and the End-phase game-over guard
- * never ran, and the store's session diverged from the InteractiveSession's.
- * `advanceInteractivePhaseLogic` also treated PhysicalAttack as not
- * advanceable, so the UI's Physical advance was a silent no-op.
+ * The store's Skip, Next Turn and Advance actions must go through the
+ * interactive session's guarded phase advance.
  *
  * Rules: MegaMek 48fcb2f64 has no way to leave a phase without resolving it
  * (`TWGameManager.skipCurrentTurn` skips one entity's turn; the phase only
@@ -40,7 +32,6 @@ import {
   createPSRTriggeredEvent,
   createUnitDestroyedEvent,
 } from '@/utils/gameplay/gameEvents';
-import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { declareMovement } from '@/utils/gameplay/gameSession';
 
 import { handleActionLogic } from '../useGameplayStore.actionHandlers';
@@ -232,29 +223,6 @@ function makeAdjacentSessionInPhysicalAttack(): InteractiveSession {
   session.advancePhase(); // Movement -> WeaponAttack
   session.advancePhase(); // WeaponAttack -> PhysicalAttack
   return session;
-}
-
-/** Seed 20 damage so the weapon-phase close queues a damage PSR. */
-function seedPhaseDamage(session: InteractiveSession): void {
-  const before = session.getSession();
-  session.appendEvent({
-    ...createEventBase(
-      before.id,
-      before.events.length,
-      GameEventType.DamageApplied,
-      before.currentState.turn,
-      before.currentState.phase,
-      PLAYER,
-    ),
-    payload: {
-      unitId: PLAYER,
-      location: 'center_torso',
-      damage: 20,
-      armorRemaining: 10,
-      structureRemaining: 10,
-      locationDestroyed: false,
-    },
-  });
 }
 
 function toEndPhaseWithQueuedPsr(session: InteractiveSession): void {

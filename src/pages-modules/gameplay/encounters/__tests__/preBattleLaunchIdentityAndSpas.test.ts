@@ -195,6 +195,49 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/** The pinned custom Atlas on `campaignId`'s roster, with that campaign open. */
+function seedCustomRoster(campaignId: string, unitId: string): void {
+  useCampaignStore().setState({
+    campaign: { ...buildPopulatedCampaign(), id: campaignId },
+  });
+  useCampaignRosterStore.setState({
+    campaignId,
+    units: [
+      {
+        unitId,
+        unitRef: CUSTOM_MECH_ID,
+        unitSource: 'custom',
+        sourceVersion: 1,
+        unitName: 'Pinned Custom Atlas',
+        chassisVariant: 'AS7-D',
+        readiness: 'Ready',
+      } as IRosterUnitProjection,
+    ],
+  });
+}
+
+type LaunchProps = Parameters<typeof usePreBattleLaunch>[0];
+
+/** The launch hook with a neutral page around it; a case passes what it varies. */
+function renderLaunch(
+  props: Partial<LaunchProps> & Pick<LaunchProps, 'playerForce' | 'linkage'>,
+) {
+  return renderHook(() =>
+    usePreBattleLaunch({
+      opponentForce: OPPONENT_FORCE,
+      mapConfig: makeEncounter().mapConfig,
+      pilots: [],
+      router: { push: jest.fn(async () => true) } as unknown as NextRouter,
+      setSession: jest.fn(),
+      setInteractiveSession: jest.fn(),
+      setSpectatorMode: jest.fn(),
+      setIsResolving: jest.fn(),
+      showToast: jest.fn(),
+      ...props,
+    }),
+  );
+}
+
 describe('G5: Pre-battle launch unit-reference identity normalization', () => {
   it('accepts battlemechs:<id> alias against bare roster unitRef and recovers bound canonical snapshot cleanly', async () => {
     const binding: CampaignRosterBinding = {
@@ -329,23 +372,7 @@ describe('G5: Pre-battle launch unit-reference identity normalization', () => {
 
   it('usePreBattleLaunch falls back to single slot-level assignment.campaignId when linkage.campaignId is absent', async () => {
     const campaignId = 'camp-slot-only';
-    useCampaignStore().setState({
-      campaign: { ...buildPopulatedCampaign(), id: campaignId },
-    });
-    useCampaignRosterStore.setState({
-      campaignId,
-      units: [
-        {
-          unitId: 'ru-slot-v1',
-          unitRef: CUSTOM_MECH_ID,
-          unitSource: 'custom',
-          sourceVersion: 1,
-          unitName: 'Pinned Custom Atlas',
-          chassisVariant: 'AS7-D',
-          readiness: 'Ready',
-        } as IRosterUnitProjection,
-      ],
-    });
+    seedCustomRoster(campaignId, 'ru-slot-v1');
     jest.mocked(fetchAssignedDesign).mockResolvedValue({
       kind: 'bound',
       unitSource: 'custom',
@@ -355,38 +382,30 @@ describe('G5: Pre-battle launch unit-reference identity normalization', () => {
 
     let launchedSession: InteractiveSession | undefined;
     const showToast = jest.fn();
-    const { result } = renderHook(() =>
-      usePreBattleLaunch({
-        playerForce: makeForce('player', [
-          {
-            unitId: `battlemechs:${CUSTOM_MECH_ID}`,
-            rosterUnitId: 'ru-slot-v1',
-            campaignId,
-          },
-        ]),
-        opponentForce: OPPONENT_FORCE,
-        mapConfig: {
-          ...makeEncounter().mapConfig,
-          minefields: { count: 8, density: 10 },
-        },
-        linkage: { encounterId: 'enc-slot-only' },
-        reviewedRules: {
+    const { result } = renderLaunch({
+      playerForce: makeForce('player', [
+        {
+          unitId: `battlemechs:${CUSTOM_MECH_ID}`,
+          rosterUnitId: 'ru-slot-v1',
           campaignId,
-          encounterId: 'enc-slot-only',
-          selection: { ...DEFAULT_HOUSE_RULES_DRAFT, revision: 4 },
         },
-        pilots: [],
-        router: { push: jest.fn(async () => true) } as unknown as NextRouter,
-        setSession: jest.fn(),
-        setInteractiveSession: (session) => {
-          launchedSession = session;
-        },
-        setSpectatorMode: jest.fn(),
-        setIsResolving: jest.fn(),
-        showToast,
-        seedOverride: 11,
-      }),
-    );
+      ]),
+      mapConfig: {
+        ...makeEncounter().mapConfig,
+        minefields: { count: 8, density: 10 },
+      },
+      linkage: { encounterId: 'enc-slot-only' },
+      reviewedRules: {
+        campaignId,
+        encounterId: 'enc-slot-only',
+        selection: { ...DEFAULT_HOUSE_RULES_DRAFT, revision: 4 },
+      },
+      setInteractiveSession: (session) => {
+        launchedSession = session;
+      },
+      showToast,
+      seedOverride: 11,
+    });
 
     await act(async () => result.current('interactive'));
 
@@ -419,47 +438,22 @@ describe('G5: Pre-battle launch unit-reference identity normalization', () => {
 
   it('usePreBattleLaunch fails closed when slot campaignId conflicts with linkage or sibling slot', async () => {
     const campaignId = 'camp-a';
-    useCampaignStore().setState({
-      campaign: { ...buildPopulatedCampaign(), id: campaignId },
-    });
-    useCampaignRosterStore.setState({
-      campaignId,
-      units: [
-        {
-          unitId: 'ru-1',
-          unitRef: CUSTOM_MECH_ID,
-          unitSource: 'custom',
-          sourceVersion: 1,
-          unitName: 'Pinned Custom Atlas',
-          chassisVariant: 'AS7-D',
-          readiness: 'Ready',
-        } as IRosterUnitProjection,
-      ],
-    });
+    seedCustomRoster(campaignId, 'ru-1');
 
     const showToast = jest.fn();
     const setInteractiveSession = jest.fn();
-    const { result } = renderHook(() =>
-      usePreBattleLaunch({
-        playerForce: makeForce('player', [
-          {
-            unitId: CUSTOM_MECH_ID,
-            rosterUnitId: 'ru-1',
-            campaignId: 'camp-b',
-          },
-        ]),
-        opponentForce: OPPONENT_FORCE,
-        mapConfig: makeEncounter().mapConfig,
-        linkage: { encounterId: 'enc-conflict', campaignId },
-        pilots: [],
-        router: { push: jest.fn(async () => true) } as unknown as NextRouter,
-        setSession: jest.fn(),
-        setInteractiveSession,
-        setSpectatorMode: jest.fn(),
-        setIsResolving: jest.fn(),
-        showToast,
-      }),
-    );
+    const { result } = renderLaunch({
+      playerForce: makeForce('player', [
+        {
+          unitId: CUSTOM_MECH_ID,
+          rosterUnitId: 'ru-1',
+          campaignId: 'camp-b',
+        },
+      ]),
+      linkage: { encounterId: 'enc-conflict', campaignId },
+      setInteractiveSession,
+      showToast,
+    });
 
     await act(async () => result.current('interactive'));
 
@@ -472,32 +466,23 @@ describe('G5: Pre-battle launch unit-reference identity normalization', () => {
     // Also fails closed when sibling roster-linked slots name conflicting campaigns with no linkage.campaignId
     const showToastSibling = jest.fn();
     const setSessionSibling = jest.fn();
-    const { result: siblingResult } = renderHook(() =>
-      usePreBattleLaunch({
-        playerForce: makeForce('player-mixed', [
-          {
-            unitId: CUSTOM_MECH_ID,
-            rosterUnitId: 'ru-1',
-            campaignId: 'camp-a',
-          },
-          {
-            unitId: 'atlas-as7-d',
-            rosterUnitId: 'ru-2',
-            campaignId: 'camp-b',
-          },
-        ]),
-        opponentForce: OPPONENT_FORCE,
-        mapConfig: makeEncounter().mapConfig,
-        linkage: { encounterId: 'enc-sibling-conflict' },
-        pilots: [],
-        router: { push: jest.fn(async () => true) } as unknown as NextRouter,
-        setSession: jest.fn(),
-        setInteractiveSession: setSessionSibling,
-        setSpectatorMode: jest.fn(),
-        setIsResolving: jest.fn(),
-        showToast: showToastSibling,
-      }),
-    );
+    const { result: siblingResult } = renderLaunch({
+      playerForce: makeForce('player-mixed', [
+        {
+          unitId: CUSTOM_MECH_ID,
+          rosterUnitId: 'ru-1',
+          campaignId: 'camp-a',
+        },
+        {
+          unitId: 'atlas-as7-d',
+          rosterUnitId: 'ru-2',
+          campaignId: 'camp-b',
+        },
+      ]),
+      linkage: { encounterId: 'enc-sibling-conflict' },
+      setInteractiveSession: setSessionSibling,
+      showToast: showToastSibling,
+    });
 
     await act(async () => siblingResult.current('interactive'));
 
@@ -780,6 +765,51 @@ describe('G6: Trusted assigned-pilot SPA projection into combat launches', () =>
       },
     });
     expect(directSession.units[0]?.abilities).toEqual(['sniper']);
+  });
+
+  it('starts a skirmish played without Edge with no Edge points', async () => {
+    let launchedSession: InteractiveSession | undefined;
+    const { result } = renderHook(() =>
+      usePreBattleSkirmish({
+        encounter: makeEncounter(),
+        router: { push: jest.fn(async () => true) } as unknown as NextRouter,
+        setInteractiveSession: (session) => {
+          launchedSession = session;
+        },
+        showToast: jest.fn(),
+        seedOverride: 99,
+      }),
+    );
+    const atlasSelection = {
+      unitId: 'atlas-as7-d',
+      designation: 'Atlas AS7-D',
+      tonnage: 100,
+      bv: 1897,
+      pilot: {
+        pilotId: 'p-edge',
+        callsign: 'Edge',
+        gunnery: 4,
+        piloting: 5,
+        abilities: ['edge_when_headhit'],
+      },
+    };
+
+    await act(async () =>
+      result.current.launchSkirmish({
+        encounterId: 'enc-edge-off',
+        mapRadius: 5,
+        terrainPreset: TerrainPreset.Clear,
+        player: { units: [atlasSelection] },
+        opponent: { units: [atlasSelection] },
+        turnLimit: 10,
+        optionalRules: ['edge_off'],
+      }),
+    );
+
+    const session = launchedSession!.getSession();
+    expect(
+      session.currentState.units[session.units[0].id].edgePointsRemaining,
+    ).toBeUndefined();
   });
 
   it('projects trusted assigned pilot SPAs in buildGameUnitsFromEncounter', () => {

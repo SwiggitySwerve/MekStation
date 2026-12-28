@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import {
@@ -35,7 +34,6 @@ import { GameSide } from '@/types/gameplay';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { readGalleryJobs } from '../gallery/inputs';
-import { measureLevel } from '../gallery/measure';
 import { measureStock } from '../gallery/measureStock';
 import { closeOrionFlanks } from '../gallery/orionFlankFaces';
 import { exerciseLoadout } from '../gallery/refine';
@@ -44,6 +42,7 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { ShellContacts } from '../gallery/stripSupports';
 import { createGalleryVerifier } from '../gallery/verify';
+import { measureBothLevels } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -80,22 +79,7 @@ const LEVELS = [MountLevel.Studio, MountLevel.Board] as const;
  * added there cannot pass. Board sockets follow the studio seats. */
 async function measure() {
   const { body, print } = await load();
-  const { geometry, asset, stockId, stock } = print;
-  const input = {
-    asset,
-    geometry,
-    body,
-    stockId,
-    loadouts: stock.map((row) => row.roster.loadout),
-    views: false,
-  };
-  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
-  const board = await measureLevel(
-    input,
-    MountLevel.Board,
-    print.board,
-    studio.record.table.hardpoints,
-  );
+  const { studio, board } = await measureBothLevels(body, print);
   // Read here: jest.setup.js clears the mock's calls before every test.
   const stockBodies = jest
     .mocked(measureStock)

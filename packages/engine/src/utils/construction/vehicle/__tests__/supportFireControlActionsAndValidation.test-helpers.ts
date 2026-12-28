@@ -2,7 +2,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -41,7 +40,6 @@ export function makeSupportValidationInput(
     secondaryTurretType: TurretType.NONE,
     secondaryTurretEquipmentWeight: 0,
     secondaryTurretStructureWeight: 0,
-    armorType: ArmorTypeEnum.STANDARD,
     armorAllocation: { Front: 4, Left: 4, Right: 4, Rear: 4 },
     energyWeaponWeight: 0,
     powerAmpWeight: 0,

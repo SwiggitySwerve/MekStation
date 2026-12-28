@@ -3,13 +3,7 @@
  * is gone, without a critical roll (MegaMek 48fcb2f64
  * TWGameManager.java:7690-7726, :17637-17670).
  */
-import {
-  Facing,
-  GameEventType,
-  GameSide,
-  type IGameEvent,
-  TerrainType,
-} from '@/types/gameplay';
+import { GameEventType, type IGameEvent, TerrainType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import { SAMPLE_PROTO_INIT } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
@@ -17,33 +11,14 @@ import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import { resolveNativeAttackHitEvents } from '@/utils/gameplay/nativeAttackHitEvents';
 import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
 
-import { buildWeaponAttackSession, makeGrid } from './attackSessionFixtures';
+import { makeGrid } from './attackSessionFixtures';
+import { TARGET_HEX, twoHexBattle } from './twoHexBattle.test-helpers';
 
-const AT = { q: 0, r: -2 };
-
-function battle() {
-  return buildWeaponAttackSession({
-    optionalRules: [START_FIRES],
-    units: [
-      {
-        id: 'p1',
-        side: GameSide.Player,
-        position: { q: 0, r: 0 },
-        facing: Facing.North,
-      },
-      {
-        id: 'e1',
-        side: GameSide.Opponent,
-        position: AT,
-        facing: Facing.South,
-        details: {
-          unitType: UnitType.PROTOMECH,
-          protoMechInit: SAMPLE_PROTO_INIT,
-        },
-      },
-    ],
-  });
-}
+const battle = () =>
+  twoHexBattle(
+    { unitType: UnitType.PROTOMECH, protoMechInit: SAMPLE_PROTO_INIT },
+    [START_FIRES],
+  );
 
 /** Dice in order, then 5s, which keep a pilot conscious. */
 function dice(values: readonly number[]) {
@@ -72,7 +47,7 @@ describe('a ProtoMech in a burning hex when movement ends', () => {
   const burn = (values: readonly number[]) => {
     const session = battle();
     const terrain = JSON.stringify([{ type: TerrainType.Fire, level: 1 }]);
-    const grid = makeGrid(4, [{ coord: AT, terrain }]);
+    const grid = makeGrid(4, [{ coord: TARGET_HEX, terrain }]);
     const after = burnUnitsInFire(session, dice(values), grid);
     return losses(after.events.slice(session.events.length));
   };
@@ -90,6 +65,33 @@ describe('a ProtoMech in a burning hex when movement ends', () => {
       locations: ['Torso'],
       criticals: 0,
       destroyed: 1,
+    });
+  });
+});
+
+describe('a pilot with one point of Edge in a burning hex', () => {
+  it('cannot spend it again on the knockout roll the fire causes', () => {
+    const session = twoHexBattle(
+      {
+        unitType: UnitType.PROTOMECH,
+        protoMechInit: SAMPLE_PROTO_INIT,
+        abilities: ['edge_when_fire', 'edge_when_ko'],
+        edgePointsRemaining: 1,
+      },
+      [START_FIRES],
+    );
+    const terrain = JSON.stringify([{ type: TerrainType.Fire, level: 1 }]);
+    const grid = makeGrid(4, [{ coord: TARGET_HEX, terrain }]);
+    // Fire 7, its reroll 2, the head, and a knockout roll of 2.
+    const after = burnUnitsInFire(
+      session,
+      dice([4, 3, 1, 1, 6, 6, 1, 1]),
+      grid,
+    );
+
+    expect(after.currentState.units.e1).toMatchObject({
+      pilotConscious: false,
+      edgePointsRemaining: 0,
     });
   });
 });

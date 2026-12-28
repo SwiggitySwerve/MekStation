@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -57,6 +56,22 @@ async function regularVictor() {
   expect(choice.stockId).toBe(id);
   const stock = choice.stock.find((s) => s.id === id)!;
   return { job, recipes, directory, choice, stock };
+}
+
+function pairInput({
+  choice,
+  stock,
+}: Awaited<ReturnType<typeof regularVictor>>) {
+  return {
+    stockId: id,
+    identified: true,
+    studio: choice.studio.original,
+    board: choice.board.original,
+    geometry: choice.geometry,
+    roster: stock.roster,
+    status: stock.status,
+    variants: choice.stock.map((s) => s.status.weapons),
+  };
 }
 
 let selected: ReturnType<typeof regularVictor> | undefined;
@@ -150,7 +165,7 @@ itWithModels(
 itWithModels(
   'takes the 9D glass and tall mast with the helmet, leaving the chest and deck fittings untouched',
   async () => {
-    const { choice, stock } = await load();
+    const { choice } = await load();
     for (const level of LEVELS) {
       const print = choice[level],
         body = print.strip.surfaces;
@@ -199,14 +214,8 @@ itWithModels(
       true,
     );
     const pair = pairPrint({
-      stockId: id,
-      identified: true,
-      studio: choice.studio.original,
+      ...pairInput(await load()),
       board: edit.apply(choice.board.original),
-      geometry: choice.geometry,
-      roster: stock.roster,
-      status: stock.status,
-      variants: choice.stock.map((s) => s.status.weapons),
     });
     for (const level of LEVELS) {
       expect(galleryEyes(pair[level].strip.surfaces, G.Upper).eye).toEqual(
@@ -315,16 +324,7 @@ itWithModels(
   'withholds both 9D arm plans if one mesh lacks the palm or the source is uncorroborated',
   async () => {
     const { choice, stock } = await load();
-    const input = {
-      stockId: id,
-      identified: true,
-      studio: choice.studio.original,
-      board: choice.board.original,
-      geometry: choice.geometry,
-      roster: stock.roster,
-      status: stock.status,
-      variants: choice.stock.map((s) => s.status.weapons),
-    };
+    const input = pairInput(await load());
     const mesh = stripMesh(input.board, G.Upper),
       edit = new StripEdits(mesh);
     const fist = mesh.shells.filter((s) => s.hi[0] < 0 && s.lo[1] > 10);

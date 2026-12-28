@@ -132,6 +132,9 @@ export function BlueprintArmorDiagram({
     ? selectedLocation
     : null;
 
+  const hoverPlate = (location: MechLocation, active: boolean) =>
+    setHovered((prev) => (active ? location : prev === location ? null : prev));
+
   const renderPlate = (plate: BlueprintPlate) => {
     const { view, location } = plate;
     return (
@@ -153,11 +156,7 @@ export function BlueprintArmorDiagram({
         onMove={(target) =>
           plateRefs.current.get(plateKey(view, target))?.focus()
         }
-        onHover={(active) =>
-          setHovered((prev) =>
-            active ? location : prev === location ? null : prev,
-          )
-        }
+        onHover={(active) => hoverPlate(location, active)}
         onFocusRing={(visible) =>
           setRing((prev) =>
             visible
@@ -251,11 +250,7 @@ export function BlueprintArmorDiagram({
             selectedLocation={selectedLocation}
             lit={lit}
             onSelect={onLocationClick}
-            onHover={(location, active) =>
-              setHovered((prev) =>
-                active ? location : prev === location ? null : prev,
-              )
-            }
+            onHover={hoverPlate}
           />
           <FillKey />
         </div>

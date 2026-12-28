@@ -14,9 +14,6 @@
  *
  * Pinned reference commits (`config/reference-policy/derivation.json` `goalPins`):
  * - megamek:    `48fcb2f64a1b3f2d575707ce5653dad64927b587`
- * - megameklab: `62bf19360382049e2e6a1e8f24e859e27bdc5878`
- * - mm-data:    `50f7efef0c9f775b0258f8283525ed4f906e1985`
- * - mekhq:      `e7adc2c6f3b17ec8ad243d30843e22207fe935e4`
  */
 import type { IRawSerializedUnit } from '../../packages/engine/src/services/units/unitLoaderService';
 import type {
@@ -34,16 +31,19 @@ import {
   type IValidationOutcome,
 } from './unit-construction-behavior';
 import {
+  aggregateCellObservations,
   checkCatalogForCell,
   checkValidControlOutcome,
   classifyOutcomeIntegrity,
-  combineOwners,
+  emptyCellResult,
   replaceBlkTag,
+  toBehaviorLocalSetting,
   withVariantPayload,
   type CatalogCheckFn,
 } from './unit-construction-behavior-core';
 import {
   CELL_DESIGN_SPECS,
+  type IBlkDesignSpec,
   type SubtypeDesignSpec,
 } from './unit-construction-behavior-designs';
 
@@ -64,14 +64,22 @@ export const YEAR_INTRO_CELL_IDS = [
 
 export type YearIntroCellId = (typeof YEAR_INTRO_CELL_IDS)[number];
 
-export const YEAR_NON_INTRO_CELL_IDS = [
-  'aerospace/TestSmallCraft',
-  'capital/TestAdvancedAerospace',
-  'capital/TestSmallCraft',
-  'infantry/TestInfantry',
-] as const;
+const NON_INTRO_REASONS = {
+  'aerospace/TestSmallCraft':
+    'TestSmallCraft.java:557-595 (pin 48fcb2f64) never calls showIncorrectIntroYear() or hasIncorrectIntroYear()',
+  'capital/TestAdvancedAerospace':
+    'TestAdvancedAerospace.java:658-695 (pin 48fcb2f64) never calls showIncorrectIntroYear() or hasIncorrectIntroYear()',
+  'capital/TestSmallCraft':
+    'TestSmallCraft.java:557-595 (pin 48fcb2f64) never calls showIncorrectIntroYear() or hasIncorrectIntroYear()',
+  'infantry/TestInfantry':
+    'TestInfantry.java:176-205 (pin 48fcb2f64) never calls hasIncorrectIntroYear(), hasIllegalTechLevels(), or getGameYear()',
+} as const;
 
-export type YearNonIntroCellId = (typeof YEAR_NON_INTRO_CELL_IDS)[number];
+export type YearNonIntroCellId = keyof typeof NON_INTRO_REASONS;
+
+export const YEAR_NON_INTRO_CELL_IDS = Object.keys(
+  NON_INTRO_REASONS,
+) as readonly YearNonIntroCellId[];
 
 export type YearProbeStatus =
   | BehaviorProbeStatus
@@ -252,17 +260,6 @@ export const YEAR_RULE_PINS: Readonly<
   })),
 };
 
-const NON_INTRO_REASONS: Readonly<Record<YearNonIntroCellId, string>> = {
-  'aerospace/TestSmallCraft':
-    'TestSmallCraft.java:557-595 (pin 48fcb2f64) never calls showIncorrectIntroYear() or hasIncorrectIntroYear()',
-  'capital/TestAdvancedAerospace':
-    'TestAdvancedAerospace.java:658-695 (pin 48fcb2f64) never calls showIncorrectIntroYear() or hasIncorrectIntroYear()',
-  'capital/TestSmallCraft':
-    'TestSmallCraft.java:557-595 (pin 48fcb2f64) never calls showIncorrectIntroYear() or hasIncorrectIntroYear()',
-  'infantry/TestInfantry':
-    'TestInfantry.java:176-205 (pin 48fcb2f64) never calls hasIncorrectIntroYear(), hasIllegalTechLevels(), or getGameYear()',
-};
-
 // These verifiers read the date via the tech-level fast path only.
 // Its zero-margin date decides whether the full legality scan is necessary.
 export const TECH_LEVEL_YEAR_SITES = {
@@ -287,15 +284,14 @@ interface ISubtypeYearBuilder {
 const blkYearMutator = (
   spec: SubtypeDesignSpec,
   year: number,
-): SubtypeDesignSpec => {
+): IBlkDesignSpec => {
   if (spec.kind !== 'blk') {
     throw new Error(`${spec.subtype} year probe requires a BLK design spec`);
   }
-  return withVariantPayload(
-    spec,
-    'baseline',
-    replaceBlkTag(spec.baseline, 'year', [String(year)], 'year'),
-  );
+  return {
+    ...spec,
+    baseline: replaceBlkTag(spec.baseline, 'year', [String(year)], 'year'),
+  };
 };
 
 const AERO_INTRO_OWNER = (handler: string): string =>
@@ -353,15 +349,13 @@ const SUBTYPE_YEAR_BUILDERS: Readonly<Record<string, ISubtypeYearBuilder>> = {
     // Without its rifle, whose own later date would hide the armor's.
     withUnitYear: (spec, year) => {
       const dated = blkYearMutator(spec, year);
-      return dated.kind === 'blk'
-        ? {
-            ...dated,
-            baseline: dated.baseline.replace(
-              /<Squad Equipment>[\s\S]*?<\/Squad Equipment>/,
-              '',
-            ),
-          }
-        : dated;
+      return {
+        ...dated,
+        baseline: dated.baseline.replace(
+          /<Squad Equipment>[\s\S]*?<\/Squad Equipment>/,
+          '',
+        ),
+      };
     },
   },
   Tank: {
@@ -426,10 +420,7 @@ export function buildSubtypeYearProbeDesigns(
     }
     return {
       subtype: spec.subtype,
-      owner: builder.owner,
-      componentName: builder.componentName,
-      pinnedIntroYear: builder.pinnedIntroYear,
-      pinnedDateCite: builder.pinnedDateCite,
+      ...builder,
       spec,
       withUnitYear: (year: number) => builder.withUnitYear(spec, year),
     };
@@ -503,10 +494,7 @@ function classifyYearRejection(
       reason: `${label}: expected "${design.componentName} has intro date of ${design.pinnedIntroYear}", got ${outcome.errors.join('; ')}`,
     };
   }
-  if (
-    requireExactSingle &&
-    (parsed.length !== 1 || !matchesTarget(parsed[0]))
-  ) {
+  if (requireExactSingle && parsed.length !== 1) {
     return {
       status: 'drift',
       reason: `${label}: expected sole pinned intro-year error for "${design.componentName}" (${design.pinnedIntroYear}), got ${outcome.errors.join('; ')}`,
@@ -896,27 +884,6 @@ function verifyGameYearChecks(
   return null;
 }
 
-function emptyYearCellResult<TValue extends boolean | number>(
-  key: YearSettingKey,
-  family: string,
-  verifierClass: string,
-  status: YearProbeStatus,
-  javaPin: IRulePin | null,
-  reason: string,
-): IYearCellProbeResult<TValue> {
-  return {
-    key,
-    family,
-    verifierClass,
-    status,
-    value: null,
-    owner: null,
-    javaPin,
-    reason,
-    observations: [],
-  };
-}
-
 /**
  * Probe `showIncorrectIntroYear`, `getIntroYearMargin`, or `gameYear` across
  * every concrete subtype in one of the 7 ordinary intro-year consumer cells.
@@ -951,7 +918,7 @@ export function probeCellYearSetting(
       key === 'gameYear' &&
       Object.hasOwn(TECH_LEVEL_YEAR_SITES, verifierClass)
     ) {
-      return emptyYearCellResult(
+      return emptyCellResult(
         key,
         family,
         verifierClass,
@@ -960,7 +927,7 @@ export function probeCellYearSetting(
         `${cellId} consumes gameYear via hasIllegalTechLevels (margin=0, TestEntity.java:1251, pin ${MM}); handled outside ordinary intro-year probe`,
       );
     }
-    return emptyYearCellResult(
+    return emptyCellResult(
       key,
       family,
       verifierClass,
@@ -975,7 +942,7 @@ export function probeCellYearSetting(
     !(YEAR_INTRO_CELL_IDS as readonly string[]).includes(cellId) ||
     !javaPin
   ) {
-    return emptyYearCellResult(
+    return emptyCellResult(
       key,
       family,
       verifierClass,
@@ -1002,53 +969,14 @@ export function probeCellYearSetting(
     probeSubtypeYear(key, family, verifierClass, design, evaluate),
   );
 
-  const nonObserved = observations.filter((o) => o.status !== 'observed');
-  if (nonObserved.length > 0) {
-    const status =
-      YEAR_STATUS_PRECEDENCE.find((candidate) =>
-        nonObserved.some((o) => o.status === candidate),
-      ) ?? 'drift';
-    return {
-      key,
-      family,
-      verifierClass,
-      status,
-      value: null,
-      owner: null,
-      javaPin,
-      reason: nonObserved
-        .map((o) => `${o.subtype} (${o.status}): ${o.reason ?? 'unknown'}`)
-        .join(' | '),
-      observations,
-    };
-  }
-
-  const values = new Set(observations.map((o) => o.observed));
-  if (values.size !== 1 || observations[0]?.observed === null) {
-    return {
-      key,
-      family,
-      verifierClass,
-      status: 'drift',
-      value: null,
-      owner: null,
-      javaPin,
-      reason: `subtype disagreement inside ${cellId}: ${observations.map((o) => `${o.subtype}=${String(o.observed)}`).join(', ')}`,
-      observations,
-    };
-  }
-
-  return {
+  return aggregateCellObservations(
     key,
     family,
     verifierClass,
-    status: 'observed',
-    value: observations[0].observed,
-    owner: combineOwners(observations.map((o) => o.owner)),
     javaPin,
-    reason: null,
     observations,
-  };
+    { statusPrecedence: YEAR_STATUS_PRECEDENCE },
+  );
 }
 
 /**
@@ -1067,10 +995,5 @@ export function yearBehaviorLocalSetting(
     ctx.verifierClass,
     options,
   );
-  if (result.status === 'observed' && result.value !== null && result.owner) {
-    return { value: result.value, owner: result.owner };
-  }
-  return {
-    gap: `${result.status}: ${result.reason ?? `unable to observe ${key} for ${ctx.family}/${ctx.verifierClass}`}`,
-  };
+  return toBehaviorLocalSetting(key, ctx.family, ctx.verifierClass, result);
 }

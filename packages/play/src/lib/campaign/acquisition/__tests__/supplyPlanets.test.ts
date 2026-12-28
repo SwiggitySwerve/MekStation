@@ -1,10 +1,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { loadStarMap, starMap } from '@/lib/starmap/starMap';
-import {
-  createCampaign,
-  createDefaultCampaignOptions,
-} from '@/types/campaign/Campaign';
+import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 import { IMPOSSIBLE, acquisitionModifiers } from '../planetaryModifiers';
@@ -24,7 +21,6 @@ function force(
       'Company',
       'mercenary',
       {
-        ...createDefaultCampaignOptions(),
         planetAffectsParts: true,
         noClanTradeWithOthers: false,
         ...options,

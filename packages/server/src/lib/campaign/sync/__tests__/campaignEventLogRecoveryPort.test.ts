@@ -172,7 +172,8 @@ describe('campaign event log recovery port adoption', () => {
     );
   });
 
-  it('consults the checkpoint offer and folds only the tail', async () => {
+  /** A database whose cache holds the true state at revision 3. */
+  function databaseWithRevision3() {
     const db = database();
     new BranchCheckpointCache(db).record(
       PIPELINE,
@@ -184,6 +185,11 @@ describe('campaign event log recovery port adoption', () => {
       ),
       TS,
     );
+    return db;
+  }
+
+  it('consults the checkpoint offer and folds only the tail', async () => {
+    const db = databaseWithRevision3();
     const reads: number[] = [];
     const store = await seededStore();
     const log = new CampaignEventLog(
@@ -235,17 +241,7 @@ describe('campaign event log recovery port adoption', () => {
   });
 
   it('throws rather than returning a partially rebuilt state', async () => {
-    const db = database();
-    new BranchCheckpointCache(db).record(
-      PIPELINE,
-      3,
-      CHAIN[3] as string,
-      replayCampaignEvents(
-        CAMPAIGN_ID,
-        EVENTS.filter((event) => event.sequence <= 3),
-      ),
-      TS,
-    );
+    const db = databaseWithRevision3();
     const store = await seededStore();
     const { appendCommandBatch, highestSequence } = store;
     const gapped = {

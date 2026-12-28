@@ -16,7 +16,6 @@ export interface ValidateBvCliOptions {
 
 interface ValidateBvCliConfig {
   cwd: string;
-  env: NodeJS.ProcessEnv;
   defaultReferenceDir: string;
   defaultMinimumCoverageFloor: number;
 }
@@ -38,24 +37,11 @@ function readArgValue(
 function createDefaultOptions(
   config: ValidateBvCliConfig,
 ): ValidateBvCliOptions {
-  let minimumCoverageFloor = Number.parseInt(
-    config.env.MEKSTATION_BV_MIN_COVERAGE || '',
-    10,
-  );
-  if (!Number.isFinite(minimumCoverageFloor) || minimumCoverageFloor <= 0) {
-    minimumCoverageFloor = config.defaultMinimumCoverageFloor;
-  }
-
   return {
     outputPath: path.resolve(config.cwd, './validation-output'),
-    referenceDir: path.resolve(
-      config.cwd,
-      config.env.MEKSTATION_BV_REFERENCE_DIR || config.defaultReferenceDir,
-    ),
-    minimumCoverageFloor,
-    minimumCoverageFloorWasExplicit: Boolean(
-      config.env.MEKSTATION_BV_MIN_COVERAGE,
-    ),
+    referenceDir: path.resolve(config.cwd, config.defaultReferenceDir),
+    minimumCoverageFloor: config.defaultMinimumCoverageFloor,
+    minimumCoverageFloorWasExplicit: false,
     verbose: false,
     help: false,
   };

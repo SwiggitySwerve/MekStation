@@ -21,7 +21,7 @@ import {
   createC3MasterSlaveNetwork,
   createC3Unit,
 } from './creation';
-import { addC3Network, createEmptyC3State } from './state';
+import { addC3Network, createEmptyC3State, isC3UnitActive } from './state';
 import {
   C3I_MAX_UNITS,
   C3_MASTER_SLAVE_MAX_UNITS,
@@ -72,11 +72,7 @@ export function buildC3Member(
     teamId: unit.side,
     role,
     position: { ...unit.position },
-    operational:
-      !unit.destroyed &&
-      !unit.hasEjected &&
-      !unit.hasRetreated &&
-      unit.shutdown !== true,
+    operational: isC3UnitActive(unit),
   });
 }
 

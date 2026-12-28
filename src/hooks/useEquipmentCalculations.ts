@@ -2,7 +2,6 @@
  * Equipment Calculations Hook
  *
  * Computes total weight and critical slots for mounted equipment.
- * Handles variable equipment calculations through EquipmentCalculatorService.
  */
 
 import { useMemo } from 'react';
@@ -26,23 +25,6 @@ export interface EquipmentCalculations {
   readonly totalSlots: number;
 }
 
-// =============================================================================
-// Hook Implementation
-// =============================================================================
-
-/**
- * Hook for calculating equipment totals
- *
- * Provides total weight and slots for all equipment mounted on the unit.
- *
- * @param equipment - Array of mounted equipment instances
- * @returns Complete equipment calculations
- *
- * @example
- * const equipment = useUnitStore((s) => s.equipment);
- * const calculations = useEquipmentCalculations(equipment);
- * logger.debug(`Total weight: ${calculations.totalWeight}t`);
- */
 export function useEquipmentCalculations(
   equipment: readonly IMountedEquipmentInstance[],
 ): EquipmentCalculations {

@@ -101,9 +101,6 @@ export function sameNormalizedUnitIdentity(
  * (normalizing `-0` to `+0`) and rejecting `undefined`, `null`, `NaN`,
  * `Infinity`, non-numbers, and negative numbers as unavailable (`null`).
  *
- * MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
- * - `BVCalculator.java:232-242` (`processBaseBV` — legitimate `0` BV for carcass)
- * - `TestInfantry.java:550-556` (`getWeight` — conventional infantry has no fixed chassis tonnage)
  */
 export function toKnownNonNegativeStat(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {

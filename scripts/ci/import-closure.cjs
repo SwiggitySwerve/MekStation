@@ -37,8 +37,7 @@ function importCandidates(base) {
   const stripped = base.replace(/\.(c|m)?js$/, '');
   return [
     ...RESOLVE_SUFFIXES.map((suffix) => base + suffix),
-    stripped + '.ts',
-    stripped + '.tsx',
+    ...(stripped === base ? [] : [stripped + '.ts', stripped + '.tsx']),
   ];
 }
 

@@ -1,3 +1,4 @@
+import { withUnitState } from '@/__tests__/helpers/sessionState';
 import {
   GamePhase,
   GameSide,
@@ -114,19 +115,10 @@ describe('phase activation history and unfinished declarations', () => {
     GamePhase.PhysicalAttack,
   ])('keeps a Planning actor unfinished in %s', (phase) => {
     const base = phaseSession(phase);
-    const session = {
-      ...base,
-      currentState: {
-        ...base.currentState,
-        units: {
-          ...base.currentState.units,
-          'player-1': {
-            ...base.currentState.units['player-1'],
-            lockState: LockState.Planning,
-          },
-        },
-      },
-    };
+    const session = withUnitState(base, 'player-1', {
+      ...base.currentState.units['player-1'],
+      lockState: LockState.Planning,
+    });
     expect(getActivePhaseUnitId(session)).toBe('player-1');
   });
 

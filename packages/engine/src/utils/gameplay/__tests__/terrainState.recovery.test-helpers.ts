@@ -1,4 +1,4 @@
-import type { IHex, IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
 
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -13,15 +13,13 @@ export function makeGrid(
   }> = [],
 ): IHexGrid {
   const base = createHexGrid({ radius });
-  const hexes = new Map<string, IHex>(base.hexes);
   for (const edit of edits) {
     const key = coordToKey(edit.coord);
-    const existing = hexes.get(key)!;
-    hexes.set(key, {
-      ...existing,
+    base.hexes.set(key, {
+      ...base.hexes.get(key)!,
       ...(edit.elevation !== undefined ? { elevation: edit.elevation } : {}),
       ...(edit.terrain !== undefined ? { terrain: edit.terrain } : {}),
     });
   }
-  return { config: base.config, hexes };
+  return base;
 }

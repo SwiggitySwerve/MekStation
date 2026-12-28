@@ -20,7 +20,6 @@ export interface SourceFile {
   readonly bytes: Buffer;
 }
 
-/** A block whose name ends in `Equipment` is a list of lines; every other block is one text. */
 /** The text of a block; the lines of a block whose name ends in `Equipment`. */
 export type BlkValue = string | readonly string[];
 export type BlkTags = ReadonlyMap<string, BlkValue>;

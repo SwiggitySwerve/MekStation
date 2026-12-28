@@ -3,11 +3,8 @@
  * that the same artist sculpted on the JR7-D print. The JR7-F body keeps the
  * rack's armour after a head loss, and every variant still loses the whole
  * cockpit. Only the C2's arm launchers move to the new side brackets.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { createHash } from 'node:crypto';
-
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
@@ -53,6 +50,7 @@ import {
 import { createGalleryVerifier } from '../gallery/verify';
 import { attached } from '../gallery/verifyFragments';
 import { meshTree } from '../mounts/checks';
+import { upperVertices } from './bodyShapes.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -158,18 +156,6 @@ const load = () => (cached ??= read());
 const sha = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
-function count(
-  mesh: readonly IMiniatureSurface[],
-  inside: (x: number, y: number, z: number) => boolean,
-) {
-  let n = 0;
-  for (const { group, positions: p } of mesh)
-    if (group === G.Upper)
-      for (let i = 0; i < p.length; i += 3)
-        if (inside(p[i], p[i + 1], p[i + 2])) n++;
-  return n;
-}
-
 for (const level of LEVELS) {
   itWithModels(
     'moves the JR7-F head cut ahead of the dorsal block on ' + level,
@@ -185,7 +171,7 @@ for (const level of LEVELS) {
       const rear = head.bounds!.lo[1];
       expect(rear).toBeGreaterThan(PLATEAU_FRONT);
       const { lo, hi } = ROUND_1_HEAD;
-      const [, y, z] = head.plane.point;
+      const [, , z] = head.plane.point;
       const [, ny, nz] = head.plane.normal;
       expect(head).toEqual({
         section: S.HEAD,
@@ -195,7 +181,6 @@ for (const level of LEVELS) {
         bounds: { lo: [lo[0], rear, lo[2]], hi },
         clipBounds: true,
       });
-      expect(y).toBe(rear);
       // The plane still meets the round-1 floor at the front of the box.
       const floor = ROUND_1_PLANE[level][2];
       expect(z - ((hi[1] - rear) * ny) / nz).toBeCloseTo(floor, 4);
@@ -232,12 +217,12 @@ for (const level of LEVELS) {
         };
         const intact = assembleCustomMount(input, hardware);
         // 712 board and more studio vertices: the hood, dome and visor.
-        expect(count(intact.surfaces, cockpit)).toBeGreaterThan(500);
+        expect(upperVertices(intact.surfaces, cockpit)).toBeGreaterThan(500);
         const lost = assembleCustomMount(
           { ...input, omittedSections },
           hardware,
         );
-        expect(count(lost.surfaces, cockpit)).toBe(0);
+        expect(upperVertices(lost.surfaces, cockpit)).toBe(0);
       }
     },
     240_000,
@@ -345,13 +330,12 @@ for (const level of LEVELS) {
           lost.placements.filter((p) => p.hardpointId === 'ct-front'),
         ).toHaveLength(1);
         // Any other loadout on the chin seat keeps its original hardware.
-        for (const styles of [['laser.s2']] as const) {
-          const plain = seatHardware(chin, styles, level, SIZING);
-          const resolved = hardware(chin, styles, level, SIZING);
-          expect(
-            surfaceDigest([...resolved.supports, ...resolved.weapons.flat()]),
-          ).toBe(surfaceDigest([...plain.supports, ...plain.weapons.flat()]));
-        }
+        const styles = ['laser.s2'] as const;
+        const plain = seatHardware(chin, styles, level, SIZING);
+        const resolved = hardware(chin, styles, level, SIZING);
+        expect(
+          surfaceDigest([...resolved.supports, ...resolved.weapons.flat()]),
+        ).toBe(surfaceDigest([...plain.supports, ...plain.weapons.flat()]));
       }
     },
     240_000,

@@ -1,7 +1,6 @@
 /**
  * Stock designs that share one workshop body, addressed by exact catalog id.
  * Pure: no loading and no equipment.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { WorkshopEntry } from './catalog';
 

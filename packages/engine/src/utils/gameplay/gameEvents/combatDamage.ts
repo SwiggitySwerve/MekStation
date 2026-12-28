@@ -10,17 +10,13 @@ import {
   type ITransferDamagePayload,
 } from '@/types/gameplay';
 
-import { createEventBase } from './base';
+import type { IFixedPhaseEventContext } from './eventContext';
 
-interface ICombatEventContext {
-  readonly gameId: string;
-  readonly sequence: number;
-  readonly turn: number;
-}
+import { createEventBase } from './base';
 
 interface ICreateDamageAppliedEventInput
   extends
-    ICombatEventContext,
+    IFixedPhaseEventContext,
     Pick<
       IDamageAppliedPayload,
       | 'aerospaceState'
@@ -97,24 +93,10 @@ export function createDamageAppliedEvent(
   };
 }
 
-interface ICreateLocationDestroyedEventInput extends ICombatEventContext {
-  readonly unitId: string;
-  readonly location: string;
-  readonly cascadedTo?: string;
-  readonly viaTransfer?: boolean;
-  readonly blownOff?: true;
-  readonly phase?: GamePhase;
-}
+type ICreateLocationDestroyedEventInput = IFixedPhaseEventContext &
+  ILocationDestroyedPayload & { readonly phase?: GamePhase };
 
-/**
- * Location's internal structure reached
- * zero. Optionally carries `cascadedTo` when destruction triggered a
- * linked-location destruction (side torso -> arm cascade).
- *
- * `viaTransfer` distinguishes
- * direct destruction (`false`) from cascade destruction (`true` - residual
- * damage flowed in from a previous destroyed location).
- */
+/** A location's internal structure is gone; see `ILocationDestroyedPayload`. */
 export function createLocationDestroyedEvent(
   input: ICreateLocationDestroyedEventInput,
 ): IGameEvent {
@@ -150,19 +132,9 @@ export function createLocationDestroyedEvent(
   };
 }
 
-interface ICreateTransferDamageEventInput extends ICombatEventContext {
-  readonly unitId: string;
-  readonly fromLocation: string;
-  readonly toLocation: string;
-  readonly damage: number;
-  readonly phase?: GamePhase;
-}
+type ICreateTransferDamageEventInput = IFixedPhaseEventContext &
+  ITransferDamagePayload & { readonly phase?: GamePhase };
 
-/**
- * Damage transferred from a destroyed
- * `fromLocation` to its canonical `toLocation`. Multiple events may fire in
- * sequence for a single shot (arm -> side torso -> center torso).
- */
 export function createTransferDamageEvent(
   input: ICreateTransferDamageEventInput,
 ): IGameEvent {

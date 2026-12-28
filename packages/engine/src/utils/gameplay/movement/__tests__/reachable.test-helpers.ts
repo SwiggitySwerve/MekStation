@@ -130,3 +130,40 @@ export function setOccupant(
   hexes.set(key, { ...hex, occupantId });
   return { ...grid, hexes };
 }
+
+/** The hex `n` steps north of the origin. */
+export const N = (n: number): IHexCoordinate => ({ q: 0, r: n === 0 ? 0 : -n });
+
+export const STRAIGHT_NORTH_4: readonly IHexCoordinate[] = [
+  N(0),
+  N(1),
+  N(2),
+  N(3),
+  N(4),
+];
+
+/** Level 1 at N2 and N3, level 0 elsewhere: straight to N4 is 1+2+1+2 = 6 MP. */
+export function hillGrid(): IHexGrid {
+  return setHex(setHex(createHexGrid({ radius: 8 }), N(2), '', 1), N(3), '', 1);
+}
+
+/**
+ * Walk a 4/6 'Mech facing southeast to the next hex, with the given changes to
+ * the unit and its capability.
+ */
+export function projectAdjacent(
+  unitPatch: Partial<IUnitGameState> = {},
+  capabilityPatch: Partial<IMovementCapability> = {},
+  standUpMode?: 'normal',
+  ruleOptions?: { readonly optionalRules?: readonly string[] },
+) {
+  return deriveMovementRangeHexForDestination(
+    { ...makeUnitAtOrigin(), facing: Facing.Southeast, ...unitPatch },
+    MovementType.Walk,
+    createHexGrid({ radius: 5 }),
+    { walkMP: 4, runMP: 6, jumpMP: 0, ...capabilityPatch },
+    { q: 1, r: 0 },
+    standUpMode,
+    ruleOptions,
+  );
+}

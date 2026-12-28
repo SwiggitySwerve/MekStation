@@ -1,9 +1,3 @@
-/**
- * MTF Export Service Tests
- *
- * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
- */
-
 import {
   type MTFExportService,
   getMTFExportService,
@@ -17,8 +11,6 @@ describe('MTFExportService', () => {
   beforeEach(() => {
     service = getMTFExportService();
   });
-
-  // ============================================================================
 
   describe('Edge Cases', () => {
     it('should handle unit with no equipment', () => {
@@ -57,23 +49,20 @@ describe('MTFExportService', () => {
       );
     });
 
-    it('should handle zero movement', () => {
-      const unit = createMinimalUnit({ movement: { walk: 0, jump: 0 } });
-      const result = service.export(unit);
+    it.each([
+      ['zero', 0, 0, 'walk mp:0', 'jump mp:0'],
+      ['high', 10, 8, 'walk mp:10', 'jump mp:8'],
+    ])(
+      'should handle %s movement values',
+      (_case, walk, jump, walkLine, jumpLine) => {
+        const unit = createMinimalUnit({ movement: { walk, jump } });
+        const result = service.export(unit);
 
-      expect(result.success).toBe(true);
-      expect(result.content).toContain('walk mp:0');
-      expect(result.content).toContain('jump mp:0');
-    });
-
-    it('should handle high movement values', () => {
-      const unit = createMinimalUnit({ movement: { walk: 10, jump: 8 } });
-      const result = service.export(unit);
-
-      expect(result.success).toBe(true);
-      expect(result.content).toContain('walk mp:10');
-      expect(result.content).toContain('jump mp:8');
-    });
+        expect(result.success).toBe(true);
+        expect(result.content).toContain(walkLine);
+        expect(result.content).toContain(jumpLine);
+      },
+    );
 
     it('should handle minimum tonnage', () => {
       const unit = createMinimalUnit({ tonnage: 10 });

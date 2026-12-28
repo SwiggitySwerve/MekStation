@@ -18,12 +18,13 @@ import { createContract, type IContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import {
-  COMBAT_OUTCOME_VERSION,
   CombatEndReason,
   type ICombatOutcome,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { resetSequence } from '@/utils/events/eventFactory';
+
+import { battleWithoutUnits } from './battleWithoutUnits.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -48,25 +49,16 @@ function activeContract(): IContract {
 }
 
 function outcome(matchId: string, winner: GameSide): ICombatOutcome {
-  return {
-    version: COMBAT_OUTCOME_VERSION,
+  return battleWithoutUnits(
     matchId,
-    contractId: CONTRACT_ID,
-    scenarioId: null,
-    endReason: CombatEndReason.Destruction,
-    capturedAt: '2026-04-25T00:00:00.000Z',
-    report: {
-      version: 1,
-      matchId,
-      winner,
-      reason: 'destruction',
-      turnCount: 3,
-      units: [],
-      mvpUnitId: null,
-      log: [],
+    {
+      contractId: CONTRACT_ID,
+      scenarioId: null,
+      endReason: CombatEndReason.Destruction,
+      capturedAt: '2026-04-25T00:00:00.000Z',
     },
-    unitDeltas: [],
-  };
+    { winner, reason: 'destruction', turnCount: 3 },
+  );
 }
 
 /** A campaign whose missions store and `campaign.missions` both hold the ACTIVE contract. */

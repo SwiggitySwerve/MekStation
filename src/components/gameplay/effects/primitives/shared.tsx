@@ -57,7 +57,6 @@ export function lineGeometry(
   end: EffectPoint,
 ): {
   readonly length: number;
-  readonly angleDeg: number;
   readonly transform: string;
 } {
   const dx = end.x - start.x;
@@ -66,7 +65,6 @@ export function lineGeometry(
   const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
   return {
     length,
-    angleDeg,
     transform: `translate(${start.x} ${start.y}) rotate(${angleDeg})`,
   };
 }

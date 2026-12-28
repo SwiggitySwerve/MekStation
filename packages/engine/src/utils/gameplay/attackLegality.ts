@@ -54,6 +54,7 @@ import {
   type ILegacyWeaponLegalityMatchSets,
   type IWeaponIdentityCandidate,
 } from './criticalWeaponIdentity';
+import { weaponCandidateLocations } from './criticalWeaponManifestStatus';
 import { demolitionBlockedReason } from './demolitionState';
 import { tagTargetBlockedReason } from './designatorMarkers';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
@@ -232,24 +233,20 @@ export function isWeaponLocationDestroyed(
   );
   if (destroyedSet.size === 0) return undefined;
   const weaponId = weapon.weaponId ?? weapon.id;
-  const manifestLocations =
-    weaponId !== undefined
-      ? getManifestWeaponCriticalStatus(
-          weaponId,
-          unit?.criticalSlotManifest,
-          canonicalWeaponMountLocation,
-        ).locations
-      : [];
-  for (const raw of [
-    weapon.location,
-    weapon.vehicleMountLocation,
-    weaponId !== undefined ? unit?.weaponLocationById?.[weaponId] : undefined,
-    ...manifestLocations,
-  ]) {
-    const canonical = canonicalWeaponMountLocation(raw);
-    if (canonical && destroyedSet.has(canonical)) return canonical;
-  }
-  return undefined;
+  const mounted = weaponCandidateLocations(
+    weapon,
+    unit?.weaponLocationById,
+    unit?.criticalSlotManifest,
+    canonicalWeaponMountLocation,
+  );
+  // That lookup skips an empty id; a location stored under one still counts.
+  const unnamed =
+    weaponId === ''
+      ? canonicalWeaponMountLocation(unit?.weaponLocationById?.[weaponId])
+      : undefined;
+  return [...mounted, unnamed].find(
+    (location) => location !== undefined && destroyedSet.has(location),
+  );
 }
 
 export function isLiveWeaponJammed(
@@ -444,23 +441,20 @@ export function getLiveWeaponLegality(
   unit?: LiveWeaponLegalityUnitState,
   options?: ILiveWeaponLegalityOptions,
 ): LiveWeaponLegalityResult {
-  if (!unit)
-    return evaluateWeaponInRoster(
-      weapon,
+  const legacyContext =
+    unit &&
+    legacyMatchSetsForUnit(
       unit,
-      undefined,
-      options?.roster ?? [],
+      buildEffectiveRosterForWeapon(
+        weapon,
+        unit.criticalSlotManifest,
+        options?.roster,
+      ),
     );
-
-  const roster = buildEffectiveRosterForWeapon(
-    weapon,
-    unit.criticalSlotManifest,
-    options?.roster,
-  );
   return evaluateWeaponInRoster(
     weapon,
     unit,
-    legacyMatchSetsForUnit(unit, roster),
+    legacyContext,
     options?.roster ?? [],
   );
 }
@@ -596,7 +590,7 @@ function invalidTargetFailure(
   return { reason: 'InvalidTarget', details, weaponId };
 }
 
-export function evaluateAttackDeclaration(input: {
+interface IAttackDeclarationInput {
   readonly volleyTargetIds?: readonly string[];
   readonly session: Pick<IGameSession, 'events' | 'currentState'>;
   readonly attackerId: string;
@@ -604,7 +598,11 @@ export function evaluateAttackDeclaration(input: {
   readonly weaponIds: readonly string[];
   readonly attackerUnit: IUnitGameState;
   readonly targetUnit?: IUnitGameState;
-}): IAttackLiveLegalityFailure | undefined {
+}
+
+export function evaluateAttackDeclaration(
+  input: IAttackDeclarationInput,
+): IAttackLiveLegalityFailure | undefined {
   const operability = checkAttackerOperability(
     input.attackerId,
     input.attackerUnit,
@@ -671,17 +669,12 @@ export function evaluateAttackDeclaration(input: {
   return undefined;
 }
 
-export function evaluateInitialAttackLiveLegality(input: {
-  readonly volleyTargetIds?: readonly string[];
-  readonly session: Pick<IGameSession, 'events' | 'currentState'>;
-  readonly attackerId: string;
-  readonly targetId: string;
-  readonly weaponIds: readonly string[];
-  readonly unitWeapons: readonly IWeapon[];
-  readonly weaponAttacks: readonly IWeaponAttack[];
-  readonly attackerUnit: IUnitGameState;
-  readonly targetUnit?: IUnitGameState;
-}): IAttackLiveLegalityFailure | undefined {
+export function evaluateInitialAttackLiveLegality(
+  input: IAttackDeclarationInput & {
+    readonly unitWeapons: readonly IWeapon[];
+    readonly weaponAttacks: readonly IWeaponAttack[];
+  },
+): IAttackLiveLegalityFailure | undefined {
   const declarationFailure = evaluateAttackDeclaration(input);
   if (declarationFailure) return declarationFailure;
 
@@ -725,10 +718,9 @@ export function evaluateInitialAttackLiveLegality(input: {
       weaponId: legality.weaponId,
     };
   }
-  if (firstBlocked) return firstBlocked;
-  return input.weaponAttacks.length === 0
-    ? invalidTargetFailure(NO_VALID_WEAPONS, input.weaponIds[0])
-    : undefined;
+  return (
+    firstBlocked ?? invalidTargetFailure(NO_VALID_WEAPONS, input.weaponIds[0])
+  );
 }
 
 /** Why TAG, pop-up mines, a taser or a bomb rack cannot be used on this target, if so. */

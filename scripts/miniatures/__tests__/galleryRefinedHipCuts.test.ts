@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   groupBounds,
@@ -25,6 +24,7 @@ import { readGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { vertices } from './catapult.test-support';
 import { exactGalleryPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -101,9 +101,7 @@ for (const [referenceId, modelId] of [
           expect(upper.every((s) => loss.surfaces.includes(s))).toBe(true);
           expect(countOpenSeams(body, loss.surfaces, applied)).toBe(0);
           const remaining = stripMesh(loss.surfaces, G.Lower);
-          const kept = new Set(
-            Array.from(remaining.indices, (v) => point(remaining.positions, v)),
-          );
+          const kept = vertices(remaining);
           const left = omitted.includes(S.LEFT_THIGH);
           const right = omitted.includes(S.RIGHT_THIGH);
           // Every opposite-side vertex and the whole center of the belt must survive.

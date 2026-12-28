@@ -8,48 +8,27 @@
  * stackable through the catalog module the engine reads.
  */
 
-import type { IAward } from '@/types/award/AwardInterfaces';
-import type { ICampaign } from '@/types/campaign/Campaign';
-
-import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
-import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { Money } from '@/types/campaign/Money';
-import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
-
 import {
   campaignDayStores,
-  useCampaignRosterStore,
   usePilotStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
 import { createAutoAwardsProcessor } from '../autoAwardsProcessor';
+import {
+  clearStores,
+  createTestCampaign,
+  seedStores,
+} from './autoAwardsProcessor.test-helpers';
 
 const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
 
-jest.mock('@/types/award/AwardCatalog', () => {
-  const actual = jest.requireActual<
-    typeof import('@/types/award/AwardCatalog')
-  >('@/types/award/AwardCatalog');
-  return {
-    ...actual,
-    getAutoGrantableAwards: (): IAward[] =>
-      actual.getAutoGrantableAwards().map((award) =>
-        award.id === 'first-blood'
-          ? {
-              ...award,
-              autoGrantCriteria: {
-                ...award.autoGrantCriteria!,
-                stackable: true,
-              },
-            }
-          : award,
-      ),
-  };
-});
+jest.mock('@/types/award/AwardCatalog', () =>
+  jest
+    .requireActual<
+      typeof import('../../awards/__tests__/stackableAward.test-helpers')
+    >('../../awards/__tests__/stackableAward.test-helpers')
+    .catalogWithStackableFirstBlood(),
+);
 
-const PILOT_ID = 'pilot-001';
 const FIRST_OF_JULY = new Date('3025-07-01T00:00:00Z');
 const FIRST_GRANT = {
   awardId: 'first-blood',
@@ -58,77 +37,17 @@ const FIRST_GRANT = {
   timesEarned: 1,
 };
 
-const campaign = (): ICampaign => ({
-  id: 'campaign-test',
-  name: 'Test Campaign',
-  currentDate: FIRST_OF_JULY,
-  factionId: 'mercenary',
-  forces: new Map(),
-  rootForceId: 'root',
-  missions: new Map(),
-  finances: { transactions: [], balance: new Money(0) },
-  factionStandings: {},
-  options: {
-    ...createDefaultCampaignOptions(),
-    automaticAwards: true,
-    autoAwardConfig: createDefaultAutoAwardConfig(),
-  },
-  campaignType: CampaignType.MERCENARY,
-  createdAt: '3020-01-01T00:00:00Z',
-  updatedAt: '3025-06-15T00:00:00Z',
-  unitCombatStates: {},
-});
-
 beforeEach(() => {
-  useCampaignRosterStore.setState({
-    campaignId: 'campaign-test',
-    pilots: [
-      {
-        pilotId: PILOT_ID,
-        pilotName: 'Test Pilot',
-        status: CampaignPilotStatus.Active,
-        wounds: 0,
-        recoveryTime: 0,
-        xp: 0,
-        campaignXpEarned: 0,
-        campaignKills: 10,
-        campaignMissions: 0,
-        hireDate: new Date('3020-01-01'),
-        primaryRole: CampaignPersonnelRole.PILOT,
-        rankIndex: 0,
-      },
-    ],
-    units: [],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
-  usePilotStore.setState({
-    pilots: [
-      {
-        id: PILOT_ID,
-        name: 'Test Pilot',
-        type: PilotType.Persistent,
-        status: PilotStatus.Active,
-        skills: { gunnery: 4, piloting: 5 },
-        wounds: 0,
-        abilities: [],
-        awards: [FIRST_GRANT],
-        createdAt: '3020-01-01T00:00:00Z',
-        updatedAt: '3025-06-15T00:00:00Z',
-      },
-    ],
-  });
+  seedStores({ campaignKills: 10 }, { awards: [FIRST_GRANT] });
 });
 
-afterEach(() => {
-  usePilotStore.setState({ pilots: [] });
-  useCampaignRosterStore.setState({ campaignId: null, pilots: [] });
-});
+afterEach(clearStores);
 
 describe('autoAwardsProcessor repeat grants', () => {
   it('does not give a held stackable award again for the same kills', () => {
-    const result = autoAwardsProcessor.process(campaign(), FIRST_OF_JULY);
+    const campaign = createTestCampaign({ currentDate: FIRST_OF_JULY });
+
+    const result = autoAwardsProcessor.process(campaign, FIRST_OF_JULY);
 
     expect(
       result.events.some(

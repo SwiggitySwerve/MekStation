@@ -1,14 +1,13 @@
 /**
- * WebGL scene for the opt-in 3D battle view. This module and its `.terrain`,
- * `.units`, `.rings`, `.routes`, `.pins`, `.told` and `.camera` siblings are the
- * only ones that import three / @react-three/fiber, and the scene is loaded exclusively through
- * `next/dynamic({ ssr: false })` from `BattleView3D.tsx`, so neither library
- * reaches any first-load bundle.
+ * WebGL scene for the opt-in 3D battle view. The scene and the modules it
+ * pulls in are one chunk, loaded exclusively through
+ * `next/dynamic({ ssr: false })` from `BattleView3D.tsx`, so neither three nor
+ * @react-three/fiber reaches any first-load bundle.
  *
  * Version pins (exact in package.json):
  * - @react-three/fiber 9.8.2 declares peer `react` / `react-dom` `>=19 <19.4`,
- *   so it blocks a React 19.4 bump (package.json's `^19.1.0` would otherwise
- *   allow it). Lift the ceiling by moving to R3F 10 once it is stable.
+ *   so it blocks a React 19.4 bump. Lift the ceiling by moving to R3F 10 once
+ *   it is stable.
  * - three stays at 0.182.0: three r183 deprecated `THREE.Clock`, which R3F 9
  *   constructs in every Canvas store, so newer three warns on every mount
  *   (pmndrs/react-three-fiber#3741, fixed only in R3F 10). Move three >= 0.183

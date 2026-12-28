@@ -41,9 +41,10 @@ afterEach(() => {
   rmSync(directory, { recursive: true, force: true });
 });
 
-function stockUnit(unitRef: string, id: string) {
-  const unit = WIZARD_REPRESENTATIVE_UNITS.find((u) => u.unitRef === unitRef);
-  if (!unit) throw new Error(`no wizard stock card for ${unitRef}`);
+function stockUnit(
+  unit: (typeof WIZARD_REPRESENTATIVE_UNITS)[number],
+  id: string,
+) {
   // Mirrors RosterStep's onAddTemplateUnit(name, tonnage, unitRef, ...).
   return {
     id,
@@ -55,8 +56,8 @@ function stockUnit(unitRef: string, id: string) {
   };
 }
 
-function enrollment(unitRefs: readonly string[]): SoloEnrollment {
-  const selectedUnits = unitRefs.map((ref, i) => stockUnit(ref, `unit-${i}`));
+function enrollment(cards: typeof WIZARD_REPRESENTATIVE_UNITS): SoloEnrollment {
+  const selectedUnits = cards.map((card, i) => stockUnit(card, `unit-${i}`));
   return {
     name: 'Wizard Stock',
     description: '',
@@ -83,8 +84,8 @@ function enroll(input: SoloEnrollment) {
 
 describe('wizard stock cards enroll against the canonical catalog', () => {
   it('accepts all four stock cards', () => {
-    const refs = WIZARD_REPRESENTATIVE_UNITS.map((unit) => unit.unitRef);
-    const roster = enroll(enrollment(refs)).body.rosterProjection!;
+    const roster = enroll(enrollment(WIZARD_REPRESENTATIVE_UNITS)).body
+      .rosterProjection!;
     expect(roster.units).toMatchObject(
       WIZARD_REPRESENTATIVE_UNITS.map(({ unitRef, tonnage }) => ({
         unitRef,

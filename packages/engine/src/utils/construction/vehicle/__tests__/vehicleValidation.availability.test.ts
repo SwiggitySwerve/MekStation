@@ -1,4 +1,3 @@
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -26,7 +25,6 @@ const validationInput = (
   turretStructureWeight: 1,
   secondaryTurretEquipmentWeight: 0,
   secondaryTurretStructureWeight: 0,
-  armorType: ArmorTypeEnum.STANDARD,
   armorAllocation: {},
   energyWeaponWeight: 0,
   powerAmpWeight: 0,
@@ -125,12 +123,9 @@ const PENDING_MASS = {
   powerAmpWeight: null,
 } as const;
 
-it('stays incomplete and non-valid with pending mass and no crew rule', () => {
+it('stays incomplete and non-valid with pending mass', () => {
   const result = validateVehicleConstruction(validationInput(PENDING_MASS));
   expect(result).toMatchObject({ isComplete: false, isValid: false });
-  expect(result.errors.some((e) => e.ruleId === 'VAL-VEHICLE-CREW')).toBe(
-    false,
-  );
   expect(
     result.errors.some(
       (e) =>

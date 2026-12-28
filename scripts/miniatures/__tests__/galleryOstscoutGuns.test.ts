@@ -1,6 +1,5 @@
 /**
  * The jumping Ostscout has one rigid mesh, including its exhaust plume.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
@@ -29,12 +28,13 @@ import {
 import { MechPartMaterial } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import { measureLevel } from '../gallery/measure';
 import { createGalleryVerifier } from '../gallery/verify';
 import { contactPoints, crosses, meshTree } from '../mounts/checks';
+import { laser, rack, row, sections } from './galleryGuns.test-support';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
+  measureBothLevels,
 } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -56,42 +56,11 @@ const stockGuns = {
   '9s': arms,
 };
 
-const sections = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
-
-const laser = 'Medium Laser';
-const rack = 'SRM 4';
-function row(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    instanceId: `${location}-${i}`,
-    equipmentId: name,
-    name,
-    location,
-    isRearMounted: false,
-  }));
-}
-
 async function measure() {
   const { body } = exactGalleryPrint(reference).job;
   const print = await load();
-  const { geometry, asset, stockId, stock } = print;
-  const loadouts = stock.map((r) => r.roster.loadout);
-  const input = { asset, geometry, body, stockId, loadouts, views: false };
-  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
-  const board = await measureLevel(
-    input,
-    MountLevel.Board,
-    print.board,
-    studio.record.table.hardpoints,
-  );
+  const { asset, stock } = print;
+  const { studio, board } = await measureBothLevels(body, print);
   const result = (found: typeof studio, level: MountLevel) => {
     const options = {
       assetId: asset.id,

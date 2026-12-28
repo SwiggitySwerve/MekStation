@@ -59,47 +59,25 @@ export const TWO_D6_PROBABILITY_MASS: Readonly<Record<number, number>> = {
 };
 
 /**
- * Compute the expected (mean) hit count for a single cluster-table
- * column (rack size). Dot product of the 2d6 PMF with the cluster
- * table row for `clusterSize`.
- *
- * Pure function — kept separate so the cached lookup table can build
- * itself eagerly at module-load.
+ * Mean and variance of the hits of one cluster-table column (rack size): the
+ * 2d6 PMF dotted with that row, where Var(X) = E[X²] − (E[X])².
  */
-function computeExpectedClusterHits(
+function computeClusterColumnStats(
   clusterSize: ClusterSize,
   modifier = 0,
-): number {
-  let sum = 0;
-  for (let roll = 2; roll <= 12; roll++) {
-    const hits = lookupClusterHits(roll + modifier, clusterSize);
-    const pmf = TWO_D6_PROBABILITY_MASS[roll] ?? 0;
-    sum += hits * pmf;
-  }
-  return sum;
-}
-
-/**
- * Compute the variance (not stddev) of cluster hits for a given rack
- * size.
- *
- * Variance formula: Var(X) = E[X²] − (E[X])²
- */
-function computeClusterHitsVariance(
-  clusterSize: ClusterSize,
-  modifier = 0,
-): number {
+): { readonly mean: number; readonly variance: number } {
+  let mean = 0;
   let eXSquared = 0;
   for (let roll = 2; roll <= 12; roll++) {
     const hits = lookupClusterHits(roll + modifier, clusterSize);
     const pmf = TWO_D6_PROBABILITY_MASS[roll] ?? 0;
+    mean += hits * pmf;
     eXSquared += hits * hits * pmf;
   }
-  const mean = computeExpectedClusterHits(clusterSize, modifier);
   // Reasoning: rounding errors can push var slightly negative when
   // the table is degenerate (all-same hits). Clamp to zero so callers
   // can take sqrt safely.
-  return Math.max(0, eXSquared - mean * mean);
+  return { mean, variance: Math.max(0, eXSquared - mean * mean) };
 }
 
 /**
@@ -109,8 +87,9 @@ function computeClusterHitsVariance(
 const EXPECTED_CLUSTER_HITS_INTERNAL: Record<number, number> = {};
 const CLUSTER_HITS_VARIANCE_INTERNAL: Record<number, number> = {};
 for (const size of CLUSTER_SIZES) {
-  EXPECTED_CLUSTER_HITS_INTERNAL[size] = computeExpectedClusterHits(size);
-  CLUSTER_HITS_VARIANCE_INTERNAL[size] = computeClusterHitsVariance(size);
+  const { mean, variance } = computeClusterColumnStats(size);
+  EXPECTED_CLUSTER_HITS_INTERNAL[size] = mean;
+  CLUSTER_HITS_VARIANCE_INTERNAL[size] = variance;
 }
 
 /**
@@ -199,15 +178,13 @@ function clusterProfile(
 } | null {
   const missileRack = clusterRackSize(weapon.id, weapon.name, range);
   if (missileRack !== undefined) {
+    const typeText = weaponTypeText(weapon.id, weapon.name);
     return {
       rackSize: missileRack,
       modifier:
         weaponClusterModifier(weapon.id, weapon.name, range) +
-        getMRMClusterModifier(
-          weaponTypeText(weapon.id, weapon.name),
-          weapon.hasApollo,
-        ) +
-        getATMClusterBonus(weaponTypeText(weapon.id, weapon.name), {}) +
+        getMRMClusterModifier(typeText, weapon.hasApollo) +
+        getATMClusterBonus(typeText, {}) +
         getPilotClusterModifier({
           ...pilot,
           weaponId: weapon.id,
@@ -223,14 +200,6 @@ function clusterProfile(
 }
 
 /**
- * Detect a Streak missile launcher. Streak SRM/LRM either all-hit on a
- * successful lock-on or no missiles fire.
- */
-function isStreak(weapon: ClusterWeaponFields): boolean {
-  return isStreakLauncher(weapon.id, weapon.name);
-}
-
-/**
  * Look up the expected cluster hits for an arbitrary rack size.
  * Independent rolls contribute additive means and variances.
  */
@@ -243,7 +212,7 @@ export function expectedClusterHitsForSize(
       sum +
       (modifier === 0
         ? entryAt(EXPECTED_CLUSTER_HITS_INTERNAL, column)
-        : computeExpectedClusterHits(column, modifier)),
+        : computeClusterColumnStats(column, modifier).mean),
     0,
   );
 }
@@ -260,7 +229,7 @@ function clusterHitsVarianceForSize(
       sum +
       (modifier === 0
         ? entryAt(CLUSTER_HITS_VARIANCE_INTERNAL, column)
-        : computeClusterHitsVariance(column, modifier)),
+        : computeClusterColumnStats(column, modifier).variance),
     0,
   );
 }
@@ -281,15 +250,12 @@ export function clusterHitStats(
   range?: number,
   pilot?: IClusterPilot,
 ): IClusterHitStats {
-  const { rackSize = null, modifier = 0 } =
-    clusterProfile(weapon, range, pilot) ?? {};
-  if (rackSize === null || isStreak(weapon)) {
-    if (isStreak(weapon) && rackSize !== null) {
-      // Streak: all missiles hit on a lock — mean = rackSize, stddev = 0.
-      return { mean: rackSize, stddev: 0 };
-    }
-    return { mean: 1, stddev: 0 };
-  }
+  const profile = clusterProfile(weapon, range, pilot);
+  if (profile === null) return { mean: 1, stddev: 0 };
+  const { rackSize, modifier } = profile;
+  // A Streak launcher lands every missile on a lock and none without one.
+  if (isStreakLauncher(weapon.id, weapon.name))
+    return { mean: rackSize, stddev: 0 };
   const mean = expectedClusterHitsForSize(rackSize, modifier);
   const variance = clusterHitsVarianceForSize(rackSize, modifier);
   return { mean, stddev: Math.sqrt(variance) };

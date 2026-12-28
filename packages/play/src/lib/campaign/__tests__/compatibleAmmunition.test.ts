@@ -5,10 +5,10 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPartsInventory } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
-import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 import { partIdFor } from '../partIdentity';
 import {
@@ -155,18 +155,12 @@ describe('compatibleAmmunition', () => {
       maxStructurePerLocation: {},
       maxAmmoPerBin: { 'rt-0-ammo-lrm-20': 6 },
     };
-    const state: IUnitCombatState = {
+    const state = createInitialCombatState({
       unitId: 'unit',
-      currentArmorPerLocation: {},
-      currentStructurePerLocation: {},
-      destroyedLocations: [],
-      destroyedComponents: [],
-      heatEnd: 0,
-      ammoRemaining: { 'rt-0-ammo-lrm-20': 0 },
-      combatReady: true,
-      lastCombatOutcomeId: null,
-      lastUpdated: null,
-    };
+      armorPerLocation: {},
+      structurePerLocation: {},
+      ammoPerBin: { 'rt-0-ammo-lrm-20': 0 },
+    });
     const orders = (compatibleAmmunition: boolean | undefined) =>
       soloWorkshopOrders(
         {

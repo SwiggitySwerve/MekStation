@@ -1,4 +1,4 @@
-import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
+import { isReactiveArmorSlotName } from '@/utils/equipment/unhittableSlots';
 import { itemAt } from '@/utils/indexed';
 
 import type {
@@ -11,7 +11,7 @@ import type {
 
 import { type D6Roller, roll2d6 } from '../hitLocation';
 import { createEdgeState, resolveEdgeBattleMechTrigger } from '../spaModifiers';
-import { isSlotHittable } from './resolverState';
+import { getSlotsForLocation, isSlotHittable } from './resolverState';
 
 const CRITICAL_EXPLOSION_EDGE_TRIGGER = 'edge_when_explosion' as const;
 
@@ -31,28 +31,10 @@ export function rollCriticalHits(
   const roll = roll2d6(diceRoller);
   const modifiedTotal = roll.total + modifier;
 
-  if (modifiedTotal <= 7) {
-    return {
-      roll,
-      criticalHits: 0,
-      limbBlownOff: false,
-      headDestroyed: false,
-    };
-  }
-
-  if (modifiedTotal <= 9) {
-    return {
-      roll,
-      criticalHits: 1,
-      limbBlownOff: false,
-      headDestroyed: false,
-    };
-  }
-
   if (modifiedTotal <= 11) {
     return {
       roll,
-      criticalHits: 2,
+      criticalHits: modifiedTotal <= 7 ? 0 : modifiedTotal <= 9 ? 1 : 2,
       limbBlownOff: false,
       headDestroyed: false,
     };
@@ -105,20 +87,19 @@ export function selectCriticalSlotWithEdge(
   location: CombatLocation,
   diceRoller: D6Roller,
   edgeOptions: ICriticalEdgeOptions = {},
+  /** The location's Reactive armor slots can be found too. */
+  reactive = false,
 ): ICriticalSlotSelectionResult {
-  const normalizedLocation = getFrontCombatLocation(location);
-  const slots = manifest[normalizedLocation];
-  if (!slots || slots.length === 0) return { slot: null };
+  const slots = getSlotsForLocation(manifest, location);
+  const canFind = (slot: ICriticalSlotEntry): boolean =>
+    isSlotHittable(slot) ||
+    (reactive && isReactiveArmorSlotName(slot.componentName));
+  if (!slots.some(canFind)) return { slot: null };
 
-  if (!slots.some(isSlotHittable)) return { slot: null };
-
-  const firstSlot = selectSlotFromLocation(slots, diceRoller, isSlotHittable);
+  const firstSlot = selectSlotFromLocation(slots, diceRoller, canFind);
   if (!firstSlot) return { slot: null };
   // TWGameManager.java:23522-23536: only with another slot the roll could find.
-  if (
-    !isExplosiveCriticalSlot(firstSlot) ||
-    slots.filter(isSlotHittable).length < 2
-  ) {
+  if (!isExplosiveCriticalSlot(firstSlot) || slots.filter(canFind).length < 2) {
     return { slot: firstSlot };
   }
 
@@ -142,7 +123,7 @@ export function selectCriticalSlotWithEdge(
 
   // The new roll is among all the slots, so it can find the same one again.
   return {
-    slot: selectSlotFromLocation(slots, diceRoller, isSlotHittable),
+    slot: selectSlotFromLocation(slots, diceRoller, canFind),
     edgePointsRemaining: edgeResolution.edgePointsRemaining,
   };
 }

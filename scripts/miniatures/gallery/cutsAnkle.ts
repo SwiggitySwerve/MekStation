@@ -1,6 +1,5 @@
 /**
  * Keep the shank and its ankle joint intact when a planar foot cut opens.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ILegChain } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';

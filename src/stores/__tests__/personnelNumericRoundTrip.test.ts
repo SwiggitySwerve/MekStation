@@ -1,27 +1,11 @@
 /**
- * End-to-end numeric round-trip regression tests for Battle Armor and Infantry.
- *
- * Exercises the production pipeline end-to-end without mocks or stubs:
- *   pinned BLK -> BlkParserService + native handler
- *              -> importBLKDefinition (UnitContract via loadUnitDefinition)
- *              -> editor mapper + Zustand store (unaltered & live mutation)
- *              -> serializeCustomSmallUnitState -> loadUnitDefinition reopen
- *              -> BlkExportService.export -> BlkParserService + native handler + importBLKDefinition
- *
  * Pinned authority (`config/reference-policy/derivation.json` goalPins):
  * - MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`
  * - mm-data `50f7efef0c9f775b0258f8283525ed4f906e1985`
  */
 
-import type { IUnitContract } from '@/types/contracts';
-import type { UnitFamily } from '@/types/unit/UnitIndex';
-import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 import type { InfantryState } from '@/unit-editor/infantryState';
 
-import {
-  getBlkExportService,
-  type ExportableBlkUnit,
-} from '@/services/conversion/BlkExportServiceCore';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import {
   diffNumericTerms,
@@ -30,18 +14,19 @@ import {
   getPinnedInfantryFixture,
   sha256Hex,
 } from '@/services/units/__tests__/personnelNumericRoundTrip.fixtures';
+import {
+  parseBlkOrThrow,
+  exportBlkOrThrow,
+  importBlkOrThrow,
+  reopenCustomDefinition,
+  baIdentity,
+  infIdentity,
+} from '@/services/units/__tests__/personnelRoundTrip.test-helpers';
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
 import { createInfantryHandler } from '@/services/units/handlers/InfantryUnitHandler';
-import { importBLKDefinition } from '@/services/units/importBLKDefinition';
-import {
-  isDefinitionForFamily,
-  type UnitDefinitionForFamily,
-} from '@/services/units/unitLoaderService/definitionTypes';
-import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { createInfantryStore } from '@/stores/useInfantryStore';
-import { Era } from '@/types/temporal/Era';
 import {
   BattleArmorChassisType,
   BattleArmorWeightClass,
@@ -59,80 +44,6 @@ import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapp
 import { computeInfantrySourceConstruction } from '@/utils/construction/infantry/sourceWeight';
 import { tonnageDifference } from '@/utils/physical/tonnage';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
-
-const blkParser = new BlkParserService();
-const blkExporter = getBlkExportService();
-
-function parseBlkOrThrow(blkText: string) {
-  const parsed = blkParser.parse(blkText);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
-}
-
-function exportBlkOrThrow(unit: ExportableBlkUnit): string {
-  const exported = blkExporter.export(unit);
-  if (!exported.success || !exported.content) {
-    throw new Error(`BLK export failed: ${exported.errors.join('; ')}`);
-  }
-  return exported.content;
-}
-
-async function importBlkOrThrow<F extends UnitFamily>(
-  blkText: string,
-  family: F,
-): Promise<UnitDefinitionForFamily<F>> {
-  const imported = await importBLKDefinition(blkText);
-  if (!imported.success) {
-    throw new Error(
-      `importBLKDefinition failed: ${imported.error.message} (${imported.error.validationErrors?.join('; ') ?? ''})`,
-    );
-  }
-  if (!isDefinitionForFamily(family, imported.data.definition)) {
-    throw new Error(
-      `Expected ${family} definition, got ${imported.data.definition.unitType}`,
-    );
-  }
-  return imported.data.definition;
-}
-
-async function reopenCustomDefinition<F extends UnitFamily>(
-  saved: IUnitContract,
-  family: F,
-): Promise<UnitDefinitionForFamily<F>> {
-  const loaded = await loadUnitDefinition(
-    { read: async () => saved },
-    { source: 'custom', family, id: saved.id },
-  );
-  if (!loaded.success) {
-    throw new Error(`loadUnitDefinition reopen failed: ${loaded.error}`);
-  }
-  if (!isDefinitionForFamily(family, loaded.definition)) {
-    throw new Error(
-      `Expected reopened ${family} definition, got ${loaded.definition.unitType}`,
-    );
-  }
-  return loaded.definition;
-}
-
-function battleArmorSaveIdentity(state: BattleArmorState, id: string) {
-  return {
-    id,
-    chassis: state.chassis,
-    variant: state.model,
-    era: Era.JIHAD,
-  };
-}
-
-function infantrySaveIdentity(state: InfantryState, id: string) {
-  return {
-    id,
-    chassis: state.chassis,
-    variant: state.model,
-    era: Era.JIHAD,
-  };
-}
 
 describe('Personnel end-to-end numeric round-trip regression (Battle Armor & Infantry)', () => {
   beforeEach(() => {
@@ -216,7 +127,7 @@ describe('Personnel end-to-end numeric round-trip regression (Battle Armor & Inf
       // 3. Custom serializer -> loadUnitDefinition reopen -> store
       const savedDef = serializeCustomSmallUnitState(
         unalteredState,
-        battleArmorSaveIdentity(unalteredState, 'custom-ba-volk-unaltered'),
+        baIdentity(unalteredState, 'custom-ba-volk-unaltered'),
       );
       expect(calculateUnitBV(savedDef)).toBe(sourceBV.final);
 
@@ -249,9 +160,6 @@ describe('Personnel end-to-end numeric round-trip regression (Battle Armor & Inf
       const reimportedDef = await importBlkOrThrow(exportedBlk, 'battlearmor');
 
       // Zero term drift across every additive mass term
-      expect(
-        firstChangedTerm(sourceMass.terms, reparsedMass.terms),
-      ).toBeUndefined();
       expect(diffNumericTerms(sourceMass.terms, reparsedMass.terms)).toEqual(
         [],
       );
@@ -323,7 +231,7 @@ describe('Personnel end-to-end numeric round-trip regression (Battle Armor & Inf
       // Custom serialize -> reopen -> store
       const savedDef = serializeCustomSmallUnitState(
         editedState,
-        battleArmorSaveIdentity(editedState, 'custom-ba-volk-armor8'),
+        baIdentity(editedState, 'custom-ba-volk-armor8'),
       );
       expect(calculateUnitBV(savedDef)).toBe(expectedMutatedBV);
 
@@ -448,7 +356,7 @@ describe('Personnel end-to-end numeric round-trip regression (Battle Armor & Inf
 
       const savedDef = serializeCustomSmallUnitState(
         unalteredState,
-        battleArmorSaveIdentity(unalteredState, 'custom-ba-fenrir-unaltered'),
+        baIdentity(unalteredState, 'custom-ba-fenrir-unaltered'),
       );
       const reopenedDef = await reopenCustomDefinition(savedDef, 'battlearmor');
       const reopenedState = createBattleArmorStore(
@@ -545,7 +453,7 @@ describe('Personnel end-to-end numeric round-trip regression (Battle Armor & Inf
       // 3. Custom serializer -> loadUnitDefinition reopen -> store
       const savedDef = serializeCustomSmallUnitState(
         unalteredState,
-        infantrySaveIdentity(unalteredState, 'custom-inf-ac10-unaltered'),
+        infIdentity(unalteredState, 'custom-inf-ac10-unaltered'),
       );
       expect(calculateUnitBV(savedDef)).toBe(sourceBV.final);
 
@@ -654,7 +562,7 @@ describe('Personnel end-to-end numeric round-trip regression (Battle Armor & Inf
       // Custom serialize -> reopen -> store
       const savedDef = serializeCustomSmallUnitState(
         editedState,
-        infantrySaveIdentity(editedState, 'custom-inf-ac10-sq6'),
+        infIdentity(editedState, 'custom-inf-ac10-sq6'),
       );
       expect(calculateUnitBV(savedDef)).toBe(expectedMutatedBV);
 
@@ -764,7 +672,7 @@ describe('Personnel end-to-end numeric round-trip regression (Battle Armor & Inf
 
       const savedDef = serializeCustomSmallUnitState(
         unalteredState,
-        infantrySaveIdentity(unalteredState, 'custom-inf-hipposaur-unaltered'),
+        infIdentity(unalteredState, 'custom-inf-hipposaur-unaltered'),
       );
       expect(calculateUnitBV(savedDef)).toBe(sourceBV.final);
 

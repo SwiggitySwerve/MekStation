@@ -1,7 +1,6 @@
 /**
  * Local, self-contained browser for candidate evidence. Only the selected
  * sheet is requested, so opening the report does not read every image.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { MiniatureLevel } from '@/components/gameplay/miniatureAssets/format';
 

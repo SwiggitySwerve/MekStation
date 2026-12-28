@@ -7,7 +7,6 @@
  *
  * Wes, 2026-12-21: "head destruction should probably be slanted so most of the
  * identifiable parts of head is gone but doesn't leave weird blocky indent".
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type {

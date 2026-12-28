@@ -2,61 +2,34 @@
  * Measure the usable recess of a raised four-tube cartridge or a shallow
  * round socket in the corroborated artist frame. Neither correction moves
  * the contact patch, alters a printed bore diameter or removes more armor.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { drumGridRim } from '@/components/gameplay/miniatureAssets/weapons/podProfile';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
-import { isPodProfile } from '@/components/gameplay/miniatureHierarchy/podProfile';
 
 import type { ILauncherOutline } from './launcherOutline';
-import type { IRemoval } from './types';
 
-import { launcherLiftLimit } from './launcherClearance';
-
-interface IPair {
-  readonly studio: IRemoval;
-  readonly board: IRemoval;
-}
+import {
+  launcherLiftLimit,
+  plainLauncherPair,
+  type IPair,
+} from './launcherClearance';
 
 const EPS = 1e-5;
 
 /** Peak is the highest retained surface on either mesh within a footprint,
  * measured from the lip back to the supporting armor. */
 export function drumRecess(
-  { studio: a, board: b }: IPair,
+  pair: IPair,
   peak: (footprint: ILauncherOutline) => number | undefined,
 ): IPair | undefined {
-  const face = a.face;
-  if (
-    !face?.wells ||
-    face !== b.face ||
-    a.kind !== b.kind ||
-    a.location !== b.location ||
-    a.rear !== b.rear ||
-    a.openings !== face.wells.length ||
-    b.openings !== a.openings ||
-    !a.reach ||
-    !b.reach ||
-    a.stockPiece ||
-    b.stockPiece ||
-    a.cappedRack ||
-    b.cappedRack ||
-    a.roofRowLift !== undefined ||
-    b.roofRowLift !== undefined ||
-    face.frame.scale !== 1 ||
-    face.projected ||
-    face.ramp ||
-    face.boreSlope ||
-    face.centerSeam ||
-    face.shieldClearance ||
-    face.maxSleeveDepth ||
-    face.wells.some((w) => w.extension) ||
-    !isPodProfile(face)
-  )
+  const plain = plainLauncherPair(pair);
+  const { studio: a, board: b } = pair;
+  if (!plain || a.kind !== b.kind || plain.wells.some((w) => w.extension))
     return;
+  const { face, wells } = plain;
 
-  const reach = Math.min(a.reach, b.reach);
-  const { wells, outline } = face;
+  const reach = Math.min(plain.studioReach, plain.boardReach);
+  const { outline } = face;
   if (a.kind === 'wells' && !a.launcherLift && !b.launcherLift) {
     const rim = drumGridRim(face);
     if (!rim) return;

@@ -1,90 +1,20 @@
 /**
- * SCOPED-TOKEN binder rows (umbrella 6.3).
- *
- * Scope is checked on the upgrade path (verifyPlayerToken with the
- * binder's expectedScope) BEFORE bind. A mismatch never reaches the
- * binder, so the socket has no frames.
+ * A token that passes the upgrade path's scope check is admitted by the binder
+ * and streams. Refused scopes, which never reach a binder, are in auth.test.ts.
  */
 
-import { EventEmitter } from 'node:events';
-
-import type {
-  IPlayerToken,
-  IPlayerTokenScope,
-} from '@/types/multiplayer/Player';
-
-import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
-import { generateKeyPair, signData } from '@/services/vault/IdentityService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-import { nowIso, type IClientMessage } from '@/types/multiplayer/Protocol';
+import { nowIso } from '@/types/multiplayer/Protocol';
 
-import type { IMatchSocket } from '../ServerMatchSocketTypes';
-
-import {
-  canonicalTokenPayload,
-  expectedScopeForSocket,
-  verifyPlayerToken,
-} from '../auth';
+import { expectedScopeForSocket, verifyPlayerToken } from '../auth';
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import {
   bindMultiplayerSocketConnection,
   type IMatchHostRegistryLike,
 } from '../bindMultiplayerSocketConnection';
 import { CampaignHostRegistry } from '../CampaignHostRegistry';
-
-class MockWireSocket extends EventEmitter implements IMatchSocket {
-  readonly sent: unknown[] = [];
-  readonly closes: Array<{ code?: number; reason?: string }> = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data));
-  }
-
-  close(code?: number, reason?: string): void {
-    if (this.readyState === 3) return;
-    this.readyState = 3;
-    this.closes.push({ code, reason });
-    this.emit('close');
-  }
-
-  inbound(message: IClientMessage | Record<string, unknown> | string): void {
-    this.emit(
-      'message',
-      typeof message === 'string' ? message : JSON.stringify(message),
-    );
-  }
-}
-
-function toBase64(bytes: Uint8Array): string {
-  return Buffer.from(bytes).toString('base64');
-}
-
-async function mintToken(scope?: IPlayerTokenScope): Promise<IPlayerToken> {
-  const kp = await generateKeyPair();
-  const playerId = derivePlayerId(kp.publicKey);
-  const now = Date.now();
-  const issuedAt = new Date(now).toISOString();
-  const expiresAt = new Date(now + 60_000).toISOString();
-  const payload = canonicalTokenPayload({
-    playerId,
-    issuedAt,
-    expiresAt,
-    scope,
-  });
-  const signature = await signData(
-    new TextEncoder().encode(payload),
-    kp.privateKey,
-  );
-  return {
-    playerId,
-    issuedAt,
-    expiresAt,
-    publicKey: toBase64(kp.publicKey),
-    signature: toBase64(signature),
-    ...(scope ? { scope } : {}),
-  };
-}
+import { MockWireSocket } from './campaignGrantChannel.test-helpers';
+import { mintToken } from './mintPlayerToken.test-helpers';
 
 function makeHost() {
   const host = {
@@ -142,18 +72,10 @@ async function makeCampaignRegistry(): Promise<CampaignHostRegistry> {
 }
 
 describe('combat binder token scope', () => {
-  it('(a) match-A token on match-B is refused', async () => {
-    const token = await mintToken({ kind: 'match', id: 'match-A' });
-    const result = await verifyPlayerToken(
-      token,
-      Date.now(),
-      expectedScopeForSocket(undefined, 'match-B'),
-    );
-    expect(result).toEqual({ ok: false, reason: 'scope-mismatch' });
-  });
-
   it('(b) correctly-scoped token admits and streams', async () => {
-    const token = await mintToken({ kind: 'match', id: 'match-live' });
+    const { token } = await mintToken({
+      scope: { kind: 'match', id: 'match-live' },
+    });
     const socket = new MockWireSocket();
     const host = makeHost();
     const result = await verifyPlayerToken(
@@ -187,23 +109,9 @@ describe('combat binder token scope', () => {
 });
 
 describe('campaign binder token scope', () => {
-  it('(a) campaign-A token on campaign-B is refused', async () => {
-    const token = await mintToken({
-      kind: 'campaign-session',
-      id: 'match-A',
-    });
-    const result = await verifyPlayerToken(
-      token,
-      Date.now(),
-      expectedScopeForSocket('campaign', 'match-B'),
-    );
-    expect(result).toEqual({ ok: false, reason: 'scope-mismatch' });
-  });
-
   it('(b) correctly-scoped token admits and streams', async () => {
-    const token = await mintToken({
-      kind: 'campaign-session',
-      id: 'match-campaign',
+    const { token } = await mintToken({
+      scope: { kind: 'campaign-session', id: 'match-campaign' },
     });
     const socket = new MockWireSocket();
     const result = await verifyPlayerToken(

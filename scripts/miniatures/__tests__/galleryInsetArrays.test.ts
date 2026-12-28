@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   applyFrame,
@@ -7,19 +6,14 @@ import {
 import { SectionCutMode as Mode } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { readGalleryJobs } from '../gallery/inputs';
 import { pairedInsetArrays } from '../gallery/insetArrays';
 import { prepareBody } from '../gallery/prepare';
-import {
-  readGalleryRoster,
-  rosterStatus,
-  type IGalleryRoster,
-} from '../gallery/rosters';
+import { rosterStatus } from '../gallery/rosters';
 import { distance } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
+import { readStockPrint } from './galleryPrint.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -113,21 +107,9 @@ itWithModels(
   'retains the Suna chest pair if a board opening is filled',
   async () => {
     const id = 'hatamoto-suna-htm-30s';
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs([id]);
-    const rosters = new Map<string, IGalleryRoster>();
-    for (const key of job.body.variantIds)
-      rosters.set(key, await readGalleryRoster(key, C.BIPED));
+    const { rosters, print } = await readStockPrint(id);
     const roster = rosters.get(id)!;
-    const { studio, board, geometry } = selectGalleryPrint(
-      job,
-      recipes,
-      rosters,
-      directory,
-    );
+    const { studio, board, geometry } = print;
     const high = stripGalleryWeapons(studio.original, geometry, roster.loadout);
     const low = stripGalleryWeapons(board.original, geometry, roster.loadout);
     const status = rosterStatus(roster, false);

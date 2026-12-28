@@ -12,7 +12,6 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 import { createEmptySelectionMemory } from '@/unit-editor/unitState';
 import {
-  getValidatedSelectionUpdates,
   getSelectionWithMemory,
   getFullyValidatedSelections,
   type ComponentSelections,
@@ -80,10 +79,23 @@ describe('techBaseValidation', () => {
     ...overrides,
   });
 
-  describe('getValidatedSelectionUpdates()', () => {
+  // Nothing is remembered, so only a selection the side cannot use moves.
+  const updatesFor = (
+    component: TechBaseComponent,
+    techBase: TechBase,
+    selections: ReturnType<typeof createSelections>,
+  ) =>
+    getSelectionWithMemory(
+      component,
+      techBase,
+      selections,
+      createEmptySelectionMemory(),
+    );
+
+  describe('getSelectionWithMemory() with nothing remembered', () => {
     it('should return empty updates when selections are valid', () => {
       const selections = createSelections();
-      const updates = getValidatedSelectionUpdates(
+      const updates = updatesFor(
         TechBaseComponent.ENGINE,
         TechBase.INNER_SPHERE,
         selections,
@@ -96,7 +108,7 @@ describe('techBaseValidation', () => {
       const selections = createSelections({
         engineType: EngineType.XL_CLAN, // Clan engine
       });
-      const updates = getValidatedSelectionUpdates(
+      const updates = updatesFor(
         TechBaseComponent.ENGINE,
         TechBase.INNER_SPHERE,
         selections,
@@ -107,7 +119,7 @@ describe('techBaseValidation', () => {
     });
 
     it('should return empty object for components without mapped selections', () => {
-      const updates = getValidatedSelectionUpdates(
+      const updates = updatesFor(
         TechBaseComponent.TARGETING,
         TechBase.CLAN,
         createSelections(),
@@ -142,7 +154,7 @@ describe('techBaseValidation', () => {
     'replaces a %s selection the Inner Sphere cannot use',
     (component, selection, expected) => {
       expect(
-        getValidatedSelectionUpdates(
+        updatesFor(
           component,
           TechBase.INNER_SPHERE,
           createSelections(selection),
@@ -158,11 +170,7 @@ describe('techBaseValidation', () => {
     TechBaseComponent.ARMOR,
   ])('leaves a legal %s selection alone', (component) => {
     expect(
-      getValidatedSelectionUpdates(
-        component,
-        TechBase.INNER_SPHERE,
-        createSelections(),
-      ),
+      updatesFor(component, TechBase.INNER_SPHERE, createSelections()),
     ).toEqual({});
   });
 

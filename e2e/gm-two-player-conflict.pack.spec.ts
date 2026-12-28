@@ -38,16 +38,18 @@
  * store interloper. PROJECTION_REBUILDING: no in-paths lever acquires a
  * correction lease.
  *
- * FINDING carried from U1c, reported not fixed: a launched match leaves
- * both surfaces at pending (SetReady answered by LobbyUpdated). This
- * row reloads once after launch.
- *
  * @tags @conflict-pack @E2E-77
  */
 
 import { expect, test, type Page } from '@playwright/test';
 import crypto from 'node:crypto';
 
+import {
+  collidingFrame,
+  parseFrame,
+  stringField,
+  type WireFrame,
+} from './helpers/collisionFrames';
 import { openGmRewindControls } from './helpers/gmRewindControls';
 import {
   advancePhase,
@@ -70,8 +72,6 @@ const COLLISION_WORDS =
   'The battle shown here no longer matches the server. Reload the page.';
 const REUSED_ID_CODE = 'INVALID_INTENT';
 const REUSED_ID_WORDS = 'That order is not possible now.';
-
-type WireFrame = Record<string, unknown>;
 
 interface IConflictIdentity {
   readonly matchId: string;
@@ -98,7 +98,6 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
   const harness = await installConflictHarness(guestPage);
   try {
     const live = await launchOneVersusOne({
-      browser,
       request,
       hostPage,
       guestPage,
@@ -109,11 +108,9 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
     });
     identityIds = live.identityIds;
 
-    // FN-u1c-pending-intent-never-settles. Reloading clears the lobby
-    // SetReady that never settles, so the refusal below is this row's
-    // Intent rather than that defect. BOTH surfaces must be back before
-    // the first GoProne: sending while the host is still reconnecting
-    // answers MATCH_PAUSED.
+    // Reload so the refusal below starts from a fresh client. BOTH surfaces
+    // must be back before the first GoProne: sending while the host is still
+    // reconnecting answers MATCH_PAUSED.
     await Promise.all([guestPage.reload(), hostPage.reload()]);
     await expect(hostPage.getByTestId('networked-game-surface')).toBeVisible({
       timeout: 30_000,
@@ -315,42 +312,6 @@ async function installConflictHarness(page: Page): Promise<IConflictHarness> {
   };
 }
 
-function parseFrame(message: unknown): WireFrame | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(String(message));
-  } catch (error) {
-    if (error instanceof SyntaxError) return null;
-    throw error;
-  }
-  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-    ? (parsed as WireFrame)
-    : null;
-}
-
-function collidingFrame(frame: WireFrame): string | null {
-  const event = objectField(frame, 'event');
-  const eventId = event === null ? null : stringField(event, 'id');
-  return eventId === null
-    ? null
-    : JSON.stringify({
-        ...frame,
-        event: { ...event, id: `collision-${eventId}` },
-      });
-}
-
-function stringField(frame: WireFrame, key: string): string | null {
-  const value = frame[key];
-  return typeof value === 'string' && value.length > 0 ? value : null;
-}
-
-function objectField(frame: WireFrame, key: string): WireFrame | null {
-  const value = frame[key];
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as WireFrame)
-    : null;
-}
-
 /**
  * Row 2, U7: E2E-77 authorization through the existing rewind-commit route.
  * The seated non-host uses its own credentials from the production login.
@@ -376,16 +337,8 @@ test('E2E-77 seated non-host rewind commit is refused and leak-safe @conflict-pa
   const hostHarness = await installConflictHarness(hostPage);
   // Observer only: collision and send levers remain disarmed in this row.
   const harness = await installConflictHarness(guestPage);
-  const guestTokenResponse = guestPage.waitForResponse(
-    (response) =>
-      response.url().includes('/api/multiplayer/auth/token') &&
-      response.request().method() === 'POST' &&
-      response.status() === 200,
-    { timeout: 30_000 },
-  );
   try {
     const live = await launchOneVersusOne({
-      browser,
       request,
       hostPage,
       guestPage,
@@ -395,10 +348,7 @@ test('E2E-77 seated non-host rewind commit is refused and leak-safe @conflict-pa
       guestPassword: GUEST_PASSWORD,
     });
     identityIds = live.identityIds;
-    const guestToken = (await (await guestTokenResponse).json()) as {
-      readonly playerId: string;
-      readonly token: string;
-    };
+    const guestToken = live.guestToken;
     await expect.poll(() => harness.identity).not.toBeNull();
     const identity = requiredIdentity(harness);
     expect(identity.matchId).toBe(live.match.matchId);

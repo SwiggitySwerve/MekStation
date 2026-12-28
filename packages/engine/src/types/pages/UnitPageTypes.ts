@@ -1,10 +1,4 @@
 import type { IUnitContract } from '@/types/contracts';
-/**
- * Shared Types for Unit Pages
- *
- * Common interfaces used across unit-related pages.
- * Extracted to avoid DRY violations.
- */
 import type { TechBase } from '@/types/enums/TechBase';
 import type { WeightClass } from '@/types/enums/WeightClass';
 import type { Era } from '@/types/temporal/Era';

@@ -60,9 +60,6 @@ import {
 } from './BlkExportService.test-helpers';
 
 describe('BlkExportServiceCore.formatters', () => {
-  // ============================================================================
-  // formatMotionType() — vehicle motion (Tracked/Wheeled/etc)
-  // ============================================================================
   describe('formatMotionType()', () => {
     it.each([
       [GroundMotionType.TRACKED, 'Tracked'],
@@ -84,9 +81,6 @@ describe('BlkExportServiceCore.formatters', () => {
     });
   });
 
-  // ============================================================================
-  // formatBAChassisType()
-  // ============================================================================
   describe('formatBAChassisType()', () => {
     it('passes through known chassis types', () => {
       expect(formatBAChassisType(BattleArmorChassisType.BIPED)).toBe(
@@ -104,9 +98,6 @@ describe('BlkExportServiceCore.formatters', () => {
     });
   });
 
-  // ============================================================================
-  // formatBAWeightClass() — must emit "0".."4" numeric codes
-  // ============================================================================
   describe('formatBAWeightClass()', () => {
     it.each([
       [BattleArmorWeightClass.PA_L, '0'],
@@ -125,16 +116,7 @@ describe('BlkExportServiceCore.formatters', () => {
     });
   });
 
-  // ============================================================================
-  // formatTechType() — combines techbase + rules level
-  // ============================================================================
   describe('formatTechType()', () => {
-    it('formats IS + STANDARD as "IS Level 2"', () => {
-      expect(formatTechType(TechBase.INNER_SPHERE, RulesLevel.STANDARD)).toBe(
-        'IS Level 2',
-      );
-    });
-
     it('formats Clan + EXPERIMENTAL as "Clan Level 4"', () => {
       expect(formatTechType(TechBase.CLAN, RulesLevel.EXPERIMENTAL)).toBe(
         'Clan Level 4',
@@ -157,9 +139,6 @@ describe('BlkExportServiceCore.formatters', () => {
     });
   });
 
-  // ============================================================================
-  // encodeBlkEngine() — must emit numeric code "0".."8" per MegaMek
-  // ============================================================================
   describe('encodeBlkEngine()', () => {
     it.each([
       [EngineType.STANDARD, '0'],
@@ -210,9 +189,6 @@ describe('BlkExportServiceCore.formatters', () => {
     });
   });
 
-  // ============================================================================
-  // formatArmorTechCode() — "1" for IS, "2" for Clan
-  // ============================================================================
   describe('formatArmorTechCode()', () => {
     it('returns "2" for Clan', () => {
       expect(formatArmorTechCode(TechBase.CLAN)).toBe('2');
@@ -223,9 +199,6 @@ describe('BlkExportServiceCore.formatters', () => {
     });
   });
 
-  // ============================================================================
-  // formatAerospaceArmor() — newline-joined Nose/RightWing/LeftWing/Aft
-  // ============================================================================
   describe('formatAerospaceArmor()', () => {
     it('emits Nose/RightWing/LeftWing/Aft in that order', () => {
       const allocation = {
@@ -242,9 +215,6 @@ describe('BlkExportServiceCore.formatters', () => {
     });
   });
 
-  // ============================================================================
-  // formatProtoMechArmor() — native Head/Torso/RA/LA/Legs/optional MainGun
-  // ============================================================================
   describe('formatProtoMechArmor()', () => {
     it('emits Head/Torso/RA/LA/Legs/MainGun in that order', () => {
       const unit = {
@@ -283,8 +253,9 @@ ${family === 'Tank' ? '<armor>0\n0\n0\n0</armor>' : ''}
 ${code === undefined ? '' : `<engine_type>${code}</engine_type>`}`;
 
 // BLKMekFile.java:128-132 at MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587.
-// Mek is the native source spelling; the other two are existing local aliases.
-describe.each(['Mek', 'BattleMech', 'IndustrialMech'])(
+// Mek is the native source spelling; BattleMech and IndustrialMech are existing
+// local aliases. A Tank reads the same tag.
+describe.each(['Mek', 'BattleMech', 'IndustrialMech', 'Tank'])(
   'BLK %s engine-tag reader',
   (family) => {
     it.each(['', '99', '-1', '1.5', '1garbage', 'Fusion'])(
@@ -313,15 +284,26 @@ describe.each(['Mek', 'BattleMech', 'IndustrialMech'])(
   },
 );
 
+type LoadedVehicle = NonNullable<
+  ReturnType<VehicleUnitHandler['parse']>['data']
+>['unit'];
+
+/** A loaded 'createMockVehicleState' tank: engine mass and both totals. */
+function expectLoadedMass(unit: LoadedVehicle, weight: number): void {
+  expect(
+    computeVehicleEngineWeight(
+      unit.engineRating!,
+      decodeBlkConstructionEngine(unit.engineType, unit.clanEngine ?? false),
+      unit,
+    ),
+  ).toBe(weight);
+  // TestTank.java:87-96,178-271 and TestEntity.java:584-616 (48fcb2f64).
+  // Structure 5 t + controls 2.5 t + 70 standard armor points (4.5 t).
+  expect(unit.totalArmorPoints).toBe(70);
+  expect(new VehicleUnitHandler().calculateWeight(unit)).toBe(weight + 12);
+}
+
 describe('BLK engine export, parse and reload', () => {
-  it.each(Array.from({ length: 14 }, (_, code) => code))(
-    'retains known raw code %s in a document',
-    (code) => {
-      const result = parser.parse(source('Tank', String(code)));
-      expect(result.success).toBe(true);
-      expect(result.data?.document.engineType).toBe(code);
-    },
-  );
   it.each([
     [EngineType.STANDARD, 0, 13],
     [EngineType.ICE, 1, 17],
@@ -343,21 +325,7 @@ describe('BLK engine export, parse and reload', () => {
       const loaded = new VehicleUnitHandler().parse(parsed.data!.document);
       expect(loaded.success).toBe(true);
       expect(loaded.data?.unit.engineType).toBe(code);
-      const unit = loaded.data!.unit;
-      expect(
-        computeVehicleEngineWeight(
-          unit.engineRating!,
-          decodeBlkConstructionEngine(
-            unit.engineType,
-            unit.clanEngine ?? false,
-          ),
-          unit,
-        ),
-      ).toBe(weight);
-      // TestTank.java:87-96,178-271 and TestEntity.java:584-616 (48fcb2f64).
-      // Structure 5 t + controls 2.5 t + 70 standard armor points (4.5 t).
-      expect(unit.totalArmorPoints).toBe(70);
-      expect(new VehicleUnitHandler().calculateWeight(unit)).toBe(weight + 12);
+      expectLoadedMass(loaded.data!.unit, weight);
     },
   );
   it.each([
@@ -377,19 +345,7 @@ describe('BLK engine export, parse and reload', () => {
       const loaded = handler.parse(document);
       expect(loaded.success).toBe(true);
       expect(loaded.data?.unit.clanEngine).toBe(flag === 'true');
-      const unit = loaded.data!.unit;
-      expect(
-        computeVehicleEngineWeight(
-          unit.engineRating!,
-          decodeBlkConstructionEngine(
-            unit.engineType,
-            unit.clanEngine ?? false,
-          ),
-          unit,
-        ),
-      ).toBe(weight);
-      expect(unit.totalArmorPoints).toBe(70);
-      expect(handler.calculateWeight(unit)).toBe(weight + 12);
+      expectLoadedMass(loaded.data!.unit, weight);
     },
   );
   it.each([
@@ -409,14 +365,6 @@ describe('BLK engine export, parse and reload', () => {
       const loaded = new ConventionalFighterUnitHandler().parse(document);
       expect(loaded.success).toBe(true);
       expect(loaded.data?.unit.conventionalEngineType).toBe(expected);
-    },
-  );
-  it.each(['', '99', '-1', '1.5', '1garbage', 'Fusion'])(
-    'rejects explicit malformed/unknown tag %j',
-    (code) => {
-      const result = parser.parse(source('Tank', code));
-      expect(result.success).toBe(false);
-      expect(result.error?.errors.join(' ')).toMatch(/BLK engine/);
     },
   );
   it('defaults omitted engine tag to fusion for engine-tag readers', () => {

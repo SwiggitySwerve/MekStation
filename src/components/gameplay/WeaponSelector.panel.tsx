@@ -1,16 +1,9 @@
 /**
  * WeaponSelector
  *
- * List of the attacker's weapons in the Attack-phase action panel. Each row
- * exposes a checkbox so the player can multi-select which weapons to fire this
- * round, plus status badges for "Destroyed", "No ammo", and "Out of range".
- *
- * Selection is propagated up via `onToggle` so the parent (the action
- * panel wrapper) can call `useGameplayStore.togglePlannedWeapon`.
- *
- * Heat impact: the footer sums the heat cost of the currently
- * selected weapons so the player can sanity-check before opening the
- * forecast modal.
+ * The attacker's weapons as checkbox rows: `onToggle` reports a selection,
+ * rows carry disabled badges and the footer sums the selected heat. The
+ * Physical planning panel shows it locked, as a reference list.
  */
 import React, { useMemo, useState } from 'react';
 

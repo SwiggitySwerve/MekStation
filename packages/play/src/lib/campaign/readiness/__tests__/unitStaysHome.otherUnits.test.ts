@@ -13,8 +13,6 @@ import { battleCondition } from '@/lib/campaign/battle/battleCondition';
 import { breakParts } from '@/lib/campaign/maintenance/maintenanceDamage';
 import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { applyUnitDelta } from '@/lib/campaign/processors/postBattleProcessor.helpers';
-import { buildTicketsFromUnitState } from '@/lib/campaign/repair/repairQueueBuilder';
-import { applyCompletedRepair } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
 import {
@@ -45,6 +43,7 @@ import stingray from '../../../../../../../public/data/units/aerospace/Stingray 
 import scorpion from '../../../../../../../public/data/units/vehicles/Scorpion Light Tank.json';
 import warrior from '../../../../../../../public/data/units/vehicles/Warrior Attack Helicopter H-7.json';
 import { selectUnitReadiness } from '../selectUnitReadiness';
+import { afterEveryRepair } from './afterEveryRepair.test-helpers';
 
 const NOW = '3025-01-05T00:00:00.000Z';
 type Event = Pick<IGameEvent, 'type' | 'payload'>;
@@ -245,17 +244,8 @@ const launch = (design: IAdaptedUnit, state: IUnitCombatState) => () =>
   battleCondition(design, { name: 'Unit', state, pilotWounds: 0 });
 
 /** Every repair the record asks for, done. */
-function repaired(subject: Subject, state: IUnitCombatState) {
-  return buildTicketsFromUnitState({
-    state,
-    maxState: subject.limits,
-    matchId: 'match-1',
-    createdAt: NOW,
-  }).reduce(
-    (next, ticket) => applyCompletedRepair(next, ticket, subject.limits, NOW),
-    state,
-  );
-}
+const repaired = (subject: Subject, state: IUnitCombatState) =>
+  afterEveryRepair(state, subject.limits, NOW, NOW);
 
 /** Stays home with this sentence, and the repairs it asks for end that. */
 function expectHomeUntilRepaired(
@@ -451,13 +441,13 @@ describe('a VTOL', () => {
   });
 });
 
+const AIRCRAFT_ENGINE =
+  'The engine of this aircraft is wrecked. Repair it before it goes out.';
+
 describe.each([
   ['an aerospace fighter', fighter],
   ['a conventional fighter', conventional],
 ])('%s', (_kind, aircraft) => {
-  const ENGINE =
-    'The engine of this aircraft is wrecked. Repair it before it goes out.';
-
   it('goes out with two engine hits', () => {
     const state = fought(aircraft, aircraftHits(aircraft, 2));
     expect(state.destroyedComponents[0]?.hits).toHaveLength(2);
@@ -469,7 +459,7 @@ describe.each([
     expect(reasons(aircraft, state).map(([code]) => code)).toEqual([
       'unit_destroyed',
     ]);
-    expectHomeUntilRepaired(aircraft, state, ENGINE);
+    expectHomeUntilRepaired(aircraft, state, AIRCRAFT_ENGINE);
   });
 
   it('goes out fresh from the catalog', () => {
@@ -488,9 +478,6 @@ describe.each([
 });
 
 describe('an aircraft with 4 safe thrust', () => {
-  const ENGINE =
-    'The engine of this aircraft is wrecked. Repair it before it goes out.';
-
   it('goes out after one engine hit and stays home after two', () => {
     expect(
       whyUnitStaysHome(fought(slow, aircraftHits(slow, 1)), slow.limits),
@@ -499,7 +486,7 @@ describe('an aircraft with 4 safe thrust', () => {
     // A record kept with limits saved before the safe thrust is not judged.
     const { safeThrust: _safeThrust, ...older } = slow.limits;
     expect(whyUnitStaysHome(state, older)).toBeUndefined();
-    expectHomeUntilRepaired(slow, state, ENGINE);
+    expectHomeUntilRepaired(slow, state, AIRCRAFT_ENGINE);
   });
 });
 
@@ -510,9 +497,6 @@ describe('a small craft', () => {
     ...aresMk3,
     movement: { ...aresMk3.movement, safeThrust: 2, maxThrust: 3 },
   });
-  const ENGINE =
-    'The engine of this aircraft is wrecked. Repair it before it goes out.';
-
   it('loses one thrust for each engine hit, where a fighter loses two', () => {
     expect(craft.limits).toMatchObject({
       safeThrust: 3,
@@ -521,7 +505,7 @@ describe('a small craft', () => {
     const state = fought(craft, aircraftHits(craft, 2));
     expect(whyUnitStaysHome(state, craft.limits)).toBeUndefined();
     expect(whyUnitStaysHome(state, { ...slow.limits, safeThrust: 3 })).toBe(
-      ENGINE,
+      AIRCRAFT_ENGINE,
     );
   });
 
@@ -531,7 +515,7 @@ describe('a small craft', () => {
     expectHomeUntilRepaired(
       heavy,
       fought(heavy, aircraftHits(heavy, 2)),
-      ENGINE,
+      AIRCRAFT_ENGINE,
     );
   });
 

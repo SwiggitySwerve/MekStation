@@ -71,9 +71,7 @@ function isCampaignSeedPackName(pack: string): pack is CampaignSeedPackName {
 export function groupPackSeededEntriesByPack(
   entries: readonly PackSeededScreenEntry[],
 ): readonly PackSeededCampaignGroup[] {
-  // An array accumulator rather than a Map: `tsconfig`'s target does not
-  // allow spreading a Map iterator without `downlevelIteration`, and the
-  // group count here is single digits.
+  // A small ordered accumulator: the group count here is single digits.
   const groups: Array<{
     packId: CampaignSeedPackName;
     campaignPackId: CampaignSeedManifestId;

@@ -1,12 +1,12 @@
+import { withUnitState } from '@/__tests__/helpers/sessionState';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
-  GameEventType,
   GameSide,
   type IAttackDeclaredPayload,
-  type IGameConfig,
   type IGameSession,
   type IGameUnit,
-  type IWeaponAttack,
+  type IHexCoordinate,
+  type IUnitGameState,
   RangeBracket,
 } from '@/types/gameplay';
 
@@ -24,148 +24,107 @@ import {
   rollInitiative,
   startGame,
 } from '../gameSessionCore';
+import {
+  buildConfig,
+  buildMediumLaserAttack,
+  buildUnits,
+  firstAttackDeclaredPayload,
+  setupWeaponAttackSession,
+} from './declareAttack.test-helpers';
 
-function buildConfig(): IGameConfig {
-  return {
-    mapRadius: 5,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-  } as IGameConfig;
-}
+/**
+ * A medium laser declared at five hexes with a C3 slave three hexes nearer the
+ * target. `masterAt` and `slaveAt` are the positions the network records.
+ */
+function declareWithC3Spotter(
+  masterAt: IHexCoordinate,
+  slaveAt: IHexCoordinate,
+  spotterState: Partial<IUnitGameState>,
+): IAttackDeclaredPayload {
+  const c3Network = createC3MasterSlaveNetwork('session-c3', [
+    createC3Unit({
+      entityId: 'attacker',
+      teamId: GameSide.Player,
+      role: 'master',
+      position: masterAt,
+    }),
+    createC3Unit({
+      entityId: 'spotter',
+      teamId: GameSide.Player,
+      role: 'slave',
+      position: slaveAt,
+    }),
+  ]);
 
-function buildUnits(): readonly IGameUnit[] {
-  return [
+  expect(c3Network).not.toBeNull();
+
+  let session = createGameSession(
+    buildConfig(),
+    [
+      ...buildUnits(),
+      {
+        id: 'spotter',
+        name: 'C3 Spotter',
+        side: GameSide.Player,
+        unitRef: 'c3-spotter',
+        pilotRef: 'pilot-spotter',
+        gunnery: 4,
+        piloting: 5,
+      } as IGameUnit,
+    ],
     {
-      id: 'attacker',
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-1',
-      gunnery: 4,
-      piloting: 5,
-    } as IGameUnit,
-    {
-      id: 'target',
-      name: 'Hunchback',
-      side: GameSide.Opponent,
-      unitRef: 'hbk-4g',
-      pilotRef: 'pilot-2',
-      gunnery: 4,
-      piloting: 5,
-    } as IGameUnit,
-  ];
-}
+      c3Network: addC3Network(createEmptyC3State(), c3Network!),
+    },
+  );
 
-function buildMediumLaserAttack(): readonly IWeaponAttack[] {
-  return [
-    {
-      weaponId: 'medium-laser-1',
-      weaponName: 'Medium Laser',
-      damage: 5,
-      heat: 3,
-      minRange: 0,
-      shortRange: 3,
-      mediumRange: 6,
-      longRange: 9,
-    } as unknown as IWeaponAttack,
-  ];
-}
-
-function setupWeaponAttackSession(): IGameSession {
-  let session = createGameSession(buildConfig(), buildUnits());
+  expect(session.currentState.c3Network?.networks).toHaveLength(1);
   session = startGame(session, GameSide.Player);
   session = rollInitiative(session);
   session = advancePhase(session);
-  return advancePhase(session);
-}
+  session = advancePhase(session);
 
-function latestAttackDeclaredPayload(
-  session: IGameSession,
-): IAttackDeclaredPayload {
-  const event = session.events.find(
-    (candidate) => candidate.type === GameEventType.AttackDeclared,
+  const positionedSession: IGameSession = {
+    ...session,
+    currentState: {
+      ...session.currentState,
+      units: {
+        ...session.currentState.units,
+        attacker: {
+          ...session.currentState.units.attacker,
+          position: { q: 5, r: 0 },
+        },
+        spotter: {
+          ...session.currentState.units.spotter,
+          position: { q: 2, r: 0 },
+          ...spotterState,
+        },
+        target: {
+          ...session.currentState.units.target,
+          position: { q: 0, r: 0 },
+        },
+      },
+    },
+  };
+
+  const result = declareAttack(
+    positionedSession,
+    'attacker',
+    'target',
+    [buildMediumLaserAttack()],
+    5,
+    RangeBracket.Medium,
   );
-  if (!event) throw new Error('AttackDeclared event not found');
-  return event.payload as IAttackDeclaredPayload;
+  return firstAttackDeclaredPayload(result);
 }
 
 describe('declareAttack to-hit state hydration', () => {
   it('threads session-authored C3 network formation into declared direct-fire to-hit', () => {
-    const c3Network = createC3MasterSlaveNetwork('session-c3', [
-      createC3Unit({
-        entityId: 'attacker',
-        teamId: GameSide.Player,
-        role: 'master',
-        position: { q: 99, r: 99 },
-      }),
-      createC3Unit({
-        entityId: 'spotter',
-        teamId: GameSide.Player,
-        role: 'slave',
-        position: { q: 99, r: 99 },
-      }),
-    ]);
-
-    expect(c3Network).not.toBeNull();
-
-    let session = createGameSession(
-      buildConfig(),
-      [
-        ...buildUnits(),
-        {
-          id: 'spotter',
-          name: 'C3 Spotter',
-          side: GameSide.Player,
-          unitRef: 'c3-spotter',
-          pilotRef: 'pilot-spotter',
-          gunnery: 4,
-          piloting: 5,
-        } as IGameUnit,
-      ],
-      {
-        c3Network: addC3Network(createEmptyC3State(), c3Network!),
-      },
+    // The network records stale positions; the units' own must be used.
+    const payload = declareWithC3Spotter(
+      { q: 99, r: 99 },
+      { q: 99, r: 99 },
+      {},
     );
-
-    expect(session.currentState.c3Network?.networks).toHaveLength(1);
-    session = startGame(session, GameSide.Player);
-    session = rollInitiative(session);
-    session = advancePhase(session);
-    session = advancePhase(session);
-
-    const positionedSession: IGameSession = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        units: {
-          ...session.currentState.units,
-          attacker: {
-            ...session.currentState.units.attacker,
-            position: { q: 5, r: 0 },
-          },
-          spotter: {
-            ...session.currentState.units.spotter,
-            position: { q: 2, r: 0 },
-          },
-          target: {
-            ...session.currentState.units.target,
-            position: { q: 0, r: 0 },
-          },
-        },
-      },
-    };
-
-    const result = declareAttack(
-      positionedSession,
-      'attacker',
-      'target',
-      buildMediumLaserAttack(),
-      5,
-      RangeBracket.Medium,
-    );
-
-    const payload = latestAttackDeclaredPayload(result);
     expect(payload.toHitNumber).toBe(4);
     expect(payload.modifiers).toEqual(
       expect.arrayContaining([
@@ -187,80 +146,11 @@ describe('declareAttack to-hit state hydration', () => {
   });
 
   it('refreshes session-authored C3 lifecycle state before declared to-hit', () => {
-    const c3Network = createC3MasterSlaveNetwork('session-c3', [
-      createC3Unit({
-        entityId: 'attacker',
-        teamId: GameSide.Player,
-        role: 'master',
-        position: { q: 5, r: 0 },
-      }),
-      createC3Unit({
-        entityId: 'spotter',
-        teamId: GameSide.Player,
-        role: 'slave',
-        position: { q: 2, r: 0 },
-      }),
-    ]);
-
-    expect(c3Network).not.toBeNull();
-
-    let session = createGameSession(
-      buildConfig(),
-      [
-        ...buildUnits(),
-        {
-          id: 'spotter',
-          name: 'C3 Spotter',
-          side: GameSide.Player,
-          unitRef: 'c3-spotter',
-          pilotRef: 'pilot-spotter',
-          gunnery: 4,
-          piloting: 5,
-        } as IGameUnit,
-      ],
-      {
-        c3Network: addC3Network(createEmptyC3State(), c3Network!),
-      },
+    const payload = declareWithC3Spotter(
+      { q: 5, r: 0 },
+      { q: 2, r: 0 },
+      { destroyed: true },
     );
-
-    session = startGame(session, GameSide.Player);
-    session = rollInitiative(session);
-    session = advancePhase(session);
-    session = advancePhase(session);
-
-    const positionedSession: IGameSession = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        units: {
-          ...session.currentState.units,
-          attacker: {
-            ...session.currentState.units.attacker,
-            position: { q: 5, r: 0 },
-          },
-          spotter: {
-            ...session.currentState.units.spotter,
-            position: { q: 2, r: 0 },
-            destroyed: true,
-          },
-          target: {
-            ...session.currentState.units.target,
-            position: { q: 0, r: 0 },
-          },
-        },
-      },
-    };
-
-    const result = declareAttack(
-      positionedSession,
-      'attacker',
-      'target',
-      buildMediumLaserAttack(),
-      5,
-      RangeBracket.Medium,
-    );
-
-    const payload = latestAttackDeclaredPayload(result);
     expect(payload.toHitNumber).toBe(6);
     expect(payload.modifiers).toEqual(
       expect.arrayContaining([
@@ -279,39 +169,30 @@ describe('declareAttack to-hit state hydration', () => {
   it('threads pilot wounds, sensor hits, actuator damage, and attacker prone state', () => {
     const session = setupWeaponAttackSession();
     const componentDamage = buildDefaultComponentDamageState();
-    const hydratedSession: IGameSession = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        units: {
-          ...session.currentState.units,
-          attacker: {
-            ...session.currentState.units.attacker,
-            pilotWounds: 1,
-            prone: true,
-            weaponLocationById: { 'medium-laser-1': 'RIGHT_ARM' },
-            componentDamage: {
-              ...componentDamage,
-              sensorHits: 1,
-              actuatorsByLocation: {
-                right_arm: { [ActuatorType.UPPER_ARM]: true },
-              },
-            },
-          },
+    const hydratedSession = withUnitState(session, 'attacker', {
+      ...session.currentState.units.attacker,
+      pilotWounds: 1,
+      prone: true,
+      weaponLocationById: { 'medium-laser-1': 'RIGHT_ARM' },
+      componentDamage: {
+        ...componentDamage,
+        sensorHits: 1,
+        actuatorsByLocation: {
+          right_arm: { [ActuatorType.UPPER_ARM]: true },
         },
       },
-    };
+    });
 
     const result = declareAttack(
       hydratedSession,
       'attacker',
       'target',
-      buildMediumLaserAttack(),
+      [buildMediumLaserAttack()],
       3,
       RangeBracket.Short,
     );
 
-    const payload = latestAttackDeclaredPayload(result);
+    const payload = firstAttackDeclaredPayload(result);
     expect(payload.toHitNumber).toBe(10);
     expect(payload.modifiers).toEqual(
       expect.arrayContaining([

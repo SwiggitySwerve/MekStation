@@ -6,7 +6,6 @@
  * Near that measure a slice can crack beside the chest door cut at one
  * position and close at the next. Take the first position outward whose
  * whole neighbourhood closes.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

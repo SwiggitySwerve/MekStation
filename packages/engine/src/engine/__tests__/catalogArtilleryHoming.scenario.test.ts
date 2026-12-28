@@ -17,9 +17,12 @@ import { createMinimalGrid } from '../GameEngine.helpers';
 import {
   adapted,
   catalogBattle,
+  readCatalogUnit,
+  type CatalogUnitFile,
   type ICatalogBattle,
   type ICatalogBattleSetting,
 } from './catalogBattle';
+import { damageTo, of } from './catalogSupport.test-helpers';
 import { tubeCarrier } from './tubeCarrier';
 
 /** One Arrow IV launcher with standard and homing rounds. */
@@ -105,18 +108,8 @@ function tagMark(
   };
 }
 
-const of = <Payload>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map((event) => event.payload as Payload);
-
 const shots = (events: readonly IGameEvent[]) =>
   of<IHexAttackResolvedPayload>(events, GameEventType.HexAttackResolved);
-
-const damageTo = (events: readonly IGameEvent[], unitId: string) =>
-  of<IDamageAppliedPayload>(events, GameEventType.DamageApplied)
-    .filter((hit) => hit.unitId === unitId)
-    .reduce((sum, hit) => sum + hit.damage, 0);
 
 const near = (setting: ICatalogBattleSetting = {}) =>
   catalogBattle(ATLAS_C3, 10, undefined, [], { friend: TAGGER, ...setting });
@@ -169,6 +162,32 @@ describe('homing Arrow IV', () => {
     expect(hits.map((hit) => [hit.unitId, hit.damage])).toEqual([
       ['target', 20],
     ]);
+  });
+
+  // The gun's own hit is ballistic (AmmoWeaponHandler.java:70), no blast.
+  it.each([
+    ['BALLISTIC_REINFORCED', 10],
+    ['REACTIVE', 20],
+    ['REFLECTIVE', 20],
+  ])('takes %s armor: %i points with a direct hit', (type, lost) => {
+    const atlas = readCatalogUnit(ATLAS);
+    const battle = catalogBattle(
+      ATLAS_C3,
+      10,
+      {
+        ...atlas,
+        armor: { ...(atlas.armor as object), type },
+      } as unknown as CatalogUnitFile,
+      [],
+      { friend: TAGGER },
+    );
+    const { armor, position } = unit(battle);
+    order(battle, position, true);
+    const [hit] = of<IDamageAppliedPayload>(
+      tagAndResolve(battle, [6, 6, 2, 2, 3, 4]),
+      GameEventType.DamageApplied,
+    );
+    expect(armor[hit.location] - hit.armorRemaining).toBe(lost);
   });
 
   it('does nothing without a mark, or with one nine hexes away', () => {

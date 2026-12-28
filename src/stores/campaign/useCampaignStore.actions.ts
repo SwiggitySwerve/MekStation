@@ -3,10 +3,7 @@ import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/camp
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import { reconcileMissionCopy } from '@/lib/campaign/missionStatusMachine';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
-import {
-  ACTIVITY_LOG_MAX_ENTRIES,
-  type IActivityLogEntry,
-} from '@/types/campaign/ActivityLog';
+import { ACTIVITY_LOG_MAX_ENTRIES } from '@/types/campaign/ActivityLog';
 import {
   ICampaign,
   createCampaign as createCampaignEntity,

@@ -73,12 +73,14 @@ interface IVehicleCriticalDispatchInput {
   readonly rollBonus?: number;
   /** The bin the hit's round came from. */
   readonly roundBin?: IAmmoSlotState;
+  /** What a glancing blow adds; `rollBonus` already counts it once. */
+  readonly glancingModifier?: number;
   /** Of the roll a pop-up mine adds; undefined for other weapons. */
   readonly mineModifier?: number;
 }
 
 /** For criticals that no location roll of a blow led to. */
-const NO_HIT_LOCATION: IVehicleHitLocationResult = {
+export const NO_HIT_LOCATION: IVehicleHitLocationResult = {
   dice: [0, 0],
   roll: 0,
   direction: 'front',
@@ -126,6 +128,7 @@ function criticalRolls(input: IVehicleCriticalDispatchInput): number[] {
       structureDamage: hit.structureExposed ? 1 : 0,
     },
     input.targetState.armorTypeByLocation,
+    input.glancingModifier,
   );
   return armorPiercing === undefined ? rolls : [...rolls, armorPiercing];
 }

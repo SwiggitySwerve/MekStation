@@ -1,13 +1,3 @@
-/**
- * Accessibility utility functions for WCAG 2.1 AA compliance.
- *
- * Focus trapping and shared class strings.
- */
-
-/* ========================================================================== */
-/*  Focus Management                                                           */
-/* ========================================================================== */
-
 /** CSS selector for all natively focusable elements. */
 const FOCUSABLE_SELECTOR =
   'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -22,17 +12,8 @@ const FOCUSABLE_SELECTOR =
  * @returns Cleanup function to remove the event listener
  */
 export function trapFocus(element: HTMLElement): () => void {
-  // Visibility is decided WITHOUT `offsetParent`, which this filter used
-  // until it acquired its first production caller and the check turned
-  // out to be wrong twice over. `offsetParent` is null for any
-  // `position: fixed` element - which is essentially every modal, the one
-  // thing a focus trap exists for - so the filter emptied itself and the
-  // trap silently did nothing in a real browser. It is also a layout
-  // property, and jsdom performs no layout, so it is null for EVERY
-  // element under test: any component test asserting the trap would have
-  // passed vacuously. The attribute checks below mean the same thing for
-  // the hidden elements actually worth skipping, and mean it in both
-  // environments.
+  // Visibility is checked by attributes: `offsetParent` is null for every
+  // `position: fixed` element (modals) and always null in jsdom.
   const getFocusableElements = (): HTMLElement[] =>
     Array.from(
       element.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),

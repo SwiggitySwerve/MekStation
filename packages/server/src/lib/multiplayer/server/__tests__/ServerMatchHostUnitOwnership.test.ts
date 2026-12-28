@@ -12,6 +12,7 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAdaptedUnit } from '@/engine/types';
 
+import { gameUnit } from '@/__tests__/helpers/roster';
 import { makeMediumLaser } from '@/engine/__tests__/attackSessionFixtures';
 import { recordPayload } from '@/engine/__tests__/recordHit';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -19,13 +20,7 @@ import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GamePhase } from '@/types/gameplay';
-import {
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { Facing, GameSide, LockState } from '@/types/gameplay';
 import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
@@ -38,8 +33,8 @@ import { gmEquipmentCorrection } from '@/utils/gameplay/gmEquipmentCorrection';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { adaptedUnit } from './sequencedHost.test-helpers';
 
-const MATCH = 'm-seated';
 const BIN = {
   binId: 'left_torso-0-ac-20-ammo',
   weaponType: 'ac-20',
@@ -49,62 +44,16 @@ const BIN = {
   isExplosive: true,
 } as const;
 
+/** An armored unit with a medium laser, the player side facing south. */
 function adapted(
   id: string,
   side: GameSide,
   position: { q: number; r: number },
 ): IAdaptedUnit {
+  const weapons = [makeMediumLaser(id + '-laser')];
   return {
-    id,
-    side,
-    position,
+    ...adaptedUnit({ id, side, position, weapons, armored: true }),
     facing: side === GameSide.Player ? Facing.South : Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 31,
-      left_torso: 22,
-      right_torso: 22,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    structure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    weapons: [makeMediumLaser(id + '-laser')],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  } as unknown as IAdaptedUnit;
-}
-
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
   };
 }
 
@@ -191,7 +140,6 @@ async function makeHost(coop: boolean, sequencedTurns = false) {
   expect(await host.admitSocket(makeSocket(), 'pA')).not.toBeNull();
   expect(await host.admitSocket(makeSocket(), 'pB')).not.toBeNull();
 
-  // Into the movement phase.
   await host.handleIntent(
     {
       kind: 'Intent',

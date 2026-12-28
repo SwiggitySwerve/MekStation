@@ -1,26 +1,8 @@
 /**
- * The effective generation restart recovery may read for a rewound match
- * stream, re-derived from recorded evidence rather than taken from the
- * stored head.
- *
- * A committed GM rewind raises the stream's effective generation and moves
- * its head off the live path. Restart recovery folds that head from the
- * journal (`tryFoldActivatedRewindBranch`). This reader supports the
- * head's generation only when all of these hold, read from the campaign
- * handle the store binds:
- *
- * - the activated path resolves and verifies from the journal, and names
- *   the same effective branch and generation as the started head;
- * - the supersession facts account for every generation step from the live
- *   path's first generation to the head (`readMatchSupersessionChain`, the
- *   one owner of that chain rule);
- * - the recovered session's events and the match store's live log both
- *   equal that path, event for event.
- *
- * Otherwise the head's generation stays unsupported and selection blocks.
- * This decides the generation only: the head's revision and post-state
- * digest are still held to the command receipt by
- * `selectMatchRollbackReader`, unchanged. Reads only.
+ * After a GM rewind, recovery supports the head's generation only if the
+ * journal, the chain of rewinds and the match log agree; otherwise selection
+ * blocks. This proves the generation only: revision and post-state digest are
+ * still held to the command receipt by `selectMatchRollbackReader`. Reads only.
  */
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';

@@ -39,7 +39,6 @@ const unacquiredMacJob = {
 };
 
 test('isUnacquiredMacJob detects cancelled macOS legs with no runner and no steps', () => {
-  assert.equal(typeof aggregate.isUnacquiredMacJob, 'function');
   assert.equal(aggregate.isUnacquiredMacJob(unacquiredMacJob), true);
   assert.equal(
     aggregate.isUnacquiredMacJob({
@@ -314,14 +313,15 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
+  const { GATES_JSON, RETRIES_JSON } = readWorkflow(root).jobs[
+    'lint-and-test'
+  ].steps.find(
+    (entry) => entry.run === 'node scripts/ci/required-check.mjs',
+  ).env;
   const baseEnv = {
     ...process.env,
-    GATES_JSON: readWorkflow(root).jobs['lint-and-test'].steps.find(
-      (entry) => entry.run === 'node scripts/ci/required-check.mjs',
-    ).env.GATES_JSON,
-    RETRIES_JSON: readWorkflow(root).jobs['lint-and-test'].steps.find(
-      (entry) => entry.run === 'node scripts/ci/required-check.mjs',
-    ).env.RETRIES_JSON,
+    GATES_JSON,
+    RETRIES_JSON,
     GITHUB_REPOSITORY: 'SwiggitySwerve/MekStation',
     GITHUB_RUN_ID: '48351185634',
     GITHUB_RUN_ATTEMPT: '1',

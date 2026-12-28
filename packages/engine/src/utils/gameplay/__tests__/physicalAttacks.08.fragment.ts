@@ -1,3 +1,4 @@
+import { GRAPPLE_WEIGHT_CLASS_CASES } from './physicalAttacks.rows.test-helpers';
 import {
   ActuatorType,
   UnitType,
@@ -112,72 +113,26 @@ describe('physicalAttacks', () => {
           attackerWeightClass: 2,
           targetWeightClass: 5,
         }).modifiers,
-      ).toEqual([
-        expect.objectContaining({
-          value: 2,
-          reasonCode: 'LeftShoulderActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 2,
-          reasonCode: 'LeftUpperArmActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 2,
-          reasonCode: 'LeftLowerArmActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 1,
-          reasonCode: 'LeftHandActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 2,
-          reasonCode: 'RightShoulderActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 2,
-          reasonCode: 'RightUpperArmActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 2,
-          reasonCode: 'RightLowerArmActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 1,
-          reasonCode: 'RightHandActuatorDestroyed',
-        }),
-        expect.objectContaining({ value: -1, reasonCode: 'ArmAES' }),
-        expect.objectContaining({
-          value: 3,
-          reasonCode: 'WeightClassDifference',
-        }),
+      ).toMatchObject([
+        { value: 2, reasonCode: 'LeftShoulderActuatorDestroyed' },
+        { value: 2, reasonCode: 'LeftUpperArmActuatorDestroyed' },
+        { value: 2, reasonCode: 'LeftLowerArmActuatorDestroyed' },
+        { value: 1, reasonCode: 'LeftHandActuatorDestroyed' },
+        { value: 2, reasonCode: 'RightShoulderActuatorDestroyed' },
+        { value: 2, reasonCode: 'RightUpperArmActuatorDestroyed' },
+        { value: 2, reasonCode: 'RightLowerArmActuatorDestroyed' },
+        { value: 1, reasonCode: 'RightHandActuatorDestroyed' },
+        { value: -1, reasonCode: 'ArmAES' },
+        { value: 3, reasonCode: 'WeightClassDifference' },
       ]);
     });
 
     it('uses MegaMek grapple weight-class branches for ProtoMeks', () => {
-      expect(
-        getBreakGrappleWeightClassModifier({
-          attackerUnitKind: 'mek',
-          targetUnitKind: 'protoMek',
-          attackerWeightClass: 4,
-          targetWeightClass: 1,
-        }),
-      ).toBe(-4);
-      expect(
-        getBreakGrappleWeightClassModifier({
-          attackerUnitKind: 'protoMek',
-          targetUnitKind: 'mek',
-          attackerWeightClass: 1,
-          targetWeightClass: 5,
-        }),
-      ).toBe(5);
-      expect(
-        getBreakGrappleWeightClassModifier({
-          attackerUnitKind: 'protoMek',
-          targetUnitKind: 'protoMek',
-          attackerWeightClass: 1,
-          targetWeightClass: 2,
-        }),
-      ).toBe(0);
+      const { mekOnProtoMek, protoMekOnMek, protoMekPair } =
+        GRAPPLE_WEIGHT_CLASS_CASES;
+      expect(getBreakGrappleWeightClassModifier(mekOnProtoMek)).toBe(-4);
+      expect(getBreakGrappleWeightClassModifier(protoMekOnMek)).toBe(5);
+      expect(getBreakGrappleWeightClassModifier(protoMekPair)).toBe(0);
     });
   });
 
@@ -188,9 +143,7 @@ describe('physicalAttacks', () => {
         targetId: 'target',
         attackType: 'break-grapple',
         optionalRules: ['tacops_grappling'],
-        commonPhysicalImpossibleReasonCode: 'LockedInGrapple',
         attackerGrappledTargetId: 'target',
-        targetGrappledTargetId: 'attacker',
         attackerUnitType: UnitType.BATTLEMECH,
         targetUnitType: UnitType.BATTLEMECH,
         targetDistance: 0,
@@ -286,42 +239,25 @@ describe('physicalAttacks', () => {
       expect(toHit.finalToHit).toBe(9);
     });
 
-    it('chooses source-backed least- and most-dangerous adjacent displacement hexes', () => {
-      expect(
-        computeBreakGrappleDisplacementOutcome({
-          grid: makeBreakGrappleGrid(),
-          attackerId: 'attacker',
-          targetId: 'target',
-          attackerPosition: { q: 0, r: 0 },
-          targetPosition: { q: 0, r: 0 },
-          attackerIsGrappleAttacker: true,
-        }).displacements,
-      ).toEqual([
-        {
-          unitId: 'attacker',
-          from: { q: 0, r: 0 },
-          to: { q: 0, r: -1 },
-          reason: 'break-grapple',
-        },
-      ]);
-
-      expect(
-        computeBreakGrappleDisplacementOutcome({
-          grid: makeBreakGrappleGrid(),
-          attackerId: 'attacker',
-          targetId: 'target',
-          attackerPosition: { q: 0, r: 0 },
-          targetPosition: { q: 0, r: 0 },
-          attackerIsGrappleAttacker: false,
-        }).displacements,
-      ).toEqual([
-        {
-          unitId: 'target',
-          from: { q: 0, r: 0 },
-          to: { q: 1, r: 0 },
-          reason: 'break-grapple',
-        },
-      ]);
-    });
+    it.each([
+      [true, 'attacker', { q: 0, r: -1 }],
+      [false, 'target', { q: 1, r: 0 }],
+    ])(
+      'chooses the source-backed adjacent displacement hex when the original attacker breaks free is %s',
+      (attackerIsGrappleAttacker, unitId, to) => {
+        expect(
+          computeBreakGrappleDisplacementOutcome({
+            grid: makeBreakGrappleGrid(),
+            attackerId: 'attacker',
+            targetId: 'target',
+            attackerPosition: { q: 0, r: 0 },
+            targetPosition: { q: 0, r: 0 },
+            attackerIsGrappleAttacker,
+          }).displacements,
+        ).toEqual([
+          { unitId, from: { q: 0, r: 0 }, to, reason: 'break-grapple' },
+        ]);
+      },
+    );
   });
 });

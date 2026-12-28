@@ -127,5 +127,4 @@ export interface ILabelPlacement {
   } | null;
   /** True only when no free slot existed and the chip was forced. */
   readonly overlapped: boolean;
-  readonly priority: number;
 }

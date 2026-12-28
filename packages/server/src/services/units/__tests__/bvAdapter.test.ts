@@ -1,6 +1,5 @@
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { calculateUnitBV, type UnitData } from '@/utils/construction/bvAdapter';
-import { resolveEquipmentBV } from '@/utils/construction/equipmentBVResolver';
 
 // P1 full.jsonl (SHA-256 4e19c56b957de2a8fc70dbfd131e76b64caa05adf8ba145b1610cc6b3ec37d87),
 // row 6260: meks/3145/Marik/Stalker II STK-9A.mtf, battleValue.total.
@@ -82,14 +81,6 @@ describe('bvAdapter', () => {
 
     it('returns higher BV for a mech with weapons than without', () => {
       const withoutWeapons = calculateUnitBV(createMinimalBattleMech());
-      const withWeapons = calculateUnitBV({
-        ...createMinimalBattleMech(),
-        equipment: [
-          { id: 'large-laser', location: 'RIGHT_ARM' },
-          { id: 'medium-laser', location: 'LEFT_ARM' },
-        ],
-      });
-      expect(withWeapons).toBeGreaterThan(withoutWeapons);
 
       // BVCalculator.processWeapons/processOffensiveType: a front medium laser
       // stays below the heat limit here and receives no arc/heat penalty.
@@ -99,9 +90,8 @@ describe('bvAdapter', () => {
         ...createMinimalBattleMech(),
         equipment: [{ id: 'medium-laser', location: 'LEFT_ARM' }],
       });
-      expect(withMediumLaser - withoutWeapons).toBe(
-        resolveEquipmentBV('medium-laser').battleValue * 1.5,
-      );
+      // 46 is the medium laser's BV in the official equipment catalog.
+      expect(withMediumLaser - withoutWeapons).toBe(46 * 1.5);
     });
   });
 });

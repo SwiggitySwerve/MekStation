@@ -19,13 +19,10 @@ Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
   This is wing tonnage, not chassis weight. Native half-ton wing mass makes
   that product integral; the existing MULTIPLY cost formula is exact.
 
-The weight formula opts into `nativeTonRounding` and calls the existing
-`roundSupportComponentWeight` helper, with kilograms disabled. No new rounding
-helper or second percentage calculation exists. Other formulas do not opt in
-and retain their previous behavior. Records without technology overrides use
+The weight formula opts into `nativeTonRounding`, which keeps half-ton wing
+mass; `FormulaEvaluator` and `ceilComponentTons` own that rounding. Records without technology overrides use
 the original calculation path. Custom overrides are validated by the same
 formula validator and can use only the two tech-base keys.
 
 Returned critical demand is ordinary count; the recovery/allocation owner
-converts superheavy physical entries once. This PR adds no recovery, equipment
-lookup alias, catalog record, ProtoMech wing or battle-armor wing behavior.
+converts superheavy physical entries once.

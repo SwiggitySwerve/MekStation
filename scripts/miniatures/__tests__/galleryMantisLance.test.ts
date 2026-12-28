@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
@@ -15,6 +14,11 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 const carrier = 'mantis-sa-mn';
 const donor = 'mantis-mts-l';
 const instance = 'mount:Right Arm:lance:0';
+/** The lance is fitted beside two torso lasers which have no point. */
+const torsoLasers = [
+  'missing:mount:Left Torso:medium-pulse-laser:1',
+  'missing:mount:Right Torso:medium-pulse-laser:1',
+];
 
 itWithModels(
   'exchanges the Mantis claw pair for the exact right lance without inventing a hand',
@@ -23,11 +27,6 @@ itWithModels(
     const prepared = await prepareBody(job, recipes, directory, false);
     const { record, row } = prepared;
     const variant = record.variants.find((v) => v.stockId === donor)!;
-    // The lance is fitted beside two torso lasers which have no point.
-    const torsoLasers = [
-      'missing:mount:Left Torso:medium-pulse-laser:1',
-      'missing:mount:Right Torso:medium-pulse-laser:1',
-    ];
     expect(variant).toMatchObject({
       clear: false,
       heldTool: instance,
@@ -151,10 +150,6 @@ itWithModels(
     expect(v.heldTool).toBeUndefined();
     expect(v.secondTool).toBeUndefined();
     expect(v.lance).toBeUndefined();
-    const torsoLasers = [
-      'missing:mount:Left Torso:medium-pulse-laser:1',
-      'missing:mount:Right Torso:medium-pulse-laser:1',
-    ];
     expect(v.studio).toEqual(torsoLasers);
     expect(v.board).toEqual(torsoLasers);
     const { variants } = prepared.record;

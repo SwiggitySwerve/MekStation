@@ -4,30 +4,14 @@
  *
  * The operator entry point for the D10 migration-state machine
  * (design-campaign-authority-and-sync task 5.7). Two subcommands, one
- * campaign at a time, both reviewed acts a human runs deliberately:
- *
- *   parity <campaignId>     Replay the journal beside the live snapshot
- *                           projection and advance a `shadowing` campaign
- *                           to `journal` (projections agree) or `blocked`
- *                           (they do not, both digests preserved).
- *   rollback <campaignId>   Return a campaign to snapshot authority while
- *                           the D10 rollback law still permits it. Journal
- *                           rows are never deleted.
+ * campaign at a time, both reviewed acts a human runs deliberately.
+ * `CUTOVER_USAGE` lists them with their exit codes.
  *
  * DELIBERATELY NOT A CRON AND NOT A ROUTE. `shadowing` exists so that a
  * cutover is reviewed; something that advanced campaigns on a timer, or on
  * a request, would be the unreviewed cutover the state was invented to
  * prevent. This file is the only caller of the ops module, and nothing
  * under src/pages imports either.
- *
- * Every outcome the machinery can produce is printed as itself and mapped
- * to its own exit code, so a refusal is never mistaken for a success by a
- * shell that only inspects the status:
- *   0  cutover / rolled-back        the campaign moved
- *   2  blocked                      parity mismatch; the marker records both digests
- *   3  refused                      not a candidate (wrong state, no marker,
- *                                   no snapshot, rollback prohibited)
- *   1  usage or runtime error
  */
 
 import {

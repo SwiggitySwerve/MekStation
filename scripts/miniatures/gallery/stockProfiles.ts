@@ -1,7 +1,6 @@
 /**
  * Preserve a flared plasma sleeve, paired light PPC liners and the two
  * optical plugs and three-bore HAG casting on a pitched QuadVee turret.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

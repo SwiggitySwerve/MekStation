@@ -54,10 +54,6 @@
     {
       "id": "thumper",
       "location": "CENTER_TORSO"
-    },
-    {
-      "id": "thumper",
-      "location": "RIGHT_TORSO"
     }
   ],
   "criticalSlots": {

@@ -10,10 +10,8 @@ export function getBooleanFromRawTags(
     Object.entries(rawTags).find(
       ([tagName]) => normalizeFeatureKey(tagName) === normalizedKey,
     )?.[1];
-  if (Array.isArray(value)) {
-    return value[0]?.toLowerCase() === 'true' || value[0] === '1';
-  }
-  return value?.toLowerCase() === 'true' || value === '1';
+  const first = Array.isArray(value) ? value[0] : value;
+  return first?.toLowerCase() === 'true' || first === '1';
 }
 
 export function hasVehicleEquipmentFeature(

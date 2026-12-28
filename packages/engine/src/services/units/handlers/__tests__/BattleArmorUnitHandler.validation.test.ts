@@ -24,10 +24,6 @@ describe('BattleArmorUnitHandler', () => {
     handler = createBattleArmorHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('validate - squad size', () => {
     it('should pass validation for valid squad size of 4', () => {
       const doc = createMockBlkDocument({ trooperCount: 4 });
@@ -74,8 +70,6 @@ describe('BattleArmorUnitHandler', () => {
     });
 
     it('should default trooperCount 0 to 4 when tonnage is valid', () => {
-      // Test with valid tonnage but trooperCount: 0
-      // Due to || operator, trooperCount: 0 defaults to 4
       const doc = createMockBlkDocument({
         name: 'Test BA',
         trooperCount: 0, // Will default to 4 due to || operator
@@ -347,8 +341,4 @@ describe('BattleArmorUnitHandler', () => {
       expect(validation.errors.some((e) => e.includes('Armor'))).toBe(true);
     });
   });
-
-  // ==========================================================================
-  // Calculations - Weight
-  // ==========================================================================
 });

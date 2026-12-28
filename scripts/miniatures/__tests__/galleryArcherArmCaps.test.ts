@@ -6,7 +6,6 @@
  * on the old face, where the stock breeches sit, with a raised plate in the
  * middle that hides nothing a stock weapon showed in front of that face,
  * seen along the bore. It leaves with the forearm.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 
@@ -374,9 +373,8 @@ itWithModels(
     expect(record.variants).toHaveLength(18);
     await expectListedGaps(record);
     for (const level of LEVELS) {
-      const { surfaceHash, sectionIssues, customIssues } = record.levels[level];
+      const { surfaceHash, customIssues } = record.levels[level];
       expect(surfaceHash).toBe(surfaceDigest(print[level].strip.surfaces));
-      expect(sectionIssues).toEqual([]);
       expect(customIssues).toEqual([]);
     }
     // The cap preserves both measured seats beneath the new wrist saddles.

@@ -2,36 +2,9 @@ import React, { useMemo } from 'react';
 
 import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
 /**
- * CampaignCoopRouteSurface — page-level coordinator for the Wave 6.1
- * conditional-render contract (`wire-coop-campaign-route`, Section 2).
- *
- * Every campaign page in the detail tree mounts this surface near the top
- * of its content tree. The component decides whether to render the host
- * review surface, the guest proposal overlay, or NOTHING based on the
- * campaign's `coopSession` field:
- *
- *   - `coopSession === undefined` — single-player. The component renders
- *     nothing; every existing mutation control on the page behaves as it
- *     did before this change. This preserves the single-player path
- *     untouched (spec scenario "Single-player campaign mounts neither
- *     co-op surface").
- *   - `coopSession.mode === 'host'` (and `dashboardMount` is `true`, and
- *     `useHostsCoopSession` says this browser hosts it) — mount the `<HostGmReviewSurface>` with the current pending-proposal
- *     queue (spec scenario "Host-review surface mounts on the campaign
- *     dashboard"). Non-dashboard sub-routes pass `dashboardMount={false}`
- *     so the surface only appears once per session.
- *   - `coopSession.mode === 'guest'` — mount the `<GuestProposalSurface>`
- *     with the actions appropriate for the current route. Each action
- *     submits an `IGuestProposal` via `useGuestProposals.submit` instead
- *     of mutating campaign state directly (spec scenario "Guest joins a
- *     co-op campaign via room code", final AND clause).
- *
- * The component is presentational — the pending queue (host side) and
- * the proposal transport (guest side) are owned by the caller. For
- * Wave 6.1, the queue is a stub (empty) and the transport resolves
- * unavailable; the live CO1 broadcast wiring replaces the transport prop.
- * The seam is deliberate so the live wiring is a single replacement of
- * the transport prop, not a re-architecture.
+ * The co-op surface of a campaign page: nothing for single-player, the GM
+ * review on the dashboard of the browser that hosts, the proposal actions for
+ * a guest. The caller owns the pending queue and the proposal transport.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
@@ -183,32 +156,17 @@ export interface CampaignCoopRouteSurfaceProps {
    * routes pass `false`.
    */
   readonly dashboardMount?: boolean;
-  /**
-   * Host-side: the pending guest proposals to surface. Default empty —
-   * Wave 6.1 ships the surface mount; live CO1-feed wiring lands in
-   * Wave 6.2 by replacing this prop with the live arbiter state.
-   */
+  /** Host-side: the pending guest proposals to surface. */
   readonly pendingProposals?: readonly IPendingProposal[];
-  /**
-   * Host-side: invoked when the host clicks approve / veto. Default is a
-   * no-op; Wave 6.2 replaces with a wire-through to `CampaignGmArbiter.decide`.
-   */
+  /** Host-side: invoked when the host clicks approve / veto. */
   readonly onDecide?: (proposalId: string, decision: GmDecision) => void;
   /** Host-side: names of the session's players, by player id. */
   readonly playerNames?: ReadonlyMap<string, string>;
-  /**
-   * Guest-side: the submit transport. Default resolves as unavailable
-   * so the UI never leaves a guest action pending forever while the
-   * live CO1 proposal transport is still being wired.
-   */
+  /** Guest-side: the submit transport; unavailable by default. */
   readonly proposalTransport?: (
     proposal: import('@/types/campaign/CoopCampaign').IGuestProposal,
   ) => Promise<GuestProposalResult>;
-  /**
-   * Guest-side: the proposing player's id. Stamped on every raised
-   * proposal. Defaults to a stable placeholder for the Wave 6.1 wiring;
-   * Wave 6.2 replaces with the authenticated multiplayer player id.
-   */
+  /** Guest-side: the proposing player's id, stamped on every proposal. */
   readonly proposingPlayerId?: string;
   /**
    * Host-side: the campaign event stream this GM has received, rendered
@@ -255,12 +213,7 @@ export interface CampaignCoopRouteSurfaceProps {
 // Component
 // =============================================================================
 
-/**
- * Default no-op transport — resolves immediately as a mechanical
- * rejection so a guest proposal does not appear to be waiting on a GM
- * decision when no live transport exists. Live transport replaces this
- * prop.
- */
+/** Rejects at once, so no proposal looks like it waits on a GM. */
 const defaultUnavailableTransport = async (
   proposal: import('@/types/campaign/CoopCampaign').IGuestProposal,
 ): Promise<GuestProposalResult> => ({
@@ -278,9 +231,7 @@ export function CampaignCoopRouteSurface(
     routeId,
     dashboardMount = false,
     pendingProposals = [],
-    onDecide = () => {
-      /* Wave 6.2 wires to CampaignGmArbiter.decide */
-    },
+    onDecide = () => {},
     proposalTransport = defaultUnavailableTransport,
     playerNames,
     proposingPlayerId = 'co-op-guest',
@@ -319,38 +270,29 @@ export function CampaignCoopRouteSurface(
       }),
     [pendingProposals.length, routeId],
   );
-  // The host's posture. `lastRefusalCode` is a raw wire code, so it goes
-  // through the mapper rather than being trusted as a posture.
+  // `lastRefusalCode` is a raw wire code, so it goes through the mapper rather
+  // than being trusted as a posture. The server can refuse any command, so the
+  // host's and the guest's postures both read it.
+  const refusal = useMemo(
+    () =>
+      lastRefusalCode === null
+        ? null
+        : campaignRefusalFromServerErrorCode(
+            lastRefusalCode,
+            lastRefusalAction,
+          ),
+    [lastRefusalAction, lastRefusalCode],
+  );
   const gmLifecycle = useMemo(
     () =>
       deriveGmLifecyclePosture({
         connectionGap,
-        refusal:
-          lastRefusalCode === null
-            ? null
-            : campaignRefusalFromServerErrorCode(
-                lastRefusalCode,
-                lastRefusalAction,
-              ),
+        refusal,
         pendingProposalCount: pendingProposals.length,
       }),
-    [
-      connectionGap,
-      lastRefusalAction,
-      lastRefusalCode,
-      pendingProposals.length,
-    ],
+    [connectionGap, refusal, pendingProposals.length],
   );
   // The guest's posture.
-  //
-  // `refusal` used to be hardcoded null here, on the reasoning that
-  // progression was the only thing the server refused and no guest route
-  // raises an `AdvanceDay`. That stopped being true: the command
-  // admission gate refuses `PROJECTION_REBUILDING` and the staleness
-  // family BEFORE the intent is read, so they apply to every command a
-  // guest can raise. The refusal now comes through the same mapper door
-  // the host uses - the surface never invents a posture the server did
-  // not send.
   const guestLifecycle = useMemo(() => {
     if (!guestMirrorSummary) return undefined;
     const resolved = proposalsApi.proposals.filter(
@@ -364,21 +306,10 @@ export function CampaignCoopRouteSurface(
         ),
         lastProposalCommitted:
           resolved[resolved.length - 1]?.status === 'committed',
-        refusal:
-          lastRefusalCode === null
-            ? null
-            : campaignRefusalFromServerErrorCode(
-                lastRefusalCode,
-                lastRefusalAction,
-              ),
+        refusal,
       },
     );
-  }, [
-    guestMirrorSummary,
-    lastRefusalAction,
-    lastRefusalCode,
-    proposalsApi.proposals,
-  ]);
+  }, [guestMirrorSummary, refusal, proposalsApi.proposals]);
 
   // Single-player campaigns mount neither co-op surface.
   if (!campaign?.coopSession) {

@@ -50,10 +50,7 @@ export function impToHitModifiers(
 
 /** Whether the unit's own hex is under hostile ECM (ComputeECM.java:508-514). */
 export function isImpEcmAffected(unit: PulsedUnit): boolean {
-  return (
-    unit.combatState?.kind !== 'squad' &&
-    activeWarheads(unit) >= WARHEADS_PER_STEP
-  );
+  return pulseSteps(unit) > 0;
 }
 
 /**

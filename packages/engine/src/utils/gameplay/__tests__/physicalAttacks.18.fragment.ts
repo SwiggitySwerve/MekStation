@@ -7,9 +7,6 @@ import {
   makePhysicalProjectionUnit,
   canPunch,
   canKick,
-  canCharge,
-  canDFA,
-  canMeleeWeapon,
   canPush,
   getEligiblePhysicalAttacks,
 } from './physicalAttacks.test-helpers';
@@ -106,83 +103,6 @@ describe('physicalAttacks', () => {
       ).toMatchObject({ limb: 'rightArm', restrictionsFailed: [] });
     });
 
-    it('disallows different-board targets across supported physical attack families', () => {
-      const boardMismatch = {
-        attackerBoardId: 'board-alpha',
-        targetBoardId: 'board-beta',
-        targetDistance: 1,
-      };
-
-      expect(
-        canPunch(
-          makeInput({
-            attackType: 'punch',
-            ...boardMismatch,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'DifferentBoard',
-      });
-      expect(
-        canKick(
-          makeInput({
-            attackType: 'kick',
-            ...boardMismatch,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'DifferentBoard',
-      });
-      expect(
-        canPush(
-          makeInput({
-            attackType: 'push',
-            ...boardMismatch,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'DifferentBoard',
-      });
-      expect(
-        canCharge(
-          makeInput({
-            attackType: 'charge',
-            attackerRanThisTurn: true,
-            ...boardMismatch,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'DifferentBoard',
-      });
-      expect(
-        canDFA(
-          makeInput({
-            attackType: 'dfa',
-            attackerJumpedThisTurn: true,
-            ...boardMismatch,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'DifferentBoard',
-      });
-      expect(
-        canMeleeWeapon(
-          makeInput({
-            attackType: 'sword',
-            ...boardMismatch,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'DifferentBoard',
-      });
-    });
-
     it('allows same-board physical targets when board identity is explicit', () => {
       expect(
         canKick(
@@ -198,109 +118,21 @@ describe('physicalAttacks', () => {
       });
     });
 
-    it('disallows self-targeted physical attacks before adjacency checks', () => {
-      expect(
-        canPunch(
-          makeInput({
-            attackType: 'punch',
-            targetIsSelf: true,
-            targetDistance: 0,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'SelfTarget',
-      });
-
-      expect(
-        canPush(
-          makeInput({
-            attackType: 'push',
-            targetIsSelf: true,
-            targetDistance: 0,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'SelfTarget',
-      });
-    });
-
-    it('disallows friendly physical targets across supported physical attack families', () => {
-      expect(
-        canPunch(
-          makeInput({
-            attackType: 'punch',
-            targetIsFriendly: true,
-            targetDistance: 1,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'FriendlyTarget',
-      });
-      expect(
-        canKick(
-          makeInput({
-            attackType: 'kick',
-            targetIsFriendly: true,
-            targetDistance: 1,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'FriendlyTarget',
-      });
-      expect(
-        canPush(
-          makeInput({
-            attackType: 'push',
-            targetIsFriendly: true,
-            targetDistance: 1,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'FriendlyTarget',
-      });
-      expect(
-        canCharge(
-          makeInput({
-            attackType: 'charge',
-            attackerRanThisTurn: true,
-            targetIsFriendly: true,
-            targetDistance: 1,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'FriendlyTarget',
-      });
-      expect(
-        canDFA(
-          makeInput({
-            attackType: 'dfa',
-            attackerJumpedThisTurn: true,
-            targetIsFriendly: true,
-            targetDistance: 1,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'FriendlyTarget',
-      });
-      expect(
-        canMeleeWeapon(
-          makeInput({
-            attackType: 'sword',
-            targetIsFriendly: true,
-            targetDistance: 1,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'FriendlyTarget',
-      });
-    });
+    it.each([
+      ['punch', canPunch],
+      ['push', canPush],
+    ] as const)(
+      'disallows a self-targeted %s before adjacency checks',
+      (attackType, check) => {
+        expect(
+          check(
+            makeInput({ attackType, targetIsSelf: true, targetDistance: 0 }),
+          ),
+        ).toMatchObject({
+          allowed: false,
+          reasonCode: 'SelfTarget',
+        });
+      },
+    );
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { IWeapon } from '@/simulation/ai/types';
 
+import { makeGameUnits } from '@/__tests__/helpers/roster';
 import { replaceInteractiveState } from '@/__tests__/helpers/sessionState';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -22,7 +23,6 @@ import type { IAdaptedUnit } from '../types';
 
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
-import { physicalContextByUnit } from '../InteractiveSession.resolvers';
 
 const MAP_RADIUS = 5;
 
@@ -69,28 +69,11 @@ function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   };
 }
 
-function makeGameUnits(playerAbilities: readonly string[] = []): IGameUnit[] {
-  return [
-    {
-      id: 'unit-player',
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-player',
-      gunnery: 4,
-      piloting: 5,
-      abilities: playerAbilities,
-    },
-    {
-      id: 'unit-opponent',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'marauder-mad-3r',
-      pilotRef: 'pilot-opponent',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
+function unitsWithAbilities(
+  playerAbilities: readonly string[] = [],
+): IGameUnit[] {
+  const [player, opponent] = makeGameUnits();
+  return [{ ...player, abilities: playerAbilities }, opponent];
 }
 
 function makeSession(
@@ -103,7 +86,7 @@ function makeSession(
     createMinimalGrid(MAP_RADIUS),
     [makeAdaptedUnit('unit-player', GameSide.Player)],
     [makeAdaptedUnit('unit-opponent', GameSide.Opponent)],
-    makeGameUnits(playerAbilities),
+    unitsWithAbilities(playerAbilities),
   );
 }
 
@@ -260,7 +243,7 @@ describe('InteractiveSession.applyPhysicalAttack', () => {
       grid,
       [makeAdaptedUnit('unit-player', GameSide.Player)],
       [makeAdaptedUnit('unit-opponent', GameSide.Opponent)],
-      makeGameUnits(),
+      unitsWithAbilities(),
     );
     advanceToPlayerPhysicalActivation(session);
     replaceInteractiveState(session, (state) => ({
@@ -289,7 +272,6 @@ describe('InteractiveSession.applyPhysicalAttack', () => {
     const payload = declared!.payload as IPhysicalAttackDeclaredPayload;
     expect(payload.attackType).toBe('punch');
     expect(Number.isFinite(payload.toHitNumber)).toBe(true);
-    expect(payload.toHitNumber).not.toBe(Infinity);
   });
 
   it('rejects public action mutations once the session is completed', () => {

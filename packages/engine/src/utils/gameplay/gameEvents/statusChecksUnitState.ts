@@ -49,11 +49,9 @@ type UnitStoodEventArgs = [
 ];
 
 interface ICreateUnitStoodEventInput
-  extends statusCheckCommon.IStatusCheckEventContext {
-  readonly roll: number;
-  readonly targetNumber: number;
-  readonly automaticSuccessReason?: string;
-}
+  extends
+    statusCheckCommon.IStatusCheckEventContext,
+    Omit<IUnitStoodPayload, 'rolls'> {}
 
 function buildUnitFellPayload(
   input: Omit<IUnitFellPayload, 'rolls'>,
@@ -106,10 +104,7 @@ export function createUnitStuckEvent(
   );
 }
 
-/**
- * Fired when a prone unit
- * successfully passes an `AttemptStand` PSR and returns upright.
- */
+/** A prone unit returns upright. */
 export function createUnitStoodEvent(
   ...args: [ICreateUnitStoodEventInput] | UnitStoodEventArgs
 ): IGameEvent {
@@ -170,12 +165,9 @@ function normalizeUnitFellEventInput(
 function normalizeUnitStuckEventInput(
   args: [ICreateUnitStuckEventInput] | UnitStuckEventArgs,
 ): ICreateUnitStuckEventInput {
-  if (typeof args[0] !== 'string') {
-    return args[0];
-  }
+  if (args.length === 1) return args[0];
 
-  const [gameId, sequence, turn, phase, unitId, reason, reasonCode] =
-    args as UnitStuckEventArgs;
+  const [gameId, sequence, turn, phase, unitId, reason, reasonCode] = args;
 
   return {
     gameId,

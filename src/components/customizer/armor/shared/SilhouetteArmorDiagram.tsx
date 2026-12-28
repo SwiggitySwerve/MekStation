@@ -34,6 +34,15 @@ interface SilhouetteArmorDiagramProps extends VariantArmorDiagramProps {
   children?: React.ReactNode;
 }
 
+/** Legend entries for the locations every humanoid body shares. */
+export const MECH_LOCATION_KEY = [
+  'HD = Head',
+  'CT = Center Torso',
+  'LT/RT = Left/Right Torso',
+  'LA/RA = Left/Right Arm',
+  'LL/RL = Left/Right Leg',
+];
+
 /** The armor diagram of every body shape other than the biped. */
 export function SilhouetteArmorDiagram({
   title,

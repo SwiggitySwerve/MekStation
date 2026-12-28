@@ -65,12 +65,20 @@ function groupByWork(tickets: readonly IRepairTicket[]): readonly IWorkGroup[] {
   return Array.from(map.values());
 }
 
-const KIND_ICONS: Readonly<Record<RepairTicketKind, AppIconName>> = {
-  armor: 'shield',
-  structure: 'structure',
-  component: 'equipment',
-  ammo: 'ammo',
-  'heat-recovery': 'flame',
+const KIND_SIGNS: Readonly<
+  Record<
+    RepairTicketKind,
+    {
+      readonly icon: AppIconName;
+      readonly variant: 'amber' | 'red' | 'orange' | 'cyan' | 'slate';
+    }
+  >
+> = {
+  armor: { icon: 'shield', variant: 'amber' },
+  structure: { icon: 'structure', variant: 'red' },
+  component: { icon: 'equipment', variant: 'orange' },
+  ammo: { icon: 'ammo', variant: 'cyan' },
+  'heat-recovery': { icon: 'flame', variant: 'slate' },
 };
 
 /** The work as its icon; a kind saved without one keeps its word. */
@@ -79,29 +87,10 @@ function WorkSign({
 }: {
   readonly group: IWorkGroup;
 }): React.ReactElement {
-  if (!Object.hasOwn(KIND_ICONS, kind)) return <>{label}</>;
+  if (!Object.hasOwn(KIND_SIGNS, kind)) return <>{label}</>;
   // A platoon's or squad's replacements are people, not structure.
-  const icon = label === 'Replacements' ? 'add-person' : KIND_ICONS[kind];
+  const icon = label === 'Replacements' ? 'add-person' : KIND_SIGNS[kind].icon;
   return <LogSign icon={icon} word={label} title={label} />;
-}
-
-function kindBadgeVariant(
-  kind: RepairTicketKind,
-): 'amber' | 'red' | 'orange' | 'cyan' | 'slate' {
-  switch (kind) {
-    case 'armor':
-      return 'amber';
-    case 'structure':
-      return 'red';
-    case 'component':
-      return 'orange';
-    case 'ammo':
-      return 'cyan';
-    case 'heat-recovery':
-      return 'slate';
-    default:
-      return 'slate';
-  }
 }
 
 export function RepairPreviewPanel({
@@ -184,7 +173,10 @@ export function RepairPreviewPanel({
                 data-testid={`repair-group-${g.kind}`}
               >
                 <div className="flex items-center gap-3">
-                  <Badge variant={kindBadgeVariant(g.kind)} size="sm">
+                  <Badge
+                    variant={KIND_SIGNS[g.kind]?.variant ?? 'slate'}
+                    size="sm"
+                  >
                     <WorkSign group={g} />
                   </Badge>
                   <span className="text-text-theme-secondary text-xs">

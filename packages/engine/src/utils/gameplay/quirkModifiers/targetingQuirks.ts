@@ -31,6 +31,24 @@ export function calculateAntiAirQuirkModifier(
   };
 }
 
+/** The improved and the poor targeting quirk of each range bracket. */
+const TARGETING_QUIRKS_BY_BRACKET: Partial<
+  Record<RangeBracket, readonly [string, string]>
+> = {
+  [RangeBracket.Short]: [
+    UNIT_QUIRK_IDS.IMPROVED_TARGETING_SHORT,
+    UNIT_QUIRK_IDS.POOR_TARGETING_SHORT,
+  ],
+  [RangeBracket.Medium]: [
+    UNIT_QUIRK_IDS.IMPROVED_TARGETING_MEDIUM,
+    UNIT_QUIRK_IDS.POOR_TARGETING_MEDIUM,
+  ],
+  [RangeBracket.Long]: [
+    UNIT_QUIRK_IDS.IMPROVED_TARGETING_LONG,
+    UNIT_QUIRK_IDS.POOR_TARGETING_LONG,
+  ],
+};
+
 /**
  * Improved Targeting: -1 at specified range bracket.
  * Poor Targeting: +1 at specified range bracket.
@@ -39,47 +57,12 @@ export function calculateTargetingQuirkModifier(
   unitQuirks: readonly string[],
   rangeBracket: RangeBracket,
 ): IToHitModifierDetail | null {
-  let modifier = 0;
-
-  // Improved Targeting
-  if (
-    rangeBracket === RangeBracket.Short &&
-    hasQuirk(unitQuirks, UNIT_QUIRK_IDS.IMPROVED_TARGETING_SHORT)
-  ) {
-    modifier -= 1;
-  }
-  if (
-    rangeBracket === RangeBracket.Medium &&
-    hasQuirk(unitQuirks, UNIT_QUIRK_IDS.IMPROVED_TARGETING_MEDIUM)
-  ) {
-    modifier -= 1;
-  }
-  if (
-    rangeBracket === RangeBracket.Long &&
-    hasQuirk(unitQuirks, UNIT_QUIRK_IDS.IMPROVED_TARGETING_LONG)
-  ) {
-    modifier -= 1;
-  }
-
-  // Poor Targeting
-  if (
-    rangeBracket === RangeBracket.Short &&
-    hasQuirk(unitQuirks, UNIT_QUIRK_IDS.POOR_TARGETING_SHORT)
-  ) {
-    modifier += 1;
-  }
-  if (
-    rangeBracket === RangeBracket.Medium &&
-    hasQuirk(unitQuirks, UNIT_QUIRK_IDS.POOR_TARGETING_MEDIUM)
-  ) {
-    modifier += 1;
-  }
-  if (
-    rangeBracket === RangeBracket.Long &&
-    hasQuirk(unitQuirks, UNIT_QUIRK_IDS.POOR_TARGETING_LONG)
-  ) {
-    modifier += 1;
-  }
+  const quirks = TARGETING_QUIRKS_BY_BRACKET[rangeBracket];
+  if (!quirks) return null;
+  const [improved, poor] = quirks;
+  // Both quirks at one range cancel out.
+  const modifier =
+    Number(hasQuirk(unitQuirks, poor)) - Number(hasQuirk(unitQuirks, improved));
 
   if (modifier === 0) return null;
 
@@ -146,8 +129,7 @@ export function isLowProfileGlancingRoll(
 
 /**
  * Low Profile glancing blows apply when the target has the quirk and the
- * attack roll falls in the glancing band above. This is separate from
- * MekStation's legacy local +1 to-hit helper above.
+ * attack roll falls in the glancing band above.
  */
 export function isLowProfileGlancingBlow(
   targetQuirks: readonly string[] | undefined,

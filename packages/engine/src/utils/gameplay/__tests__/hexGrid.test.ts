@@ -15,8 +15,6 @@ import {
   isOccupied,
   getOccupant,
   placeUnit,
-  removeUnit,
-  moveUnit,
   setTerrain,
 } from '@/utils/gameplay/hexGrid';
 
@@ -137,48 +135,6 @@ describe('hexGrid', () => {
     });
   });
 
-  describe('removeUnit()', () => {
-    it('should remove a unit from a hex', () => {
-      let grid = createHexGrid({ radius: 2 });
-      const coord: IHexCoordinate = { q: 0, r: 0 };
-
-      grid = placeUnit(grid, coord, 'unit-1');
-      expect(getOccupant(grid, coord)).toBe('unit-1');
-
-      grid = removeUnit(grid, coord);
-      expect(getOccupant(grid, coord)).toBeNull();
-    });
-  });
-
-  describe('moveUnit()', () => {
-    it('should move a unit from one hex to another', () => {
-      let grid = createHexGrid({ radius: 2 });
-      const from: IHexCoordinate = { q: 0, r: 0 };
-      const to: IHexCoordinate = { q: 1, r: 0 };
-
-      grid = placeUnit(grid, from, 'unit-1');
-      grid = moveUnit(grid, from, to);
-
-      expect(getOccupant(grid, from)).toBeNull();
-      expect(getOccupant(grid, to)).toBe('unit-1');
-    });
-
-    it('should throw when moving from empty hex', () => {
-      const grid = createHexGrid({ radius: 2 });
-
-      expect(() => moveUnit(grid, { q: 0, r: 0 }, { q: 1, r: 0 })).toThrow();
-    });
-
-    it('should throw when moving to occupied hex', () => {
-      let grid = createHexGrid({ radius: 2 });
-
-      grid = placeUnit(grid, { q: 0, r: 0 }, 'unit-1');
-      grid = placeUnit(grid, { q: 1, r: 0 }, 'unit-2');
-
-      expect(() => moveUnit(grid, { q: 0, r: 0 }, { q: 1, r: 0 })).toThrow();
-    });
-  });
-
   describe('setTerrain()', () => {
     it('should update terrain type', () => {
       let grid = createHexGrid({ radius: 2 });
@@ -190,8 +146,4 @@ describe('hexGrid', () => {
       expect(hex?.terrain).toBe('woods');
     });
   });
-
-  // =========================================================================
-  // Grid Statistics
-  // =========================================================================
 });

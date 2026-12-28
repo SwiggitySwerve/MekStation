@@ -64,10 +64,15 @@ export function readCoopAssignedDesigns(
   campaignId: string,
   playerUnits: readonly IMatchUnitBootstrapEntry[],
   storedUnits: readonly IRosterUnitProjection[],
-  read: ReadAssigned = readAssignedDesign,
 ): CoopAssignedDesignResult {
   const bound = new Map<string, BoundAssignedDesign>();
   for (const unit of playerUnits) {
+    const mismatch: CoopAssignedDesignResult = {
+      kind: 'refused',
+      reason: 'unit-ref',
+      unitId: unit.unitId,
+      message: `Deploying unit ${unit.unitId} does not match its campaign design.`,
+    };
     const matches = storedUnits.filter((entry) => entry.unitId === unit.unitId);
     const [stored, ...others] = matches;
     if (
@@ -75,14 +80,9 @@ export function readCoopAssignedDesigns(
       others.length > 0 ||
       (stored.unitSource === 'custom' && stored.unitRef !== unit.unitRef)
     ) {
-      return {
-        kind: 'refused',
-        reason: 'unit-ref',
-        unitId: unit.unitId,
-        message: `Deploying unit ${unit.unitId} does not match its campaign design.`,
-      };
+      return mismatch;
     }
-    const result = read(campaignId, assignedIdentity(stored));
+    const result = readAssignedDesign(campaignId, assignedIdentity(stored));
     if (result.kind === 'refused') {
       return {
         kind: 'refused',
@@ -92,14 +92,7 @@ export function readCoopAssignedDesigns(
       };
     }
     if (result.kind === 'unbound') continue;
-    if (unit.unitRef !== stored.unitRef) {
-      return {
-        kind: 'refused',
-        reason: 'unit-ref',
-        unitId: unit.unitId,
-        message: `Deploying unit ${unit.unitId} does not match its campaign design.`,
-      };
-    }
+    if (unit.unitRef !== stored.unitRef) return mismatch;
     bound.set(unit.unitId, result);
   }
   return { kind: 'read', bound };

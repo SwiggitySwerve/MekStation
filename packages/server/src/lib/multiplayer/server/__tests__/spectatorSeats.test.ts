@@ -1,11 +1,3 @@
-/**
- * Spectator seat tests — `add-matchmaking-and-spectator` (M3).
- *
- * Covers the `spectator` seat kind (design D4): a spectator seat owns
- * no game units, is excluded from the readiness gate, and does not
- * count toward a layout's player-seat budget.
- */
-
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
@@ -193,7 +185,6 @@ describe('which spectator seats automatic cleanup may release', () => {
 
 describe('canLaunch with spectator seats — design D4', () => {
   it('launches with exactly its human seats ready, ignoring spectators', () => {
-    // Scenario: Spectator seat does not block launch.
     let seats = readyOneVOne();
     seats = addSpectatorSeat(seats, WATCHER);
     expect(canLaunch(seats)).toBe(true);
@@ -215,7 +206,6 @@ describe('canLaunch with spectator seats — design D4', () => {
 
 describe('player-seat budget — design D4', () => {
   it('a 1v1 with a spectator still has exactly two playing seats', () => {
-    // Scenario: Spectator does not consume a player slot.
     let seats = readyOneVOne();
     seats = addSpectatorSeat(seats, WATCHER);
     expect(seats.filter((s) => s.kind === 'human')).toHaveLength(2);

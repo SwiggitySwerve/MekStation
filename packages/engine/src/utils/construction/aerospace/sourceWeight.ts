@@ -53,19 +53,8 @@ export type Source = Pick<
 > &
   Partial<IBlkDocument>;
 
-// Native-only physical facts missing from catalog: matching Java weapon classes,
-// AmmoType.java:4301,4355,12457-12500,12631,12823,12879. Not BV overrides.
-const WEAPONS: Readonly<Record<string, number>> = {
-  'naval autocannon (nac/10)': 2000,
-  'naval autocannon (nac/20)': 2500,
-  'naval laser 55': 1100,
-  'naval ppc (heavy)': 3000,
-  'capital missile launcher (barracuda)': 90,
-  'tele-operated missile (kraken t)': 220,
-  'screen launcher': 40,
-  'improved large laser': 4,
-  islongtomcannon: 20,
-};
+// Per-shot tonnage of the one-round capital bins (matching Java classes,
+// AmmoType.java:4301,4355,12457-12500,12631,12823,12879). Not BV overrides.
 const AMMO: Readonly<Record<string, number>> = {
   'ammo barracuda': 30,
   'ammo krakent': 100,
@@ -219,10 +208,8 @@ export function resolveAerospaceSourceWeight(
           : perShot * Number(quantity ?? 1);
       if (advanced(s)) mass = half(mass);
     } else {
-      weapon =
-        WEAPONS[lower] !== undefined ||
-        (entry !== undefined && isNativeMegaMekWeaponMount(entry));
-      mass = WEAPONS[lower] ?? Math.max(0, entry?.weight ?? 0);
+      weapon = entry !== undefined && isNativeMegaMekWeaponMount(entry);
+      mass = Math.max(0, entry?.weight ?? 0);
       if (entry?.id === 'case' && clan) mass = 0;
       if (entry?.id === 'nc3') {
         mass = tons * 0.01;

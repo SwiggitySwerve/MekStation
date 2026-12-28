@@ -1,3 +1,5 @@
+import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
+
 import {
   ActuatorType,
   GameEventType,
@@ -7,7 +9,6 @@ import {
   createC3MasterSlaveNetwork,
   createC3Unit,
   createEmptyC3State,
-  getTerrainToHitModifier,
   DEFAULT_COMPONENT_DAMAGE,
   type IGameState,
   MEDIUM_LASER_ID,
@@ -105,39 +106,72 @@ describe('runAttackPhase to-hit modifier integration', () => {
     });
   });
 
-  it('threads non-blocking intervening terrain features into AttackDeclared', () => {
-    const clearEvents = runModifierScenario();
-    const terrainEvents = runModifierScenario({
-      grid: createGrid(TerrainType.Clear, [
-        { q: 1, r: 0, terrain: TerrainType.LightWoods },
-        { q: 2, r: 0, terrain: TerrainType.Smoke },
+  // MegaMek 48fcb2f64 LosEffects.java:933-939,1104-1157,1686-1730,1770-1781,
+  // Compute.java:3237-3295 and ComputeTerrainMods.java:240-281.
+  const { Clear, LightWoods, HeavyWoods, Smoke, Water, Building } = TerrainType;
+  const woodsAndSmoke = terrainStringFromFeatures([
+    { type: LightWoods, level: 1 },
+    { type: Smoke, level: 1 },
+  ]);
+  // MekStation uses the denser woods when a hex contains both features.
+  const mixedWoods = terrainStringFromFeatures([
+    { type: LightWoods, level: 1 },
+    { type: HeavyWoods, level: 1 },
+  ]);
+
+  const throughOne = { 'Intervening Terrain': 1 };
+  const throughTwo = { 'Intervening Terrain': 2 };
+  const behindCover = { ...throughOne, 'Partial Cover': 1 };
+
+  it.each([
+    // Target, two intervening hexes, final TN, terrain breakdown.
+    [Clear, Clear, Clear, 4, {}],
+    [Clear, Water, Clear, 4, {}],
+    [Clear, Smoke, Clear, 5, throughOne],
+    [Clear, LightWoods, LightWoods, 6, throughTwo],
+    [Clear, LightWoods, Smoke, 6, throughTwo],
+    [Clear, woodsAndSmoke, Clear, 6, throughTwo],
+    [Water, LightWoods, Clear, 6, behindCover],
+    [mixedWoods, Smoke, Building, 8, { ...behindCover, 'Target Terrain': 2 }],
+  ] as const)(
+    'fires at %s through %s and %s',
+    (target, first, second, tn, expected) => {
+      const events = runModifierScenario({
+        grid: createGrid(target, [
+          { q: 1, r: 0, terrain: first },
+          { q: 2, r: 0, terrain: second },
+        ]),
+      });
+      expect(
+        events.some(({ type }) => type === GameEventType.AttackInvalid),
+      ).toBe(false);
+      const payload = attackDeclaredPayload(events);
+      expect(payload.toHitNumber).toBe(tn);
+      const terrain = payload.modifiers.filter(
+        ({ source }) => source === 'terrain',
+      );
+      expect(terrain).toHaveLength(Object.keys(expected).length);
+      expect(
+        Object.fromEntries(terrain.map(({ name, value }) => [name, value])),
+      ).toEqual(expected);
+    },
+  );
+
+  it('blocks a shot through light and heavy woods before declaring it', () => {
+    const events = runModifierScenario({
+      grid: createGrid(LightWoods, [
+        { q: 1, r: 0, terrain: LightWoods },
+        { q: 2, r: 0, terrain: HeavyWoods },
       ]),
     });
-
     expect(
-      terrainEvents.some((event) => event.type === GameEventType.AttackInvalid),
-    ).toBe(false);
-
-    const clearPayload = attackDeclaredPayload(clearEvents);
-    const terrainPayload = attackDeclaredPayload(terrainEvents);
-    const helperTerrainModifier = getTerrainToHitModifier(
-      [],
-      [
-        [{ type: TerrainType.LightWoods, level: 1 }],
-        [{ type: TerrainType.Smoke, level: 1 }],
-      ],
-    );
-
-    expect(helperTerrainModifier).toBe(2);
-    expect(clearPayload.toHitNumber).toBe(4);
-    expect(terrainPayload.toHitNumber).toBe(
-      clearPayload.toHitNumber + helperTerrainModifier,
-    );
-    expectModifier(terrainPayload, {
-      name: 'Intervening Terrain',
-      value: helperTerrainModifier,
-      source: 'terrain',
+      events.find(({ type }) => type === GameEventType.AttackInvalid)?.payload,
+    ).toMatchObject({
+      reason: 'NoLineOfSight',
     });
+    expect(
+      events.some(({ type }) => type === GameEventType.AttackDeclared),
+    ).toBe(false);
   });
 
   it('threads explicit C3 network state into AttackDeclared range math', () => {

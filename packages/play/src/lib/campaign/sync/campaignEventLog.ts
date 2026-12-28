@@ -77,9 +77,10 @@ export class CampaignEventLog {
   }
 
   /**
-   * Reconstruct campaign state by replaying the entire log from
-   * sequence 0. Spec scenario "Replaying the log reconstructs campaign
-   * state" — the result equals the host's authoritative state.
+   * Reconstruct campaign state through the recovery port, from sequence 0 or a
+   * checkpoint. Spec scenario "Replaying the log reconstructs campaign
+   * state" — the result equals the host's authoritative state. A blocked
+   * authority throws instead.
    */
   async reconstructState(): Promise<ICampaignAuthoritativeState> {
     const verdict = await this.recovery({

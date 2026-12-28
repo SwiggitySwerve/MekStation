@@ -1,7 +1,6 @@
 /**
  * A contact-verified tool is one physical instance at a grip. It is never
  * a ranged weapon and cannot satisfy an unrelated "missing style" entry.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IHeldTool, IHeldToolInput } from './heldTool';
 import type { IPairedPrint } from './pairedPrint';

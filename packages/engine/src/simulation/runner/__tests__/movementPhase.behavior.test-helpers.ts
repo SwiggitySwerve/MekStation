@@ -125,18 +125,26 @@ export function scriptedD6Roller(values: readonly number[]): () => number {
   };
 }
 
-export function setTerrain(
+function patchHex(
   grid: IHexGrid,
   coord: IHexCoordinate,
-  terrain: TerrainType,
+  change: Partial<NonNullable<ReturnType<IHexGrid['hexes']['get']>>>,
 ): IHexGrid {
   const key = `${coord.q},${coord.r}`;
   const existing = grid.hexes.get(key);
   if (!existing) throw new Error(`Missing hex ${key}`);
 
   const hexes = new Map(grid.hexes);
-  hexes.set(key, { ...existing, terrain });
+  hexes.set(key, { ...existing, ...change });
   return { ...grid, hexes };
+}
+
+export function setTerrain(
+  grid: IHexGrid,
+  coord: IHexCoordinate,
+  terrain: TerrainType,
+): IHexGrid {
+  return patchHex(grid, coord, { terrain });
 }
 
 export function setElevation(
@@ -144,13 +152,7 @@ export function setElevation(
   coord: IHexCoordinate,
   elevation: number,
 ): IHexGrid {
-  const key = `${coord.q},${coord.r}`;
-  const existing = grid.hexes.get(key);
-  if (!existing) throw new Error(`Missing hex ${key}`);
-
-  const hexes = new Map(grid.hexes);
-  hexes.set(key, { ...existing, elevation });
-  return { ...grid, hexes };
+  return patchHex(grid, coord, { elevation });
 }
 
 export function setTerrainFeatures(
@@ -158,27 +160,7 @@ export function setTerrainFeatures(
   coord: IHexCoordinate,
   terrainFeatures: readonly ITerrainFeature[],
 ): IHexGrid {
-  const key = `${coord.q},${coord.r}`;
-  const existing = grid.hexes.get(key);
-  if (!existing) throw new Error(`Missing hex ${key}`);
-
-  const hexes = new Map(grid.hexes);
-  hexes.set(key, { ...existing, terrain: JSON.stringify(terrainFeatures) });
-  return { ...grid, hexes };
-}
-
-export function setOccupant(
-  grid: IHexGrid,
-  coord: IHexCoordinate,
-  occupantId: string,
-): IHexGrid {
-  const key = `${coord.q},${coord.r}`;
-  const existing = grid.hexes.get(key);
-  if (!existing) throw new Error(`Missing hex ${key}`);
-
-  const hexes = new Map(grid.hexes);
-  hexes.set(key, { ...existing, occupantId });
-  return { ...grid, hexes };
+  return patchHex(grid, coord, { terrain: JSON.stringify(terrainFeatures) });
 }
 
 export function runScriptedMove(

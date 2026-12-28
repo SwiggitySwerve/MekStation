@@ -8,13 +8,13 @@
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IWeapon } from '@/simulation/ai/types';
 
+import { makeMediumLaser } from '@/engine/__tests__/attackSessionFixtures';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
   GameSide,
-  LockState,
-  MovementType,
+  type IGameEvent,
   type IGameUnit,
 } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
@@ -25,9 +25,11 @@ import {
   type IServerMessage,
 } from '@/types/multiplayer/Protocol';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { isolationAdaptedUnit } from './matchIsolationFixtures';
 
 export const SEATS = ['pA', 'pB'] as const;
 export const SEAT_OF = {
@@ -37,62 +39,23 @@ export const SEAT_OF = {
 export const otherSeat = (playerId: string) =>
   playerId === 'pA' ? 'pB' : 'pA';
 
-/** Full medium-mech locations, so resolved damage is publishable. */
-const ARMORED = {
-  armor: {
-    head: 9,
-    center_torso: 31,
-    left_torso: 22,
-    right_torso: 22,
-    left_arm: 17,
-    right_arm: 17,
-    left_leg: 21,
-    right_leg: 21,
-  },
-  structure: {
-    head: 3,
-    center_torso: 21,
-    left_torso: 14,
-    right_torso: 14,
-    left_arm: 11,
-    right_arm: 11,
-    left_leg: 14,
-    right_leg: 14,
-  },
-} as const;
-
 export interface ISequencedUnit {
   readonly id: string;
   readonly side: GameSide;
   readonly position: { readonly q: number; readonly r: number };
   readonly weapons: readonly IWeapon[];
-  /** Full medium-mech armor and structure; bare locations otherwise. */
+  /** Publishable medium-mech armor and structure, else bare locations. */
   readonly armored: boolean;
 }
 
 export function adaptedUnit(unit: ISequencedUnit): IAdaptedUnit {
+  const base = isolationAdaptedUnit(unit.id, unit.side, unit.position);
   return {
-    id: unit.id,
-    side: unit.side,
-    position: unit.position,
-    facing: unit.side === GameSide.Player ? Facing.North : Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: unit.armored ? { ...ARMORED.armor } : {},
-    structure: unit.armored ? { ...ARMORED.structure } : {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
+    ...base,
+    armor: unit.armored ? base.armor : {},
+    structure: unit.armored ? base.structure : {},
     weapons: [...unit.weapons],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  } as unknown as IAdaptedUnit;
+  };
 }
 
 export function gameUnit(id: string, side: GameSide): IGameUnit {
@@ -200,8 +163,7 @@ export async function createSequencedHost({
     gameUnits: units.map((unit) => gameUnit(unit.id, unit.side)),
     diceSeed: 9,
   });
-  await Promise.resolve();
-  await Promise.resolve();
+  await host.whenOpeningSaved();
   const sockets = new Map<string, IRecordedSocket>();
   for (const playerId of SEATS) {
     const live = socket();
@@ -268,19 +230,17 @@ export function errorCodes(messages: readonly IServerMessage[]): string[] {
 }
 
 export function replayed(target: IRecordedSocket): IWireEvent[] {
-  return target.sent.flatMap((message) => {
-    const chunk = message as { kind?: string; events?: IWireEvent[] };
-    return chunk.kind === 'ReplayChunk' && Array.isArray(chunk.events)
-      ? chunk.events
-      : [];
-  });
+  return target.sent.flatMap((message) =>
+    message.kind === 'ReplayChunk' ? (message.events as IWireEvent[]) : [],
+  );
 }
 
 export function liveEvents(target: IRecordedSocket): IWireEvent[] {
-  return target.sent.flatMap((message) => {
-    const frame = message as { kind?: string; event?: IWireEvent };
-    return frame.kind === 'Event' && frame.event ? [frame.event] : [];
-  });
+  return target.sent.flatMap((message) =>
+    message.kind === 'Event' && message.event
+      ? [message.event as IWireEvent]
+      : [],
+  );
 }
 
 export async function freshReplayIds(
@@ -324,4 +284,82 @@ export function activeUnit(host: ServerMatchHost): string {
   const unitId = getActivePhaseUnitId(host.getSessionForTests());
   if (!unitId) throw new Error('no active unit');
   return unitId;
+}
+
+/** The two-on-one roster both turn-rejoin suites deploy. */
+export const REJOIN_SIDE: Readonly<Record<string, GameSide>> = {
+  'unit-A': GameSide.Player,
+  'unit-A2': GameSide.Player,
+  'unit-foe': GameSide.Opponent,
+};
+const REJOIN_DEPLOYED: Readonly<Record<string, ISequencedUnit['position']>> = {
+  'unit-A': { q: 0, r: 0 },
+  'unit-A2': { q: 2, r: 0 },
+  'unit-foe': { q: 0, r: 3 },
+};
+
+export function rejoinUnits(armored: boolean): ISequencedUnit[] {
+  return Object.entries(REJOIN_SIDE).map(([id, side]) => ({
+    id,
+    side,
+    position: REJOIN_DEPLOYED[id],
+    weapons: [makeMediumLaser(`${id}-laser`)],
+    armored,
+  }));
+}
+
+export function unitOf(event: IWireEvent | IGameEvent): string | undefined {
+  return (event.payload as { readonly unitId?: string } | undefined)?.unitId;
+}
+
+/** Walk one hex toward the enemy from wherever the host deployed the unit. */
+export function walkOrder(
+  host: ServerMatchHost,
+  unitId: string,
+): IIntent['intent'] {
+  const position =
+    host.getSessionForTests().currentState.units[unitId]?.position;
+  if (position === undefined) throw new Error(`${unitId} has no position`);
+  const forward = REJOIN_SIDE[unitId] === GameSide.Player ? -1 : 1;
+  return {
+    kind: 'Move',
+    unitId,
+    to: { q: position.q, r: position.r + forward },
+    facing: forward < 0 ? Facing.North : Facing.South,
+    movementType: 'walk',
+  };
+}
+
+/** Advance until the version-4 initiative winner owes the order choice. */
+export async function driveToPendingChoice(
+  host: ServerMatchHost,
+  submit: IIntentSender,
+): Promise<GameSide> {
+  for (let step = 0; step < 4; step += 1) {
+    const winner = pendingInitiativeWinner(host.getSessionForTests());
+    if (winner !== null) return winner;
+    expect(
+      errorCodes(await submit(host, 'pA', { kind: 'AdvancePhase' })),
+    ).toEqual([]);
+  }
+  throw new Error('no pending initiative choice');
+}
+
+/**
+ * The rejoin replay must equal a fresh replay for the same seat (nothing
+ * missing, nothing extra, nothing twice) and still contain every frame
+ * the seat had received live before the drop (nothing retracted).
+ */
+export async function expectRecoveredView(
+  host: ServerMatchHost,
+  playerId: string,
+  held: readonly IWireEvent[],
+  rejoined: IRecordedSocket,
+): Promise<IWireEvent[]> {
+  const view = replayed(rejoined);
+  const ids = view.map((event) => event.id);
+  expect(ids).toEqual(await freshReplayIds(host, playerId));
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(ids).toEqual(expect.arrayContaining(held.map((event) => event.id)));
+  return view;
 }

@@ -1,7 +1,6 @@
 /**
  * Materialize one local review candidate. No generated table participates in
  * model resolution or in the approvals used by the released mount loader.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
@@ -40,8 +39,6 @@ import {
 } from './selection';
 import { urbanmechLensPlate, urbanmechUpperLens } from './urbanmechUpperLens';
 import { fitVariantAttachment } from './variantAttachment';
-
-export { placementClear } from './rosters';
 
 async function withContext<T>(
   label: string,

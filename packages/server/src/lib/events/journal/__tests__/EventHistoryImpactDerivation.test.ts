@@ -5,13 +5,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { EventHistoryBranchErrorCode } from '@/lib/events/journal/EventHistoryBranchContract';
-import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
 
 import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpointCache';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
-import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
 import type { EventHistoryArtifactManifestErrorCode } from '../EventHistoryArtifactManifest';
@@ -25,6 +23,7 @@ import { SQLiteEventHistoryArtifactManifestStore } from '../EventHistoryArtifact
 import { deriveAndSealCandidateImpact } from '../EventHistoryImpactDerivation';
 import { SQLiteEventHistoryBranchStore } from '../SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '../SQLiteEventJournal';
+import { registry, seedProbeStream } from './eventHistorySeed.test-helpers';
 
 const STREAM = { streamType: 'match', streamId: 'stream-1' } as const;
 const AT = '2026-09-02T00:00:00.000Z';
@@ -38,23 +37,6 @@ type ProbePayload = { readonly amount: number };
 interface IProbeState {
   readonly damage: number;
 }
-
-const registry = new ReplaySchemaRegistry({
-  events: [
-    {
-      eventType: 'probe_damage',
-      targetSchemaVersion: 1,
-      schemas: [
-        {
-          schemaVersion: 1,
-          schemaId: 'probe.damage.v1',
-          parse: (payload: unknown) => payload,
-        },
-      ],
-      transitions: [],
-    },
-  ],
-});
 
 const projector = (): ReplayProjector<IProbeState> =>
   new ReplayProjector<IProbeState>({
@@ -126,7 +108,7 @@ describe('deriveAndSealCandidateImpact', () => {
     service = new SQLiteService({ path: path.join(dir, 'impact.db') });
     service.initialize();
     db = service.getDatabase();
-    await seedStream();
+    await seedProbeStream(db, AT);
     seedCandidate();
   });
 
@@ -153,44 +135,9 @@ describe('deriveAndSealCandidateImpact', () => {
     return campaignBranchSegmentReader(journal());
   }
 
-  /** Four real events through the shipped writer, plus the genesis branch. */
-  async function seedStream(): Promise<void> {
-    const result = await journal().append({
-      ...STREAM,
-      expectedBranchId: 'root',
-      expectedRevision: 0,
-      commandId: 'command-1',
-      principal: {
-        actorKind: 'human',
-        actorId: 'player-1',
-        authorityType: 'host',
-        authorityId: 'host-1',
-      },
-      events: [1, 2, 3, 4].map((index) => ({
-        eventId: `event-${index}`,
-        eventType: 'probe_damage',
-        eventVersion: 1,
-        correlationId: 'correlation-1',
-        causationEventIds: [],
-        occurredAt: AT,
-        payload: { amount: index },
-        entityRefs: [
-          { entityType: 'unit', entityId: 'unit-a', role: 'subject' },
-        ],
-      })),
-    });
-    expect(result.kind).toBe('committed');
-    // The first append installed the genesis branch; the backfill adds none.
-    expect(branches().backfillGenesisBranches()).toBe(0);
-  }
-
   /**
-   * A rewind candidate anchored BELOW the head.
-   *
-   * Seeded as a row rather than built through the authorized path, because
-   * that path anchors a candidate at the lease's expected head - the
-   * current one. A candidate anchored at a PRIOR revision is what a rewind
-   * produces, and minting one is PR 3's work; this is the row it will write.
+   * A rewind candidate anchored BELOW the head, inserted directly so a test
+   * can plant a wrong base digest.
    */
   function seedCandidate(branchId = CANDIDATE, digest?: string): void {
     db.prepare(

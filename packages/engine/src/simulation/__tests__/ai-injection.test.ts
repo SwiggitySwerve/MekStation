@@ -70,33 +70,22 @@ describe('AI factory injection', () => {
       );
     });
 
-    it('emits zero MovementDeclared events when all units stand still', () => {
+    it('emits no movement or damage and runs every turn without a winner', () => {
       const result = runner.run(BASE_CONFIG);
 
       const movementEvents = result.events.filter(
         (e) => e.type === GameEventType.MovementDeclared,
       );
-
       expect(movementEvents).toHaveLength(0);
-    });
-
-    it('emits zero DamageApplied events when no attacks are declared', () => {
-      const result = runner.run(BASE_CONFIG);
 
       const damageEvents = result.events.filter(
         (e) => e.type === GameEventType.DamageApplied,
       );
-
       expect(damageEvents).toHaveLength(0);
-    });
-
-    it('runs all configured turns without a winner (no destruction possible)', () => {
-      const result = runner.run(BASE_CONFIG);
 
       // With no attacks, neither side loses units, so the game runs to the
-      // turn limit and should end in a draw or null winner.
+      // turn limit and no winner can be declared.
       expect(result.turns).toBe(BASE_CONFIG.turnLimit);
-      // No winner can be declared if no units are destroyed.
       expect(result.winner).toBeNull();
     });
 

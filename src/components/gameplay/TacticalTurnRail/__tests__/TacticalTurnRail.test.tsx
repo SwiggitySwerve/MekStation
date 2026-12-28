@@ -5,22 +5,14 @@ import type { IPhaseQueueProjection } from '@/hooks/gameplay';
 import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
-import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import { GamePhase, GameSide, LockState } from '@/types/gameplay';
 
 import { TacticalTurnRail } from '../TacticalTurnRail';
+import { state } from './railUnitState.test-helpers';
 
 const byId = (id: string): HTMLElement => screen.getByTestId(id);
 const unit = (id: string, name: string, side: GameSide): IGameUnit =>
   ({ id, name, side, unitRef: id }) as IGameUnit;
-const state = (
-  id: string,
-  side: GameSide,
-  terminal: Partial<IUnitGameState> = {},
-): IUnitGameState => ({
-  ...createMinimalUnitState(id, side, { q: 0, r: 0 }),
-  ...terminal,
-});
 const GAME_UNITS = [
   unit('allied-live', 'Atlas', GameSide.Player),
   unit('opposing-live', 'Marauder', GameSide.Opponent),
@@ -110,6 +102,22 @@ describe('TacticalTurnRail force framing', () => {
     expect(screen.getByRole('list', { name: 'Opposing Force' })).toBeVisible();
   });
 
+  it('counts a captured unit apart from the withdrawn and operational ones', () => {
+    renderRail({
+      unitStates: {
+        ...UNIT_STATES,
+        'opposing-withdrawn': state('opposing-withdrawn', GameSide.Opponent, {
+          hasRetreated: true,
+          capturedBy: 'allied-live',
+        }),
+      },
+    });
+    const force = screen.getByRole('region', { name: 'Opposing Force' });
+    expect(force).toHaveTextContent('1 operational');
+    expect(force).toHaveTextContent('1 captured');
+    expect(force).not.toHaveTextContent('withdrawn');
+  });
+
   it('shows terminal labels without marking a terminal cursor current', () => {
     renderRail({ activeUnitId: 'allied-destroyed' });
     const eliminated = byId('rail-unit-allied-destroyed');
@@ -168,6 +176,11 @@ describe('TacticalTurnRail force framing', () => {
     [{ destroyed: true, isWithdrawing: true }, 'destroyed', 'Eliminated'],
     [{ isWithdrawing: true }, 'withdrawn', 'Withdrawn'],
     [{ hasRetreated: true }, 'withdrawn', 'Withdrawn'],
+    [
+      { hasRetreated: true, capturedBy: 'opposing-live' },
+      'captured',
+      'Captured',
+    ],
   ] as const)(
     'preserves terminal label precedence after ejection: %j',
     (flags, status, label) => {

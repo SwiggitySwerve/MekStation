@@ -71,11 +71,8 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
         continue;
 
       const sequence = currentSession.events.length;
-      // Per `denormalize-event-envelope-and-close-emission-contract-gaps`
-      // (piloting-skill-rolls delta): carry the unit's base piloting
-      // skill onto the trigger event so consumers can render the full
-      // PSR target-number arithmetic without joining to the unit
-      // record. It is the unmodified skill of who drives now.
+      // The trigger carries the current driver's unmodified piloting skill, so
+      // consumers need no roster join.
       currentSession = appendEvent(
         currentSession,
         createPSRTriggeredEvent({
@@ -161,6 +158,9 @@ export function attemptStandUp(
     );
   }
 
+  // Queued and resolved under one name: the reducer takes the check off by it.
+  const reason = standUpPsr.impossibleReason ?? psr.reason;
+
   // 1. Emit PSRTriggered so the reducer pushes the PSR onto the queue.
   const triggeredSeq = currentSession.events.length;
   currentSession = appendEvent(
@@ -171,7 +171,7 @@ export function attemptStandUp(
       turn,
       phase,
       unitId,
-      reason: psr.reason,
+      reason,
       additionalModifier: psr.additionalModifier,
       triggerSource: psr.triggerSource,
       basePilotingSkill: piloting,
@@ -201,7 +201,7 @@ export function attemptStandUp(
         : { targetNumber: tn, passed }),
       roll: roll.total,
       modifiers: standUpPsr.modifier,
-      reason: standUpPsr.impossibleReason ?? psr.reason,
+      reason,
       reasonCode: psr.reasonCode,
     }),
   );

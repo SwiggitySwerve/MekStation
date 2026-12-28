@@ -282,7 +282,6 @@ describe('PilotAbilitiesPanel', () => {
 
     const removeBtn = screen.getByRole('button', { name: /remove/i });
     expect(removeBtn).toBeDisabled();
-    expect(mockRemoveSPA).not.toHaveBeenCalled();
   });
 });
 

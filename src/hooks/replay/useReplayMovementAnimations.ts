@@ -27,10 +27,8 @@ export interface IUseReplayMovementAnimationsOptions {
 
 type PathMovementStep = Extract<
   IMovementStep,
-  { readonly kind: 'forward' | 'lateral' }
+  { readonly kind: 'forward' | 'lateral' | 'jump' }
 >;
-
-type JumpMovementStep = Extract<IMovementStep, { readonly kind: 'jump' }>;
 
 type TurnMovementStep = Extract<IMovementStep, { readonly kind: 'turn' }>;
 
@@ -52,19 +50,6 @@ interface ReplayMovementAnimation {
   readonly finalFacing?: Facing;
   readonly eventSequence: number;
 }
-
-const SKIPPED_STEP_KINDS: ReadonlySet<IMovementStep['kind']> = new Set<
-  IMovementStep['kind']
->([
-  'standUp',
-  'convertMode',
-  'altitudeControl',
-  'hullDown',
-  'goProne',
-  'chargeDeclared',
-  'dfaDeclared',
-  'shakeOffSwarm',
-]);
 
 const MOVEMENT_ANIMATION_MODE_BY_TYPE: Readonly<
   Partial<Record<MovementType, MovementAnimationMode>>
@@ -174,34 +159,17 @@ function animationForStep(
 ): ReplayMovementAnimation | null {
   const id = `replay-movement-${event.id}-${step.index}`;
 
-  if (isPathMovementStep(step)) {
+  if (
+    step.kind === 'forward' ||
+    step.kind === 'lateral' ||
+    step.kind === 'jump'
+  ) {
     return animationForPathStep(step, payload, event, mapId, id);
   }
-  if (isJumpMovementStep(step)) {
-    return animationForJumpStep(step, payload, event, mapId, id);
-  }
-  if (isTurnMovementStep(step)) {
+  if (step.kind === 'turn') {
     return animationForTurnStep(step, payload, event, mapId, id, runningFacing);
   }
-  if (isSkippedMovementStep(step)) return null;
-
   return null;
-}
-
-function isPathMovementStep(step: IMovementStep): step is PathMovementStep {
-  return step.kind === 'forward' || step.kind === 'lateral';
-}
-
-function isJumpMovementStep(step: IMovementStep): step is JumpMovementStep {
-  return step.kind === 'jump';
-}
-
-function isTurnMovementStep(step: IMovementStep): step is TurnMovementStep {
-  return step.kind === 'turn';
-}
-
-function isSkippedMovementStep(step: IMovementStep): boolean {
-  return SKIPPED_STEP_KINDS.has(step.kind);
 }
 
 function animationForPathStep(
@@ -211,7 +179,10 @@ function animationForPathStep(
   mapId: string,
   id: string,
 ): ReplayMovementAnimation {
-  const mode = movementAnimationModeForType(payload.movementType);
+  const mode =
+    step.kind === 'jump'
+      ? MovementType.Jump
+      : movementAnimationModeForType(payload.movementType);
   return {
     id,
     mapId,
@@ -220,25 +191,6 @@ function animationForPathStep(
     path: [step.from, step.to],
     occupiedHexes: [step.from, step.to],
     ...(mode !== null ? { mode } : {}),
-    eventSequence: event.sequence,
-  };
-}
-
-function animationForJumpStep(
-  step: JumpMovementStep,
-  payload: IMovementDeclaredPayload,
-  event: IGameEvent,
-  mapId: string,
-  id: string,
-): ReplayMovementAnimation {
-  return {
-    id,
-    mapId,
-    unitId: payload.unitId,
-    kind: 'movement',
-    path: [step.from, step.to],
-    occupiedHexes: [step.from, step.to],
-    mode: MovementType.Jump,
     eventSequence: event.sequence,
   };
 }

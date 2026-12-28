@@ -24,8 +24,8 @@ import type {
   CampaignEventScope,
   CampaignHostCommand,
   CampaignIntentRejectionReason,
-  CampaignIntentResult,
   ICampaignAuthoritativeState,
+  ICampaignMechanicalRejection,
   ICampaignEventOf,
   CampaignEventType,
   ICampaignEventPayloadMap,
@@ -62,7 +62,7 @@ interface IValidatedIntent {
 /** The full pre-commit validation result. */
 export type CampaignIntentValidation =
   | IValidatedIntent
-  | Extract<CampaignIntentResult, { ok: false }>;
+  | ICampaignMechanicalRejection;
 
 /**
  * One personnel-market offer as the AUTHORITY holds it - the only place a
@@ -133,7 +133,7 @@ export interface ICampaignIntentContext {
 /** Helper — build a typed rejection. */
 function reject(
   reason: CampaignIntentRejectionReason,
-): Extract<CampaignIntentResult, { ok: false }> {
+): ICampaignMechanicalRejection {
   return { ok: false, code: INVALID_CAMPAIGN_INTENT, reason };
 }
 

@@ -6,7 +6,7 @@ import type { WeaponCategory } from '../equipment/weapons/interfaces';
 import type { AimedLocation, CombatLocation } from './CombatLocationTypes';
 import type { AttackValues } from './CombatWeaponTypes';
 import type { IToHitModifier } from './GameSessionAttackEvents';
-import type { FiringArc, RangeBracket } from './HexGridInterfaces';
+import type { FiringArc } from './HexGridInterfaces';
 import type { WeaponFireMode } from './IndirectFireInterfaces';
 import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
 
@@ -30,16 +30,6 @@ export function combatLocationToMechLocation(
     center_leg: MechLocation.CENTER_LEG,
   };
   return map[loc];
-}
-
-/**
- * Attack result types.
- */
-export enum AttackResult {
-  Hit = 'hit',
-  Miss = 'miss',
-  CriticalHit = 'critical_hit',
-  AutomaticMiss = 'automatic_miss',
 }
 
 /**
@@ -110,8 +100,6 @@ export interface IWeaponAttack {
   readonly onlyLegs?: true;
   /** What the gun deals in each of them. */
   readonly attackValues?: AttackValues;
-  /** Is this a cluster weapon? */
-  readonly isCluster: boolean;
   /** Cluster size (if cluster weapon) */
   readonly clusterSize?: number;
   /** True for represented torpedo weapons that must remain in water. */
@@ -128,42 +116,6 @@ export interface IWeaponAttack {
   readonly calledShotDirection?: import('./CombatLocationTypes').CalledShot;
   /** Called-shot setup was provided by a teammate. */
   readonly teammateCalledShot?: boolean;
-}
-
-/**
- * Attack declaration before resolution.
- */
-export interface IAttackDeclaration {
-  /** Unique declaration ID */
-  readonly id: string;
-  /** Attacker unit ID */
-  readonly attackerId: string;
-  /** Target unit ID */
-  readonly targetId: string;
-  /** Weapon(s) being fired */
-  readonly weapons: readonly IWeaponAttack[];
-  /** Range to target (in hexes) */
-  readonly range: number;
-  /** Range bracket */
-  readonly rangeBracket: RangeBracket;
-  /** Firing arc to target */
-  readonly firingArc: FiringArc;
-  /** Total heat generated */
-  readonly totalHeat: number;
-  /** Ammo consumed per weapon */
-  readonly ammoConsumed: Record<string, number>;
-}
-
-/**
- * Validation result for attack declaration.
- */
-export interface IAttackValidation {
-  /** Is the attack valid? */
-  readonly valid: boolean;
-  /** Error messages if invalid */
-  readonly errors: readonly string[];
-  /** Warnings (attack valid but suboptimal) */
-  readonly warnings: readonly string[];
 }
 
 /**
@@ -227,38 +179,4 @@ export interface IDiceRoll {
   readonly isSnakeEyes: boolean;
   /** Is this a natural 12 (boxcars)? */
   readonly isBoxcars: boolean;
-}
-
-/**
- * Single weapon attack resolution.
- */
-export interface IWeaponResolution {
-  /** Weapon that was fired */
-  readonly weapon: IWeaponAttack;
-  /** To-hit calculation */
-  readonly toHit: IToHitCalculation;
-  /** Attack roll */
-  readonly roll: IDiceRoll;
-  /** Attack result */
-  readonly result: AttackResult;
-  /** Hit location (if hit) */
-  readonly hitLocation?: CombatLocation;
-  /** Damage dealt (if hit) */
-  readonly damage?: number;
-  /** Cluster hits (for cluster weapons) */
-  readonly clusterHits?: number;
-}
-
-/**
- * Complete attack resolution.
- */
-export interface IAttackResolution {
-  /** Original declaration */
-  readonly declaration: IAttackDeclaration;
-  /** Resolution for each weapon */
-  readonly weaponResolutions: readonly IWeaponResolution[];
-  /** Total damage dealt */
-  readonly totalDamage: number;
-  /** Locations hit */
-  readonly locationsHit: readonly CombatLocation[];
 }

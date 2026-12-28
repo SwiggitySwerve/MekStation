@@ -101,6 +101,27 @@ const pilots = (
     },
   });
 
+/** Completes an order with its parts in store. */
+const repairWithSpares = (
+  order: IRepairTicket,
+  state: IUnitCombatState,
+  limits: IUnitMaxState,
+) =>
+  completeRepairTicket(
+    order,
+    order.partsRequired.map(({ partId, quantity }, i) => ({
+      inventoryId: `lot-${i}`,
+      partId,
+      partName: partId,
+      quantity,
+      source: 'acquisition' as const,
+      acquiredAt: DAY.toISOString(),
+    })),
+    state,
+    limits,
+    DAY.toISOString(),
+  );
+
 describe('regular maintenance', () => {
   beforeEach(() => resetCampaignStore());
 
@@ -376,23 +397,6 @@ describe('regular maintenance', () => {
     const design = adaptUnitFromData(galahad as unknown as IFullUnit);
     const limits = unitMaxStateFromAdapted('unit-1', design);
 
-    /** Completes an order with its parts in store. */
-    const repairWithSpares = (order: IRepairTicket, state: IUnitCombatState) =>
-      completeRepairTicket(
-        order,
-        order.partsRequired.map(({ partId, quantity }, i) => ({
-          inventoryId: `lot-${i}`,
-          partId,
-          partName: partId,
-          quantity,
-          source: 'acquisition' as const,
-          acquiredAt: DAY.toISOString(),
-        })),
-        state,
-        limits,
-        DAY.toISOString(),
-      );
-
     /**
      * Checks a unit on many days with no money, held at one quality: only the
      * worst, A, can destroy a part and so take a limb.
@@ -532,7 +536,7 @@ describe('regular maintenance', () => {
       let repaired = state;
       for (const order of orders) {
         expect(order.source).toBe('maintenance');
-        const done = repairWithSpares(order, repaired);
+        const done = repairWithSpares(order, repaired, limits);
         if (done.kind !== 'completed') throw new Error(done.reason);
         repaired = done.state!;
       }
@@ -631,7 +635,7 @@ describe('regular maintenance', () => {
       for (const order of broken.tickets.filter(
         ({ kind }) => kind === 'structure',
       )) {
-        const done = repairWithSpares(order, repaired);
+        const done = repairWithSpares(order, repaired, limits);
         if (done.kind !== 'completed') throw new Error(done.reason);
         repaired = done.state!;
       }
@@ -651,7 +655,7 @@ describe('regular maintenance', () => {
       for (const order of last.repairQueue!.filter(
         ({ kind }) => kind === 'structure',
       )) {
-        const done = repairWithSpares(order, repaired);
+        const done = repairWithSpares(order, repaired, limits);
         if (done.kind !== 'completed') throw new Error(done.reason);
         repaired = done.state!;
       }
@@ -754,20 +758,7 @@ describe('regular maintenance', () => {
       for (const order of campaign.repairQueue!.filter(
         ({ kind }) => kind === 'component' || kind === 'structure',
       )) {
-        const done = completeRepairTicket(
-          order,
-          order.partsRequired.map(({ partId, quantity }, i) => ({
-            inventoryId: `lot-${i}`,
-            partId,
-            partName: partId,
-            quantity,
-            source: 'acquisition' as const,
-            acquiredAt: DAY.toISOString(),
-          })),
-          repaired,
-          limits,
-          DAY.toISOString(),
-        );
+        const done = repairWithSpares(order, repaired, limits);
         if (done.kind !== 'completed') throw new Error(done.reason);
         repaired = done.state!;
       }

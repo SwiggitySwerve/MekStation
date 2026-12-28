@@ -21,7 +21,7 @@ import { type IPhysicalAttackPlan } from '@/lib/battle-session/planning/plannedO
 import {
   type ICommitPhysicalAttackArgs,
   usePhysicalAttackPlanStore,
-} from '@/stores/useGameplayStore.combatFlows';
+} from '@/stores/useGameplayStore.physicalAttackPlan';
 
 import type { MeleeTarget } from './PhysicalAttackPanel.renderers';
 

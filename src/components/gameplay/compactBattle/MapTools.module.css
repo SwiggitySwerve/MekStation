@@ -145,7 +145,6 @@ section.flyout:not([data-phone-menu]) {
   display: contents;
 }
 .flyout .tools [data-testid='projection-tabletop'] span,
-.flyout .tools [data-testid='isometric-rotation-heading'],
 .flyout .tools [data-map-toolbar] > [aria-hidden='true'],
 .flyout .tools [data-testid='overlay-toggles'] > [aria-hidden='true'] {
   display: none;

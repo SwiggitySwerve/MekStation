@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
@@ -16,32 +15,12 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { readGalleryJobs } from '../gallery/inputs';
-import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { readStockBuild } from './stockBuild.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
-
-async function read(id: string) {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([], [id]);
-  const roster = await readGalleryRoster(id, C.BIPED);
-  const print = selectGalleryPrint(
-    job,
-    recipes,
-    new Map([[id, roster]]),
-    directory,
-  );
-  const { record } = await prepareBody(job, recipes, directory, false);
-  return { print, record };
-}
 
 function points(mesh: readonly IMiniatureSurface[], group: G, material?: M) {
   const out: [number, number, number][] = [];
@@ -94,12 +73,12 @@ const cases = [
   ['atlas-as7-d', 'atlas-r3'],
 ] as const;
 for (const [id, model] of cases) {
-  let pending: ReturnType<typeof read> | undefined;
+  let pending: ReturnType<typeof readStockBuild> | undefined;
   for (const level of LEVELS)
     itWithModels(
       'trims the ' + model + ' waist band with each side torso on ' + level,
       async () => {
-        const { print, record } = await (pending ??= read(id));
+        const { print, record } = await (pending ??= readStockBuild(id));
         expect(record.modelId).toBe(model);
         const body = print[level].strip.surfaces;
         const info = record.levels[level];

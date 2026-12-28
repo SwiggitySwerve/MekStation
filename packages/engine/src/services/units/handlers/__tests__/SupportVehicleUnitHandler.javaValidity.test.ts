@@ -23,6 +23,7 @@ import { VTOLUnitHandler } from '../VTOLUnitHandler';
 import locationFixtures from './fixtures/support-handler-locations.pinned-sources.json';
 import validityFixtures from './fixtures/support-handler-validity.pinned-sources.json';
 import vehicleFixtures from './fixtures/vehicle-handler-locations.pinned-sources.json';
+import { loadSupport } from './SupportVehicleUnitHandler.test-helpers';
 
 const parser = new BlkParserService();
 const documentOf = (content: string): IBlkDocument => {
@@ -39,15 +40,6 @@ const source = <T extends { path: string; content: string }>(
   return found;
 };
 const validity = (name: string) => source(validityFixtures.rows, name);
-const loadSupport = (document: IBlkDocument) => {
-  const handler = new SupportVehicleUnitHandler();
-  const loaded = handler.parse(document);
-  if (!loaded.success) throw new Error(JSON.stringify(loaded.error));
-  return {
-    unit: loaded.data.unit,
-    validation: handler.validate(loaded.data.unit),
-  };
-};
 
 describe('armor tonnage (TestEntity.correctArmorOverAllocation)', () => {
   // armor points the armor tonnage buys: floor(rounded weight / weight per

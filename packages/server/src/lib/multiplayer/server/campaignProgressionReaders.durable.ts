@@ -1,13 +1,7 @@
 /**
- * Durable readers for the campaign progression gate.
- *
- * SPLIT OUT OF `CampaignProgressionGate.ts` DELIBERATELY. That module is
- * value-imported by `CampaignSyncSession`, which the client bundle
- * reaches; keeping SQLite and the match store beside the pure clause
- * logic made webpack resolve `node:crypto` / `node:fs` / `node:path` for
- * the browser and the production build failed to compile (LAW 62). The
- * clause evaluation stays dependency-free; everything that opens a
- * database lives here, imported only by server-side callers.
+ * Durable readers for the campaign progression gate. They open databases, so
+ * only server code may import this file: `CampaignProgressionGate.ts` reaches
+ * the client bundle and stays free of them.
  */
 
 import type Database from 'better-sqlite3';
@@ -28,7 +22,7 @@ import {
 } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { evaluateCampaignProgressionClauses } from '@/lib/multiplayer/server/CampaignProgressionGate';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { sqliteDbOrNull } from '@/services/persistence/sqliteDbOrNull';
 
 import type { DurableMatchStore } from './DurableMatchStore';
 
@@ -56,7 +50,7 @@ export function createDurableCampaignProgressionReaders(): ICampaignProgressionR
   return {
     readEffectiveHead: (campaignId) => {
       const stream = campaignStreamRef(campaignId);
-      const db = journalDbOrNull();
+      const db = sqliteDbOrNull();
       if (db === null) return null;
       try {
         return new SQLiteEventHistoryBranchStore(db).readEffectiveHead(stream);
@@ -66,7 +60,7 @@ export function createDurableCampaignProgressionReaders(): ICampaignProgressionR
     },
     readBranch: (campaignId, branchId) => {
       const stream = campaignStreamRef(campaignId);
-      const db = journalDbOrNull();
+      const db = sqliteDbOrNull();
       if (db === null) return null;
       try {
         return new SQLiteEventHistoryBranchStore(db).readBranch(
@@ -79,7 +73,7 @@ export function createDurableCampaignProgressionReaders(): ICampaignProgressionR
     },
     readSagaForCampaign: (campaignId) => readDurableSagaForCampaign(campaignId),
     readManifestVerdict: (campaignId, branchId) => {
-      const db = journalDbOrNull();
+      const db = sqliteDbOrNull();
       if (db === null) return null;
       return readDurableManifestVerdict(
         db,
@@ -148,16 +142,6 @@ function nullUnlessBranchIntegrity(error: unknown): null {
   return null;
 }
 
-function journalDbOrNull(): Database.Database | null {
-  const service = getSQLiteService();
-  if (!service.isInitialized()) return null;
-  try {
-    return service.getDatabase();
-  } catch {
-    return null;
-  }
-}
-
 /**
  * The process match store's database when that store is the durable one,
  * else null. The store sits in the globalThis slot getDefaultMatchStore
@@ -184,7 +168,7 @@ function matchStoreDbOrNull(): Database.Database | null {
 function readDurableSagaForCampaign(
   campaignId: string,
 ): ICoordinatedCorrectionSaga | null {
-  const journal = journalDbOrNull();
+  const journal = sqliteDbOrNull();
   if (journal === null) return null;
   const outcomeId = readLatestInboxOutcomeId(journal, campaignId);
   if (outcomeId === null) return null;

@@ -34,30 +34,16 @@ import { launchCampaignEncounter } from '@/lib/campaign/encounter/launchCampaign
 import { assertOwnedForcesCurrent } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.ownedForces';
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 /**
- * Co-op mission launch path (CO2).
+ * Co-op mission launch path (CO2). Combat stays on the server: the encounter is
+ * linked to a match on the authoritative `ServerMatchHost` and no second local
+ * session is minted (spec "Co-op encounter runs through the existing combat
+ * host").
  *
- * A co-op campaign mission launch is *composition* (build
- * one encounter from two rosters) plus *routing* (send it through the
- * existing `ServerMatchHost` server-authoritative combat loop) — NOT a
- * new combat path. This module is the routing step:
- *
- *   1. compose the co-op encounter from both players' force
- *      contributions via `composeCoopEncounter` — this is where a
- *      zero-`deploy` launch is BLOCKED;
- *   2. create the hosted mission match on the server, materialise the
- *      repository encounter through `launchCampaignEncounter`, and link it
- *      to that accepted match (`POST /api/encounters/:id/hosted-link`), so
- *      the co-op encounter runs on the authoritative `ServerMatchHost` and
- *      no second local session is minted (spec "Co-op
- *      encounter runs through the existing combat host").
- *
- * A mission whose match already exists is not composed or created again:
- * `prepareCoopMissionLaunch` only opens its encounter and links it.
- *
- * The composed `ICoopEncounterComposition` is returned alongside the
- * launch result so the caller can route each deploying player to the
- * map and each `command-hq` player to the campaign-management surfaces
- * (spec "Per-Mission Participation Choice").
+ * A fresh launch returns the `ICoopEncounterComposition` it composed, which
+ * routes deploying players to the map and `command-hq` players to campaign
+ * management (spec "Per-Mission Participation Choice"). A mission whose match
+ * already exists is not composed or created again: it is only opened and
+ * linked, and the result is a receipt without a composition.
  *
  * @module lib/campaign/coop/launchCoopMission
  */
@@ -152,7 +138,6 @@ export type LaunchCoopMissionResult =
 // Launch
 
 /**
- * Launch a co-op campaign mission with both players' forces.
  *
  * @param baseEncounter - the single-force encounter from the
  *   mission→encounter bridge (`buildEncounterFromScenario`)
@@ -186,9 +171,6 @@ export async function launchCoopMission(
     return { ok: false, error: gate.blocker.message };
   }
 
-  // Step 1 — compose the co-op encounter. A zero-`deploy` launch is
-  // BLOCKED here with a typed rejection; no encounter is created
-  // (spec "Mission with no deploying player is blocked").
   const composed = composeCoopEncounter(baseEncounter, contributions);
   if (!composed.ok) {
     return {
@@ -224,19 +206,9 @@ export async function launchCoopMission(
     const matchConfig = coopMissionMatchConfig(baseEncounter);
     const body: CreateCoopMissionMatchBody = {
       config: {
-        mapRadius: matchConfig.mapRadius,
-        terrain: matchConfig.terrain,
-        mapNumber: matchConfig.mapNumber,
-        board: matchConfig.board,
-        turnLimit: matchConfig.turnLimit,
+        ...matchConfig,
         ...(mission.hidden ?? { fogOfWar: false }),
         optionalRules: [...matchConfig.optionalRules],
-        crippleThreshold: matchConfig.crippleThreshold,
-        forceRetreat: matchConfig.forceRetreat,
-        customObjective: matchConfig.customObjective,
-        mission: matchConfig.mission,
-        environmentalConditions: matchConfig.environmentalConditions,
-        minefields: matchConfig.minefields,
         contractId: baseEncounter.campaignMeta?.contractId,
         scenarioId: baseEncounter.campaignMeta?.scenarioId,
         encounterId: baseEncounter.id,

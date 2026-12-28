@@ -1,10 +1,10 @@
 /** Deleting a replay removes its files and entry, and nothing outside them. */
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import { GameSide, ReplaySource } from '@/types/gameplay';
 
 import { deleteReplay } from '../deleteReplay';
@@ -12,12 +12,8 @@ import { readReplayIndex } from '../index-reader';
 
 let cwd: string;
 
-beforeEach(async () => {
-  cwd = await mkdtemp(path.join(tmpdir(), 'delete-replay-'));
-});
-
-afterEach(async () => {
-  await rm(cwd, { recursive: true, force: true });
+beforeEach(() => {
+  cwd = makeTempFolder('delete-replay-');
 });
 
 const reports = (...parts: string[]) =>

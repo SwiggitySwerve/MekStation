@@ -1,27 +1,6 @@
 /**
- * Campaign Command Actions
- *
- * The small value-bearing mutations the command UI (CP2b —
- * `add-campaign-command-ui`) performs:
- *
- *  1. `hireCandidate` — hires a personnel-market candidate. A thin
- *     uses shared market eligibility and roster-store `addPilot` after the debit
- *     (design D2).
- *  2. `acceptContract` — accepts a contract-market offer. A thin
- *     call-through to the existing `mission-contracts` `acceptContract`
- *     logic (design D5).
- *  3. `declineContract` — records a declined offer id so the Contract
- *     Market page hides it until the next market refresh (design D5).
- *
- * Per design D6 every mutation routes through `useCampaignStore.updateCampaign`
- * and then marks the campaign dirty via `useCampaignPersistenceStore.markDirty()`
- * so the debounced auto-save (CP0) picks it up. No command surface writes
- * to the server directly.
- *
- * Each action re-reads the current market state at invocation: a hire or
- * accept of a market entry no longer present fails gracefully with an
- * `applied: false` result rather than corrupting campaign state
- * (design D7 — "Error state on a stale action").
+ * Hiring, contracts and part orders. Each action checks the campaign as it is
+ * now and refuses a stale one.
  *
  * @module stores/campaign/campaignCommandActions
  */
@@ -83,16 +62,8 @@ import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 // =============================================================================
 
 /**
- * Apply a campaign mutation through the live campaign store and mark the
- * campaign dirty so the persistence store's debounced auto-save fires
- * (design D6). Shared by every command action.
- *
- * The `mutate` callback returns the partial campaign update, or `null`
- * when the action could not be applied (campaign absent, stale market
- * entry) — in which case no write and no dirty-mark happens.
- *
- * @param mutate - pure transform producing the campaign update, or `null`
- * @returns `true` when a mutation was applied
+ * Apply an update to the live campaign and mark it for saving. A `null` from
+ * `mutate` writes nothing.
  */
 export function applyCampaignMutation(
   mutate: (campaign: ICampaignWithCommand) => Partial<ICampaign> | null,
@@ -114,10 +85,6 @@ export function applyCampaignMutation(
   useCampaignPersistenceStore.getState().markDirty();
   return true;
 }
-
-// =============================================================================
-// Result Types
-// =============================================================================
 
 /** Result of a command action. `applied` is false on a stale/invalid action. */
 export interface ICommandActionResult {
@@ -287,21 +254,11 @@ export function removeAcquisitionRequest(
 // Personnel — Hire
 // =============================================================================
 
-/**
- * Hire a personnel-market candidate by offer id.
- *
- * Re-reads the live personnel market, resolves the offer through the
- * shared offer lifecycle rules, debits the hire
- * price (`hiringPrice`, nothing when hiring is free) via a `campaign-finances` transaction, adds the recruit to the
- * roster store, and removes the offer from the market. Marks the
- * campaign dirty so the persistence store auto-saves (design D2 / D6).
- *
- * Fails gracefully when the offer is no longer on the market (design D7).
- *
- * @param offerId - the personnel-market offer id
- * @returns whether the hire was applied
- */
-export function hireCandidate(offerId: string): ICommandActionResult {
+/** Hire a personnel-market offer; refused when it is no longer on the market. */
+export function hireCandidate(
+  offerId: string,
+  log: typeof logAction = logAction,
+): ICommandActionResult {
   const store = getCampaignStore();
   const campaign: ICampaignWithCommand | null = store.getState().campaign;
   if (!campaign) return { applied: false, reason: 'No campaign loaded' };
@@ -351,7 +308,7 @@ export function hireCandidate(offerId: string): ICommandActionResult {
           : 'Could not enroll the candidate.',
     };
   }
-  logAction({
+  log({
     id: `act-hired-${offerId}`,
     category: 'personnel',
     message: hiredMessage(hired.name, cost.amount),
@@ -369,20 +326,7 @@ export function hireCandidate(offerId: string): ICommandActionResult {
 // Contract Market — Accept / Decline
 // =============================================================================
 
-/**
- * Accept a contract-market offer by id.
- *
- * Re-reads the live contract market, resolves the offer, and routes it
- * through the existing `mission-contracts` `acceptContract` logic (which
- * adds the contract to `campaign.missions` with `ACTIVE` status). Removes
- * the offer from the market pool. Marks the campaign dirty so the
- * persistence store auto-saves (design D5 / D6).
- *
- * Fails gracefully when the offer is no longer on the market (design D7).
- *
- * @param contractId - the contract-market offer id
- * @returns whether the contract was accepted
- */
+/** Accept a contract-market offer; refused when it is no longer on the market. */
 export function acceptContractOffer(contractId: string): ICommandActionResult {
   let result: ICommandActionResult = {
     applied: false,
@@ -395,28 +339,22 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
         campaign,
         getCampaignStore().getState().dayAdvanceInFlight,
       ) ?? contractOfferRefusal(campaign, contractId);
-    if (refusal) {
-      result = { applied: false, reason: refusal };
-      return null;
-    }
     const market = campaign.contractMarket;
     const offers = market?.offers ?? [];
-    // Re-read the market at invocation — a stale accept fails gracefully.
     const offer = offers.find((o) => o.id === contractId);
-    if (!offer) {
-      result = { applied: false, reason: 'Contract offer not found' };
+    if (refusal || !offer) {
+      result = {
+        applied: false,
+        reason: refusal ?? 'Contract offer not found',
+      };
       return null;
     }
 
-    // Route through the existing mission-contracts acceptance logic
-    // (design D5) — it returns a campaign with the contract added to
-    // `missions` and the employer's journey money in the books.
     const accepted: ICampaign = acceptContractEngine(
       campaign,
       signedContract(campaign, offer),
     );
 
-    // Drop the accepted offer from the market pool.
     const nextOffers: readonly IContract[] = offers.filter(
       (o) => o.id !== contractId,
     );
@@ -454,16 +392,8 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
 }
 
 /**
- * Decline a contract-market offer by id.
- *
- * Records the offer id in the market's `declinedOfferIds` so the Contract
- * Market page hides it until the next `contractMarketProcessor` refresh
- * (design D5). The offer record stays in `offers` — only the declined-id
- * list grows. Marks the campaign dirty so the persistence store
- * auto-saves (design D6).
- *
- * @param contractId - the contract-market offer id
- * @returns whether the decline was recorded
+ * Decline a contract-market offer: its id is recorded so the Contract Market
+ * page hides it, and the offer stays in the list.
  */
 export function declineContractOffer(contractId: string): ICommandActionResult {
   let result: ICommandActionResult = {

@@ -14,6 +14,7 @@ import { ratedEngine } from '@/lib/unit-cost/ratedEngine';
 import { isSuitArmor } from '@/lib/unit-cost/smallUnitParts';
 import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
+import { deliveredLot } from '../acquisition/shoppingList';
 import { partIdFor, stockIdOf } from '../partIdentity';
 import {
   consumeRequiredParts,
@@ -231,15 +232,8 @@ export function ticketsOnOrder(
         ({ deliveryDate }) =>
           !day || (deliveryDate !== undefined && deliveryDate <= day),
       )
-      .map(({ id, partId, partName: name, quantity, unitTonnage }) => ({
-        inventoryId: id,
-        partId,
-        partName: name,
-        quantity,
-        source: 'acquisition' as const,
-        acquiredAt: day ?? '',
-        ...(unitTonnage !== undefined && { unitTonnage }),
-      }));
+      // Matching stock never reads a lot's id or date.
+      .map((order) => deliveredLot(order, new Date(0)));
     const filled = ticketsFilledFromStores(
       queue,
       [...(inventory ?? []), ...here],

@@ -1,17 +1,22 @@
-import type { D6Roller } from '../hitLocation';
+import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
+import { isReactiveArmorSlotName } from '@/utils/equipment/unhittableSlots';
+
 import type {
   CombatLocation,
   CriticalSlotManifest,
   IComponentDamageState,
   ICriticalHitApplicationResult,
+  ICriticalHitDeterminationResult,
   ICriticalResolutionResult,
   ICriticalRollOptions,
   ICriticalSlotEntry,
 } from './types';
 
-import { PILOT_DEATH_WOUND_THRESHOLD } from '../damage/constants';
+import { structureLoss } from '../damage/structureTypes';
+import { type D6Roller, roll2d6 } from '../hitLocation';
 import { criticalRollModifier } from './criticalRollModifier';
 import { applyCriticalHitEffect } from './effects';
+import { fatalHeadWoundEvents } from './engineEffects';
 import {
   applyCriticalResultToState,
   createResolutionResult,
@@ -19,6 +24,7 @@ import {
   criticalHitLocation,
   getSlotsForLocation,
   type ICriticalResolutionState,
+  isSlotHittable,
   isSlotIntact,
   markLocationSlotsDestroyed,
   markResolvedSlotDestroyed,
@@ -54,11 +60,7 @@ interface ICriticalHitsResolutionInput {
   readonly edgeOptions: ICriticalRollOptions;
 }
 
-interface ICriticalHitDetermination {
-  readonly critCount: number;
-  readonly limbBlownOff: boolean;
-  readonly headDestroyed: boolean;
-}
+type ICriticalHitDetermination = Omit<ICriticalHitDeterminationResult, 'roll'>;
 
 export function resolveCriticalHits(
   ...args: ResolveCriticalHitsArgs
@@ -84,7 +86,7 @@ export function resolveCriticalHits(
     resolveSelectedCriticalHits(
       { ...input, location },
       state,
-      determination.critCount,
+      determination.criticalHits,
     );
   return createResolutionResult(state, {
     locationBlownOff: false,
@@ -164,7 +166,7 @@ function determineCriticalHits(
 ): ICriticalHitDetermination {
   if (input.forceCrits !== undefined) {
     return {
-      critCount: input.forceCrits,
+      criticalHits: input.forceCrits,
       limbBlownOff: false,
       headDestroyed: false,
     };
@@ -175,13 +177,12 @@ function determineCriticalHits(
     struckLocation = input.location,
     target,
   } = input.edgeOptions;
-  const determination = rollCriticalHits(
+  return rollCriticalHits(
     input.location,
     input.diceRoller,
     criticalHitModifier + criticalRollModifier(target, struckLocation),
     target.hasIndustrialStructure,
   );
-  return { ...determination, critCount: determination.criticalHits };
 }
 
 function resolveBlownOffLocation(
@@ -200,13 +201,9 @@ function resolveBlownOffLocation(
       input.unitId,
       input.location,
       state.currentDamage,
-      {
-        goneWithLimb: true,
-        // The rules about a gun's first critical do not save one that is gone.
-        ...(slot.componentType === 'actuator' && {
-          optionalRules: input.edgeOptions.optionalRules,
-        }),
-      },
+      // No optional rules: those about a gun's first critical do not save one
+      // that is gone.
+      { goneWithLimb: true },
     );
     applyCriticalResultToState(state, result);
   }
@@ -221,25 +218,7 @@ function resolveDestroyedHead(
   input: ICriticalHitsResolutionInput,
   state: ICriticalResolutionState,
 ): ICriticalResolutionResult {
-  state.allEvents.push(
-    {
-      type: 'pilot_hit',
-      payload: {
-        unitId: input.unitId,
-        wounds: PILOT_DEATH_WOUND_THRESHOLD,
-        totalWounds: PILOT_DEATH_WOUND_THRESHOLD,
-        source: 'head_hit',
-        consciousnessCheckRequired: false,
-      },
-    },
-    {
-      type: 'unit_destroyed',
-      payload: {
-        unitId: input.unitId,
-        cause: 'pilot_death',
-      },
-    },
-  );
+  state.allEvents.push(...fatalHeadWoundEvents(input.unitId));
   state.currentManifest = markLocationSlotsDestroyed(
     state.currentManifest,
     input.location,
@@ -261,6 +240,12 @@ function resolveSelectedCriticalHits(
   let critCount = initialCritCount;
   // One Edge reroll for a location's critical hits (TWGameManager.java:23468).
   let edgeUsed = false;
+  const front = getFrontCombatLocation(input.location);
+  const { armor, structure } = input.edgeOptions.target;
+  // Reactive armor's slots can be found while the location has front armor
+  // (Entity.java:6250-6270).
+  let reactive = (armor[front] ?? 0) > 0;
+  let pickedAgain = 0;
   for (let i = 0; i < critCount; i++) {
     const selection = selectCriticalSlotWithEdge(
       state.currentManifest,
@@ -271,9 +256,26 @@ function resolveSelectedCriticalHits(
         edgePointsRemaining: edgeUsed ? 0 : state.currentEdgePointsRemaining,
         unitId: input.unitId,
       },
+      reactive,
     );
     if (!selection.slot) break;
     edgeUsed ||= selection.edgePointsRemaining !== undefined;
+
+    const explodes =
+      reactive && isReactiveArmorSlotName(selection.slot.componentName);
+    // A 2 sets the armor off. Otherwise another slot is picked, or the hit is
+    // absorbed when no other can be found (TWGameManager.java:23538-23590).
+    if (explodes && roll2d6(input.diceRoller).total !== 2) {
+      state.currentEdgePointsRemaining =
+        selection.edgePointsRemaining ?? state.currentEdgePointsRemaining;
+      const another = getSlotsForLocation(
+        state.currentManifest,
+        input.location,
+      ).some(isSlotHittable);
+      // The bound ends a roller that names the same slot for ever.
+      if (another && pickedAgain++ < 36) i--;
+      continue;
+    }
 
     const result = resolveSelectedCriticalSlot(
       input,
@@ -281,6 +283,16 @@ function resolveSelectedCriticalHits(
       selection.slot,
       selection.edgePointsRemaining,
     );
+    if (explodes) {
+      reactive = false;
+      // The blast's point takes a location with no more left than that costs it
+      // (composite structure loses 2).
+      const cost = structureLoss(
+        input.edgeOptions.target.structureTypeByLocation?.[front],
+        1,
+      );
+      if ((structure?.[front] ?? Infinity) <= cost) break;
+    }
     if (result.secondaryCriticals !== undefined) {
       critCount += result.secondaryCriticals;
     }

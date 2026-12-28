@@ -26,12 +26,8 @@ jest.mock('@/stores/unitStoreRegistry', () => ({
 }));
 
 const UNIT_ID = '44444444-4444-4444-8444-444444444444';
-const mockGetUnitStore = getUnitStore as jest.MockedFunction<
-  typeof getUnitStore
->;
-const mockRestore = restoreLibraryVersionToDraft as jest.MockedFunction<
-  typeof restoreLibraryVersionToDraft
->;
+const mockGetUnitStore = jest.mocked(getUnitStore);
+const mockRestore = jest.mocked(restoreLibraryVersionToDraft);
 
 function tab(unitType: UnitType = UnitType.BATTLEMECH): TabInfo {
   return {

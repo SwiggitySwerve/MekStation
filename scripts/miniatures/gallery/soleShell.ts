@@ -1,7 +1,6 @@
 /**
  * What a loss must leave of the lower group: a single shell with every new
  * seam closed. A closed seam alone can hide a loose fragment beside it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

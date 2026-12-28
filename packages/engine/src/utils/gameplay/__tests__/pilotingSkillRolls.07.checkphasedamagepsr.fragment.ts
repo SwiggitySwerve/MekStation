@@ -5,12 +5,9 @@ import type {
   IUnitGameState,
 } from './pilotingSkillRolls.test-helpers';
 
+import { runtimeMovementUnit } from '../gameState/__tests__/runtimeMovementState.helpers';
 import {
   DEFAULT_COMP_DAMAGE,
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
   PSRTrigger,
   checkPhaseDamagePSR,
   createDamagePSR,
@@ -20,25 +17,8 @@ import {
 
 describe('Piloting Skill Rolls', () => {
   describe('checkPhaseDamagePSR', () => {
-    const makeUnitState = (damageThisPhase: number): IUnitGameState => ({
-      id: 'unit-1',
-      side: GameSide.Player,
-      position: { q: 0, r: 0 },
-      facing: Facing.North,
-      heat: 0,
-      movementThisTurn: MovementType.Stationary,
-      hexesMovedThisTurn: 0,
-      armor: {},
-      structure: {},
-      destroyedLocations: [],
-      destroyedEquipment: [],
-      ammo: {},
-      pilotWounds: 0,
-      pilotConscious: true,
-      destroyed: false,
-      lockState: LockState.Pending,
-      damageThisPhase,
-    });
+    const makeUnitState = (damageThisPhase: number): IUnitGameState =>
+      runtimeMovementUnit({ id: 'unit-1', damageThisPhase });
 
     it('should return PSR when damageThisPhase >= 20', () => {
       const result = checkPhaseDamagePSR(makeUnitState(20));

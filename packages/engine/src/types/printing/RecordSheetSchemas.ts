@@ -40,6 +40,7 @@ const RecordSheetMovementSchema = z.object({
   walkMP: z.number(),
   runMP: z.number(),
   jumpMP: z.number(),
+  jumpJets: z.number().optional(),
   jumpJetType: z.string().optional(),
   hasMASC: z.boolean(),
   hasTSM: z.boolean(),
@@ -288,6 +289,7 @@ const InfantryFieldGunSheetSchema = z.object({
   mediumRange: z.number().optional(),
   longRange: z.number().optional(),
   ammoRounds: z.number().optional(),
+  crew: z.number().optional(),
 });
 
 const InfantryPlatoonCompositionSheetSchema = z.object({
@@ -328,7 +330,7 @@ export const InfantryRecordSheetDataSchema = z.object({
   armorKit: z.string(),
   primaryWeapon: InfantryWeaponSheetSchema,
   secondaryWeapons: z.array(InfantrySecondaryWeaponSheetSchema),
-  fieldGun: InfantryFieldGunSheetSchema.optional(),
+  fieldGuns: z.array(InfantryFieldGunSheetSchema),
   specialization: z.string().optional(),
   antiMechTraining: z.boolean(),
   gunnery: z.number(),

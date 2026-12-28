@@ -33,11 +33,7 @@ import {
 import { isOwnedGameSession } from '@/utils/gameplay/gameSessionEvents';
 import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 
-import {
-  asGameEvent,
-  buildMirrorSession,
-  orderGameEvents,
-} from '../mirrorMatchSession';
+import { buildMirrorSession, orderGameEvents } from '../mirrorMatchSession';
 
 // =============================================================================
 // Fixtures — a real authoritative session, the source of truth.
@@ -103,21 +99,8 @@ function buildAuthoritativeSession(): IGameSession {
 }
 
 // =============================================================================
-// asGameEvent / orderGameEvents
+// orderGameEvents
 // =============================================================================
-
-describe('asGameEvent', () => {
-  it('accepts a structural game event', () => {
-    const session = buildAuthoritativeSession();
-    expect(asGameEvent(session.events[0])).not.toBeNull();
-  });
-
-  it('rejects a lifecycle envelope and non-objects', () => {
-    expect(asGameEvent({ kind: 'LobbyUpdated', matchId: 'm' })).toBeNull();
-    expect(asGameEvent(null)).toBeNull();
-    expect(asGameEvent('not-an-event')).toBeNull();
-  });
-});
 
 describe('orderGameEvents', () => {
   it('sorts by sequence and de-duplicates repeated sequences', () => {
@@ -129,10 +112,37 @@ describe('orderGameEvents', () => {
 
   it('drops non-event payloads from a mixed stream', () => {
     const events = buildAuthoritativeSession().events;
-    const mixed = [events[0], { kind: 'MatchPaused' }, events[1], undefined];
+    const mixed = [
+      events[0],
+      { kind: 'MatchPaused' },
+      { kind: 'LobbyUpdated', matchId: 'm' },
+      null,
+      'not-an-event',
+      events[1],
+      undefined,
+    ];
     expect(orderGameEvents(mixed)).toHaveLength(2);
   });
 });
+
+/** A sequenced battle at movement, the player winning initiative. */
+function sequencedMovement() {
+  const opening = createGameSession(createConfig(), createUnits(), {
+    sequencedTurns: true,
+  });
+  const roll = [6, 6, 1, 1];
+  return advancePhase(
+    chooseFirstMover(
+      rollInitiative(
+        startGame(opening, GameSide.Player),
+        undefined,
+        () => roll.shift()!,
+      ),
+      GameSide.Player,
+      GameSide.Player,
+    ),
+  );
+}
 
 // =============================================================================
 // buildMirrorSession — task 1.4
@@ -140,21 +150,7 @@ describe('orderGameEvents', () => {
 
 describe('buildMirrorSession', () => {
   it('keeps the next mover active when the previous route arrives after its lock', () => {
-    const opening = createGameSession(createConfig(), createUnits(), {
-      sequencedTurns: true,
-    });
-    const roll = [6, 6, 1, 1];
-    const movement = advancePhase(
-      chooseFirstMover(
-        rollInitiative(
-          startGame(opening, GameSide.Player),
-          undefined,
-          () => roll.shift()!,
-        ),
-        GameSide.Player,
-        GameSide.Player,
-      ),
-    );
+    const movement = sequencedMovement();
     const mover = 'player-1';
     const from = movement.currentState.units[mover].position;
     const to = { q: from.q + 1, r: from.r };
@@ -244,21 +240,7 @@ describe('buildMirrorSession', () => {
   });
 
   it('keeps the next phase open when the last route arrives after the phase change', () => {
-    const opening = createGameSession(createConfig(), createUnits(), {
-      sequencedTurns: true,
-    });
-    const roll = [6, 6, 1, 1];
-    let session = advancePhase(
-      chooseFirstMover(
-        rollInitiative(
-          startGame(opening, GameSide.Player),
-          undefined,
-          () => roll.shift()!,
-        ),
-        GameSide.Player,
-        GameSide.Player,
-      ),
-    );
+    let session = sequencedMovement();
     for (const mover of ['player-1', 'opponent-1']) {
       const from = session.currentState.units[mover].position;
       const to = { q: from.q + (mover === 'player-1' ? 1 : -1), r: from.r };
@@ -368,7 +350,6 @@ describe('buildMirrorSession', () => {
     const withGap = authoritative.events.filter(
       (e) => e.type !== GameEventType.PhaseChanged,
     );
-    expect(() => buildMirrorSession(withGap)).not.toThrow();
     const mirror = buildMirrorSession(withGap);
     expect(mirror).not.toBeNull();
   });

@@ -5,12 +5,13 @@
 import type { IAttackerState, IToHitModifier } from '@/types/gameplay';
 import type { RangedRules } from '@/types/gameplay/HouseRules';
 
-import { MovementType, RangeBracket } from '@/types/gameplay';
+import { RangeBracket } from '@/types/gameplay';
 
 import type { IArtilleryWeapon } from './artilleryWeapons';
 
 import { rangedTargetNumber } from '../toHit/aggregation';
 import { calculateToHit } from '../toHit/calculate';
+import { recordedModifiers, STILL_TARGET } from './toHitParts';
 
 /** A shell needs 7 hexes to arm (ComputeToHitIsImpossible.java:1183-1209). */
 const DIRECT_MINIMUM = 7;
@@ -63,25 +64,14 @@ export function artilleryDirectToHit(input: {
   const { modifiers: own } = calculateToHit({
     rules: input.rules,
     attacker: input.attacker,
-    target: {
-      movementType: MovementType.Stationary,
-      hexesMoved: 0,
-      prone: false,
-      immobile: false,
-      partialCover: false,
-    },
+    target: STILL_TARGET,
     rangeBracket: cannon ? input.rangeBracket : RangeBracket.Short,
     range: input.range,
     minRange: cannon ? input.minRange : undefined,
     weaponId: input.weaponId,
   });
   const modifiers: IToHitModifier[] = [
-    ...own.map(({ name, value, source, description }) => ({
-      name,
-      value,
-      source,
-      description,
-    })),
+    ...recordedModifiers(own),
     ...(cannon
       ? []
       : [

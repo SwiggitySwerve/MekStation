@@ -1,7 +1,7 @@
 /**
  * Repair Bay
  *
- * The repair-ticket queue (CP2a — `add-campaign-bay-ui`, design D3).
+ * The repair-ticket queue.
  * Renders `ICampaignInventory.repairBay` as one collapsible row per unit, its
  * tickets under the location they repair; each ticket is called by the part it
  * replaces and shows its hours and status.
@@ -10,8 +10,6 @@
  * writes a `priority` ordinal onto the campaign's `repairQueue` tickets, and
  * orders all the parts a unit lacks at once. The displayed `expectedHours` and
  * `partsReady` are read-only projections.
- *
- * @module components/campaign/bays/RepairBay
  */
 
 import Link from 'next/link';
@@ -69,10 +67,6 @@ const STATUS_VARIANT = {
   'parts-needed': 'red',
   queued: 'slate',
 } as const;
-
-// =============================================================================
-// Ticket Row
-// =============================================================================
 
 /** Up and down in the repair order; nothing where there is no order to change. */
 function OrderArrows({
@@ -235,10 +229,6 @@ function RepairTicketRow({
     />
   );
 }
-
-// =============================================================================
-// Unit Group
-// =============================================================================
 
 interface RepairUnitGroupProps {
   /** The unit this group belongs to. */
@@ -408,10 +398,6 @@ function RepairUnitGroup({
   );
 }
 
-// =============================================================================
-// Repair Bay
-// =============================================================================
-
 export interface RepairBayProps {
   /** The repair-bay line items from the campaign inventory. */
   readonly repairBay: readonly IRepairBayItem[];
@@ -446,7 +432,7 @@ export interface RepairBayProps {
 /**
  * The Repair Bay page body — the ticket queue grouped by unit, with a
  * per-ticket priority-reorder action. Renders an empty state when there
- * are no tickets (design D7 — empty, not error).
+ * are no tickets.
  */
 export function RepairBay({
   repairBay,

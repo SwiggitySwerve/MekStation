@@ -1,13 +1,3 @@
-/**
- * The GM's rewind preview dialog (umbrella 19.3).
- *
- * The dialog shows a blast radius the GM did not cause by looking at it,
- * and asks before anything is applied. These rows cover the keyboard
- * contract, where focus lands after a decision or a refusal, and the two
- * halves of the confirm arm - disabled while no producer can apply a
- * rewind, enabled once one exists.
- */
-
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React, { useRef } from 'react';

@@ -6,87 +6,25 @@
  */
 
 import type {
-  IGameState,
   IObjectiveCapturedPayload,
   IObjectiveProgressPayload,
-  IUnitGameState,
 } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import { runObjectiveControlPass } from '../objectiveEvents';
+import { marker as baseMarker, state, unit } from './objective.test-helpers';
 
 // =============================================================================
 // Fixtures
 // =============================================================================
 
-function unit(
-  id: string,
-  side: GameSide,
-  q: number,
-  r: number,
-): IUnitGameState {
-  return {
-    id,
-    side,
-    position: { q, r },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-  };
-}
-
-function marker(overrides: Partial<IObjectiveMarker> = {}): IObjectiveMarker {
-  return {
-    id: 'objective-1',
-    hexKey: '0,0',
-    objectiveType: 'capture',
-    owningSide: 'neutral',
-    controlSide: 'neutral',
-    controlRule: 'sole-occupancy',
-    holdTurnsRequired: 3,
-    holdProgress: 0,
-    ...overrides,
-  };
-}
-
-function state(
-  units: IUnitGameState[],
-  objectives: Record<string, IObjectiveMarker>,
-  turn = 1,
-): IGameState {
-  return {
-    gameId: 'test-game',
-    status: GameStatus.Active,
-    turn,
-    phase: GamePhase.End,
-    activationIndex: 0,
-    units: Object.fromEntries(units.map((u) => [u.id, u])),
-    turnEvents: [],
-    objectives,
-  };
-}
+/** The events cases hold a marker for three turns. */
+const marker = (overrides: Partial<IObjectiveMarker> = {}) =>
+  baseMarker({ holdTurnsRequired: 3, ...overrides });
 
 // =============================================================================
 // Lifecycle event emission

@@ -1,7 +1,6 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameSession } from '@/types/gameplay';
 
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   FiringArc,
   GameEventType,
@@ -64,7 +63,6 @@ const PATHS: Record<
       botPlayer: by.botPlayer,
       events,
       gameId: id,
-      random: new SeededRandom(1),
       d6Roller: () => 6,
       grid,
     });

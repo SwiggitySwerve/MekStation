@@ -11,10 +11,6 @@ describe('Heat System Constants', () => {
       expect(getShutdownTN(13)).toBe(0);
     });
 
-    it('returns TN 4 at heat 14', () => {
-      expect(getShutdownTN(14)).toBe(4);
-    });
-
     it('follows formula TN = 4 + floor((heat-14)/4)*2', () => {
       expect(getShutdownTN(14)).toBe(4); // 4 + 0
       expect(getShutdownTN(15)).toBe(4); // 4 + 0
@@ -55,7 +51,6 @@ describe('Heat System Constants', () => {
     it('returns valid TN even at 30+ (startup is always possible)', () => {
       const tn = getStartupTN(30);
       expect(tn).toBe(12);
-      expect(isFinite(tn)).toBe(true);
     });
 
     it('applies Hot Dog SPA target-number modifier', () => {

@@ -1,29 +1,12 @@
+import { resetAnimationQueueAroundEach } from './HexMapDisplay.movementAnimation.test-helpers';
 import * as H from './HexMapDisplay.terrainLabels.test-helpers';
 
-const {
-  HexMapDisplay,
-  MovementType,
-  TerrainType,
-  act,
-  render,
-  screen,
-  useAnimationQueue,
-} = H;
+const { HexMapDisplay, MovementType, TerrainType, act, render, screen } = H;
 
 type IHexTerrain = H.IHexTerrain;
 type IMovementRangeHex = H.IMovementRangeHex;
 describe('HexMapDisplay terrain and elevation labels', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('surfaces represented minefield movement hazards with runner provenance', () => {
     const minefield: IHexTerrain = {

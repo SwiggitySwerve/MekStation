@@ -127,19 +127,26 @@ export function readSoloAuthority(
     !marker.marker.firstJournalAuthorityCommandId
   )
     throw new Error('Unsupported journal authority marker');
-  const baseRevision =
-    expected?.kind === 'head' &&
-    expected.branchId === head.branchId &&
-    expected.effectiveGeneration === head.effectiveGeneration &&
-    expected.revision < head.revision
-      ? expected.revision
-      : undefined;
+  const baseRevision = ruleBase(head, expected);
   return {
     ownerId,
     record,
     head,
     ...readSoloJournalState(db, campaignId, head.revision, baseRevision),
   };
+}
+
+/** The reviewed revision, when it is an earlier one of the current head. */
+export function ruleBase(
+  head: Extract<SoloHead, { kind: 'head' }>,
+  expected: SoloHead | undefined,
+): number | undefined {
+  return expected?.kind === 'head' &&
+    expected.branchId === head.branchId &&
+    expected.effectiveGeneration === head.effectiveGeneration &&
+    expected.revision < head.revision
+    ? expected.revision
+    : undefined;
 }
 
 export function soloSelectionResult({

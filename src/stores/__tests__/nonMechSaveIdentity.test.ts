@@ -25,18 +25,11 @@ import {
 } from '@/unit-editor/unitSaveStateAdapters';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
-import {
-  createAerospaceFromFullState,
-  duplicateAerospace,
-} from '../aerospaceStoreRegistry';
+import { createAerospaceFromFullState } from '../aerospaceStoreRegistry';
 import {
   createBattleArmorFromFullState,
   duplicateBattleArmor,
 } from '../battleArmorStoreRegistry';
-import {
-  createVehicleFromFullState,
-  duplicateVehicle,
-} from '../vehicleStoreRegistry';
 import legacyIdentity from './fixtures/non-mech-tech-base-legacy.json';
 import {
   clearNonMechSaveCases,
@@ -296,24 +289,6 @@ describe('non-mech technology identity compatibility', () => {
     techBase: TechBase.CLAN,
   };
   const copies = [
-    {
-      family: 'vehicle',
-      create: () =>
-        createVehicleFromFullState({
-          ...createDefaultVehicleState(options),
-          ...identity,
-        }),
-      duplicate: duplicateVehicle,
-    },
-    {
-      family: 'aerospace',
-      create: () =>
-        createAerospaceFromFullState({
-          ...createDefaultAerospaceState(options),
-          ...identity,
-        }),
-      duplicate: duplicateAerospace,
-    },
     {
       family: 'battlearmor',
       create: () =>

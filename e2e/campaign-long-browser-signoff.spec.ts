@@ -11,6 +11,8 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { waitForCampaignStoresReady } from './helpers/campaignFlow';
+
 interface SeededLongCampaign {
   readonly campaignId: string;
   readonly initialDate: string;
@@ -21,22 +23,6 @@ interface SeededLongCampaign {
 }
 
 test.setTimeout(120_000);
-
-async function waitForCampaignStoresReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const win = window as unknown as {
-        __ZUSTAND_STORES__?: { campaign?: unknown; campaignRoster?: unknown };
-      };
-      return Boolean(
-        win.__ZUSTAND_STORES__?.campaign &&
-        win.__ZUSTAND_STORES__?.campaignRoster,
-      );
-    },
-    undefined,
-    { timeout: 15_000 },
-  );
-}
 
 async function reloadLocalCampaign(page: Page): Promise<void> {
   await page.reload();
@@ -325,10 +311,7 @@ async function seedLongCampaign(page: Page): Promise<SeededLongCampaign> {
     const activityLog = completedContracts.map((contract) => {
       const category = contract.missionNumber % 2 === 0 ? 'battle' : 'finances';
       return {
-        id:
-          contract.missionNumber === 10
-            ? finalLogId
-            : `log-long-contract-${String(contract.missionNumber).padStart(3, '0')}`,
+        id: `log-${contract.id}`,
         timestamp: contract.completedAt,
         campaignDay: 30 + contract.missionNumber,
         category,

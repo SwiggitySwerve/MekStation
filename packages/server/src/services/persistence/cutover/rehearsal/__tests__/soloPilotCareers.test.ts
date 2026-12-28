@@ -1,17 +1,5 @@
-/**
- * Solo pilot careers through the whole rehearsal. Settlement
- * (`applySoloBattle`) reads the career of every pilot the battle names on
- * the player side, and refuses one it cannot read or one that already
- * credits the battle when no receipt exists. A suspended or completed but
- * unsettled battle in that state must make the rehearsal unclean. Real
- * owners stage every sample, in a workspace and headless, in snapshot and
- * journal authority; each corruption changes one copied row, and actual
- * settlement on a separate writable copy agrees with the verdict.
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
 import Database from 'better-sqlite3';
-import { createHash } from 'node:crypto';
-import { copyFileSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
 import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
@@ -41,6 +29,7 @@ import {
   SqliteHistoryIssueCode,
   SqliteHistoryKind,
 } from '../../histories';
+import { fileSha } from '../../histories/__tests__/continuationChecks';
 import { rehearseCutover } from '../rehearseCutover';
 import { makeCopies, memoryDir } from './rehearsalFixture';
 
@@ -128,9 +117,6 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const sha = (file: string) =>
-  createHash('sha256').update(readFileSync(file)).digest('hex');
-
 const quote = (value: string) => `'${value.replace(/'/g, "''")}'`;
 const UNREADABLE_CAREER = (id: string) =>
   `UPDATE pilots SET battle_records = 'not-a-career' WHERE id = ${quote(id)}`;
@@ -178,12 +164,12 @@ async function rehearse(sample: ISample, file: string) {
   try {
     const { input } = fixture;
     const sources = [input.campaign, input.matches];
-    const before = sources.map(sha);
+    const before = sources.map(fileSha);
     const { report } = await rehearseCutover(
       { ...input, files: null, browser: null },
       { getAccess: () => sample.access },
     );
-    expect(sources.map(sha)).toEqual(before);
+    expect(sources.map(fileSha)).toEqual(before);
     const text = JSON.stringify(report);
     expect(text).not.toContain(sample.access.credential);
     // Pilot names and stored careers never reach the report, even when the
@@ -366,13 +352,13 @@ describe.each(['workspace', 'headless'] as const)('%s flow', (flow) => {
 
     /** The history inspection itself on a read-only copy, for details. */
     async function inspect(file: string) {
-      const before = sha(file);
+      const before = fileSha(file);
       const db = new Database(file, { readonly: true, fileMustExist: true });
       try {
         return await inspectSqliteHistories({ campaign: db });
       } finally {
         db.close();
-        expect(sha(file)).toBe(before);
+        expect(fileSha(file)).toBe(before);
       }
     }
     const codesOf = (report: Awaited<ReturnType<typeof inspect>>) =>

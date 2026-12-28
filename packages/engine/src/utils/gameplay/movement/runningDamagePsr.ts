@@ -1,4 +1,3 @@
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   MovementType,
   type IComponentDamageState,
@@ -12,20 +11,10 @@ import {
   createRunningDamagedGyroPSR,
   createRunningDamagedHipPSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
-import {
-  isQuadMekStandUpUnitType,
-  isQuadVeeUnitType,
-  normalizedKey,
-  isBattleMechLikeUnitType,
-} from '@/utils/unit/mekUnitTypeTokens';
 
 import { isHeavyDutyGyro } from '../gyroRules';
-import { isLegLost } from '../legDamage';
-import { legLocations } from '../legLocations';
-import {
-  isExplicitQuadVeeVehicleMode,
-  isRuntimeConversionInProgress,
-} from './runtimeConversionMode';
+import { hasHipCrit } from './hipCrit';
+import { isRunningMovementType } from './mode';
 import { canFall, type ITerrainPsrMover } from './terrainPsrTriggers';
 
 export type RunningDamageStep = {
@@ -51,94 +40,12 @@ export interface IRunningDamageContextOptions {
 }
 
 /**
- * MegaMek 48fcb2f64 `TWRulesPSR.checkRunningWithDamage` (L62-L77) rolls for a
- * Run or Sprint move; `MoveStep.java` L2257-L2260 makes an evade step a run.
- */
-function isRunningMove(movementType: MovementType): boolean {
-  return (
-    movementType === MovementType.Run ||
-    movementType === MovementType.Sprint ||
-    movementType === MovementType.Evade
-  );
-}
-
-/**
  * Gyro hits that count toward the roll: a heavy-duty gyro ignores its first
  * hit (`TWRulesPSR.java` L63-L65).
  */
 function effectiveGyroDamage(unit: IRunningDamageMover): number {
   const hits = unit.componentDamage?.gyroHits ?? 0;
   return isHeavyDutyGyro(unit.gyroType) ? hits - 1 : hits;
-}
-
-function isProvenQuadForHipCrit(
-  unit: IRunningDamageMover,
-  options?: IRunningDamageContextOptions,
-): boolean {
-  if (!isBattleMechLikeUnitType(unit.unitType)) return false;
-  if (unit.isQuad === true) return true;
-  if (unit.isQuad === false) return false;
-  if (
-    options?.mekLegProfile === 'quad' ||
-    options?.standUpLegProfile === 'quad' ||
-    options?.unitHeightProfile?.kind === 'quadvee'
-  ) {
-    return true;
-  }
-  const canonical = normalizedKey(unit.unitType);
-  return isQuadMekStandUpUnitType(canonical) || isQuadVeeUnitType(canonical);
-}
-
-/**
- * MegaMek 48fcb2f64 `QuadVee.hasHipCrit` (QuadVee.java:349-354): returns
- * `false` in settled vehicle mode (`CONV_MODE_VEHICLE && !convertingNow`).
- */
-function isQuadVeeVehicleHipCritSuppressed(
-  unit: IRunningDamageMover,
-  options?: IRunningDamageContextOptions,
-): boolean {
-  if (
-    !isExplicitQuadVeeVehicleMode({
-      conversionMode: unit.conversionMode,
-      unitType: unit.unitType,
-      movementMode: options?.movementMode,
-      unitHeightProfile: options?.unitHeightProfile,
-    })
-  ) {
-    return false;
-  }
-  const convertingNow =
-    options?.convertingNow ?? isRuntimeConversionInProgress(unit);
-  return !convertingNow;
-}
-
-/**
- * `Mek.hasHipCrit` (Mek.java:1410-1433), `QuadMek.locationIsLeg`
- * (QuadMek.java:265-268), `TripodMek.locationIsLeg` (TripodMek.java:101-103),
- * and `QuadVee.hasHipCrit` (QuadVee.java:349-354): a hip crit on a leg that is
- * not destroyed, including Quad front limbs (`left_arm`/`right_arm`) only when
- * Quad identity is proven, and suppressed in settled QuadVee vehicle mode.
- * Where the hip damage carries no location only the aggregate flag is known.
- */
-export function hasHipCrit(
-  unit: IRunningDamageMover,
-  options?: IRunningDamageContextOptions,
-): boolean {
-  if (!isBattleMechLikeUnitType(unit.unitType)) return false;
-  if (isQuadVeeVehicleHipCritSuppressed(unit, options)) return false;
-  const damage = unit.componentDamage;
-  const legs = legLocations({
-    isQuad: isProvenQuadForHipCrit(unit, options),
-    isTripod: true,
-  });
-  const hipLegs = legs.filter(
-    (location) =>
-      damage?.actuatorsByLocation?.[location]?.[ActuatorType.HIP] === true,
-  );
-  if (hipLegs.length > 0) {
-    return hipLegs.some((location) => !isLegLost(unit, location));
-  }
-  return damage?.actuators?.[ActuatorType.HIP] === true;
 }
 
 /**
@@ -161,7 +68,7 @@ export function planRunningWithDamagePSR(
   const { movementType, steps, unit, unitId } = options;
   if (
     !unit ||
-    !isRunningMove(movementType) ||
+    !isRunningMovementType(movementType) ||
     !canFall(unit, {
       movementMode: options.movementMode,
       unitHeightProfile: options.unitHeightProfile,

@@ -28,18 +28,23 @@ function walkTheHook(events: readonly IGameEvent[]) {
   return objectives.slice(0, cursors.length);
 }
 
+/** Two Locusts fight for control points on seed 7 until the game ends. */
+function runControlPointBattle(turnLimit: number) {
+  return createLiveBattleEngine({
+    mapRadius: 5,
+    turnLimit,
+    seed: 7,
+    mission: { kind: 'control_points', attacker: 'player' },
+  }).runToCompletion(
+    [adapted(LOCUST, GameSide.Player, 'p1')],
+    [adapted(LOCUST, GameSide.Opponent, 'o1')],
+    [pilot('p1', GameSide.Player), pilot('o1', GameSide.Opponent)],
+  );
+}
+
 describe('a mission on the replayed board', () => {
   it('shows a control point changing hands at the event that says so', () => {
-    const { events, currentState } = createLiveBattleEngine({
-      mapRadius: 5,
-      turnLimit: 3,
-      seed: 7,
-      mission: { kind: 'control_points', attacker: 'player' },
-    }).runToCompletion(
-      [adapted(LOCUST, GameSide.Player, 'p1')],
-      [adapted(LOCUST, GameSide.Opponent, 'o1')],
-      [pilot('p1', GameSide.Player), pilot('o1', GameSide.Opponent)],
-    );
+    const { events, currentState } = runControlPointBattle(3);
     const captured = events.find(
       ({ type }) => type === GameEventType.ObjectiveCaptured,
     )!;
@@ -62,16 +67,7 @@ describe('a mission on the replayed board', () => {
 });
 
 it("shows the game master's correction of a control point from then on", () => {
-  const { events } = createLiveBattleEngine({
-    mapRadius: 5,
-    turnLimit: 1,
-    seed: 7,
-    mission: { kind: 'control_points', attacker: 'player' },
-  }).runToCompletion(
-    [adapted(LOCUST, GameSide.Player, 'p1')],
-    [adapted(LOCUST, GameSide.Opponent, 'o1')],
-    [pilot('p1', GameSide.Player), pilot('o1', GameSide.Opponent)],
-  );
+  const { events } = runControlPointBattle(1);
   const last = events[events.length - 1];
   const [hexKey, held] = Object.entries(
     deriveHexMapStateFromEvents(events, last.sequence).objectives!,

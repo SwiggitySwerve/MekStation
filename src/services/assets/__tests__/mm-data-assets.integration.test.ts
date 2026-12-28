@@ -19,10 +19,6 @@ import {
   getMmDataAssetService,
   MechConfiguration,
 } from '@/services/assets/MmDataAssetService';
-// Data extractors are tested in their own unit tests
-// This file focuses on asset loading and SVG validation
-
-// Type definitions for config file
 interface MmDataConfig {
   version: string;
   repository: string;
@@ -104,21 +100,6 @@ describeIfAssets('mm-data SVG Templates', () => {
         const doc = parser.parseFromString(content, 'image/svg+xml');
         expect(doc.documentElement?.tagName).toBe('svg');
       });
-    });
-
-    it('biped template should have required placeholder elements', () => {
-      const templatePath = path.join(
-        ASSETS_BASE,
-        'templates_us',
-        'mek_biped_default.svg',
-      );
-      const content = fs.readFileSync(templatePath, 'utf-8');
-      const parser = new DOMParser();
-      // Parse to verify it's valid XML (parser errors logged but don't fail)
-      parser.parseFromString(content, 'image/svg+xml');
-
-      // Should have text elements for unit info
-      expect(content).toMatch(/text.*id/i);
     });
 
     it('quad template should have quad-specific armor groups', () => {

@@ -64,8 +64,7 @@ export function runAttackPhase(options: {
   /**
    * The encounter hex grid. The weapon-attack phase reads the target hex's
    * terrain to derive partial cover. Optional: when absent (no board loaded)
-   * no target is treated as in partial cover. The runner currently builds an
-   * all-clear grid, so partial cover stays inert until varied terrain lands.
+   * no target is treated as in partial cover.
    */
   grid?: IHexGrid;
   invariantRunner: InvariantRunner;
@@ -73,18 +72,7 @@ export function runAttackPhase(options: {
   events: IGameEvent[];
   gameId: string;
   random: SeededRandom;
-  /**
-   * Per-unit hydrated weapon
-   * list, keyed by runner unit id. Threaded into `toAIUnitState` so the
-   * AI sees real catalog loadouts (Atlas -> 4x ML + AC/20 + LRM-20 +
-   * SRM-6) rather than the synthetic single-medium-laser fallback.
-   *
-   * The runner now drives the per-mount
-   * fire loop directly off `aiUnit.weapons`, so the same map flows
-   * end-to-end into damage resolution. Each weapon mount produces a
-   * paired `AttackDeclared` / `AttackResolved` event (and damage chain
-   * on hit) per turn.
-   */
+  /** Each unit's own weapons by runner unit id: the AI sees them, and they fire. */
   weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   /** Tells which riders fly when a flyer falls. */
   movementCapabilitiesByUnit?: ReadonlyMap<string, IMovementCapability>;
@@ -139,7 +127,6 @@ export function runAttackPhase(options: {
     botPlayer,
     events,
     gameId,
-    random,
     d6Roller,
     grid,
     optionalRules,

@@ -1,11 +1,9 @@
 /**
  * Deterministic replay input provenance manifest.
  *
- * Exhaustive declaration, for EVERY canonical replay discriminant (9
- * campaign + 82 combat, keyed by runtime values with compile-time
- * exhaustiveness over both live unions), of which resolved
- * nondeterministic inputs its replay depends on and HOW each is
- * satisfied. Categories:
+ * Exhaustive declaration, for EVERY canonical replay discriminant (keyed by
+ * runtime values), of which resolved nondeterministic inputs its replay
+ * depends on and HOW each is satisfied. Categories:
  *
  * - `randomness` - payload fields storing resolved roll-derived
  *   outcomes (dice totals, hit flags, roll-chosen locations/slots).
@@ -53,13 +51,6 @@ export interface IReplayInputProvenance {
   readonly external: readonly string[];
 }
 
-const NONE: IReplayInputProvenance = Object.freeze({
-  randomness: Object.freeze([]),
-  time: Object.freeze([]),
-  catalogRules: Object.freeze([]),
-  external: Object.freeze([]),
-});
-
 const provenance = (
   parts: Partial<IReplayInputProvenance>,
 ): IReplayInputProvenance =>
@@ -69,6 +60,8 @@ const provenance = (
     catalogRules: Object.freeze([...(parts.catalogRules ?? [])]),
     external: Object.freeze([...(parts.external ?? [])]),
   });
+
+const NONE = provenance({});
 
 /** The exhaustive per-discriminant provenance manifest. */
 export const REPLAY_INPUT_PROVENANCE_MANIFEST = {

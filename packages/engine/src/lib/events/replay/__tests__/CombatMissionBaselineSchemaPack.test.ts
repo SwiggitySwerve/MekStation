@@ -18,15 +18,12 @@ import {
   COMBAT_MISSION_BASELINE_SCHEMA_PACK,
   COMBAT_MISSION_EVENT_TYPES,
 } from '../CombatMissionBaselineSchemaPack';
+import { ReplaySchemaRegistry } from '../ReplaySchemaRegistry';
 import {
-  ReplaySchemaRegistry,
-  UnsupportedReplayHistoryError,
-} from '../ReplaySchemaRegistry';
-
-type MutablePayload = Record<string, unknown>;
-
-const clone = (value: unknown): MutablePayload =>
-  JSON.parse(JSON.stringify(value)) as MutablePayload;
+  clone,
+  upcastCode,
+  type MutablePayload,
+} from './replayPackUpcast.test-support';
 
 /**
  * Per-variant mutation matrix: one missing required field, one extra
@@ -154,14 +151,9 @@ describe('combat terrain/mission/morale/withdrawal baseline schema pack', () => 
       for (const mutate of mutations) {
         const payload = clone(VALID_COMBAT_MISSION_EVENT_PAYLOADS[eventType]);
         mutate(payload);
-        let code: string | null = null;
-        try {
-          registry.upcast(eventType, 1, payload);
-        } catch (error) {
-          if (error instanceof UnsupportedReplayHistoryError) code = error.code;
-          else throw error;
-        }
-        expect(code).toBe('invalid-payload');
+        expect(upcastCode(registry, eventType, payload)).toBe(
+          'invalid-payload',
+        );
       }
     },
   );
@@ -173,13 +165,8 @@ describe('combat terrain/mission/morale/withdrawal baseline schema pack', () => 
     ((payload['result'] as MutablePayload)['publicEffect'] as MutablePayload)[
       'callback'
     ] = () => 42;
-    let code: string | null = null;
-    try {
-      registry.upcast('command_result_published', 1, payload);
-    } catch (error) {
-      if (error instanceof UnsupportedReplayHistoryError) code = error.code;
-      else throw error;
-    }
-    expect(code).toBe('invalid-payload');
+    expect(upcastCode(registry, 'command_result_published', payload)).toBe(
+      'invalid-payload',
+    );
   });
 });

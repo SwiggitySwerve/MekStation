@@ -177,14 +177,12 @@ export function TakeOffButtons({
   readonly disabled: boolean;
 }): React.ReactElement | null {
   const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
-  if (!isLandedAircraft(unit ?? undefined)) return null;
+  if (!unit || !isLandedAircraft(unit)) return null;
   const items = KINDS.map((kind) => ({
     id: `take-off-${kind}`,
     label: TAKE_OFF_LABELS[kind],
     run: () =>
-      setFlightOrders(
-        unit ? { unitId: unit.id, orders: takeOffOrders(kind) } : null,
-      ),
+      setFlightOrders({ unitId: unit.id, orders: takeOffOrders(kind) }),
   }));
   return (
     <>

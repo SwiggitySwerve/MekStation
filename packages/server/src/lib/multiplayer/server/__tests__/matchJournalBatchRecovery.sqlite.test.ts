@@ -68,18 +68,7 @@ function unit(id: string, side: GameSide): IGameUnit {
 async function openingEvents(): Promise<readonly IGameEvent[]> {
   const scratch = new InMemoryMatchStore({ quiet: true });
   await scratch.createMatch(meta());
-  const append = scratch.appendEvent.bind(scratch);
-  let persisted = 0;
-  let resolveOpening!: () => void;
-  const openingPersisted = new Promise<void>((resolve) => {
-    resolveOpening = resolve;
-  });
-  scratch.appendEvent = async (...args) => {
-    await append(...args);
-    persisted += 1;
-    if (persisted === 2) resolveOpening();
-  };
-  ServerMatchHost.create(MATCH_ID, scratch, {
+  const host = ServerMatchHost.create(MATCH_ID, scratch, {
     // Production bootstraps carry the match's immutable identity.
     matchId: MATCH_ID,
     mapRadius: 4,
@@ -95,17 +84,7 @@ async function openingEvents(): Promise<readonly IGameEvent[]> {
     ],
     diceSeed: 42,
   });
-  let timeout: ReturnType<typeof setTimeout>;
-  await Promise.race([
-    openingPersisted,
-    new Promise<never>((_, reject) => {
-      timeout = setTimeout(
-        () => reject(new Error('opening persistence timed out')),
-        2_000,
-      );
-    }),
-  ]).finally(() => clearTimeout(timeout!));
-  scratch.appendEvent = append;
+  await host.whenOpeningSaved();
   return scratch.getEvents(MATCH_ID);
 }
 
@@ -170,22 +149,7 @@ function journalState(): {
   return { head: head?.revision ?? null, rows: rows.count };
 }
 
-function journalSnapshot(): {
-  readonly head:
-    | {
-        readonly branchId: string;
-        readonly revision: number;
-        readonly digest: string;
-      }
-    | undefined;
-  readonly rows: readonly {
-    readonly revision: number;
-    readonly eventId: string;
-    readonly commandId: string;
-    readonly digest: string;
-    readonly payloadJson: string;
-  }[];
-} {
+function journalSnapshot() {
   const head = campaignDb()
     .prepare(
       `SELECT branch_id AS branchId, stream_revision AS revision,
@@ -193,13 +157,7 @@ function journalSnapshot(): {
          FROM event_journal_stream_heads
         WHERE stream_type = 'match' AND stream_id = ?`,
     )
-    .get(MATCH_ID) as
-    | {
-        readonly branchId: string;
-        readonly revision: number;
-        readonly digest: string;
-      }
-    | undefined;
+    .get(MATCH_ID) as { readonly revision: number } | undefined;
   const rows = campaignDb()
     .prepare(
       `SELECT stream_revision AS revision, event_id AS eventId,
@@ -209,13 +167,7 @@ function journalSnapshot(): {
         WHERE stream_type = 'match' AND stream_id = ?
         ORDER BY stream_revision`,
     )
-    .all(MATCH_ID) as readonly {
-    readonly revision: number;
-    readonly eventId: string;
-    readonly commandId: string;
-    readonly digest: string;
-    readonly payloadJson: string;
-  }[];
+    .all(MATCH_ID);
   return { head, rows };
 }
 

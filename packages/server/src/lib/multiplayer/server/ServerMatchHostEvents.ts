@@ -42,27 +42,15 @@ export function stampRollsOnNewEvents(
   events: readonly IGameEvent[],
 ): readonly IGameEvent[] {
   const captured = capture.drain();
-  if (captured.length === 0 || events.length === 0) {
+  const [first, ...rest] = events;
+  if (captured.length === 0 || !first) {
     return events;
   }
-  const stamped: IGameEvent[] = [];
-  let attached = false;
-  for (const evt of events) {
-    if (!attached) {
-      const newPayload = {
-        ...(evt.payload as Record<string, unknown>),
-        rolls: captured,
-      };
-      stamped.push({
-        ...evt,
-        payload: newPayload as IGameEvent['payload'],
-      });
-      attached = true;
-    } else {
-      stamped.push(evt);
-    }
-  }
-  return stamped;
+  const newPayload = {
+    ...(first.payload as Record<string, unknown>),
+    rolls: captured,
+  };
+  return [{ ...first, payload: newPayload as IGameEvent['payload'] }, ...rest];
 }
 
 /**
@@ -112,7 +100,7 @@ export async function persistInitialEvents(ctx: {
   // a head installed over a partial log would claim events the store
   // does not hold. A store with no journal does not offer the
   // capability, and the store's own mode gate decides whether a seed is
-  // mirrored, so this call is inert at the shipped cutover mode.
+  // mirrored.
   if (ctx.store.seedJournalFromInitialEvents) {
     await ctx.store.seedJournalFromInitialEvents(ctx.matchId, events);
   }
@@ -386,8 +374,7 @@ function sendNumberedLiveFrame(
 }
 
 /**
- * Resolves one attached socket's viewer per broadcast, cached by
- * playerId so a player with two sockets is looked up once.
+ * Resolves one player's viewer into this broadcast's map by playerId.
  * A refusal means the socket is not an admitted member: send nothing (no raw
  * fallback).
  */
@@ -397,8 +384,6 @@ async function resolveViewerForBroadcast(
   playerId: string,
   cache: Map<string, IAuthorizedViewer | null>,
 ): Promise<IAuthorizedViewer | null> {
-  const cached = cache.get(playerId);
-  if (cached !== undefined) return cached;
   try {
     const viewer = await resolver.resolve(
       mintVerifiedPrincipal(playerId),

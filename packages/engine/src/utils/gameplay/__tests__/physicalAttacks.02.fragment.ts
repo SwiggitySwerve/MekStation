@@ -6,39 +6,38 @@ import {
   makeFriendlyPreferredDisplacementGrid,
   computeDisplacementWithDominoChain,
   computeDfaDisplacementOutcome,
-  computeDfaDisplacements,
   computePreferredDisplacement,
 } from './physicalAttacks.test-helpers';
 
 describe('physicalAttacks', () => {
   describe('physical displacement helpers', () => {
-    it('accepts a blocker voluntary step-out path for side-entered occupied displacement', () => {
-      const grid = makeDominoDisplacementGrid();
-
-      expect(
-        computeDisplacementWithDominoChain({
-          grid,
-          unitId: 'target',
-          from: { q: 1, r: 0 },
-          to: { q: 1, r: 1 },
-          reason: 'charge',
-          blockerStepOutDecision: {
-            blockerUnitId: 'domino-blocker',
-            from: { q: 1, r: 1 },
-            response: 'move',
-            psrPassed: true,
-            context: {
-              sideEntered: true,
-              blockerJumped: false,
-              legalStepOptions: [
-                { kind: 'forward', to: { q: 2, r: 0 } },
-                { kind: 'backward', to: { q: 0, r: 2 } },
-              ],
-            },
-            path: [{ q: 2, r: 0 }],
+    /** A side-entered occupied displacement with a step-out for `blockerUnitId`. */
+    const stepOutDomino = (blockerUnitId: string) =>
+      computeDisplacementWithDominoChain({
+        grid: makeDominoDisplacementGrid(),
+        unitId: 'target',
+        from: { q: 1, r: 0 },
+        to: { q: 1, r: 1 },
+        reason: 'charge',
+        blockerStepOutDecision: {
+          blockerUnitId,
+          from: { q: 1, r: 1 },
+          response: 'move',
+          psrPassed: true,
+          context: {
+            sideEntered: true,
+            blockerJumped: false,
+            legalStepOptions: [
+              { kind: 'forward', to: { q: 2, r: 0 } },
+              { kind: 'backward', to: { q: 0, r: 2 } },
+            ],
           },
-        }),
-      ).toEqual([
+          path: [{ q: 2, r: 0 }],
+        },
+      });
+
+    it('accepts a blocker voluntary step-out path for side-entered occupied displacement', () => {
+      expect(stepOutDomino('domino-blocker')).toEqual([
         {
           unitId: 'domino-blocker',
           from: { q: 1, r: 1 },
@@ -55,32 +54,7 @@ describe('physicalAttacks', () => {
     });
 
     it('falls back to forced domino when blocker step-out decision is invalid', () => {
-      const grid = makeDominoDisplacementGrid();
-
-      expect(
-        computeDisplacementWithDominoChain({
-          grid,
-          unitId: 'target',
-          from: { q: 1, r: 0 },
-          to: { q: 1, r: 1 },
-          reason: 'charge',
-          blockerStepOutDecision: {
-            blockerUnitId: 'other-blocker',
-            from: { q: 1, r: 1 },
-            response: 'move',
-            psrPassed: true,
-            context: {
-              sideEntered: true,
-              blockerJumped: false,
-              legalStepOptions: [
-                { kind: 'forward', to: { q: 2, r: 0 } },
-                { kind: 'backward', to: { q: 0, r: 2 } },
-              ],
-            },
-            path: [{ q: 2, r: 0 }],
-          },
-        }),
-      ).toEqual([
+      expect(stepOutDomino('other-blocker')).toEqual([
         {
           unitId: 'target',
           from: { q: 1, r: 0 },
@@ -96,62 +70,39 @@ describe('physicalAttacks', () => {
       ]);
     });
 
-    it('models source-backed DFA hit and miss displacement order', () => {
-      const grid = makeDisplacementGrid();
+    it.each([
+      [true, 'dfa'],
+      [false, 'dfa_miss'],
+    ])(
+      'models source-backed DFA displacement order when hit is %s',
+      (hit, reason) => {
+        expect(
+          computeDfaDisplacementOutcome({
+            grid: makeDisplacementGrid(),
+            attackerId: 'attacker',
+            attackerPosition: { q: 0, r: 0 },
+            attackerFacing: Facing.South,
+            targetId: 'target',
+            targetPosition: { q: 1, r: 0 },
+            hit,
+          }).displacements,
+        ).toEqual([
+          {
+            unitId: 'target',
+            from: { q: 1, r: 0 },
+            to: { q: 1, r: 1 },
+            reason,
+          },
+          {
+            unitId: 'attacker',
+            from: { q: 0, r: 0 },
+            to: { q: 1, r: 0 },
+            reason,
+          },
+        ]);
+      },
+    );
 
-      expect(
-        computeDfaDisplacements({
-          grid,
-          attackerId: 'attacker',
-          attackerPosition: { q: 0, r: 0 },
-          attackerFacing: Facing.South,
-          targetId: 'target',
-          targetPosition: { q: 1, r: 0 },
-          hit: true,
-        }),
-      ).toEqual([
-        {
-          unitId: 'target',
-          from: { q: 1, r: 0 },
-          to: { q: 1, r: 1 },
-          reason: 'dfa',
-        },
-        {
-          unitId: 'attacker',
-          from: { q: 0, r: 0 },
-          to: { q: 1, r: 0 },
-          reason: 'dfa',
-        },
-      ]);
-
-      expect(
-        computeDfaDisplacements({
-          grid,
-          attackerId: 'attacker',
-          attackerPosition: { q: 0, r: 0 },
-          attackerFacing: Facing.South,
-          targetId: 'target',
-          targetPosition: { q: 1, r: 0 },
-          hit: false,
-        }),
-      ).toEqual([
-        {
-          unitId: 'target',
-          from: { q: 1, r: 0 },
-          to: { q: 1, r: 1 },
-          reason: 'dfa_miss',
-        },
-        {
-          unitId: 'attacker',
-          from: { q: 0, r: 0 },
-          to: { q: 1, r: 0 },
-          reason: 'dfa_miss',
-        },
-      ]);
-    });
-  });
-
-  describe('physical displacement helpers', () => {
     it('prefers non-friendly DFA miss displacement before falling back to occupied friendly hexes', () => {
       const grid = makeFriendlyPreferredDisplacementGrid();
 

@@ -1,17 +1,15 @@
 /**
  * Tests for InfantryToken — stack icon + trooper count + motive badge +
- * specialization icon + platoon stack indicator.
+ * platoon stack indicator.
  *
  * Focuses on behaviours not already exercised by UnitTokenForType tests:
  *   - Trooper count label reflects infantryCount (counter decrements)
  *   - Motive-type badge mapping (FT / MT / JP / MZ / BS)
- *   - Specialization icon toggles on/off based on infantrySpecialization
  *   - Stack indicator "×N" appears only when platoonCount > 1
  *   - Destroyed overlay
- *   - No facing indicator rendered (spec: Infantry has no facing)
  */
 
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IInfantryToken } from '@/types/gameplay';
@@ -20,20 +18,12 @@ import {
   Facing,
   GameSide,
   InfantryMotiveType,
-  InfantryTokenSpecialization,
   TokenUnitType,
 } from '@/types/gameplay';
 
 import { InfantryToken } from '../InfantryToken';
 import { EMPTY_EVENT_STATE } from '../tokenTypes';
-
-// -----------------------------------------------------------------------------
-// Fixtures
-// -----------------------------------------------------------------------------
-
-function renderInSvg(ui: React.ReactElement) {
-  return render(<svg>{ui}</svg>);
-}
+import { renderInSvg } from './renderInSvg.test-helpers';
 
 function makeInfantryToken(
   overrides: Partial<IInfantryToken> = {},
@@ -68,10 +58,6 @@ describe('InfantryToken trooper count', () => {
   });
 });
 
-// -----------------------------------------------------------------------------
-// Motive-type badge
-// -----------------------------------------------------------------------------
-
 describe('InfantryToken motive-type badge', () => {
   const cases: Array<[InfantryMotiveType, string]> = [
     [InfantryMotiveType.Foot, 'FT'],
@@ -104,41 +90,6 @@ describe('InfantryToken motive-type badge', () => {
   });
 });
 
-// -----------------------------------------------------------------------------
-// Specialization icon
-// -----------------------------------------------------------------------------
-
-describe('InfantryToken specialization icon', () => {
-  const cases: Array<[InfantryTokenSpecialization, string]> = [
-    [InfantryTokenSpecialization.AntiMech, 'AM'],
-    [InfantryTokenSpecialization.Marine, 'MR'],
-    [InfantryTokenSpecialization.Scuba, 'SC'],
-    [InfantryTokenSpecialization.Mountain, 'MN'],
-    [InfantryTokenSpecialization.XCT, 'XC'],
-  ];
-
-  it.each(cases)(
-    'renders "%s" label for specialization %s',
-    (spec, expected) => {
-      const token = makeInfantryToken({ infantrySpecialization: spec });
-      renderInSvg(
-        <InfantryToken token={token} eventState={EMPTY_EVENT_STATE} />,
-      );
-      expect(screen.getByTestId('infantry-spec').textContent).toBe(expected);
-    },
-  );
-
-  it('omits the specialization badge when no specialization set', () => {
-    const token = makeInfantryToken({ infantrySpecialization: undefined });
-    renderInSvg(<InfantryToken token={token} eventState={EMPTY_EVENT_STATE} />);
-    expect(screen.queryByTestId('infantry-spec')).toBeNull();
-  });
-});
-
-// -----------------------------------------------------------------------------
-// Stack indicator (multiple platoons per hex)
-// -----------------------------------------------------------------------------
-
 describe('InfantryToken stack indicator', () => {
   it('omits the stack indicator for a single platoon', () => {
     const token = makeInfantryToken({ platoonCount: 1 });
@@ -153,10 +104,6 @@ describe('InfantryToken stack indicator', () => {
     expect(indicator.textContent).toBe('×3');
   });
 });
-
-// -----------------------------------------------------------------------------
-// Destroyed overlay
-// -----------------------------------------------------------------------------
 
 describe('InfantryToken destroyed state', () => {
   it('renders destroyed overlay when isDestroyed is true', () => {

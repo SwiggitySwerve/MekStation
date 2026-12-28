@@ -47,11 +47,8 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Reuse the umbrella walkthrough runner's catalog generation directly (design
-// D6 "prefer direct import over extraction" — these three exports are pure
-// and options-overridable; importing them does not spawn a child process or
-// touch the filesystem because run-ux-walkthrough.mjs only acts inside its
-// own `isDirectRun` guard).
+// The walkthrough runner's catalog generation, imported directly (design D6).
+// The import does nothing by itself: that runner acts only under `isDirectRun`.
 import {
   aggregateManifest,
   writeIndexHtml,
@@ -316,14 +313,6 @@ function buildSummary({ runDir, catalog, flow, viewportLabel, hold }) {
   };
 }
 
-/**
- * Runner entry point: parse args, resolve + validate the flow/checkpoint/
- * viewport selection, spawn Playwright against the dedicated `flow-audit`
- * project, then generate the shared catalog and flow-specific summary.json
- * from whatever the child process left behind. Split into helpers above and
- * a single flat `async function` here (rather than a class) because every
- * step is sequential and there is exactly one call site.
- */
 async function run() {
   const {
     flowId,
@@ -440,12 +429,8 @@ async function run() {
   const runnerArgs = [
     path.join(repoRoot, 'scripts', 'playwright', 'run-playwright.mjs'),
     'test',
-    // flow-audits.spec.ts is `testIgnore`d on chromium (the sole default
-    // project now that add-viewport-layout-sweep design D2 has deleted the
-    // per-breakpoint responsive projects) so plain `npm run test:e2e` / CI
-    // sweeps never run all 6 flows unfiltered — this runner targets the
-    // dedicated `flow-audit` project instead, per the spec file's own header
-    // comment and playwright.config.ts's project doc.
+    // flow-audits.spec.ts is ignored by the default projects, so this runner
+    // selects the gated `flow-audit` project (see playwright.config.ts).
     '--project=flow-audit',
     spec,
     '--workers=1',

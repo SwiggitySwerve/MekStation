@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -14,13 +13,11 @@ import {
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
-import { readGalleryJobs } from '../gallery/inputs';
 import { detailComparison } from '../gallery/registration';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { fitGallerySeats, seatContact } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { galleryPrintFixture } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -29,15 +26,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 itWithModels(
   'keeps each Scarecrow shin mount on its own armor through foot, calf and opposite-leg loss',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs(['scarecrow-ucu-f4']);
-    const rosters = new Map<string, IGalleryRoster>();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const print = selectGalleryPrint(job, recipes, rosters, directory);
+    const print = await galleryPrintFixture('scarecrow-ucu-f4')();
     expect(print.asset.id).toBe('scarecrow-ucu-f4r-hobbled-scarecrow');
     const chains = legChainsForConfiguration(C.BIPED);
     let reference: ISeatHardpoint[] | undefined;

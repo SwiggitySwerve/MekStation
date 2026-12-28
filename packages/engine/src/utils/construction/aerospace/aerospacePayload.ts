@@ -108,7 +108,6 @@ export function computeAerospacePayload(
   let hasNavalC3 = false;
 
   const internalMounts: InternalAerospaceMount[] = [];
-  let order = 0;
 
   for (const [location, lines] of collectAerospaceLocationEntries(
     document,
@@ -167,7 +166,7 @@ export function computeAerospacePayload(
         }
         internalMounts.push(
           createInternalAerospaceMount(
-            order++,
+            internalMounts.length,
             location,
             arc,
             parsed,
@@ -203,7 +202,7 @@ export function computeAerospacePayload(
       if (isExcludedTestEntityMiscEquip(entry)) {
         internalMounts.push(
           createInternalAerospaceMount(
-            order++,
+            internalMounts.length,
             location,
             arc,
             parsed,
@@ -254,7 +253,7 @@ export function computeAerospacePayload(
 
       internalMounts.push(
         createInternalAerospaceMount(
-          order++,
+          internalMounts.length,
           location,
           arc,
           parsed,

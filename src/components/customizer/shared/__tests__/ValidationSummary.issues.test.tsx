@@ -11,20 +11,7 @@ import {
 } from '@/types/validation/UnitValidationInterfaces';
 import { UnitCategory } from '@/types/validation/UnitValidationInterfaces';
 
-const createMockValidationState = (
-  overrides: Partial<UnitValidationState> = {},
-): UnitValidationState => ({
-  status: 'valid',
-  errorCount: 0,
-  warningCount: 0,
-  infoCount: 0,
-  isValid: true,
-  hasCriticalErrors: false,
-  result: null,
-  isLoading: false,
-  isValidating: false,
-  ...overrides,
-});
+import { createValidationState as createMockValidationState } from './validationState.test-support';
 
 const createMockResult = (
   errors: Array<{

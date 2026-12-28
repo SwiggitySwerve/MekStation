@@ -16,10 +16,6 @@ import { CampaignDeletionNotice } from '../CampaignDeletionNotice';
 import { CampaignRepairNotice, DamagedCampaignPage } from '../CampaignRepair';
 
 const mockPush = jest.fn();
-const mockToast = jest.fn();
-jest.mock('@/components/shared/Toast', () => ({
-  toast: (value: unknown) => mockToast(value),
-}));
 jest.mock('next/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
 const lost = {
@@ -63,7 +59,6 @@ const requests = () =>
   ]);
 beforeEach(() => {
   mockPush.mockReset();
-  mockToast.mockReset();
   useCampaignDamageStore.setState({ damaged: {} });
   info = broken;
   posted = { ok: true, body: { campaignId: 'new' } };
@@ -143,7 +138,6 @@ describe('a campaign that cannot be opened', () => {
       );
       expect(screen.getByText('Second Company')).toBeVisible();
       expect(mockPush).not.toHaveBeenCalled();
-      expect(mockToast).not.toHaveBeenCalled();
     },
   );
 
@@ -437,7 +431,6 @@ describe('a campaign that cannot be opened', () => {
     expect(
       within(receipt.container).getByRole('link', { name: 'Survivor' }),
     ).toHaveAttribute('href', '/gameplay/campaigns/retained%2F1');
-    expect(mockToast).not.toHaveBeenCalled();
   });
 
   it('offers nothing without a good save, and deletes only when asked twice', async () => {
@@ -477,7 +470,6 @@ describe('a campaign that cannot be opened', () => {
       '/api/campaigns/c',
     ]);
     expect(mockPush).toHaveBeenCalledWith('/gameplay/campaigns');
-    expect(mockToast).not.toHaveBeenCalled();
     const receipt = render(<CampaignDeletionNotice />);
     expect(within(receipt.container).getByRole('status')).toHaveTextContent(
       /Grey Wolves deleted/i,

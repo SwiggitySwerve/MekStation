@@ -29,12 +29,11 @@ run, jump and enhancements) is worked out in
 Consumers use `calculateGroundPathMpCost` for one final facing or
 `prepareGroundPathMpCost` when pricing several final facings of the same path.
 
-Both contracts sum entry costs in path order, then add the existing turning
-cost for the initial and final facings. Non-finite entry costs produce
-`Infinity`. The provided movement context is passed to each entry unchanged,
-preserving the existing ground-path contract. The similarly named
-`calculations.calculatePathMovementCost` applies first-step context separately
-and is not interchangeable with this entry sum.
+Both contracts sum entry costs in path order, giving first-step context to the
+first entry of a move only, then add turning for the initial and final facings.
+A non-finite entry gives `Infinity`; `searchedCost` may supply a searched sum.
+`calculations.calculatePathMovementCost` has no such check and takes
+`startsMove`, so the two are not interchangeable.
 
 A prepared price is local to one unchanged grid, path, movement mode, initial
 facing and context. Prepare again after any input changes. There is no global
@@ -78,9 +77,10 @@ after them.
   20 damage in a phase still waits for the end of the phase.
 - A mover that falls stops in the mined hex and may move on, as after any fall.
 - One still up walks the rest of its route (`md.clear()` empties the path, but
-  the loop runs over a copy). If the blast came before its last step and it
-  used less than its run MP, it acts again: `MovementInterrupted` with the cause
-  `mine`. A vehicle that then fails to back over a level stays put, but acts
+  the loop runs over a copy), the drop of a Go Prone order included
+  (`../gameState/movementPosture.ts`). If the blast came before its last step
+  and it used less than its run MP, it acts again: `MovementInterrupted` with
+  the cause `mine`, after any swarm shake-off roll the drop owes. A vehicle that then fails to back over a level stays put, but acts
   again all the same.
 - With the advanced probe rule the unit searches for hidden mines from every hex
   it enters, before the mines of that hex. A find does not stop it either: it

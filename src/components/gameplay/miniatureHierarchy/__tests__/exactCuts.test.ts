@@ -1,7 +1,6 @@
 /**
  * Cutting and placing a body gives the same bits in the same order as the
  * first, plainer versions of this code did. The marks below come from those.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { partsFromSurfaces } from '@/components/gameplay/miniatureAssets/decode';
 import { merge } from '@/components/gameplay/miniatureAssets/surfaces';

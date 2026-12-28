@@ -19,31 +19,7 @@ jest.mock('@/hooks/useUnitValidation', () => ({
 }));
 
 jest.mock('@/hooks/useTechBaseSync', () => ({
-  useTechBaseSync: jest.fn(() => ({
-    filteredOptions: {
-      engines: [],
-      gyros: [],
-      structures: [],
-      cockpits: [],
-      heatSinks: [],
-      armors: [],
-    },
-    defaults: {
-      engineType: 'Standard Fusion',
-      gyroType: 'Standard',
-      structureType: 'Standard',
-      cockpitType: 'Standard',
-      heatSinkType: 'Single',
-      armorType: 'Standard',
-    },
-    isEngineValid: () => true,
-    isGyroValid: () => true,
-    isStructureValid: () => true,
-    isCockpitValid: () => true,
-    isHeatSinkValid: () => true,
-    isArmorValid: () => true,
-    getValidatedSelections: (s: unknown) => s,
-  })),
+  useTechBaseSync: jest.fn(() => ({ filteredOptions: { armors: [] } })),
 }));
 
 type DiagramMockProps = {
@@ -51,52 +27,26 @@ type DiagramMockProps = {
 };
 
 // Mock the variant diagrams used by ArmorTab
-jest.mock('@/components/customizer/armor/variants', () => ({
-  CleanTechDiagram: ({ onLocationClick }: DiagramMockProps) => (
-    <div data-testid="clean-tech-diagram">
+jest.mock('@/components/customizer/armor/variants', () => {
+  const locations = jest.requireActual<
+    typeof import('@/types/construction/CriticalSlotAllocation')
+  >('@/types/construction/CriticalSlotAllocation');
+  const Diagram = ({ onLocationClick }: DiagramMockProps) => (
+    <div>
       <button
-        onClick={(): void => {
-          (onLocationClick as (location: string) => void)('Head');
-        }}
+        onClick={(): void => onLocationClick(locations.MechLocation.HEAD)}
       >
         Head
       </button>
     </div>
-  ),
-  NeonOperatorDiagram: ({ onLocationClick }: DiagramMockProps) => (
-    <div data-testid="neon-operator-diagram">
-      <button
-        onClick={(): void => {
-          (onLocationClick as (location: string) => void)('Head');
-        }}
-      >
-        Head
-      </button>
-    </div>
-  ),
-  TacticalHUDDiagram: ({ onLocationClick }: DiagramMockProps) => (
-    <div data-testid="tactical-hud-diagram">
-      <button
-        onClick={(): void => {
-          (onLocationClick as (location: string) => void)('Head');
-        }}
-      >
-        Head
-      </button>
-    </div>
-  ),
-  PremiumMaterialDiagram: ({ onLocationClick }: DiagramMockProps) => (
-    <div data-testid="premium-material-diagram">
-      <button
-        onClick={(): void => {
-          (onLocationClick as (location: string) => void)('Head');
-        }}
-      >
-        Head
-      </button>
-    </div>
-  ),
-}));
+  );
+  return {
+    CleanTechDiagram: Diagram,
+    NeonOperatorDiagram: Diagram,
+    TacticalHUDDiagram: Diagram,
+    PremiumMaterialDiagram: Diagram,
+  };
+});
 
 jest.mock('@/components/customizer/armor/LocationArmorEditor', () => ({
   LocationArmorEditor: ({ onClose }: { onClose: () => void }) => (
@@ -132,6 +82,25 @@ describe('ArmorTab', () => {
     autoAllocateArmor: jest.fn(),
     maximizeArmor: jest.fn(),
   };
+
+  // 50 tons at the 169-point maximum, carrying 11 tons (176 points) of armor.
+  const storeAtMaxArmor = () => ({
+    ...mockStoreValues,
+    armorTonnage: 11, // 176 points from tonnage, but max is 169
+    armorAllocation: {
+      [MechLocation.HEAD]: 9,
+      [MechLocation.CENTER_TORSO]: 24,
+      centerTorsoRear: 8,
+      [MechLocation.LEFT_TORSO]: 18,
+      leftTorsoRear: 6,
+      [MechLocation.RIGHT_TORSO]: 18,
+      rightTorsoRear: 6,
+      [MechLocation.LEFT_ARM]: 16,
+      [MechLocation.RIGHT_ARM]: 16,
+      [MechLocation.LEFT_LEG]: 24,
+      [MechLocation.RIGHT_LEG]: 24,
+    }, // Total: 169 points (maxed out)
+  });
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -222,23 +191,7 @@ describe('ArmorTab', () => {
 
     it('should display max armor in denominator when tonnage exceeds capacity', () => {
       // 50-ton mech with 11 tons armor = 176 available points, max capacity = 169
-      const storeWithExcessTonnage = {
-        ...mockStoreValues,
-        armorTonnage: 11, // 176 points from tonnage, but max is 169
-        armorAllocation: {
-          [MechLocation.HEAD]: 9,
-          [MechLocation.CENTER_TORSO]: 24,
-          centerTorsoRear: 8,
-          [MechLocation.LEFT_TORSO]: 18,
-          leftTorsoRear: 6,
-          [MechLocation.RIGHT_TORSO]: 18,
-          rightTorsoRear: 6,
-          [MechLocation.LEFT_ARM]: 16,
-          [MechLocation.RIGHT_ARM]: 16,
-          [MechLocation.LEFT_LEG]: 24,
-          [MechLocation.RIGHT_LEG]: 24,
-        }, // Total: 169 points (maxed out)
-      };
+      const storeWithExcessTonnage = storeAtMaxArmor();
 
       (useUnitStore as jest.Mock).mockImplementation(
         (selector: (state: typeof storeWithExcessTonnage) => unknown) => {
@@ -258,23 +211,7 @@ describe('ArmorTab', () => {
     it('should show wasted armor points when tonnage exceeds max capacity', () => {
       // 50-ton mech with 11 tons armor = 176 available points, max capacity = 169
       // Wasted = 176 - 169 = 7 points
-      const storeWithWastedPoints = {
-        ...mockStoreValues,
-        armorTonnage: 11, // 176 points from tonnage
-        armorAllocation: {
-          [MechLocation.HEAD]: 9,
-          [MechLocation.CENTER_TORSO]: 24,
-          centerTorsoRear: 8,
-          [MechLocation.LEFT_TORSO]: 18,
-          leftTorsoRear: 6,
-          [MechLocation.RIGHT_TORSO]: 18,
-          rightTorsoRear: 6,
-          [MechLocation.LEFT_ARM]: 16,
-          [MechLocation.RIGHT_ARM]: 16,
-          [MechLocation.LEFT_LEG]: 24,
-          [MechLocation.RIGHT_LEG]: 24,
-        }, // Total: 169 points
-      };
+      const storeWithWastedPoints = storeAtMaxArmor();
 
       (useUnitStore as jest.Mock).mockImplementation(
         (selector: (state: typeof storeWithWastedPoints) => unknown) => {

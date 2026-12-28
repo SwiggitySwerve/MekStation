@@ -4,11 +4,10 @@
  * (TWRulesPhysical.java:121-123, TWGameManager.java:12605-12612,
  * Entity.java:14632-14651, MegaMek 48fcb2f64a1b).
  */
-import { GameEventType, MovementType } from '@/types/gameplay';
+import { GameEventType } from '@/types/gameplay';
 import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 
-import { closeQuarters } from './meleeBattle';
-import { hasMoved } from './unitCircumstances';
+import { duel, strike } from './meleeBattle';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** 35 tons, retractable blade in the right arm. */
@@ -23,27 +22,19 @@ function swing(
   rolls: readonly [number, number],
   critical: readonly [number, number] = [1, 1],
 ) {
-  const battle = closeQuarters(GURKHA, ATLAS);
+  const battle = duel(GURKHA, ATLAS);
   const { session } = battle;
-  for (const id of ['target', 'attacker']) {
-    hasMoved(session, id, MovementType.Stationary, 0);
-  }
-  session.completePhysicalAttack('target');
-  session.applyPhysicalAttack('attacker', 'target', 'retractable-blade');
   // Attack, attack, two location dice, then on a hit the critical check, its
   // slot and the break dice: each die is a pair's first face.
   const slot = critical[0] + critical[1] >= 8 ? [1, 1] : [];
-  battle.load(
-    [
-      attackDie,
-      attackDie,
-      3,
-      3,
-      ...(attackDie === 6 ? [...critical, ...slot] : []),
-      ...rolls,
-    ].flatMap((die) => [die, 3]),
-  );
-  session.advancePhase();
+  strike(battle, 'retractable-blade', [
+    attackDie,
+    attackDie,
+    3,
+    3,
+    ...(attackDie === 6 ? [...critical, ...slot] : []),
+    ...rolls,
+  ]);
   const { events, currentState } = session.getSession();
   const unit = currentState.units.attacker;
   expect(

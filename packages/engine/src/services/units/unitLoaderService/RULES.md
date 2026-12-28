@@ -36,12 +36,15 @@ a recovery switch.
 `criticalSlotRecovery.ts` returns zero or more mounted allocations without
 mutating its input. It is the only switch that creates missing critical-entry
 mounts: ammo, bomb bays, sinks, grouped
-source weapons, CASE, electronics and mobility enhancements. The exhaustive
-kind switch has no default arm: armor and structure markers and unclassified
-kinds explicitly return no allocations.
+source weapons, CASE, electronics, mobility enhancements and frame slots. The
+exhaustive kind switch has no default arm: armor and structure markers go to
+`recoverFrameSlots`, which mounts a type's slot items only when the cells and
+listed items add up to exactly the number the type takes; unclassified kinds
+explicitly return no allocations.
 A new kind requires its own arm and must satisfy the never check.
-Marker cells stay in the residual and notice; recognition grants them no
-recovery or hydration.
+Recognition grants no recovery or hydration by itself. A cell that is not
+mounted is missing from the editor: it is kept read-only as a source-only slot
+when a save can write it back unchanged, and is otherwise a loss.
 The loader preserves the existing component -> source-weapon -> remaining-kind
 order, applies returned allocations and refreshes actual coverage, current
 equipment and location facts before each next call. The component-kind set is
@@ -109,11 +112,11 @@ and real round-trip tests enforce that contract. Marker-only saves still require
 additional persisted, fingerprinted or replay fields.
 
 Losing placement markers can change BV; it does not change weight, validity or
-MP. The marker sentence has no counts. Striker STC-2L is the armor-identity
-exception: its Heat-Dissipating type and six marker cells both disappear. The
-armor-type warning must accompany the marker consequence whenever the mapper
-fallback applies, on open and throughout saving; the real Striker editor/save
-test pins both lines together.
+MP. The marker sentence has no counts. Source-only cells and read-only armor are
+not losses: Striker STC-2L keeps its six Heat-Dissipating cells as source-only
+slots and keeps its armor read-only unless the armor type is changed, with no
+loss confirmation (`armorSaveLoss.test.tsx`). Entries that cannot be preserved
+still require `Save anyway`.
 
 Recovery responsibility uses the typed o3a, o3b, o3b-s, Celerity and PR-D
 buckets. Weapon controls and unassigned entries are non-recovery dispositions.
@@ -201,8 +204,9 @@ consume the shared variable-sizing owner's number of slots per mount and reserve
 any groups represented by summary mounts before adding missing instances. Unit
 tonnage is loader context; no sizing arithmetic is copied into slot recovery.
 Existing summary mounts and ranged/split/rear handling retain their projections.
-An empty summary admits these classes while retaining its existing skip
-of ammunition and heat-sink restoration. Other physical sizing and identities
+An empty summary admits these classes; ammunition, bay and sink recovery
+follows the `physicalOnly` rule above, including its native and catalog
+exception. Other physical sizing and identities
 are not supported by this recovery.
 Pinned MegaMek 48fcb2f64: MtfFile.java:1049-1085,1133-1180;
 MiscType.java:508-515,1075-1081 (Hatchet, Lance, Mace sizing).

@@ -30,6 +30,7 @@ import {
   callId,
   mintIdentity,
   replayed,
+  routeCampaignFetch,
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
 import { previewCorrection } from '@/components/campaign/gm/__tests__/gmLedger.test-support';
@@ -154,30 +155,6 @@ interface ISession {
   readonly memberWire: string;
 }
 
-/** Answers `/api/campaigns/:id` with the real route; anything else is 404. */
-async function route(
-  input: RequestInfo | URL,
-  init?: RequestInit,
-): Promise<Response> {
-  const url = String(input);
-  const match = /^\/api\/campaigns\/([^/?]+)$/.exec(url);
-  if (!match) {
-    return { ok: false, status: 404, json: async () => ({}) } as Response;
-  }
-  const headers = (init?.headers ?? {}) as Record<string, string>;
-  const answer = await callId(
-    (init?.method ?? 'GET') as 'GET' | 'PUT',
-    decodeURIComponent(match[1]),
-    init?.body ? JSON.parse(String(init.body)) : undefined,
-    headers.Authorization?.replace('Bearer ', ''),
-  );
-  return {
-    ok: answer.status >= 200 && answer.status < 300,
-    status: answer.status,
-    json: async () => answer.json,
-  } as Response;
-}
-
 const save = () => useCampaignPersistenceStore.getState().saveCampaign();
 
 /** A saved co-op host campaign with one unit offer, hosted live, a guest attached. */
@@ -277,7 +254,9 @@ describe('co-op unit trade', () => {
     useCampaignPersistenceStore.getState().reset();
     useCampaignMirrorStore.getState().reset();
     _resetCoopRuntimeSessions();
-    fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(route);
+    fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockImplementation(routeCampaignFetch);
     jest.mocked(fetchAssignedDesign).mockResolvedValue({
       kind: 'bound',
       unitSource: 'canonical',
@@ -406,7 +385,7 @@ describe('co-op unit trade', () => {
   it('charges once when the answer to a purchase is lost', async () => {
     await hostSession();
     fetchSpy.mockImplementationOnce(async (input, init) => {
-      await route(input, init);
+      await routeCampaignFetch(input, init);
       throw new Error('connection lost');
     });
 

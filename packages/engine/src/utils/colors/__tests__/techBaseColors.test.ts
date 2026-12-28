@@ -1,7 +1,3 @@
-/**
- * Tests for Tech Base Color System
- */
-
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import {

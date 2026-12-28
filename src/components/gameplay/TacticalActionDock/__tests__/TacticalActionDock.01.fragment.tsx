@@ -268,7 +268,8 @@ describe('TacticalActionDock', () => {
       fireEvent.click(trigger);
       const dialog = screen.getByRole('dialog', { name: 'Concede?' });
 
-      if (method === 'Escape') fireEvent.keyDown(document, { key: 'Escape' });
+      if (method === 'Escape')
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
       else if (method === 'backdrop') {
         const backdrop = dialog.parentElement;
         if (!backdrop) throw new Error('Dialog backdrop is missing');

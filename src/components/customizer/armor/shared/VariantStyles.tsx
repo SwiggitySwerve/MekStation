@@ -137,8 +137,6 @@ export function getVariantStyle(
   variant: ArmorDiagramVariant,
 ): VariantStyleConfig {
   switch (variant) {
-    case 'clean-tech':
-      return CLEAN_TECH_STYLE;
     case 'neon-operator':
       return NEON_OPERATOR_STYLE;
     case 'tactical-hud':

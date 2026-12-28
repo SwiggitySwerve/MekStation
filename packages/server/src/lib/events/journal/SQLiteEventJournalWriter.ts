@@ -20,6 +20,7 @@ import {
   EMPTY_SQLITE_EVENT_RELATIONS,
   hydrateSQLiteEventRow,
   hydrateSQLiteEventRows,
+  integrity,
   loadSQLiteEventRelationsBatch,
   SQLITE_EVENT_JOURNAL_EVENT_COLUMNS,
   type SQLiteEventRow,
@@ -30,10 +31,6 @@ type ReceiptRow = DbRow & { readonly commandDigest: unknown };
 type HeadRow = Readonly<{ streamRevision: number; eventDigest: string }>;
 
 const RECEIPT_COLUMNS = `command_id AS commandId, command_digest AS commandDigest, canonicalizer_version AS canonicalizerVersion, stream_type AS streamType, stream_id AS streamId, branch_id AS branchId, event_count AS eventCount, first_stream_revision AS firstStreamRevision, last_stream_revision AS lastStreamRevision, first_commit_position AS firstCommitPosition, last_commit_position AS lastCommitPosition, recorded_at AS recordedAt`;
-
-function integrity(message: string): never {
-  throw new Error(`SQLite event journal integrity error: ${message}`);
-}
 
 export function rejectPreparedThenable(value: unknown): void {
   if (
@@ -232,15 +229,7 @@ export class SQLiteEventJournalWriter<TPayload = unknown> {
     }
     if (head) this.verifyHead(input, head);
 
-    const state = this.db
-      .prepare(
-        `SELECT last_commit_position AS lastCommitPosition FROM event_journal_store_state WHERE singleton_id = 1`,
-      )
-      .get() as { readonly lastCommitPosition?: unknown } | undefined;
-    if (!Number.isSafeInteger(state?.lastCommitPosition)) {
-      return integrity('Journal high-water singleton is missing or invalid');
-    }
-    const lastPosition = Number(state?.lastCommitPosition);
+    const lastPosition = this.captureHighWaterSnapshot().commitPosition;
     const count = input.events.length;
     if (count > Number.MAX_SAFE_INTEGER - lastPosition) {
       throw new Error('Commit position space exhausted');

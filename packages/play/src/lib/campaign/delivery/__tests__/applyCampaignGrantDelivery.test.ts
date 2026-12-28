@@ -31,6 +31,19 @@ function item(sequence: number, reason: string): ICampaignGrantDeliveryItem {
   };
 }
 
+/** A new replica that has applied `ONE` as sequence 1 of epoch A. */
+function applyFirst() {
+  const first = item(1, 'ONE');
+  const applied = applyCampaignGrantDelivery(emptyCampaignGrantReplicaState(), {
+    deliveryEpochId: EPOCH_A,
+    item: first,
+  });
+  if (applied.kind !== 'applied') {
+    throw new Error(`first delivery was ${applied.kind}`);
+  }
+  return { first, applied };
+}
+
 describe('applyCampaignGrantDelivery', () => {
   it('applies the first contiguous sequence and records its identity', () => {
     const first = item(1, 'ONE');
@@ -51,13 +64,7 @@ describe('applyCampaignGrantDelivery', () => {
   });
 
   it('treats re-delivery of an applied sequence as a no-op', () => {
-    const first = item(1, 'ONE');
-    const applied = applyCampaignGrantDelivery(
-      emptyCampaignGrantReplicaState(),
-      { deliveryEpochId: EPOCH_A, item: first },
-    );
-    expect(applied.kind).toBe('applied');
-    if (applied.kind !== 'applied') return;
+    const { first, applied } = applyFirst();
     const snapshot = applied.state;
     const duplicate = applyCampaignGrantDelivery(snapshot, {
       deliveryEpochId: EPOCH_A,
@@ -70,13 +77,7 @@ describe('applyCampaignGrantDelivery', () => {
   });
 
   it('fails closed on a gap and names a re-request from the last verified cursor', () => {
-    const first = item(1, 'ONE');
-    const applied = applyCampaignGrantDelivery(
-      emptyCampaignGrantReplicaState(),
-      { deliveryEpochId: EPOCH_A, item: first },
-    );
-    expect(applied.kind).toBe('applied');
-    if (applied.kind !== 'applied') return;
+    const { first, applied } = applyFirst();
     const snapshot = applied.state;
     const gap = applyCampaignGrantDelivery(snapshot, {
       deliveryEpochId: EPOCH_A,
@@ -95,13 +96,7 @@ describe('applyCampaignGrantDelivery', () => {
   });
 
   it('fails closed on a collision and does not replace replica state', () => {
-    const first = item(1, 'ONE');
-    const applied = applyCampaignGrantDelivery(
-      emptyCampaignGrantReplicaState(),
-      { deliveryEpochId: EPOCH_A, item: first },
-    );
-    expect(applied.kind).toBe('applied');
-    if (applied.kind !== 'applied') return;
+    const { applied } = applyFirst();
     const snapshot = applied.state;
     const collision = applyCampaignGrantDelivery(snapshot, {
       deliveryEpochId: EPOCH_A,
@@ -124,13 +119,7 @@ describe('applyCampaignGrantDelivery', () => {
   });
 
   it('fails closed on a foreign epoch without applying the item', () => {
-    const first = item(1, 'ONE');
-    const applied = applyCampaignGrantDelivery(
-      emptyCampaignGrantReplicaState(),
-      { deliveryEpochId: EPOCH_A, item: first },
-    );
-    expect(applied.kind).toBe('applied');
-    if (applied.kind !== 'applied') return;
+    const { applied } = applyFirst();
     const snapshot = applied.state;
     const foreign = applyCampaignGrantDelivery(snapshot, {
       deliveryEpochId: EPOCH_B,
@@ -147,13 +136,7 @@ describe('applyCampaignGrantDelivery', () => {
   });
 
   it('does not silently mutate state for duplicate, gap, or collision', () => {
-    const first = item(1, 'ONE');
-    const applied = applyCampaignGrantDelivery(
-      emptyCampaignGrantReplicaState(),
-      { deliveryEpochId: EPOCH_A, item: first },
-    );
-    expect(applied.kind).toBe('applied');
-    if (applied.kind !== 'applied') return;
+    const { first, applied } = applyFirst();
     const before = JSON.stringify(applied.state);
     applyCampaignGrantDelivery(applied.state, {
       deliveryEpochId: EPOCH_A,

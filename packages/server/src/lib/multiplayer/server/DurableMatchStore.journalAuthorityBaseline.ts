@@ -23,7 +23,6 @@ export const JOURNAL_AUTHORITY_BASELINE_SCHEMA_SQL = `
 `;
 
 interface IJournalAuthorityBaselineRow {
-  readonly match_id: string;
   readonly stream_type: 'match';
   readonly stream_id: string;
   readonly branch_id: string;

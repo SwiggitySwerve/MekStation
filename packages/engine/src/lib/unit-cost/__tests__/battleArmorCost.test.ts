@@ -3,19 +3,12 @@
  * Every total is worked by hand from the pinned MegaMek rule (48fcb2f64,
  * cost/BattleArmorCostCalculator.java and cost/CostCalculator.java).
  */
-import fs from 'node:fs';
-import path from 'node:path';
 
 import { catalogPrice } from '../catalogPrice';
 import { calculateUnitCost } from '../unitCost';
+import { unitFile } from './unitFile.test-support';
 
-const unit = (name: string): object =>
-  JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/battlearmor', `${name}.json`),
-      'utf8',
-    ),
-  ) as object;
+const unit = (name: string) => unitFile(`battlearmor/${name}`);
 
 describe('battle armor price', () => {
   it('leaves the turret mount out of a Shen Long total', () => {

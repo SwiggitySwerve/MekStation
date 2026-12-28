@@ -11,10 +11,8 @@ import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   GamePhase,
   LockState,
-  MovementType,
   TerrainType,
   type IComponentDamageState,
-  type IMovementRangeHex,
   type ITacticalCommandContext,
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -35,21 +33,6 @@ function makeCtx(
     activeUnitProne: true,
     activeUnitHeat: 0,
     movementCapability: { walkMP: 4, runMP: 6, jumpMP: 0 },
-    ...overrides,
-  };
-}
-
-function makeMovementProjection(
-  overrides: Partial<IMovementRangeHex> = {},
-): IMovementRangeHex {
-  return {
-    hex: { q: 1, r: 0 },
-    mpCost: 9,
-    reachable: false,
-    movementType: MovementType.Walk,
-    blockedReason: 'Destination hex is occupied',
-    movementInvalidReason: 'DestinationOccupied',
-    movementInvalidDetails: 'Destination hex is occupied',
     ...overrides,
   };
 }
@@ -76,17 +59,11 @@ export {
   GamePhase,
   GroundMotionType,
   LockState,
-  MovementType,
   TerrainType,
   buildMovementCommands,
   makeComponentDamage,
   makeCtx,
-  makeMovementProjection,
   terrainStringFromFeatures,
 };
 
-export type {
-  IComponentDamageState,
-  IMovementRangeHex,
-  ITacticalCommandContext,
-};
+export type { IComponentDamageState, ITacticalCommandContext };

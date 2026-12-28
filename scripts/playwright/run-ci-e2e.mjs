@@ -20,7 +20,6 @@ import {
   parseInvocation,
   parseNightlyInvocation,
   planLanes,
-  planShards,
   planSuiteShards,
   prCensusArgs,
   prTaskArgs,
@@ -120,17 +119,13 @@ if (nightly && !fs.existsSync(durations))
     `Missing ${NIGHTLY_DURATIONS}: record it from Nightly reports with record-ci-e2e-durations.mjs --suite-set nightly`,
   );
 const timing = JSON.parse(fs.readFileSync(durations, 'utf8'));
-const plan = nightly
-  ? planSuiteShards(tests, timing, shardCount, suites)
-  : planShards(tests, timing, shardCount, dataSpecs);
+const plan = planSuiteShards(tests, timing, shardCount, suites);
 // Every shard process re-derives the same plan: prove it partitions the census
 // and that this shard has something to run. A PR step runs only its own suite's
 // task, so one suite may have nothing on this shard; the shard as a whole may not.
-assertShardsCoverCensus(shardTestLists(plan), tests);
-assertShardNotEmpty(
-  shardTestLists(plan)[shardIndex - 1],
-  `${shardIndex}/${shardCount}`,
-);
+const shardLists = shardTestLists(plan);
+assertShardsCoverCensus(shardLists, tests);
+assertShardNotEmpty(shardLists[shardIndex - 1], `${shardIndex}/${shardCount}`);
 fs.writeFileSync(
   path.join(output, `plan-${requestedSuite.name}.json`),
   JSON.stringify(plan, null, 2),
@@ -292,17 +287,14 @@ async function runTask(task) {
   );
 }
 
-const failures = [];
-// Continue collecting evidence from remaining suites when a previous one fails.
-for (const task of plan.shards[shardIndex - 1].tasks.filter(
+const task = plan.shards[shardIndex - 1].tasks.find(
   ({ suite }) => suite === requestedSuite.name,
-)) {
+);
+if (task)
   try {
     await runTask(task);
   } catch (error) {
-    failures.push(error);
     console.error(error);
+    process.exitCode = 1;
   }
-}
-if (failures.length) process.exitCode = 1;
 writeListingTimings();

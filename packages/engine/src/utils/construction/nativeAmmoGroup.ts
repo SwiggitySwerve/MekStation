@@ -10,7 +10,9 @@ const TUBE_ROUND = '(?:smoke|cluster|flechette|copperhead|fascam)';
 
 const NATIVE_AMMO_GROUP_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/^(?:ac|autocannon)(\d+)primitive/, 'AC_PRIMITIVE:$1'],
-  [/^lb(\d+)x(?:ac|cluster)thb$/, 'AC_LBX_THB:$1'],
+  // The AC/10i has a type of its own (ISAC10i.java:82, AmmoType.java:15998).
+  [/^(?:ac|autocannon)10i(?![a-z])/, 'ACi:10'],
+  [/^lb(\d+)x(?:ac|cluster|slug)thb$/, 'AC_LBX_THB:$1'],
   [/^ultraac(\d+)thb$/, 'AC_ULTRA_THB:$1'],
   [/^(?:lb|lbxac)(\d+)(?:x)?/, 'AC_LBX:$1'],
   [/^(?:ultraac|uac)(\d+)/, 'AC_ULTRA:$1'],
@@ -40,6 +42,11 @@ const NATIVE_AMMO_GROUP_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [new RegExp(`^${TUBE_ROUND}longtom`), 'LONG_TOM:25'],
   [new RegExp(`^${TUBE_ROUND}sniper`), 'SNIPER:20'],
   [new RegExp(`^${TUBE_ROUND}thumper`), 'THUMPER:15'],
+  // The two prototype pieces take rounds of their own
+  // (ISLongTomPrimitive.java:67, PrototypeArrowIV.java:64). Each group's own
+  // name is listed too, ahead of the plain gun it starts like.
+  [/^(?:primitive(?:prototype)?longtom|longtomprim)/, 'LONG_TOM_PRIM:25'],
+  [/^(?:proto(?:type)?arrowiv|arrowivproto)/, 'ARROWIV_PROTO:20'],
   [/^longtomcannon/, 'LONG_TOM_CANNON:20'],
   [/^longtom/, 'LONG_TOM:25'],
   [/^snipercannon/, 'SNIPER_CANNON:10'],
@@ -51,12 +58,14 @@ const NATIVE_AMMO_GROUP_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/^heavyflamer/, 'HEAVY_FLAMER:2'],
   [/^plasmarifle/, 'PLASMA:1'],
   [/^plasmacannon/, 'PLASMA:2'],
+  [/^railgun/, 'RAIL_GUN:0'],
   [/^(?:apgauss)/, 'APGAUSS:0'],
   [/^magshot/, 'MAGSHOT:0'],
   [/^lightgauss/, 'GAUSS_LIGHT:0'],
   [/^improvedheavygauss/, 'IGAUSS_HEAVY:0'],
   [/^heavygauss/, 'GAUSS_HEAVY:0'],
-  [/^gauss/, 'GAUSS:0'],
+  // A Prototype Gauss Rifle takes Gauss rounds (ISGaussRiflePrototype.java:75).
+  [/^(?:prototype)?gauss/, 'GAUSS:0'],
   [/^(?:silverbulletgauss|sbgauss|sbgr)/, 'SBGAUSS:15'],
   [/^large(?:chem|chemical)laser/, 'CHEMICAL_LASER:1'],
   [/^medium(?:chem|chemical)laser/, 'CHEMICAL_LASER:5'],

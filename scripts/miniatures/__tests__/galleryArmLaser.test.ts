@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
@@ -7,16 +6,13 @@ import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { fitBarrels, matchesBarrel } from '../gallery/barrels';
 import { galleryCutPlan } from '../gallery/cuts';
-import { readGalleryJobs } from '../gallery/inputs';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { fitGallerySeats } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { clearTrimBox, type ISlicePiece } from '../gallery/stripCandidates';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -81,15 +77,7 @@ for (const [ref, model, sides] of [
   itWithModels(
     'removes the fused arm lasers without cutting the fists of ' + model,
     async () => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs([ref]);
-      const rosters = new Map<string, IGalleryRoster>();
-      for (const variant of job.body.variantIds)
-        rosters.set(variant, await readGalleryRoster(variant, C.BIPED));
-      const print = selectGalleryPrint(job, recipes, rosters, directory);
+      const { print, rosters } = await readStockPrint(ref);
       expect(print.asset.id).toBe(model);
       const loadout = rosters.get(print.stockId)!.loadout;
       for (const { original, strip, paired } of [print.studio, print.board]) {

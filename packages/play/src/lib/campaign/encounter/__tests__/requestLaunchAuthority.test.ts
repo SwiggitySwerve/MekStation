@@ -8,21 +8,12 @@
 
 import { requestLaunchAuthority } from '@/lib/campaign/encounter/requestLaunchAuthority';
 
+import {
+  fetchReturning,
+  jsonResponse,
+} from './materializeCampaignMissionEncounter.test-helpers';
+
 const HEAD = { branchId: 'root', revision: 4, effectiveGeneration: 1 } as const;
-
-function jsonResponse(payload: unknown, status = 200): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => payload,
-  } as Response;
-}
-
-function fetchReturning(response: Response | (() => Promise<never>)) {
-  return jest.fn(async () =>
-    typeof response === 'function' ? response() : response,
-  ) as unknown as typeof fetch;
-}
 
 function request(fetchImpl: typeof fetch, sessionId?: string) {
   return requestLaunchAuthority({
@@ -42,9 +33,9 @@ describe('requestLaunchAuthority', () => {
 
     await request(fetchImpl);
 
-    const call = (fetchImpl as jest.Mock).mock.calls[0];
+    const call = fetchImpl.mock.calls[0];
     expect(call[0]).toBe('/api/campaigns/campaign-1/launch-authority');
-    expect(JSON.parse(String(call[1].body))).toEqual({
+    expect(JSON.parse(String(call[1]?.body))).toEqual({
       expectedHead: HEAD,
       missionId: 'mission-1',
     });
@@ -57,9 +48,10 @@ describe('requestLaunchAuthority', () => {
 
     await request(fetchImpl, 'match-1');
 
-    const body = JSON.parse(
-      String((fetchImpl as jest.Mock).mock.calls[0][1].body),
-    ) as Record<string, unknown>;
+    const body = JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)) as Record<
+      string,
+      unknown
+    >;
     expect(body.sessionId).toBe('match-1');
   });
 
@@ -121,7 +113,5 @@ describe('requestLaunchAuthority', () => {
     const result = await request(fetchImpl);
 
     expect(result.kind).toBe('unavailable');
-    // Never mistaken for the ungated answer, which WOULD let it launch.
-    expect(result.kind).not.toBe('no-authoritative-stream');
   });
 });

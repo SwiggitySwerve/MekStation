@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -12,15 +9,12 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 import { getCriticalSlotsForLocation } from '../criticalSlotGrid';
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
+import { readMech } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -99,16 +93,9 @@ it.each(cases)(
   'preserves real %s %s equipment cells through two cold saves',
   (file, location, slots, equipmentId, savedToken, category) => {
     const loader = new UnitLoaderService();
-    const source = parseUnit(
-      JSON.parse(
-        readFileSync(
-          join(process.cwd(), 'public/data/units/battlemechs', file + '.json'),
-          'utf8',
-        ),
-      ),
-    );
+    const source = readMech(file);
     let state = loader.mapToUnitState(source, true);
-    for (let round = 0; round < 2; round++) {
+    const expectMounted = () => {
       for (const slot of slots) {
         expect(
           state.equipment.some(
@@ -122,6 +109,9 @@ it.each(cases)(
           ),
         ).toBe(true);
       }
+    };
+    expectMounted();
+    for (let round = 0; round < 2; round++) {
       const saved = serializeCustomUnitState(state, {
         id: 'exact-system-identity',
         chassis: state.chassis,
@@ -137,19 +127,7 @@ it.each(cases)(
         parseUnit(JSON.parse(JSON.stringify(saved))),
         false,
       );
-      for (const slot of slots) {
-        expect(
-          state.equipment.some(
-            (item) =>
-              item.equipmentId === equipmentId &&
-              item.category === category &&
-              getSlotParts(item).some(
-                (part) =>
-                  part.location === location && part.slots.includes(slot),
-              ),
-          ),
-        ).toBe(true);
-      }
+      expectMounted();
     }
   },
 );

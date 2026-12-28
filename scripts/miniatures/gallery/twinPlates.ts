@@ -1,7 +1,6 @@
 /**
  * A one-piece torso may have two distinct launchers in the very same
  * plane. Inspect each side independently before touching the common shell.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

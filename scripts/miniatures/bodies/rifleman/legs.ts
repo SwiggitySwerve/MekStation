@@ -1,32 +1,17 @@
 import type { AddPart, Vec3 } from '../mesh';
 
+import { kneePoint } from '../knee';
 import { alongLine } from '../plates';
 import { at, tile, vent, Y, Z } from '../sculpt';
 import { box, facePart, ring, type Side, xdrum } from '../shapes';
 import { place } from '../solids';
 import { fairing, shell } from './forms';
 
-// Intersect the two link circles at the selected lateral knee position.
-function kneePoint(hip: Vec3, ankle: Vec3, x: number): Vec3 {
-  const dy = hip[1] - ankle[1],
-    dz = hip[2] - ankle[2];
-  const d = Math.hypot(dy, dz);
-  const calf = 29.5 ** 2 - (ankle[0] - x) ** 2;
-  const thigh = 17.5 ** 2 - (hip[0] - x) ** 2;
-  const reach = (d * d + calf - thigh) / (2 * d);
-  const offset = Math.sqrt(calf - reach * reach);
-  return [
-    x,
-    ankle[1] + (dy * reach + dz * offset) / d,
-    ankle[2] + (dz * reach - dy * offset) / d,
-  ];
-}
-
 export function leg(add: AddPart, s: Side): void {
   const part: AddPart = (name, m) => add((s === 1 ? 'rl-' : 'll-') + name, m);
   const hip: Vec3 = [10.6 * s, 0, 50];
   const ankle: Vec3 = s === 1 ? [13, 6.5, 10.6] : [-13, -5, 10.6];
-  const knee = kneePoint(hip, ankle, s * 12.2);
+  const knee = kneePoint(hip, ankle, s * 12.2, 29.5, 17.5);
   const thigh = alongLine(knee, hip);
   const shin = alongLine(ankle, knee, [s * 0.07, 1, 0]);
   part('frame-hip', xdrum([8.6 * s, 0, 50], 5.6, 9));
@@ -265,22 +250,19 @@ export function leg(add: AddPart, s: Side): void {
     'instep-latch',
     tile([0, 6.84, 8.1], [0, 1, 0.26], 4.08, 2.98, 0.48, 0.34),
   );
-  for (const sign of [1, -1] as const) {
+  const toe = fairing(
+    [
+      [-2.5, 2.9, 8.4, 0, 7, 1],
+      [5, 2.7, 9.9, 0, 9.1, 1.05],
+      [10.5, 2.9, 9.8, 0, 7.2, 1.1],
+      [15, 3.25, 8.9, 0, 2, 0.6],
+    ],
+    0.27,
+    [Z(1.12), Y(5.9), at([0, 11.2, 6.3], [0, 1, -0.22])],
+  );
+  for (const sign of [1, -1] as const)
     foot(
       sign === 1 ? 'right-toe' : 'left-toe',
-      place(
-        fairing(
-          [
-            [-2.5, 2.9, 8.4, 0, 7, 1],
-            [5, 2.7, 9.9, 0, 9.1, 1.05],
-            [10.5, 2.9, 9.8, 0, 7.2, 1.1],
-            [15, 3.25, 8.9, 0, 2, 0.6],
-          ],
-          0.27,
-          [Z(1.12), Y(5.9), at([0, 11.2, 6.3], [0, 1, -0.22])],
-        ),
-        { scale: [sign, 1, 1] },
-      ),
+      place(toe, { scale: [sign, 1, 1] }),
     );
-  }
 }

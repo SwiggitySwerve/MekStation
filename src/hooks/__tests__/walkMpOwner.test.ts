@@ -62,7 +62,6 @@ describe('walk MP has one owner', () => {
     const input = {
       tonnage: 25,
       engineRating: 100,
-      jumpMP: 0,
       jumpJetType: JumpJetType.STANDARD,
       enhancement: null,
     };
@@ -87,7 +86,6 @@ describe('walk MP has one owner', () => {
         useMovementCalculations({
           tonnage,
           engineRating,
-          jumpMP: 0,
           jumpJetType: JumpJetType.STANDARD,
           enhancement: null,
         }),

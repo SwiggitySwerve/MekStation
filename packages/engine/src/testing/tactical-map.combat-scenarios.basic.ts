@@ -2,15 +2,13 @@ import type { IApplyAttackInput } from '@/engine/InteractiveSession.actions';
 import type { IWeaponStatus } from '@/types/gameplay';
 
 import { FiringArc } from '@/types/gameplay';
-import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 
+import { tacticalMapCombatProjection } from './tactical-map.arc-scenario-helpers';
 import {
-  requireCombatProjection,
-  tacticalMapCombatSession,
+  tacticalMapAttackCommitInput,
   tacticalMapOutOfRangeAttacker,
   tacticalMapOutOfRangeGrid,
   tacticalMapSelectedWeapons,
-  tacticalMapWeaponsByUnit,
 } from './tactical-map.combat-scenarios.core';
 import {
   tacticalMapCombatState,
@@ -56,122 +54,78 @@ export const tacticalMapOutOfAmmoUnitWeapons: Record<
   ],
 };
 
-export const tacticalMapMediumRangeCombatProjection = requireCombatProjection(
-  deriveCombatRangeHexes({
+export const tacticalMapMediumRangeCombatProjection =
+  tacticalMapCombatProjection({
     attacker: tacticalMapOutOfRangeAttacker,
     targetUnitId: tacticalMapMediumRangeTargetId,
-    hexes: Array.from(
-      tacticalMapOutOfRangeGrid.hexes.values(),
-      (hex) => hex.coord,
-    ),
+    targetHex: tacticalMapMediumRangeTargetHex,
     grid: tacticalMapOutOfRangeGrid,
     tokens: tacticalMapTokens,
     weapons: tacticalMapSelectedWeapons(tacticalMapSelectedWeaponIds),
     combatState: tacticalMapCombatState,
-  }).find(
-    (projection) =>
-      projection.hex.q === tacticalMapMediumRangeTargetHex.q &&
-      projection.hex.r === tacticalMapMediumRangeTargetHex.r,
-  ),
-);
+  });
 
-export const tacticalMapMinimumRangeCombatProjection = requireCombatProjection(
-  deriveCombatRangeHexes({
+export const tacticalMapMinimumRangeCombatProjection =
+  tacticalMapCombatProjection({
     attacker: tacticalMapOutOfRangeAttacker,
     targetUnitId: tacticalMapMinimumRangeTargetId,
-    hexes: Array.from(
-      tacticalMapOutOfRangeGrid.hexes.values(),
-      (hex) => hex.coord,
-    ),
+    targetHex: tacticalMapMinimumRangeTargetHex,
     grid: tacticalMapOutOfRangeGrid,
     tokens: tacticalMapTokens,
     weapons: tacticalMapSelectedWeapons(tacticalMapSelectedWeaponIds),
     combatState: tacticalMapCombatState,
-  }).find(
-    (projection) =>
-      projection.hex.q === tacticalMapMinimumRangeTargetHex.q &&
-      projection.hex.r === tacticalMapMinimumRangeTargetHex.r,
-  ),
-);
+  });
 
-export const tacticalMapOutOfRangeCombatProjection = requireCombatProjection(
-  deriveCombatRangeHexes({
+export const tacticalMapOutOfRangeCombatProjection =
+  tacticalMapCombatProjection({
     attacker: tacticalMapOutOfRangeAttacker,
     targetUnitId: tacticalMapOutOfRangeTargetId,
-    hexes: Array.from(
-      tacticalMapOutOfRangeGrid.hexes.values(),
-      (hex) => hex.coord,
-    ),
+    targetHex: tacticalMapOutOfRangeTargetHex,
     grid: tacticalMapOutOfRangeGrid,
     tokens: tacticalMapTokens,
     weapons: tacticalMapSelectedWeapons(tacticalMapOutOfRangeSelectedWeaponIds),
     combatState: tacticalMapCombatState,
-  }).find(
-    (projection) =>
-      projection.hex.q === tacticalMapOutOfRangeTargetHex.q &&
-      projection.hex.r === tacticalMapOutOfRangeTargetHex.r,
-  ),
-);
+  });
 
-export const tacticalMapBlockedLosCombatProjection = requireCombatProjection(
-  deriveCombatRangeHexes({
+export const tacticalMapBlockedLosCombatProjection =
+  tacticalMapCombatProjection({
     attacker: tacticalMapOutOfRangeAttacker,
     targetUnitId: tacticalMapBlockedLosTargetId,
-    hexes: Array.from(
-      tacticalMapOutOfRangeGrid.hexes.values(),
-      (hex) => hex.coord,
-    ),
+    targetHex: tacticalMapBlockedLosTargetHex,
     grid: tacticalMapOutOfRangeGrid,
     tokens: tacticalMapTokens,
     weapons: tacticalMapSelectedWeapons(tacticalMapSelectedWeaponIds),
     combatState: tacticalMapCombatState,
-  }).find(
-    (projection) =>
-      projection.hex.q === tacticalMapBlockedLosTargetHex.q &&
-      projection.hex.r === tacticalMapBlockedLosTargetHex.r,
-  ),
-);
+  });
 
 export function tacticalMapMediumRangeCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession(),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
     targetId: tacticalMapMediumRangeTargetId,
     weaponIds: tacticalMapSelectedWeaponIds,
     grid: tacticalMapOutOfRangeGrid,
-  };
+  });
 }
 
 export function tacticalMapBlockedLosCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession(),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
     targetId: tacticalMapBlockedLosTargetId,
     weaponIds: tacticalMapSelectedWeaponIds,
     grid: tacticalMapOutOfRangeGrid,
-  };
+  });
 }
 
 export function tacticalMapMinimumRangeCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession(),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
     targetId: tacticalMapMinimumRangeTargetId,
     weaponIds: tacticalMapSelectedWeaponIds,
     grid: tacticalMapOutOfRangeGrid,
-  };
+  });
 }
 
 export function tacticalMapOutOfRangeCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession(),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
     targetId: tacticalMapOutOfRangeTargetId,
     weaponIds: tacticalMapOutOfRangeSelectedWeaponIds,
     grid: tacticalMapOutOfRangeGrid,
-  };
+  });
 }

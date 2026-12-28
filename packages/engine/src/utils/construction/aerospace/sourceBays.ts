@@ -401,18 +401,7 @@ export function aerospaceBays(
     };
   }
   return {
-    available: true,
+    ...result,
     weight: result.carryingSpace + result.quarters + result.dockingCollars,
-    carryingSpace: result.carryingSpace,
-    quarters: result.quarters,
-    dockingCollars: result.dockingCollars,
-    dockingCollarCount: result.dockingCollarCount,
-    carryingSpaceBreakdown: result.carryingSpaceBreakdown,
-    personnel: result.personnel,
-    berths: result.berths,
-    bayDoors: result.bayDoors,
-    bayHardpointCost: result.bayHardpointCost,
-    errors: result.errors,
-    unresolved: result.unresolved,
   };
 }

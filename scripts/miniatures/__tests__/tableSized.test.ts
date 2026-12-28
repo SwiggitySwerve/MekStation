@@ -2,7 +2,6 @@
  * The artist's own cut-out gun is sized with one factor across the bore. It
  * keeps the artist's muzzle plane where the print had a barrel, and takes
  * its twin's where it follows one, like our module on the same seat.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';

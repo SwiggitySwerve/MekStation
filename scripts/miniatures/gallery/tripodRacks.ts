@@ -1,7 +1,6 @@
 /**
  * A pair of elevated MRM housings can share the arms with a short
  * double-port cannon and an unrelated optic below the shoulders.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';

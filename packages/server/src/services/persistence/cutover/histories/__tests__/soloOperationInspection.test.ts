@@ -42,6 +42,7 @@ import {
   SqliteHistoryIssueCode,
   SqliteHistoryKind,
 } from '..';
+import { copyDatabase } from '../../__tests__/storeCopies';
 import {
   closeArchive,
   enrollArchive,
@@ -145,15 +146,7 @@ async function inspect(
   mutate?: string,
 ): Promise<ISqliteHistoryReport> {
   const target = path.join(dir, `copy-${(copy += 1)}.db`);
-  copyFileSync(source, target);
-  if (mutate) {
-    const writable = new Database(target);
-    try {
-      writable.exec(mutate);
-    } finally {
-      writable.close();
-    }
-  }
+  copyDatabase(source, target, mutate);
   const before = sha(target);
   const campaign = new Database(target, {
     readonly: true,
@@ -382,15 +375,7 @@ describe.each(['snapshot', 'journal'] as const)(
     describe('agrees with the solo operation owners', () => {
       const writable = (source: string, mutate?: string) => {
         const target = path.join(dir, `owner-${(copy += 1)}.db`);
-        copyFileSync(source, target);
-        if (mutate) {
-          const db = new Database(target);
-          try {
-            db.exec(mutate);
-          } finally {
-            db.close();
-          }
-        }
+        copyDatabase(source, target, mutate);
         return target;
       };
       async function withOwners<T>(

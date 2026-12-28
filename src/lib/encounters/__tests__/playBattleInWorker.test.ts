@@ -4,27 +4,15 @@ import { deserialize, serialize } from 'node:v8';
 import type { IAutomaticBattle } from '@/engine/createLiveBattleEngine';
 import type { IGameSession } from '@/types/gameplay';
 
-import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { playBattle } from '@/engine/createLiveBattleEngine';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { QuickResolveWorkerMessage } from '../quickResolve.worker';
 
-import locust from '../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
 import { playBattleInWorker } from '../playRunsInWorker';
-
-const design = JSON.parse(JSON.stringify(locust));
-const sides = [
-  ['player-1', GameSide.Player],
-  ['opponent-1', GameSide.Opponent],
-] as const;
+import { locustDuel } from './workerBattle.test-support';
 
 function newBattle(): IAutomaticBattle {
-  const [player, opponent] = sides.map(([id, side]) => ({
-    ...adaptUnitFromData(design, { side }),
-    id,
-  }));
   return {
     engineConfig: {
       seed: 30,
@@ -32,17 +20,7 @@ function newBattle(): IAutomaticBattle {
       turnLimit: 6,
       grid: createMinimalGrid(5),
     },
-    playerUnits: [player!],
-    opponentUnits: [opponent!],
-    gameUnits: sides.map(([id, side]) => ({
-      id,
-      name: id,
-      side,
-      unitRef: id,
-      pilotRef: 'default',
-      gunnery: 4,
-      piloting: 5,
-    })),
+    ...locustDuel(),
     linkage: { encounterId: 'encounter-1', campaignId: null },
   };
 }

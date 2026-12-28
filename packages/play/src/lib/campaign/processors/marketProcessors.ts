@@ -57,12 +57,6 @@ export function refreshesUnitMarket(campaign: ICampaign, date: Date): boolean {
 }
 
 /**
- * Refreshes the unit market on the first of each month.
- *
- * Checks `campaign.options.unitMarketMethod` — skips if 'none' or undefined.
- * Only generates offers on the first day of the month using `isFirstOfMonth`.
- * The refresh REPLACES the previous pool (old offers expire at end of the
- * previous month by construction) and stores it on `campaign.unitMarket`.
  * `crewNow` answers who the company's people are on the day.
  */
 export const createUnitMarketProcessor = (
@@ -144,8 +138,6 @@ export const personnelMarketProcessor: IDayProcessor = {
       },
     ];
 
-    // D-7: prune expired carry-over offers, then append the day's new
-    // candidates to the pool the hiring page reads.
     const extended = campaign as ICampaignWithCommand;
     // Preserve the existing expiry pass for co-op too: its saved source is
     // intentionally excluded from local recovery, not from daily expiry.
@@ -223,7 +215,8 @@ export const createContractMarketProcessor = (
       undefined,
       undefined,
       createDailyRandom(campaign, date, 'contract-market'),
-      undefined,
+      // The id seeds the signed contract's later rolls.
+      (index) => `contract-${campaign.id}-${campaignDay(date)}-${index}`,
       stores && crewOf(stores),
     );
     const events: IDayEvent[] = [
@@ -235,8 +228,6 @@ export const createContractMarketProcessor = (
       },
     ];
 
-    // D-7: a refresh starts a new market cycle — offers replaced,
-    // declined ids reset so previously-hidden offers can reappear.
     const updated: ICampaignWithCommand = {
       ...campaign,
       contractMarket: {

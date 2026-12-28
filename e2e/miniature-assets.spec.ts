@@ -1,8 +1,3 @@
-/**
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- */
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 
 import {
@@ -466,7 +461,6 @@ test('Quick Game keeps the selected stock design and displays its chosen miniatu
   expect(errors).toEqual([]);
 });
 
-/** @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md */
 async function checkDraftMarks(page: Page, facing: number) {
   const total = page.getByTestId('waypoint-route-total');
   await expect(total.locator('[data-route-facing]')).toHaveAttribute(
@@ -521,7 +515,6 @@ async function checkDraftMarks(page: Page, facing: number) {
  * Both shapes are mapped to client pixels through their own screen
  * transforms, so the tabletop tilt and camera turn are what is measured.
  * The route counts with half its outline stroke.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 async function expectNameplateClearOfRoute(
   page: Page,
@@ -657,7 +650,6 @@ async function expectNameplateClearOfRoute(
 /**
  * Orbit restates the drafted Run route the Tabletop badge shows, fully on
  * screen and clear of the camera controls.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 async function checkOrbitRouteTotal(page: Page, info: TestInfo) {
   const tabletopTotal = page.getByTestId('waypoint-route-total');

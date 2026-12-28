@@ -7,9 +7,12 @@ import type {
 import { TERRAIN_LAYER_ORDER } from '@/constants/terrain';
 import { plural } from '@/utils/formatting/plural';
 import { formatDisclosedCombatTargets } from '@/utils/gameplay/combatTargetDisclosure';
-import { formatCombatAmmoImpact } from '@/utils/gameplay/tacticalMapProjection.combatExplanation';
+import { formatCombatAmmoImpacts } from '@/utils/gameplay/tacticalMapProjection.combatExplanation';
 
-import { formatMovementModeTitleLabel } from './HexCell.movementOptionSummaries';
+import {
+  formatMovementModeTitleLabel,
+  formatMovementHoverModeSuffix,
+} from './HexCell.movementOptionSummaries';
 import { formatCombatC3Label } from './HexMapDisplay.combatC3Context';
 import { terrainCliffExitLabelsAttributeForFeatures } from './HexMapDisplay.terrainMetadata';
 
@@ -106,9 +109,7 @@ export function formatCombatLabel(combatInfo: ICombatRangeHex): string {
 }
 
 function formatAmmoImpactLabel(combatInfo: ICombatRangeHex): string {
-  const ammoImpacts = combatInfo.availableWeaponImpacts
-    .filter((impact) => impact.ammoConsumed > 0)
-    .map((impact) => formatCombatAmmoImpact(impact));
+  const ammoImpacts = formatCombatAmmoImpacts(combatInfo);
   return ammoImpacts.length > 0 ? `, ammo ${ammoImpacts.join(', ')}` : '';
 }
 
@@ -124,13 +125,6 @@ function formatDamageImpactLabel(combatInfo: ICombatRangeHex): string {
 /** Damage on the map: a whole number as is, otherwise one decimal. */
 export function formatDamageValue(value: number): string {
   return Number.isInteger(value) ? `${value}` : value.toFixed(1);
-}
-
-function formatMovementModeSuffix(movementInfo: IMovementRangeHex): string {
-  return movementInfo.movementMode &&
-    movementInfo.movementMode !== movementInfo.movementType
-    ? ` via ${formatMovementModeTitleLabel(movementInfo.movementMode)}`
-    : '';
 }
 
 function formatMovementTerrainCostLabel(
@@ -238,7 +232,7 @@ function formatMovementBlockedLabel(movementInfo: IMovementRangeHex): string {
 }
 
 export function formatMovementLabel(movementInfo: IMovementRangeHex): string {
-  return `${movementInfo.movementType}${formatMovementModeSuffix(
+  return `${movementInfo.movementType}${formatMovementHoverModeSuffix(
     movementInfo,
   )} ${movementInfo.reachable ? 'reachable' : 'blocked'}: ${
     movementInfo.mpCost

@@ -3,61 +3,37 @@
  * on piloting rolls (MegaMek 48fcb2f64 Mek.java:4147-4165) and the pilot damage
  * when internal structure is hit (TWDamageManager.java:424-550).
  */
-import type {
-  IGameEvent,
-  IGameUnit,
-  IPilotHitPayload,
-  IPSRResolvedPayload,
-} from '@/types/gameplay';
+import type { IGameEvent, IGameUnit } from '@/types/gameplay';
 
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core';
-import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
 import { applyPhysicalDamage } from '@/simulation/runner/phases/physicalAttackDamageApplication';
-import { createWeaponAttackManifestResolver } from '@/simulation/runner/phases/weaponAttackManifest';
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GamePhase } from '@/types/gameplay';
 import { AUTO_EJECT_OFF } from '@/utils/gameplay/autoEjectOff';
 import { appendAmmoBinExplosionEvents } from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
-import { toAIUnitState } from '../GameEngine.helpers';
+import { catalogBattle } from './catalogBattle';
 import {
-  catalogBattle,
-  readCatalogUnit,
-  type CatalogUnitFile,
-} from './catalogBattle';
+  bare,
+  damagePsrTarget,
+  pilotHits,
+  scriptedShot,
+} from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
 /** An Atlas with no armor on its centre torso, so a hit reaches structure. */
-function bareChest(): CatalogUnitFile {
-  const atlas = readCatalogUnit(ATLAS);
-  const armor = atlas.armor as unknown as {
-    allocation: Record<string, unknown>;
-  };
-  return {
-    ...atlas,
-    armor: {
-      ...armor,
-      allocation: { ...armor.allocation, CENTER_TORSO: { front: 0, rear: 0 } },
-    },
-  } as unknown as CatalogUnitFile;
-}
+const bareChest = () => bare(ATLAS, 'CENTER_TORSO');
 
 /** A weapon hit takes each die of its damage rolls from two draws. */
 const drawn = (dice: readonly number[]) => dice.flatMap((die) => [die, die]);
 
-/** One medium laser into the bare chest: hit, location 7, then `after`. */
-function chestHit(
-  targetPilot: Partial<IGameUnit>,
-  after: readonly number[] = [],
-) {
+/** One medium laser into the bare chest: hit, location 7. */
+function chestHit(targetPilot: Partial<IGameUnit>) {
   const battle = catalogBattle(ATLAS, 3, bareChest(), [], { targetPilot });
   const laser = battle.attacker.weapons.find((w) =>
     /medium laser/i.test(w.name),
   );
   if (!laser) throw new Error('No medium laser');
-  return { battle, laser, dice: [6, 6, 3, 4], after };
+  return { battle, laser, dice: [6, 6, 3, 4] };
 }
 
 function played(
@@ -73,11 +49,6 @@ function played(
     battle.session.getSession().currentState.units.target.pilotWounds;
   return { events, diceDrawn, wounds };
 }
-
-const pilotHits = (events: readonly IGameEvent[]): IPilotHitPayload[] =>
-  events
-    .filter((event) => event.type === GameEventType.PilotHit)
-    .map((event) => event.payload as IPilotHitPayload);
 
 const ei = { abilities: ['ei_implant'] };
 const vdni = { abilities: ['vdni'] };
@@ -172,30 +143,7 @@ describe('Enhanced imaging feedback', () => {
     const { battle, laser, dice } = chestHit(ei);
     // The simulator rolls the critical first: no critical, then feedback.
     const queue = [...dice, 1, 1, 3, 3, 6, 6];
-    const live = battle.session.getSession();
-    const { units } = live.currentState;
-    const events: IGameEvent[] = [];
-    const shooter = new BotPlayer(new SeededRandom(1));
-    shooter.playAttackPhase = () => ({
-      type: GameEventType.AttackDeclared,
-      payload: {
-        attackerId: 'attacker',
-        targetId: 'target',
-        weapons: [laser.id],
-      },
-    });
-    runWeaponAttackForUnit({
-      unitId: 'attacker',
-      events,
-      gameId: live.id,
-      grid: createRecoveredGridFromSession(live),
-      currentState: live.currentState,
-      botPlayer: shooter,
-      allAIUnits: [toAIUnitState(units.attacker, battle.attacker.weapons, 4)],
-      d6Roller: () => queue.shift() ?? 3,
-      weaponsByUnit: new Map([['attacker', battle.attacker.weapons]]),
-      getOrSeedManifest: createWeaponAttackManifestResolver(new Map()),
-    });
+    const { events } = scriptedShot(battle, laser.id, queue);
     expect(pilotHits(events)).toEqual([
       expect.objectContaining({ source: 'neural_feedback', totalWounds: 1 }),
     ]);
@@ -225,20 +173,8 @@ describe('Enhanced imaging feedback', () => {
 });
 
 describe('Enhanced imaging on piloting rolls', () => {
-  /** The 20-damage roll after one AC/20 hit on the side armor. */
-  function damageTarget(targetPilot: Partial<IGameUnit>): number | undefined {
-    const battle = catalogBattle(ATLAS, 3, undefined, [], { targetPilot });
-    const cannon = battle.attacker.weapons.find((w) => /AC\/20/i.test(w.name));
-    if (!cannon) throw new Error('No AC/20');
-    battle.fire([cannon.id], [6, 6, 3, 3]);
-    // The roll is made in the End phase.
-    battle.nextWeaponPhase();
-    const { events } = battle.session.getSession();
-    const check = events.find(
-      (event) => event.type === GameEventType.PSRResolved,
-    )?.payload as IPSRResolvedPayload;
-    return check.targetNumber;
-  }
+  const damageTarget = (targetPilot: Partial<IGameUnit>) =>
+    damagePsrTarget(catalogBattle(ATLAS, 3, undefined, [], { targetPilot }));
 
   it('takes 1 off, and stacks with Prototype DNI', () => {
     const plain = damageTarget({}) as number;

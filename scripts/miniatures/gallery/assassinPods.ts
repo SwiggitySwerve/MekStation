@@ -4,7 +4,6 @@
  * Neither can be cut free of the adjacent chest wall. Keep both castings
  * as launcher housings: seat each plate on its rim, along its own face,
  * so a variant without that launcher closes the pod with a cover.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

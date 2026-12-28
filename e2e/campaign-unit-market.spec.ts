@@ -9,6 +9,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { createTestCampaign, saveCampaignInContext } from './fixtures/campaign';
+import { saved } from './helpers/campaignSaved';
 import { shownDate } from './helpers/shownDate';
 import {
   after,
@@ -47,22 +48,6 @@ async function openMarket(page: Page, instant = true): Promise<void> {
   }, instant);
 }
 
-/** The page shows a trade before the server has it, so wait for its save. */
-async function tradeSaved(
-  page: Page,
-  id: string,
-  click: () => Promise<void>,
-): Promise<void> {
-  const saved = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PUT' &&
-      response.url().includes(`/api/campaigns/${id}`) &&
-      response.status() === 200,
-  );
-  await click();
-  await saved;
-}
-
 test('a bought unit survives a reload, and so does its sale', async ({
   page,
 }) => {
@@ -82,7 +67,7 @@ test('a bought unit survives a reload, and so does its sale', async ({
   const offer = page.locator('[data-testid^="unit-offer-"]').first();
   const name = await offer.getByRole('heading').innerText();
   const testId = (await offer.getAttribute('data-testid'))!;
-  await tradeSaved(page, id, () =>
+  await saved(page, id, () =>
     offer.getByRole('button', { name: 'Buy' }).click(),
   );
   const owned = page.getByTestId(
@@ -94,7 +79,7 @@ test('a bought unit survives a reload, and so does its sale', async ({
   await page.reload();
   await expect(owned).toContainText(name);
   await owned.getByRole('button', { name: 'Get Price' }).click();
-  await tradeSaved(page, id, () =>
+  await saved(page, id, () =>
     owned.getByRole('button', { name: /^Sell For/ }).click(),
   );
   await expect(page.getByText('No Units')).toBeVisible();
@@ -123,7 +108,7 @@ test('a bought unit on its way arrives after a reload', async ({ page }) => {
     .first();
   const name = await offer.getByRole('heading').innerText();
   const testId = (await offer.getAttribute('data-testid'))!;
-  await tradeSaved(page, id, () =>
+  await saved(page, id, () =>
     offer.getByRole('button', { name: 'Buy' }).click(),
   );
   const coming = page.getByTestId(

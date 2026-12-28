@@ -35,7 +35,6 @@ const envelope = (
   sequence: number,
   type: string,
   payload: unknown,
-  extra: Record<string, unknown> = {},
 ): IGameEvent =>
   ({
     id: `evt-${sequence}`,
@@ -46,7 +45,6 @@ const envelope = (
     turn: 1,
     phase: 'initiative',
     payload,
-    ...extra,
   }) as unknown as IGameEvent;
 
 const HISTORY: readonly IGameEvent[] = [
@@ -240,10 +238,7 @@ describe('replay surface gate', () => {
     });
     expect(gated.kind).toBe('accepted');
     if (gated.kind === 'accepted') {
-      const imaged = gated.events[3] as unknown as {
-        payload: { targetNumber: unknown };
-      };
-      expect(imaged.payload.targetNumber).toBeNull();
+      expect(gated.events[3]).toHaveProperty('payload.targetNumber', null);
     }
   });
 
@@ -386,25 +381,25 @@ describe('replay surface gate', () => {
       ),
     };
 
-    let corrupt: InteractiveSessionRecoveryCorruptError | null = null;
-    try {
-      await hydrateRecoverableSessionWithReport('corrupt-match', storage);
-    } catch (error) {
-      if (error instanceof InteractiveSessionRecoveryCorruptError)
-        corrupt = error;
-      else throw error;
-    }
-    expect(corrupt).not.toBeNull();
-    expect(
-      String((corrupt?.originalError as Error | undefined)?.message),
-    ).toContain('unsupported-event-type');
-    expect(corrupt?.blockedEvents).toEqual([
-      expect.objectContaining({
-        sequence: 1,
-        reason: 'unsupported-event-type',
-        eventType: 'warp_drive_engaged',
-      }),
-    ]);
+    const recovery = hydrateRecoverableSessionWithReport(
+      'corrupt-match',
+      storage,
+    );
+    await expect(recovery).rejects.toBeInstanceOf(
+      InteractiveSessionRecoveryCorruptError,
+    );
+    await expect(recovery).rejects.toMatchObject({
+      originalError: {
+        message: expect.stringContaining('unsupported-event-type'),
+      },
+      blockedEvents: [
+        expect.objectContaining({
+          sequence: 1,
+          reason: 'unsupported-event-type',
+          eventType: 'warp_drive_engaged',
+        }),
+      ],
+    });
 
     // The healthy control match recovers through the same gate.
     const recovered = await hydrateRecoverableSessionWithReport(

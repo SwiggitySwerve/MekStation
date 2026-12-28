@@ -10,14 +10,7 @@
   color-scheme: dark;
 }
 
-/*
- * Tailwind v4 @theme block for CSS-first configuration.
- * These define theme tokens that Tailwind needs to know about at build time
- * so that @apply directives can use semantic utility classes.
- *
- * The actual values reference CSS variables which are overridden by theme classes
- * at runtime (.theme-neon, .theme-tactical, etc.).
- */
+/* The variables behind these are overridden by the theme classes at run time. */
 @theme inline {
   /* Surface colors for backgrounds (bg-surface-*) */
   --color-surface-deep: var(--surface-deep);
@@ -102,29 +95,7 @@
 }
 
 :root {
-  --background: #f3f4f6;
-  --foreground: #1e293b;
-
-  /* Global Scrollbar Theme Variables */
-  --scrollbar-thumb: var(--border-default);
-  --scrollbar-thumb-hover: var(--border-strong);
-  --scrollbar-track: var(--surface-deep);
   --scrollbar-width: 8px;
-
-  /* Surface/Container Backgrounds */
-  --surface-base: #1e293b; /* slate-800 */
-  --surface-deep: #0f172a; /* slate-900 */
-  --surface-raised: #334155; /* slate-700 */
-
-  /* Border Colors */
-  --border-subtle: #334155; /* slate-700 */
-  --border-default: #475569; /* slate-600 */
-  --border-strong: #64748b; /* slate-500 */
-
-  /* Text Colors */
-  --text-primary: #f8fafc; /* slate-50 */
-  --text-secondary: #cbd5e1; /* slate-300 — raised from slate-400 for legible secondary text + chrome (council review 2026-06-30) */
-  --text-muted: #9ca3af; /* gray-400 - WCAG AA compliant (5:1 contrast) */
 
   /* Accent Color System (defaults to amber, updated by GlobalStyleProvider) */
   --accent-primary: #fbbf24;
@@ -211,14 +182,7 @@ body {
   overflow-x: hidden;
 }
 
-/*
- * Anchor reset lives in @layer base so Tailwind text-* utilities (which live
- * in @layer utilities) can win the cascade. As a plain unlayered rule this
- * beat EVERY layered utility regardless of specificity, so all <a> elements
- * inherited body's --foreground (the light-mode #1e293b) and rendered
- * near-invisible on dark surfaces — the root cause of the dim nav tabs and
- * breadcrumbs that survived three audit passes (task #6, A11Y-R1/H11).
- */
+/* In the base layer, so that text utilities win. */
 @layer base {
   a {
     color: inherit;
@@ -390,48 +354,23 @@ body {
   }
 }
 
-/* Custom thin scrollbars for better UX (legacy) */
 .scrollbar-thin {
-  scrollbar-width: thin;
   scrollbar-color: var(--border-default) var(--surface-base);
 }
 
-.scrollbar-thin::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.scrollbar-thin::-webkit-scrollbar-track {
+.scrollbar-thin::-webkit-scrollbar-track,
+.scrollbar-thin::-webkit-scrollbar-corner {
   background: var(--surface-base);
-  border-radius: 4px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb {
   background: var(--border-default);
-  border-radius: 4px;
-  border: 1px solid var(--surface-base);
+  border-color: var(--surface-base);
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
   background: var(--border-strong);
 }
-
-.scrollbar-thin::-webkit-scrollbar-corner {
-  background: var(--surface-base);
-}
-
-/* ========================================
-   GLOBAL SCROLLBAR STYLING DOCUMENTATION
-   ======================================== */
-
-/* 
- * Global scrollbar styles are now applied via the universal selector (*) above
- * This ensures all scrollable elements get the cohesive dark theme aesthetic
- * that matches the tab components throughout the application.
- * 
- * Override classes available:
- * - .scrollbar-thin - Legacy explicit thin scrollbars
- */
 
 /* ========================================
    DIALOG UTILITY CLASSES
@@ -517,40 +456,6 @@ body {
   min-width: 44px;
   min-height: 44px;
 }
-
-/* Apply touch targets to common interactive elements on mobile */
-@media (max-width: 767px) {
-  button.touch-target,
-  a.touch-target,
-  [role='button'].touch-target {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  /* Ensure inputs meet touch target size */
-  input[type='checkbox'].touch-target,
-  input[type='radio'].touch-target {
-    width: 44px;
-    height: 44px;
-  }
-}
-
-/* ========================================
-   OPACITY STANDARDS
-   ======================================== */
-/*
- * Standard opacity levels for backgrounds:
- * - /30 - Subtle, barely visible (empty states, disabled)
- * - /40 - Light, understated (default cards)
- * - /50 - Standard (most common, default containers)
- * - /60 - Emphasized (hover states, active)
- * - /70 - Strong (selected, focused)
- *
- * Usage examples:
- * - bg-surface-base/50 - Default card background
- * - bg-surface-base/30 - Darker/deeper card variant
- * - bg-surface-base/60 - Hover state for /50 backgrounds
- */
 
 /* ========================================
    UI THEME CLASSES
@@ -994,16 +899,11 @@ body {
     line-height: 1.4;
   }
 
-  /* Hide non-essential elements */
-  .no-print,
+  /* Hide non-essential elements. The :not() outranks the .grid rule below, which
+     would print a grid button. */
   nav,
   aside,
-  .sidebar,
-  button:not(.print-visible),
-  .dialog,
-  .modal,
-  .toast,
-  .tooltip {
+  button:not(.print-visible) {
     display: none !important;
   }
 

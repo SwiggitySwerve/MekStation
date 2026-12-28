@@ -175,7 +175,6 @@ it('imports the exact pre-A portable bytes with main-identical state, ammo and B
       ammoPools: result.breakdown?.ammoPools,
     };
     expect(facts).toEqual(baseline.mainImport);
-    console.info('LEGACY_PORTABLE_IMPORT', JSON.stringify(facts));
   } finally {
     now.mockRestore();
   }

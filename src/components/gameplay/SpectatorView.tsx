@@ -29,11 +29,6 @@ import { shownBattleGoal } from './turnSequence/shownBattleGoal';
 import { useSpectatorPlayback } from './useSpectatorPlayback';
 
 export function SpectatorView(): React.ReactElement {
-  // Per-field selectors (useGameplaySelector POC): each subscription
-  // re-renders only when its own field reference changes, instead of
-  // on every gameplay-store mutation. `useGameplayStore.setState`
-  // remains the static-method imperative escape hatch for the
-  // spectator's manual session-sync below.
   const session = useGameplaySelector((s) => s.session);
   const interactiveSession = useGameplaySelector((s) => s.interactiveSession);
   const spectatorMode = useGameplaySelector((s) => s.spectatorMode);
@@ -51,7 +46,6 @@ export function SpectatorView(): React.ReactElement {
     initialSpeed: spectatorMode?.speed ?? 1,
   });
 
-  // Build tokens from session
   const unitInfoLookup = useMemo(() => {
     return buildUnitInfoLookup(session);
   }, [session]);
@@ -85,7 +79,6 @@ export function SpectatorView(): React.ReactElement {
             className="bg-surface-deep relative flex h-screen flex-col"
             data-testid="spectator-view"
           >
-            {/* Header bar. */}
             <div className="border-border-theme bg-surface-base/90 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 backdrop-blur-sm">
               <div className="flex items-center gap-3">
                 <Link
@@ -129,9 +122,7 @@ export function SpectatorView(): React.ReactElement {
               </div>
             </div>
 
-            {/* Main content: map + sidebar */}
             <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
-              {/* Map area. */}
               <div className="relative flex-1" data-testid="spectator-map">
                 <HexMapDisplay
                   radius={session.config.mapRadius}
@@ -148,7 +139,6 @@ export function SpectatorView(): React.ReactElement {
                   showCoordinates={false}
                 />
 
-                {/* Results overlay */}
                 {gameOver && (
                   <ResultsOverlay
                     interactiveSession={interactiveSession}
@@ -157,7 +147,6 @@ export function SpectatorView(): React.ReactElement {
                 )}
               </div>
 
-              {/* Side panel. */}
               <div className="border-border-theme bg-surface-base/50 max-h-40 overflow-y-auto border-t md:max-h-none md:w-60 md:border-t-0 md:border-l">
                 <UnitRoster session={session} />
               </div>

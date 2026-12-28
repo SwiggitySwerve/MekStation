@@ -175,14 +175,17 @@ it('puts woods in patches', () => {
   }
 });
 
-it('gives each connected building of a town one id and a factor of 40', () => {
+it('builds a level town two levels high, one id and a factor of 40 to each connected building', () => {
   for (const { radius, grid } of [
     ...boards(TerrainPreset.Urban),
     ...numberedBoards(TerrainPreset.Urban),
   ]) {
     const buildings = new Map(
-      [...grid.hexes].flatMap(([key, { coord, terrain }]) => {
+      [...grid.hexes].flatMap(([key, { coord, elevation, terrain }]) => {
+        expect(elevation).toBe(0);
         const building = standingBuildingOf(terrain);
+        if (terrain.includes(TerrainType.Building))
+          expect(building?.level).toBe(2);
         return building ? [[key, { coord, ...building }]] : [];
       }),
     );
@@ -215,16 +218,4 @@ it('gives each connected building of a town one id and a factor of 40', () => {
       ),
     ).toHaveLength(buildings.size);
   }
-});
-
-it('builds a town two levels high on level ground', () => {
-  for (const { grid } of [
-    ...boards(TerrainPreset.Urban),
-    ...numberedBoards(TerrainPreset.Urban),
-  ])
-    for (const { elevation, terrain } of grid.hexes.values()) {
-      expect(elevation).toBe(0);
-      if (terrain.includes(TerrainType.Building))
-        expect(standingBuildingOf(terrain)?.level).toBe(2);
-    }
 });

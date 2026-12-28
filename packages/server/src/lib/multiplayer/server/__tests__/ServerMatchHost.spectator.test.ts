@@ -25,7 +25,6 @@ import {
   Facing,
   MovementType,
   type IGameEvent,
-  type IGameUnit,
 } from '@/types/gameplay';
 import { FOG_FRAME_TYPE } from '@/types/gameplay/FogView';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
@@ -38,6 +37,7 @@ import {
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { raceMetaWrites } from './matchMetaRace.test-helpers';
+import { gameUnit } from './sequencedHost.test-helpers';
 import { recordOnHost } from './viewerHead.test-helpers';
 
 interface IRecordedSend {
@@ -60,18 +60,6 @@ function makeSocket(): IMatchSocket & { sent: IRecordedSend[] } {
     },
     sent,
   } as IMatchSocket & { sent: IRecordedSend[] };
-}
-
-function makeUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-  };
 }
 
 function movementLockedEvent(unitId: string, sequence: number): IGameEvent {
@@ -184,9 +172,9 @@ async function makeHostWithSpectator(
     playerUnits: [],
     opponentUnits: [],
     gameUnits: [
-      makeUnit('player-scout', GameSide.Player),
+      gameUnit('player-scout', GameSide.Player),
       ...Array.from({ length: 4 }, (_, i) =>
-        makeUnit(`opp-${i}`, GameSide.Opponent),
+        gameUnit(`opp-${i}`, GameSide.Opponent),
       ),
     ],
   });
@@ -207,6 +195,26 @@ function broadcast(host: ServerMatchHost, event: IGameEvent): Promise<void> {
     ts: '2026-05-01T00:00:00.000Z',
     event,
   });
+}
+
+/** Holds the next metadata read: `reading` resolves once it is held. */
+function holdNextMetaRead(store: InMemoryMatchStore) {
+  const readMeta = store.getMatchMeta.bind(store);
+  let release = () => {};
+  let entered = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const reading = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  jest.spyOn(store, 'getMatchMeta').mockImplementationOnce(async (id) => {
+    const meta = await readMeta(id);
+    entered();
+    await gate;
+    return meta;
+  });
+  return { reading, release };
 }
 
 describe('ServerMatchHost spectator connection — design D5', () => {
@@ -247,21 +255,7 @@ describe('ServerMatchHost spectator connection — design D5', () => {
     const { host, store, matchId } = await makeHostWithSpectator(false);
     const socket = makeSocket();
     await host.admitSocket(socket, 'pid_watcher');
-    const readMeta = store.getMatchMeta.bind(store);
-    let release = () => {};
-    let entered = () => {};
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const reading = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
-    jest.spyOn(store, 'getMatchMeta').mockImplementationOnce(async (id) => {
-      const meta = await readMeta(id);
-      entered();
-      await gate;
-      return meta;
-    });
+    const { reading, release } = holdNextMetaRead(store);
     host.detachSocket(socket);
     await reading;
     try {
@@ -325,21 +319,7 @@ describe('ServerMatchHost spectator connection — design D5', () => {
     const { host, store, matchId } = await makeHostWithSpectator(false);
     const socket = makeSocket();
     await host.admitSocket(socket, 'pid_watcher');
-    const readMeta = store.getMatchMeta.bind(store);
-    let release = () => {};
-    let entered = () => {};
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const reading = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
-    jest.spyOn(store, 'getMatchMeta').mockImplementationOnce(async (id) => {
-      const meta = await readMeta(id);
-      entered();
-      await gate;
-      return meta;
-    });
+    const { reading, release } = holdNextMetaRead(store);
     const command = drainDrop(host, matchId);
     await reading;
     const writes = jest.spyOn(store, 'updateMatchMeta');
@@ -360,7 +340,6 @@ describe('ServerMatchHost spectator connection — design D5', () => {
   });
 
   it('streams the replay then live events to a connecting spectator', async () => {
-    // Scenario: Spectator joins and receives the stream.
     const { host } = await makeHostWithSpectator(false);
     const sock = makeSocket();
     host.attachSocket(sock, 'pid_watcher');
@@ -381,7 +360,6 @@ describe('ServerMatchHost spectator connection — design D5', () => {
   });
 
   it('rejects a spectator Intent with fixed wording', async () => {
-    // Scenario: Spectator intent rejected.
     const { host, store, matchId } = await makeHostWithSpectator(false);
     const before = (await store.getEvents(matchId, 0)).length;
 
@@ -401,7 +379,6 @@ describe('ServerMatchHost spectator connection — design D5', () => {
       expect(err.code).toBe('INVALID_INTENT');
       expect(err.reason).toBe('That order is not possible now.');
     }
-    // No event appended.
     expect((await store.getEvents(matchId, 0)).length).toBe(before);
   });
 
@@ -421,7 +398,6 @@ describe('ServerMatchHost spectator connection — design D5', () => {
 
 describe('ServerMatchHost spectator fog-of-war scope — design D6', () => {
   it('a fog-off spectator receives every event unredacted', async () => {
-    // Scenario: Spectator of a fog-off match sees everything.
     const { host } = await makeHostWithSpectator(false);
     const watcherSock = makeSocket();
     host.attachSocket(watcherSock, 'pid_watcher');

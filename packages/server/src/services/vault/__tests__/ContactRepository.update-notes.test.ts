@@ -4,7 +4,7 @@
  * Tests for contact persistence including CRUD operations and queries.
  */
 
-import type { IContact, IStoredContact } from '@/types/vault';
+import type { IStoredContact } from '@/types/vault';
 
 import {
   ContactRepository,
@@ -58,54 +58,6 @@ Object.defineProperty(globalThis, 'crypto', {
 });
 
 // =============================================================================
-// Test Helpers
-// =============================================================================
-
-const createMockStoredContact = (
-  overrides: Partial<IStoredContact> = {},
-): IStoredContact => ({
-  id: 'contact-test-123',
-  friend_code: 'ABCD-EFGH-JKLM-NPQR',
-  public_key: 'test-public-key-base64',
-  nickname: null,
-  display_name: 'Test User',
-  avatar: null,
-  added_at: '2024-01-01T00:00:00.000Z',
-  last_seen_at: null,
-  is_trusted: 0,
-  notes: null,
-  ...overrides,
-});
-
-const createMockContact = (overrides: Partial<IContact> = {}): IContact => ({
-  id: 'contact-test-123',
-  friendCode: 'ABCD-EFGH-JKLM-NPQR',
-  publicKey: 'test-public-key-base64',
-  nickname: null,
-  displayName: 'Test User',
-  avatar: null,
-  addedAt: '2024-01-01T00:00:00.000Z',
-  lastSeenAt: null,
-  isTrusted: false,
-  notes: null,
-  ...overrides,
-});
-
-const createContactInput = (
-  overrides: Partial<Omit<IContact, 'id' | 'addedAt'>> = {},
-): Omit<IContact, 'id' | 'addedAt'> => ({
-  friendCode: 'ABCD-EFGH-JKLM-NPQR',
-  publicKey: 'test-public-key-base64',
-  nickname: null,
-  displayName: 'Test User',
-  avatar: null,
-  lastSeenAt: null,
-  isTrusted: false,
-  notes: null,
-  ...overrides,
-});
-
-// =============================================================================
 // Tests
 // =============================================================================
 
@@ -122,10 +74,6 @@ describe('ContactRepository', () => {
     mockStatement.get.mockReturnValue(undefined);
     mockStatement.all.mockReturnValue([]);
   });
-
-  // ===========================================================================
-  // Initialization
-  // ===========================================================================
 
   describe('updateNotes', () => {
     it('should update notes and return true on success', async () => {

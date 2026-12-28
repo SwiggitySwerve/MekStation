@@ -176,11 +176,7 @@ export function mapFwsArmorType(
       return ArmorTypeEnum.IMPACT_RESISTANT;
     default: {
       const mapped = mapAerospaceArmorType(rawTag, armorTechBase);
-      if (
-        rawTag !== undefined &&
-        normalized !== 'STANDARD' &&
-        mapped === ArmorTypeEnum.STANDARD
-      ) {
+      if (normalized !== 'STANDARD' && mapped === ArmorTypeEnum.STANDARD) {
         throw new UnsupportedUnitConfigurationError(
           `The aerospace editor cannot open Fixed-Wing Support units with ${normalized.toLowerCase().replace(/_/g, ' ')} armor yet.`,
         );

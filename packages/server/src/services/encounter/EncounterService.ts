@@ -1,11 +1,5 @@
 import type { IEncounterSessionLinkOptions } from '@/services/encounter/EncounterLifecycle';
 import type { IGameEvent } from '@/types/gameplay';
-/**
- * Encounter Service
- *
- * Business logic layer for encounter management.
- * Provides high-level operations for encounter setup and launch.
- */
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
 
 import { deriveCombatSeededGameUnits } from '@/engine/combatSeedDerivation';
@@ -14,20 +8,19 @@ import {
   type ReadCustomCombatDefinition,
 } from '@/engine/InteractiveSession.recovery';
 import { EncounterRulesRefused } from '@/lib/campaign/authority/encounterRules';
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '@/services/core/createSingleton';
+import { createSingleton } from '@/services/core/createSingleton';
 import {
   encounterSessionEvidenceError,
   normalizeLaunchId,
   validateContractLaunchLinkage,
 } from '@/services/encounter/EncounterLifecycle';
+import { type IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 import {
   buildEncounterMeta,
   buildGameConfigFromEncounter,
   buildGameUnitsFromEncounter,
 } from '@/services/encounter/encounterToGameSession';
+import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
 import {
   type IEncounter,
   type ICreateEncounterInput,
@@ -59,7 +52,6 @@ import {
 import {
   getEncounterRepository,
   type EncounterRepository,
-  type IEncounterOperationResult,
 } from './EncounterRepository';
 
 /**
@@ -76,25 +68,9 @@ export interface ILaunchEncounterOptions {
   readonly campaignId?: string | null;
   readonly contractId?: string | null;
   readonly scenarioId?: string | null;
-  /**
-   * Server launches inject `readServerCustomCombatDefinition`. Browser
-   * callers may omit this so Core's adapter can use its API reader.
-   */
+  /** Reads a custom unit's construction; the saved-design library when
+   * omitted. */
   readonly readCustom?: ReadCustomCombatDefinition;
-}
-
-async function resolveEncounterCustomCombatReader(
-  explicit?: ReadCustomCombatDefinition,
-): Promise<ReadCustomCombatDefinition | undefined> {
-  if (explicit) {
-    return explicit;
-  }
-  if (typeof window !== 'undefined') {
-    return undefined;
-  }
-  const { readServerCustomCombatDefinition } =
-    await import('@/services/units/serverCustomCombatDefinition');
-  return readServerCustomCombatDefinition;
 }
 
 export class EncounterService {
@@ -109,7 +85,6 @@ export class EncounterService {
   ): IEncounterOperationResult => {
     const error = battlePatchError(input);
     if (error) return { success: false, error };
-    // Validate input
     if (!input.name || input.name.trim().length === 0) {
       return {
         success: false,
@@ -279,8 +254,6 @@ export class EncounterService {
       throw error;
     }
 
-    // Build the game config and units from the encounter. Force/pilot
-    // resolvers are injected so this helper stays trivially testable.
     const forceRepo = getForceRepository();
     const pilotService = getPilotService();
     const { units, errors } = buildGameUnitsFromEncounter(encounter, {
@@ -295,35 +268,20 @@ export class EncounterService {
       };
     }
 
-    // createGameSession returns a fully-formed IGameSession with a fresh
-    // uuid. The session object itself is ephemeral (no server-side store),
-    // but its id is what we persist on the encounter — the UI rehydrates
-    // play state from the encounter + forces, using this id as the handle.
-    //
-    // Thread campaign linkage (campaignId, contractId, scenarioId) into the
-    // config so the eventual `ICombatOutcome` is self-describing. The encounter id is always
-    // stamped by `buildGameConfigFromEncounter`. Contract-bound launches
-    // were validated above so incomplete linkage cannot produce a session.
     const config = buildGameConfigFromEncounter(encounter, {
       campaignId: source?.campaignId ?? null,
       contractId: normalizeLaunchId(options.contractId),
       scenarioId: normalizeLaunchId(options.scenarioId),
     });
 
-    // Stamp the encounter snapshot onto the GameCreated event payload: the
-    // replay-library backfill scan reads it when rebuilding the manifest
-    // from disk.
+    // The replay-library backfill scan reads this from GameCreated.
     const encounterMeta = buildEncounterMeta(encounter, units);
 
-    // Adapt catalog/custom construction and record a detached snapshot
-    // on each custom unit before GameCreated. Canonical units missing
-    // from the catalog may still launch unseeded; custom units never
-    // skip — missing or invalid construction fails the launch.
+    // A built-in unit missing from the catalog launches without its details;
+    // a custom unit without its construction does not launch.
     let recordedUnits: readonly IGameUnit[];
     try {
-      const readCustom = await resolveEncounterCustomCombatReader(
-        options.readCustom,
-      );
+      const readCustom = options.readCustom ?? readServerCustomCombatDefinition;
       const seededUnits = await deriveCombatSeededGameUnits(units, readCustom);
       recordedUnits = await attachRecordedCustomCombatSnapshots(
         seededUnits,
@@ -448,14 +406,13 @@ export class EncounterService {
   };
 }
 
-const encounterServiceFactory: SingletonFactory<EncounterService> =
-  createSingleton((): EncounterService => new EncounterService());
+const encounterService = createSingleton(() => new EncounterService());
 
 export function getEncounterService(): EncounterService {
-  return encounterServiceFactory.get();
+  return encounterService.get();
 }
 
 export function resetEncounterService(): void {
-  encounterServiceFactory.reset();
+  encounterService.reset();
   resetOrphanWarnDedup();
 }

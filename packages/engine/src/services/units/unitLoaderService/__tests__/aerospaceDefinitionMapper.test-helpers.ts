@@ -5,7 +5,7 @@ import {
 import { isDefinitionForFamily } from '../definitionTypes';
 import { loadUnitDefinition } from '../loadUnitDefinition';
 
-/** Converter output for the five sources (fluff removed). */
+/** Historical converter output for the five sources (fluff removed). */
 export const fixtures = {
   units: [
     {
@@ -368,19 +368,27 @@ export const fixtures = {
 
 export const session = { id: 'ul-12a', createdAt: 1 };
 
-export async function load(id: string): Promise<AerospaceDefinition> {
-  const payload = fixtures.units.find((unit) => unit.id === id);
-  const result = await loadUnitDefinition(
-    { read: async () => payload ?? null },
-    { source: 'canonical', id, family: 'aerospace' },
-  );
-  if (!result.success) throw new Error(result.error);
-  if (!isDefinitionForFamily('aerospace', result.definition)) {
-    throw new Error(`${id} is not an aerospace definition`);
+/** `load` and `mapped` over one set of stored definitions and one session. */
+export function definitionLoaders(
+  payloads: readonly { readonly id: string }[],
+  loadSession: typeof session,
+) {
+  async function load(id: string): Promise<AerospaceDefinition> {
+    const payload = payloads.find((unit) => unit.id === id);
+    const result = await loadUnitDefinition(
+      { read: async () => payload ?? null },
+      { source: 'canonical', id, family: 'aerospace' },
+    );
+    if (!result.success) throw new Error(result.error);
+    if (!isDefinitionForFamily('aerospace', result.definition)) {
+      throw new Error(`${id} is not an aerospace definition`);
+    }
+    return result.definition;
   }
-  return result.definition;
+  async function mapped(id: string) {
+    return mapAerospaceDefinitionToState(await load(id), loadSession);
+  }
+  return { load, mapped };
 }
 
-export async function mapped(id: string) {
-  return mapAerospaceDefinitionToState(await load(id), session);
-}
+export const { load, mapped } = definitionLoaders(fixtures.units, session);

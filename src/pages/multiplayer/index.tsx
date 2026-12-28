@@ -59,10 +59,6 @@ import {
 import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
 import { readJson, sendRequest } from '@/utils/loadJson';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 type Step = 'auth' | 'create' | 'join';
 
 const shortcuts = [
@@ -283,11 +279,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
     });
   }
 
-  /**
-   * Submit handler for Join. Resolves the code to a matchId via the
-   * invite endpoint and routes to the lobby. Resolution failures
-   * surface inline so the user can retype.
-   */
+  /** The lobby address carries the room code and resolves it again. */
   async function handleJoin(roomCode: string): Promise<void> {
     await withAuth('join', async (auth, choice) => {
       const failed = 'The match could not be joined';
@@ -303,10 +295,6 @@ export default function MultiplayerHubPage(): React.ReactElement {
       if (res.status === 404) {
         throw new Error(`No active match with room code ${roomCode}`);
       }
-      // Invite endpoint returns matchId+status — we use the room code
-      // the user typed as the lobby URL key (it's the human-friendly
-      // identifier; the lobby page resolves it again via the same
-      // endpoint to fetch matchId).
       await readJson(failed, res);
       if (choice === destination.current)
         void openLobby(roomCode, currentAuth(auth));

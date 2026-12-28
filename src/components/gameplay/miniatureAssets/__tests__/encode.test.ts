@@ -2,7 +2,6 @@
  * The bytes of a model file for one fixed input. Every released model was
  * written by this encoder, so a changed byte here is a changed SHA-256 in the
  * manifests. The input uses every paint in both moving groups.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { createHash } from 'node:crypto';
 

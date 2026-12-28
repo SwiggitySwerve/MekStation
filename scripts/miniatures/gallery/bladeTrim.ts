@@ -1,7 +1,6 @@
 /**
  * Cut only a sealed emitter above its housing. The sword and palm overlap
  * a box around the shaft, but are separate beyond the chosen collar plane.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

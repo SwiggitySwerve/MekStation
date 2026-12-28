@@ -5,16 +5,6 @@
  * routing engine into the exact map props `useGameMovementPlanning`
  * feeds `HexMapDisplay`:
  *
- *  - Simultaneous affordable-mode envelopes recomputed against REMAINING MP
- *    (`buildIntentEnvelopeHexes`). Every still-affordable Movement Budget's
- *    reachable envelope is projected through the SAME rule-correct
- *    `deriveReachableHexes` path the legacy single-mode envelope used
- *    (threading `environmentalConditions` + `optionalRules`), filtered to
- *    `budgetMp − ledgerMp` (the budget's own ledger total), then merged per hex so a hex reachable under
- *    several modes carries all of them (Walk cyan / Run teal / Jump red via
- *    the existing `HexCell` palette). NO UI-local MP math — every cost comes
- *    from `movement-system`.
- *
  *  - Hover preview re-anchored at the last placed Waypoint (falls back to
  *    the unit), cumulative MP including the composed ledger
  *    (`resolveIntentHoverPreview`). Uses `routeLegMemoized`.
@@ -33,12 +23,11 @@ import {
   type IBudgetProjectionContext,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
-  isProneTurnItem,
-  turnsWhileProne,
-} from '@/lib/battle-session/planning/movementIntent.composition';
-import {
   isGearedDraft,
+  isProneTurnItem,
   movementLegPath,
+  staysDown,
+  turnsWhileProne,
 } from '@/lib/battle-session/planning/movementIntent.composition';
 import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import {
@@ -97,11 +86,6 @@ import {
   singleStepLateralTurningPricing,
 } from './movementIntentRoutes.turnRules';
 
-/**
- * The locomotion legs composed so far, or `undefined` when no locomotion item
- * exists yet. A pure read of the intent slice — the single source of truth for
- * where the path is currently anchored.
- */
 function composedLegs(intent: IMovementIntentState): readonly ILocomotionLeg[] {
   const locomotion = intent.items.find((item) => item.kind === 'locomotion');
   return locomotion && locomotion.kind === 'locomotion' ? locomotion.legs : [];
@@ -247,8 +231,8 @@ export function finalFacingTurningMpCost(
 /**
  * The turning MP of a same-hex turn from the unit's facing to `finalFacing`:
  * the shared ground turning owner over the path `[position]`, with the unit's
- * turn rules. Turns right after standing (an explicit or implicit stand, or a
- * hull-down exit) are free (MegaMek 48fcb2f64 `GetUpStep.java:63`,
+ * turn rules. A unit that stays down pays for them. Turns right after standing
+ * (an explicit or implicit stand, or a hull-down exit) are free (MegaMek 48fcb2f64 `GetUpStep.java:63`,
  * `TurnStep.java:78`); the stand itself is charged by the budget owner.
  */
 function sameHexTurnMpCost(
@@ -263,17 +247,20 @@ function sameHexTurnMpCost(
       ? MovementType.Run
       : MovementType.Walk;
   const resolvedCapability = resolveIntentCapability(unit, capability);
+  const unturned = selectIntentWithoutSameHexTurn(intent);
   return calculateGroundPathTurningMpCost({
     path: [unit.position],
     fromFacing: unit.facing,
     toFacing: finalFacing,
-    startsAfterStanding: intentStartsAfterStanding(
-      selectIntentWithoutSameHexTurn(intent),
-      unit,
-      resolvedCapability,
-      mode,
-      hasJustStood,
-    ),
+    startsAfterStanding:
+      !staysDown(unturned, unit, true) &&
+      intentStartsAfterStanding(
+        unturned,
+        unit,
+        resolvedCapability,
+        mode,
+        hasJustStood,
+      ),
     turnRules: groundTurnRulesForUnit(unit, resolvedCapability),
   });
 }
@@ -528,10 +515,11 @@ export function buildIntentEnvelopeHexes({
   });
   const affordable =
     affordableBudgets ??
-    selectRouteCheckedAffordableBudgets(intent, resolved.budgetContext, {
-      grid,
-      optionalRules,
-    });
+    selectRouteCheckedAffordableBudgets(
+      intent,
+      { ...resolved.budgetContext, plottingRoute: true },
+      { grid, optionalRules },
+    );
   if (affordable.length === 0) return [];
 
   if (composedLegs(intent).length > 0) {
@@ -773,7 +761,6 @@ interface RouteCheapestLegParams extends IRouteIntentBaseParams {
 interface RoutedLegMatch {
   readonly leg: ILocomotionLeg;
   readonly context: IIntentModeLegContext;
-  readonly mode: MovementType;
   readonly finalFacing: Facing;
 }
 
@@ -819,10 +806,11 @@ function routeCheapestLeg({
     ? [intent.lockedMode]
     : (
         affordableBudgets ??
-        selectRouteCheckedAffordableBudgets(intent, resolved.budgetContext, {
-          grid,
-          optionalRules,
-        })
+        selectRouteCheckedAffordableBudgets(
+          intent,
+          { ...resolved.budgetContext, plottingRoute: true },
+          { grid, optionalRules },
+        )
       ).map((budget) => budget.mode);
   const startsMove = legInputs.legs.length === 0;
 
@@ -845,7 +833,6 @@ function routeCheapestLeg({
       return {
         leg,
         context,
-        mode,
         finalFacing: isSingleStepLateral
           ? anchor.facing
           : facingFromLegPath(leg, anchor.facing),

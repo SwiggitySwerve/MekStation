@@ -31,16 +31,7 @@ const TEST_FORMULAS: Map<string, IVariableFormulas> = new Map([
   ['masc-is', VARIABLE_EQUIPMENT_FORMULAS['masc-is']],
   ['masc-clan', VARIABLE_EQUIPMENT_FORMULAS['masc-clan']],
   ['supercharger', VARIABLE_EQUIPMENT_FORMULAS['supercharger']],
-  [
-    'hatchet',
-    {
-      weight: ceilDivide('tonnage', 15),
-      criticalSlots: equalsWeight(),
-      cost: multiply('weight', 5000),
-      damage: { type: 'FLOOR_DIVIDE', field: 'tonnage', divisor: 5 },
-      requiredContext: ['tonnage'],
-    },
-  ],
+  ['hatchet', VARIABLE_EQUIPMENT_FORMULAS['hatchet']],
   [
     'sword',
     {

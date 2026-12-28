@@ -1,19 +1,6 @@
 /**
- * Tests for `createGameEvent` per
- * `denormalize-event-envelope-and-close-emission-contract-gaps`
- * (game-event-system delta — Event Envelope Side Denormalization).
- *
- * The spec contract:
- *   - `actorId` starting with `'player-'` → envelope SHALL carry
- *     `side: GameSide.Player`.
- *   - `actorId` starting with `'opponent-'` → envelope SHALL carry
- *     `side: GameSide.Opponent`.
- *   - `actorId` undefined or unmatched prefix → envelope SHALL omit
- *     `side` (system-authored events such as `turn_started`).
- *
- * These assertions guard the single-chokepoint derivation that lets
- * every emit site land with `side` denormalized without joining
- * `payload.unitId` against `IGameUnit.side`.
+ * `createGameEvent` envelopes: `side` from the `actorId` prefix, and
+ * `replaySource`. No test here has an `opponent-` actor.
  */
 
 import {
@@ -36,8 +23,6 @@ describe('createGameEvent — side denormalization', () => {
     locationDestroyed: false,
     sourceUnitId: 'opponent-2',
   };
-
-  const baseTurnStarted: ITurnStartedPayload = {};
 
   it('omits side when actorId has no canonical prefix', () => {
     const event = createGameEvent(

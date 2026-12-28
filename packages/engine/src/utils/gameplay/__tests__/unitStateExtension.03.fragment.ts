@@ -1,10 +1,6 @@
 import {
   GameEventType,
-  GamePhase,
-  GameSide,
   Facing,
-  type IGameEvent,
-  type IGameUnit,
   type IUnitGameState,
   type IDamageAppliedPayload,
   type IPSRTriggeredPayload,
@@ -15,62 +11,27 @@ import {
   PSRTrigger,
 } from '@/types/gameplay';
 
+import { applyEvent } from '../gameState';
 import {
-  createInitialUnitState,
-  applyEvent,
-  createInitialGameState,
-} from '../gameState';
+  createStateWithUnit,
+  makeEvent,
+} from './unitStateExtension.test-helpers';
 
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Atlas AS7-D',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
+function destroyLocation(
+  state: ReturnType<typeof createStateWithUnit>,
+  location: string,
+  damage: number,
+) {
+  const event = makeEvent(GameEventType.DamageApplied, {
+    unitId: 'unit-1',
+    location,
+    damage,
+    armorRemaining: 0,
+    structureRemaining: 0,
+    locationDestroyed: true,
+  } satisfies IDamageAppliedPayload);
+  return applyEvent(state, event).units['unit-1'];
 }
-
-function makeEvent(
-  type: GameEventType,
-  payload: Record<string, unknown>,
-  overrides: Partial<IGameEvent> = {},
-): IGameEvent {
-  return {
-    id: `evt-${Date.now()}`,
-    gameId: 'game-1',
-    sequence: 1,
-    timestamp: new Date().toISOString(),
-    type,
-    turn: 1,
-    phase: GamePhase.WeaponAttack,
-    payload,
-    ...overrides,
-  } as IGameEvent;
-}
-
-function createStateWithUnit(unitOverrides: Partial<IUnitGameState> = {}) {
-  const unit = createTestUnit();
-  const unitState = createInitialUnitState(unit, { q: 0, r: 0 }, Facing.North);
-  const state = createInitialGameState('game-1');
-  return {
-    ...state,
-    units: {
-      'unit-1': { ...unitState, ...unitOverrides },
-    },
-  };
-}
-
-// =============================================================================
-// Backward Compatibility Tests
-// =============================================================================
 
 describe('Phase 4: IUnitGameState Extension', () => {
   describe('DamageApplied physical equipment lifecycle', () => {
@@ -79,18 +40,9 @@ describe('Phase 4: IUnitGameState Extension', () => {
         leftArmHasClaw: true,
         rightArmHasClaw: true,
       });
-      const event = makeEvent(GameEventType.DamageApplied, {
-        unitId: 'unit-1',
-        location: 'left_arm',
-        damage: 12,
-        armorRemaining: 0,
-        structureRemaining: 0,
-        locationDestroyed: true,
-      } satisfies IDamageAppliedPayload);
-
-      const result = applyEvent(state, event);
-      expect(result.units['unit-1'].leftArmHasClaw).toBe(false);
-      expect(result.units['unit-1'].rightArmHasClaw).toBe(true);
+      const unit = destroyLocation(state, 'left_arm', 12);
+      expect(unit.leftArmHasClaw).toBe(false);
+      expect(unit.rightArmHasClaw).toBe(true);
     });
 
     it('removes cascaded claw modifiers when side torso destruction destroys the arm', () => {
@@ -98,17 +50,7 @@ describe('Phase 4: IUnitGameState Extension', () => {
         leftArmHasClaw: true,
         rightArmHasClaw: true,
       });
-      const event = makeEvent(GameEventType.DamageApplied, {
-        unitId: 'unit-1',
-        location: 'left_torso',
-        damage: 30,
-        armorRemaining: 0,
-        structureRemaining: 0,
-        locationDestroyed: true,
-      } satisfies IDamageAppliedPayload);
-
-      const result = applyEvent(state, event);
-      const unit = result.units['unit-1'];
+      const unit = destroyLocation(state, 'left_torso', 30);
       expect(unit.destroyedLocations).toEqual(['left_torso', 'left_arm']);
       expect(unit.leftArmHasClaw).toBe(false);
       expect(unit.rightArmHasClaw).toBe(true);
@@ -119,18 +61,9 @@ describe('Phase 4: IUnitGameState Extension', () => {
         leftLegHasTalons: true,
         rightLegHasTalons: true,
       });
-      const event = makeEvent(GameEventType.DamageApplied, {
-        unitId: 'unit-1',
-        location: 'right_leg',
-        damage: 18,
-        armorRemaining: 0,
-        structureRemaining: 0,
-        locationDestroyed: true,
-      } satisfies IDamageAppliedPayload);
-
-      const result = applyEvent(state, event);
-      expect(result.units['unit-1'].leftLegHasTalons).toBe(true);
-      expect(result.units['unit-1'].rightLegHasTalons).toBe(false);
+      const unit = destroyLocation(state, 'right_leg', 18);
+      expect(unit.leftLegHasTalons).toBe(true);
+      expect(unit.rightLegHasTalons).toBe(false);
     });
 
     it('removes quad front-leg talon modifiers when an arm location is destroyed', () => {
@@ -138,17 +71,8 @@ describe('Phase 4: IUnitGameState Extension', () => {
         isQuad: true,
         rightArmHasTalons: true,
       });
-      const event = makeEvent(GameEventType.DamageApplied, {
-        unitId: 'unit-1',
-        location: 'right_arm',
-        damage: 18,
-        armorRemaining: 0,
-        structureRemaining: 0,
-        locationDestroyed: true,
-      } satisfies IDamageAppliedPayload);
-
-      const result = applyEvent(state, event);
-      expect(result.units['unit-1'].rightArmHasTalons).toBe(false);
+      const unit = destroyLocation(state, 'right_arm', 18);
+      expect(unit.rightArmHasTalons).toBe(false);
     });
   });
 
@@ -318,32 +242,21 @@ describe('Phase 4: IUnitGameState Extension', () => {
   });
 
   describe('ShutdownCheck reducer', () => {
-    it('sets shutdown when check fails', () => {
+    it.each([
+      ['sets shutdown when check fails', 4, true, true],
+      ['does not set shutdown when check passes', 8, false, false],
+    ])('%s', (_name, roll, shutdownOccurred, shutdown) => {
       const state = createStateWithUnit();
       const event = makeEvent(GameEventType.ShutdownCheck, {
         unitId: 'unit-1',
         heatLevel: 18,
         targetNumber: 6,
-        roll: 4,
-        shutdownOccurred: true,
+        roll,
+        shutdownOccurred,
       } satisfies IShutdownCheckPayload);
 
       const result = applyEvent(state, event);
-      expect(result.units['unit-1'].shutdown).toBe(true);
-    });
-
-    it('does not set shutdown when check passes', () => {
-      const state = createStateWithUnit();
-      const event = makeEvent(GameEventType.ShutdownCheck, {
-        unitId: 'unit-1',
-        heatLevel: 18,
-        targetNumber: 6,
-        roll: 8,
-        shutdownOccurred: false,
-      } satisfies IShutdownCheckPayload);
-
-      const result = applyEvent(state, event);
-      expect(result.units['unit-1'].shutdown).toBe(false);
+      expect(result.units['unit-1'].shutdown).toBe(shutdown);
     });
   });
 });

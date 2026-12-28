@@ -204,7 +204,6 @@ function overrideContext(patch: Partial<IServerMatchHostIntentContext>) {
     .spyOn(contexts, 'buildIntentContext')
     .mockImplementation((host) => ({ ...build(host), ...patch }));
 }
-/** A forfeit needs a missing rival: the battle waits for seat `bravo-1`. */
 /** The match is a co-op mission, which its host may give up. */
 function forfeitDue(
   store: InMemoryMatchStore,

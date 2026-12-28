@@ -11,6 +11,7 @@ import { SHAKE_OFF_SWARM_REASON } from '@/utils/gameplay/battlearmor/swarmShakeO
 
 import { BattleLogRow } from '../BattleLogRow';
 import { replayLog } from '../replayLogRows';
+import { seen } from './battleLog.test-helpers';
 
 const T = GameEventType;
 const event = (
@@ -87,17 +88,6 @@ const rows = (events: readonly IGameEvent[]) =>
     .flatMap((turn) => turn.rows)
     .slice(1);
 
-/** What a reader sees: icons by name, and the words no icon replaced. */
-function seen(container: HTMLElement): string {
-  const copy = container.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll('.sr-only').forEach((node) => node.remove());
-  copy
-    .querySelectorAll('[data-icon-name]')
-    .forEach((node) =>
-      node.replaceWith(`<${node.getAttribute('data-icon-name')}>`),
-    );
-  return copy.textContent!.replace(/\s+/g, ' ').trim();
-}
 const drawn = (events: readonly IGameEvent[]) =>
   rows(events).map((row) => seen(render(<BattleLogRow row={row} />).container));
 

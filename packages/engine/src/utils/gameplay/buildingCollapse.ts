@@ -32,6 +32,7 @@ import {
   platoonCasualties,
   platoonDamagePoints,
 } from './infantry/platoonDamage';
+import { damageGroups } from './infantry/platoonFire';
 import {
   InfantryDamageClass,
   infantryDamageClassFor,
@@ -43,13 +44,6 @@ import { getUnitLifecycle } from './unitOperability';
 
 /** Battle armor and 'Mechs and vehicles take such damage five points at a time. */
 const GROUP = 5;
-
-function groupsOf(damage: number, size: number): number[] {
-  const groups: number[] = [];
-  for (let left = damage; left > 0; left -= size)
-    groups.push(Math.min(size, left));
-  return groups;
-}
 
 function unitsIn(
   log: ICombatLog,
@@ -95,8 +89,9 @@ export function strikeInfantry<Log extends ICombatLog>(
       fromFront: true,
       d6Roller,
       grid,
-      // A platoon's losses skip the open-ground doubling.
-      gas: true,
+      // No open-ground doubling; the air still counts (TWDamageManager.java:
+      // 2444-2475).
+      indoors: true,
     });
     next = (events ?? []).reduce(appendEvent, next);
   }
@@ -153,7 +148,7 @@ function groupsReaching(
   );
   const combat = unit.combatState;
   if (combat?.kind === 'squad')
-    return combat.state.swarmingUnitId ? [] : groupsOf(share, GROUP);
+    return combat.state.swarmingUnitId ? [] : damageGroups(share, GROUP);
   if (combat?.kind !== 'platoon' || share <= 0) return [];
   const damageClass = infantryDamageClassFor({
     weaponId: attack.weaponId,
@@ -310,13 +305,13 @@ function crush<Log extends ICombatLog>(
     if (combat.state.swarmingUnitId) return log;
     return strikeInfantry(
       log,
-      { ...blow, groups: groupsOf(base * 2, GROUP) },
+      { ...blow, groups: damageGroups(base * 2, GROUP) },
       d6Roller,
       grid,
     );
   }
   const groups =
-    !combat || combat.kind === 'vehicle' ? groupsOf(base, GROUP) : [base];
+    !combat || combat.kind === 'vehicle' ? damageGroups(base, GROUP) : [base];
   return struckInGroupsEvents(
     log,
     {

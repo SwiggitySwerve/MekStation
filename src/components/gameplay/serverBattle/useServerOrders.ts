@@ -88,6 +88,7 @@ export function useServerOrders(
           mode,
           mover.position,
           mover.facing,
+          mover,
         );
         const move = order ? moveWithOrder(composed, mover, mode) : composed;
         if (!move) return;
@@ -103,6 +104,9 @@ export function useServerOrders(
             ? { backwardHexes: [...move.backwardHexes] }
             : {}),
           ...(move.stayProne ? { stayProne: true } : {}),
+          ...(move.standUpMode ? { standUpMode: move.standUpMode } : {}),
+          ...(move.hullDownEntryAttempt ? { hullDownEntryAttempt: true } : {}),
+          ...(move.goProneAttempt ? { goProneAttempt: true } : {}),
           ...extraOrder(order),
         });
       },

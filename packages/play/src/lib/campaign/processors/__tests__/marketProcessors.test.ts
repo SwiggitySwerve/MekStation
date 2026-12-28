@@ -1,6 +1,5 @@
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IForce } from '@/types/campaign/Force';
-import type { IUnitMarketOffer } from '@/types/campaign/markets/marketTypes';
 import type { IMission } from '@/types/campaign/Mission';
 
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
@@ -29,7 +28,9 @@ const contractMarketProcessor = createContractMarketProcessor();
 // A month start draws contract offers, which need the map.
 beforeAll(loadStarMap);
 
-function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
+function createTestCampaign(
+  overrides?: Partial<ICampaignWithCommand>,
+): ICampaign {
   return {
     id: 'campaign-001',
     name: 'Test Campaign',
@@ -46,42 +47,27 @@ function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
     ...overrides,
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
     unitCombatStates: overrides?.unitCombatStates ?? {},
   };
 }
 
 describe('createUnitMarketProcessor', () => {
-  it('should skip when unitMarketMethod is none', () => {
-    const campaign = createTestCampaign({
-      currentDate: new Date('3025-01-01T00:00:00Z'),
-      options: { ...createDefaultCampaignOptions(), unitMarketMethod: 'none' },
-    });
-    const result = createUnitMarketProcessor().process(
-      campaign,
-      campaign.currentDate,
-    );
+  it.each(['none', undefined] as const)(
+    'should skip when unitMarketMethod is %s',
+    (unitMarketMethod) => {
+      const campaign = createTestCampaign({
+        currentDate: new Date('3025-01-01T00:00:00Z'),
+        options: { ...createDefaultCampaignOptions(), unitMarketMethod },
+      });
+      const result = createUnitMarketProcessor().process(
+        campaign,
+        campaign.currentDate,
+      );
 
-    expect(result.events).toHaveLength(0);
-    expect(result.campaign).toBe(campaign);
-  });
-
-  it('should skip when unitMarketMethod is undefined', () => {
-    const campaign = createTestCampaign({
-      currentDate: new Date('3025-01-01T00:00:00Z'),
-      options: {
-        ...createDefaultCampaignOptions(),
-        unitMarketMethod: undefined,
-      },
-    });
-    const result = createUnitMarketProcessor().process(
-      campaign,
-      campaign.currentDate,
-    );
-
-    expect(result.events).toHaveLength(0);
-    expect(result.campaign).toBe(campaign);
-  });
+      expect(result.events).toHaveLength(0);
+      expect(result.campaign).toBe(campaign);
+    },
+  );
 
   it('should skip on non-first-of-month when atb_monthly', () => {
     const campaign = createTestCampaign({
@@ -121,37 +107,24 @@ describe('createUnitMarketProcessor', () => {
 });
 
 describe('personnelMarketProcessor', () => {
-  it('should skip when personnelMarketStyle is disabled', () => {
-    const campaign = createTestCampaign({
-      options: {
-        ...createDefaultCampaignOptions(),
-        personnelMarketStyle: PersonnelMarketStyle.DISABLED,
-      },
-    });
-    const result = personnelMarketProcessor.process(
-      campaign,
-      campaign.currentDate,
-    );
+  it.each([PersonnelMarketStyle.DISABLED, undefined])(
+    'should skip when personnelMarketStyle is %s',
+    (personnelMarketStyle) => {
+      const campaign = createTestCampaign({
+        options: {
+          ...createDefaultCampaignOptions(),
+          personnelMarketStyle,
+        },
+      });
+      const result = personnelMarketProcessor.process(
+        campaign,
+        campaign.currentDate,
+      );
 
-    expect(result.events).toHaveLength(0);
-    expect(result.campaign).toBe(campaign);
-  });
-
-  it('should skip when personnelMarketStyle is undefined', () => {
-    const campaign = createTestCampaign({
-      options: {
-        ...createDefaultCampaignOptions(),
-        personnelMarketStyle: undefined,
-      },
-    });
-    const result = personnelMarketProcessor.process(
-      campaign,
-      campaign.currentDate,
-    );
-
-    expect(result.events).toHaveLength(0);
-    expect(result.campaign).toBe(campaign);
-  });
+      expect(result.events).toHaveLength(0);
+      expect(result.campaign).toBe(campaign);
+    },
+  );
 
   it('should generate daily when mekhq style', () => {
     const campaign = createTestCampaign({
@@ -175,39 +148,25 @@ describe('personnelMarketProcessor', () => {
 });
 
 describe('contractMarketProcessor', () => {
-  it('should skip when contractMarketMethod is none', () => {
-    const campaign = createTestCampaign({
-      currentDate: new Date('3025-01-01T00:00:00Z'),
-      options: {
-        ...createDefaultCampaignOptions(),
-        contractMarketMethod: 'none',
-      },
-    });
-    const result = contractMarketProcessor.process(
-      campaign,
-      campaign.currentDate,
-    );
+  it.each(['none', undefined] as const)(
+    'should skip when contractMarketMethod is %s',
+    (contractMarketMethod) => {
+      const campaign = createTestCampaign({
+        currentDate: new Date('3025-01-01T00:00:00Z'),
+        options: {
+          ...createDefaultCampaignOptions(),
+          contractMarketMethod,
+        },
+      });
+      const result = contractMarketProcessor.process(
+        campaign,
+        campaign.currentDate,
+      );
 
-    expect(result.events).toHaveLength(0);
-    expect(result.campaign).toBe(campaign);
-  });
-
-  it('should skip when contractMarketMethod is undefined', () => {
-    const campaign = createTestCampaign({
-      currentDate: new Date('3025-01-01T00:00:00Z'),
-      options: {
-        ...createDefaultCampaignOptions(),
-        contractMarketMethod: undefined,
-      },
-    });
-    const result = contractMarketProcessor.process(
-      campaign,
-      campaign.currentDate,
-    );
-
-    expect(result.events).toHaveLength(0);
-    expect(result.campaign).toBe(campaign);
-  });
+      expect(result.events).toHaveLength(0);
+      expect(result.campaign).toBe(campaign);
+    },
+  );
 
   it('should skip on non-first-of-month when atb_monthly', () => {
     const campaign = createTestCampaign({
@@ -251,11 +210,6 @@ describe('contractMarketProcessor', () => {
 // campaign where the command UI reads them (CampaignCommandExtensions),
 // not discarded while the day report claims a refresh happened.
 // =============================================================================
-
-/** Widened campaign view carrying the command-tier market fields. */
-type IMarketCampaign = ICampaignWithCommand & {
-  readonly unitMarket?: readonly IUnitMarketOffer[];
-};
 
 /** Builds a personnel offer with a controllable expiration date. */
 function makePersonnelOffer(
@@ -360,9 +314,8 @@ describe('market offers stored on campaign state (D-7)', () => {
       campaign.currentDate,
     );
 
-    const next = result.campaign as IMarketCampaign;
+    const next = result.campaign as ICampaignWithCommand;
     const reportedCount = result.events[0].data?.offerCount as number;
-    expect(next.unitMarket).toBeDefined();
     expect(next.unitMarket).toHaveLength(reportedCount);
   });
 
@@ -376,14 +329,14 @@ describe('market offers stored on campaign state (D-7)', () => {
         personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
       },
       personnelMarket: [keep, expired],
-    } as Partial<ICampaign>);
+    });
 
     const result = personnelMarketProcessor.process(
       campaign,
       campaign.currentDate,
     );
 
-    const next = result.campaign as IMarketCampaign;
+    const next = result.campaign as ICampaignWithCommand;
     const reportedCount = result.events[0].data?.offerCount as number;
     const pool = next.personnelMarket ?? [];
     // Non-expired carry-over offer survives the daily refresh…
@@ -405,21 +358,43 @@ describe('market offers stored on campaign state (D-7)', () => {
         offers: [],
         declinedOfferIds: ['stale-declined-id'],
       },
-    } as Partial<ICampaign>);
+    });
 
     const result = contractMarketProcessor.process(
       campaign,
       campaign.currentDate,
     );
 
-    const next = result.campaign as IMarketCampaign;
+    const next = result.campaign as ICampaignWithCommand;
     const reportedCount = result.events[0].data?.contractCount as number;
-    expect(next.contractMarket).toBeDefined();
     expect(next.contractMarket?.offers).toHaveLength(reportedCount);
     // A refresh starts a new market cycle — declined ids reset (the
     // ICampaignContractMarket contract: declined offers stay hidden
     // "until the next contractMarketProcessor refresh").
     expect(next.contractMarket?.declinedOfferIds).toEqual([]);
+  });
+
+  it('draws the same offers, ids included, from the same campaign again', () => {
+    const campaign = createTestCampaign({
+      currentDate: new Date('3025-01-01T00:00:00Z'),
+      options: {
+        ...createDefaultCampaignOptions(),
+        contractMarketMethod: 'atb_monthly',
+      },
+    });
+    const ids = (from: ICampaign, day: string) => {
+      const next = contractMarketProcessor.process(
+        from,
+        new Date(`${day}T00:00:00Z`),
+      ).campaign as ICampaignWithCommand;
+      return (next.contractMarket?.offers ?? []).map(({ id }) => id);
+    };
+
+    const first = ids(campaign, '3025-01-01');
+    expect(ids(campaign, '3025-01-01')).toEqual(first);
+    // The id seeds the contract's later rolls, so no month may repeat one.
+    const all = [...first, ...ids(campaign, '3025-02-01')];
+    expect(new Set(all).size).toBe(all.length);
   });
 
   it('keeps offers drawn on the first of the month until the next one', () => {
@@ -432,7 +407,7 @@ describe('market offers stored on campaign state (D-7)', () => {
     });
     const refresh = (from: ICampaign, day: string) =>
       contractMarketProcessor.process(from, new Date(`${day}T00:00:00Z`))
-        .campaign as IMarketCampaign;
+        .campaign as ICampaignWithCommand;
     const opened = refresh(campaign, '3025-01-01');
     expect(opened.contractMarket?.offers.length).toBeGreaterThan(0);
     expect(refresh(opened, '3025-01-01')).toBe(opened);

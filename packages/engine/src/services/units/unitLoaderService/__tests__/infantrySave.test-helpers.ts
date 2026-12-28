@@ -7,17 +7,15 @@ import { createInfantryHandler } from '@/services/units/handlers/InfantryUnitHan
 import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
 import {
-  createDefaultInfantryState,
   computeInfantryStateBV,
   type InfantryState,
 } from '@/unit-editor/infantryState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { resolveInfantryProtection } from '@/utils/construction/infantry/infantryBVAdapter';
-import {
-  mapInfantryDefinition,
-  infantryLibraryBVInput,
-} from '@/utils/construction/infantry/libraryMapping';
+import { infantryLibraryBVInput } from '@/utils/construction/infantry/libraryMapping';
 import { totalTroopers } from '@/utils/construction/infantry/platoonComposition';
+
+import { reopen as mapped } from './infantryEditorPersistence.test-helpers';
 
 const directory = 'public/data/units/infantry';
 export const rows = (
@@ -29,10 +27,7 @@ export const definition = (row: (typeof rows)[number]) =>
   UnitContract.parse(
     JSON.parse(fs.readFileSync(path.join(directory, row.path), 'utf8')),
   );
-export function mapped(source: ReturnType<typeof definition>): InfantryState {
-  const config = mapInfantryDefinition(source);
-  return { ...createDefaultInfantryState(config), ...config };
-}
+export { mapped };
 export function semantic(state: InfantryState) {
   const {
     id: _id,

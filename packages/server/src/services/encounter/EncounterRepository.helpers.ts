@@ -98,31 +98,21 @@ export function rowToEncounter(row: EncounterRow): IEncounter {
     : encounter;
 }
 
-/**
- * Pull the raw `forceId` strings out of the JSON columns BEFORE hydration.
- * Returns null when the column is null OR the JSON does not contain a
- * `forceId` key (defensive — a malformed row should not crash the read).
- */
+/** The stored force ids, taken before hydration empties a reference to a
+ * deleted force; null for a slot that stores none. */
 export function extractRawForceIds(
   row: EncounterRow,
 ): Omit<IEncounterWithRawForceIds, 'soloOperation'> {
   const encounter = rowToEncounter(row);
-  const playerForceId = readForceIdFromJson(row.player_force_json);
-  const opponentForceId = readForceIdFromJson(row.opponent_force_json);
+  const storedId = (force?: IForceReference | null) =>
+    typeof force?.forceId === 'string' ? force.forceId : null;
   return {
     encounter,
-    rawForceIds: { playerForceId, opponentForceId },
+    rawForceIds: {
+      playerForceId: storedId(encounter.playerForce),
+      opponentForceId: storedId(encounter.opponentForce),
+    },
   };
-}
-
-function readForceIdFromJson(json: string | null): string | null {
-  if (!json) return null;
-  try {
-    const parsed = JSON.parse(json) as { forceId?: unknown };
-    return typeof parsed.forceId === 'string' ? parsed.forceId : null;
-  } catch {
-    return null;
-  }
 }
 
 export function buildEncounterUpdateParts(
@@ -247,24 +237,19 @@ export function clearEncounterForceReferenceRows(
     return { affectedEncounterIds: [] };
   }
 
-  const txn = db.transaction((fid: string) => {
-    db.prepare(
-      `UPDATE encounters
-       SET player_force_json = NULL, updated_at = ?
-       WHERE json_extract(player_force_json, '$.forceId') = ?`,
-    ).run(now, fid);
-    db.prepare(
-      `UPDATE encounters
-       SET opponent_force_json = NULL, updated_at = ?
-       WHERE json_extract(opponent_force_json, '$.forceId') = ?`,
-    ).run(now, fid);
+  db.transaction(() => {
+    for (const side of ['player', 'opponent']) {
+      db.prepare(
+        `UPDATE encounters
+         SET ${side}_force_json = NULL, updated_at = ?
+         WHERE json_extract(${side}_force_json, '$.forceId') = ?`,
+      ).run(now, forceId);
+    }
 
     for (const id of affectedIds) {
       recalculateStatus(id);
     }
-  });
-
-  txn(forceId);
+  })();
 
   return { affectedEncounterIds: affectedIds };
 }
@@ -296,25 +281,22 @@ export function insertEncounterRow(
   db.prepare(
     `INSERT INTO encounters (
       id, name, description, status, template,
-      player_force_json, opponent_force_json, opfor_config_json,
       map_config_json, victory_conditions_json, optional_rules_json,
-      game_session_id, created_at, updated_at
+      created_at, updated_at
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
+    VALUES (
+      @id, @name, @description, @status, @template,
+      @mapConfig, @victoryConditions, '[]',
+      @now, @now
+    )`,
+  ).run({
     id,
-    input.name,
-    input.description ?? null,
-    EncounterStatus.Draft,
-    input.template ?? null,
-    null,
-    null,
-    null,
-    JSON.stringify(mapConfig),
-    JSON.stringify(victoryConditions),
-    JSON.stringify([]),
-    null,
+    name: input.name,
+    description: input.description ?? null,
+    status: EncounterStatus.Draft,
+    template: input.template ?? null,
+    mapConfig: JSON.stringify(mapConfig),
+    victoryConditions: JSON.stringify(victoryConditions),
     now,
-    now,
-  );
+  });
 }

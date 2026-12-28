@@ -14,9 +14,6 @@
  * - `TestEntity.java:1995-2003` (carrying space excludes quarters)
  */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
 import { exportVehicleUnit } from '@/services/conversion/BlkExportVehicle';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
@@ -33,7 +30,6 @@ import { createVehicleStore } from '@/stores/useVehicleStore';
 import {
   clearAllVehicleStores,
   createVehicleFromFullState,
-  duplicateVehicle,
   hydrateOrCreateVehicle,
 } from '@/stores/vehicleStoreRegistry';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
@@ -47,13 +43,9 @@ import { computeSupportVehicleWeight } from '@/utils/construction/vehicle/suppor
 import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 function resolveCatalog(id: string, isAmmo?: boolean) {
@@ -95,7 +87,6 @@ describe('support vehicle armor identity across edit and interchange', () => {
       });
       const store = createVehicleFromFullState(state);
       store.getState().setFuelTonnage(0.1);
-      expect(duplicateVehicle(state.id)!.getState().barMaterialRating).toBe(2);
       const draft = JSON.parse(
         localStorage.getItem('megamek-vehicle-' + state.id)!,
       );
@@ -135,7 +126,7 @@ describe('support vehicle armor identity across edit and interchange', () => {
 });
 
 describe('support vehicle fuel, transporters/controls, and typed chassis mass fidelity', () => {
-  it('preserves HoverPod fuelTonnage, transporters/controls, BAR/tech ratings, and live edit deltas across BLK, canonical, duplicate, draft, library save, and BLK reopen', async () => {
+  it('preserves HoverPod fuelTonnage, transporters/controls, BAR/tech ratings, and live edit deltas across BLK, canonical, draft, library save, and BLK reopen', async () => {
     const hoverPodBlk = findPinnedBlk('Hover/Hoverpod.blk');
     const blkDef = await importBlkSuccess(hoverPodBlk);
     const blkState = mapToVehicleState(blkDef);
@@ -213,28 +204,7 @@ describe('support vehicle fuel, transporters/controls, and typed chassis mass fi
     expect(after.exact).toBeCloseTo(0.291, 12);
     expect(after.remaining).toBe(-0.041);
 
-    // 1. Duplicate preserves fuel, transporters, BAR/tech ratings without array aliasing.
-    const duplicatedStore = duplicateVehicle(editedState.id);
-    expect(duplicatedStore).not.toBeNull();
-    const duplicated = duplicatedStore!.getState();
-    expect(duplicated.fuelTonnage).toBe(0.062);
-    expect(duplicated.transporters).toEqual(editedState.transporters);
-    expect(duplicated.transporters).not.toBe(editedState.transporters);
-    expect(duplicated.usesBarArmor).toBe(true);
-    expect(duplicated.barRating).toBe(2);
-    expect(duplicated.structuralTechRating).toBe(2);
-    expect(duplicated.engineTechRating).toBe(2);
-    expect(duplicated.armorTechRating).toBe(2);
-    const dupBreakdown = computeVehicleWeightBreakdown(
-      duplicated,
-      resolveCatalog,
-    );
-    expect(dupBreakdown.exact).toBeCloseTo(after.exact!, 12);
-    expect(dupBreakdown.controls).toBe(0.1);
-    expect(dupBreakdown.carryingSpace).toBe(0.05);
-    expect(dupBreakdown.fuel).toBe(0.062);
-
-    // 2. Draft persistence + hydrate restores fuelTonnage and transporters.
+    // 1. Draft persistence + hydrate restores fuelTonnage and transporters.
     const rawDraft = localStorage.getItem(`megamek-vehicle-${editedState.id}`);
     expect(rawDraft).not.toBeNull();
     const parsedDraft = JSON.parse(rawDraft!) as {
@@ -255,7 +225,7 @@ describe('support vehicle fuel, transporters/controls, and typed chassis mass fi
       computeVehicleWeightBreakdown(hydrated, resolveCatalog).exact,
     ).toBeCloseTo(after.exact!, 12);
 
-    // 3. Library save -> reopen -> second save preserves edited fuel & transporters.
+    // 2. Library save -> reopen -> second save preserves edited fuel & transporters.
     const savedOnce = saveAsJson(editedState, 'hoverpod-edited-1');
     expect(savedOnce.fuel).toBe(0.062);
     expect(savedOnce.transporters).toEqual(editedState.transporters);
@@ -269,7 +239,7 @@ describe('support vehicle fuel, transporters/controls, and typed chassis mass fi
     expect(savedTwice.fuel).toBe(0.062);
     expect(savedTwice.transporters).toEqual(editedState.transporters);
 
-    // 4. BLK export -> BLK reopen preserves edited fuel, transporters, BAR/tech ratings, and mass.
+    // 3. BLK export -> BLK reopen preserves edited fuel, transporters, BAR/tech ratings, and mass.
     const exported = exportVehicleUnit(editedState);
     expect(exported.success).toBe(true);
     expect(exported.content).toContain('<fuel>\n0.062\n</fuel>');
@@ -292,7 +262,7 @@ describe('support vehicle fuel, transporters/controls, and typed chassis mass fi
     expect(reopenedBlkBreakdown.carryingSpace).toBe(0.05);
   });
 
-  it('distinguishes explicit zero fuel from omitted fuel across BLK, canonical, duplicate, draft, library save, and BLK reopen', async () => {
+  it('distinguishes explicit zero fuel from omitted fuel across BLK, canonical, draft, library save, and BLK reopen', async () => {
     // Explicit zero fuel: Hector Road Train Trailer Module (Liquid) has <fuel>0.0</fuel>.
     const hectorBlk = findPinnedBlk(
       'Hector Road Train Trailer Module (Liquid).blk',
@@ -312,10 +282,8 @@ describe('support vehicle fuel, transporters/controls, and typed chassis mass fi
     expect(hectorBefore.carryingSpace).toBeCloseTo(60.5 / 0.91, 10);
 
     const hectorStore = createVehicleFromFullState(hectorState);
-    const hectorDup = duplicateVehicle(hectorState.id)!.getState();
-    expect(hectorDup.fuelTonnage).toBe(0);
-    expect(hectorDup.transporters).toEqual(['LiquidCargoBay:60.5:4:1::-1:0']);
-    expect(hectorDup.barRating).toBe(3);
+    expect(hectorState.transporters).toEqual(['LiquidCargoBay:60.5:4:1::-1:0']);
+    expect(hectorState.barRating).toBe(3);
 
     hectorStore.getState().markModified();
     const hectorDraft = JSON.parse(
@@ -368,9 +336,6 @@ describe('support vehicle fuel, transporters/controls, and typed chassis mass fi
     ).toBe(false);
 
     const noFuelStore = createVehicleFromFullState(noFuelState);
-    const noFuelDup = duplicateVehicle(noFuelState.id)!.getState();
-    expect(noFuelDup.fuelTonnage).toBeUndefined();
-
     noFuelStore.getState().markModified();
     const noFuelDraft = JSON.parse(
       localStorage.getItem(`megamek-vehicle-${noFuelState.id}`)!,
@@ -449,23 +414,7 @@ describe('support vehicle fuel, transporters/controls, and typed chassis mass fi
     expect(state.turret?.type).toBe(TurretType.DUAL);
     expect(state.secondaryTurret).not.toBeNull();
 
-    // Duplicate preserves all typed chassis mass facts including explicit zeros and isSuperheavy.
     const regStore = createVehicleFromFullState(state);
-    const dup = duplicateVehicle(state.id)!.getState();
-    expect(dup).toMatchObject({
-      isOmni: true,
-      isSuperheavy: true,
-      usesBarArmor: true,
-      barRating: 2,
-      structuralTechRating: 0,
-      engineTechRating: 0,
-      armorTechRating: 0,
-      fuelTonnage: 0,
-      baseChassisTurretWeight: 0,
-      baseChassisSecondaryTurretWeight: 0.5,
-      baseChassisSponsonPintleWeight: 0,
-      transporters: state.transporters,
-    });
 
     // Draft persistence retains baseChassisSponsonPintleWeight = 0 and fuelTonnage = 0.
     regStore.getState().markModified();
@@ -482,9 +431,20 @@ describe('support vehicle fuel, transporters/controls, and typed chassis mass fi
       motionType: GroundMotionType.HOVER,
       unitType: UnitType.SUPPORT_VEHICLE,
     }).getState();
-    expect(hydrated.baseChassisSponsonPintleWeight).toBe(0);
-    expect(hydrated.fuelTonnage).toBe(0);
-    expect(hydrated.isSuperheavy).toBe(true);
+    expect(hydrated).toMatchObject({
+      isOmni: true,
+      isSuperheavy: true,
+      usesBarArmor: true,
+      barRating: 2,
+      structuralTechRating: 0,
+      engineTechRating: 0,
+      armorTechRating: 0,
+      fuelTonnage: 0,
+      baseChassisTurretWeight: 0,
+      baseChassisSecondaryTurretWeight: 0.5,
+      baseChassisSponsonPintleWeight: 0,
+      transporters: state.transporters,
+    });
 
     // Library save -> reopen preserves every explicit zero.
     const saved = saveAsJson(state, 'omni-support-rig');
@@ -557,16 +517,13 @@ describe('support vehicle fuel, transporters/controls, and typed chassis mass fi
     expect(vtolState.baseChassisSecondaryTurretWeight).toBeUndefined();
   });
 
-  it('distinguishes omitted transporters from explicit empty transporters across load, duplicate, draft, and library save', () => {
+  it('distinguishes omitted transporters from explicit empty transporters across load, draft, and library save', () => {
     const base = readCanonicalVehicle('HoverPod.json');
     const { transporters: _omitted, ...withoutTransporters } = base;
 
     const omittedState = mapToVehicleState(withoutTransporters);
     expect(omittedState.transporters).toBeUndefined();
     const omittedStore = createVehicleFromFullState(omittedState);
-    expect(
-      duplicateVehicle(omittedState.id)!.getState().transporters,
-    ).toBeUndefined();
     omittedStore.getState().markModified();
     const omittedDraft = JSON.parse(
       localStorage.getItem(`megamek-vehicle-${omittedState.id}`)!,
@@ -581,9 +538,6 @@ describe('support vehicle fuel, transporters/controls, and typed chassis mass fi
     });
     expect(emptyState.transporters).toEqual([]);
     const emptyStore = createVehicleFromFullState(emptyState);
-    const emptyDup = duplicateVehicle(emptyState.id)!.getState();
-    expect(emptyDup.transporters).toEqual([]);
-    expect(emptyDup.transporters).not.toBe(emptyState.transporters);
     emptyStore.getState().markModified();
     const emptyDraft = JSON.parse(
       localStorage.getItem(`megamek-vehicle-${emptyState.id}`)!,

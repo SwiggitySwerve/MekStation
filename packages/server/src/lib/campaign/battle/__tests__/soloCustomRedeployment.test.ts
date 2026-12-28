@@ -26,7 +26,6 @@ import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
-import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import {
   readServerCustomCombatDefinition,
   readServerCustomCombatDefinitionVersion,
@@ -68,42 +67,14 @@ import {
   damagedButDeployable,
   enrollSeededCompany,
   freshAccess,
-  operationSettings,
   orderRows,
+  bins,
+  deskRequest,
+  pairPilots,
 } from './soloOperationsFixture';
-
-const settings = {
-  ...operationSettings,
-  radius: 4,
-  turnLimit: 3,
-  opponentRef: 'locust-lct-1v',
-};
-
-function operation(desk: ISoloOperationDesk, commandId: string) {
-  return {
-    ...settings,
-    commandId,
-    rosterUnitIds: ['alpha'],
-    expected: desk.head,
-    offerId: desk.offers[0].id,
-    forceId: desk.forces[0].id,
-  };
-}
 
 const sum = (values: Readonly<Record<string, number>>) =>
   Object.values(values).reduce((total, value) => total + value, 0);
-
-const bins = (unit: {
-  readonly ammoState?: Readonly<
-    Record<string, { readonly binId: string; readonly remainingRounds: number }>
-  >;
-}) =>
-  Object.fromEntries(
-    Object.values(unit.ammoState ?? {}).map((bin) => [
-      bin.binId,
-      bin.remainingRounds,
-    ]),
-  );
 
 /** The campaign record of one roster pilot. */
 const career = (pilot: SerializedCampaignRosterEntry) => ({
@@ -197,7 +168,7 @@ beforeAll(async () => {
       currentDate: '2026-01-01T00:00:00.000Z',
       rngSeed: seed,
     });
-    const review = operation(soloOperationDesk(access), 'custom-first');
+    const review = deskRequest(soloOperationDesk(access), 'custom-first');
     const { session } = await launchSoloOperation(
       access,
       prepareSoloOperation(access, review),
@@ -316,15 +287,7 @@ it.each(['carry damage', 'reload', 'service'] as const)(
       );
 
       const first = soloOperationDesk(access);
-      const assigned = (unitId: string) =>
-        first.units.find((row) => row.unit.unitId === unitId)!.unit.pilotId!;
-      const alphaPilot = assigned('alpha');
-      const bravoPilot = assigned('bravo');
-      const reserve = first.pilots.find((pilot) => !pilot.assignedUnitId)!;
-      const vault = () =>
-        [alphaPilot, bravoPilot, reserve.pilotId].map((pilotId) =>
-          getPilotRepository().getById(pilotId),
-        );
+      const { alphaPilot, bravoPilot, reserve, vault } = pairPilots(first);
       const enrolledVault = vault();
       const firstAlpha = first.units.find(
         (row) => row.unit.unitId === 'alpha',
@@ -336,7 +299,7 @@ it.each(['carry damage', 'reload', 'service'] as const)(
       // Review and launch: the custom copy deploys with its roster pilot.
       const opening = await launchSoloOperation(
         access,
-        prepareSoloOperation(access, operation(first, 'custom-first')),
+        prepareSoloOperation(access, deskRequest(first, 'custom-first')),
       );
       const firstId = opening.session.id;
       expect(
@@ -539,7 +502,10 @@ it.each(['carry damage', 'reload', 'service'] as const)(
       // Second mission: the opening is exactly the saved condition on revision 1.
       const second = await launchSoloOperation(
         access,
-        prepareSoloOperation(access, operation(beforeSecond, 'custom-second')),
+        prepareSoloOperation(
+          access,
+          deskRequest(beforeSecond, 'custom-second'),
+        ),
       );
       const secondId = second.session.id;
       expect(secondId).not.toBe(firstId);

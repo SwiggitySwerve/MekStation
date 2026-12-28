@@ -89,7 +89,7 @@ export interface IOutcomeDeltaApplicationContext {
   readonly campaign: ICampaignWithBattleState;
   readonly outcome: ICombatOutcome;
   readonly plan: IOutcomeUnitWritePlan;
-  readonly wonByPlayer: boolean;
+  readonly holdsField: boolean;
   readonly unitStates: Record<string, IUnitCombatState>;
   readonly nowIso: string;
   /** False on a co-op guest mirror, which must not write host pilots' records. */
@@ -117,7 +117,7 @@ export function applyOutcomeDeltas({
   campaign,
   outcome,
   plan,
-  wonByPlayer,
+  holdsField,
   unitStates,
   nowIso,
   writesVault,
@@ -149,50 +149,51 @@ export function applyOutcomeDeltas({
     // Opposing units stay in the report and the salvage. Their pilots are not
     // on the roster, and one who is must not be credited for the other side.
     if (delta.side !== GameSide.Player || delta.playedBy) continue;
-    // `campaign-combat-loop` requirement "Engine-Derived Outcome Pilot
-    // Attribution": prefer the delta's pilot linkage (the session unit's vault
-    // `pilotRef`) over the session-scoped `unitId` when resolving roster
-    // entries and vault pilots — `unitId` is a composite
-    // (`${side}-${slot}-${unitRef}`) and was never actually a pilot id;
-    // it only "worked" when a fixture rigged `unitId === pilotId`.
-    // Falling back to `unitId` when `pilotRef` is absent (persisted
-    // outcomes, hand-built fixtures predating this field) keeps every
-    // existing linkage-free outcome resolving byte-for-byte as before.
-    // Kill attribution (`reportUnitsById`) stays keyed on `unitId` —
-    // after-action report rows are session-scoped and already
-    // consistent on that key.
+    // `campaign-combat-loop` "Engine-Derived Outcome Pilot Attribution": the
+    // delta's `pilotRef` names the pilot; a saved outcome without it uses
+    // `unitId`. Kills stay keyed on `unitId`, as the report rows are.
     const resolvedPilotId = delta.pilotRef ?? delta.unitId;
     const entry = entriesByPilotId.get(resolvedPilotId) ?? null;
     const pilot = pilotsByPilotId.get(resolvedPilotId) ?? null;
-    // Only the pilot-credit calculation consumes an increment. The report,
-    // career record, and applied outcome retain the actual final condition.
-    const credited = applyPilotDelta({
-      campaign,
-      matchId: outcome.matchId,
-      pilotId: resolvedPilotId,
-      delta: { ...delta, pilotState: pilotResult(delta) },
-      entry,
-      pilot,
-      killCount: reportUnitsById.get(delta.unitId)?.kills ?? 0,
-    });
-    if (credited) {
-      pilotPatches.set(resolvedPilotId, credited.patch);
-      pilotsUpdated.push(resolvedPilotId);
+    const unitReport = reportUnitsById.get(delta.unitId);
+    // The roster patch counts `counted`; the career record keeps `recorded`.
+    const credit = (
+      pilotId: string,
+      entry: ICampaignRosterEntry | null,
+      pilot: IPilot | null,
+      counted: IUnitCombatDelta['pilotState'],
+      recorded: IUnitCombatDelta['pilotState'],
+    ): void => {
+      const credited = applyPilotDelta({
+        campaign,
+        matchId: outcome.matchId,
+        pilotId,
+        delta: { ...delta, pilotState: counted },
+        entry,
+        pilot,
+        killCount: unitReport?.kills ?? 0,
+      });
+      if (!credited) return;
+      pilotPatches.set(pilotId, credited.patch);
+      pilotsUpdated.push(pilotId);
       // The career record goes with the roster patch that moves this pilot's
       // per-campaign counters: one owner of outcome application (RULES.md).
       if (pilot && writesVault && !delta.neverArrived) {
         battleRecords.set(
-          resolvedPilotId,
-          buildBattleRecord(
-            campaign,
-            outcome,
-            delta,
-            reportUnitsById.get(delta.unitId),
-            seatState(delta.pilotState, 0),
-          ),
+          pilotId,
+          buildBattleRecord(campaign, outcome, delta, unitReport, recorded),
         );
       }
-    }
+    };
+    // Only the pilot-credit calculation consumes an increment. The report,
+    // career record, and applied outcome retain the actual final condition.
+    credit(
+      resolvedPilotId,
+      entry,
+      pilot,
+      pilotResult(delta),
+      seatState(delta.pilotState, 0),
+    );
     // T1: campaign unit state is keyed by the ROSTER unit the write plan
     // (`planOutcomeUnitWrites`) attributes. Not-on-roster and unattributed
     // units are not written.
@@ -214,41 +215,18 @@ export function applyOutcomeDeltas({
       const memberId = person.pilotId;
       crewDeltas.push({ ...delta, pilotRef: memberId, pilotState: state });
       const record = pilotsByPilotId.get(memberId) ?? null;
-      const result = applyPilotDelta({
-        campaign,
-        matchId: outcome.matchId,
-        pilotId: memberId,
-        delta: { ...delta, pilotState: state },
-        entry: person,
-        pilot: record,
-        killCount: reportUnitsById.get(delta.unitId)?.kills ?? 0,
-      });
-      if (!result) continue;
-      pilotPatches.set(memberId, result.patch);
-      pilotsUpdated.push(memberId);
-      if (record && writesVault && !delta.neverArrived) {
-        battleRecords.set(
-          memberId,
-          buildBattleRecord(
-            campaign,
-            outcome,
-            delta,
-            reportUnitsById.get(delta.unitId),
-            state,
-          ),
-        );
-      }
+      credit(memberId, person, record, state, state);
     }
     try {
       const next = applyUnitDelta(
         unitStates[rosterUnitId],
         {
-          ...(wonByPlayer ? delta : withLimbsLeftBehind(delta)),
+          ...(holdsField ? delta : withLimbsLeftBehind(delta)),
           unitId: rosterUnitId,
         },
         outcome.matchId,
         nowIso,
-        isLostOnField(outcome, delta, wonByPlayer),
+        isLostOnField(outcome, delta, holdsField),
         recordSkippedLocation(
           skippedNonFiniteLocations,
           rosterUnitId,

@@ -65,15 +65,6 @@ export interface ImportResponse {
 }
 
 /**
- * Filter response item
- */
-export interface FilterItem {
-  value: string;
-  label: string;
-  count?: number;
-}
-
-/**
  * Mock response type that works with node-mocks-http
  * Using a generic interface to avoid ResponseType constraint issues
  */
@@ -98,12 +89,7 @@ export function parseApiResponse<T = ApiResponse>(res: MockResponseLike): T {
   return JSON.parse(jsonString) as T;
 }
 
-/**
- * Parse response and assert success
- *
- * @param res - Mock response object
- * @returns Parsed response asserted as success type
- */
+/** The body cast to the success shape, unchecked: assert status and `success` yourself. */
 export function parseSuccessResponse<T = unknown>(
   res: MockResponseLike,
 ): ApiSuccessResponse<T> {
@@ -111,12 +97,7 @@ export function parseSuccessResponse<T = unknown>(
   return data;
 }
 
-/**
- * Parse response and assert error
- *
- * @param res - Mock response object
- * @returns Parsed response asserted as error type
- */
+/** The body cast to the error shape, unchecked: assert status and fields yourself. */
 export function parseErrorResponse(res: MockResponseLike): ApiErrorResponse {
   const data = parseApiResponse<ApiErrorResponse>(res);
   return data;

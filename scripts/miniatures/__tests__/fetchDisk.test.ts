@@ -1,4 +1,3 @@
-/** @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md */
 // Checking files already on disk: streamed hashing, a bounded number at once,
 // and only "does not exist" counts as absent.
 import { mkdirSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';

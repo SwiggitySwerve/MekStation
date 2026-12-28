@@ -29,29 +29,18 @@ export function getBaseTargetModifier(campaign: ICampaign): number {
   return campaign.options.turnoverFixedTargetNumber ?? DEFAULT_BASE_TARGET;
 }
 
+const MISSION_STATUS_MODIFIERS = new Map<MissionStatus, number>([
+  [MissionStatus.SUCCESS, -1],
+  [MissionStatus.FAILED, 1],
+  [MissionStatus.BREACH, 2],
+]);
+
 export function getMissionStatusModifier(campaign: ICampaign): number {
-  const missions = Array.from(campaign.missions.values());
-
-  const completedMissions = missions.filter(
-    (m) =>
-      m.status === MissionStatus.SUCCESS ||
-      m.status === MissionStatus.FAILED ||
-      m.status === MissionStatus.BREACH,
-  );
-
-  const lastMission = completedMissions[completedMissions.length - 1];
-  if (!lastMission) return 0;
-
-  switch (lastMission.status) {
-    case MissionStatus.SUCCESS:
-      return -1;
-    case MissionStatus.FAILED:
-      return 1;
-    case MissionStatus.BREACH:
-      return 2;
-    default:
-      return 0;
+  let modifier = 0;
+  for (const mission of Array.from(campaign.missions.values())) {
+    modifier = MISSION_STATUS_MODIFIERS.get(mission.status) ?? modifier;
   }
+  return modifier;
 }
 
 /** People one level of administration skill looks after: MekHQ HR_CAPACITY. */

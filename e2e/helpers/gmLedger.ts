@@ -1,19 +1,8 @@
 import type { Page } from '@playwright/test';
 
-export async function waitForCampaignStoreExposure(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () =>
-      Boolean(
-        (
-          window as unknown as {
-            __ZUSTAND_STORES__?: { campaign?: unknown };
-          }
-        ).__ZUSTAND_STORES__?.campaign,
-      ),
-    undefined,
-    { timeout: 15_000 },
-  );
-}
+import { waitForCampaignStoreExposure } from '../fixtures/campaign';
+
+export { waitForCampaignStoreExposure };
 
 // A new campaign has no transactions, so the funds reversal needs a charge.
 // The amount is a Money instance, built with the balance's own class.
@@ -27,14 +16,11 @@ export async function seedLedgerCharge(page: Page): Promise<void> {
         updateCampaign: (updates: Record<string, unknown>) => void;
       };
     };
-    const exposed = (
+    const store = (
       window as unknown as {
-        __ZUSTAND_STORES__: {
-          campaign: CampaignStoreApi | (() => CampaignStoreApi);
-        };
+        __ZUSTAND_STORES__: { campaign: CampaignStoreApi };
       }
     ).__ZUSTAND_STORES__.campaign;
-    const store = 'getState' in exposed ? exposed : exposed();
     const { finances } = store.getState().getCampaign();
     const MoneyClass = finances.balance.constructor;
     store.getState().updateCampaign({
@@ -74,28 +60,11 @@ export async function stampGuestCoopSession(
 ): Promise<void> {
   await waitForCampaignStoreExposure(page);
   await page.evaluate((name) => {
-    type CampaignStoreApi = {
-      getState: () => {
-        getCampaign: () => Record<string, unknown> | null;
-        switchCampaign: (campaign: Record<string, unknown>) => void;
-      };
-    };
-    type ExposedCampaignStore = CampaignStoreApi | (() => CampaignStoreApi);
-
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: ExposedCampaignStore;
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.campaign) {
+    const store = window.__ZUSTAND_STORES__?.campaign;
+    if (!store) {
       throw new Error('Campaign store not exposed');
     }
 
-    const exposed = stores.campaign;
-    const store = 'getState' in exposed ? exposed : exposed();
     const state = store.getState();
     const campaign = state.getCampaign();
     if (!campaign) {

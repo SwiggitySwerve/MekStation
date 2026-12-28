@@ -6,20 +6,17 @@ import type {
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
-import type { RangeBracket } from '@/types/gameplay';
 import type { classifyLOS } from '@/utils/overlays/losClassifier';
 
+import { RangeBracket } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
 import type { determineArc } from './firingArcs';
 
-import {
-  evadingAttackerAttackDetails,
-  sprintingAttackerAttackDetails,
-} from './gameSessionAttackResolutionValidation';
+import { mapSheetRangeText } from './artillery/artilleryWeapons';
+import { attackerStateRefusal } from './gameSessionAttackResolutionValidation';
 import { coordToKey } from './hexMath';
 import { formatLOSBlockedDetails } from './lineOfSight';
-import { chargingAttackerAttackDetails } from './physicalAttacks/chargeAndFire';
 import {
   getMinimumRangePenalty,
   getWeaponRangeBracket,
@@ -39,12 +36,10 @@ export function isOperationalWeaponStatus(weapon: IWeaponStatus): boolean {
 
 export function deriveWeaponReadinessInvalidState(
   weapons: readonly IWeaponStatus[],
-):
-  | {
-      readonly reason: IAttackInvalidPayload['reason'];
-      readonly details: string;
-    }
-  | undefined {
+): {
+  readonly reason: IAttackInvalidPayload['reason'];
+  readonly details: string;
+} {
   const nonJammedWeapons = weapons.filter(
     (weapon) => !weapon.destroyed && !weapon.jammed,
   );
@@ -77,6 +72,8 @@ export function weaponBracketAtDistance(
   weapon: IWeaponStatus,
   distance: number,
 ): RangeBracket {
+  // A piece has no gun brackets: it fires at hexes (RULES.md).
+  if (mapSheetRangeText(weapon.id, weapon.name)) return RangeBracket.OutOfRange;
   return getWeaponRangeBracket(distance, weapon.ranges);
 }
 
@@ -104,11 +101,8 @@ export function formatMinimumRangeReason(
   return `Minimum range penalty +${penalty} (${weaponIds.join(', ')})`;
 }
 
-// Audit B-6 (W1.2): delegates to the shared volley helper so the projection
-// and the engine commit path (declareAttack) compute the identical minimum —
-// inclusive at exactly minimum range per MegaMek Compute.java#L1714-L1716.
-// The previous local strict `minimum > distance` comparison dropped the +1
-// at exactly minimum range while the committed path applied it.
+// Shared with declareAttack's volley rule: inclusive at exactly minimum range
+// per MegaMek Compute.java#L1714-L1716.
 export function minimumRangeForWeapons(
   weapons: readonly IWeaponStatus[],
   distance: number,
@@ -238,12 +232,7 @@ export function deriveAttackInvalidState({
   readonly indirectFirePermitted: boolean;
   /** Attacker unit id, echoed into attacker-state rejection details. */
   readonly attackerId: string;
-  /**
-   * Audit B-2 (W1.2): attacker-state gates mirroring the engine commit path
-   * (declareAttack -> invalidateEvadingAttackerAttack /
-   * invalidateSprintingAttackerAttack). Sourced from combat state by the
-   * caller; false when no combat state is supplied.
-   */
+  /** From the attacker's combat state; false when none is supplied. */
   readonly attackerIsEvading: boolean;
   readonly attackerSprintedThisTurn: boolean;
   readonly attackerMadeMovementAttack: boolean;
@@ -294,30 +283,16 @@ export function deriveAttackInvalidState({
       details: losDetails,
     };
   }
-  // Audit B-2 (W1.2): attacker-state gates run LAST so reason precedence
-  // matches the interactive commit path — applyInteractiveSessionAttack
-  // performs visibility/same-hex/range/arc/LOS rejection before declareAttack
-  // reaches invalidateEvadingAttackerAttack / invalidateSprintingAttackerAttack.
-  // Evading is checked before sprinting, mirroring declareAttack's order.
-  if (attackerIsEvading) {
-    return {
-      reason: 'AttackerEvading',
-      details: evadingAttackerAttackDetails(attackerId),
-    };
-  }
-  if (attackerMadeMovementAttack) {
-    return {
-      reason: 'AttackerCharging',
-      details: chargingAttackerAttackDetails(attackerId),
-    };
-  }
-  if (attackerSprintedThisTurn) {
-    return {
-      reason: 'AttackerSprinted',
-      details: sprintingAttackerAttackDetails(attackerId),
-    };
-  }
-  return {};
+  // Audit B-2 (W1.2): the attacker-state refusal runs LAST. The interactive
+  // commit path rejects visibility, same hex, range, arc and LOS before
+  // declareAttack reaches it.
+  return (
+    attackerStateRefusal(attackerId, {
+      isEvading: attackerIsEvading,
+      madeMovementAttackThisTurn: attackerMadeMovementAttack,
+      sprintedThisTurn: attackerSprintedThisTurn,
+    }) ?? {}
+  );
 }
 
 export function blockedReasonForHex(

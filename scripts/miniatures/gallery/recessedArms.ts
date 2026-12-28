@@ -1,6 +1,5 @@
 /**
  * Disjoint evidence on both arms and both artist detail levels.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   MechPartGroup as G,

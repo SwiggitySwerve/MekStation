@@ -64,41 +64,6 @@ export enum ActuatorType {
 }
 
 /**
- * Actuator slot definition
- */
-export interface IActuatorSlot {
-  readonly type: ActuatorType;
-  readonly slotIndex: number;
-  readonly required: boolean;
-  readonly removable: boolean;
-}
-
-/**
- * Location definition within a configuration
- */
-export interface ILocationDefinition {
-  readonly id: MechLocation;
-  readonly displayName: string;
-  readonly abbreviation: string;
-  readonly criticalSlots: number;
-  readonly hasRearArmor: boolean;
-  readonly isLimb: boolean;
-  readonly actuators: readonly IActuatorSlot[];
-  readonly transfersTo?: MechLocation;
-  readonly maxArmorMultiplier: number; // Multiplied by internal structure points
-}
-
-/**
- * Equipment mounting rule
- */
-export interface IMountingRule {
-  readonly equipmentCategory: string;
-  readonly allowedLocations: readonly MechLocation[];
-  readonly requiresActuator?: ActuatorType;
-  readonly prohibitedReason?: string;
-}
-
-/**
  * LAM operating mode
  */
 export enum LAMMode {
@@ -153,34 +118,3 @@ export const QUADVEE_MODES: readonly IQuadVeeModeDefinition[] = [
     description: 'Tracked vehicle movement with wheels/treads',
   },
 ];
-
-/**
- * Complete mech configuration definition
- */
-export interface IMechConfigurationDefinition {
-  readonly id: MechConfiguration;
-  readonly displayName: string;
-  readonly description: string;
-
-  // Location layout
-  readonly locations: readonly ILocationDefinition[];
-
-  // Equipment restrictions
-  readonly mountingRules: readonly IMountingRule[];
-  readonly prohibitedEquipment: readonly string[];
-
-  // Movement modifiers
-  readonly baseMovementModifier: number;
-
-  // For transforming units (LAM, QuadVee)
-  readonly modes?: readonly ILAMModeDefinition[];
-
-  // Required equipment (e.g., LAM needs Landing Gear and Avionics)
-  readonly requiredEquipment?: readonly {
-    readonly equipmentId: string;
-    readonly locations: readonly MechLocation[];
-  }[];
-
-  // Visual component reference
-  readonly diagramComponentName: string;
-}

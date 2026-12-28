@@ -1,10 +1,9 @@
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import Database from 'better-sqlite3';
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { IDBFactory } from 'fake-indexeddb';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { deserialize, serialize } from 'node:v8';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
@@ -16,11 +15,7 @@ import { InteractiveSession } from '@/engine/InteractiveSession';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { buildHostGameUnitFromAdapted } from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
 import { buildDefaultMatchUnitBootstrap } from '@/lib/multiplayer/server/matchUnitBootstrap';
-import {
-  flushMatchLogWrites,
-  matchLogStorage,
-  MatchLogStorage,
-} from '@/lib/p2p/matchLogStorage';
+import { matchLogStorage, MatchLogStorage } from '@/lib/p2p/matchLogStorage';
 import {
   type IMatchMetadataUpsert,
   MATCH_LOG_DB_NAME,
@@ -35,16 +30,6 @@ import {
   captureBrowserStores,
   type IBrowserStoreSnapshot,
 } from '@/services/persistence/cutover/browser';
-/**
- * Phase 5 browser resume proof: active local match logs in a trusted
- * snapshot copy are checked through the gated history reader, the cold
- * recovery hydrator, the recorded seed and dice, and unit rehydration from
- * the installed catalog only. Battles are real engine sessions built from
- * the on-disk catalog; the snapshot is written by the live match-log owner
- * into a fake-indexeddb factory and captured by the browser rehearsal.
- *
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
 import { memoryStorage } from '@/services/persistence/cutover/browser/__tests__/memoryStorage';
 import {
   resetSQLiteService,
@@ -60,6 +45,7 @@ import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 
 import { verifyBrowserContinuations } from '..';
+import './browserGlobals.test-helpers';
 
 /** Every value the proof hashes, recorded on its way to the real encoder. */
 const mockHashed: unknown[] = [];
@@ -79,19 +65,6 @@ jest.mock('../../sqlite/sqliteCanonical', () => {
 /** The per-check evidence behind the last proof hash. */
 const lastEvidence = () =>
   (mockHashed.at(-1) as { checks: Record<string, unknown>[] }).checks;
-
-if (typeof globalThis.structuredClone === 'undefined') {
-  Object.defineProperty(globalThis, 'structuredClone', {
-    value: <T>(value: T): T => deserialize(serialize(value)) as T,
-    configurable: true,
-    writable: true,
-  });
-}
-Object.defineProperty(globalThis, 'IDBKeyRange', {
-  value: IDBKeyRange,
-  configurable: true,
-  writable: true,
-});
 
 const AT = '2026-12-14T00:00:00.000Z';
 const SEED = 424242;
@@ -264,7 +237,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await flushMatchLogWrites();
+  await matchLogStorage.flushPendingWrites();
   matchLogStorage.close();
   global.fetch = realFetch;
   expect(fetchSpy).not.toHaveBeenCalled();
@@ -276,7 +249,7 @@ async function verify(
   snapshot: IBrowserStoreSnapshot,
   options?: Parameters<typeof verifyBrowserContinuations>[1],
 ) {
-  await flushMatchLogWrites();
+  await matchLogStorage.flushPendingWrites();
   matchLogStorage.close();
   const fixture = globalThis.indexedDB;
   indexedDbReads = 0;
@@ -288,9 +261,7 @@ async function verify(
     },
   });
   try {
-    return await (options === undefined
-      ? verifyBrowserContinuations(snapshot)
-      : verifyBrowserContinuations(snapshot, options));
+    return await verifyBrowserContinuations(snapshot, options);
   } finally {
     Object.defineProperty(globalThis, 'indexedDB', {
       value: fixture,
@@ -368,7 +339,7 @@ describe('verifyBrowserContinuations', () => {
     play(live, 12);
     const before = live.getSession();
     expect(before.currentState.turn).toBeGreaterThan(1);
-    await flushMatchLogWrites();
+    await matchLogStorage.flushPendingWrites();
     matchLogStorage.close();
     const captured = await captureBrowserStores({
       localStorage: memoryStorage(),
@@ -392,7 +363,7 @@ describe('verifyBrowserContinuations', () => {
           value: new IDBFactory(),
         });
         play(session, 6);
-        await flushMatchLogWrites();
+        await matchLogStorage.flushPendingWrites();
         matchLogStorage.close();
         const { currentState, events } = session.getSession();
         return {
@@ -624,22 +595,19 @@ describe('verifyBrowserContinuations', () => {
         digests[`${row.campaignId}/${row.unitId}`] = verified.digest;
         if (row.tamper === undefined) continue;
         const where = 'WHERE campaign_id = ? AND unit_id = ?';
-        const stored = db
-          .prepare(`SELECT * FROM campaign_unit_construction ${where}`)
-          .get(row.campaignId, row.unitId) as Record<string, unknown>;
-        db.prepare(`DELETE FROM campaign_unit_construction ${where}`).run(
-          row.campaignId,
-          row.unitId,
-        );
-        if (row.tamper === 'edited')
+        if (row.tamper === 'edited') {
+          db.exec(
+            'DROP TRIGGER IF EXISTS campaign_unit_construction_no_update',
+          );
           db.prepare(
-            `INSERT INTO campaign_unit_construction
-               (campaign_id, unit_id, unit_ref, unit_source, source_version, data, digest)
-             VALUES (@campaign_id, @unit_id, @unit_ref, @unit_source, @source_version, @data, @digest)`,
-          ).run({
-            ...stored,
-            data: JSON.stringify(assignedAtlas(5)),
-          });
+            `UPDATE campaign_unit_construction SET data = ? ${where}`,
+          ).run(JSON.stringify(assignedAtlas(5)), row.campaignId, row.unitId);
+        } else {
+          db.prepare(`DELETE FROM campaign_unit_construction ${where}`).run(
+            row.campaignId,
+            row.unitId,
+          );
+        }
       }
       service.close();
       campaign = new Database(path, { readonly: true, fileMustExist: true });

@@ -1,7 +1,6 @@
 /**
  * MP-RECOVERY-UNITS-2: the recovered host uses disk units and captures fresh dice.
  */
-import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -14,7 +13,6 @@ import type {
   IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
-import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
@@ -28,11 +26,12 @@ import {
   GamePhase,
   GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { Facing } from '@/types/gameplay/HexGridInterfaces';
+import { FACINGS } from '@/types/gameplay/HexGridInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { _resetCampaignHostRegistry } from '../CampaignHostRegistry';
@@ -46,6 +45,7 @@ import {
 } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 const ID = 'recovery2-host';
 const AT = '2026-10-18T00:00:00.000Z';
@@ -67,21 +67,6 @@ const BOUND_RULES: RecordedHouseRules = {
   sourceRevision: 2,
   values: { rangedPenaltyPerWound: 0, hullDownCover: 'stack' },
 };
-
-function listeningFetch(): typeof fetch {
-  return (async (input: string | URL | Request) => {
-    const url = new URL(String(input), 'http://localhost');
-    const body = readFileSync(
-      path.join(process.cwd(), 'public', decodeURIComponent(url.pathname)),
-      'utf8',
-    );
-    return {
-      ok: true,
-      status: 200,
-      json: async () => JSON.parse(body) as unknown,
-    } as Response;
-  }) as typeof fetch;
-}
 
 function meta(coop: boolean, producer: Producer = 'legacy'): IMatchMeta {
   return {
@@ -151,7 +136,7 @@ async function persistAndReopen(
   producer: Producer,
   seed?: number,
 ): Promise<IGameSession> {
-  global.fetch = listeningFetch();
+  global.fetch = strictCatalogFetch();
   const m = meta(coop, producer);
   const boot = await buildMatchHostBootstrapFromMeta(m);
   let roll = 0;
@@ -283,15 +268,7 @@ it.each<[boolean, Producer]>([
     ]);
     const id = 'player-1-atlas-as7-d',
       from = host.getSessionForTests().currentState.units[id].position;
-    const directions = [
-      [0, -1, Facing.North],
-      [1, -1, Facing.Northeast],
-      [1, 0, Facing.Southeast],
-      [0, 1, Facing.South],
-      [-1, 1, Facing.Southwest],
-      [-1, 0, Facing.Northwest],
-    ] as const;
-    for (const [dq, dr, facing] of directions) {
+    for (const facing of FACINGS) {
       await host.handleIntent({
         kind: 'Intent',
         matchId: ID,
@@ -300,7 +277,7 @@ it.each<[boolean, Producer]>([
         intent: {
           kind: 'Move',
           unitId: id,
-          to: { q: from.q + dq, r: from.r + dr },
+          to: hexNeighbor(from, facing),
           facing,
           movementType: 'walk',
         },
@@ -397,32 +374,30 @@ it.each<Producer>(['current', 'legacy'])(
     const saved = await persistAndReopen(false, false, producer, 4242);
     let roll = 0;
     const roller = jest.fn(() => [6, 6, 1, 1][roll++ % 4]);
-    // The cast lets this behavioral RED compile before the optional argument exists.
-    const recover = recoverServerInteractiveSession as (
-      s: IGameSession,
-      custom?: undefined,
-      dice?: D6Roller,
-    ) => Promise<InteractiveSession>;
-    const overridden = await recover(saved, undefined, roller);
+    const overridden = await recoverServerInteractiveSession(
+      saved,
+      undefined,
+      roller,
+    );
     overridden.advancePhase();
     expect(roller).toHaveBeenCalled();
     // A current opening's seed is public: without a roller it never rolls,
     // so the client's recorded-seed dice are an explicit local choice.
     const seed = saved.config.seed;
     if (producer === 'current') {
-      const omitted = await recover(saved);
+      const omitted = await recoverServerInteractiveSession(saved);
       expect(() => omitted.advancePhase()).toThrow(
         'A recovered match rolls only on its trusted host dice',
       );
     }
     const defaulted =
         producer === 'current' && typeof seed === 'number'
-          ? await recover(
+          ? await recoverServerInteractiveSession(
               saved,
               undefined,
               new SeededD6Roller(seed).asD6Roller(),
             )
-          : await recover(saved),
+          : await recoverServerInteractiveSession(saved),
       // A legacy opening keeps the browser's reseed rule. A current opening
       // is hosted, and the browser's local recorder is not its dice owner:
       // its control adopts the HTTP-resolved units on the recorded seed's

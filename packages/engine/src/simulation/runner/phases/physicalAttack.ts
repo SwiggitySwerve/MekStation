@@ -47,7 +47,7 @@ import { queuePhaseDamagePSRs } from './weaponAttackHitResolution.helpers';
 
 export function runPhysicalAttackPhase(options: {
   state: IGameState;
-  botPlayer?: IAIPlayer;
+  botPlayer: IAIPlayer;
   invariantRunner: InvariantRunner;
   violations: IViolation[];
   events: IGameEvent[];
@@ -89,7 +89,6 @@ export function runPhysicalAttackPhase(options: {
     botPlayer,
     events,
     gameId,
-    random,
     d6Roller,
     grid: physicalGrid,
     movementCapabilitiesByUnit,

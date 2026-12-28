@@ -27,13 +27,10 @@ import {
   ReconcileBlockerCode,
 } from './reconcileTypes';
 
-function hashRow(
-  ctx: IJoinContext,
-  ref: ISqliteRecordRef,
-): string | null | undefined {
+function hashRow(ctx: IJoinContext, ref: ISqliteRecordRef): string | null {
   const row = rowFor(ctx, ref);
   const data = row ? text(row.cells.data) : null;
-  if (data === null) return undefined;
+  if (data === null) return null;
   try {
     return computeDesignContentHash(JSON.parse(data));
   } catch {
@@ -66,8 +63,7 @@ function joinOne(
   const unreadableVersions: number[] = [];
   for (const version of identity.versions) {
     const hash = hashRow(ctx, version.ref);
-    if (hash === null || hash === undefined)
-      unreadableVersions.push(version.version);
+    if (hash === null) unreadableVersions.push(version.version);
     else if (hash === contentHash) matchedVersions.push(version.version);
   }
   const currentRow = hashRow(ctx, identity.ref);

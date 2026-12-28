@@ -88,7 +88,6 @@ export function InitiativeDecision({
           <Button
             type="button"
             variant="primary"
-            size="sm"
             aria-describedby={describedBy}
             disabled={busy}
             onClick={() => onChoose(winner)}
@@ -97,7 +96,6 @@ export function InitiativeDecision({
           </Button>
           <Button
             type="button"
-            size="sm"
             aria-describedby={describedBy}
             disabled={busy}
             onClick={() => onChoose(opposingSide(winner))}
@@ -248,7 +246,6 @@ export function VolleyReview({
     <>
       <Button
         type="button"
-        size="sm"
         ref={previous}
         aria-label="Previous Shot"
         disabled={index === 0}
@@ -262,7 +259,6 @@ export function VolleyReview({
       </Button>
       <Button
         type="button"
-        size="sm"
         ref={next}
         aria-label="Next Shot"
         disabled={index === shots.length - 1}

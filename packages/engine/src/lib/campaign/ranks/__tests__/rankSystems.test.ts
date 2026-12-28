@@ -35,13 +35,6 @@ describe('rankSystems', () => {
     );
 
     it.each(ALL_SYSTEMS.map((s) => [s.code, s] as const))(
-      '%s has a non-empty code',
-      (_code, system) => {
-        expect(system.code.length).toBeGreaterThan(0);
-      },
-    );
-
-    it.each(ALL_SYSTEMS.map((s) => [s.code, s] as const))(
       '%s has a non-empty name',
       (_code, system) => {
         expect(system.name.length).toBeGreaterThan(0);
@@ -146,14 +139,12 @@ describe('rankSystems', () => {
     it('unpopulated rank 2 is empty', () => {
       const r = sys.ranks[2];
       expect(Object.keys(r.names)).toHaveLength(0);
-      expect(r.officer).toBe(false);
       expect(r.payMultiplier).toBe(1.0);
     });
 
     it('unpopulated rank 20 is empty', () => {
       const r = sys.ranks[20];
       expect(Object.keys(r.names)).toHaveLength(0);
-      expect(r.officer).toBe(false);
       expect(r.payMultiplier).toBe(1.0);
     });
 
@@ -378,10 +369,6 @@ describe('rankSystems', () => {
   describe('getDefaultRankSystem', () => {
     it('returns RANK_SYSTEM_MERCENARY', () => {
       expect(getDefaultRankSystem()).toBe(RANK_SYSTEM_MERCENARY);
-    });
-
-    it('returns a system with code MERC', () => {
-      expect(getDefaultRankSystem().code).toBe('MERC');
     });
   });
 

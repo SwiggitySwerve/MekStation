@@ -13,6 +13,7 @@ import React from 'react';
 
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
+import { createDemoSession } from '@/__fixtures__/gameplay';
 import { InteractivePhase } from '@/stores/useGameplayStore';
 import { GamePhase, GameSide, type IUnitGameState } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -539,13 +540,11 @@ function makeSession(): never {
   } as unknown as IGameplaySessionPort as never;
 }
 
-const playerUnit = {
+const playerUnit: IUnitGameState = {
+  ...createDemoSession().currentState.units['unit-player-1'],
   id: 'unit-a',
-  side: GameSide.Player,
-  destroyed: false,
   isWithdrawing: false,
-  pilotConscious: true,
-} as unknown as IUnitGameState;
+};
 
 describe('WithdrawalTrailingActions', () => {
   it('keeps the withdraw edge picker behind a disclosure on the player turn', () => {

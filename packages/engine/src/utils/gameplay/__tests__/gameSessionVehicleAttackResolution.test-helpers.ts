@@ -20,7 +20,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
-import { type DiceRoller } from '../diceTypes';
+import { createDiceRoll, type DiceRoller } from '../diceTypes';
 import {
   createAttackDeclaredEvent,
   createMovementDeclaredEvent,
@@ -128,13 +128,7 @@ function diceRollerFor(
     if (!next) {
       throw new Error('unexpected dice roll');
     }
-    const total = next[0] + next[1];
-    return {
-      dice: next,
-      total,
-      isSnakeEyes: total === 2,
-      isBoxcars: total === 12,
-    };
+    return createDiceRoll(...next);
   });
 }
 
@@ -177,14 +171,7 @@ function markTargetHullDown(
 export {
   EngineType,
   VehicleLocation,
-  VTOLLocation,
-  Facing,
   GameEventType,
-  GameSide,
-  MovementType,
-  RangeBracket,
-  GroundMotionType,
-  UnitType,
   TurretType,
   createGameSession,
   resolveAttack,
@@ -202,8 +189,4 @@ export type {
   IDamageAppliedPayload,
   IAttackResolvedPayload,
   ICriticalHitResolvedPayload,
-  IGameConfig,
-  IGameEvent,
-  IGameUnit,
-  DiceRoller,
 };

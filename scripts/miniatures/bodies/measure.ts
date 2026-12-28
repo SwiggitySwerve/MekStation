@@ -6,12 +6,13 @@
  */
 import { connectedVertices } from '../articulation';
 import { tallyEdges, type IEdgeUse } from '../gallery/edgeTally';
-import { enumerateShells } from '../mounts/source';
+import { enumerateShells } from '../sourceShells';
 import {
   add,
   areaVector,
   cross,
   dot,
+  lerp,
   mul,
   sub,
   weldKey,
@@ -50,6 +51,12 @@ export function bounds(mesh: readonly (readonly Vec3[])[]): IBounds {
       }
   return { lo, hi, size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] };
 }
+
+/** The middle of a shell's box. */
+export const middleOf = (mesh: Mesh): Vec3 => {
+  const { lo, hi } = bounds(mesh);
+  return lerp(lo, hi, 0.5);
+};
 
 export interface IWelded {
   readonly points: readonly Vec3[];
@@ -187,7 +194,6 @@ function patches(mesh: Mesh): Mesh[] {
   const root = connectedVertices(
     mesh.length,
     Uint32Array.from(pairs.flatMap(([a, b]) => [a, b, b])),
-    () => true,
   );
   const groups = new Map<number, Mesh>();
   mesh.forEach((t, face) => {
@@ -200,6 +206,12 @@ function patches(mesh: Mesh): Mesh[] {
 
 export const areaOf = (mesh: Mesh): number =>
   mesh.reduce((sum, t) => sum + Math.hypot(...areaVector(t)) / 2, 0);
+
+/** A closed shell with positive thickness. A local inward fold can still pass. */
+export function enclosesVolume(shell: Mesh): boolean {
+  const { open, volume } = check(shell);
+  return open === 0 && volume > FLAT * areaOf(shell);
+}
 
 /** Counts the places that `hit`, of `count` a hair in front of a patch, spread
  * evenly over its area. */
@@ -238,8 +250,7 @@ function countInFront(
  * the outside is part of a sound shell; one lying free is a shell of its own,
  * inside out. Flat folds pass: prints have them, and they show nothing. */
 export function isSolid(shell: Mesh): boolean {
-  const { open, volume } = check(shell);
-  if (open || volume <= FLAT * areaOf(shell)) return false;
+  if (!enclosesVolume(shell)) return false;
   const winding = windingAt(shell);
   return patches(shell).every((patch) => {
     const area = areaOf(patch);

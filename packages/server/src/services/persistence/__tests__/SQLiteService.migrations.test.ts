@@ -1,25 +1,6 @@
 /**
- * SQLiteService migration-runner hardening tests (audit 2026-06-09, H
- * cluster, W5.2).
- *
- * Pins three defects from the audit:
- *  1. `campaigns.current_date` is silently shadowed by SQLite's builtin
- *     `CURRENT_DATE` keyword — any bare-column query returns *today*,
- *     never the stored value. Migration v7 renames the column to
- *     `campaign_date`.
- *  2. The v4 `pilot_abilities` ALTERs are non-idempotent: a half-applied
- *     state (columns exist, migrations record missing — exactly what the
- *     old swallowed record-write failure produced) crash-loops startup
- *     with "duplicate column name". The fixed runner guards ALTERs on
- *     `pragma table_info` and recovers.
- *  3. The migration-record INSERT failure was swallowed (logger.warn),
- *     leaving the schema applied but unrecorded — the engine re-ran
- *     every migration on every startup forever. The fixed runner wraps
- *     each migration + its record in ONE transaction and lets the
- *     failure propagate.
- *
- * Uses a file-backed tmpdir database (not `:memory:`) because the
- * half-applied scenarios require closing and reopening the same DB.
+ * The migration runner: failed reads, undone steps and lost records. The
+ * database is a file, because the half-applied cases close and reopen it.
  */
 
 import Database from 'better-sqlite3';
@@ -31,6 +12,45 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+
+import {
+  EXPECTED_SQLITE_TABLES,
+  EXPECTED_SQLITE_TRIGGERS,
+} from './sqliteTriggerCatalog';
+
+/** Columns, then keys, unique rules, indexes and foreign keys, as the catalog writes them. */
+function tableShape(db: Database.Database, table: string): string {
+  const names = (rows: readonly { name: string }[]) =>
+    rows.map((row) => row.name).join(' ');
+  const columns = db.pragma(`table_info(${table})`) as {
+    name: string;
+    pk: number;
+  }[];
+  const indexes = db.pragma(`index_list(${table})`) as {
+    name: string;
+    unique: number;
+    origin: string;
+    partial: number;
+  }[];
+  const links = db.pragma(`foreign_key_list(${table})`) as {
+    from: string;
+    table: string;
+    to: string;
+  }[];
+  // `pk` is the column's place in the primary key, 0 outside it.
+  const key = columns.filter((c) => c.pk > 0).sort((x, y) => x.pk - y.pk);
+  const rules = [
+    ...(key.length > 0 ? [`key ${names(key)}`] : []),
+    ...indexes
+      .filter(({ origin }) => origin !== 'pk')
+      .map(({ name, unique, partial }) => {
+        const indexed = db.pragma(`index_info(${name})`) as { name: string }[];
+        return `${partial ? 'partial ' : ''}${unique ? 'unique' : 'index'} ${names(indexed)}`;
+      }),
+    ...links.map((link) => `${link.from} -> ${link.table}.${link.to}`),
+  ].sort();
+  return [names(columns), ...rules].join('; ');
+}
 
 describe('SQLiteService migrations', () => {
   let dir: string;
@@ -72,7 +92,7 @@ describe('SQLiteService migrations', () => {
   }
 
   it.each([
-    ['table-existence read', /SELECT name FROM sqlite_master/],
+    ['table-existence read', /SELECT 1 FROM sqlite_master/],
     [
       'maximum-version read',
       /SELECT MAX\(version\) as version FROM migrations/,
@@ -300,13 +320,9 @@ describe('SQLiteService migrations', () => {
     const db = getSQLiteService().getDatabase();
 
     const cols = columnNames(db, 'campaigns');
-    // The bare identifier `current_date` is parsed as the SQLite builtin
-    // (returns today's date) — the column MUST NOT keep that name.
     expect(cols).toContain('campaign_date');
     expect(cols).not.toContain('current_date');
 
-    // The stored value must round-trip through a bare-column query —
-    // this is exactly what the builtin shadowing broke.
     db.prepare(
       `INSERT INTO campaigns
          (id, version, schema_version, name, faction_id, campaign_date,
@@ -319,9 +335,7 @@ describe('SQLiteService migrations', () => {
     expect(row.v).toBe('3025-01-15');
   });
 
-  it('recovers from a half-applied v4 (columns exist, record missing) instead of crash-looping', () => {
-    // Full migrate, then simulate the brick state the old swallowed
-    // record-write produced: schema changes applied, records gone.
+  it('recovers from a half-applied v4 and campaign_date rename (records missing) instead of crash-looping', () => {
     getSQLiteService({ path: dbPath }).initialize();
     resetSQLiteService();
 
@@ -329,8 +343,6 @@ describe('SQLiteService migrations', () => {
     raw.prepare('DELETE FROM migrations WHERE version >= 4').run();
     raw.close();
 
-    // Old runner: re-runs v4 → "duplicate column name: designation_kind"
-    // → initialize() throws on every startup. Fixed runner must recover.
     expect(() => getSQLiteService({ path: dbPath }).initialize()).not.toThrow();
 
     const db = getSQLiteService().getDatabase();
@@ -341,20 +353,55 @@ describe('SQLiteService migrations', () => {
         'xp_spent',
       ]),
     );
-    expect(maxRecordedVersion(db)).toBeGreaterThanOrEqual(7);
-  });
-
-  it('re-runs the campaign_date rename idempotently when only its record is missing', () => {
-    getSQLiteService({ path: dbPath }).initialize();
-    resetSQLiteService();
-
-    const raw = new Database(dbPath);
-    raw.prepare('DELETE FROM migrations WHERE version >= 7').run();
-    raw.close();
-
-    expect(() => getSQLiteService({ path: dbPath }).initialize()).not.toThrow();
-    const db = getSQLiteService().getDatabase();
     expect(columnNames(db, 'campaigns')).toContain('campaign_date');
     expect(maxRecordedVersion(db)).toBeGreaterThanOrEqual(7);
+  });
+  it('runs the whole ladder again over its own schema when every record is lost', () => {
+    const open = (): Database.Database => {
+      getSQLiteService({ path: dbPath }).initialize();
+      return getSQLiteService().getDatabase();
+    };
+    const state = (db: Database.Database) => ({
+      schema: db
+        .prepare(
+          'SELECT type, name, sql FROM sqlite_master ORDER BY type, name',
+        )
+        .all(),
+      records: db
+        .prepare('SELECT version, name FROM migrations ORDER BY version')
+        .all(),
+    });
+    const db = open();
+    const before = state(db);
+    db.prepare('DELETE FROM migrations').run();
+    resetSQLiteService();
+    expect(state(open())).toEqual(before);
+  });
+
+  it('creates exactly the tables of the catalog', () => {
+    getSQLiteService({ path: dbPath }).initialize();
+    const db = getSQLiteService().getDatabase();
+    const names = db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+      )
+      .pluck()
+      .all() as string[];
+    expect(
+      Object.fromEntries(names.map((name) => [name, tableShape(db, name)])),
+    ).toEqual(EXPECTED_SQLITE_TABLES);
+  });
+
+  it('creates exactly the triggers of the catalog', () => {
+    getSQLiteService({ path: dbPath }).initialize();
+    expect(
+      getSQLiteService()
+        .getDatabase()
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name",
+        )
+        .pluck()
+        .all(),
+    ).toEqual(EXPECTED_SQLITE_TRIGGERS);
   });
 });

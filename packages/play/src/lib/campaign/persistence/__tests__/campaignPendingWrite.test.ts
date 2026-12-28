@@ -215,17 +215,17 @@ describe('decidePendingWrite', () => {
   });
 });
 
-describe('derivePendingWrite', () => {
-  const source: IPendingWriteSource = {
-    dirty: true,
-    campaignId: CAMPAIGN,
-    baseVersion: 7,
-    editSeq: 3,
-    legacyUnadopted: false,
-    liveCampaignId: CAMPAIGN,
-    liveIsCoop: false,
-  };
+const source: IPendingWriteSource = {
+  dirty: true,
+  campaignId: CAMPAIGN,
+  baseVersion: 7,
+  editSeq: 3,
+  legacyUnadopted: false,
+  liveCampaignId: CAMPAIGN,
+  liveIsCoop: false,
+};
 
+describe('derivePendingWrite', () => {
   it('writes {campaignId, baseVersion, editSeq} while dirty', () => {
     expect(derivePendingWrite(source, null)).toEqual(marker);
   });
@@ -383,15 +383,6 @@ describe('an ordinary save whose answer the document never read', () => {
 });
 
 describe('every unanswered write against the base', () => {
-  const source: IPendingWriteSource = {
-    dirty: true,
-    campaignId: CAMPAIGN,
-    baseVersion: 7,
-    editSeq: 3,
-    legacyUnadopted: false,
-    liveCampaignId: CAMPAIGN,
-    liveIsCoop: false,
-  };
   const sent = (n: number) => ({
     baseVersion: 7,
     editSeq: 3,

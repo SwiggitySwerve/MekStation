@@ -7,6 +7,7 @@ import type {
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
 import { formatDamageValue } from './HexCell.labels';
+import { weaponRowTestIdSuffix } from './HexMapDisplay.combatWeaponImpacts';
 import {
   combatProjectionSourceMetadata,
   tacticalProjectionDataAttributes,
@@ -61,13 +62,6 @@ function formatWeaponOption(option: ICombatWeaponRangeOption): string {
   )}; ${formatAvailabilityLabel(option)}`;
 }
 
-function optionTestIdSuffix(
-  option: ICombatWeaponRangeOption,
-  index: number,
-): string {
-  return `${option.weaponId.replace(/[^A-Za-z0-9_-]/g, '-')}-${index}`;
-}
-
 export function CombatWeaponOptionRows({
   combatInfo,
   projection,
@@ -94,10 +88,7 @@ export function CombatWeaponOptionRows({
         <React.Fragment key={`${option.weaponId}-${index}`}>
           {index > 0 ? '; ' : ''}
           <span
-            data-testid={`${testId}-option-${optionTestIdSuffix(
-              option,
-              index,
-            )}`}
+            data-testid={`${testId}-option-${weaponRowTestIdSuffix(option.weaponId, index)}`}
             {...projectionAttributes}
             data-combat-weapon-option-source-refs={source.sourceRefs}
             data-combat-weapon-option-rule-refs={source.ruleRefs}

@@ -166,12 +166,10 @@ export const BattleArmorToken = React.memo(function BattleArmorToken({
         />
       ))}
 
-      {/* Designation label */}
       <TokenDesignationLabel y={BA_TOKEN_RADIUS + 10} fontSize={7}>
         {token.designation}
       </TokenDesignationLabel>
 
-      {/* Destroyed cross overlay */}
       {isDestroyed && <DestroyedCrossOverlay xRadius={10} strokeWidth={2.5} />}
     </>
   );

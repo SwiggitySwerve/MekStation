@@ -2,7 +2,6 @@
  * A side-mounted leg launcher is supported by its flank. Removing the
  * entire shell would leave the plug in midair. Keep the casing and trim
  * only its bored nose after both meshes agree on the actual tube row.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

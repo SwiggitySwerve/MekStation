@@ -21,7 +21,6 @@ import {
   readBlkArmorTechLevel,
   readBlkInteger,
 } from '@/services/conversion/blkConstructionFields';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { initializeUnitTypeHandlers } from '@/services/units/handlers/initializeHandlers';
 import { getUnitTypeRegistry } from '@/services/units/UnitTypeRegistry';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
@@ -29,7 +28,6 @@ import { barRatingFromArmorCode } from '@/types/construction/SupportArmorCodes';
 import { measureBlkSourceMass } from '@/utils/construction/blkSourceMass';
 import {
   computeVehicleArmorWeight,
-  getSupportVehicleBarArmorWeight,
   resolveVehicleClanArmor,
 } from '@/utils/construction/vehicle/armor';
 import { supportPatchworkPointsPerTon } from '@/utils/construction/vehicle/supportPatchworkArmor';
@@ -38,8 +36,6 @@ import { parseFixedWingSupportBlk } from '../fixedWingSupportBlk';
 import { computeFixedWingSupportWeight } from '../fixedWingSupportWeight';
 import { computeAerospaceConstructionMass } from '../sourceMass';
 import { parseBlkTags } from './fixedWingSupport.test-helpers';
-
-const parser = new BlkParserService();
 
 function makeArmorArcs(totalPoints: number): string {
   return `${totalPoints}\n0\n0\n0`;
@@ -63,6 +59,26 @@ const BASE_FWS_TAGS: Readonly<Record<string, string | undefined>> = {
   armor: '16\n0\n0\n0',
   'Body Equipment': 'Armored Chassis',
 };
+
+/** Weighs one set of armor tags on a 4.999t and a 5t hull against both masses. */
+function expectArmorMassPair(
+  tags: Readonly<Record<string, string | undefined>>,
+  smallExp: number,
+  medExp: number,
+): void {
+  for (const [tonnage, expected] of [
+    ['4.999', smallExp],
+    ['5', medExp],
+  ] as const) {
+    const result = computeFixedWingSupportWeight(
+      parseBlkTags({ ...BASE_FWS_TAGS, ...tags, tonnage }),
+    );
+    expect(result.available).toBe(true);
+    if (result.available) {
+      expect(result.terms.getWeightArmor).toBe(expected);
+    }
+  }
+}
 
 beforeAll(() => {
   initializeUnitTypeHandlers();
@@ -126,13 +142,6 @@ describe('FixedWingSupport uniform Commercial armor (ArmorType.java:669-692, 24 
       expect(result.available).toBe(true);
       if (!result.available) return;
       expect(result.terms.getWeightArmor).toBe(expectedArmor);
-      expect(result.terms.getWeightArmor).toBe(
-        computeVehicleArmorWeight(
-          totalArmorPoints,
-          ArmorTypeEnum.COMMERCIAL,
-          tonnage,
-        ),
-      );
     },
   );
 
@@ -167,90 +176,53 @@ describe('FixedWingSupport uniform Commercial armor (ArmorType.java:669-692, 24 
 
 describe('FixedWingSupport uniform non-BAR & fighter-code armor densities across < 5 t / >= 5 t boundary', () => {
   it.each([
-    // [label, code, typeHeader, armorTechLevel, pts, smallExpected (<5t), medExpected (>=5t)]
-    ['Standard (0)', '0', 'IS Level 3', undefined, 16, 1, 1],
-    ['IS Ferro-Fibrous (1)', '1', 'IS Level 3', undefined, 19, 1.061, 1.5],
-    ['Clan Ferro-Fibrous (1)', '1', 'Clan Level 3', undefined, 19, 0.99, 1],
-    ['Reactive (2)', '2', 'IS Level 3', undefined, 16, 1, 1],
-    ['Reflective (3)', '3', 'IS Level 3', undefined, 16, 1, 1],
-    ['Hardened (4)', '4', 'IS Level 3', undefined, 16, 2, 2],
-    ['Hardened (4) 1pt', '4', 'IS Level 3', undefined, 1, 0.125, 0.5],
-    ['Light Ferro (5)', '5', 'IS Level 3', undefined, 17, 1.003, 1.5],
-    ['Heavy Ferro (6)', '6', 'IS Level 3', undefined, 19, 0.958, 1],
-    ['Mek Stealth (8)', '8', 'IS Level 3', undefined, 16, 1, 1],
-    ['FF Prototype (9)', '9', 'IS Level 3', undefined, 17, 0.949, 1],
-    ['Industrial (14)', '14', 'IS Level 3', undefined, 11, 1.027, 1.5],
-    ['Heavy Industrial (15)', '15', 'IS Level 3', undefined, 16, 1, 1],
-    ['Ferro-Lamellor (16)', '16', 'Clan Level 3', undefined, 15, 1.072, 1.5],
-    ['Primitive (17)', '17', 'IS Level 3', undefined, 11, 1.027, 1.5],
-    ['IS Ferro-Aluminum (19)', '19', 'IS Level 3', undefined, 19, 1.061, 1.5],
-    ['Clan Ferro-Aluminum (19)', '19', 'Clan Level 3', undefined, 19, 0.99, 1],
-    ['Heavy Ferro-Aluminum (20)', '20', 'IS Level 3', undefined, 19, 0.958, 1],
-    [
-      'Light Ferro-Aluminum (21)',
-      '21',
-      'IS Level 3',
-      undefined,
-      17,
-      1.003,
-      1.5,
-    ],
-    ['Vehicular Stealth (22)', '22', 'IS Level 3', undefined, 16, 1, 1],
-    ['APA (23)', '23', 'IS Level 3', undefined, 13, 1.084, 1.5],
-    ['Heat-Dissipating (24) 11pt', '24', 'IS Level 3', undefined, 11, 1.1, 1.5],
+    // [label, code, typeHeader, pts, smallExpected (<5t), medExpected (>=5t)]
+    ['Standard (0)', '0', 'IS Level 3', 16, 1, 1],
+    ['IS Ferro-Fibrous (1)', '1', 'IS Level 3', 19, 1.061, 1.5],
+    ['Clan Ferro-Fibrous (1)', '1', 'Clan Level 3', 19, 0.99, 1],
+    ['Reactive (2)', '2', 'IS Level 3', 16, 1, 1],
+    ['Reflective (3)', '3', 'IS Level 3', 16, 1, 1],
+    ['Hardened (4)', '4', 'IS Level 3', 16, 2, 2],
+    ['Hardened (4) 1pt', '4', 'IS Level 3', 1, 0.125, 0.5],
+    ['Light Ferro (5)', '5', 'IS Level 3', 17, 1.003, 1.5],
+    ['Heavy Ferro (6)', '6', 'IS Level 3', 19, 0.958, 1],
+    ['Mek Stealth (8)', '8', 'IS Level 3', 16, 1, 1],
+    ['FF Prototype (9)', '9', 'IS Level 3', 17, 0.949, 1],
+    ['Industrial (14)', '14', 'IS Level 3', 11, 1.027, 1.5],
+    ['Heavy Industrial (15)', '15', 'IS Level 3', 16, 1, 1],
+    ['Ferro-Lamellor (16)', '16', 'Clan Level 3', 15, 1.072, 1.5],
+    ['Primitive (17)', '17', 'IS Level 3', 11, 1.027, 1.5],
+    ['IS Ferro-Aluminum (19)', '19', 'IS Level 3', 19, 1.061, 1.5],
+    ['Clan Ferro-Aluminum (19)', '19', 'Clan Level 3', 19, 0.99, 1],
+    ['Heavy Ferro-Aluminum (20)', '20', 'IS Level 3', 19, 0.958, 1],
+    ['Light Ferro-Aluminum (21)', '21', 'IS Level 3', 17, 1.003, 1.5],
+    ['Vehicular Stealth (22)', '22', 'IS Level 3', 16, 1, 1],
+    ['APA (23)', '23', 'IS Level 3', 13, 1.084, 1.5],
+    ['Heat-Dissipating (24) 11pt', '24', 'IS Level 3', 11, 1.1, 1.5],
     [
       'Heat-Dissipating (24) 161pt IEEE gram boundary',
       '24',
       'IS Level 3',
-      undefined,
       161,
       16.1,
       16.5,
     ],
-    ['Impact-Resistant (25)', '25', 'IS Level 3', undefined, 15, 1.072, 1.5],
-    [
-      'Ballistic-Reinforced (26)',
-      '26',
-      'IS Level 3',
-      undefined,
-      13,
-      1.084,
-      1.5,
-    ],
-    ['FA Prototype (27)', '27', 'IS Level 3', undefined, 17, 0.949, 1],
-    ['Primitive Fighter (39)', '39', 'IS Level 3', undefined, 11, 1.027, 1.5],
+    ['Impact-Resistant (25)', '25', 'IS Level 3', 15, 1.072, 1.5],
+    ['Ballistic-Reinforced (26)', '26', 'IS Level 3', 13, 1.084, 1.5],
+    ['FA Prototype (27)', '27', 'IS Level 3', 17, 0.949, 1],
+    ['Primitive Fighter (39)', '39', 'IS Level 3', 11, 1.027, 1.5],
   ] as const)(
     '%s: weighs <5t and >=5t at pinned density',
-    (_label, armorType, typeHeader, armorTechLevel, pts, smallExp, medExp) => {
-      const smallRes = computeFixedWingSupportWeight(
-        parseBlkTags({
-          ...BASE_FWS_TAGS,
-          tonnage: '4.999',
+    (_label, armorType, typeHeader, pts, smallExp, medExp) => {
+      expectArmorMassPair(
+        {
           type: typeHeader,
           armor_type: armorType,
-          armor_tech_level: armorTechLevel,
           armor: makeArmorArcs(pts),
-        }),
+        },
+        smallExp,
+        medExp,
       );
-      expect(smallRes.available).toBe(true);
-      if (smallRes.available) {
-        expect(smallRes.terms.getWeightArmor).toBe(smallExp);
-      }
-
-      const medRes = computeFixedWingSupportWeight(
-        parseBlkTags({
-          ...BASE_FWS_TAGS,
-          tonnage: '5',
-          type: typeHeader,
-          armor_type: armorType,
-          armor_tech_level: armorTechLevel,
-          armor: makeArmorArcs(pts),
-        }),
-      );
-      expect(medRes.available).toBe(true);
-      if (medRes.available) {
-        expect(medRes.terms.getWeightArmor).toBe(medExp);
-      }
     },
   );
 });
@@ -349,40 +321,21 @@ describe('FixedWingSupport authored armorTechLevel preservation and side overrid
       smallExp,
       medExp,
     ) => {
-      const smallDoc = parseBlkTags({
-        ...BASE_FWS_TAGS,
-        tonnage: '4.999',
+      const armorTags = {
         type: typeHeader,
         armor_type: armorType,
         ...techTags,
         armor: makeArmorArcs(19),
-      });
-      const parsed = parseFixedWingSupportBlk(smallDoc);
+      };
+      const parsed = parseFixedWingSupportBlk(
+        parseBlkTags({ ...BASE_FWS_TAGS, ...armorTags, tonnage: '4.999' }),
+      );
       expect(parsed.ok).toBe(true);
       if (parsed.ok) {
         expect(parsed.data.armorTechLevel).toBe(expectedLevel);
       }
 
-      const smallRes = computeFixedWingSupportWeight(smallDoc);
-      expect(smallRes.available).toBe(true);
-      if (smallRes.available) {
-        expect(smallRes.terms.getWeightArmor).toBe(smallExp);
-      }
-
-      const medRes = computeFixedWingSupportWeight(
-        parseBlkTags({
-          ...BASE_FWS_TAGS,
-          tonnage: '5',
-          type: typeHeader,
-          armor_type: armorType,
-          ...techTags,
-          armor: makeArmorArcs(19),
-        }),
-      );
-      expect(medRes.available).toBe(true);
-      if (medRes.available) {
-        expect(medRes.terms.getWeightArmor).toBe(medExp);
-      }
+      expectArmorMassPair(armorTags, smallExp, medExp);
     },
   );
 });
@@ -434,9 +387,6 @@ describe('FixedWingSupport material vs protection separation (BLKFile.java:501-5
     const w1 = computeFixedWingSupportWeight(bar10MatBar6Prot);
     expect(w1.available).toBe(true);
     if (w1.available) {
-      expect(w1.terms.getWeightArmor).toBe(
-        getSupportVehicleBarArmorWeight(40, 10, 3, false),
-      );
       expect(w1.terms.getWeightArmor).toBe(3);
     }
 
@@ -565,33 +515,26 @@ describe('Live public import & calculation paths (FixedWingSupportUnitHandler, m
   });
 
   it('enforces < 5 t kg rounding vs >= 5 t half-ton rounding through measureBlkSourceMass', () => {
-    // 4.999 t small FWS with 19 pts Clan FF (armor_tech_level=2): armor = 0.99 t (kg-standard).
-    const smallDoc = parseBlkTags({
+    const clanFfTags = {
       ...BASE_FWS_TAGS,
-      tonnage: '4.999',
       type: 'Mixed (IS Chassis) Advanced',
       SafeThrust: '2',
       fuel: '10',
       armor_type: '1',
       armor_tech_level: '2',
       armor: makeArmorArcs(19),
-    });
-    const smallMass = measureBlkSourceMass(smallDoc);
+    };
+    // 4.999 t small FWS with 19 pts Clan FF (armor_tech_level=2): armor = 0.99 t (kg-standard).
+    const smallMass = measureBlkSourceMass(
+      parseBlkTags({ ...clanFfTags, tonnage: '4.999' }),
+    );
     expect(smallMass?.terms.getWeightArmor).toBe(0.99);
     expect(smallMass?.weightCharged).toBe(smallMass?.weightRounded);
 
     // 5.0 t medium FWS with 19 pts Clan FF (armor_tech_level=2): armor = 1.0 t (half-ton).
-    const medDoc = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      tonnage: '5',
-      type: 'Mixed (IS Chassis) Advanced',
-      SafeThrust: '2',
-      fuel: '10',
-      armor_type: '1',
-      armor_tech_level: '2',
-      armor: makeArmorArcs(19),
-    });
-    const medMass = measureBlkSourceMass(medDoc);
+    const medMass = measureBlkSourceMass(
+      parseBlkTags({ ...clanFfTags, tonnage: '5' }),
+    );
     expect(medMass?.terms.getWeightArmor).toBe(1);
   });
 });
@@ -625,22 +568,21 @@ describe('Fail-closed invalid input & native-requirement boundaries', () => {
   it('fails closed on malformed <armor_type>, <barrating>, and <armor_tech_level>', () => {
     const cases: readonly Readonly<Record<string, string | undefined>>[] = [
       // Malformed armor_type (even with valid barrating)
-      { ...BASE_FWS_TAGS, armor_type: 'abc', barrating: '6' },
-      { ...BASE_FWS_TAGS, armor_type: '10.5', barrating: '5' },
-      { ...BASE_FWS_TAGS, armor_type: '', barrating: '6' },
+      { armor_type: 'abc', barrating: '6' },
+      { armor_type: '10.5', barrating: '5' },
+      { armor_type: '', barrating: '6' },
       // Malformed or out-of-range barrating (even with valid armor_type)
-      { ...BASE_FWS_TAGS, armor_type: '10', barrating: 'abc' },
-      { ...BASE_FWS_TAGS, armor_type: '10', barrating: '5.5' },
-      { ...BASE_FWS_TAGS, armor_type: '10', barrating: '0' },
-      { ...BASE_FWS_TAGS, armor_type: '10', barrating: '1' },
-      { ...BASE_FWS_TAGS, armor_type: '10', barrating: '11' },
-      { ...BASE_FWS_TAGS, armor_type: '10', barrating: '' },
+      { armor_type: '10', barrating: 'abc' },
+      { armor_type: '10', barrating: '5.5' },
+      { armor_type: '10', barrating: '0' },
+      { armor_type: '10', barrating: '1' },
+      { armor_type: '10', barrating: '11' },
+      { armor_type: '10', barrating: '' },
       // Malformed armor_tech_level
-      { ...BASE_FWS_TAGS, armor_type: '1', armor_tech_level: 'abc' },
-      { ...BASE_FWS_TAGS, armor_type: '1', armor_tech_level: '2.5' },
-      { ...BASE_FWS_TAGS, armor_type: '1', armor_tech_level: '' },
+      { armor_type: '1', armor_tech_level: 'abc' },
+      { armor_type: '1', armor_tech_level: '2.5' },
+      { armor_type: '1', armor_tech_level: '' },
       {
-        ...BASE_FWS_TAGS,
         armor_type: '1',
         armor_tech_level: 'bad',
         armor_tech: '2',
@@ -648,7 +590,9 @@ describe('Fail-closed invalid input & native-requirement boundaries', () => {
     ];
 
     for (const tags of cases) {
-      const res = computeFixedWingSupportWeight(parseBlkTags(tags));
+      const res = computeFixedWingSupportWeight(
+        parseBlkTags({ ...BASE_FWS_TAGS, ...tags }),
+      );
       expect(res.available).toBe(false);
     }
   });
@@ -677,37 +621,27 @@ describe('Fail-closed invalid input & native-requirement boundaries', () => {
   );
 
   it('fails closed on FWS patchwork armor (both complete and incomplete tags)', () => {
-    const taggedPatchwork = computeFixedWingSupportWeight(
-      parseBlkTags({
-        ...BASE_FWS_TAGS,
-        armor_type: '7',
-        Nose_armor_type: '10',
+    const noseOnly = {
+      ...BASE_FWS_TAGS,
+      armor_type: '7',
+      Nose_armor_type: '10',
+      armor: '12\n0\n0\n0',
+    };
+    for (const otherArcTags of [
+      {
         'Right Wing_armor_type': '0',
         'Left Wing_armor_type': '0',
         Aft_armor_type: '0',
-        armor: '12\n0\n0\n0',
-      }),
-    );
-    expect(taggedPatchwork.available).toBe(false);
-    if (!taggedPatchwork.available) {
-      expect(taggedPatchwork.reason).toMatch(
-        /patchwork.*unsupported.*FixedWingSupport/i,
+      },
+      {},
+    ]) {
+      const res = computeFixedWingSupportWeight(
+        parseBlkTags({ ...noseOnly, ...otherArcTags }),
       );
-    }
-
-    const incompletePatchwork = computeFixedWingSupportWeight(
-      parseBlkTags({
-        ...BASE_FWS_TAGS,
-        armor_type: '7',
-        Nose_armor_type: '10',
-        armor: '12\n0\n0\n0',
-      }),
-    );
-    expect(incompletePatchwork.available).toBe(false);
-    if (!incompletePatchwork.available) {
-      expect(incompletePatchwork.reason).toMatch(
-        /patchwork.*unsupported.*FixedWingSupport/i,
-      );
+      expect(res.available).toBe(false);
+      if (!res.available) {
+        expect(res.reason).toMatch(/patchwork.*unsupported.*FixedWingSupport/i);
+      }
     }
   });
 });

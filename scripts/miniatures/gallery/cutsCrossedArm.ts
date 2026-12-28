@@ -1,7 +1,6 @@
 /**
  * Follow an open, forward arm cut when the artist posed the knuckles
  * across the centerline. Never trim the fist against the side of the hull.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

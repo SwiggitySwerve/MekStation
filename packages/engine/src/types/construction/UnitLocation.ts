@@ -3,8 +3,6 @@
  *
  * Defines equipment mounting locations for different unit types.
  * Used for equipment compatibility filtering and placement validation.
- *
- * @see E:\Projects\megamek - Reference implementation
  */
 
 /**
@@ -92,28 +90,6 @@ export enum SmallCraftLocation {
 }
 
 /**
- * DropShip locations
- * Large aerospace craft with multiple weapon arcs
- */
-export enum DropShipLocation {
-  /** Forward firing arc */
-  NOSE = 'Nose',
-  /** Forward left arc */
-  FRONT_LEFT_SIDE = 'Front Left Side',
-  /** Forward right arc */
-  FRONT_RIGHT_SIDE = 'Front Right Side',
-  /** Aft left arc */
-  AFT_LEFT_SIDE = 'Aft Left Side',
-  /** Aft right arc */
-  AFT_RIGHT_SIDE = 'Aft Right Side',
-  /** Rear firing arc */
-  AFT = 'Aft',
-  /** Broadside arcs (spheroid only) */
-  LEFT_SIDE = 'Left Side',
-  RIGHT_SIDE = 'Right Side',
-}
-
-/**
  * JumpShip and WarShip locations
  * Capital ships with comprehensive arc coverage
  */
@@ -168,85 +144,4 @@ export enum ProtoMechLocation {
   LEGS = 'Legs',
   /** Main gun mount - special equipment slot */
   MAIN_GUN = 'Main Gun',
-}
-
-/**
- * Infantry locations
- * Simplified - infantry is treated as a unit rather than individuals
- */
-export enum InfantryLocation {
-  /** Entire platoon/squad */
-  PLATOON = 'Platoon',
-  /** Field guns or support weapons */
-  FIELD_GUN = 'Field Gun',
-}
-
-/**
- * Support vehicle locations
- * Varies by chassis type but generally simpler than combat vehicles
- */
-export enum SupportVehicleLocation {
-  FRONT = 'Front',
-  LEFT = 'Left',
-  RIGHT = 'Right',
-  REAR = 'Rear',
-  BODY = 'Body',
-  /** Pintle mount (external weapon mount) */
-  PINTLE = 'Pintle',
-}
-
-/**
- * Get locations available for a unit type
- */
-import { UnitType } from '../unit/BattleMechInterfaces';
-import { MechLocation } from './CriticalSlotAllocation';
-
-const MECH_UNIT_LOCATIONS = [
-  MechLocation.HEAD,
-  MechLocation.CENTER_TORSO,
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-  MechLocation.LEFT_ARM,
-  MechLocation.RIGHT_ARM,
-  MechLocation.LEFT_LEG,
-  MechLocation.RIGHT_LEG,
-] as const satisfies readonly string[];
-
-/** The one location of a gun emplacement (GunEmplacement.java:81-87). */
-const GUN_EMPLACEMENT_LOCATIONS = ['GUNS'] as const;
-
-/** The one floor of each published building; the one location of a handheld weapon
- * (HandheldWeapon.java:100-102). */
-const BUILDING_LOCATIONS = ['Level 0'] as const;
-const HANDHELD_WEAPON_LOCATIONS = ['GUN'] as const;
-
-const CAPITAL_SHIP_LOCATIONS = Object.values(CapitalShipLocation);
-
-const UNIT_LOCATIONS_BY_UNIT_TYPE = {
-  [UnitType.BATTLEMECH]: MECH_UNIT_LOCATIONS,
-  [UnitType.OMNIMECH]: MECH_UNIT_LOCATIONS,
-  [UnitType.INDUSTRIALMECH]: MECH_UNIT_LOCATIONS,
-  [UnitType.VEHICLE]: Object.values(VehicleLocation),
-  [UnitType.VTOL]: Object.values(VTOLLocation),
-  [UnitType.AEROSPACE]: Object.values(AerospaceLocation),
-  [UnitType.CONVENTIONAL_FIGHTER]: Object.values(AerospaceLocation),
-  [UnitType.SMALL_CRAFT]: Object.values(SmallCraftLocation),
-  [UnitType.DROPSHIP]: Object.values(DropShipLocation),
-  [UnitType.JUMPSHIP]: CAPITAL_SHIP_LOCATIONS,
-  [UnitType.WARSHIP]: CAPITAL_SHIP_LOCATIONS,
-  [UnitType.SPACE_STATION]: CAPITAL_SHIP_LOCATIONS,
-  [UnitType.BATTLE_ARMOR]: Object.values(BattleArmorLocation),
-  [UnitType.PROTOMECH]: Object.values(ProtoMechLocation),
-  [UnitType.INFANTRY]: Object.values(InfantryLocation),
-  [UnitType.SUPPORT_VEHICLE]: Object.values(SupportVehicleLocation),
-  [UnitType.GUN_EMPLACEMENT]: GUN_EMPLACEMENT_LOCATIONS,
-  [UnitType.BUILDING]: BUILDING_LOCATIONS,
-  [UnitType.HANDHELD_WEAPON]: HANDHELD_WEAPON_LOCATIONS,
-} as const satisfies Readonly<Record<UnitType, readonly string[]>>;
-
-/**
- * Returns the appropriate location enum values for a given unit type
- */
-export function getLocationsForUnitType(unitType: UnitType): string[] {
-  return [...(UNIT_LOCATIONS_BY_UNIT_TYPE[unitType] ?? MECH_UNIT_LOCATIONS)];
 }

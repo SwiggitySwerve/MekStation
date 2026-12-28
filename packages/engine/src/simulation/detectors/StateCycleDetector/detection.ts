@@ -45,14 +45,6 @@ interface DetectorTrackingState extends TurnTracking {
  * This indicates an infinite loop or deadlock situation.
  */
 export class StateCycleDetector {
-  /**
-   * Detects state cycle anomalies from a stream of game events.
-   *
-   * @param events - Ordered array of game events to process
-   * @param battleState - Static battle context (units, sides)
-   * @param threshold - State cycle threshold (default: 3)
-   * @returns Array of detected anomalies
-   */
   detect(
     events: readonly IGameEvent[],
     battleState: BasicBattleState,

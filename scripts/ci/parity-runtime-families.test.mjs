@@ -34,6 +34,17 @@ import {
 const script = 'scripts/ci/parity-runtime-families.mjs';
 const committed = () => JSON.parse(fs.readFileSync(REGISTRY_PATH, 'utf8'));
 
+/** A copy of `registry` with vehicles enabled as a second family. */
+function withVehicles(registry) {
+  const two = structuredClone(registry);
+  Object.assign(two.families.vehicles, {
+    enabled: true,
+    baselines: structuredClone(two.families.battlemechs.baselines),
+    timeoutMinutes: { load: 9, reopen: 11 },
+  });
+  return two;
+}
+
 test("family ids and the default family are family-names.mjs's, not a copy", () => {
   // The same binding, re-exported: no second literal to drift.
   assert.equal(DEFAULT_FAMILY, familyNames.DEFAULT_FAMILY);
@@ -144,12 +155,7 @@ test('plan: all is every enabled family; unknown and disabled families fail', ()
     /load, reopen or both/,
   );
   // An enabled second family joins "all" with its own timeouts.
-  const two = structuredClone(registry);
-  Object.assign(two.families.vehicles, {
-    enabled: true,
-    baselines: structuredClone(two.families.battlemechs.baselines),
-    timeoutMinutes: { load: 9, reopen: 11 },
-  });
+  const two = withVehicles(registry);
   assert.deepEqual(
     planCensus(validateRegistry(two), { families: 'all', measures: 'load' })
       .include,
@@ -188,12 +194,7 @@ test('resolve: names and flags for a leg; a non-default family must carry its re
     () => resolveLeg(registry, { family: 'vehicles', measure: 'load' }),
     /disabled/,
   );
-  const two = structuredClone(registry);
-  Object.assign(two.families.vehicles, {
-    enabled: true,
-    baselines: structuredClone(two.families.battlemechs.baselines),
-    timeoutMinutes: { load: 9, reopen: 11 },
-  });
+  const two = withVehicles(registry);
   assert.throws(
     () => resolveLeg(two, { family: 'vehicles', measure: 'reopen' }),
     /11-minute timeout, not none; run it through Nightly Validation/,
@@ -318,12 +319,7 @@ test("a deriver change adds the registry's rebaseline list; anything else adds n
       parts.join('+'),
     );
   // The list is every enabled family.
-  const two = structuredClone(registry);
-  Object.assign(two.families.vehicles, {
-    enabled: true,
-    baselines: structuredClone(two.families.battlemechs.baselines),
-    timeoutMinutes: { load: 9, reopen: 11 },
-  });
+  const two = withVehicles(registry);
   assert.match(
     deriverChangedMessage(validateRegistry(two)),
     /every enabled family \(battlemechs, vehicles\) must be rebaselined/,

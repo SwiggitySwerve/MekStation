@@ -43,26 +43,17 @@ interface UnitStoreProviderProps {
 
 /**
  * Provides the active unit's store to child components
- *
- * Key design decisions:
- * - Receives activeTab as prop (not from hooks) to avoid hook ordering issues
- * - Registry functions have internal SSR guards
- * - Uses useMemo to create store only when activeTab changes
  */
 export function UnitStoreProvider({
   children,
   activeTab,
   fallback,
 }: UnitStoreProviderProps): React.ReactElement {
-  // Create/get store based on activeTab
-  // useMemo ensures we don't recreate on every render
   const currentStore = useMemo<StoreApi<UnitStore> | null>(() => {
-    // No active tab - no store
     if (!activeTab) {
       return null;
     }
 
-    // SSR check - don't create stores on server
     if (typeof window === 'undefined') {
       return null;
     }

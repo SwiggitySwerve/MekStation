@@ -30,11 +30,9 @@ import {
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 
 const KOSHI = 'battlemechs/5-civil-war/standard/Koshi Z';
-
-const of = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events.filter((e) => e.type === type).map((e) => e.payload as T);
 
 const damage = (events: readonly IGameEvent[]) =>
   of<IDamageAppliedPayload>(events, GameEventType.DamageApplied).reduce(
@@ -42,13 +40,11 @@ const damage = (events: readonly IGameEvent[]) =>
     0,
   );
 
-function fire(
-  dice: readonly number[],
-  shot: { woods?: boolean; mode?: WeaponFireMode } = {},
-) {
+/** A Koshi 8 hexes out with a friendly Atlas, with or without the woods. */
+function koshiBattle(woods?: boolean) {
   const battle = catalogBattle(KOSHI, 8, undefined, [], {
     friend: 'battlemechs/2-star-league/standard/Atlas AS7-D',
-    woods: shot.woods
+    woods: woods
       ? [
           { q: -2, r: 1 },
           { q: -2, r: 2 },
@@ -56,6 +52,14 @@ function fire(
       : [],
   });
   battle.nextWeaponPhase();
+  return battle;
+}
+
+function fire(
+  dice: readonly number[],
+  shot: { woods?: boolean; mode?: WeaponFireMode } = {},
+) {
+  const battle = koshiBattle(shot.woods);
   const launcher = battle.attacker.weapons.find((w) => /iatm/i.test(w.name))!;
   const { events } = battle.fire(
     [launcher.id],
@@ -106,16 +110,7 @@ describe('iATM 3 indirect fire', () => {
     [true, 4],
     [false, 6],
   ])('is counted by the computer (over woods: %s)', (woods, expected) => {
-    const battle = catalogBattle(KOSHI, 8, undefined, [], {
-      friend: 'battlemechs/2-star-league/standard/Atlas AS7-D',
-      woods: woods
-        ? [
-            { q: -2, r: 1 },
-            { q: -2, r: 2 },
-          ]
-        : [],
-    });
-    battle.nextWeaponPhase();
+    const battle = koshiBattle(woods);
     const { currentState, events, units } = battle.session.getSession();
     const { units: now } = currentState;
     const enemy = toAIUnitState(now.target, battle.target.weapons, 4);
@@ -178,7 +173,6 @@ describe('iATM 3 indirect fire', () => {
       resolveIndirectFire({
         attackerEntityId: 'attacker',
         attackerTeamId: 'player',
-        attackerPosition: { q: 0, r: 5 },
         targetPosition: { q: 0, r: 0 },
         grid: makeClearGrid(),
         attackerHasLOS: false,

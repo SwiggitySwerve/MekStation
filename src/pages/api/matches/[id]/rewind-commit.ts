@@ -1,31 +1,21 @@
 /**
- * /api/matches/[id]/rewind-commit — perform the approved GM rewind
- * (add-authoritative-history-branches; umbrella 13.5, seam 3b-iv-b).
+ * /api/matches/[id]/rewind-commit — perform the approved GM rewind.
  *
- * POST returns `GmCombatRewindCommitResult` VERBATIM. No envelope: both
- * arms already carry `kind`. Status carries the class, body the answer:
+ * POST returns `GmCombatRewindCommitResult` verbatim; both arms carry `kind`:
  *
- *   200  committed (plus `rebuildPending: true` when the commit stands
- *        but the live host could not be rebuilt yet — M-H4). A private
- *        reason that could not be stored is logged, never a 500 (D-2a).
+ *   200  committed (plus `rebuildPending: true` when the commit stands but
+ *        the live host could not be rebuilt yet). A private reason that
+ *        could not be stored is logged, never a 500.
  *   403  gm-role-required / actor-mismatch / state-not-owned
  *   404  no authoritative history
- *   409  every other typed refusal, including the three commit-only
- *        members (candidate-verification-failed, generation-exhausted,
+ *   409  every other typed refusal, including the three commit-only members
+ *        (candidate-verification-failed, generation-exhausted,
  *        correction-lease-held)
  *
- * Transport `{ error }` is only for 400 / 401 / 405 / 500 — the same
- * split the preview route already taught clients: `kind` present means
- * domain, absent means transport.
- *
- * Replacement events are REFUSED, never stripped. A client that sent
- * them and got a commit back would believe they had been applied.
- *
- * "GM" here means the match's current host (finding #55). The viewer is
- * branded first; the role is then derived from `meta.hostPlayerId`.
- * The actor is the branded principal, never a body field.
- *
- * `nowIso` is handed over HERE. The history module must not touch the clock.
+ * Transport `{ error }` (no `kind`) is only for 400 / 401 / 405 / 500.
+ * Replacement events are refused, never stripped. "GM" here means the
+ * match's current host: the role is derived from `meta.hostPlayerId` for the
+ * authenticated principal, never from a body field.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -58,7 +48,6 @@ import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
-  isAuthorizedViewer,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
   authorizeHumanAction,
@@ -166,16 +155,6 @@ export default async function handler(
       matchId,
       { kind: 'branch', streamType: 'match', streamId: matchId },
     );
-    // Brand recheck is the authorization. Property reads are not.
-    if (!isAuthorizedViewer(viewer)) {
-      refused(res, 403, {
-        kind: 'refused',
-        reason: 'state-not-owned',
-        detail: 'command refused: no-viewer',
-      });
-      return;
-    }
-
     const refusal = rewindHostRefusal(meta, viewer.principalId);
     if (refusal) {
       refused(res, statusForRefusal(refusal.reason), refusal);

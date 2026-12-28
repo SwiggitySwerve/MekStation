@@ -44,7 +44,6 @@ function importPaths(entry: string): Map<string, readonly string[]> {
 
 describe('ordinary BV import boundaries', () => {
   test.each([
-    'packages/engine/src/utils/construction/protomech/protoMechBVCalculator.ts',
     'packages/engine/src/utils/construction/battleValueCalculations.ts',
     'packages/engine/src/utils/construction/protomech/index.ts',
     'packages/engine/src/utils/construction/protomech/protoMechBV.ts',

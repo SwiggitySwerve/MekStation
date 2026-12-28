@@ -1,12 +1,8 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { LatheGeometry, Vector2 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { barrelAxis, barrelFaces } from '../gallery/barrelAxis';
 import { barrelAxesAgree } from '../gallery/barrels';
@@ -17,6 +13,7 @@ import {
   stripMesh,
   type IStripMesh,
 } from '../gallery/stripMesh';
+import { geometrySurface } from './geometrySurface.test-support';
 
 function collar(mesh: IStripMesh, depth: number, height: number, x = 0) {
   const layer = sliceHardware(
@@ -64,18 +61,7 @@ function fixture(shape: 'open' | 'flat' | 'bent' | 'crooked' = 'open') {
       p.setY(i, depth - 0.04);
   }
   g.rotateX(0.016).rotateZ(-0.005);
-  const mesh = stripMesh(
-    [
-      {
-        group: G.Upper,
-        material: M.Armor,
-        positions: Float32Array.from(p.array),
-        normals: Float32Array.from(g.getAttribute('normal').array),
-        indices: Uint32Array.from(g.index!.array),
-      },
-    ],
-    G.Upper,
-  );
+  const mesh = stripMesh([geometrySurface(g)], G.Upper);
   return { mesh, c: collar(mesh, 0, 10) };
 }
 

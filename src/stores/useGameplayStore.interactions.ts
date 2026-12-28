@@ -1,15 +1,3 @@
-/**
- * Player-interaction action helpers for `useGameplayStore`.
- *
- * Pulled out of the main store file so the per-file LOC budget stays
- * under the lint warning threshold. Covers the unit-selection /
- * movement / fire / hex-click / token-click flows. Each function takes
- * Zustand's `set` / `get` directly (typed against a minimal slice) so
- * the store can compose them as thin pass-throughs.
- *
- * Map selections use the same visibility policy as the movement preview.
- */
-
 import type { InteractiveSession } from '@/engine/GameEngine';
 import type { IAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
 
@@ -90,7 +78,7 @@ export function selectUnitForMovementLogic(
 
 /**
  * Commit a movement to the engine. Defaults to walk + north facing —
- * the structured `commitPlannedMovement` flow (in `combatFlows.ts`)
+ * the structured `commitPlannedMovement` flow (in `movementPlan.ts`)
  * is the production path; this helper exists for the fallback "click
  * a hex to move" UX.
  */
@@ -207,11 +195,6 @@ export function handleInteractiveHexClickLogic(
     return;
   }
 
-  // Per `add-attack-phase-ui` § 2.3: during WeaponAttack, clicking an
-  // empty hex clears the current attack target (pulsing ring goes
-  // away, WeaponSelector collapses back to the pre-target view). We
-  // only key off `attackPlan.targetUnitId` so the clear is a no-op
-  // when no target is set.
   if (
     session &&
     session.currentState.phase === GamePhase.WeaponAttack &&
@@ -224,9 +207,6 @@ export function handleInteractiveHexClickLogic(
     }
   }
 
-  // Per `add-interactive-combat-core-ui` § 2 Scenario 2: clicking an
-  // empty hex during the default SelectUnit phase clears the unit
-  // selection so the action panel falls back to the placeholder copy.
   if (interactivePhase === InteractivePhase.SelectUnit && session) {
     if (!hasViewerKnownOccupant(session, interactiveSession, hex)) {
       set((state) => ({

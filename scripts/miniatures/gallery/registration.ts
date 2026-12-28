@@ -1,6 +1,5 @@
 /**
  * Keep body, stock and detail-level measurements in the same physical frame.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ICustomWeaponPlacement } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';

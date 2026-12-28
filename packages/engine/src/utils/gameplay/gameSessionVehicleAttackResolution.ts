@@ -44,6 +44,7 @@ import {
   explodeDumpingVehicleAmmo,
   resolveVehicleCriticalIfTriggered,
   resolveVehicleCriticalRoll,
+  NO_HIT_LOCATION,
 } from './gameSessionVehicleCriticalResolution';
 import { computeEffectiveMP } from './motiveDamage';
 import {
@@ -359,18 +360,26 @@ function strikeVehicle(
     physical || pierce
       ? undefined
       : params.attackerState?.ammoState?.[params.ammoBinId ?? ''];
-  const hitKind = physical
-    ? undefined
-    : weaponHitKind(params.weaponId, params.weaponData.weaponName, roundBin);
+  const hitKind =
+    params.hitKind !== undefined
+      ? (params.hitKind ?? undefined)
+      : physical
+        ? undefined
+        : weaponHitKind(
+            params.weaponId,
+            params.weaponData.weaponName,
+            roundBin,
+            params.attackerState?.smallUnitWeaponsById?.[params.weaponId],
+          );
   const damageResult = vehicleResolveDamage(vehicle, hitLocation, damage, {
     diceRoller: params.d6Roller,
     armorTypeByLocation: unit.armorTypeByLocation,
     armoredMotiveSystem: definition?.vehicleInit?.armoredMotiveSystem,
-    physical: physical && !params.areaEffect,
+    // A blow that names its kind, or names none, is no impact: a rotor takes a
+    // tenth of it.
+    physical: physical && !params.areaEffect && params.hitKind === undefined,
     areaEffect: params.areaEffect !== undefined,
-    energy: hitKind === 'energy',
-    armorPiercing: hitKind === 'armor-piercing',
-    antiArmor: hitKind === 'anti-armor',
+    hitKind,
     internal: pierce || blow.structureOnly,
   });
   emitLocationDamage(params, damageResult.locationDamages, output);
@@ -394,6 +403,7 @@ function strikeVehicle(
     d6Roller: params.d6Roller,
     emitDamage,
     roundBin,
+    glancingModifier: params.glancingModifier,
     mineModifier: physical
       ? undefined
       : popUpMineCriticalModifier(
@@ -425,14 +435,7 @@ export function emitVehicleStructureDamage(
     {
       params,
       definition: params.roster?.find((unit) => unit.id === params.targetId),
-      hitLocation: {
-        dice: [0, 0],
-        roll: 0,
-        direction: 'front',
-        location: 'front',
-        isTAC: false,
-        motiveModifier: 0,
-      },
+      hitLocation: NO_HIT_LOCATION,
       damage: params.weaponData.damage,
       physical: true,
       structureOnly: true,

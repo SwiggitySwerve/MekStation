@@ -1,7 +1,6 @@
 /**
  * The owners shared by the biped leg cuts, the variant proof replays and the
  * own-print review fits, including every rejection each one makes.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

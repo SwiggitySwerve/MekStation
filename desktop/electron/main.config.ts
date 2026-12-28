@@ -1,7 +1,6 @@
 import * as path from 'path';
 
 export interface IDesktopAppConfig {
-  readonly autoSaveInterval: number;
   readonly developmentMode: boolean;
   readonly enableAutoUpdater: boolean;
   readonly enableSystemTray: boolean;
@@ -18,18 +17,20 @@ export interface IUpdateAvailableInfo {
   readonly version: string;
 }
 
+// A Node timer set past 2147483647 ms runs every millisecond instead.
+const MAX_INTERVAL_MINUTES = Math.floor(2_147_483_647 / 60_000);
+
 export function createDesktopAppConfig(): IDesktopAppConfig {
   const envIntervalMinutes = Number.parseInt(
     process.env.MEKSTATION_UPDATE_INTERVAL_MINUTES ?? '',
     10,
   );
   const isValidInterval =
-    Number.isFinite(envIntervalMinutes) && envIntervalMinutes > 0;
+    envIntervalMinutes > 0 && envIntervalMinutes <= MAX_INTERVAL_MINUTES;
 
   return {
     enableAutoUpdater: !process.env.NODE_ENV?.includes('dev'),
     enableSystemTray: true,
-    autoSaveInterval: 30000,
     updateCheckIntervalMs:
       (isValidInterval ? envIntervalMinutes : 60) * 60 * 1000,
     windowBounds: {
@@ -54,11 +55,6 @@ export function getAppIcon(baseDir: string): string {
 }
 
 export function getTrayIcon(baseDir: string): string {
-  const iconName =
-    process.platform === 'win32'
-      ? 'tray.ico'
-      : process.platform === 'darwin'
-        ? 'tray.png'
-        : 'tray.png';
+  const iconName = process.platform === 'win32' ? 'tray.ico' : 'tray.png';
   return path.join(baseDir, '../../assets/icons', iconName);
 }

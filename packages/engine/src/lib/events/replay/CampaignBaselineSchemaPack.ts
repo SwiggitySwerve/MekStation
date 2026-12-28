@@ -9,10 +9,6 @@
  * directions — a variant added to, removed from, or renamed in
  * `CampaignEventType` breaks this file until the pack (and the reviewed
  * inventory) is updated.
- *
- * Not wired to campaign authority or recovery: per the change law, packs
- * stay unwired from production replay until the task-11
- * exhaustive-composition proof.
  */
 
 import { z } from 'zod';

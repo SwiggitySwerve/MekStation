@@ -5,25 +5,21 @@
  * expose the enemy's weapons, ammunition, pilot, skills and abilities.
  */
 import '@testing-library/jest-dom';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 
 import {
-  createDemoHeatSinks,
-  createDemoMaxArmor,
-  createDemoMaxStructure,
   createDemoPilotNames,
   createDemoSession,
-  createDemoUnitSpas,
-  createDemoWeapons,
 } from '@/__fixtures__/gameplay';
-import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { GamePhase, GameSide, type IGameSession } from '@/types/gameplay';
+import { GamePhase, type IGameSession } from '@/types/gameplay';
 
 import {
   BATTLE_KINDS,
   createInteractiveSessionStub,
   openUnitSheet,
+  registerNarrowViewport,
+  renderLayout,
 } from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
 const OWN = 'unit-player-1';
@@ -46,23 +42,11 @@ function openNarrowSheet(
 ) {
   const session = kind(visibleEnemySession());
   useGameplayStore.setState({ session });
-  render(
-    <GameplayLayout
-      session={session}
-      interactiveSession={createInteractiveSessionStub(session)}
-      selectedUnitId={selectedUnitId}
-      onUnitSelect={jest.fn()}
-      onAction={jest.fn()}
-      isPlayerTurn={true}
-      unitWeapons={createDemoWeapons()}
-      maxArmor={createDemoMaxArmor()}
-      maxStructure={createDemoMaxStructure()}
-      pilotNames={createDemoPilotNames()}
-      heatSinks={createDemoHeatSinks()}
-      unitSpas={createDemoUnitSpas()}
-      playerSide={GameSide.Player}
-    />,
-  );
+  renderLayout({
+    session,
+    selectedUnitId,
+    interactiveSession: createInteractiveSessionStub(session),
+  });
   expect(screen.getByTestId('compact-battle')).toBeVisible();
   return openUnitSheet(selectedUnitId);
 }
@@ -70,41 +54,11 @@ function openNarrowSheet(
 describe.each(BATTLE_KINDS)(
   'narrow record sheet visibility in %s',
   (_name, kind) => {
-    const mmFn = window.matchMedia as jest.Mock;
-    const originalImpl = mmFn.getMockImplementation();
-    const originalInnerWidth = window.innerWidth;
-
-    beforeEach(() => {
-      mmFn.mockImplementation((query: string) => ({
-        matches: /max-width:\s*1023/.test(query),
-        media: query,
-        onchange: null,
-        addListener: jest.fn(),
-        removeListener: jest.fn(),
-        addEventListener: jest.fn(),
-        removeEventListener: jest.fn(),
-        dispatchEvent: jest.fn(),
-      }));
-      Object.defineProperty(window, 'innerWidth', {
-        writable: true,
-        configurable: true,
-        value: 800,
-      });
-    });
+    registerNarrowViewport();
 
     afterEach(() => {
       cleanup();
       useGameplayStore.getState().reset();
-      if (originalImpl) {
-        mmFn.mockImplementation(originalImpl);
-      } else {
-        mmFn.mockReset();
-      }
-      Object.defineProperty(window, 'innerWidth', {
-        writable: true,
-        configurable: true,
-        value: originalInnerWidth,
-      });
     });
 
     it('shows a visible enemy through the target inspector, not its record sheet', () => {

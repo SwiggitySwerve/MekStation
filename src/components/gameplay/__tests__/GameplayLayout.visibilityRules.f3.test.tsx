@@ -1,16 +1,12 @@
 /**
- * Phase 2 F3 live UI visibility parity regression suite (items 3 & 4):
- * - `GameplayLayout.tokens.ts` (`buildGameplayVisibilityState`,
- *   `buildGameplayTokenProjection`)
- * - `GameplayLayout.fogEvents.ts` (`eventsForViewer`)
- * - `GameplayLayout.tsx` immediate UI wiring
+ * Phase 2 F3 live UI visibility parity regression suite (items 3 & 4): the
+ * token projection (`GameplayLayout.tokens.ts`) and its line of sight.
  *
- * Verifies omitted `optionalRules` (legacy diagram LOS) vs explicit `[]`
+ * Covers omitted `optionalRules` (legacy diagram LOS) vs explicit `[]`
  * (standard TW non-diagram LOS) vs `['ADVANCED_COMBAT_TAC_OPS_LOS1']`
  * (TacOps diagram LOS), grounded DropShip 10-level LOS blockers (with live
- * unit occupants and roster `unitType` hydration), and zero visibility leak
- * through tokens, target flags, per-type fields, fog contact memory, or the
- * fog-redacted event log.
+ * unit occupants and roster `unitType` hydration), and no leak of a hidden
+ * unit through tokens, target flags or per-type fields.
  *
  * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`
  * (`config/reference-policy/derivation.json` `goalPins.megamek`):
@@ -20,16 +16,6 @@
  * - `megamek/src/megamek/server/ServerHelper.java:401-407`
  */
 import '@testing-library/jest-dom';
-import {
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-  within,
-} from '@testing-library/react';
-import React from 'react';
-
-import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type {
   IGameSession,
   IGameUnit,
@@ -39,12 +25,9 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { FOGGED_CONTACT_LABEL } from '@/components/gameplay/FoggedContactPanel';
-import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
 import { buildGameplayTokenProjection } from '@/components/gameplay/GameplayLayout.tokens';
 import {
   Facing,
-  GameEventType,
   GamePhase,
   GameSide,
   MovementType,
@@ -55,7 +38,6 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import {
-  createHeatGeneratedEvent,
   createMovementDeclaredEvent,
   createMovementLockedEvent,
 } from '@/utils/gameplay/gameEvents';
@@ -120,12 +102,9 @@ function makeElevatedMidPathWoodsGrid(): IHexGrid {
   ]);
 }
 
-function makeFlatLineGrid(qMax = 3): IHexGrid {
-  const hexes: IHex[] = [];
-  for (let q = 0; q <= qMax; q++) {
-    hexes.push(makeHex(q, 0, TerrainType.Clear, 0));
-  }
-  return makeGrid(hexes);
+/** A clear, level line of hexes from q = 0 to q = 3. */
+function makeFlatLineGrid(): IHexGrid {
+  return makeGrid([0, 1, 2, 3].map((q) => makeHex(q, 0)));
 }
 
 interface PositionedUnitSpec extends IGameUnit {
@@ -204,15 +183,6 @@ function buildWeaponAttackSession(options: {
   return session;
 }
 
-function makeFakeInteractiveSession(grid: IHexGrid): InteractiveSession {
-  return {
-    getGrid: () => grid,
-    isGameOver: () => false,
-    getMovementCapability: () => null,
-    getSession: () => ({ currentState: { units: {} } }),
-  } as unknown as InteractiveSession;
-}
-
 function makeAeroState(
   altitude: number,
   airborneState: 'grounded' | 'airborne',
@@ -228,6 +198,49 @@ function makeAeroState(
   state.altitude = altitude;
   state.airborneState = airborneState;
   return { kind: 'aero' as const, state };
+}
+
+/** A Wolverine, a grounded Union and the Shadow Hawk behind it, in one line. */
+function dropShipLine(
+  shipQ: number,
+  rearQ: number,
+): readonly PositionedUnitSpec[] {
+  return [
+    {
+      id: 'p1',
+      name: 'Wolverine',
+      side: GameSide.Player,
+      unitRef: 'wvr-6r',
+      pilotRef: 'pilot-p1',
+      gunnery: 4,
+      piloting: 5,
+      position: { q: 0, r: 0 },
+      facing: Facing.Southeast,
+    },
+    {
+      id: 'ds-1',
+      name: 'Union',
+      side: GameSide.Opponent,
+      unitRef: 'union-dropship',
+      pilotRef: 'pilot-ds',
+      unitType: UnitType.DROPSHIP,
+      gunnery: 4,
+      piloting: 5,
+      position: { q: shipQ, r: 0 },
+      facing: Facing.North,
+    },
+    {
+      id: 'e-behind',
+      name: 'Shadow Hawk',
+      side: GameSide.Opponent,
+      unitRef: 'shd-2h',
+      pilotRef: 'pilot-e2',
+      gunnery: 4,
+      piloting: 5,
+      position: { q: rearQ, r: 0 },
+      facing: Facing.Northwest,
+    },
+  ];
 }
 
 describe('Phase 2 F3 live UI visibility rules parity (items 3 & 4)', () => {
@@ -327,47 +340,12 @@ describe('Phase 2 F3 live UI visibility rules parity (items 3 & 4)', () => {
     });
 
     it('hides an enemy behind a live grounded DropShip (hydrating missing currentState unitType from session.units) while keeping the DropShip visible', () => {
-      const grid = makeFlatLineGrid(3);
+      const grid = makeFlatLineGrid();
       const unitWeapons = { p1: [MEDIUM_LASER_STATUS] };
       const baseSession = buildWeaponAttackSession({
         fogOfWar: true,
         optionalRules: [],
-        units: [
-          {
-            id: 'p1',
-            name: 'Wolverine',
-            side: GameSide.Player,
-            unitRef: 'wvr-6r',
-            pilotRef: 'pilot-p1',
-            gunnery: 4,
-            piloting: 5,
-            position: { q: 0, r: 0 },
-            facing: Facing.Southeast,
-          },
-          {
-            id: 'ds-1',
-            name: 'Union',
-            side: GameSide.Opponent,
-            unitRef: 'union-dropship',
-            pilotRef: 'pilot-ds',
-            unitType: UnitType.DROPSHIP,
-            gunnery: 4,
-            piloting: 5,
-            position: { q: 1, r: 0 },
-            facing: Facing.North,
-          },
-          {
-            id: 'e-behind',
-            name: 'Shadow Hawk',
-            side: GameSide.Opponent,
-            unitRef: 'shd-2h',
-            pilotRef: 'pilot-e2',
-            gunnery: 4,
-            piloting: 5,
-            position: { q: 2, r: 0 },
-            facing: Facing.Northwest,
-          },
-        ],
+        units: dropShipLine(1, 2),
       });
 
       // Strip unitType from currentState.units['ds-1'] to prove buildSessionVisibilityState
@@ -458,46 +436,11 @@ describe('Phase 2 F3 live UI visibility rules parity (items 3 & 4)', () => {
       // (Dropship.java:581-589); the spotter->target LOS skips only the
       // endpoint ids (LosEffects.java:714-719,1536-1541). So (0,0) -> (2,0)
       // stays clear and (0,0) -> (3,0) is blocked at (1,0)/(2,0).
-      const grid = makeFlatLineGrid(3);
+      const grid = makeFlatLineGrid();
       const baseSession = buildWeaponAttackSession({
         fogOfWar: true,
         optionalRules: [],
-        units: [
-          {
-            id: 'p1',
-            name: 'Wolverine',
-            side: GameSide.Player,
-            unitRef: 'wvr-6r',
-            pilotRef: 'pilot-p1',
-            gunnery: 4,
-            piloting: 5,
-            position: { q: 0, r: 0 },
-            facing: Facing.Southeast,
-          },
-          {
-            id: 'ds-1',
-            name: 'Union',
-            side: GameSide.Opponent,
-            unitRef: 'union-dropship',
-            pilotRef: 'pilot-ds',
-            unitType: UnitType.DROPSHIP,
-            gunnery: 4,
-            piloting: 5,
-            position: { q: 2, r: 0 },
-            facing: Facing.North,
-          },
-          {
-            id: 'e-behind',
-            name: 'Shadow Hawk',
-            side: GameSide.Opponent,
-            unitRef: 'shd-2h',
-            pilotRef: 'pilot-e2',
-            gunnery: 4,
-            piloting: 5,
-            position: { q: 3, r: 0 },
-            facing: Facing.Northwest,
-          },
-        ],
+        units: dropShipLine(2, 3),
       });
       // Roster-only unitType: the hydrated occupant keeps its id for exclusion.
       const session: IGameSession = {

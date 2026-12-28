@@ -2,11 +2,7 @@
  * Candidate path verification.
  *
  * Before a candidate may activate, its history has to be shown to be
- * REPRODUCIBLE and PROJECTABLE. This module answers both, and closes the
- * check PR 1 named and deferred: the resolver verifies event identity,
- * revision contiguity, digest linkage and event schema version, and states
- * that projector compatibility "belongs to the checkpoint contract and
- * lands with candidate verification". This is that landing.
+ * REPRODUCIBLE and PROJECTABLE. This module answers both.
  *
  * - **Deterministic replay.** The path is materialised TWICE and the two
  *   answers compared. A reader whose second answer differs is not a slow

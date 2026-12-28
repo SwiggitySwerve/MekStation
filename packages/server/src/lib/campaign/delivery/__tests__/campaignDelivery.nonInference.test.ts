@@ -4,9 +4,8 @@
  * A campaign-scope grant must receive contiguous sequences for in-scope
  * events only. Serialized delivery must not contain withheld payload
  * markers or journal position/digest fields. Two streams with the same
- * in-scope events and different withheld counts must be byte-identical
- * after campaign ids are normalized, so the delivered count cannot
- * reveal how many events were withheld.
+ * in-scope events and different withheld counts must deliver
+ * byte-identical items once campaign ids are normalized.
  */
 
 import { CAMPAIGN_GRANT_PROJECTOR_VERSION } from '@/lib/campaign/delivery/campaignDeliveryTypes';
@@ -20,7 +19,6 @@ import {
   appendScopeScript,
   closeCampaignDeliveryHarness,
   issueTestGrant,
-  mappingCount,
   mintGrantPrincipal,
   openCampaignDeliveryHarness,
 } from './grantProjectionHarness';

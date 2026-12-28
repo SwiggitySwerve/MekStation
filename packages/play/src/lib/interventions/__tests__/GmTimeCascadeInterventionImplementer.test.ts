@@ -53,9 +53,7 @@ const gmAuthority: IGmAuthorityContext = {
   ownedStateRefs: ['campaign:campaign-1'],
 };
 
-function makeState(
-  overrides: Partial<IGmTimeCascadeInterventionState> = {},
-): IGmTimeCascadeInterventionState {
+function makeState(): IGmTimeCascadeInterventionState {
   const campaign = createCampaign('Wave 9 Test Campaign', 'mercenary', {
     useRoleBasedSalaries: true,
   });
@@ -70,7 +68,7 @@ function makeState(
       balance: new Money(1_000_000),
       transactions: [],
     },
-    repairQueue: [makeRepairTicket({ remainingHours: 16 })],
+    repairQueue: [makeRepairTicket()],
     unitCombatStates: {
       'unit-1': makeCombatState(),
     },
@@ -79,7 +77,6 @@ function makeState(
     },
     partsInventory: [],
     timeCascadeEvents: [],
-    ...overrides,
   };
 }
 
@@ -117,7 +114,6 @@ function makePayload(
 
 function makeCommand(
   payload: IGmTimeCascadeInterventionCommandPayload,
-  overrides: Partial<TimeCascadeCommand> = {},
 ): TimeCascadeCommand {
   return {
     domain: 'time',
@@ -126,7 +122,6 @@ function makeCommand(
     targetRefs: ['campaign:campaign-1:currentDate'],
     payload,
     causedBy: ['player-action-1'],
-    ...overrides,
   };
 }
 
@@ -528,9 +523,7 @@ describe('GM time cascade intervention implementer', () => {
   });
 });
 
-function makeRepairTicket(
-  overrides: Partial<IRepairTicket> = {},
-): IRepairTicket {
+function makeRepairTicket(): IRepairTicket {
   return {
     ticketId: 'ticket-1',
     unitId: 'unit-1',
@@ -544,13 +537,10 @@ function makeRepairTicket(
     matchId: 'match-1',
     createdAt: BASE_CURRENT_DATE,
     status: 'queued',
-    ...overrides,
   };
 }
 
-function makeCombatState(
-  overrides: Partial<IUnitCombatState> = {},
-): IUnitCombatState {
+function makeCombatState(): IUnitCombatState {
   return {
     unitId: 'unit-1',
     currentArmorPerLocation: {
@@ -566,7 +556,6 @@ function makeCombatState(
     combatReady: true,
     lastCombatOutcomeId: 'match-1',
     lastUpdated: BASE_CURRENT_DATE,
-    ...overrides,
   };
 }
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Delete Actions caches no job can restore again (Actions Cache Prune
-// workflow). A restore takes the exact key, else the NEWEST entry under a
-// restore-keys prefix, so within one ref and one key family (the key with its
-// hashes and trailing day or run id stripped) only the newest entry is
-// reachable. Superseded daily snapshots, per-run Jest result seeds and old
+// Retention policy for Actions caches (Actions Cache Prune workflow). A
+// restore takes the exact key, else the NEWEST entry under a restore-keys
+// prefix, so entries are grouped by ref and key family (the key with its
+// hashes and trailing day or run id stripped) and older ones are pruned.
+// Superseded daily snapshots, per-run Jest result seeds and old
 // lockfile hashes only push live caches toward the 10 GB cap, where GitHub
 // evicts least-recently-used entries, warm ones included.
 // Per ref and family: the newest entry is always kept; the one before it is
@@ -20,13 +20,11 @@
 // among them). About 380 entries a day are saved; listing takes ~15
 // requests, so 8 runs a day delete up to ~235 each, and the ~1,200 backlog
 // clears in about 6-7 runs. A run first reads GET /rate_limit (not counted
-// by GitHub, nor here) and spends at most the core requests left above
-// RATE_FLOOR (750), so however often main's PR Checks trigger it, the prune
-// never takes the token below 750 requests left in the hour; at or below
-// the floor it lists and deletes nothing and exits 0. If the read fails, the
-// budget is FALLBACK_BUDGET (25): 9 runs (the busiest hour seen: 8 PR Checks
-// completions plus the cron) take at most 225, under the 250 a 1,000-an-hour
-// token has above the floor. It also stops starting requests after
+// by GitHub, nor here) and spends at most the core requests that first
+// reading shows above RATE_FLOOR (750); other jobs spend from the same token
+// meanwhile. At or below the floor it lists and deletes nothing and exits 0.
+// If the read fails, the budget is a conservative fixed cap,
+// FALLBACK_BUDGET (25). It also stops starting requests after
 // RUN_DEADLINE_MS (7 min), so slow 5xx responses (GitHub ends a REST request
 // after 10 s) cannot run into the job's 10-minute timeout. Every delete
 // stands alone and each run plans afresh from a new listing, oldest first,

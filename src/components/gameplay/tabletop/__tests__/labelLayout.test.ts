@@ -10,14 +10,20 @@ import {
   LABEL_PLATE_NORMAL,
   LabelDetail,
   LabelSlot,
-  layoutTabletopLabels,
+  layoutTabletopScene,
   rectsOverlap,
   type ILabelLayoutItem,
+  type ILabelLayoutMetrics,
   type ILabelModelBounds,
   type ILabelPlacement,
   type ILabelPlateMetrics,
   type ILabelRect,
 } from '../labelLayout';
+
+const layoutTabletopLabels = (
+  items: readonly ILabelLayoutItem[],
+  metrics: ILabelLayoutMetrics,
+) => layoutTabletopScene(items, metrics).placements;
 
 /** Measured light scout (Wasp) silhouette incl. keyline, world units. */
 const SCOUT: ILabelModelBounds = { top: -47.4, bottom: 13, halfWidth: 22 };
@@ -672,7 +678,6 @@ describe('chosen target marker reserve', () => {
 
   it('keeps the Target tab off a neighbour tag above it', () => {
     const scale = 1;
-    // Back unit's plate sits where the front target's tab would draw.
     // Back plate (Stinger, 102 px) would sit 6 px over the front plate,
     // exactly where the front target's tab draws.
     const items = [

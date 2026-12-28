@@ -19,20 +19,12 @@ import {
   getMaxMP,
   movementDeclarationLockInvalidState,
 } from '@/utils/gameplay/movement';
-import { facingForPathEnd } from '@/utils/gameplay/movement/eventPath';
 import { itemAt } from '@/utils/indexed';
 
 export interface IEffectiveMovementMps {
   readonly walkMP: number;
   readonly runMP: number;
   readonly jumpMP: number;
-}
-
-interface MovementPlanParams {
-  readonly hex: IHexCoordinate;
-  readonly selectedUnitState: IGameSession['currentState']['units'][string];
-  readonly movementRangeLookup: ReadonlyMap<string, IMovementRangeHex>;
-  readonly movementType: MovementType;
 }
 
 export function getEffectiveMovementMps(
@@ -121,11 +113,9 @@ export function movementTypeFromCommandPayload(
   const mode = (payload as { readonly mode?: unknown }).mode;
   switch (mode) {
     case 'walk':
-      return MovementType.Walk;
     case 'run':
-      return MovementType.Run;
     case 'jump':
-      return MovementType.Jump;
+      return movementTypeFromLegendSelection(mode);
     // Audit 2026-06-09 A-3 restoration: the tactical dock's sprint/evade
     // commands commit `lock` with these modes; without the mapping the
     // game-page dispatcher would fall through to skipPhase().
@@ -278,54 +268,6 @@ export function mergeJumpMovementRangeHexes(
     ];
     return withPrimaryMovementOptions(jumpRangeHex, candidates);
   });
-}
-
-export function appendHoveredMovementProjection(
-  movementRangeHexes: readonly IMovementRangeHex[],
-  hoveredMovementProjection: IMovementRangeHex | null,
-): readonly IMovementRangeHex[] {
-  if (!hoveredMovementProjection) return movementRangeHexes;
-  const hoveredKey = coordToKey(hoveredMovementProjection.hex);
-  if (
-    movementRangeHexes.some((entry) => coordToKey(entry.hex) === hoveredKey)
-  ) {
-    return movementRangeHexes;
-  }
-  return [...movementRangeHexes, hoveredMovementProjection];
-}
-
-export function buildMovementPlan({
-  hex,
-  selectedUnitState,
-  movementRangeLookup,
-  movementType,
-}: MovementPlanParams): IPlannedMovement | null {
-  const projectedMovement = movementRangeLookup.get(coordToKey(hex));
-  if (!projectedMovement?.reachable) {
-    return null;
-  }
-  const path = movementPathFromRangeHex(
-    projectedMovement,
-    selectedUnitState.position,
-  );
-  return {
-    unitId: selectedUnitState.id,
-    destination: projectedMovement.hex,
-    facing: facingForPathEnd(path, selectedUnitState.facing),
-    movementType: projectedMovement.movementType ?? movementType,
-    path,
-    mpCost: projectedMovement.mpCost,
-    heatGenerated: projectedMovement.heatGenerated,
-    conversionStepCount: projectedMovement.conversionStepCount,
-    conversionMpCost: projectedMovement.conversionMpCost,
-    altitudeControlStepCount: projectedMovement.altitudeControlStepCount,
-    altitudeControlMpCost: projectedMovement.altitudeControlMpCost,
-    movementMode: projectedMovement.movementMode,
-    terrainCost: projectedMovement.terrainCost,
-    turningCost: projectedMovement.turningCost,
-    elevationDelta: projectedMovement.elevationDelta,
-    elevationCost: projectedMovement.elevationCost,
-  };
 }
 
 interface MovementPlanMetrics {

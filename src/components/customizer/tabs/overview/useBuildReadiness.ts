@@ -41,7 +41,6 @@ export function useBuildReadiness(
         {
           tonnage: stats.tonnage,
           weightUsed: stats.weightUsed,
-          weightRemaining: stats.weightRemaining,
           criticalSlotsUsed: stats.criticalSlotsUsed,
           criticalSlotsTotal: stats.criticalSlotsTotal,
           criticalSlotsPlaced: stats.criticalSlotsPlaced,

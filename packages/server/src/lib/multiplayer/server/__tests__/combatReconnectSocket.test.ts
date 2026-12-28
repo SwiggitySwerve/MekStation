@@ -95,7 +95,6 @@ interface IMatchFixture {
   readonly targetRevision: number;
   readonly server: ICombatSocketServer;
   readonly guest: ICombatSocketClient;
-  readonly gm: ICombatSocketClient | undefined;
 }
 
 function counts(fixture: IMatchFixture): Promise<IHostCounts> {
@@ -215,9 +214,8 @@ async function withMatch(
     });
     seats.push(guest);
     await untilJoined(server, guest, 1);
-    let gm: ICombatSocketClient | undefined;
     if (withGm) {
-      gm = connectCombatClient(server, {
+      const gm = connectCombatClient(server, {
         matchId: MATCH_ID,
         playerId: WARM_RECONNECT_GM,
         token: TOKENS[WARM_RECONNECT_GM],
@@ -225,7 +223,7 @@ async function withMatch(
       seats.push(gm);
       await untilJoined(server, gm, 1);
     }
-    await run({ files, store, host, targetRevision, server, guest, gm });
+    await run({ files, store, host, targetRevision, server, guest });
     expect(server.binderProblems).toEqual([]);
   } finally {
     for (const seat of seats) seat.close();

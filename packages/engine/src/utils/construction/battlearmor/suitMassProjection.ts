@@ -14,6 +14,9 @@
 import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
 import {
+  addImpliedBattleArmorLines,
+  BA_BLK_MOTION_TYPES,
+  battleArmorClanChassisSide,
   formatBattleArmorEquipmentLine,
   partitionBattleArmorBlocks,
 } from '@/services/conversion/BlkExportBattleArmor';
@@ -24,7 +27,6 @@ import {
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { standardArmorTechLevel } from '@/types/formats/ArmorTechSide';
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   BattleArmorChassisType,
   ManipulatorType,
@@ -37,14 +39,12 @@ import {
   resolveBattleArmorArmorSelection,
   resolveBattleArmorSourceArmorTech,
 } from './armorSelection';
-import { unmountedManipulators } from './manipulators';
-import {
-  BA_MECHANICAL_JUMP_BOOSTER_INTERNAL_NAME,
-  projectBattleArmorSecondaryMPForMass,
-  shouldSynthesizeMechanicalJumpBooster,
-} from './propulsionSync';
+import { projectBattleArmorSecondaryMPForMass } from './propulsionSync';
 import { parseBattleArmorEquipmentLine } from './sourceEquipment';
-import { resolveBattleArmorMount } from './sourceEquipmentMass';
+import {
+  resolveBattleArmorMount,
+  type BAMountContext,
+} from './sourceEquipmentMass';
 import { battleArmorWeightClassToCode } from './weightClass';
 
 export type BattleArmorSuitMassStateInput = Pick<
@@ -121,31 +121,9 @@ export function battleArmorPatchAffectsSuitMass(
   return BATTLE_ARMOR_MASS_INPUT_KEYS.some((key) => key in patch);
 }
 
-function resolveStateMotionString(
-  motionType: SquadMotionType,
-): string | undefined {
-  switch (motionType) {
-    case SquadMotionType.FOOT:
-      return 'Leg';
-    case SquadMotionType.JUMP:
-      return 'Jump';
-    case SquadMotionType.VTOL:
-      return 'VTOL';
-    case SquadMotionType.UMU:
-      return 'UMU';
-    default:
-      return undefined;
-  }
-}
-
 function resolveEquipmentLineWithIdFallback(
   eq: IBattleArmorMountedEquipment,
-  context: {
-    readonly weightClass: number;
-    readonly isClanChassis: boolean;
-    readonly isMixedTech: boolean;
-    readonly fallbackPrefix: 'Clan ' | 'IS ';
-  },
+  context: BAMountContext,
 ): IBattleArmorMountedEquipment {
   // An item added in the editor names its catalog record. Its display name can
   // belong to another record: "Angel ECM Suite" is the 'Mech item.
@@ -186,29 +164,22 @@ export function projectBattleArmorStateToBlkSource(
     };
   }
 
-  let isClanChassis: boolean;
-  let isMixedTech = false;
-  let blkType: string;
-  if (state.techBaseMode === TechBaseMode.MIXED) {
-    isMixedTech = true;
-    if (state.chassisTechBase !== undefined) {
-      isClanChassis = state.chassisTechBase === TechBase.CLAN;
-    } else if (typeof state.librarySource?.clanChassis === 'boolean') {
-      isClanChassis = state.librarySource.clanChassis;
-    } else {
-      return {
-        ok: false,
-        reason:
-          'Mixed Tech Battle Armor requires an explicit chassis side (Inner Sphere or Clan) to calculate suit mass',
-      };
-    }
-    blkType = isClanChassis ? 'Mixed (Clan Chassis)' : 'Mixed (IS Chassis)';
-  } else {
-    isClanChassis = state.techBase === TechBase.CLAN;
-    blkType = formatTechType(state.techBase, state.rulesLevel);
+  const isClanChassis = battleArmorClanChassisSide(state);
+  if (isClanChassis === undefined) {
+    return {
+      ok: false,
+      reason:
+        'Mixed Tech Battle Armor requires an explicit chassis side (Inner Sphere or Clan) to calculate suit mass',
+    };
   }
+  const isMixedTech = state.techBaseMode === TechBaseMode.MIXED;
+  const blkType = !isMixedTech
+    ? formatTechType(state.techBase, state.rulesLevel)
+    : isClanChassis
+      ? 'Mixed (Clan Chassis)'
+      : 'Mixed (IS Chassis)';
 
-  const motionType = resolveStateMotionString(state.motionType);
+  const motionType = BA_BLK_MOTION_TYPES.get(state.motionType);
   if (!motionType) {
     return {
       ok: false,
@@ -271,7 +242,7 @@ export function projectBattleArmorStateToBlkSource(
   );
 
   const partitionErrors: string[] = [];
-  const { blocks } = partitionBattleArmorBlocks(
+  const { blocks, blockOrder } = partitionBattleArmorBlocks(
     normalizedEquipment,
     isClanChassis,
     state.squadSize,
@@ -281,25 +252,14 @@ export function projectBattleArmorStateToBlkSource(
     return { ok: false, reason: partitionErrors.join('; ') };
   }
 
-  const squadBlockKey = isClanChassis ? 'Point' : 'Squad';
-  for (const { arm, type, line } of unmountedManipulators(
-    state,
-    (blocks[squadBlockKey] ?? []).map((line) => ({ equipmentId: line })),
-  )) {
-    if (type === ManipulatorType.CARGO_LIFTER)
-      return {
-        ok: false,
-        reason: `${arm} Cargo Lifter manipulator requires an explicit lift capacity (:SIZE:) to compute suit mass`,
-      };
-    (blocks[squadBlockKey] ??= []).push(line);
-  }
-
-  if (shouldSynthesizeMechanicalJumpBooster(state)) {
-    if (!blocks[squadBlockKey]) blocks[squadBlockKey] = [];
-    blocks[squadBlockKey].push(
-      `${BA_MECHANICAL_JUMP_BOOSTER_INTERNAL_NAME}:Body`,
-    );
-  }
+  const lifter = addImpliedBattleArmorLines(state, blocks, blockOrder[0]).find(
+    ({ type }) => type === ManipulatorType.CARGO_LIFTER,
+  );
+  if (lifter)
+    return {
+      ok: false,
+      reason: `${lifter.arm} Cargo Lifter manipulator requires an explicit lift capacity (:SIZE:) to compute suit mass`,
+    };
 
   const { armorTypeCode, armorEdited } =
     resolveBattleArmorArmorSelection(state);

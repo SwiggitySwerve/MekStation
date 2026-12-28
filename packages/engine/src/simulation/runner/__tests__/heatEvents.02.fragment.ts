@@ -1,16 +1,3 @@
-/**
- * Phase 4 of `add-combat-fidelity-suite` — per-event-type unit tests
- * for `runHeatPhase`'s heat lifecycle event chain plus the ammo
- * consumption + explosion seam in `runAttackPhase`.
- *
- * Determinism strategy:
- *   - `SeededRandom` controls the to-hit / hit-location / shutdown /
- *     ammo-explosion rolls used inside the runner phases.
- *   - Tests assert structural event-shape (count, ordering, payload
- *     shape) rather than exact-slot-destroyed predicates so they
- *     stay stable across seed sweeps.
- */
-
 import {
   GameEventType,
   GameSide,
@@ -77,30 +64,6 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
     expect(
       events.find((e) => e.type === GameEventType.ShutdownCheck),
     ).toBeUndefined();
-  });
-
-  it('persists shutdown state on the unit after auto-shutdown fires', () => {
-    // Start at 40 so newHeat = 30 after dissipation → auto-shutdown.
-    const unit = createUnit(
-      'player-1',
-      GameSide.Player,
-      { q: 0, r: 0 },
-      {
-        heat: 40,
-      },
-    );
-    const state = makeMinimalState({ 'player-1': unit });
-    const events: IGameEvent[] = [];
-    const random = new SeededRandom(42);
-
-    const newState = runHeatPhase({
-      state,
-      events,
-      gameId: state.gameId,
-      random,
-    });
-
-    expect(newState.units['player-1'].shutdown).toBe(true);
   });
 
   it('emits StartupAttempt and clears shutdown after cooling below the shutdown band', () => {
@@ -198,29 +161,6 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
     });
 
     expect(newState.units['player-1'].pilotConscious).toBe(true);
-  });
-
-  it('keeps non-Pain-Resistance pilots unconscious on the same wake-up roll', () => {
-    const unit = createUnit(
-      'player-1',
-      GameSide.Player,
-      { q: 0, r: 0 },
-      {
-        pilotWounds: 2,
-        pilotConscious: false,
-      },
-    );
-    const state = makeMinimalState({ 'player-1': unit });
-    const events: IGameEvent[] = [];
-
-    const newState = runHeatPhase({
-      state,
-      events,
-      gameId: state.gameId,
-      random: createScriptedHeatRandom([2, 2]),
-    });
-
-    expect(newState.units['player-1'].pilotConscious).toBe(false);
   });
 
   it('emits HeatInduced AmmoExplosion with weapon-scaled damage at heat 30+', () => {

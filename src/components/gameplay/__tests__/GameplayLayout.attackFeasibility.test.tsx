@@ -16,7 +16,6 @@ import type {
   IGameSession,
   IHexCoordinate,
   IHexGrid,
-  IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
 
@@ -154,7 +153,6 @@ function reasons(
 function composerReason(
   game: IGameSession,
   weapons: readonly IWeaponStatus[],
-  viewerTokens?: readonly IUnitToken[],
 ): string | undefined {
   const intent: IAttackIntentState = {
     focusedTargetId: 'target',
@@ -171,7 +169,6 @@ function composerReason(
     gunnery: 4,
     heatDissipation: 10,
     movementHeat: 0,
-    ...(viewerTokens ? { viewerTokens } : {}),
   });
   return rows.every((row) => row.toggleDisabled)
     ? rows[0].toggleDisabledReason

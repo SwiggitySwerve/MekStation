@@ -44,6 +44,9 @@ export function BattlePanelContent({
     null,
   );
   const { controls, session } = view;
+  const minimapLabel = controls.minimapVisible
+    ? 'Hide minimap'
+    : 'Show minimap';
   const { currentState } = session;
   const finished = currentState.status === GameStatus.Completed;
   const { surface, closeButton, scrollBody, selected, allies, dismiss } =
@@ -223,10 +226,8 @@ export function BattlePanelContent({
           {surface.mapSection === 'View' && !controls.view3d.active && (
             <button
               type="button"
-              title={controls.minimapVisible ? 'Hide minimap' : 'Show minimap'}
-              aria-label={
-                controls.minimapVisible ? 'Hide minimap' : 'Show minimap'
-              }
+              title={minimapLabel}
+              aria-label={minimapLabel}
               aria-pressed={controls.minimapVisible}
               onClick={controls.handleToggleMinimap}
             >

@@ -51,6 +51,8 @@ export enum MechLocation {
  *
  * Note: All leg locations (biped, quad, tripod) have 6 slots.
  * LAM fighter locations are for armor mapping only, not critical slots.
+ * Superheavy 'Mechs have the same entry counts; each entry holds two single-crit
+ * items, so equipment takes ceil(N/2) entries.
  */
 export const LOCATION_SLOT_COUNTS: Readonly<Record<MechLocation, number>> = {
   // Universal locations
@@ -83,14 +85,3 @@ export const LOCATION_SLOT_COUNTS: Readonly<Record<MechLocation, number>> = {
   [MechLocation.AFT]: 0,
   [MechLocation.FUSELAGE]: 0,
 };
-
-/**
- * Note on Superheavy Mechs:
- *
- * Superheavy mechs (105-200 tons) use the same entry count per location
- * as standard mechs (12 for torsos/arms, 6 for head/legs). The difference
- * is that each entry is a "double-slot" that can hold two single-crit items.
- * Equipment slot consumption is calculated via ceil(N/2) for crit entries.
- *
- * @see getLocationSlotCount in MechConfigurationSystem.ts for config-based lookup
- */

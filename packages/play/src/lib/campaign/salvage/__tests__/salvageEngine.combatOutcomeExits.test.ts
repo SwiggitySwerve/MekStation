@@ -36,6 +36,15 @@ describe('salvage eligibility follows the exit', () => {
       .candidates.filter((c) => c.source === 'unit')
       .map((c) => [c.unitId, c.finalStatus]);
 
+  const consequences = (outcome: ICombatOutcome) =>
+    deriveCoopBattleConsequences({
+      outcome,
+      campaign: { id: 'c' },
+      missions: new Map(),
+      missionPayout: 0,
+      designations: {},
+    }).salvageValue;
+
   it('a damaged enemy that retreated is not salvage; a damaged stayer is', () => {
     const outcome = damaged(
       damaged(outcomeAfter(retreat(ENEMY)), ENEMY),
@@ -55,15 +64,7 @@ describe('salvage eligibility follows the exit', () => {
     (winner) => {
       const outcome = damaged(outcomeWonBy(winner, eject(ENEMY)), STAYER);
       expect(candidateIds(outcome)).toEqual([]);
-      expect(
-        deriveCoopBattleConsequences({
-          outcome,
-          campaign: { id: 'c' },
-          playerSide: GameSide.Player,
-          missionPayout: 0,
-          designations: {},
-        }).salvageValue,
-      ).toBe(0);
+      expect(consequences(outcome)).toBe(0);
     },
   );
 
@@ -107,14 +108,6 @@ describe('salvage eligibility follows the exit', () => {
   });
 
   it('co-op salvage credits enemies on the field and not a retreated one', () => {
-    const consequences = (outcome: ICombatOutcome) =>
-      deriveCoopBattleConsequences({
-        outcome,
-        campaign: { id: 'c' },
-        playerSide: GameSide.Player,
-        missionPayout: 0,
-        designations: {},
-      }).salvageValue;
     expect(consequences(outcomeAfter(eject(ENEMY)))).toBe(100_000);
     expect(consequences(outcomeAfter(retreat(ENEMY)))).toBe(50_000);
     expect(consequences(outcomeAfter(retreat(ENEMY), retreat(STAYER)))).toBe(0);

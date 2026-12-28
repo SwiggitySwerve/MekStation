@@ -59,56 +59,38 @@ describe('Piloting Skill Rolls', () => {
       expect(vehicleMods).toHaveLength(0);
     });
 
-    it('should apply Mountaineer only to entering-rubble PSRs', () => {
-      const rubbleMods = calculatePSRModifiers({
-        psr: createRubblePSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [],
-        pilotAbilities: ['terrain-master-mountaineer'],
-      });
-      const damageMods = calculatePSRModifiers({
-        psr: createPlainPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [],
-        pilotAbilities: ['tm_mountaineer'],
-      });
+    it.each([
+      [
+        'Mountaineer',
+        'entering-rubble',
+        createRubblePSR,
+        ['terrain-master-mountaineer', 'tm_mountaineer'],
+      ],
+      [
+        'Swamp Beast',
+        'swamp bog-down',
+        createSwampBogDownPSR,
+        ['terrain-master-swamp-beast', 'tm_swamp_beast'],
+      ],
+    ])(
+      'should apply %s only to %s PSRs',
+      (name, _trigger, createPSR, abilityIds) => {
+        for (const abilityId of abilityIds) {
+          const modsFor = (psr: ReturnType<typeof createPSR>) =>
+            calculatePSRModifiers({
+              psr,
+              componentDamage: DEFAULT_COMP_DAMAGE,
+              pilotWounds: 0,
+              unitQuirks: [],
+              pilotAbilities: [abilityId],
+            });
 
-      expect(rubbleMods).toEqual([
-        {
-          name: 'Mountaineer',
-          source: 'spa',
-          value: -1,
-        },
-      ]);
-      expect(damageMods).toHaveLength(0);
-    });
-
-    it('should apply Swamp Beast only to swamp bog-down PSRs', () => {
-      const swampMods = calculatePSRModifiers({
-        psr: createSwampBogDownPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [],
-        pilotAbilities: ['terrain-master-swamp-beast'],
-      });
-      const damageMods = calculatePSRModifiers({
-        psr: createPlainPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [],
-        pilotAbilities: ['tm_swamp_beast'],
-      });
-
-      expect(swampMods).toEqual([
-        {
-          name: 'Swamp Beast',
-          source: 'spa',
-          value: -1,
-        },
-      ]);
-      expect(damageMods).toHaveLength(0);
-    });
+          expect(modsFor(createPSR('unit-1'))).toEqual([
+            { name, source: 'spa', value: -1 },
+          ]);
+          expect(modsFor(createPlainPSR('unit-1'))).toHaveLength(0);
+        }
+      },
+    );
   });
 });

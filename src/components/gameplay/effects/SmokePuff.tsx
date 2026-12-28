@@ -2,8 +2,6 @@ import React, { useMemo } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
-import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
-
 import motion from './boardMotion.module.css';
 import {
   destroyedLocationsFromEvent,
@@ -17,6 +15,7 @@ import {
   type SmokeLocation,
 } from './damageEffectHelpers';
 import { MotionClip } from './MotionClip';
+import { useEffectiveReducedMotion } from './primitives/shared';
 
 /** Holds both circles of a puff while they rise. */
 const PUFF_BOX = { x: -12, y: -21, width: 26, height: 34 };
@@ -40,8 +39,7 @@ export function SmokePuff({
   variant = 'live',
   prefersReducedMotion,
 }: SmokePuffProps): React.ReactElement | null {
-  const systemPrefersReducedMotion = usePrefersReducedMotion();
-  const reducedMotion = prefersReducedMotion ?? systemPrefersReducedMotion;
+  const reducedMotion = useEffectiveReducedMotion(prefersReducedMotion);
   const smokeLocations = useMemo(
     () => resolveSmokeLocations(unitId, location, events, variant),
     [events, location, unitId, variant],
@@ -84,8 +82,7 @@ function SmokePuffVisual({
   const anchor = effectAnchorForLocation(smokeLocation);
   const label = effectLocationLabel(smokeLocation);
   const unitToken = toDomToken(unitId);
-  const locationToken = toDomToken(smokeLocation);
-  const titleId = `smoke-title-${unitToken}-${locationToken}`;
+  const titleId = `smoke-title-${unitToken}-${smokeLocation}`;
   const scale = variant === 'wreck' ? 0.72 : 1;
   const opacity = variant === 'wreck' ? 0.42 : 0.72;
 

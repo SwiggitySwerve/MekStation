@@ -179,36 +179,10 @@ describe('Quad Layout Specific Tests', () => {
       const rightTorso = layout.positions[MechLocation.RIGHT_TORSO];
 
       if (frontLeftLeg && leftTorso) {
-        const overlap = boxesOverlap(
-          {
-            x: frontLeftLeg.x,
-            y: frontLeftLeg.y,
-            width: frontLeftLeg.width,
-            height: frontLeftLeg.height,
-          },
-          {
-            x: leftTorso.x,
-            y: leftTorso.y,
-            width: leftTorso.width,
-            height: leftTorso.height,
-          },
-        );
+        const overlap = boxesOverlap(frontLeftLeg, leftTorso);
 
         if (overlap) {
-          const overlapAmount = calculateOverlap(
-            {
-              x: frontLeftLeg.x,
-              y: frontLeftLeg.y,
-              width: frontLeftLeg.width,
-              height: frontLeftLeg.height,
-            },
-            {
-              x: leftTorso.x,
-              y: leftTorso.y,
-              width: leftTorso.width,
-              height: leftTorso.height,
-            },
-          );
+          const overlapAmount = calculateOverlap(frontLeftLeg, leftTorso);
           console.error(
             `Front Left Leg overlaps Left Torso: ${overlapAmount.horizontal.toFixed(1)}px horizontal, ${overlapAmount.vertical.toFixed(1)}px vertical`,
           );
@@ -218,36 +192,10 @@ describe('Quad Layout Specific Tests', () => {
       }
 
       if (frontRightLeg && rightTorso) {
-        const overlap = boxesOverlap(
-          {
-            x: frontRightLeg.x,
-            y: frontRightLeg.y,
-            width: frontRightLeg.width,
-            height: frontRightLeg.height,
-          },
-          {
-            x: rightTorso.x,
-            y: rightTorso.y,
-            width: rightTorso.width,
-            height: rightTorso.height,
-          },
-        );
+        const overlap = boxesOverlap(frontRightLeg, rightTorso);
 
         if (overlap) {
-          const overlapAmount = calculateOverlap(
-            {
-              x: frontRightLeg.x,
-              y: frontRightLeg.y,
-              width: frontRightLeg.width,
-              height: frontRightLeg.height,
-            },
-            {
-              x: rightTorso.x,
-              y: rightTorso.y,
-              width: rightTorso.width,
-              height: rightTorso.height,
-            },
-          );
+          const overlapAmount = calculateOverlap(frontRightLeg, rightTorso);
           console.error(
             `Front Right Leg overlaps Right Torso: ${overlapAmount.horizontal.toFixed(1)}px horizontal, ${overlapAmount.vertical.toFixed(1)}px vertical`,
           );
@@ -264,38 +212,12 @@ describe('Quad Layout Specific Tests', () => {
       const rightTorso = layout.positions[MechLocation.RIGHT_TORSO];
 
       if (rearLeftLeg && leftTorso) {
-        const overlap = boxesOverlap(
-          {
-            x: rearLeftLeg.x,
-            y: rearLeftLeg.y,
-            width: rearLeftLeg.width,
-            height: rearLeftLeg.height,
-          },
-          {
-            x: leftTorso.x,
-            y: leftTorso.y,
-            width: leftTorso.width,
-            height: leftTorso.height,
-          },
-        );
+        const overlap = boxesOverlap(rearLeftLeg, leftTorso);
         expect(overlap).toBe(false);
       }
 
       if (rearRightLeg && rightTorso) {
-        const overlap = boxesOverlap(
-          {
-            x: rearRightLeg.x,
-            y: rearRightLeg.y,
-            width: rearRightLeg.width,
-            height: rearRightLeg.height,
-          },
-          {
-            x: rightTorso.x,
-            y: rightTorso.y,
-            width: rightTorso.width,
-            height: rightTorso.height,
-          },
-        );
+        const overlap = boxesOverlap(rearRightLeg, rightTorso);
         expect(overlap).toBe(false);
       }
     });

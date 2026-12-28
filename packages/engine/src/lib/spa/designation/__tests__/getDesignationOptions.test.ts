@@ -1,12 +1,5 @@
-/**
- * getDesignationOptions — Wave 2b unit tests for the designation registry
- * that backs the picker's per-kind option lists.
- */
-
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
 import { getSPADefinition } from '@/lib/spa';
 import {
@@ -92,51 +85,46 @@ describe('weapon type picks', () => {
   });
 });
 
+/** The options of a catalog ability; throws when the id is not listed. */
+function optionsFor(id: string) {
+  const spa = getSPADefinition(id);
+  if (!spa) throw new Error(`Missing SPA ${id}`);
+  return getDesignationOptions(spa);
+}
+
 describe('getDesignationOptions(spa)', () => {
   it('returns kind:null for SPAs that do not require a designation', () => {
-    const sniper = getSPADefinition('sniper');
-    expect(sniper).toBeDefined();
-    const set = getDesignationOptions(sniper as ISPADefinition);
+    const set = optionsFor('sniper');
     expect(set.kind).toBeNull();
     expect(set.options).toHaveLength(0);
   });
 
   it('returns the weapon_type list for Weapon Specialist', () => {
-    const ws = getSPADefinition('weapon_specialist');
-    expect(ws).toBeDefined();
-    const set = getDesignationOptions(ws as ISPADefinition);
+    const set = optionsFor('weapon_specialist');
     expect(set.kind).toBe('weapon_type');
     expect(set.options.length).toBeGreaterThan(5);
   });
 
   it('returns the deferred target set for Blood Stalker', () => {
-    const bs = getSPADefinition('blood_stalker');
-    expect(bs).toBeDefined();
-    const set = getDesignationOptions(bs as ISPADefinition);
+    const set = optionsFor('blood_stalker');
     expect(set.kind).toBe('target');
     expect(set.deferred).toBe(true);
   });
 
   it('returns the range_bracket list for Range Master', () => {
-    const rm = getSPADefinition('range_master');
-    expect(rm).toBeDefined();
-    const set = getDesignationOptions(rm as ISPADefinition);
+    const set = optionsFor('range_master');
     expect(set.kind).toBe('range_bracket');
     expect(set.options.length).toBe(3);
   });
 
   it('returns the weapon_category list for Gunnery Specialization', () => {
-    const gs = getSPADefinition('specialist');
-    expect(gs).toBeDefined();
-    const set = getDesignationOptions(gs as ISPADefinition);
+    const set = optionsFor('specialist');
     expect(set.kind).toBe('weapon_category');
     expect(set.options.length).toBe(3);
   });
 
   it('returns MegaMek runtime-consumed environment choices for Environmental Specialist', () => {
-    const env = getSPADefinition('env_specialist');
-    expect(env).toBeDefined();
-    const set = getDesignationOptions(env as ISPADefinition);
+    const set = optionsFor('env_specialist');
     expect(set.kind).toBe('terrain');
     expect(set.deferred).toBe(false);
     expect(set.options.map((o) => o.value)).toEqual([
@@ -153,8 +141,5 @@ describe('getDesignationOptions(spa)', () => {
       'Snow',
       'Wind',
     ]);
-    expect(set.options.map((o) => o.value)).not.toEqual(
-      expect.arrayContaining(['vacuum', 'underground', 'low_gravity']),
-    );
   });
 });

@@ -253,7 +253,6 @@ function knownPassengers(
   );
 }
 
-/** The networks with a member of the audience's own, for its own eyes. */
 function ownNetworks(
   networks: IGameState['c3Network'],
   own: ReadonlySet<string>,

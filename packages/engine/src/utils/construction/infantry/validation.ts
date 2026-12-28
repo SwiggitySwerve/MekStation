@@ -27,9 +27,13 @@ import {
 
 import { getEquipmentEntry } from '../equipmentBVResolver';
 import {
-  deriveFieldGunCrewCount,
-  findFieldGunById,
-  totalFieldGunCrew,
+  fieldGunCrew,
+  fieldGunRuleErrors,
+  fieldGunRuleFacts,
+  isFieldArtillery,
+  resolveFieldGunIdentity,
+  resolveMountedFieldGunEntry,
+  type IFieldGunRuleFacts,
 } from './fieldGuns';
 import {
   INFANTRY_BEAST_SIZE_SPECS,
@@ -37,7 +41,6 @@ import {
   parseInfantryMount,
 } from './infantryMounts';
 import {
-  FIELD_GUN_ALLOWED_MOTIVES,
   HEAVY_WEAPON_MOTIVES,
   totalTroopers as calculateTotalTroopers,
 } from './platoonComposition';
@@ -147,46 +150,26 @@ export function validatePrimaryWeapon(
 }
 
 /**
- * VAL-INF-FIELD-GUN: field guns require Foot or Motorized motive, and crew
- * must be strictly less than platoon size (at least one trooper fires personally).
+ * VAL-INF-FIELD-GUN: each gun is a weapon of the catalog, on any motive, and
+ * the platoon meets the rules of `fieldGunRuleErrors`.
  */
 export function validateFieldGuns(
-  motive: InfantryMotive,
   totalTroopers: number,
   fieldGuns: readonly IInfantryFieldGun[],
 ): string[] {
   const errors: string[] = [];
   if (fieldGuns.length === 0) return errors;
 
-  if (!FIELD_GUN_ALLOWED_MOTIVES.has(motive)) {
-    errors.push(
-      `[VAL-INF-FIELD-GUN] field guns are not allowed for ${motive} motive (Foot and Motorized only)`,
-    );
-  }
-
   for (const gun of fieldGuns) {
     const weaponId = gun.weaponId || gun.equipmentId;
-    const catalogEntry = findFieldGunById(weaponId);
-    if (!catalogEntry) {
+    if (!resolveMountedFieldGunEntry({ id: weaponId, name: gun.name })) {
       errors.push(
-        `[VAL-INF-FIELD-GUN] field gun ${weaponId} is not in the approved list`,
+        `[VAL-INF-FIELD-GUN] field gun ${weaponId} is not a weapon in the catalog`,
       );
-      if (!isWholeNumber(gun.crewCount) || gun.crewCount < 1) {
-        errors.push(
-          `[VAL-INF-FIELD-GUN] field gun ${weaponId} crew must be a positive whole number, got ${String(gun.crewCount)}`,
-        );
-      }
-      continue;
     }
-
-    const derivedCrew = deriveFieldGunCrewCount(weaponId);
-    if (
-      !isWholeNumber(gun.crewCount) ||
-      gun.crewCount < 1 ||
-      (derivedCrew !== undefined && gun.crewCount !== derivedCrew)
-    ) {
+    if (!isWholeNumber(gun.crewCount) || gun.crewCount < 1) {
       errors.push(
-        `[VAL-INF-FIELD-GUN] field gun ${weaponId} crew must be ${derivedCrew}, got ${gun.crewCount}`,
+        `[VAL-INF-FIELD-GUN] field gun ${weaponId} crew must be a positive whole number, got ${String(gun.crewCount)}`,
       );
     }
   }
@@ -197,11 +180,11 @@ export function validateFieldGuns(
     return errors;
   }
 
-  const crew = totalFieldGunCrew(fieldGuns);
-  if (isWholeNumber(crew) && crew >= totalTroopers) {
-    errors.push(
-      `[VAL-INF-FIELD-GUN] field gun crew (${crew}) must be less than platoon size (${totalTroopers})`,
-    );
+  for (const message of fieldGunRuleErrors(
+    fieldGuns.map(fieldGunRuleFacts),
+    totalTroopers,
+  )) {
+    errors.push(`[VAL-INF-FIELD-GUN] ${message}`);
   }
   return errors;
 }
@@ -353,15 +336,21 @@ export function validateInfantrySource(unit: IInfantry): string[] {
     (name) => name && !/ammo/i.test(name),
   );
   // Editor documents declare no source list; their parsed guns carry the crew.
-  let crew = 0;
+  const facts: IFieldGunRuleFacts[] = [];
   if (!values('Field Guns Equipment').length) {
     for (const gun of unit.fieldGuns) {
+      const id = gun.equipmentId || gun.name;
       if (!isWholeNumber(gun.crew) || gun.crew < 1) {
         errors.push(
-          `Invalid field gun crew for ${gun.equipmentId || gun.name}: must be a positive whole number, got ${String(gun.crew)}`,
+          `Invalid field gun crew for ${id}: must be a positive whole number, got ${String(gun.crew)}`,
         );
       } else {
-        crew += gun.crew;
+        const mount = { id, name: gun.name };
+        facts.push({
+          type: resolveFieldGunIdentity(mount) ?? id,
+          crew: gun.crew,
+          artillery: isFieldArtillery(mount),
+        });
       }
     }
   }
@@ -382,13 +371,17 @@ export function validateInfantrySource(unit: IInfantry): string[] {
       cannon[name] ?? artillery?.weight ?? getEquipmentEntry(name)?.weight;
     if (weight === undefined)
       errors.push(`Unresolved field gun construction weight: ${name}`);
-    else crew += Math.max(2, Math.ceil(weight));
+    else {
+      const mount = { id: name, name };
+      facts.push({
+        type: resolveFieldGunIdentity(mount) ?? name,
+        crew: fieldGunCrew(weight),
+        artillery:
+          artillery !== undefined || name in cannon || isFieldArtillery(mount),
+      });
+    }
   }
-  if (
-    isWholeNumber(unit.platoonStrength) &&
-    unit.platoonStrength >= 1 &&
-    crew > unit.platoonStrength
-  )
-    errors.push('Insufficient troopers to operate the field guns!');
+  if (isWholeNumber(unit.platoonStrength) && unit.platoonStrength >= 1)
+    errors.push(...fieldGunRuleErrors(facts, unit.platoonStrength));
   return errors;
 }

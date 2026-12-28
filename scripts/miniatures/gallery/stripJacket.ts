@@ -1,7 +1,6 @@
 /**
  * A single liner can sit inside a fixed jacket, including a three-bore
  * hyper-assault Gauss rifle. A front cut of the jacket would remove armor.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
 

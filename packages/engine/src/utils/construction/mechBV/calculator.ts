@@ -36,7 +36,6 @@ import {
   getArmorBAR,
   mapArmorType,
 } from '../validate-bv-unit-derived';
-import { KNOWN_HD_GYRO_UNITS } from '../validate-bv-unit-overrides';
 import { resolveWeaponForUnit } from '../validate-bv-weapon-resolution';
 import { deriveMechArmorSections, patchworkArmorTypes } from './armorInputs';
 import { buildMechBVOffensiveInputs } from './weaponInputs';
@@ -67,11 +66,9 @@ export function calculateUnitBV(
   // Interface Cockpit: no gyro, so gyro BV = 0
   if (cs.detectedInterfaceCockpit) gyroType = 'none';
 
-  // Override gyro type from crit-based detection and known HD gyro unit list
-  if (gyroType !== 'none') {
-    if (unitId && KNOWN_HD_GYRO_UNITS.has(unitId)) gyroType = 'heavy-duty';
-    else if (cs.detectedGyroType) gyroType = cs.detectedGyroType;
-  }
+  // Override gyro type from crit-based detection
+  if (gyroType !== 'none' && cs.detectedGyroType)
+    gyroType = cs.detectedGyroType;
 
   const armorType = cs.detectedArmorType || mapArmorType(unit.armor.type);
   const { effectiveHSCount, heatDiss, bvWalk, runMP, jumpMP, jumpHeatMP } =
@@ -86,7 +83,6 @@ export function calculateUnitBV(
       : undefined;
 
   const weaponInputs = buildMechBVOffensiveInputs(unit, cs, issues);
-  const defEquipIds: string[] = [...cs.defEquipIds];
 
   const ammoForCalc = cs.ammo.map((a) => ({
     id: a.id,
@@ -96,7 +92,7 @@ export function calculateUnitBV(
 
   let defEquipBV = 0;
   let amsWeaponBV = 0;
-  for (const did of defEquipIds) {
+  for (const did of cs.defEquipIds) {
     // Strip "(armored)" and rear-mount "(R)" suffixes so variants resolve to base equipment BV
     const didClean = normalizeMechBVSourceName(did);
     const resolvedBV = resolveEquipmentBV(didClean).battleValue;
@@ -304,8 +300,7 @@ export function calculateUnitBV(
   const physicalWeaponBV = calculatePhysicalBVTotal(cs, unit.tonnage);
 
   // Mine Dispensers: BV=8 each, offensive equipment per MegaMek
-  // Misc equipment with offensive BV (Bridge Layers, etc.)
-  let offensiveEquipBV = cs.mineDispenserCount * 8 + cs.miscEquipBV;
+  let offensiveEquipBV = cs.mineDispenserCount * 8;
   if (cs.hasRamPlate) {
     const ramDamage = Math.floor(unit.tonnage * runMP * 0.1) / 2;
     const torsoSpikeBonus = cs.spikeLocations.filter((location) =>

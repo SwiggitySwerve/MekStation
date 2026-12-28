@@ -2,7 +2,6 @@
  * A vertical shoulder cut can leave part of a bent elbow or a loose strip
  * of the wrist. Follow the hanging part below the joint without moving
  * the original shoulder wall or its torso weapon contacts.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

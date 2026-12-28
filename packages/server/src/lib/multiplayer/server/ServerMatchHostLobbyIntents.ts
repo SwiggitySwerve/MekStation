@@ -122,7 +122,6 @@ interface ILobbyIntentMutation {
   readonly seats: IMatchSeat[];
   readonly status?: IMatchMeta['status'];
   readonly sealedPicks?: IMatchMeta['sealedPicks'];
-  readonly clearRoomCode?: boolean;
 }
 
 type LobbyIntent = Extract<
@@ -193,8 +192,7 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
     sealedPicks: withPick(meta, envelope.playerId, intent),
   }),
   LaunchMatch: (ctx, seats, envelope, _intent, meta) => {
-    const nextSeats = seats.slice();
-    if (!canLaunch(nextSeats)) {
+    if (!canLaunch(seats)) {
       throw new LobbyStateError(
         'Cannot launch: every seat must be filled and ready, with at least one player',
       );
@@ -203,11 +201,10 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
     if (refusal) throw new LobbyRefusal(refusal);
     return {
       seats: seatsAtLaunch(
-        nextSeats,
+        seats,
         lobbyPlayer(meta, ctx.playerRefs, envelope.playerId),
       ),
       status: 'active',
-      clearRoomCode: true,
     };
   },
 };
@@ -253,7 +250,6 @@ export async function handleLobbyIntent(
   ctx: IServerMatchHostLobbyContext,
   envelope: IIntent,
 ): Promise<readonly IServerMessage[]> {
-  const out: IServerMessage[] = [];
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   const intent = envelope.intent;
   const closed = recordIsClosed(meta);
@@ -356,15 +352,13 @@ export async function handleLobbyIntent(
   // stored with the revision it was derived from, so a concurrent seat write
   // (REST spectate, detach, another intent) is merged, never overwritten.
   const attempt: {
-    mutation: ILobbyIntentMutation | null;
     refusal: unknown;
     derivations: number;
-  } = { mutation: null, refusal: null, derivations: 0 };
+  } = { refusal: null, derivations: 0 };
   let result: SeatUpdateResult;
   try {
     result = await updateMatchSeats(ctx.store, ctx.matchId, (current) => {
       attempt.derivations += 1;
-      attempt.mutation = null;
       attempt.refusal = null;
       let mutation: ILobbyIntentMutation;
       try {
@@ -375,7 +369,6 @@ export async function handleLobbyIntent(
         attempt.refusal = e;
         return null;
       }
-      attempt.mutation = mutation;
       const sealedPicks = settledPicks({
         ...current,
         seats: mutation.seats,
@@ -399,7 +392,6 @@ export async function handleLobbyIntent(
         status: mutation.status ?? current.status,
         ...(sealedPicks && { sealedPicks }),
         ...(battle && { unitBootstrap: battle.units, sealedPicks: undefined }),
-        ...(mutation.clearRoomCode ? { roomCode: null } : {}),
       };
     });
   } catch (e) {
@@ -466,9 +458,8 @@ export async function handleLobbyIntent(
     envelope.intentId,
   );
   ctx.broadcast(update);
-  out.push(update);
   ctx.maybeResume();
-  return out;
+  return [update];
 }
 
 /**

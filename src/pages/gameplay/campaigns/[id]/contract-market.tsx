@@ -1,11 +1,3 @@
-/**
- * Campaign Contract Market Page
- *
- * Lists the current contract-market offers with accept / decline actions.
- * The page seeds an initial market from the existing AtB contract engine when
- * a campaign has no market state yet.
- */
-
 import React, { useEffect, useMemo, useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';

@@ -1,15 +1,9 @@
 /**
  * Campaign Combat Loop — end-to-end integration test
  *
- * Per `add-campaign-combat-loop` task 6: proves the three connectors
- * hang together —
- *   - a generated scenario is bridged to an encounter,
- *   - launched as a campaign-linked session, completed, its outcome
- *     auto-enqueued,
- *   - advancing the day drains the outcome through the existing
- *     battle-effects processors and the inventory projection reflects
- *     the result,
- *   - the full round trip is idempotent.
+ * Per `add-campaign-combat-loop` task 6: seeded pending outcomes run through
+ * the day pipeline, checking the inventory, the phase order and idempotence.
+ * `fastForwardCampaign.test.ts` generates and fights an actual battle.
  *
  * The day pipeline is exercised directly (registered builtin
  * processors) so the bridge → battle-effects → inventory ordering is

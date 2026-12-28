@@ -22,7 +22,6 @@ import {
 } from '@/unit-editor/unitState';
 
 import {
-  setupMockLocalStorage,
   createTestStore,
   createISTestStore,
   createClanTestStore,
@@ -31,19 +30,10 @@ import {
 } from './storeTestHelpers';
 
 describe('Unit Store', () => {
-  let mockStorage: ReturnType<typeof setupMockLocalStorage>;
-
   beforeEach(() => {
-    mockStorage = setupMockLocalStorage();
+    localStorage.clear();
   });
 
-  afterEach(() => {
-    mockStorage.cleanup();
-  });
-
-  // ===========================================================================
-  // createDefaultUnitState Tests
-  // ===========================================================================
   describe('createDefaultUnitState()', () => {
     it('should use provided ID if given', () => {
       const options: CreateUnitOptions = {

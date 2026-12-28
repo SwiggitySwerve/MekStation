@@ -40,17 +40,8 @@ function payload(leftArm: number): Record<string, unknown> {
   };
 }
 
-function leftArm(snapshot: unknown): unknown {
-  if (
-    snapshot === null ||
-    typeof snapshot !== 'object' ||
-    !('armor' in snapshot)
-  ) {
-    return undefined;
-  }
-  const armor = (snapshot as { armor: { allocation: Record<string, unknown> } })
-    .armor;
-  return armor.allocation.LEFT_ARM;
+function withLeftArm(points: number) {
+  return { armor: { allocation: { LEFT_ARM: points } } };
 }
 
 describe('readServerCustomCombatDefinitionVersion', () => {
@@ -86,11 +77,13 @@ describe('readServerCustomCombatDefinitionVersion', () => {
   });
 
   it('reads each pinned revision, not the latest save', () => {
-    expect(leftArm(readServerCustomCombatDefinition(unitRef))).toBe(20);
+    expect(readServerCustomCombatDefinition(unitRef)).toMatchObject(
+      withLeftArm(20),
+    );
     const first = readServerCustomCombatDefinitionVersion(unitRef, 1);
     const second = readServerCustomCombatDefinitionVersion(unitRef, 2);
-    expect(leftArm(first)).toBe(30);
-    expect(leftArm(second)).toBe(10);
+    expect(first).toMatchObject(withLeftArm(30));
+    expect(second).toMatchObject(withLeftArm(10));
     expect(first?.id).toBe(unitRef);
     expect(second?.id).toBe(unitRef);
   });
@@ -112,8 +105,8 @@ describe('readServerCustomCombatDefinitionVersion', () => {
       )
       .run('{"armor":', unitRef);
     expect(readServerCustomCombatDefinitionVersion(unitRef, 1)).toBeNull();
-    expect(leftArm(readServerCustomCombatDefinitionVersion(unitRef, 2))).toBe(
-      10,
+    expect(readServerCustomCombatDefinitionVersion(unitRef, 2)).toMatchObject(
+      withLeftArm(10),
     );
   });
 

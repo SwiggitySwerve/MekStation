@@ -1,13 +1,27 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { CapitalArc } from '@/types/unit/CapitalShipInterfaces';
 import { getLargeAerospaceAmmoBVGroup } from '@/utils/construction/battleValueAmmo';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
-import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
+import {
+  contractUnitToBVUnit,
+  type IContractBVSource,
+} from '@/utils/construction/contractBVUnitAdapter';
 
 import { calculateAerospaceDefensiveBV } from '../aerospaceBVCalculator';
 import { parseLargeAerospaceMount } from '../aerospaceMountFlags';
 import { resolveLargeAerospaceMountBV } from '../dropShipMountBV';
 import traces from './fixtures/largeAerospaceNativePools.json';
+
+/** The shipped unit, or the stored one of the two rows whose shipped record differs. */
+function unitOf(trace: (typeof traces)[number]): IContractBVSource {
+  if (trace.unit) return trace.unit;
+  return JSON.parse(
+    readFileSync(join('public/data/units/capital', trace.catalog), 'utf8'),
+  ) as IContractBVSource;
+}
 
 /** MegaMek 48fcb2f64, LargeAeroBVCalculator.java:85-142; UL-16b oracle. */
 describe('large aerospace native ammo identities', () => {
@@ -126,30 +140,21 @@ describe('large aerospace native ammo identities', () => {
       ]).unresolved,
     ).toHaveLength(1);
   });
-  it.each(traces)(
-    'completes the pinned native design $path',
-    ({ unit, expected }) => {
-      const byArc = Object.fromEntries(
-        Object.entries(unit.armor.byArc).map(([arc, points]) => {
-          if (typeof points !== 'number')
-            throw new Error('Invalid trace armor');
-          return [arc, points];
-        }),
-      );
-      const result = calculateBattleValueForUnit(
-        contractUnitToBVUnit({ ...unit, armor: { ...unit.armor, byArc } }),
-      );
-      if (result?.kind !== 'dropship' && result?.kind !== 'capital-ship')
-        throw new Error('Expected large aerospace');
-      expect(result.breakdown.unresolvedMounts).toEqual([]);
-      expect(result.breakdown).toMatchObject({
-        calculationScope: 'complete',
-        final: expected.total,
-      });
-      expect(result.breakdown.defensive).toBeCloseTo(expected.defensive, 8);
-      expect(result.breakdown.offensive).toBeCloseTo(expected.offensive, 8);
-    },
-  );
+  it.each(traces)('completes the pinned native design $path', (trace) => {
+    const { expected } = trace;
+    const result = calculateBattleValueForUnit(
+      contractUnitToBVUnit(unitOf(trace)),
+    );
+    if (result?.kind !== 'dropship' && result?.kind !== 'capital-ship')
+      throw new Error('Expected large aerospace');
+    expect(result.breakdown.unresolvedMounts).toEqual([]);
+    expect(result.breakdown).toMatchObject({
+      calculationScope: 'complete',
+      final: expected.total,
+    });
+    expect(result.breakdown.defensive).toBeCloseTo(expected.defensive, 8);
+    expect(result.breakdown.offensive).toBeCloseTo(expected.offensive, 8);
+  });
 
   it.each([
     ['machine-gun', 'ammo-mg-full', 'MG:2'],
@@ -194,44 +199,39 @@ describe('large aerospace native ammo identities', () => {
     ).toBe(true);
   });
 
+  const dropShipDefense = (ids: string[]) =>
+    calculateAerospaceDefensiveBV({
+      subType: UnitType.DROPSHIP,
+      structuralIntegrity: 0,
+      totalArmorPoints: 0,
+      armorType: 'standard',
+      equipment: ids.map((id) => ({ id, location: 'NOSE' })),
+    });
+
   // BVCalculator.java:549-645,936-951, pin 48fcb2f64.
   it.each([
     [0, 160],
     [1, 180],
     [20, 320],
   ])('caps %i screen shots in defense', (shots, expected) => {
-    const equipment = ['b-screen-launcher', `ammo-screen:${shots}`].map(
-      (id) => ({ id, location: 'NOSE' }),
-    );
     expect(
-      calculateAerospaceDefensiveBV({
-        subType: UnitType.DROPSHIP,
-        structuralIntegrity: 0,
-        totalArmorPoints: 0,
-        armorType: 'standard',
-        equipment,
-      }).defensiveEquipmentBV,
+      dropShipDefense(['b-screen-launcher', `ammo-screen:${shots}`])
+        .defensiveEquipmentBV,
     ).toBe(expected);
   });
 
   it('keeps AMS and screen ammo caps independent', () => {
-    const defense = (ids: string[]) =>
-      calculateAerospaceDefensiveBV({
-        subType: UnitType.DROPSHIP,
-        structuralIntegrity: 0,
-        totalArmorPoints: 0,
-        armorType: 'standard',
-        equipment: ids.map((id) => ({ id, location: 'NOSE' })),
-      }).defensiveEquipmentBV;
     expect(
-      defense([
+      dropShipDefense([
         'isams',
         'b-screen-launcher',
         'isams-ammo:240',
         'ammo-screen:20',
-      ]),
+      ]).defensiveEquipmentBV,
     ).toBe(384);
-    expect(defense(['isams', 'ammo-screen:20'])).toBe(32);
+    expect(
+      dropShipDefense(['isams', 'ammo-screen:20']).defensiveEquipmentBV,
+    ).toBe(32);
   });
 
   // BVCalculator.java:560-576,626-631; AmmoType.java:4053-4066, pin 48fcb2f64.
@@ -244,15 +244,12 @@ describe('large aerospace native ammo identities', () => {
   ])(
     'values %i usable AMS shots with whole-ton ratios and a global cap',
     (shots, expected) => {
-      const result = calculateAerospaceDefensiveBV({
-        subType: UnitType.DROPSHIP,
-        structuralIntegrity: 0,
-        totalArmorPoints: 0,
-        armorType: 'standard',
-        equipment: ['b-isams', 'isams', 'r-b-isams', `isams-ammo:${shots}`].map(
-          (id) => ({ id, location: 'NOSE' }),
-        ),
-      });
+      const result = dropShipDefense([
+        'b-isams',
+        'isams',
+        'r-b-isams',
+        `isams-ammo:${shots}`,
+      ]);
       expect(result.defensiveEquipmentBV).toBe(expected);
       expect(
         resolveLargeAerospaceMountBV(

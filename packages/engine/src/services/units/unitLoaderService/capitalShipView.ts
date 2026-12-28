@@ -5,16 +5,19 @@
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { TechBase } from '@/types/enums/TechBase';
-import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import {
   contractUnitToBVUnit,
   type IContractBVSource,
 } from '@/utils/construction/contractBVUnitAdapter';
+import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import { itemAt } from '@/utils/indexed';
 
-import type { IUnitDefinitionReference } from './definitionTypes';
+import type {
+  IUnitDefinitionReference,
+  UNIT_DEFINITION_FAMILIES,
+} from './definitionTypes';
 
 import {
   num,
@@ -24,10 +27,7 @@ import { mapTechBase } from './componentMappers';
 import { UnsupportedUnitConfigurationError } from './movementConfiguration';
 
 export type CapitalShipUnitType =
-  | UnitType.DROPSHIP
-  | UnitType.JUMPSHIP
-  | UnitType.WARSHIP
-  | UnitType.SPACE_STATION;
+  (typeof UNIT_DEFINITION_FAMILIES.capital.unitTypes)[number];
 
 /** A partial (defensive) value is never reported as the total. */
 export type CapitalShipBV =
@@ -271,7 +271,18 @@ export function mapCapitalDefinitionToView(
               count: 1,
               detail: yesNo(raw.hasLFBattery),
             },
-            { label: 'HPG', count: 1, detail: yesNo(raw.hasHPG) },
+            {
+              label: 'HPG',
+              count: 1,
+              // The record's flag is MegaMek's `hpg` source tag; a ship also
+              // has a generator when it mounts one.
+              detail: yesNo(
+                raw.hasHPG ||
+                  equipment.some(
+                    (item) => getEquipmentEntry(item.id)?.id === 'mobilehpg',
+                  ),
+              ),
+            },
             ...(Array.isArray(raw.gravDecks) && raw.gravDecks.length
               ? [
                   {

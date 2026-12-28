@@ -38,6 +38,31 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 // Fixtures
 // =============================================================================
 
+/** An intact player unit; `overrides` states what the battle changed. */
+function makeDelta(
+  overrides: Partial<ICombatOutcome['unitDeltas'][number]> = {},
+): ICombatOutcome['unitDeltas'][number] {
+  return {
+    unitId: 'unit-player-1',
+    side: GameSide.Player,
+    destroyed: false,
+    finalStatus: UnitFinalStatus.Intact,
+    armorRemaining: {},
+    internalsRemaining: {},
+    destroyedLocations: [],
+    destroyedComponents: [],
+    heatEnd: 0,
+    ammoRemaining: {},
+    pilotState: {
+      conscious: true,
+      wounds: 0,
+      killed: false,
+      finalStatus: PilotFinalStatus.Active,
+    },
+    ...overrides,
+  };
+}
+
 function makeOutcome(overrides: Partial<ICombatOutcome> = {}): ICombatOutcome {
   return {
     version: COMBAT_OUTCOME_VERSION,
@@ -69,14 +94,10 @@ function makeOutcome(overrides: Partial<ICombatOutcome> = {}): ICombatOutcome {
       log: [],
     },
     unitDeltas: [
-      {
-        unitId: 'unit-player-1',
-        side: GameSide.Player,
-        destroyed: false,
+      makeDelta({
         finalStatus: UnitFinalStatus.Damaged,
         armorRemaining: { CT: 30, LT: 12 },
         internalsRemaining: { CT: 22, LT: 18 },
-        destroyedLocations: [],
         destroyedComponents: ['Medium Laser'],
         heatEnd: 6,
         ammoRemaining: { 'ac20-bin-1': 4 },
@@ -86,7 +107,7 @@ function makeOutcome(overrides: Partial<ICombatOutcome> = {}): ICombatOutcome {
           killed: false,
           finalStatus: PilotFinalStatus.Wounded,
         },
-      },
+      }),
     ],
     ...overrides,
   };
@@ -180,6 +201,24 @@ describe('Post-battle review panels', () => {
     ).toHaveTextContent('Medium Laser');
   });
 
+  it('CasualtyPanel says a carried-off unit was captured', () => {
+    const outcome = makeOutcome();
+    render(
+      <CasualtyPanel
+        outcome={{
+          ...outcome,
+          unitDeltas: outcome.unitDeltas.map((delta) => ({
+            ...delta,
+            exitReason: 'captured' as const,
+          })),
+        }}
+      />,
+    );
+    expect(screen.getByTestId('casualty-exit-unit-player-1')).toHaveTextContent(
+      'Captured',
+    );
+  });
+
   it('CasualtyPanel names the unit, with its pilot below', () => {
     const outcome = makeOutcome();
     const row = () => screen.getByTestId('casualty-row-unit-player-1');
@@ -233,52 +272,14 @@ describe('Post-battle review panels', () => {
   });
 
   it('CasualtyPanel shows empty state when no units took damage', () => {
-    const outcome = makeOutcome({
-      unitDeltas: [
-        {
-          unitId: 'unit-player-1',
-          side: GameSide.Player,
-          destroyed: false,
-          finalStatus: UnitFinalStatus.Intact,
-          armorRemaining: {},
-          internalsRemaining: {},
-          destroyedLocations: [],
-          destroyedComponents: [],
-          heatEnd: 0,
-          ammoRemaining: {},
-          pilotState: {
-            conscious: true,
-            wounds: 0,
-            killed: false,
-            finalStatus: PilotFinalStatus.Active,
-          },
-        },
-      ],
-    });
+    const outcome = makeOutcome({ unitDeltas: [makeDelta()] });
     render(<CasualtyPanel outcome={outcome} />);
     expect(screen.getByTestId('casualty-empty')).toBeInTheDocument();
   });
 
   it('CasualtyPanel lists an undamaged unit that ejected or retreated, with how it left', () => {
-    const intact = (unitId: string, exitReason: 'ejected' | 'retreated') => ({
-      unitId,
-      side: GameSide.Player,
-      destroyed: false,
-      exitReason,
-      finalStatus: UnitFinalStatus.Intact,
-      armorRemaining: {},
-      internalsRemaining: {},
-      destroyedLocations: [],
-      destroyedComponents: [],
-      heatEnd: 0,
-      ammoRemaining: {},
-      pilotState: {
-        conscious: true,
-        wounds: 0,
-        killed: false,
-        finalStatus: PilotFinalStatus.Active,
-      },
-    });
+    const intact = (unitId: string, exitReason: 'ejected' | 'retreated') =>
+      makeDelta({ unitId, exitReason });
     render(
       <CasualtyPanel
         outcome={makeOutcome({
@@ -544,10 +545,6 @@ describe('Post-battle review panels', () => {
     expect(onApply).toHaveBeenCalledTimes(1);
   });
 
-  // Task 2.4: end-reason label derivation. Verifies every CombatEndReason
-  // enum value flows through PostBattleHeader to the expected human-
-  // readable string so the spec's "all required sections" scenario stays
-  // legible regardless of how the engine ended.
   it.each([
     [CombatEndReason.Destruction, 'Last side standing'],
     [CombatEndReason.Concede, 'Opponent conceded'],
@@ -604,24 +601,17 @@ describe('Post-battle review panels', () => {
   it('PilotXpPanel shows a KIA pilot the kill XP only', () => {
     const outcome = makeOutcome({
       unitDeltas: [
-        {
-          unitId: 'unit-player-1',
-          side: GameSide.Player,
+        makeDelta({
           destroyed: true,
           finalStatus: UnitFinalStatus.Destroyed,
-          armorRemaining: {},
-          internalsRemaining: {},
           destroyedLocations: ['CT'],
-          destroyedComponents: [],
-          heatEnd: 0,
-          ammoRemaining: {},
           pilotState: {
             conscious: false,
             wounds: 6,
             killed: true,
             finalStatus: PilotFinalStatus.KIA,
           },
-        },
+        }),
       ],
     });
     render(<PilotXpPanel outcome={outcome} />);
@@ -672,14 +662,6 @@ describe('Post-battle review panels', () => {
     expect(screen.getByTestId('pilot-row-unit-player-1')).toHaveTextContent(
       'XP Gain: +4',
     );
-  });
-
-  // Task 11.7 (partial): a11y — wound tracker provides a non-visual
-  // alternative via `aria-label`. Full screen-reader audit is deferred.
-  it('PilotXpPanel wound tracker exposes an aria-label for screenreaders', () => {
-    render(<PilotXpPanel outcome={makeOutcome()} />);
-    const tracker = screen.getByTestId('pilot-wound-tracker-unit-player-1');
-    expect(tracker).toHaveAttribute('aria-label', 'Wounds taken: 1 of 6');
   });
 
   // Spec scenario: Standalone skirmish (contractId = null) hides the

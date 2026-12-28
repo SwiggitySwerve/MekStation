@@ -22,6 +22,7 @@ import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { fired } from './catalogSupport.test-helpers';
 import { recordEvent } from './recordEvent';
 
 /** The turret facings with a target due North in their forward arc. */
@@ -39,11 +40,6 @@ const weapon = (battle: ICatalogBattle, name: RegExp): string => {
   if (!found) throw new Error(`No weapon ${name}`);
   return found.id;
 };
-
-const fired = (events: readonly IGameEvent[]): readonly string[] =>
-  events
-    .filter((event) => event.type === GameEventType.AttackResolved)
-    .map((event) => (event.payload as { weaponId: string }).weaponId);
 
 /** The vehicle turns in place to `facing` and comes to its next weapon phase. */
 function turnHull(battle: ICatalogBattle, facing: Facing): void {

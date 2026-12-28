@@ -75,10 +75,6 @@ export interface NonMechIdentityPanelProps {
 // Component
 // =============================================================================
 
-/**
- * Renders the shared "Basic Information" panel for a non-mech unit. Purely
- * presentational — every value and setter is a prop.
- */
 export function NonMechIdentityPanel({
   unitTypeLabel,
   chassis,

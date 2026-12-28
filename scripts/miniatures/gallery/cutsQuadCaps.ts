@@ -1,7 +1,6 @@
 /**
  * A contour can close while leaving the top of a calf plate in midair.
  * Measure that detached cap and retest the complete damaged leg.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

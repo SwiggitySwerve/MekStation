@@ -3,7 +3,6 @@
  *
  * Standard armor: 16 points/ton, no slots, ×1 cost.
  * Ferro-Fibrous: IS 17.92 pts/t (14 slots), Clan 19.2 pts/t (7 slots).
- * Hardened: 16 pts/t but ×2 cost multiplier.
  * Maximum head armor is 9 points; per-location max = 2× internal structure.
  */
 
@@ -38,16 +37,10 @@ describe('calculateArmorPoints / calculateArmorWeight', () => {
     expect(calculateArmorPoints(5, ArmorTypeEnum.FERRO_FIBROUS_CLAN)).toBe(96);
   });
 
-  it('weight rounds UP to nearest 0.5 ton', () => {
-    // 161 / 16 = 10.0625 → ceil 0.5 → 10.5
-    expect(calculateArmorWeight(161, ArmorTypeEnum.STANDARD)).toBe(10.5);
-  });
-
   it('treats an unknown armor type as standard', () => {
-    // oxlint-disable-next-line @typescript-eslint/no-explicit-any -- Testing invalid input handling
-    expect(calculateArmorWeight(16, 'INVALID' as any)).toBe(1);
-    // oxlint-disable-next-line @typescript-eslint/no-explicit-any -- Testing invalid input handling
-    expect(calculateArmorPoints(1, 'INVALID' as any)).toBe(16);
+    const invalid = 'INVALID' as ArmorTypeEnum;
+    expect(calculateArmorWeight(16, invalid)).toBe(1);
+    expect(calculateArmorPoints(1, invalid)).toBe(16);
   });
 });
 

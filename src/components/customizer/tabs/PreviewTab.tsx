@@ -35,7 +35,6 @@ interface PreviewTabProps {
 }
 
 export function PreviewTab({
-  _readOnly = false,
   className = '',
 }: PreviewTabProps): React.ReactElement {
   const [paperSize, setPaperSize] = useState<PaperSize>(PaperSize.LETTER);

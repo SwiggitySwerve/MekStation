@@ -55,14 +55,12 @@ const nextTurn = (session: IGameSession): IGameSession =>
 function searchedFor(target: IHexCoordinate, turns: number) {
   let session = battle(target, { fogOfWar: true, mover: { q: 0, r: -9 } });
   const by = profiles(1);
-  const hexes: (IHexCoordinate | undefined)[] = [];
   for (let turn = 0; turn < turns && !sees(session); turn++) {
-    hexes.push(search(session));
     session = lockMovement(playLiveTurn(session, by), TARGET);
     if (sees(session)) break;
     session = nextTurn(session);
   }
-  return { session, hexes };
+  return { session };
 }
 
 describe('hexToSearch', () => {

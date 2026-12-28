@@ -26,6 +26,7 @@ import {
   createDamageAppliedEvent,
   createGoProneMovementDeclaredEvent,
   createMovementDeclaredEvent,
+  createMovementLockedEvent,
   createUnitFellEvent,
 } from '@/utils/gameplay/gameEvents';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
@@ -33,6 +34,7 @@ import {
   createSwarmAttachedEvent,
   createSwarmDismountedEvent,
 } from '@/utils/gameplay/gameEvents/battleArmorSwarm';
+import { createMovementInterruptedEvent } from '@/utils/gameplay/gameEvents/movementInterrupted';
 import {
   appendEvent,
   getActivePhaseUnitId,
@@ -47,6 +49,7 @@ import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
 import { adapted, catalogBattle, pilot } from './catalogBattle';
 import { recordEvent } from './recordEvent';
+import { swarm } from './swarmBattle.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
@@ -57,10 +60,7 @@ function attached(infantry: string, abilities: readonly string[] = []) {
   const battle = catalogBattle(infantry, 0, undefined, [], {
     abilities: { attacker: abilities },
   });
-  battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
-  battle.load([6, 3, 6, 3]);
-  battle.session.advancePhase();
-  return battle;
+  return swarm(battle);
 }
 
 const swarming = (log: IGameSession): boolean =>
@@ -113,12 +113,10 @@ function walk(
     MovementType.Walk,
     2,
     2,
+    path,
   );
   return {
-    log: appendEvent(log, {
-      ...event,
-      payload: { ...event.payload, path },
-    } as typeof event),
+    log: appendEvent(log, event),
     grid: { ...board, hexes },
   };
 }
@@ -333,6 +331,102 @@ describe('dropping prone while swarmed', () => {
   });
 });
 
+// MovePathHandler.java:5088-5120: a move drops the 'Mech when it ends; one a
+// fall cuts short never gets there.
+describe('a swarmed move that ends prone', () => {
+  function moved(cut: 'fall' | 'mine' | null): IGameSession {
+    const log = attached(SQUAD).session.getSession();
+    const { id, currentState } = log;
+    const from = currentState.units.target.position;
+    const to = { q: from.q, r: from.r + 1 };
+    let next = appendEvent(
+      log,
+      createMovementDeclaredEvent(
+        id,
+        log.events.length,
+        currentState.turn,
+        'target',
+        from,
+        to,
+        Facing.South,
+        MovementType.Walk,
+        2,
+        1,
+        [from, to],
+        { goProneAttempt: true, goProneMpCost: 1 },
+      ),
+    );
+    if (cut === 'fall') {
+      next = appendEvent(
+        next,
+        createUnitFellEvent({
+          gameId: id,
+          sequence: next.events.length,
+          turn: currentState.turn,
+          phase: next.currentState.phase,
+          unitId: 'target',
+          fallDamage: 0,
+          newFacing: Facing.South,
+          pilotDamage: 0,
+        }),
+      );
+    }
+    if (cut) {
+      next = appendEvent(
+        next,
+        createMovementInterruptedEvent({
+          gameId: id,
+          sequence: next.events.length,
+          turn: currentState.turn,
+          payload: {
+            unitId: 'target',
+            at: to,
+            path: [from, to],
+            facing: Facing.South,
+            hexesMoved: 1,
+            cause: cut,
+          },
+        }),
+      );
+    }
+    return appendEvent(
+      next,
+      createMovementLockedEvent(
+        id,
+        next.events.length,
+        currentState.turn,
+        'target',
+      ),
+    );
+  }
+
+  it('rolls for the squad once the move has ended', () => {
+    const after = resolveSwarmsAfterMovement(moved(null), {
+      d6Roller: () => 4,
+    });
+    expect(ended(after)).toMatchObject({ cause: 'host_fell' });
+  });
+
+  it('rolls nothing for a move a fall cut short', () => {
+    const log = moved('fall');
+    expect(
+      resolveSwarmsAfterMovement(log, {
+        d6Roller: () => {
+          throw new Error('No roll is due');
+        },
+      }),
+    ).toBe(log);
+  });
+
+  // A mine only breaks off the order; the route is walked to its end (:4095).
+  it('rolls for a move a mine broke off', () => {
+    const log = moved('mine');
+    expect(log.currentState.units.target.prone).toBe(true);
+    const after = resolveSwarmsAfterMovement(log, { d6Roller: () => 4 });
+    expect(ended(after)).toMatchObject({ cause: 'host_fell' });
+  });
+});
+
 // TWGameManager.java:8786-8805, MovePathHandler.java:2028-2045.
 describe('a host in deep water or fire', () => {
   const deep = [{ type: TerrainType.Water, level: 2 }];
@@ -394,9 +488,7 @@ it('sets them off when a driver shakes the platoon off too', () => {
       { abilities: { attacker: abilities } },
     );
     battle.session.applyVolley('target', []);
-    battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
-    battle.load([6, 3, 6, 3]);
-    battle.session.advancePhase();
+    swarm(battle);
     const log = battle.session.getSession();
     expect(swarming(log)).toBe(true);
     const after = appendShakeOffSwarm(log, {

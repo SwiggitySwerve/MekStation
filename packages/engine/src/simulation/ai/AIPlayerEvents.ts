@@ -5,7 +5,10 @@ import type {
   IMovementStep,
   MovementType,
 } from '@/types/gameplay';
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type {
+  AimedLocation,
+  CalledShot,
+} from '@/types/gameplay/CombatLocationTypes';
 import type {
   PhysicalAttackINarcPodSelection,
   PhysicalOrderLimb,
@@ -70,12 +73,7 @@ export interface IAttackEvent {
      */
     selectedAMSWeaponIds?: Readonly<Record<string, string>>;
     /** Optional per-weapon called-shot declarations keyed by weapon id. */
-    calledShots?: Readonly<
-      Record<
-        string,
-        boolean | import('@/types/gameplay/CombatLocationTypes').CalledShot
-      >
-    >;
+    calledShots?: Readonly<Record<string, boolean | CalledShot>>;
     /** Optional per-weapon teammate-assisted called shots keyed by weapon id. */
     teammateCalledShots?: Readonly<Record<string, boolean>>;
     /** The location aimed at, by target. Weapons that may not aim ignore it. */

@@ -95,8 +95,7 @@ export function useGmAdvanceKey({
   readonly onAction: TacticalActionHandler;
 }): void {
   const actionId = enabled
-    ? getPhaseActions(phase, false).find(({ shortcut }) => shortcut === 'Enter')
-        ?.id
+    ? getPhaseActions(phase).find(({ shortcut }) => shortcut === 'Enter')?.id
     : undefined;
   useEffect(() => {
     if (!actionId) return;

@@ -1,4 +1,3 @@
-import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type {
   IGameEvent,
   IGameSession,
@@ -29,17 +28,14 @@ import {
 } from '../gameSessionCore';
 import { appendPhysicalAttackDamageEvents } from '../gameSessionPhysicalDamageEvents';
 import { baseGameUnit } from '../gameState/__tests__/initialization.combatState.fixtures';
+import {
+  catalogQuirkSource,
+  heatSinkSlots,
+} from './quirkModifiers.prototypeRanged.fixtures';
 
-export const sourceWeakLegsQuirks = hydrateUnitQuirksFromFullUnit({
-  id: firebee.id,
-  chassis: firebee.chassis,
-  variant: firebee.model,
-  tonnage: firebee.tonnage,
-  techBase: firebee.techBase,
-  era: firebee.era,
-  unitType: firebee.unitType,
-  quirks: firebee.quirks,
-} satisfies IFullUnit);
+export const sourceWeakLegsQuirks = hydrateUnitQuirksFromFullUnit(
+  catalogQuirkSource(firebee),
+);
 
 export const weakLegLocations: readonly CombatLocation[] = [
   'left_leg',
@@ -51,12 +47,7 @@ export function weakLegsManifest(): CriticalSlotManifest {
   return Object.fromEntries(
     [...weakLegLocations, 'center_torso', 'head'].map((location) => [
       location,
-      [0, 1, 2].map((slotIndex) => ({
-        slotIndex,
-        componentType: 'heat_sink',
-        componentName: 'Heat Sink',
-        destroyed: false,
-      })),
+      heatSinkSlots(),
     ]),
   );
 }
@@ -175,7 +166,6 @@ export function runnerWeakLegsEffects(
     attackInput: c.input,
     result: c.result,
     d6Roller: roller,
-    declaredTwoHandedZweihander: false,
     targetHasINarcPods: false,
     manifestsByUnit: new Map([
       [

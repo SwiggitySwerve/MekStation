@@ -19,6 +19,7 @@ import type {
 import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
 import type { ProtoChassis } from './ProtoMechInterfaces';
 
+import { BAWeightClass as BattleArmorWeightClass } from './BattleArmorInterfaces';
 import { UnitType } from './BattleMechInterfaces';
 
 // Battle Armor Types
@@ -34,13 +35,7 @@ export enum BattleArmorChassisType {
 /**
  * Battle Armor weight class
  */
-export enum BattleArmorWeightClass {
-  PA_L = 'PA(L)',
-  LIGHT = 'Light',
-  MEDIUM = 'Medium',
-  HEAVY = 'Heavy',
-  ASSAULT = 'Assault',
-}
+export { BattleArmorWeightClass };
 
 /**
  * Battle Armor manipulator type

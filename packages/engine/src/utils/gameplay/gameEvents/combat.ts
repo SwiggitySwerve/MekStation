@@ -11,13 +11,9 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 
-import { createEventBase } from './base';
+import type { IFixedPhaseEventContext } from './eventContext';
 
-interface ICombatEventContext {
-  readonly gameId: string;
-  readonly sequence: number;
-  readonly turn: number;
-}
+import { createEventBase } from './base';
 
 export function createAttackDeclaredEvent(
   gameId: string,
@@ -38,10 +34,7 @@ export function createAttackDeclaredEvent(
     toHitNumber,
     modifiers,
     weaponAttacks,
-    range:
-      rangeBracket === undefined || rangeBracket === RangeBracket.OutOfRange
-        ? undefined
-        : rangeBracket,
+    range: rangeBracket === RangeBracket.OutOfRange ? undefined : rangeBracket,
   };
 
   return {
@@ -77,7 +70,7 @@ export function createAttackLockedEvent(
   };
 }
 
-interface ICreateAttackResolvedEventInput extends ICombatEventContext {
+interface ICreateAttackResolvedEventInput extends IFixedPhaseEventContext {
   readonly attackerId: string;
   readonly targetId: string;
   readonly weaponId: string;

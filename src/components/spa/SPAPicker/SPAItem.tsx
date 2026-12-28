@@ -290,7 +290,6 @@ export function SPAItem({
   );
 
   const handleSelectClick = (): void => {
-    if (presentation.disabled) return;
     if (presentation.needsPrompt) {
       setDesignating(true);
       return;

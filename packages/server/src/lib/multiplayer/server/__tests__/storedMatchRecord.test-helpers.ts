@@ -1,12 +1,19 @@
+import { createPublicKey, sign, type KeyObject } from 'node:crypto';
+
 import type {
   IMatchRecordEntry,
   IMatchRecordHeader,
   IMatchRecordStretch,
 } from '@/lib/multiplayer/server/matchRecordTypes';
 
+import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+
 import type { DurableMatchStore } from '../DurableMatchStore';
 
-import { matchRecordHeaderDigest } from '../matchRecord';
+import {
+  matchEntrySigningBytes,
+  matchRecordHeaderDigest,
+} from '../matchRecord';
 
 /**
  * The entries of a match from `from` on, straight from the rows: what a
@@ -40,4 +47,30 @@ export function storedRecord(
       }),
     ),
   };
+}
+
+/**
+ * Signs `entries` again as one chain after the digest `after` (null for a
+ * chain from the first entry), with any device's key.
+ */
+export function signedChain(
+  headerDigest: string,
+  after: string | null,
+  entries: readonly IMatchRecordEntry[],
+  secret: KeyObject,
+): IMatchRecordEntry[] {
+  const signer = createPublicKey(secret)
+    .export({ format: 'der', type: 'spki' })
+    .toString('base64');
+  let previous = after;
+  return entries.map((entry) => {
+    const digest = matchEventChainDigest(previous, entry.event);
+    previous = digest;
+    const signature = sign(
+      null,
+      matchEntrySigningBytes({ ...entry, headerDigest, digest }),
+      secret,
+    ).toString('base64');
+    return { ...entry, digest, signer, signature };
+  });
 }

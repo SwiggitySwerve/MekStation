@@ -17,16 +17,10 @@ import {
 } from '../demoInspectorModel';
 import { DemoImpact, type IDemoStep, type IDemoUnit } from '../types';
 
-function unit(
-  armor: number,
-  structure: number,
-  heat: number,
-  unitId = 'u',
-  name = 'Wren',
-): IDemoUnit {
+function unit(armor: number, structure: number, heat: number): IDemoUnit {
   const token: IMechToken = {
-    unitId,
-    name,
+    unitId: 'u',
+    name: 'Wren',
     side: GameSide.Player,
     designation: 'WRN-1',
     position: { q: 0, r: 0 },

@@ -471,6 +471,39 @@
         "WarShip",
         "Space Station"
       ]
+    },
+    {
+      "id": "rail-gun-ammo",
+      "name": "Rail Gun Ammo",
+      "category": "Gauss",
+      "variant": "Standard",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "UNOFFICIAL",
+      "compatibleWeaponIds": ["rail-gun"],
+      "shotsPerTon": 5,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 20000,
+      "battleValue": 51,
+      "isExplosive": false,
+      "introductionYear": 3046,
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     }
   ],
   "$schema": "../_schema/ammunition-schema.json"

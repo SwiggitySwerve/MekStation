@@ -13,12 +13,12 @@
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { catalogFlag } from '@/api-routes/catalogRoute';
 import {
+  catalogFlag,
   rejectNonGetDataRequest as rejectEquipmentCatalogNonGet,
   sendLoggedSuccessApiError,
   type ApiDataResponse,
-} from '@/api-routes/routeHelpers';
+} from '@/api-routes/routeHelpers.http';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 
 type EquipmentCatalogApiResponse = ApiDataResponse & {

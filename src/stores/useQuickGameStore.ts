@@ -13,7 +13,7 @@ import {
   createQuickGameUnitRecord,
 } from '@/lib/battle-session/quickGameBV';
 import { isChosenUnit } from '@/lib/quick-game/quickGameAsFought';
-import { GameStatus, GamePhase, type IGameEvent } from '@/types/gameplay';
+import { GameStatus, GamePhase } from '@/types/gameplay';
 import {
   IQuickGameUnitRequest,
   IQuickGameScenarioConfig,
@@ -34,6 +34,21 @@ import {
 } from './useQuickGameStore.helpers';
 import { QuickGameStore, initialState } from './useQuickGameStore.types';
 
+const STEP_ORDER: readonly QuickGameStep[] = [
+  QuickGameStep.SelectUnits,
+  QuickGameStep.ConfigureScenario,
+  QuickGameStep.Review,
+];
+
+/** The force with these units and the totals they make. */
+function withUnits(
+  force: IQuickGameForce,
+  units: IQuickGameForce['units'],
+): IQuickGameForce {
+  const { totalBV, totalTonnage } = computeQuickGameForceTotals(units);
+  return { ...force, units, totalBV, totalTonnage };
+}
+
 // =============================================================================
 // Store
 // =============================================================================
@@ -49,18 +64,16 @@ export const useQuickGameStore = create<QuickGameStore>()(
 
       startNewGame: () => {
         const game = createQuickGameInstance();
-        set({ game, isDirty: true, error: null });
+        set({ game, error: null });
       },
 
       setSeedOverride: (seed: number | null) => {
-        // Debug `?seed=N` override, set once by the quick-game page after it
-        // parses `router.query.seed` (design D5). Read by the three battle
-        // start actions via `get().seedOverride` in `useQuickGameStore.actions.ts`.
+        // The seed from ?seed=, for repeatable battles.
         set({ seedOverride: seed });
       },
 
       clearGame: () => {
-        set({ game: null, isDirty: false, error: null });
+        set({ game: null, error: null });
       },
 
       clearError: () => {
@@ -80,19 +93,13 @@ export const useQuickGameStore = create<QuickGameStore>()(
 
         try {
           const unit = createQuickGameUnitRecord(request);
-          const units = [...game.playerForce.units, unit];
-          const totals = computeQuickGameForceTotals(units);
-
-          const playerForce: IQuickGameForce = {
-            ...game.playerForce,
-            units,
-            totalBV: totals.totalBV,
-            totalTonnage: totals.totalTonnage,
-          };
+          const playerForce = withUnits(game.playerForce, [
+            ...game.playerForce.units,
+            unit,
+          ]);
 
           set({
             game: { ...game, playerForce },
-            isDirty: true,
           });
         } catch (error) {
           set({
@@ -114,18 +121,10 @@ export const useQuickGameStore = create<QuickGameStore>()(
         const units = game.playerForce.units.filter(
           (u) => u.instanceId !== instanceId,
         );
-        const totals = computeQuickGameForceTotals(units);
-
-        const playerForce: IQuickGameForce = {
-          ...game.playerForce,
-          units,
-          totalBV: totals.totalBV,
-          totalTonnage: totals.totalTonnage,
-        };
+        const playerForce = withUnits(game.playerForce, units);
 
         set({
           game: { ...game, playerForce },
-          isDirty: true,
         });
       },
 
@@ -146,18 +145,10 @@ export const useQuickGameStore = create<QuickGameStore>()(
               ? applyQuickGameUnitSkills(u, gunnery, piloting)
               : u,
           );
-          const totals = computeQuickGameForceTotals(units);
-
-          const playerForce: IQuickGameForce = {
-            ...game.playerForce,
-            units,
-            totalBV: totals.totalBV,
-            totalTonnage: totals.totalTonnage,
-          };
+          const playerForce = withUnits(game.playerForce, units);
 
           set({
             game: { ...game, playerForce },
-            isDirty: true,
           });
         } catch (error) {
           set({
@@ -185,7 +176,6 @@ export const useQuickGameStore = create<QuickGameStore>()(
             ...game,
             scenarioConfig: { ...game.scenarioConfig, ...config },
           },
-          isDirty: true,
         });
       },
 
@@ -199,14 +189,8 @@ export const useQuickGameStore = create<QuickGameStore>()(
         const { game } = get();
         if (!game) return;
 
-        const stepOrder: QuickGameStep[] = [
-          QuickGameStep.SelectUnits,
-          QuickGameStep.ConfigureScenario,
-          QuickGameStep.Review,
-        ];
-
-        const currentIndex = stepOrder.indexOf(game.step);
-        if (currentIndex >= 0 && currentIndex < stepOrder.length - 1) {
+        const currentIndex = STEP_ORDER.indexOf(game.step);
+        if (currentIndex >= 0 && currentIndex < STEP_ORDER.length - 1) {
           // Validate before advancing
           if (
             game.step === QuickGameStep.SelectUnits &&
@@ -217,8 +201,7 @@ export const useQuickGameStore = create<QuickGameStore>()(
           }
 
           set({
-            game: { ...game, step: stepOrder[currentIndex + 1] },
-            isDirty: true,
+            game: { ...game, step: STEP_ORDER[currentIndex + 1] },
             error: null,
           });
         }
@@ -228,17 +211,10 @@ export const useQuickGameStore = create<QuickGameStore>()(
         const { game } = get();
         if (!game) return;
 
-        const stepOrder: QuickGameStep[] = [
-          QuickGameStep.SelectUnits,
-          QuickGameStep.ConfigureScenario,
-          QuickGameStep.Review,
-        ];
-
-        const currentIndex = stepOrder.indexOf(game.step);
+        const currentIndex = STEP_ORDER.indexOf(game.step);
         if (currentIndex > 0) {
           set({
-            game: { ...game, step: stepOrder[currentIndex - 1] },
-            isDirty: true,
+            game: { ...game, step: STEP_ORDER[currentIndex - 1] },
             error: null,
           });
         }
@@ -268,46 +244,12 @@ export const useQuickGameStore = create<QuickGameStore>()(
             turn: 1,
             phase: GamePhase.Initiative,
           },
-          isDirty: true,
           error: null,
         });
         return true;
       },
 
       ...createBattleActions(set, get),
-
-      recordEvent: (event: IGameEvent) => {
-        const { game } = get();
-        if (!game) return;
-
-        set({
-          game: {
-            ...game,
-            events: [...game.events, event],
-          },
-          isDirty: true,
-        });
-      },
-
-      endGame: (winner: 'player' | 'opponent' | 'draw', reason: string) => {
-        const { game } = get();
-        if (
-          !game ||
-          game.status !== GameStatus.Active ||
-          game.step !== QuickGameStep.Playing
-        )
-          return;
-
-        set({
-          game: completeQuickGame(
-            game,
-            winner,
-            reason,
-            new Date().toISOString(),
-          ),
-          isDirty: true,
-        });
-      },
 
       reconcileTacticalCompletion: (expectedGameId, session) => {
         const { game } = get();
@@ -329,7 +271,6 @@ export const useQuickGameStore = create<QuickGameStore>()(
             turn: session.currentState.turn,
           },
           isLoading: false,
-          isDirty: true,
         });
       },
 
@@ -355,17 +296,11 @@ export const useQuickGameStore = create<QuickGameStore>()(
               structure: { ...unit.maxStructure },
             }));
 
-          const totals = computeQuickGameForceTotals(resetPlayerUnits);
-          newGame.playerForce = {
-            ...game.playerForce,
-            units: resetPlayerUnits,
-            totalBV: totals.totalBV,
-            totalTonnage: totals.totalTonnage,
-          };
+          newGame.playerForce = withUnits(game.playerForce, resetPlayerUnits);
           newGame.scenarioConfig = { ...game.scenarioConfig };
         }
 
-        set({ game: newGame, isDirty: true, error: null });
+        set({ game: newGame, error: null });
       },
     }),
     {

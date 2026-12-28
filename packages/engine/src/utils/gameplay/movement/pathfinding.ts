@@ -44,18 +44,6 @@ export interface IFindPathRequest {
   readonly startsMove?: boolean;
 }
 
-type FindPathArgs =
-  | readonly [request: IFindPathRequest]
-  | readonly [
-      grid: IHexGrid,
-      start: IHexCoordinate,
-      end: IHexCoordinate,
-      maxCost?: number,
-      movementType?: MovementTravelMode,
-      context?: IMovementCostContext,
-      options?: IFindPathOptions,
-    ];
-
 /** A price for each direction; NaN until a search asks for it. */
 type StepCosts = [number, number, number, number, number, number];
 
@@ -208,7 +196,7 @@ export function createPathSearchSpace(
  * Returns the path or null if no path exists.
  */
 export function findPath(
-  ...args: FindPathArgs
+  request: IFindPathRequest,
 ): readonly IHexCoordinate[] | null {
   const {
     grid,
@@ -219,7 +207,7 @@ export function findPath(
     context = {},
     options = {},
     startsMove = true,
-  } = normalizeFindPathRequest(args);
+  } = request;
 
   return findPathInSearchSpace(
     createPathSearchSpace(grid, start, movementType, context, startsMove),
@@ -310,11 +298,8 @@ export function findPathInSearchSpace(
 
 /**
  * A* over a search space: the path and the sum of its step prices. The open
- * set is a binary heap ordered by (f, seq): `seq` is the order in which a hex
- * first entered the open set and survives a decrease-key. That is the
- * tie-break of the previous linear scan, which took the first lowest-f entry
- * in Map insertion order (re-setting an existing Map key keeps its position).
- * Stale heap entries are skipped.
+ * set is a binary heap ordered by (f, seq): lowest f, then first entered.
+ * `seq` survives a decrease-key. Stale heap entries are skipped.
  */
 export function findRouteInSearchSpace(
   space: PathSearchSpace,
@@ -490,10 +475,4 @@ export class OpenNodeHeap<T extends IOpenNode> {
 
 function precedes(a: IOpenNode, b: IOpenNode): boolean {
   return a.f < b.f || (a.f === b.f && a.seq < b.seq);
-}
-
-function normalizeFindPathRequest(args: FindPathArgs): IFindPathRequest {
-  if (args.length === 1) return args[0];
-  const [grid, start, end, maxCost, movementType, context, options] = args;
-  return { grid, start, end, maxCost, movementType, context, options };
 }

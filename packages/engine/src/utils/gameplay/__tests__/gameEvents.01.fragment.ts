@@ -8,8 +8,9 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  type IGameConfig,
-  type IGameUnit,
+  type IGameCreatedPayload,
+  type IGameEndedPayload,
+  type IPhaseChangedPayload,
 } from '@/types/gameplay';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
@@ -21,33 +22,7 @@ import {
   createGameEndedEvent,
   createPhaseChangedEvent,
 } from '../gameEvents';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
+import { createTestConfig, createTestUnit } from './game.test-helpers';
 
 // =============================================================================
 // generateEventId Tests
@@ -101,10 +76,7 @@ describe('Lifecycle Event Factories', () => {
       ];
 
       const event = createGameCreatedEvent({ gameId: 'game-1', config, units });
-      const payload = event.payload as {
-        config: IGameConfig;
-        units: readonly IGameUnit[];
-      };
+      const payload = event.payload as IGameCreatedPayload;
 
       expect(payload.config).toEqual({
         ...config,
@@ -179,11 +151,7 @@ describe('Lifecycle Event Factories', () => {
         GameSide.Opponent,
         'concede',
       );
-      const payload = event.payload as {
-        winner: GameSide | 'draw';
-        reason: string;
-        turns?: number;
-      };
+      const payload = event.payload as IGameEndedPayload;
 
       expect(payload.winner).toBe(GameSide.Opponent);
       expect(payload.reason).toBe('concede');
@@ -204,10 +172,7 @@ describe('Lifecycle Event Factories', () => {
         'draw',
         'turn_limit',
       );
-      const payload = event.payload as {
-        winner: GameSide | 'draw';
-        reason: string;
-      };
+      const payload = event.payload as IGameEndedPayload;
 
       expect(payload.winner).toBe('draw');
       expect(payload.reason).toBe('turn_limit');
@@ -267,10 +232,7 @@ describe('Turn/Phase Event Factories', () => {
         GamePhase.Movement,
         GamePhase.WeaponAttack,
       );
-      const payload = event.payload as {
-        fromPhase: GamePhase;
-        toPhase: GamePhase;
-      };
+      const payload = event.payload as IPhaseChangedPayload;
 
       expect(payload.fromPhase).toBe(GamePhase.Movement);
       expect(payload.toPhase).toBe(GamePhase.WeaponAttack);
@@ -294,10 +256,7 @@ describe('Turn/Phase Event Factories', () => {
           phases[i],
           phases[i + 1],
         );
-        const payload = event.payload as {
-          fromPhase: GamePhase;
-          toPhase: GamePhase;
-        };
+        const payload = event.payload as IPhaseChangedPayload;
 
         expect(payload.fromPhase).toBe(phases[i]);
         expect(payload.toPhase).toBe(phases[i + 1]);
@@ -305,7 +264,3 @@ describe('Turn/Phase Event Factories', () => {
     });
   });
 });
-
-// =============================================================================
-// Initiative Event Factory Tests
-// =============================================================================

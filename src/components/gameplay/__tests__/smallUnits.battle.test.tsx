@@ -76,7 +76,6 @@ function inspect(state: IUnitGameState, viewerSide: GameSide, tier?: 'exact') {
     <TacticalUnitInspector
       inspectedUnitId={OWN}
       session={session}
-      viewerPlayerId="viewer"
       viewerSide={viewerSide}
       opponentVisibilityScopes={tier ? { [owner]: tier } : {}}
       fogContact={null}

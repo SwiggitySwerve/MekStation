@@ -21,9 +21,7 @@ export {
  * Event describing a person who completed healing.
  */
 export interface HealedPersonEvent {
-  /** Person ID */
   readonly personId: string;
-  /** Person name */
   readonly personName: string;
   /** Injuries that were fully healed this day */
   readonly healedInjuries: readonly string[];
@@ -35,13 +33,9 @@ export interface HealedPersonEvent {
  * Event describing a contract that expired.
  */
 export interface ExpiredContractEvent {
-  /** Contract ID */
   readonly contractId: string;
-  /** Contract name */
   readonly contractName: string;
-  /** Previous status */
   readonly previousStatus: MissionStatus;
-  /** New status after expiration */
   readonly newStatus: MissionStatus;
 }
 

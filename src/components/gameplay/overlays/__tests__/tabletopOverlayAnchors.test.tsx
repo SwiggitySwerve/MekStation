@@ -26,6 +26,7 @@ import { FiringArcOverlay } from '../FiringArcOverlay';
 import { LineOfSightOverlay } from '../LineOfSightOverlay';
 import { PhysicalAttackIntentArrow } from '../PhysicalAttackIntentArrow';
 import { WaypointLayer } from '../WaypointLayer';
+import { leg } from './waypointTestLeg';
 
 const UPRIGHT = 'rotate(-60) scale(1 1.3157894736842106)';
 
@@ -82,24 +83,11 @@ function uprightAnchor(element: Element): { x: number; y: number } {
   return { x: Number(match?.[1]), y: Number(match?.[2]) };
 }
 
-function leg(
-  from: IHexCoordinate,
-  to: IHexCoordinate,
-  facingChange = 0,
-): ILocomotionLeg {
-  return {
-    from: { hex: from, facingChange: 0 },
-    to: { hex: to, facingChange },
-    path: [to],
-    mpCost: 2,
-  };
-}
-
 const A: IHexCoordinate = { q: 0, r: 0 };
 const B: IHexCoordinate = { q: 2, r: 1 };
 
 describe('WaypointLayer tabletop anchoring', () => {
-  const legs = [leg(A, { q: 1, r: 0 }), leg({ q: 1, r: 0 }, B, 1)];
+  const legs = [leg(1, 0, 2), leg(B.q, B.r, 2, 1, 1, 0)];
 
   it('draws markers and chips on lifted centres with upright text', () => {
     const { getByTestId, getByText } = renderSvg(

@@ -1,7 +1,6 @@
 /**
  * Preserve the launcher on a flank with two independently measured waist
  * inserts. Their stepped contacts are much closer than whole pod sockets.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {

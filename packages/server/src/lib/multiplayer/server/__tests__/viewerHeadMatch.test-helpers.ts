@@ -151,7 +151,7 @@ async function receiptOf(intentId: string): Promise<unknown> {
   return current().store.getCommandReceipt(MATCH_ID, intentId);
 }
 
-function intentIdOf(envelope: IIntent): string {
+export function intentIdOf(envelope: IIntent): string {
   if (envelope.intentId === undefined)
     throw new Error('The envelope has no intentId');
   return envelope.intentId;
@@ -179,7 +179,7 @@ function eventFrames(frames: readonly IWireFrame[]): IWireFrame[] {
 type ISocketMarks = ReadonlyMap<IViewerSocket, number>;
 
 /** The current frame count of every socket either viewer has opened. */
-function markAllSockets(): ISocketMarks {
+export function markAllSockets(): ISocketMarks {
   const { guest, gm } = current();
   const marks = new Map<IViewerSocket, number>();
   for (const viewer of [guest, gm])
@@ -188,7 +188,7 @@ function markAllSockets(): ISocketMarks {
 }
 
 /** Frames sent since `marks` on every marked socket except `excluded`. */
-function framesSince(
+export function framesSince(
   marks: ISocketMarks,
   excluded?: IViewerSocket,
 ): IWireFrame[] {

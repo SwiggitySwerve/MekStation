@@ -2,7 +2,6 @@
  * Biped miniature body plates: per-profile proportions, striding legs, rear
  * pack, arms and the faceted torso.
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  */
 

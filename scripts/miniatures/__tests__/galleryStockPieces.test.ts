@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { Ray, Vector3 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -39,24 +38,16 @@ import { readGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { recoverStockPieces } from '../gallery/stockPieces';
 import { stripMesh } from '../gallery/stripMesh';
-import { tableSized } from '../gallery/tableSized';
 import { expectListedGaps } from './listedGaps.test-support';
+import { mockPrinted } from './recordedTableSized.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-/** Every artist piece that was scaled to the table, in its printed size. */
-const mockPrinted: Parameters<typeof tableSized>[] = [];
-jest.mock('../gallery/tableSized', () => {
-  const real = jest.requireActual('../gallery/tableSized');
-  return {
-    tableSized: (...args: Parameters<typeof tableSized>) => {
-      mockPrinted.push(args);
-      return real.tableSized(...args);
-    },
-  };
-});
+jest.mock('../gallery/tableSized', () =>
+  jest.requireActual('./recordedTableSized.test-support'),
+);
 
 const id = 'antlion-lk-3d';
 const style = 'artillery.mortar.s2.r4';

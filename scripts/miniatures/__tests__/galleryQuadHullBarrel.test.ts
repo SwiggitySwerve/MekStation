@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
@@ -23,15 +22,13 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { matchesBarrel } from '../gallery/barrels';
-import { readGalleryJobs } from '../gallery/inputs';
 import { measureLevel } from '../gallery/measure';
 import { pairedHullBarrel, confirmTurretAxis } from '../gallery/quadHullBarrel';
 import { pairedRemovals } from '../gallery/registration';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { readStockPrint } from './galleryPrint.test-support';
 import { expectListedBuild } from './listedBuild.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -163,15 +160,10 @@ describe('fixed center barrel under a quad turret', () => {
   itWithModels(
     'matches all three BLF-40 Light PPCs and preserves the lower cockpit, contact and damage behavior',
     async () => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs(['blue-flame-blf-21']);
-      const rosters = new Map<string, IGalleryRoster>();
-      for (const id of job.body.variantIds)
-        rosters.set(id, await readGalleryRoster(id, C.QUAD));
-      const choice = selectGalleryPrint(job, recipes, rosters, directory);
+      const { job, print: choice } = await readStockPrint(
+        'blue-flame-blf-21',
+        C.QUAD,
+      );
       expect(choice.score).toMatchObject({
         modelId: 'blue-flame-blf-40',
         paired: 4,

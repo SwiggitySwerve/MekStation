@@ -15,11 +15,9 @@ one-shot exclusion and pre-modifier snapshot as the arithmetic list. Non-torpedo
 mounts in that list retain their existing ids. A unit without an eligible
 torpedo has no diagnostic list. Unresolved identities do not create native facts.
 
-The calculator transports this list into the breakdown. `bvTrace.ts` passes it
-to public `calculateAmmoBVPools(list, []).cap` to obtain the native diagnostic
-cap map. That owner alone sums weapon values and names supported native groups.
-The adapter does not add/subtract caps, infer zeroes, or read oracle values.
-When the list is absent, the adapter uses the original arithmetic cap map.
+The calculator transports this list into the breakdown. The adapter does not
+add/subtract caps, infer zeroes, or read oracle values. Legacy breakdowns without
+supplemental pools (below) and without the list keep the arithmetic cap map.
 The original `ammoPools`, available terms, actual ammo BV, heat tracking,
 modifiers, aggregates and totals remain unchanged.
 
@@ -42,11 +40,9 @@ handling stays unchanged. Missing, unresolved, empty or other-type bins do not
 produce facts. Launcher presence cannot supply an implicit source bin.
 
 The optional `ammoAvailableProjectionBins` list travels through the Mech
-builder's `ammoProjection` wrapper to the breakdown. The trace delegates its
-available grouping to `calculateAmmoBVPools([], bins).available` and combines
-the returned actual values with existing availability through public
-`addBVToAmmoCapGroup`. It does not replace a nonzero available value with zero,
-invent a zero for an absent bin, or change arithmetic pools and computed BV.
+builder's `ammoProjection` wrapper to the breakdown. `projectMechAmmoBVPools`
+merges it with existing availability: no nonzero value is replaced by zero, no
+absent bin gets a zero, and arithmetic pools and computed BV are unchanged.
 
 `AmmoType.java:10711-10729` defines ordinary NARC
 pods with rack 1, six shots and BV 0. `BVCalculator.java:1147-1154,1189-1212`

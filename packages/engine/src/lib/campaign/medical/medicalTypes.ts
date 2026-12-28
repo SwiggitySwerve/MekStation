@@ -1,25 +1,12 @@
 /**
- * Medical System Types - Campaign medical mechanics
- *
- * Defines the core types for the medical system including:
- * - MedicalSystem enum (STANDARD, ADVANCED, ALTERNATE)
- * - IMedicalCheckResult interface for medical checks
- * - ISurgeryResult interface for surgical procedures
- *
  * @module campaign/medical/medicalTypes
  */
-
-// Medical System Enum
 
 /**
  * Enumeration of available medical systems in the campaign.
  *
  * - STANDARD: Basic medical system with simple healing mechanics
  * - ADVANCED: Advanced medical system with detailed medical checks
- * - ALTERNATE: Alternate medical system with different mechanics
- *
- * @example
- * const system = MedicalSystem.STANDARD;
  */
 export enum MedicalSystem {
   STANDARD = 'standard',
@@ -27,28 +14,16 @@ export enum MedicalSystem {
   ALTERNATE = 'alternate',
 }
 
-// Medical Check Result Interface
-
-/**
- * Represents the result of a medical check on an injured person.
- *
- * Medical checks determine healing progress, complications, and outcomes
- * for injuries. Results track the roll, modifiers, and healing impact.
- */
 export interface IMedicalCheckResult {
-  /** ID of the patient being treated */
   readonly patientId: string;
 
-  /** ID of the doctor performing the check (optional) */
   readonly doctorId?: string;
 
-  /** Medical system used for this check */
   readonly system: MedicalSystem;
 
   /** The dice roll result */
   readonly roll: number;
 
-  /** Target number for the check */
   readonly targetNumber: number;
 
   /** Margin of success/failure (positive = success, negative = failure) */
@@ -67,28 +42,16 @@ export interface IMedicalCheckResult {
     | 'critical_success'
     | 'fumble';
 
-  /** ID of the injury being treated */
   readonly injuryId: string;
 
-  /** Number of healing days reduced by this check */
   readonly healingDaysReduced: number;
 
-  /** Modifiers applied to this check */
   readonly modifiers: readonly { name: string; value: number }[];
 }
 
-// Surgery Result Interface
-
-/**
- * Represents the result of a surgical procedure on an injured person.
- *
- * Surgery results extend medical check results with additional outcomes
- * specific to surgical procedures (permanent injury removal, prosthetics).
- */
 export interface ISurgeryResult extends IMedicalCheckResult {
   /** Whether a permanent injury was removed by surgery */
   readonly permanentRemoved: boolean;
 
-  /** Whether a prosthetic was installed during surgery */
   readonly prostheticInstalled: boolean;
 }

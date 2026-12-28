@@ -2,8 +2,6 @@
  * A damaged unit enters a hosted co-op mission as its campaign record says,
  * and the finished mission reports what is left of it.
  */
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
@@ -21,6 +19,7 @@ import { readCoopMissionOutcome } from '../coopMissionOutcome';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 const AT = '2026-12-14T00:00:00.000Z';
 
@@ -68,16 +67,7 @@ const state: IUnitCombatState = createInitialCombatState({
 const originalFetch = globalThis.fetch;
 
 beforeEach(() => {
-  globalThis.fetch = (async (input: string | URL | Request) => {
-    const { pathname } = new URL(String(input), 'http://localhost');
-    const body: unknown = JSON.parse(
-      readFileSync(
-        path.join(process.cwd(), 'public', decodeURIComponent(pathname)),
-        'utf8',
-      ),
-    );
-    return { ok: true, status: 200, json: async () => body } as Response;
-  }) as typeof fetch;
+  globalThis.fetch = strictCatalogFetch();
   resetCanonicalUnitService();
   resetNodeCanonicalUnitService();
 });

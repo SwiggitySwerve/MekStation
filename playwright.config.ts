@@ -137,25 +137,9 @@ export default defineConfig({
     /* Desktop (1280px) - primary */
     {
       name: 'chromium',
-      // flow-audits.spec.ts (add-flow-audit-routines) is env-var-selected,
-      // single-flow-at-a-time evidence tooling, not a project-wide sweep. The
-      // primary guard is that the `flow-audit` project below is registered
-      // ONLY when MEKSTATION_FLOW_ID is set (see its comment); this
-      // testIgnore is defense in depth so this project can never match the
-      // file even if that gating changes. scripts/qc/run-flow-audit.mjs is
-      // the runner — it targets the `flow-audit` project by name, not
-      // `--project=chromium` (proposal.md non-goal: no CI wiring/behavior
-      // changes to the other projects).
-      //
-      // scenario-pack-minting.spec.ts (add-scenario-packs, task 3.2) is the
-      // same shape — env-var-selected generator tooling, not a project-wide
-      // sweep. Excluded here as defense in depth on top of the dedicated
-      // `scenario-pack-mint` project below (registered ONLY when
-      // MEKSTATION_MINT_PACK_ID is set) and the file's own internal
-      // `test.skip` gate. Note this project deliberately does NOT ignore
-      // `e2e/scenario-packs/**` — the pilot packs' parity specs run under
-      // `chromium` (design R8: excluded from VIEWPORT multiplication only,
-      // never from chromium itself; task 3.4/7.3's `--list` proof).
+      // Both specs are env-var-selected generator tooling, run by the
+      // `flow-audit` and `scenario-pack-mint` projects below. The pilot packs'
+      // parity specs under `e2e/scenario-packs/**` do run here.
       testIgnore: [
         '**/flow-audits.spec.ts',
         '**/scenario-pack-minting.spec.ts',
@@ -163,25 +147,10 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
 
-    /* Tag-scoped touch/mobile-emulation project (add-viewport-layout-sweep
-       design D2/D3) — replaces the four deleted responsive/smoke projects
-       (`Mobile Chrome`, `Tablet Portrait`, `Tablet Landscape`, `smoke`),
-       which used to 4x-schedule the entire suite by file duplication.
-       Selection is the tag, not the project: only tests whose titles carry
-       `@mobile-touch` are scheduled here (the same grep-selection mechanism
-       `smoke` used for years, just narrower by construction). Existing
-       touch-interaction describes opt in explicitly (`mobile-navigation.spec.ts`
-       "Touch Interactions", `tactical-map-visual-smoke.spec.ts`'s isometric
-       touch describe); their own `test.use({...})` blocks are untouched, so
-       the tag is pure selection, not behavior. Anchors, walkthrough,
-       sweep, and pack parity specs must NEVER carry this tag (spec'd) — a
-       tag-scoped project must not re-introduce double-scheduling of
-       chromium-contract specs. Viewport width below desktop is now a
-       parameter dimension (the layout sweep's `setViewportSize` loop; the
-       handful of self-scoping specs' own `test.use`), never suite
-       duplication — task 4.1's pre-deletion baseline (all three deleted
-       responsive projects run once, full) confirmed nothing responsive-only
-       was silently load-bearing on the deleted trio. */
+    /* Schedules only tests titled `@mobile-touch`. Chromium-contract specs
+       (anchors, walkthrough, sweep, pack parity) must never carry the tag, or
+       they are scheduled twice. Widths below desktop are swept by the layout
+       sweep (`setViewportSize`), not by more projects. */
     {
       name: 'mobile-touch',
       grep: /@mobile-touch/,

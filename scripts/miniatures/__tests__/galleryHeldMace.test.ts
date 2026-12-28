@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
@@ -19,20 +18,13 @@ import { stripGalleryWeapons } from '../gallery/strip';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { crosses, meshTree, sweptSeats } from '../mounts/checks';
-import { readHeldPrint } from './galleryHeldTool.test-support';
+import { readHeldPrint, rightToolChain } from './galleryHeldTool.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
 const reference = 'storm-raider-stm-r1';
-const chain = [
-  S.RIGHT_HAND,
-  S.RIGHT_FOREARM,
-  S.RIGHT_UPPER_ARM,
-  S.RIGHT_SHOULDER,
-  S.RIGHT_TORSO,
-];
 
 for (const pose of [
   {
@@ -112,7 +104,7 @@ for (const pose of [
         const cuts = plan!.refined,
           tool = meshTree(held.tool);
         expect(crosses(tool, meshTree(strip.surfaces))).toBe(true);
-        for (const [i, section] of chain.entries()) {
+        for (const [i, section] of rightToolChain.entries()) {
           const lost = sectionSubtree(section, input.geometry.configuration);
           const { surfaces, removedTriangles } = segmentBodySurfaces(
             strip.surfaces,

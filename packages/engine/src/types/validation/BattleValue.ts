@@ -6,7 +6,10 @@
 
 import { entryAt, itemAt } from '@/utils/indexed';
 
-import { EngineType } from '../construction/EngineType';
+import {
+  type EngineType,
+  getEngineSideTorsoSlots,
+} from '../construction/EngineType';
 
 /**
  * Armor type BV multipliers
@@ -46,49 +49,6 @@ export const GYRO_BV_MULTIPLIERS: Record<string, number> = {
   compact: 0.5,
   'heavy-duty': 1.0,
   superheavy: 0.5,
-};
-
-/**
- * Engine type BV multipliers for structure calculation
- * Per MegaMek Engine.getBVMultiplier() — based on side torso critical slots:
- *   6 crits → 0.25 (IS XXL)
- *   3 crits → 0.5  (IS XL)
- *   2 crits → 0.75 (IS Light, Clan XL)
- *   0 crits → 1.0  (Standard, Compact, ICE, etc.)
- * Formula: structureBV = totalStructure × 1.5 × structureMultiplier × engineMultiplier
- */
-const ENGINE_BV_MULTIPLIERS: Record<EngineType, number> = {
-  [EngineType.STANDARD]: 1.0,
-  [EngineType.XL_IS]: 0.5, // 3 side torso crits
-  [EngineType.XL_CLAN]: 0.75, // 2 side torso crits
-  [EngineType.LIGHT]: 0.75, // 2 side torso crits
-  [EngineType.XXL]: 0.25, // 6 side torso crits (IS XXL)
-  [EngineType.XXL_CLAN]: 0.5, // 4 side torso crits
-  [EngineType.COMPACT]: 1.0, // 0 side torso crits
-  [EngineType.ICE]: 1.0,
-  [EngineType.FUEL_CELL]: 1.0,
-  [EngineType.FISSION]: 1.0,
-};
-
-/**
- * Superheavy engine BV multipliers - reduced side-torso crits change the multiplier.
- * Per MegaMek Engine.getSideTorsoCriticalSlots() and Engine.getBVMultiplier():
- *   IS XL:   3 → 2 crits → 0.5 → 0.75
- *   Clan XL: 2 → 1 crit  → 0.75 → 1.0
- *   Light:   2 → 1 crit  → 0.75 → 1.0
- *   IS XXL:  6 → 3 crits → 0.25 → 0.5
- */
-const SUPERHEAVY_ENGINE_BV_MULTIPLIERS: Record<EngineType, number> = {
-  [EngineType.STANDARD]: 1.0,
-  [EngineType.XL_IS]: 0.75, // 2 side torso crits (reduced from 3)
-  [EngineType.XL_CLAN]: 1.0, // 1 side torso crit (reduced from 2)
-  [EngineType.LIGHT]: 1.0, // 1 side torso crit (reduced from 2)
-  [EngineType.XXL]: 0.5, // 3 side torso crits (reduced from 6)
-  [EngineType.XXL_CLAN]: 0.75, // 2 side torso crits (reduced from 4)
-  [EngineType.COMPACT]: 1.0,
-  [EngineType.ICE]: 1.0,
-  [EngineType.FUEL_CELL]: 1.0,
-  [EngineType.FISSION]: 1.0,
 };
 
 /**
@@ -166,18 +126,24 @@ export function getGyroBVMultiplier(gyroType: string): number {
 }
 
 /**
- * Get engine BV multiplier by type.
- * For superheavy mechs, uses the reduced side-torso crit multipliers.
+ * Get engine BV multiplier by type, for structure calculation.
+ * Per MegaMek Engine.getBVMultiplier() — based on side torso critical slots:
+ *   6 crits → 0.25 (IS XXL)
+ *   3 or more → 0.5  (IS XL)
+ *   2 crits → 0.75 (IS Light, Clan XL)
+ *   fewer → 1.0  (Standard, Compact, ICE, etc.)
+ * Superheavy engines have half the side torso slots, rounded up.
  * Returns 1.0 (standard) if type not found.
+ * Formula: structureBV = totalStructure × 1.5 × structureMultiplier × engineMultiplier
  */
 export function getEngineBVMultiplier(
   engineType: EngineType,
   superheavy: boolean = false,
 ): number {
-  if (superheavy) {
-    return SUPERHEAVY_ENGINE_BV_MULTIPLIERS[engineType] ?? 1.0;
-  }
-  return ENGINE_BV_MULTIPLIERS[engineType] ?? 1.0;
+  const slots = getEngineSideTorsoSlots(engineType, superheavy);
+  if (slots >= 6) return 0.25;
+  if (slots >= 3) return 0.5;
+  return slots === 2 ? 0.75 : 1;
 }
 
 /**

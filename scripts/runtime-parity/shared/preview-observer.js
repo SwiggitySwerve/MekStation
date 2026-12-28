@@ -25,11 +25,7 @@
 // Relative imports only, and in this order (they sort that way): ./install-mocks registers the mocks before ./preview-view
 // loads the product modules. install-mocks.test-order guards it.
 import { probe } from './install-mocks';
-import {
-  checkCanvasMockCleared,
-  checkSheetCalculation,
-  previewFailure,
-} from './observation.cjs';
+import { checkSheetCalculation, previewFailure } from './observation.cjs';
 import {
   cleanup,
   getRecordSheetService,
@@ -53,8 +49,6 @@ export function createPreviewObserver() {
   async function observe(store) {
     extracted.length = 0;
     probe.bv = null; // the mechBV calculator probe: what the preview's own calculation did
-    // The previous unit's canvases were released (see the finally below and checkCanvasMockCleared).
-    checkCanvasMockCleared(HTMLCanvasElement.prototype.getContext);
     try {
       await renderPreviewTab(store);
       const data = extracted.at(-1);
@@ -75,9 +69,10 @@ export function createPreviewObserver() {
       return checkSheetCalculation(header, probe.bv);
     } finally {
       cleanup();
-      // A getContext mock records every canvas, which keeps this unit's unmounted PreviewTab tree reachable, and
-      // setup's beforeEach clear runs once for the capture's one test. jest.setup.js's stub is a plain function
-      // (§187), so this clear only matters if a mock is installed over it.
+      // A getContext mock records every canvas, which keeps this unit's unmounted PreviewTab tree reachable (measured:
+      // 0.4 MB of heap per unit, about 2.9 GB per full capture), and setup's beforeEach clear runs once for the capture's
+      // one test. jest.setup.js's stub is a plain function (§187), so this clear only matters if a mock is installed
+      // over it.
       HTMLCanvasElement.prototype.getContext.mockClear?.();
     }
   }

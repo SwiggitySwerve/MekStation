@@ -20,11 +20,6 @@
 
 import type Database from 'better-sqlite3';
 
-import type {
-  ICampaignListOmission,
-  ICampaignListResult,
-} from '@/lib/campaign/persistence';
-import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import {
@@ -35,10 +30,7 @@ import {
 } from '@/lib/campaign/authority/campaignAuthority';
 import { hydrateCampaignRecord } from '@/lib/campaign/authority/campaignAuthorityHydrate';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
-import {
-  toCampaignSummary,
-  withoutCampaignHouseRules,
-} from '@/lib/campaign/persistence';
+import { withoutCampaignHouseRules } from '@/lib/campaign/persistence/campaignEnvelope';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
 import { withReadableLogs } from '@/lib/campaign/persistence/waitingLogs';
@@ -47,9 +39,9 @@ import {
   withoutClientFence,
 } from '@/services/campaignPersistence/campaignSourceMaterialization';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { logger } from '@/utils/logger';
 
 import { dropBattleSaves, keepSaveBeforeBattle } from './CampaignBattleSaves';
+import { readCampaignPayloadRow } from './CampaignReads';
 import { deleteCampaignUnitConstructions } from './CampaignUnitConstructionStore';
 import { newerCampaign } from './campaignVersion';
 import {
@@ -57,7 +49,13 @@ import {
   validateAssignmentClaims,
 } from './captureAssignedConstructions';
 import { activeSoloBattles } from './SoloBattleStore';
-import { findSoloWorkspace, soloWorkspaceIds } from './SoloWorkspaceStore';
+import { findSoloWorkspace } from './SoloWorkspaceStore';
+
+export {
+  type CampaignReadResult,
+  listCampaignSummaries,
+  readCampaign,
+} from './CampaignReads';
 
 export type CampaignSaveResult =
   | { readonly kind: 'ok'; readonly record: SerializedCampaign }
@@ -68,16 +66,6 @@ export type CampaignSaveResult =
     }
   | {
       readonly kind: 'failed';
-      readonly reason: typeof UNKNOWN_AUTHORITY_ROLE_REASON;
-    };
-
-export type CampaignReadResult =
-  | { readonly kind: 'ok'; readonly record: SerializedCampaign }
-  | { readonly kind: 'not_found' }
-  | { readonly kind: 'corrupt'; readonly id: string }
-  | {
-      readonly kind: 'invalid_authority';
-      readonly id: string;
       readonly reason: typeof UNKNOWN_AUTHORITY_ROLE_REASON;
     };
 
@@ -95,28 +83,6 @@ export type CampaignDeleteResult =
       readonly kind: 'failed';
       readonly reason: typeof UNKNOWN_AUTHORITY_ROLE_REASON;
     };
-
-interface ICampaignRow {
-  readonly payload: string;
-}
-
-/**
- * Read a stored campaign envelope by id. Migrates pre-D2 rows and
- * fails closed on an unknown authority role so GET never presents a
- * corrupt role as source.
- */
-export function readCampaign(
-  id: string,
-  db: Database.Database = getSQLiteService().getDatabase(),
-): CampaignReadResult {
-  const row = db
-    .prepare('SELECT payload FROM campaigns WHERE id = ?')
-    .get(id) as ICampaignRow | undefined;
-  if (!row) {
-    return { kind: 'not_found' };
-  }
-  return parseStoredCampaignRow(id, row.payload, getOrCreateHostInstanceId(db));
-}
 
 /**
  * Persist a campaign envelope with optimistic concurrency and the D2
@@ -190,7 +156,6 @@ export const campaignRecordRow = {
       return conflictFromStoredRow(row, envelope, hostInstanceId);
 
     const prepared = prepareCampaignWrite({
-      db,
       envelope,
       hostInstanceId,
       row,
@@ -360,9 +325,7 @@ export function deleteCampaign(id: string): CampaignDeleteResult {
     db.prepare('DELETE FROM campaigns WHERE id = ?').run(id);
     return { kind: 'ok' };
   });
-  const row = db
-    .prepare('SELECT payload FROM campaigns WHERE id = ?')
-    .get(id) as ICampaignRow | undefined;
+  const row = readCampaignPayloadRow(db, id);
   if (!row) {
     return { kind: 'ok' };
   }
@@ -384,90 +347,6 @@ export function deleteCampaign(id: string): CampaignDeleteResult {
   return remove.immediate();
 }
 
-/**
- * List every stored campaign as a lightweight `ICampaignSummary`.
- * Corrupt JSON and unknown-authority rows are skipped so one bad
- * payload cannot kill the list or appear as a source. Skipped ids
- * are returned in `omitted` (id, name and reason only) so the API can
- * surface the gap without leaking the unreadable payload.
- */
-export function listCampaignSummaries(): ICampaignListResult {
-  const db = getSQLiteService().getDatabase();
-  const hostInstanceId = getOrCreateHostInstanceId(db);
-  const rows = db
-    .prepare('SELECT id, name, payload FROM campaigns ORDER BY saved_at DESC')
-    .all() as Array<{ id: string; name: string; payload: string }>;
-
-  const summaries: ICampaignSummary[] = [];
-  const workspaces = rows.length ? soloWorkspaceIds(db) : new Set<string>();
-  const omitted: ICampaignListOmission[] = [];
-  for (const row of rows) {
-    const hydrated = parseStoredCampaignRow(
-      row.id,
-      row.payload,
-      hostInstanceId,
-    );
-    if (
-      hydrated.kind !== 'ok' ||
-      !canLoadCampaignRecord(hydrated.record, row.id)
-    ) {
-      logger.warn(
-        '[CampaignPersistence] skipping unreadable campaign row in list',
-        { id: row.id },
-      );
-      omitted.push({
-        id: row.id,
-        name: row.name,
-        reason:
-          hydrated.kind === 'invalid_authority'
-            ? 'invalid_authority'
-            : 'corrupt',
-      });
-      continue;
-    }
-    const summary = toCampaignSummary(hydrated.record);
-    const { body } = hydrated.record;
-    summaries.push(
-      workspaces.has(row.id)
-        ? {
-            ...summary,
-            solo: {
-              personnel: body.rosterProjection?.pilots?.length ?? 0,
-              forces: body.forces?.length ?? 0,
-              missions: body.rosterProjection?.missionCount ?? 0,
-            },
-          }
-        : summary,
-    );
-  }
-  return { summaries, omitted };
-}
-
-/**
- * Parse one stored payload: JSON, migrate, authority. Used by GET.
- */
-function parseStoredCampaignRow(
-  id: string,
-  payload: string,
-  hostInstanceId: string,
-): CampaignReadResult {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(payload);
-  } catch {
-    return { kind: 'corrupt', id };
-  }
-  const hydrated = hydrateCampaignRecord(parsed, hostInstanceId);
-  if (hydrated.kind === 'failed') {
-    return {
-      kind: 'invalid_authority',
-      id,
-      reason: hydrated.reason,
-    };
-  }
-  return { kind: 'ok', record: hydrated.record };
-}
-
 type PreparedWrite =
   | { readonly kind: 'ok'; readonly record: SerializedCampaign }
   | {
@@ -485,7 +364,6 @@ type PreparedWrite =
  * writer rather than mixing identity rules with SQL.
  */
 function prepareCampaignWrite(args: {
-  readonly db: Database.Database;
   readonly envelope: SerializedCampaign;
   readonly hostInstanceId: string;
   readonly row: { version: number; payload: string } | undefined;

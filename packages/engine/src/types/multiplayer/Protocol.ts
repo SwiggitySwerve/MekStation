@@ -181,15 +181,18 @@ export const MoveIntentSchema = z.object({
     .optional(),
   /** A prone unit turns in its hex and does not get up. */
   stayProne: z.literal(true).optional(),
+  /** A prone unit gets up carefully. */
+  standUpMode: z.literal('careful').optional(),
   hullDownEntryAttempt: z.boolean().optional(),
+  goProneAttempt: z.literal(true).optional(),
 });
 
-const StandIntentSchema = z.object({
+export const StandIntentSchema = z.object({
   kind: z.literal('Stand'),
   unitId: z.string().min(1),
 });
 
-const GoProneIntentSchema = z.object({
+export const GoProneIntentSchema = z.object({
   kind: z.literal('GoProne'),
   unitId: z.string().min(1),
 });
@@ -1054,11 +1057,6 @@ export const EventMessageSchema = z.object({
 });
 export type IEventMessage = z.infer<typeof EventMessageSchema>;
 
-/**
- * Error — typed error frame. `code` is a stable string so clients can
- * branch on it; `reason` is a human-readable detail. Connection stays
- * OPEN unless the server also follows up with `Close`.
- */
 export const ErrorCodeSchema = z.enum([
   'BAD_ENVELOPE',
   'PROTOCOL_VIOLATION',
@@ -1101,7 +1099,7 @@ export const ErrorCodeSchema = z.enum([
   'STALE_BRANCH',
   // A rewind-cut payload reached the live intent path from a non-host.
   'GM_ONLY',
-  // Umbrella 15.4 binder: recovery refused this match's authority and
+  // Recovery refused this match's authority and
   // quarantined the session. Distinct from UNKNOWN_MATCH so a known
   // corrupt match is not described as missing.
   'MATCH_QUARANTINED',
@@ -1129,10 +1127,11 @@ export const RETRY_COMMITTED_ORDER = 'retry-committed-order';
 export const RETRY_PENDING_ADMISSION = 'retry-pending-admission';
 
 /**
- * Error — typed error frame. `intentId` correlates the error back to
- * the rejected `Intent` envelope (M2 integrity work — `RATE_LIMITED`
- * and `DUPLICATE_INTENT` both carry it so a client can surface "that
- * specific action was rejected" rather than a generic banner).
+ * Error — typed error frame. `code` is a stable string so clients can branch
+ * on it; `reason` is a human-readable detail. The connection stays open unless
+ * the server also follows up with `Close`. `intentId` correlates the error back
+ * to the rejected `Intent` envelope, so a client can say which action was
+ * rejected.
  */
 export const ErrorMessageSchema = z.object({
   kind: z.literal('Error'),

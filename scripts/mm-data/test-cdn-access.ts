@@ -25,19 +25,12 @@ function getCurrentAssets(): string[] {
     .filter((p) => !p.startsWith('templates/')); // Skip legacy templates folder (copies)
 }
 
-async function testUrl(
-  url: string,
-): Promise<{ ok: boolean; status: number; time: number }> {
-  const start = Date.now();
+async function testUrl(url: string): Promise<{ ok: boolean; status: number }> {
   try {
     const response = await fetch(url, { method: 'HEAD' });
-    return {
-      ok: response.ok,
-      status: response.status,
-      time: Date.now() - start,
-    };
+    return { ok: response.ok, status: response.status };
   } catch {
-    return { ok: false, status: 0, time: Date.now() - start };
+    return { ok: false, status: 0 };
   }
 }
 
@@ -77,18 +70,9 @@ async function main() {
 
         // Fallback to GitHub raw
         const rawResult = await testUrl(rawUrl);
-        if (rawResult.ok) {
-          return {
-            asset,
-            success: true,
-            cdnStatus: cdnResult.status,
-            rawStatus: rawResult.status,
-          };
-        }
-
         return {
           asset,
-          success: false,
+          success: rawResult.ok,
           cdnStatus: cdnResult.status,
           rawStatus: rawResult.status,
         };

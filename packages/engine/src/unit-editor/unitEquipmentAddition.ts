@@ -10,17 +10,15 @@ import {
   type IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 import { fitSpreadItem } from '@/utils/construction/slotOperations/spreadAllocation';
 import { targetingComputerBasis } from '@/utils/construction/targetingComputerMass';
 import { sizeByUnitTonnage } from '@/utils/construction/unitTonnageMount';
 import { TARGETING_COMPUTER_IDS } from '@/utils/equipment/equipmentConstants';
-import {
-  calculateTargetingComputerWeight,
-  calculateTargetingComputerSlots,
-} from '@/utils/equipment/equipmentListUtils';
+import { calculateTargetingComputerSize } from '@/utils/equipment/targetingComputerUtils';
 
 type CalculationContext = Pick<UnitState, 'tonnage' | 'equipment'> &
-  Partial<Pick<UnitState, 'configuration'>>;
+  Partial<Pick<UnitState, 'configuration' | 'engineType' | 'engineRating'>>;
 
 /** The item at the weight and slot count that this unit gives it. */
 export function createCalculatedEquipment(
@@ -49,8 +47,7 @@ function sizeForUnit(
     const tonnage = targetingComputerBasis(state.equipment);
     return {
       ...mounted,
-      weight: calculateTargetingComputerWeight(tonnage, item.techBase),
-      criticalSlots: calculateTargetingComputerSlots(tonnage, item.techBase),
+      ...calculateTargetingComputerSize(tonnage, item.techBase),
     };
   }
   const properties = getEquipmentCalculatorService().calculateProperties(
@@ -58,6 +55,11 @@ function sizeForUnit(
     {
       tonnage: state.tonnage,
       techBase: item.techBase,
+      // The Supercharger is sized from the engine.
+      engineWeight:
+        state.engineType === undefined || state.engineRating === undefined
+          ? undefined
+          : calculateEngineWeight(state.engineRating, state.engineType),
       isQuad:
         state.configuration === MechConfiguration.QUAD ||
         state.configuration === MechConfiguration.QUADVEE,
@@ -83,14 +85,7 @@ export function recalculateTargetingComputers(
     TARGETING_COMPUTER_IDS.includes(item.equipmentId)
       ? {
           ...item,
-          weight: calculateTargetingComputerWeight(
-            directFireTonnage,
-            item.techBase,
-          ),
-          criticalSlots: calculateTargetingComputerSlots(
-            directFireTonnage,
-            item.techBase,
-          ),
+          ...calculateTargetingComputerSize(directFireTonnage, item.techBase),
         }
       : item,
   );

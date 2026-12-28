@@ -1,24 +1,10 @@
-/**
- * ProtoMech BV 2.0 unit tests.
- *
- * Covers:
- *   - Speed factor formula (`mp = runMP + round(max(jumpMP, 0) / 2)`)
- *   - Neutral chassis summary in the breakdown
- *   - Armor / structure coefficient application (2.5× / 1.5×)
- *   - Main gun weapons counted at full BV
- *   - Zero native ProtoMech explosive-equipment penalty
- *   - Point BV aggregation (sum of 5 proto BVs)
- *   - Five canonical proto fixtures (Minotaur, Satyr, Sprite, Ares, Siren)
- */
+/** ProtoMech BV 2.0 unit tests. */
 
 import { describe, it, expect } from '@jest/globals';
 
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import { getLoggedUnresolvable } from '@/utils/construction/equipmentBV/catalogLoader';
-import {
-  calculateProtoMechBV,
-  calculateProtoPointBV,
-} from '@/utils/construction/protomech/protoMechBV';
+import { calculateProtoMechBV } from '@/utils/construction/protomech/protoMechBV';
 
 import { armor, buildProto, mount } from './protoMechBV.test.helpers';
 
@@ -79,15 +65,30 @@ describe('calculateProtoMechBV — defensive BV', () => {
     expect(bv.structureBV).toBeCloseTo(18, 5);
   });
 
-  it('defensive factor uses TMM-from-MP (1 + TMM/10) and is > 1', () => {
-    const proto = buildProto({
-      tonnage: 5,
-      walkMP: 6,
-      runMP: 7,
-      jumpMP: 0,
+  // A reopened draft reaches the calculator without a check of its values.
+  it('counts no points that a saved design holds as text or not at all', () => {
+    const points = armor({
+      [ProtoLocation.HEAD]: '2' as unknown as number,
+      [ProtoLocation.TORSO]: 8,
     });
-    const bv = calculateProtoMechBV(proto);
-    expect(bv.defensiveFactor).toBeGreaterThan(1);
+    const text = buildProto({
+      tonnage: 5,
+      armorByLocation: points,
+      structureByLocation: points,
+    });
+    expect(calculateProtoMechBV(text)).toMatchObject({
+      armorBV: 20,
+      structureBV: 12,
+    });
+    const missing = {
+      ...text,
+      armorByLocation: undefined,
+      structureByLocation: undefined,
+    } as unknown as typeof text;
+    expect(calculateProtoMechBV(missing)).toMatchObject({
+      armorBV: 0,
+      structureBV: 0,
+    });
   });
 });
 
@@ -171,64 +172,5 @@ describe('calculateProtoMechBV — chassis multipliers', () => {
     expect(bipedBV.chassisMultiplier).toBe(1.0);
     expect(uhBV.chassisMultiplier).toBe(1);
     expect(uhBV.final).toBe(bipedBV.final);
-  });
-});
-
-// =============================================================================
-// Point BV aggregation
-// =============================================================================
-
-describe('calculateProtoPointBV', () => {
-  it('sums 5 proto final BVs into a single point BV', () => {
-    const proto = buildProto({
-      tonnage: 5,
-      armorByLocation: armor({ [ProtoLocation.TORSO]: 10 }),
-      structureByLocation: armor({ [ProtoLocation.TORSO]: 5 }),
-    });
-    const single = calculateProtoMechBV(proto).final;
-    const point = calculateProtoPointBV([proto, proto, proto, proto, proto]);
-    expect(point).toBe(single * 5);
-  });
-
-  it('handles an empty point as 0', () => {
-    expect(calculateProtoPointBV([])).toBe(0);
-  });
-
-  it('propagates pilot skill to every member of the point', () => {
-    const proto = buildProto({
-      tonnage: 5,
-      armorByLocation: armor({ [ProtoLocation.TORSO]: 10 }),
-    });
-    const baseline = calculateProtoPointBV([proto, proto, proto, proto, proto]);
-    const elite = calculateProtoPointBV([proto, proto, proto, proto, proto], {
-      gunnery: 2,
-      piloting: 3,
-    });
-    // Elite pilots should raise the aggregate (higher pilotMultiplier).
-    expect(elite).toBeGreaterThan(baseline);
-  });
-});
-
-// =============================================================================
-// Breakdown shape contract
-// =============================================================================
-
-describe('calculateProtoMechBV — breakdown contract', () => {
-  it('final = round(round(def + off) × chassis × pilot)', () => {
-    const proto = buildProto({
-      tonnage: 5,
-      walkMP: 5,
-      jumpMP: 0,
-      armorByLocation: armor({ [ProtoLocation.TORSO]: 10 }),
-      structureByLocation: armor({ [ProtoLocation.TORSO]: 5 }),
-    });
-    const bv = calculateProtoMechBV(proto);
-
-    const expectedBase = Math.round(bv.defensiveBV + bv.offensiveBV);
-    const expectedFinal = Math.round(
-      expectedBase * bv.chassisMultiplier * bv.pilotMultiplier,
-    );
-    expect(bv.baseBV).toBe(expectedBase);
-    expect(bv.final).toBe(expectedFinal);
   });
 });

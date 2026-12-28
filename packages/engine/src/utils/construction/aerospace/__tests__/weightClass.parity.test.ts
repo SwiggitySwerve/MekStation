@@ -127,13 +127,7 @@ describe('aerospace weightClass of the committed catalog', () => {
         tonnage: number;
         weightClass: string;
       };
-      return {
-        id: unit.id,
-        unitType: unit.unitType,
-        subType: unit.subType,
-        tonnage: unit.tonnage,
-        catalogWeightClass: unit.weightClass,
-      };
+      return unit;
     });
 
     const catalogVsOwner: unknown[] = [];
@@ -142,13 +136,12 @@ describe('aerospace weightClass of the committed catalog', () => {
         getAerospaceWeightClass(row.tonnage, {
           unitType: row.unitType,
           subType: row.subType,
-          isFixedWingSupport: row.subType === 'FixedWingSupport',
         }),
       );
-      if (row.catalogWeightClass !== tsToken) {
+      if (row.weightClass !== tsToken) {
         catalogVsOwner.push({
           id: row.id,
-          catalog: row.catalogWeightClass,
+          catalog: row.weightClass,
           expected: tsToken,
         });
       }

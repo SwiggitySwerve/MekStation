@@ -26,6 +26,17 @@ export function infantryKind(unit: {
   }
 }
 
+export function isPlatoon(
+  unit: Pick<IUnitGameState, 'unitType' | 'combatState'>,
+): boolean {
+  return (
+    infantryKind({
+      unitType: unit.unitType,
+      combatStateKind: unit.combatState?.kind,
+    }) === 'platoon'
+  );
+}
+
 /** Whether a unit in battle is a platoon or a squad. */
 export function isSmallUnit(
   unit: { readonly combatState?: { readonly kind: string } } | undefined,

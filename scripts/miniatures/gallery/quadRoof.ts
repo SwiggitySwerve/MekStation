@@ -2,7 +2,6 @@
  * A rigid quad may combine hull, legs and both roof weapons in one shell.
  * A bounding box through that shell also catches the cockpit and front leg.
  * Follow the visible bore's own connected protrusion to its supporting rim.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
 import { parseStyle } from '@/components/gameplay/miniatureAssets/weapons';

@@ -2,7 +2,6 @@
  * Waypoint routing engine for the Movement Intent Composer (change
  * `tactical-movement-intent-composer`).
  *
- * This is the pure engine surface phase 3's map interaction sits on top of.
  * It routes and prices one leg by delegating to EXISTING `movement-system`
  * code paths — there is NO UI-local movement math here:
  *
@@ -19,10 +18,6 @@
  *    (unitId, mode, movement mode/context, remainingMp, terrain revision,
  *    endpoints, startsMove, turn rules) so a re-render or repeated hover does
  *    not re-run pathfinding on large maps.
- *
- * Every MP value returned by this module originates from `movement-system`
- * (`findPath`, `TurnAwareGroundSearch`, `calculatePathMovementCost`,
- * `calculateGroundPathTurningMpCost`, `getMaxMP`, `getHeatMovementPenalty`).
  */
 
 import { getHeatMovementPenalty } from '@/constants/heat';
@@ -351,61 +346,6 @@ function resolveLegMovementContext(
   );
 }
 
-function movementCostContextKey(context: IMovementCostContext): string {
-  const env = context.environmentalConditions;
-  const water = context.waterCapability;
-  const lateral = context.lateralShiftUnit;
-  return JSON.stringify([
-    context.declaredMovementType ?? null,
-    context.isFirstStep ?? null,
-    Boolean(context.backward),
-    context.firstHexMaxMP ?? null,
-    Boolean(context.landedInfantry),
-    context.movementTerrainProfile ?? null,
-    context.pavementRoadBonusProfile ?? null,
-    context.unitHeight ?? null,
-    env
-      ? [
-          env.light,
-          env.precipitation,
-          env.fog,
-          env.blowingSand,
-          env.wind,
-          env.gravity,
-          env.atmosphere,
-          env.temperature,
-        ]
-      : null,
-    context.optionalRules ? [...context.optionalRules] : null,
-    context.pilotAbilities ? [...context.pilotAbilities] : null,
-    Boolean(context.animalMimicGait),
-    context.environmentalSpecialty ?? null,
-    Boolean(context.searchlightOn),
-    context.vehicleTerrain ?? null,
-    context.infantryTraits ?? null,
-    water
-      ? [
-          Boolean(water.fullyAmphibious),
-          Boolean(water.limitedAmphibious),
-          Boolean(water.flotationHull),
-          Boolean(water.sealedDrive),
-          Boolean(water.frogmanSpecialist),
-        ]
-      : null,
-    lateral
-      ? [
-          lateral.unitType ?? null,
-          lateral.combatStateKind ?? null,
-          lateral.isQuad ?? null,
-          lateral.isTripod ?? null,
-          lateral.hasBadTripodLeg ?? null,
-          Boolean(lateral.isQuadVeeVehicleMode),
-          Boolean(lateral.isQuadVeeConverting),
-        ]
-      : null,
-  ]);
-}
-
 // Memoized leg routing
 
 /**
@@ -430,7 +370,7 @@ export function routeLegMemoKey(request: IRouteLegRequest): string {
     request.mode,
     request.capability,
   );
-  const contextKey = movementCostContextKey(effectiveContext);
+  const contextKey = JSON.stringify(effectiveContext);
   const jumpClearanceMp =
     request.mode === MovementType.Jump
       ? request.startsMove

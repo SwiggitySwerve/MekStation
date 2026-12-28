@@ -321,7 +321,6 @@ describe('grant channel delivery', () => {
       grantChannel: harnessGrantChannel(harness),
     });
     const __before9 = socket.sent.length;
-    const __before10 = socket.sent.length;
     socket.inbound(
       grantJoinEnvelope({
         campaignId,
@@ -342,7 +341,7 @@ describe('grant channel delivery', () => {
         payload: { days: 1 },
       }),
     ).rejects.toThrow('forced-append-failure');
-    await drain(() => socket.sent.length > __before10);
+    await drain();
     expect(fanoutCount).toBe(0);
     expect(socket.sent.length).toBe(before);
     expect(

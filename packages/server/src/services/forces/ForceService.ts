@@ -1,14 +1,4 @@
-/**
- * Force Service
- *
- * Business logic layer for force management.
- * Provides high-level operations on forces and assignments.
- */
-
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '@/services/core/createSingleton';
+import { createSingleton } from '@/services/core/createSingleton';
 import { type IForceOperationResult } from '@/services/forces/ForceRepository.types';
 import {
   type IForce,
@@ -320,9 +310,7 @@ export class ForceService {
   };
 }
 
-const forceServiceFactory: SingletonFactory<ForceService> = createSingleton(
-  (): ForceService => new ForceService(),
-);
+const forceServiceFactory = createSingleton(() => new ForceService());
 
 export function getForceService(): ForceService {
   return forceServiceFactory.get();

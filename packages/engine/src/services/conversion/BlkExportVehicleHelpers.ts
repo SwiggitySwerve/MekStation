@@ -24,7 +24,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isLargeSupportVehicle } from '@/utils/construction/vehicle/engine';
 import { getVehicleMountFlags } from '@/utils/construction/vehicle/equipmentMounts';
-import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
+import { projectVehicleInternalType } from '@/utils/construction/vehicle/vehicleContractProjection';
 
 import { blkEngineName, encodeBlkEngine } from './blkEngineIdentity';
 import { tag } from './BlkExportServiceCore.writers';
@@ -159,8 +159,7 @@ export function resolveVehicleInternalType(
     return unit.internalStructureType;
   }
   if ('structureType' in unit) {
-    if (unit.structureType === VehicleStructureType.ENDO_STEEL) return 2;
-    if (unit.structureType === VehicleStructureType.COMPOSITE) return 5;
+    return projectVehicleInternalType(unit.structureType).internalType;
   }
   return undefined;
 }

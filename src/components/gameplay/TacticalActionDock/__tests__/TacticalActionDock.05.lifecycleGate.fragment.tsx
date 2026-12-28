@@ -160,19 +160,6 @@ describe('tactical dock command gate', () => {
   });
 
   it('never disables a command without a reason', () => {
-    // The anti-dead-button row: a disabled control that says nothing is
-    // worse than no control, because the player cannot tell a rule from a
-    // bug.
-    //
-    // This row found a real defect rather than confirming a design. The
-    // button has carried `aria-describedby="command-disabled-reason-<id>"`
-    // since the dock shipped, but NOTHING ever set that id - the tooltip
-    // marks its reason with `data-testid`, which is not an id - so the
-    // reference always dangled and the description reached nobody. Hover
-    // could not have rescued it either: a disabled button is out of the
-    // tab order, so `onFocus` never fires for exactly the controls whose
-    // reason matters, leaving it mouse-hover-only.
-    //
     // So the assertion is deliberately made on the RENDER-TIME DOM, with
     // no hover and no focus: the description a screen reader resolves must
     // exist whenever the control is disabled, not only once a pointer has

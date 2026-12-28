@@ -14,11 +14,6 @@ import type {
 
 import { itemAt } from '@/utils/indexed';
 
-// Constructors
-
-/**
- * Parameters to initialize a fresh BA combat state at battle start.
- */
 interface ICreateBattleArmorCombatStateParams {
   readonly unitId: string;
   readonly squadSize: number;
@@ -78,14 +73,14 @@ export function createBattleArmorCombatState(
   };
 }
 
-// Accessors
-
 /**
  * Count surviving troopers. One without armor left still fights: each has a
  * point of structure of his own (BattleArmor.java:818-823,1222-1235).
  * Used by squad-fire scaling, leg-attack damage, swarm damage, vibro-claw.
  */
-export function getSurvivingTroopers(state: IBattleArmorCombatState): number {
+export function getSurvivingTroopers(state: {
+  readonly troopers: readonly { readonly alive: boolean }[];
+}): number {
   let count = 0;
   for (const t of state.troopers) {
     if (t.alive) {
@@ -94,8 +89,6 @@ export function getSurvivingTroopers(state: IBattleArmorCombatState): number {
   }
   return count;
 }
-
-// Mutators (returning new state)
 
 /**
  * Mark a trooper dead. Returns a new state.

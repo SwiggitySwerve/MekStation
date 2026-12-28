@@ -23,6 +23,7 @@ import type {
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   CampaignHostCommand,
+  CampaignIntentRejectionReason,
   CampaignIntentResult,
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -35,24 +36,20 @@ import {
 } from '@/lib/campaign/coop/missionForces';
 import {
   CampaignIntentIdentityConflictError,
-  campaignIntentIdentityDeps,
+  INTENT_IDENTITY_CONFLICT,
   intentCommandIdentity,
   replayCommittedIntent,
 } from '@/lib/multiplayer/server/campaignIntentIdentity';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
-import { parseCampaignIntent } from '@/types/campaign/campaignSyncSchemas';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 import type { CampaignCommitOutcome } from './campaignHostBatchCommit';
 
 import { resultOfCommit, throwCommitFailure } from './campaignHostBatchCommit';
 
-/**
- * The host facts a locked door reads and moves. Named so a later edit
- * cannot quietly reach for a sixth field the lock does not cover.
- */
+/** The host facts a locked door may use. */
 export interface ICampaignMatchHostLockedContext {
   readonly campaignId: string;
   readonly hostPlayerId: string;
@@ -87,12 +84,8 @@ function answered(result: CampaignIntentResult): CampaignDoorOutcome {
   return { kind: 'answered', result };
 }
 
-function sessionClosed(): CampaignIntentResult {
-  return {
-    ok: false,
-    code: INVALID_CAMPAIGN_INTENT,
-    reason: 'session-closed',
-  };
+function refused(reason: CampaignIntentRejectionReason): CampaignIntentResult {
+  return { ok: false, code: INVALID_CAMPAIGN_INTENT, reason };
 }
 
 async function commitValidated(
@@ -104,9 +97,7 @@ async function commitValidated(
     return await host.commitEvents(events, identity);
   } catch (error) {
     if (error instanceof CampaignIntentIdentityConflictError) {
-      return answered(
-        campaignIntentIdentityDeps(host.campaignId, host.eventStore).conflict(),
-      );
+      return answered(INTENT_IDENTITY_CONFLICT);
     }
     throw error;
   }
@@ -157,52 +148,6 @@ export async function loadStarMapFor(
   }
 }
 
-/** Guest path: closed-check, zod parse, validate, commit, broadcast. */
-export async function handleIntentLocked(
-  host: ICampaignMatchHostLockedContext,
-  rawIntent: unknown,
-): Promise<CampaignIntentResult> {
-  if (host.isClosed()) return sessionClosed();
-
-  const intent = parseCampaignIntent(rawIntent);
-  if (intent === null) {
-    return {
-      ok: false,
-      code: INVALID_CAMPAIGN_INTENT,
-      reason: 'malformed-intent',
-    };
-  }
-
-  const retry = await replayCommittedIntent(
-    campaignIntentIdentityDeps(host.campaignId, host.eventStore),
-    intent,
-  );
-  if (retry) return retry;
-  await loadStarMapFor(intent);
-
-  // Guest-facing path: derived events are attributed to the guest
-  // author. CO1 has one host/guest pair and no player id on the intent,
-  // so a stable guest:<campaignId> author stands in until CO2 threads
-  // the real guest player id through the GM surface.
-  const validation = validateCampaignIntent(
-    intent,
-    host.readState(),
-    `guest:${intent.campaignId}`,
-    nowIso(),
-    host.hostPlayerId,
-    host.intentContext,
-  );
-  if (!validation.ok) return validation;
-
-  return resultOfDoor(
-    await commitValidated(
-      host,
-      validation.events,
-      intentCommandIdentity(host.campaignId, intent),
-    ),
-  );
-}
-
 /**
  * Host path: closed-check, retry replay by intent id, validation against the
  * ledger, then commit under the intent's identity. Takes a campaign intent or
@@ -212,9 +157,10 @@ export async function applyHostIntentLocked(
   host: ICampaignMatchHostLockedContext,
   intent: CampaignHostCommand,
 ): Promise<CampaignDoorOutcome> {
-  if (host.isClosed()) return answered(sessionClosed());
+  if (host.isClosed()) return answered(refused('session-closed'));
   const retry = await replayCommittedIntent(
-    campaignIntentIdentityDeps(host.campaignId, host.eventStore),
+    host.campaignId,
+    host.eventStore,
     intent,
   );
   if (retry) return answered(retry);
@@ -240,13 +186,9 @@ export async function creditSalvagePoolLocked(
   host: ICampaignMatchHostLockedContext,
   value: number,
 ): Promise<CampaignIntentResult> {
-  if (host.isClosed()) return sessionClosed();
+  if (host.isClosed()) return refused('session-closed');
   if (!(value > 0) || !Number.isFinite(value)) {
-    return {
-      ok: false,
-      code: INVALID_CAMPAIGN_INTENT,
-      reason: 'malformed-intent',
-    };
+    return refused('malformed-intent');
   }
   const outcome = await host.commitEvents([
     {
@@ -272,13 +214,9 @@ export async function applyRosterUnitChangeLocked(
   change: CampaignRosterChangeKind,
   unit: ICampaignRosterUnitChange,
 ): Promise<CampaignIntentResult> {
-  if (host.isClosed()) return sessionClosed();
+  if (host.isClosed()) return refused('session-closed');
   if (campaignId !== host.campaignId) {
-    return {
-      ok: false,
-      code: INVALID_CAMPAIGN_INTENT,
-      reason: 'campaign-mismatch',
-    };
+    return refused('campaign-mismatch');
   }
   const outcome = await host.commitEvents([
     {

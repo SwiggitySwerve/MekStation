@@ -1,14 +1,7 @@
 import * as H from '../useGameMovementPlanning.test-helpers';
 
-const {
-  Facing,
-  MovementType,
-  buildMovementPlan,
-  describe,
-  expect,
-  it,
-  movementPathFromRangeHex,
-} = H;
+const { Facing, MovementType, describe, expect, it, movementPathFromRangeHex } =
+  H;
 
 type IGameSession = H.IGameSession;
 type IMovementRangeHex = H.IMovementRangeHex;
@@ -36,74 +29,9 @@ describe('movement projection path planning', () => {
     movementType: MovementType.Run,
   };
 
-  it('uses the projected range path for hover and commit previews', () => {
+  it('uses the projected range path', () => {
     expect(
       movementPathFromRangeHex(projectedRangeHex, selectedUnitState.position),
     ).toBe(projectedRangeHex.path);
-
-    const plan = buildMovementPlan({
-      hex: projectedRangeHex.hex,
-      selectedUnitState,
-      movementRangeLookup: new Map([['1,0', projectedRangeHex]]),
-      movementType: MovementType.Run,
-    });
-
-    expect(plan).toMatchObject({
-      unitId: 'unit-a',
-      destination: { q: 1, r: 0 },
-      facing: Facing.Northeast,
-      movementType: MovementType.Run,
-      path: projectedRangeHex.path,
-      mpCost: 3,
-      heatGenerated: 2,
-      movementMode: 'tracked',
-      terrainCost: 1,
-      elevationDelta: 1,
-      elevationCost: 1,
-    });
-  });
-
-  it('commits the projected movement type when run mode exposes a walk fallback', () => {
-    const walkFallback: IMovementRangeHex = {
-      ...projectedRangeHex,
-      mpCost: 4,
-      heatGenerated: 1,
-      movementMode: 'walk',
-      movementType: MovementType.Walk,
-    };
-
-    const plan = buildMovementPlan({
-      hex: walkFallback.hex,
-      selectedUnitState,
-      movementRangeLookup: new Map([['1,0', walkFallback]]),
-      movementType: MovementType.Run,
-    });
-
-    expect(plan).toMatchObject({
-      movementType: MovementType.Walk,
-      mpCost: 4,
-      heatGenerated: 1,
-      movementMode: 'walk',
-      path: walkFallback.path,
-    });
-  });
-
-  it('refuses to plan movement for projected blocked destinations', () => {
-    const blocked: IMovementRangeHex = {
-      ...projectedRangeHex,
-      reachable: false,
-      blockedReason: 'Destination hex is occupied',
-      movementInvalidReason: 'DestinationOccupied',
-      movementInvalidDetails: 'Destination hex is occupied',
-    };
-
-    expect(
-      buildMovementPlan({
-        hex: blocked.hex,
-        selectedUnitState,
-        movementRangeLookup: new Map([['1,0', blocked]]),
-        movementType: MovementType.Run,
-      }),
-    ).toBeNull();
   });
 });

@@ -1,13 +1,6 @@
 /**
- * The durable publication outbox, run against BOTH stores (umbrella
- * task 7.1).
- *
- * `Commit Precedes Recipient Publication` asks for committed results to
- * be published from DURABLE PUBLICATION RECORDS written in the same
- * transaction as the command batch, so a process dying between the
- * commit and the socket sends resumes the publication rather than losing
- * it. Shared across both stores because a dev adapter that answers
- * differently from production is worse than none.
+ * Publication rows are written in the same transaction as the events, and both
+ * stores must answer alike.
  */
 
 import type { IMatchCommandBatch } from '@/lib/multiplayer/server/matchCommandBatchTypes';
@@ -92,14 +85,8 @@ describe.each(stores)('%s publication outbox contract', (_name, build) => {
   });
 
   it('records NOTHING for a refused batch, before OR inside the commit step', async () => {
-    // A refused command must leave nothing for a drain to publish, or a
-    // restart would announce events that never happened.
-    //
-    // Both refusals are here because they are decided in different
-    // places. A gapped batch is rejected BEFORE the durable store opens
-    // its transaction, so it cannot tell a store that writes rows
-    // inside the commit from one that writes them after - an earlier
-    // draft claimed it could. A revision conflict IS decided inside.
+    // A gapped batch is refused before the durable transaction opens, a
+    // revision conflict inside it.
     const gapped = await store.appendCommandBatch!(
       MATCH_ID,
       batch({ events: [event(0), event(2)] }),
@@ -170,24 +157,13 @@ describe.each(stores)('%s publication outbox contract', (_name, build) => {
 });
 
 /**
- * Minimal view of the durable store's private SQLite handle. Reaching
- * for it is deliberate: "the publication row joins the events'
- * transaction" can only be observed by failing the publication write ON
- * ITS OWN, and no public path does that - every public failure fails the
- * event write too, which a dual-writing store survives alike.
- */
-interface ISeedableDb {
-  prepare(sql: string): { run(...params: readonly unknown[]): unknown };
-}
-
-/**
- * Put an ALREADY-PUBLISHED row on `sequence` so the next publication
- * INSERT collides with the `(match_id, sequence)` primary key, while
- * staying out of the pending set itself.
+ * Puts an already published row on `seq`, by hand: no public path fails the
+ * publication write without failing the event write too.
  */
 function seedPublishedOutboxRow(store: DurableMatchStore, seq: number): void {
   const at = '2026-08-26T00:00:00.000Z';
-  (store as unknown as { readonly db: ISeedableDb }).db
+  store
+    .getDatabase()
     .prepare(
       `INSERT INTO mp_match_outbox
          (match_id, sequence, command_id, event_json, created_at, published_at)
@@ -205,12 +181,8 @@ describe('DurableMatchStore publication outbox transactionality', () => {
   });
 
   it('takes the committed events down with a publication row that cannot be written', async () => {
-    // THE control for the property this slice exists to provide. The
-    // seeded row collides with the SECOND publication INSERT, after the
-    // first event and its own row are already down. Inside the
-    // transaction that rolls both back; written afterwards, the two
-    // events would have committed and STAYED committed with only
-    // sequence 0 queued - the dual-write hole this outbox closes.
+    // The seeded row collides with the second publication INSERT, after the
+    // first event is written.
     seedPublishedOutboxRow(store, 1);
 
     // Read as TEXT, not via `.rejects.toThrow()`: that matcher must

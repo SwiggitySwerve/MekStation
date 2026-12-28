@@ -83,18 +83,7 @@ export function buildBattleArmorBVInput(
   const { squadSize, armorPerTrooper, groundMP, jumpMP, umuMP, equipment } =
     assertValidBattleArmorBVInputs(state);
 
-  const {
-    weapons,
-    ammo,
-    unresolvedEquipment,
-    defensiveEquipmentBV,
-    offensiveEquipmentBV,
-    ammoAvailableBVByPool,
-    ammoCapBVByPool,
-    nativeWeapons,
-    nativeWeaponsComplete,
-    nativeEquipment,
-  } = projectBAMounts(equipment, squadSize);
+  const projection = projectBAMounts(equipment, squadSize);
 
   const weightClass = toBAWeightClass(state.weightClass) ?? BAWeightClass.LIGHT;
   return {
@@ -113,16 +102,7 @@ export function buildBattleArmorBVInput(
       left: toBAManipulator(state.leftManipulator),
       right: toBAManipulator(state.rightManipulator),
     },
-    weapons,
-    ammo,
-    unresolvedEquipment,
-    defensiveEquipmentBV,
-    offensiveEquipmentBV,
-    ammoAvailableBVByPool,
-    ammoCapBVByPool,
-    nativeWeapons,
-    nativeWeaponsComplete,
-    nativeEquipment,
+    ...projection,
     canAntiMek: canMakeBAAntiMekAttacks({
       ...state,
       equipment,

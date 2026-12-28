@@ -30,6 +30,7 @@ import {
 } from '@/types/campaign/CoopSession';
 
 import CampaignDashboardPage from '../CampaignDashboardPage';
+import { jsonResponse } from './jsonResponse.test-support';
 
 const ROOM_CODE = 'COOP12';
 const MATCH_ID = 'match-dashboard-conflict';
@@ -58,14 +59,6 @@ interface ServerHarness {
   forceConflictPuts: () => void;
   bumpExternalVersion: () => void;
   getRecord: () => SerializedCampaign;
-}
-
-function jsonResponse(status: number, body: unknown): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-  } as Response;
 }
 
 function installCampaignServer(
@@ -146,8 +139,9 @@ async function connectGuestToRuntime(): Promise<readonly ICampaignEvent[]> {
     throw new Error('campaign missing before guest connection');
   }
   const runtime = await openCoopRuntimeSession(campaign);
-  expect(runtime).not.toBeNull();
-  if (!runtime) return [];
+  if (!runtime) {
+    throw new Error('no co-op runtime before guest connection');
+  }
 
   const delivered: ICampaignEvent[] = [];
   const join = await runtime.syncSession.joinGuest(ROOM_CODE, (event) => {
@@ -229,7 +223,6 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
       'Renamed Elsewhere',
     );
     expect(screen.queryByText(/Day Report/i)).not.toBeInTheDocument();
-    expect(useCampaignStore().getState().campaign).toBeDefined();
     expect(
       useCampaignStore().getState().campaign?.currentDate.toISOString(),
     ).toBe('3025-07-09T00:00:00.000Z');

@@ -62,11 +62,25 @@ const rounded = (values: readonly number[]): number[] =>
   values.map((v) => +v.toFixed(3) + 0);
 
 describe('measuring', () => {
-  it('tells a closed outward cube from a holed or inside-out one', () => {
-    expect(check(cube())).toMatchObject({
-      open: 0,
-      volume: expect.any(Number),
+  it('measures a body without loading the gallery recipe registry', () => {
+    jest.isolateModules(() => {
+      jest.doMock('../recipes', () => {
+        throw Error('A shape helper tried to load gallery recipes');
+      });
+      try {
+        const { check: measure } =
+          jest.requireActual<typeof import('../bodies/measure')>(
+            '../bodies/measure',
+          );
+        expect(measure(cube()).open).toBe(0);
+      } finally {
+        jest.dontMock('../recipes');
+      }
     });
+  });
+
+  it('tells a closed outward cube from a holed or inside-out one', () => {
+    expect(check(cube())).toMatchObject({ open: 0 });
     expect(check(cube()).volume).toBeCloseTo(8);
     expect(check(cube().slice(1)).open).toBeGreaterThan(0);
     expect(check(cube().map(([a, b, c]) => [a, c, b])).volume).toBeCloseTo(-8);

@@ -182,10 +182,9 @@ export function ReinforcementResults({
   readonly onClose: () => void;
   readonly onLaunch: () => void;
 }): React.ReactElement {
-  const forces = rolledForces(ids, battle, campaign);
   return (
     <Dialog
-      isOpen={forces.length > 0}
+      isOpen={ids.some((id) => battle?.reinforcements?.[id])}
       onClose={onClose}
       title="Reinforcements"
       className="w-full max-w-md"

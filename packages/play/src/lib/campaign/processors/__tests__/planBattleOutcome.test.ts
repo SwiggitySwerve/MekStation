@@ -55,7 +55,6 @@ describe('planBattleOutcome', () => {
   it('counts whoever never reached the battle as not having fought', () => {
     const s = scenario('victory');
     const [own, ...others] = s.outcome.unitDeltas;
-    const { pilotState: _wounded, ...rest } = own;
     const plan = (neverArrived?: true) =>
       planBattleOutcome(
         input(s, {
@@ -75,7 +74,7 @@ describe('planBattleOutcome', () => {
             unitDeltas: [
               {
                 ...unitDelta(own.unitId),
-                pilotRef: rest.pilotRef,
+                pilotRef: own.pilotRef,
                 neverArrived,
               },
               ...others,

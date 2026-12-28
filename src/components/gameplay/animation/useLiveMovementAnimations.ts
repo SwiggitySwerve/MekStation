@@ -27,7 +27,10 @@ import type {
 } from '@/types/gameplay';
 
 import { retold } from '@/components/gameplay/effects/pastEvents';
-import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
+import {
+  isTokenVisibleToViewer,
+  visibleUnitIds,
+} from '@/components/gameplay/fogVisibility';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import {
   canStartImmediately,
@@ -54,10 +57,15 @@ const MODE_BY_TYPE: Readonly<Partial<Record<string, MovementAnimationMode>>> = {
   [MovementType.Jump]: MovementType.Jump,
 };
 
-function visibilityByUnit(tokens: readonly IUnitToken[]): Map<string, boolean> {
-  return new Map(
-    tokens.map((token) => [token.unitId, isTokenVisibleToViewer(token)]),
-  );
+/** Cancels each watchdog, completing its animation, then forgets them all. */
+function completeWatched(
+  timers: Map<string, ReturnType<typeof setTimeout>>,
+): void {
+  for (const [animationId, timer] of timers) {
+    clearTimeout(timer);
+    useAnimationQueue.getState().complete(animationId);
+  }
+  timers.clear();
 }
 
 /**
@@ -96,7 +104,7 @@ export function useLiveMovementAnimations({
     mapId: string;
     ids: Set<string>;
     events: readonly IGameEvent[];
-    visible: Map<string, boolean>;
+    visible: ReadonlySet<string>;
   } | null>(null);
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map(),
@@ -104,29 +112,19 @@ export function useLiveMovementAnimations({
 
   useEffect(() => {
     const timers = timersRef.current;
-    return () => {
-      for (const [animationId, timer] of timers) {
-        clearTimeout(timer);
-        useAnimationQueue.getState().complete(animationId);
-      }
-      timers.clear();
-    };
+    return () => completeWatched(timers);
   }, []);
 
   useEffect(() => {
     if (seenRef.current?.mapId !== mapId) {
       // A new session: the old one's tweens are moot, and everything already
       // in this log is history.
-      for (const [animationId, timer] of timersRef.current) {
-        clearTimeout(timer);
-        useAnimationQueue.getState().complete(animationId);
-      }
-      timersRef.current.clear();
+      completeWatched(timersRef.current);
       seenRef.current = {
         mapId,
         ids: new Set(events.map((event) => event.id)),
         events,
-        visible: visibilityByUnit(tokens),
+        visible: visibleUnitIds(tokens),
       };
       return;
     }
@@ -134,7 +132,7 @@ export function useLiveMovementAnimations({
     retold(seenRef.current.events, events)?.past.forEach((id) => seen.add(id));
     seenRef.current.events = events;
     const wasVisible = seenRef.current.visible;
-    seenRef.current.visible = visibilityByUnit(tokens);
+    seenRef.current.visible = visibleUnitIds(tokens);
     const tokenById = new Map(tokens.map((token) => [token.unitId, token]));
 
     const fresh = new Set<string>();
@@ -150,11 +148,7 @@ export function useLiveMovementAnimations({
       if (!declared) continue;
       const payload = movementAsMade(events, declared);
       const token = tokenById.get(payload.unitId);
-      if (
-        !token ||
-        !isTokenVisibleToViewer(token) ||
-        wasVisible.get(payload.unitId) !== true
-      ) {
+      if (!isTokenVisibleToViewer(token) || !wasVisible.has(payload.unitId)) {
         continue;
       }
       const mode = payload.mode ?? MODE_BY_TYPE[payload.movementType];

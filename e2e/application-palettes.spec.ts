@@ -1,4 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+
+import {
+  APPEARANCE_ROUTES,
+  paletteSurface,
+  savedAppearance,
+} from './helpers/appearance';
 
 const palettes = [
   { name: 'Gunmetal', id: 'gunmetal', base: '#14181a', deep: '#0c0f11' },
@@ -15,43 +21,6 @@ const palettes = [
   { name: 'Tactical', id: 'tactical', base: '#0c1220', deep: '#0a1628' },
   { name: 'Obsidian', id: 'minimal', base: '#161b22', deep: '#0c1015' },
 ] as const;
-
-const routes = [
-  '/',
-  '/units',
-  '/compendium',
-  '/compendium/units',
-  '/compendium/equipment',
-  '/compendium/rules',
-  '/gameplay',
-  '/gameplay/campaigns',
-  '/gameplay/forces',
-  '/gameplay/pilots',
-  '/gameplay/encounters',
-  '/gameplay/quick',
-  '/gameplay/games',
-  '/multiplayer',
-  '/contacts',
-  '/shared',
-  '/share',
-  '/compare',
-  '/replay-library',
-  '/audit/timeline',
-];
-
-async function appearance(page: Page) {
-  return page.evaluate(
-    () => JSON.parse(localStorage.getItem('mekstation-appearance')!).state,
-  );
-}
-
-async function paletteSurface(page: Page) {
-  return page
-    .locator('body')
-    .evaluate((body) =>
-      getComputedStyle(body).getPropertyValue('--surface-base').trim(),
-    );
-}
 
 function contrast(a: string, b: string): number {
   const luminance = (hex: string) => {
@@ -73,7 +42,7 @@ for (const palette of palettes) {
     await page.goto('/settings#appearance');
     await page.getByRole('button', { name: palette.name, exact: true }).click();
     await expect.poll(() => paletteSurface(page)).toBe(palette.base);
-    expect(await appearance(page)).toMatchObject({ uiTheme: palette.id });
+    expect(await savedAppearance(page)).toMatchObject({ uiTheme: palette.id });
     await expect(
       page.getByRole('button', { name: 'Save Theme', exact: true }),
     ).toHaveCount(0);
@@ -140,7 +109,7 @@ for (const palette of palettes) {
     }
     for (const name of ['Amber', 'Cyan', 'Emerald', 'Rose', 'Violet', 'Blue']) {
       await page.getByRole('button', { name, exact: true }).click();
-      expect(await appearance(page)).toMatchObject({
+      expect(await savedAppearance(page)).toMatchObject({
         accentColor: name.toLowerCase(),
         uiTheme: palette.id,
       });
@@ -173,7 +142,7 @@ for (const palette of palettes) {
       page.getByRole('button', { name: palette.name, exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
     const surfaces = [];
-    for (const route of routes) {
+    for (const route of APPEARANCE_ROUTES) {
       const response = await page.goto(route);
       expect(response?.ok(), `${route} HTTP response`).toBe(true);
       await expect.poll(() => paletteSurface(page)).toBe(palette.base);
@@ -303,7 +272,7 @@ test('palette changes update another open application tab without discarding fon
   await expect(
     other.getByRole('button', { name: 'Save Appearance', exact: true }),
   ).toBeEnabled();
-  expect(await appearance(other)).toMatchObject({
+  expect(await savedAppearance(other)).toMatchObject({
     uiTheme: 'petrol',
     accentColor: 'violet',
     fontSize: 'medium',
@@ -357,7 +326,7 @@ test('storage failure is reported and a retry saves the selected colors @appeara
   await expect(
     page.getByRole('alert').filter({ hasText: 'Couldn’t save colors' }),
   ).toBeVisible();
-  expect(await appearance(page)).toMatchObject({ uiTheme: 'gunmetal' });
+  expect(await savedAppearance(page)).toMatchObject({ uiTheme: 'gunmetal' });
   await page.screenshot({
     path: testInfo.outputPath('palette-save-failure.png'),
     animations: 'disabled',
@@ -371,7 +340,7 @@ test('storage failure is reported and a retry saves the selected colors @appeara
   await page
     .getByRole('button', { name: 'Retry Saving Colors', exact: true })
     .click();
-  expect(await appearance(page)).toMatchObject({ uiTheme: 'field' });
+  expect(await savedAppearance(page)).toMatchObject({ uiTheme: 'field' });
   await page.reload();
   await expect.poll(() => paletteSurface(page)).toBe('#2a381e');
 });
@@ -438,6 +407,6 @@ for (const palette of [palettes[1], palettes[4]]) {
       path: testInfo.outputPath('tactical-map.png'),
       animations: 'disabled',
     });
-    expect(await appearance(page)).toMatchObject({ uiTheme: palette.id });
+    expect(await savedAppearance(page)).toMatchObject({ uiTheme: palette.id });
   });
 }

@@ -5,7 +5,6 @@
  * clear and no body out of a pack. A gun which is not listed may not hang, and
  * a listed one may not hang farther than its line says, nor lose the armor
  * behind it: the distance is then another one, to the nearest armor.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { join } from 'node:path';
 

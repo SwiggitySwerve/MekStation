@@ -1,9 +1,3 @@
-/**
- * Identity Repository
- *
- * Handles persistence of vault identities to SQLite (server-side).
- */
-
 import type { IStoredIdentity } from '@/types/vault';
 
 import {
@@ -19,15 +13,9 @@ import { getSQLiteService } from '@/services/persistence';
 const OWN_IDENTITY = `SELECT * FROM vault_identities
   WHERE encrypted_private_key <> '{}' ORDER BY is_active DESC, rowid LIMIT 1`;
 
-/**
- * Repository for vault identity persistence
- */
 export class IdentityRepository {
   private initialized = false;
 
-  /**
-   * Initialize the repository (ensure table exists)
-   */
   readonly initialize = async (): Promise<void> => {
     if (this.initialized) return;
 
@@ -120,19 +108,6 @@ export class IdentityRepository {
     return row ? this.rowToIdentity(row) : null;
   };
 
-  readonly getByFriendCode = async (
-    friendCode: string,
-  ): Promise<IStoredIdentity | null> => {
-    await this.initialize();
-    const database = getSQLiteService().getDatabase();
-
-    const row = database
-      .prepare('SELECT * FROM vault_identities WHERE friend_code = ?')
-      .get(friendCode.toUpperCase()) as StoredIdentityRow | undefined;
-
-    return row ? this.rowToIdentity(row) : null;
-  };
-
   readonly getAll = async (): Promise<IStoredIdentity[]> => {
     await this.initialize();
     const database = getSQLiteService().getDatabase();
@@ -160,9 +135,6 @@ export class IdentityRepository {
     activate.immediate();
   };
 
-  /**
-   * Update identity display name or avatar
-   */
   readonly update = async (
     id: string,
     updates: { displayName?: string; avatar?: string },
@@ -233,9 +205,6 @@ export class IdentityRepository {
   readonly hasIdentity = async (): Promise<boolean> =>
     (await this.getActive()) !== null;
 
-  /**
-   * Convert database row to IStoredIdentity
-   */
   private rowToIdentity(row: StoredIdentityRow): IStoredIdentity {
     return {
       id: row.id,
@@ -251,9 +220,6 @@ export class IdentityRepository {
   }
 }
 
-/**
- * Database row type
- */
 interface StoredIdentityRow {
   id: string;
   display_name: string;

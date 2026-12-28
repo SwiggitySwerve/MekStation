@@ -38,7 +38,7 @@ import {
   PROGRESSION_BLOCKED_REPLACEMENT_UNVERIFIED,
 } from '@/lib/multiplayer/server/CampaignProgressionGate';
 import { listActiveCampaignSessionParticipants } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { sqliteDbOrNull } from '@/services/persistence/sqliteDbOrNull';
 
 /** Same Error-frame code the AdvanceDay socket path already sends. */
 export const CAMPAIGN_LAUNCH_NOT_CONVERGED = 'CAMPAIGN_NOT_CONVERGED' as const;
@@ -183,7 +183,7 @@ function listParticipantsBehind(
   converged: ReadonlySet<string> | undefined,
 ): readonly ICampaignParticipantConvergence[] {
   if (sessionId === undefined) return [];
-  const db = capabilityDbOrNull();
+  const db = sqliteDbOrNull();
   if (db === null) return [];
   const roster = listActiveCampaignSessionParticipants(campaignId, sessionId);
   const behind: ICampaignParticipantConvergence[] = [];
@@ -223,19 +223,4 @@ function readDurableAckedRevision(
     | undefined;
   if (row === undefined || row.acked === null) return null;
   return row.acked;
-}
-
-/**
- * Campaign-database handle, or null when SQLite is not open.
- * WHY: durable 17.3 readers return null when uninitialized so existing
- * suites stay byte-identical; listing seats must do the same.
- */
-function capabilityDbOrNull(): Database.Database | null {
-  const service = getSQLiteService();
-  if (!service.isInitialized()) return null;
-  try {
-    return service.getDatabase();
-  } catch {
-    return null;
-  }
 }

@@ -1031,5 +1031,3 @@ function firstOccupiedHumanPlayerId(
       ?.playerId ?? null
   );
 }
-
-export default NetworkedGameSurface;

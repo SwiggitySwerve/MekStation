@@ -101,8 +101,6 @@ export function buildPhysicalAttackOptionsByTargetId({
             ...eligibilityWeaponUsage,
             attackerRanThisTurn:
               attackerState.movementThisTurn === MovementType.Run,
-            attackerJumpedThisTurn:
-              attackerState.movementThisTurn === MovementType.Jump,
             elevationContext: buildElevationContext(
               attackerState,
               targetState,

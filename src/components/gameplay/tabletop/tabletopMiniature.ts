@@ -1,5 +1,4 @@
 /** Shared physical dimensions for the miniature, its plinth and its label.
- * @spec openspec/specs/unit-sprite-system/spec.md
  */
 import type { IMechToken } from '@/types/gameplay';
 

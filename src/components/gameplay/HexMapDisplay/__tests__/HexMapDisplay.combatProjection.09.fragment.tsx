@@ -12,6 +12,36 @@ const {
   screen,
 } = H;
 
+/** Re-queries both hexes: switching projection replaces their nodes. */
+function expectProjectionMetadata() {
+  const movementHex = screen.getByTestId('hex-1-0');
+  const targetHex = screen.getByTestId('hex-2-0');
+  expect(movementHex).toHaveAttribute('data-mp-cost', '3');
+  expect(movementHex).toHaveAttribute('data-terrain-cost', '1');
+  expect(movementHex).toHaveAttribute('data-elevation-delta', '1');
+  expect(movementHex).toHaveAttribute('data-elevation-cost', '1');
+  expect(movementHex).toHaveAttribute('data-heat-generated', '1');
+  expect(movementHex).toHaveAttribute('data-terrain-primary', 'rough');
+  expect(movementHex).toHaveAttribute('data-elevation', '1');
+  expect(movementHex).toHaveAttribute(
+    'data-tactical-projection-intent',
+    'movement-combat',
+  );
+  expect(movementHex).toHaveAttribute(
+    'data-tactical-projection-status',
+    'legal',
+  );
+  expect(targetHex).toHaveAttribute('data-combat-range-bracket', 'short');
+  expect(targetHex).toHaveAttribute('data-combat-los-state', 'clear');
+  expect(targetHex).toHaveAttribute('data-combat-valid-target', 'true');
+  expect(targetHex).toHaveAttribute('data-weapons-available', 'medium-laser');
+  expect(targetHex).toHaveAttribute(
+    'data-tactical-projection-intent',
+    'combat',
+  );
+  expect(targetHex).toHaveAttribute('data-tactical-projection-status', 'legal');
+}
+
 describe('HexMapDisplay combat projection', () => {
   it('preserves rules projection metadata when switching from top-down to isometric', () => {
     const selected = makeToken({
@@ -60,43 +90,14 @@ describe('HexMapDisplay combat projection', () => {
       />,
     );
 
-    const movementHex = screen.getByTestId('hex-1-0');
-    const targetHex = screen.getByTestId('hex-2-0');
-
     expect(screen.getByTestId('map-projection-layer')).toHaveAttribute(
       'data-projection-mode',
       'topDown',
     );
-    expect(movementHex).toHaveAttribute('data-mp-cost', '3');
-    expect(movementHex).toHaveAttribute('data-terrain-cost', '1');
-    expect(movementHex).toHaveAttribute('data-elevation-delta', '1');
-    expect(movementHex).toHaveAttribute('data-elevation-cost', '1');
-    expect(movementHex).toHaveAttribute('data-heat-generated', '1');
-    expect(movementHex).toHaveAttribute('data-terrain-primary', 'rough');
-    expect(movementHex).toHaveAttribute('data-elevation', '1');
-    expect(movementHex).toHaveAttribute(
-      'data-tactical-projection-intent',
-      'movement-combat',
-    );
-    expect(movementHex).toHaveAttribute(
-      'data-tactical-projection-status',
-      'legal',
-    );
-    expect(movementHex).toHaveAttribute(
+    expectProjectionMetadata();
+    expect(screen.getByTestId('hex-1-0')).toHaveAttribute(
       'data-tactical-projection-explanation',
       expect.stringContaining('Walk reachable 3 MP'),
-    );
-    expect(targetHex).toHaveAttribute('data-combat-range-bracket', 'short');
-    expect(targetHex).toHaveAttribute('data-combat-los-state', 'clear');
-    expect(targetHex).toHaveAttribute('data-combat-valid-target', 'true');
-    expect(targetHex).toHaveAttribute('data-weapons-available', 'medium-laser');
-    expect(targetHex).toHaveAttribute(
-      'data-tactical-projection-intent',
-      'combat',
-    );
-    expect(targetHex).toHaveAttribute(
-      'data-tactical-projection-status',
-      'legal',
     );
 
     fireEvent.click(screen.getByTestId('projection-toggle'));
@@ -105,63 +106,7 @@ describe('HexMapDisplay combat projection', () => {
       'data-projection-mode',
       'isometric2d',
     );
-    expect(screen.getByTestId('hex-1-0')).toHaveAttribute('data-mp-cost', '3');
-    expect(screen.getByTestId('hex-1-0')).toHaveAttribute(
-      'data-terrain-cost',
-      '1',
-    );
-    expect(screen.getByTestId('hex-1-0')).toHaveAttribute(
-      'data-elevation-delta',
-      '1',
-    );
-    expect(screen.getByTestId('hex-1-0')).toHaveAttribute(
-      'data-elevation-cost',
-      '1',
-    );
-    expect(screen.getByTestId('hex-1-0')).toHaveAttribute(
-      'data-heat-generated',
-      '1',
-    );
-    expect(screen.getByTestId('hex-1-0')).toHaveAttribute(
-      'data-terrain-primary',
-      'rough',
-    );
-    expect(screen.getByTestId('hex-1-0')).toHaveAttribute(
-      'data-elevation',
-      '1',
-    );
-    expect(screen.getByTestId('hex-1-0')).toHaveAttribute(
-      'data-tactical-projection-intent',
-      'movement-combat',
-    );
-    expect(screen.getByTestId('hex-1-0')).toHaveAttribute(
-      'data-tactical-projection-status',
-      'legal',
-    );
-    expect(screen.getByTestId('hex-2-0')).toHaveAttribute(
-      'data-combat-range-bracket',
-      'short',
-    );
-    expect(screen.getByTestId('hex-2-0')).toHaveAttribute(
-      'data-combat-los-state',
-      'clear',
-    );
-    expect(screen.getByTestId('hex-2-0')).toHaveAttribute(
-      'data-combat-valid-target',
-      'true',
-    );
-    expect(screen.getByTestId('hex-2-0')).toHaveAttribute(
-      'data-weapons-available',
-      'medium-laser',
-    );
-    expect(screen.getByTestId('hex-2-0')).toHaveAttribute(
-      'data-tactical-projection-intent',
-      'combat',
-    );
-    expect(screen.getByTestId('hex-2-0')).toHaveAttribute(
-      'data-tactical-projection-status',
-      'legal',
-    );
+    expectProjectionMetadata();
     const movementSceneHex = screen.getByTestId('isometric-scene-hex-1-0');
     expect(movementSceneHex).toHaveAttribute(
       'data-isometric-hex-map-position',

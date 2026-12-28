@@ -7,7 +7,6 @@ export type {
   CommandScreenDomain,
   ICommandAuthorityProjection,
   ICommandCommitResult,
-  ICommandDiagnosticMetadata,
   ICommandPreview,
   ICommandReason,
   ICommandStateSummary,

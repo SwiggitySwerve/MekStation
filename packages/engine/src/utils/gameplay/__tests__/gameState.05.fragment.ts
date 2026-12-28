@@ -2,11 +2,7 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  type IGameEvent,
-  type IGameUnit,
-  type IGameConfig,
   type IGameState,
-  type IGameCreatedPayload,
   type IMinefieldChangedPayload,
   type IPhysicalAttackResolvedPayload,
   type IUnitDestroyedPayload,
@@ -19,65 +15,15 @@ import {
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { createInitialGameState, applyEvent } from '../gameState';
-import { createStateWithUnits } from './gameState.test-helpers';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestEvent(overrides: Partial<IGameEvent> = {}): IGameEvent {
-  return {
-    id: 'event-1',
-    gameId: 'game-1',
-    sequence: 1,
-    timestamp: '2024-01-01T00:00:00Z',
-    type: GameEventType.GameCreated,
-    turn: 0,
-    phase: GamePhase.Initiative,
-    payload: {},
-    ...overrides,
-  } as IGameEvent;
-}
-
-// =============================================================================
-// createInitialUnitState Tests
-// =============================================================================
+import {
+  createStateWithUnits,
+  createTestEvent,
+  createOneUnitState,
+} from './gameState.test-helpers';
 
 describe('applyEvent - UnitDestroyed', () => {
   it('should mark unit as destroyed', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createOneUnitState();
 
     const destroyedEvent = createTestEvent({
       sequence: 2,

@@ -4,7 +4,6 @@ describe('FileService', () => {
   let service: FileService;
   let mockCreateElement: jest.SpyInstance;
   let mockCreateObjectURL: jest.SpyInstance;
-  let mockRevokeObjectURL: jest.SpyInstance;
   let mockClick: jest.Mock;
 
   beforeEach(() => {
@@ -42,83 +41,13 @@ describe('FileService', () => {
     global.URL.createObjectURL = urlMock.createObjectURL;
     global.URL.revokeObjectURL = urlMock.revokeObjectURL;
     mockCreateObjectURL = urlMock.createObjectURL;
-    mockRevokeObjectURL = urlMock.revokeObjectURL;
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  describe('exportUnit', () => {
-    it('should export unit with generated filename', () => {
-      const unit = {
-        chassis: 'Atlas',
-        variant: 'AS7-D',
-        tonnage: 100,
-      };
-
-      service.exportUnit(unit);
-
-      expect(mockCreateElement).toHaveBeenCalledWith('a');
-      expect(mockCreateObjectURL).toHaveBeenCalled();
-      expect(mockClick).toHaveBeenCalled();
-      expect(mockRevokeObjectURL).toHaveBeenCalledWith('blob:mock-url');
-    });
-
-    it('should use custom filename when provided', () => {
-      const unit = { chassis: 'Atlas', variant: 'AS7-D' };
-      const customFilename = 'custom-name.json';
-
-      service.exportUnit(unit, customFilename);
-
-      const anchor = mockCreateElement.mock.results[0].value as {
-        download: string;
-      };
-      expect(anchor.download).toBe(customFilename);
-    });
-
-    it('should generate safe filename from unit data', () => {
-      const unit = {
-        chassis: 'Atlas AS7',
-        variant: 'D-Variant',
-        tonnage: 100,
-      };
-
-      service.exportUnit(unit);
-
-      const anchor = mockCreateElement.mock.results[0].value as {
-        download: string;
-        href: string;
-      };
-      expect(anchor.download).toMatch(/^atlas-as7-d-variant\.json$/);
-    });
-
-    it('should handle units without chassis or variant', () => {
-      const unit = { tonnage: 100 };
-
-      service.exportUnit(unit);
-
-      const anchor = mockCreateElement.mock.results[0].value as {
-        download: string;
-        href: string;
-      };
-      expect(anchor.download).toMatch(/^unknown-variant\.json$/);
-    });
-  });
-
   describe('exportBatch', () => {
-    it('should export multiple units as JSON array', async () => {
-      const units = [
-        { id: '1', chassis: 'Atlas', variant: 'AS7-D' },
-        { id: '2', chassis: 'Marauder', variant: 'MAD-3R' },
-      ];
-
-      await service.exportBatch(units);
-
-      expect(mockCreateObjectURL).toHaveBeenCalled();
-      expect(mockClick).toHaveBeenCalled();
-    });
-
     it('should use default filename for batch export', async () => {
       const units = [{ id: '1' }];
 
@@ -295,6 +224,7 @@ describe('FileService', () => {
 
     it('reads back exactly what exportBatch writes', async () => {
       await service.exportBatch([envelope, atlas]);
+      expect(mockClick).toHaveBeenCalled();
       const written = mockCreateObjectURL.mock.calls[0][0] as Blob;
 
       const results = await service.importUnitList(

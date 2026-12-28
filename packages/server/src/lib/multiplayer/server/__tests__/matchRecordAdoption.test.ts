@@ -16,7 +16,6 @@ import type {
 import type { IGameCreatedPayload } from '@/types/gameplay/GameSessionInterfaces';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   Facing,
@@ -34,13 +33,10 @@ import { logger } from '@/utils/logger';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { cutMatchRecord } from '../DurableMatchStore.record';
-import {
-  matchEntrySigningBytes,
-  matchRecordHeaderDigest,
-} from '../matchRecord';
+import { matchRecordHeaderDigest } from '../matchRecord';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
-import { storedRecord } from './storedMatchRecord.test-helpers';
+import { signedChain, storedRecord } from './storedMatchRecord.test-helpers';
 import {
   startRewindableDuel,
   warmReconnectMeta,
@@ -80,25 +76,16 @@ function resigned(
   entries: readonly IMatchRecordEntry[],
 ): { signer: string; entries: IMatchRecordEntry[] } {
   const pair = crypto.generateKeyPairSync('ed25519');
-  const signer = pair.publicKey
-    .export({ format: 'der', type: 'spki' })
-    .toString('base64');
-  const headerDigest = matchRecordHeaderDigest(header);
-  let previous: string | null = null;
   return {
-    signer,
-    entries: entries.map((entry) => {
-      const digest = matchEventChainDigest(previous, entry.event);
-      previous = digest;
-      const signature = crypto
-        .sign(
-          null,
-          matchEntrySigningBytes({ ...entry, headerDigest, digest }),
-          pair.privateKey,
-        )
-        .toString('base64');
-      return { ...entry, digest, signer, signature };
-    }),
+    signer: pair.publicKey
+      .export({ format: 'der', type: 'spki' })
+      .toString('base64'),
+    entries: signedChain(
+      matchRecordHeaderDigest(header),
+      null,
+      entries,
+      pair.privateKey,
+    ),
   };
 }
 

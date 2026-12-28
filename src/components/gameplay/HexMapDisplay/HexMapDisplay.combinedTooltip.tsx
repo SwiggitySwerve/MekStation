@@ -6,17 +6,8 @@ import { formatTacticalProjectionSourceLabels } from '@/utils/gameplay/tacticalM
 
 import type { IsometricTerrainOccluderInfo } from './projection';
 
-import { CombatC3ContextRows } from './HexMapDisplay.combatC3Context';
-import { CombatCoverContextRows } from './HexMapDisplay.combatCoverContext';
-import { CombatEnvironmentContextRows } from './HexMapDisplay.combatEnvironmentContext';
-import { CombatIndirectFireContextRows } from './HexMapDisplay.combatIndirectFireContext';
-import { CombatLosContextRows } from './HexMapDisplay.combatLosContext';
-import { CombatMinimumRangeContextRows } from './HexMapDisplay.combatMinimumRangeContext';
-import { CombatReasonContextRows } from './HexMapDisplay.combatReasonContext';
+import { CombatDetailRows } from './HexMapDisplay.combatDetailRows';
 import { CombatTargetingContextRows } from './HexMapDisplay.combatTargetingContext';
-import { CombatVisibilityContextRows } from './HexMapDisplay.combatVisibilityContext';
-import { CombatWeaponImpactRows } from './HexMapDisplay.combatWeaponImpacts';
-import { CombatWeaponOptionRows } from './HexMapDisplay.combatWeaponOptions';
 import { MovementCostContextRows } from './HexMapDisplay.movementCostContext';
 import { MovementModeOptionRows } from './HexMapDisplay.movementOptionRows';
 import { MovementReasonContextRows } from './HexMapDisplay.movementReasonContext';
@@ -29,15 +20,11 @@ import {
   IsometricOccluderContextRows,
   TerrainContextRows,
 } from './HexMapDisplay.terrainTooltip';
-import { CombatToHitModifierRows } from './HexMapDisplay.toHitModifierRows';
 import {
   formatCombatHoverStatusLabel,
   formatCombatHoverTargetLabel,
-  formatCombatWeaponImpactLabel,
-  formatCombatWeaponLabel,
   formatMovementHoverCost,
   formatMovementHoverModeSuffix,
-  formatToHitModifierLabel,
 } from './HexMapDisplay.tooltipFormatters';
 
 export function CombinedTacticalHoverTooltip({
@@ -53,9 +40,6 @@ export function CombinedTacticalHoverTooltip({
 
   const movementMode = formatMovementHoverModeSuffix(movementInfo);
   const targetLabel = formatCombatHoverTargetLabel(combatInfo);
-  const weaponLabel = formatCombatWeaponLabel(combatInfo);
-  const weaponImpactLabel = formatCombatWeaponImpactLabel(combatInfo);
-  const modifierLabel = formatToHitModifierLabel(combatInfo);
 
   return (
     <div
@@ -125,75 +109,10 @@ export function CombinedTacticalHoverTooltip({
         projection={projection}
         testIdPrefix="hex-tactical-tooltip-combat"
       />
-      {weaponLabel && (
-        <div data-testid="hex-tactical-tooltip-combat-weapons">
-          {weaponLabel}
-        </div>
-      )}
-      <CombatWeaponOptionRows
+      <CombatDetailRows
         combatInfo={combatInfo}
         projection={projection}
-        testId="hex-tactical-tooltip-combat-weapon-options"
-      />
-      <CombatEnvironmentContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-tactical-tooltip-combat-environment-context"
-      />
-      {weaponImpactLabel && (
-        <div data-testid="hex-tactical-tooltip-combat-weapon-impact">
-          {weaponImpactLabel}
-        </div>
-      )}
-      <CombatWeaponImpactRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-tactical-tooltip-combat-weapon-impact-detail"
-      />
-      <CombatVisibilityContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-tactical-tooltip-combat-visibility"
-      />
-      <CombatCoverContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-tactical-tooltip-combat-cover"
-      />
-      <CombatMinimumRangeContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-tactical-tooltip-combat-minimum-range"
-      />
-      <CombatIndirectFireContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-tactical-tooltip-combat-indirect-fire"
-      />
-      <CombatC3ContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-tactical-tooltip-combat-c3-context"
-      />
-      <CombatLosContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-tactical-tooltip-combat-los-context"
-      />
-      {modifierLabel && (
-        <div data-testid="hex-tactical-tooltip-combat-modifiers">
-          {modifierLabel}
-        </div>
-      )}
-      <CombatToHitModifierRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-tactical-tooltip-combat-to-hit-modifiers"
-      />
-      <CombatReasonContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-tactical-tooltip-combat-reason"
+        testIdPrefix="hex-tactical-tooltip-combat"
       />
       {projection.blockedReasons.length > 0 && (
         <div

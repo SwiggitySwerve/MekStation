@@ -5,9 +5,7 @@
  * nor buried; and the stand-off shows how far the hardware reaches out,
  * including the excess over the same hardware turned a quarter turn about
  * its bore.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { V3 } from '@/components/gameplay/tabletop/mechMeshGround';
 
 import {
@@ -37,38 +35,7 @@ import {
 } from '../mounts/contract';
 import { MountLevel } from '../mounts/geometry';
 import { enumerateShells, type ILoadedSource } from '../mounts/source';
-
-type Box = readonly [V3, V3];
-
-/** A closed box surface, twelve triangles, wound inward like the leg-seat
- * test's boxes (the readings must not depend on winding). */
-function box(group: G, material: M, [lo, hi]: Box): IMiniatureSurface {
-  const positions: number[] = [],
-    normals: number[] = [];
-  for (let k = 0; k < 8; k++) {
-    const p = [0, 1, 2].map((a) => ((k >> a) & 1 ? hi[a] : lo[a]));
-    const d = p.map((v, a) => v - (lo[a] + hi[a]) / 2);
-    const n = Math.hypot(...d);
-    positions.push(...p);
-    normals.push(...d.map((v) => v / n));
-  }
-  const faces = [
-    [0, 2, 6, 4],
-    [1, 5, 7, 3],
-    [0, 4, 5, 1],
-    [2, 3, 7, 6],
-    [0, 1, 3, 2],
-    [4, 6, 7, 5],
-  ];
-  const indices = faces.flatMap(([a, b, c, d]) => [a, b, c, a, c, d]);
-  return {
-    group,
-    material,
-    positions: Float32Array.from(positions),
-    normals: Float32Array.from(normals),
-    indices: Uint32Array.from(indices),
-  };
-}
+import { box, syntheticSeat, type Box } from './mountSynthetic.test-support';
 
 // Body units equal source units (unit 1). A leg under a torso: the outer
 // shin face is x = 3, the chest face is y = 2, under a brow that overhangs
@@ -361,28 +328,13 @@ const CARRIERS = [
 const SHIN: V3 = [3, 0, 2.5];
 const CHEST: V3 = [0, 2, 7.5];
 
-function seat(
+const seat = (
   id: string,
   parent: G,
   point: V3,
   support: number,
   fixtures: string[] = [],
-): ISeat {
-  return {
-    id,
-    parent,
-    location: parent === G.Lower ? 'Left Leg' : 'Left Torso',
-    side: 'left',
-    facing: 'front',
-    source: { point, pitch: 0, roll: 0, scale: 1 },
-    rest: { origin: point, forward: [0, 1, 0], up: [0, 0, 1], scale: 1 },
-    profile: plug,
-    support,
-    fixtures,
-    allowed: ['*'],
-    empty: { treatment: 'original' },
-  } as unknown as ISeat;
-}
+) => syntheticSeat(id, parent, point, support, ['*'], fixtures);
 
 const weapon = (carrier: string) => ({
   carrier,
@@ -709,9 +661,7 @@ describe('stand-off reports how far the hardware reaches out', () => {
 
   it('shows the excess of a bedded launcher lying wide side out', () => {
     const [out, turned] = measure(
-      [seat('shin', G.Lower, SHIN, 0), seat('shin', G.Lower, SHIN, 0)].map(
-        (s, i) => ({ ...s, id: 'shin-' + i }),
-      ),
+      [seat('shin-0', G.Lower, SHIN, 0), seat('shin-1', G.Lower, SHIN, 0)],
       [weapon('wide-out'), weapon('wide-turned')],
     );
     for (const r of [out, turned])

@@ -1,5 +1,4 @@
 import { MechPartGroup, type IMechPart } from '../../../tabletop/mechKitParts';
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { bounds, section, getBox as get } from '../geometry.test-helpers';
 import { kingCrabStudy } from '../kingCrab';
 import { thunderboltStudy } from '../thunderbolt';

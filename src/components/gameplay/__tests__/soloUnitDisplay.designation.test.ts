@@ -7,14 +7,7 @@
  */
 import type { IGameSession, IGameUnit, IUnitGameState } from '@/types/gameplay';
 
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 
 import { reviewUnitRows } from '../soloReview/soloReviewModel';
 import { soloUnitPresentation, unitNames } from '../soloUnitDisplay';

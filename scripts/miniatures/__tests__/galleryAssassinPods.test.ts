@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
@@ -11,10 +10,8 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { fitAssassinPods, pairedAssassinPods } from '../gallery/assassinPods';
-import { readGalleryRoster } from '../gallery/rosters';
 import { makeSeat } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
-import { exactGalleryPrint } from './galleryPrint.test-support';
+import { galleryPrintFixture } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -22,13 +19,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 const model = 'assassin-asn-21';
 
-async function read() {
-  const { job, recipes, directory } = exactGalleryPrint(model, model);
-  const rosters = new Map();
-  for (const id of job.body.variantIds)
-    rosters.set(id, await readGalleryRoster(id, C.BIPED));
-  return selectGalleryPrint(job, recipes, rosters, directory);
-}
+const read = galleryPrintFixture(model, C.BIPED, model);
 
 const dot = (a: readonly number[], b: readonly number[]) =>
   a.reduce((s, v, i) => s + v * b[i], 0);

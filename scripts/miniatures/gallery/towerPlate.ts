@@ -1,7 +1,6 @@
 /**
  * A shoulder shroud and an inset liner can share the same blind wells.
  * Trace both outer seams before removing the joined tube walls.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

@@ -1,6 +1,8 @@
 /**
  * The end of a phase takes a unit off the field that kept another one from
- * having a turn in it: the battle goes on, and the freed unit acts next phase.
+ * having a turn in it: the battle goes on. Infantry clinging to a unit that
+ * flees the map leaves with it (TWGameManager.java:6365-6386); a destroyed
+ * host frees its squad, which acts next phase.
  */
 import type { IGameState } from '@/types/gameplay';
 
@@ -13,11 +15,10 @@ import {
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { createSwarmAttachedEvent } from '@/utils/gameplay/gameEvents/battleArmorSwarm';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
-import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
-import { adapted, pilot } from './catalogBattle';
+import { adapted, changeUnit, pilot } from './catalogBattle';
 import { expectReloads } from './expectReloads';
 import { recordEvent } from './recordEvent';
 
@@ -96,19 +97,8 @@ function battle(infantry: string, host = ATLAS, friend = ATLAS) {
       }),
     );
   /** Changes a unit where it stands. */
-  const change = (id: string, to: (unit: Unit) => Partial<Unit>): void => {
-    const held = session as unknown as {
-      session: ReturnType<typeof session.getSession>;
-    };
-    const { currentState, events } = held.session;
-    const unit = currentState.units[id];
-    const changed = {
-      ...currentState,
-      units: { ...currentState.units, [id]: { ...unit, ...to(unit) } },
-    };
-    stampFoldRevision(changed, events);
-    held.session = { ...held.session, currentState: changed };
-  };
+  const change = (id: string, to: (unit: Unit) => Partial<Unit>): void =>
+    changeUnit(session, id, to);
   /** A shell called on the host lands on it at the end of the next movement,
    * when one more hit destroys it. Everyone has passed by then. */
   const shellHost = (): void => {
@@ -203,8 +193,9 @@ it.each([
     expect(session.getState().phase).not.toBe(phase);
     if (phase === GamePhase.Movement) {
       session.passActivation(session.getActiveUnitId()!);
-      expect(session.getActiveUnitId()).toBe('squad');
+      expect(session.getActiveUnitId()).toBe('foe');
     }
+    expect(units().squad.hasRetreated).toBe(true);
     expectReloads(session.getSession());
   },
 );

@@ -3,8 +3,6 @@
  * the retry of a saved order, a rewind, a restart, a reload late in a battle.
  * Whoever is connected ends with every event exactly once.
  */
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
-import type { IGameEvent } from '@/types/gameplay';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
@@ -20,7 +18,7 @@ import {
   refusals,
   type CrewSocket,
 } from './coopUnitControl.test-helpers';
-import { headOf } from './viewerHead.test-helpers';
+import { headOf, numberedEvents, sendReceipt } from './viewerHead.test-helpers';
 
 const VIEWER = 'guest';
 let battle: CrewBattle;
@@ -43,39 +41,24 @@ interface IHeld {
 
 /** What a client holds after these frames; a replaced stream starts anew. */
 function held(frames: readonly IServerMessage[]): readonly IHeld[] {
-  let items: IHeld[] = [];
-  for (const frame of frames) {
-    if (frame.kind === 'ReplayStart' && frame.replacesStream) items = [];
-    if (frame.kind === 'Event')
-      items.push({
-        id: (frame.event as IGameEvent).id,
-        number: frame.deliverySequence!,
-      });
-    if (frame.kind === 'ReplayChunk')
-      frame.events.forEach((event, index) =>
-        items.push({
-          id: (event as IGameEvent).id,
-          number: frame.deliverySequences![index],
-        }),
-      );
-  }
-  return items;
+  const replaced = frames.findLastIndex(
+    (frame) => frame.kind === 'ReplayStart' && frame.replacesStream,
+  );
+  return numberedEvents(frames.slice(replaced + 1)).map(
+    ({ event, number }) => ({ id: event.id, number }),
+  );
 }
 
-/** The receipt a client sends: the last number with nothing missing before. */
-async function acknowledge(socket: CrewSocket): Promise<void> {
-  const numbers = new Set(held(socket.frames).map(({ number }) => number));
-  let last = -1;
-  while (numbers.has(last + 1)) last += 1;
-  if (last >= 0)
-    await battle.host.handleDeliveryAck(
-      VIEWER,
-      last,
+const acknowledge = (socket: CrewSocket): Promise<void> =>
+  sendReceipt(
+    battle.host,
+    VIEWER,
+    held(socket.frames).map(({ number }) => number),
+    () =>
       battle.host.isJournalAuthorityEnabled()
         ? headOf(socket.frames).streamGeneration
         : undefined,
-    );
-}
+  );
 
 async function openTab(from?: CrewSocket): Promise<SlowSocket> {
   const socket = crewSocket();

@@ -12,20 +12,12 @@ const EQUIPMENT_PATH = path.join(PROJECT_ROOT, 'public/data/equipment');
 const OFFICIAL_PATH = path.join(EQUIPMENT_PATH, 'official');
 const NAME_MAPPINGS_PATH = path.join(EQUIPMENT_PATH, 'name-mappings.json');
 
-interface CatalogItem {
-  id: string;
-  name: string;
-  [key: string]: unknown;
-}
-
 interface CatalogFile {
-  items: CatalogItem[];
-  [key: string]: unknown;
+  items: { id: string }[];
 }
 
 interface CatalogIndex {
   files: Record<string, Record<string, string>>;
-  [key: string]: unknown;
 }
 
 function buildCatalogIdSet(): Set<string> {

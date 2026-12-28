@@ -1,6 +1,7 @@
 import type { IHexCoordinate, IUnitGameState } from '@/types/gameplay';
 import type { IFlightState } from '@/utils/gameplay/aerospace/state';
 
+import { aeroState } from '@/utils/gameplay/aerospace/flightStatus';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 
 /** What an audience sees of a battle right after an event. */
@@ -14,9 +15,6 @@ interface ISeenFlight {
   /** For each hex of the flight, whether it was in sight. */
   readonly seen: readonly boolean[];
 }
-
-const flightOf = (unit: IUnitGameState): IFlightState | undefined =>
-  unit.combatState?.kind === 'aero' ? unit.combatState.state.flight : undefined;
 
 const samePath = (one: IFlightState['path'], other: IFlightState['path']) =>
   one.length === other.length &&
@@ -39,7 +37,7 @@ export class SeenFlights {
   ): void {
     this.owns = owns;
     for (const unit of Object.values(units)) {
-      const path = flightOf(unit)?.path ?? [];
+      const path = aeroState(unit)?.flight?.path ?? [];
       const judged = this.flights.get(unit.id);
       // The next flight may be the same: a spheroid can stay over one hex.
       if (path.length === 0) this.flights.delete(unit.id);

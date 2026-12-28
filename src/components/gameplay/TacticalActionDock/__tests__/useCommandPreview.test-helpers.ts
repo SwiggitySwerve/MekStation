@@ -9,139 +9,26 @@
  */
 
 import type {
-  IPhysicalAttackOption,
   PhysicalAttackInvalidReason,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
-  CoverLevel,
   GamePhase,
   MovementType,
   RangeBracket,
-  type ITacticalCommandContext,
-  type ICombatRangeHex,
   type IMovementRangeHex,
-  type IWeaponStatus,
 } from '@/types/gameplay';
 
 import { buildMovementCommands } from '../commands/movementCommands';
 import { buildPhysicalAttackCommands } from '../commands/physicalAttackCommands';
 import { buildWeaponAttackCommands } from '../commands/weaponAttackCommands';
 import { buildCommandPreview } from '../useCommandPreview';
-
-function makeCtx(
-  overrides: Partial<ITacticalCommandContext> = {},
-): ITacticalCommandContext {
-  return {
-    activeUnitId: 'unit-a',
-    selectedUnitId: 'unit-a',
-    targetUnitId: null,
-    hoveredHex: null,
-    phase: GamePhase.Movement,
-    canAct: true,
-    ...overrides,
-  };
-}
-
-function makeCombatInfo(
-  overrides: Partial<ICombatRangeHex> = {},
-): ICombatRangeHex {
-  return {
-    hex: { q: 2, r: 0 },
-    distance: 2,
-    rangeBracket: RangeBracket.Short,
-    inRange: true,
-    inArc: true,
-    losState: 'clear',
-    targetCoverLevel: CoverLevel.None,
-    targetPartialCover: false,
-    targetCoverModifier: 0,
-    firingArc: 'front',
-    hasTarget: true,
-    targetVisibilityState: 'visible',
-    visibleTargetUnitIds: ['enemy-x'],
-    obscuredTargetUnitIds: [],
-    attackable: true,
-    weaponIdsInRange: ['medium-laser'],
-    weaponIdsInArc: ['medium-laser'],
-    weaponIdsAvailable: ['medium-laser'],
-    weaponRangeOptions: [
-      {
-        weaponId: 'medium-laser',
-        weaponName: 'Medium Laser',
-        heat: 3,
-        damage: 5,
-        ammoConsumed: 0,
-        rangeBracket: RangeBracket.Short,
-        inRange: true,
-        inArc: true,
-        environmentLegal: true,
-        available: true,
-      },
-    ],
-    availableWeaponImpacts: [
-      {
-        weaponId: 'medium-laser',
-        weaponName: 'Medium Laser',
-        heat: 3,
-        damage: 5,
-        ammoConsumed: 0,
-      },
-    ],
-    availableWeaponHeat: 3,
-    availableWeaponDamage: 5,
-    expectedDamage: 2.1,
-    targetUnitIds: ['enemy-x'],
-    validTargetUnitIds: ['enemy-x'],
-    ...overrides,
-  };
-}
-
-function makeWeapon(overrides: Partial<IWeaponStatus> = {}): IWeaponStatus {
-  return {
-    id: 'medium-laser',
-    name: 'Medium Laser',
-    location: 'right_arm',
-    destroyed: false,
-    firedThisTurn: false,
-    heat: 3,
-    damage: 5,
-    ranges: { short: 3, medium: 6, long: 9 },
-    ...overrides,
-  };
-}
-
-function makePhysicalOption(
-  overrides: Partial<IPhysicalAttackOption> = {},
-): IPhysicalAttackOption {
-  return {
-    attackType: 'punch',
-    limb: 'rightArm',
-    toHit: {
-      baseToHit: 4,
-      finalToHit: 6,
-      modifiers: [],
-      allowed: true,
-    },
-    damage: {
-      targetDamage: 7,
-      attackerDamage: 0,
-      targetPSR: false,
-      attackerPSR: false,
-      attackerPSRModifier: 0,
-      hitTable: 'punch',
-      targetDisplaced: false,
-    },
-    selfRisk: {
-      damageToAttacker: 0,
-      pilotingSkillRoll: null,
-      onMiss: null,
-    },
-    restrictionsFailed: [],
-    ...overrides,
-  };
-}
+import {
+  makeCombatInfo,
+  makeCtx,
+  makePhysicalOption,
+} from './tacticalCommandFixtures.test-helpers';
 
 // tactical-movement-intent-composer removed the Walk verb; the movement command
 // PREVIEW machinery (buildMovementPreview fires for any `category: 'movement'`
@@ -168,17 +55,12 @@ export {
   makeCombatInfo,
   makeCtx,
   makePhysicalOption,
-  makeWeapon,
   punch,
   walk,
 };
 
 export type {
-  ICombatRangeHex,
   IMovementRangeHex,
-  IPhysicalAttackOption,
-  ITacticalCommandContext,
-  IWeaponStatus,
   PhysicalAttackInvalidReason,
   PhysicalAttackType,
 };

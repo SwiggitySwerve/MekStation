@@ -1,35 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import type { IUnitToken } from '@/types/gameplay';
-
-import { Facing, GameSide, TerrainType, TokenUnitType } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
 import { HexMapDisplay } from '../HexMapDisplay';
 import { isometricRotationStepForTouchGesture } from '../mapTouchGestures';
+import { makeMapToken as makeToken } from './mapTokens.test-helpers';
 import { stubMapViewport } from './mapViewport.test-helpers';
 
 type MockTouch = Pick<Touch, 'clientX' | 'clientY'>;
 
 function touch(clientX: number, clientY: number): MockTouch {
   return { clientX, clientY };
-}
-
-function makeToken(overrides: Partial<IUnitToken>): IUnitToken {
-  return {
-    unitId: 'unit',
-    name: 'Unit',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: 'UNT',
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
 }
 
 // jsdom lays nothing out; give the map viewport a 400x400 box so the

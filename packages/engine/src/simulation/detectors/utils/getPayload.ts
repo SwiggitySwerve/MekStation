@@ -1,14 +1,9 @@
 /**
  * Type-safe payload extraction utility for game events.
  *
- * Audit 2026-06-09 G (W5.1b): the previous `getPayload<T>(event)` form was
- * an unconstrained cast — callers could name any payload shape and read
- * fields no emitter ever set (the `attackerFacing` vs `attackerArc`
- * rear-arc-hit bug). `IGameEvent` is not a discriminated union (its
- * `payload` is a flat union, uncorrelated with `type` at the type level),
- * so the constraint is supplied here: a compile-time lookup map from the
- * `GameEventType` discriminant to its canonical payload interface, plus a
- * runtime discriminant check that throws on mismatch.
+ * `IGameEvent` is not a discriminated union, so a map from `GameEventType` to
+ * payload interface types the result, and a runtime check throws when the
+ * event has another type.
  *
  * @example
  * ```typescript

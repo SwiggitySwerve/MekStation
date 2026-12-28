@@ -4,16 +4,13 @@ import type { IInjury } from '@/types/campaign/Person';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { roll2d6 } from '../../utils/campaignDice';
 import { standardMedicalCheck, naturalHealing } from '../standardMedical';
+import { person } from './medicalPeople.test-helpers';
 
-/**
- * Mock RandomFn for deterministic testing
- * Returns values in sequence: 0.5, 0.6, 0.7, etc.
- */
+/** Cycles through `values`. */
 function createMockRandom(values: number[]) {
   let index = 0;
   return () => {
@@ -23,34 +20,19 @@ function createMockRandom(values: number[]) {
   };
 }
 
-/**
- * Helper to create a test roster entry (doctor or patient).
- * Uses null pilot (NPC path) — sufficient for all medical helper stubs.
- */
+/** A doctor or patient with no vault pilot. */
 function createTestEntry(
+  pilotId: string,
   overrides?: Partial<ICampaignRosterEntry>,
 ): ICampaignRosterEntry {
-  return {
-    pilotId: 'entry-' + Math.random().toString(36).substring(7),
+  return person(pilotId, {
     pilotName: 'Test Person',
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
     hireDate: new Date(0),
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
     injuries: [],
     ...overrides,
-  };
+  });
 }
 
-/**
- * Helper to create a test injury
- */
 function createTestInjury(overrides?: Partial<IInjury>): IInjury {
   return {
     id: 'inj-' + Math.random().toString(36).substring(7),
@@ -99,8 +81,10 @@ describe('standardMedicalCheck', () => {
   let options: ICampaignOptions;
 
   beforeEach(() => {
-    patient = createTestEntry({ injuries: [] });
-    doctor = createTestEntry({ primaryRole: CampaignPersonnelRole.DOCTOR });
+    patient = createTestEntry('patient', { injuries: [] });
+    doctor = createTestEntry('doctor', {
+      primaryRole: CampaignPersonnelRole.DOCTOR,
+    });
     injury = createTestInjury({ daysToHeal: 14 });
     options = createDefaultCampaignOptions();
   });
@@ -152,7 +136,7 @@ describe('standardMedicalCheck', () => {
     it('should apply tougher healing modifier when multiple injuries', () => {
       const injury2 = createTestInjury({ id: 'inj-2' });
       const injury3 = createTestInjury({ id: 'inj-3' });
-      const patientWithMultipleInjuries = createTestEntry({
+      const patientWithMultipleInjuries = createTestEntry('patient', {
         injuries: [injury, injury2, injury3],
       });
 
@@ -173,11 +157,9 @@ describe('standardMedicalCheck', () => {
     });
 
     it('should use the doctor roster medicine skill instead of a hardcoded target', () => {
-      const eliteDoctor = createTestEntry({
+      const eliteDoctor = createTestEntry('doctor', {
         primaryRole: CampaignPersonnelRole.DOCTOR,
-        ...({ medicineSkill: 5 } as Partial<ICampaignRosterEntry> & {
-          readonly medicineSkill: number;
-        }),
+        medicineSkill: 5,
       });
       const random = createMockRandom([0.4, 0.4]);
 
@@ -242,36 +224,18 @@ describe('standardMedicalCheck', () => {
 });
 
 describe('naturalHealing', () => {
-  let patient: ICampaignRosterEntry;
-  let injury: IInjury;
+  it('reports the Standard system with no roll, target or margin', () => {
+    const result = naturalHealing(
+      createTestEntry('patient'),
+      createTestInjury({ daysToHeal: 14 }),
+    );
 
-  beforeEach(() => {
-    patient = createTestEntry();
-    injury = createTestInjury({ daysToHeal: 14 });
-  });
-
-  it('should use STANDARD medical system', () => {
-    const result = naturalHealing(patient, injury);
-
-    expect(result.system).toBe(MedicalSystem.STANDARD);
-  });
-
-  it('should have zero margin (no roll)', () => {
-    const result = naturalHealing(patient, injury);
-
-    expect(result.margin).toBe(0);
-  });
-
-  it('should have zero roll (no dice)', () => {
-    const result = naturalHealing(patient, injury);
-
-    expect(result.roll).toBe(0);
-  });
-
-  it('should have zero target number (no check)', () => {
-    const result = naturalHealing(patient, injury);
-
-    expect(result.targetNumber).toBe(0);
+    expect(result).toMatchObject({
+      system: MedicalSystem.STANDARD,
+      roll: 0,
+      targetNumber: 0,
+      margin: 0,
+    });
   });
 });
 
@@ -279,9 +243,9 @@ describe('tougher healing option', () => {
   const injuries = Array.from({ length: 4 }, () => createTestInjury());
   const tougher = (tougherHealing: boolean | undefined) =>
     standardMedicalCheck(
-      createTestEntry({ injuries }),
+      createTestEntry('patient', { injuries }),
       injuries[0],
-      createTestEntry(),
+      createTestEntry('doctor'),
       null,
       { ...createDefaultCampaignOptions(), tougherHealing },
       createMockRandom([0.5]),

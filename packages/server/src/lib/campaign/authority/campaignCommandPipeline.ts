@@ -76,6 +76,7 @@ import {
 import { recordFirstJournalAuthorityCommand } from './campaignAuthorityMigration';
 import {
   checkCampaignCommandProjection,
+  campaignWorkFingerprint,
   prepareCampaignCommand,
 } from './campaignCommandProjection';
 import { durableCampaignMarkerIo } from './campaignCutoverMarkerIo';
@@ -215,23 +216,11 @@ export interface ICampaignCommandDeps {
   /** Per-campaign authority. Commands run only where a log is. */
   readonly authority: CampaignAuthorityMode;
   /**
-   * Seam for a caller that wants to answer the rebuild question itself.
-   * Absent means the DURABLE reader, deliberately: the shipped route
-   * builds these deps from the journal and the authority alone, so a
-   * required field would have left production ungated while the suite
-   * passed. An in-memory journal has no lease table and the reader
-   * answers null, which is the same answer it gave before this gate.
+   * `rebuild` and `artifactUse` are optional overrides. Absent means the
+   * DURABLE reader, so the route, which passes journal and authority only, is
+   * gated; both answer null while the SQLite service is not initialized.
    */
   readonly rebuild?: CampaignRebuildReader;
-  /**
-   * Seam for a caller that wants to answer later-use itself.
-   * Absent means the DURABLE reader, deliberately: the shipped route
-   * builds these deps from the journal and the authority alone, so a
-   * required field would have left production ungated while the suite
-   * passed. An in-memory journal has no manifest table and the reader
-   * answers null (usable), which is the same answer it gave before
-   * this gate.
-   */
   readonly artifactUse?: CampaignArtifactUseReader;
 }
 
@@ -382,11 +371,8 @@ function recordFirstCommandOnMarker(
  * Acknowledge from the stream, not from the intent. Replaying is what makes
  * a projector bug visible instead of self-confirming.
  *
- * The cutover marker is reported here rather than at either append site
- * because this is the one place BOTH commit paths - the ordinary batch and
- * the durable AcceptContract - arrive at once the journal has taken the
- * batch. Recording at the append sites would have been two calls to keep in
- * step, and a third commit path would silently join without one.
+ * The cutover marker is reported here because every successful append path
+ * arrives here, once the journal has taken the batch.
  */
 async function acknowledgeCommit(
   store: JournalCampaignEventStore,
@@ -409,6 +395,29 @@ async function acknowledgeCommit(
 }
 
 /**
+ * The answer for a command id the journal already holds: a retry only when
+ * this campaign holds it, from the same author, for the same work. A batch
+ * stored without a fingerprint cannot be compared by work.
+ */
+async function answerRepeatedCommand(
+  journal: IEventJournal<ICampaignJournalEnvelope>,
+  { campaignId, commandId, authorPlayerId, intent }: ICampaignCommandRequest,
+): Promise<CampaignCommandResult> {
+  const prior = await new JournalCampaignEventStore(journal).getCommandReceipt(
+    campaignId,
+    commandId,
+  );
+  const retry =
+    prior !== null &&
+    prior.events[0]?.authorPlayerId === authorPlayerId &&
+    (prior.intentFingerprint === null ||
+      prior.intentFingerprint === campaignWorkFingerprint(intent));
+  return retry
+    ? { kind: 'duplicate', commandId }
+    : { kind: 'rejected', reason: 'command-id-reused' };
+}
+
+/**
  * Runs one command against the campaign's journal; on a SQLite journal a
  * committed batch also rewrites the campaign's saved record in the append's
  * transaction (AcceptContract rewrites it in its own).
@@ -419,6 +428,18 @@ async function acknowledgeCommit(
  * beats a generic refusal a caller would read as a fault.
  */
 export async function executeCampaignCommand(
+  deps: ICampaignCommandDeps,
+  request: ICampaignCommandRequest,
+): Promise<CampaignCommandResult> {
+  const result = await runCampaignCommand(deps, request);
+  // Every path that finds the id taken ends here, a lost race included.
+  return result.kind === 'duplicate'
+    ? answerRepeatedCommand(deps.journal, request)
+    : result;
+}
+
+/** The command itself; `duplicate` here only says the id is taken. */
+async function runCampaignCommand(
   deps: ICampaignCommandDeps,
   request: ICampaignCommandRequest,
 ): Promise<CampaignCommandResult> {
@@ -434,9 +455,8 @@ export async function executeCampaignCommand(
   // that succeeds the moment the rebuild lands. Refused before the
   // stream is even read, so nothing is appended to the history a
   // correction is about to replace, and nothing is queued to drain
-  // afterwards. Only the rebuild arm of the shared admission is
-  // consumed: this request carries no client-claimed expected head, so
-  // the staleness arm has nothing here to compare.
+  // afterwards. Only the rebuild is judged here; a revision the command
+  // names and the fields it covers are checked below.
   const rebuilding = (deps.rebuild ?? readDurableStreamRebuild)(
     campaignStreamRef(request.campaignId),
   );
@@ -578,7 +598,7 @@ export async function executeCampaignCommand(
   // whole-envelope save built before it is refused instead of erasing it.
   const appended = await appendCampaignCommandBatch(
     deps.journal,
-    batch,
+    { ...batch, intentFingerprint: campaignWorkFingerprint(request.intent) },
     rewriteCampaignRecordAfterCommand,
     canAppendCampaignCommand,
   );

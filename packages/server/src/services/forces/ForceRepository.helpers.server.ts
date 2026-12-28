@@ -4,10 +4,7 @@ import {
   type ICampaignUnitConstruction,
   readCampaignUnitConstruction,
 } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
-import {
-  serializeValidatedPlainJson,
-  unitBVCache,
-} from '@/services/forces/ForceRepository.bvCache.server';
+import { unitBVCache } from '@/services/forces/ForceRepository.bvCache.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { resolveDesignFamily } from '@/services/units/designFamily';
 import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
@@ -214,13 +211,7 @@ export const resolveNodeCanonicalUnitStats: CanonicalUnitStatsResolver = (
   const unit = catalog.getByIdSync(unitId);
   if (!unit) return missingUnitStats(unitId);
 
-  const serializedUnit = serializeValidatedPlainJson(unit);
-  if (serializedUnit === null) {
-    return validateCalculatedStats(unitId, {
-      bv: calculateUnitBV(unit),
-      tonnage: entry.tonnage,
-    });
-  }
+  const serializedUnit = JSON.stringify(unit);
 
   const scope = JSON.stringify(['catalog', requestedFamily, reference.id]);
   const equipmentRevision = getEquipmentDependencyRevision();

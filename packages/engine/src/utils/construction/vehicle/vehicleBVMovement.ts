@@ -39,8 +39,7 @@ function getVehicleJumpMP(
   );
 }
 
-/** The editor and the sheet both use the current equipment identities.
- */
+/** The editor, the sheet, the unit page and a battle use this for jump MP. */
 export function getEditorVehicleJumpMP(input: {
   readonly jumpMP?: number;
   readonly equipment: readonly { readonly equipmentId: string }[];

@@ -38,30 +38,23 @@ export function useEquipmentRegistry(): UseEquipmentRegistryResult {
     getEquipmentRegistry().getError(),
   );
 
-  useEffect(() => {
+  // Force re-check of registry status
+  const recheckReady = useCallback(() => {
     const registry = getEquipmentRegistry();
-    const syncFromRegistry = () => {
-      setIsReady(registry.isReady());
-      setError(registry.getError());
-    };
-    const unsubscribe = registry.subscribe(syncFromRegistry);
-    syncFromRegistry();
-    return unsubscribe;
+    setIsReady(registry.isReady());
+    setError(registry.getError());
   }, []);
 
   useEffect(() => {
+    const unsubscribe = getEquipmentRegistry().subscribe(recheckReady);
+    recheckReady();
+    return unsubscribe;
+  }, [recheckReady]);
+
+  useEffect(() => {
     const registry = getEquipmentRegistry();
-    if (registry.isReady()) {
-      setIsReady(true);
-      setError(null);
-      return;
-    }
-    const existingError = registry.getError();
-    if (existingError) {
-      setIsReady(false);
-      setError(existingError);
-      return;
-    }
+    // The sync above already shows a ready or failed registry.
+    if (registry.isReady() || registry.getError()) return;
     let mounted = true;
     void registry
       .initialize()
@@ -86,13 +79,6 @@ export function useEquipmentRegistry(): UseEquipmentRegistryResult {
     return () => {
       mounted = false;
     };
-  }, []);
-
-  // Force re-check of registry status
-  const recheckReady = useCallback(() => {
-    const registry = getEquipmentRegistry();
-    setIsReady(registry.isReady());
-    setError(registry.getError());
   }, []);
 
   const status: EquipmentRegistryStatus = isReady

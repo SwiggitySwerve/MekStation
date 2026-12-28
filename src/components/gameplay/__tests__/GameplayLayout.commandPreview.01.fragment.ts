@@ -9,6 +9,8 @@ const {
   TokenUnitType,
   buildLayoutPreviewInputs,
   createMinimalGrid,
+  gridWithTerrain,
+  makeShotScene,
   makeState,
   makeToken,
   makeUnitState,
@@ -18,20 +20,7 @@ const {
 
 describe('buildCommandPreviewInputs', () => {
   it('bridges the selected attacker and target into shared combat projection data', () => {
-    const grid = createMinimalGrid(3);
-    const attacker = makeToken({
-      unitId: 'a1',
-      isSelected: true,
-      position: { q: 0, r: 0 },
-      facing: Facing.Southeast,
-    });
-    const target = makeToken({
-      unitId: 't1',
-      side: GameSide.Opponent,
-      isValidTarget: true,
-      position: { q: 2, r: 0 },
-      facing: Facing.North,
-    });
+    const { grid, attacker, target } = makeShotScene();
     const weapon = makeWeapon();
 
     const inputs = buildLayoutPreviewInputs({
@@ -59,20 +48,7 @@ describe('buildCommandPreviewInputs', () => {
   });
 
   it('projects only the selected weapons', () => {
-    const grid = createMinimalGrid(3);
-    const attacker = makeToken({
-      unitId: 'a1',
-      isSelected: true,
-      position: { q: 0, r: 0 },
-      facing: Facing.Southeast,
-    });
-    const target = makeToken({
-      unitId: 't1',
-      side: GameSide.Opponent,
-      isValidTarget: true,
-      position: { q: 2, r: 0 },
-      facing: Facing.North,
-    });
+    const { grid, attacker, target } = makeShotScene();
     const shortWeapon = makeWeapon({
       id: 'small-laser',
       ranges: { short: 1, medium: 1, long: 1 },
@@ -108,17 +84,10 @@ describe('buildCommandPreviewInputs', () => {
   });
 
   it('uses the active target instead of the first unit stacked on a combat hex', () => {
-    const baseGrid = createMinimalGrid(3);
-    const hexes = new Map(baseGrid.hexes);
-    const targetHex = hexes.get('2,0');
-    expect(targetHex).toBeDefined();
-    hexes.set('2,0', {
-      ...targetHex!,
-      terrain: terrainStringFromFeatures([
-        { type: TerrainType.Water, level: 1 },
-      ]),
-    });
-    const grid = { ...baseGrid, hexes };
+    const grid = gridWithTerrain(
+      { q: 2, r: 0 },
+      terrainStringFromFeatures([{ type: TerrainType.Water, level: 1 }]),
+    );
     const attacker = makeToken({
       unitId: 'a1',
       isSelected: true,
@@ -191,20 +160,7 @@ describe('buildCommandPreviewInputs', () => {
   });
 
   it('bridges a hovered target hex into shared combat projection data before target lock', () => {
-    const grid = createMinimalGrid(3);
-    const attacker = makeToken({
-      unitId: 'a1',
-      isSelected: true,
-      position: { q: 0, r: 0 },
-      facing: Facing.Southeast,
-    });
-    const target = makeToken({
-      unitId: 't1',
-      side: GameSide.Opponent,
-      isValidTarget: true,
-      position: { q: 2, r: 0 },
-      facing: Facing.North,
-    });
+    const { grid, attacker, target } = makeShotScene();
     const weapon = makeWeapon();
 
     const inputs = buildLayoutPreviewInputs({

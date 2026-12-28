@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/Button';
 import { PaperSize } from '@/types/printing';
 import { logger } from '@/utils/logger';
 
+import type { PreviewToolbarActions } from './PreviewTabFrame';
+
 import { PAPER_SHORT_LABEL } from './paperSizeLabels';
 import { PREVIEW_CONTROL_CLASS } from './previewToolbarStyles';
 import { RecordSheetActionError } from './RecordSheetActionError';
@@ -26,19 +28,11 @@ type ToolbarAction = 'print' | 'export';
 
 type PhoneView = 'quick' | 'paper';
 
-interface PreviewToolbarProps {
+interface PreviewToolbarProps extends Omit<PreviewToolbarActions, 'readSheet'> {
   exportBlocked?: boolean;
   onUsePublished?: () => void;
   phoneView?: PhoneView;
   onPhoneViewChange?: (view: PhoneView) => void;
-  /** Callback to export PDF */
-  onExportPDF: () => Promise<void>;
-  /** Callback to print */
-  onPrint: () => Promise<void>;
-  /** Current paper size */
-  paperSize: PaperSize;
-  /** Callback to change paper size */
-  onPaperSizeChange: (size: PaperSize) => void;
   /** Zoom controls shown beside the paper size (owned by the preview frame). */
   zoomControls?: React.ReactNode;
   /** Page count shown after the zoom controls on wider screens, e.g. "1 page". */
@@ -59,15 +53,6 @@ interface ToolbarActionError {
   readonly scope: object;
 }
 
-// =============================================================================
-// Component
-// =============================================================================
-
-/**
- * Preview Toolbar Component
- *
- * Provides export and print controls for the record sheet.
- */
 export function PreviewToolbar({
   onExportPDF,
   onPrint,

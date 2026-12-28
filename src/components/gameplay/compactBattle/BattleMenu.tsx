@@ -50,6 +50,10 @@ export function BattleFullscreenButton({
       .catch(() => setFullscreenMessage(FULLSCREEN_REFUSED));
   };
 
+  const fullscreenLabel = fullscreen.active
+    ? 'Exit fullscreen'
+    : 'Enter fullscreen';
+
   return (
     <>
       {fullscreen.supported && (
@@ -57,10 +61,8 @@ export function BattleFullscreenButton({
           type="button"
           className={ITEM}
           aria-pressed={fullscreen.active}
-          title={fullscreen.active ? 'Exit fullscreen' : 'Enter fullscreen'}
-          aria-label={
-            fullscreen.active ? 'Exit fullscreen' : 'Enter fullscreen'
-          }
+          title={fullscreenLabel}
+          aria-label={fullscreenLabel}
           onClick={toggleFullscreen}
         >
           <AppIcon

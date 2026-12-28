@@ -6,9 +6,10 @@ import type {
 } from '@/types/gameplay';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
-import { applyMovementMinefieldEffects } from '@/simulation/runner/phases/movementMines';
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
+
+import { minedBattle as minedBattleOn } from './minedBattle.test-helpers';
 
 const FOOT = 'infantry/foot-platoon-rifle';
 const HOVER = 'infantry/clan-mechanized-hover-point-er-laser-advanced';
@@ -32,50 +33,15 @@ interface IMinedSetting {
 /** The infantry has a field one hex ahead of it, in the Movement phase. */
 function minedBattle(unit: string, setting: IMinedSetting = {}) {
   const { field = FIELD, abilities = [], distance = 6 } = setting;
-  const scout = catalogBattle(unit, distance);
-  const start =
-    scout.session.getSession().currentState.units[scout.attacker.id].position;
-  const mined = { q: start.q, r: start.r - 1 };
-  const battle = catalogBattle(unit, distance, undefined, [], {
-    minefields: { [`${mined.q},${mined.r}`]: field },
-    abilities: { attacker: abilities },
-  });
-  const state = () => battle.session.getSession().currentState;
-  while (state().phase !== GamePhase.Movement) battle.session.advancePhase();
+  const harness = minedBattleOn(unit, field, { abilities, distance });
   const walkIn = (dice: readonly number[]) => {
-    const from = battle.session.getSession().events.length;
-    battle.load(dice);
-    battle.session.applyMovement(
-      'attacker',
-      mined,
-      state().units.attacker.facing,
-      MovementType.Walk,
-    );
-    expect(state().units.attacker.position).toEqual(mined);
-    return battle.session.getSession().events.slice(from);
-  };
-  const simulateIn = (dice: readonly number[]) => {
-    const queue = [...dice];
-    const events: IGameEvent[] = [];
-    applyMovementMinefieldEffects({
-      currentState: state(),
-      events,
-      gameId: battle.session.getSession().id,
-      grid: battle.session.getGrid(),
-      unitId: 'attacker',
-      steps: [
-        {
-          kind: 'forward',
-          index: 0,
-          from: state().units.attacker.position,
-          to: mined,
-        },
-      ],
-      d6Roller: () => queue.shift() ?? 3,
-    });
+    const events = harness.walkIn(dice);
+    expect(harness.state().units.attacker.position).toEqual(harness.mined);
     return events;
   };
-  return { battle, state, mined, walkIn, simulateIn };
+  const simulateIn = (dice: readonly number[]) =>
+    harness.simulateIn(dice).events;
+  return { ...harness, walkIn, simulateIn };
 }
 
 const damageTo = (events: readonly IGameEvent[], unitId: string) =>

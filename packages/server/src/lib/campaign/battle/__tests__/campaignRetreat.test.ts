@@ -14,11 +14,10 @@ import {
 import { playerId } from './campaignBattleFixture';
 import {
   battleOf,
+  COLOSSUS,
   jammedGunBattle,
   jammedTankBattle,
 } from './systemOrders.test-helpers';
-
-const COLOSSUS = 'battlemechs/4-clan-invasion/standard/Colossus CLS-5S';
 
 it('orders a crippled unit to withdraw once, and the unit leaves the map in peace', async () => {
   const left = ({ session }: ICampaignBattle) =>

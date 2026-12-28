@@ -15,10 +15,6 @@ describe('VTOLUnitHandler', () => {
     handler = createVTOLHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('calculateWeight', () => {
     it('rejects incomplete total weight without failing source parsing when equipment is unresolved', () => {
       const result = handler.parse(createMockBlkDocument());
@@ -105,8 +101,4 @@ describe('VTOLUnitHandler', () => {
       expect(Number.isInteger(bv)).toBe(true);
     });
   });
-
-  // ==========================================================================
-  // Serialization
-  // ==========================================================================
 });

@@ -1,15 +1,11 @@
+import type { IUnitGameState } from '@/types/gameplay';
+
 import type { IC3Network, IC3NetworkState, IC3NetworkUnit } from './types';
 
-/**
- * Create an empty C3 network state.
- */
 export function createEmptyC3State(): IC3NetworkState {
   return { networks: [] };
 }
 
-/**
- * Add a network to the battlefield state.
- */
 export function addC3Network(
   state: IC3NetworkState,
   network: IC3Network,
@@ -19,9 +15,6 @@ export function addC3Network(
   };
 }
 
-/**
- * Find the network a unit belongs to.
- */
 export function getUnitNetwork(
   state: IC3NetworkState,
   entityId: string,
@@ -74,4 +67,20 @@ export function updateC3UnitECMStatus(
       ),
     })),
   };
+}
+
+/**
+ * A unit on its way out stays linked until it has left: MegaMek asks only for
+ * working gear, power, stealth and ECM (Entity.java:7961-8010).
+ */
+export function isC3UnitActive(
+  unit: IUnitGameState | undefined,
+): unit is IUnitGameState {
+  return (
+    unit !== undefined &&
+    !unit.destroyed &&
+    !unit.hasEjected &&
+    !unit.hasRetreated &&
+    unit.shutdown !== true
+  );
 }

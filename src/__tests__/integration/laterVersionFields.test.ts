@@ -3,13 +3,9 @@
  * what this version does not know stays in the save, for the day the player
  * goes back to the later version. The stores, the route and SQLite are real.
  */
-import type { NextApiRequest, NextApiResponse } from 'next';
-
-import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
-import campaignHandler from '@/pages/api/campaigns/[id]';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -26,24 +22,10 @@ import {
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
+import { send } from './campaignRouteFetch.test-helpers';
+
 const persistence = () => useCampaignPersistenceStore.getState();
 const originalFetch = global.fetch;
-
-async function send(url: string, init?: RequestInit): Promise<Response> {
-  const [, id] = /^\/api\/campaigns\/([^/]+)$/.exec(url) ?? [];
-  if (!id)
-    return { ok: false, status: 404, json: async () => ({}) } as Response;
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: (init?.method ?? 'GET') as RequestMethod,
-    query: { id: decodeURIComponent(id) },
-    headers: Object.fromEntries(new Headers(init?.headers)),
-    body: init?.body ? (JSON.parse(String(init.body)) as Body) : undefined,
-  });
-  await campaignHandler(req, res);
-  const status = res._getStatusCode();
-  const body = res._getJSONData() as unknown;
-  return { ok: status < 300, status, json: async () => body } as Response;
-}
 
 const later = { 'Gunnery/Later': 6 };
 

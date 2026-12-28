@@ -1,26 +1,13 @@
 /**
- * The client record is refreshed after a committed command is
- * acknowledged (task 6.4 - the admission brief's P-C).
- *
- * Two independent optimistic-concurrency counters exist. The whole-envelope
- * PUT compares the `SerializedCampaign` row `version` (the client holds it
- * as `baseVersion`); the command route compares the journal stream
- * revision. They never met until the source began writing the campaigns
- * row on a client's behalf on a committed acceptance - after which the row
- * moved while the client still held the version it had before the command,
- * so the client's next ordinary auto-save was refused 409 and the accepted
- * mission was invisible until a reload.
- *
- * These rows pin the bridge: the two numbers are NOT mapped onto each
- * other, because a journal revision is not a row version and arithmetic
- * between them would be an invention. The client re-reads the source
- * record through the one existing load path and adopts what the server
- * actually holds.
+ * A whole-campaign save compares the row `version`; a command compares the
+ * journal revision. The two are NOT mapped onto each other, because a journal
+ * revision is not a row version. After a committed command the client re-reads
+ * the source record through the one existing load path and adopts what the
+ * server actually holds.
  */
 
 import type { StoreApi } from 'zustand';
 
-import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { AssignedDesignResult } from '@/types/campaign/AssignedDesign';
 import type { ICampaign, IMission } from '@/types/campaign/Campaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -29,7 +16,6 @@ import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthor
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { MissionStatus } from '@/types/campaign/enums';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {
   AUTO_SAVE_DEBOUNCE_MS,
@@ -41,6 +27,7 @@ import {
   registerStubCampaignStore,
   type StubCampaignStore,
 } from './stubCampaignStore.test-helpers';
+import { CANONICAL_REF, canonicalUnit } from './testmechDesign.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -77,12 +64,6 @@ const ACCEPTED_CONTRACT_ID = 'contract-accepted';
  * fence guard, ahead of the compare-and-swap.
  */
 const STAMPED_FENCE = { rootPublicRevision: 6 } as const;
-
-/**
- * Journal-side numbers, deliberately unequal to any row version in this
- * file. If either one ever became the cache key's revision or the
- * compare-and-swap token, the rows below would catch it by value.
- */
 
 // --- Live-campaign seam ---
 
@@ -148,10 +129,8 @@ function putEnvelope(request: CapturedRequest): SerializedCampaign {
  * The typed 409 the PUT boundary returns for a refused whole-envelope
  * write, carrying the stored record the way the real route does.
  *
- * The fence guard and the compare-and-swap share this one shape by
- * design (task 6.1 kept the existing `conflict` result rather than
- * minting a new refusal kind), which is why `current` matters here: it
- * is how a client learns the fence it was standing behind.
+ * The fence guard and the compare-and-swap share this one shape, so
+ * `current` is how a client learns the fence it was standing behind.
  */
 function conflictResponse(
   currentVersion: number,
@@ -503,34 +482,6 @@ describe('the client record is refreshed after a committed command is acknowledg
 });
 
 // --- P2CF2: the guarded refresh a mounted receipt consumer awaits ---
-
-const CANONICAL_REF = 'test-medium-tmd-1a';
-
-/** 50-ton canonical design the staged maxima resolve through `adaptUnit`. */
-function canonicalUnit(): IFullUnit {
-  return {
-    id: CANONICAL_REF,
-    chassis: 'Testmech',
-    variant: 'TMD-1A',
-    tonnage: 50,
-    techBase: 'INNER_SPHERE',
-    era: 'SUCCESSION_WARS',
-    unitType: UnitType.BATTLEMECH,
-    engine: { type: 'FUSION', rating: 250 },
-    armor: {
-      type: 'STANDARD',
-      allocation: {
-        HEAD: 9,
-        CENTER_TORSO: { front: 20, rear: 6 },
-        LEFT_ARM: 12,
-      },
-    },
-    structure: { type: 'STANDARD' },
-    heatSinks: { type: 'SINGLE', count: 10 },
-    movement: { walk: 5, jump: 0 },
-    equipment: [{ id: 'medium-laser', location: 'CENTER_TORSO' }],
-  } as unknown as IFullUnit;
-}
 
 interface IDeferred<T> {
   readonly promise: Promise<T>;

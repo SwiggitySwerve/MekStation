@@ -18,23 +18,7 @@ jest.mock('@/hooks/useTechBaseSync', () => ({
       structures: [],
       cockpits: [],
       heatSinks: [],
-      armors: [],
     },
-    defaults: {
-      engineType: 'Standard Fusion',
-      gyroType: 'Standard',
-      structureType: 'Standard',
-      cockpitType: 'Standard',
-      heatSinkType: 'Single',
-      armorType: 'Standard',
-    },
-    isEngineValid: () => true,
-    isGyroValid: () => true,
-    isStructureValid: () => true,
-    isCockpitValid: () => true,
-    isHeatSinkValid: () => true,
-    isArmorValid: () => true,
-    getValidatedSelections: (s: unknown) => s,
   })),
 }));
 
@@ -50,7 +34,6 @@ jest.mock('@/hooks/useUnitCalculations', () => ({
     integralHeatSinks: 12,
     externalHeatSinks: 10,
     totalHeatDissipation: 22,
-    totalWeight: 21,
     armorWeight: 0,
     jumpJetWeight: 0,
     totalStructuralWeight: 33,
@@ -60,8 +43,6 @@ jest.mock('@/hooks/useUnitCalculations', () => ({
 describe('StructureTab', () => {
   const mockStoreValues = {
     tonnage: 50,
-    walkMP: 5,
-    runMP: 8,
     jumpMP: 0,
     engineType: 'Standard Fusion',
     engineRating: 250,
@@ -72,7 +53,6 @@ describe('StructureTab', () => {
     heatSinkCount: 22,
     configuration: 'Biped',
     setTonnage: jest.fn(),
-    setWalkMP: jest.fn(),
     setEngineType: jest.fn(),
     setGyroType: jest.fn(),
     setInternalStructureType: jest.fn(),
@@ -363,22 +343,6 @@ describe('StructureTab', () => {
     expect(jumpType).toHaveAccessibleDescription(/No jump jets installed/);
   });
 
-  it('puts every Chassis control on the same grid template', () => {
-    render(<StructureTab />);
-
-    const rowGrids = [
-      screen.getByRole('spinbutton', { name: 'Tonnage' }),
-      screen.getByLabelText('Engine'),
-      screen.getByLabelText('Heat Sink Type'),
-      screen.getByRole('spinbutton', { name: 'Heat sink count' }),
-    ].map((control) => {
-      let row: HTMLElement | null = control;
-      while (row && !row.classList.contains('grid')) row = row.parentElement;
-      return row?.className;
-    });
-    expect(new Set(rowGrids).size).toBe(1);
-  });
-
   it('keeps Motive Type with the chassis, with its warning attached', () => {
     render(<StructureTab />);
 
@@ -446,6 +410,9 @@ describe('StructureTab', () => {
       screen.getByRole('combobox', { name: 'Motive Type' }),
       screen.getByRole('combobox', { name: 'Engine' }),
       screen.getByRole('combobox', { name: 'Heat Sink Type' }),
+      screen.getByRole('spinbutton', { name: 'Heat sink count' }),
+      screen.getByLabelText('Engine'),
+      screen.getByLabelText('Heat Sink Type'),
       screen.getByRole('spinbutton', { name: 'Walk MP' }),
       screen.getByRole('spinbutton', { name: 'Jump MP' }),
       screen.getByRole('combobox', { name: 'Jump Type' }),

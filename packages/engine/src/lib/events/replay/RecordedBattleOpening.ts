@@ -19,10 +19,6 @@ import { deepFreeze, eventStorageCopy, isCanonicalImage } from './eventValues';
 
 const verifiedOpenings = new WeakSet<IGameCreatedPayload>();
 
-function isVerifiedOpening(payload: IGameCreatedPayload): boolean {
-  return verifiedOpenings.has(payload);
-}
-
 function hasPrivateBattleFields(payload: IGameCreatedPayload): boolean {
   return (
     Object.hasOwn(payload, 'turnSequence') ||
@@ -52,7 +48,7 @@ export function battleRuleEnabled(
 export function readBattleOpening(
   payload: IGameCreatedPayload,
 ): IGameCreatedPayload {
-  if (isVerifiedOpening(payload)) return payload;
+  if (verifiedOpenings.has(payload)) return payload;
   if (!battleRuleEnabled(payload, 'recordedHouseRules')) {
     if (hasPrivateBattleFields(payload))
       throw new Error(

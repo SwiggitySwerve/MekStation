@@ -15,17 +15,10 @@ import {
 
 import { BotPlayer } from '../../ai/BotPlayer';
 import { DEFAULT_BEHAVIOR } from '../../ai/types';
-import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { runAttackPhase } from '../phases';
 import { runnerConstruction } from '../SimulationRunner.nativeUnits';
-
-/** Every die is a 5. */
-class Fives extends SeededRandom {
-  override next(): number {
-    return 4.5 / 6;
-  }
-}
+import { Loaded } from './loadedDice.test-helpers';
 
 const SLOTH = 'battlearmor/Sloth Battle Armor (Sqd4)';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -44,7 +37,7 @@ function fire(target: string, onlyMines: boolean) {
   const squad = build('squad', GameSide.Player, SLOTH);
   const other = build('target', GameSide.Opponent, target);
   const events: IGameEvent[] = [];
-  const random = new Fives(1);
+  const random = new Loaded(5);
   const start: IGameState = {
     gameId: 'mines',
     status: GameStatus.Active,

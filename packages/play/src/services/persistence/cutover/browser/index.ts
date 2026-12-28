@@ -25,7 +25,6 @@ export {
 } from './readBrowserSnapshot';
 export { replaceBrowserStores } from './replaceBrowserStores';
 export {
-  compareBrowserSnapshots,
   countSnapshotRecords,
   reconcileBrowserStores,
   ReconciliationDifferenceKind,
@@ -49,35 +48,18 @@ export {
 } from './buildBrowserInventory';
 export { computeDesignContentHash } from './browserInventoryItems';
 export {
-  BROWSER_INVENTORY_FORMAT,
-  BROWSER_INVENTORY_FORMAT_VERSION,
   BrowserInventoryIssueCode,
   BrowserInventoryJoinFamily,
   BrowserInventoryKind,
   BrowserInventoryLinkKind,
   BrowserInventoryStatus,
-  type BrowserInventoryLinkState,
-  type BrowserInventoryResult,
   type IBrowserInventory,
-  type IBrowserInventoryCampaign,
-  type IBrowserInventoryCount,
-  type IBrowserInventoryDatabase,
-  type IBrowserInventoryIssue,
   type IBrowserInventoryItem,
-  type IBrowserInventoryJoinKey,
   type IBrowserInventoryLink,
-  type IBrowserInventorySource,
-  type IBrowserInventoryVersions,
 } from './browserInventoryTypes';
 export {
   BrowserRecordCategory,
   BrowserRefusalCode,
-  type CaptureResult,
-  type IBrowserRefusal,
   type IBrowserStoreHandles,
   type IBrowserStoreSnapshot,
-  type ICapturedDatabase,
-  type ICapturedStore,
-  type IDatabaseSpec,
-  type ILocalStorageEntry,
 } from './browserStoreTypes';

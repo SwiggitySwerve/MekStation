@@ -11,10 +11,7 @@ import {
   save,
 } from '@/services/units/unitLoaderService/__tests__/smallCraftArmorSide.roundTrip.test-helpers';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import {
-  buildDuplicateAerospaceState,
-  mergeAerospaceDraftState,
-} from '@/stores/aerospaceStoreRegistry';
+import { mergeAerospaceDraftState } from '@/stores/aerospaceStoreRegistry';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
@@ -43,7 +40,7 @@ function checkBus(state: ReturnType<typeof mapAerospaceDefinitionToState>) {
   });
 }
 describe('Small Craft component armor identity', () => {
-  it('prices the native Bus independently of its Clan hull through save, copy and draft hydration', async () => {
+  it('prices the native Bus independently of its Clan hull through save and draft hydration', async () => {
     const source = await readBus();
     expect(source).toMatchObject({
       techBase: 'CLAN',
@@ -55,7 +52,6 @@ describe('Small Craft component armor identity', () => {
     const saved = save(state);
     expect(saved.componentTechBases).toEqual({ armor: 'INNER_SPHERE' });
     checkBus(mapAerospaceDefinitionToState(saved));
-    checkBus(buildDuplicateAerospaceState(state));
     const defaults = mapAerospaceDefinitionToState({
       ...source,
       componentTechBases: undefined,

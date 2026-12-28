@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { createElement } from 'react';
 
 import type { IGameEvent, IUnitToken, IWeaponStatus } from '@/types/gameplay';
 
@@ -16,22 +17,7 @@ import {
 } from '@/types/gameplay';
 
 import { HexMapDisplay } from '../HexMapDisplay';
-
-function makeToken(overrides: Partial<IUnitToken>): IUnitToken {
-  return {
-    unitId: 'unit',
-    name: 'Unit',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: 'UNT',
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
+import { makeMapToken as makeToken } from './mapTokens.test-helpers';
 
 function makeEvent(
   type: GameEventType,
@@ -64,7 +50,80 @@ function makeWeapon(overrides: Partial<IWeaponStatus> = {}): IWeaponStatus {
   };
 }
 
+/** Empties the animation queue around every case of the enclosing describe. */
+function resetAnimationQueueAroundEach(): void {
+  const reset = (): void => {
+    act(() => {
+      useAnimationQueue.getState().reset();
+    });
+  };
+  beforeEach(reset);
+  afterEach(reset);
+}
+
+/**
+ * A hit that destroys the target, on a map already showing the battle. The
+ * shot must arrive after the battle opens, or no trace is drawn.
+ */
+function renderDelayedKillShot(targetName = 'Unit'): void {
+  const attacker = makeToken({
+    unitId: 'attacker',
+    position: { q: 0, r: 0 },
+  });
+  const target = makeToken({
+    unitId: 'target',
+    name: targetName,
+    side: GameSide.Opponent,
+    position: { q: 1, r: 0 },
+  });
+  const events = [
+    makeEvent(
+      GameEventType.AttackResolved,
+      {
+        attackerId: 'attacker',
+        targetId: 'target',
+        weaponId: 'medium-laser',
+        roll: 9,
+        toHitNumber: 7,
+        hit: true,
+        damage: 5,
+        location: 'centerTorso',
+        visualCategory: 'laser',
+        visualSubtype: 'medium-laser',
+        projectileCount: 1,
+      },
+      1,
+    ),
+    makeEvent(
+      GameEventType.UnitDestroyed,
+      {
+        unitId: 'target',
+        cause: 'damage',
+        killerUnitId: 'attacker',
+      },
+      2,
+    ),
+  ];
+  const map = (log: readonly IGameEvent[]) =>
+    createElement(HexMapDisplay, {
+      mapId: 'map-1',
+      radius: 1,
+      tokens: [attacker, target],
+      events: log,
+      selectedHex: null,
+    });
+  const start = makeEvent(
+    GameEventType.GameStarted,
+    { firstSide: GameSide.Player },
+    0,
+  );
+  const { rerender } = render(map([start]));
+  rerender(map([start, ...events]));
+}
+
 export {
+  renderDelayedKillShot,
+  resetAnimationQueueAroundEach,
   Facing,
   GameEventType,
   GamePhase,

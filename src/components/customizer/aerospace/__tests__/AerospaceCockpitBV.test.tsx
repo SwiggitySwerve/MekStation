@@ -39,6 +39,7 @@ import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { AerospacePreviewTab } from '../AerospacePreviewTab';
 import { AerospaceRecordSheetPreview } from '../AerospaceRecordSheetPreview';
 import { AerospaceStatusBar } from '../AerospaceStatusBar';
+import { weightText } from './aerospaceArmorDialog.test-helpers';
 
 jest.mock('@/services/printing/RecordSheetService', () => {
   const service = {
@@ -49,13 +50,6 @@ jest.mock('@/services/printing/RecordSheetService', () => {
   };
   return { getRecordSheetService: () => service };
 });
-
-/** The strip's Weight cell as "used / design". */
-function weightText() {
-  const root = screen.getByText('Weight', { selector: 'span' })
-    .parentElement as HTMLElement;
-  return `${root.children[1].textContent} ${root.children[2].textContent}`;
-}
 
 function loadRealAerospaceFixture(fileName: string) {
   const raw = JSON.parse(
@@ -91,7 +85,6 @@ describe('Aerospace cockpit BV modifier across all 3 UI/record-sheet paths', () 
     expect(store.getState().cockpitType).toBe(AerospaceCockpitType.SMALL);
     expect(canonicalBV).toBe(2586);
     expect(standardBV).toBe(2722);
-    expect(canonicalBV).toBeLessThan(standardBV);
 
     // 1. AerospaceStatusBar — also preserves live mass readout
     const fullBar = render(

@@ -26,17 +26,10 @@ import {
   grantTokenFailureFrame,
 } from '@/lib/campaign/delivery/campaignGrantChannelAuth';
 import { startCampaignGrantChannelSession } from '@/lib/campaign/delivery/campaignGrantChannelSession';
-import { readParticipantDeliveryCursor } from '@/lib/campaign/delivery/participantDeliveryCursor';
 import { verifyCampaignGrantToken } from '@/lib/campaign/grants/campaignGrantToken';
 import { mintVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
-
-/** The cursor shape a grant join may start from. */
-type ICampaignGrantJoinCursor = Extract<
-  ICampaignClientMessage,
-  { kind: 'CampaignGrantJoin' }
->['cursor'];
 
 export interface ICampaignGrantChannelDeps {
   readonly projectDeps: IProjectCampaignStreamDeps;
@@ -49,9 +42,8 @@ export interface ICampaignGrantChannelDeps {
    */
   readonly nullCursorBackfill?: CampaignGrantNullCursorBackfill;
   /**
-   * Handle for the durable participant cursor. Optional so a
-   * test harness can wire projection only; without it a join simply
-   * falls back to the join envelope's own cursor.
+   * Where acknowledgements are stored. Optional so a test harness can
+   * wire projection only; without it acknowledgements are dropped.
    */
   readonly database?: () => Database;
 }
@@ -83,59 +75,33 @@ export interface IHandleCampaignGrantJoinDeps {
 export async function handleCampaignGrantJoin(
   deps: IHandleCampaignGrantJoinDeps,
 ): Promise<void> {
-  if (deps.grantChannel == null) {
-    const frame = grantChannelUnavailableFrame();
-    deps.closeTyped(frame.code, frame.reason);
-    return;
-  }
+  const refuse = (frame: {
+    readonly code: IErrorCode;
+    readonly reason: string;
+  }): void => deps.closeTyped(frame.code, frame.reason);
+  if (deps.grantChannel == null) return refuse(grantChannelUnavailableFrame());
 
   const verified = await verifyCampaignGrantToken(
     deps.envelope.token,
     deps.grantChannel.projectDeps.grantStore,
     deps.grantChannel.nowMs(),
   );
-  if (!verified.ok) {
-    const frame = grantTokenFailureFrame(verified.reason);
-    deps.closeTyped(frame.code, frame.reason);
-    return;
-  }
+  if (!verified.ok) return refuse(grantTokenFailureFrame(verified.reason));
 
   const grant = verified.grant;
-  if (deps.envelope.campaignId !== grant.campaignId) {
-    const frame = grantCampaignMismatchFrame();
-    deps.closeTyped(frame.code, frame.reason);
-    return;
-  }
-  if (deps.envelope.grantId !== grant.grantId) {
-    const frame = grantIdMismatchFrame();
-    deps.closeTyped(frame.code, frame.reason);
-    return;
-  }
-  if (deps.envelope.campaignId !== deps.entry.campaignId) {
-    const frame = grantCampaignMismatchFrame();
-    deps.closeTyped(frame.code, frame.reason);
-    return;
-  }
-  if (deps.verifiedPlayerId !== grant.participantId) {
-    const frame = grantParticipantMismatchFrame();
-    deps.closeTyped(frame.code, frame.reason);
-    return;
-  }
+  if (deps.envelope.campaignId !== grant.campaignId)
+    return refuse(grantCampaignMismatchFrame());
+  if (deps.envelope.grantId !== grant.grantId)
+    return refuse(grantIdMismatchFrame());
+  if (deps.envelope.campaignId !== deps.entry.campaignId)
+    return refuse(grantCampaignMismatchFrame());
+  if (deps.verifiedPlayerId !== grant.participantId)
+    return refuse(grantParticipantMismatchFrame());
 
   deps.onBound?.(grant.grantId, {
     campaignId: grant.campaignId,
     participantId: grant.participantId,
   });
-
-  // Resume: a client that sends no cursor but HAS a durable one picks up
-  // where it left off instead of re-reading the whole stream. A client
-  // that names its own cursor is believed over the stored one - it knows
-  // what it actually applied, and the stored value may lag the last
-  // acknowledgement in flight. A stored cursor from a superseded epoch
-  // is not special-cased here: validateCursor rebaselines it, which is
-  // the same answer the client would get for any stale cursor.
-  const resumeCursor =
-    deps.envelope.cursor ?? readDurableCursor(deps, grant.campaignId, grant);
 
   await startCampaignGrantChannelSession(
     {
@@ -151,34 +117,8 @@ export async function handleCampaignGrantJoin(
       nowIso: deps.grantChannel.nowIso,
       nullCursorBackfill: deps.grantChannel.nullCursorBackfill ?? 'full-stream',
     },
-    resumeCursor,
+    // A null cursor says the replica holds nothing, whatever it once
+    // acknowledged: it can only store a stream that starts at item 1.
+    deps.envelope.cursor,
   );
-}
-
-/**
- * Reads this participant's stored cursor, if the channel was wired with
- * a database. A read failure is not a join failure: the worst case is a
- * fuller backfill, which the replica applies idempotently.
- */
-function readDurableCursor(
-  deps: IHandleCampaignGrantJoinDeps,
-  campaignId: string,
-  grant: { readonly grantId: string; readonly participantId: string },
-): ICampaignGrantJoinCursor {
-  const database = deps.grantChannel?.database;
-  if (database === undefined) return null;
-  try {
-    const stored = readParticipantDeliveryCursor(database(), {
-      campaignId,
-      grantId: grant.grantId,
-      participantId: grant.participantId,
-    });
-    if (stored === null) return null;
-    return {
-      deliveryEpochId: stored.deliveryEpochId,
-      afterSequence: stored.ackedSequence,
-    };
-  } catch {
-    return null;
-  }
 }

@@ -13,20 +13,6 @@ jest.mock('next/router', () => ({
   }),
 }));
 
-jest.mock('@/lib/p2p', () => ({
-  normalizeRoomCode: (value: string) => value.trim().toUpperCase(),
-  useSyncRoomSelector: (
-    selector: (state: {
-      createRoom: jest.Mock<Promise<string>, []>;
-      joinRoom: jest.Mock<Promise<void>, [string]>;
-    }) => unknown,
-  ) =>
-    selector({
-      createRoom: jest.fn(async () => 'ROOM01'),
-      joinRoom: jest.fn<Promise<void>, [string]>(async () => undefined),
-    }),
-}));
-
 import GamesListPage from '@/pages/gameplay/games';
 
 const summary: MatchLogSummary = {

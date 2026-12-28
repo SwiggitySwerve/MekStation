@@ -120,13 +120,7 @@ export function CompactMovementRows({
   const showOptions = options.length > 1;
   // The headline already gives the reachable cost; alternatives skip it.
   const headline = movementInfo.reachable
-    ? formatCompactMovementOption({
-        movementType: movementInfo.movementType,
-        movementMode: movementInfo.movementMode,
-        reachable: true,
-        mpCost: movementInfo.mpCost,
-        heatGenerated: movementInfo.heatGenerated,
-      })
+    ? formatCompactMovementOption(movementInfo)
     : undefined;
   const alternatives = options.filter(({ label }) => label !== headline);
   const costParts = movementInfo.reachable

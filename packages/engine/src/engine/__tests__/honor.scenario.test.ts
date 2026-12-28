@@ -2,22 +2,16 @@
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import {
   createPilotHitEvent,
-  createRetreatTriggeredEvent,
   createUnitDestroyedEvent,
 } from '@/utils/gameplay/gameEvents';
-import { hexDistance, hexesInRange } from '@/utils/gameplay/hexMath';
 import { entryAt } from '@/utils/indexed';
 
 import { sparedBy } from '../aiHonor';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 import { recordEvent } from './recordEvent';
+import { CLIFFS, leave, ordersOf, play } from './retreat.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
-
-/** A ring round the battle that nobody climbs. */
-const CLIFFS = hexesInRange({ q: 0, r: 0 }, 15)
-  .filter((hex) => hexDistance({ q: 0, r: 0 }, hex) === 15)
-  .map((hex) => ({ ...hex, level: 9 }));
 
 /** The pilot is hurt enough for the unit to count as crippled. */
 function cripple({ session }: ICatalogBattle, unitId = 'target'): void {
@@ -36,33 +30,6 @@ function cripple({ session }: ICatalogBattle, unitId = 'target'): void {
   );
 }
 
-function leave({ session }: ICatalogBattle, unitId: string): void {
-  recordEvent(session, ({ id, currentState }, sequence) =>
-    createRetreatTriggeredEvent(
-      id,
-      sequence,
-      currentState.turn,
-      currentState.phase,
-      unitId,
-      'north',
-      'crippled',
-    ),
-  );
-}
-
-/** The computer's orders of this kind for the attacker. */
-const ordersOf = ({ session }: ICatalogBattle, type: GameEventType) =>
-  session
-    .getSession()
-    .events.filter(
-      (event) => event.type === type && event.actorId === 'attacker',
-    );
-
-/** The side's orders, if its turn has come. */
-function orders({ session }: ICatalogBattle, side: GameSide): void {
-  session.runAITurn(side);
-}
-
 const spares = ({ session }: ICatalogBattle) =>
   sparedBy(session.getSession(), GameSide.Player).has('target');
 
@@ -70,9 +37,7 @@ describe('a crippled enemy', () => {
   it('is not shot at', () => {
     const battle = catalogBattle(ATLAS, 3, ATLAS);
     cripple(battle);
-    orders(battle, GameSide.Player);
-    orders(battle, GameSide.Opponent);
-    orders(battle, GameSide.Player);
+    play(battle);
     expect(ordersOf(battle, GameEventType.AttackDeclared)).toEqual([]);
   });
 
@@ -84,9 +49,7 @@ describe('a crippled enemy', () => {
     while (
       session.getSession().currentState.phase !== GamePhase.PhysicalAttack
     );
-    orders(battle, GameSide.Player);
-    orders(battle, GameSide.Opponent);
-    orders(battle, GameSide.Player);
+    play(battle);
     expect(ordersOf(battle, GameEventType.PhysicalAttackDeclared)).not.toEqual(
       [],
     );
@@ -97,8 +60,8 @@ describe('a crippled enemy', () => {
     const battle = catalogBattle(ATLAS, 3, ATLAS, [], { hills: CLIFFS });
     const { turn } = battle.session.getSession().currentState;
     cripple(battle);
-    orders(battle, GameSide.Player);
-    orders(battle, GameSide.Opponent);
+    battle.session.runAITurn(GameSide.Player);
+    battle.session.runAITurn(GameSide.Opponent);
     expect(
       battle.session
         .getSession()
@@ -124,8 +87,8 @@ describe('a crippled enemy', () => {
     leave(battle, 'attacker');
     // Ordered this turn, it is on its way out from the next.
     battle.nextWeaponPhase();
-    orders(battle, GameSide.Player);
-    if (shot) orders(battle, GameSide.Opponent);
+    battle.session.runAITurn(GameSide.Player);
+    if (shot) battle.session.runAITurn(GameSide.Opponent);
     battle.nextWeaponPhase();
     // Crippled only now, so its own shot does not count against it.
     cripple(battle);

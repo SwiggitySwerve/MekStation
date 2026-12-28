@@ -1,6 +1,5 @@
 /**
  * Find a single bored arm cannon obscured by its pitch or its mounting gear.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

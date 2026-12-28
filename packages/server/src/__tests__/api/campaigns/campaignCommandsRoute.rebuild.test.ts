@@ -6,8 +6,6 @@
 
 import type { Body } from 'node-mocks-http';
 
-import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
-
 import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
@@ -24,20 +22,14 @@ import {
   mintHolder,
   seedJournalCampaign,
   storedCampaign,
+  repairsSpend,
 } from './campaignRouteFixture';
 
 const CAMPAIGN_ID = 'campaign-command-rebuild';
 const NOW = '3025-01-03T00:00:00.000Z';
 const TTL_MS = 30_000;
 
-function spend(amount: number, intentId = 'intent-rebuild'): ICampaignIntent {
-  return {
-    campaignId: CAMPAIGN_ID,
-    intentId,
-    kind: 'SpendFunds',
-    payload: { amount, reason: 'repairs' },
-  } as unknown as ICampaignIntent;
-}
+const spend = repairsSpend(CAMPAIGN_ID);
 
 const post = (body: Body, wire: string) => postCommand(CAMPAIGN_ID, body, wire);
 
@@ -94,7 +86,7 @@ describe('campaign commands route during a history rebuild', () => {
     });
 
     const result = await post(
-      { intent: spend(250_000), commandId: 'cmd-rebuild' },
+      { intent: spend(250_000, 'intent-rebuild'), commandId: 'cmd-rebuild' },
       caller.wire,
     );
 

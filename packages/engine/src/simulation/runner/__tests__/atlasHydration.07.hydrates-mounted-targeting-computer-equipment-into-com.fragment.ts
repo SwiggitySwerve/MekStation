@@ -113,8 +113,6 @@ it('hydrates official communications equipment id tonnage shapes without inferri
     ],
   };
 
-  expect(mobileHq.id).toBe('mobile-headquarters');
-  expect(packratToc.id).toBe('packrat-lrpv-pkr-t5-toc');
   expect(hydrateInitiativeEquipmentFromFullUnit(mobileHq)).toMatchObject({
     workingCommunicationsTonnage: 7,
     communicationsMode: 'Default',
@@ -158,8 +156,6 @@ it('hydrates official command-console producer ids without granting BattleMech c
   };
   const remoteDroneCommandConsole = catalogUnitById('lament-lmt-2d');
 
-  expect(tankCommandConsole.id).toBe('fury-command-tank-cx-17');
-  expect(packratToc.id).toBe('packrat-lrpv-pkr-t5-toc');
   expect(remoteDroneCommandConsole).not.toBeNull();
   if (!remoteDroneCommandConsole) return;
 
@@ -200,12 +196,11 @@ it('hydrates official command-console producer ids without granting BattleMech c
   ).toBe(0);
 });
 
-it('produces a fully-hydrated IUnitGameState with armor / structure / weapons all populated', async () => {
+it('produces a fully-hydrated IUnitGameState with armor / structure all populated', async () => {
   const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
-  const aiWeapons = adaptUnitFromData(fullUnit).weapons;
   const hydrated: IHydratedUnitData = {
     runnerUnitId: 'player-1',
     side: GameSide.Player,

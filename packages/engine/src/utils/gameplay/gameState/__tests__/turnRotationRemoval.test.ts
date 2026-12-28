@@ -10,13 +10,11 @@ import type { IWeapon } from '@/simulation/ai/types';
 
 import { getAvailableActionsForState } from '@/engine/InteractiveSession.queries';
 import {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
   GameStatus,
   LockState,
-  MovementType,
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
@@ -24,35 +22,22 @@ import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 
 import { getUnitOperability } from '../../unitOperability';
 import { applyEvent, checkVictoryConditions } from '../gameStateReducer';
+import { runtimeMovementUnit } from './runtimeMovementState.helpers';
 
 function makeUnit(
   id: string,
   side: GameSide,
   overrides: Partial<IUnitGameState> = {},
 ): IUnitGameState {
-  return {
+  return runtimeMovementUnit({
     id,
     side,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
     hasRetreated: false,
     hasEjected: false,
-    lockState: LockState.Pending,
     pendingPSRs: [],
     weaponsFiredThisTurn: [],
     ...overrides,
-  };
+  });
 }
 
 function makeState(units: Record<string, IUnitGameState>): IGameState {

@@ -1,6 +1,7 @@
 /**
  * @spec docs/miniature-weapon-mounts.md
- * The STL files of sculpted bodies are in the models repository, not here.
+ * Use the local builder for procedural bodies. The models repository holds
+ * the other body STLs.
  * A test of a real body reads its file from the folder named in
  * MEKSTATION_MINIATURE_BODIES. It is skipped when that is not set, unless
  * MEKSTATION_REQUIRE_MODELS=1. A folder without the pinned file is an error.
@@ -17,6 +18,7 @@ import { BODIES, brokenParts, buildBody, repeatedParts } from '../bodies/build';
 import { bounds, check } from '../bodies/measure';
 import { splitParts, type ISculptedBody } from '../bodies/sculpted';
 import { SCULPTED } from '../bodies/sculptedBodies';
+import { encodeStl } from '../bodies/stlFile';
 import { findSourceFiles } from '../sourceFiles';
 import { readStl } from '../stl';
 import { sharedPlanes } from './bodySurface.test-support';
@@ -41,24 +43,31 @@ export function bodyFile(
 
 export interface IBodyUnderTest {
   readonly body: ISculptedBody;
-  readonly file: string;
+  /** The pinned STL. A body that code here builds has none. */
+  readonly file?: string;
   /** The STL as the converter reads it. */
   readonly raw: IIndexedMesh;
   readonly parts: readonly IPart[];
 }
 
-/** `describe` for tests that need the real STL of one sculpted body. */
+/** `describe` for tests of one real body: its pinned STL, or what the code here
+ * builds. */
 export function describeBody(
   name: string,
   tests: (loaded: IBodyUnderTest) => void,
 ): void {
   const body = SCULPTED[name];
-  const file = bodyFile(body);
-  if (file === undefined) {
+  const { inputs, make } = BODIES[name];
+  const file = inputs && bodyFile(body);
+  if (inputs && file === undefined) {
     describe.skip(name + ' body', () => it.todo('needs the STL of ' + name));
     return;
   }
-  const raw = readStl(readFileSync(file));
+  const raw = readStl(
+    file === undefined
+      ? encodeStl(make(new Map()).flatMap((p) => p.mesh)).bytes
+      : readFileSync(file),
+  );
   describe(name + ' body', () =>
     tests({ body, file, raw, parts: splitParts(body, raw) }),
   );
@@ -72,6 +81,7 @@ export function describeSoundBody(
   { ignoreGround = true }: { readonly ignoreGround?: boolean } = {},
 ): void {
   describeBody(name, ({ body, file, parts }) => {
+    if (!file) throw Error('Expected a pinned STL for ' + name);
     const mesh = parts.flatMap((p) => p.mesh);
 
     it('has the same list of parts as the models repository', () => {

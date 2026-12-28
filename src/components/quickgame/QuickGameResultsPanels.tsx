@@ -23,6 +23,11 @@ import { BattleSummary, UnitStatusRow } from './QuickGameResultsSections';
 /** Joins the results tabs to the panel below them. */
 export const RESULTS_TABS_ID = 'quick-game-results';
 
+interface IResultsScenario {
+  readonly template: { readonly name: string };
+  readonly mapPreset: { readonly name: string; readonly biome: string };
+}
+
 /** Renders the content of the chosen results tab inside the one tab panel. */
 export function ResultsTabPanels({
   activeTab,
@@ -34,13 +39,7 @@ export function ResultsTabPanels({
 }: {
   readonly activeTab: ResultsTab;
   readonly gameId: string;
-  readonly scenario: {
-    readonly template: { readonly name: string };
-    readonly mapPreset: {
-      readonly name: string;
-      readonly biome: string;
-    };
-  } | null;
+  readonly scenario: IResultsScenario | null;
   readonly events: readonly IGameEvent[];
   readonly viewModel: QuickGameResultsViewModel;
   readonly keyMoments: readonly IKeyMoment[];
@@ -79,13 +78,7 @@ function SummaryPanel({
   viewModel,
   keyMoments,
 }: {
-  readonly scenario: {
-    readonly template: { readonly name: string };
-    readonly mapPreset: {
-      readonly name: string;
-      readonly biome: string;
-    };
-  } | null;
+  readonly scenario: IResultsScenario | null;
   readonly viewModel: QuickGameResultsViewModel;
   readonly keyMoments: readonly IKeyMoment[];
 }): React.ReactElement {
@@ -104,13 +97,7 @@ function SummaryPanel({
 function ScenarioSummary({
   scenario,
 }: {
-  readonly scenario: {
-    readonly template: { readonly name: string };
-    readonly mapPreset: {
-      readonly name: string;
-      readonly biome: string;
-    };
-  };
+  readonly scenario: IResultsScenario;
 }): React.ReactElement {
   return (
     <div className="bg-surface-base/50 rounded-box mt-4 p-4">

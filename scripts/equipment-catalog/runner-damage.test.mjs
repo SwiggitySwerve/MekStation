@@ -28,10 +28,8 @@ const ammunitionIds = new Set(
 );
 
 const weapon = buildWeaponLookupFromCatalogFiles(WEAPON_CATALOG_FILES);
-const runnerDamage = (id) => {
-  const entry = weapon(id);
-  return entry ? toAIWeapon(entry, 0).damage : undefined;
-};
+const damageOf = (entry) => (entry ? toAIWeapon(entry, 0).damage : undefined);
+const runnerDamage = (id) => damageOf(weapon(id));
 
 // Every (routed id, previous id) pair in the routing file.
 const routes = Object.entries(routing.nativeNames).flatMap(([id, route]) =>
@@ -61,8 +59,8 @@ test('no route lowers combat-runner damage below its previous target', () => {
 });
 
 // Follow-up 93: a tech route sends a name to a per-side record. Neither side may
-// deal less runner damage than the tech-less resolution of that name, or than the
-// pinned Java damage (per hit times rack size, carried in the record's id).
+// deal less runner damage than the tech-less resolution of that name, and each
+// must deal some damage unless Java deals none.
 // Narc beacons deal no damage in Java (NarcHandler.java:174-176 returns 0), nor
 // do TSEMP weapons (TSEMPHandler.java:86-87 returns 0; their effect is the EMP).
 const javaZeroDamage = (id) => /narc|tsemp/.test(id);
@@ -71,16 +69,13 @@ test('no tech route lowers combat-runner damage', () => {
   assert(routesByName.length > 0);
   const lowered = [];
   for (const [name, route] of routesByName) {
-    const before = runnerDamage(name) ?? 0;
+    const source = runnerDamage(name);
+    const before = source ?? 0;
     for (const [side, id] of Object.entries(route)) {
-      const after = runnerDamage(id);
+      const entry = weapon(id);
+      const after = damageOf(entry);
       // Equipment routes (e.g. the armored motive system): neither side fires.
-      if (
-        after === undefined &&
-        runnerDamage(name) === undefined &&
-        !weapon(id)
-      )
-        continue;
+      if (source === undefined && !entry) continue;
       if (
         after === undefined ||
         after < before ||

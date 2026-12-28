@@ -16,27 +16,11 @@ import {
 } from '@/types/validation/UnitValidationInterfaces';
 
 import { ValidationSummary } from '../ValidationSummary';
+import { createValidationState } from './validationState.test-support';
 
 // =============================================================================
 // Test Helpers
 // =============================================================================
-
-function createValidationState(
-  overrides: Partial<UnitValidationState> = {},
-): UnitValidationState {
-  return {
-    status: 'valid',
-    errorCount: 0,
-    warningCount: 0,
-    infoCount: 0,
-    isValid: true,
-    hasCriticalErrors: false,
-    result: null,
-    isLoading: false,
-    isValidating: false,
-    ...overrides,
-  };
-}
 
 function createValidationResult(
   errors: Array<{ message: string; severity?: UnitValidationSeverity }> = [],

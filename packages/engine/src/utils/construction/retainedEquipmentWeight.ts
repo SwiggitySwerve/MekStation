@@ -13,7 +13,7 @@ import { calculateEnhancementWeight } from '@/utils/equipment/enhancementEquipme
 import { JUMP_JET_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
 
 import { placedJetWeight } from './frankenMek';
-import { getPartialWingJumpWeightClassBonus } from './mechMovement';
+import { jumpCountsWing } from './mechMovement';
 import { calculateJumpJetWeight, JumpJetType } from './movementCalculations';
 import {
   getRetainedSystemWeightBreakdown,
@@ -123,15 +123,13 @@ function retainedMovementWeight(
   return weight;
 }
 
-export type RetainedEquipmentWeightBreakdown = RetainedSystemWeightBreakdown;
-
 export function getRetainedEquipmentWeightBreakdown(
   input: RetainedEquipmentWeightInput,
   jumpMP: number,
   jumpJetType: JumpJetType,
 ): {
   readonly retainedEquipmentWeight: number;
-  readonly terms: RetainedEquipmentWeightBreakdown;
+  readonly terms: RetainedSystemWeightBreakdown;
   readonly jets: { readonly count: number; readonly type: JumpJetType };
 } {
   const occupied = representedCriticalSlots(input.equipment);
@@ -144,7 +142,7 @@ export function getRetainedEquipmentWeightBreakdown(
   const systems = movementSystems(retained.sourceOnlySlots);
   const movementMisc = retainedMovementWeight(retained, systems);
   const systemTerms = getRetainedSystemWeightBreakdown(retained);
-  const terms: RetainedEquipmentWeightBreakdown = {
+  const terms: RetainedSystemWeightBreakdown = {
     miscEquipment: movementMisc + systemTerms.miscEquipment,
     ammo: systemTerms.ammo,
     powerAmplifiers: systemTerms.powerAmplifiers,
@@ -159,6 +157,21 @@ export function getRetainedEquipmentWeightBreakdown(
     terms,
     jets: installedJumpJets(retained, systems, jumpMP, jumpJetType),
   };
+}
+
+/** The jet a source cell holds, if it holds one. */
+export function sourceJumpJetType(text: string): JumpJetType | undefined {
+  switch (parseCriticalSlotToken(text).lookupToken.toLowerCase()) {
+    case 'jump jet':
+    case 'isprototypejumpjet':
+      return JumpJetType.STANDARD;
+    case 'improved jump jet':
+      return JumpJetType.IMPROVED;
+    case 'isprototypeimprovedjumpjet':
+      return JumpJetType.PROTOTYPE_IMPROVED;
+    default:
+      return undefined;
+  }
 }
 
 /** The location of each placed jump jet: mounted jets, then source-only cells
@@ -176,10 +189,9 @@ export function installedJumpJetLocations(
   const improvedCells = new Map<MechLocation, number>();
   const source = sourceOnlySlots.flatMap((cell) => {
     if (occupied.get(cell.location)?.has(cell.slot)) return [];
-    const name = parseCriticalSlotToken(cell.text).lookupToken.toLowerCase();
-    if (name === 'jump jet' || name === 'isprototypeimprovedjumpjet')
-      return [cell.location];
-    if (name !== 'improved jump jet') return [];
+    const type = sourceJumpJetType(cell.text);
+    if (!type) return [];
+    if (type !== JumpJetType.IMPROVED) return [cell.location];
     const cells = (improvedCells.get(cell.location) ?? 0) + 1;
     improvedCells.set(cell.location, cells);
     return cells % 2 === 0 ? [cell.location] : [];
@@ -200,7 +212,11 @@ function installedJumpJets(
   if (
     !jumpMP ||
     jumpJetType !== JumpJetType.STANDARD ||
-    (input.sourceMovement && jumpMP !== input.sourceMovement.jump) ||
+    // A changed jump keeps its own count. The jets beside a wing that the
+    // file counted in are no change.
+    (input.sourceMovement &&
+      jumpMP !== input.sourceMovement.jump &&
+      !jumpCountsWing(jumpMP, input.sourceMovement.jump ?? 0, input.tonnage)) ||
     input.equipment.some((item) =>
       JUMP_JET_EQUIPMENT_IDS.includes(item.equipmentId),
     )
@@ -215,9 +231,7 @@ function installedJumpJets(
   const wing = names.has('clpartialwing') || names.has('ispartialwing');
   if (
     count > 0 &&
-    (count === jumpMP ||
-      (wing &&
-        count + getPartialWingJumpWeightClassBonus(input.tonnage) === jumpMP))
+    (count === jumpMP || (wing && jumpCountsWing(count, jumpMP, input.tonnage)))
   ) {
     return {
       count,

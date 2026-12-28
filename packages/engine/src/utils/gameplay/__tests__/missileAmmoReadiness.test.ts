@@ -450,39 +450,24 @@ describe('engine and interactive-session live ammunition', () => {
               : [],
         })),
       );
-      const session = {
-        ...created,
-        currentState: {
-          ...created.currentState,
-          units: {
-            ...created.currentState.units,
-            attacker: {
-              ...created.currentState.units.attacker,
-              position: { q: 0, r: 0 },
-            },
-            target: {
-              ...created.currentState.units.target,
-              position: { q: 0, r: -2 },
-            },
-          },
-        },
+      // Close range for the AI's pick; the shot uses the session as created.
+      const shooter = {
+        ...created.currentState.units.attacker,
+        position: { q: 0, r: 0 },
       };
-      const before = JSON.stringify(session);
-      const ai = toEngineAIUnitState(
-        session.currentState.units.attacker,
-        weapons,
-        4,
-      );
-      const targetAI = toEngineAIUnitState(
-        session.currentState.units.target,
-        [],
-        4,
-      );
+      const defender = {
+        ...created.currentState.units.target,
+        position: { q: 0, r: -2 },
+      };
+      const inputs = [created, shooter, defender];
+      const before = JSON.stringify(inputs);
+      const ai = toEngineAIUnitState(shooter, weapons, 4);
+      const targetAI = toEngineAIUnitState(defender, [], 4);
       expect(ai.ammo[weapon.id]).toBe(10);
       expect(new AttackAI().selectWeapons(ai, targetAI)).toEqual(weapons);
       const event = createAttackDeclaredEvent(
-        session.id,
-        session.events.length,
+        created.id,
+        created.events.length,
         1,
         'attacker',
         'target',
@@ -497,8 +482,8 @@ describe('engine and interactive-session live ammunition', () => {
         isSnakeEyes: true,
         isBoxcars: false,
       }));
-      const resolved = resolveAttack(session, event, roller);
-      const added = resolved.events.slice(session.events.length);
+      const resolved = resolveAttack(created, event, roller);
+      const added = resolved.events.slice(created.events.length);
       expect(
         added.some((entry) => entry.type === GameEventType.AttackInvalid),
       ).toBe(false);
@@ -512,7 +497,7 @@ describe('engine and interactive-session live ammunition', () => {
         resolved.currentState.units.attacker.ammoState?.bin.remainingRounds,
       ).toBe(9);
       expect(roller).toHaveBeenCalledTimes(1);
-      expect(JSON.stringify(session)).toBe(before);
+      expect(JSON.stringify(inputs)).toBe(before);
     },
   );
 

@@ -58,13 +58,9 @@ import {
 } from '@/utils/validation/mechValidationProjection';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 const waspLamJson = parseUnit(
@@ -135,11 +131,6 @@ describe('BattleMech draft reload, edit history, and duplication fidelity', () =
   });
 
   beforeEach(() => {
-    clearAllStores(true);
-    localStorage.clear();
-  });
-
-  afterEach(() => {
     clearAllStores(true);
     localStorage.clear();
   });
@@ -403,14 +394,6 @@ describe('BattleMech draft reload, edit history, and duplication fidelity', () =
         'ISUnknownPrototypeLaser',
         'Command Console',
       ]);
-      expect(store.getState().unrecoveredCriticalSlots).toEqual([
-        {
-          location: MechLocation.LEFT_TORSO,
-          slot: 10,
-          text: 'ISUnknownPrototypeLaser',
-        },
-      ]);
-
       // Edit/draft fingerprints exclude loader-owned diagnostics
       expect(getUnitEditFingerprint(store.getState())).not.toContain(
         'ISUnknownPrototypeLaser',

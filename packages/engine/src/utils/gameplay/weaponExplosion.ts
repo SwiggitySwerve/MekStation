@@ -30,6 +30,11 @@ export function weaponExplosionDamage(weaponName: string): number {
     return /medium/i.test(weaponName) ? 5 : 3;
   }
   if (/magshot|^AP Gauss/i.test(weaponName)) return 3;
+  // A Gatling autocannon explodes for its own damage (ISGAC4.java and its
+  // siblings), the Rail Gun for 20 (ISRailGun.java).
+  const gatling = /^(?:IS)?GAC\/(\d+)/i.exec(weaponName);
+  if (gatling) return Number(gatling[1]) * 2;
+  if (/rail ?gun/i.test(weaponName)) return 20;
   if (!/gauss/i.test(weaponName)) return 0;
   if (/improved heavy/i.test(weaponName)) return 30;
   if (/heavy/i.test(weaponName)) return 25;

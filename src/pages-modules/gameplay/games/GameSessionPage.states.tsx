@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useCallback } from 'react';
 
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -51,21 +50,22 @@ export function CompletedGame({
   session,
 }: CompletedGameProps): React.ReactElement {
   const router = useRouter();
-  const rosterStore = useCampaignRosterStore;
 
   const result = battleResultForSide(winner);
   const winnerText = BATTLE_RESULT_LABEL[result];
   const winnerColor = winnerColors[result];
 
-  const handleReturnToCampaign = useCallback(() => {
+  const handleReturnToCampaign = () => {
     if (!campaignId || !missionId) {
       return;
     }
 
-    rosterStore.getState().completeMission(missionId, result, gameId);
+    useCampaignRosterStore
+      .getState()
+      .completeMission(missionId, result, gameId);
 
     void router.push(`/gameplay/campaigns/${campaignId}`);
-  }, [campaignId, missionId, result, rosterStore, gameId, router]);
+  };
 
   return (
     <div
@@ -87,7 +87,6 @@ export function CompletedGame({
           {campaignId && missionId && (
             <Button
               variant="primary"
-              size="lg"
               onClick={handleReturnToCampaign}
               data-testid="return-to-campaign-btn"
             >

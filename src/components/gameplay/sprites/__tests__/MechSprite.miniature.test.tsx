@@ -11,7 +11,6 @@
  *   - no `id` attributes, so many tokens on one map never collide
  *   - the shadow keeps one world-space light direction at every facing
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  *        §Built-in Facing Indicator
  *        §Side Tint and Selection Ring

@@ -1,47 +1,24 @@
 /**
- * Import-boundary contract for campaign delivery (task 3.2).
- *
- * Production sources must not read the system clock, must not mint a
- * campaign-specific sequence allocator, and must not put journal
- * positions on the public result types.
+ * Import-boundary contract for campaign delivery (task 3.2): a non-empty set
+ * of production sources reads neither `Date.now` nor `new Date`.
  */
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { locateAll } from '../../../../../../../scripts/lib/package-roots.cjs';
+import { runtimeSourceFiles } from '../../__tests__/runtimeSources.test-helpers';
 
 const DELIVERY_DIR = 'packages/server/src/lib/campaign/delivery';
 
-/** Walks non-test TypeScript sources under the campaign delivery folder. */
-function runtimeSourceFiles(): readonly string[] {
-  const files: string[] = [];
-  function walk(dir: string): void {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name !== '__tests__' && entry.name !== '__fixtures__') {
-          walk(full);
-        }
-      } else if (entry.name.endsWith('.ts')) {
-        files.push(full);
-      }
-    }
-  }
-  for (const dir of locateAll(process.cwd(), DELIVERY_DIR))
-    walk(path.join(process.cwd(), dir));
-  return files;
-}
-
 describe('campaign delivery import boundary', () => {
   it('scans a non-empty runtime surface', () => {
-    expect(runtimeSourceFiles().length).toBeGreaterThanOrEqual(3);
+    expect(runtimeSourceFiles(DELIVERY_DIR).length).toBeGreaterThanOrEqual(3);
   });
 
   it('contains no Date.now or new Date in production delivery sources', () => {
     const offenders: string[] = [];
     const tokens: readonly RegExp[] = [/Date\.now/, /new Date\(/];
-    for (const file of runtimeSourceFiles()) {
+    for (const file of runtimeSourceFiles(DELIVERY_DIR)) {
       const text = fs.readFileSync(file, 'utf8');
       for (const token of tokens) {
         if (token.test(text)) {

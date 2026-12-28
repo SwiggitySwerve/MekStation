@@ -59,8 +59,8 @@ import {
 import { buildInteractiveMovementTerrainEvents } from '@/utils/gameplay/gameSessionMovementTerrain';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { hasHipCrit } from '@/utils/gameplay/movement/hipCrit';
 import {
-  hasHipCrit,
   planRunningWithDamagePSR,
   type IRunningDamageMover,
   type RunningDamageStep,
@@ -193,6 +193,16 @@ function makeCatalogSession(
   return { session, mover, capability };
 }
 
+const forwardStep: readonly TerrainBearingMovementStep[] = [
+  { kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 },
+];
+const skidSteps: readonly TerrainBearingMovementStep[] = [
+  { kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 },
+  { kind: 'forward', index: 1, from: NORTH_1, to: NORTH_2 },
+  { kind: 'turn', index: 2, at: NORTH_2 },
+  { kind: 'forward', index: 3, from: NORTH_2, to: { q: 1, r: -3 } },
+];
+
 describe('G9(a): shared Mek chassis tokens and fall/skid eligibility in terrainPsrTriggers', () => {
   const mekFamilyTokens = [
     'BattleMech',
@@ -247,16 +257,6 @@ describe('G9(a): shared Mek chassis tokens and fall/skid eligibility in terrainP
   ] as const;
 
   it('recognizes canonical and noncanonical Mek family tokens via shared identity owner', () => {
-    const forwardStep: readonly TerrainBearingMovementStep[] = [
-      { kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 },
-    ];
-    const skidSteps: readonly TerrainBearingMovementStep[] = [
-      { kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 },
-      { kind: 'forward', index: 1, from: NORTH_1, to: NORTH_2 },
-      { kind: 'turn', index: 2, at: NORTH_2 },
-      { kind: 'forward', index: 3, from: NORTH_2, to: { q: 1, r: -3 } },
-    ];
-
     const waterGrid = makeGrid({ [coordToKey(NORTH_1)]: WATER_1 });
     const rubbleGrid = makeGrid({ [coordToKey(NORTH_1)]: 'rubble' });
     const iceGrid = makeGrid({ [coordToKey(NORTH_1)]: 'ice' });
@@ -361,15 +361,6 @@ describe('G9(a): shared Mek chassis tokens and fall/skid eligibility in terrainP
   it('rejects all non-Mek unitType tokens without inferring Mek identity', () => {
     const rubbleGrid = makeGrid({ [coordToKey(NORTH_1)]: 'rubble' });
     const pavementGrid = makeGrid({ [coordToKey(NORTH_2)]: 'pavement' });
-    const forwardStep: readonly TerrainBearingMovementStep[] = [
-      { kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 },
-    ];
-    const skidSteps: readonly TerrainBearingMovementStep[] = [
-      { kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 },
-      { kind: 'forward', index: 1, from: NORTH_1, to: NORTH_2 },
-      { kind: 'turn', index: 2, at: NORTH_2 },
-      { kind: 'forward', index: 3, from: NORTH_2, to: { q: 1, r: -3 } },
-    ];
 
     for (const unitType of nonMekTokens) {
       expect(isBattleMechLikeUnitType(unitType)).toBe(false);
@@ -414,15 +405,6 @@ describe('G9(a): shared Mek chassis tokens and fall/skid eligibility in terrainP
   it('gates LAM Fighter mode fall eligibility while keeping LAM Mek/grounded AirMek and QuadVee skid guards intact', () => {
     const rubbleGrid = makeGrid({ [coordToKey(NORTH_1)]: 'rubble' });
     const pavementGrid = makeGrid({ [coordToKey(NORTH_2)]: 'pavement' });
-    const forwardStep: readonly TerrainBearingMovementStep[] = [
-      { kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 },
-    ];
-    const skidSteps: readonly TerrainBearingMovementStep[] = [
-      { kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 },
-      { kind: 'forward', index: 1, from: NORTH_1, to: NORTH_2 },
-      { kind: 'turn', index: 2, at: NORTH_2 },
-      { kind: 'forward', index: 3, from: NORTH_2, to: { q: 1, r: -3 } },
-    ];
 
     // LAM in Mek mode and grounded AirMek mode can fall (LandAirMek.java:1105-1107).
     expect(canFall({ unitType: 'LAM', conversionMode: 'mek' })).toBe(true);

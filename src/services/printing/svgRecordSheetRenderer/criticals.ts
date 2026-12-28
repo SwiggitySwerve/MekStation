@@ -316,14 +316,10 @@ function drawMultiSlotBar(params: MultiSlotBarParams): void {
 
   const verticalPadding = slotHeight * BRACKET_PAD_RATIO;
 
-  let barStartY: number;
+  const barStartY =
+    slotBandTop(y, startSlot, slotHeight, gapHeight, slotCount) +
+    verticalPadding;
   let barEndY: number;
-
-  if (slotCount > 6 && startSlot >= 6) {
-    barStartY = y + startSlot * slotHeight + gapHeight + verticalPadding;
-  } else {
-    barStartY = y + startSlot * slotHeight + verticalPadding;
-  }
 
   if (slotCount > 6 && endSlot >= 6) {
     barEndY = y + (endSlot + 1) * slotHeight + gapHeight - verticalPadding;

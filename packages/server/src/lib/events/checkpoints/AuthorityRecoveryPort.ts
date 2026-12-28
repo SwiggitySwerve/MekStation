@@ -13,20 +13,9 @@
  * that does not continue it. Folding that would project a history with a
  * hole in it.
  *
- * Two doors, one law: `ReplayEquivalenceHarness.recoverState` remains the
- * door for pipelines bound to a `ReplayProjector`, and this port is the
- * door for authorities whose reducer is not one yet - the campaign folds
- * with `applyCampaignEvent`, and no production projector binding exists
- * (`ReplayProjectorRegistry` says so in its own header). Both doors go
- * through the same two shipped kernels; a projector binding for the
- * campaign vocabulary is what would collapse them into one, and that
- * belongs to the campaign-journal work, not here. Concretely, the two
- * doors collapse when the campaign-journal cutover registers a
- * `ReplayProjector` carrying the campaign authority's projector identity
- * and whose every decision applies `applyCampaignEvent` - at that point
- * this port's campaign binding is replaced by
- * `BranchCheckpointCache.recover`, and the fold seam below becomes dead
- * weight rather than a second path.
+ * Two doors, one law: `ReplayEquivalenceHarness.recoverState` serves
+ * pipelines bound to a `ReplayProjector`; this port serves reducers that are
+ * not (`applyCampaignEvent`, and `MatchRecovery`'s). Same admission kernels.
  */
 
 import type { AuthorityRecoveryPort } from '@/lib/events/checkpoints/AuthorityRecovery';

@@ -76,24 +76,16 @@ export function deriveBattleArmorHandlerTotals(
   suitMass: BattleArmorSuitMassReport,
   unweighedTrooperMounts = false,
 ): BattleArmorHandlerMassTotals {
-  if (unweighedTrooperMounts) {
+  if (unweighedTrooperMounts || !suitMass.available) {
     return {
       available: false,
       weightPerTrooper: Number.NaN,
       totalWeight: Number.NaN,
       remainingTonnage: Number.NaN,
-      unavailableReason:
-        'Battle Armor source has unweighed or out-of-range per-trooper equipment mounts (BattleArmor.java:79-91, TestBattleArmor.java:1176-1186)',
-    };
-  }
-  if (!suitMass.available) {
-    return {
-      available: false,
-      weightPerTrooper: Number.NaN,
-      totalWeight: Number.NaN,
-      remainingTonnage: Number.NaN,
-      unavailableReason:
-        suitMass.unavailableReason ?? 'Battle Armor source mass is unavailable',
+      unavailableReason: unweighedTrooperMounts
+        ? 'Battle Armor source has unweighed or out-of-range per-trooper equipment mounts (BattleArmor.java:79-91, TestBattleArmor.java:1176-1186)'
+        : (suitMass.unavailableReason ??
+          'Battle Armor source mass is unavailable'),
     };
   }
   const totalWeight = suitMass.squadActualMassTons;

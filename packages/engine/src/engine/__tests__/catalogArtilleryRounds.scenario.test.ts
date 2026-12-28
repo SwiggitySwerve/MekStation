@@ -28,6 +28,7 @@ import {
   type ICatalogBattleSetting,
   readCatalogUnit,
 } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 import { tubeCarrier, type TubeGun } from './tubeCarrier';
 
 const battleWith = (
@@ -60,11 +61,6 @@ function order(
   if (!gun) throw new Error('no gun can fire that');
   battle.session.applyHexAttack({ ...target, weaponIds: [gun.weaponId] });
 }
-
-const of = <Payload>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map((event) => event.payload as Payload);
 
 const shot = (events: readonly IGameEvent[]) =>
   of<IHexAttackResolvedPayload>(events, GameEventType.HexAttackResolved)[0];
@@ -250,19 +246,38 @@ describe('cluster rounds', () => {
     expect(levels.filter(({ level }) => level > impact.elevation)).toEqual([]);
   });
 
+  // A fuel tank shelters like a building (AreaEffectHelper.java:565-566).
+  const tank = [
+    {
+      type: TerrainType.Building,
+      level: 1,
+      constructionFactor: 90,
+      fuelTankElevation: 1,
+    },
+  ];
+
   it.each([
-    ['woods', 4],
-    ['buildings', 2],
+    ['woods', 4, (at: IHexCoordinate) => ({ woods: [at] })],
+    [
+      'buildings',
+      2,
+      (at: IHexCoordinate) => ({ buildings: [{ ...at, cf: 90 }] }),
+    ],
+    [
+      'a fuel tank hex',
+      2,
+      (at: IHexCoordinate) => ({ terrain: [{ ...at, features: tank }] }),
+    ],
   ] as const)(
     'meet infantry in %s with %d times the damage',
-    (cover, times) => {
+    (_cover, times, setting) => {
       const at = targetHex(battleWith('Thumper', 'Cluster'));
       const battle = catalogBattle(
         tubeCarrier('Thumper', 'Cluster'),
         10,
         PLATOON,
         [],
-        { [cover]: [{ ...at, cf: 90 }] },
+        setting(at),
       );
       order(battle, { q: at.q + 1, r: at.r }, 'cluster');
       expect(total(battle.fire([], [6, 6]).events)).toBe(times);

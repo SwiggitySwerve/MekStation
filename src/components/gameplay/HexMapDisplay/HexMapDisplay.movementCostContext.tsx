@@ -3,10 +3,11 @@ import React from 'react';
 import type { IHexCoordinate, IMovementRangeHex } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
+import { plural } from '@/utils/formatting/plural';
+
 import { formatElevationLabel } from './HexCell.labels';
 import { formatMovementModeTitleLabel } from './HexCell.movementOptionSummaries';
 import { movementSourceAttributes } from './HexMapDisplay.tacticalProjectionAttributes';
-import { formatMovementPathSummaryLabel } from './HexMapDisplay.tooltipFormatters';
 
 function movementPathCoordinatesAttribute(
   path: readonly IHexCoordinate[] | undefined,
@@ -21,10 +22,6 @@ interface MovementContextRowProps {
   readonly movementInfo: IMovementRangeHex;
   readonly sourceAttributes: MovementSourceAttributes;
   readonly testIdPrefix: string;
-}
-
-function formatStepCount(count: number): string {
-  return count === 1 ? '1 step' : `${count} steps`;
 }
 
 function TerrainCostContextRow({
@@ -128,7 +125,7 @@ function ConversionContextRow({
       data-movement-conversion-mp-cost={movementInfo.conversionMpCost ?? 0}
       {...sourceAttributes}
     >
-      Conversion: {formatStepCount(conversionStepCount)},{' '}
+      Conversion: {plural(conversionStepCount, 'step')},{' '}
       {movementInfo.conversionMpCost ?? 0} MP
     </div>
   );
@@ -157,7 +154,7 @@ function AltitudeControlContextRow({
       }
       {...sourceAttributes}
     >
-      Altitude control: {formatStepCount(altitudeControlStepCount)},{' '}
+      Altitude control: {plural(altitudeControlStepCount, 'step')},{' '}
       {movementInfo.altitudeControlMpCost ?? 0} MP
     </div>
   );
@@ -196,17 +193,11 @@ function AutomaticLandingContextRow({
 
 function PathContextRow({
   movementInfo,
-  pathSummaryLabel,
   sourceAttributes,
   testIdPrefix,
-}: MovementContextRowProps & {
-  readonly pathSummaryLabel: string | undefined;
-}): React.ReactElement | null {
-  if (!pathSummaryLabel) return null;
-
-  const pathStepCount = movementInfo.path
-    ? Math.max(0, movementInfo.path.length - 1)
-    : undefined;
+}: MovementContextRowProps): React.ReactElement | null {
+  const pathStepCount = (movementInfo.path?.length ?? 0) - 1;
+  if (pathStepCount < 1) return null;
 
   return (
     <div
@@ -218,7 +209,7 @@ function PathContextRow({
       )}
       {...sourceAttributes}
     >
-      {pathSummaryLabel}
+      {`Path: ${plural(pathStepCount, 'step')}`}
     </div>
   );
 }
@@ -232,53 +223,22 @@ export function MovementCostContextRows({
   readonly projection?: ITacticalMapHexProjection;
   readonly testIdPrefix: string;
 }): React.ReactElement {
-  const sourceAttributes = movementSourceAttributes(movementInfo, projection);
-  const pathSummaryLabel =
-    formatMovementPathSummaryLabel(movementInfo) ?? undefined;
+  const rowProps: MovementContextRowProps = {
+    movementInfo,
+    sourceAttributes: movementSourceAttributes(movementInfo, projection),
+    testIdPrefix,
+  };
 
   return (
     <>
-      <TerrainCostContextRow
-        movementInfo={movementInfo}
-        sourceAttributes={sourceAttributes}
-        testIdPrefix={testIdPrefix}
-      />
-      <TurningCostContextRow
-        movementInfo={movementInfo}
-        sourceAttributes={sourceAttributes}
-        testIdPrefix={testIdPrefix}
-      />
-      <ElevationContextRow
-        movementInfo={movementInfo}
-        sourceAttributes={sourceAttributes}
-        testIdPrefix={testIdPrefix}
-      />
-      <HeatContextRow
-        movementInfo={movementInfo}
-        sourceAttributes={sourceAttributes}
-        testIdPrefix={testIdPrefix}
-      />
-      <ConversionContextRow
-        movementInfo={movementInfo}
-        sourceAttributes={sourceAttributes}
-        testIdPrefix={testIdPrefix}
-      />
-      <AltitudeControlContextRow
-        movementInfo={movementInfo}
-        sourceAttributes={sourceAttributes}
-        testIdPrefix={testIdPrefix}
-      />
-      <AutomaticLandingContextRow
-        movementInfo={movementInfo}
-        sourceAttributes={sourceAttributes}
-        testIdPrefix={testIdPrefix}
-      />
-      <PathContextRow
-        movementInfo={movementInfo}
-        pathSummaryLabel={pathSummaryLabel}
-        sourceAttributes={sourceAttributes}
-        testIdPrefix={testIdPrefix}
-      />
+      <TerrainCostContextRow {...rowProps} />
+      <TurningCostContextRow {...rowProps} />
+      <ElevationContextRow {...rowProps} />
+      <HeatContextRow {...rowProps} />
+      <ConversionContextRow {...rowProps} />
+      <AltitudeControlContextRow {...rowProps} />
+      <AutomaticLandingContextRow {...rowProps} />
+      <PathContextRow {...rowProps} />
     </>
   );
 }

@@ -8,8 +8,6 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { createContract } from '@/types/campaign/Mission';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -22,6 +20,7 @@ import {
   unitDelta,
   unitReport,
   vaultPilot,
+  raidContract,
 } from './planBattleOutcome.scenarios';
 
 const people = ['driver', 'gunner'];
@@ -43,15 +42,7 @@ function settle(
   wounds: number,
   winner = GameSide.Opponent,
 ) {
-  const contract = {
-    ...createContract({
-      id: 'job',
-      name: 'Raid',
-      employerId: 'Davion',
-      targetId: 'Liao',
-    }),
-    status: MissionStatus.ACTIVE,
-  };
+  const contract = raidContract();
   const { unitManifest: _none, ...outcome } = outcomeFixture({
     units: [unitReport('tank', GameSide.Player, 1)],
     unitDeltas: [

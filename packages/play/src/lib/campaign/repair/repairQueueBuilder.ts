@@ -6,14 +6,6 @@
  * damaged location, destroyed component, and depleted ammo bin. The
  * processor wraps these and persists them on the campaign.
  *
- * Hour estimates come from a simple table that mirrors MekHQ's defaults:
- * - 0.1 hours per armor point (fast patch work)
- * - 0.5 hours per structure point (welding internal struts), which is also the
- *   time to take in one replacement trooper
- * - 4 hours per component swap (mount + calibrate)
- * - 0.5 hours per ammo bin restock
- * - 0 hours for heat recovery (passive cooldown)
- *
  * @module lib/campaign/repair/repairQueueBuilder
  */
 
@@ -53,6 +45,7 @@ const NEEDS_NO_PART: ReadonlySet<string> = new Set([
 // Hour Estimates
 
 const HOURS_PER_ARMOR_POINT = 0.1;
+// Also the time to take in one replacement trooper.
 const HOURS_PER_STRUCTURE_POINT = 0.5;
 const HOURS_PER_COMPONENT_SWAP = 4;
 const HOURS_PER_AMMO_RESTOCK = 0.5;
@@ -135,11 +128,6 @@ export function withoutReplacedComponent(
   return index < 0 ? destroyed : destroyed.filter((_, i) => i !== index);
 }
 
-// Per-Unit Ticket Generation
-
-/**
- * Inputs for per-unit ticket generation.
- */
 export interface IBuildTicketsInput {
   /** Current combat state (post-battle) */
   readonly state: IUnitCombatState;

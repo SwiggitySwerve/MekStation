@@ -301,13 +301,7 @@ export function TabletopLabels({
   });
 
   const labels = model.placements.length > 0 && scale > 0 && (
-    <g
-      ref={setGroup}
-      data-testid="tabletop-labels"
-      pointerEvents="none"
-      style={{ pointerEvents: 'none' }}
-      fontFamily="inherit"
-    >
+    <g ref={setGroup} data-testid="tabletop-labels" pointerEvents="none">
       {model.placements.map((placement) => {
         const token = model.byId.get(placement.id);
         const name = model.names.get(placement.id);
@@ -371,6 +365,3 @@ export function TabletopLabels({
     </TabletopFootprintsContext.Provider>
   );
 }
-
-export { TabletopHeadingTag } from './TabletopLabels.headingTag';
-export type { ITabletopHeadingTagProps } from './TabletopLabels.headingTag';

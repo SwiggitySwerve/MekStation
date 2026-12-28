@@ -8,11 +8,6 @@ import {
 } from '../marketTypes';
 
 describe('UnitMarketRarity', () => {
-  it('should have 7 values', () => {
-    const values = Object.values(UnitMarketRarity);
-    expect(values).toHaveLength(7);
-  });
-
   it('should have correct string values', () => {
     expect(UnitMarketRarity.MYTHIC).toBe('mythic');
     expect(UnitMarketRarity.VERY_RARE).toBe('very_rare');
@@ -35,11 +30,6 @@ describe('UnitMarketRarity', () => {
 });
 
 describe('UnitMarketType', () => {
-  it('should have 6 values', () => {
-    const values = Object.values(UnitMarketType);
-    expect(values).toHaveLength(6);
-  });
-
   it('should have correct string values', () => {
     expect(UnitMarketType.OPEN).toBe('open');
     expect(UnitMarketType.EMPLOYER).toBe('employer');
@@ -60,11 +50,6 @@ describe('UnitMarketType', () => {
 });
 
 describe('PersonnelMarketStyle', () => {
-  it('should have 4 values', () => {
-    const values = Object.values(PersonnelMarketStyle);
-    expect(values).toHaveLength(4);
-  });
-
   it('should have correct string values', () => {
     expect(PersonnelMarketStyle.DISABLED).toBe('disabled');
     expect(PersonnelMarketStyle.MEKHQ).toBe('mekhq');
@@ -74,11 +59,6 @@ describe('PersonnelMarketStyle', () => {
 });
 
 describe('MarketExperienceLevel', () => {
-  it('should have 4 values', () => {
-    const values = Object.values(MarketExperienceLevel);
-    expect(values).toHaveLength(4);
-  });
-
   it('should have correct string values', () => {
     expect(MarketExperienceLevel.GREEN).toBe('green');
     expect(MarketExperienceLevel.REGULAR).toBe('regular');

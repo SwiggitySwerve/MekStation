@@ -1,9 +1,4 @@
-/**
- * The blast-radius body of the rewind dialog.
- *
- * Split from the dialog so the confirm-in-flight state can live next to
- * the buttons without pushing that file over the presentational cap.
- */
+/** The blast-radius body of the rewind dialog. */
 
 import React, { useMemo } from 'react';
 
@@ -43,7 +38,7 @@ export function RewindPreviewBody({
       data-testid="gm-rewind-preview-blast-radius"
       className="text-text-theme-secondary mt-2 text-xs"
     >
-      <p>{radius.summary}</p>
+      <p>{radius}</p>
       {outcome.learned && outcome.learned.length > 0 && (
         <GmRewindLearned
           learned={outcome.learned}

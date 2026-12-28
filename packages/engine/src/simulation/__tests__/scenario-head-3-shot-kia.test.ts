@@ -1,38 +1,6 @@
 /**
- * Phase 6b of `add-combat-fidelity-suite` — scenario test for task 6.8.
- *
- * Strategy:
- *   The runner's shared `SeededRandom` makes scripting THREE consecutive
- *   head hits via `runAttackPhase` impractical — to-hit + hit-location
- *   rolls must all land on head three times in a row. Instead we test
- *   the layer below: directly call `resolveDamage(state, 'head', 1)`
- *   three times against a state with stripped head armor (head_armor=0,
- *   head_structure=3). Each call:
- *     1. Reaches head structure (no armor to absorb).
- *     2. Triggers `applyPilotDamage(state, 1, 'head_hit')` → +1 wound.
- *     3. Decrements head structure by 1.
- *   After 3 calls: pilotWounds=3, head_structure=0 → head destroyed →
- *   `destructionCause: 'head_destroyed'` (the engine's destruction
- *   priority places `head_destroyed` above `damage`).
- *
- *   Note: the task brief mentions "spec says `pilot_kia` but P0.5's
- *   snake_case enum uses `pilot_death`; emit the canonical value".
- *   The actual outcome of THIS scenario (head destruction at 3 hits) is
- *   `head_destroyed`, NOT `pilot_death` — `pilot_death` only triggers
- *   at 6 wounds (PILOT_DEATH_WOUND_THRESHOLD). For the brief's intent
- *   ("pilot KIA via head hits"), `head_destroyed` IS the canonical
- *   cause when the head structure zeroes. We additionally exercise
- *   the 6-wound `pilot_death` path via 6 head hits at 0 head structure
- *   (head pre-destroyed, each hit only adds 1 wound) — both paths are
- *   asserted to ensure the cause-priority rule is exercised end-to-end.
- *
- *   PilotHit event emission lives in the runner's `weaponAttack.ts`,
- *   not in `resolveDamage`. So we exercise PilotHit emission through a
- *   `runAttackPhase` integration variant that confirms the runner-side
- *   emit: hit a unit's head once with armor stripped, observe one
- *   PilotHit event. Three head hits (which the runner can't script
- *   reliably) is asserted at the layer-1 level via three sequential
- *   `resolveDamage` calls and the per-call `pilotDamage` field.
+ * Head destruction: hits against a head with stripped armor, resolved with
+ * `resolveDamage`, deplete the structure and destroy the unit.
  */
 
 import type { CombatLocation } from '@/types/gameplay';
@@ -132,8 +100,5 @@ describe('Scenario: head 3-shot KIA (P6b — task 6.8)', () => {
     // Unit destroyed by fatal head structure loss.
     expect(result.state.destroyed).toBe(true);
     expect(result.state.destructionCause).toBe('head_destroyed');
-    // Pilot wounds are well under the 6-wound pilot_death threshold —
-    // cause is fatal-location, not pilot-death.
-    expect(result.state.destructionCause).not.toBe('pilot_death');
   });
 });

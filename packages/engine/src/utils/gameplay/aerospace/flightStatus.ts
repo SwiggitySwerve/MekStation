@@ -19,6 +19,19 @@ export function aeroState(
     : undefined;
 }
 
+/** The aircraft's state and its flight this turn, if it has made one. */
+export function flownBy(unit: Pick<IUnitGameState, 'combatState'> | undefined):
+  | {
+      readonly state: IAerospaceCombatState;
+      readonly flight: NonNullable<IAerospaceCombatState['flight']>;
+    }
+  | undefined {
+  const state = aeroState(unit);
+  return state?.flight && state.flight.path.length > 0
+    ? { state, flight: state.flight }
+    : undefined;
+}
+
 /** The unit is an aircraft in the air, which moves by flight orders only. */
 export function isInFlight(
   unit: Pick<IUnitGameState, 'combatState' | 'destroyed'> | undefined,

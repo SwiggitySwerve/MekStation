@@ -27,10 +27,6 @@ const HEAT_TICK_THRESHOLDS: ReadonlyArray<{
   { value: HEAT_THRESHOLDS.TO_HIT_4, modifier: '+4' },
 ];
 
-// =============================================================================
-// Simple Heat Display
-// =============================================================================
-
 export function SimpleHeatDisplay({
   heat,
   toCome = 0,

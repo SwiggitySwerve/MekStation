@@ -8,6 +8,16 @@ import {
   type IProvenanceReportShape,
 } from '../unit-numeric-provenance';
 
+/** Stage counts with only exact stages. */
+const counts = (exact: number) => ({
+  exact,
+  'floating-point': 0,
+  rounding: 0,
+  different: 0,
+  missing: 0,
+  invalid: 0,
+});
+
 describe('unit-numeric-provenance classification', () => {
   it('separates construction reference-only Java, copy identity, audit-only comparisons, audit reconstructions, and live production', () => {
     // Reference-only Java self-checks across known and unknown verifier classes.
@@ -129,7 +139,6 @@ describe('unit-numeric-provenance classification', () => {
     // Live production comparisons.
     for (const id of [
       'mass.total',
-      'mass.group.installed',
       'quantity.weightExact',
       'quantity.weightDesign',
       'quantity.armorPoints',
@@ -299,15 +308,10 @@ describe('unit-numeric-provenance classification', () => {
         construction: {
           rows: 1,
           stages: 2,
+          rowsWithFindings: 0,
           findings: 0,
-          counts: {
-            exact: 2,
-            'floating-point': 0,
-            rounding: 0,
-            different: 0,
-            missing: 0,
-            invalid: 0,
-          },
+          matchingTotalWithFindings: 0,
+          counts: counts(2),
           byProvenance: constructionByProv,
           independentCoverage: {
             ...constructionByProv['independent-production'],
@@ -316,7 +320,6 @@ describe('unit-numeric-provenance classification', () => {
           termCoverage: {
             reference: 1,
             compared: 1,
-            grouped: 0,
             unavailable: 0,
             fullyComparedRows: 1,
             comparedProduction: 1,
@@ -328,15 +331,10 @@ describe('unit-numeric-provenance classification', () => {
         battleValue: {
           rows: 1,
           stages: 1,
+          rowsWithFindings: 0,
           findings: 0,
-          counts: {
-            exact: 1,
-            'floating-point': 0,
-            rounding: 0,
-            different: 0,
-            missing: 0,
-            invalid: 0,
-          },
+          matchingTotalWithFindings: 0,
+          counts: counts(1),
           byProvenance: bvByProv,
           independentCoverage: {
             ...bvByProv['independent-production'],
@@ -347,6 +345,7 @@ describe('unit-numeric-provenance classification', () => {
           vehicles: {
             rows: 1,
             stages: 3,
+            rowsWithFindings: 0,
             findings: 0,
             byProvenance: familyByProv,
             independentCoverage: {
@@ -357,37 +356,19 @@ describe('unit-numeric-provenance classification', () => {
         },
         byStage: {
           'mass.total': {
-            counts: {
-              exact: 1,
-              'floating-point': 0,
-              rounding: 0,
-              different: 0,
-              missing: 0,
-              invalid: 0,
-            },
+            counts: counts(1),
             provenance: provMap('independent-production'),
+            firstFinding: null,
           },
           'mass.java.sum': {
-            counts: {
-              exact: 1,
-              'floating-point': 0,
-              rounding: 0,
-              different: 0,
-              missing: 0,
-              invalid: 0,
-            },
+            counts: counts(1),
             provenance: provMap('reference-only-java'),
+            firstFinding: null,
           },
           'bv.total': {
-            counts: {
-              exact: 1,
-              'floating-point': 0,
-              rounding: 0,
-              different: 0,
-              missing: 0,
-              invalid: 0,
-            },
+            counts: counts(1),
             provenance: provMap('independent-production'),
+            firstFinding: null,
           },
         },
       };

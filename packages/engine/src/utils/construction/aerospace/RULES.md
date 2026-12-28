@@ -22,6 +22,8 @@ The parsed unit type selects the applicable verifier through `sourceFamily.ts`.
 It keeps the mass before rounding, the verifier total and the contributing
 terms. Invalid or missing inputs leave their dependent totals unavailable.
 For example, a bad mount leaves the calculated drive mass visible.
+A bin that has its launcher's id enters the editor's mass document under its
+name, so that it is weighed as a bin (`buildEquipmentByLocation`).
 
 - Fighter, small-craft and capital mass follow TestAero.java:1099-1119,
   TestSmallCraft.java:837-855 and TestAdvancedAerospace.java:982-1006.
@@ -233,7 +235,6 @@ and unresolved drone/equipment identities retain partial scope; no resolver
 coverage is added by the independently callable final-stage component.
 Existing equipment-ID gaps, screen/APDS coverage, variable equipment values,
 Blue Shield and mount working/destroyed state are not resolved here.
-Numeric armor codes retain the existing aerospace adapter's standard fallback.
 
 ## Max thrust
 

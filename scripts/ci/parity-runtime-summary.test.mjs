@@ -85,8 +85,8 @@ test('summary reports every fail-closed reason and removed id, and why last gree
     'Previous-nightly range (informational only): none within retention (30 days)',
   ])
     assert.ok(text.includes(value), value);
-  // A failed lookup (API error, rate limit, download or identity mismatch) is
-  // reported as failed, never as "none".
+  // A failed lookup (API error, rate limit or download) is reported as
+  // failed, never as "none".
   const failed = renderRuntimeSummary(gate, summary(), {
     status: 'failed',
     reason: 'API rate limit exceeded',

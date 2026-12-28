@@ -29,10 +29,6 @@ import {
   type IVehicleArmorEditorInput,
 } from '../editorArmor';
 
-type BarMaterialEditorInput = IVehicleArmorEditorInput & {
-  barMaterialRating?: number;
-};
-
 function loadCanonicalVehicle(file: string) {
   return mapToVehicleState(
     JSON.parse(
@@ -340,7 +336,7 @@ describe('BAR armor keeps material (barMaterialRating) separate from protection 
     // 50 t Tracked SV (max 104), Tech F (index 5), 1.0 t armor:
     // BAR 10 Tech F = 0.052 t/pt -> floor(1 / 0.052) = 19 pts; 104 * 0.052 = 5.408 -> 5.5 t
     // BAR 5  Tech F = 0.026 t/pt -> floor(1 / 0.026) = 38 pts; 104 * 0.026 = 2.704 -> 3.0 t
-    const input: BarMaterialEditorInput = {
+    const input: IVehicleArmorEditorInput = {
       tonnage: 50,
       armorType: ArmorTypeEnum.STANDARD,
       armorTonnage: 1,
@@ -362,18 +358,22 @@ describe('BAR armor keeps material (barMaterialRating) separate from protection 
     expect(Object.values(allocated).reduce((a, b) => a + b, 0)).toBe(19);
   });
 
+  const barInput = {
+    tonnage: 50,
+    armorType: ArmorTypeEnum.STANDARD,
+    armorTechRating: 5,
+    profile: supportBarProfile,
+  };
+
   it('uses explicit barMaterialRating even when protection barRating is null or out of range', () => {
     for (const barRating of [null, 0, 1, 11]) {
       const figures = getVehicleArmorEditorFigures({
-        tonnage: 50,
-        armorType: ArmorTypeEnum.STANDARD,
+        ...barInput,
         armorTonnage: 1,
         barMaterialRating: 10,
         barRating,
-        armorTechRating: 5,
         armorAllocation: {},
-        profile: supportBarProfile,
-      } as BarMaterialEditorInput);
+      });
       expect(figures.availablePoints).toBe(19);
       expect(figures.maxUsefulTonnage).toBe(5.5);
     }
@@ -382,15 +382,12 @@ describe('BAR armor keeps material (barMaterialRating) separate from protection 
   it('never falls back to barRating or non-BAR Standard when explicit barMaterialRating is invalid', () => {
     for (const barMaterialRating of [0, 1, 11, Number.NaN]) {
       const figures = getVehicleArmorEditorFigures({
-        tonnage: 50,
-        armorType: ArmorTypeEnum.STANDARD,
+        ...barInput,
         armorTonnage: 2,
         barMaterialRating,
         barRating: 6,
-        armorTechRating: 5,
         armorAllocation: { Front: 10 },
-        profile: supportBarProfile,
-      } as BarMaterialEditorInput);
+      });
       expect(figures.availablePoints).toBe(0);
       expect(figures.maxUsefulTonnage).toBe(0);
       expect(figures.unallocatedPoints).toBe(-10);
@@ -400,13 +397,11 @@ describe('BAR armor keeps material (barMaterialRating) separate from protection 
   it('never falls back to non-BAR Standard when usesBarArmor is true and both material and barRating are absent/invalid', () => {
     for (const barRating of [null, 0, 1, 11]) {
       const figures = getVehicleArmorEditorFigures({
+        ...barInput,
         tonnage: 40,
-        armorType: ArmorTypeEnum.STANDARD,
         armorTonnage: 2,
         barRating,
-        armorTechRating: 5,
         armorAllocation: { Front: 8 },
-        profile: supportBarProfile,
       });
       expect(figures.availablePoints).toBe(0);
       expect(figures.maxUsefulTonnage).toBe(0);
@@ -427,7 +422,7 @@ describe('BAR armor keeps material (barMaterialRating) separate from protection 
       armorTechRating: 5,
       armorAllocation: {},
       profile: supportBarProfile,
-    } as BarMaterialEditorInput);
+    });
     expect(figures.availablePoints).toBe(10);
     expect(figures.maxTotalArmor).toBe(13);
     expect(figures.maxUsefulTonnage).toBe(0.676);

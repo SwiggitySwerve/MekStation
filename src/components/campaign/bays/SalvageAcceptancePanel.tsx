@@ -1,18 +1,4 @@
-/**
- * Salvage Acceptance Panel
- *
- * The salvage-candidate list with per-item accept / decline actions and a
- * running mercenary-share value total (CP2a — `add-campaign-bay-ui`,
- * design D5).
- *
- * Accepting / declining flips the item's `status` (`pending → accepted |
- * declined`) on the campaign's `salvageAllocations` state. The running
- * value total is a PURE projection over item `status` — it is the sum of
- * `recoveredValue` across `accepted` items, so declining an item drops it
- * from the total with no incremental accumulator that could double-count.
- *
- * @module components/campaign/bays/SalvageAcceptancePanel
- */
+/** The salvage candidates, with accept and decline per item and the total. */
 
 import Link from 'next/link';
 import React from 'react';
@@ -32,19 +18,11 @@ import { computeAcceptedSalvageValue } from '@/lib/campaign/bays/campaignBaySele
 import { type SalvageDecision } from '@/stores/campaign/campaignBayActions';
 import { formatCBills } from '@/types/campaign/Money';
 
-// =============================================================================
-// Formatting
-// =============================================================================
-
 const STATUS_VARIANT = {
   accepted: 'emerald',
   declined: 'red',
   pending: 'amber',
 } as const;
-
-// =============================================================================
-// Salvage Row
-// =============================================================================
 
 interface SalvageRowProps {
   /** The salvage-bay line item. */
@@ -116,10 +94,6 @@ function SalvageRow({ item, onDecide }: SalvageRowProps): React.ReactElement {
   );
 }
 
-// =============================================================================
-// Salvage Acceptance Panel
-// =============================================================================
-
 export interface SalvageAcceptancePanelProps {
   /** The salvage-bay line items from the campaign inventory. */
   readonly salvageBay: readonly ISalvageBayItem[];
@@ -135,8 +109,8 @@ export interface SalvageAcceptancePanelProps {
 /**
  * The Salvage Acceptance panel body — the salvage-candidate list with
  * accept/decline actions and a running mercenary-share value total.
- * Renders an empty state when there are no candidates (design D7 —
- * empty, not error).
+ * Renders an empty state when there are no candidates
+ * (empty, not error).
  */
 export function SalvageAcceptancePanel({
   salvageBay,
@@ -165,7 +139,7 @@ export function SalvageAcceptancePanel({
   }
 
   // The running total is a pure projection over item status — only
-  // `accepted` items contribute (design D5).
+  // `accepted` items contribute.
   const acceptedTotal = computeAcceptedSalvageValue(salvageBay);
   const acceptedCount = salvageBay.filter(
     (item) => item.status === 'accepted',

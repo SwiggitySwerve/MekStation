@@ -19,7 +19,6 @@ import {
   FiringArc,
   GameEventType,
   GamePhase,
-  MovementType,
   RangeBracket,
   TerrainType,
 } from '@/types/gameplay';
@@ -42,6 +41,7 @@ import {
   killInfantryByFuelAir,
 } from './aerospace/fuelAirBomb';
 import { dropInferno } from './aerospace/infernoBomb';
+import { recordedModifiers, STILL_TARGET } from './artillery/toHitParts';
 import { builtClass } from './buildingShelter';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { skillsInBattle } from './crewSeats';
@@ -74,6 +74,7 @@ import {
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateToHit } from './toHit/calculate';
 import { unitWaterDepth } from './unitInWater';
+import { getUnitOperability } from './unitOperability';
 
 /** Hexes a Golden Goose takes off the drift (Scatter.java, CamOps p. 75). */
 const GOLDEN_GOOSE_DRIFT = 2;
@@ -165,22 +166,11 @@ function bombingToHit(
       ...base,
       damageModifiers: combineAttackModifiers(base.damageModifiers, lines),
     },
-    target: {
-      movementType: MovementType.Stationary,
-      hexesMoved: 0,
-      prone: false,
-      immobile: false,
-      partialCover: false,
-    },
+    target: STILL_TARGET,
     rangeBracket: RangeBracket.Short,
     range: 0,
   });
-  const recorded = modifiers.map(({ name, value, source, description }) => ({
-    name,
-    value,
-    source,
-    description,
-  }));
+  const recorded = recordedModifiers(modifiers);
   return { modifiers: recorded, toHitNumber: rangedTargetNumber(recorded) };
 }
 
@@ -276,9 +266,7 @@ function unitsIn(
   return Object.values(units).filter(
     (unit) =>
       hexEquals(unit.position, hex) &&
-      !unit.destroyed &&
-      !unit.hasRetreated &&
-      !unit.hasEjected &&
+      getUnitOperability(unit).onField &&
       !isAirborneGameUnit(unit),
   );
 }

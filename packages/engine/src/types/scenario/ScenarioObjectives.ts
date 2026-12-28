@@ -1,7 +1,3 @@
-/**
- * Scenario Generation Interfaces
- * Type definitions for scenario templates, OpFor generation, and battle modifiers.
- */
 import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { ScenarioObjectiveType } from './ScenarioEnums';
@@ -30,12 +26,7 @@ export type ObjectiveSide = 'player' | 'opponent' | 'neutral';
  */
 export type ObjectiveControlRule = 'sole-occupancy' | 'majority';
 
-/**
- * Hex-based objective types covered by this engine. `escort` / `recon`
- * are explicitly out of scope (proposal Non-Goals) and `destroy` is the
- * markerless default — neither appears here because neither produces an
- * `IObjectiveMarker`.
- */
+/** Hex-based objective types. `destroy`, `escort` and `recon` have no marker. */
 export type ObjectiveMarkerType = 'capture' | 'defend' | 'breakthrough';
 
 /**

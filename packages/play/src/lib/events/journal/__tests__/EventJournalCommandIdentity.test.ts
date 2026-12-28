@@ -84,12 +84,9 @@ describe('EventJournalCommandIdentity', () => {
       ],
     };
 
-    expect(canonicalizeCommandIdentityV1(reversedSets).digest).toBe(
-      canonicalizeCommandIdentityV1(command).digest,
-    );
-    expect(canonicalizeCommandIdentityV1(reversedPath).digest).not.toBe(
-      canonicalizeCommandIdentityV1(command).digest,
-    );
+    const { digest } = canonicalizeCommandIdentityV1(command);
+    expect(canonicalizeCommandIdentityV1(reversedSets).digest).toBe(digest);
+    expect(canonicalizeCommandIdentityV1(reversedPath).digest).not.toBe(digest);
   });
 
   it('isolates and freezes the normalized command behind its digest', () => {

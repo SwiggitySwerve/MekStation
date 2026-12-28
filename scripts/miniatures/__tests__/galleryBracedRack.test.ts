@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { IDENTITY_FRAME } from '@/components/gameplay/miniatureHierarchy/frames';
@@ -134,7 +133,6 @@ itWithModels(
     expect(record.modelId).toBe('bruin-standard');
     for (const level of [studio, board]) {
       expect(level.registrationIssues).toEqual([]);
-      expect(level.sectionIssues).toEqual([]);
       expect(level.customIssues).toEqual([]);
       expect(level.probeIssues).toEqual([]);
       expect(level.damage.omittedSections).toEqual([

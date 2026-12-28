@@ -1,7 +1,6 @@
 /**
  * Imaginary miniature silhouettes in module units, ported unchanged from
  * the weapon study.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   M,

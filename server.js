@@ -49,7 +49,6 @@ if (isStandaloneRuntime) {
     // code it builds itself; the match server is bundled separately.
     Object.assign(process.env, standaloneNextConfig.env);
   } catch (err) {
-    // eslint-disable-next-line no-console
     console.error('[mp-boot] failed to read standalone Next config', err);
     process.exit(1);
   }
@@ -227,10 +226,7 @@ function handleUpgrade(req, socket, head, parsedUrl) {
 app
   .prepare()
   .then(() => {
-    nextUpgradeHandler =
-      typeof app.getUpgradeHandler === 'function'
-        ? app.getUpgradeHandler()
-        : null;
+    nextUpgradeHandler = app.getUpgradeHandler();
     return startMultiplayerHttpServer({
       hostname,
       port,

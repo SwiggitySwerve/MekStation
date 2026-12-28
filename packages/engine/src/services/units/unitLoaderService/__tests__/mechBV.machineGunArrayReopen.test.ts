@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { UnitState } from '@/unit-editor/unitState';
 import type { WeaponEntry } from '@/utils/construction/validate-bv-calculator-weapons';
 import type { UnitData } from '@/utils/construction/validate-bv-types';
@@ -24,15 +21,12 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
+import { readMech } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -40,18 +34,7 @@ beforeAll(async () => {
 });
 
 const loader = new UnitLoaderService();
-const load = (file: string) =>
-  loader.mapToUnitState(
-    parseUnit(
-      JSON.parse(
-        readFileSync(
-          join(process.cwd(), 'public/data/units/battlemechs', `${file}.json`),
-          'utf8',
-        ),
-      ),
-    ),
-    true,
-  );
+const load = (file: string) => loader.mapToUnitState(readMech(file), true);
 const reopen = (state: UnitState) =>
   loader.mapToUnitState(
     parseUnit(

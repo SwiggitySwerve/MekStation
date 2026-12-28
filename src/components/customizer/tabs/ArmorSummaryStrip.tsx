@@ -12,31 +12,16 @@ import React from 'react';
 import { formatTons } from '@/utils/formatting';
 
 import { customizerStyles as cs } from '../styles';
-import { describeArmorPoints } from './ArmorTab.logic';
+import {
+  type ArmorPointsExplanationInput,
+  describeArmorPoints,
+} from './ArmorTab.logic';
 
-interface ArmorSummaryStripProps {
-  readonly armorTonnage: number;
-  /** Points the current armor tonnage buys. */
-  readonly availablePoints: number;
-  readonly allocatedPoints: number;
-  readonly maxTotalArmor: number;
-  readonly maxUsefulTonnage: number;
-}
-
-export function ArmorSummaryStrip({
-  armorTonnage,
-  availablePoints,
-  allocatedPoints,
-  maxTotalArmor,
-  maxUsefulTonnage,
-}: ArmorSummaryStripProps): React.ReactElement {
-  const explanation = describeArmorPoints({
-    availablePoints,
-    armorTonnage,
-    allocatedPoints,
-    maxTotalArmor,
-    maxUsefulTonnage,
-  });
+export function ArmorSummaryStrip(
+  props: ArmorPointsExplanationInput,
+): React.ReactElement {
+  const { armorTonnage, allocatedPoints, maxTotalArmor } = props;
+  const explanation = describeArmorPoints(props);
 
   // Sized to its two facts rather than the tab's width, so it never leaves
   // an empty band beside them.

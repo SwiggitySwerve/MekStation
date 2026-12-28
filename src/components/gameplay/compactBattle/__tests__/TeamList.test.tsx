@@ -16,10 +16,7 @@ const UNITS = [
   { id: 'x1', name: 'Hidden Raven', side: 'opponent' },
 ];
 
-function view(
-  activeUnitId: string | null = 'a2',
-  unresolvedUnits: readonly string[] = ['a2', 'm1'],
-): TeamView {
+function view(): TeamView {
   return {
     session: {
       config: {},
@@ -30,8 +27,8 @@ function view(
     },
     phaseQueueProjection: {
       phase: GamePhase.Movement,
-      activeUnitId,
-      unresolvedUnits,
+      activeUnitId: 'a2',
+      unresolvedUnits: ['a2', 'm1'],
     },
   } as unknown as TeamView;
 }

@@ -1,28 +1,8 @@
 /**
  * useMultiplayerSession — React hook wrapping `client.ts` for the lobby
- * + match UI surfaces.
- *
- * Wave 5 of Phase 4 (capstone integration). This is the React-side
- * adapter for the framework-agnostic multiplayer client; it connects
- * once on mount, tracks lifecycle status, accumulates the latest lobby
- * snapshot, and re-emits engine events through React state so the UI
- * re-renders on each broadcast.
- *
- * `complete-multiplayer-game-surface` (Wave 3 M1) extends the hook with
- * the networked game surface's needs:
- *   - `mirrorSession` — a read-only client mirror `IGameSession` built
- *     by applying every received `IGameEvent` (replay + live) through
- *     the engine reducer in `sequence` order (D2). The networked
- *     tactical map renders from this.
- *   - `mirrorEvents` — the ordered `IGameEvent[]` the mirror was built
- *     from, fed straight to `HexMapDisplay` for animations / effects.
- *   - `sendGameIntent` — a typed forwarder that wraps an `IGameIntent`
- *     in an `Intent` envelope and sends it over the existing socket
- *     (D3). The client never resolves the action locally.
- *   - `intentError` — the most recent server `Error` envelope, surfaced
- *     as a non-fatal notification; the connection stays open (D3).
- *   - `pausedInfo` / `closedInfo` — the lifecycle payloads the game
- *     surface renders as a pause overlay / terminal panel (D6).
+ * + match UI surfaces. The mirror (`mirrorSession`, `mirrorEvents`) is built
+ * from the events the server sent this viewer, applied in `sequence` order. A
+ * player action goes out as an intent and is never resolved here.
  *
  * SSR safety: this hook MUST NOT call `connect()` during server render.
  * All real work runs inside the `useEffect` branch so SSR sees a stable
@@ -69,6 +49,7 @@ import { lastOrderNotice, ordersForSide } from './multiplayerNotices';
 import { useBoardSide } from './useBoardSide';
 import {
   connectMultiplayerSession,
+  EMPTY_CLIENT_LIFECYCLE,
   type IProjectionNotice,
   resetMultiplayerConnectionState,
 } from './useMultiplayerSession.helpers';
@@ -449,11 +430,3 @@ export function useMultiplayerSession(
     projectionSignal,
   };
 }
-
-const EMPTY_CLIENT_LIFECYCLE: IClientLifecycleState = {
-  blockedBySequenceCollision: false,
-  pendingIntentCount: 0,
-  ready: false,
-  reconnectScheduled: false,
-  recoveringFromGap: false,
-};

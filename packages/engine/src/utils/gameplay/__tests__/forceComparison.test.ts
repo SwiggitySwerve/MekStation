@@ -81,69 +81,42 @@ describe('compareForces', () => {
   });
 
   describe('severity tiers', () => {
-    it('BV ratio > 1.25 → high', () => {
+    it.each([
+      ['BV ratio > 1.25 → high', 6500, 1.3, 'high'],
+      ['BV ratio in [1.10, 1.25] → moderate', 5750, 1.15, 'moderate'],
+      ['BV ratio just above 1.0 → low', 5250, 1.05, 'low'],
+    ])('%s', (_name, totalBV, ratio, severity) => {
       const cmp = compareForces(
-        summary(GameSide.Player, { totalBV: 6500 }),
+        summary(GameSide.Player, { totalBV }),
         summary(GameSide.Opponent, { totalBV: 5000 }),
       );
-      expect(cmp.bvRatio).toBeCloseTo(1.3, 5);
-      expect(cmp.deltas.totalBV.severity).toBe('high');
+      expect(cmp.bvRatio).toBeCloseTo(ratio, 5);
+      expect(cmp.deltas.totalBV.severity).toBe(severity);
     });
 
-    it('BV ratio in [1.10, 1.25] → moderate', () => {
-      const cmp = compareForces(
-        summary(GameSide.Player, { totalBV: 5750 }),
-        summary(GameSide.Opponent, { totalBV: 5000 }),
-      );
-      expect(cmp.bvRatio).toBeCloseTo(1.15, 5);
-      expect(cmp.deltas.totalBV.severity).toBe('moderate');
-    });
-
-    it('BV ratio just above 1.0 → low', () => {
-      const cmp = compareForces(
-        summary(GameSide.Player, { totalBV: 5250 }),
-        summary(GameSide.Opponent, { totalBV: 5000 }),
-      );
-      expect(cmp.bvRatio).toBeCloseTo(1.05, 5);
-      expect(cmp.deltas.totalBV.severity).toBe('low');
-    });
-
-    it('tonnage delta at 20% exactly (100 vs 125) → high (spec boundary)', () => {
-      // Spec scenario (after-combat-report § Tonnage severity based on
-      // percentage): player=100, opponent=125 ⇒ |25|/125 = 0.20 exactly
-      // SHALL produce "high". Boundary is inclusive (>=).
+    // Spec scenario (after-combat-report § Tonnage severity based on
+    // percentage): player=100, opponent=125 ⇒ |25|/125 = 0.20 exactly SHALL
+    // produce "high" (inclusive, >=); |24|/124 ≈ 0.1935 stays moderate, and
+    // moderate starts at 0.10.
+    it.each([
+      [
+        'tonnage delta at 20% exactly (100 vs 125) → high (spec boundary)',
+        125,
+        'high',
+      ],
+      [
+        'tonnage delta just below 20% (100 vs 124) → moderate (boundary-below)',
+        124,
+        'moderate',
+      ],
+      ['tonnage delta around 15% → moderate', 120, 'moderate'],
+      ['tonnage delta below 10% → low', 105, 'low'],
+    ])('%s', (_name, totalTonnage, severity) => {
       const cmp = compareForces(
         summary(GameSide.Player, { totalTonnage: 100 }),
-        summary(GameSide.Opponent, { totalTonnage: 125 }),
+        summary(GameSide.Opponent, { totalTonnage }),
       );
-      expect(cmp.deltas.totalTonnage.severity).toBe('high');
-    });
-
-    it('tonnage delta just below 20% (100 vs 124) → moderate (boundary-below)', () => {
-      // |24|/124 ≈ 0.1935 → moderate. Verifies the inclusive boundary
-      // at 0.20 doesn't leak to just-under-threshold values.
-      const cmp = compareForces(
-        summary(GameSide.Player, { totalTonnage: 100 }),
-        summary(GameSide.Opponent, { totalTonnage: 124 }),
-      );
-      expect(cmp.deltas.totalTonnage.severity).toBe('moderate');
-    });
-
-    it('tonnage delta around 15% → moderate', () => {
-      const cmp = compareForces(
-        summary(GameSide.Player, { totalTonnage: 100 }),
-        summary(GameSide.Opponent, { totalTonnage: 120 }),
-      );
-      // |delta|/max = 20/120 ≈ 0.167 → moderate (>=0.10, <0.20)
-      expect(cmp.deltas.totalTonnage.severity).toBe('moderate');
-    });
-
-    it('tonnage delta below 10% → low', () => {
-      const cmp = compareForces(
-        summary(GameSide.Player, { totalTonnage: 100 }),
-        summary(GameSide.Opponent, { totalTonnage: 105 }),
-      );
-      expect(cmp.deltas.totalTonnage.severity).toBe('low');
+      expect(cmp.deltas.totalTonnage.severity).toBe(severity);
     });
 
     it('|gunnery| delta >= 1.0 → high', () => {
@@ -176,7 +149,6 @@ describe('compareForces', () => {
         summary(GameSide.Player, { weaponDamagePerTurnPotential: 82 }),
         summary(GameSide.Opponent, { weaponDamagePerTurnPotential: 100 }),
       );
-      // |18|/100 = 0.18 → moderate (>0.15, ≤0.25)
       expect(cmp.deltas.weaponDamagePerTurnPotential.severity).toBe('moderate');
     });
 

@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { publicCatalogFetch } from '@/lib/multiplayer/server/__tests__/publicCatalogFetch.test-helpers';
 import { CanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
@@ -33,15 +34,7 @@ describe('canonical source read failures', () => {
         ],
       }),
     );
-    global.fetch = jest.fn(async (input) => {
-      const pathname = new URL(String(input), 'http://localhost').pathname;
-      const target = path.join(root, 'public', pathname);
-      return {
-        ok: fs.existsSync(target),
-        status: fs.existsSync(target) ? 200 : 404,
-        json: async () => JSON.parse(fs.readFileSync(target, 'utf8')),
-      } as Response;
-    });
+    global.fetch = publicCatalogFetch(root);
   });
 
   afterEach(() => {

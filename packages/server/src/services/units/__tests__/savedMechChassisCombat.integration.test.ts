@@ -9,9 +9,6 @@
  * keeps the text of its file (`CLPlasmaCannon` or `Plasma Cannon (Clan)`), so
  * slots are compared by everything but that text.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { IAdaptedUnit } from '@/engine/types';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
@@ -44,13 +41,9 @@ import {
 } from './savedCustomCombat.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

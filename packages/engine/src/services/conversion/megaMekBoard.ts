@@ -6,20 +6,19 @@
 import type { IImportedBoard } from '@/types/encounter';
 import type { IHexCoordinate } from '@/types/gameplay';
 
-import { AXIAL_DIRECTION_DELTAS } from '@/types/gameplay';
+import { Facing } from '@/types/gameplay';
 import {
   TerrainType,
   type IHexTerrain,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
-import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexDistance, hexNeighbor } from '@/utils/gameplay/hexMath';
 import {
   BOARD_NAME_LIMIT,
   BOARD_SIDE_LIMIT,
   importedBoardError,
 } from '@/utils/gameplay/importedBoard';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
-import { itemAt } from '@/utils/indexed';
 
 /** One `name:level[:exits]` entry (units/Terrain.java:117-138). */
 interface IBoardTerrain {
@@ -103,11 +102,6 @@ const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
  */
 function toAxial(column: number, row: number): IHexCoordinate {
   return { q: column, r: row - Math.floor(column / 2) };
-}
-
-function neighbor(from: IHexCoordinate, direction: number): IHexCoordinate {
-  const delta = itemAt(AXIAL_DIRECTION_DELTAS, direction);
-  return { q: from.q + delta.q, r: from.r + delta.r };
 }
 
 function parseTerrain(
@@ -203,7 +197,9 @@ function footprintIds(
       const { exits } = hex.terrain.get(name)!;
       for (let direction = 0; direction < 6; direction++) {
         if (!(exits & (1 << direction))) continue;
-        const next = byKey.get(coordToKey(neighbor(hex.coordinate, direction)));
+        const next = byKey.get(
+          coordToKey(hexNeighbor(hex.coordinate, direction as Facing)),
+        );
         if (next?.terrain.has(name)) queue.push(next);
       }
     }
@@ -227,7 +223,9 @@ function cliffTopExits(
   const mask = hex.terrain.get('cliff_top')?.exits ?? 0;
   return [0, 1, 2, 3, 4, 5].filter((direction) => {
     if (!(mask & (1 << direction))) return false;
-    const next = byKey.get(coordToKey(neighbor(hex.coordinate, direction)));
+    const next = byKey.get(
+      coordToKey(hexNeighbor(hex.coordinate, direction as Facing)),
+    );
     const drop = next && floorOf(hex) - floorOf(next);
     return drop === 1 || drop === 2;
   });

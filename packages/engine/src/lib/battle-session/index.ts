@@ -4,7 +4,6 @@
  * Used by both quick games and campaign games.
  */
 
-// Game Outcome Calculator
 export {
   calculateGameOutcome,
   calculateCombatStats,
@@ -12,5 +11,4 @@ export {
   type ICombatStats,
 } from './GameOutcomeCalculator';
 
-// Damage Calculator
 export { assessUnitDamage } from './DamageCalculator';

@@ -1,8 +1,4 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { BAArmorType, BAManipulator } from '@/types/unit/BattleArmorInterfaces';
@@ -28,24 +24,14 @@ import {
   calculateBattleArmorBVFromState,
   calculateBattleArmorBVFromUnit,
 } from '../battleArmorBVAdapter';
-
-function loadCatalogBA(file: string) {
-  return UnitContract.parse(
-    JSON.parse(
-      readFileSync(
-        path.join(process.cwd(), 'public/data/units/battlearmor', file),
-        'utf8',
-      ),
-    ),
-  );
-}
+import { readCanonicalBA } from './suitMassF4.test-helpers';
 
 function makeSavedBA(
   editorOverrides: Record<string, unknown> = {},
   sourceFile?: string,
 ) {
   const baseState = sourceFile
-    ? mapBattleArmorDefinitionToState(loadCatalogBA(sourceFile))
+    ? mapBattleArmorDefinitionToState(readCanonicalBA(sourceFile))
     : createDefaultBattleArmorState({
         chassis: 'Guard Test BA',
         model: 'Sqd4',
@@ -89,7 +75,7 @@ function makeDomainBA(overrides: Record<string, unknown> = {}): IBattleArmor {
 describe('BattleArmor construction BV input guards', () => {
   describe('valid baseline, explicit zero armor, and legacy sparse shapes', () => {
     it('accepts canonical zero-armor Ailette Exoskeleton through calculateUnitBV and saved boundary', () => {
-      const ailette = loadCatalogBA(
+      const ailette = readCanonicalBA(
         'Ailette Zero-G Engineering Exoskeleton (Sqd4).json',
       );
       const catalogBV = calculateUnitBV(ailette);

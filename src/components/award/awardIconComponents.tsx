@@ -6,11 +6,12 @@ import type { IconProps } from './awardIcons.types';
 
 type IconComponent = React.FC<IconProps>;
 
-export const SwordsIcon: IconComponent = ({
+const AwardFrame = ({
   className = '',
   size = 24,
   strokeWidth = 2,
-}) => (
+  children,
+}: React.PropsWithChildren<IconProps>) => (
   <svg
     className={className}
     width={size}
@@ -22,175 +23,67 @@ export const SwordsIcon: IconComponent = ({
     strokeLinecap="round"
     strokeLinejoin="round"
   >
-    {crossedSwords}
+    {children}
   </svg>
 );
 
-export const TargetIcon: IconComponent = ({
-  className = '',
-  size = 24,
-  strokeWidth = 2,
-}) => (
-  <svg
-    className={className}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+export const SwordsIcon: IconComponent = (props) => (
+  <AwardFrame {...props}>{crossedSwords}</AwardFrame>
+);
+
+export const TargetIcon: IconComponent = (props) => (
+  <AwardFrame {...props}>
     <circle cx="12" cy="12" r="10" />
     <circle cx="12" cy="12" r="6" />
     <circle cx="12" cy="12" r="2" />
-  </svg>
+  </AwardFrame>
 );
 
-export const ShieldIcon: IconComponent = ({
-  className = '',
-  size = 24,
-  strokeWidth = 2,
-}) => (
-  <svg
-    className={className}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+export const ShieldIcon: IconComponent = (props) => (
+  <AwardFrame {...props}>
     <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z" />
-  </svg>
+  </AwardFrame>
 );
 
-export const CrownIcon: IconComponent = ({
-  className = '',
-  size = 24,
-  strokeWidth = 2,
-}) => (
-  <svg
-    className={className}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+export const CrownIcon: IconComponent = (props) => (
+  <AwardFrame {...props}>
     <path d="M2 17l2-9 4 4 4-8 4 8 4-4 2 9H2z" />
     <path d="M2 17h20v4H2z" />
-  </svg>
+  </AwardFrame>
 );
 
-export const StarIcon: IconComponent = ({
-  className = '',
-  size = 24,
-  strokeWidth = 2,
-}) => (
-  <svg
-    className={className}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+export const StarIcon: IconComponent = (props) => (
+  <AwardFrame {...props}>
     <polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26" />
-  </svg>
+  </AwardFrame>
 );
 
-export const TrophyIcon: IconComponent = ({
-  className = '',
-  size = 24,
-  strokeWidth = 2,
-}) => (
-  <svg
-    className={className}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+export const TrophyIcon: IconComponent = (props) => (
+  <AwardFrame {...props}>
     <path d="M6 9H4.5a2.5 2.5 0 010-5H6" />
     <path d="M18 9h1.5a2.5 2.5 0 000-5H18" />
     <path d="M4 22h16" />
     <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
     <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
     <path d="M18 2H6v7a6 6 0 0012 0V2z" />
-  </svg>
+  </AwardFrame>
 );
 
-export const MedalIcon: IconComponent = ({
-  className = '',
-  size = 24,
-  strokeWidth = 2,
-}) => (
-  <svg
-    className={className}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+export const MedalIcon: IconComponent = (props) => (
+  <AwardFrame {...props}>
     <path d="M7.21 15L2.66 7.14a2 2 0 01.55-2.51l3.5-2.86a1 1 0 011.28.02L12 5l4.01-3.21a1 1 0 011.28-.02l3.5 2.86a2 2 0 01.55 2.51L16.79 15" />
     <circle cx="12" cy="17" r="5" />
-  </svg>
+  </AwardFrame>
 );
 
-export const FlameIcon: IconComponent = ({
-  className = '',
-  size = 24,
-  strokeWidth = 2,
-}) => (
-  <svg
-    className={className}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+export const FlameIcon: IconComponent = (props) => (
+  <AwardFrame {...props}>
     <path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 002.5 2.5z" />
-  </svg>
+  </AwardFrame>
 );
 
-export const SkullIcon: IconComponent = ({
-  className = '',
-  size = 24,
-  strokeWidth = 2,
-}) => (
-  <svg
-    className={className}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+export const SkullIcon: IconComponent = (props) => (
+  <AwardFrame {...props}>
     <circle cx="12" cy="10" r="7" />
     <circle cx="9" cy="9" r="1.5" fill="currentColor" />
     <circle cx="15" cy="9" r="1.5" fill="currentColor" />
@@ -198,68 +91,26 @@ export const SkullIcon: IconComponent = ({
     <path d="M12 17v5" />
     <path d="M15 17v5" />
     <path d="M9 13h6" />
-  </svg>
+  </AwardFrame>
 );
 
-export const ZapIcon: IconComponent = ({
-  className = '',
-  size = 24,
-  strokeWidth = 2,
-}) => (
-  <svg
-    className={className}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+export const ZapIcon: IconComponent = (props) => (
+  <AwardFrame {...props}>
     <polygon points="13,2 3,14 12,14 11,22 21,10 12,10" />
-  </svg>
+  </AwardFrame>
 );
 
-export const HeartIcon: IconComponent = ({
-  className = '',
-  size = 24,
-  strokeWidth = 2,
-}) => (
-  <svg
-    className={className}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+export const HeartIcon: IconComponent = (props) => (
+  <AwardFrame {...props}>
     <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0016.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 002 8.5c0 2.3 1.5 4.05 3 5.5l7 7z" />
-  </svg>
+  </AwardFrame>
 );
 
-export const GemIcon: IconComponent = ({
-  className = '',
-  size = 24,
-  strokeWidth = 2,
-}) => (
-  <svg
-    className={className}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+export const GemIcon: IconComponent = (props) => (
+  <AwardFrame {...props}>
     <path d="M6 3h12l4 6-10 13L2 9z" />
     <path d="M12 22V9" />
     <path d="M2 9h20" />
     <path d="M6 3l6 6 6-6" />
-  </svg>
+  </AwardFrame>
 );

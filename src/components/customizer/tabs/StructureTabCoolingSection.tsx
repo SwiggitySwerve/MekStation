@@ -1,29 +1,17 @@
 import React from 'react';
 
-import type {
-  StructureTabCalculations,
-  StructureTabFilteredOptions,
-} from './StructureTabViewTypes';
+import type { StructureTabFilteredOptions } from './StructureTabViewTypes';
 
 import { COOLING_CARD_ID } from '../shared/tabIssueTargets';
 import { customizerStyles as cs } from '../styles';
 import { HeatSinkSection, HeatSinkStats } from './StructureTabHeatSinkControls';
 import { STRUCTURE_CARD } from './StructureTabRowLayout';
 
-interface StructureTabCoolingSectionProps {
-  readonly readOnly: boolean;
-  readonly isOmni: boolean;
-  readonly heatSinkType: string;
-  readonly heatSinkCount: number;
-  readonly minimumHeatSinks: number;
-  readonly baseChassisHeatSinks: number;
-  readonly calculations: StructureTabCalculations;
+interface StructureTabCoolingSectionProps extends Omit<
+  React.ComponentProps<typeof HeatSinkSection>,
+  'heatSinkOptions'
+> {
   readonly filteredOptions: StructureTabFilteredOptions;
-  readonly handleHeatSinkTypeChange: (
-    e: React.ChangeEvent<HTMLSelectElement>,
-  ) => void;
-  readonly handleHeatSinkCountChange: (newCount: number) => void;
-  readonly handleBaseChassisHeatSinksChange: (newCount: number) => void;
 }
 
 /**

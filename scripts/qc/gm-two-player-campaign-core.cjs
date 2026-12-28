@@ -129,21 +129,15 @@ function buildRunPlan({ group, runId, repoRoot }) {
     // swallows acks, it never kills the server.
     backpressure: ['e2e/gm-two-player-backpressure.pack.spec.ts'],
     // E2E-78 (umbrella 22.3). The strict three-context run that emits a
-    // COMPLETE 27-cell bundle and finalizes with no escape hatch. The
-    // name was reserved in GROUP_CATALOG from the start (owner 27) and
-    // answered NOT_IMPLEMENTED until this row existed. Kept out of
-    // RESPAWNING_GROUPS: the row closes its own contexts, never the
-    // server.
+    // COMPLETE 27-cell bundle and finalizes with no escape hatch. Kept
+    // out of RESPAWNING_GROUPS: the row closes its own contexts, never
+    // the server.
     'evidence-smoke': ['e2e/gm-two-player-evidence.pack.spec.ts'],
-    // E2E-75 (umbrella 22.3). Unlike its 22.3 siblings this name was NOT
-    // reserved in GROUP_CATALOG, so the catalog entry and this mapping
-    // land together (owner 22). Not respawning: the row closes and
-    // reopens its OWN routed socket, never the server. U1e's row B joins
-    // this same group and spec file.
+    // E2E-75 (umbrella 22.3). Not respawning: the row closes and reopens
+    // its OWN routed socket, never the server. U1e's row B joins this
+    // same group and spec file.
     'lifecycle-pack': ['e2e/gm-two-player-lifecycle.pack.spec.ts'],
-    // E2E-77 (umbrella 22.3), roadmap unit U1d. Same registration shape
-    // as lifecycle-pack: the name was never reserved, so the catalog
-    // entry and this mapping land together (owner 22). Not respawning.
+    // E2E-77 (umbrella 22.3), roadmap unit U1d. Not respawning.
     'conflict-pack': ['e2e/gm-two-player-conflict.pack.spec.ts'],
     // E2E-35/65: a lost player or GM. Not respawning: the rows close or
     // silence their own sockets, never the server.

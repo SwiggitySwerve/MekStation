@@ -107,19 +107,12 @@ function requireMovementProjection(
   return [requireTacticalMapMovementProjection(projection, 'tactical-map')];
 }
 
-function requireMovementRangeHex(
-  projection: IMovementRangeHex | null,
-): IMovementRangeHex {
-  const [required] = requireMovementProjection(projection);
-  return required;
-}
-
 export const tacticalMapBipedOptionMovementRange: readonly [
   IMovementRangeHex,
   IMovementRangeHex,
   IMovementRangeHex,
 ] = [
-  requireMovementRangeHex(
+  requireTacticalMapMovementProjection(
     deriveMovementRangeHexForDestination(
       tacticalMapBipedOptionUnit,
       MovementType.Walk,
@@ -128,7 +121,7 @@ export const tacticalMapBipedOptionMovementRange: readonly [
       tacticalMapBipedOptionDestination,
     ),
   ),
-  requireMovementRangeHex(
+  requireTacticalMapMovementProjection(
     deriveMovementRangeHexForDestination(
       tacticalMapBipedOptionUnit,
       MovementType.Run,
@@ -137,7 +130,7 @@ export const tacticalMapBipedOptionMovementRange: readonly [
       tacticalMapBipedOptionDestination,
     ),
   ),
-  requireMovementRangeHex(
+  requireTacticalMapMovementProjection(
     deriveMovementRangeHexForDestination(
       tacticalMapBipedOptionUnit,
       MovementType.Jump,

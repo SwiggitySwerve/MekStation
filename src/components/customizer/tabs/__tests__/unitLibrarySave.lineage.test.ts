@@ -1,8 +1,4 @@
 import { resolveDesignLineage } from '@/pages-modules/compare/designCompareRoute';
-import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
-import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 /**
  * The original a library write records in `sourceDefinition`, through the real
@@ -13,54 +9,18 @@ import { useTabManagerStore } from '@/stores/useTabManagerStore';
  */
 import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 
-import { open, save as saveTab } from './unitLibraryIdentity.test-support';
+import {
+  editor,
+  libraryId,
+  openCanonical,
+  recorded,
+  reopen,
+  saveOrThrow as save,
+} from './unitLibraryIdentity.test-support';
 
 const STOCK = 'locust-lct-1l';
 
-function editor(tabId: string) {
-  const store = getUnitStore(tabId);
-  if (!store) throw new Error(`no editor for ${tabId}`);
-  return store;
-}
-
-async function save(tabId: string, variant: string) {
-  const outcome = await saveTab(tabId, variant);
-  if (outcome.kind !== 'saved') throw new Error(JSON.stringify(outcome));
-  return outcome;
-}
-
-async function libraryId(variant: string): Promise<string> {
-  const entry = (await customUnitApiService.list()).find(
-    (item) => item.variant === variant,
-  );
-  if (!entry) throw new Error(`Library entry ${variant} missing`);
-  return entry.id;
-}
-
-async function recorded(id: string) {
-  const record = await customUnitApiService.getById(id);
-  if (!record) throw new Error(`Saved design ${id} missing`);
-  return record as unknown as Record<string, unknown>;
-}
-
-async function reopen(id: string): Promise<string> {
-  const entry = (await customUnitApiService.list()).find(
-    (item) => item.id === id,
-  );
-  if (!entry) throw new Error('Library entry missing');
-  return (await open(mapCustomUnitIndexEntry(entry), 'custom')).id;
-}
-
-async function openStock(): Promise<string> {
-  const entry = (
-    await getCanonicalUnitService().getIndex({
-      family: 'battlemechs',
-      strict: true,
-    })
-  ).find((row) => row.id === STOCK);
-  if (!entry) throw new Error(`Missing catalog design ${STOCK}`);
-  return (await open(entry, 'canonical')).id;
-}
+const openStock = async () => (await openCanonical(STOCK)).id;
 
 function createDesign(): string {
   return useTabManagerStore

@@ -18,10 +18,7 @@ import {
   hydrateRecoverableSessionWithReport,
   persistInteractiveLaunchRecoveryLog,
 } from '@/engine/InteractiveSession.persistence';
-import {
-  flushMatchLogWrites,
-  matchLogStorage,
-} from '@/lib/p2p/matchLogStorage';
+import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import QuickGamePage from '@/pages/gameplay/quick';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
@@ -214,7 +211,6 @@ function installLinkedBattle(armed = false) {
     game,
     isLoading: false,
     error: null,
-    isDirty: false,
   });
   return { interactive, game };
 }
@@ -231,6 +227,32 @@ function finishBattle(side: GameSide) {
     terminal.events.filter((event) => event.type === GameEventType.GameEnded),
   ).toHaveLength(1);
   return { ...battle, terminal };
+}
+
+/** Auto-resolves the installed battle, unlinked, on seed 42. */
+async function autoResolveUnlinked(armed?: boolean): Promise<void> {
+  const { game } = installLinkedBattle();
+  jest
+    .mocked(compendiumAdapter.adaptUnit)
+    .mockResolvedValueOnce(adaptedUnit('player', GameSide.Player, armed))
+    .mockResolvedValueOnce(adaptedUnit('opponent', GameSide.Opponent));
+  useQuickGameStore.setState({
+    game: { ...game, activeTacticalSession: null },
+    seedOverride: 42,
+  });
+  await useQuickGameStore.getState().startBattle();
+}
+
+/** A reload that finds `persisted` in session storage and no live battle. */
+async function restoreAfterReload(persisted: string): Promise<void> {
+  useQuickGameStore.getState().clearGame();
+  sessionStorage.setItem(QUICK_GAME_STORAGE_KEY, persisted);
+  await useQuickGameStore.persist.rehydrate();
+  useGameplayStore.setState({
+    session: null,
+    interactiveSession: null,
+    spectatorMode: null,
+  });
 }
 
 describe('Quick Game entry after a genuine tactical completion', () => {
@@ -261,7 +283,7 @@ describe('Quick Game entry after a genuine tactical completion', () => {
     cleanup();
     jest.restoreAllMocks();
     jest.useRealTimers();
-    await flushMatchLogWrites();
+    await matchLogStorage.flushPendingWrites();
     matchLogStorage.close();
   });
 
@@ -403,7 +425,7 @@ describe('Quick Game entry after a genuine tactical completion', () => {
     ).toBe(true);
     interactive.concede(GameSide.Player);
     useGameplayStore.getState().checkGameOver();
-    await flushMatchLogWrites();
+    await matchLogStorage.flushPendingWrites();
     const recovered = await hydrateRecoverableSessionWithReport(
       interactive.getSession().id,
     );
@@ -421,14 +443,7 @@ describe('Quick Game entry after a genuine tactical completion', () => {
     }).textContent;
     const persisted = sessionStorage.getItem(QUICK_GAME_STORAGE_KEY)!;
     first.unmount();
-    useQuickGameStore.getState().clearGame();
-    sessionStorage.setItem(QUICK_GAME_STORAGE_KEY, persisted);
-    await useQuickGameStore.persist.rehydrate();
-    useGameplayStore.setState({
-      session: null,
-      interactiveSession: null,
-      spectatorMode: null,
-    });
+    await restoreAfterReload(persisted);
     jest.setSystemTime(new Date('2026-10-13T07:00:00Z'));
     render(<QuickGamePage />);
     expect(
@@ -447,15 +462,8 @@ describe('Quick Game entry after a genuine tactical completion', () => {
     await persistInteractiveLaunchRecoveryLog(interactive.getSession());
     const persistedPlaying = sessionStorage.getItem(QUICK_GAME_STORAGE_KEY)!;
     interactive.concede(GameSide.Player);
-    await flushMatchLogWrites();
-    useQuickGameStore.getState().clearGame();
-    sessionStorage.setItem(QUICK_GAME_STORAGE_KEY, persistedPlaying);
-    await useQuickGameStore.persist.rehydrate();
-    useGameplayStore.setState({
-      session: null,
-      interactiveSession: null,
-      spectatorMode: null,
-    });
+    await matchLogStorage.flushPendingWrites();
+    await restoreAfterReload(persistedPlaying);
     render(<QuickGamePage />);
     expect(
       await screen.findByTestId('play-again-same-btn'),
@@ -470,16 +478,7 @@ describe('Quick Game entry after a genuine tactical completion', () => {
   });
 
   it('keeps detailed Results for the current unlinked auto-resolve session', async () => {
-    const { game } = installLinkedBattle();
-    jest
-      .mocked(compendiumAdapter.adaptUnit)
-      .mockResolvedValueOnce(adaptedUnit('player', GameSide.Player))
-      .mockResolvedValueOnce(adaptedUnit('opponent', GameSide.Opponent));
-    useQuickGameStore.setState({
-      game: { ...game, activeTacticalSession: null },
-      seedOverride: 42,
-    });
-    await useQuickGameStore.getState().startBattle();
+    await autoResolveUnlinked();
     expect(useQuickGameStore.getState().game?.status).toBe(
       GameStatus.Completed,
     );
@@ -495,16 +494,7 @@ describe('Quick Game entry after a genuine tactical completion', () => {
   });
 
   it('restores detailed auto-resolve Results after reload from the recorded events', async () => {
-    const { game } = installLinkedBattle();
-    jest
-      .mocked(compendiumAdapter.adaptUnit)
-      .mockResolvedValueOnce(adaptedUnit('player', GameSide.Player, true))
-      .mockResolvedValueOnce(adaptedUnit('opponent', GameSide.Opponent));
-    useQuickGameStore.setState({
-      game: { ...game, activeTacticalSession: null },
-      seedOverride: 42,
-    });
-    await useQuickGameStore.getState().startBattle();
+    await autoResolveUnlinked(true);
     const first = render(<QuickGamePage />);
     expect(
       await screen.findByTestId('play-again-same-btn'),
@@ -514,14 +504,7 @@ describe('Quick Game entry after a genuine tactical completion', () => {
     }).textContent;
     const persisted = sessionStorage.getItem(QUICK_GAME_STORAGE_KEY)!;
     first.unmount();
-    useQuickGameStore.getState().clearGame();
-    sessionStorage.setItem(QUICK_GAME_STORAGE_KEY, persisted);
-    await useQuickGameStore.persist.rehydrate();
-    useGameplayStore.setState({
-      session: null,
-      interactiveSession: null,
-      spectatorMode: null,
-    });
+    await restoreAfterReload(persisted);
     render(<QuickGamePage />);
     expect(
       await screen.findByTestId('play-again-same-btn'),

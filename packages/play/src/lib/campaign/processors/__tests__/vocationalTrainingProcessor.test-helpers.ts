@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
+import { describe, it, expect, afterEach } from '@jest/globals';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -9,65 +9,57 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
-import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import {
   campaignDayStores,
   useCampaignRosterStore,
   usePilotStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
-import { DayPhase, _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
+import { DayPhase } from '../../dayPipeline';
 import {
   createVocationalTrainingProcessor,
   processVocationalTraining,
 } from '../vocationalTrainingProcessor';
+import { vaultPilot } from './planBattleOutcome.scenarios';
+import { makeProcessorCampaign } from './processorCampaign.test-helpers';
+import { makeRosterPilot } from './rosterPilot.test-helpers';
 
 const vocationalTrainingProcessor =
   createVocationalTrainingProcessor(campaignDayStores);
 
 type RandomFn = () => number;
 
-/**
- * Cluster E PR3 — processors read from useCampaignRosterStore /
- * usePilotStore. createRosterEntry synthesises an ICampaignRosterEntry
- * that carries the fields relevant to the vocational check (status, role,
- * traits, pilotId). buildVaultPilot synthesises the minimal IPilot the
- * processor needs for the NPC-null guard + birthDate child check.
- */
 function createRosterEntry(
   id: string,
   overrides: Partial<ICampaignRosterEntry> = {},
 ): ICampaignRosterEntry {
-  return {
-    pilotId: id,
-    pilotName: overrides.pilotName ?? 'Test Person',
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
+  return makeRosterPilot(id, {
+    pilotName: 'Test Person',
     xp: 100,
     campaignXpEarned: 200,
     campaignKills: 3,
     campaignMissions: 5,
     hireDate: new Date('3000-01-01'),
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
     ...overrides,
-  };
+  });
 }
 
-function buildVaultPilot(
+/** A roster entry with its vocational timer already at `vocationalXPTimer`. */
+function trainee(
   id: string,
-  name = 'Test Person',
-  birthDate?: Date,
-): IPilot {
+  vocationalXPTimer: number,
+  overrides: Partial<ICampaignRosterEntry> = {},
+): ICampaignRosterEntry {
+  return createRosterEntry(id, {
+    traits: { vocationalXPTimer },
+    ...overrides,
+  });
+}
+
+function buildVaultPilot(id: string, birthDate?: Date): IPilot {
   return {
-    id,
-    name,
-    type: PilotType.Persistent,
-    status: PilotStatus.Active,
-    skills: { gunnery: 4, piloting: 5 },
-    wounds: 0,
-    abilities: [],
+    ...vaultPilot(id),
+    name: 'Test Person',
     awards: [],
     createdAt: '3000-01-01T00:00:00Z',
     updatedAt: '3025-06-15T00:00:00Z',
@@ -75,19 +67,27 @@ function buildVaultPilot(
   };
 }
 
+/** Put these entries on the roster, each with a matching vault pilot. */
+function seed(
+  entries: readonly ICampaignRosterEntry[],
+  birthDate?: Date,
+): void {
+  useCampaignRosterStore.setState({
+    pilots: [...entries],
+    campaignId: 'campaign-001',
+  });
+  usePilotStore.setState({
+    pilots: entries.map(({ pilotId }) => buildVaultPilot(pilotId, birthDate)),
+  });
+}
+
 function createTestCampaign(overrides: Partial<ICampaign> = {}): ICampaign {
   return {
+    ...makeProcessorCampaign(),
     id: 'campaign-001',
     name: 'Test Campaign',
-    currentDate: new Date('3025-06-15T00:00:00Z'),
-    factionId: 'mercenary',
-    forces: new Map(),
     rootForceId: 'force-root',
-    missions: new Map(),
     finances: { transactions: [], balance: new Money(1000000) },
-    factionStandings: {},
-    shoppingList: { items: [] },
-    options: createDefaultCampaignOptions(),
     createdAt: '3020-01-01T00:00:00Z',
     updatedAt: '3025-06-15T00:00:00Z',
     ...overrides,
@@ -95,21 +95,6 @@ function createTestCampaign(overrides: Partial<ICampaign> = {}): ICampaign {
     // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
     unitCombatStates: overrides.unitCombatStates ?? {},
   };
-}
-
-/**
- * Resets both stores after each test to prevent state bleeding.
- */
-function clearStores(): void {
-  useCampaignRosterStore.setState({
-    pilots: [],
-    units: [],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-    campaignId: null,
-  });
-  usePilotStore.setState({ pilots: [] });
 }
 
 /**
@@ -125,6 +110,12 @@ function randomFor2d6(die1: number, die2: number): RandomFn {
   };
 }
 
+// Both stores are shared, so empty them after every test.
+afterEach(() => {
+  useCampaignRosterStore.getState().reset();
+  usePilotStore.setState({ pilots: [] });
+});
+
 describe('vocationalTrainingProcessor', () => {
   it('should have correct id, phase, and displayName', () => {
     expect(vocationalTrainingProcessor.id).toBe('vocational-training');
@@ -134,26 +125,12 @@ describe('vocationalTrainingProcessor', () => {
 });
 
 describe('processVocationalTraining', () => {
-  afterEach(() => {
-    clearStores();
-  });
-
   it('should increment timer for eligible person', () => {
     const campaign = createTestCampaign({});
 
     // Populate stores: entry matches the person, vault pilot is present so
     // the NPC-null guard passes.
-    useCampaignRosterStore.setState({
-      pilots: [
-        createRosterEntry('person-001', { traits: { vocationalXPTimer: 28 } }),
-      ],
-      units: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-      campaignId: 'campaign-001',
-    });
-    usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
+    seed([trainee('person-001', 28)]);
 
     const { updatedCampaign } = processVocationalTraining(
       campaign,
@@ -177,17 +154,7 @@ describe('processVocationalTraining', () => {
       },
     });
 
-    useCampaignRosterStore.setState({
-      pilots: [
-        createRosterEntry('person-001', { traits: { vocationalXPTimer: 29 } }),
-      ],
-      units: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-      campaignId: 'campaign-001',
-    });
-    usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
+    seed([trainee('person-001', 29)]);
 
     // Roll 7 (3+4) vs TN 7 = success
     const random = randomFor2d6(3, 4);
@@ -218,17 +185,7 @@ describe('processVocationalTraining', () => {
       },
     });
 
-    useCampaignRosterStore.setState({
-      pilots: [
-        createRosterEntry('person-001', { traits: { vocationalXPTimer: 29 } }),
-      ],
-      units: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-      campaignId: 'campaign-001',
-    });
-    usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
+    seed([trainee('person-001', 29)]);
 
     // Roll 6 (2+4) vs TN 7 = failure
     const random = randomFor2d6(2, 4);
@@ -252,20 +209,7 @@ describe('processVocationalTraining', () => {
       const campaign = createTestCampaign({});
 
       // Any roster status but Active makes the processor skip the entry.
-      useCampaignRosterStore.setState({
-        pilots: [
-          createRosterEntry('person-001', {
-            status,
-            traits: { vocationalXPTimer: 29 },
-          }),
-        ],
-        units: [],
-        missions: [],
-        activeMissionId: null,
-        missionCount: 0,
-        campaignId: 'campaign-001',
-      });
-      usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
+      seed([trainee('person-001', 29, { status })]);
 
       const { updatedCampaign, events } = processVocationalTraining(
         campaign,
@@ -289,19 +233,7 @@ describe('processVocationalTraining', () => {
 
     // The child check reads vault pilot birthDate; push a vault pilot with
     // birthDate set so isEligibleForVocational returns false for age < 13.
-    useCampaignRosterStore.setState({
-      pilots: [
-        createRosterEntry('person-001', { traits: { vocationalXPTimer: 29 } }),
-      ],
-      units: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-      campaignId: 'campaign-001',
-    });
-    usePilotStore.setState({
-      pilots: [buildVaultPilot('person-001', 'Test Person', birthDate)],
-    });
+    seed([trainee('person-001', 29)], birthDate);
 
     const { updatedCampaign, events } = processVocationalTraining(
       campaign,
@@ -320,20 +252,11 @@ describe('processVocationalTraining', () => {
     const campaign = createTestCampaign({});
 
     // Roster entry role is DEPENDENT so processor skips.
-    useCampaignRosterStore.setState({
-      pilots: [
-        createRosterEntry('person-001', {
-          primaryRole: CampaignPersonnelRole.DEPENDENT,
-          traits: { vocationalXPTimer: 29 },
-        }),
-      ],
-      units: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-      campaignId: 'campaign-001',
-    });
-    usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
+    seed([
+      trainee('person-001', 29, {
+        primaryRole: CampaignPersonnelRole.DEPENDENT,
+      }),
+    ]);
 
     const { updatedCampaign, events } = processVocationalTraining(
       campaign,
@@ -353,17 +276,7 @@ describe('processVocationalTraining', () => {
       options: createDefaultCampaignOptions(),
     });
 
-    useCampaignRosterStore.setState({
-      pilots: [
-        createRosterEntry('person-001', { traits: { vocationalXPTimer: 29 } }),
-      ],
-      units: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-      campaignId: 'campaign-001',
-    });
-    usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
+    seed([trainee('person-001', 29)]);
 
     // Roll 7 (3+4) vs default TN 7 = success
     const random = randomFor2d6(3, 4);
@@ -386,20 +299,7 @@ describe('processVocationalTraining', () => {
       },
     });
 
-    useCampaignRosterStore.setState({
-      pilots: [
-        createRosterEntry('person-001', { traits: { vocationalXPTimer: 29 } }),
-        createRosterEntry('person-002', { traits: { vocationalXPTimer: 15 } }),
-      ],
-      units: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-      campaignId: 'campaign-001',
-    });
-    usePilotStore.setState({
-      pilots: [buildVaultPilot('person-001'), buildVaultPilot('person-002')],
-    });
+    seed([trainee('person-001', 29), trainee('person-002', 15)]);
 
     // Roll 7 (3+4) vs TN 7 = success for person 1
     const random = randomFor2d6(3, 4);
@@ -430,22 +330,7 @@ describe('processVocationalTraining', () => {
       },
     });
 
-    function seed(): void {
-      useCampaignRosterStore.setState({
-        pilots: [
-          createRosterEntry('person-001', {
-            traits: { vocationalXPTimer: 29 },
-          }),
-        ],
-        units: [],
-        missions: [],
-        activeMissionId: null,
-        missionCount: 0,
-        campaignId: 'campaign-001',
-      });
-    }
-    seed();
-    usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
+    seed([trainee('person-001', 29)]);
 
     const random1 = randomFor2d6(3, 4);
     const { events: events1 } = processVocationalTraining(
@@ -454,11 +339,9 @@ describe('processVocationalTraining', () => {
       campaignDayStores,
     );
 
-    // Per PR4: roster store is mutated by processVocationalTraining
-    // (timer reset + xp grant). Re-seed so the second call has the same
-    // pre-state as the first; otherwise the determinism check compares
-    // the first call's output against an empty second-call output.
-    seed();
+    // The first run resets the timer and grants XP, so start the second from
+    // the same roster.
+    seed([trainee('person-001', 29)]);
 
     const random2 = randomFor2d6(3, 4);
     const { events: events2 } = processVocationalTraining(
@@ -472,24 +355,10 @@ describe('processVocationalTraining', () => {
 });
 
 describe('vocationalTrainingProcessor.process', () => {
-  afterEach(() => {
-    clearStores();
-  });
-
   it('should process vocational training on each day', () => {
     const campaign = createTestCampaign({});
 
-    useCampaignRosterStore.setState({
-      pilots: [
-        createRosterEntry('person-001', { traits: { vocationalXPTimer: 28 } }),
-      ],
-      units: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-      campaignId: 'campaign-001',
-    });
-    usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
+    seed([trainee('person-001', 28)]);
 
     const result = vocationalTrainingProcessor.process(
       campaign,

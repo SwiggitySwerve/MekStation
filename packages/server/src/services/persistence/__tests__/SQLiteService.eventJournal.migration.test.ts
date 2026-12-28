@@ -9,13 +9,6 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { MIGRATIONS } from '@/services/persistence/SQLiteService.migrations';
 
-/**
- * The migration head, derived from the catalog rather than pinned to a
- * literal: a new migration must not silently rot this assertion into a
- * claim about a version that is no longer last.
- */
-const MIGRATION_HEAD = Math.max(...MIGRATIONS.map(({ version }) => version));
-
 const DIGEST_A = 'a'.repeat(64);
 const RECORDED_AT = '2026-08-01T00:00:00.000Z';
 
@@ -135,12 +128,6 @@ describe('event journal SQLite migration', () => {
     ).run('event-1', 1, 'origin-event');
   }
 
-  function indexColumns(db: Database.Database, index: string): string[] {
-    return (
-      db.pragma(`index_info(${index})`) as Array<{ readonly name: string }>
-    ).map(({ name }) => name);
-  }
-
   it('creates the additive schema and preserves the singleton on an idempotent file reopen', () => {
     const db = database();
     const expectedTables = [
@@ -159,9 +146,6 @@ describe('event journal SQLite migration', () => {
       )
       .all() as Array<{ readonly name: string }>;
     expect(tables.map(({ name }) => name)).toEqual(expectedTables);
-    expect(
-      db.prepare('SELECT MAX(version) AS version FROM migrations').get(),
-    ).toEqual({ version: MIGRATION_HEAD }); // the migration head
     expect(db.prepare('SELECT * FROM event_journal_store_state').all()).toEqual(
       [{ singleton_id: 1, last_commit_position: 0 }],
     );

@@ -14,11 +14,6 @@ import {
   IComponentTechBases,
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
-import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
-import {
-  filterOutEnhancementEquipment,
-  createEnhancementEquipmentList,
-} from '@/utils/equipment/equipmentListUtils';
 import {
   getFullyValidatedSelections,
   getSelectionWithMemory,
@@ -28,7 +23,8 @@ import {
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 
 import {
-  applyEngineTypeChange,
+  applyEngineChange,
+  applyEnhancementChange,
   enhancementTechBase,
   fitFrameSlots,
   fitHeatSinks,
@@ -58,10 +54,6 @@ function getModeTechBase(
   return techBaseByMode[mode] ?? currentTechBase;
 }
 
-function getFixedModeTechBase(mode: TechBaseMode): TechBase {
-  return techBaseByMode[mode] ?? TechBase.INNER_SPHERE;
-}
-
 function getCurrentSelections(state: UnitStore): ComponentSelections {
   return {
     engineType: state.engineType,
@@ -70,37 +62,6 @@ function getCurrentSelections(state: UnitStore): ComponentSelections {
     cockpitType: state.cockpitType,
     heatSinkType: state.heatSinkType,
     armorType: state.armorType,
-  };
-}
-
-function rememberFixedModeSelections(state: UnitStore): ISelectionMemory {
-  const oldTechBase = getFixedModeTechBase(state.techBaseMode);
-  if (state.techBaseMode === TechBaseMode.MIXED) {
-    return { ...state.selectionMemory };
-  }
-
-  return {
-    engine: {
-      ...state.selectionMemory.engine,
-      [oldTechBase]: state.engineType,
-    },
-    gyro: { ...state.selectionMemory.gyro, [oldTechBase]: state.gyroType },
-    structure: {
-      ...state.selectionMemory.structure,
-      [oldTechBase]: state.internalStructureType,
-    },
-    cockpit: {
-      ...state.selectionMemory.cockpit,
-      [oldTechBase]: state.cockpitType,
-    },
-    heatSink: {
-      ...state.selectionMemory.heatSink,
-      [oldTechBase]: state.heatSinkType,
-    },
-    armor: {
-      ...state.selectionMemory.armor,
-      [oldTechBase]: state.armorType,
-    },
   };
 }
 
@@ -138,6 +99,18 @@ const componentMemoryUpdates: Partial<
     armor: { ...memory.armor, [oldTechBase]: state.armorType },
   }),
 };
+
+function rememberFixedModeSelections(state: UnitStore): ISelectionMemory {
+  if (state.techBaseMode === TechBaseMode.MIXED) {
+    return { ...state.selectionMemory };
+  }
+
+  const oldTechBase = getModeTechBase(state.techBaseMode, state.techBase);
+  return Object.values(componentMemoryUpdates).reduce(
+    (memory, update) => update(state, memory, oldTechBase),
+    state.selectionMemory,
+  );
+}
 
 function rememberComponentSelection(
   state: UnitStore,
@@ -187,18 +160,14 @@ function syncEnhancementEquipment(
     return equipment;
   }
 
-  const engineWeight = calculateEngineWeight(
-    state.engineRating,
-    state.engineType,
-  );
-  const nonEnhancementEquipment = filterOutEnhancementEquipment(equipment);
-  const enhancementEquipment = createEnhancementEquipmentList(
+  return applyEnhancementChange(
+    equipment,
     state.enhancement,
     state.tonnage,
     techBase,
-    engineWeight,
+    state.engineRating,
+    state.engineType,
   );
-  return [...nonEnhancementEquipment, ...enhancementEquipment];
 }
 
 export function createTechBaseSlice(
@@ -233,18 +202,15 @@ export function createTechBaseSlice(
 
         // Displace for the new engine, then refit heat sinks and enhancement gear
         // (MASC differs by tech base), as an engine change does.
-        const equipment = applyEngineTypeChange({
-          equipment: state.equipment,
-          oldEngineType: state.engineType,
-          newEngineType: validatedSelections.engineType ?? state.engineType,
-          gyroType: state.gyroType,
-          engineRating: state.engineRating,
-          heatSinkType: validatedSelections.heatSinkType ?? state.heatSinkType,
-          heatSinkCount: state.heatSinkCount,
-          enhancement: state.enhancement,
-          tonnage: state.tonnage,
-          techBase: newTechBase,
-        });
+        const equipment = applyEngineChange(
+          {
+            ...state,
+            heatSinkType:
+              validatedSelections.heatSinkType ?? state.heatSinkType,
+          },
+          { engineType: validatedSelections.engineType ?? state.engineType },
+          newTechBase,
+        );
 
         return {
           techBaseMode: mode,
@@ -283,13 +249,11 @@ export function createTechBaseSlice(
         );
         const { engineType } = selectionUpdates;
         const engineFittedEquipment = engineType
-          ? applyEngineTypeChange({
-              ...state,
-              equipment: heatSyncedEquipment,
-              oldEngineType: state.engineType,
-              newEngineType: engineType,
-              techBase: enhancementTechBase(state),
-            })
+          ? applyEngineChange(
+              { ...state, equipment: heatSyncedEquipment },
+              { engineType },
+              enhancementTechBase(state),
+            )
           : heatSyncedEquipment;
         const updatedEquipment = syncEnhancementEquipment(
           state,

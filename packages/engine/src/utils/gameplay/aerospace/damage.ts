@@ -29,8 +29,6 @@ import {
 } from './events';
 import { getArcArmor, setArcArmor, type IAerospaceCombatState } from './state';
 
-// Public result shape
-
 export interface IAerospaceDamageResult {
   /** The updated combat state (armor / SI / flags). */
   readonly state: IAerospaceCombatState;
@@ -48,12 +46,8 @@ export interface IAerospaceDamageResult {
   readonly events: readonly AerospaceEvent[];
 }
 
-// Configuration for a damage call
-
 export interface IAerospaceResolveDamageParams {
-  /** Unit-id string used in events. */
   readonly unitId: string;
-  /** Current combat state. */
   readonly state: IAerospaceCombatState;
   /** Arc the damage landed against (post-hit-location resolution). */
   readonly arc: AerospaceArc;
@@ -77,8 +71,6 @@ export interface IAerospaceResolveDamageParams {
   /** Injectable d6 roller for crit dice. */
   readonly diceRoller?: D6Roller;
 }
-
-// Resolver
 
 /**
  * Apply aerospace damage to arc armor then SI. Returns a new combat state plus
@@ -104,7 +96,6 @@ export function aerospaceResolveDamage(
 
   let state = params.state;
 
-  // ---- 1. Absorb against arc armor ----
   const currentArmor = getArcArmor(state, arc);
   const { armorDamage: armorAbsorbed, remainingDamage: excess } =
     absorbWithArmor(currentArmor, damage, params.armorType, params.hitKind);
@@ -137,7 +128,6 @@ export function aerospaceResolveDamage(
     events.push(siEvent);
   }
 
-  // ---- 3. The critical rolls ----
   const criticals: IAerospaceCriticalResult[] = [];
   let unit = params.unit ?? {};
   // The threshold is a tenth of the full armor, rounded up (Aero.java:1728).
@@ -173,7 +163,6 @@ export function aerospaceResolveDamage(
     unit = afterCritical(unit, critical);
   }
 
-  // ---- 4. Destruction check ----
   let destroyedThisHit = false;
   if (!state.destroyed && state.currentSI <= 0) {
     // A gun's explosion can take the last of the structure.

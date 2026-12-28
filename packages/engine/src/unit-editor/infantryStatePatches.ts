@@ -141,26 +141,7 @@ export function buildInfantryBeastMountPatch(
       damageDivisor: deriveBeastAwareDivisor({ ...state, ...patch }),
     };
   }
-  const patch: Partial<InfantryState> = modifiedPatch<Partial<InfantryState>>({
-    motionType: SquadMotionType.FOOT,
-    infantryMotive: InfantryMotive.FOOT,
-    beastMount: undefined,
-    ...(state.motiveDeclaration !== undefined ||
-    hasExplicitInfantryCatalogFacts(state)
-      ? { motiveDeclaration: 'Leg' }
-      : {}),
-    ...updatedSpecializationMaskForMotion(state, 'Leg'),
-    groundMP: MOTIVE_MP[InfantryMotive.FOOT].groundMP,
-    jumpMP: MOTIVE_MP[InfantryMotive.FOOT].jumpMP,
-    umuMP: 0,
-    ...(state.manualMPOverride ? { manualMPOverride: undefined } : {}),
-  });
-  return state.beastMount !== undefined
-    ? {
-        ...patch,
-        damageDivisor: deriveBeastAwareDivisor({ ...state, ...patch }),
-      }
-    : patch;
+  return buildInfantryMotionTypePatch(state, SquadMotionType.FOOT);
 }
 
 export function buildInfantryMotivePatch(
@@ -240,6 +221,23 @@ export function buildInfantryArmorKitPatch(
     : basePatch;
 }
 
+function antiMechTrainingFields(
+  state: InfantryState,
+  hasAntiMechTraining: boolean,
+): Partial<InfantryState> {
+  return {
+    hasAntiMechTraining,
+    ...(state.mountedInstallations !== undefined
+      ? {
+          mountedInstallations: syncMountedInstallationsAntiMek(
+            state.mountedInstallations,
+            hasAntiMechTraining,
+          ),
+        }
+      : {}),
+  };
+}
+
 export function buildInfantrySpecializationPatch(
   state: InfantryState,
   specialization: InfantrySpecialization,
@@ -263,17 +261,7 @@ export function buildInfantrySpecializationPatch(
     specialization,
     ...(nextMask !== undefined ? { specializationMask: nextMask } : {}),
     ...(specialization === InfantrySpecialization.ANTI_MECH
-      ? {
-          hasAntiMechTraining: true,
-          ...(state.mountedInstallations !== undefined
-            ? {
-                mountedInstallations: syncMountedInstallationsAntiMek(
-                  state.mountedInstallations,
-                  true,
-                ),
-              }
-            : {}),
-        }
+      ? antiMechTrainingFields(state, true)
       : {}),
   });
 }
@@ -282,17 +270,9 @@ export function buildInfantryAntiMechPatch(
   state: InfantryState,
   hasAntiMechTraining: boolean,
 ): Partial<InfantryState> {
-  return modifiedPatch<Partial<InfantryState>>({
-    hasAntiMechTraining,
-    ...(state.mountedInstallations !== undefined
-      ? {
-          mountedInstallations: syncMountedInstallationsAntiMek(
-            state.mountedInstallations,
-            hasAntiMechTraining,
-          ),
-        }
-      : {}),
-  });
+  return modifiedPatch<Partial<InfantryState>>(
+    antiMechTrainingFields(state, hasAntiMechTraining),
+  );
 }
 
 export function buildInfantryAugmentedPatch(

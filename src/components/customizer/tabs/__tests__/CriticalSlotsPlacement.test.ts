@@ -1,50 +1,19 @@
-import { act, renderHook } from '@testing-library/react';
-import React from 'react';
+import { act } from '@testing-library/react';
 
+import { smallLaser as laser } from '@/components/customizer/__tests__/smallLaser.test-fixture';
 import { slotsToCritEntries } from '@/components/customizer/critical-slots';
-import { useCriticalSlotsTabLogic } from '@/components/customizer/tabs/CriticalSlotsTab.logic';
 import { getEquipmentNeedingPlacement } from '@/components/customizer/tabs/CriticalSlotsTab.placement';
 import {
   buildAssignableSlots,
   handleEquipmentDropAction,
 } from '@/components/customizer/tabs/CriticalSlotsTab.slotActions';
 import { buildLocationSlots } from '@/components/customizer/tabs/CriticalSlotsTab.slotBuilders';
-import { createNewUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
+import { createNewUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
-import { TechBase, RulesLevel } from '@/types/enums';
-import { EquipmentCategory } from '@/types/equipment';
+import { TechBase } from '@/types/enums';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
-import { singleLocationOptions } from '@/utils/construction/slotOperations/placementOptions';
 
-const laser = {
-  id: 'small-laser',
-  name: 'Small Laser',
-  category: EquipmentCategory.ENERGY_WEAPON,
-  techBase: TechBase.INNER_SPHERE,
-  rulesLevel: RulesLevel.STANDARD,
-  weight: 0.5,
-  criticalSlots: 1,
-  costCBills: 11250,
-  battleValue: 9,
-  introductionYear: 2300,
-};
-
-/** The per-location offers for moving one mounted item, as the Loadout makes them. */
-function moveOptions(
-  store: ReturnType<typeof createNewUnitStore>,
-  instanceId: string,
-) {
-  const state = store.getState();
-  return singleLocationOptions(
-    state.equipment.find((item) => item.instanceId === instanceId)!,
-    {
-      ...state,
-      equipment: state.equipment.filter(
-        (item) => item.instanceId !== instanceId,
-      ),
-    },
-  );
-}
+import { moveOptions, openGrid } from './criticalSlots.test-helpers';
 
 test('a fixed Omni mount is not relocated or unassigned', () => {
   const store = createNewUnitStore({
@@ -234,12 +203,7 @@ test('manual compaction moves pod equipment around fixed Omni slots', () => {
       isOmniPodMounted: item.instanceId === pod,
     })),
   });
-  const wrapper = ({ children }: { children: React.ReactNode }) =>
-    React.createElement(UnitStoreContext.Provider, { value: store }, children);
-  const { result } = renderHook(
-    () => useCriticalSlotsTabLogic({ readOnly: false }),
-    { wrapper },
-  );
+  const { result } = openGrid(store);
   act(() => result.current.handleCompact());
   expect(
     store.getState().equipment.find((item) => item.instanceId === fixed)?.slots,
@@ -275,11 +239,6 @@ test('equipment needing placement matches what the tab banner lists', () => {
     armActuators,
   );
   expect(needing.map((item) => item.instanceId)).toEqual([loose]);
-  const wrapper = ({ children }: { children: React.ReactNode }) =>
-    React.createElement(UnitStoreContext.Provider, { value: store }, children);
-  const { result } = renderHook(
-    () => useCriticalSlotsTabLogic({ readOnly: false }),
-    { wrapper },
-  );
+  const { result } = openGrid(store);
   expect(result.current.unassignedEquipment).toEqual(needing);
 });

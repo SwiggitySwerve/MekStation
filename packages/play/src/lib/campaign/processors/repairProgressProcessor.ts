@@ -108,7 +108,8 @@ export const repairProgressProcessor: IDayProcessor = {
       const nextRemaining = hoursLeft(ticketRemaining, work, queue.length);
       changed = true;
 
-      if (nextRemaining > 0) {
+      // Only a job with work still on hand reports the hours left.
+      const reportProgress = (left?: { readonly remainingHours: number }) =>
         events.push({
           type: 'repair_progress',
           description: `Repair progressed for ${ticket.unitId}`,
@@ -117,9 +118,12 @@ export const repairProgressProcessor: IDayProcessor = {
             ticketId: ticket.ticketId,
             unitId: ticket.unitId,
             hoursApplied: work,
-            remainingHours: nextRemaining,
+            ...left,
           },
         });
+
+      if (nextRemaining > 0) {
+        reportProgress({ remainingHours: nextRemaining });
         return {
           ...ticket,
           status: 'in-progress' as const,
@@ -142,16 +146,7 @@ export const repairProgressProcessor: IDayProcessor = {
       stock = countParts(inventory);
       if (completion.state) unitCombatStates[ticket.unitId] = completion.state;
       if (job !== ticket) {
-        events.push({
-          type: 'repair_progress',
-          description: `Repair progressed for ${ticket.unitId}`,
-          severity: 'info',
-          data: {
-            ticketId: ticket.ticketId,
-            unitId: ticket.unitId,
-            hoursApplied: work,
-          },
-        });
+        reportProgress();
         wait(ticket);
         return jobWithout(ticket, job);
       }

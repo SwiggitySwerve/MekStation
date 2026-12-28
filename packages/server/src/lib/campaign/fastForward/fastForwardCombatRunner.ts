@@ -412,10 +412,7 @@ export async function runFastForwardBattle(
   const houseRules = readFastForwardBattleRules(campaign.id);
   ensureRealPilotIds(rosterUnits);
 
-  // Design D2: synthesize a one-mission `CampaignMissionSource` view
-  // (`Pick<ICampaign, 'id' | 'name' | 'missions'>`) keyed by the
-  // scenario id, satisfied structurally without importing the
-  // materializer's private type alias.
+  // Design D2: synthesize a one-mission view keyed by the scenario id.
   const missionId = handoff.scenarioId;
   const missionView = createMission({
     id: missionId,
@@ -644,8 +641,7 @@ export function createFastForwardCombatRunner(
   options: FastForwardCombatRunnerOptions,
 ): FastForwardBattleRunner {
   return async (handoff) => {
-    // The driver owns the run-wide head; per-call options still win so
-    // a caller can override for one battle.
+    // A head set in the factory options wins over the driver's, every battle.
     const detail = await runFastForwardBattle(handoff, {
       ...(handoff.expectedHead === undefined
         ? {}

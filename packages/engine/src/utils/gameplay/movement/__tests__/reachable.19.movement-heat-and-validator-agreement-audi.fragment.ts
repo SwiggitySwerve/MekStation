@@ -160,9 +160,6 @@ describe('movement heat and validator agreement (audit B-3/B-4)', () => {
       reason: 'InsufficientMP',
       mpCost: 3,
     });
-    if (commit.valid) {
-      expect(commit.validatorDisagreement).toBeUndefined();
-    }
   });
 
   it('reports no validator disagreement when both validators accept', () => {

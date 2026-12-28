@@ -33,15 +33,24 @@ function probe(root: string, preload: string, env: ServerEnv) {
   return spawnSync(process.execPath, ['--require', preload, 'server.js'], { cwd: root, env: env as NodeJS.ProcessEnv, encoding: 'utf8', timeout: 5000 });
 }
 
+/**
+ * A packaged server in `root`, with a preloader that fails on the Next import.
+ * Returns the preloader's path.
+ */
+function prepareListener(root: string): string {
+  copyServer(root);
+  fs.writeFileSync(path.join(root, 'server.next-config.json'), '{}');
+  fs.mkdirSync(path.join(root, '.next'));
+  const preload = path.join(root, 'preload.cjs');
+  // prettier-ignore
+  fs.writeFileSync(preload, "const M=require('module');const o=M._load;M._load=function(r,...a){if(r==='next')throw new Error('NEXT_IMPORT_SENTINEL');return o.call(this,r,...a);};");
+  return preload;
+}
+
 describe('packaged listener', () => {
   it('rejects unsafe packaged hosts before Next and fails incomplete layout', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'packaged-listener-'));
-    copyServer(root);
-    fs.writeFileSync(path.join(root, 'server.next-config.json'), '{}');
-    fs.mkdirSync(path.join(root, '.next'));
-    const preload = path.join(root, 'preload.cjs');
-    // prettier-ignore
-    fs.writeFileSync(preload, "const M=require('module');const o=M._load;M._load=function(r,...a){if(r==='next')throw new Error('NEXT_IMPORT_SENTINEL');return o.call(this,r,...a);};");
+    const preload = prepareListener(root);
     for (const host of REJECTS) {
       const env: ServerEnv = { ...process.env, HOSTNAME: host, PORT: '3750' };
       delete env.NODE_ENV;
@@ -70,12 +79,7 @@ describe('packaged listener', () => {
   // loopback rule, and only for HOSTNAME=0.0.0.0 in the packaged layout.
   it('binds all interfaces only with the exact container opt-in', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'packaged-container-'));
-    copyServer(root);
-    fs.writeFileSync(path.join(root, 'server.next-config.json'), '{}');
-    fs.mkdirSync(path.join(root, '.next'));
-    const preload = path.join(root, 'preload.cjs');
-    // prettier-ignore
-    fs.writeFileSync(preload, "const M=require('module');const o=M._load;M._load=function(r,...a){if(r==='next')throw new Error('NEXT_IMPORT_SENTINEL');return o.call(this,r,...a);};");
+    const preload = prepareListener(root);
     const run = (vars: Record<string, string>) => {
       const env: ServerEnv = { ...process.env, PORT: '3750', ...vars };
       delete env.NODE_ENV;
@@ -218,7 +222,6 @@ describe('packaged image layout', () => {
       'packages/server/src/lib/server/multiplayerHttpServer.js':
         "// server.on('upgrade' /api/multiplayer/socket bindMultiplayerSocketConnection",
       'server.next-config.json': '{}',
-      'node_modules/tsx/package.json': '{}',
       'node_modules/ws/package.json': '{}',
       'public/data/units/battlemechs/index.json': '[]',
       'server-runtime/same-host-guard.cjs': '',

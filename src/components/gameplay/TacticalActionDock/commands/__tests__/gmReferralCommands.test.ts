@@ -6,12 +6,10 @@
  * verifies the command shapes themselves.
  */
 
-import {
-  GM_TACTICAL_COMMAND_IDS,
-  GM_TACTICAL_PREVIEW_ACTION_ID,
-} from '@/lib/interventions';
-import { GamePhase, type ITacticalCommandContext } from '@/types/gameplay';
+import { GM_TACTICAL_PREVIEW_ACTION_ID } from '@/lib/interventions';
+import { GamePhase } from '@/types/gameplay';
 
+import { makeCtx } from '../../__tests__/tacticalCommandFixtures.test-helpers';
 import { buildGmReferralCommands } from '../gmReferralCommands';
 
 const UNIT_SCOPED_COMMAND_IDS = [
@@ -27,25 +25,22 @@ const AVAILABLE_UNIT_CONTEXTS = [
   { activeUnitId: 'unit-active', selectedUnitId: 'unit-selected' },
 ] as const;
 
-function makeCtx(
-  overrides: Partial<ITacticalCommandContext> = {},
-): ITacticalCommandContext {
-  return {
-    activeUnitId: 'unit-a',
-    selectedUnitId: 'unit-a',
-    targetUnitId: null,
-    hoveredHex: null,
-    phase: GamePhase.Movement,
-    canAct: true,
-    ...overrides,
-  };
-}
-
 describe('gmReferralCommands', () => {
   const commands = buildGmReferralCommands();
 
   it('offers every correction', () => {
-    expect(commands.map((c) => c.id)).toEqual([...GM_TACTICAL_COMMAND_IDS]);
+    // Written out: the commands are built from the adapter's own id list.
+    expect(commands.map((c) => c.id)).toEqual([
+      'gm.advance-phase',
+      'gm.set-position-facing',
+      'gm.set-damage',
+      'gm.set-heat-ammo',
+      'gm.set-initiative',
+      'gm.set-lifecycle',
+      'gm.correct-attack',
+      'gm.restore-equipment',
+      'gm.set-objective',
+    ]);
   });
 
   it('all GM commands are in category gm', () => {

@@ -4,7 +4,6 @@
  * launcher on a roof rack over the hull centerline and the PPC on the right
  * roof. The whole quad is one rigid welded shell, so both weapons are cut
  * from it by planes and connectivity. The rack belongs to the left torso.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 import { Triangle, Vector3 } from 'three';

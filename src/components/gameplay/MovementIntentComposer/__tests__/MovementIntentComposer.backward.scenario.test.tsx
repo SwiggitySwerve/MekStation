@@ -65,8 +65,6 @@ function Orders({
         capability: plan.capability,
         unit,
         commandContext,
-        startHex: unit.position,
-        startFacing: unit.facing,
         movementHeatProfile: 'mek',
         session,
       }}

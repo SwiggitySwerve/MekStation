@@ -117,21 +117,8 @@ describe('MultiplayerHubPage without a password', () => {
     );
   });
 
-  it('ignores the first sign-in if it arrives after a rename', async () => {
-    const real = global.fetch;
-    let release!: () => void;
-    const pending = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let mints = 0;
-    global.fetch = jest.fn(async (...args: Parameters<typeof fetch>) => {
-      const response = await real(...args);
-      if (args[0] === '/api/multiplayer/auth/token' && ++mints === 1)
-        await pending;
-      return response;
-    }) as typeof fetch;
-    render(<MultiplayerHubPage />);
-    await waitFor(() => expect(mints).toBe(1));
+  /** Renames this device to Rook; identity and sign-in answer with the name. */
+  function renameToRook(): void {
     answers['GET /api/vault/identity'] = [
       200,
       {
@@ -149,6 +136,24 @@ describe('MultiplayerHubPage without a password', () => {
       target: { value: 'Rook' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save Name' }));
+  }
+
+  it('ignores the first sign-in if it arrives after a rename', async () => {
+    const real = global.fetch;
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let mints = 0;
+    global.fetch = jest.fn(async (...args: Parameters<typeof fetch>) => {
+      const response = await real(...args);
+      if (args[0] === '/api/multiplayer/auth/token' && ++mints === 1)
+        await pending;
+      return response;
+    }) as typeof fetch;
+    render(<MultiplayerHubPage />);
+    await waitFor(() => expect(mints).toBe(1));
+    renameToRook();
     await waitFor(() =>
       expect(screen.getByTestId('device-name')).toHaveTextContent('Rook'),
     );
@@ -201,23 +206,7 @@ describe('MultiplayerHubPage without a password', () => {
       answers['POST /api/multiplayer/auth/token'] = first;
       fireEvent.click(screen.getByText('Submit Code'));
       await waitFor(() => expect(waiting).toBe(true));
-      answers['GET /api/vault/identity'] = [
-        200,
-        {
-          hasIdentity: true,
-          publicIdentity: { ...PUBLIC, displayName: 'Rook' },
-          hasPassword: false,
-        },
-      ];
-      answers['POST /api/multiplayer/auth/token'] = [
-        200,
-        { token: 'new', playerId: 'p1', displayName: 'Rook' },
-      ];
-      fireEvent.click(screen.getByRole('button', { name: 'Change Name' }));
-      fireEvent.change(screen.getByLabelText('Name on This Device'), {
-        target: { value: 'Rook' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save Name' }));
+      renameToRook();
       await waitFor(() =>
         expect(screen.getByText('Submit Form')).toHaveAttribute(
           'data-name',
@@ -295,6 +284,14 @@ describe('MultiplayerHubPage without a password', () => {
       return { post, token };
     }
 
+    /** The match is created, then the renamed sign-in is refused. */
+    async function refuseSignInAfterPost(): Promise<void> {
+      const { post, token } = await startBoth(true);
+      await act(async () => post.resolve());
+      await act(async () => token.resolve());
+      await screen.findByText(/Service unavailable/);
+    }
+
     it.each(['post', 'token'] as const)(
       'opens the created lobby once as the renamed player when the %s arrives first',
       async (first) => {
@@ -324,10 +321,7 @@ describe('MultiplayerHubPage without a password', () => {
     it.each([200, 404])(
       'respects a later Join when sign-in recovers and the invite returns %i',
       async (status) => {
-        const { post, token } = await startBoth(true);
-        await act(async () => post.resolve());
-        await act(async () => token.resolve());
-        await screen.findByText(/Service unavailable/);
+        await refuseSignInAfterPost();
         answers[signIn] = [200, renamed];
         mockCode = 'ROOM03';
         answers['GET /api/multiplayer/invites/ROOM03'] = [
@@ -369,10 +363,7 @@ describe('MultiplayerHubPage without a password', () => {
     });
 
     it('ignores an outstanding invite after Open Lobby becomes the latest choice', async () => {
-      const { post, token } = await startBoth(true);
-      await act(async () => post.resolve());
-      await act(async () => token.resolve());
-      await screen.findByText(/Service unavailable/);
+      await refuseSignInAfterPost();
       answers[signIn] = [200, renamed];
       mockCode = 'ROOM03';
       const invite = '/api/multiplayer/invites/ROOM03';
@@ -396,10 +387,7 @@ describe('MultiplayerHubPage without a password', () => {
     });
 
     it('retries sign-in and navigation without creating another match', async () => {
-      const { post, token } = await startBoth(true);
-      await act(async () => post.resolve());
-      await act(async () => token.resolve());
-      await screen.findByText(/Service unavailable/);
+      await refuseSignInAfterPost();
       expect(router.push).not.toHaveBeenCalled();
       expect(screen.queryByText('Submit Form')).toBeNull();
       expect(screen.getByText(/ROOM02/)).toBeVisible();

@@ -21,10 +21,6 @@ import {
   StatGrid,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-/**
- * Equipment Detail Page (Compendium Section)
- * Displays full specifications for a single equipment item.
- */
 import { enumWords, rulesLevelName } from '@/pages-modules/units/unitWords';
 import { formatCBills } from '@/types/campaign/Money';
 import { TechBase } from '@/types/enums/TechBase';
@@ -51,7 +47,6 @@ interface EquipmentData extends Pick<
   reintroductionYear?: number;
 
   // Additional
-  description?: string;
   specialRules?: string[];
   battleValue?: number;
 }
@@ -191,12 +186,8 @@ function CombatStatsGrid({
           titleColor="emerald"
         >
           <StatList>
-            {ranges.map(({ label, hexes }) => (
-              <StatRow
-                key={label}
-                label={label}
-                value={hexes === 1 ? '1 hex' : `${hexes} hexes`}
-              />
+            {ranges.map(({ label, distance }) => (
+              <StatRow key={label} label={label} value={distance} />
             ))}
           </StatList>
         </CardSection>
@@ -222,21 +213,6 @@ function SpecialRulesCard({
           </Badge>
         ))}
       </div>
-    </Card>
-  );
-}
-
-function DescriptionCard({
-  description,
-}: {
-  readonly description?: string;
-}): React.ReactElement | null {
-  if (!description) return null;
-
-  return (
-    <Card variant="dark">
-      <CardSection title="Description" />
-      <p className="text-text-theme-secondary leading-relaxed">{description}</p>
     </Card>
   );
 }
@@ -311,7 +287,6 @@ export default function EquipmentDetailPage(): React.ReactElement {
       </StatGrid>
 
       <SpecialRulesCard rules={equipment.specialRules} />
-      <DescriptionCard description={equipment.description} />
     </CompendiumLayout>
   );
 }

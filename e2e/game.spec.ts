@@ -20,6 +20,7 @@ import {
   DEMO_WEAPONS,
 } from './fixtures/game';
 import { expectSharedDesktopBattle } from './helpers/battleRail';
+import { waitForStoreReady } from './helpers/gameplayStore';
 import {
   beginPlayerMovement,
   completePhase,
@@ -44,20 +45,6 @@ const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;
 const PLAYER = DEMO_UNITS.PLAYER;
 const OPPONENT = DEMO_UNITS.OPPONENT;
-
-// Helper to ensure gameplay store is available before tests
-async function waitForStoreReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const win = window as unknown as {
-        __ZUSTAND_STORES__?: { gameplay?: unknown };
-      };
-      return win.__ZUSTAND_STORES__?.gameplay !== undefined;
-    },
-    undefined,
-    { timeout: 10000 },
-  );
-}
 
 const advance = (page: Page) => page.getByTestId('sp-advance-phase-button');
 

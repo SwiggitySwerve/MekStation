@@ -104,7 +104,6 @@ const MEDIUM_LASER_ATTACK: IWeaponAttack = {
   shortRange: 3,
   mediumRange: 6,
   longRange: 9,
-  isCluster: false,
 };
 
 const LRM_10_ATTACK: IWeaponAttack = {
@@ -117,7 +116,6 @@ const LRM_10_ATTACK: IWeaponAttack = {
   shortRange: 7,
   mediumRange: 14,
   longRange: 21,
-  isCluster: true,
 };
 
 const MEDIUM_LASER_STATUS: IWeaponStatus = {
@@ -168,8 +166,7 @@ function makeVehicleCombatState(
 }
 
 function buildWeaponAttackSession(options: {
-  attacker?: Partial<Parameters<typeof baseGameUnit>[0]>;
-  target?: Partial<Parameters<typeof baseGameUnit>[0]>;
+  target?: Parameters<typeof baseGameUnit>[0];
   targetFeatures?: readonly ITerrainFeature[];
   targetMovementType?: MovementType;
 }): {
@@ -182,7 +179,6 @@ function buildWeaponAttackSession(options: {
       id: 'attacker',
       side: GameSide.Player,
       gunnery: 4,
-      ...options.attacker,
     }),
     baseGameUnit({
       id: 'target',
@@ -274,13 +270,71 @@ function latestDeclaredPayload(
   next: IGameSession,
   previousLength: number,
 ): IAttackDeclaredPayload {
-  const event = next.events
-    .slice(previousLength)
-    .find((candidate) => candidate.type === GameEventType.AttackDeclared);
-  if (!event) {
-    throw new Error('Expected AttackDeclared event');
-  }
-  return event.payload as IAttackDeclaredPayload;
+  return attackDeclaredPayload(next.events.slice(previousLength));
+}
+
+/** The medium laser's range hex on the target, and the attacker's token. */
+function projectRange(
+  session: IGameSession,
+  grid: IHexGrid,
+  targetPos: { q: number; r: number },
+  targetType?: TokenUnitType,
+) {
+  const attackerToken = makeToken(session, 'attacker');
+  const targetToken = makeToken(session, 'target', targetType);
+  const rangeHex = deriveCombatRangeHexes({
+    attacker: attackerToken,
+    targetUnitId: 'target',
+    hexes: [targetPos],
+    grid,
+    tokens: [attackerToken, targetToken],
+    weapons: [MEDIUM_LASER_STATUS],
+    combatState: session.currentState,
+  })[0];
+  return { rangeHex, attackerToken };
+}
+
+/** A raw declareAttack at three hexes, short bracket, with no grid. */
+function declareRaw(session: IGameSession, weapon: IWeaponAttack) {
+  const next = declareAttack(
+    session,
+    'attacker',
+    'target',
+    [weapon],
+    3,
+    RangeBracket.Short,
+  );
+  return latestDeclaredPayload(next, session.events.length);
+}
+
+/** The SimulationRunner's declared attack of player-1 on opponent-1. */
+function runnerShot(
+  state: ReturnType<typeof createWeaponAttackState>,
+  terrain: TerrainType,
+  weapon: ReturnType<typeof createMediumLaser>,
+) {
+  return buildWeaponAttackShotContext({
+    currentState: state,
+    events: [],
+    gameId: state.gameId,
+    unitId: 'player-1',
+    weaponId: weapon.id,
+    grid: createRunnerGrid(terrain),
+    attackEvent: {
+      type: GameEventType.AttackDeclared,
+      payload: {
+        attackerId: 'player-1',
+        targetId: 'opponent-1',
+        weapons: [weapon.id],
+      },
+    },
+    attackerNow: state.units['player-1'],
+    targetNow: state.units['opponent-1'],
+    targetId: 'opponent-1',
+    baseWeapon: weapon,
+    selectedMode: undefined,
+    ammoWeaponType: weapon.name,
+  })!.declaredAttack;
 }
 
 describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/WiGE bindings', () => {
@@ -300,25 +354,16 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
       });
 
       // 1a. Combat projection (volley + per-weapon)
-      const attackerToken = makeToken(walkingSession, 'attacker');
-      const targetToken = makeToken(walkingSession, 'target');
-      const rangeHex = deriveCombatRangeHexes({
-        attacker: attackerToken,
-        targetUnitId: 'target',
-        hexes: [targetPos],
+      const { rangeHex, attackerToken } = projectRange(
+        walkingSession,
         grid,
-        tokens: [attackerToken, targetToken],
-        weapons: [MEDIUM_LASER_STATUS],
-        combatState: walkingSession.currentState,
-      })[0];
+        targetPos,
+      );
+      const forestRanger = { name: 'Forest Ranger', value: 1, source: 'spa' };
       expect(rangeHex.attackable).toBe(true);
       expect(rangeHex.toHitNumber).toBe(6);
       expect(rangeHex.toHitModifiers).toContainEqual(
-        expect.objectContaining({
-          name: 'Forest Ranger',
-          value: 1,
-          source: 'spa',
-        }),
+        expect.objectContaining(forestRanger),
       );
       expect(rangeHex.toHitModifiers).toContainEqual(
         expect.objectContaining({
@@ -329,11 +374,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
       );
       expect(rangeHex.weaponRangeOptions[0].toHitNumber).toBe(6);
       expect(rangeHex.weaponRangeOptions[0].toHitModifiers).toContainEqual(
-        expect.objectContaining({
-          name: 'Forest Ranger',
-          value: 1,
-          source: 'spa',
-        }),
+        expect.objectContaining(forestRanger),
       );
 
       // 1b. Direct deriveToHitProjection with grid fallback (even without targetAirborneTerrainFeatures)
@@ -353,34 +394,13 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
       });
       expect(directProjection?.toHitNumber).toBe(6);
       expect(directProjection?.toHitModifiers).toContainEqual(
-        expect.objectContaining({
-          name: 'Forest Ranger',
-          value: 1,
-          source: 'spa',
-        }),
+        expect.objectContaining(forestRanger),
       );
 
       // 1c. Raw declareAttack (no grid, reads GameCreated hexTerrain)
-      const rawDeclared = declareAttack(
-        walkingSession,
-        'attacker',
-        'target',
-        [MEDIUM_LASER_ATTACK],
-        3,
-        RangeBracket.Short,
-      );
-      const rawPayload = latestDeclaredPayload(
-        rawDeclared,
-        walkingSession.events.length,
-      );
+      const rawPayload = declareRaw(walkingSession, MEDIUM_LASER_ATTACK);
       expect(rawPayload.toHitNumber).toBe(5); // 4 base + 1 Forest Ranger (no grid targetTerrainModifier passed)
-      expect(rawPayload.modifiers).toContainEqual(
-        expect.objectContaining({
-          name: 'Forest Ranger',
-          value: 1,
-          source: 'spa',
-        }),
-      );
+      expectModifier(rawPayload, forestRanger);
 
       // 1d. InteractiveSession commit with grid
       const interactiveLaser = createMediumLaser(MEDIUM_LASER_STATUS.id);
@@ -398,13 +418,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         walkingSession.events.length,
       );
       expect(interactivePayload.toHitNumber).toBe(6);
-      expect(interactivePayload.modifiers).toContainEqual(
-        expect.objectContaining({
-          name: 'Forest Ranger',
-          value: 1,
-          source: 'spa',
-        }),
-      );
+      expectModifier(interactivePayload, forestRanger);
 
       // 1e. SimulationRunner agrees
       const runnerPayload = attackDeclaredPayload(
@@ -419,40 +433,28 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         }),
       );
       expect(runnerPayload.toHitNumber).toBe(6);
-      expectModifier(runnerPayload, {
-        name: 'Forest Ranger',
-        value: 1,
-        source: 'spa',
-      });
+      expectModifier(runnerPayload, forestRanger);
     });
 
     it('hydrates Swamp Beast (+1) for running target in mud/swamp and suppresses Terrain Master when movement or terrain fails control', () => {
+      const inSwamp = (targetMovementType: MovementType) =>
+        buildWeaponAttackSession({
+          target: { abilities: ['tm_swamp_beast'] },
+          targetFeatures: [{ type: TerrainType.Swamp, level: 1 }],
+          targetMovementType,
+        });
       const {
         session: runningInSwamp,
         grid,
         targetPos,
-      } = buildWeaponAttackSession({
-        target: { abilities: ['tm_swamp_beast'] },
-        targetFeatures: [{ type: TerrainType.Swamp, level: 1 }],
-        targetMovementType: MovementType.Run,
-      });
-      const { session: walkingInSwamp } = buildWeaponAttackSession({
-        target: { abilities: ['tm_swamp_beast'] },
-        targetFeatures: [{ type: TerrainType.Swamp, level: 1 }],
-        targetMovementType: MovementType.Walk,
-      });
+      } = inSwamp(MovementType.Run);
+      const { session: walkingInSwamp } = inSwamp(MovementType.Walk);
 
-      const attackerToken = makeToken(runningInSwamp, 'attacker');
-      const targetToken = makeToken(runningInSwamp, 'target');
-      const projectedRun = deriveCombatRangeHexes({
-        attacker: attackerToken,
-        targetUnitId: 'target',
-        hexes: [targetPos],
+      const { rangeHex: projectedRun } = projectRange(
+        runningInSwamp,
         grid,
-        tokens: [attackerToken, targetToken],
-        weapons: [MEDIUM_LASER_STATUS],
-        combatState: runningInSwamp.currentState,
-      })[0];
+        targetPos,
+      );
       expect(projectedRun.toHitNumber).toBe(5);
       expect(projectedRun.toHitModifiers).toContainEqual(
         expect.objectContaining({
@@ -466,17 +468,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
       );
 
       // Raw declareAttack control: running gets Swamp Beast, walking does not
-      const rawRun = latestDeclaredPayload(
-        declareAttack(
-          runningInSwamp,
-          'attacker',
-          'target',
-          [MEDIUM_LASER_ATTACK],
-          3,
-          RangeBracket.Short,
-        ),
-        runningInSwamp.events.length,
-      );
+      const rawRun = declareRaw(runningInSwamp, MEDIUM_LASER_ATTACK);
       expect(rawRun.toHitNumber).toBe(5);
       expect(rawRun.modifiers).toContainEqual(
         expect.objectContaining({
@@ -486,17 +478,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         }),
       );
 
-      const rawWalk = latestDeclaredPayload(
-        declareAttack(
-          walkingInSwamp,
-          'attacker',
-          'target',
-          [MEDIUM_LASER_ATTACK],
-          3,
-          RangeBracket.Short,
-        ),
-        walkingInSwamp.events.length,
-      );
+      const rawWalk = declareRaw(walkingInSwamp, MEDIUM_LASER_ATTACK);
       expect(rawWalk.toHitNumber).toBe(4);
       expect(rawWalk.modifiers).not.toContainEqual(
         expect.objectContaining({ name: 'Swamp Beast' }),
@@ -513,17 +495,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
           { hex: targetPos, terrain: 'clear', reason: 'battlefield_wreckage' },
         ),
       );
-      const rawCleared = latestDeclaredPayload(
-        declareAttack(
-          clearedSession,
-          'attacker',
-          'target',
-          [MEDIUM_LASER_ATTACK],
-          3,
-          RangeBracket.Short,
-        ),
-        clearedSession.events.length,
-      );
+      const rawCleared = declareRaw(clearedSession, MEDIUM_LASER_ATTACK);
       expect(rawCleared.toHitNumber).toBe(4);
       expect(rawCleared.modifiers).not.toContainEqual(
         expect.objectContaining({ name: 'Swamp Beast' }),
@@ -680,15 +652,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
             aerospaceInit: { ...SAMPLE_AERO_INIT, altitude },
           },
         });
-        const next = declareAttack(
-          session,
-          'attacker',
-          'target',
-          [LRM_10_ATTACK],
-          3,
-          RangeBracket.Short,
-        );
-        const payload = latestDeclaredPayload(next, session.events.length);
+        const payload = declareRaw(session, LRM_10_ATTACK);
         // The caller gives the bracket here, so altitude changes nothing on
         // the roll: 4 gunnery + 0 short + 1 nose-on.
         expect(payload.toHitNumber).toBe(5);
@@ -716,17 +680,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
           },
         },
       });
-      const groundedPayload = latestDeclaredPayload(
-        declareAttack(
-          grounded.session,
-          'attacker',
-          'target',
-          [LRM_10_ATTACK],
-          3,
-          RangeBracket.Short,
-        ),
-        grounded.session.events.length,
-      );
+      const groundedPayload = declareRaw(grounded.session, LRM_10_ATTACK);
       expect(groundedPayload.toHitNumber).toBe(8); // 4 base + 4 min range (6-3+1)
       expect(groundedPayload.modifiers).toContainEqual(
         expect.objectContaining({ name: 'Minimum Range', value: 4 }),
@@ -747,17 +701,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
           },
         },
       });
-      const vtolPayload = latestDeclaredPayload(
-        declareAttack(
-          vtol.session,
-          'attacker',
-          'target',
-          [LRM_10_ATTACK],
-          3,
-          RangeBracket.Short,
-        ),
-        vtol.session.events.length,
-      );
+      const vtolPayload = declareRaw(vtol.session, LRM_10_ATTACK);
       // MegaMek 48fcb2f64, Compute.java:3049-3053,3139-3145. Hover earns
       // +1 TMM even at zero distance; a VTOL takes no aircraft line.
       expect(vtolPayload.toHitNumber).toBe(9); // 4 base + 4 min range + 1 TMM
@@ -819,43 +763,29 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
       };
 
       // Controls in woods + heavy smoke (+4)
-      expect(
-        calculateTargetTerrainModifier(heavyWoodsAndSmoke, groundMech)?.value,
-      ).toBe(4);
-      expect(
-        calculateTargetTerrainModifier(heavyWoodsAndSmoke, groundedAero)?.value,
-      ).toBe(4);
-      expect(
-        calculateTargetTerrainModifier(heavyWoodsAndSmoke, vtolElev1)?.value,
-      ).toBe(4);
-      expect(
-        calculateTargetTerrainModifier(heavyWoodsAndSmoke, superHeavyVtolElev0)
-          ?.value,
-      ).toBe(4);
-      expect(
-        calculateTargetTerrainModifier(heavyWoodsAndSmoke, wigeElev1)?.value,
-      ).toBe(4);
-      expect(
-        calculateTargetTerrainModifier(heavyWoodsAndSmoke, lamAirMekElev1)
-          ?.value,
-      ).toBe(4);
+      for (const [label, target] of Object.entries({
+        groundMech,
+        groundedAero,
+        vtolElev1,
+        superHeavyVtolElev0,
+        wigeElev1,
+        lamAirMekElev1,
+      })) {
+        const mod = calculateTargetTerrainModifier(heavyWoodsAndSmoke, target);
+        expect([label, mod?.value]).toEqual([label, 4]);
+      }
 
       // Airborne aero and units with relHeight + 1 > 2 are above woods & smoke
-      expect(
-        calculateTargetTerrainModifier(heavyWoodsAndSmoke, airborneAero),
-      ).toBeNull();
-      expect(
-        calculateTargetTerrainModifier(heavyWoodsAndSmoke, vtolElev2),
-      ).toBeNull();
-      expect(
-        calculateTargetTerrainModifier(heavyWoodsAndSmoke, superHeavyVtolElev1),
-      ).toBeNull();
-      expect(
-        calculateTargetTerrainModifier(heavyWoodsAndSmoke, wigeElev2),
-      ).toBeNull();
-      expect(
-        calculateTargetTerrainModifier(heavyWoodsAndSmoke, lamAirMekElev2),
-      ).toBeNull();
+      for (const [label, target] of Object.entries({
+        airborneAero,
+        vtolElev2,
+        superHeavyVtolElev1,
+        wigeElev2,
+        lamAirMekElev2,
+      })) {
+        const mod = calculateTargetTerrainModifier(heavyWoodsAndSmoke, target);
+        expect([label, mod]).toEqual([label, null]);
+      }
     });
 
     it('suppresses target woods/smoke for airborne aero and elev-2 VTOL in projection, raw declareAttack, and SimulationRunner while keeping elev-1 VTOL and ground Mech controls', () => {
@@ -867,28 +797,11 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         },
       });
       const aeroWeapon = createMediumLaser();
-      const runnerAeroOverWoods = buildWeaponAttackShotContext({
-        currentState: aeroState,
-        events: [],
-        gameId: aeroState.gameId,
-        unitId: 'player-1',
-        weaponId: aeroWeapon.id,
-        grid: createRunnerGrid(TerrainType.HeavyWoods),
-        attackEvent: {
-          type: GameEventType.AttackDeclared,
-          payload: {
-            attackerId: 'player-1',
-            targetId: 'opponent-1',
-            weapons: [aeroWeapon.id],
-          },
-        },
-        attackerNow: aeroState.units['player-1'],
-        targetNow: aeroState.units['opponent-1'],
-        targetId: 'opponent-1',
-        baseWeapon: aeroWeapon,
-        selectedMode: undefined,
-        ammoWeaponType: aeroWeapon.name,
-      })!.declaredAttack;
+      const runnerAeroOverWoods = runnerShot(
+        aeroState,
+        TerrainType.HeavyWoods,
+        aeroWeapon,
+      );
       // Range 3 + 2x1 = 5 is medium: 4 gunnery + 2 range + 1 nose-on, no woods.
       expect(runnerAeroOverWoods.toHitNumber).toBe(7);
       expect(runnerAeroOverWoods.modifiers).toContainEqual(
@@ -911,28 +824,11 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
           combatState: makeVehicleCombatState(GroundMotionType.VTOL, 1),
         },
       });
-      const runnerVtolElev1Smoke = buildWeaponAttackShotContext({
-        currentState: vtolElev1State,
-        events: [],
-        gameId: vtolElev1State.gameId,
-        unitId: 'player-1',
-        weaponId: aeroWeapon.id,
-        grid: createRunnerGrid(TerrainType.Smoke),
-        attackEvent: {
-          type: GameEventType.AttackDeclared,
-          payload: {
-            attackerId: 'player-1',
-            targetId: 'opponent-1',
-            weapons: [aeroWeapon.id],
-          },
-        },
-        attackerNow: vtolElev1State.units['player-1'],
-        targetNow: vtolElev1State.units['opponent-1'],
-        targetId: 'opponent-1',
-        baseWeapon: aeroWeapon,
-        selectedMode: undefined,
-        ammoWeaponType: aeroWeapon.name,
-      })!.declaredAttack;
+      const runnerVtolElev1Smoke = runnerShot(
+        vtolElev1State,
+        TerrainType.Smoke,
+        aeroWeapon,
+      );
       expect(runnerVtolElev1Smoke.toHitNumber).toBe(6); // hover + smoke
       expect(runnerVtolElev1Smoke.modifiers).toContainEqual(
         expect.objectContaining({
@@ -950,28 +846,11 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
           combatState: makeVehicleCombatState(GroundMotionType.VTOL, 2),
         },
       });
-      const runnerVtolElev2Smoke = buildWeaponAttackShotContext({
-        currentState: vtolElev2State,
-        events: [],
-        gameId: vtolElev2State.gameId,
-        unitId: 'player-1',
-        weaponId: aeroWeapon.id,
-        grid: createRunnerGrid(TerrainType.Smoke),
-        attackEvent: {
-          type: GameEventType.AttackDeclared,
-          payload: {
-            attackerId: 'player-1',
-            targetId: 'opponent-1',
-            weapons: [aeroWeapon.id],
-          },
-        },
-        attackerNow: vtolElev2State.units['player-1'],
-        targetNow: vtolElev2State.units['opponent-1'],
-        targetId: 'opponent-1',
-        baseWeapon: aeroWeapon,
-        selectedMode: undefined,
-        ammoWeaponType: aeroWeapon.name,
-      })!.declaredAttack;
+      const runnerVtolElev2Smoke = runnerShot(
+        vtolElev2State,
+        TerrainType.Smoke,
+        aeroWeapon,
+      );
       expect(runnerVtolElev2Smoke.toHitNumber).toBe(5); // hover above smoke
       expect(runnerVtolElev2Smoke.modifiers).not.toContainEqual(
         expect.objectContaining({ name: 'Target Terrain' }),
@@ -985,21 +864,12 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         },
         targetFeatures: [{ type: TerrainType.HeavyWoods, level: 2 }],
       });
-      const attackerToken = makeToken(aeroWoods.session, 'attacker');
-      const targetToken = makeToken(
+      const { rangeHex: projectedAeroWoods } = projectRange(
         aeroWoods.session,
-        'target',
+        aeroWoods.grid,
+        aeroWoods.targetPos,
         TokenUnitType.Aerospace,
       );
-      const projectedAeroWoods = deriveCombatRangeHexes({
-        attacker: attackerToken,
-        targetUnitId: 'target',
-        hexes: [aeroWoods.targetPos],
-        grid: aeroWoods.grid,
-        tokens: [attackerToken, targetToken],
-        weapons: [MEDIUM_LASER_STATUS],
-        combatState: aeroWoods.session.currentState,
-      })[0];
       expect(projectedAeroWoods.attackable).toBe(true);
       // Range 3 + 2x1 = 5 is medium: 4 + 2 + 1 nose-on, NO +2 Target Terrain.
       expect(projectedAeroWoods.toHitNumber).toBe(7);
@@ -1019,28 +889,11 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
           combatState: makeVehicleCombatState(GroundMotionType.VTOL, 2),
         },
       });
-      const payload = buildWeaponAttackShotContext({
-        currentState: vtolLrmState,
-        events: [],
-        gameId: vtolLrmState.gameId,
-        unitId: 'player-1',
-        weaponId: lrmWeapon.id,
-        grid: createRunnerGrid(TerrainType.HeavyWoods),
-        attackEvent: {
-          type: GameEventType.AttackDeclared,
-          payload: {
-            attackerId: 'player-1',
-            targetId: 'opponent-1',
-            weapons: [lrmWeapon.id],
-          },
-        },
-        attackerNow: vtolLrmState.units['player-1'],
-        targetNow: vtolLrmState.units['opponent-1'],
-        targetId: 'opponent-1',
-        baseWeapon: lrmWeapon,
-        selectedMode: undefined,
-        ammoWeaponType: lrmWeapon.name,
-      })!.declaredAttack;
+      const payload = runnerShot(
+        vtolLrmState,
+        TerrainType.HeavyWoods,
+        lrmWeapon,
+      );
       expect(payload.toHitNumber).toBe(9); // 4 base + 4 min range + 1 TMM
       expect(payload.modifiers).toContainEqual(
         expect.objectContaining({

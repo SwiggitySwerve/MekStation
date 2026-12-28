@@ -58,28 +58,15 @@ describe('MTFExportHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // formatConfig() — Biped/Quad/Tripod/LAM/QuadVee + Omnimech suffix
-  // ============================================================================
   describe('formatConfig()', () => {
-    it('formats BIPED as "Biped"', () => {
-      expect(formatConfig('BIPED')).toBe('Biped');
-    });
-
-    it('formats QUAD as "Quad"', () => {
-      expect(formatConfig('QUAD')).toBe('Quad');
-    });
-
-    it('formats TRIPOD as "Tripod"', () => {
-      expect(formatConfig('TRIPOD')).toBe('Tripod');
-    });
-
-    it('formats LAM as "LAM" (no case change)', () => {
-      expect(formatConfig('LAM')).toBe('LAM');
-    });
-
-    it('formats QUADVEE as "QuadVee"', () => {
-      expect(formatConfig('QUADVEE')).toBe('QuadVee');
+    it.each([
+      ['BIPED', 'Biped'],
+      ['QUAD', 'Quad'],
+      ['TRIPOD', 'Tripod'],
+      ['LAM', 'LAM'],
+      ['QUADVEE', 'QuadVee'],
+    ])('formats %s as "%s"', (config, name) => {
+      expect(formatConfig(config)).toBe(name);
     });
 
     it('appends Omnimech suffix when isOmni=true', () => {
@@ -87,9 +74,8 @@ describe('MTFExportHelpers', () => {
       expect(formatConfig('QUAD', true)).toBe('Quad Omnimech');
     });
 
-    it('does not append Omnimech when isOmni=false or unset', () => {
+    it('does not append Omnimech when isOmni=false', () => {
       expect(formatConfig('BIPED', false)).toBe('Biped');
-      expect(formatConfig('BIPED')).toBe('Biped');
     });
 
     it('passes through unknown configs untouched', () => {
@@ -97,9 +83,6 @@ describe('MTFExportHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // formatTechBase() — emit pure tech bases; require context for MIXED
-  // ============================================================================
   describe('formatTechBase()', () => {
     it('formats CLAN to "Clan"', () => {
       expect(formatTechBase('CLAN')).toBe('Clan');
@@ -134,9 +117,6 @@ describe('MTFExportHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // formatRulesLevel() — must emit "1"/"2"/"3"/"4"
-  // ============================================================================
   describe('formatRulesLevel()', () => {
     it.each([
       ['INTRODUCTORY', '1'],
@@ -152,9 +132,6 @@ describe('MTFExportHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // formatEngineType() — must emit MegaMek-canonical engine strings
-  // ============================================================================
   describe('formatEngineType()', () => {
     it.each([
       ['FUSION', 'Fusion Engine'],
@@ -173,9 +150,6 @@ describe('MTFExportHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // formatStructureType() — must emit MegaMek-canonical structure strings
-  // ============================================================================
   describe('formatStructureType()', () => {
     it.each([
       ['STANDARD', 'IS Standard'],
@@ -214,9 +188,6 @@ describe('MTFExportHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // formatArmorType() — must emit MegaMek-canonical armor strings
-  // ============================================================================
   describe('formatArmorType()', () => {
     it.each([
       ['STANDARD', 'Standard(Inner Sphere)'],
@@ -270,7 +241,6 @@ describe('MTFExportHelpers', () => {
 
     it('returns the tripod order including CENTER_LEG', () => {
       const order = getLocationOrder('Tripod');
-      expect(order).toContain('CENTER_LEG');
       expect(order[order.length - 1]).toBe('CENTER_LEG');
     });
 
@@ -280,9 +250,6 @@ describe('MTFExportHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // getLocationDisplayName()
-  // ============================================================================
   describe('getLocationDisplayName()', () => {
     it.each([
       ['LEFT_ARM', 'Left Arm'],
@@ -451,9 +418,6 @@ describe('MTFExportHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // formatEquipmentName() — id slug → display string for MTF lines
-  // ============================================================================
   describe('formatEquipmentName()', () => {
     it.each([
       ['medium-laser', 'Medium Laser'],
@@ -473,9 +437,6 @@ describe('MTFExportHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // writeFluff() — emits only the keys present in the fluff object
-  // ============================================================================
   describe('writeFluff()', () => {
     it('writes overview/capabilities/deployment/history fields with blank-line separators', () => {
       const lines: string[] = [];

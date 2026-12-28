@@ -9,14 +9,6 @@
  *   - `heat_non_negative`        — heat never drops below zero
  *   - `armor_bounds`             — armor/structure never go negative
  *
- * Why this lives in `src/` and not the script: audit 2026-06-09 finding
- * E-7 found the factory defined inline in `scripts/simulation/run-simulation.ts`
- * and NEVER called — both CLI modes constructed `SimulationRunner`
- * without it, so the runner defaulted to an EMPTY `InvariantRunner`,
- * `runAll` always returned `[]`, and the CLI's "Total Violations"
- * summary + violation exit gate were hollow. Moving the factory here
- * makes the registration set unit-testable and gives the CLI a single
- * import to wire into both modes.
  */
 
 import {

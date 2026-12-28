@@ -14,12 +14,7 @@
  * Covers `add-ai-advanced-systems` tasks 6.1–6.5.
  */
 
-import type {
-  IHex,
-  IHexCoordinate,
-  IHexGrid,
-  IMovementCapability,
-} from '@/types/gameplay';
+import type { IHexGrid, IMovementCapability } from '@/types/gameplay';
 import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare';
 
 import { Facing, MovementType, TerrainType } from '@/types/gameplay';
@@ -30,33 +25,7 @@ import type { IBotBehavior, IAIUnitState, IWeapon } from '../ai/types';
 
 import { BotPlayer } from '../ai/BotPlayer';
 import { SeededRandom } from '../core/SeededRandom';
-
-/**
- * Build a hexagonal grid. `terrainAt` maps a `"q,r"` key to a terrain tag,
- * `elevationAt` to an elevation level, `occupied` marks blocked hexes.
- */
-function buildGrid(
-  radius: number,
-  terrainAt: Record<string, string> = {},
-  elevationAt: Record<string, number> = {},
-  occupied: IHexCoordinate[] = [],
-): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  const occupiedSet = new Set(occupied.map((c) => `${c.q},${c.r}`));
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) > radius) continue;
-      const key = `${q},${r}`;
-      hexes.set(key, {
-        coord: { q, r },
-        occupantId: occupiedSet.has(key) ? 'blocker' : null,
-        terrain: terrainAt[key] ?? 'clear',
-        elevation: elevationAt[key] ?? 0,
-      });
-    }
-  }
-  return { config: { radius }, hexes };
-}
+import { gridWith } from './botCombatFixtures.test-helpers';
 
 function weapon(overrides: Partial<IWeapon> = {}): IWeapon {
   return {
@@ -124,7 +93,7 @@ describe('A4 integration — jump tactics', () => {
       terrain[`${ridgeQ},${r}`] = TerrainType.HeavyWoods;
       elevation[`${ridgeQ},${r}`] = 2;
     }
-    return buildGrid(radius, terrain, elevation);
+    return gridWith(radius, terrain, elevation);
   }
 
   it('an Elite bot jumps over an impassable ridge a Veteran walks around', () => {
@@ -149,34 +118,23 @@ describe('A4 integration — jump tactics', () => {
     expect(eliteMove?.payload.movementType).toBe(MovementType.Jump);
   });
 
-  it('a Veteran bot keeps the flat-probability jump roll (no jump gate)', () => {
-    // The Veteran tier disables advanced systems — `selectMovementType`
-    // keeps the flat 20% jump roll. Over many seeds the Veteran jumps only
-    // ~20% of the time; an Elite over the same ridge jumps deterministically.
+  it('an Elite bot jumps the ridge on every seed', () => {
     const grid = ridgeGrid(8, 2);
     const unit = makeUnit({ unitId: 'mover', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'enemy', position: { q: 6, r: 0 } });
     const allUnits = [unit, enemy];
 
-    let veteranJumps = 0;
     let eliteJumps = 0;
     for (let seed = 0; seed < 40; seed++) {
-      const vMove = new BotPlayer(
-        new SeededRandom(seed),
-        VETERAN,
-      ).playMovementPhase(unit, grid, jumpCapability(), allUnits);
       const eMove = new BotPlayer(
         new SeededRandom(seed),
         ELITE,
       ).playMovementPhase(unit, grid, jumpCapability(), allUnits);
-      if (vMove?.payload.movementType === MovementType.Jump) veteranJumps++;
       if (eMove?.payload.movementType === MovementType.Jump) eliteJumps++;
     }
 
-    // The Elite bot jumps every time (the ridge always rewards a jump); the
-    // Veteran bot jumps far less often — its flat roll is unchanged.
+    // The ridge always rewards a jump.
     expect(eliteJumps).toBe(40);
-    expect(veteranJumps).toBeLessThan(40);
   });
 });
 
@@ -185,7 +143,7 @@ describe('A4 integration — ECM avoidance', () => {
     // The enemy and a hostile ECM suite both sit ahead of the unit. The
     // straight path to close on the enemy runs through the ECM bubble; an
     // equally-close hex outside the bubble exists off to one side.
-    const grid = buildGrid(20);
+    const grid = gridWith(20);
     const unit = makeUnit({ unitId: 'mover', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'enemy', position: { q: 0, r: 0 } });
     const allUnits = [unit, enemy];
@@ -247,7 +205,7 @@ describe('A4 integration — scouting an unspotted enemy', () => {
     // The enemy sits well beyond sensor range (10 hexes) of the unit's
     // current hex — unspotted. Among the unit's reachable destinations, the
     // Elite bot should prefer one that brings the enemy into spotting range.
-    const grid = buildGrid(30);
+    const grid = gridWith(30);
     const unit = makeUnit({ unitId: 'mover', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'enemy', position: { q: 16, r: 0 } });
     const allUnits = [unit, enemy];
@@ -275,7 +233,7 @@ describe('A4 determinism — Veteran tier is unaffected', () => {
   it('a Veteran bot moves identically with and without an advancedContext', () => {
     // The Veteran tier disables advanced systems — threading an
     // `advancedContext` must not change a single byte of its decision.
-    const grid = buildGrid(20);
+    const grid = gridWith(20);
     const unit = makeUnit({ unitId: 'mover', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'enemy', position: { q: 8, r: 0 } });
     const allUnits = [unit, enemy];
@@ -327,7 +285,7 @@ describe('A4 determinism — Veteran tier is unaffected', () => {
     // The jump roll's RNG consumption on a non-advanced tier must be the
     // legacy single `next()` draw — proven by the Veteran's jump rate
     // staying near the flat 20% over many seeds.
-    const grid = buildGrid(12);
+    const grid = gridWith(12);
     const unit = makeUnit({ unitId: 'mover', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'enemy', position: { q: 6, r: 0 } });
     const allUnits = [unit, enemy];

@@ -13,27 +13,24 @@ describe('Special Weapon Mechanics', () => {
   // 13.5: Artemis IV/V
   // =========================================================================
   describe('Artemis IV/V Bonus', () => {
-    it('should return +2 for Artemis IV equipped', () => {
-      const equipment: IWeaponEquipmentFlags = { hasArtemisIV: true };
-      const target: ITargetStatusFlags = {};
-
-      expect(getArtemisIVBonus(equipment, target)).toBe(2);
-    });
-
-    it('should return +1 for prototype Artemis IV equipped', () => {
-      const equipment: IWeaponEquipmentFlags = {
-        hasPrototypeArtemisIV: true,
-      };
-      const target: ITargetStatusFlags = {};
-
-      expect(getPrototypeArtemisIVBonus(equipment, target)).toBe(1);
-    });
-
-    it('should return +3 for Artemis V equipped', () => {
-      const equipment: IWeaponEquipmentFlags = { hasArtemisV: true };
-      const target: ITargetStatusFlags = {};
-
-      expect(getArtemisVBonus(equipment, target)).toBe(3);
+    it.each<
+      [
+        string,
+        (e: IWeaponEquipmentFlags, t: ITargetStatusFlags) => number,
+        IWeaponEquipmentFlags,
+        number,
+      ]
+    >([
+      ['+2 for Artemis IV', getArtemisIVBonus, { hasArtemisIV: true }, 2],
+      [
+        '+1 for prototype Artemis IV',
+        getPrototypeArtemisIVBonus,
+        { hasPrototypeArtemisIV: true },
+        1,
+      ],
+      ['+3 for Artemis V', getArtemisVBonus, { hasArtemisV: true }, 3],
+    ])('should return %s equipped', (_label, bonus, equipment, expected) => {
+      expect(bonus(equipment, {})).toBe(expected);
     });
 
     it('should return 0 if not equipped', () => {
@@ -115,34 +112,21 @@ describe('Special Weapon Mechanics', () => {
   // 13.6: Narc/iNarc Beacon
   // =========================================================================
   describe('Narc Beacon Bonus', () => {
-    it('should return +2 for narced target', () => {
-      const target: ITargetStatusFlags = { narcedTarget: true };
-
-      expect(getNarcBonus(target)).toBe(2);
-    });
-
-    it('should return 0 for non-narced target', () => {
-      const target: ITargetStatusFlags = {};
-
-      expect(getNarcBonus(target)).toBe(0);
-    });
-
-    it('should be nullified by ECM', () => {
-      const target: ITargetStatusFlags = {
-        narcedTarget: true,
-        ecmProtected: true,
-      };
-
-      expect(getNarcBonus(target)).toBe(0);
-    });
-
-    it('should not apply the cluster bonus during indirect fire', () => {
-      const target: ITargetStatusFlags = {
-        narcedTarget: true,
-        isIndirectFire: true,
-      };
-
-      expect(getNarcBonus(target)).toBe(0);
+    it.each<[string, ITargetStatusFlags, number]>([
+      ['should return +2 for narced target', { narcedTarget: true }, 2],
+      ['should return 0 for non-narced target', {}, 0],
+      [
+        'should be nullified by ECM',
+        { narcedTarget: true, ecmProtected: true },
+        0,
+      ],
+      [
+        'should not apply the cluster bonus during indirect fire',
+        { narcedTarget: true, isIndirectFire: true },
+        0,
+      ],
+    ])('%s', (_label, target, bonus) => {
+      expect(getNarcBonus(target)).toBe(bonus);
     });
   });
 });

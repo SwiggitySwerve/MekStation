@@ -6,7 +6,7 @@
  * Heat & Effect Ledger totals.
  */
 
-import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
 import {
   focusTargetReducer,
@@ -20,24 +20,11 @@ import {
 } from '@/lib/battle-session/planning/attackIntent.derive';
 import { Facing, FiringArc, type IWeaponStatus } from '@/types/gameplay';
 import { determineArc } from '@/utils/gameplay/firingArcs';
-
-// =============================================================================
-// Fixtures
-// =============================================================================
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import { hexDistance } from '@/utils/gameplay/hexMath';
 
 function makeGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -10; q <= 10; q++) {
-    for (let r = -10; r <= 10; r++) {
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius: 10 }, hexes };
+  return createHexGrid({ radius: 10 });
 }
 
 function weapon(
@@ -68,10 +55,6 @@ function arcTo(facing: Facing, hex: { q: number; r: number }): FiringArc {
   ).arc;
 }
 
-// =============================================================================
-// Tests
-// =============================================================================
-
 describe('deriveWeaponLegalityForTarget — twist-aware legality at source', () => {
   it('TWIST UNLOCKS ARC LIVE: a front-arc-only weapon re-gates as the twist changes, and clearing restores exactly', () => {
     const grid = makeGrid();
@@ -83,11 +66,7 @@ describe('deriveWeaponLegalityForTarget — twist-aware legality at source', () 
     const twist = Facing.Northeast; // base North twisted one hexside right
     let candidate: { q: number; r: number } | null = null;
     for (const hex of Array.from(grid.hexes.values())) {
-      const distance = Math.max(
-        Math.abs(hex.coord.q),
-        Math.abs(hex.coord.r),
-        Math.abs(-hex.coord.q - hex.coord.r),
-      );
+      const distance = hexDistance(ATTACKER.position, hex.coord);
       if (distance === 0 || distance > 3) continue;
       const baseArc = arcTo(ATTACKER.facing, hex.coord);
       const twistedArc = arcTo(twist, hex.coord);
@@ -98,37 +77,26 @@ describe('deriveWeaponLegalityForTarget — twist-aware legality at source', () 
     }
     expect(candidate).not.toBeNull();
 
-    const blockedBefore = deriveWeaponLegalityForTarget({
-      weapons,
-      attacker: ATTACKER,
-      composedTwist: null,
-      targetPosition: candidate!,
-      grid,
-      minimumRangeApplies: true,
-    })[0];
+    const rowAtCandidate = (composedTwist: Facing | null) =>
+      deriveWeaponLegalityForTarget({
+        weapons,
+        attacker: ATTACKER,
+        composedTwist,
+        targetPosition: candidate!,
+        grid,
+        minimumRangeApplies: true,
+      })[0];
+
+    const blockedBefore = rowAtCandidate(null);
     expect(blockedBefore.available).toBe(false);
     expect(blockedBefore.blockedReason).toMatch(/arc/i);
 
-    const unlocked = deriveWeaponLegalityForTarget({
-      weapons,
-      attacker: ATTACKER,
-      composedTwist: twist,
-      targetPosition: candidate!,
-      grid,
-      minimumRangeApplies: true,
-    })[0];
+    const unlocked = rowAtCandidate(twist);
     expect(unlocked.available).toBe(true);
     expect(unlocked.blockedReason).toBeUndefined();
 
     // Un-twist restores the prior gating exactly.
-    const reblocked = deriveWeaponLegalityForTarget({
-      weapons,
-      attacker: ATTACKER,
-      composedTwist: null,
-      targetPosition: candidate!,
-      grid,
-      minimumRangeApplies: true,
-    })[0];
+    const reblocked = rowAtCandidate(null);
     expect(reblocked).toEqual(blockedBefore);
   });
 
@@ -166,8 +134,8 @@ describe('deriveWeaponLegalityForTarget — twist-aware legality at source', () 
   });
 
   it('V211-01: blocks every weapon against a same-hex target with the engine SameHex reason', () => {
-    // The engine rejects any ranged attack at range 0 (`attack_invalid`
-    // SameHex); the composer must not offer an assignment it will refuse.
+    // The engine rejects these ordinary Mech weapons at range 0
+    // (`attack_invalid` SameHex); the composer must not offer them.
     const rows = deriveWeaponLegalityForTarget({
       weapons: [
         weapon('w1'),
@@ -229,11 +197,8 @@ describe('deriveWeaponLegalityForTarget — twist-aware legality at source', () 
     ]);
   });
 
-  // Compute.java:2003-2017,2114-2124: a grounded DropShip is measured from
-  // its closest occupied hex, through `weaponAttackDistance`.
-  it('measures range to a grounded DropShip from its nearest footprint hex', () => {
-    const shipCenter = { q: 0, r: -4 };
-    const rows = deriveWeaponLegalityForTarget({
+  const rowsAgainstShip = (shipCenter: { q: number; r: number }) =>
+    deriveWeaponLegalityForTarget({
       weapons: [weapon('w1', { ranges: { short: 1, medium: 2, long: 3 } })],
       attacker: ATTACKER,
       composedTwist: null,
@@ -245,24 +210,17 @@ describe('deriveWeaponLegalityForTarget — twist-aware legality at source', () 
         target: { position: shipCenter, unitType: 'DropShip' },
       },
     });
+
+  // Compute.java:2003-2017,2114-2124: a grounded DropShip is measured from
+  // its closest occupied hex, through `weaponAttackDistance`.
+  it('measures range to a grounded DropShip from its nearest footprint hex', () => {
+    const rows = rowsAgainstShip({ q: 0, r: -4 });
     expect(rows[0].available).toBe(true);
     expect(rows[0].rangeBracket).toBe('long');
   });
 
   it('blocks non-infantry weapons at zero range inside a grounded DropShip footprint', () => {
-    const shipCenter = { q: 0, r: -1 };
-    const rows = deriveWeaponLegalityForTarget({
-      weapons: [weapon('w1', { ranges: { short: 1, medium: 2, long: 3 } })],
-      attacker: ATTACKER,
-      composedTwist: null,
-      targetPosition: shipCenter,
-      grid: makeGrid(),
-      minimumRangeApplies: true,
-      rangeEndpoints: {
-        attacker: { position: ATTACKER.position },
-        target: { position: shipCenter, unitType: 'DropShip' },
-      },
-    });
+    const rows = rowsAgainstShip({ q: 0, r: -1 });
     expect([rows[0].available, rows[0].blockedReason]).toEqual([
       false,
       'Only infantry weapons shoot at zero range',

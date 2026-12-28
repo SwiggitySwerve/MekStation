@@ -215,8 +215,7 @@ function TurnGroup({
   );
 }
 
-/** A word the row's middle icon already shows: read out, not drawn. The
- * outer span keeps its place in the columns. */
+/** The outer span keeps its place in the columns. */
 function readOnly(word: string): React.ReactElement {
   return (
     <span className="relative">

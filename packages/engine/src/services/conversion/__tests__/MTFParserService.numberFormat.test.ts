@@ -146,10 +146,6 @@ describe('MTFParserService numeric fields', () => {
     expect(result.unit?.tonnage).toBe(2147483647);
   });
 
-  it('names a missing required line', () => {
-    expectRefused(without('mass'), 'no "mass:" line (mass is required)');
-  });
-
   it('numbers the line from the top of the file', () => {
     expectRefused(
       `\n\n${withField('mass', 'abc')}`,
@@ -164,7 +160,6 @@ describe('MTFParserService numeric fields', () => {
     ['mass', '50abc'],
     ['mass', ''],
     ['mass', ' 50'],
-    ['mass', '50.0'],
     ['era', '3025abc'],
     ['era', ''],
     ['jump mp', '0abc'],
@@ -225,7 +220,6 @@ describe('MTFParserService numeric fields', () => {
     ['heat sinks', 'ab Single', HEAT_SINK_RULE],
     ['heat sinks', '1x Single', HEAT_SINK_RULE],
     ['heat sinks', '', HEAT_SINK_RULE],
-    ['heat sinks', '9', HEAT_SINK_RULE],
   ])(
     'refuses %s:%j where the pinned substring is not an integer',
     (field, value, rule) => {

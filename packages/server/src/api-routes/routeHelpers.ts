@@ -1,68 +1,37 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { installNodeCanonicalUnitStatsResolver } from '@/services/forces/ForceRepository.helpers.server';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { logger } from '@/utils/logger';
 
-type JsonBody = Record<string, unknown>;
+import { initializeRouteDatabase } from './routeHelpers.database';
+import {
+  apiErrorMessage,
+  type JsonBody,
+  RequestRefusal,
+} from './routeHelpers.http';
 
-export type ApiErrorResponse = {
-  error: string;
-  code?: string;
-};
-
-export interface ApiDataResponse {
-  success: boolean;
-  data?: unknown;
-  error?: string;
-  count?: number;
-}
-
-function apiErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
+// Keep existing imports working. Read-only catalog handlers import the HTTP
+// helpers directly so they do not initialize the force and persistence modules.
+export {
+  type ApiDataResponse,
+  type ApiErrorResponse,
+  RequestRefusal,
+  sendCaughtApiError,
+  parseIntOrUndefined,
+  rejectNonGetDataRequest,
+  rejectUnexpectedMethod,
+  sendLoggedSuccessApiError,
+} from './routeHelpers.http';
 
 export function initializeApiDatabase(
   res: NextApiResponse,
-  buildBody: (message: string) => JsonBody = (message) => ({ error: message }),
+  buildBody?: (message: string) => JsonBody,
 ): boolean {
-  try {
-    installNodeCanonicalUnitStatsResolver();
-    getSQLiteService().initialize();
-    return true;
-  } catch (error) {
-    res
-      .status(500)
-      .json(
-        buildBody(apiErrorMessage(error, 'Database initialization failed')),
-      );
-    return false;
-  }
-}
-
-export function rejectUnexpectedMethod(
-  req: NextApiRequest,
-  res: NextApiResponse,
-  allowed: readonly string[],
-  buildBody: (method: string | undefined) => JsonBody = (method) => ({
-    error: `Method ${method} Not Allowed`,
-  }),
-): boolean {
-  if (allowed.includes(req.method ?? '')) return false;
-  res.setHeader('Allow', allowed);
-  res.status(405).json(buildBody(req.method));
-  return true;
-}
-
-export function rejectNonGetDataRequest(
-  req: NextApiRequest,
-  res: NextApiResponse,
-): boolean {
-  if (req.method === 'GET') return false;
-  res
-    .status(405)
-    .json({ success: false, error: 'Method not allowed. Use GET.' });
-  return true;
+  return initializeRouteDatabase(
+    res,
+    installNodeCanonicalUnitStatsResolver,
+    buildBody,
+  );
 }
 
 export function queryStringParam(
@@ -71,12 +40,6 @@ export function queryStringParam(
 ): string | undefined {
   const value = req.query[name];
   return typeof value === 'string' && value.length > 0 ? value : undefined;
-}
-
-/** The whole number a query value starts with, or undefined when there is none. */
-export function parseIntOrUndefined(value: string): number | undefined {
-  const parsed = parseInt(value, 10);
-  return isNaN(parsed) ? undefined : parsed;
 }
 
 export function rejectMissingQueryString(
@@ -91,52 +54,13 @@ export function rejectMissingQueryString(
   return undefined;
 }
 
-/**
- * A refused request, thrown so the transaction it is in stores nothing.
- * `sendCaughtApiError` answers with it.
- */
-export class RequestRefusal extends Error {
-  constructor(
-    readonly status: 400 | 403,
-    readonly body: ApiErrorResponse,
-  ) {
-    super(body.error);
-  }
-}
-
-export function sendCaughtApiError(
-  res: NextApiResponse,
-  error: unknown,
-  fallback: string,
-): void {
-  if (error instanceof RequestRefusal) {
-    res.status(error.status).json(error.body);
-    return;
-  }
-  res.status(500).json({ error: apiErrorMessage(error, fallback) });
-}
-
 export function sendLoggedApiError(
   res: NextApiResponse,
   label: string,
   error: unknown,
 ): void {
-  // API errors are intentionally logged for server-side diagnostics.
   logger.error(label, error);
   res.status(500).json({
-    error: apiErrorMessage(error, 'Internal server error'),
-  });
-}
-
-export function sendLoggedSuccessApiError(
-  res: NextApiResponse,
-  label: string,
-  error: unknown,
-): void {
-  // API errors are intentionally logged for server-side diagnostics.
-  logger.error(label, error);
-  res.status(500).json({
-    success: false,
     error: apiErrorMessage(error, 'Internal server error'),
   });
 }

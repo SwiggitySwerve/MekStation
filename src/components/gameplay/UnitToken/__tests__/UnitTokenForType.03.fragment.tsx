@@ -52,7 +52,6 @@ describe('UnitTokenForType onClick forwarding', () => {
       </>,
     );
 
-    // Click the BA token wrapper (mounted path uses unit-token-ba-click testid).
     fireEvent.click(screen.getByTestId('unit-token-ba-click'));
     expect(onClick).toHaveBeenCalledWith('ba-click');
   });

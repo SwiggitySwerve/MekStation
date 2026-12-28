@@ -1,6 +1,5 @@
 /** Strikers lane: 55-60 ton fighting mediums, each with an original
  * art-directed miniature. Presentation data only.
- * @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
  */
 import { model } from '../recipe';
 

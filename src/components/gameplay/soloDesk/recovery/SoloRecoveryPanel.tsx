@@ -90,10 +90,7 @@ export function SoloRecoveryPanel({
     setSending(true);
     setOutcome(null);
     void onRecover(id)
-      .then(
-        (saved) => saved,
-        () => false,
-      )
+      .catch(() => false)
       .then((saved) => {
         inFlight.current = false;
         setSending(false);

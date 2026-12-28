@@ -141,7 +141,6 @@ function emptyTermCoverage() {
   return {
     reference: 0,
     compared: 0,
-    grouped: 0,
     unavailable: 0,
     fullyComparedRows: 0,
     comparedProduction: 0,
@@ -160,19 +159,13 @@ function recordTermCoverage(
   stages: readonly ICalculationStage[],
 ) {
   const readings = new Map(stages.map((stage) => [stage.id, stage.status]));
-  const grouped = new Set(
-    stages
-      .filter((stage) => stage.id.startsWith('mass.group.'))
-      .flatMap((stage) => Object.keys(stage.inputs ?? {})),
-  );
   let compared = 0;
   let comparedProduction = 0;
   coverage.reference += weight.terms.length;
   for (const { key } of weight.terms) {
     const id = 'mass.term.' + key;
     const status = readings.get(id);
-    if (!status && grouped.has(key)) coverage.grouped++;
-    else if (!status || status === 'missing' || status === 'invalid')
+    if (!status || status === 'missing' || status === 'invalid')
       coverage.unavailable++;
     else {
       compared++;
@@ -334,6 +327,8 @@ function roundingImpact(
     localOverweight: local.overweight,
   } as const;
 }
+
+export type NumericAuditSummary = ReturnType<typeof emptyReport>;
 
 function emptyReport(provenance: INumericAuditInput['provenance']) {
   return {

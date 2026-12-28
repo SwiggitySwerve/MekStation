@@ -8,18 +8,7 @@ import {
   ECM_RADIUS,
   type IECMSuite,
 } from '../electronicWarfare';
-
-function makeECM(
-  overrides: Partial<IECMSuite> & Pick<IECMSuite, 'entityId' | 'teamId'>,
-): IECMSuite {
-  return {
-    type: 'guardian',
-    mode: 'ecm',
-    operational: true,
-    position: { q: 0, r: 0 },
-    ...overrides,
-  };
-}
+import { makeECM } from './electronicWarfare.test-helpers';
 
 /** Whether the suite jams a side-B unit on this hex. */
 function jams(position: { q: number; r: number }, ecm: IECMSuite): boolean {
@@ -157,17 +146,6 @@ describe('ECM Effects Resolution', () => {
     const ecmProtected = getECMProtectedFlag({ q: 10, r: 0 }, 'B', 'A', state);
     expect(ecmProtected).toBe(false);
   });
-
-  it('getECMProtectedFlag should bridge to specialWeaponMechanics pipeline', () => {
-    const state = {
-      ecmSuites: [
-        makeECM({ entityId: 'ecm1', teamId: 'B', position: { q: 5, r: 0 } }),
-      ],
-      activeProbes: [],
-    };
-    const flag = getECMProtectedFlag({ q: 5, r: 0 }, 'B', 'A', state);
-    expect(flag).toBe(true);
-  });
 });
 
 // =============================================================================
@@ -191,71 +169,36 @@ describe('ECCM Countering', () => {
     expect(eccms.length).toBe(1);
   });
 
-  it('Guardian ECCM should counter Guardian ECM (1:1)', () => {
+  it.each<
+    [string, IECMSuite['type'], IECMSuite['type'], number, number | undefined]
+  >([
+    [
+      'Guardian ECCM should counter Guardian ECM (1:1)',
+      'guardian',
+      'guardian',
+      1,
+      0,
+    ],
+    ['Guardian ECCM should NOT counter Angel ECM', 'angel', 'guardian', 0, 1],
+    ['Angel ECCM should counter Angel ECM', 'angel', 'angel', 1, 0],
+    ['Clan ECCM should counter Clan ECM', 'clan', 'clan', 1, undefined],
+  ])('%s', (_name, ecmType, eccmType, countered, uncountered) => {
     const enemyECMs = [
-      makeECM({ entityId: 'enemy1', teamId: 'B', type: 'guardian' }),
+      makeECM({ entityId: 'enemy1', teamId: 'B', type: ecmType }),
     ];
     const friendlyECCMs = [
       makeECM({
         entityId: 'friend1',
         teamId: 'A',
         mode: 'eccm',
-        type: 'guardian',
+        type: eccmType,
       }),
     ];
     const result = calculateECCMCountering(enemyECMs, friendlyECCMs);
-    expect(result.counteredEnemyECMs.length).toBe(1);
-    expect(result.uncounteredEnemyECMs.length).toBe(0);
-  });
-
-  it('Guardian ECCM should NOT counter Angel ECM', () => {
-    const enemyECMs = [
-      makeECM({ entityId: 'enemy1', teamId: 'B', type: 'angel' }),
-    ];
-    const friendlyECCMs = [
-      makeECM({
-        entityId: 'friend1',
-        teamId: 'A',
-        mode: 'eccm',
-        type: 'guardian',
-      }),
-    ];
-    const result = calculateECCMCountering(enemyECMs, friendlyECCMs);
-    expect(result.counteredEnemyECMs.length).toBe(0);
-    expect(result.uncounteredEnemyECMs.length).toBe(1);
-  });
-
-  it('Angel ECCM should counter Angel ECM', () => {
-    const enemyECMs = [
-      makeECM({ entityId: 'enemy1', teamId: 'B', type: 'angel' }),
-    ];
-    const friendlyECCMs = [
-      makeECM({
-        entityId: 'friend1',
-        teamId: 'A',
-        mode: 'eccm',
-        type: 'angel',
-      }),
-    ];
-    const result = calculateECCMCountering(enemyECMs, friendlyECCMs);
-    expect(result.counteredEnemyECMs.length).toBe(1);
-    expect(result.uncounteredEnemyECMs.length).toBe(0);
-  });
-
-  it('Clan ECCM should counter Clan ECM', () => {
-    const enemyECMs = [
-      makeECM({ entityId: 'enemy1', teamId: 'B', type: 'clan' }),
-    ];
-    const friendlyECCMs = [
-      makeECM({ entityId: 'friend1', teamId: 'A', mode: 'eccm', type: 'clan' }),
-    ];
-    const result = calculateECCMCountering(enemyECMs, friendlyECCMs);
-    expect(result.counteredEnemyECMs.length).toBe(1);
-  });
-
-  it('ECCM unit cannot provide ECM simultaneously', () => {
-    const ecm = makeECM({ entityId: 'e1', teamId: 'A', mode: 'eccm' });
-    expect(jams({ q: 0, r: 0 }, ecm)).toBe(false);
+    expect(result.counteredEnemyECMs.length).toBe(countered);
+    if (uncountered !== undefined) {
+      expect(result.uncounteredEnemyECMs.length).toBe(uncountered);
+    }
   });
 
   it('multiple ECCMs counter multiple ECMs (1:1 ratio)', () => {

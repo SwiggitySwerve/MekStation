@@ -48,8 +48,8 @@
  * fixed-size `ReplayChunk` frames (that shape is the TACTICAL replay
  * path; `RESYNC_SNAPSHOT_GAP` is 50 on this channel), so E2E-73's
  * "1,000-event authorized tail" is measured as the tail DEPTH a cold
- * context recovers, with the chunk, queue and memory ceilings proving it
- * stayed bounded while doing so.
+ * context recovers. The run checks frame and queue counts and reports
+ * bytes and memory as trends.
  *
  * @tags @performance @E2E-71 @E2E-72 @E2E-73
  */
@@ -74,10 +74,17 @@ import {
 } from '@/lib/multiplayer/performance/controlledLoopbackFixture';
 
 import {
+  clientByRole,
   createGmTwoPlayerCampaignFixture,
+  fixturePassword,
   vaultMintResponse,
 } from './fixtures/gmTwoPlayerCampaign';
+import { campaignIdFromUrl } from './helpers/campaignFlow';
 import { installPendingFrameCounter } from './helpers/pendingFrames';
+import {
+  heapGrowthBytes,
+  readServerProbe,
+} from './helpers/tacticalBackpressureObserver';
 
 type Fixture = Awaited<ReturnType<typeof createGmTwoPlayerCampaignFixture>>;
 type Client = Fixture['clients'][number];
@@ -164,24 +171,24 @@ test('E2E-71/72/73 controlled loopback latency, catch-up and memory stay inside 
       readonly intentId: string;
       readonly after: number;
     }[] = [];
-    for (let ordinal = 0; ordinal < FIXTURE.warmUpCommands; ordinal += 1) {
-      const kind = runner.kindForOrdinal(ordinal);
-      const before = await converge(request, fixture.runId, address.matchId);
-      windows.push({
-        ordinal,
-        kind,
-        intentId: `perf-${kind}-${ordinal}`,
-        after: before,
-      });
-      const intentId = await issueCommand(gm.page, address, kind, ordinal);
-      await waitForSequence(
-        guests['future-player-1'].page,
-        before + 1,
-        gm.page,
-        intentId,
-      );
-    }
-    await gm.page.waitForTimeout(1_000);
+    // Issues ordinals [start, end) one at a time, recording each command's
+    // window, then lets the last one settle.
+    const issueCommands = async (start: number, end: number): Promise<void> => {
+      for (let ordinal = start; ordinal < end; ordinal += 1) {
+        const kind = runner.kindForOrdinal(ordinal);
+        const after = await converge(request, fixture.runId, address.matchId);
+        const intentId = await issueCommand(gm.page, address, kind, ordinal);
+        windows.push({ ordinal, kind, intentId, after });
+        await waitForSequence(
+          guests['future-player-1'].page,
+          after + 1,
+          gm.page,
+          intentId,
+        );
+      }
+      await gm.page.waitForTimeout(1_000);
+    };
+    await issueCommands(0, FIXTURE.warmUpCommands);
 
     // The paired clock readings and memory baselines, taken once, AFTER
     // warm-up: the ceilings in the letter are growth ABOVE this point.
@@ -194,7 +201,8 @@ test('E2E-71/72/73 controlled loopback latency, catch-up and memory stay inside 
       const anchor = await readObserver(guests[role].page);
       correlation[role] = correlateClocks(serverAnchor, anchor);
     }
-    for (const client of everyone) await heapGrowthBytes(client.page);
+    for (const client of everyone)
+      await heapGrowthBytes(client.page, '__PERFORMANCE_HEAP_BASELINE__');
 
     // MEASURED SET. One command in flight at a time, and each command's
     // sequence WINDOW recorded as it goes: a command may commit more
@@ -202,29 +210,12 @@ test('E2E-71/72/73 controlled loopback latency, catch-up and memory stay inside 
     // safe. The window is - nothing else was in flight to produce a
     // sequence inside it.
     const total = FIXTURE.warmUpCommands + FIXTURE.minimumMeasuredCommands;
-    for (let ordinal = FIXTURE.warmUpCommands; ordinal < total; ordinal += 1) {
-      const kind = runner.kindForOrdinal(ordinal);
-      const after = await converge(request, fixture.runId, address.matchId);
-      windows.push({
-        ordinal,
-        kind,
-        intentId: `perf-${kind}-${ordinal}`,
-        after,
-      });
-      const intentId = await issueCommand(gm.page, address, kind, ordinal);
-      await waitForSequence(
-        guests['future-player-1'].page,
-        after + 1,
-        gm.page,
-        intentId,
-      );
-    }
-    await gm.page.waitForTimeout(1_000);
+    await issueCommands(FIXTURE.warmUpCommands, total);
 
-    // Per-role, because the letter gates each healthy sample population
-    // rather than a pooled one. The sample for a command is its window's
-    // FIRST delivery - the earliest paint at which that command's effect
-    // was eligible to be on screen.
+    // Each sample is tagged with its role, both guests must attribute every
+    // command, and the percentiles pool the two. The sample for a command is
+    // its window's FIRST delivery - the earliest paint at which that
+    // command's effect was eligible to be on screen.
     for (const role of GUEST_ROLES) {
       const reading = await readObserver(guests[role].page);
       let attributed = 0;
@@ -314,7 +305,10 @@ test('E2E-71/72/73 controlled loopback latency, catch-up and memory stay inside 
     const contextHeapBytes: Record<string, { baseline: number; used: number }> =
       {};
     for (const client of [gm, guests['future-player-1']]) {
-      const heap = await heapGrowthBytes(client.page);
+      const heap = await heapGrowthBytes(
+        client.page,
+        '__PERFORMANCE_HEAP_BASELINE__',
+      );
       contextMemoryGrowthBytes[client.role] = heap.growth;
       contextHeapBytes[client.role] = {
         baseline: heap.baseline,
@@ -739,39 +733,6 @@ async function readProgress(page: Page): Promise<{
   });
 }
 
-/** The server's paired clock reading and resident memory. */
-async function readServerProbe(
-  page: Page,
-  runId: string,
-): Promise<{
-  wallMs: number;
-  monotonicMs: number;
-  rss: number;
-  heapUsed: number;
-}> {
-  const probe = await page.evaluate(async (input) => {
-    const response = await fetch('/api/e2e/performance-probe', {
-      headers: { 'x-playwright-e2e-run-id': input },
-    });
-    return {
-      status: response.status,
-      body: (await response.json()) as unknown,
-    };
-  }, runId);
-  expect(probe.status, JSON.stringify(probe.body)).toBe(200);
-  const body = probe.body as {
-    wallMs: number;
-    monotonicMs: number;
-    memory: { rss: number; heapUsed: number };
-  };
-  return {
-    wallMs: body.wallMs,
-    monotonicMs: body.monotonicMs,
-    rss: body.memory.rss,
-    heapUsed: body.memory.heapUsed,
-  };
-}
-
 /** Growth between two server probe readings, never negative. */
 function growthBetween(
   before: { rss: number; heapUsed: number },
@@ -792,40 +753,6 @@ function serverMonotonicOf(
 }
 
 /**
- * This context's JS heap growth since its own baseline.
- *
- * The FIRST call establishes the baseline and reports zero - the letter
- * gates growth above the post-warm-up reading, not absolute heap.
- */
-async function heapGrowthBytes(
-  page: Page,
-): Promise<{ baseline: number; used: number; growth: number }> {
-  const session = await page.context().newCDPSession(page);
-  try {
-    await session.send('Performance.enable');
-    const metrics = await session.send('Performance.getMetrics');
-    const used =
-      metrics.metrics.find((metric) => metric.name === 'JSHeapUsedSize')
-        ?.value ?? 0;
-    const baseline = await page.evaluate(
-      () => window.__PERFORMANCE_HEAP_BASELINE__ ?? null,
-    );
-    if (baseline === null) {
-      await page.evaluate((value) => {
-        window.__PERFORMANCE_HEAP_BASELINE__ = value;
-      }, used);
-      return { baseline: used, used, growth: 0 };
-    }
-    // The absolute readings travel with the growth: a zero from two real
-    // heap readings and a zero from a metric that was never populated
-    // look identical otherwise.
-    return { baseline, used, growth: Math.max(0, used - baseline) };
-  } finally {
-    await session.detach();
-  }
-}
-
-/**
  * A cold context recovers the long log.
  *
  * "Cold" is literal: Player 2's warm context is closed and its identity
@@ -834,9 +761,8 @@ async function heapGrowthBytes(
  * - the membership cap refuses it - and re-joining as the GM would read
  * as a host reconnect and pause the session.
  *
- * The recovery target is read from the transport's own `lastSeq`, not
- * from the observer: the observer can only be installed once a transport
- * exists, by which time part of the tail has already been applied.
+ * The target is the warm GM observer's high-water sequence; the cold one
+ * reports the deeper of its sequences and its snapshot revision.
  */
 async function measureColdCatchUp(input: {
   readonly browser: Browser;
@@ -891,16 +817,6 @@ async function readRecoveredRevision(page: Page): Promise<number> {
 // e2e/gm-two-player-proposals.pack.spec.ts, which owns the co-op UI join
 // rig; consolidating the two is its own seam)
 // ---------------------------------------------------------------------------
-
-function fixturePassword(role: Role, seed: string): string {
-  return `GM2P-${role}-${seed.slice(0, 16)}!`;
-}
-
-function clientByRole(fixture: Fixture, role: Role): Client {
-  const found = fixture.clients.find((client) => client.role === role);
-  if (!found) throw new Error(`fixture client missing for ${role}`);
-  return found;
-}
 
 /**
  * Reads the wire identity the fixture stored for this context.
@@ -1019,10 +935,4 @@ async function joinGuestByRoomCode(
     'live',
     { timeout: 120_000 },
   );
-}
-
-function campaignIdFromUrl(page: Page): string {
-  const match = /\/gameplay\/campaigns\/([^/?#]+)/.exec(page.url());
-  if (!match?.[1]) throw new Error(`campaign id missing from ${page.url()}`);
-  return decodeURIComponent(match[1]);
 }

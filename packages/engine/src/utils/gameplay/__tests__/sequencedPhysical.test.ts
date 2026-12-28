@@ -2,7 +2,6 @@ import {
   Facing,
   GameEventType as Event,
   GamePhase as Phase,
-  GameSide as Side,
   LockState,
   MovementType as Move,
   RangeBracket,
@@ -11,9 +10,12 @@ import {
   type IGameCreatedPayload,
   type IGameSession,
   type IGameUnit,
-  type IWeaponAttack,
 } from '@/types/gameplay';
-import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
+import {
+  MELEE_CONTEXT as ctx,
+  mediumLaser,
+  turnUnit,
+} from '@/utils/gameplay/__tests__/sequencedRoster';
 
 import {
   getActivePhaseUnitId,
@@ -21,11 +23,7 @@ import {
 } from '../gameSessionActivation';
 import {
   advancePhase,
-  createGameSession,
   declareAttack,
-  hydrateGameSessionFromEvents,
-  rollInitiative,
-  startGame,
   declareMovement,
   lockMovement,
   lockAttack,
@@ -39,22 +37,14 @@ import {
 import { physicalAttackDeclarationsForCurrentTurn } from '../gameSessionPhysicalResolution';
 import { createHexGrid, placeUnit } from '../hexGrid';
 import { createDiceRoll } from '../hitLocation';
-import { chooseFirstMover } from '../turnSequence';
+import { cold, startSequencedMovement } from './sequenced.test-helpers';
 
-const ctx = {
-  attackerTonnage: 50,
-  pilotingSkill: 5,
-  targetMovementComplete: true,
-  hexesMoved: 3,
-};
-function cold(s: IGameSession) {
-  const restored = hydrateGameSessionFromEvents(
-    s.id,
-    JSON.parse(JSON.stringify(s.events)),
-  );
-  expect(restored.currentState).toEqual(s.currentState);
-  return restored;
-}
+const boxcars = () => createDiceRoll(6, 6);
+const meleeContexts = () =>
+  new Map([
+    ['p', ctx],
+    ['o', ctx],
+  ]);
 function move(
   type: Move,
   spas: string[] = [],
@@ -75,19 +65,7 @@ function move(
   );
   if (withReserve)
     units.push(turnUnit('p2', { pilotSpas: ['street_fighter'] }));
-  const config = {
-    mapRadius: 8,
-    turnLimit: 10,
-    optionalRules: [],
-    victoryConditions: ['elimination'],
-    seed: 12,
-  };
-  const session = startGame(
-    createGameSession(config, units, { id: 'physical', sequencedTurns: true }),
-    Side.Player,
-  );
-  const rolled = rollInitiative(session, undefined, () => 4);
-  let s = advancePhase(chooseFirstMover(rolled, Side.Player, Side.Player));
+  let s = startSequencedMovement('physical', units);
   for (const { id } of units) {
     const actor = s.currentState.units[id];
     const to = { q: 0, r: id === 'p' ? 0 : id === 'o' ? -1 : -3 };
@@ -183,16 +161,7 @@ it('refuses an evading shooter its weapons but lets it pass its single shooting 
   expect(getPhaseActivationOrder(s)).toEqual(['p', 'o']);
   expect(getActivePhaseUnitId(s)).toBe('p');
 
-  const laser = {
-    weaponId: 'medium-laser-1',
-    weaponName: 'Medium Laser',
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-  } as unknown as IWeaponAttack;
+  const laser = mediumLaser('medium-laser-1');
   const shoot = (window: IGameSession) =>
     declareAttack(window, 'p', 'o', [laser], 1, RangeBracket.Short);
   const rejected = cold(shoot(s));
@@ -252,17 +221,8 @@ it('spends Street Fighter on declaration, leaves a pass available for later and 
   s = decl(s, 'punch');
   expect(s.events.at(-1)?.type).toBe(Event.PhysicalAttackDeclared);
   s = cold(lockPhysicalAttack(lockPhysicalAttack(s, 'p'), 'o'));
-  const contexts = new Map([
-    ['p', ctx],
-    ['o', ctx],
-  ]);
-  const roll = () => ({
-    dice: [6, 6] as [number, number],
-    total: 12,
-    isSnakeEyes: false,
-    isBoxcars: true,
-  });
-  s = resolveAllPhysicalAttacks(s, contexts, roll);
+  const contexts = meleeContexts();
+  s = resolveAllPhysicalAttacks(s, contexts, boxcars);
   expect(
     s.events.filter((e) => e.type === Event.PhysicalAttackResolved),
   ).toHaveLength(1);
@@ -273,7 +233,7 @@ it('spends Street Fighter on declaration, leaves a pass available for later and 
   const late = fire(advancePhase(s));
   expect(getPhaseActivationOrder(late)).toEqual(['o']);
   expect(decl(late, 'kick')).toBe(late);
-  expect(resolveAllPhysicalAttacks(late, contexts, roll)).toBe(late);
+  expect(resolveAllPhysicalAttacks(late, contexts, boxcars)).toBe(late);
 });
 
 it('removes a unit taken down in the early window before it gets a shooting slot', () => {
@@ -281,17 +241,7 @@ it('removes a unit taken down in the early window before it gets a shooting slot
     decl(move(Move.Walk, ['street_fighter'], [], true), 'punch'),
     'p',
   );
-  const contexts = new Map([
-    ['p', ctx],
-    ['o', ctx],
-  ]);
-  const roll = () => ({
-    dice: [6, 6] as [number, number],
-    total: 12,
-    isSnakeEyes: false,
-    isBoxcars: true,
-  });
-  const after = resolveAllPhysicalAttacks(s, contexts, roll);
+  const after = resolveAllPhysicalAttacks(s, meleeContexts(), boxcars);
   expect(after.events.find((e) => e.type === Event.UnitDestroyed)?.phase).toBe(
     Phase.PhysicalAttack,
   );
@@ -300,10 +250,7 @@ it('removes a unit taken down in the early window before it gets a shooting slot
 });
 
 describe('physical window closure', () => {
-  const contexts = new Map([
-    ['p', ctx],
-    ['o', ctx],
-  ]);
+  const contexts = meleeContexts();
   function early() {
     return lockPhysicalAttack(
       decl(move(Move.Walk, ['street_fighter'], ['street_fighter']), 'punch'),
@@ -312,11 +259,9 @@ describe('physical window closure', () => {
   }
   it('leaves damage and dice untouched until every early choice is locked', () => {
     const pending = early();
-    const roll = jest.fn(() => createDiceRoll(6, 6));
+    const roll = jest.fn(boxcars);
     expect(getActivePhaseUnitId(pending)).toBe('o');
-    expect(resolveAllPhysicalAttacks(pending, contexts, roll) === pending).toBe(
-      true,
-    );
+    expect(resolveAllPhysicalAttacks(pending, contexts, roll)).toBe(pending);
     expect(roll).not.toHaveBeenCalled();
   });
   it('does not reroll an already resolved window after reloading or during shooting', () => {
@@ -324,20 +269,16 @@ describe('physical window closure', () => {
       resolveAllPhysicalAttacks(
         lockPhysicalAttack(early(), 'o'),
         contexts,
-        () => createDiceRoll(6, 6),
+        boxcars,
       ),
     );
     expect(
       after.events.filter((e) => e.type === Event.PhysicalAttackResolved),
     ).toHaveLength(1);
-    const roll = jest.fn(() => createDiceRoll(6, 6));
+    const roll = jest.fn(boxcars);
     const shooting = advancePhase(after);
-    expect(resolveAllPhysicalAttacks(after, contexts, roll) === after).toBe(
-      true,
-    );
-    expect(
-      resolveAllPhysicalAttacks(shooting, contexts, roll) === shooting,
-    ).toBe(true);
+    expect(resolveAllPhysicalAttacks(after, contexts, roll)).toBe(after);
+    expect(resolveAllPhysicalAttacks(shooting, contexts, roll)).toBe(shooting);
     expect(roll).not.toHaveBeenCalled();
   });
   it('does not offer a new activation when displacement creates adjacency at resolution', () => {
@@ -349,9 +290,7 @@ describe('physical window closure', () => {
     let grid = createHexGrid({ radius: 5 });
     for (const unit of Object.values(s.currentState.units))
       grid = placeUnit(grid, unit.position, unit.id);
-    const after = cold(
-      resolveAllPhysicalAttacks(s, contexts, () => createDiceRoll(6, 6), grid),
-    );
+    const after = cold(resolveAllPhysicalAttacks(s, contexts, boxcars, grid));
     expect(after.currentState.units.o.position).toEqual({ q: 0, r: -2 });
     expect(getActivePhaseUnitId(after)).toBeNull();
     expect(advancePhase(after).currentState.phase).toBe(Phase.WeaponAttack);
@@ -369,19 +308,7 @@ describe('unequal physical sides', () => {
       o: { q: 0, r: -1 },
       p2: { q: 1, r: -2 },
     };
-    const config = {
-      mapRadius: 8,
-      turnLimit: 10,
-      optionalRules: [],
-      victoryConditions: ['elimination'],
-      seed: 12,
-    };
-    const session = startGame(
-      createGameSession(config, units, { id: 'uneven', sequencedTurns: true }),
-      Side.Player,
-    );
-    const rolled = rollInitiative(session, undefined, () => 4);
-    let s = advancePhase(chooseFirstMover(rolled, Side.Player, Side.Player));
+    let s = startSequencedMovement('uneven', units);
     for (const { id } of units) {
       const facing = id === 'o' ? Facing.South : Facing.North;
       s = declareMovement(

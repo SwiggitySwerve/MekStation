@@ -5,7 +5,6 @@
  * at last the table's. A length from a flush lens is passed over in the same
  * way for any new fault of its gun, and a seat names the lenses and weapons it
  * was tried with. No length ever moves a gun from its place.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

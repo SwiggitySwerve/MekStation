@@ -48,6 +48,7 @@ import { createSupportVehicleHandler } from '../SupportVehicleUnitHandler';
 import { createVehicleHandler } from '../VehicleUnitHandler';
 import { createVTOLHandler } from '../VTOLUnitHandler';
 import { createWarShipHandler } from '../WarShipUnitHandler';
+import { appendTagLine } from './blkTagLines.test-helpers';
 import aerospaceFixtures from './fixtures/aerospace-capital-validity.json';
 import fixedWingFixtures from './fixtures/fixed-wing-support.json';
 import protoFixtures from './fixtures/native-protomek.json';
@@ -108,24 +109,8 @@ function loadThroughRegistry(content: string) {
   return { doc, handler, unit, validation };
 }
 
-function appendToEquipmentBlock(
-  content: string,
-  tagName: string,
-  itemLine: string,
-): string {
-  const closing = `</${tagName}>`;
-  if (content.includes(closing)) {
-    return content.replace(closing, `${itemLine}\n${closing}`);
-  }
-  return `${content.trimEnd()}\n\n<${tagName}>\n${itemLine}\n</${tagName}>\n`;
-}
-
 function appendSlotless(content: string, ...items: string[]): string {
-  return appendToEquipmentBlock(
-    content,
-    'slotless_equipment',
-    items.join('\n'),
-  );
+  return appendTagLine(content, 'slotless_equipment', items.join('\n'));
 }
 
 function failedEquipMessages(errors: readonly string[]): string[] {
@@ -305,7 +290,7 @@ describe('BLK handler failed-equipment runtime integration', () => {
         'Squad Equipment',
       ],
     ] as const)('%s rejects unknown located mount', (_label, base, block) => {
-      const edited = appendToEquipmentBlock(base, block, UNKNOWN_TOKEN);
+      const edited = appendTagLine(base, block, UNKNOWN_TOKEN);
       const { unit, validation } = loadThroughRegistry(edited);
 
       expect(unit.failedEquipment).toEqual([UNKNOWN_TOKEN]);
@@ -430,11 +415,7 @@ describe('BLK handler failed-equipment runtime integration', () => {
   describe('ProtoMek loader drop vs explicit verifier input, and Infantry non-consumer skip', () => {
     it('ProtoMechUnitHandler.parse drops unknown located items per BLKProtoMekFile.java:216-247 while validate rejects explicit failedEquipment per TestProtoMek.java:265', () => {
       const base = fixtureSource('Centaur 2.blk');
-      const edited = appendToEquipmentBlock(
-        base,
-        'Body Equipment',
-        UNKNOWN_TOKEN,
-      );
+      const edited = appendTagLine(base, 'Body Equipment', UNKNOWN_TOKEN);
       const { handler, unit, validation } = loadThroughRegistry(edited);
 
       expect(unit.failedEquipment).toBeUndefined();
@@ -455,7 +436,7 @@ describe('BLK handler failed-equipment runtime integration', () => {
         'Clan Anti-Infantry Clan Jade Falcon Police.blk',
       );
       const edited = appendSlotless(
-        appendToEquipmentBlock(base, 'Troopers Equipment', UNKNOWN_TOKEN),
+        appendTagLine(base, 'Troopers Equipment', UNKNOWN_TOKEN),
         UNKNOWN_TOKEN,
       );
       const { handler, unit, validation } = loadThroughRegistry(edited);
@@ -482,7 +463,7 @@ describe('BLK handler failed-equipment runtime integration', () => {
       'does NOT ignore Mek-only ignore token %s on BLK consumers (UnitVerifierOptions.xml:43-45,93-94,144-145)',
       (mekIgnoredToken) => {
         const tank = loadThroughRegistry(
-          appendToEquipmentBlock(
+          appendTagLine(
             fixtureSource('Ranger Armored Fighting Vehicle VV22.blk'),
             'Front Equipment',
             mekIgnoredToken,
@@ -493,7 +474,7 @@ describe('BLK handler failed-equipment runtime integration', () => {
         ]);
 
         const aero = loadThroughRegistry(
-          appendToEquipmentBlock(
+          appendTagLine(
             fixtureSource('Tomahawk THK-63-EC.blk'),
             'Nose Equipment',
             mekIgnoredToken,
@@ -504,7 +485,7 @@ describe('BLK handler failed-equipment runtime integration', () => {
         ]);
 
         const ba = loadThroughRegistry(
-          appendToEquipmentBlock(
+          appendTagLine(
             fixtureSource('Achileus BA (Sqd 4) [David].blk'),
             'Squad Equipment',
             mekIgnoredToken,
@@ -529,7 +510,7 @@ describe('BLK handler failed-equipment runtime integration', () => {
       const turretlessVtol = fixtureSource(
         'Donar Assault Helicopter (Close Support).blk',
       );
-      const edited = appendToEquipmentBlock(
+      const edited = appendTagLine(
         turretlessVtol,
         'Turret Equipment',
         UNKNOWN_TOKEN,
@@ -546,7 +527,7 @@ describe('BLK handler failed-equipment runtime integration', () => {
         /<tonnage>[\s\S]*?<\/tonnage>/,
         '<tonnage>\n4.0\n</tonnage>',
       );
-      const edited = appendToEquipmentBlock(
+      const edited = appendTagLine(
         hoverpod,
         'Body Equipment',
         // A clip count that is no number: the weapon is known, its weight is not.
@@ -567,7 +548,7 @@ describe('BLK handler failed-equipment runtime integration', () => {
 
     it('BattleArmor with known ammo missing :Shots<n># mass input fails mass without emitting a failed-equipment error', () => {
       const base = fixtureSource('Achileus BA (Sqd 4) [David].blk');
-      const edited = appendToEquipmentBlock(
+      const edited = appendTagLine(
         base,
         'Squad Equipment',
         'BA-SRM2 Ammo:Body',
@@ -607,8 +588,8 @@ describe('BLK handler failed-equipment runtime integration', () => {
     it('tracks repeated unknown mounts and native+snapshot overlap without duplicating errors', () => {
       const base = fixtureSource('Tomahawk THK-63-EC.blk');
       const edited = appendSlotless(
-        appendToEquipmentBlock(
-          appendToEquipmentBlock(base, 'Nose Equipment', UNKNOWN_TOKEN),
+        appendTagLine(
+          appendTagLine(base, 'Nose Equipment', UNKNOWN_TOKEN),
           'Aft Equipment',
           UNKNOWN_TOKEN,
         ),
@@ -689,7 +670,7 @@ describe('BLK handler failed-equipment runtime integration', () => {
       // Aerospace: parse invalid slotless -> replace native doc with clean doc WITHOUT clearing failedEquipment.
       const cleanAeroContent = fixtureSource('Tomahawk THK-63-EC.blk');
       const brokenAeroContent = appendSlotless(cleanAeroContent, UNKNOWN_TOKEN);
-      const secondBrokenAeroContent = appendToEquipmentBlock(
+      const secondBrokenAeroContent = appendTagLine(
         cleanAeroContent,
         'Nose Equipment',
         'ISSecondUnknown9999',
@@ -708,11 +689,7 @@ describe('BLK handler failed-equipment runtime integration', () => {
 
       // Aerospace: also verify broken located mount -> clean doc clears failed-equipment error.
       const brokenLocatedAero = loadThroughRegistry(
-        appendToEquipmentBlock(
-          cleanAeroContent,
-          'Nose Equipment',
-          UNKNOWN_TOKEN,
-        ),
+        appendTagLine(cleanAeroContent, 'Nose Equipment', UNKNOWN_TOKEN),
       );
       expect(brokenLocatedAero.unit.failedEquipment).toEqual([UNKNOWN_TOKEN]);
       expect(

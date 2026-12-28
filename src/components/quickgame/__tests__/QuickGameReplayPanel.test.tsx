@@ -1,19 +1,3 @@
-/**
- * QuickGameReplayPanel — render tests covering the 3 spec scenarios
- * from `add-quickgame-replay-panel` (quick-session delta —
- * "Quick-Game Results Page Renders Hex-Map Replay"):
- *
- * 1. Replay tab is visible alongside existing tabs (covered indirectly
- *    via QuickGameResults.test.tsx — this file proves the panel itself
- *    renders).
- * 2. Replay panel projects hex-map state from in-memory events
- *    (`<HexMapDisplay>` mounts with non-empty token set).
- * 3. Scrubber state is owned by useSharedReplayPlayer (transport
- *    controls render and respond to clicks via the hook's actions).
- *
- * Plus an empty-events guard.
- */
-
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -40,14 +24,17 @@ import { QuickGameReplayPanel } from '../QuickGameReplayPanel';
 
 jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
   HexMapDisplay: ({
+    mapId,
     radius,
     tokens,
   }: {
+    mapId?: string;
     radius: number;
     tokens: readonly { unitId: string }[];
   }) => (
     <div
       data-testid="hex-map-display-mock"
+      data-map-id={mapId}
       data-radius={radius}
       data-token-count={tokens.length}
     >
@@ -152,6 +139,17 @@ describe('QuickGameReplayPanel', () => {
   });
 
   describe('Hex-map projection', () => {
+    it('gives the map its own id, apart from the live-play default', () => {
+      render(
+        <QuickGameReplayPanel events={makeStandardEvents()} gameId="g-1" />,
+      );
+
+      expect(screen.getByTestId('hex-map-display-mock')).toHaveAttribute(
+        'data-map-id',
+        'quickgame-replay',
+      );
+    });
+
     it('mounts HexMapDisplay with tokens projected from useHexMapStateFromEvents', () => {
       const events = makeStandardEvents();
       render(<QuickGameReplayPanel events={events} gameId="g-1" />);

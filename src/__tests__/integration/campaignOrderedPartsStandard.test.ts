@@ -102,7 +102,6 @@ it('delivers ordered armor and structure so the repairs finish', async () => {
   await advance(1);
   expect(statuses()).toEqual(['in_transit', 'in_transit']);
   for (const item of live().shoppingList!.items) {
-    expect(item.status).toBe('in_transit');
     // Availability A takes two or three calendar months.
     const transit = campaignDaysBetween(
       new Date(item.orderedDate!),

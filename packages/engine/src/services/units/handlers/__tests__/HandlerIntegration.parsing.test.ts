@@ -46,10 +46,6 @@ describe('Handler Integration', () => {
     resetHandlerInitialization();
   });
 
-  // ==========================================================================
-  // Handler Registration Tests
-  // ==========================================================================
-
   describe('handler parsing', () => {
     beforeEach(() => {
       initializeUnitTypeHandlers();
@@ -203,8 +199,4 @@ describe('Handler Integration', () => {
       expect(result.data?.unit?.unitType).toBe(UnitType.SPACE_STATION);
     });
   });
-
-  // ==========================================================================
-  // Handler Lookup Tests
-  // ==========================================================================
 });

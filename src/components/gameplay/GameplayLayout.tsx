@@ -21,13 +21,8 @@ import {
 } from '@/lib/battle-session/planning/physicalAttackOptions';
 import { useMovementAnimations } from '@/stores/useAnimationQueue';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
-import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
-import {
-  Facing,
-  GamePhase,
-  GameSide,
-  type MovementType,
-} from '@/types/gameplay';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
+import { GamePhase, GameSide, type MovementType } from '@/types/gameplay';
 import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
 import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { skillsInBattle } from '@/utils/gameplay/crewSeats';
@@ -697,8 +692,6 @@ export function GameplayLayout({
       commandedBy: serverBattle?.commandedBy,
       unit: selectedUnitModel.selectedUnit,
       commandContext: actionContext,
-      startHex: selectedUnitModel.selectedUnit?.position ?? null,
-      startFacing: selectedUnitModel.selectedUnit?.facing ?? Facing.North,
       movementHeatProfile: selectedMovementCapability?.movementHeatProfile,
       environmentalConditions: config.environmentalConditions,
       session,
@@ -791,7 +784,6 @@ export function GameplayLayout({
       shellMode={shellMode}
       gmIntervention={gmIntervention}
       commandGate={commandGate}
-      localFogPlayerId={localFogPlayerId}
       playerSide={playerSide}
       selectedUnitId={selectedUnitId}
       onUnitSelect={selectUnit}

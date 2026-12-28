@@ -2,6 +2,7 @@ import React from 'react';
 
 import { LogSign } from '@/components/ui/Log';
 import { IWeaponStatus } from '@/types/gameplay';
+import { mapSheetRangeText } from '@/utils/gameplay/artillery/artilleryWeapons';
 
 import { recordSheetWeaponLocationLabels } from './recordSheetLiveFacts';
 import { weaponDisplayName, type WeaponNameMode } from './weaponDisplayName';
@@ -124,6 +125,7 @@ export function WeaponRow({
         ? 'bg-tactical-primary/[0.08]'
         : '';
   const strike = weapon.destroyed ? 'line-through' : '';
+  const sheets = mapSheetRangeText(weapon.id, weapon.name);
 
   return (
     <div
@@ -158,7 +160,8 @@ export function WeaponRow({
         {weapon.damage}
       </span>
       <span role="cell" data-testid={`weapon-range-${weapon.id}`}>
-        {weapon.ranges.short}/{weapon.ranges.medium}/{weapon.ranges.long}
+        {sheets ??
+          `${weapon.ranges.short}/${weapon.ranges.medium}/${weapon.ranges.long}`}
       </span>
     </div>
   );

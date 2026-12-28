@@ -1,28 +1,12 @@
-/**
- * Phase 4 of `add-combat-fidelity-suite` — per-event-type unit tests
- * for `runHeatPhase`'s heat lifecycle event chain plus the ammo
- * consumption + explosion seam in `runAttackPhase`.
- *
- * Determinism strategy:
- *   - `SeededRandom` controls the to-hit / hit-location / shutdown /
- *     ammo-explosion rolls used inside the runner phases.
- *   - Tests assert structural event-shape (count, ordering, payload
- *     shape) rather than exact-slot-destroyed predicates so they
- *     stay stable across seed sweeps.
- */
-
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
-  Facing,
   GamePhase,
   GameSide,
   GameStatus,
   type IGameEvent,
   type IGameState,
   type IUnitGameState,
-  LockState,
-  MovementType,
 } from '@/types/gameplay';
 
 import type { IWeapon } from '../../ai/types';
@@ -32,7 +16,7 @@ import { BotPlayer } from '../../ai/BotPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { runAttackPhase } from '../phases/weaponAttack';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
+import { createUnit as createCritUnit } from './criticalHitEvents.test-helpers';
 
 // =============================================================================
 // Fixture helpers
@@ -148,54 +132,7 @@ export function createUnit(
   position: { q: number; r: number },
   overrides: Partial<IUnitGameState> = {},
 ): IUnitGameState {
-  return {
-    id,
-    side,
-    position,
-    facing: side === GameSide.Player ? Facing.South : Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 47,
-      center_torso_rear: 14,
-      left_torso: 32,
-      left_torso_rear: 10,
-      right_torso: 32,
-      right_torso_rear: 10,
-      left_arm: 34,
-      right_arm: 34,
-      left_leg: 41,
-      right_leg: 41,
-    },
-    structure: {
-      head: 3,
-      center_torso: 31,
-      left_torso: 21,
-      right_torso: 21,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    componentDamage: DEFAULT_COMPONENT_DAMAGE,
-    prone: false,
-    shutdown: false,
-    pendingPSRs: [],
-    damageThisPhase: 0,
-    weaponsFiredThisTurn: [],
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
+  return createCritUnit(id, side, position, {}, {}, overrides);
 }
 
 export function makeMinimalState(

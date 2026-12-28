@@ -184,7 +184,7 @@ function edgeState(points: number): IEdgeState {
 function canSpendEdge(edge: IEdgeBudget): boolean {
   return (
     edge.abilities.includes(EDGE_TRIGGER) &&
-    canUseEdge(edgeState(edge.pointsRemaining), EDGE_TRIGGER)
+    canUseEdge(edgeState(edge.pointsRemaining))
   );
 }
 

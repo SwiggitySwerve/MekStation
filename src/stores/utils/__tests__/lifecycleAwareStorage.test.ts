@@ -7,7 +7,7 @@ import {
 import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
 
 /**
- * S1b local-storage seam (matrix rows H, I and the outdated-tab rows).
+ * What an old tab does to the save.
  *
  * Browser storage outlives the code that wrote it: an older tab or a cached
  * older bundle shares it, and reads whatever sits under the keys it knows

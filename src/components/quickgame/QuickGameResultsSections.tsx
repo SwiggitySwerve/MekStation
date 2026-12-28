@@ -10,6 +10,7 @@ import type { IGameEvent } from '@/types/gameplay';
 import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
+import { UNIT_STATUS_LABEL } from '@/components/gameplay/soloReview/unitStatusWording';
 import { Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
@@ -261,11 +262,10 @@ function unitStatusSign(
   const { standing, damage } = condition;
   if (standing.kind === 'destroyed') return <UnitEndSign code="destroyed" />;
   if (standing.kind === 'exited') {
-    const ejected = standing.reason === 'ejected';
     const exit = (
       <UnitEndSign
-        code={ejected ? 'ejected' : 'retreated'}
-        word={ejected ? 'Ejected' : 'Retreated'}
+        code={standing.reason}
+        word={UNIT_STATUS_LABEL[standing.reason]}
       />
     );
     return standing.destroyed ? (

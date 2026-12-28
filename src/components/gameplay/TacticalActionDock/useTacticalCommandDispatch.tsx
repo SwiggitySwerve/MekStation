@@ -40,7 +40,6 @@ interface IPendingCommand {
 interface ITacticalCommandDispatchSurface {
   readonly dispatchCommand: TacticalCommandDispatcher;
   readonly confirmationDialog: React.ReactElement | null;
-  readonly confirmationOpen: boolean;
 }
 
 /**
@@ -219,6 +218,5 @@ export function useTacticalCommandDispatch(
   return {
     dispatchCommand,
     confirmationDialog,
-    confirmationOpen: pending !== null,
   };
 }

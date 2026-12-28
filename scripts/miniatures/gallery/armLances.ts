@@ -1,7 +1,6 @@
 /**
  * A long tapered lance and its housing can be one casting, split between
  * motion groups by the waist plane. Rejoin only an exact opposing rim.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

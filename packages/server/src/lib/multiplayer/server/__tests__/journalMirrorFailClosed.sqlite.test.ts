@@ -99,36 +99,12 @@ function meta(matchId: string) {
   };
 }
 
-async function bounded<T>(signal: Promise<T>, label: string): Promise<T> {
-  let timeout: ReturnType<typeof setTimeout>;
-  const limit = new Promise<never>((_, reject) => {
-    timeout = setTimeout(() => reject(new Error(`${label} timed out`)), 2000);
-  });
-  try {
-    return await Promise.race([signal, limit]);
-  } finally {
-    clearTimeout(timeout!);
-  }
-}
-
 async function createHost(
   store: DurableMatchStore,
   matchId: string,
   journalAuthority = true,
 ) {
   await store.createMatch(meta(matchId));
-  const seed = store.seedJournalFromInitialEvents.bind(store);
-  let resolveSeed!: () => void;
-  let rejectSeed!: (error: unknown) => void;
-  const seeded = new Promise<void>((resolve, reject) => {
-    resolveSeed = resolve;
-    rejectSeed = reject;
-  });
-  store.seedJournalFromInitialEvents = (...args) =>
-    seed(...args).then(resolveSeed, (error: unknown) => {
-      rejectSeed(error);
-      throw error;
-    });
   const host = ServerMatchHost.create(matchId, store, {
     mapRadius: 4,
     turnLimit: 5,
@@ -141,8 +117,7 @@ async function createHost(
     diceSeed: 42,
     journalAuthority,
   });
-  await bounded(seeded, `seed ${matchId}`);
-  store.seedJournalFromInitialEvents = seed;
+  await host.whenOpeningSaved();
   return host;
 }
 

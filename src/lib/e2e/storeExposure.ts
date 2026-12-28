@@ -29,11 +29,8 @@ export function exposeStoresForE2E(): void {
 
   window.__E2E_MODE__ = true;
   window.__ZUSTAND_STORES__ = {
-    // Call the lazy wrapper so the StoreApi (with `.getState`/`.setState`/
-    // `.subscribe`) is exposed directly — see the Window-interface comment
-    // above. PT-004 fix. `useCampaignStore` follows Zustand's `use*` naming
-    // convention but is a plain function (not a React hook) — it's safe to
-    // call outside a component body.
+    // Call the lazy getter (not a React hook) so the StoreApi itself, with
+    // `.getState`/`.setState`/`.subscribe`, is what gets exposed.
     // oxlint-disable-next-line react-hooks/rules-of-hooks
     campaign: useCampaignStore(),
     campaignPersistence: useCampaignPersistenceStore,

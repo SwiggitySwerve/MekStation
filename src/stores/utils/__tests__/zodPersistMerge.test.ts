@@ -1,12 +1,3 @@
-/**
- * Tests for `createZodPersistMerge` — the Zod-validated `persist` merge helper.
- *
- * Boundary: `localStorage` store hydration. Failure mode under test —
- * a malformed persisted payload is discarded and the store falls back to
- * its default (current) state without throwing (`validation-patterns` —
- * "Corrupt persisted store state falls back to default").
- */
-
 import { z } from 'zod';
 
 import { createZodPersistMerge } from '../zodPersistMerge';

@@ -13,28 +13,8 @@ import type {
   IElectronicWarfareState,
 } from '@/utils/gameplay/electronicWarfare';
 
-import { Facing, MovementType } from '@/types/gameplay';
-
-import type { IAIUnitState } from '../ai/types';
-
 import { adviseDestination } from '../ai/AIElectronicWarfareAdvisor';
-
-function makeUnit(
-  overrides: Partial<IAIUnitState> & { unitId: string },
-): IAIUnitState {
-  return {
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    weapons: [],
-    ammo: {},
-    destroyed: false,
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    ...overrides,
-  };
-}
+import { makeUnit } from './botCombatFixtures.test-helpers';
 
 function ecmSuite(overrides: Partial<IECMSuite>): IECMSuite {
   return {

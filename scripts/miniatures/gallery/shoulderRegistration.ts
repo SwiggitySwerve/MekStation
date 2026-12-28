@@ -2,7 +2,6 @@
  * The pod and the articulated arm have no common cuff. Use the two
  * symmetric torso tabs to measure translation and uniform scale, then
  * independently compare the shoulder socket on the two artist prints.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

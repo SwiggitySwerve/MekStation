@@ -68,12 +68,9 @@ function isEligibleForMekCoverHitLocation(
  * recorded `AttackDeclared` modifiers (authoritative attack facts — never
  * re-derived or invented from terrain at resolution time).
  *
- * Under MekStation v1 (`hullDownCover = 'replace'`,
- * `packages/engine/src/utils/gameplay/toHit/targetCoverDefense.ts:79-106`), a covered
- * hull-down BattleMech records `Hull-Down` (+2) in place of `Partial Cover`
- * (+1) while retaining partial cover for hit-location leg absorption.
- * Stacked house rules carry
- * both modifiers; uncovered hull-down carries neither.
+ * By default `resolveTargetCoverDefenseModifiers` records `Hull-Down` (+2), not
+ * `Partial Cover` (+1), for a covered hull-down 'Mech, which still absorbs leg
+ * hits. Stacked house rules record both; uncovered hull-down records neither.
  */
 function hasRecordedTargetPartialCover(
   modifiers: readonly IToHitModifier[],
@@ -99,8 +96,8 @@ function hasRecordedTargetPartialCover(
 
 /**
  * Resolve BattleMech weapon hit location through the shared `hitLocation`
- * owner (`determineHitLocationFromRoll` + `isLegLocation`), matching
- * `SimulationRunner` (`weaponAttackHitResolution.ts:139-181`):
+ * owner (`determineHitLocationFromRoll` + `isLegLocation`), in the order the
+ * runner's ordinary shot takes (`determineHitLocation`, `resolveCoveredHit`):
  * 1. Front-arc hull-down leg rolls redirect to `center_torso` inside
  *    `determineHitLocationFromRoll` (before tripod leg selection and cover).
  * 2. Remaining leg rolls against an eligible target with recorded partial
@@ -133,6 +130,16 @@ function struckMekLocation(
       hitLocationResult: popUpMineMekHit(input.firingArc),
       absorbedByPartialCover: false,
     };
+  const { targetState } = input;
+  const edge = {
+    edgePointsRemaining: targetState.edgePointsRemaining,
+    pilotAbilities: targetState.abilities ?? [],
+    turn: input.turn,
+    unitId: input.targetId,
+  };
+  // The native die when one is given, else the first die of a pair.
+  const criticalD6 =
+    input.criticalD6Roller ?? (() => input.diceRoller().dice[0] ?? 1);
   const called = input.weaponData.calledShotDirection;
   if (called === 'high' || called === 'low') {
     // Neither table strikes what partial cover hides.
@@ -140,16 +147,8 @@ function struckMekLocation(
       hitLocationResult: determineCalledHitLocation(
         called,
         input.firingArc,
-        input.criticalD6Roller ?? (() => input.diceRoller().dice[0] ?? 1),
-        {
-          isTripod: input.targetState.isTripod,
-          edge: {
-            edgePointsRemaining: input.targetState.edgePointsRemaining,
-            pilotAbilities: input.targetState.abilities ?? [],
-            turn: input.turn,
-            unitId: input.targetId,
-          },
-        },
+        criticalD6,
+        { isTripod: targetState.isTripod, edge },
       ),
       absorbedByPartialCover: false,
     };
@@ -167,20 +166,9 @@ function struckMekLocation(
     firingArc: input.firingArc,
     diceRoller: input.diceRoller,
     options: {
-      isTripod: input.targetState.isTripod,
-      tripodLegRoll:
-        input.criticalD6Roller ??
-        (() => {
-          const roll = input.diceRoller();
-          return roll.dice[0] ?? 1;
-        }),
-      edge: {
-        edgePointsRemaining: input.targetState.edgePointsRemaining,
-        pilotAbilities: input.targetState.abilities ?? [],
-        turn: input.turn,
-        unitId: input.targetId,
-        reroll: input.diceRoller,
-      },
+      isTripod: targetState.isTripod,
+      tripodLegRoll: criticalD6,
+      edge: { ...edge, reroll: input.diceRoller },
       ...(input.weaponData.aimedLocation && {
         aimed: {
           location: input.weaponData.aimedLocation,

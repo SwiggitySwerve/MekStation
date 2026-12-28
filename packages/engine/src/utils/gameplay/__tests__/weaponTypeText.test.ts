@@ -28,18 +28,7 @@ describe('weapon type of a mount on a unit named after a weapon', () => {
 
   it('rolls the plain SRM 2 of a Plainsman (Streak) on the cluster table', () => {
     const id = 'plainsman-medium-hovertank-streak-srm-2-1';
-    const weapon = {
-      id,
-      name: 'SRM 2',
-      damage: 4,
-      heat: 2,
-      minRange: 0,
-      shortRange: 3,
-      mediumRange: 6,
-      longRange: 9,
-      ammoPerTon: 50,
-      destroyed: false,
-    };
+    const weapon = { id, name: 'SRM 2' };
 
     expect(isStreakLauncher(id, 'SRM 2')).toBe(false);
     expect(clusterHitStats(weapon).mean).toBeLessThan(2);

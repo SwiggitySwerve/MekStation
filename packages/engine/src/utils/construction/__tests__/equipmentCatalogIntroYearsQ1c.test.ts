@@ -5,8 +5,7 @@
  * (TechAdvancement.java:691-697, minus 5 when flagged approximate, :731); the catalog
  * held the production or common date for these records.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { catalogOf, record } from './equipmentCatalog.test-helpers';
 
 // [file, record id, Java introduction year, citation under megamek/common]
 const INTRO_YEARS = [
@@ -88,20 +87,6 @@ const INTRO_YEARS = [
 const SEMI_GUIDED = {
   'ammunition/lrm.json': 16,
   'ammunition/other.json': 4,
-};
-
-const catalogOf = (file: string) =>
-  JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'public/data/equipment/official', file),
-      'utf8',
-    ),
-  ) as { items: Array<Record<string, unknown>> };
-
-const record = (file: string, id: string) => {
-  const found = catalogOf(file).items.filter((item) => item.id === id);
-  expect(found).toHaveLength(1);
-  return found[0];
 };
 
 describe('equipment introduction years match pinned Java (standing approval 2026-11-03)', () => {

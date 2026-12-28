@@ -1,11 +1,3 @@
-/**
- * Per-change smoke test for add-skirmish-setup-ui.
- *
- * Asserts the MapConfigEditor surfaces radius + terrain controls,
- * exposes the canonical 4 radius options + all TerrainPreset values,
- * and emits change events with partial-config diffs.
- */
-
 import {
   fireEvent,
   render,
@@ -320,39 +312,35 @@ describe('authored scenario rules editor smoke test', () => {
     });
   });
 
-  it.each([
-    [
-      { type: VictoryConditionType.Custom, description: 'Hold the bridge' },
+  it('opens an encounter saved with a custom objective and says what decides it', () => {
+    const saved = {
+      type: VictoryConditionType.Custom,
+      description: 'Hold the bridge',
+    };
+    const onChange = jest.fn();
+    render(
+      <ScenarioRulesEditor
+        victoryConditions={[saved]}
+        optionalRules={[]}
+        onChange={onChange}
+      />,
+    );
+    expect(screen.getByTestId('victory-condition-select')).toHaveDisplayValue(
       'Custom Objective',
-    ],
-  ])(
-    'opens an encounter saved with %j and says what decides it',
-    (saved, label) => {
-      const onChange = jest.fn();
-      render(
-        <ScenarioRulesEditor
-          victoryConditions={[saved]}
-          optionalRules={[]}
-          onChange={onChange}
-        />,
-      );
-      expect(screen.getByTestId('victory-condition-select')).toHaveDisplayValue(
-        label,
-      );
-      expect(screen.getByRole('note')).toHaveTextContent(
-        'People decide when it is met',
-      );
-      fireEvent.change(screen.getByTestId('turn-limit-input'), {
-        target: { value: '12' },
-      });
-      expect(onChange).toHaveBeenCalledWith({
-        victoryConditions: [
-          saved,
-          { type: VictoryConditionType.TurnLimit, turnLimit: 12 },
-        ],
-      });
-    },
-  );
+    );
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'People decide when it is met',
+    );
+    fireEvent.change(screen.getByTestId('turn-limit-input'), {
+      target: { value: '12' },
+    });
+    expect(onChange).toHaveBeenCalledWith({
+      victoryConditions: [
+        saved,
+        { type: VictoryConditionType.TurnLimit, turnLimit: 12 },
+      ],
+    });
+  });
 
   it('emits clamped turn-limit and cripple-threshold updates', () => {
     const onChange = jest.fn();

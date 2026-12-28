@@ -28,8 +28,8 @@ jest.mock('@/services/campaignPersistence/CampaignPersistenceService', () => {
 describe('S1b reader gate: the conflict path is checked again', () => {
   useTempCampaignDatabase('s1b-gate-race-');
 
-  it('refuses 426 when the row turned v2 between the gate and the write', async () => {
-    const id = 's1b-race';
+  /** A covering or too-old `reader` saves a row that turned v2 mid-write. */
+  async function saveOverV2Row(id: string, reader?: string) {
     seedRow(envelopeHolding(id, [], 3));
     const record = JSON.parse(
       rowBytes(id)?.payload ?? '{}',
@@ -39,34 +39,24 @@ describe('S1b reader gate: the conflict path is checked again', () => {
       kind: 'conflict',
       current: envelopeHolding(id, [storedContract('v2', 2)], 4),
     });
-    const answer = await callGated(idHandler, 'PUT', id, {
+    return callGated(idHandler, 'PUT', id, {
+      reader,
       body: {
         envelope: envelopeHolding(id, [], 4),
         baseVersion: record.version,
       },
     });
+  }
+
+  it('refuses 426 when the row turned v2 between the gate and the write', async () => {
+    const answer = await saveOverV2Row('s1b-race');
     expect(answer.status).toBe(426);
     expect(answer.json).not.toHaveProperty('current');
     expect(JSON.stringify(answer.json)).not.toContain('lifecycleRulesVersion');
   });
 
   it('control: a covering reader gets the conflict answer as before', async () => {
-    const id = 's1b-race2';
-    seedRow(envelopeHolding(id, [], 3));
-    const record = JSON.parse(
-      rowBytes(id)?.payload ?? '{}',
-    ) as SerializedCampaign;
-    (saveCampaign as jest.Mock).mockReturnValueOnce({
-      kind: 'conflict',
-      current: envelopeHolding(id, [storedContract('v2', 2)], 4),
-    });
-    const answer = await callGated(idHandler, 'PUT', id, {
-      reader: '2',
-      body: {
-        envelope: envelopeHolding(id, [], 4),
-        baseVersion: record.version,
-      },
-    });
+    const answer = await saveOverV2Row('s1b-race2', '2');
     expect(answer.status).toBe(409);
     expect(answer.json).toHaveProperty('current');
   });

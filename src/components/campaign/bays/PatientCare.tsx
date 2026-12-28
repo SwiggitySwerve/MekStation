@@ -113,6 +113,8 @@ export function PatientCare({
         <ul className="space-y-2">
           {patient.injuries.map((injury) => {
             const refusal = surgeryRefusal(patient, injury.id, entries, pilots);
+            const surgeryCandidate =
+              alive && injury.permanent && !injury.hasProsthetic;
             return (
               <li
                 key={injury.id}
@@ -121,7 +123,7 @@ export function PatientCare({
                 <span>
                   {injuryName(injury)}: {injuryState(injury, system)}
                 </span>
-                {alive && injury.permanent && !injury.hasProsthetic && (
+                {surgeryCandidate && (
                   <HostOnly>
                     <Button
                       variant="secondary"
@@ -147,18 +149,14 @@ export function PatientCare({
                     </Button>
                   </HostOnly>
                 )}
-                {alive &&
-                  injury.permanent &&
-                  !injury.hasProsthetic &&
-                  !injury.surgeryOrdered &&
-                  refusal && (
-                    <span
-                      id={`surgery-refusal-${injury.id}`}
-                      className="text-text-theme-secondary text-xs"
-                    >
-                      {refusal}
-                    </span>
-                  )}
+                {surgeryCandidate && !injury.surgeryOrdered && refusal && (
+                  <span
+                    id={`surgery-refusal-${injury.id}`}
+                    className="text-text-theme-secondary text-xs"
+                  >
+                    {refusal}
+                  </span>
+                )}
               </li>
             );
           })}

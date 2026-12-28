@@ -90,13 +90,17 @@ it('takes no part limits from a file saved before they counted', async () => {
   load(JSON.stringify({ ...saved, ...limits, partLimitsCount: undefined }));
   expect(await screen.findByRole('status')).toHaveTextContent('Preset loaded.');
   expect(options()).toMatchObject({
-    techLevel: 3,
+    techLevel: 4,
     limitByYear: false,
     allowClanEquipment: true,
   });
 
   load(JSON.stringify({ ...saved, ...limits }));
   await waitFor(() => expect(options()).toMatchObject(limits));
+
+  // A chosen Experimental is not the missing limit of an old file.
+  load(JSON.stringify({ ...saved, ...limits, techLevel: 3 }));
+  await waitFor(() => expect(options().techLevel).toBe(3));
 });
 
 it('loads back the group prices it saved', async () => {

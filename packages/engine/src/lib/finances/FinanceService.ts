@@ -30,8 +30,6 @@ export const DEFAULT_DAILY_SALARY = 50;
 /** Daily maintenance per unit in C-bills where every unit costs the same */
 export const DEFAULT_DAILY_MAINTENANCE = 100;
 
-// maintenanceToday
-
 /** How far a day without a combat contract moves the check cycle. */
 const QUIET_PACE = 0.25;
 
@@ -115,8 +113,6 @@ export function maintenanceToday(
   return { runs, pace, charged, costOf };
 }
 
-// recordTransaction
-
 /**
  * Records a transaction in the campaign finances.
  *
@@ -127,9 +123,6 @@ export function maintenanceToday(
  *
  * Whether the type adds or subtracts comes from transactionSign.
  *
- * @param finances - Current finances state
- * @param transaction - The transaction to record
- * @returns Updated IFinances with the new transaction and adjusted balance
  *
  * @example
  * const updated = recordTransaction(finances, {

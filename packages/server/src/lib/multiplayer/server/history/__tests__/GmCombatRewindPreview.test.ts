@@ -1,21 +1,6 @@
 /**
- * The GM's rewind preview answers, and changes nothing
- * (add-authoritative-history-branches; umbrella 13.4 / 13.5).
- *
- * Real all the way down: a migrated SQLite through the shipped
- * `SQLiteService` singleton, four real events (two orders of two)
- * through the shipped journal writer with its first-append genesis install, and - for the lease
- * row - a real correction lease acquired through the shipped store, so
- * the DEFAULT durable rebuild reader is what answers rather than a seam.
- *
- * The two rows that carry this seam:
- *
- * - **A preview writes nothing.** Every history table is counted before
- *   and after. An operator cannot be asked to approve a blast radius
- *   that showing it to them has already committed.
- * - **A preview reports what activation would report.** Proven against
- *   the SEALING path for the same truncation, not against a restatement
- *   of the preview's own arithmetic.
+ * The GM's rewind preview answers, and changes nothing: every history table is
+ * counted around it, and its answer is compared with the sealing path's.
  */
 
 import type Database from 'better-sqlite3';
@@ -30,11 +15,7 @@ import type { IGmAuthorityContext } from '@/types/interventions';
 import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import { checkpointStreamKey } from '@/lib/events/checkpoints/BranchCheckpointCache';
 import { deriveAndSealCandidateImpact } from '@/lib/events/journal/EventHistoryImpactDerivation';
-import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
-import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
-import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -44,58 +25,24 @@ import {
   previewGmCombatRewind,
   type IGmCombatRewindPreviewDeps,
 } from '../GmCombatRewindPreview';
+import {
+  AT,
+  gmAuthority,
+  HEAD_REVISION,
+  MATCH_ID,
+  type ProbePayload,
+  projector,
+  REGISTRY,
+  rewindStores,
+  STREAM,
+  TARGET_REVISION,
+  TTL_MS,
+  VIEWERS,
+} from './rewind.test-helpers';
 import { recordCampaignReceipt } from './rewindReceipt.test-helpers';
 
-const MATCH_ID = 'stream-1';
-const STREAM = { streamType: 'match', streamId: MATCH_ID } as const;
-const AT = '2026-09-02T00:00:00.000Z';
-const HEAD_REVISION = 4;
-const TARGET_REVISION = 2;
-const TTL_MS = 30_000;
 const CHECKPOINT_ABOVE_TARGET = 'checkpoint-above';
 const CHECKPOINT_AT_TARGET = 'checkpoint-at-base';
-const VIEWERS = ['gm', 'player-1', 'player-2'] as const;
-
-type ProbePayload = { readonly amount: number };
-interface IProbeState {
-  readonly damage: number;
-}
-
-/** The same minimal schema/projector pair the derivation suite verifies with. */
-const REGISTRY = new ReplaySchemaRegistry({
-  events: [
-    {
-      eventType: 'probe_damage',
-      targetSchemaVersion: 1,
-      schemas: [
-        {
-          schemaVersion: 1,
-          schemaId: 'probe.damage.v1',
-          parse: (payload: unknown) => payload,
-        },
-      ],
-      transitions: [],
-    },
-  ],
-});
-
-const projector = (): ReplayProjector<IProbeState> =>
-  new ReplayProjector<IProbeState>({
-    projectorId: 'rewind.probe',
-    projectorVersion: 1,
-    initialState: () => ({ damage: 0 }),
-    decisions: [
-      {
-        eventType: 'probe_damage',
-        decision: {
-          kind: 'apply',
-          apply: (state, event) => ({
-            damage: state.damage + (event.payload as ProbePayload).amount,
-          }),
-        },
-      },
-    ],
-  });
 
 /**
  * A viewer sees the events its allowance covers. `player-1` only ever
@@ -113,36 +60,23 @@ describe('previewGmCombatRewind', () => {
   let dir: string;
   let db: Database.Database;
   let probeCalls: string[];
+  const { branches, journal, seedJournal, headDigest } = rewindStores(() => db);
 
   beforeEach(async () => {
-    jest
-      .spyOn(SQLiteEventHistoryBranchStore.prototype, 'backfillGenesisBranches')
-      .mockImplementation(() => {
-        throw new Error('writer-only fixture must not backfill');
-      });
     dir = await mkdtemp(path.join(tmpdir(), 'rewind-preview-'));
     resetSQLiteService();
     const service = getSQLiteService({ path: path.join(dir, 'rewind.db') });
     service.initialize();
     db = service.getDatabase();
     probeCalls = [];
-    await seedStream();
+    await seedJournal();
     seedCheckpoints();
   });
 
   afterEach(async () => {
-    jest.restoreAllMocks();
     resetSQLiteService();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
-
-  function branches(): SQLiteEventHistoryBranchStore {
-    return new SQLiteEventHistoryBranchStore(db);
-  }
-
-  function journal(): SQLiteEventJournal<ProbePayload> {
-    return new SQLiteEventJournal<ProbePayload>(db, () => AT);
-  }
 
   /** Records every call so a refused preview can be proven silent. */
   function probe(): IViewerProjectionProbe {
@@ -155,52 +89,6 @@ describe('previewGmCombatRewind', () => {
           .join('|');
       },
     };
-  }
-
-  /**
-   * Four real events in two orders through the shipped writer; the first
-   * append installs exactly one effective genesis branch and head. No backfill
-   * runs before the branch/head assertions or the preview.
-   */
-  async function seedStream(): Promise<void> {
-    // Two orders, the first ending at the revision the rows rewind to.
-    for (const [commandId, indexes] of [
-      ['command-1', [1, 2]],
-      ['command-2', [3, 4]],
-    ] as const) {
-      const result = await journal().append({
-        ...STREAM,
-        expectedBranchId: 'root',
-        expectedRevision: indexes[0] - 1,
-        commandId,
-        principal: {
-          actorKind: 'human',
-          actorId: 'player-1',
-          authorityType: 'host',
-          authorityId: 'host-1',
-        },
-        events: indexes.map((index) => ({
-          eventId: `event-${index}`,
-          eventType: 'probe_damage',
-          eventVersion: 1,
-          correlationId: 'correlation-1',
-          causationEventIds: [],
-          occurredAt: AT,
-          payload: { amount: index },
-          entityRefs: [
-            { entityType: 'unit', entityId: 'unit-a', role: 'subject' },
-          ],
-        })),
-      });
-      expect(result.kind).toBe('committed');
-    }
-    expect(branches().listBranches(STREAM)).toMatchObject([
-      { branchId: 'root', ancestorDepth: 0, status: 'effective' },
-    ]);
-    expect(branches().readEffectiveHead(STREAM)).toMatchObject({
-      branchId: 'root',
-      effectiveGeneration: 1,
-    });
   }
 
   /**
@@ -232,26 +120,6 @@ describe('previewGmCombatRewind', () => {
         AT,
       );
     }
-  }
-
-  function headDigest(revision: number): string {
-    return (
-      db
-        .prepare(
-          `SELECT event_digest AS digest FROM event_journal_events
-            WHERE stream_id = ? AND stream_revision = ?`,
-        )
-        .get(MATCH_ID, revision) as { readonly digest: string }
-    ).digest;
-  }
-
-  function gmAuthority(role = 'gm'): IGmAuthorityContext {
-    return {
-      actorId: 'gm-1',
-      role: role as IGmAuthorityContext['role'],
-      gameId: MATCH_ID,
-      ownedStateRefs: [`game:${MATCH_ID}`],
-    };
   }
 
   function deps(
@@ -313,12 +181,9 @@ describe('previewGmCombatRewind', () => {
 
     expect(result.kind).toBe('preview');
     if (result.kind !== 'preview') return;
-    // The viewers whose view actually moves. `player-1` never saw past
-    // revision 2, so truncating there changes nothing for it.
     expect([...result.changedViewerIds].sort()).toEqual(['gm', 'player-2']);
     expect(result.targetRevision).toBe(TARGET_REVISION);
     expect(result.priorHead.branchId).toBe('root');
-    // Nothing was created, sealed, or activated to answer the question.
     expect(census()).toEqual(before);
   });
 
@@ -337,10 +202,7 @@ describe('previewGmCombatRewind', () => {
         artifactId: entry.artifactId,
         sourceRevision: entry.sourceRevision,
       }));
-    // EXACTLY the one above the target. A checkpoint recorded AT the
-    // target describes history the truncation KEEPS, so staling it would
-    // throw away work the rewind never invalidated - and listing it would
-    // inflate a blast radius somebody has to review.
+    // A checkpoint AT the target describes history the truncation keeps.
     expect(checkpoints).toEqual([
       {
         artifactId: CHECKPOINT_ABOVE_TARGET,
@@ -358,11 +220,8 @@ describe('previewGmCombatRewind', () => {
     expect(preview.kind).toBe('preview');
     if (preview.kind !== 'preview') return;
 
-    // Now do it for real: mint the candidate row a rewind to this target
-    // produces, and run the SEALING path over it. A candidate whose base
-    // equals the target contributes an empty segment, so the path it
-    // materialises IS the truncation - the same history the preview read
-    // without writing a row for it.
+    // A candidate based at the target adds no events of its own, so sealing it
+    // reads the same truncated history the preview read.
     db.prepare(
       `INSERT INTO event_history_branches
          (stream_type, stream_id, branch_id, parent_branch_id, ancestor_depth,
@@ -460,15 +319,10 @@ describe('previewGmCombatRewind', () => {
     expect(result.kind).toBe('refused');
     if (result.kind !== 'refused') return;
     expect(result.reason).toBe('gm-role-required');
-    // A refused caller must not learn the impact through a side channel.
-    // The probe is the only thing that could compute it, and it was
-    // never invoked.
     expect(probeCalls).toEqual([]);
   });
 
   it('says a match with no authoritative history has none, and asks no probe', async () => {
-    // This stream was never appended, so it has no genesis or effective
-    // head. Absence is a typed answer, independent of the process mode.
     const unregistered = 'stream-unregistered';
 
     const result = await previewGmCombatRewind(deps(), gmAuthority(), {
@@ -488,8 +342,6 @@ describe('previewGmCombatRewind', () => {
   });
 
   it('refuses while another correction holds the lease', async () => {
-    // A real lease through the shipped store, answered by the DEFAULT
-    // durable reader - no seam, so this is the production consult.
     new SQLiteEventHistoryCorrectionLeaseStore(
       db,
       branches(),
@@ -513,8 +365,6 @@ describe('previewGmCombatRewind', () => {
 
     expect(result.kind).toBe('refused');
     if (result.kind !== 'refused') return;
-    // Previewing history another correction is replacing would show the
-    // GM a radius computed from events that are on their way out.
     expect(result.reason).toBe('PROJECTION_REBUILDING');
     expect(probeCalls).toEqual([]);
   });

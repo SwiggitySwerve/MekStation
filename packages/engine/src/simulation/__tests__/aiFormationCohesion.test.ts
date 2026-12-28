@@ -6,9 +6,10 @@
  * Movement" and "Per-Lance Turn Plan" (the BotPlayer-consumes-the-plan half).
  */
 
-import type { IHex, IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type { IHexCoordinate } from '@/types/gameplay';
 
 import { Facing, MovementType } from '@/types/gameplay';
+import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 
 import type { IAILanceContext } from '../ai/BotPlayer';
 import type { IScoreMoveContext } from '../ai/MoveAI';
@@ -23,22 +24,6 @@ import { SeededRandom } from '../core/SeededRandom';
 // =============================================================================
 // Fixtures
 // =============================================================================
-
-function makeGrid(radius: number): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) > radius) continue;
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius }, hexes };
-}
 
 function weapon(overrides: Partial<IWeapon> = {}): IWeapon {
   return {
@@ -93,7 +78,7 @@ const ELITE_COORDINATION = getTierParameters('Elite').coordination;
 
 describe('scoreMove — formation cohesion term', () => {
   it('a drifting unit scores lower than one staying in the lance radius', () => {
-    const grid = makeGrid(20);
+    const grid = createMinimalGrid(20);
     const attacker = unit({ unitId: 'mover', position: { q: 0, r: 0 } });
     // Centroid at origin; cohesionRadius is 4. An in-radius destination pays
     // nothing, a far destination pays the centroid-pull penalty.
@@ -119,7 +104,7 @@ describe('scoreMove — formation cohesion term', () => {
   });
 
   it('a unit inside the cohesion radius pays no cohesion penalty', () => {
-    const grid = makeGrid(20);
+    const grid = createMinimalGrid(20);
     const attacker = unit({ unitId: 'mover', position: { q: 0, r: 0 } });
 
     const withCoordination: IScoreMoveContext = {
@@ -146,7 +131,7 @@ describe('scoreMove — formation cohesion term', () => {
   });
 
   it('advancing alone into enemy LOS receives the extra lone-advance penalty', () => {
-    const grid = makeGrid(20);
+    const grid = createMinimalGrid(20);
     const attacker = unit({ unitId: 'mover', position: { q: 0, r: 0 } });
     // An enemy with clear LOS to the destination. No lancemate is near it.
     const enemy = unit({ unitId: 'enemy', position: { q: 5, r: 0 } });
@@ -175,7 +160,7 @@ describe('scoreMove — formation cohesion term', () => {
   });
 
   it('the cohesion term contributes zero when lance coordination is disabled', () => {
-    const grid = makeGrid(20);
+    const grid = createMinimalGrid(20);
     const attacker = unit({ unitId: 'mover', position: { q: 0, r: 0 } });
     // Veteran tier carries `lanceCoordination: false` — even with a centroid
     // and a far destination the cohesion term must be zero.

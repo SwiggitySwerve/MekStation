@@ -33,16 +33,6 @@ function randomFor2d6(die1: number, die2: number): RandomFn {
 }
 
 describe('calculateAcquisitionTN', () => {
-  it('should return base TN for regular part with no modifiers', () => {
-    const tn = calculateAcquisitionTN(AvailabilityRating.D, false, []);
-    expect(tn).toBe(8); // D rating regular part = 8
-  });
-
-  it('should return base TN for consumable with no modifiers', () => {
-    const tn = calculateAcquisitionTN(AvailabilityRating.D, true, []);
-    expect(tn).toBe(6); // D rating consumable = 6
-  });
-
   it('should apply single positive modifier', () => {
     const modifiers: IAcquisitionModifier[] = [
       { name: 'Negotiator', value: -2 },

@@ -27,10 +27,7 @@ export const COMPACT_RAIL_WIDTH = 52;
  * and a battle goal that wraps to two lines.
  */
 export const COMPACT_PHASE_BAND_HEIGHT = 68;
-/**
- * Default width assumed for the centred round/phase band. Hosts that know
- * their band's measured width pass it instead.
- */
+/** Width assumed for the centred round/phase band. */
 const COMPACT_PHASE_BAND_WIDTH = 144;
 /** Inset top edge when it clears the phase band beside it. */
 export const COMPACT_INSET_TOP = 8;

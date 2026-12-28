@@ -14,6 +14,13 @@ import {
   prepareSoloOperation,
   soloOperationDesk,
 } from '@/lib/campaign/battle/soloOperations';
+import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import {
+  authenticateSoloOwner,
+  bindNewSoloOwner,
+} from '@/services/campaignPersistence/SoloCampaignStore';
+import { installSoloOperations } from '@/services/campaignPersistence/SoloOperationStore';
+import { insertSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { resetEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { resetEncounterService } from '@/services/encounter/EncounterService';
 import { resetForceRepository } from '@/services/forces/ForceRepository';
@@ -47,6 +54,46 @@ export function openArchive(path: string) {
   service.initialize();
   installNodeCanonicalUnitStatsResolver();
   return service.getDatabase();
+}
+/** A solo record with its owner binding and workspace, saved without rules. */
+export function makeOlderWorkspace(access: ISoloCampaignAccess) {
+  const db = getSQLiteService().getDatabase();
+  db.transaction(() => {
+    const envelope = buildSoloEnrollment(access.campaignId, twoUnitCompany());
+    const saved = saveCampaign(envelope, 0);
+    assert.ok(saved.kind === 'ok');
+    bindNewSoloOwner(
+      db,
+      access.campaignId,
+      saved.record.instanceId,
+      'snapshot',
+      access.credential,
+    );
+    insertSoloWorkspace(
+      db,
+      access.campaignId,
+      authenticateSoloOwner(db, access).owner_id,
+      hashState(envelope),
+    );
+    installSoloOperations(db);
+  }).immediate();
+}
+/** Saves a campaign record as the first schema stored it. */
+export function saveOldEnvelope(campaignId: string) {
+  const db = getSQLiteService().getDatabase();
+  const saved = db
+    .transaction(() =>
+      saveCampaign(buildSoloEnrollment(campaignId, twoUnitCompany()), 0),
+    )
+    .immediate();
+  assert.ok(saved.kind === 'ok');
+  const { instanceId, authority: _role, ...old } = saved.record;
+  const payload = JSON.stringify({ ...old, schemaVersion: 1 });
+  db.prepare('UPDATE campaigns SET payload=?, schema_version=1 WHERE id=?').run(
+    payload,
+    campaignId,
+  );
+  return { instanceId, payload };
 }
 export function enrollArchive(
   access: ISoloCampaignAccess,

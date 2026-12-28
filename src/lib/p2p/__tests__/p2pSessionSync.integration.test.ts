@@ -25,12 +25,8 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  GameStatus,
   LockState,
   type IGameEvent,
-  type IGameSession,
-  type IGameUnit,
-  type SideRecord,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
@@ -45,89 +41,41 @@ import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import {
   GAME_SESSION_EVENTS_ARRAY,
   createGameSessionChannel,
+  type IGameSessionChannel,
 } from '../gameSessionChannel';
 import { linkPeers } from './linkedDocs.test-helpers';
+import {
+  compareSessionsConverged,
+  FIXED_TIMESTAMP,
+  fixtureConfig,
+  fixtureSideOwners,
+  fixtureUnits,
+  GUEST_PEER,
+  HOST_PEER,
+} from './sessionSync.test-helpers';
 
 // =============================================================================
 // Fixtures
 // =============================================================================
 
-const FIXED_TIMESTAMP = '2026-04-30T00:00:00.000Z';
-const HOST_PEER = 'host-peer';
-const GUEST_PEER = 'guest-peer';
-
-function fixtureUnits(): readonly IGameUnit[] {
-  return [
-    {
-      id: 'host-0',
-      name: 'Wasp',
-      side: GameSide.Player,
-      unitRef: 'wsp-1a',
-      pilotRef: 'p-host',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'guest-0',
-      name: 'Cicada',
-      side: GameSide.Opponent,
-      unitRef: 'cda-2a',
-      pilotRef: 'p-guest',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
-}
-
-function fixtureConfig() {
-  return {
-    mapRadius: 8,
-    turnLimit: 30,
-    victoryConditions: ['destroy_all'],
-    optionalRules: [],
-  };
-}
-
-function fixtureSideOwners(): Readonly<SideRecord<string>> {
-  return {
-    [GameSide.Player]: HOST_PEER,
-    [GameSide.Opponent]: GUEST_PEER,
-  };
-}
-
-function compareSessionsConverged(a: IGameSession, b: IGameSession): void {
-  // The host and guest construct their `GameCreated` event independently
-  // (each call to `createGameSession` mints a fresh UUID + ISO
-  // timestamp), so byte-equality on the FULL event list is impossible
-  // without seeding both sides — and the production reconnect path
-  // ships the host's GameCreated verbatim, which IS byte-identical.
-  // The property the spec depends on (§ "Two sessions converge under
-  // identical events") is currentState equality, mirrored here.
-  expect(JSON.stringify(b.currentState)).toBe(JSON.stringify(a.currentState));
-  // Every event past the local GameCreated must have arrived from the
-  // host, so the guest's tail (events[1..]) is byte-identical to the
-  // host's. This catches the spec scenario "Event ordering preserved".
-  expect(b.events.slice(1)).toEqual(a.events.slice(1));
-  expect(b.id).toBe(a.id);
-  expect(b.matchId).toBe(a.matchId);
-}
-
-// =============================================================================
-// §9.1 Mirror convergence
-// =============================================================================
-
-// =============================================================================
-// §9.2 Intent round trip
-// =============================================================================
-
 describe('§9.2 guest intent translates into a host-appended event', () => {
   let hostDoc: Y.Doc;
   let guestDoc: Y.Doc;
+  let hostChannel: IGameSessionChannel;
+  let guestChannel: IGameSessionChannel;
 
   beforeEach(() => {
     hostDoc = new Y.Doc();
     guestDoc = new Y.Doc();
     linkPeers(hostDoc, guestDoc);
+    hostChannel = createGameSessionChannel({
+      localPeerId: HOST_PEER,
+      eventArray: hostDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
+    });
+    guestChannel = createGameSessionChannel({
+      localPeerId: GUEST_PEER,
+      eventArray: guestDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
+    });
   });
 
   afterEach(() => {
@@ -153,15 +101,6 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
       fixtureUnits(),
       sessionOptions,
     );
-
-    const hostChannel = createGameSessionChannel({
-      localPeerId: HOST_PEER,
-      eventArray: hostDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
-    });
-    const guestChannel = createGameSessionChannel({
-      localPeerId: GUEST_PEER,
-      eventArray: guestDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
-    });
 
     const guestObserved: IGameEvent[] = [];
     const unsubscribeGuest = guestChannel.onPeerEvent((event) => {
@@ -253,15 +192,6 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
     });
     hostSession = startGame(hostSession, GameSide.Player);
 
-    const hostChannel = createGameSessionChannel({
-      localPeerId: HOST_PEER,
-      eventArray: hostDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
-    });
-    const guestChannel = createGameSessionChannel({
-      localPeerId: GUEST_PEER,
-      eventArray: guestDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
-    });
-
     const concededSides: GameSide[] = [];
     const router = createHostIntentRouter({
       getSession: () => hostSession,
@@ -311,15 +241,6 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
       },
     };
 
-    const hostChannel = createGameSessionChannel({
-      localPeerId: HOST_PEER,
-      eventArray: hostDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
-    });
-    const guestChannel = createGameSessionChannel({
-      localPeerId: GUEST_PEER,
-      eventArray: guestDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
-    });
-
     const standAttempts: string[] = [];
     const router = createHostIntentRouter({
       getSession: () => hostSession,
@@ -362,14 +283,6 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
     });
     hostSession = startGame(hostSession, GameSide.Player);
     // Initiative phase — declareMovement is out-of-phase.
-    hostSession = {
-      ...hostSession,
-      currentState: {
-        ...hostSession.currentState,
-        phase: GamePhase.Initiative,
-        status: GameStatus.Active,
-      },
-    };
 
     const intent = buildDeclareMovementIntent(GUEST_PEER, {
       unitId: 'guest-0',

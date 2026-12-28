@@ -1,7 +1,6 @@
 /**
  * Rigid trial poses only. The detached donor is retained alongside the
  * fitted piece, and the hand contacts are verified after ranged removal.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 

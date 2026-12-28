@@ -2,24 +2,6 @@
  * ServerMatchSocketLifecycle — owns the per-socket heartbeat timer and
  * the attached-socket registry for one `ServerMatchHost`.
  *
- * Responsibilities:
- *   - Track every attached socket plus the per-socket bookkeeping
- *     (`playerId`, `lastInboundAt`, heartbeat `setInterval` handle).
- *   - On `attach`, register the socket with the broadcaster so fan-out
- *     reaches it, then spin up the heartbeat timer (server pings every
- *     `HEARTBEAT_INTERVAL_MS`; missing inbound traffic for
- *     `HEARTBEAT_TIMEOUT_MS` is treated as a dead connection and
- *     auto-detaches).
- *   - On `detach`, kill the heartbeat, deregister from the broadcaster,
- *     drop our local row, and `socket.close()` (swallowing errors).
- *   - When the LAST socket for a given `playerId` drops, fire the
- *     `onLastSocketDropped` callback so the host can run its
- *     reconnection grace-pause logic. Reattaches that introduce new
- *     sockets do NOT fire the callback; only the fall-to-zero edge does.
- *   - Provide a `noteInbound` hook so the upgrade handler can reset the
- *     dead-connection timer on every inbound envelope.
- *   - Expose `count()` / `snapshot()` for observability + closeMatch().
- *
  * Design notes:
  *   - Owns nothing about the engine, store, or session — strictly socket
  *     plumbing. Callbacks decouple it from the host's pause / forfeit
@@ -45,7 +27,6 @@ import type { ServerMatchBroadcaster } from './ServerMatchBroadcaster';
  * trivially extendable across versions.
  */
 interface ISocketState {
-  socket: IMatchSocket;
   playerId: string;
   lastInboundAt: number;
   /**
@@ -115,9 +96,6 @@ export class ServerMatchSocketLifecycle {
     const previousPlayerId =
       existing && existing.playerId !== playerId ? existing.playerId : null;
     if (existing) {
-      // Defensive: caller re-attached the same socket. Kill the old
-      // timer so we don't leak it. Real callers (the upgrade handler)
-      // never hit this path; tests that re-use a mock socket might.
       clearInterval(existing.heartbeatTimer);
     }
 
@@ -161,16 +139,12 @@ export class ServerMatchSocketLifecycle {
       }
     }, HEARTBEAT_INTERVAL_MS);
 
-    // `unref` so a dangling timer doesn't keep Node alive in tests; it
-    // exists only on `NodeJS.Timeout`, never on the browser-style
-    // `Timer`. We're always in Node here, but the cast keeps TS happy.
-    if (typeof (heartbeatTimer as NodeJS.Timeout).unref === 'function') {
-      (heartbeatTimer as NodeJS.Timeout).unref();
-    }
+    // `unref` so a dangling timer doesn't keep Node alive in tests; a
+    // substitute timer may lack it.
+    if (typeof heartbeatTimer.unref === 'function') heartbeatTimer.unref();
 
     const nowMs = Date.now();
     this.sockets.set(socket, {
-      socket,
       playerId,
       lastInboundAt: nowMs,
       connectedAt:
@@ -187,18 +161,10 @@ export class ServerMatchSocketLifecycle {
 
   /**
    * Tear down per-socket bookkeeping. Safe to call from any disconnect
-   * path (client bye, heartbeat timeout, host shutdown). Idempotent —
-   * detach on an already-detached socket is a no-op.
+   * path (client bye, heartbeat timeout, host shutdown). Idempotent.
    *
-   * Order of operations matters:
-   *   1. Look up the per-socket state. Bail if not present (idempotent).
-   *   2. Kill the heartbeat timer so a late tick doesn't fire after detach.
-   *   3. Drop from our local registry + the broadcaster's fan-out set.
-   *   4. Compute "was this the last socket for that playerId?" by
-   *      scanning the post-delete map. If yes, fire the callback so
-   *      the host can start the grace timer.
-   *   5. Close the underlying socket, swallowing errors (it's normal
-   *      for `ws` to throw if the peer already FIN'd).
+   * The socket is removed before `onLastSocketDropped` runs, so the callback
+   * may re-enter. `close()` may throw if the peer already closed.
    */
   detach = (socket: IMatchSocket): void => {
     const state = this.sockets.get(socket);
@@ -209,10 +175,7 @@ export class ServerMatchSocketLifecycle {
     this.deps.broadcaster.unregister(socket);
 
     const { playerId } = state;
-    const stillHasSocket = Array.from(this.sockets.values()).some(
-      (s) => s.playerId === playerId,
-    );
-    if (!stillHasSocket) {
+    if (!this.hasPlayer(playerId)) {
       this.deps.onLastSocketDropped(playerId);
     }
 

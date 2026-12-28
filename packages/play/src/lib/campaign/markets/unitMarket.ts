@@ -23,7 +23,6 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IUnitMarketOffer } from '@/types/campaign/markets/marketTypes';
-import type { PartQuality } from '@/types/campaign/quality/PartQuality';
 
 import { selectUnitFromRAT } from '@/constants/scenario/rats';
 import { ownUnitTable } from '@/lib/campaign/factionUnitTables';
@@ -44,7 +43,6 @@ import {
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
-import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { itemAt } from '@/utils/indexed';
 
 import type { IContractCrew } from '../contracts/contractBase';
@@ -61,6 +59,7 @@ import {
   rollUnitTransitDays,
   unitArrivalDay,
   unitDeliveryDays,
+  campaignWithEnrolledUnit,
 } from './unitDelivery';
 import {
   UNIT_MARKET_DESIGNS,
@@ -114,7 +113,6 @@ export function calculateItemCount(
 /**
  * Calculate price as a percentage of base cost using 2d6 roll.
  *
- * Roll mapping: <=2 -> +3, 3 -> +2, 4-5 -> +1, 6-8 -> 0, 9-10 -> -1, 11 -> -2, 12 -> -3.
  * Returns 100 + (modifier * 5); the market's own modifier is added to the roll's.
  */
 export function calculatePricePercent(
@@ -224,9 +222,9 @@ function newOfferPrice(
 }
 
 /**
- * The offers of one month. Ids come from the campaign's day, so the same day
- * run again makes the same offers. Without `crew`, the company's people, no
- * factory sells to a company that is not Clan.
+ * The offers of one month: the same campaign, crew and random streams make the
+ * same offers. Without `crew`, the company's people, no factory sells to a
+ * company that is not Clan.
  */
 export function generateUnitOffers(
   campaign: ICampaign,
@@ -423,27 +421,10 @@ export function purchaseUnit(
       } as ICampaignWithCommand,
     };
   }
-  const nextForces = new Map(campaign.forces);
-  nextForces.set(rootForce.id, {
-    ...rootForce,
-    unitIds: [...rootForce.unitIds, unitId],
-    updatedAt: new Date().toISOString(),
-  });
-
   return {
     success: true,
     unitId,
     cost,
-    campaign: {
-      ...paid,
-      forces: nextForces,
-      unitMaintenance: {
-        ...campaign.unitMaintenance,
-        [unitId]: {
-          ...NEW_UNIT_MAINTENANCE,
-          quality: offer.quality as PartQuality,
-        },
-      },
-    } as ICampaignWithCommand,
+    campaign: campaignWithEnrolledUnit(paid, rootForce, unitId, offer.quality),
   };
 }

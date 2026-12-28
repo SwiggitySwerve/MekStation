@@ -194,9 +194,10 @@ describe('InteractiveSession movement projection agreement', () => {
   it('keeps represented and unsupported agreement modes explicit', () => {
     expect(coveredAgreementModes()).toEqual(EXPECTED_COVERED_AGREEMENT_MODES);
     expect(
-      [...EXPECTED_COVERED_AGREEMENT_MODES, ...UNSUPPORTED_AGREEMENT_MODES]
-        .slice()
-        .sort(),
+      [
+        ...EXPECTED_COVERED_AGREEMENT_MODES,
+        ...UNSUPPORTED_AGREEMENT_MODES,
+      ].sort(),
     ).toEqual([...ALL_AGREEMENT_MODES].sort());
   });
 });

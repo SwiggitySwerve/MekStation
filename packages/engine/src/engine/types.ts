@@ -1,8 +1,3 @@
-/**
- * Engine Module Shared Types
- * Core type definitions for the game engine module.
- */
-
 import type { IWeapon } from '@/simulation/ai/types';
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
 import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
@@ -31,11 +26,6 @@ export type CustomUnitDefinitionReader = (
   id: string,
 ) => unknown | Promise<unknown>;
 
-// Engine Configuration
-
-/**
- * Configuration for the GameEngine.
- */
 export interface IGameEngineConfig {
   /** Use alternating turns for live play and recorded auto-resolve. */
   readonly sequencedTurns?: boolean;
@@ -68,12 +58,6 @@ export interface IGameEngineConfig {
   readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 }
 
-// Adapted Unit
-
-/**
- * Extended unit game state with engine-specific data.
- * Carries weapon and movement capability info alongside the base state.
- */
 /**
  * An anti-personnel pod of a vehicle: a weapon to a critical hit, which may
  * jam, destroy and explode it, but no gun, as no order here fires one.
@@ -96,7 +80,6 @@ export interface IAdaptedUnit extends IUnitGameState, IAirDoom {
   readonly ammoConstruction?: readonly IAmmoConstructionData[];
   /** Validated detached construction; present only for launched custom units. */
   readonly customUnitDefinition?: CustomCombatSnapshot;
-  /** Weapons equipped on this unit */
   readonly aerospaceInit?: IGameUnit['aerospaceInit'];
   readonly weapons: readonly IWeapon[];
   /** Walking movement points */
@@ -123,10 +106,10 @@ export interface IAdaptedUnit extends IUnitGameState, IAirDoom {
 // Interactive Session
 
 /**
- * Available actions for a unit in the current phase.
+ * Enemy units on the field an operable unit might attack, each with the roster
+ * weapons it has left.
  */
 export interface IAvailableActions {
-  /** Valid attack targets with selectable weapons */
   readonly validTargets: readonly {
     readonly unitId: string;
     readonly weapons: readonly string[];
@@ -153,11 +136,6 @@ export type IWeaponData = Pick<
   | 'destroyed'
 >;
 
-// Adapter Options
-
-/**
- * Options for adapting a unit from compendium data.
- */
 export interface IAdaptUnitOptions {
   /** A warning would disclose a sealed pick, even without a unit name. */
   readonly secret?: boolean;

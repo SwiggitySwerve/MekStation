@@ -50,6 +50,7 @@ const COCKPIT: Array<[string, string]> = [
   ['Dual', 'DUAL'],
   ['Small Command', 'SMALL_COMMAND_CONSOLE'],
   ['Superheavy Command', 'SUPERHEAVY_COMMAND_CONSOLE'],
+  ['Superheavy Tripod Industrial', 'SUPERHEAVY_TRIPOD_INDUSTRIAL'],
 ];
 const HEAT_SINKS: Array<[string, string]> = [
   ['Single', 'SINGLE'],
@@ -88,8 +89,15 @@ describe('MTF component vocabulary', () => {
     expect(parse([`gyro:${source}`]).unit?.gyro).toEqual({ type: identity });
   });
 
+  // An exact name wins over an earlier index that is only a prefix of it:
+  // "Small" (index 1) prefixes "Small Command Console" (index 16),
+  // "Superheavy" (index 8) prefixes "Superheavy Tripod Cockpit" (index 9) and
+  // "Superheavy Command Console" (index 15), and "Tripod" (index 10) prefixes
+  // "Tripod Industrial Cockpit" (index 17).
   it.each(COCKPIT)('cockpit %s', (source, identity) => {
-    expect(parse([`cockpit:${source}`]).unit?.cockpit).toBe(identity);
+    const result = parse([`cockpit:${source}`]);
+    expect(result.unit?.cockpit).toBe(identity);
+    expect(result.warnings).toEqual([]);
   });
 
   it.each(HEAT_SINKS)('heat sinks 12 %s', (source, identity) => {
@@ -293,23 +301,6 @@ describe('MTF component vocabulary', () => {
       ['Superheavy Command Console (prototype)', 'SUPERHEAVY'],
       ['Small Cockpit (prototype)', 'SMALL'],
     ])('prefix: %s -> %s', (source, identity) => {
-      const result = parse([`cockpit:${source}`]);
-      expect(result.unit?.cockpit).toBe(identity);
-      expect(result.warnings).toEqual([]);
-    });
-
-    // An exact name must win over an earlier index that is only a prefix of it:
-    // "Small" (index 1) prefixes "Small Command Console" (index 16),
-    // "Superheavy" (index 8) prefixes "Superheavy Tripod Cockpit" (index 9) and
-    // "Superheavy Command Console" (index 15), and "Tripod" (index 10) prefixes
-    // "Tripod Industrial Cockpit" (index 17).
-    it.each([
-      ['Small Command Console', 'SMALL_COMMAND_CONSOLE'],
-      ['Superheavy Tripod Cockpit', 'SUPERHEAVY_TRIPOD'],
-      ['Superheavy Command Console', 'SUPERHEAVY_COMMAND_CONSOLE'],
-      ['Tripod Industrial Cockpit', 'TRIPOD_INDUSTRIAL'],
-      ['Superheavy Tripod Industrial', 'SUPERHEAVY_TRIPOD_INDUSTRIAL'],
-    ])('exact before prefix: %s -> %s', (source, identity) => {
       const result = parse([`cockpit:${source}`]);
       expect(result.unit?.cockpit).toBe(identity);
       expect(result.warnings).toEqual([]);

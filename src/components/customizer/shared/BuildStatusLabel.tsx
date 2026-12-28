@@ -55,18 +55,9 @@ export function SeverityIcon({
   className?: string;
 }): React.ReactElement {
   const classes = `shrink-0 ${BUILD_STATUS_KIND_TEXT_CLASS[kind]} ${className}`;
-  if (kind === 'error')
-    return (
-      <AppIcon
-        name="error"
-        size="inline"
-        data-severity-icon="error"
-        className={classes}
-      />
-    );
   return (
     <AppIcon
-      name={kind === 'warning' ? 'warning' : 'info'}
+      name={kind === 'note' ? 'info' : kind}
       size="inline"
       aria-hidden="true"
       data-severity-icon={kind}
@@ -124,11 +115,9 @@ function CountBadge({
  * Visible wording of the build-status button, rendered from the shared
  * summary: "1 error \u00b7 1 warning \u00b7 1 note", each group in its own
  * color after the worst group's icon. A lone readout warning reads as itself
- * ("Runs Hot +11") and truncates before its amount on wide bars. The phone
- * chip in the stat strip ends every state with the same chevron; otherwise it
- * shows every group as its severity shape and count alone (no plural noun to
- * misread as "1 Issues"). The full words stay in its accessible name and
- * tooltip, so the breakdown never relies on color or on the shapes alone.
+ * ("Runs Hot +11") and truncates before its amount on wide bars. On the phone
+ * chip a headline or the shape-and-count groups (no "1 Issues") end in a
+ * chevron, and the full wording stays in the control's accessible name.
  */
 export function BuildStatusLabel({
   summary,

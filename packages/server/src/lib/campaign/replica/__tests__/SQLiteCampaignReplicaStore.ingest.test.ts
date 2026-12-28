@@ -6,8 +6,6 @@
  */
 
 import { canonicalizeCampaignJson } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
-import { CAMPAIGN_REPLICA_STREAM_TYPE } from '@/lib/campaign/replica/campaignReplicaTypes';
-import { campaignReplicaStreamId } from '@/lib/campaign/replica/campaignReplicaTypes';
 
 import {
   CAMPAIGN_ID,
@@ -49,12 +47,7 @@ describe('SQLiteCampaignReplicaStore ingest', () => {
       expect(countReplicaRows(CAMPAIGN_ID, GRANT_ID)).toBe(rows);
       const after = await harness.store.readReplicaState(CAMPAIGN_ID, GRANT_ID);
       expect(canonicalizeCampaignJson(after.state)).toBe(beforeBytes);
-      expect(
-        countJournalStream(
-          CAMPAIGN_REPLICA_STREAM_TYPE,
-          campaignReplicaStreamId(CAMPAIGN_ID, GRANT_ID),
-        ),
-      ).toBe(rows);
+      expect(countReplicaRows(CAMPAIGN_ID, GRANT_ID)).toBe(rows);
       expect(countJournalStream('campaign')).toBe(0);
     } finally {
       await closeCampaignReplicaHarness(harness);

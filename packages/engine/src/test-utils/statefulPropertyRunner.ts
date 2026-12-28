@@ -132,41 +132,55 @@ function replayTraceForFailure<S, A>(
     const next = spec.step(state, action);
     if (next === null || next === undefined) continue;
 
-    const transitionViolation = findTransitionInvariantViolation(
-      state,
-      action,
-      next,
-      spec.transitionInvariants,
-    );
-    if (transitionViolation !== null) {
-      return {
-        reason: 'transition-invariant-violation',
-        violationName: transitionViolation.name,
-        message: transitionViolation.message,
-        prefixLength: i + 1,
-        failingState: next,
-        failingFromState: state,
-        failingAction: action,
-      };
-    }
-
-    const stateViolation = findStateInvariantViolation(next, spec.invariants);
-    if (stateViolation !== null) {
-      return {
-        reason: 'invariant-violation',
-        violationName: stateViolation.name,
-        message: stateViolation.message,
-        prefixLength: i + 1,
-        failingState: next,
-        failingFromState: state,
-        failingAction: action,
-      };
-    }
+    const failure = findAppliedEdgeFailure(state, action, next, i + 1, spec);
+    if (failure !== null) return failure;
 
     state = next;
   }
 
   return null;
+}
+
+/** The first violation of one applied step, transition invariants first. */
+function findAppliedEdgeFailure<S, A>(
+  from: S,
+  action: A,
+  to: S,
+  prefixLength: number,
+  spec: Pick<
+    IStatefulPropertySpec<S, A>,
+    'invariants' | 'transitionInvariants'
+  >,
+): IReplayFailure<S, A> | null {
+  const transitionViolation = findTransitionInvariantViolation(
+    from,
+    action,
+    to,
+    spec.transitionInvariants,
+  );
+  if (transitionViolation !== null) {
+    return {
+      reason: 'transition-invariant-violation',
+      violationName: transitionViolation.name,
+      message: transitionViolation.message,
+      prefixLength,
+      failingState: to,
+      failingFromState: from,
+      failingAction: action,
+    };
+  }
+
+  const stateViolation = findStateInvariantViolation(to, spec.invariants);
+  if (stateViolation === null) return null;
+  return {
+    reason: 'invariant-violation',
+    violationName: stateViolation.name,
+    message: stateViolation.message,
+    prefixLength,
+    failingState: to,
+    failingFromState: from,
+    failingAction: action,
+  };
 }
 
 function shrinkTrace<S, A>(
@@ -288,37 +302,13 @@ export function checkStatefulProperties<S, A>(
       trace.push(action);
       totalSteps += 1;
 
-      const transitionViolation = findTransitionInvariantViolation(
+      const violation = findAppliedEdgeFailure(
         state,
         action,
         next,
-        spec.transitionInvariants,
+        trace.length,
+        spec,
       );
-      const violation: IReplayFailure<S, A> | null =
-        transitionViolation !== null
-          ? {
-              reason: 'transition-invariant-violation',
-              violationName: transitionViolation.name,
-              message: transitionViolation.message,
-              prefixLength: trace.length,
-              failingState: next,
-              failingFromState: state,
-              failingAction: action,
-            }
-          : (() => {
-              const sv = findStateInvariantViolation(next, spec.invariants);
-              return sv === null
-                ? null
-                : {
-                    reason: 'invariant-violation' as const,
-                    violationName: sv.name,
-                    message: sv.message,
-                    prefixLength: trace.length,
-                    failingState: next,
-                    failingFromState: state,
-                    failingAction: action,
-                  };
-            })();
 
       if (violation !== null) {
         const shrunk = shrinkTrace(

@@ -4,7 +4,6 @@
  * and model request fails. These tests need no model files: the failures
  * are simulated, and so is the server's answer to the one confirming
  * request.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';

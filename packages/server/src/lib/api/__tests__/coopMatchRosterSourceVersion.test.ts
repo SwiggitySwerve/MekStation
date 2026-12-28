@@ -14,8 +14,6 @@
  * not a positive integer stay refused.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -28,7 +26,6 @@ import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { CreateMultiplayerMatchBodySchema } from '@/lib/api/securitySchemas';
 import { appendCampaignGenesis } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -44,6 +41,9 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+
+import { disjointCampaign } from '../../../__tests__/api/campaigns/campaignRouteFixture';
+import { mockReqRes } from '../../../__tests__/api/nextApiMocks';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
   authenticateRequest: jest.fn().mockResolvedValue({
@@ -88,59 +88,7 @@ interface IErrorResponse {
 
 type ResponseBody = ICreateMatchResponse | IErrorResponse;
 
-interface IHarness {
-  readonly req: NextApiRequest;
-  readonly res: NextApiResponse<ResponseBody>;
-  readonly result: { statusCode: number; body: ResponseBody | undefined };
-}
-
-/**
- * A plain Next request/response pair for a POST carrying `body`; the
- * response records the status and JSON the handler sends. Same shape as the
- * sibling route suites under src/__tests__/unit/api.
- */
-function mockReqRes(body: unknown): IHarness {
-  const result: { statusCode: number; body: ResponseBody | undefined } = {
-    statusCode: 0,
-    body: undefined,
-  };
-  const req = {
-    method: 'POST',
-    headers: { host: 'test.local' },
-    query: {},
-    body,
-  } as unknown as NextApiRequest;
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(payload: ResponseBody) {
-      result.body = payload;
-      return this;
-    },
-    setHeader() {
-      return this;
-    },
-  } as unknown as NextApiResponse<ResponseBody>;
-  return { req, res, result };
-}
-
-/**
- * The shared populated campaign with each force re-mapped to its own unit
- * (`unit-<index>`), because the co-op builder refuses a unit claimed by two
- * forces.
- */
-function disjointCampaign(): ICampaign {
-  const campaign = buildPopulatedCampaign();
-  const forces = new Map(
-    Array.from(campaign.forces.values()).map((force, index) => [
-      force.id,
-      { ...force, unitIds: [`unit-${index}`] },
-    ]),
-  );
-  return { ...campaign, forces };
-}
+type IHarness = ReturnType<typeof mockReqRes<ResponseBody>>;
 
 /**
  * One canonical roster projection per force unit. Each carries
@@ -166,9 +114,9 @@ function rosterUnits(
 }
 
 /**
- * The body CampaignCoopEntryPanel.tsx:228-238 posts for `campaign` and
- * `units`, with the panel's config (:187-191), passed through a JSON round
- * trip as the route receives it.
+ * The body createCoopCampaignMatch.ts posts for `campaign` and `units`, with
+ * its COOP_MATCH_CONFIG, passed through a JSON round trip as the route
+ * receives it (which drops keys whose value is undefined).
  */
 function panelBody(
   campaign: ICampaign,
@@ -206,18 +154,12 @@ function withAlteredUnit(
 }
 
 /**
- * The zod issues CreateMultiplayerMatchBodySchema raises for `body`, each
- * reduced to its code, path and (for unrecognized_keys) keys; an empty list
- * when the body parses.
+ * The path of each issue CreateMultiplayerMatchBodySchema raises for `body`;
+ * an empty list when the body parses.
  */
-function bodyIssues(body: unknown): readonly Record<string, unknown>[] {
+function bodyIssuePaths(body: unknown): readonly PropertyKey[][] {
   const result = CreateMultiplayerMatchBodySchema.safeParse(body);
-  if (result.success) return [];
-  return result.error.issues.map((issue) => ({
-    code: issue.code,
-    path: issue.path,
-    ...('keys' in issue ? { keys: issue.keys } : {}),
-  }));
+  return result.success ? [] : result.error.issues.map((issue) => issue.path);
 }
 
 /**
@@ -261,8 +203,7 @@ describe('CreateMultiplayerMatchBodySchema: co-op roster units', () => {
         { sourceVersion },
       );
 
-      const issues = bodyIssues(body);
-      expect(issues.map((issue) => issue.path)).toEqual([
+      expect(bodyIssuePaths(body)).toEqual([
         [...ALTERED_UNIT_PATH, 'sourceVersion'],
       ]);
     },
@@ -327,7 +268,11 @@ describe('POST /api/multiplayer/matches: co-op roster units', () => {
 
   /** Post `body` through the route handler and return the harness. */
   async function post(body: unknown): Promise<IHarness> {
-    const harness = mockReqRes(body);
+    const harness = mockReqRes<ResponseBody>({
+      method: 'POST',
+      headers: { host: 'test.local' },
+      body,
+    });
     await handler(harness.req, harness.res);
     return harness;
   }

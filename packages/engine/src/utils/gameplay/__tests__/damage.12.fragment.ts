@@ -1,123 +1,35 @@
-/**
- * Damage Application Tests
- *
- * Comprehensive tests for BattleTech damage application mechanics.
- * Tests all exported functions with high coverage.
- */
-
 import {
   applyDamageToLocation,
   applyDamageWithTransfer,
   resolveDamage,
-  type IUnitDamageState,
 } from '../damage';
-
-// =============================================================================
-// Mock Setup
-// =============================================================================
-
-// Mock roll2d6 for deterministic tests
-jest.mock('../hitLocation', () => {
-  const actual =
-    jest.requireActual<typeof import('../hitLocation')>('../hitLocation');
-  return {
-    ...actual,
-    roll2d6: jest.fn(),
-  };
-});
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-/**
- * Create a test unit damage state with standard values for a 50-ton mech.
- */
-function createTestState(
-  overrides: Partial<IUnitDamageState> = {},
-): IUnitDamageState {
-  return {
-    armor: {
-      head: 9,
-      center_torso: 20,
-      left_torso: 15,
-      right_torso: 15,
-      left_arm: 10,
-      right_arm: 10,
-      left_leg: 12,
-      right_leg: 12,
-      // Rear locations have 0 front armor (handled by rearArmor)
-      center_torso_rear: 0,
-      left_torso_rear: 0,
-      right_torso_rear: 0,
-    },
-    rearArmor: {
-      center_torso: 8,
-      left_torso: 6,
-      right_torso: 6,
-    },
-    structure: {
-      head: 3,
-      center_torso: 16,
-      left_torso: 12,
-      right_torso: 12,
-      left_arm: 8,
-      right_arm: 8,
-      left_leg: 12,
-      right_leg: 12,
-      // Rear locations share structure with front
-      center_torso_rear: 16,
-      left_torso_rear: 12,
-      right_torso_rear: 12,
-    },
-    destroyedLocations: [],
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    ...overrides,
-  };
-}
-
-// =============================================================================
-// Structure Table Tests
-// =============================================================================
+import { createTestState } from './damage.test-helpers';
 
 describe('Side Torso → Arm Destruction Cascade', () => {
   describe('applyDamageToLocation cascade', () => {
-    it('should destroy left arm when left torso is destroyed', () => {
-      const state = createTestState({
-        armor: { ...createTestState().armor, left_torso: 0 },
-        structure: { ...createTestState().structure, left_torso: 3 },
-      });
-
-      const { state: newState } = applyDamageToLocation(
-        state,
+    it.each([
+      [
+        'should destroy left arm when left torso is destroyed',
         'left_torso',
-        10,
-      );
-
-      expect(newState.destroyedLocations).toContain('left_torso');
-      expect(newState.destroyedLocations).toContain('left_arm');
-      expect(newState.armor['left_arm']).toBe(0);
-      expect(newState.structure['left_arm']).toBe(0);
-    });
-
-    it('should destroy right arm when right torso is destroyed', () => {
+        'left_arm',
+      ],
+      [
+        'should destroy right arm when right torso is destroyed',
+        'right_torso',
+        'right_arm',
+      ],
+    ] as const)('%s', (_name, torso, arm) => {
       const state = createTestState({
-        armor: { ...createTestState().armor, right_torso: 0 },
-        structure: { ...createTestState().structure, right_torso: 3 },
+        armor: { ...createTestState().armor, [torso]: 0 },
+        structure: { ...createTestState().structure, [torso]: 3 },
       });
 
-      const { state: newState } = applyDamageToLocation(
-        state,
-        'right_torso',
-        10,
-      );
+      const { state: newState } = applyDamageToLocation(state, torso, 10);
 
-      expect(newState.destroyedLocations).toContain('right_torso');
-      expect(newState.destroyedLocations).toContain('right_arm');
-      expect(newState.armor['right_arm']).toBe(0);
-      expect(newState.structure['right_arm']).toBe(0);
+      expect(newState.destroyedLocations).toContain(torso);
+      expect(newState.destroyedLocations).toContain(arm);
+      expect(newState.armor[arm]).toBe(0);
+      expect(newState.structure[arm]).toBe(0);
     });
 
     it('should not cascade when arm is already destroyed', () => {

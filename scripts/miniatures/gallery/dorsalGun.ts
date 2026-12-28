@@ -1,7 +1,6 @@
 /**
  * A gun on a wide backpack can project beyond the nominal arm boundary.
  * Prove the actual support chain before changing which section owns it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { parseStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import { SectionCutMode as Mode } from '@/components/gameplay/miniatureHierarchy/hardpoints';

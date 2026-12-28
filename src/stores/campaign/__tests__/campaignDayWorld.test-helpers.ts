@@ -11,6 +11,7 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { IPilot } from '@/types/pilot';
 
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import { _resetCampaignSyncTransportsForTest } from '@/lib/campaign/coop/campaignSyncTransport';
@@ -28,15 +29,21 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { resetPilotRepository, resetPilotService } from '@/services/pilots';
+import {
+  getPilotRepository,
+  resetPilotRepository,
+  resetPilotService,
+} from '@/services/pilots';
 import {
   createVaultPilot,
+  drain,
   flush,
   holdPilotRequests,
   jsonResponse,
   open,
   serve,
   serverPilot,
+  vaultPilot,
   type HeldRequest,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
@@ -66,11 +73,9 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
+import { answerCampaignRequest } from './fakeCampaignRecord.test-helpers';
 
-// =============================================================================
-// Campaign record stub: the item route's version compare-and-swap and read
-// =============================================================================
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 export interface ICampaignServer {
   record: SerializedCampaign | null;
@@ -89,35 +94,13 @@ function routeCampaignRequests(server: ICampaignServer): void {
       if (!path.startsWith('/api/campaigns/')) {
         return pilotFetch(url as string, init as RequestInit);
       }
-      const method = (init?.method ?? 'GET').toUpperCase();
-      if (method !== 'PUT') {
-        return server.record
-          ? jsonResponse(200, server.record)
-          : jsonResponse(404, {});
+      if (init?.method === 'PUT' && server.holdPuts) {
+        const mode = await new Promise<'ok' | 'fail'>((release) =>
+          server.heldPuts.push(release),
+        );
+        if (mode === 'fail') return jsonResponse(500, { error: 'refused' });
       }
-      const mode = server.holdPuts
-        ? await new Promise<'ok' | 'fail'>((release) =>
-            server.heldPuts.push(release),
-          )
-        : 'ok';
-      if (mode === 'fail') return jsonResponse(500, { error: 'refused' });
-      const body = JSON.parse(init?.body ?? '{}') as {
-        envelope: SerializedCampaign;
-        baseVersion: number;
-      };
-      const current = server.record?.version ?? 0;
-      if (body.baseVersion !== current) {
-        return jsonResponse(409, {
-          kind: 'conflict',
-          reason: 'base-state-unavailable',
-          recoveryAction: 'resync-to-active-head',
-          conflictingFields: [],
-          currentVersion: current,
-          current: server.record,
-        });
-      }
-      server.record = { ...body.envelope, version: current + 1 };
-      return jsonResponse(200, server.record);
+      return answerCampaignRequest(server, init, true);
     },
   ) as unknown as typeof fetch;
 }
@@ -335,3 +318,70 @@ export async function buildBattleWorld(mode: DayWorldMode) {
   }
   return { ...world, outcome };
 }
+
+/** Career record ids for the pilot in the vault and in SQLite. */
+export const recordIds = (pilotId: string) => ({
+  vault: (vaultPilot(pilotId)?.battleRecords ?? []).map((r) => r.matchId),
+  sqlite: (serverPilot(pilotId)?.battleRecords ?? []).map((r) => r.matchId),
+});
+
+/** The battle queued for the vault pilot, on a page where the vault never loaded. */
+export async function buildUnloadedWorld() {
+  const world = await buildBattleWorld('single');
+  usePilotStore.setState({ pilots: [], vaultLoaded: false });
+  return world;
+}
+
+/**
+ * A reload after the campaign save failed: the client starts again from what
+ * the server holds - the campaign with the battle still pending (its save
+ * never landed), the roster as it was, and the pilot list from SQLite.
+ */
+export async function reloadAfterFailedCampaignSave(
+  world: Awaited<ReturnType<typeof buildBattleWorld>>,
+): Promise<void> {
+  const { store, held, outcome, pilotId } = world;
+  const campaign = store.getState().campaign!;
+  store.setState({
+    campaign: {
+      ...campaign,
+      pendingBattleOutcomes: [outcome],
+      processedBattleIds: [],
+    },
+    pendingBattleOutcomes: [outcome],
+    processedBattleIds: [],
+    reviewedBattleIds: {},
+    outcomeApplyErrors: {},
+  });
+  useCampaignRosterStore.setState({ pilots: [battleRosterEntry(pilotId)] });
+  usePilotStore.setState({ pilots: [], vaultLoaded: false });
+  const load = usePilotStore.getState().loadPilots();
+  await drain(held);
+  await load;
+}
+
+/**
+ * Another client stores `item`, which SQLite has and the vault lacks: the next
+ * load replaces the vault's list from SQLite (the pilot is no longer held).
+ * Without `keepStored` the stored list becomes `item` alone, so the load must
+ * also drop what the vault held before.
+ */
+export const nextLoadReplacesFromSqlite =
+  <K extends 'awards' | 'battleRecords'>(
+    field: K,
+    item: NonNullable<IPilot[K]>[number],
+    keepStored = true,
+  ) =>
+  async (held: HeldRequest[], pilotId: string): Promise<void> => {
+    const kept = keepStored ? (serverPilot(pilotId)?.[field] ?? []) : [];
+    const stored = [...kept, item];
+    const result = getPilotRepository().update(pilotId, { [field]: stored });
+    if (!result.success) throw new Error(result.error);
+    const load = usePilotStore.getState().loadPilots();
+    await drain(held);
+    await load;
+    const vault = vaultPilot(pilotId)?.[field];
+    // The load's drain can store more, so a kept list is compared after it.
+    expect(vault).toEqual(keepStored ? serverPilot(pilotId)?.[field] : [item]);
+    expect(vault).toContainEqual(item);
+  };

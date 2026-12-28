@@ -97,7 +97,6 @@ describe.each([
       botPlayer: new BotPlayer(new SeededRandom(1)),
       events,
       gameId: id,
-      random: new SeededRandom(1),
       d6Roller: () => 6,
       grid: session.getGrid(),
     });

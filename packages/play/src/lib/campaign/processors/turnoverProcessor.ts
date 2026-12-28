@@ -143,9 +143,6 @@ export function createTurnoverProcessor(
         return { events: [], campaign };
       }
 
-      // Pre-join vault once so each checkTurnover call is O(1) instead of O(N).
-      // NPC entries whose pilotId has no vault counterpart resolve to null.
-      // Roster store is the canonical entry source.
       const entries: readonly ICampaignRosterEntry[] =
         stores.roster.getState().pilots;
       const vault = stores.vault.getState().pilots;

@@ -1,7 +1,6 @@
 /**
  * A full-length liner can cross the new cap of a trimmed PPC. Remove the
  * tube and its captive fasteners together, leaving the buried plug in place.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { parseStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';

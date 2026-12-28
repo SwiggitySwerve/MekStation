@@ -1,7 +1,6 @@
 /**
  * Identify the matching cuff, outer guard and wrist joint. Only the
  * artist's rail and retaining pin are detachable from the donor arm.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

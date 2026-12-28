@@ -5,12 +5,7 @@
  */
 
 import Database from 'better-sqlite3';
-import {
-  createPublicKey,
-  generateKeyPairSync,
-  sign,
-  type KeyObject,
-} from 'node:crypto';
+import { generateKeyPairSync } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,7 +15,6 @@ import type {
   IMatchRecordStretch,
 } from '@/lib/multiplayer/server/matchRecordTypes';
 
-import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -31,10 +25,10 @@ import { logger } from '@/utils/logger';
 import type { ServerMatchHost } from '../ServerMatchHost';
 
 import { DurableMatchStore } from '../DurableMatchStore';
-import { compareMatchRecords, matchEntrySigningBytes } from '../matchRecord';
+import { compareMatchRecords } from '../matchRecord';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
-import { storedRecord } from './storedMatchRecord.test-helpers';
+import { signedChain, storedRecord } from './storedMatchRecord.test-helpers';
 import {
   startRewindableDuel,
   WARM_RECONNECT_MATCH_ID as MATCH,
@@ -50,29 +44,6 @@ const rowsOf = (store: DurableMatchStore): unknown[] =>
       'SELECT * FROM mp_match_events WHERE match_id = ? ORDER BY sequence',
     )
     .all(MATCH);
-
-/** Signs `entries` again as one chain after `after`, with any device's key. */
-function signedChain(
-  headerDigest: string,
-  after: IMatchRecordEntry,
-  entries: readonly IMatchRecordEntry[],
-  secret: KeyObject,
-): IMatchRecordEntry[] {
-  const signer = createPublicKey(secret)
-    .export({ format: 'der', type: 'spki' })
-    .toString('base64');
-  let previous = after.digest;
-  return entries.map((entry) => {
-    const digest = matchEventChainDigest(previous, entry.event);
-    previous = digest;
-    const signature = sign(
-      null,
-      matchEntrySigningBytes({ ...entry, headerDigest, digest }),
-      secret,
-    ).toString('base64');
-    return { ...entry, digest, signer, signature };
-  });
-}
 
 /** Each device holds its own event journal beside its match file. */
 const journalOf = (file: string): string => `${file}.journal`;
@@ -264,7 +235,7 @@ describe('passing a match record between two devices', () => {
     refuses(
       signedChain(
         headerDigest,
-        entries[held - 1],
+        entries[held - 1]!.digest,
         entries.slice(held),
         generateKeyPairSync('ed25519').privateKey,
       ),

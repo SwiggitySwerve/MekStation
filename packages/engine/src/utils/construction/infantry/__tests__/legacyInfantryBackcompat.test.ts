@@ -25,6 +25,15 @@ import {
 import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import { infantryLibraryBVInput } from '@/utils/construction/infantry/libraryMapping';
 
+/** A deliberate kit clear as the pre-Phase-2 editor saved it. */
+function clearKit(editor: {
+  armorKit: InfantryArmorKit;
+  damageDivisor: number;
+}) {
+  editor.armorKit = InfantryArmorKit.NONE;
+  editor.damageDivisor = 1;
+}
+
 describe('legacy pre-Phase-2 portable infantry backward compatibility', () => {
   describe('unedited legacy saves preserve native kits, equipment, masks, augmentations, beast mounts, artillery, BV, and mass', () => {
     it.each([
@@ -233,10 +242,7 @@ describe('legacy pre-Phase-2 portable infantry backward compatibility', () => {
         'aa-mechanized-infantry-mechanized-aa-infantry.json',
       );
       const legacyCleared = buildPrePhase2PortableDoc(source, {
-        editEditor: (editor) => {
-          editor.armorKit = InfantryArmorKit.NONE;
-          editor.damageDivisor = 1;
-        },
+        editEditor: clearKit,
       });
 
       const reopened = openFromContract(legacyCleared);
@@ -255,10 +261,7 @@ describe('legacy pre-Phase-2 portable infantry backward compatibility', () => {
         'beast-infantry-hipposaur-auto-rifle-auto-cannon.json',
       );
       const legacyHippoCleared = buildPrePhase2PortableDoc(hippo, {
-        editEditor: (editor) => {
-          editor.armorKit = InfantryArmorKit.NONE;
-          editor.damageDivisor = 1;
-        },
+        editEditor: clearKit,
       });
       const reopenedHippo = openFromContract(legacyHippoCleared);
       expect(reopenedHippo.armorKit).toBe(InfantryArmorKit.NONE);
@@ -272,10 +275,7 @@ describe('legacy pre-Phase-2 portable infantry backward compatibility', () => {
         'manei-domini-attack-squad-tau-zombie.json',
       );
       const legacyZombieCleared = buildPrePhase2PortableDoc(zombie, {
-        editEditor: (editor) => {
-          editor.armorKit = InfantryArmorKit.NONE;
-          editor.damageDivisor = 1;
-        },
+        editEditor: clearKit,
       });
       const reopenedZombie = openFromContract(legacyZombieCleared);
       expect(reopenedZombie.armorKit).toBe(InfantryArmorKit.NONE);
@@ -496,10 +496,7 @@ describe('legacy pre-Phase-2 portable infantry backward compatibility', () => {
         equipment: [],
       });
       const legacyCleared = buildPrePhase2PortableDoc(enumSource, {
-        editEditor: (editor) => {
-          editor.armorKit = InfantryArmorKit.NONE;
-          editor.damageDivisor = 1;
-        },
+        editEditor: clearKit,
       });
       const reopened = openFromContract(legacyCleared);
       expect(reopened.armorKit).toBe(InfantryArmorKit.NONE);

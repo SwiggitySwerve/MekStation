@@ -357,7 +357,6 @@ describe('shared projection cache key (perf P5)', () => {
       infantryCount: 20,
       platoonCount: 1,
       infantryMotiveType: 'jump',
-      infantrySpecialization: 'anti_mech',
       protoCount: 5,
       isGlider: true,
       hasMainGun: true,

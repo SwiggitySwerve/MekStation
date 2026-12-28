@@ -1,7 +1,3 @@
-import { mkdtempSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
-
 import { listMatchLogs } from '@/services/matchLog/MatchLogService';
 import {
   getSQLiteService,
@@ -9,17 +5,13 @@ import {
 } from '@/services/persistence/SQLiteService';
 
 describe('MatchLogService database initialization', () => {
-  let tempDir: string;
-
   beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), 'match-log-service-'));
     resetSQLiteService();
-    getSQLiteService({ path: join(tempDir, 'match-logs.db') });
+    getSQLiteService({ path: ':memory:' });
   });
 
   afterEach(() => {
     resetSQLiteService();
-    rmSync(tempDir, { recursive: true, force: true });
   });
 
   it('initializes SQLite before listing match logs for server-rendered pages', () => {

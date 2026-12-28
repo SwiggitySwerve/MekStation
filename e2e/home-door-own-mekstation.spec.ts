@@ -160,26 +160,34 @@ function savedBattle(dataDir: string, matchId: string) {
   }
 }
 
-interface IPassFrame {
+interface IHoldFrame {
   readonly kind: string;
   readonly matchId: string;
   readonly playerId: string;
   readonly intentId: string;
-  readonly intent: { readonly kind: string; readonly unitId: string };
+  readonly intent: {
+    readonly kind: string;
+    readonly unitId: string;
+    readonly movementType?: string;
+  };
 }
 
-/** Observe the guest's own order on the new connection, without routing its socket. */
-function observePasses(game: Page): IPassFrame[] {
-  const passes: IPassFrame[] = [];
+/** Observe the guest's Hold Position on the new connection, without routing its socket. */
+function observeHolds(game: Page): IHoldFrame[] {
+  const holds: IHoldFrame[] = [];
   game.on('websocket', (socket) => {
     if (new URL(socket.url()).pathname !== '/api/multiplayer/socket') return;
     socket.on('framesent', ({ payload }) => {
-      const frame = JSON.parse(payload.toString()) as IPassFrame;
-      if (frame.kind === 'Intent' && frame.intent.kind === 'Pass')
-        passes.push(frame);
+      const frame = JSON.parse(payload.toString()) as IHoldFrame;
+      if (
+        frame.kind === 'Intent' &&
+        frame.intent.kind === 'Move' &&
+        frame.intent.movementType === 'stationary'
+      )
+        holds.push(frame);
     });
   });
-  return passes;
+  return holds;
 }
 
 for (const mode of ['device', 'password'] as const) {
@@ -244,7 +252,7 @@ async function restartBattle(
     expect(before.header).toBeTruthy();
     expect(before.entries.at(-1)?.signature).toBeTruthy();
 
-    const passes = observePasses(game);
+    const holds = observeHolds(game);
     const exited = once(server, 'exit');
     expect(server.kill('SIGKILL')).toBe(true);
     expect(await exited).toEqual([null, 'SIGKILL']);
@@ -276,7 +284,7 @@ async function restartBattle(
     expect(after.entries.slice(0, before.entries.length)).toEqual(
       before.entries,
     );
-    expect(passes).toMatchObject([
+    expect(holds).toMatchObject([
       {
         matchId: match.matchId,
         playerId: expect.any(String),
@@ -290,21 +298,31 @@ async function restartBattle(
         intentId,
         intent: { unitId },
       },
-    ] = passes;
+    ] = holds;
     expect(before.seats).toMatchObject([
       { slotId: 'alpha-1' },
       { slotId: 'bravo-1', occupant: { playerId } },
     ]);
     const appended = after.entries.slice(before.entries.length);
     expect(appended).toMatchObject([
-      { actor_id: playerId, command_id: intentId, event_count: 1 },
+      { actor_id: playerId, command_id: intentId, event_count: 2 },
+      { actor_id: playerId, command_id: intentId, event_count: 2 },
     ]);
-    expect(appended[0].signature).toBeTruthy();
-    expect(JSON.parse(appended[0].event_json)).toMatchObject({
-      type: 'movement_locked',
-      actorId: unitId,
-      payload: { unitId, intentId },
-    });
+    for (const { signature } of appended) expect(signature).toBeTruthy();
+    expect(
+      appended.map(({ event_json }) => JSON.parse(event_json) as unknown),
+    ).toMatchObject([
+      {
+        type: 'movement_declared',
+        actorId: unitId,
+        payload: { unitId, movementType: 'stationary', intentId },
+      },
+      {
+        type: 'movement_locked',
+        actorId: unitId,
+        payload: { unitId },
+      },
+    ]);
     await openBattleDetails(resumed, 'Match Details');
     const control = resumed.getByTestId('home-door-control');
     await expect(control).toContainText('Robin (connected)');

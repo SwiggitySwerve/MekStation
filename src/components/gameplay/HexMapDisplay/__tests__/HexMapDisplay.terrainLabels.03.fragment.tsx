@@ -1,3 +1,4 @@
+import { resetAnimationQueueAroundEach } from './HexMapDisplay.movementAnimation.test-helpers';
 import * as H from './HexMapDisplay.terrainLabels.test-helpers';
 
 const {
@@ -13,23 +14,12 @@ const {
   makeWeapon,
   render,
   screen,
-  useAnimationQueue,
 } = H;
 
 type IHexTerrain = H.IHexTerrain;
 type IMovementRangeHex = H.IMovementRangeHex;
 describe('HexMapDisplay terrain and elevation labels', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('keeps terrain and elevation readable while tactical overlays stack', () => {
     const selected = makeToken({

@@ -64,7 +64,9 @@
  * pass-through option that can change a result or pull in extra files, such as
  * --testTimeout or --setupFilesAfterEnv) runs everything and neither reads nor
  * writes the cache. Passes are recorded from a jest run that exited 0, and from
- * a failed one whose report fully explains the failure (failureIsExplained).
+ * a failed one whose report fully explains the failure (failureIsExplained). A
+ * file reported as failed loses its recorded pass, and a run whose report has no
+ * line for a file it was given fails.
  *
  *   node scripts/jest/cached-tests.js [--project unit]... [--shard 2/6]
  *     [--verify-hits 3] [--cache-dir .jest-result-cache] [--uncached]
@@ -149,10 +151,6 @@ const isUnsupportedJestOption = (arg) =>
 const HERMETIC_FS_READERS = new Set([
   // reads E2E fault sentinels from the runtime-created data/.e2e-fault dir
   'packages/server/src/lib/multiplayer/server/DurableMatchStore.ts',
-  // renderer-only hook: declares IElectronAPI.readFile, never imports node:fs
-  'src/components/settings/useElectron.ts',
-  // renderer-only unit test: mocks IElectronAPI.readFile, never imports node:fs
-  'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx',
   // reads back only the SQLite file it created in its own mkdtemp dir
   'packages/server/src/services/persistence/__tests__/SQLiteService.databaseNewer.test.ts',
 ]);
@@ -621,17 +619,6 @@ const ENV_BARE = /process\.env(?![.\[\w?])/;
 // `..` as a path segment, in a quoted or template-literal string
 const PARENT_SEGMENT = /\.\.(?=[\/\\'"`])/g;
 
-/** Text between the `[` that ends at `open` and its matching `]`, or null. */
-function bracketContent(code, open) {
-  let depth = 1;
-  for (let i = open; i < code.length; i += 1) {
-    const ch = code[i];
-    if (ch === '[') depth += 1;
-    else if (ch === ']' && --depth === 0) return code.slice(open, i);
-  }
-  return null;
-}
-
 /**
  * The string a `const <id> = '<literal>'` binds, only when that is the single
  * binding of <id> in the file (no let/var/function/class/import of the same
@@ -657,7 +644,7 @@ function resolveStringConst(code, id) {
 /** Index of the bracket that closes the one at `open` (naive depth count), or -1. */
 function matchingClose(code, open) {
   const opener = code[open];
-  const closer = { '(': ')', '{': '}' }[opener];
+  const closer = { '(': ')', '{': '}', '[': ']' }[opener];
   let depth = 0;
   for (let i = open; i < code.length; i += 1) {
     if (code[i] === opener) depth += 1;
@@ -854,9 +841,9 @@ function analyzeSource(text, rel, nameMatchers) {
   // string literal, or an identifier bound once to a lone string literal.
   let envUnresolved = false;
   for (const match of code.matchAll(ENV_BRACKET_OPEN)) {
-    const arg = (
-      bracketContent(code, match.index + match[0].length) ?? ''
-    ).trim();
+    const open = match.index + match[0].length - 1;
+    const end = matchingClose(code, open);
+    const arg = end < 0 ? '' : code.slice(open + 1, end).trim();
     const literal = /^(['"])([^'"\\\n]+)\1$/.exec(arg);
     const identifier = /^[A-Za-z_$][\w$]*$/.test(arg);
     const name = literal
@@ -1343,7 +1330,7 @@ function verifyOrder(files, seed) {
 }
 
 /**
- * @param execute async (files) => ({ exitCode, results: Map<repoPath, 'passed'|'failed'>,
+ * @param execute async (files) => ({ exitCode, results: Map<repoPath, Jest's file status>,
  *   explained?: failureIsExplained of a run that exited non-zero })
  * @param mode 'use' skips hits; 'record' runs everything but still records passes
  */
@@ -1358,6 +1345,7 @@ async function runCached({
   log = () => {},
 }) {
   const keyed = files.map((file) => {
+    if (mode === 'off') return { file };
     try {
       return { file, ...keyer.keyFor(file) };
     } catch (error) {
@@ -1387,22 +1375,32 @@ async function runCached({
   if (misses.length > 0) {
     const run = await execute(misses.map((k) => k.file));
     report.exitCode = run.exitCode;
+    // A file without a result line did not run, whatever the exit code says.
+    // 'off' allows options that run none, such as --listTests.
+    if (mode !== 'off') {
+      for (const k of misses.filter((x) => !run.results.has(x.file))) {
+        log(`no result for ${k.file}`);
+        report.exitCode ||= 1;
+      }
+    }
     // Jest can report a suite as passed and still exit 1 (obsolete snapshot under
     // --ci, coverage threshold, open handles), and a pass from such a run must never
     // be reused. A run that failed only because other tests failed keeps its passes:
     // without them the push with the fix ran the whole job again.
-    if ((run.exitCode === 0 || run.explained) && mode !== 'off') {
-      for (const k of misses) {
-        if (k.key && run.results.get(k.file) === 'passed') {
-          store.put(k.key, {
-            file: k.file,
-            passedAt: new Date().toISOString(),
-          });
-          passed.add(k);
-        }
+    for (const k of misses) {
+      if (!k.key) continue;
+      const result = run.results.get(k.file);
+      // Else the pass an earlier run recorded for these inputs would hide this.
+      if (result === 'failed') store.remove(k.key);
+      else if (result === 'passed' && (run.exitCode === 0 || run.explained)) {
+        store.put(k.key, {
+          file: k.file,
+          passedAt: new Date().toISOString(),
+        });
+        passed.add(k);
       }
     }
-    if (run.exitCode !== 0) return report; // a real failure: do not spend time verifying
+    if (report.exitCode !== 0) return report; // a real failure: do not spend time verifying
   }
 
   const sample = verifyOrder(
@@ -1570,10 +1568,7 @@ function createJestExecutor({
             args: withoutShard,
           });
           for (const test of report.testResults) {
-            results.set(
-              toPosix(path.relative(root, test.name)),
-              test.status === 'passed' ? 'passed' : 'failed',
-            );
+            results.set(toPosix(path.relative(root, test.name)), test.status);
           }
           // Advisory timing collection cannot change test/cache results.
           try {
@@ -1662,7 +1657,6 @@ async function main(argv) {
   const files = listTests({ root, baseArgs }).filter(
     (file) => (!filter || filter.test(file)) && !isDeferred(file),
   );
-  const store = createStore(path.resolve(root, values['cache-dir']));
   const started = Date.now();
   const timingFiles = {};
   // This CommonJS CLI consumes G2's ESM extractor only at runtime; no cycle.
@@ -1678,24 +1672,31 @@ async function main(argv) {
     );
   }
   let report;
+  let store;
   let analyses;
   try {
-    const cacheRel =
-      toPosix(path.relative(root, path.resolve(root, values['cache-dir']))) +
-      '/';
-    const index = buildFileIndex(root, cacheRel);
-    if (mode !== 'off')
-      analyses = createAnalysisStore(
-        path.resolve(root, values['cache-dir']),
-        index,
-        { fresh: mode === 'record' },
+    let keyer;
+    // 'off' has no cache to set up: no store, keys or saved analyses.
+    if (mode !== 'off') {
+      const cacheDir = path.resolve(root, values['cache-dir']);
+      store = createStore(cacheDir);
+      const index = buildFileIndex(
+        root,
+        `${toPosix(path.relative(root, cacheDir))}/`,
       );
-    const keyer = createKeyer({
-      root,
-      index,
-      execOptions: cacheExecOptions({ projects: values.project, passthrough }),
-      analyses,
-    });
+      analyses = createAnalysisStore(cacheDir, index, {
+        fresh: mode === 'record',
+      });
+      keyer = createKeyer({
+        root,
+        index,
+        execOptions: cacheExecOptions({
+          projects: values.project,
+          passthrough,
+        }),
+        analyses,
+      });
+    }
     report = await runCached({
       files,
       keyer,
@@ -1715,7 +1716,7 @@ async function main(argv) {
     return run.exitCode;
   }
   analyses?.save();
-  store.prune(Number(values['prune-days']));
+  store?.prune(Number(values['prune-days']));
   report.elapsedMs = Date.now() - started;
   report.testFiles = files;
   report.timingFiles = timingFiles;

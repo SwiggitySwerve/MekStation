@@ -10,10 +10,7 @@
  * cut the triangles no other cut of that section takes. A moved, renamed or
  * deleted cut changes those numbers. After a deliberate calibration, copy
  * the new ones from the failure.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { FiringArc } from '@/types/gameplay';
@@ -46,6 +43,7 @@ import {
   trianglesOf,
   type ITriangle,
 } from './sectionDamage.test-support';
+import { publicFileFetch } from './serviceMocks.test-support';
 
 jest.mock('../resolveBody', () => ({
   resolveBody: jest.fn(),
@@ -180,10 +178,7 @@ const designs = tables as unknown as readonly {
 const realFetch = global.fetch;
 
 beforeAll(() => {
-  global.fetch = (async (url: string) => {
-    const bytes = readFileSync(join('public', url.split('?')[0]));
-    return { ok: true, arrayBuffer: async () => new Uint8Array(bytes).buffer };
-  }) as unknown as typeof fetch;
+  global.fetch = publicFileFetch();
 });
 afterAll(() => {
   global.fetch = realFetch;

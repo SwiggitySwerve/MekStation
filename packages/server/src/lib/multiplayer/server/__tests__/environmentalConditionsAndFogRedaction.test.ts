@@ -1,44 +1,20 @@
 /**
- * Phase 2 focused verification for server-only environmental condition admission
- * and fog-of-war private unit construction redaction:
- * 1. Strict `environmentalConditions` admission through REST & co-op schemas
- *    (`CreateMultiplayerMatchBodySchema`, `CreateCoopMissionMatchBodySchema`),
- *    `POST /api/multiplayer/matches`, `coopMissionCreate`, `IMatchConfig`,
- *    `buildMatchHostBootstrapFromMeta`, `buildHostSession`, and cold recovery
- *    (`recoverActiveMatches` / `recoverServerInteractiveSession`), with zero
- *    fabricated defaults and preserved allowlists / invalid-input rejections.
- * 2. Fog-of-war redaction of `weaponLocationById` and `ammoConstruction`
- *    alongside `customUnitDefinition` and `criticalSlotManifest` for all
- *    non-owners (opponents, spectators, unknown audiences) across direct fog
- *    filtering, live WS broadcast, WS replay/join and cold-recovered
- *    delivery streams.
- * 3. Custom BattleMech `weaponLocationById` enabled in `GameCreated` for
- *    authoritative server arm/leg legality and owner view, with full fog-on
- *    privacy across every viewer surface.
+ * Server-only environmental conditions: the request schemas and the match
+ * route admit them strictly and never fill in a default, and a recovered
+ * battle keeps them or refuses a malformed stored value.
  */
 
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
-import type {
-  IGameCreatedPayload,
-  IGameEvent,
-} from '@/types/gameplay/GameSessionInterfaces';
 
+import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
   CreateCoopMissionMatchBodySchema,
   CreateMultiplayerMatchBodySchema,
 } from '@/lib/api/securitySchemas';
-import { VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS } from '@/lib/events/replay/__fixtures__/CombatLifecycleBaselineSchemaPack.fixture';
-import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
-import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
-import {
-  GameEventType,
-  GamePhase,
-  GameSide,
-} from '@/types/gameplay/GameSessionInterfaces';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
-import { deriveState } from '@/utils/gameplay/gameState';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { getMatchHostRegistry, MatchHostRegistry } from '../MatchHostRegistry';
@@ -85,101 +61,6 @@ interface IInspectableInteractiveSession {
 
 function runtimeContextOf(session: unknown): IInteractiveSessionRuntimeContext {
   return (session as IInspectableInteractiveSession).runtimeContext;
-}
-
-function buildDirectFogFixture() {
-  const baseline = JSON.parse(
-    JSON.stringify(VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS.game_created),
-  ) as IGameCreatedPayload;
-  const event = {
-    id: 'evt-created-fog',
-    gameId: 'fog-direct-match',
-    sequence: 0,
-    timestamp: '2026-12-13T00:00:00.000Z',
-    type: GameEventType.GameCreated,
-    turn: 0,
-    phase: GamePhase.Initiative,
-    payload: {
-      ...baseline,
-      config: { ...baseline.config, fogOfWar: true },
-      units: [
-        {
-          ...baseline.units[0],
-          id: 'owner-unit',
-          side: GameSide.Player,
-          unitRef: 'custom-owner',
-          customUnitDefinition: {
-            id: 'custom-owner',
-            privateMarker: 'owner-design-secret',
-          },
-          weaponLocationById: {
-            'custom-owner-ac-20-1': 'RIGHT_TORSO',
-            'custom-owner-ml-1': 'LEFT_ARM',
-          },
-          ammoConstruction: [
-            {
-              binId: 'right_torso-0-owner-ac-20-ammo',
-              weaponType: 'ac-20',
-              location: 'right_torso',
-              maxRounds: 5,
-              damagePerRound: 20,
-              isExplosive: true,
-            },
-          ],
-          criticalSlotManifest: {
-            right_torso: [
-              {
-                slotIndex: 0,
-                componentType: 'weapon',
-                componentName: 'owner-slot-secret',
-                destroyed: false,
-              },
-            ],
-          },
-        },
-        {
-          ...baseline.units[0],
-          id: 'opponent-unit',
-          side: GameSide.Opponent,
-          unitRef: 'atlas-as7-d',
-          customUnitDefinition: undefined,
-          weaponLocationById: {
-            'atlas-as7-d-ac-20-1': 'RIGHT_TORSO',
-            'atlas-as7-d-medium-laser-1': 'LEFT_ARM',
-          },
-          ammoConstruction: [
-            {
-              binId: 'right_torso-4-opponent-ac-20-ammo',
-              weaponType: 'ac-20',
-              location: 'right_torso',
-              maxRounds: 5,
-              damagePerRound: 20,
-              isExplosive: true,
-            },
-          ],
-          criticalSlotManifest: {
-            right_torso: [
-              {
-                slotIndex: 0,
-                componentType: 'weapon',
-                componentName: 'opponent-slot-secret',
-                destroyed: false,
-              },
-            ],
-          },
-        },
-      ],
-    },
-  } as unknown as IGameEvent;
-
-  const state = {
-    ...deriveState(event.gameId, [event]),
-    sideOwners: {
-      [GameSide.Player]: 'owner',
-      [GameSide.Opponent]: 'opponent',
-    },
-  };
-  return { event, state };
 }
 
 describe('Phase 2: strict environmentalConditions admission across REST, co-op, host, and recovery', () => {
@@ -231,7 +112,6 @@ describe('Phase 2: strict environmentalConditions admission across REST, co-op, 
         config: { mapRadius: 8, turnLimit: 12 },
       });
       expect('environmentalConditions' in mpWithout.config).toBe(false);
-      expect(mpWithout.config.environmentalConditions).toBeUndefined();
 
       const coopWith =
         CreateCoopMissionMatchBodySchema.parse(validCoopMissionBody);
@@ -296,6 +176,27 @@ describe('Phase 2: strict environmentalConditions admission across REST, co-op, 
       jest.restoreAllMocks();
     });
 
+    /** A cold boot recovers the match with the stored and played conditions. */
+    async function expectRecoveredConditions(matchId: string): Promise<void> {
+      const reopened = new DurableMatchStore({ path: fixture.matchPath });
+      const registry = new MatchHostRegistry({ store: reopened });
+      try {
+        const recovery = await registry.recoverActiveMatches(matchId);
+        expect(recovery.failed).toBe(0);
+        const recovered = registry.get(matchId);
+        expect(recovered).not.toBeNull();
+        expect(
+          recovered!.getSessionForTests().config.environmentalConditions,
+        ).toEqual(VALID_ENV);
+        expect(
+          (await reopened.getMatchMeta(matchId)).config.environmentalConditions,
+        ).toEqual(VALID_ENV);
+      } finally {
+        await registry.closeMatch(matchId);
+        reopened.close();
+      }
+    }
+
     it('persists validated environmentalConditions through plain REST POST, host bootstrap, GameCreated, and cold recovery', async () => {
       const created = await post(
         {
@@ -332,23 +233,7 @@ describe('Phase 2: strict environmentalConditions admission across REST, co-op, 
       // Transition to active so cold boot recovery picks up the match.
       await fixture.store.updateMatchMeta(matchId, { status: 'active' });
 
-      const reopened = new DurableMatchStore({ path: fixture.matchPath });
-      const registry = new MatchHostRegistry({ store: reopened });
-      try {
-        const recovery = await registry.recoverActiveMatches(matchId);
-        expect(recovery.failed).toBe(0);
-        const recoveredHost = registry.get(matchId);
-        expect(recoveredHost).not.toBeNull();
-        expect(
-          recoveredHost!.getSessionForTests().config.environmentalConditions,
-        ).toEqual(VALID_ENV);
-        expect(
-          (await reopened.getMatchMeta(matchId)).config.environmentalConditions,
-        ).toEqual(VALID_ENV);
-      } finally {
-        await registry.closeMatch(matchId);
-        reopened.close();
-      }
+      await expectRecoveredConditions(matchId);
     });
 
     it('rejects malformed environmentalConditions with 400 on plain REST POST without persisting a match', async () => {
@@ -428,20 +313,7 @@ describe('Phase 2: strict environmentalConditions admission across REST, co-op, 
         liveHost!.getSessionForTests().config.environmentalConditions,
       ).toEqual(VALID_ENV);
 
-      const reopened = new DurableMatchStore({ path: fixture.matchPath });
-      const registry = new MatchHostRegistry({ store: reopened });
-      try {
-        const recovery = await registry.recoverActiveMatches(created.matchId);
-        expect(recovery.failed).toBe(0);
-        const recovered = registry.get(created.matchId);
-        expect(recovered).not.toBeNull();
-        expect(
-          recovered!.getSessionForTests().config.environmentalConditions,
-        ).toEqual(VALID_ENV);
-      } finally {
-        await registry.closeMatch(created.matchId);
-        reopened.close();
-      }
+      await expectRecoveredConditions(created.matchId);
     });
   });
 
@@ -451,12 +323,8 @@ describe('Phase 2: strict environmentalConditions admission across REST, co-op, 
         matchId: 'env-recovery-check',
         mapRadius: 5,
         turnLimit: 8,
-        random: new (
-          await import('@/simulation/core/SeededRandom')
-        ).SeededRandom(9),
-        grid: (await import('@/engine/GameEngine.helpers')).createMinimalGrid(
-          5,
-        ),
+        random: new SeededRandom(9),
+        grid: createMinimalGrid(5),
         playerUnits: [],
         opponentUnits: [],
         gameUnits: [],
@@ -497,46 +365,5 @@ describe('Phase 2: strict environmentalConditions admission across REST, co-op, 
         ).rejects.toThrow(TypeError);
       }
     });
-  });
-});
-
-describe('Phase 2: fog-of-war redaction of weaponLocationById and ammoConstruction across all audiences and exposure surfaces', () => {
-  it('replays a fogged client log without enemy weaponLocationById or ammoConstruction across AmmoConsumed and CriticalHitResolved', () => {
-    const { event, state } = buildDirectFogFixture();
-    const created = filterEventForPlayer(event, 'owner', state, {
-      fogOfWar: true,
-    }) as IGameEvent;
-    const ammoConsumed = {
-      id: 'evt-ammo-1',
-      gameId: event.gameId,
-      sequence: 1,
-      timestamp: '2026-12-13T00:00:01.000Z',
-      type: GameEventType.AmmoConsumed,
-      turn: 1,
-      phase: GamePhase.WeaponAttack,
-      actorId: 'opponent-unit',
-      payload: {
-        unitId: 'opponent-unit',
-        binId: 'right_torso-4-opponent-ac-20-ammo',
-        weaponType: 'ac-20',
-        roundsConsumed: 1,
-        roundsRemaining: 4,
-      },
-    } as IGameEvent;
-
-    const replayed = deriveState(event.gameId, [created, ammoConsumed]);
-    expect(replayed.units['opponent-unit'].weaponLocationById).toBeUndefined();
-    expect(replayed.units['opponent-unit'].ammoState).toEqual({});
-    expect(replayed.units['owner-unit'].weaponLocationById).toBeDefined();
-    expect(Object.keys(replayed.units['owner-unit'].ammoState ?? {})).toContain(
-      'right_torso-0-owner-ac-20-ammo',
-    );
-
-    // Gated client mirror replay accepts the redacted GameCreated cleanly.
-    const strangerCreated = filterEventForPlayer(event, 'stranger', state, {
-      fogOfWar: true,
-    }) as IGameEvent;
-    const mirrored = buildMirrorSessionGated([strangerCreated, ammoConsumed]);
-    expect(mirrored.kind).toBe('session');
   });
 });

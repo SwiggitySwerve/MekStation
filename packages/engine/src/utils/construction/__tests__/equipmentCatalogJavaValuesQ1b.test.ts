@@ -4,20 +4,7 @@
  * 48fcb2f6 are corrected, each with its Java line cited. These rows pin the
  * Q1b batch.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-const record = (file: string, id: string) => {
-  const catalog = JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'public/data/equipment/official', file),
-      'utf8',
-    ),
-  ) as { items: Array<Record<string, unknown>> };
-  const found = catalog.items.filter((item) => item.id === id);
-  expect(found).toHaveLength(1);
-  return found[0];
-};
+import { record } from './equipmentCatalog.test-helpers';
 
 describe('equipment catalog values match pinned Java (standing approval 2026-11-03)', () => {
   it('Chaff Pod introduces in 3069 (MiscType.java:8728 createISChaffPod setISAdvancement(3069, ...))', () => {

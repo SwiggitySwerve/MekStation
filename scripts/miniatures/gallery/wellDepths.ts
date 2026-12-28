@@ -1,6 +1,5 @@
 /**
  * Check the height of a stepped artist rack against the original triangles.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

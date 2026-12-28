@@ -11,6 +11,30 @@ import { buildMechBVWeapons } from '../mechBV/weaponInputs';
 import { createEmptyCritScan } from '../validate-bv-crit-scan-types';
 import { resolveWeaponForUnit } from '../validate-bv-weapon-resolution';
 
+function buildMech(
+  id: string,
+  techBase: UnitData['techBase'] = 'IS',
+  location = 'RIGHT_TORSO',
+): UnitData {
+  return {
+    id: 'one-shot-mech',
+    chassis: 'test',
+    model: '',
+    unitType: 'BattleMech',
+    configuration: 'Biped',
+    techBase,
+    tonnage: 50,
+    engine: { type: 'FUSION', rating: 200 },
+    gyro: { type: 'STANDARD' },
+    cockpit: 'STANDARD',
+    structure: { type: 'STANDARD' },
+    armor: { type: 'STANDARD', allocation: {} },
+    heatSinks: { type: 'SINGLE', count: 10 },
+    movement: { walk: 4, jump: 0 },
+    equipment: [{ id, location }],
+  };
+}
+
 // MegaMek 48fcb2f64, HeatTrackingBVCalculator.java:170-180,203-209;
 // WeaponMounted.java:231-234 reads WeaponType.F_ONE_SHOT (WeaponType.java:577).
 it.each([
@@ -40,23 +64,7 @@ it.each([
   },
 );
 it('applies the shared quarter exactly once to Mech rocket mounts', () => {
-  const unit: UnitData = {
-    id: 'one-shot-mech',
-    chassis: 'test',
-    model: '',
-    unitType: 'BattleMech',
-    configuration: 'Biped',
-    techBase: 'IS',
-    tonnage: 50,
-    engine: { type: 'FUSION', rating: 200 },
-    gyro: { type: 'STANDARD' },
-    cockpit: 'STANDARD',
-    structure: { type: 'STANDARD' },
-    armor: { type: 'STANDARD', allocation: {} },
-    heatSinks: { type: 'SINGLE', count: 10 },
-    movement: { walk: 4, jump: 0 },
-    equipment: [{ id: 'rl10', location: 'RIGHT_TORSO' }],
-  };
+  const unit = buildMech('rl10');
   expect(
     buildMechBVWeapons(unit, createEmptyCritScan(), []).weapons[0].heat,
   ).toBe(0.75);
@@ -150,11 +158,7 @@ it.each([
   ['narc-i-os', 6],
   ['narcbeacon-i-os', 6],
 ] as const)('a Clan %s is worth %s, reduced once', (id, bv) => {
-  const unit = {
-    techBase: 'CLAN',
-    tonnage: 50,
-    equipment: [{ id, location: 'LEFT_TORSO' }],
-  } as UnitData;
+  const unit = buildMech(id, 'CLAN', 'LEFT_TORSO');
   const { weapons } = buildMechBVWeapons(unit, createEmptyCritScan(), []);
   expect(weapons.map((weapon) => weapon.bv)).toEqual([bv]);
 });
@@ -176,11 +180,7 @@ it.each([
     heat,
   });
   const { weapons } = buildMechBVWeapons(
-    {
-      techBase: 'IS',
-      tonnage: 50,
-      equipment: [{ id, location: 'LEFT_TORSO' }],
-    } as UnitData,
+    buildMech(id, 'IS', 'LEFT_TORSO'),
     createEmptyCritScan(),
     [],
   );

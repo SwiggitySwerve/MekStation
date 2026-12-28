@@ -17,8 +17,9 @@ import { projectCampaignInventory } from '@/lib/campaign/inventory/projectCampai
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
+
+import { makeRosterPilot } from '../../processors/__tests__/rosterPilot.test-helpers';
 
 const GENERATED_AT = '3025-06-15T00:00:00.000Z';
 
@@ -65,21 +66,7 @@ function makeRepairTicket(overrides?: Partial<IRepairTicket>): IRepairTicket {
 function makeRosterEntry(
   overrides?: Partial<ICampaignRosterEntry>,
 ): ICampaignRosterEntry {
-  return {
-    pilotId: 'pilot-1',
-    pilotName: 'Strix',
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    hireDate: new Date('3024-01-01'),
-    ...overrides,
-  };
+  return makeRosterPilot('pilot-1', { pilotName: 'Strix', ...overrides });
 }
 
 function makeAllocation(): ISalvageAllocation {

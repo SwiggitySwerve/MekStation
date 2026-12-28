@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- */
 import { render } from '@testing-library/react';
 import React from 'react';
 

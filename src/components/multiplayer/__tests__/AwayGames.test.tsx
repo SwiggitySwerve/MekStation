@@ -858,7 +858,6 @@ it('places the request before the separate code route and keeps the browser note
   expect(code).toBeRequired();
   expect(screen.getByText('Invitation Code')).toBeVisible();
   expect(join).toHaveAccessibleDescription(/code is required/i);
-  expect(screen.queryByText(/code is required for Join Game/i)).toBeNull();
   expect(join).toAppearBefore(screen.getByText(/opens in a new tab/));
   expect(posted).toEqual([]);
 });

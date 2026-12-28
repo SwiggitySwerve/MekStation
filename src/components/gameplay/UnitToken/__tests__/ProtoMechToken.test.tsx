@@ -10,7 +10,7 @@
  *   - Destroyed overlay
  */
 
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IProtoMechToken } from '@/types/gameplay';
@@ -19,14 +19,7 @@ import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import { ProtoMechToken } from '../ProtoMechToken';
 import { EMPTY_EVENT_STATE } from '../tokenTypes';
-
-// -----------------------------------------------------------------------------
-// Fixtures
-// -----------------------------------------------------------------------------
-
-function renderInSvg(ui: React.ReactElement) {
-  return render(<svg>{ui}</svg>);
-}
+import { renderInSvg } from './renderInSvg.test-helpers';
 
 function makeProtoToken(
   overrides: Partial<IProtoMechToken> = {},
@@ -49,17 +42,9 @@ function makeProtoToken(
   };
 }
 
-/**
- * Count rendered proto pips by looking for all elements whose data-testid
- * starts with "proto-pip-" or equals "proto-pip-lead".
- */
+/** Count rendered proto pips, the lead one included. */
 function countPipsByTestid(container: HTMLElement): number {
-  return Array.from(container.querySelectorAll('[data-testid]')).filter(
-    (el) => {
-      const id = el.getAttribute('data-testid') ?? '';
-      return id === 'proto-pip-lead' || id.startsWith('proto-pip-');
-    },
-  ).length;
+  return container.querySelectorAll('[data-testid^="proto-pip-"]').length;
 }
 
 // -----------------------------------------------------------------------------
@@ -101,10 +86,6 @@ describe('ProtoMechToken point cluster', () => {
   });
 });
 
-// -----------------------------------------------------------------------------
-// Glider-mode wings
-// -----------------------------------------------------------------------------
-
 describe('ProtoMechToken glider-mode wings', () => {
   it('renders glider wings overlay when isGlider is true', () => {
     const token = makeProtoToken({ isGlider: true });
@@ -123,10 +104,6 @@ describe('ProtoMechToken glider-mode wings', () => {
   });
 });
 
-// -----------------------------------------------------------------------------
-// Main-gun indicator
-// -----------------------------------------------------------------------------
-
 describe('ProtoMechToken main-gun indicator', () => {
   it('renders the main-gun overlay when hasMainGun is true', () => {
     const token = makeProtoToken({ hasMainGun: true });
@@ -144,10 +121,6 @@ describe('ProtoMechToken main-gun indicator', () => {
     expect(screen.queryByTestId('proto-main-gun')).toBeNull();
   });
 });
-
-// -----------------------------------------------------------------------------
-// Destroyed overlay
-// -----------------------------------------------------------------------------
 
 describe('ProtoMechToken destroyed state', () => {
   it('renders destroyed overlay when isDestroyed is true', () => {

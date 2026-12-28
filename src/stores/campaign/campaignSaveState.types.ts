@@ -1,7 +1,4 @@
-/**
- * Types, discriminated posture union, and canonical transition table for
- * `campaignSaveState.ts`. Re-exported verbatim from `campaignSaveState.ts`.
- */
+/** Types of `campaignSaveState.ts`; its event table is in `campaignSaveState.RULES.md`. */
 import type { ICampaignLaunchConflict } from '@/lib/campaign/encounter/requestLaunchAuthority';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
@@ -70,11 +67,7 @@ export interface ICampaignSaveContext {
   recoveredPendingWrite: boolean;
 }
 
-/**
- * Discriminated posture making mutually exclusive persistence states
- * (clean saved vs dirty, error/refusal vs conflict, missing evidence)
- * unrepresentable at compile time while keeping flat store-selector access.
- */
+/** What each save state may hold follows from the type. */
 export type CampaignSavePosture =
   | {
       saveState: 'idle';

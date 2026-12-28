@@ -6,18 +6,13 @@
  */
 
 import { render, screen, within } from '@testing-library/react';
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
 import React from 'react';
 
 import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
-import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import { resolveMechBayLoadout } from '@/lib/campaign/bays/resolveMechBayUnit';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
-import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
 import {
@@ -25,71 +20,6 @@ import {
   SAMPLE_ROSTER_UNITS,
 } from '../__fixtures__/bayFixtures';
 import { MechBay } from '../MechBay';
-
-function makeTempCatalogWithBVReport(): {
-  readonly baseDir: string;
-  readonly service: NodeCanonicalUnitService;
-} {
-  const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-bay-bv-'));
-  const catalogDir = path.join(
-    baseDir,
-    'public',
-    'data',
-    'units',
-    'battlemechs',
-  );
-  fs.mkdirSync(catalogDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(catalogDir, 'index.json'),
-    JSON.stringify({
-      version: 'mech-bay-bv-test',
-      generatedAt: '2026-07-08T00:00:00.000Z',
-      totalUnits: 2,
-      units: [
-        {
-          id: 'atlas-as7-d',
-          chassis: 'Atlas',
-          model: 'AS7-D',
-          tonnage: 100,
-          techBase: 'INNER_SPHERE',
-          year: 3025,
-          path: 'atlas.json',
-        },
-        {
-          id: 'warhammer-whm-6r',
-          chassis: 'Warhammer',
-          model: 'WHM-6R',
-          tonnage: 70,
-          techBase: 'INNER_SPHERE',
-          year: 3025,
-          path: 'warhammer.json',
-        },
-      ],
-    }),
-  );
-
-  const bvReportPath = path.join(baseDir, 'bv-validation-report.json');
-  fs.writeFileSync(
-    bvReportPath,
-    JSON.stringify({
-      allResults: [
-        {
-          unitId: 'atlas-as7-d',
-          calculatedBV: 1897,
-        },
-        {
-          unitId: 'warhammer-whm-6r',
-          calculatedBV: 1299,
-        },
-      ],
-    }),
-  );
-
-  return {
-    baseDir,
-    service: new NodeCanonicalUnitService(baseDir, { bvReportPath }),
-  };
-}
 
 describe('MechBay', () => {
   it('shows the damage-state readiness for each unit', () => {
@@ -353,7 +283,6 @@ describe('MechBay', () => {
   });
 
   it('resolves canonical weight and BV while preserving refit tonnage fallbacks', () => {
-    const fixture = makeTempCatalogWithBVReport();
     const units = [
       {
         unitId: 'unit-stock-atlas',
@@ -376,55 +305,45 @@ describe('MechBay', () => {
         readiness: 'Ready',
       },
     ] as const;
-    try {
-      const rawIndex = fixture.service.getIndexSync();
-      expect(rawIndex.find((entry) => entry.id === 'atlas-as7-d')?.bv).toBe(
-        undefined,
-      );
-      expect(
-        rawIndex.find((entry) => entry.id === 'warhammer-whm-6r')?.bv,
-      ).toBe(undefined);
-      const canonicalIndex: readonly IUnitIndexEntry[] =
-        fixture.service.getIndexSyncWithBV();
-      const { unitTonnageById, unitBattleValueById } = resolveMechBayLoadout({
-        units,
-        unitConfigurations: {
-          'unit-refit-warhammer': { tonnage: 75 },
-        },
-        canonicalIndex,
-      });
+    const { unitTonnageById, unitBattleValueById } = resolveMechBayLoadout({
+      units,
+      unitConfigurations: {
+        'unit-refit-warhammer': { tonnage: 75 },
+      },
+      canonicalIndex: [
+        { id: 'atlas-as7-d', tonnage: 100, bv: 1897 },
+        { id: 'warhammer-whm-6r', tonnage: 70, bv: 1299 },
+      ],
+    });
 
-      render(
-        <MechBay
-          units={units}
-          unitTonnageById={unitTonnageById}
-          unitBattleValueById={unitBattleValueById}
-          repairBay={[]}
-          campaignId="campaign-1"
-        />,
-      );
+    render(
+      <MechBay
+        units={units}
+        unitTonnageById={unitTonnageById}
+        unitBattleValueById={unitBattleValueById}
+        repairBay={[]}
+        campaignId="campaign-1"
+      />,
+    );
 
-      expect(
-        screen.getByTestId('mech-bay-loadout-unit-stock-atlas'),
-      ).toHaveTextContent('Weight: 100 tons');
-      expect(
-        screen.getByTestId('mech-bay-loadout-unit-stock-atlas'),
-      ).toHaveTextContent('BV: 1,897');
-      expect(
-        screen.getByTestId('mech-bay-loadout-unit-refit-warhammer'),
-      ).toHaveTextContent('Weight: 75 tons');
-      expect(
-        screen.getByTestId('mech-bay-loadout-unit-refit-warhammer'),
-      ).toHaveTextContent('BV: 1,299');
-      expect(
-        screen.getByTestId('mech-bay-loadout-unit-legacy'),
-      ).toHaveTextContent('Weight: not cataloged');
-      expect(
-        screen.getByTestId('mech-bay-loadout-unit-legacy'),
-      ).toHaveTextContent('BV: not cataloged');
-    } finally {
-      fs.rmSync(fixture.baseDir, { recursive: true, force: true });
-    }
+    expect(
+      screen.getByTestId('mech-bay-loadout-unit-stock-atlas'),
+    ).toHaveTextContent('Weight: 100 tons');
+    expect(
+      screen.getByTestId('mech-bay-loadout-unit-stock-atlas'),
+    ).toHaveTextContent('BV: 1,897');
+    expect(
+      screen.getByTestId('mech-bay-loadout-unit-refit-warhammer'),
+    ).toHaveTextContent('Weight: 75 tons');
+    expect(
+      screen.getByTestId('mech-bay-loadout-unit-refit-warhammer'),
+    ).toHaveTextContent('BV: 1,299');
+    expect(
+      screen.getByTestId('mech-bay-loadout-unit-legacy'),
+    ).toHaveTextContent('Weight: not cataloged');
+    expect(
+      screen.getByTestId('mech-bay-loadout-unit-legacy'),
+    ).toHaveTextContent('BV: not cataloged');
   });
 
   it('offers no Refit for a vehicle, which the refit editor cannot open', () => {
@@ -461,7 +380,6 @@ describe('MechBay', () => {
   it('shows an empty state — not an error — when there are no units', () => {
     render(<MechBay units={[]} repairBay={[]} campaignId="campaign-1" />);
     expect(screen.getByTestId('bay-empty')).toBeInTheDocument();
-    expect(screen.queryByTestId('bay-error')).not.toBeInTheDocument();
     expect(screen.queryByTestId('mech-bay-grid')).not.toBeInTheDocument();
   });
 

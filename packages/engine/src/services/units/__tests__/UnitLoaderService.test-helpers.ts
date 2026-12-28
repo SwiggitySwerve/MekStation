@@ -558,7 +558,8 @@ describe('UnitLoaderService', () => {
       ...overrides,
     });
 
-    it('should resolve ultra-ac-5 to uac-5 through normalization', () => {
+    /** Serves both the Inner Sphere and the Clan Ultra AC/5. */
+    const mockBothUac5 = () => {
       mockEquipmentLookupService.getById.mockImplementation((id: string) => {
         if (id === 'uac-5') {
           return {
@@ -592,6 +593,10 @@ describe('UnitLoaderService', () => {
         }
         return undefined;
       });
+    };
+
+    it('should resolve ultra-ac-5 to uac-5 through normalization', () => {
+      mockBothUac5();
 
       const serialized = createMockSerializedUnit({
         equipment: [{ id: 'ultra-ac-5', location: 'Right Arm' }],
@@ -609,39 +614,7 @@ describe('UnitLoaderService', () => {
     });
 
     it('should prefer clan variant for Clan tech base units when both variants exist', () => {
-      mockEquipmentLookupService.getById.mockImplementation((id: string) => {
-        if (id === 'uac-5') {
-          return {
-            id: 'uac-5',
-            name: 'Ultra AC/5',
-            category: EquipmentCategory.BALLISTIC_WEAPON,
-            weight: 9,
-            criticalSlots: 5,
-            heat: 1,
-            techBase: TechBase.INNER_SPHERE,
-            rulesLevel: RulesLevel.STANDARD,
-            costCBills: 200000,
-            battleValue: 112,
-            introductionYear: 2640,
-          };
-        }
-        if (id === 'clan-uac-5') {
-          return {
-            id: 'clan-uac-5',
-            name: 'Ultra AC/5 (Clan)',
-            category: EquipmentCategory.BALLISTIC_WEAPON,
-            weight: 7,
-            criticalSlots: 3,
-            heat: 1,
-            techBase: TechBase.CLAN,
-            rulesLevel: RulesLevel.STANDARD,
-            costCBills: 200000,
-            battleValue: 122,
-            introductionYear: 2825,
-          };
-        }
-        return undefined;
-      });
+      mockBothUac5();
 
       const serialized = createMockSerializedUnit({
         techBase: 'Clan',
@@ -656,39 +629,7 @@ describe('UnitLoaderService', () => {
     });
 
     it('should use criticalSlots hint to select clan UAC/5 in MIXED units (Marauder C case)', () => {
-      mockEquipmentLookupService.getById.mockImplementation((id: string) => {
-        if (id === 'uac-5') {
-          return {
-            id: 'uac-5',
-            name: 'Ultra AC/5',
-            category: EquipmentCategory.BALLISTIC_WEAPON,
-            weight: 9,
-            criticalSlots: 5,
-            heat: 1,
-            techBase: TechBase.INNER_SPHERE,
-            rulesLevel: RulesLevel.STANDARD,
-            costCBills: 200000,
-            battleValue: 112,
-            introductionYear: 2640,
-          };
-        }
-        if (id === 'clan-uac-5') {
-          return {
-            id: 'clan-uac-5',
-            name: 'Ultra AC/5 (Clan)',
-            category: EquipmentCategory.BALLISTIC_WEAPON,
-            weight: 7,
-            criticalSlots: 3,
-            heat: 1,
-            techBase: TechBase.CLAN,
-            rulesLevel: RulesLevel.STANDARD,
-            costCBills: 200000,
-            battleValue: 122,
-            introductionYear: 2825,
-          };
-        }
-        return undefined;
-      });
+      mockBothUac5();
 
       const serialized = createMockSerializedUnit({
         techBase: 'MIXED',

@@ -2,64 +2,35 @@ import {
   makeInput,
   calculateDFADamageToTarget,
   calculateDFADamageToAttacker,
-  calculateFlailDamage,
-  calculateSwordDamage,
-  calculateMaceDamage,
-  calculateRetractableBladeDamage,
-  calculateWreckingBallDamage,
+  calculateHandWeaponDamage,
 } from './physicalAttacks.test-helpers';
 
 describe('physicalAttacks', () => {
   describe('calculateDFADamageToTarget', () => {
-    it('applies source-backed talon damage when either DFA leg has working talons', () => {
+    // MegaMek gates non-biped DFA arm-location talons on the right arm.
+    it.each([
+      ['a working left leg talon', { leftLegHasTalons: true }, 31],
+      [
+        'a talon without a working foot actuator',
+        { leftLegHasTalons: true, leftFootActuatorPresent: false },
+        21,
+      ],
+      [
+        'quad right front leg talons',
+        { attackerIsQuad: true, rightArmHasTalons: true },
+        31,
+      ],
+      [
+        'quad left front leg talons alone',
+        { attackerIsQuad: true, leftArmHasTalons: true },
+        21,
+      ],
+    ])('applies DFA talon damage: %s', (_label, extra, expected) => {
       expect(
         calculateDFADamageToTarget(
-          makeInput({
-            attackerTonnage: 70,
-            attackType: 'dfa',
-            leftLegHasTalons: true,
-          }),
+          makeInput({ attackerTonnage: 70, attackType: 'dfa', ...extra }),
         ),
-      ).toBe(31);
-    });
-
-    it('does not apply DFA talon damage without a working foot actuator', () => {
-      expect(
-        calculateDFADamageToTarget(
-          makeInput({
-            attackerTonnage: 70,
-            attackType: 'dfa',
-            leftLegHasTalons: true,
-            leftFootActuatorPresent: false,
-          }),
-        ),
-      ).toBe(21);
-    });
-
-    it('applies source-backed quad DFA talon damage from arm-location front legs', () => {
-      expect(
-        calculateDFADamageToTarget(
-          makeInput({
-            attackerTonnage: 70,
-            attackType: 'dfa',
-            attackerIsQuad: true,
-            rightArmHasTalons: true,
-          }),
-        ),
-      ).toBe(31);
-    });
-
-    it('honors MegaMek non-biped DFA right-arm talon gate for arm-location talons', () => {
-      expect(
-        calculateDFADamageToTarget(
-          makeInput({
-            attackerTonnage: 70,
-            attackType: 'dfa',
-            attackerIsQuad: true,
-            leftArmHasTalons: true,
-          }),
-        ),
-      ).toBe(21);
+      ).toBe(expected);
     });
   });
 
@@ -80,31 +51,34 @@ describe('physicalAttacks', () => {
     });
   });
 
-  describe('calculateSwordDamage', () => {
+  describe('sword damage', () => {
     it('should round sword damage up for non-even tonnage', () => {
       // MegaMek ClubAttackAction uses ceil(weight / 10) + 1.
       expect(
-        calculateSwordDamage(
+        calculateHandWeaponDamage(
+          'sword',
           makeInput({ attackerTonnage: 65, attackType: 'sword' }),
         ),
       ).toBe(8);
     });
   });
 
-  describe('calculateMaceDamage', () => {
+  describe('mace damage', () => {
     it('should round mace damage up for non-even tonnage', () => {
       expect(
-        calculateMaceDamage(
+        calculateHandWeaponDamage(
+          'mace',
           makeInput({ attackerTonnage: 65, attackType: 'mace' }),
         ),
       ).toBe(17);
     });
   });
 
-  describe('calculateRetractableBladeDamage', () => {
+  describe('retractable-blade damage', () => {
     it('rounds retractable blade damage up for non-even tonnage', () => {
       expect(
-        calculateRetractableBladeDamage(
+        calculateHandWeaponDamage(
+          'retractable-blade',
           makeInput({
             attackerTonnage: 65,
             attackType: 'retractable-blade',
@@ -122,10 +96,14 @@ describe('physicalAttacks', () => {
       };
 
       expect(
-        calculateFlailDamage(makeInput({ ...activeTsm, attackType: 'flail' })),
+        calculateHandWeaponDamage(
+          'flail',
+          makeInput({ ...activeTsm, attackType: 'flail' }),
+        ),
       ).toBe(9);
       expect(
-        calculateWreckingBallDamage(
+        calculateHandWeaponDamage(
+          'wrecking-ball',
           makeInput({ ...activeTsm, attackType: 'wrecking-ball' }),
         ),
       ).toBe(8);
@@ -133,7 +111,8 @@ describe('physicalAttacks', () => {
 
     it('applies Melee Specialist and underwater modifiers to constant weapons', () => {
       expect(
-        calculateFlailDamage(
+        calculateHandWeaponDamage(
+          'flail',
           makeInput({
             attackType: 'flail',
             pilotAbilities: ['melee-specialist'],
@@ -143,7 +122,8 @@ describe('physicalAttacks', () => {
       ).toBe(5);
       // The arm halves the weapon; Melee Specialist is added after that.
       expect(
-        calculateWreckingBallDamage(
+        calculateHandWeaponDamage(
+          'wrecking-ball',
           makeInput({
             attackType: 'wrecking-ball',
             pilotAbilities: ['melee-specialist'],
@@ -155,7 +135,8 @@ describe('physicalAttacks', () => {
 
     it('does not apply Melee Master as flat constant weapon damage', () => {
       expect(
-        calculateFlailDamage(
+        calculateHandWeaponDamage(
+          'flail',
           makeInput({
             attackType: 'flail',
             pilotAbilities: ['melee-master'],

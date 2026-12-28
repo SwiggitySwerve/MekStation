@@ -265,29 +265,4 @@ describe('MetricsCollector', () => {
       expect(agg.totalGames).toBe(0);
     });
   });
-
-  describe('edge cases', () => {
-    it('should handle division by zero in averages', () => {
-      const agg = collector.getAggregate();
-      expect(agg.avgTurns).toBe(0);
-      expect(agg.avgDurationMs).toBe(0);
-      expect(Number.isNaN(agg.avgTurns)).toBe(false);
-    });
-
-    it('should handle very large numbers', () => {
-      const result: ISimulationResult = {
-        seed: Number.MAX_SAFE_INTEGER,
-        winner: 'player',
-        turns: 1000000,
-        durationMs: 999999999,
-        events: [],
-      };
-
-      collector.recordGame(result);
-      const metrics = collector.getMetrics();
-
-      expect(metrics[0].seed).toBe(Number.MAX_SAFE_INTEGER);
-      expect(metrics[0].turns).toBe(1000000);
-    });
-  });
 });

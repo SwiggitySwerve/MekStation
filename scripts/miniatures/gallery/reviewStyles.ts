@@ -1,6 +1,5 @@
 /**
  * Styling for the generated offline review.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { GALLERY_SHEET } from './reviewLayout';
 

@@ -5,8 +5,7 @@ import {
 } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 
-import type { IAIPlayer } from '../../ai/IAIPlayer';
-
+import { StandStillAIPlayer } from '../../ai/StandStillAIPlayer';
 import { SimulationRunner } from '../SimulationRunner';
 import { MAX_TURNS } from '../SimulationRunnerConstants';
 import { createInitialState } from '../SimulationRunnerState';
@@ -17,24 +16,6 @@ jest.mock('../SimulationRunnerState', () => {
   );
   return { ...actual, createInitialState: jest.fn(actual.createInitialState) };
 });
-
-class NoOpAI implements IAIPlayer {
-  evaluateRetreat(): null {
-    return null;
-  }
-
-  playMovementPhase(): null {
-    return null;
-  }
-
-  playAttackPhase(): null {
-    return null;
-  }
-
-  playPhysicalAttackPhase(): null {
-    return null;
-  }
-}
 
 describe('SimulationRunner terminal event parity boundaries', () => {
   it('returns terminal summary fields and appends a terminal GameEnded event', () => {
@@ -66,7 +47,7 @@ describe('SimulationRunner terminal event parity boundaries', () => {
       405,
       undefined,
       undefined,
-      () => new NoOpAI(),
+      () => new StandStillAIPlayer(),
     );
 
     const result = runner.run({
@@ -105,7 +86,7 @@ describe('SimulationRunner terminal event parity boundaries', () => {
         406,
         undefined,
         undefined,
-        () => new NoOpAI(),
+        () => new StandStillAIPlayer(),
       ).run({
         seed: 406,
         turnLimit,
@@ -127,7 +108,7 @@ describe('SimulationRunner terminal event parity boundaries', () => {
       407,
       undefined,
       { haltOnCritical: true, stateCycleLength: 2 },
-      () => new NoOpAI(),
+      () => new StandStillAIPlayer(),
     ).run({
       seed: 407,
       turnLimit: 30,
@@ -180,7 +161,7 @@ describe('SimulationRunner terminal event parity boundaries', () => {
         config.seed,
         undefined,
         undefined,
-        () => new NoOpAI(),
+        () => new StandStillAIPlayer(),
       ).run(config);
       const winner = side === GameSide.Player ? 'player' : 'opponent';
       expect(result.winner).toBe(winner);

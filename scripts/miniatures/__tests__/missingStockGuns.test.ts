@@ -2,7 +2,6 @@
  * Compares the committed list of missing stock guns with the real designs of
  * the released bodies, nothing mocked. A new gap and a listed gap that is gone
  * both fail. `weaponSizeCheck.test.ts` covers the rules of the check itself.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { main } from '../weaponSizeCheck';
 

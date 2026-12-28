@@ -3,6 +3,15 @@
  */
 
 import { itemAt } from '@/utils/indexed';
+
+/** Tons of an infantry bay holding `size` platoons of this movement. */
+export function infantryBayTons(size: number, platoon: string): number {
+  // InfantryBay.java:74; PlatoonType.java:43-46
+  return (
+    size * ({ foot: 5, jump: 6, motorized: 7, mechanized: 8 }[platoon] ?? 5)
+  );
+}
+
 export function computeSupportTransportWeights(
   transporters: readonly string[],
   clan: boolean,
@@ -20,8 +29,10 @@ export function computeSupportTransportWeights(
     const [, amount, , , platoon, , flags] = parts;
     if (type === 'battlearmorhandles - troopers') continue; // BLKFile ignores it, including sentinel -1
     const capacity = Number(amount);
-    if (!Number.isFinite(capacity) || capacity < 0)
-      throw new Error(`Invalid support transporter: ${raw}`);
+    if (!Number.isFinite(capacity) || capacity < 0) {
+      unresolved.push(raw);
+      continue;
+    }
     let weight: number;
     // Quarters classes keep source tons, not berth counts (constructors :66-67).
     if (
@@ -69,12 +80,8 @@ export function computeSupportTransportWeights(
                 : 4);
           break; // :135-136
         case 'infantrybay':
-          weight =
-            capacity *
-            ({ foot: 5, jump: 6, motorized: 7, mechanized: 8 }[
-              String(platoon)
-            ] ?? 5);
-          break; // InfantryBay.java:74; PlatoonType.java:43-46
+          weight = infantryBayTons(capacity, String(platoon));
+          break;
         default:
           unresolved.push(raw);
           continue;

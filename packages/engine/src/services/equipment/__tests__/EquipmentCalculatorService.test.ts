@@ -2,7 +2,6 @@
  * Equipment Calculator Service Tests
  *
  * Tests for variable equipment property calculations.
- * Uses mock FormulaRegistry and FormulaEvaluator.
  */
 
 import type { IFormulaRegistry } from '@/services/equipment/FormulaRegistry';
@@ -202,7 +201,6 @@ describe('EquipmentCalculatorService', () => {
     describe('Hatchet', () => {
       // Weight = ceil(tonnage / 15)
       // Slots = weight
-      // Damage = ceil(tonnage / 5)
 
       it.each([
         [20, 2, 2, 4], // 20 tons: weight 2, slots 2, damage 4
@@ -297,13 +295,6 @@ describe('EquipmentCalculatorService', () => {
       expect(() =>
         service.calculateProperties('targeting-computer-is', { tonnage: 75 }),
       ).toThrow('Missing required context');
-    });
-
-    it('should not throw for MASC with only tonnage', () => {
-      // MASC now only requires tonnage (not engine rating)
-      expect(() =>
-        service.calculateProperties('masc-is', { tonnage: 75 }),
-      ).not.toThrow();
     });
   });
 

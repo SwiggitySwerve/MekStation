@@ -1,21 +1,9 @@
-/**
- * Dynamic Customizer Route
- *
- * Handles URL-based routing for the unit customizer:
- * - /customizer - Main customizer (shows active unit or empty state)
- * - /customizer/[unitId] - Specific unit (defaults to structure tab)
- * - /customizer/[unitId]/[tabId] - Specific unit and tab
- *
- * Uses optional catch-all route [[...slug]] to handle all patterns.
- */
-
 import dynamic from 'next/dynamic';
 import React from 'react';
 
 import { CustomizerLoadingSkeleton } from '@/components/customizer/CustomizerLoadingSkeleton';
 
-// Dynamically import the customizer content with SSR disabled
-// This prevents hydration issues with Zustand's persist middleware
+// Not server-rendered: Zustand's persist middleware would mismatch on hydration.
 const CustomizerWithRouter = dynamic(
   () => import('@/components/customizer/CustomizerWithRouter'),
   {
@@ -29,10 +17,6 @@ const CustomizerWithRouter = dynamic(
   },
 );
 
-/**
- * Dynamic customizer page
- * Handles all customizer routes via catch-all pattern
- */
 export default function CustomizerDynamicPage(): React.ReactElement {
   return <CustomizerWithRouter />;
 }

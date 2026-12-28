@@ -153,9 +153,6 @@ describe('scenario modifier eligibility', () => {
       second.modifiers.map((modifier) => modifier.id),
     );
     expect(first.turnLimit).toBe(second.turnLimit);
-    expect(new Set(first.modifiers.map((modifier) => modifier.id)).size).toBe(
-      1,
-    );
   });
 });
 

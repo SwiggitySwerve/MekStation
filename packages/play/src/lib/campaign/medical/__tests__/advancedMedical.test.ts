@@ -11,27 +11,14 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
 import { advancedMedicalCheck, advancedOdds } from '../advancedMedical';
+import { person as medicalPerson } from './medicalPeople.test-helpers';
 
-function person(
-  id: string,
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId: id,
-    pilotName: id,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
+const person = (id: string, overrides: Partial<ICampaignRosterEntry> = {}) =>
+  medicalPerson(id, {
     hireDate: new Date(0),
     primaryRole: CampaignPersonnelRole.DOCTOR,
-    rankIndex: 0,
     ...overrides,
-  };
-}
+  });
 
 const injury = (daysToHeal: number): IInjury => ({
   id: 'arm',

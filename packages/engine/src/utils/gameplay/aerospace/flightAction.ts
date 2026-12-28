@@ -20,7 +20,7 @@ import {
   straightOnOrders,
   type IAircraftOrders,
 } from './flightState';
-import { aircraftSitsOut, isInFlight, isOffMap } from './flightStatus';
+import { aircraftSitsOut, flownBy, isInFlight, isOffMap } from './flightStatus';
 import { appendFlightStrain } from './flightStrain';
 import { appendLanding } from './landing';
 import { appendTakeOff, chooseTakeOff } from './takeOff';
@@ -100,10 +100,7 @@ export function flyAircraft<Log extends ICombatLog>(
 export function hasFlown(
   unit: ICombatLog['currentState']['units'][string],
 ): boolean {
-  return (
-    unit.combatState?.kind === 'aero' &&
-    (unit.combatState.state.flight?.path.length ?? 0) > 0
-  );
+  return flownBy(unit) !== undefined;
 }
 
 /**

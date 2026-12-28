@@ -2,16 +2,8 @@
  * Weapon Attack Builder
  *
  * Translates a weaponId + the unit's simulation-level weapon inventory into
- * the richer `IWeaponAttack` shape consumed by the combat engine. Before
- * this helper landed, three separate call sites in `InteractiveSession.ts`
- * and `GameEngine.phases.ts` duplicated the shape with hardcoded fallbacks
- * (`?? 5`, `?? 3`, `?? 3/6/9`). If the weapon lookup failed, the attack
- * silently fired with Medium-Laser-equivalent stats, masking data bugs and
- * producing wrong combat outcomes.
- *
- * This helper centralizes that translation and makes a missing-weapon lookup
- * observable (console warning) while keeping combat execution resilient
- * (returns null → caller skips the weapon). The hardcoded fallback is gone.
+ * the richer `IWeaponAttack` shape consumed by the combat engine. An unknown
+ * weapon logs a warning and is skipped (returns null).
  */
 
 import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
@@ -243,7 +235,6 @@ export function buildWeaponAttack(
       ? { inFlight: true, attackValues: wData.attackValues }
       : {}),
     ...(wData.underWater ? { underWater: wData.underWater } : {}),
-    isCluster: false,
     isTorpedo: wData.isTorpedo,
     ...calledShotOf(options?.calledShots?.[weaponId]),
     ...(options?.teammateCalledShots?.[weaponId] === true
@@ -307,7 +298,9 @@ export function inferWeaponCategory(
     name.includes('ac') ||
     name.includes('autocannon') ||
     name.includes('machine gun') ||
-    name.includes('gauss')
+    name.includes('gauss') ||
+    name.includes('rail gun') ||
+    name.includes('rail-gun')
   ) {
     return WeaponCategory.BALLISTIC;
   }

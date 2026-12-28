@@ -167,26 +167,24 @@ describe('MTF importer FrankenMek structure tonnage', () => {
     expect(importStructure(text)).toEqual({ type: 'STANDARD' });
   });
 
-  it('gives the pinned Hybrid Rifleman (Sneede II) Java internals of 101', () => {
-    // UL-16b oracle: originalInternal 3+20+14+15+10+11+14+14 = 101 at 60 t.
+  function sneedeText(): string {
     const source = fixtures.rows.find((row) =>
       row.path.endsWith('(Sneede II).mtf'),
     );
     if (!source) throw new Error('Missing pinned FrankenMek fixture');
-    const text = Buffer.from(source.base64, 'base64').toString('utf8');
+    return Buffer.from(source.base64, 'base64').toString('utf8');
+  }
+
+  it('gives the pinned Hybrid Rifleman (Sneede II) Java internals of 101', () => {
+    // UL-16b oracle: originalInternal 3+20+14+15+10+11+14+14 = 101 at 60 t.
+    const text = sneedeText();
     expect(
       calcTotalStructure(60, 'Biped', importStructure(text).locationTonnage),
     ).toBe(101);
   });
 
   it('reads the Sneede II, fights it with those internals and writes it back', () => {
-    const source = fixtures.rows.find((row) =>
-      row.path.endsWith('(Sneede II).mtf'),
-    );
-    if (!source) throw new Error('Missing pinned FrankenMek fixture');
-    const { unit: definition } = new MTFParserService().parse(
-      Buffer.from(source.base64, 'base64').toString('utf8'),
-    );
+    const { unit: definition } = new MTFParserService().parse(sneedeText());
     if (!definition) throw new Error('Expected a parsed unit');
     expect(definition.configuration).toBe('Biped');
     // Mek.java:1062-1135: a 70-ton left arm and a 65-ton left torso.

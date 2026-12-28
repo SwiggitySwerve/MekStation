@@ -100,7 +100,6 @@ function CompactTooltipFrame({
 
 export interface ICompactTabletopTooltipProps {
   readonly hoverUnreachable: boolean;
-  readonly hoverUnreachableReason?: string;
   readonly hoverMovementInfo?: IMovementRangeHex;
   readonly hoverCombatInfo?: ICombatRangeHex;
   readonly hoverTerrainInfo?: IHexTerrain;
@@ -117,7 +116,6 @@ export interface ICompactTabletopTooltipProps {
  */
 export function CompactTabletopHoverTooltip({
   hoverUnreachable,
-  hoverUnreachableReason,
   hoverMovementInfo,
   hoverCombatInfo,
   hoverTerrainInfo,
@@ -188,11 +186,6 @@ export function CompactTabletopHoverTooltip({
     return (
       <CompactTooltipFrame testId={prefix} projection={projection}>
         <div className="font-semibold">Unreachable</div>
-        {hoverUnreachableReason && (
-          <div className={COMPACT_ROW_CLASS} data-testid={`${prefix}-reason`}>
-            {hoverUnreachableReason}
-          </div>
-        )}
         <CompactTerrainRows
           terrain={hoverTerrainInfo}
           projection={projection}

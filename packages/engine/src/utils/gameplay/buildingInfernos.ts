@@ -19,6 +19,7 @@ import {
   DAMAGE_PER_INFERNO_MISSILE,
   hitEffect,
   infernoCasualties,
+  infernoMissiles,
 } from './damage/targetHeat';
 import { roll2d6, type D6Roller } from './diceTypes';
 import { calculateFiringArc, firingArcToString } from './firingArc';
@@ -44,9 +45,6 @@ interface IInfernoHit {
   /** The board before the hit, which may bring the building down. */
   readonly board: IHexGrid;
 }
-
-const missilesOf = (damage: number): number =>
-  Math.ceil(damage / DAMAGE_PER_INFERNO_MISSILE);
 
 /**
  * The share of the missiles striking `unit` that burn it. A building that a
@@ -161,7 +159,7 @@ export function burnUnitsInBuilding<Log extends ICombatLog>(
     const share = shareOn(log, hit, unit);
     if (share <= 0) continue;
     let struck = 0;
-    for (let left = missilesOf(hit.damage); left > 0; left--)
+    for (let left = infernoMissiles(hit.damage); left > 0; left--)
       if (d6Roller() >= STRUCK_ON) struck++;
     const missiles = Math.round(struck * share);
     if (missiles === 0) continue;
@@ -200,7 +198,7 @@ export function averageBurnInside(
   unit: IUnitGameState,
 ): number {
   const missiles =
-    missilesOf(hit.damage) * STRUCK_ODDS * shareOn(log, hit, unit);
+    infernoMissiles(hit.damage) * STRUCK_ODDS * shareOn(log, hit, unit);
   const combat = unit.combatState;
   if (combat?.kind === 'platoon')
     return Math.min(

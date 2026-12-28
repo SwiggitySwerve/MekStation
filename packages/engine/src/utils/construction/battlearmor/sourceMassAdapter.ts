@@ -6,6 +6,7 @@
  * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
  * - `TestBattleArmor.java:435-525,1170-1314`, `TestEntity.java:165,244-246,1011-1020,1668-1673`
  * - `BattleArmor.java:79-91,653-658,1200-1201`, `EntityWeightClass.java:77,438-440`
+ * - `RoundWeight.java:52,58,62-68,119-121` (`NEXT_KG` & `NEAREST_KG`)
  */
 
 import { BA_WEIGHT_CLASS_LIMITS } from '@/types/unit/BattleArmorInterfaces';
@@ -71,20 +72,10 @@ function mountAppliesToTrooper(
   trooperIndex: number,
 ): boolean {
   // TestBattleArmor.java:1176-1186, 1226-1236, 1257-1269
-  if (
-    entityLocation !== 0 &&
-    (entityLocation !== trooperIndex || trooperIndex === 0)
-  ) {
-    return false;
-  }
-  if (
-    entityLocation === trooperIndex &&
-    trooperIndex !== 0 &&
-    mountLoc === 'NONE'
-  ) {
-    return false;
-  }
-  return true;
+  return (
+    entityLocation === 0 ||
+    (entityLocation === trooperIndex && mountLoc !== 'NONE')
+  );
 }
 
 function unavailableResult(reason: string): BattleArmorSourceMassFacts {
@@ -175,6 +166,14 @@ export function deriveBattleArmorSourceMass(
     readonly mountLoc: BAMountLoc;
     readonly reason: string;
   }> = [];
+  const recordUnresolved = (
+    entityLocation: number,
+    mountLoc: BAMountLoc,
+    reason: string,
+  ): void => {
+    unresolved.push(reason);
+    unresolvedByLocation.push({ entityLocation, mountLoc, reason });
+  };
 
   for (const parsedLine of parseSquadEquipmentLines(
     document.equipmentByLocation,
@@ -184,12 +183,7 @@ export function deriveBattleArmorSourceMass(
     const { entityLocation } = parsedLine;
     if (h.weightClass === undefined) {
       const reason = `${parsedLine.rawLine}: cannot resolve BA equipment weight without valid weightclass`;
-      unresolved.push(reason);
-      unresolvedByLocation.push({
-        entityLocation,
-        mountLoc: parsedLine.mountLoc,
-        reason,
-      });
+      recordUnresolved(entityLocation, parsedLine.mountLoc, reason);
       continue;
     }
     const res = resolveBattleArmorMount(parsedLine, {
@@ -199,14 +193,7 @@ export function deriveBattleArmorSourceMass(
       fallbackPrefix: h.fallbackPrefix,
     });
     if (res.ok) resolvedMounts.push(res.mount);
-    else {
-      unresolved.push(res.reason);
-      unresolvedByLocation.push({
-        entityLocation,
-        mountLoc: res.parsed.mountLoc,
-        reason: res.reason,
-      });
-    }
+    else recordUnresolved(entityLocation, res.parsed.mountLoc, res.reason);
   }
 
   const dwpAmmoLinks = resolveBattleArmorDwpAmmoLinks(resolvedMounts);
@@ -217,19 +204,17 @@ export function deriveBattleArmorSourceMass(
     for (const mount of resolvedMounts) {
       if (mount.kind === 'ammo' && mount.ammoPool === undefined) {
         const reason = `${mount.parsed.rawLine}: unresolved ammo pool while :DWP weapon is mounted`;
-        unresolved.push(reason);
-        unresolvedByLocation.push({
-          entityLocation: mount.parsed.entityLocation,
-          mountLoc: mount.parsed.mountLoc,
+        recordUnresolved(
+          mount.parsed.entityLocation,
+          mount.parsed.mountLoc,
           reason,
-        });
+        );
       }
     }
   }
 
   const troopers: BattleArmorTrooperMassTerms[] = [];
   let squadTotal = 0;
-  let squadComplete = true;
   let firstIncompleteReason: string | undefined;
 
   for (let i = 0; i < h.squadSize; i++) {
@@ -347,12 +332,11 @@ export function deriveBattleArmorSourceMass(
         termGaps[`${prefix}.getWeightMiscEquip`] ??
         'Incomplete BattleArmor trooper mass terms';
       termGaps[`${prefix}.rounding`] = reason;
-      squadComplete = false;
       firstIncompleteReason ??= reason;
     }
   }
 
-  if (squadComplete) {
+  if (firstIncompleteReason === undefined) {
     const roundedTotal = roundWeightToNearestKg(squadTotal);
     quantities.weightExact = squadTotal;
     quantities.weightRounded = roundedTotal;
@@ -368,9 +352,8 @@ export function deriveBattleArmorSourceMass(
     };
   }
 
-  const gap = firstIncompleteReason ?? 'Incomplete BattleArmor mass derivation';
-  quantityGaps.weightExact = gap;
-  quantityGaps.weightRounded = gap;
+  quantityGaps.weightExact = firstIncompleteReason;
+  quantityGaps.weightRounded = firstIncompleteReason;
   return {
     quantities,
     quantityGaps,

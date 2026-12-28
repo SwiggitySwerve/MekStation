@@ -1,17 +1,13 @@
-import type { ILegAttackResolvedPayload } from '@/types/gameplay';
-
 import {
   GameEventType,
   type GamePhase,
   type IGameEvent,
+  type ILegAttackResolvedPayload,
 } from '@/types/gameplay';
 
-import { createBattleArmorEventBase as createBattleArmorLegEventBase } from './battleArmorCommon';
+import { createBattleArmorEventBase } from './battleArmorCommon';
 
-/**
- * Emitted for every PR-L3 BA leg-attack resolution (Mek or Vehicle target),
- * carrying the resolved hit / damage / hitLocation / critModifier shape.
- */
+/** A squad's leg attack, on a Mek or a vehicle. */
 export function createLegAttackResolvedEvent(
   gameId: string,
   sequence: number,
@@ -35,7 +31,7 @@ export function createLegAttackResolvedEvent(
     survivingTroopers,
   };
   return {
-    ...createBattleArmorLegEventBase(
+    ...createBattleArmorEventBase(
       { gameId, sequence, turn, phase, unitId },
       GameEventType.LegAttackResolved,
     ),

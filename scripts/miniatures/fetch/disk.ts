@@ -2,7 +2,6 @@
  * File work for the fetch: read the committed manifests, check files already
  * on disk (streamed, a bounded number at once), and write through a temporary
  * name and a rename. This file owns the temporary name the cleanup removes.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -16,19 +15,21 @@ import {
   parseManifests,
 } from './manifests';
 import { inPool } from './pool';
-import { PackCheckError, type IFileDigest, type IPackManifests } from './types';
+import {
+  errorMessage,
+  PackCheckError,
+  type IFileDigest,
+  type IPackManifests,
+} from './types';
 
 /** How many files are checked at once when looking for files already present. */
 export const PRESENT_CHECKS_AT_ONCE = 8;
-
-const describe = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 async function readJson(path: string): Promise<unknown> {
   try {
     return JSON.parse(await readFile(path, 'utf8')) as unknown;
   } catch (error) {
-    throw new PackCheckError(`Could not read ${path}: ${describe(error)}`);
+    throw new PackCheckError(`Could not read ${path}: ${errorMessage(error)}`);
   }
 }
 
@@ -83,7 +84,7 @@ export async function fileIsRight(
   } catch (error) {
     if (error instanceof PackCheckError) throw error;
     if (isMissing(error)) return false;
-    throw new PackCheckError(`Could not check ${path}: ${describe(error)}`);
+    throw new PackCheckError(`Could not check ${path}: ${errorMessage(error)}`);
   }
 }
 

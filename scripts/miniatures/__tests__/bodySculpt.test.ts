@@ -11,7 +11,17 @@ import {
   planesOf,
   plated,
 } from '../bodies/plates';
-import { fist, loft, neg, round, X, Y, Z } from '../bodies/sculpt';
+import {
+  fist,
+  limb,
+  loft,
+  neg,
+  round,
+  tunnel,
+  X,
+  Y,
+  Z,
+} from '../bodies/sculpt';
 import { cutRect, facePart, slab } from '../bodies/shapes';
 import * as solids from '../bodies/solids';
 import { sweep } from '../bodies/spider/forms';
@@ -39,6 +49,16 @@ it('detects a thin strip of overlapping faces beside a cover', () => {
 });
 
 describe('alongLine', () => {
+  it('points local X outboard on either side without inverting a scaled limb', () => {
+    for (const side of [-1, 1] as const)
+      for (const z of [-5, 5]) {
+        const place = limb([4, 0, 0], [4, 0, z], side, [0, 1, 0], 1.5);
+        expect(moved(place, [2, 1, 0])).toEqual([4 + 3 * side, 1.5, 0]);
+        expect(moved(place, [0, 0, 2])).toEqual([4, 0, 3 * Math.sign(z)]);
+        expect(isSolid(place(cube()))).toBe(true);
+      }
+  });
+
   it('runs +Z along the line and turns +Y to the front', () => {
     const place = alongLine([5, 0, 0], [9, 0, 0], [0, 0, 1]);
     expect(moved(place, [0, 0, 3])).toEqual([8, 0, 0]);
@@ -118,6 +138,9 @@ describe('one owner for each form', () => {
     const shell = loft([[0, 0, 3, 0, 9, 8]]);
     expect(shell).toHaveLength(8);
     expect(across(shell)).toBeCloseTo(1.2);
+    expect(tunnel([[7, 0, 3, 0, 9, 8]])).toEqual(
+      shell.map(([x, z]) => [x, 7, z]),
+    );
     const plate = slab(
       [
         [0, 0, 3, 0, 9],

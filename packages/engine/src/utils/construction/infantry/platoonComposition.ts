@@ -12,10 +12,10 @@ import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   InfantryMotive,
   type IPlatoonComposition,
-  MOTIVE_MP,
 } from '@/types/unit/InfantryInterfaces';
 
 import { infantryProstheticDamage } from './infantryBVFactors';
+import { lookupDeclaredInfantryMotion } from './infantryMotionDeclarations';
 import {
   findInfantrySampleMountByName,
   getInfantryMountMovementTuple,
@@ -70,15 +70,6 @@ export function secondaryWeaponCount(
   if (ratio <= 0) return 0;
   return Math.floor(troopersPerSquad / ratio);
 }
-
-/**
- * Motives that allow field guns (Foot and Motorized).
- * Jump and all Mechanized subtypes may NOT crew field guns per TW rules.
- */
-export const FIELD_GUN_ALLOWED_MOTIVES = new Set<InfantryMotive>([
-  InfantryMotive.FOOT,
-  InfantryMotive.MOTORIZED,
-]);
 
 /**
  * Motives that allow heavy primary weapons.
@@ -145,27 +136,8 @@ export function resolveInfantryOffenseSource(
   const supportWeapon = secondary
     ? getInfantryBVWeapon(secondary).support
     : false;
-  const mot: Record<string, InfantryMotive> = {
-    motorized: InfantryMotive.MOTORIZED,
-    inf_motorized: InfantryMotive.MOTORIZED,
-    tracked: InfantryMotive.MECHANIZED_TRACKED,
-    wheeled: InfantryMotive.MECHANIZED_WHEELED,
-    hover: InfantryMotive.MECHANIZED_HOVER,
-  };
-  let walk = MOTIVE_MP[mot[mode] ?? InfantryMotive.FOOT].groundMP;
-  let jump = 0;
-  if (mode === 'jump' || mode === 'inf_jump')
-    jump = MOTIVE_MP[InfantryMotive.JUMP].jumpMP;
-  if (mode === 'microcopter' || mode === 'micro-copter' || mode === 'vtol')
-    jump = 5;
-  if (mode === 'microlite') jump = 6;
-  let umu = 0;
-  if (mode === 'scuba' || mode === 'umu' || mode === 'inf_umu') umu = 1;
-  if (mode === 'motorized scuba') umu = 2;
-  if (mode === 'submarine') {
-    walk = 0;
-    umu = 3;
-  }
+  let [walk, jump, umu] = lookupDeclaredInfantryMotion(rawMotion)
+    ?.defaultMP ?? [1, 0, 0];
   if (mounted) {
     if (!mount)
       throw new Error(`Unsupported infantry source mount: ${rawMotion}`);

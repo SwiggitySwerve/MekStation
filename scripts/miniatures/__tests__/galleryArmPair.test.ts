@@ -1,19 +1,16 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { IRemoval } from '../gallery/types';
 
 import { readGalleryJobs } from '../gallery/inputs';
 import { pairedBracedPpc } from '../gallery/pairedArmFit';
 import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
+import { readStockPrint } from './galleryPrint.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -55,15 +52,7 @@ for (const [ref, stock, location, removed, tips] of [
   itWithModels(
     stock + ' independently seats both weapons on ' + location,
     async () => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs([ref]);
-      const rosters = new Map<string, IGalleryRoster>();
-      for (const id of job.body.variantIds)
-        rosters.set(id, await readGalleryRoster(id, C.BIPED));
-      const choice = selectGalleryPrint(job, recipes, rosters, directory);
+      const { print: choice, rosters } = await readStockPrint(ref);
       expect(choice.asset.id).toBe(stock);
       const loadout = rosters
         .get(stock)!
@@ -229,7 +218,6 @@ for (const [ref, stock, variants, expected] of [
       await expectListedGaps(record);
       for (const level of ['studio', 'board'] as const) {
         const fitted = record.levels[level];
-        expect(fitted.sectionIssues).toEqual([]);
         expect(fitted.registrationIssues).toEqual([]);
         expect(fitted.customIssues).toEqual([]);
         expect(fitted.probeIssues).toEqual([]);

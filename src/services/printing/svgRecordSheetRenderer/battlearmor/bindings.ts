@@ -31,16 +31,7 @@ import {
   BATTLEARMOR_TEMPLATE_IDS,
 } from '../templateElementIds';
 
-/**
- * Per-trooper armor pip counts for a Battle Armor squad — the typed
- * fidelity-gate contract.
- *
- * `troopers` holds one entry per trooper present in the squad (4–6),
- * each with its zero-based `column` index and canonical `armorPips`
- * value. The Battle Armor per-trooper pip grid renders `armorPips + 1`
- * pips per column (the MegaMek trooper-pip convention); the fidelity
- * gate asserts the rendered per-column count equals `armorPips + 1`.
- */
+/** Per-trooper armor; the pip grid draws `armorPips + 1` (MegaMek's trooper pip). */
 export interface BattleArmorPipCounts {
   /** One entry per trooper present in the squad. */
   readonly troopers: readonly BattleArmorTrooperPips[];

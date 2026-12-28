@@ -77,14 +77,11 @@ describe('layoutBattleArmorPipGrid', () => {
 
   it('respects per-trooper armor counts (varied suits)', () => {
     const doc = baTemplate(6);
-    const result = layoutBattleArmorPipGrid(doc, [
+    layoutBattleArmorPipGrid(doc, [
       { column: 0, armorPips: 3 },
       { column: 1, armorPips: 8 },
       { column: 2, armorPips: 10 },
     ]);
-    expect(result.renderedByColumn.get(0)).toBe(4);
-    expect(result.renderedByColumn.get(1)).toBe(9);
-    expect(result.renderedByColumn.get(2)).toBe(11);
     expect(countCircles(doc, 'col_0')).toBe(4);
     expect(countCircles(doc, 'col_1')).toBe(9);
     expect(countCircles(doc, 'col_2')).toBe(11);
@@ -141,13 +138,6 @@ describe('layoutInfantryPlatoonPipGrid', () => {
       }
     },
   );
-
-  it('emits one platoon pip per occupied soldier slot', () => {
-    const doc = infantryTemplate(30);
-    const result = layoutInfantryPlatoonPipGrid(doc, 28);
-    expect(result.renderedCount).toBe(28);
-    expect(doc.querySelectorAll('circle.platoon-trooper').length).toBe(28);
-  });
 
   it('clamps platoonSize to the 30-slot template capacity', () => {
     const doc = infantryTemplate(30);

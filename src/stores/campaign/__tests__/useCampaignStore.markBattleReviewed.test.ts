@@ -1,41 +1,13 @@
-/**
- * Campaign Store — `markBattleReviewed` action
- *
- * Per `add-post-battle-review-ui` § 8.3, the post-battle review screen's
- * "Return to Campaign" CTA stamps the matchId with an epoch-ms reviewed-at
- * timestamp AND drains it from `pendingBattleOutcomes` so the dashboard
- * banner stops surfacing it.
- */
-
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
-import {
-  COMBAT_OUTCOME_VERSION,
-  CombatEndReason,
-  type ICombatOutcome,
-} from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { type ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-function makeOutcome(matchId: string): ICombatOutcome {
-  return {
-    version: COMBAT_OUTCOME_VERSION,
-    matchId,
-    contractId: null,
+import { battleWithoutUnits } from './battleWithoutUnits.test-helpers';
+
+const makeOutcome = (matchId: string): ICombatOutcome =>
+  battleWithoutUnits(matchId, {
     scenarioId: null,
-    endReason: CombatEndReason.ObjectiveMet,
     capturedAt: '2026-04-25T00:00:00.000Z',
-    report: {
-      version: 1,
-      matchId,
-      winner: GameSide.Player,
-      reason: 'objective',
-      turnCount: 1,
-      units: [],
-      mvpUnitId: null,
-      log: [],
-    },
-    unitDeltas: [],
-  };
-}
+  });
 
 describe('useCampaignStore.markBattleReviewed', () => {
   it('records an epoch-ms reviewedAt timestamp for the matchId', () => {

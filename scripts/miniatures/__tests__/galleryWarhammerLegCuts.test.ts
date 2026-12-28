@@ -1,8 +1,6 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   SectionId as S,
   sectionSubtree,
@@ -17,6 +15,7 @@ import { type IStripMesh, stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { warhammerLegCuts } from '../gallery/warhammerLegCuts';
 import { exactGalleryPrint } from './galleryPrint.test-support';
+import { pointsIn } from './meshPoints.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -36,20 +35,10 @@ async function read() {
   );
 }
 
-function points(
+const points = (
   mesh: IStripMesh,
-  region: (x: number, y: number, z: number) => boolean,
-) {
-  const result = new Set<string>();
-  const { indices, positions: p } = mesh;
-  for (const i of indices) {
-    const x = p[3 * i],
-      y = p[3 * i + 1],
-      z = p[3 * i + 2];
-    if (region(x, y, z)) result.add(pointKey(x, y, z));
-  }
-  return result;
-}
+  include: (x: number, y: number, z: number) => boolean,
+) => pointsIn([mesh], include);
 
 let loaded: ReturnType<typeof read> | undefined;
 for (const level of ['studio', 'board'] as const) {

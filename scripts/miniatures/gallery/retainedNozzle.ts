@@ -1,7 +1,6 @@
 /**
  * Estimate a flamer preview from the protected rectangular extension
  * below an offset cockpit. Its visor paint always stays on the body.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

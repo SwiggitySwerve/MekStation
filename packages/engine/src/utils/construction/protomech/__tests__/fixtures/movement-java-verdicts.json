@@ -12,1126 +12,782 @@
     "units": 86,
     "variants": 20,
     "variantBase": "Hydra 2 (mm-data 50f7efe protomeks/3060), text-edited: motion_type, tonnage, cruiseMP, jumpingMP, body equipment",
-    "fields": "units: Java original walk/run/jump MP, UMU count, maxJumpMP, correctMovement, correctEntity. variants: parameters plus the Java verdict and message"
+    "fields": "units: Java original walk/run/jump MP, maxJumpMP, correctMovement. variants: parameters plus the Java verdict and message"
   },
   "units": [
     {
       "chassis": "Centaur",
       "model": "2",
-      "tonnage": 5,
-      "motion": "Biped",
       "walk": 6,
       "run": 9,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Centaur",
       "model": "3",
-      "tonnage": 5,
-      "motion": "Biped",
       "walk": 6,
       "run": 9,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Centaur",
       "model": "4",
-      "tonnage": 5,
-      "motion": "Biped",
       "walk": 6,
       "run": 9,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Centaur",
       "model": "",
-      "tonnage": 5,
-      "motion": "Biped",
       "walk": 6,
       "run": 9,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Gorgon",
       "model": "2",
-      "tonnage": 8,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 4,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Gorgon",
       "model": "3",
-      "tonnage": 8,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Gorgon",
       "model": "4",
-      "tonnage": 8,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 3,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Gorgon",
       "model": "",
-      "tonnage": 8,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Harpy",
       "model": "2",
-      "tonnage": 2,
-      "motion": "Biped",
       "walk": 3,
       "run": 5,
       "jump": 3,
-      "umu": 0,
       "maxJumpMP": 3,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Harpy",
       "model": "3",
-      "tonnage": 2,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Harpy",
       "model": "4",
-      "tonnage": 2,
-      "motion": "Biped",
       "walk": 3,
       "run": 5,
       "jump": 3,
-      "umu": 0,
       "maxJumpMP": 3,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Harpy",
       "model": "",
-      "tonnage": 2,
-      "motion": "Biped",
       "walk": 3,
       "run": 5,
       "jump": 3,
-      "umu": 0,
       "maxJumpMP": 3,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Hydra",
       "model": "2",
-      "tonnage": 6,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 3,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Hydra",
       "model": "3",
-      "tonnage": 6,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Hydra",
       "model": "4",
-      "tonnage": 6,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Hydra",
       "model": "",
-      "tonnage": 6,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Minotaur",
       "model": "2",
-      "tonnage": 9,
-      "motion": "Biped",
       "walk": 3,
       "run": 5,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 3,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Minotaur",
       "model": "3",
-      "tonnage": 9,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Minotaur",
       "model": "4",
-      "tonnage": 9,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Minotaur",
       "model": "",
-      "tonnage": 9,
-      "motion": "Biped",
       "walk": 3,
       "run": 5,
       "jump": 3,
-      "umu": 0,
       "maxJumpMP": 3,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Roc",
       "model": "2",
-      "tonnage": 7,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Roc",
       "model": "3",
-      "tonnage": 7,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Roc",
       "model": "4",
-      "tonnage": 7,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Roc",
       "model": "",
-      "tonnage": 7,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Satyr",
       "model": "2",
-      "tonnage": 4,
-      "motion": "Biped",
       "walk": 7,
       "run": 11,
       "jump": 7,
-      "umu": 0,
       "maxJumpMP": 7,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Satyr",
       "model": "3",
-      "tonnage": 4,
-      "motion": "Biped",
       "walk": 7,
       "run": 11,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 7,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Satyr",
       "model": "4",
-      "tonnage": 4,
-      "motion": "Biped",
       "walk": 7,
       "run": 11,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 7,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Satyr",
       "model": "",
-      "tonnage": 4,
-      "motion": "Biped",
       "walk": 7,
       "run": 11,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 7,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Siren",
       "model": "2",
-      "tonnage": 3,
-      "motion": "Biped",
       "walk": 10,
       "run": 15,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 10,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Siren",
       "model": "3",
-      "tonnage": 3,
-      "motion": "Biped",
       "walk": 8,
       "run": 12,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 8,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Siren",
       "model": "4",
-      "tonnage": 3,
-      "motion": "Biped",
       "walk": 10,
       "run": 15,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 10,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Siren",
       "model": "5",
-      "tonnage": 3,
-      "motion": "Biped",
       "walk": 8,
       "run": 12,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 8,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Siren",
       "model": "",
-      "tonnage": 3,
-      "motion": "Biped",
       "walk": 10,
       "run": 15,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 10,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Basilisk",
       "model": "2",
-      "tonnage": 7,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 4,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Basilisk",
       "model": "3",
-      "tonnage": 7,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Basilisk",
       "model": "",
-      "tonnage": 7,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Cecerops",
       "model": "2",
-      "tonnage": 3,
-      "motion": "Biped",
       "walk": 8,
       "run": 12,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 8,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Cecerops",
       "model": "3",
-      "tonnage": 3,
-      "motion": "Biped",
       "walk": 7,
       "run": 11,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 7,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Cecerops",
       "model": "4",
-      "tonnage": 3,
-      "motion": "Biped",
       "walk": 8,
       "run": 12,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 8,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Cecerops",
       "model": "",
-      "tonnage": 3,
-      "motion": "Biped",
       "walk": 9,
       "run": 14,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 9,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Chrysaor",
       "model": "2",
-      "tonnage": 6,
-      "motion": "Biped",
       "walk": 6,
       "run": 9,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Chrysaor",
       "model": "",
-      "tonnage": 6,
-      "motion": "Biped",
       "walk": 6,
       "run": 9,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Delphyne",
       "model": "2",
-      "tonnage": 9,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Delphyne",
       "model": "3",
-      "tonnage": 9,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Delphyne",
       "model": "",
-      "tonnage": 9,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Erinyes",
       "model": "2",
-      "tonnage": 2,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Erinyes",
       "model": "3",
-      "tonnage": 2,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Erinyes",
       "model": "",
-      "tonnage": 2,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 4,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Orc",
       "model": "2",
-      "tonnage": 4,
-      "motion": "Biped",
       "walk": 6,
       "run": 9,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Orc",
       "model": "3",
-      "tonnage": 4,
-      "motion": "Biped",
       "walk": 6,
       "run": 9,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Orc",
       "model": "4",
-      "tonnage": 4,
-      "motion": "Biped",
       "walk": 6,
       "run": 9,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Orc",
       "model": "",
-      "tonnage": 4,
-      "motion": "Biped",
       "walk": 6,
       "run": 9,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Procyon",
       "model": "2",
-      "tonnage": 5,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Procyon",
       "model": "3",
-      "tonnage": 5,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Procyon",
       "model": "4",
-      "tonnage": 5,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Procyon",
       "model": "5",
-      "tonnage": 5,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Procyon",
       "model": "",
-      "tonnage": 5,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Triton",
       "model": "2",
-      "tonnage": 8,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 4,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Triton",
       "model": "3",
-      "tonnage": 8,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 4,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Triton",
       "model": "4",
-      "tonnage": 8,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 4,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Triton",
       "model": "",
-      "tonnage": 8,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 4,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Hippogriff",
       "model": "",
-      "tonnage": 8,
-      "motion": "Biped",
       "walk": 3,
       "run": 5,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Cecerops",
       "model": "5",
-      "tonnage": 3,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Gorgon",
       "model": "5",
-      "tonnage": 8,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Gorgon",
       "model": "6",
-      "tonnage": 8,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Roc",
       "model": "5",
-      "tonnage": 7,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 7,
-      "umu": 0,
       "maxJumpMP": 8,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Svartalfa",
       "model": "3",
-      "tonnage": 14,
-      "motion": "WiGE",
       "walk": 5,
       "run": 8,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": false
+      "correctMovement": true
     },
     {
       "chassis": "Minotaur",
       "model": "P2",
-      "tonnage": 9,
-      "motion": "Biped",
       "walk": 3,
       "run": 5,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 3,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Procyon",
       "model": "(Quad)",
-      "tonnage": 6,
-      "motion": "Quad",
       "walk": 6,
       "run": 9,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Satyr",
       "model": "XP",
-      "tonnage": 4,
-      "motion": "Biped",
       "walk": 6,
       "run": 9,
       "jump": 9,
-      "umu": 0,
       "maxJumpMP": 9,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Svartalfa",
       "model": "2",
-      "tonnage": 14,
-      "motion": "WiGE",
       "walk": 4,
       "run": 6,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Svartalfa",
       "model": "",
-      "tonnage": 14,
-      "motion": "WiGE",
       "walk": 4,
       "run": 6,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Basilisk ProtoMech (Quad)",
       "model": "B",
-      "tonnage": 7,
-      "motion": "Quad",
       "walk": 8,
       "run": 12,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 8,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Basilisk ProtoMech (Quad)",
       "model": "",
-      "tonnage": 7,
-      "motion": "Quad",
       "walk": 5,
       "run": 8,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Boggart Ultraheavy ProtoMech",
       "model": "2",
-      "tonnage": 13,
-      "motion": "Quad",
       "walk": 5,
       "run": 8,
       "jump": 7,
-      "umu": 0,
       "maxJumpMP": 8,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Boggart Ultraheavy ProtoMech",
       "model": "",
-      "tonnage": 13,
-      "motion": "Quad",
       "walk": 5,
       "run": 8,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Centaur",
       "model": "Z",
-      "tonnage": 5,
-      "motion": "Biped",
       "walk": 6,
       "run": 9,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Hobgoblin Ultraheavy ProtoMech",
       "model": "2",
-      "tonnage": 10,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Hobgoblin Ultraheavy ProtoMech",
       "model": "",
-      "tonnage": 10,
-      "motion": "Biped",
       "walk": 4,
       "run": 6,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 4,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Minotaur",
       "model": "Z",
-      "tonnage": 9,
-      "motion": "Biped",
       "walk": 3,
       "run": 5,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Procyon",
       "model": "Z",
-      "tonnage": 5,
-      "motion": "Biped",
       "walk": 6,
       "run": 9,
       "jump": 6,
-      "umu": 0,
       "maxJumpMP": 6,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Roc",
       "model": "Z",
-      "tonnage": 7,
-      "motion": "Biped",
       "walk": 5,
       "run": 8,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Sprite Ultraheavy ProtoMech",
       "model": "2",
-      "tonnage": 15,
-      "motion": "Biped",
       "walk": 3,
       "run": 5,
       "jump": 3,
-      "umu": 0,
       "maxJumpMP": 3,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Sprite Ultraheavy ProtoMech",
       "model": "3",
-      "tonnage": 15,
-      "motion": "Biped",
       "walk": 3,
       "run": 5,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Sprite Ultraheavy ProtoMech",
       "model": "",
-      "tonnage": 15,
-      "motion": "Biped",
       "walk": 3,
       "run": 5,
       "jump": 5,
-      "umu": 0,
       "maxJumpMP": 5,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     },
     {
       "chassis": "Minotaur",
       "model": "XP",
-      "tonnage": 9,
-      "motion": "Biped",
       "walk": 3,
       "run": 5,
       "jump": 0,
-      "umu": 0,
       "maxJumpMP": 3,
-      "correctMovement": true,
-      "correctEntity": true
+      "correctMovement": true
     }
   ],
   "variants": [

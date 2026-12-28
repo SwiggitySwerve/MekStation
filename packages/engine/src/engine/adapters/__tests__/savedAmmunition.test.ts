@@ -9,23 +9,16 @@ import { join } from 'node:path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
-import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
-import { Era } from '@/types/temporal/Era';
-import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import type { IAdaptedUnit } from '../../types';
 
 import { adaptUnitFromData } from '../CompendiumAdapter';
+import { load, save } from './savedDesign.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -38,26 +31,6 @@ const units = (readdirSync(root, { recursive: true }) as string[])
   .filter((file) => file.endsWith('.json'))
   .map((file) => JSON.parse(readFileSync(join(root, file), 'utf8')))
   .filter((unit) => unit.tonnage > 100 || unit.id === 'ursa-ura-2a');
-
-function load(document: unknown, fromCatalog: boolean) {
-  return new UnitLoaderService().mapToUnitState(
-    parseUnit(document as Parameters<typeof parseUnit>[0]),
-    fromCatalog,
-  );
-}
-
-function save(state: ReturnType<typeof load>) {
-  return JSON.parse(
-    JSON.stringify(
-      serializeCustomUnitState(state, {
-        id: 'custom-copy',
-        chassis: state.chassis,
-        variant: state.model,
-        era: Era.DARK_AGE,
-      }),
-    ),
-  );
-}
 
 const weapons = (unit: IAdaptedUnit) =>
   unit.weapons.map(({ name, location }) => `${name}@${location}`).sort();

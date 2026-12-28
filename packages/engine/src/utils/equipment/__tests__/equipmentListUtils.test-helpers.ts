@@ -7,36 +7,41 @@ import { MovementEnhancementType } from '@/types/construction/MovementEnhancemen
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
-import { ElectronicsCategory } from '@/types/equipment/ElectronicsTypes';
 import { MiscEquipmentCategory } from '@/types/equipment/MiscEquipmentTypes';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import {
-  getJumpJetEquipmentId,
-  getJumpJetEquipment,
-  createJumpJetEquipmentList,
-  filterOutJumpJets,
-  createInternalStructureEquipmentList,
-  filterOutInternalStructure,
   createArmorEquipmentList,
   filterOutArmorSlots,
-  getHeatSinkEquipmentId,
-  getHeatSinkEquipment,
-  createHeatSinkEquipmentList,
-  filterOutHeatSinks,
+} from '@/utils/equipment/armorSlotUtils';
+import {
   getEnhancementEquipmentId,
   getEnhancementEquipment,
   calculateEnhancementWeight,
   calculateEnhancementSlots,
   createEnhancementEquipmentList,
   filterOutEnhancementEquipment,
-  getTargetingComputerEquipment,
+} from '@/utils/equipment/enhancementEquipmentUtils';
+import {
+  getHeatSinkEquipmentId,
+  getHeatSinkEquipment,
+  createHeatSinkEquipmentList,
+  filterOutHeatSinks,
+} from '@/utils/equipment/heatSinkEquipmentUtils';
+import {
+  createInternalStructureEquipmentList,
+  filterOutInternalStructure,
+} from '@/utils/equipment/internalStructureSlotUtils';
+import {
+  getJumpJetEquipmentId,
+  getJumpJetEquipment,
+  createJumpJetEquipmentList,
+  filterOutJumpJets,
+} from '@/utils/equipment/jumpJetUtils';
+import {
   getTargetingComputerFormulaId,
   calculateTargetingComputerWeight,
   calculateTargetingComputerSlots,
-  calculateTargetingComputerCost,
-  createTargetingComputerEquipmentList,
-  filterOutTargetingComputer,
-} from '@/utils/equipment/equipmentListUtils';
+} from '@/utils/equipment/targetingComputerUtils';
 
 // Mock EquipmentLoaderService - return not loaded so fallbacks are used
 jest.mock('@/services/equipment/EquipmentLoaderService', () => ({
@@ -468,7 +473,6 @@ describe('equipmentListUtils', () => {
         MovementEnhancementType.MASC,
         85,
         TechBase.INNER_SPHERE,
-        5,
       );
       expect(slots).toBe(5);
     });
@@ -478,7 +482,6 @@ describe('equipmentListUtils', () => {
         MovementEnhancementType.SUPERCHARGER,
         85,
         TechBase.INNER_SPHERE,
-        5,
       );
       expect(slots).toBe(1);
     });
@@ -488,7 +491,6 @@ describe('equipmentListUtils', () => {
         MovementEnhancementType.TSM,
         85,
         TechBase.INNER_SPHERE,
-        5,
       );
       expect(slots).toBe(6);
     });
@@ -498,7 +500,6 @@ describe('equipmentListUtils', () => {
         MovementEnhancementType.PARTIAL_WING,
         80,
         TechBase.INNER_SPHERE,
-        5,
       );
       expect(slots).toBe(6);
     });
@@ -569,20 +570,6 @@ describe('equipmentListUtils', () => {
   });
 
   describe('Targeting Computer Functions', () => {
-    it('should get targeting computer equipment for IS', () => {
-      const equip = getTargetingComputerEquipment(TechBase.INNER_SPHERE);
-      expect(equip).toBeDefined();
-      expect(equip?.id).toBe('targeting-computer');
-      expect(equip?.techBase).toBe(TechBase.INNER_SPHERE);
-    });
-
-    it('should get targeting computer equipment for Clan', () => {
-      const equip = getTargetingComputerEquipment(TechBase.CLAN);
-      expect(equip).toBeDefined();
-      expect(equip?.id).toBe('clan-targeting-computer');
-      expect(equip?.techBase).toBe(TechBase.CLAN);
-    });
-
     it('should get correct formula ID for IS targeting computer', () => {
       expect(getTargetingComputerFormulaId(TechBase.INNER_SPHERE)).toBe(
         'targeting-computer-is',
@@ -603,108 +590,10 @@ describe('equipmentListUtils', () => {
         expect(calculateTargetingComputerWeight(0, TechBase.CLAN)).toBe(0);
       });
 
-      it('should return 0 slots and cost for 0 weapon tonnage', () => {
+      it('should return 0 slots for 0 weapon tonnage', () => {
         expect(calculateTargetingComputerSlots(0, TechBase.INNER_SPHERE)).toBe(
           0,
         );
-        expect(calculateTargetingComputerCost(0, TechBase.CLAN)).toBe(0);
-      });
-    });
-
-    describe('Create Targeting Computer Equipment List', () => {
-      it('should create IS targeting computer equipment', () => {
-        const list = createTargetingComputerEquipmentList(
-          TechBase.INNER_SPHERE,
-          12,
-        );
-
-        expect(list).toHaveLength(1);
-        expect(list[0].equipmentId).toBe('targeting-computer');
-        expect(list[0].weight).toBe(3); // ceil(12/4)
-        expect(list[0].criticalSlots).toBe(3);
-        expect(list[0].category).toBe(EquipmentCategory.ELECTRONICS);
-        expect(list[0].techBase).toBe(TechBase.INNER_SPHERE);
-        expect(list[0].isRemovable).toBe(true);
-      });
-
-      it('should create Clan targeting computer equipment', () => {
-        const list = createTargetingComputerEquipmentList(TechBase.CLAN, 15);
-
-        expect(list).toHaveLength(1);
-        expect(list[0].equipmentId).toBe('clan-targeting-computer');
-        expect(list[0].weight).toBe(3); // ceil(15/5)
-        expect(list[0].criticalSlots).toBe(3);
-        expect(list[0].techBase).toBe(TechBase.CLAN);
-      });
-
-      it('should return empty list for 0 weapon tonnage', () => {
-        const list = createTargetingComputerEquipmentList(
-          TechBase.INNER_SPHERE,
-          0,
-        );
-        expect(list).toHaveLength(0);
-      });
-
-      it('should return empty list for negative weapon tonnage', () => {
-        const list = createTargetingComputerEquipmentList(
-          TechBase.INNER_SPHERE,
-          -5,
-        );
-        expect(list).toHaveLength(0);
-      });
-
-      it('should use loader-provided targeting computer when available', () => {
-        const loaderReturn = {
-          getIsLoaded: jest.fn(() => true),
-          getMiscEquipmentById: jest.fn(() => null),
-          getElectronicsById: jest.fn(() => ({
-            id: 'loader-tc',
-            name: 'Loaded TC',
-            category: ElectronicsCategory.TARGETING,
-            techBase: TechBase.CLAN,
-            rulesLevel: RulesLevel.STANDARD,
-            weight: 1,
-            criticalSlots: 1,
-            costCBills: 10000,
-            battleValue: 0,
-            introductionYear: 3050,
-          })),
-        };
-        // @ts-expect-error - Partial mock of EquipmentLoaderService for testing
-        equipmentLoaderMock.mockReturnValueOnce(loaderReturn);
-
-        const equip = getTargetingComputerEquipment(TechBase.CLAN);
-        expect(loaderReturn.getElectronicsById).toHaveBeenCalledWith(
-          'clan-targeting-computer',
-        );
-        expect(equip?.id).toBe('loader-tc');
-        expect(equip?.techBase).toBe(TechBase.CLAN);
-      });
-    });
-
-    describe('Filter Out Targeting Computer', () => {
-      it('should filter out IS targeting computer', () => {
-        const equipment = [
-          { equipmentId: 'targeting-computer', name: 'TC' },
-          { equipmentId: 'medium-laser', name: 'Medium Laser' },
-        ];
-
-        // @ts-expect-error - Partial mock of IMountedEquipmentInstance for testing
-        const filtered = filterOutTargetingComputer(equipment);
-        expect(filtered).toHaveLength(1);
-        expect(filtered[0].equipmentId).toBe('medium-laser');
-      });
-
-      it('should filter out Clan targeting computer', () => {
-        const equipment = [
-          { equipmentId: 'clan-targeting-computer', name: 'Clan TC' },
-          { equipmentId: 'medium-laser', name: 'Medium Laser' },
-        ];
-
-        // @ts-expect-error - Partial mock of IMountedEquipmentInstance for testing
-        const filtered = filterOutTargetingComputer(equipment);
-        expect(filtered).toHaveLength(1);
-        expect(filtered[0].equipmentId).toBe('medium-laser');
       });
     });
   });

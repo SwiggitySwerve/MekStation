@@ -3,29 +3,20 @@ import type { DayReport } from '@/lib/campaign/dayReportTypes';
  * Ending a contract by choice and the events of each month, through the real
  * store and day step.
  */
-import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
-import { applyPreset } from '@/lib/campaign/presetService';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { loadStarMap } from '@/lib/starmap/starMap';
-import { CampaignPreset } from '@/types/campaign/CampaignPreset';
-import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums';
-import { createContract } from '@/types/campaign/Mission';
-import { Money } from '@/types/campaign/Money';
-import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 
-import { acceptContractOffer } from '../campaignCommandActions';
 import { campaignDayStores } from '../campaignDayStores';
 import { endContract } from '../endContractAction';
-import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
-import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '../useCampaignStore';
+import { signBorderRaid } from './signedContract.test-helpers';
 
 beforeAll(loadStarMap);
 
@@ -37,49 +28,21 @@ const balance = () => state().campaign!.finances.balance.amount;
 /** A 120-day contract paying 4,000, a thousand each month, signed on `start`. */
 function sign(seed = 7, options = {}, start = '3025-01-01'): void {
   const startDate = new Date(`${start}T00:00:00.000Z`);
-  const endDate = new Date(startDate.getTime() + 120 * 86_400_000);
-  window.localStorage.clear();
-  resetCampaignStore();
-  useCampaignRosterStore.getState().reset();
-  useCampaignPersistenceStore.getState().reset();
-  state().createCampaign('Gray Dawn', 'mercenary', {
-    ...applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY),
-    payForSalaries: false,
-    payForMaintenance: false,
-    useRoleBasedSalaries: false,
-    useTurnover: false,
-    useRandomEvents: false,
-    ...options,
-  });
-  const campaign = state().campaign!;
-  const root = campaign.forces.get(campaign.rootForceId)!;
-  state().switchCampaign({
-    ...campaign,
-    rngSeed: seed,
-    currentDate: startDate,
-    forces: new Map([[root.id, { ...root, unitIds: ['unit-1'] }]]),
-    contractMarket: {
-      offers: [
-        createContract({
-          id: CONTRACT,
-          name: 'Border Raid',
-          employerId: 'Davion',
-          targetId: 'Kurita',
-          status: MissionStatus.PENDING,
-          startDate: startDate.toISOString(),
-          endDate: endDate.toISOString(),
-          paymentTerms: createPaymentTerms({
-            basePayment: new Money(4000),
-            successPayment: new Money(1000),
-            partialPayment: new Money(500),
-            failurePayment: new Money(0),
-          }),
-        }),
-      ],
-      declinedOfferIds: [],
+  signBorderRaid({
+    seed,
+    start: startDate,
+    end: new Date(startDate.getTime() + 120 * 86_400_000).toISOString(),
+    payments: [4000, 1000, 500],
+    unitIds: ['unit-1'],
+    options: {
+      payForSalaries: false,
+      payForMaintenance: false,
+      useRoleBasedSalaries: false,
+      useTurnover: false,
+      useRandomEvents: false,
+      ...options,
     },
-  } as ICampaignWithCommand);
-  expect(acceptContractOffer(CONTRACT)).toEqual({ applied: true });
+  });
 }
 
 const advance = (days: number): readonly DayReport[] =>

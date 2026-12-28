@@ -4,7 +4,11 @@ import path from 'node:path';
 import React from 'react';
 
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
+import { bindInfantry } from '@/services/printing/svgRecordSheetRenderer/infantry/bindings';
+import { renderInfantrySVG } from '@/services/printing/svgRecordSheetRenderer/infantryRenderer';
+import { INFANTRY_TEMPLATE_IDS } from '@/services/printing/svgRecordSheetRenderer/templateElementIds';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
+import { addGun } from '@/stores/__tests__/fieldGunEdits.test-helpers';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import {
   createInfantryStore,
@@ -21,6 +25,10 @@ import {
   createDefaultInfantryState,
   InfantryBVWeaponField,
 } from '@/unit-editor/infantryState';
+import {
+  buildFieldGun,
+  findFieldGunById,
+} from '@/utils/construction/infantry/fieldGuns';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
@@ -380,4 +388,31 @@ test('all four dedicated Battle Armor sections preserve read-only access', () =>
     selectTab(name);
     expect(screen.getByLabelText(label)).toHaveProperty('disabled', true);
   }
+});
+
+test('a platoon with two kinds of field gun names each kind with its own count', () => {
+  const store = createInfantryStore(
+    createDefaultInfantryState({ chassis: 'Rifle Platoon' }),
+  );
+  for (const id of ['mg', 'flamer']) {
+    const entry = findFieldGunById(id);
+    if (!entry) throw Error(`No field gun ${id}`);
+    addGun(store, buildFieldGun(entry));
+  }
+  const data = service.extractData(buildInfantryUnitObject(store.getState()));
+  if (data.unitType !== 'infantry') throw Error('Expected an infantry sheet');
+
+  render(<QuickSheet readSheet={() => data} />);
+  const sheet = screen.getByRole('region', { name: 'Quick Sheet' });
+  expect(sheet.textContent).toContain('1 × Machine Gun');
+  expect(sheet.textContent).toContain('1 × Flamer');
+
+  // The printed template has one field gun row.
+  const { texts } = bindInfantry(data);
+  expect(texts[INFANTRY_TEMPLATE_IDS.fieldGunType]).toBe('Machine Gun, Flamer');
+  expect(texts[INFANTRY_TEMPLATE_IDS.fieldGunQty]).toBe('1, 1');
+
+  const fallback = renderInfantrySVG(data);
+  expect(fallback).toContain('Machine Gun x 1');
+  expect(fallback).toContain('Flamer x 1');
 });

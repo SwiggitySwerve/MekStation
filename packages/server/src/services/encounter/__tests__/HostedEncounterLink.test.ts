@@ -1,10 +1,3 @@
-/**
- * Hosted encounter link persistence rules (complete-encounters-without-page 4).
- */
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import {
   insertSoloBattle,
@@ -19,35 +12,31 @@ import {
   TerrainPreset,
   VictoryConditionType,
   type IImportedBoard,
+  type IUpdateEncounterInput,
 } from '@/types/encounter';
 
 import {
   getEncounterRepository,
   resetEncounterRepository,
 } from '../EncounterRepository';
+import { completeHostedEncounter } from '../hostedEncounterCompletion';
 import {
-  completeHostedEncounter,
   isHostedEncounterLink,
   linkHostedEncounter,
   type IHostedEncounterLinkIdentity,
 } from '../HostedEncounterLink';
 
-let dir: string;
 const db = () => getSQLiteService().getDatabase();
 
-beforeEach(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), 'hosted-encounter-link-'));
+beforeEach(() => {
   resetEncounterRepository();
   resetSQLiteService();
-  getSQLiteService({ path: path.join(dir, 'campaign.db') }).initialize();
+  getSQLiteService({ path: ':memory:' }).initialize();
 });
 
-afterEach(async () => {
+afterEach(() => {
   resetEncounterRepository();
   resetSQLiteService();
-  if (!dir.startsWith(path.join(tmpdir(), 'hosted-encounter-link-')))
-    throw new Error('Unexpected cleanup path');
-  await rm(dir, { recursive: true, force: true });
 });
 
 function newEncounter(): string {
@@ -123,59 +112,55 @@ describe('linkHostedEncounter', () => {
     expect(row(id).updatedAt).toBe(linkedAt);
   });
 
-  it('sends minefields to the match and refuses a match without them', () => {
-    const id = newEncounter();
-    getEncounterRepository().updateEncounter(id, {
-      mapConfig: { minefields: { count: 8, density: 10 } },
-    });
-    const { minefields, ...without } = match(id).config;
-    expect(minefields).toEqual({ count: 8, density: 10 });
-    expect(
-      linkHostedEncounter(db(), identity(id), {
-        active: true,
-        config: without,
-      }),
-    ).toMatchObject({ kind: 'refused' });
-    expect(linkHostedEncounter(db(), identity(id), match(id))).toMatchObject({
-      kind: 'created',
-    });
-  });
-
-  it('sends the Cripple condition to the match and refuses a match without it', () => {
-    const id = newEncounter();
-    getEncounterRepository().updateEncounter(id, {
-      victoryConditions: [
-        { type: VictoryConditionType.Cripple, threshold: 40 },
-        { type: VictoryConditionType.TurnLimit, turnLimit: 10 },
-      ],
-    });
-    const { crippleThreshold, ...without } = match(id).config;
-    expect(crippleThreshold).toBe(40);
-    expect(
-      linkHostedEncounter(db(), identity(id), {
-        active: true,
-        config: without,
-      }),
-    ).toMatchObject({ kind: 'refused' });
-    expect(linkHostedEncounter(db(), identity(id), match(id))).toMatchObject({
-      kind: 'created',
-    });
-  });
-
-  it('sends Force Enemy Retreat to the match and refuses a match without it', () => {
-    const id = newEncounter();
-    getEncounterRepository().updateEncounter(id, {
-      victoryConditions: [{ type: VictoryConditionType.Retreat }],
-    });
-    const { forceRetreat, ...without } = match(id).config;
-    expect(forceRetreat).toBe(true);
-    expect(
-      linkHostedEncounter(db(), identity(id), {
-        active: true,
-        config: without,
-      }),
-    ).toMatchObject({ kind: 'refused' });
-  });
+  it.each<
+    [
+      string,
+      IUpdateEncounterInput,
+      'minefields' | 'crippleThreshold' | 'forceRetreat',
+      unknown,
+    ]
+  >([
+    [
+      'minefields',
+      { mapConfig: { minefields: { count: 8, density: 10 } } },
+      'minefields',
+      { count: 8, density: 10 },
+    ],
+    [
+      'the Cripple condition',
+      {
+        victoryConditions: [
+          { type: VictoryConditionType.Cripple, threshold: 40 },
+          { type: VictoryConditionType.TurnLimit, turnLimit: 10 },
+        ],
+      },
+      'crippleThreshold',
+      40,
+    ],
+    [
+      'Force Enemy Retreat',
+      { victoryConditions: [{ type: VictoryConditionType.Retreat }] },
+      'forceRetreat',
+      true,
+    ],
+  ])(
+    'sends %s to the match and refuses a match without it',
+    (_, patch, key, sent) => {
+      const id = newEncounter();
+      getEncounterRepository().updateEncounter(id, patch);
+      const { [key]: value, ...without } = match(id).config;
+      expect(value).toEqual(sent);
+      expect(
+        linkHostedEncounter(db(), identity(id), {
+          active: true,
+          config: without,
+        }),
+      ).toMatchObject({ kind: 'refused' });
+      expect(linkHostedEncounter(db(), identity(id), match(id))).toMatchObject({
+        kind: 'created',
+      });
+    },
+  );
 
   it('refuses a second encounter for the match and a second match for the encounter', () => {
     const first = newEncounter();

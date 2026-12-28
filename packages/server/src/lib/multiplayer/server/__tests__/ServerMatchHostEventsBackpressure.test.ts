@@ -28,94 +28,27 @@
  * on all 60 admission observations through a 45-second fully blocked
  * renderer and, separately, a 37-second ~1 KB/s CDP throttle left the
  * stalled client never behind, never reaped, and finally holding all 37
- * frames contiguously. Lowering the cap does not help - it compares
- * against zero. Closing E2E-14 honestly needs an APPLICATION-level
- * backlog bound (sent minus acknowledged over the existing DeliveryAck
- * stream), which is a design change with its own plan.
+ * frames contiguously. Lowering the cap does not help - it compares against
+ * zero. The application-level bound is the cap in `ViewerDeliveryCursors`.
  */
-
-import type { IAdaptedUnit } from '@/engine/types';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { MAX_BUFFERED_BYTES } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import {
+  isolationAdaptedUnit as adapted,
+  isolationGameUnit as gameUnit,
+} from './matchIsolationFixtures';
 import { headOf } from './viewerHead.test-helpers';
 
 const MATCH = 'm-backpressure-facts';
-
-/** Minimal adapted unit; only identity and position matter here. */
-function adapted(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-): IAdaptedUnit {
-  return {
-    id,
-    side,
-    position,
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 31,
-      left_torso: 22,
-      right_torso: 22,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    structure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    weapons: [],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  } as unknown as IAdaptedUnit;
-}
-
-/** Roster entry for a unit above. */
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  };
-}
 
 /**
  * A socket whose outbound buffer the test controls, so saturation is a
@@ -338,7 +271,6 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
     // Contiguity across the gap, from the viewer's point of view: what
     // it held, then what it was replayed, is 0..n with no repeats.
     const viewerStream = [...received, ...replayed];
-    expect(new Set(viewerStream).size).toBe(viewerStream.length);
     expect(viewerStream).toEqual(viewerStream.map((_, index) => index));
   });
 

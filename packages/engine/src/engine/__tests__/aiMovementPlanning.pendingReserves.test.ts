@@ -68,6 +68,7 @@ import {
   planAuthoritativeAIMovement,
 } from '../aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from '../aiMovementResolution';
+import { advanceToNextMovementPhase } from './movementPosture.test-helpers';
 
 const QUADVEE_PROFILE = { kind: 'quadvee' as const, standingHeight: 1 };
 
@@ -78,20 +79,6 @@ function offsetHex(
 ): IHexCoordinate {
   const delta = AXIAL_DIRECTION_DELTAS[facing];
   return { q: origin.q + delta.q * steps, r: origin.r + delta.r * steps };
-}
-
-function advanceToNextMovementPhase(session: IGameSession): IGameSession {
-  let current = session;
-  for (let i = 0; i < 6; i++) {
-    if (current.currentState.phase === GamePhase.Initiative) {
-      current = rollInitiative(current, GameSide.Player, () => 6);
-    }
-    current = advancePhase(current);
-    if (current.currentState.phase === GamePhase.Movement) {
-      return current;
-    }
-  }
-  throw new Error(`Unexpected phase: ${current.currentState.phase}`);
 }
 
 function makeSession(
@@ -240,39 +227,48 @@ function movementDeclaredForCurrentTurn(
     .map((event) => event.payload as IMovementDeclaredPayload);
 }
 
+/** A maneuvering ace QuadVee, 2 MP into a conversion, walking north-east. */
+function convertingQuadVee(walkMP: number, runMP: number) {
+  const session = makeSession({
+    unitOverrides: {
+      unitType: UnitType.BATTLEMECH,
+      isQuad: true,
+      abilities: ['maneuvering_ace'],
+    },
+    runtimePatches: [
+      {
+        source: 'conversion_action',
+        conversionMode: 'mek',
+        conversionStepCount: 1,
+        conversionMpCost: 2,
+      },
+    ],
+  });
+  const unit = session.currentState.units['unit-player'];
+  const ne1 = offsetHex(unit.position, Facing.Northeast);
+  const capability: IMovementCapability = {
+    walkMP,
+    runMP,
+    jumpMP: 0,
+    unitHeightProfile: QUADVEE_PROFILE,
+    mekLegProfile: 'quad',
+  };
+  const moveEvent = scriptedMoveEvent(
+    unit,
+    ne1,
+    Facing.North,
+    MovementType.Walk,
+  );
+  return { session, unit, ne1, capability, moveEvent };
+}
+
 describe('Engine AI movement planning & resolution pending conversion reserves', () => {
   const grid = createHexGrid({ radius: 7 });
 
   it('rejects over-budget converting QuadVee move at 5 MP > Walk 4 in agreement with validateCommittedMovement', () => {
-    const session = makeSession({
-      unitOverrides: {
-        unitType: UnitType.BATTLEMECH,
-        isQuad: true,
-        abilities: ['maneuvering_ace'],
-      },
-      runtimePatches: [
-        {
-          source: 'conversion_action',
-          conversionMode: 'mek',
-          conversionStepCount: 1,
-          conversionMpCost: 2,
-        },
-      ],
-    });
-    const unit = session.currentState.units['unit-player'];
-    const ne1 = offsetHex(unit.position, Facing.Northeast);
-    const capability: IMovementCapability = {
-      walkMP: 4,
-      runMP: 6,
-      jumpMP: 0,
-      unitHeightProfile: QUADVEE_PROFILE,
-      mekLegProfile: 'quad',
-    };
-    const moveEvent = scriptedMoveEvent(
-      unit,
-      ne1,
-      Facing.North,
-      MovementType.Walk,
+    const { session, unit, ne1, capability, moveEvent } = convertingQuadVee(
+      4,
+      6,
     );
 
     const interactive = validateCommittedMovement({
@@ -315,35 +311,9 @@ describe('Engine AI movement planning & resolution pending conversion reserves',
   });
 
   it('commits exact-budget converting QuadVee move, stamps conversion metadata, and clears pending conversion', () => {
-    const session = makeSession({
-      unitOverrides: {
-        unitType: UnitType.BATTLEMECH,
-        isQuad: true,
-        abilities: ['maneuvering_ace'],
-      },
-      runtimePatches: [
-        {
-          source: 'conversion_action',
-          conversionMode: 'mek',
-          conversionStepCount: 1,
-          conversionMpCost: 2,
-        },
-      ],
-    });
-    const unit = session.currentState.units['unit-player'];
-    const ne1 = offsetHex(unit.position, Facing.Northeast);
-    const capability: IMovementCapability = {
-      walkMP: 5,
-      runMP: 8,
-      jumpMP: 0,
-      unitHeightProfile: QUADVEE_PROFILE,
-      mekLegProfile: 'quad',
-    };
-    const moveEvent = scriptedMoveEvent(
-      unit,
-      ne1,
-      Facing.North,
-      MovementType.Walk,
+    const { session, unit, ne1, capability, moveEvent } = convertingQuadVee(
+      5,
+      8,
     );
 
     const planned = planAuthoritativeAIMovement({

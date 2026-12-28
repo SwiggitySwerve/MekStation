@@ -1,15 +1,13 @@
 /**
- * Acknowledgement over the live socket, and the resume it buys
- * (task 5.5, design D4/D5).
+ * Acknowledgement over the live socket (task 5.5, design D4/D5).
  *
  * The module tests pin the cursor's laws. These pin the wiring: that an
  * acknowledgement arriving on a real bound socket actually persists,
  * that a socket cannot move a cursor it never authenticated for, and
- * that a later join with NO cursor picks up from the stored one instead
- * of re-reading the stream from the beginning.
+ * that a later join with NO cursor gets the whole stream again.
  */
 
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
+import assert from 'node:assert/strict';
 
 import {
   EVENT_TS,
@@ -24,6 +22,7 @@ import { readParticipantDeliveryCursor } from '@/lib/campaign/delivery/participa
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import {
   drain,
+  framesOf,
   harnessGrantChannel,
   issueSignedGrant,
   MATCH_ID,
@@ -37,16 +36,15 @@ const CAMPAIGN_ID = 'campaign-ack-socket';
 
 /** Sequences delivered to one socket, in wire order. */
 function deliveredSequences(socket: MockWireSocket): number[] {
-  return socket.sent
-    .filter(
-      (
-        message: IServerMessage,
-      ): message is Extract<
-        IServerMessage,
-        { kind: 'CampaignGrantDelivery' }
-      > => message.kind === 'CampaignGrantDelivery',
-    )
-    .flatMap((frame) => frame.items.map((item) => item.deliverySequence));
+  return framesOf(socket, 'CampaignGrantDelivery').flatMap((frame) =>
+    frame.items.map((item) => item.deliverySequence),
+  );
+}
+
+function firstDelivery(socket: MockWireSocket) {
+  const [frame] = framesOf(socket, 'CampaignGrantDelivery');
+  assert.ok(frame, 'no delivery reached this socket');
+  return frame;
 }
 
 describe('campaign grant acknowledgement over the socket', () => {
@@ -73,7 +71,6 @@ describe('campaign grant acknowledgement over the socket', () => {
   async function joinedSocket(
     grantId: string,
     token: unknown,
-    cursor: { deliveryEpochId: string; afterSequence: number } | null = null,
   ): Promise<MockWireSocket> {
     const socket = new MockWireSocket();
     await bindCampaignSyncConnection({
@@ -95,7 +92,7 @@ describe('campaign grant acknowledgement over the socket', () => {
       campaignId: CAMPAIGN_ID,
       grantId,
       token,
-      cursor,
+      cursor: null,
     });
     await drain(() => deliveredSequences(socket).length > 0);
     return socket;
@@ -116,11 +113,7 @@ describe('campaign grant acknowledgement over the socket', () => {
       scopes: ['campaign'],
     });
     const socket = await joinedSocket(grant.grantId, token);
-    const epoch = socket.sent.find(
-      (message) => message.kind === 'CampaignGrantDelivery',
-    );
-    expect(epoch?.kind).toBe('CampaignGrantDelivery');
-    if (epoch?.kind !== 'CampaignGrantDelivery') return;
+    const epoch = firstDelivery(socket);
 
     socket.inbound({
       kind: 'CampaignGrantAck',
@@ -152,11 +145,7 @@ describe('campaign grant acknowledgement over the socket', () => {
     // Vacuity guard: the refusal below means nothing unless this socket
     // really did join and really is delivering.
     expect(deliveredSequences(socket)).toEqual([1, 2, 3]);
-    const frame = socket.sent.find(
-      (message) => message.kind === 'CampaignGrantDelivery',
-    );
-    expect(frame?.kind).toBe('CampaignGrantDelivery');
-    if (frame?.kind !== 'CampaignGrantDelivery') return;
+    const frame = firstDelivery(socket);
 
     // A grant this participant genuinely holds - but NOT the one this
     // connection presented a token for. The socket proved one thing and
@@ -179,7 +168,7 @@ describe('campaign grant acknowledgement over the socket', () => {
     expect(socket.closes).toHaveLength(0);
   });
 
-  it('resumes a later join from the stored cursor, with no cursor sent', async () => {
+  it('sends an emptied replica the whole stream after it had acknowledged', async () => {
     const { grant, token } = await issueSignedGrant(harness, {
       campaignId: CAMPAIGN_ID,
       participantId: PARTICIPANT_PLAYER,
@@ -187,10 +176,7 @@ describe('campaign grant acknowledgement over the socket', () => {
     });
     const first = await joinedSocket(grant.grantId, token);
     expect(deliveredSequences(first)).toEqual([1, 2, 3]);
-    const frame = first.sent.find(
-      (message) => message.kind === 'CampaignGrantDelivery',
-    );
-    if (frame?.kind !== 'CampaignGrantDelivery') return;
+    const frame = firstDelivery(first);
 
     first.inbound({
       kind: 'CampaignGrantAck',
@@ -208,11 +194,10 @@ describe('campaign grant acknowledgement over the socket', () => {
       fundsEvent(CAMPAIGN_ID, 3, 'campaign', 'pay-3'),
     );
 
-    // Reconnect knowing nothing. Before the durable cursor this replayed
-    // the entire stream; now it starts where the participant actually
-    // got to.
+    // Reconnect holding nothing: a restored or emptied device can only
+    // store a stream that starts at its first item.
     const second = await joinedSocket(grant.grantId, token);
 
-    expect(deliveredSequences(second)).toEqual([4]);
+    expect(deliveredSequences(second)).toEqual([1, 2, 3, 4]);
   });
 });

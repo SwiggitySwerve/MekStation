@@ -38,44 +38,6 @@ describe('CalculationService', () => {
     service = new CalculationService();
   });
 
-  describe('calculateBattleValue', () => {
-    // Base mech configuration for a 75-ton mech (similar to Marauder C)
-    const createBaseMech = (
-      overrides: Partial<IEditableMech> = {},
-    ): IEditableMech => ({
-      id: 'test-mech',
-      chassis: 'Test',
-      variant: 'T',
-      tonnage: 75,
-      techBase: TechBase.CLAN,
-      engineType: EngineType.STANDARD,
-      engineRating: 300,
-      walkMP: 4,
-      structureType: InternalStructureType.STANDARD,
-      gyroType: GyroType.STANDARD,
-      cockpitType: CockpitType.STANDARD,
-      armorType: ArmorTypeEnum.STANDARD,
-      armorAllocation: {
-        head: 9,
-        centerTorso: 35,
-        centerTorsoRear: 10,
-        leftTorso: 24,
-        leftTorsoRear: 8,
-        rightTorso: 24,
-        rightTorsoRear: 8,
-        leftArm: 24,
-        rightArm: 24,
-        leftLeg: 24,
-        rightLeg: 24,
-      },
-      heatSinkType: HeatSinkType.SINGLE,
-      heatSinkCount: 12,
-      equipment: [],
-      isDirty: false,
-      ...overrides,
-    });
-  });
-
   describe('Marauder C BV Calculation (MegaMekLab Reference)', () => {
     /**
      * MegaMekLab BV Breakdown for Marauder C:
@@ -152,6 +114,17 @@ describe('CalculationService', () => {
       // Offensive BV: 75 × 1.12 = 84
       //
       // Total: 802.2 + 84 = 886.2 → 886
+      expect(bv).toBe(886);
+    });
+
+    // An edited design keeps the id of the unit it was loaded from.
+    it('prices the gyro of the design, not one remembered for its id', () => {
+      const bv = service.calculateBattleValue({
+        ...createMarauderC(),
+        id: 'battlemaster-blr-k4',
+      });
+
+      // Standard gyro, as in the case above.
       expect(bv).toBe(886);
     });
   });

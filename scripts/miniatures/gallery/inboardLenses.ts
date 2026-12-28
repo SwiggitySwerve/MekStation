@@ -2,7 +2,6 @@
  * A third barrel can sit in the forearm behind the two-lens casting. On
  * a reduced mesh the armor can close over its mouth. Require an exposed
  * studio bore AND a matching independent shaft in the same board housing.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

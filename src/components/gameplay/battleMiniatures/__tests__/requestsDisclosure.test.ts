@@ -2,10 +2,7 @@
  * A stored weapon-mount choice never discloses more than Automatic: it can
  * only change which print draws for a request whose rows Automatic could
  * already use, and never applies to a custom design.
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import type { IGameUnit } from '@/types/gameplay';
 
@@ -29,46 +26,27 @@ import {
   resolveBody,
   resolveCustomBody,
 } from '../resolveBody';
+import { publicFileFetch } from './serviceMocks.test-support';
 
 jest.mock('../resolveBody', () => ({
   ...jest.requireActual('../resolveBody'),
   resolveBody: jest.fn(),
   resolveCustomBody: jest.fn(),
 }));
-jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      jest
-        .requireActual<typeof import('node:fs')>('node:fs')
-        .readFileSync(
-          jest
-            .requireActual<typeof import('node:path')>('node:path')
-            .join(process.cwd(), 'public/data/equipment/official', file),
-          'utf8',
-        ),
-    ),
-}));
-jest.mock('@/services/units/CanonicalUnitService', () => {
-  const actual = jest.requireActual<
-    typeof import('@/services/units/CanonicalUnitService')
-  >('@/services/units/CanonicalUnitService');
-  // Resolved on first use: the Node service imports this module itself.
-  const node = () =>
-    jest
-      .requireActual<
-        typeof import('@/services/units/NodeCanonicalUnitService')
-      >('@/services/units/NodeCanonicalUnitService')
-      .getNodeCanonicalUnitService();
-  return {
-    ...actual,
-    getCanonicalUnitService: () => ({
-      getById: async (id: string, options: { family: 'battlemechs' }) =>
-        node().getByIdSync(id, options) ?? null,
-      hasFamily: async () => true,
-      invalidateUnit: () => undefined,
-    }),
-  };
-});
+jest.mock('@/services/equipment/EquipmentFileReader', () =>
+  jest
+    .requireActual<typeof import('./serviceMocks.test-support')>(
+      './serviceMocks.test-support',
+    )
+    .equipmentFileReaderMock(),
+);
+jest.mock('@/services/units/CanonicalUnitService', () =>
+  jest
+    .requireActual<typeof import('./serviceMocks.test-support')>(
+      './serviceMocks.test-support',
+    )
+    .canonicalUnitServiceMock(),
+);
 jest.mock('../../miniatureAssets/load', () => {
   const actual = jest.requireActual<
     typeof import('../../miniatureAssets/load')
@@ -93,10 +71,7 @@ const rows = adaptUnitFromData(stock, options).weapons.map(
 const choices = new Map([[design, mount]]);
 const signal = new AbortController().signal;
 const originalFetch = global.fetch;
-const get = jest.fn().mockImplementation(async (url: string) => {
-  const bytes = readFileSync(join('public', url.split('?')[0]));
-  return { ok: true, arrayBuffer: async () => new Uint8Array(bytes).buffer };
-});
+const get = publicFileFetch();
 const mountLoads = () =>
   jest.mocked(loadModel).mock.calls.filter(([asset]) => asset.mountTrial);
 const assetIds = (parts: Awaited<ReturnType<typeof loadBattleParts>>) =>
@@ -143,7 +118,6 @@ beforeAll(() => {
     .mockImplementation(resolvers.resolveCustomBody);
   global.fetch = get;
 });
-beforeEach(() => jest.mocked(loadModel).mockClear());
 afterAll(() => {
   global.fetch = originalFetch;
 });

@@ -38,6 +38,16 @@ function makeVehicleStore() {
   });
 }
 
+function renderVehicleSheetHook(store: ReturnType<typeof makeVehicleStore>) {
+  return renderHook(() => useVehicleRecordSheetUnit(), {
+    wrapper: ({ children }: { children: React.ReactNode }) => (
+      <VehicleStoreContext.Provider value={store}>
+        {children}
+      </VehicleStoreContext.Provider>
+    ),
+  });
+}
+
 describe('useVehicleRecordSheetUnit', () => {
   const turret = {
     type: TurretType.SINGLE,
@@ -109,13 +119,7 @@ describe('useVehicleRecordSheetUnit', () => {
   it('reacts when only a turret configuration changes, then reflects removal', () => {
     const store = makeVehicleStore();
     store.setState({ turret });
-    const { result } = renderHook(() => useVehicleRecordSheetUnit(), {
-      wrapper: ({ children }: { children: React.ReactNode }) => (
-        <VehicleStoreContext.Provider value={store}>
-          {children}
-        </VehicleStoreContext.Provider>
-      ),
-    });
+    const { result } = renderVehicleSheetHook(store);
     expect(result.current.turretConfig).toBe('Single');
     const before = result.current;
     act(() => store.setState({ secondaryTurret: turret }));
@@ -145,13 +149,7 @@ describe('useVehicleRecordSheetUnit', () => {
 
   it('updates the projection for changed store fields and preserves it for unrelated state', () => {
     const store = makeVehicleStore();
-    const { result, rerender } = renderHook(() => useVehicleRecordSheetUnit(), {
-      wrapper: ({ children }: { children: React.ReactNode }) => (
-        <VehicleStoreContext.Provider value={store}>
-          {children}
-        </VehicleStoreContext.Provider>
-      ),
-    });
+    const { result, rerender } = renderVehicleSheetHook(store);
     const initialUnit = result.current;
 
     act(() => store.setState({ isModified: !store.getState().isModified }));

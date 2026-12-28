@@ -10,8 +10,6 @@ import {
   LockState,
   Facing,
   MovementType,
-  type IGameConfig,
-  type IGameUnit,
   type IGameSession,
   type IHexCoordinate,
 } from '@/types/gameplay';
@@ -24,54 +22,11 @@ import {
   declareMovement,
   lockMovement,
 } from '../gameSession';
+import { createTestConfig, createTestUnits } from './game.test-helpers';
 
 // =============================================================================
 // Test Fixtures
 // =============================================================================
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
-
-function createTestUnits(): readonly IGameUnit[] {
-  return [
-    createTestUnit({ id: 'player-1', name: 'Atlas', side: GameSide.Player }),
-    createTestUnit({
-      id: 'player-2',
-      name: 'Hunchback',
-      side: GameSide.Player,
-    }),
-    createTestUnit({
-      id: 'opponent-1',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-    }),
-    createTestUnit({
-      id: 'opponent-2',
-      name: 'Warhammer',
-      side: GameSide.Opponent,
-    }),
-  ];
-}
 
 function createActiveSession(): IGameSession {
   const config = createTestConfig();
@@ -89,10 +44,6 @@ function createMovementPhaseSession(): IGameSession {
   session = advancePhase(session);
   return session;
 }
-
-// =============================================================================
-// createGameSession Tests
-// =============================================================================
 
 describe('declareMovement', () => {
   const from: IHexCoordinate = { q: 0, r: 5 };

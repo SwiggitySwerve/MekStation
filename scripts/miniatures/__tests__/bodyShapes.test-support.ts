@@ -4,6 +4,8 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 
+import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
+
 import { shells } from '../bodies/measure';
 import { type IPart, type Mesh, type Vec3 } from '../bodies/mesh';
 import { hull, place } from '../bodies/solids';
@@ -85,4 +87,40 @@ export function separateWeapons(parts: readonly IPart[]): string[] {
     })
     .map(({ name }) => name)
     .sort();
+}
+
+/** The vertices of the upper body which `include` accepts. */
+export function upperVertices(
+  body: readonly { group: MechPartGroup; positions: ArrayLike<number> }[],
+  include: (x: number, y: number, z: number) => boolean,
+): number {
+  let n = 0;
+  for (const { group, positions: p } of body)
+    if (group === MechPartGroup.Upper)
+      for (let i = 0; i < p.length; i += 3)
+        if (include(p[i], p[i + 1], p[i + 2])) n++;
+  return n;
+}
+
+/** The indexed vertices of the upper body which `inside` accepts, each once. */
+export function upperCorners(
+  body: readonly {
+    group: MechPartGroup;
+    positions: ArrayLike<number>;
+    indices: ArrayLike<number>;
+  }[],
+  inside: (x: number, y: number, z: number) => boolean,
+): Set<string> {
+  const found = new Set<string>();
+  for (const { group, positions: p, indices } of body) {
+    if (group !== MechPartGroup.Upper) continue;
+    for (let n = 0; n < indices.length; n++) {
+      const i = indices[n];
+      const x = p[3 * i],
+        y = p[3 * i + 1],
+        z = p[3 * i + 2];
+      if (inside(x, y, z)) found.add([x, y, z].join(','));
+    }
+  }
+  return found;
 }

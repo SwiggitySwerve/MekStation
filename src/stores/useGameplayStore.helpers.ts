@@ -1,8 +1,5 @@
 import type { InteractiveSession } from '@/engine/GameEngine';
 
-// Benign module cycle: `useGameplayStore.attackIntent` imports the
-// InteractivePhase enum from this file; both references resolve at call
-// time (never during module evaluation), so ES live bindings keep this safe.
 import { focusTargetReducer } from '@/lib/battle-session/planning/attackIntent';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {

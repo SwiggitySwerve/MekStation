@@ -33,10 +33,10 @@ const GUEST_ID = 'guest-player';
 describe('proposal identity and closure', () => {
   it('keeps the original timeout deadline when an id is reused', async () => {
     jest.useFakeTimers();
-    const { arbiter } = await makeArbiterWithTimeout(
+    const { arbiter } = await makeArbiter(
       'host-review',
       stateWith({ balance: 600_000 }),
-      500,
+      { proposalTimeoutMs: 500 },
     );
     try {
       const resolved = jest.fn();
@@ -158,7 +158,13 @@ function stateWith(
 async function makeArbiter(
   mode: 'auto-approve' | 'host-review',
   initialState: ICampaignAuthoritativeState,
-  intentContext?: ICampaignIntentContext,
+  {
+    intentContext,
+    proposalTimeoutMs,
+  }: {
+    readonly intentContext?: ICampaignIntentContext;
+    readonly proposalTimeoutMs?: number;
+  } = {},
 ): Promise<{
   arbiter: CampaignGmArbiter;
   host: CampaignMatchHost;
@@ -175,7 +181,8 @@ async function makeArbiter(
   host.subscribe((event) => received.push(event));
   await host.open();
   received.length = 0;
-  return { arbiter: new CampaignGmArbiter(host, mode), host, received };
+  const arbiter = new CampaignGmArbiter(host, mode, { proposalTimeoutMs });
+  return { arbiter, host, received };
 }
 
 function spendProposal(amount: number, id = 'proposal-1'): IGuestProposal {
@@ -296,7 +303,9 @@ describe('CampaignGmArbiter - a journey before the star map is loaded', () => {
     const { arbiter } = await makeArbiter(
       'host-review',
       stateWith({ balance: 600_000 }),
-      campaignMarketIntentContext(CAMPAIGN_ID, () => campaign),
+      {
+        intentContext: campaignMarketIntentContext(CAMPAIGN_ID, () => campaign),
+      },
     );
     expect(isStarMapLoaded()).toBe(false);
 
@@ -439,7 +448,7 @@ describe('CampaignGmArbiter — guest holds no write authority', () => {
     const { arbiter, host } = await makeArbiter(
       'host-review',
       stateWith({ balance: 600_000 }),
-      HOST_MARKET,
+      { intentContext: HOST_MARKET },
     );
     await arbiter.submitProposal(hireProposal());
     // Before the host decides, nothing is on the roster.
@@ -460,7 +469,7 @@ describe('CampaignGmArbiter — guest holds no write authority', () => {
     const { arbiter, host } = await makeArbiter(
       'host-review',
       stateWith({ balance: 600_000 }),
-      HOST_MARKET,
+      { intentContext: HOST_MARKET },
     );
 
     const result = await arbiter.submitProposal(hireProposal('offer-forged'));
@@ -474,45 +483,20 @@ describe('CampaignGmArbiter — guest holds no write authority', () => {
   });
 });
 
-// =============================================================================
-// polish-wave-6.2-gaps (gap #3) — host-review proposal timeout
-// =============================================================================
-//
 // A proposal that sits in `pending` longer than `proposalTimeoutMs` auto-
 // resolves with `{ status: 'vetoed', reason: 'host-review-timeout' }`
 // so the guest's pending overlay doesn't hang forever when the host
 // goes AFK / disconnects. Manual host vetoes carry no `reason`, so the
 // guest UI can label the badge distinctly.
 
-async function makeArbiterWithTimeout(
-  mode: 'auto-approve' | 'host-review',
-  initialState: ICampaignAuthoritativeState,
-  proposalTimeoutMs: number,
-): Promise<{
-  arbiter: CampaignGmArbiter;
-  host: CampaignMatchHost;
-}> {
-  const host = new CampaignMatchHost({
-    campaignId: CAMPAIGN_ID,
-    hostPlayerId: HOST_ID,
-    eventStore: new InMemoryCampaignEventStore(),
-    initialState,
-  });
-  await host.open();
-  return {
-    arbiter: new CampaignGmArbiter(host, mode, { proposalTimeoutMs }),
-    host,
-  };
-}
-
 describe('CampaignGmArbiter — host-review proposal timeout (gap #3)', () => {
   it('autoVetoForTimeout emits a veto with reason "host-review-timeout"', async () => {
     // A 0-ms timeout would also work but we want to exercise the public
     // autoVetoForTimeout entry point directly (the timer-fired callback).
-    const { arbiter } = await makeArbiterWithTimeout(
+    const { arbiter } = await makeArbiter(
       'host-review',
       stateWith({ balance: 600_000 }),
-      10_000,
+      { proposalTimeoutMs: 10_000 },
     );
 
     await arbiter.submitProposal(spendProposal(50_000, 'p-timeout'));
@@ -530,10 +514,10 @@ describe('CampaignGmArbiter — host-review proposal timeout (gap #3)', () => {
   });
 
   it('a host-driven veto omits the reason field (label-distinguishable from auto-veto)', async () => {
-    const { arbiter } = await makeArbiterWithTimeout(
+    const { arbiter } = await makeArbiter(
       'host-review',
       stateWith({ balance: 600_000 }),
-      10_000,
+      { proposalTimeoutMs: 10_000 },
     );
     await arbiter.submitProposal(spendProposal(50_000, 'p-manual'));
 
@@ -549,10 +533,10 @@ describe('CampaignGmArbiter — host-review proposal timeout (gap #3)', () => {
   });
 
   it('autoVetoForTimeout is a no-op for a proposal already resolved by the host', async () => {
-    const { arbiter } = await makeArbiterWithTimeout(
+    const { arbiter } = await makeArbiter(
       'host-review',
       stateWith({ balance: 600_000 }),
-      10_000,
+      { proposalTimeoutMs: 10_000 },
     );
     await arbiter.submitProposal(spendProposal(50_000, 'p-resolved'));
     await arbiter.decide('p-resolved', 'approve');
@@ -566,10 +550,10 @@ describe('CampaignGmArbiter — host-review proposal timeout (gap #3)', () => {
   it('proposalTimeoutMs: 0 disables the auto-veto entirely (legacy behavior)', async () => {
     jest.useFakeTimers();
     try {
-      const { arbiter } = await makeArbiterWithTimeout(
+      const { arbiter } = await makeArbiter(
         'host-review',
         stateWith({ balance: 600_000 }),
-        0,
+        { proposalTimeoutMs: 0 },
       );
       await arbiter.submitProposal(spendProposal(50_000, 'p-forever'));
       expect(arbiter.getPendingProposals()).toHaveLength(1);

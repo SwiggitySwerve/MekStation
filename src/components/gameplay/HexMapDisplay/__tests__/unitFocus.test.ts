@@ -221,7 +221,6 @@ describe('a focused mover beside a teammate', () => {
         expect(p.y).toBeGreaterThan(0);
         expect(p.y).toBeLessThan(map.height);
       }
-      // The teammate never costs the destinations their touch scale.
       // The teammate never costs the destinations their touch scale, and a
       // teammate already clear of the controls costs nothing at all.
       expect(target.zoom * k * HEX_WIDTH).toBeGreaterThan(65);

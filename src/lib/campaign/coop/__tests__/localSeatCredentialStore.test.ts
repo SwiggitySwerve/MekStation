@@ -7,15 +7,22 @@ import {
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
-const api = require('../localSeatCredentialStore');
+import * as api from '../localSeatCredentialStore';
+
 const mockFetch = jest.fn();
-const input = {
+const input: api.LocalSeatWriteInput = {
   action: 'provision',
   seatId: 'local-seat-1',
   expectedGeneration: 0,
   operatorPassword: 'primary-secret',
   password: 'seat-secret',
   label: 'Pilot',
+};
+const revokeInput: api.LocalSeatWriteInput = {
+  action: 'revoke',
+  seatId: 'local-seat-2',
+  expectedGeneration: 2,
+  operatorPassword: 'primary-secret',
 };
 const seats = [
   {
@@ -38,9 +45,6 @@ const response = (
   headers: { get: () => retry },
 });
 
-function feature(name: string, ...args: unknown[]) {
-  return typeof api[name] === 'function' ? api[name](...args) : undefined;
-}
 const choiceKey = 'mekstation.coopCredential.choice';
 const bindingKey = 'mekstation.coopCredential.joined.match-a';
 const playerA = 'pid_11111111111111111111';
@@ -78,8 +82,20 @@ function joined(value = token()) {
     wireToken: encodeTokenForWire(value),
     displayName: 'Pilot',
   });
-  feature('rememberCoopCredential', 'match-a', 'seat2', value.playerId);
-  return { matchId: 'match-a', choice: 'seat2', playerId: value.playerId };
+  api.rememberCoopCredential('match-a', 'seat2', value.playerId);
+  return {
+    matchId: 'match-a',
+    choice: 'seat2' as const,
+    playerId: value.playerId,
+  };
+}
+
+function resetStorageAndClock() {
+  localStorage.clear();
+  sessionStorage.clear();
+  mockFetch.mockReset();
+  global.fetch = mockFetch;
+  jest.spyOn(Date, 'now').mockReturnValue(now);
 }
 
 describe('LSC-2C public choice and credential adapter', () => {
@@ -103,12 +119,14 @@ describe('LSC-2C public choice and credential adapter', () => {
   });
 
   it('C05 persists only the public choice across reload, without minting', () => {
-    expect(feature('readCoopCredentialChoice')).toBe('primary');
-    feature('writeCoopCredentialChoice', 'seat2');
+    expect(api.readCoopCredentialChoice()).toBe('primary');
+    api.writeCoopCredentialChoice('seat2');
     expect(localStorage.getItem(choiceKey)).toBe('seat2');
     jest.isolateModules(() => {
-      const reloaded = jest.requireActual('../localSeatCredentialStore');
-      expect(reloaded.readCoopCredentialChoice?.()).toBe('seat2');
+      const reloaded = jest.requireActual<typeof api>(
+        '../localSeatCredentialStore',
+      );
+      expect(reloaded.readCoopCredentialChoice()).toBe('seat2');
     });
     expect(localStorage.length).toBe(1);
     expect(sessionStorage.length).toBe(0);
@@ -119,12 +137,12 @@ describe('LSC-2C public choice and credential adapter', () => {
     'C06 refuses an invalid saved choice %s',
     (invalid) => {
       localStorage.setItem(choiceKey, invalid);
-      expect(() => feature('readCoopCredentialChoice')).toThrow(
+      expect(() => api.readCoopCredentialChoice()).toThrow(
         'Saved credential choice is invalid',
       );
-      expect(() => feature('writeCoopCredentialChoice', invalid)).toThrow(
-        'Saved credential choice is invalid',
-      );
+      expect(() =>
+        api.writeCoopCredentialChoice(invalid as api.CoopCredentialChoice),
+      ).toThrow('Saved credential choice is invalid');
       expect(mockFetch).not.toHaveBeenCalled();
     },
   );
@@ -133,7 +151,7 @@ describe('LSC-2C public choice and credential adapter', () => {
     jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('seat-secret');
     });
-    expect(() => feature('readCoopCredentialChoice')).toThrow(
+    expect(() => api.readCoopCredentialChoice()).toThrow(
       'Browser storage is unavailable',
     );
   });
@@ -156,7 +174,10 @@ describe('LSC-2C public choice and credential adapter', () => {
       const storage = jest.spyOn(Storage.prototype, 'setItem');
       mockFetch.mockResolvedValue(response(mintBody()));
       expect(
-        await feature('mintCoopCredential', choice, 'seat-secret'),
+        await api.mintCoopCredential(
+          choice as api.CoopCredentialChoice,
+          'seat-secret',
+        ),
       ).toEqual(minted());
       expect(mockFetch).toHaveBeenCalledTimes(1);
       expect(mockFetch).toHaveBeenCalledWith(url, {
@@ -186,7 +207,7 @@ describe('LSC-2C public choice and credential adapter', () => {
       );
       await expect(
         Promise.resolve().then(() =>
-          feature('mintCoopCredential', 'seat2', 'seat-secret'),
+          api.mintCoopCredential('seat2', 'seat-secret'),
         ),
       ).rejects.toMatchObject({ status, code, retryAfter });
       expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([
@@ -209,7 +230,7 @@ describe('LSC-2C public choice and credential adapter', () => {
         });
       await expect(
         Promise.resolve().then(() =>
-          feature('mintCoopCredential', 'seat2', 'seat-secret'),
+          api.mintCoopCredential('seat2', 'seat-secret'),
         ),
       ).rejects.toMatchObject({
         code: 'REQUEST_FAILED',
@@ -222,8 +243,8 @@ describe('LSC-2C public choice and credential adapter', () => {
 
   it('C07 C17 binds public match identity independently from the next-join preference', () => {
     const binding = joined();
-    feature('writeCoopCredentialChoice', 'primary');
-    expect(feature('readCoopCredentialStatus', 'match-a')).toEqual({
+    api.writeCoopCredentialChoice('primary');
+    expect(api.readCoopCredentialStatus('match-a')).toEqual({
       ...binding,
       expiresAt: now + 3_599_000,
     });
@@ -254,31 +275,31 @@ describe('LSC-2C public choice and credential adapter', () => {
     joined();
     if (raw === null) sessionStorage.removeItem(bindingKey);
     else sessionStorage.setItem(bindingKey, raw);
-    expect(() => feature('readCoopCredentialStatus', 'match-a')).toThrow(
+    expect(() => api.readCoopCredentialStatus('match-a')).toThrow(
       'joined credential is unavailable',
     );
   });
 
   it('C09 refuses binding when no matching bearer was stored', () => {
     expect(() =>
-      feature('rememberCoopCredential', 'match-a', 'seat2', playerA),
+      api.rememberCoopCredential('match-a', 'seat2', playerA),
     ).toThrow('joined credential is unavailable');
     joined();
     expect(() =>
-      feature('rememberCoopCredential', 'match-a', 'seat2', playerB),
+      api.rememberCoopCredential('match-a', 'seat2', playerB),
     ).toThrow('joined credential is unavailable');
   });
 
   it('C10 explicit match forget clears choice, joined binding and bearer, preserving other matches', () => {
     joined();
-    feature('writeCoopCredentialChoice', 'seat2');
+    api.writeCoopCredentialChoice('seat2');
     storeCoopCampaignToken({
       matchId: 'other-match',
       playerId: playerA,
       wireToken: encodeTokenForWire(token()),
       displayName: 'Other',
     });
-    feature('forgetCoopCredential', 'match-a');
+    api.forgetCoopCredential('match-a');
     expect(localStorage.getItem(choiceKey)).toBeNull();
     expect(sessionStorage.getItem(bindingKey)).toBeNull();
     expect(readCoopCampaignToken('match-a')).toBeNull();
@@ -296,7 +317,7 @@ describe('LSC-2C public choice and credential adapter', () => {
         if (key === choiceKey) throw new Error('seat-secret');
         return remove.call(this, key);
       });
-    expect(() => feature('forgetCoopCredential', 'match-a')).toThrow(
+    expect(() => api.forgetCoopCredential('match-a')).toThrow(
       'Browser storage is unavailable',
     );
     expect(calls).toEqual([
@@ -310,11 +331,7 @@ describe('LSC-2C public choice and credential adapter', () => {
   it('C12 refuses rotated principal without replacing the original bearer', () => {
     const binding = joined();
     expect(() =>
-      feature(
-        'replaceCoopCredential',
-        binding,
-        minted(token({ playerId: playerB })),
-      ),
+      api.replaceCoopCredential(binding, minted(token({ playerId: playerB }))),
     ).toThrow('different player');
     expect(readCoopCampaignToken('match-a')?.wireToken).toBe(
       encodeTokenForWire(token()),
@@ -327,7 +344,7 @@ describe('LSC-2C public choice and credential adapter', () => {
       bindingKey,
       JSON.stringify({ ...binding, choice: 'primary' }),
     );
-    expect(() => feature('replaceCoopCredential', binding, minted())).toThrow(
+    expect(() => api.replaceCoopCredential(binding, minted())).toThrow(
       'different player',
     );
   });
@@ -335,12 +352,12 @@ describe('LSC-2C public choice and credential adapter', () => {
   it('C16 renews an expired same-player bearer without changing the joined choice', () => {
     const expired = token({ expiresAt: new Date(now - 1).toISOString() });
     const binding = joined(expired);
-    feature('writeCoopCredentialChoice', 'primary');
-    feature('replaceCoopCredential', binding, minted());
+    api.writeCoopCredentialChoice('primary');
+    api.replaceCoopCredential(binding, minted());
     expect(readCoopCampaignToken('match-a')?.wireToken).toBe(
       minted().wireToken,
     );
-    expect(feature('readCoopCredentialStatus', 'match-a')).toEqual({
+    expect(api.readCoopCredentialStatus('match-a')).toEqual({
       ...binding,
       expiresAt: now + 3_599_000,
     });
@@ -349,7 +366,7 @@ describe('LSC-2C public choice and credential adapter', () => {
   it('C14 refuses replacement when the wire bearer and decoded result disagree', () => {
     const binding = joined();
     expect(() =>
-      feature('replaceCoopCredential', binding, {
+      api.replaceCoopCredential(binding, {
         ...minted(),
         wireToken: encodeTokenForWire(token({ playerId: playerB })),
       }),
@@ -393,7 +410,7 @@ describe('LSC-2C public choice and credential adapter', () => {
     mockFetch.mockResolvedValue(response(body));
     await expect(
       Promise.resolve().then(() =>
-        feature('mintCoopCredential', 'seat2', 'seat-secret'),
+        api.mintCoopCredential('seat2', 'seat-secret'),
       ),
     ).rejects.toMatchObject({ code: 'INVALID_TOKEN' });
     expect(mockFetch).toHaveBeenCalledTimes(1);
@@ -455,16 +472,10 @@ describe('local seat request adapter', () => {
     mockFetch.mockResolvedValue(
       response({ generation: 3, replayed: false, seats }),
     );
-    const revoke = {
-      action: 'revoke',
-      seatId: 'local-seat-2',
-      expectedGeneration: 2,
-      operatorPassword: 'primary-secret',
-    };
-    await api.writeLocalSeat(revoke);
+    await api.writeLocalSeat(revokeInput);
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
-      ...revoke,
+      ...revokeInput,
       operationId: expect.any(String),
     });
   });
@@ -575,13 +586,7 @@ describe('LSC-2C review-2326 guard coverage', () => {
     }
     return undefined;
   }
-  beforeEach(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-    mockFetch.mockReset();
-    global.fetch = mockFetch;
-    jest.spyOn(Date, 'now').mockReturnValue(now);
-  });
+  beforeEach(resetStorageAndClock);
   afterEach(() => jest.restoreAllMocks());
 
   it('R1 replace refuses an already-expired minted bearer and keeps the original', () => {
@@ -589,13 +594,7 @@ describe('LSC-2C review-2326 guard coverage', () => {
     api.rememberCoopCredential('match-a', 'seat2', playerA);
     const expired = token({ expiresAt: new Date(now - 1).toISOString() });
     expect(
-      codeOf(() =>
-        api.replaceCoopCredential(probeBinding, {
-          wireToken: encodeTokenForWire(expired),
-          token: expired,
-          displayName: 'Pilot',
-        }),
-      ),
+      codeOf(() => api.replaceCoopCredential(probeBinding, minted(expired))),
     ).toBe('INVALID_TOKEN');
     expect(readCoopCampaignToken('match-a')?.wireToken).toBe(
       encodeTokenForWire(token()),
@@ -685,31 +684,19 @@ describe('LSC-2C review-2326 guard coverage', () => {
 });
 
 describe('LSC-2O store obligations', () => {
-  const revokeInput = {
-    action: 'revoke',
-    seatId: 'local-seat-2',
-    expectedGeneration: 2,
-    operatorPassword: 'primary-secret',
-  };
   const future = (extra: Partial<IPlayerToken> = {}) =>
     token({
       issuedAt: new Date(now + 60_000).toISOString(),
       expiresAt: new Date(now + 60_000 + 3_600_000).toISOString(),
       ...extra,
     });
-  const mint = (choice: string, value: IPlayerToken) => {
+  const mint = (choice: api.CoopCredentialChoice, value: IPlayerToken) => {
     mockFetch.mockResolvedValue(response(mintBody(value)));
     return Promise.resolve().then(() =>
-      feature('mintCoopCredential', choice, 'seat-secret'),
+      api.mintCoopCredential(choice, 'seat-secret'),
     );
   };
-  beforeEach(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-    mockFetch.mockReset();
-    global.fetch = mockFetch;
-    jest.spyOn(Date, 'now').mockReturnValue(now);
-  });
+  beforeEach(resetStorageAndClock);
   afterEach(() => jest.restoreAllMocks());
 
   it('O09 gives NOT_REVOCABLE its own client message and still collapses unknown server codes', async () => {
@@ -723,9 +710,9 @@ describe('LSC-2O store obligations', () => {
         409,
       ),
     );
-    const refused = await api
+    const refused = (await api
       .writeLocalSeat(revokeInput)
-      .catch((e: Error) => e);
+      .catch((e: unknown) => e)) as api.LocalSeatRequestError;
     expect(refused).toMatchObject({
       status: 409,
       code: 'NOT_REVOCABLE',
@@ -766,7 +753,10 @@ describe('LSC-2O store obligations', () => {
       );
       await expect(
         Promise.resolve().then(() =>
-          feature('mintCoopCredential', choice, 'seat-secret'),
+          api.mintCoopCredential(
+            choice as api.CoopCredentialChoice,
+            'seat-secret',
+          ),
         ),
       ).rejects.toMatchObject({ status, code, message });
       expect(mockFetch).toHaveBeenCalledTimes(1);
@@ -779,7 +769,10 @@ describe('LSC-2O store obligations', () => {
       mockFetch.mockResolvedValue(response({}, 429, '17'));
       await expect(
         Promise.resolve().then(() =>
-          feature('mintCoopCredential', choice, 'seat-secret'),
+          api.mintCoopCredential(
+            choice as api.CoopCredentialChoice,
+            'seat-secret',
+          ),
         ),
       ).rejects.toMatchObject({
         status: 429,
@@ -800,7 +793,7 @@ describe('LSC-2O store obligations', () => {
     async (choice, password, code) => {
       await expect(
         Promise.resolve().then(() =>
-          feature('mintCoopCredential', choice, password),
+          api.mintCoopCredential(choice as api.CoopCredentialChoice, password),
         ),
       ).rejects.toMatchObject({ status: 401, code });
       expect(mockFetch).not.toHaveBeenCalled();
@@ -810,13 +803,13 @@ describe('LSC-2O store obligations', () => {
   it('passes a legacy primary password through for co-op', async () => {
     mockFetch.mockResolvedValue(response(mintBody()));
     await expect(
-      feature('mintCoopCredential', 'primary', 'x'.repeat(513)),
+      api.mintCoopCredential('primary', 'x'.repeat(513)),
     ).resolves.toEqual(minted());
   });
 
   it('O18 accepts a primary token issued ahead of the browser clock while seat mints still refuse it', async () => {
     expect(await mint('primary', future())).toEqual(minted(future()));
-    for (const choice of ['seat1', 'seat2'])
+    for (const choice of ['seat1', 'seat2'] as const)
       await expect(mint(choice, future())).rejects.toMatchObject({
         code: 'INVALID_TOKEN',
       });

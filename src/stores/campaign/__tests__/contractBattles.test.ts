@@ -2,7 +2,6 @@
  * Weekly contract battles, through the real store: signing, the day step,
  * fighting, declining, saving and the contract's end.
  */
-import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { toast } from '@/components/shared/Toast';
@@ -14,15 +13,9 @@ import {
 } from '@/lib/campaign/contracts/contractBattles';
 import { recommendedVerdict } from '@/lib/campaign/contracts/contractCompletion';
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
-import { applyPreset } from '@/lib/campaign/presetService';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { loadStarMap } from '@/lib/starmap/starMap';
-import { CampaignPreset } from '@/types/campaign/CampaignPreset';
-import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums';
-import { createContract } from '@/types/campaign/Mission';
-import { Money } from '@/types/campaign/Money';
-import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import {
   AtBMoraleLevel,
   CombatRole,
@@ -37,7 +30,6 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-import { acceptContractOffer } from '../campaignCommandActions';
 import { campaignDayStores } from '../campaignDayStores';
 import {
   assignForceContract,
@@ -45,12 +37,11 @@ import {
   declineContractBattle,
   orderConvoyInterdiction,
 } from '../contractBattleActions';
-import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
-import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '../useCampaignStore';
+import { signBorderRaid } from './signedContract.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -63,54 +54,24 @@ const balance = () => state().campaign!.finances.balance.amount;
 
 /** A new campaign that signed a 60-day contract on Saturday 1 January 3025. */
 function sign({ weekly = true, seed = 7 } = {}): void {
-  window.localStorage.clear();
-  resetCampaignStore();
-  useCampaignRosterStore.getState().reset();
-  useCampaignPersistenceStore.getState().reset();
-  state().createCampaign('Gray Dawn', 'mercenary', {
-    ...applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY),
-    ...(weekly ? {} : { useAtBScenarios: false }),
-    // Nothing but the contract moves money, and only the weekly roll offers
-    // battles.
-    useContractEvents: false,
-    payForSalaries: false,
-    payForMaintenance: false,
-    useRoleBasedSalaries: false,
-    useTurnover: false,
-  });
-  const campaign = state().campaign!;
-  const root = campaign.forces.get(campaign.rootForceId)!;
-  const start = new Date('3025-01-01T00:00:00.000Z');
-  const end = new Date('3025-03-02T00:00:00.000Z');
-  // Switching installs the forces in their own store too, as a load does.
-  state().switchCampaign({
-    ...campaign,
-    rngSeed: seed,
-    currentDate: start,
-    forces: new Map([[root.id, { ...root, unitIds: ['unit-1'] }]]),
-    contractMarket: {
-      offers: [
-        createContract({
-          id: CONTRACT,
-          name: 'Border Raid',
-          employerId: 'Davion',
-          targetId: 'Kurita',
-          status: MissionStatus.PENDING,
-          startDate: start.toISOString(),
-          endDate: end.toISOString(),
-          paymentTerms: createPaymentTerms({
-            basePayment: new Money(1000),
-            successPayment: new Money(1000),
-            partialPayment: new Money(500),
-            failurePayment: new Money(0),
-          }),
-        }),
-      ],
-      declinedOfferIds: [],
+  signBorderRaid({
+    seed,
+    start: new Date('3025-01-01T00:00:00.000Z'),
+    end: '3025-03-02T00:00:00.000Z',
+    payments: [1000, 1000, 500],
+    unitIds: ['unit-1'],
+    options: {
+      ...(weekly ? {} : { useAtBScenarios: false }),
+      // Nothing but the contract moves money, and only the weekly roll offers
+      // battles.
+      useContractEvents: false,
+      payForSalaries: false,
+      payForMaintenance: false,
+      useRoleBasedSalaries: false,
+      useTurnover: false,
     },
-  } as ICampaignWithCommand);
-  expect(acceptContractOffer(CONTRACT)).toEqual({ applied: true });
-  assignForceRole(root.id, CombatRole.PATROL);
+  });
+  assignForceRole(state().campaign!.rootForceId, CombatRole.PATROL);
 }
 
 function untilBattle(): void {

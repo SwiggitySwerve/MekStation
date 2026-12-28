@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
@@ -14,9 +13,8 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { crosses, meshTree } from '../mounts/checks';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -44,10 +42,7 @@ itWithModels(
       geometry: true,
     });
     expect(record.variants.map((v) => v.clear)).toEqual([true, true]);
-    const rosters = new Map<string, IGalleryRoster>();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const pick = selectGalleryPrint(job, recipes, rosters, directory);
+    const { rosters, print: pick } = await readStockPrint('yeoman-ymn-6y');
     const loadout = rosters.get('yeoman-ymn-10-or')!.loadout;
     for (const level of LEVELS) {
       const { table, customLoadout, stockPlacements } = record.levels[level];

@@ -34,6 +34,37 @@ const catalog = [
   },
 ];
 const reference = [{ path: source.path, sha256: source.sha256 }];
+/** Fixture files that sit beside the legacy unit catalogs. */
+const LEGACY_FIXTURES = {
+  battlearmor: [
+    'clan-sylph-sqd5.json',
+    'elemental-standard-sqd5.json',
+    'is-cavalier-sqd4.json',
+  ],
+  infantry: [
+    'foot-rifle-platoon.json',
+    'jump-srm-platoon.json',
+    'mechanized-tracked-platoon.json',
+  ],
+};
+const gitIn =
+  (repo: string) =>
+  (...args: string[]) =>
+    execFileSync('git', ['-C', repo, ...args], {
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+/** Commits what is staged, under a fixed test identity. */
+const commitAs = (git: ReturnType<typeof gitIn>, message: string) =>
+  git(
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.invalid',
+    'commit',
+    '-m',
+    message,
+  );
 
 it('names and confines the mech Unknown-to-empty model alias', () => {
   expect(MECH_UNKNOWN_MODEL_ALIAS).toBe(
@@ -61,11 +92,7 @@ it('names and confines the mech Unknown-to-empty model alias', () => {
 
 it('uses unquoted Git listings and retains non-ASCII filenames and committed ids', () => {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'committed-unicode-'));
-  const git = (...args: string[]) =>
-    execFileSync('git', ['-C', repo, ...args], {
-      encoding: 'utf8',
-      windowsHide: true,
-    });
+  const git = gitIn(repo);
   try {
     git('init');
     git('config', 'core.quotepath', 'true');
@@ -83,15 +110,7 @@ it('uses unquoted Git listings and retains non-ASCII filenames and committed ids
     );
     fs.writeFileSync(path.join(dir, filename), JSON.stringify(unit));
     git('add', '.');
-    git(
-      '-c',
-      'user.name=Test',
-      '-c',
-      'user.email=test@example.invalid',
-      'commit',
-      '-m',
-      'fixture',
-    );
+    commitAs(git, 'fixture');
     const native =
       jest.requireActual<typeof import('node:child_process')>(
         'node:child_process',
@@ -131,11 +150,7 @@ it('emits byte-identical manifests across two runs and CRLF/LF copies, excluding
     sha256: sourceHash(Buffer.from(mechText)),
   };
   fs.mkdirSync(repo);
-  const git = (...args: string[]) =>
-    execFileSync('git', ['-C', repo, ...args], {
-      encoding: 'utf8',
-      windowsHide: true,
-    });
+  const git = gitIn(repo);
   try {
     git('init');
     for (const family of Object.keys(folders).map((f) =>
@@ -174,33 +189,14 @@ it('emits byte-identical manifests across two runs and CRLF/LF copies, excluding
       if (family === 'battlemechs')
         fs.writeFileSync(path.join(dir, 'mech.json'), JSON.stringify(mechUnit));
     }
-    for (const [family, fixtures] of Object.entries({
-      battlearmor: [
-        'clan-sylph-sqd5.json',
-        'elemental-standard-sqd5.json',
-        'is-cavalier-sqd4.json',
-      ],
-      infantry: [
-        'foot-rifle-platoon.json',
-        'jump-srm-platoon.json',
-        'mechanized-tracked-platoon.json',
-      ],
-    }))
+    for (const [family, fixtures] of Object.entries(LEGACY_FIXTURES))
       for (const fixture of fixtures)
         fs.writeFileSync(
           path.join(repo, 'public/data/units', family, fixture),
           '{}',
         );
     git('add', '.');
-    git(
-      '-c',
-      'user.name=Test',
-      '-c',
-      'user.email=test@example.invalid',
-      'commit',
-      '-m',
-      'fixture',
-    );
+    commitAs(git, 'fixture');
     const mekfiles = path.join(root, 'mekfiles');
     for (const folder of Object.values(folders).flat())
       fs.mkdirSync(path.join(mekfiles, folder), { recursive: true });
@@ -378,15 +374,7 @@ it('emits byte-identical manifests across two runs and CRLF/LF copies, excluding
       }),
     );
     git('add', 'config');
-    git(
-      '-c',
-      'user.name=Test',
-      '-c',
-      'user.email=test@example.invalid',
-      'commit',
-      '-m',
-      'committed reference fixture',
-    );
+    commitAs(git, 'committed reference fixture');
     // CI has no source tree. Only Git may be spawned.
     fs.renameSync(mekfiles, mekfiles + '-hidden');
     try {
@@ -637,11 +625,7 @@ it('produces byte-stable ordering independent of source/catalog/reference enumer
 
 it('reads only indexed committed blobs, reports fixtures, and ignores dirty/untracked files', () => {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'committed-catalog-'));
-  const git = (...args: string[]) =>
-    execFileSync('git', ['-C', repo, ...args], {
-      encoding: 'utf8',
-      windowsHide: true,
-    });
+  const git = gitIn(repo);
   try {
     git('init');
     const dir = path.join(repo, 'public/data/units/battlearmor');
@@ -654,33 +638,14 @@ it('reads only indexed committed blobs, reports fixtures, and ignores dirty/untr
       path.join(dir, 'unit.json'),
       JSON.stringify({ chassis: 'Unit', model: '' }),
     );
-    for (const [family, fixtures] of Object.entries({
-      battlearmor: [
-        'clan-sylph-sqd5.json',
-        'elemental-standard-sqd5.json',
-        'is-cavalier-sqd4.json',
-      ],
-      infantry: [
-        'foot-rifle-platoon.json',
-        'jump-srm-platoon.json',
-        'mechanized-tracked-platoon.json',
-      ],
-    })) {
+    for (const [family, fixtures] of Object.entries(LEGACY_FIXTURES)) {
       const familyDir = path.join(repo, 'public/data/units', family);
       fs.mkdirSync(familyDir, { recursive: true });
       for (const fixture of fixtures)
         fs.writeFileSync(path.join(familyDir, fixture), '{}');
     }
     git('add', '.');
-    git(
-      '-c',
-      'user.name=Test',
-      '-c',
-      'user.email=test@example.invalid',
-      'commit',
-      '-m',
-      'fixture',
-    );
+    commitAs(git, 'fixture');
     fs.writeFileSync(path.join(dir, 'untracked.json'), '{}');
     fs.writeFileSync(path.join(dir, 'unit.json'), '{}');
     const result = readCatalog(repo, 'HEAD', ['battlearmor']);

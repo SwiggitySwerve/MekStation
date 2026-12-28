@@ -23,6 +23,8 @@ import {
 } from './clusterWeapons/missileRack';
 import { impDisabledTroopers } from './damage/improvedMagneticPulse';
 import { damageAtRange } from './damage/rangeDamage';
+import { damagePastArmor } from './damage/specialArmor';
+import { fireResistantDamage } from './damage/targetHeat';
 import { isFragmentationBin } from './fragmentation';
 import { sameHexFire } from './infantry/closeCombat';
 import {
@@ -41,9 +43,13 @@ type Combatant = Pick<
   'abilities' | 'airConditions' | 'combatState' | 'impHits' | 'impHitsLastTurn'
 >;
 
+/** A target, with the armor that previews count if it halves a hit. */
+type Struck = Combatant &
+  Partial<Pick<IUnitGameState, 'armor' | 'armorTypeByLocation' | 'structure'>>;
+
 interface ISmallUnitShot {
   readonly attacker: Combatant;
-  readonly target: Combatant;
+  readonly target: Struck;
   readonly facts: ISmallUnitWeaponFacts | undefined;
   /** `damage` is the whole salvo of a launcher and one shot of a gun. */
   readonly weapon: {
@@ -116,6 +122,9 @@ export function smallUnitDamageGroups(
     return groups.length > 0 ? groups : [0];
   }
 
+  const resisted = fireResistantDamage(shot.weapon, target, facts);
+  if (resisted !== undefined) return [resisted];
+
   // Each mine that goes off strikes for itself; one alone always does
   // (PopUpMineLauncherHandler.java:75-104).
   if (isPopUpMineLauncher(shot.weapon.id, shot.weapon.name)) {
@@ -173,8 +182,18 @@ export function averageSmallUnitDamage(
   })?.map((damage) => Math.max(0, damage - absorption));
   if (!groups) return undefined;
   const { combatState } = shot.target;
-  if (combatState?.kind !== 'platoon')
-    return groups.reduce((sum, damage) => sum + damage, 0);
+  if (combatState?.kind !== 'platoon') {
+    const pastArmor = damagePastArmor(
+      shot.target,
+      shot.weapon,
+      shot.round,
+      shot.facts,
+    );
+    return groups.reduce(
+      (sum, damage) => sum + (pastArmor?.(damage) ?? damage),
+      0,
+    );
+  }
   const { damageDivisor, survivingTroopers } = combatState.state;
   return Math.min(
     survivingTroopers,

@@ -24,6 +24,7 @@ import {
 } from '@/services/units/CanonicalUnitService';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { isUnitDataRecord } from '@/services/units/customUnitMetadata';
 import { resolveDesignFamily } from '@/services/units/designFamily';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
@@ -47,10 +48,6 @@ export interface IBrowserForceUnitLookupOptions {
   readonly readCampaignDesign?: CampaignDesignReader;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function nonEmptyString(value: string | null | undefined): string | null {
   return typeof value === 'string' && value.trim().length > 0
     ? value.trim()
@@ -66,7 +63,7 @@ export function matchesRequestedDesignFamily(
   requestedId: string,
   requestedFamily: UnitFamily,
 ): design is IFullUnit {
-  if (!isRecord(design)) {
+  if (!isUnitDataRecord(design)) {
     return false;
   }
   if (

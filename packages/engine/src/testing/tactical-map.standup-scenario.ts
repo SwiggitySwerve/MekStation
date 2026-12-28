@@ -9,10 +9,11 @@ import type {
 import type { MapMovementPointLegendState } from '@/types/gameplay/MapMovementLegend';
 import type { ICommittedMovementValidationInput } from '@/utils/gameplay/movement/commitValidation';
 
-import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
+import { Facing, GameSide, MovementType } from '@/types/gameplay';
 import { deriveMovementRangeHexForDestination } from '@/utils/gameplay/movement/reachable';
 
 import {
+  clearTacticalMapTerrain,
   createTacticalMapTerrainGrid,
   createTacticalMapUnitState,
   facingForTacticalMapProjection,
@@ -48,36 +49,12 @@ const tacticalMapStandUpCapability: IMovementCapability = {
   jumpMP: 3,
 };
 
-function isStandUpTerrainOverride(terrain: IHexTerrain): boolean {
-  const { q, r } = terrain.coordinate;
-  return (
-    (q === tacticalMapStandUpOrigin.q && r === tacticalMapStandUpOrigin.r) ||
-    (q === tacticalMapStandUpStep.q && r === tacticalMapStandUpStep.r) ||
-    (q === tacticalMapStandUpDestination.q &&
-      r === tacticalMapStandUpDestination.r)
-  );
-}
-
-export const tacticalMapStandUpHexTerrain: readonly IHexTerrain[] = [
-  ...tacticalMapHexTerrain.filter(
-    (terrain) => !isStandUpTerrainOverride(terrain),
-  ),
-  {
-    coordinate: tacticalMapStandUpOrigin,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-  {
-    coordinate: tacticalMapStandUpStep,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-  {
-    coordinate: tacticalMapStandUpDestination,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-];
+export const tacticalMapStandUpHexTerrain: readonly IHexTerrain[] =
+  clearTacticalMapTerrain(tacticalMapHexTerrain, [
+    tacticalMapStandUpOrigin,
+    tacticalMapStandUpStep,
+    tacticalMapStandUpDestination,
+  ]);
 
 function tacticalMapStandUpGrid(): IHexGrid {
   return createTacticalMapTerrainGrid(tacticalMapStandUpHexTerrain, {
@@ -101,15 +78,9 @@ export const tacticalMapStandUpTokens: readonly IUnitToken[] =
   });
 
 export const tacticalMapImpossibleStandUpTokens: readonly IUnitToken[] =
-  tacticalMapStandUpTokens.map((token) =>
-    token.unitId === 'attacker'
-      ? {
-          ...token,
-          name: 'Crippled Shadow Hawk SHD-2H',
-          designation: 'IMP',
-        }
-      : token,
-  );
+  overrideTacticalMapTokens(tacticalMapStandUpTokens, {
+    attacker: { name: 'Crippled Shadow Hawk SHD-2H', designation: 'IMP' },
+  });
 
 export const tacticalMapStandUpMovementRange: readonly IMovementRangeHex[] = [
   requireTacticalMapMovementProjection(

@@ -7,6 +7,7 @@ import {
   LABEL_HEADROOM_PX,
   LABEL_VIEWPORT_INSET_PX,
 } from './labelMetrics';
+import { rectsOverlap } from './labelReserve';
 import {
   LabelSlot,
   type ILabelModelBounds,
@@ -105,12 +106,7 @@ export function rectInside(
 }
 
 export function rectsIntersect(a: ILabelRect, b: ILabelRect): boolean {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
+  return rectsOverlap(a, b, 0);
 }
 
 export function leaderFor(

@@ -13,7 +13,10 @@ import {
   ceilComponentTons,
 } from '@/utils/physical/weightUtils';
 
-import type { EquipmentCatalogEntry } from '../equipmentBV/types';
+import type {
+  EquipmentCatalogEntry,
+  RawCatalogFile,
+} from '../equipmentBV/types';
 
 import { isVariableCatalogWeight } from '../catalogWeight';
 import { isAmmunitionEquipmentId } from '../equipmentBV/catalogLoader';
@@ -38,22 +41,20 @@ import {
   type ParsedBAMountLine,
 } from './sourceEquipment';
 
-const WEAPON_CATALOG_IDS = new Set<string>(
-  WEAPON_CATALOG_FILES.flatMap((file) => file.items ?? [])
-    .map((item) => item.id)
-    .filter((id): id is string => typeof id === 'string'),
-);
-const MISC_CATALOG_IDS = new Set<string>(
-  [...MISCELLANEOUS_CATALOG_FILES, ...ELECTRONICS_CATALOG_FILES]
-    .flatMap((file) => file.items ?? [])
-    .map((item) => item.id)
-    .filter((id): id is string => typeof id === 'string'),
-);
-const AMMO_CATALOG_IDS = new Set<string>(
-  AMMUNITION_CATALOG_FILES.flatMap((file) => file.items ?? [])
-    .map((item) => item.id)
-    .filter((id): id is string => typeof id === 'string'),
-);
+/** The string ids of the items in these catalog files. */
+const catalogIds = (files: readonly RawCatalogFile[]): Set<string> =>
+  new Set(
+    files
+      .flatMap((file) => file.items ?? [])
+      .map((item) => item.id)
+      .filter((id): id is string => typeof id === 'string'),
+  );
+const WEAPON_CATALOG_IDS = catalogIds(WEAPON_CATALOG_FILES);
+const MISC_CATALOG_IDS = catalogIds([
+  ...MISCELLANEOUS_CATALOG_FILES,
+  ...ELECTRONICS_CATALOG_FILES,
+]);
+const AMMO_CATALOG_IDS = catalogIds(AMMUNITION_CATALOG_FILES);
 
 // MiscType.java:673-683: BA Mechanical Jump Booster mass (tons) by weight class 0..4.
 const MECHANICAL_JUMP_BOOSTER_TONS = [0.05, 0.05, 0.1, 0.25, 0.5] as const;

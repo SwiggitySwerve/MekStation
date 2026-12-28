@@ -33,19 +33,8 @@ export interface ITakeLoanParams {
 }
 
 /**
- * Take a loan.
- *
- * Credits the principal to the balance via a `campaign-finances`
- * transaction and appends an `ICampaignLoan` with `dailyRepayment` fixed
- * at creation time (design D3 / D4). Marks the campaign dirty so the
- * persistence store auto-saves (design D6).
- *
- * Rejects a non-positive principal, a negative rate, or a non-positive
- * term — those would produce a nonsensical loan record (design D7) — and,
- * with Loan Limits on, what lenders refuse.
- *
- * @param params - principal, interest rate, term
- * @returns whether the loan was taken
+ * Take a loan. A nonsensical one is refused; with Loan Limits on, so is what
+ * lenders refuse.
  */
 export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
   let result: ICommandActionResult = {

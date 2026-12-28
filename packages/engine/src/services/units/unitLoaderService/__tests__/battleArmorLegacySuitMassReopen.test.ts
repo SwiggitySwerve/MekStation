@@ -49,7 +49,6 @@ function makePrePhase2SavedBA(
   filename: string,
   options: {
     readonly staleWeightPerTrooper: number;
-    readonly stripPhase2EditorKeys?: boolean;
     readonly contractOverrides?: Record<string, unknown>;
     readonly editorOverrides?: Record<string, unknown>;
   },
@@ -67,18 +66,14 @@ function makePrePhase2SavedBA(
     weightPerTrooper: options.staleWeightPerTrooper,
     ...(options.editorOverrides ?? {}),
   };
-  if (options.stripPhase2EditorKeys !== false) {
-    for (const key of [
-      'sourceArmorTech',
-      'isExoskeleton',
-      'clanExoWithoutHarJel',
-      'turretSize',
-      'hasModularTurret',
-    ]) {
-      if (!(options.editorOverrides && key in options.editorOverrides)) {
-        delete rawEditor[key];
-      }
-    }
+  for (const key of [
+    'sourceArmorTech',
+    'isExoskeleton',
+    'clanExoWithoutHarJel',
+    'turretSize',
+    'hasModularTurret',
+  ]) {
+    delete rawEditor[key];
   }
   return UnitContract.parse({
     ...raw,

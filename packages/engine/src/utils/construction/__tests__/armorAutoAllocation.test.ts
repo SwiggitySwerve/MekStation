@@ -196,22 +196,6 @@ describe('calculateOptimalArmorAllocation - Quad Configuration', () => {
     });
   });
 
-  describe('no unallocated points', () => {
-    it('should have 0 unallocated when points < max armor', () => {
-      const testCases = [32, 64, 96, 128, 160];
-
-      for (const points of testCases) {
-        const result = calculateOptimalArmorAllocation(
-          points,
-          50,
-          MechConfiguration.QUAD,
-        );
-        expect(result.unallocated).toBe(0);
-        expect(result.totalAllocated).toBe(points);
-      }
-    });
-  });
-
   describe('max armor calculation', () => {
     it('should calculate correct max armor for quad', () => {
       const maxArmor = getMaxTotalArmor(50, MechConfiguration.QUAD);
@@ -226,6 +210,25 @@ describe('calculateOptimalArmorAllocation - Quad Configuration', () => {
     });
   });
 });
+
+describe.each([MechConfiguration.QUAD, MechConfiguration.TRIPOD])(
+  'calculateOptimalArmorAllocation - no unallocated points for %s',
+  (configuration) => {
+    it('should have 0 unallocated when points < max armor', () => {
+      const testCases = [32, 64, 96, 128, 160];
+
+      for (const points of testCases) {
+        const result = calculateOptimalArmorAllocation(
+          points,
+          50,
+          configuration,
+        );
+        expect(result.unallocated).toBe(0);
+        expect(result.totalAllocated).toBe(points);
+      }
+    });
+  },
+);
 
 describe('calculateOptimalArmorAllocation - Tripod Configuration', () => {
   describe('location allocation', () => {
@@ -255,22 +258,6 @@ describe('calculateOptimalArmorAllocation - Tripod Configuration', () => {
 
       expect(result.leftLeg).toBe(result.rightLeg);
       expect(result.leftArm).toBe(result.rightArm);
-    });
-  });
-
-  describe('no unallocated points', () => {
-    it('should have 0 unallocated when points < max armor', () => {
-      const testCases = [32, 64, 96, 128, 160];
-
-      for (const points of testCases) {
-        const result = calculateOptimalArmorAllocation(
-          points,
-          50,
-          MechConfiguration.TRIPOD,
-        );
-        expect(result.unallocated).toBe(0);
-        expect(result.totalAllocated).toBe(points);
-      }
     });
   });
 

@@ -28,7 +28,6 @@ import {
 import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 
 import { computeAerospaceEditorMass } from '../editorMass';
-import { projectAerospaceEditorMassDocument } from '../editorMassDocument';
 import {
   resolveAerospaceSourceArmor,
   type AerospaceArmorSource,
@@ -51,47 +50,29 @@ function makeArmorSource(
 
 describe('resolveAerospaceSourceArmor — paid armor weight vs independent allocatedWeight', () => {
   it('honors explicit armorWeight on uniform TestAero while retaining independent allocatedWeight', () => {
-    // Paid 15.5 t with 0 allocated points (e.g., after clearAllArmor)
-    const cleared = resolveAerospaceSourceArmor(
-      makeArmorSource({
-        armor: [0, 0, 0, 0],
-        rawTags: { armorWeight: '15.5' },
-      }),
-    );
-    expect(cleared).toMatchObject({
-      supported: true,
-      verifier: 'TestAero',
-      termKey: 'getWeightArmor',
-      weight: 15.5,
-      allocatedWeight: 0,
-      allocatedPoints: 0,
-      limits: {
-        maximumTonnage: null,
-        maximumPoints: 720,
-        availablePoints: 248,
-      },
-    });
-
-    // Over-allocated: 264 pts (16.5 t allocated) on 15.5 t paid budget (248 available)
-    const overAllocated = resolveAerospaceSourceArmor(
-      makeArmorSource({
-        armor: [100, 60, 60, 44],
-        rawTags: { armorWeight: '15.5' },
-      }),
-    );
-    expect(overAllocated).toMatchObject({
-      supported: true,
-      verifier: 'TestAero',
-      termKey: 'getWeightArmor',
-      weight: 15.5,
-      allocatedWeight: 16.5,
-      allocatedPoints: 264,
-      limits: {
-        maximumTonnage: null,
-        maximumPoints: 720,
-        availablePoints: 248,
-      },
-    });
+    // Paid 15.5 t with 0 allocated points (e.g., after clearAllArmor), then
+    // over-allocated: 264 pts (16.5 t allocated) on the same budget (248 available)
+    for (const [armor, allocatedWeight, allocatedPoints] of [
+      [[0, 0, 0, 0], 0, 0],
+      [[100, 60, 60, 44], 16.5, 264],
+    ] as const) {
+      const res = resolveAerospaceSourceArmor(
+        makeArmorSource({ armor, rawTags: { armorWeight: '15.5' } }),
+      );
+      expect(res).toMatchObject({
+        supported: true,
+        verifier: 'TestAero',
+        termKey: 'getWeightArmor',
+        weight: 15.5,
+        allocatedWeight,
+        allocatedPoints,
+        limits: {
+          maximumTonnage: null,
+          maximumPoints: 720,
+          availablePoints: 248,
+        },
+      });
+    }
 
     // Absent armorWeight (imported stock BLK): weight equals installed allocatedWeight
     const stock = resolveAerospaceSourceArmor(makeArmorSource());
@@ -165,29 +146,23 @@ describe('computeAerospaceEditorMass — live paid armor vs installed-source, pa
     const ahabState = loadCatalogState('Ahab AHB-443.json');
     const { armorTonnage: _omitted, ...withoutBudget } = ahabState;
 
-    const projected = projectAerospaceEditorMassDocument({
-      ...withoutBudget,
-      armorType: ArmorTypeEnum.FERRO_FIBROUS_IS,
-    });
-    expect(projected.document?.rawTags.armorWeight).toBeUndefined();
-
     const mass = computeAerospaceEditorMass({
       ...withoutBudget,
       armorType: ArmorTypeEnum.FERRO_FIBROUS_IS,
     });
     expect(mass.available).toBe(true);
     if (!mass.available) return;
+    expect(mass.document.rawTags.armorWeight).toBeUndefined();
     // 248 pts / 17.92 (IS Ferro-Aluminum) -> 14.0 t installed-source fallback when budget omitted
     expect(mass.terms.getWeightArmor).toBe(14);
     expect(mass.used).toBe(88.5);
 
     const astrolux = loadCatalogState("'Astrolux' Staryacht LC-100.json");
     const { armorTonnage: _scOmitted, ...scWithoutBudget } = astrolux;
-    const scProjected = projectAerospaceEditorMassDocument(scWithoutBudget);
-    expect(scProjected.document?.rawTags.armorWeight).toBeUndefined();
     const scMass = computeAerospaceEditorMass(scWithoutBudget);
     expect(scMass.available).toBe(true);
     if (scMass.available) {
+      expect(scMass.document.rawTags.armorWeight).toBeUndefined();
       expect(scMass.terms.getWeightArmor).toBe(5);
       expect(scMass.used).toBe(200);
     }
@@ -219,50 +194,39 @@ describe('validateAerospaceUnit — Fighter point over-allocation (TestAero.java
     crewCount: 0,
   };
 
+  const asfBudget = {
+    ...baseAsfInput,
+    fighterArmor: { armorType: ArmorTypeEnum.STANDARD, armorTonnage: 10 },
+  };
+  const cfBudget = {
+    ...baseAsfInput,
+    subType: AerospaceSubType.CONVENTIONAL_FIGHTER,
+    engineType: AerospaceEngineType.ICE,
+    fighterArmor: { armorType: ArmorTypeEnum.STANDARD, armorTonnage: 2 },
+  };
+  const asfWingsAndAft = {
+    [AerospaceArc.LEFT_WING]: 40,
+    [AerospaceArc.RIGHT_WING]: 40,
+    [AerospaceArc.AFT]: 20,
+  };
+
   it('enforces exact availablePoints boundary on uniform ASF and CF without rejecting unallocated paid armor', () => {
     // 50 t Standard ASF: 10.0 t paid = 160 available pts
     expect(
       validateAerospaceUnit({
-        ...baseAsfInput,
-        arcArmor: {
-          [AerospaceArc.NOSE]: 60,
-          [AerospaceArc.LEFT_WING]: 40,
-          [AerospaceArc.RIGHT_WING]: 40,
-          [AerospaceArc.AFT]: 20,
-        },
-        fighterArmor: {
-          armorType: ArmorTypeEnum.STANDARD,
-          armorTonnage: 10,
-        },
+        ...asfBudget,
+        arcArmor: { [AerospaceArc.NOSE]: 60, ...asfWingsAndAft },
       }),
     ).toEqual([]);
 
     // Unallocated paid armor (0 pts on 10.0 t paid) is legal
-    expect(
-      validateAerospaceUnit({
-        ...baseAsfInput,
-        arcArmor: {},
-        fighterArmor: {
-          armorType: ArmorTypeEnum.STANDARD,
-          armorTonnage: 10,
-        },
-      }),
-    ).toEqual([]);
+    expect(validateAerospaceUnit({ ...asfBudget, arcArmor: {} })).toEqual([]);
 
     // 161 pts > 160 available -> VAL-AERO-ARMOR-TOTAL
     expect(
       validateAerospaceUnit({
-        ...baseAsfInput,
-        arcArmor: {
-          [AerospaceArc.NOSE]: 61,
-          [AerospaceArc.LEFT_WING]: 40,
-          [AerospaceArc.RIGHT_WING]: 40,
-          [AerospaceArc.AFT]: 20,
-        },
-        fighterArmor: {
-          armorType: ArmorTypeEnum.STANDARD,
-          armorTonnage: 10,
-        },
+        ...asfBudget,
+        arcArmor: { [AerospaceArc.NOSE]: 61, ...asfWingsAndAft },
       }),
     ).toEqual([
       {
@@ -272,29 +236,16 @@ describe('validateAerospaceUnit — Fighter point over-allocation (TestAero.java
     ]);
 
     // Conventional Fighter: 50 t Standard CF, 2.0 t paid = 32 available pts
-    const cfBase = {
-      ...baseAsfInput,
-      subType: AerospaceSubType.CONVENTIONAL_FIGHTER,
-      engineType: AerospaceEngineType.ICE,
-    };
     expect(
       validateAerospaceUnit({
-        ...cfBase,
+        ...cfBudget,
         arcArmor: { [AerospaceArc.NOSE]: 32 },
-        fighterArmor: {
-          armorType: ArmorTypeEnum.STANDARD,
-          armorTonnage: 2,
-        },
       }),
     ).toEqual([]);
     expect(
       validateAerospaceUnit({
-        ...cfBase,
+        ...cfBudget,
         arcArmor: { [AerospaceArc.NOSE]: 33 },
-        fighterArmor: {
-          armorType: ArmorTypeEnum.STANDARD,
-          armorTonnage: 2,
-        },
       }),
     ).toEqual([
       {

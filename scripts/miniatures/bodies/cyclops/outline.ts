@@ -2,8 +2,9 @@
  * The Cyclops' own outline: shoulder guards, back exhausts and pack, knee
  * guards, flared calf skirts and the lens lip.
  */
+import { yRect } from '../concave';
 import { type Mesh, type Point2, type Vec3 } from '../mesh';
-import { centre, facePart, frame } from '../shapes';
+import { centre, cutRect, facePart, frame } from '../shapes';
 import { block, hull, lathe, place } from '../solids';
 import { plate } from './parts';
 
@@ -119,18 +120,6 @@ const bars = (w: number, h: number, bar: number, depth: number): Mesh =>
 /** Right exhaust housing on the side torso's back face; it rises above the
  * shoulder line and leaves with that torso. */
 export function exhaust(x: number): Named[] {
-  const face = (
-    y: number,
-    x0: number,
-    x1: number,
-    z0: number,
-    z1: number,
-  ): Vec3[] => [
-    [x0, y, z0],
-    [x1, y, z0],
-    [x1, y, z1],
-    [x0, y, z1],
-  ];
   // An octagonal nozzle with a sunk bore, pointing up and back at 35 degrees.
   const pipe = lathe(
     [
@@ -151,9 +140,9 @@ export function exhaust(x: number): Named[] {
     [
       'exhaust housing',
       hull([
-        ...face(TORSO_BACK, x - 4.3, x + 4.3, 68, 84.6),
-        ...face(PACK_BACK, x - 4.3, x + 4.3, 70.4, 87.4),
-        ...face(rear, x - 3.1, x + 3.1, 72, 86.2),
+        ...yRect(x - 4.3, x + 4.3, 68, 84.6, TORSO_BACK),
+        ...yRect(x - 4.3, x + 4.3, 70.4, 87.4, PACK_BACK),
+        ...yRect(x - 3.1, x + 3.1, 72, 86.2, rear),
       ]),
     ],
     [
@@ -239,18 +228,7 @@ export function shin({ side, x, y, lean, kneeShift }: IShin): Named[] {
     ff: number,
     k: number,
   ): Vec3[] =>
-    (
-      [
-        [-inn + k, fb],
-        [out - k, fb],
-        [out, fb + k],
-        [out, ff - k],
-        [out - k, ff],
-        [-inn + k, ff],
-        [-inn, ff - k],
-        [-inn, fb + k],
-      ] as const
-    ).map(([u, f]) => point(u, f, height(f)));
+    cutRect(-inn, out, fb, ff, k).map(([u, f]) => point(u, f, height(f)));
   /** A height that stays level in the world on a leaning shin. */
   const level =
     (drop: number) =>

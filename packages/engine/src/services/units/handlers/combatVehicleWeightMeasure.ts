@@ -151,7 +151,6 @@ export function measureCombatVehicleWeight(
     };
   }
   if (
-    input.cruiseMP === undefined ||
     typeof input.cruiseMP !== 'number' ||
     !Number.isInteger(input.cruiseMP) ||
     input.cruiseMP < 0
@@ -188,10 +187,7 @@ export function measureCombatVehicleWeight(
       reason: input.armorSourceError,
     };
   }
-  if (
-    typeof input.armorType !== 'number' ||
-    !Number.isInteger(input.armorType)
-  ) {
+  if (!Number.isInteger(input.armorType)) {
     return {
       ok: false,
       kind: 'invalid-term',
@@ -211,7 +207,6 @@ export function measureCombatVehicleWeight(
     };
   }
   if (
-    typeof input.totalArmorPoints !== 'number' ||
     !Number.isSafeInteger(input.totalArmorPoints) ||
     input.totalArmorPoints < 0
   ) {
@@ -234,10 +229,7 @@ export function measureCombatVehicleWeight(
     armorByLocation: input.armorByLocation,
   });
   if (!armorMass.ok) return armorMass;
-  if (
-    typeof input.engineType !== 'number' ||
-    !Number.isInteger(input.engineType)
-  ) {
+  if (!Number.isInteger(input.engineType)) {
     return {
       ok: false,
       kind: 'invalid-term',
@@ -259,8 +251,7 @@ export function measureCombatVehicleWeight(
   }
   if (
     decodedEngine !== VehicleOnlyEngineType.NONE &&
-    (typeof input.engineRating !== 'number' ||
-      !Number.isInteger(input.engineRating) ||
+    (!Number.isInteger(input.engineRating) ||
       input.engineRating < 10 ||
       input.engineRating > 500)
   ) {

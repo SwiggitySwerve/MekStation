@@ -91,25 +91,17 @@ export interface ISharedReplayState {
  * Replay player actions.
  */
 export interface ISharedReplayActions {
-  /** Start playing */
   play: () => void;
-  /** Pause playback */
   pause: () => void;
   /** Stop and reset to beginning */
   stop: () => void;
-  /** Step forward one event */
   stepForward: () => void;
-  /** Step backward one event */
   stepBackward: () => void;
-  /** Jump to specific sequence number */
   jumpToSequence: (sequence: number) => void;
-  /** Jump to specific event by ID */
   jumpToEvent: (eventId: string) => void;
-  /** Jump to specific index */
   jumpToIndex: (index: number) => void;
   /** Jump to turn start */
   jumpToTurn: (turn: number) => void;
-  /** Set playback speed */
   setSpeed: (speed: PlaybackSpeed) => void;
   /** Seek to progress position (0-1) */
   seek: (progress: number) => void;
@@ -350,10 +342,6 @@ export function useSharedReplayPlayer(
     [events],
   );
 
-  const setSpeed = useCallback((newSpeed: PlaybackSpeed) => {
-    setSpeedState(newSpeed);
-  }, []);
-
   const seek = useCallback(
     (newProgress: number) => {
       const clampedProgress = Math.max(0, Math.min(1, newProgress));
@@ -391,7 +379,7 @@ export function useSharedReplayPlayer(
     jumpToEvent,
     jumpToIndex,
     jumpToTurn,
-    setSpeed,
+    setSpeed: setSpeedState,
     seek,
     toggle,
   };

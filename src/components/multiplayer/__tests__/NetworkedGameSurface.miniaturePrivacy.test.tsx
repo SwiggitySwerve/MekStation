@@ -2,10 +2,9 @@
  * Hosted boards never request a battle miniature body. NetworkedGameSurface
  * mounts HexMapDisplay without the BattleMiniatures provider, so a hostile
  * whose GameCreated construction is redacted for this audience (or one that is
- * fully visible with fog off) keeps the procedural kit and is never sent to
+ * fully visible with fog off) keeps the plain base token and is never sent to
  * the miniature loader.
  *
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom';
@@ -152,7 +151,7 @@ async function renderFor(
 describe('NetworkedGameSurface - hosted miniature privacy', () => {
   beforeEach(() => loader.mockReset());
 
-  it('keeps the shared player board procedural even with a verified personal roster', async () => {
+  it('keeps plain tokens on the shared player board even with a verified personal roster', async () => {
     const { session, deployment } = open({
       sequencedTurns: true,
       damaged: false,

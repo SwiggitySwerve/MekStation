@@ -84,7 +84,6 @@ function savedVehicle(reference = 'vehicles:schrek-ppc-carrier'): string {
   );
 }
 
-/** Enroll the design exactly as the Solo wizard would. */
 function enrollsInSolo(designId: string): boolean {
   const record = getUnitRepository().getById(designId)!;
   const input: SoloEnrollment = {
@@ -191,22 +190,17 @@ describe('readSavedDesignEligibility', () => {
     expectAgreesWithOwners(id);
   });
 
-  it('lets a saved vehicle fight and enroll in Solo', () => {
-    const id = savedVehicle();
+  it.each([
+    ['a saved vehicle', undefined],
+    ['a saved vehicle with six armor sides', 'vehicles:soarece-superheavy-mbt'],
+  ])('lets %s fight and enroll in Solo', (_label, reference) => {
+    const id = savedVehicle(reference);
     const result = readSavedDesignEligibility(id)!;
     expect(result.combat).toMatchObject({ eligible: true });
     expect(result.solo).toEqual({
       eligible: true,
       message: expect.stringContaining('version 1'),
     });
-    expectAgreesWithOwners(id);
-  });
-
-  it('accepts a saved vehicle with six armor sides', () => {
-    const id = savedVehicle('vehicles:soarece-superheavy-mbt');
-    const result = readSavedDesignEligibility(id)!;
-    expect(result.combat).toMatchObject({ eligible: true });
-    expect(result.solo).toMatchObject({ eligible: true });
     expectAgreesWithOwners(id);
   });
 

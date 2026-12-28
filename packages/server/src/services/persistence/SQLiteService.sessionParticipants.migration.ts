@@ -1,30 +1,7 @@
 /**
- * Durable campaign-session membership.
- *
- * Admission is currently decided per connection from a room code and the
- * registry's in-memory host identity. That means membership does not
- * survive a restart and cannot be revoked out of band: the only record
- * that someone was allowed in is the socket that was allowed in.
- *
- * This table is the durable half. One row per
- * (campaign, session, participant), carrying the seat they hold.
- *
- * REVOCATION IS A TIMESTAMP, NEVER A DELETE. Removing the row would
- * destroy the fact that the participant was ever a member, which is
- * exactly what the audit timeline needs to say ("was a member, then was
- * not"). It would also make a revoke-then-rejoin indistinguishable from
- * someone who never left.
- *
- * The program admits ONE non-playing GM plus exactly two tactical player
- * seats. The single-GM rule is enforceable in the schema and is enforced
- * here, because a second GM is an authority split and no amount of
- * application care makes a second row safe. The two-seat player cap is
- * a count, which SQLite cannot express as a constraint, so it lives in
- * the store beside the insert that could violate it.
- *
- * ADDITIVE ONLY: no foreign keys into campaigns or matches. A membership
- * row records who was admitted, and never becomes a second authority on
- * whether the campaign or match itself exists.
+ * Who belongs to a session. Leaving sets a time; the row stays. One active game
+ * master at a time. The player limit lives in the store because SQLite cannot
+ * count.
  */
 
 const nonempty = (column: string): string => `length(trim(${column})) > 0`;

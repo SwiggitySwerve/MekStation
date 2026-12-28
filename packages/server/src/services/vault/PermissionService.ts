@@ -1,10 +1,3 @@
-/**
- * Permission Service
- *
- * Business logic layer for managing vault permissions.
- * Handles permission grants, checks, and inheritance.
- */
-
 import type {
   IPermissionGrant,
   PermissionLevel,
@@ -21,9 +14,6 @@ import {
 } from './PermissionRepository';
 import { scopeValidationError } from './scopeValidationError';
 
-/**
- * Options for creating a permission grant
- */
 export interface IGrantPermissionOptions {
   /** Friend code of the grantee, or 'public' */
   granteeId: string;
@@ -39,18 +29,12 @@ export interface IGrantPermissionOptions {
   granteeName?: string;
 }
 
-/**
- * Result of a permission operation
- */
 export interface IPermissionOperationResult {
   success: boolean;
   grant?: IPermissionGrant;
   error?: string;
 }
 
-/**
- * Permission check result with details
- */
 export interface IPermissionCheckResult {
   /** Whether access is granted */
   hasAccess: boolean;
@@ -58,9 +42,6 @@ export interface IPermissionCheckResult {
   level: PermissionLevel | null;
 }
 
-/**
- * Permission Service for managing vault access permissions
- */
 export class PermissionService {
   private repository: PermissionRepository;
 
@@ -68,14 +49,10 @@ export class PermissionService {
     this.repository = repository || getPermissionRepository();
   }
 
-  /**
-   * Grant a permission to a grantee
-   */
   readonly grant = async (
     options: IGrantPermissionOptions,
   ): Promise<IPermissionOperationResult> => {
     try {
-      // Validate inputs
       if (!options.granteeId) {
         return { success: false, error: 'Grantee ID is required' };
       }
@@ -122,8 +99,9 @@ export class PermissionService {
   };
 
   /**
-   * Check if a grantee has access to an item
-   * Implements permission inheritance: item -> folder -> category -> all -> public
+   * Check if a grantee has access to an item.
+   * The first valid grant wins: item, then category, then all, then the same
+   * steps for the public. A folder grant gives no access here.
    */
   readonly check = async (
     granteeId: string,
@@ -151,9 +129,6 @@ export class PermissionService {
     };
   };
 
-  /**
-   * Get all permissions granted to a specific grantee
-   */
   readonly getGrantsForGrantee = async (
     granteeId: string,
   ): Promise<IPermissionGrant[]> => {
@@ -195,9 +170,6 @@ export class PermissionService {
     }
   };
 
-  /**
-   * Revoke all permissions for a grantee
-   */
   readonly revokeAllForGrantee = async (granteeId: string): Promise<number> => {
     return this.repository.deleteByGrantee(granteeId);
   };

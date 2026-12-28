@@ -1,10 +1,3 @@
-/**
- * SQLite Database Service
- *
- * Provides SQLite database initialization and connection management.
- * Supports both Electron desktop and self-hosted web deployments.
- */
-
 import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
@@ -12,6 +5,7 @@ import path from 'path';
 import { createSingleton } from '@/services/core/createSingleton';
 import { logger } from '@/utils/logger';
 
+import { tableExists } from './sqliteSchema';
 import { MIGRATIONS, type IMigration } from './SQLiteService.migrations';
 
 export type { IMigration } from './SQLiteService.migrations';
@@ -46,9 +40,6 @@ export function newerDatabaseError(
     : null;
 }
 
-/**
- * Database configuration
- */
 export interface IDatabaseConfig {
   readonly path: string;
   readonly maxVersionHistory: number;
@@ -80,17 +71,11 @@ const migratedDatabases = () =>
     }
   ).__MEKSTATION_MIGRATED_DATABASES__;
 
-/**
- * Default database configuration
- */
 const DEFAULT_CONFIG: IDatabaseConfig = {
   path: process.env.DATABASE_PATH || './data/mekstation.db',
   maxVersionHistory: parseInt(process.env.MAX_VERSION_HISTORY || '50', 10),
 };
 
-/**
- * SQLite Service implementation
- */
 export class SQLiteService {
   private db: Database.Database | null = null;
   private config: IDatabaseConfig;
@@ -99,32 +84,24 @@ export class SQLiteService {
     this.config = { ...DEFAULT_CONFIG, ...config };
   }
 
-  /**
-   * Initialize the database
-   */
   initialize = (): void => {
     if (this.db) {
       return; // Already initialized
     }
 
-    // Ensure directory exists
     const dbDir = path.dirname(this.config.path);
     if (!fs.existsSync(dbDir)) {
       fs.mkdirSync(dbDir, { recursive: true });
     }
 
-    // Open database
     const db = new Database(this.config.path);
     this.db = db;
 
     try {
-      // Enable WAL mode for better concurrency
       db.pragma('journal_mode = WAL');
-
-      // Enable foreign keys
       db.pragma('foreign_keys = ON');
 
-      this.runMigrations();
+      this.runMigrations(db);
     } catch (error) {
       // Reset only the in-process handle. Never replace or remove the user's file.
       this.db = null;
@@ -140,9 +117,6 @@ export class SQLiteService {
     }
   };
 
-  /**
-   * Get the database instance
-   */
   getDatabase = (): Database.Database => {
     if (!this.db) {
       throw new Error('Database not initialized. Call initialize() first.');
@@ -150,56 +124,35 @@ export class SQLiteService {
     return this.db;
   };
 
-  /**
-   * Check if database is initialized
-   */
   isInitialized = (): boolean => {
     return this.db !== null;
   };
 
-  /**
-   * Close the database connection
-   */
   close = (): void => {
     if (this.db) {
-      // Checkpoint WAL before closing
       this.db.pragma('wal_checkpoint(TRUNCATE)');
       this.db.close();
       this.db = null;
     }
   };
 
-  /**
-   * Get database configuration
-   */
   getConfig = (): IDatabaseConfig => {
     return this.config;
   };
 
-  /**
-   * Run pending migrations
-   */
-  private runMigrations(): void {
-    if (!this.db) return;
+  private runMigrations(db: Database.Database): void {
+    const currentVersion = this.getCurrentMigrationVersion(db);
 
-    const currentVersion = this.getCurrentMigrationVersion();
-
-    // A file recorded above everything this build knows was written by a
-    // newer build. Running on it could pay or settle data this build cannot
-    // read, so refuse before touching it (S1b). The caller's catch closes the
-    // handle and never replaces the file.
+    // Refused before the file is touched.
     const newer = newerDatabaseError(currentVersion);
     if (newer) throw newer;
 
-    // Run pending migrations. A test-only cap leaves the file one
-    // catalog step short; the next uncapped initialize is the same
-    // runner finishing the leftover, not a hand-picked subset.
     const cap = this.config.maxMigrationVersion;
     const images =
       currentVersion === 0 && cap === undefined
         ? migratedDatabases()
         : undefined;
-    const migrated = images?.open(this.db, MIGRATIONS);
+    const migrated = images?.open(db, MIGRATIONS);
     if (migrated) {
       this.db = migrated;
       return;
@@ -211,30 +164,18 @@ export class SQLiteService {
       if (cap !== undefined && migration.version > cap) {
         continue;
       }
-      this.runMigration(migration);
+      this.runMigration(db, migration);
     }
-    images?.keep(this.db, MIGRATIONS);
+    images?.keep(db, MIGRATIONS);
   }
 
-  private getCurrentMigrationVersion(): number {
-    if (!this.db) return 0;
-
+  private getCurrentMigrationVersion(db: Database.Database): number {
     try {
-      // Check if migrations table exists
-      const tableExists = this.db
-        .prepare(
-          `
-        SELECT name FROM sqlite_master 
-        WHERE type='table' AND name='migrations'
-      `,
-        )
-        .get();
-
-      if (!tableExists) {
+      if (!tableExists(db, 'migrations')) {
         return 0;
       }
 
-      const result = this.db
+      const result = db
         .prepare(
           `
         SELECT MAX(version) as version FROM migrations
@@ -253,33 +194,20 @@ export class SQLiteService {
   }
 
   /**
-   * Run a single migration. The schema change AND its migrations-table
-   * record commit atomically in one transaction (audit 2026-06-09 W5.2):
-   * the old runner exec'd outside any transaction and swallowed
-   * record-write failures, so a crash or failed INSERT left the schema
-   * applied but unrecorded — the next startup re-ran the migration and
-   * (for non-idempotent ALTERs) crash-looped. Any failure here now
-   * rolls back the whole migration and propagates to the caller.
+   * A migration and its record commit together, since a schema change without
+   * its record would run again at every start. Failures reach the caller.
    */
-  private runMigration(migration: IMigration): void {
-    if (!this.db) return;
-    const db = this.db;
-
+  private runMigration(db: Database.Database, migration: IMigration): void {
     logger.debug(`Running migration ${migration.version}: ${migration.name}`);
 
     const apply = db.transaction((): void => {
-      // Execute the migration body — raw SQL script or schema-aware
-      // function (used by idempotent-ALTER migrations like v4 / v7).
       if (typeof migration.up === 'string') {
         db.exec(migration.up);
       } else {
         migration.up(db);
       }
 
-      // Record the migration in the same transaction. A failure here
-      // (e.g. corrupted migrations table) rolls the schema change back
-      // and throws — never swallow it: a silently-unrecorded migration
-      // re-runs on every startup forever.
+      // Never swallow a failure to record.
       db.prepare(
         `
           INSERT INTO migrations (version, name, applied_at)
@@ -310,9 +238,6 @@ const sqliteServiceFactory = createSingleton(
   },
 );
 
-/**
- * Get or create the SQLite service singleton
- */
 export function getSQLiteService(
   config?: Partial<IDatabaseConfig>,
 ): SQLiteService {
@@ -322,9 +247,6 @@ export function getSQLiteService(
   return sqliteServiceFactory.get();
 }
 
-/**
- * Reset the singleton (for testing)
- */
 export function resetSQLiteService(): void {
   sqliteServiceFactory.reset();
 }

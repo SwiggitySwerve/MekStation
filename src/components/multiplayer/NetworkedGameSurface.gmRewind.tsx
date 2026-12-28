@@ -20,7 +20,7 @@ import {
   type ConfirmGmRewind,
   GmRewindPreviewDialog,
 } from './GmRewindPreviewDialog';
-import { dispatchWhenArmed, rewindPreviewArm } from './gmRewindPreviewPhrasing';
+import { rewindPreviewArm } from './gmRewindPreviewPhrasing';
 
 export interface IGmRewindProducers {
   /**
@@ -34,10 +34,7 @@ export interface IGmRewindProducers {
   readonly rewindPoints?: readonly IGmRewindPoint[];
   /** The battle's events, for the words of each point. */
   readonly events?: readonly IGameEvent[];
-  /**
-   * Applies the previewed rewind. The dialog awaits this and closes only
-   * after a `committed` result — a refusal must stay on screen.
-   */
+  /** Applies the previewed rewind. The dialog stays open until it is closed. */
   readonly onConfirmRewind?: ConfirmGmRewind;
 }
 
@@ -155,7 +152,7 @@ export function NetworkedGmRewindControls({
           previewArm.disabledReason !== null ? previewReasonId : undefined
         }
         onClick={() => {
-          dispatchWhenArmed(previewArm, () => ask?.());
+          ask?.();
         }}
       >
         Rewind Battle…

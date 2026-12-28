@@ -72,17 +72,6 @@ it.each(['FERRO_CARBIDE', 'LAMELLOR_FERRO_CARBIDE', 'IMPROVED_FERRO_ALUMINUM'])(
       'JumpShip',
       'WarShip',
       'Space Station',
-    ]) {
-      expect(
-        UnitContract.safeParse({
-          id: 'scope',
-          unitType,
-          tonnage: 100,
-          armor: { type, byArc: { NOSE: 1 } },
-        }).success,
-      ).toBe(true);
-    }
-    for (const unitType of [
       'Vehicle',
       'Support Vehicle',
       'Aerospace',

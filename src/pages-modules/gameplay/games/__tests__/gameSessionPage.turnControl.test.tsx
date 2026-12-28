@@ -24,10 +24,7 @@ import {
   adaptUnitFromData,
 } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
-import {
-  matchLogStorage,
-  flushMatchLogWrites,
-} from '@/lib/p2p/matchLogStorage';
+import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import GameSessionPage from '@/pages-modules/gameplay/games/GameSessionPage';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { InteractivePhase } from '@/stores/useGameplayStore';
@@ -120,7 +117,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   cleanup();
-  await flushMatchLogWrites();
+  await matchLogStorage.flushPendingWrites();
   useGameplayStore.getState().reset();
   useAnimationQueue.getState().reset();
   matchLogStorage.close();
@@ -222,9 +219,6 @@ it('keeps the physical phase in place through animation-only parent recompositio
   await waitFor(() => expect(battle.getState().activationIndex).toBe(3));
   expect(screen.getByTestId('sp-advance-phase-button')).toBeEnabled();
   const before = battle.getSession().events.length;
-  const nativeConfirm = jest.spyOn(window, 'confirm').mockImplementation(() => {
-    throw new Error('Native confirmation must not block the physical phase');
-  });
 
   act(() => {
     useAnimationQueue.getState().enqueue({
@@ -241,8 +235,6 @@ it('keeps the physical phase in place through animation-only parent recompositio
   fireEvent.click(screen.getByTestId('sp-advance-phase-button'));
 
   expect(battle.getState().phase).toBe(GamePhase.Heat);
-  expect(nativeConfirm).not.toHaveBeenCalled();
-  nativeConfirm.mockRestore();
 });
 
 it('uses the composer forecast without a separate placeholder hit-chance card', async () => {
@@ -264,9 +256,6 @@ it('advances the real battle by exactly one phase per press', async () => {
   }
   useGameplayStore.getState().setInteractiveSession(battle);
   render(<GameSessionPage />);
-  const nativeConfirm = jest.spyOn(window, 'confirm').mockImplementation(() => {
-    throw new Error('Native confirmation must not block the real page');
-  });
 
   const button = screen.getByTestId('sp-advance-phase-button');
   fireEvent.click(button);
@@ -275,8 +264,6 @@ it('advances the real battle by exactly one phase per press', async () => {
   // The second press of a double click lands on a phase with units to act.
   expect(battle.getState().phase).toBe(GamePhase.PhysicalAttack);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(nativeConfirm).not.toHaveBeenCalled();
-  nativeConfirm.mockRestore();
 });
 
 it('shows the odds of the real target projection, not a number passed in', async () => {

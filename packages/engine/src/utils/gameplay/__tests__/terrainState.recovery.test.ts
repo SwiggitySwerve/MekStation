@@ -1,4 +1,5 @@
-import { TerrainType } from '@/types/gameplay';
+import { GamePhase, GameStatus, TerrainType } from '@/types/gameplay';
+import { createInitialGameState } from '@/utils/gameplay/gameState/initialization';
 import { applyTerrainChanged } from '@/utils/gameplay/gameState/terrainReducer';
 import { applyTerrainOverridesToGrid } from '@/utils/gameplay/terrainState';
 
@@ -80,14 +81,11 @@ describe('applyTerrainOverridesToGrid direct semantics', () => {
       { coord: { q: 1, r: 0 }, elevation: 2, terrain: TerrainType.Building },
     ]);
     const initialState = {
-      gameId: 'grid-seq',
-      status: 'active',
+      ...createInitialGameState('grid-seq'),
+      status: GameStatus.Active,
       turn: 1,
-      phase: 'weapon_attack',
-      activationIndex: 0,
-      units: {},
-      turnEvents: [],
-    } as Parameters<typeof applyTerrainChanged>[0];
+      phase: GamePhase.WeaponAttack,
+    };
 
     const loweredState = applyTerrainChanged(initialState, {
       hex: { q: 1, r: 0 },

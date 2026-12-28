@@ -8,19 +8,13 @@ import {
   type IHexCoordinate,
   type IMovementRangeHex,
 } from '@/types/gameplay';
-import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
+import {
+  coordToKey,
+  hexDistance,
+  hexesInRange,
+} from '@/utils/gameplay/hexMath';
 
 const origin: IHexCoordinate = { q: 0, r: 0 };
-
-function disk(radius: number, center = origin): IHexCoordinate[] {
-  const hexes: IHexCoordinate[] = [];
-  for (let q = -radius; q <= radius; q++)
-    for (let r = -radius; r <= radius; r++) {
-      const hex = { q: center.q + q, r: center.r + r };
-      if (hexDistance(center, hex) <= radius) hexes.push(hex);
-    }
-  return hexes;
-}
 
 function entry(
   hex: IHexCoordinate,
@@ -33,7 +27,7 @@ function entry(
 
 /** Walk to 2, run to 4 from the origin, as the merged run overlay emits. */
 function walkRunRange(): IMovementRangeHex[] {
-  return disk(4)
+  return hexesInRange(origin, 4)
     .filter((hex) => hexDistance(origin, hex) > 0)
     .map((hex) =>
       entry(
@@ -149,7 +143,7 @@ describe('buildMovementBands', () => {
     const hole = { q: 1, r: 0 };
     const island = { q: 6, r: -3 };
     const range = [
-      ...disk(2)
+      ...hexesInRange(origin, 2)
         .filter((hex) => coordToKey(hex) !== '0,0')
         .map((hex) =>
           entry(hex, MovementType.Walk, coordToKey(hex) !== coordToKey(hole)),
@@ -170,7 +164,7 @@ describe('buildMovementBands', () => {
   });
 
   it('does not open a hole at the origin whether it is absent or marked blocked', () => {
-    const ring = disk(1)
+    const ring = hexesInRange(origin, 1)
       .filter((hex) => coordToKey(hex) !== '0,0')
       .map((hex) => entry(hex, MovementType.Walk));
     for (const range of [

@@ -3,7 +3,7 @@
  * joints, toes, vents, a framed canopy and a waist ring of our own, rebuilt
  * chest pods and its sculpted weapons rebuilt as separate parts.
  */
-import { partList, type IPart, type Mesh } from '../mesh';
+import { partList, type AddPart, type IPart, type Mesh } from '../mesh';
 import { keepBehind, upright } from '../printCut';
 import { pairs } from '../shapes';
 import { block, lathe, place } from '../solids';
@@ -19,10 +19,7 @@ export { CYCLOPS_PRINT };
 
 /** A domed lens in front of the artist's visor behind a stepped lip, narrow
  * enough to leave the cheeks showing and ending below the brow. */
-function head(
-  { head: box, body }: ISurvey,
-  add: (name: string, mesh: Mesh) => void,
-): void {
+function head({ head: box, body }: ISurvey, add: AddPart): void {
   const [x, z] = [0, box.mid[2]];
   const visor = body.visor.plane[1];
   const lip = {

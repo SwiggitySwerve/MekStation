@@ -44,6 +44,7 @@ import {
   type IViewerHistoryLineageStores,
 } from '@/lib/multiplayer/server/history/ViewerHistoryLineage';
 import { ViewerHistoryService } from '@/lib/multiplayer/server/history/ViewerHistoryService';
+import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { FogAwareMatchProjectionService } from '@/lib/multiplayer/server/projection/FogAwareMatchProjection';
 import { matchWireAudienceDefinition } from '@/lib/multiplayer/server/projection/MatchWireAudienceCatalog';
 import {
@@ -253,4 +254,20 @@ export function rejectMatchHistoryFailure(
     return;
   }
   sendCaughtApiError(res, error, fallback);
+}
+
+/**
+ * Answers a failed match lookup: 404 for an unknown match, which only a caller
+ * holding a bearer scoped to that match id can reach, else the route failure.
+ */
+export function rejectMatchLookupFailure(
+  res: NextApiResponse,
+  error: unknown,
+  fallback: string,
+): void {
+  if (!isMatchNotFound(error)) {
+    rejectMatchHistoryFailure(res, error, fallback);
+    return;
+  }
+  res.status(404).json({ error: 'unknown match' });
 }

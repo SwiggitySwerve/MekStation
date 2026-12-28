@@ -140,7 +140,6 @@ async function pickRun(): Promise<void> {
   await userEvent.click(
     screen.getByTestId(`budget-option-${MovementType.Run}`),
   );
-  // OrderStep now projects `lock-in`: the chip names the picked mode.
   expect(screen.getByTestId('compact-orders')).toHaveTextContent(
     /Run 1 of 5 MP/,
   );
@@ -465,7 +464,6 @@ describe('Phone movement draft: direct Lock In', () => {
     await openOrders();
     expect(facing).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByTestId('budget-option-run')).toBeVisible();
-    expect(onlyLockIn()).toBeEnabled();
     // The warning remains a distinct control beside the commit.
     expect(screen.getByTestId('movement-risk')).toBeVisible();
     const button = onlyLockIn();

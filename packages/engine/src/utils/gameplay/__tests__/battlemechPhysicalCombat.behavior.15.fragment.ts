@@ -1,7 +1,7 @@
+import { declareDominoCharge } from './battlemechPhysicalCombat.behavior.domino.test-helpers';
 import {
   Facing,
   GameEventType,
-  GameSide,
   PSRTrigger,
   physicalPhaseSession,
   scriptedDice,
@@ -10,7 +10,6 @@ import {
   breakGrapplePhysicalGrid,
   dominoChargeDisplacementGrid,
   withUnitState,
-  withPhysicalPositions,
   declareAdjacentPhysicalAttack,
   declarePhysicalAttack,
   resolveAllPhysicalAttacks,
@@ -23,7 +22,6 @@ describe('BattleMech physical combat behavior validation lane', () => {
     const context = physicalContext({
       optionalRules: ['tacops_grappling'],
       attackerGrappledTargetId: 'target',
-      targetGrappledTargetId: 'attacker',
       attackerIsGrappleAttacker: true,
       targetIsGrappleAttacker: false,
     });
@@ -157,39 +155,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       hexesMoved: 5,
       attackerRanThisTurn: true,
     });
-    const positioned = withPhysicalPositions(
-      physicalPhaseSession([
-        {
-          id: 'domino-blocker',
-          name: 'Domino Blocker',
-          side: GameSide.Opponent,
-          unitRef: 'domino-blocker-ref',
-          pilotRef: 'domino-blocker-pilot',
-          gunnery: 4,
-          piloting: 5,
-        },
-      ]),
-      {
-        facing: Facing.South,
-      },
-    );
-    let declared = declarePhysicalAttack(
-      positioned,
-      'attacker',
-      'target',
-      'charge',
-      context,
-    );
-    declared = withUnitState(declared, 'attacker', {
-      position: { q: 0, r: 0 },
-      facing: Facing.South,
-    });
-    declared = withUnitState(declared, 'target', {
-      position: { q: 1, r: 0 },
-    });
-    declared = withUnitState(declared, 'domino-blocker', {
-      position: { q: 1, r: 1 },
-    });
+    const declared = declareDominoCharge(context);
 
     const resolved = resolveAllPhysicalAttacks(
       declared,

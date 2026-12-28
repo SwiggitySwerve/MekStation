@@ -1,9 +1,3 @@
-/**
- * MTF Export Service Tests
- *
- * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
- */
-
 import {
   type MTFExportService,
   getMTFExportService,
@@ -16,8 +10,6 @@ describe('MTFExportService', () => {
   beforeEach(() => {
     service = getMTFExportService();
   });
-
-  // ============================================================================
 
   describe('OmniMech Export', () => {
     const createOmniMechUnit = (
@@ -115,7 +107,6 @@ describe('MTFExportService', () => {
       const result = service.export(unit);
 
       expect(result.success).toBe(true);
-      // Fixed equipment should not have (omnipod)
       expect(result.content).toContain('Medium Pulse Laser, Center Torso');
       expect(result.content).not.toContain('Medium Pulse Laser (omnipod)');
     });

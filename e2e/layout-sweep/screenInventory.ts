@@ -29,22 +29,19 @@ import type {
   SweptScreenEntry,
 } from './screenInventory.types';
 
-/** Every classified app-shell route, preserving manifest coverage order. */
-export const SCREEN_INVENTORY: readonly ScreenInventoryEntry[] = [
-  ...standalonePrimaryEntries,
-  ...standaloneCatalogEntries,
-  ...recoveryEntries,
-  ...staticCatalogEntries,
-  ...packSeededEntries,
-  ...excludedEntries,
-];
-
 /** Literal routes swept without scenario-pack loading. */
 export const SWEPT_NOW_ENTRIES: readonly SweptScreenEntry[] = [
   ...standalonePrimaryEntries,
   ...standaloneCatalogEntries,
   ...recoveryEntries,
   ...staticCatalogEntries,
+];
+
+/** Every classified app-shell route, preserving manifest coverage order. */
+export const SCREEN_INVENTORY: readonly ScreenInventoryEntry[] = [
+  ...SWEPT_NOW_ENTRIES,
+  ...packSeededEntries,
+  ...excludedEntries,
 ];
 
 /** Scenario-pack routes swept after their pack loaders establish state. */

@@ -1,10 +1,7 @@
 /**
- * Force Store
- *
- * Zustand store for managing deployment and force-builder force state in the UI.
  * Uses API routes for persistence to avoid bundling SQLite in the browser.
  * Campaign roster ownership lives in the campaign `useForcesStore`; this store
- * owns standalone force summaries, selection, validation, and force API actions.
+ * owns standalone force summaries, validation, and force API actions.
  */
 
 import { create } from 'zustand';
@@ -13,13 +10,8 @@ import { createForceApiActions } from './useForceStore.apiActions';
 import { getForceSummariesLogic } from './useForceStore.helpers';
 import { ForceStore } from './useForceStore.types';
 
-// =============================================================================
-// Store Implementation
-// =============================================================================
-
 export const useForceStore = create<ForceStore>((set, get) => ({
   forces: [],
-  selectedForceId: null,
   isLoading: false,
   error: null,
   searchQuery: '',
@@ -28,18 +20,6 @@ export const useForceStore = create<ForceStore>((set, get) => ({
 
   getForce: (id: string) => {
     return get().forces.find((f) => f.id === id);
-  },
-
-  // Select a force
-  selectForce: (id: string | null) => {
-    set({ selectedForceId: id });
-  },
-
-  // Get selected force
-  getSelectedForce: () => {
-    const { selectedForceId, forces } = get();
-    if (!selectedForceId) return null;
-    return forces.find((f) => f.id === selectedForceId) ?? null;
   },
 
   // Set search query

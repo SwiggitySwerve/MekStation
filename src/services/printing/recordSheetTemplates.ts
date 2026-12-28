@@ -1,9 +1,3 @@
-/**
- * Record Sheet Constants
- *
- * Template paths and configuration constants for record sheet generation.
- */
-
 import {
   getMmDataAssetService,
   MechConfiguration,

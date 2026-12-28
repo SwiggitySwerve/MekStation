@@ -37,8 +37,6 @@ export interface GyroDefinition {
   readonly criticalSlots: number;
   /** Introduction year */
   readonly introductionYear: number;
-  /** Gyro hit modifiers */
-  readonly hitsToDestroy: number;
 }
 
 /**
@@ -53,7 +51,6 @@ export const GYRO_DEFINITIONS: readonly GyroDefinition[] = [
     weightMultiplier: 1.0,
     criticalSlots: 4,
     introductionYear: 2300,
-    hitsToDestroy: 2,
   },
   {
     type: GyroType.XL,
@@ -63,7 +60,6 @@ export const GYRO_DEFINITIONS: readonly GyroDefinition[] = [
     weightMultiplier: 0.5,
     criticalSlots: 6,
     introductionYear: 3050, // 48fcb2f64 Mek.java:3677-3684 (3055, approximate).
-    hitsToDestroy: 2,
   },
   {
     type: GyroType.COMPACT,
@@ -73,7 +69,6 @@ export const GYRO_DEFINITIONS: readonly GyroDefinition[] = [
     weightMultiplier: 1.5,
     criticalSlots: 2,
     introductionYear: 3050, // 48fcb2f64 Mek.java:3685-3694 (3055, approximate).
-    hitsToDestroy: 2,
   },
   {
     type: GyroType.HEAVY_DUTY,
@@ -83,7 +78,6 @@ export const GYRO_DEFINITIONS: readonly GyroDefinition[] = [
     weightMultiplier: 2.0,
     criticalSlots: 4,
     introductionYear: 3067,
-    hitsToDestroy: 3, // More resilient
   },
   {
     type: GyroType.SUPERHEAVY,
@@ -94,7 +88,6 @@ export const GYRO_DEFINITIONS: readonly GyroDefinition[] = [
     weightMultiplier: 2.0,
     criticalSlots: 4,
     introductionYear: 3076,
-    hitsToDestroy: 2,
   },
   {
     // MegaMek 48fcb2f64 TestMek.java:258-259; Engine.java:639-640.
@@ -106,7 +99,6 @@ export const GYRO_DEFINITIONS: readonly GyroDefinition[] = [
     weightMultiplier: 0,
     criticalSlots: 0,
     introductionYear: 0, // No introduction date: Mek.java:3710-3716 placeholder.
-    hitsToDestroy: 0,
   },
 ] as const;
 

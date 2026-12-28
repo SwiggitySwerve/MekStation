@@ -1,7 +1,6 @@
 /**
  * A deep launcher may be the end of the arm itself. Locate the last
  * divider by its geometry and retain the full casting behind it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

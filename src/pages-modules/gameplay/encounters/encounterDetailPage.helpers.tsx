@@ -45,7 +45,6 @@ type EncounterTemplate = (typeof SCENARIO_TEMPLATES)[number] | null;
 export function getEncounterTemplate(
   templateType: string | undefined,
 ): EncounterTemplate {
-  if (!templateType) return null;
   return SCENARIO_TEMPLATES.find((item) => item.type === templateType) ?? null;
 }
 

@@ -357,35 +357,6 @@ export function calculateTargetTerrainModifierFromHex(
   );
 }
 
-export function getTerrainToHitModifier(
-  targetTerrain: readonly ITerrainFeature[],
-  interveningTerrain: readonly (readonly ITerrainFeature[])[],
-): number {
-  let modifier = 0;
-
-  for (const hexFeatures of interveningTerrain) {
-    for (const feature of hexFeatures) {
-      modifier += TERRAIN_PROPERTIES[feature.type].toHitInterveningModifier;
-    }
-  }
-
-  const [firstFeature, ...otherFeatures] = targetTerrain;
-  if (firstFeature) {
-    let targetModifier =
-      TERRAIN_PROPERTIES[firstFeature.type].toHitTargetInModifier;
-    for (const feature of otherFeatures) {
-      const featureModifier =
-        TERRAIN_PROPERTIES[feature.type].toHitTargetInModifier;
-      if (featureModifier > targetModifier) {
-        targetModifier = featureModifier;
-      }
-    }
-    modifier += targetModifier;
-  }
-
-  return modifier;
-}
-
 function formatTerrainName(terrain: string): string {
   return terrain.replace(/_/g, ' ');
 }

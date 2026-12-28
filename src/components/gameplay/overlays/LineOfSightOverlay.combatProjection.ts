@@ -3,7 +3,10 @@ import type { ICombatRangeHex } from '@/types/gameplay';
 import { formatDisclosedCombatTargets } from '@/utils/gameplay/combatTargetDisclosure';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import { formatRangeBracket } from './FiringArcOverlay.combatProjection';
+import {
+  formatDistance,
+  formatRangeBracket,
+} from './FiringArcOverlay.combatProjection';
 
 export type CombatProjectionDataAttributes = Readonly<
   Record<string, string | number | undefined>
@@ -21,10 +24,7 @@ export function combatProjectionSummary(
   if (!combatProjection) return null;
 
   const range = formatRangeBracket(combatProjection.rangeBracket);
-  const distanceLabel =
-    combatProjection.distance === 1
-      ? '1 hex'
-      : `${combatProjection.distance} hexes`;
+  const distanceLabel = formatDistance(combatProjection.distance);
   const targetLabel = combatProjectionTargetLabel(combatProjection);
   const blocker = combatProjection.lineOfSightBlocker;
   const blockerLabel = blocker

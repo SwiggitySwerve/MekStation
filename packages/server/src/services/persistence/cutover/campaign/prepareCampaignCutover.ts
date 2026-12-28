@@ -37,14 +37,8 @@ export async function prepareCampaignCutover(input: {
   readonly stagingDir: string;
   readonly verificationScope?: ISqliteVerificationScope;
 }): Promise<IPreparedCampaignCutover> {
-  const { runDir, expectedRunHash, stagingDir, verificationScope } = input;
-  if (!expectedRunHash) throw new Error('Missing external backup hash');
-  const stage = await createSqliteStagingCopy({
-    runDir,
-    expectedRunHash,
-    stagingDir,
-    verificationScope,
-  });
+  if (!input.expectedRunHash) throw new Error('Missing external backup hash');
+  const stage = await createSqliteStagingCopy(input);
   const path = stage.databases.campaign;
   if (!path) throw new Error('A backup with a campaign database is required');
   const file = realpathSync.native(path);
@@ -63,8 +57,6 @@ export async function prepareCampaignCutover(input: {
     resetSQLiteService();
     const service = getSQLiteService({ path });
     try {
-      if (service.getConfig().path !== path)
-        throw new Error('Wrong campaign staging database');
       service.initialize();
       const db = service.getDatabase();
       // Opening a path and checking its inode cannot detect an edit made
@@ -91,9 +83,5 @@ export async function prepareCampaignCutover(input: {
       resetSQLiteService();
     }
   };
-  return Object.freeze({
-    ...stage,
-    databases: Object.freeze({ ...stage.databases }),
-    convert,
-  });
+  return { ...stage, convert };
 }

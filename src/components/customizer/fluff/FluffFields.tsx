@@ -18,8 +18,8 @@ export function fieldId(name: string): string {
 
 /**
  * System names arrive as data keys (often all caps, e.g. "CHASSIS"). Show
- * them as ordinary field labels; the stored key is never changed. Short
- * all-caps tokens (ECM, CASE) stay as acronyms.
+ * them as ordinary field labels; the stored key is never changed. In all-caps
+ * names, words up to three letters (ECM) stay caps; CASE shows as Case.
  */
 export function formatSystemLabel(system: string): string {
   if (system !== system.toUpperCase()) return system;

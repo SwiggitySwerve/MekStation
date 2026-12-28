@@ -30,8 +30,6 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PilotType } from '@/types/pilot';
 
-import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
-
 let mockJournal = false;
 jest.mock('@/lib/campaign/sync/campaignJournalAuthorityEnabled', () => ({
   isCampaignJournalAuthorityEnabled: () => mockJournal,
@@ -47,7 +45,6 @@ jest.mock('@/lib/multiplayer/server/CampaignHostRegistry', () => ({
 jest.mock('@/lib/multiplayer/server/getDefaultMatchStore', () => ({
   getDefaultMatchStore: () => ({ getMatchMeta: mockMeta }),
 }));
-useCampaignE2eEnvironment();
 
 const ID = 'old/campaign';
 let folder: string;
@@ -235,10 +232,7 @@ it('goes on from entries an earlier hosting left without a marker', async () => 
   db().prepare('DELETE FROM campaign_authority_migration').run();
   await call(idHandler, 'GET');
   // A save without the log, as such a campaign makes them.
-  await put((body) => ({
-    ...body,
-    finances: { ...body.finances, balance: body.finances.balance },
-  }));
+  await put((now) => now);
   expect(entries()).toBe(2);
 
   await new Promise((done) => setTimeout(done, 5));

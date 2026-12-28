@@ -3,7 +3,6 @@
  * surfaces into the library's recorded bucket order, appends approved pieces in
  * placement order, merges per (group, material), and requires exact digest
  * parity before returning normalized authored parts.
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import type { IAuthoredPart } from '../miniatureWorkshop/sculpture/surface';
 import type { IMiniatureSurface, MiniatureLevel } from './format';

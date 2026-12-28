@@ -46,6 +46,7 @@ import {
   prepareGroundPathMpCost,
   validateMovement,
 } from '../validation';
+import { twoCorridorGrid } from './commitValidation.turning.test-helpers';
 import {
   createEnvironmentalConditions,
   createHexGrid,
@@ -73,25 +74,6 @@ const ROUTE_E: readonly IHexCoordinate[] = [
   { q: 1, r: 1 },
   S(2),
 ];
-
-/**
- * Two-corridor grid from ORIGIN facing North to S(2):
- * - ROUTE_S (hill at S(1), elev 1): 4 entry + 3 turns (N->S) = 7 MP arriving S.
- * - ROUTE_E (flat clear arc): 3 entry + 4 turns (N->SE->S->SW) = 7 MP arriving SW,
- *   + 1 turn (SW->S) = 8 MP ending South.
- */
-function twoCorridorGrid(): IHexGrid {
-  let grid = createHexGrid({ radius: 4 });
-  for (const hex of grid.hexes.values()) {
-    grid = setHex(grid, hex.coord, '', 5);
-  }
-  grid = setHex(grid, ORIGIN, '', 0);
-  grid = setHex(grid, S(2), '', 0);
-  grid = setHex(grid, S(1), '', 1);
-  grid = setHex(grid, SE(1), '', 0);
-  grid = setHex(grid, { q: 1, r: 1 }, '', 0);
-  return grid;
-}
 
 describe('Issue 1: first-step water entry on Run in validation.ts and commitValidation.ts', () => {
   const capability: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
@@ -519,6 +501,12 @@ describe('Issue 2: explicit reservedCost in validation.ts and commitValidation.t
   });
 });
 
+/**
+ * Two-corridor grid from ORIGIN facing North to S(2):
+ * - ROUTE_S (hill at S(1), elev 1): 4 entry + 3 turns (N->S) = 7 MP arriving S.
+ * - ROUTE_E (flat clear arc): 3 entry + 4 turns (N->SE->S->SW) = 7 MP arriving SW,
+ *   + 1 turn (SW->S) = 8 MP ending South.
+ */
 describe('Issue 5: destination-only commitValidation uses declared-facing route while preserving explicit paths', () => {
   it('commits destination-only move along ROUTE_S at 7 MP when arrival-only projection.path (ROUTE_E) costs 8 MP with declared facing South', () => {
     const grid = twoCorridorGrid();

@@ -13,50 +13,25 @@
 
 import type { IPilotAward } from '@/types/award/AwardInterfaces';
 
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
-import { resetPilotRepository, resetPilotService } from '@/services/pilots';
 import { usePilotStore } from '@/stores/usePilotStore';
 import {
   clearUnsavedPilotAwards,
   markUnsavedPilotAwards,
-  resetPilotRequestsForTests,
 } from '@/stores/usePilotStore.api';
 
 import {
   answer,
   awardsOf,
-  createVaultPilot,
   drain,
   flush,
-  holdPilotRequests,
   open,
   serve,
   serverPilot,
   vaultPilot,
   type HeldRequest,
+  buildOnePilotWorld,
+  resetPilotWorld,
 } from './heldPilotRequests.test-helpers';
-
-function resetWorld(): void {
-  jest.restoreAllMocks();
-  usePilotStore.setState({ pilots: [], error: null, isLoading: false });
-  resetPilotService();
-  resetPilotRepository();
-  resetSQLiteService();
-  resetPilotRequestsForTests();
-}
-
-function buildWorld() {
-  getSQLiteService({ path: ':memory:' }).initialize();
-  const pilotId = createVaultPilot('Alpha');
-  const held = holdPilotRequests();
-  const pilot = serverPilot(pilotId);
-  if (!pilot) throw new Error('expected pilot in SQLite');
-  usePilotStore.setState({ pilots: [pilot] });
-  return { held, pilotId };
-}
 
 const award = (awardId: string): IPilotAward => ({
   awardId,
@@ -111,11 +86,11 @@ async function loadServedNow(held: HeldRequest[]) {
 }
 
 describe('row 2.3.44: the unsaved-awards mark with a save in flight', () => {
-  beforeEach(resetWorld);
-  afterEach(resetWorld);
+  beforeEach(resetPilotWorld);
+  afterEach(resetPilotWorld);
 
   it('a grant made while an earlier save is in flight survives that save settling and a load answered after it', async () => {
-    const { held, pilotId } = buildWorld();
+    const { held, pilotId } = buildOnePilotWorld();
     grant(pilotId, 'day-1');
     void usePilotStore.getState().savePilotAwards(pilotId);
     await flush();
@@ -139,7 +114,7 @@ describe('row 2.3.44: the unsaved-awards mark with a save in flight', () => {
   });
 
   it('two grants, two saves queued before either lands: the PUT that lands last carries every award', async () => {
-    const { held, pilotId } = buildWorld();
+    const { held, pilotId } = buildOnePilotWorld();
     grant(pilotId, 'day-1');
     void usePilotStore.getState().savePilotAwards(pilotId);
     grant(pilotId, 'day-2');
@@ -159,7 +134,7 @@ describe('row 2.3.44: the unsaved-awards mark with a save in flight', () => {
   });
 
   it('rolling back a grant made while an earlier save is in flight keeps that save protected', async () => {
-    const { held, pilotId } = buildWorld();
+    const { held, pilotId } = buildOnePilotWorld();
     grant(pilotId, 'day-1');
     void usePilotStore.getState().savePilotAwards(pilotId);
     await flush();
@@ -177,7 +152,7 @@ describe('row 2.3.44: the unsaved-awards mark with a save in flight', () => {
   });
 
   it('after a rollback with no save out, the pilot leaves the chain and a load replaces from SQLite', async () => {
-    const { held, pilotId } = buildWorld();
+    const { held, pilotId } = buildOnePilotWorld();
     grant(pilotId, 'day-1');
     rollback(pilotId, []);
     usePilotStore.setState((state) => ({

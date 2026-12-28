@@ -23,10 +23,7 @@ import { deserialize, serialize } from 'node:v8';
 
 import type { IGameEvent } from '@/types/gameplay';
 
-import {
-  flushMatchLogWrites,
-  matchLogStorage,
-} from '@/lib/p2p/matchLogStorage';
+import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import GameSessionPage from '@/pages-modules/gameplay/games/GameSessionPage';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';
@@ -188,7 +185,7 @@ async function openAt(count: number, query: Record<string, string> = {}) {
 
 /** Closes the tab and opens the same battle again from storage. */
 async function reload() {
-  await flushMatchLogWrites();
+  await matchLogStorage.flushPendingWrites();
   cleanup();
   store().reset();
   useAnimationQueue.getState().reset();
@@ -309,7 +306,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   cleanup();
-  await flushMatchLogWrites();
+  await matchLogStorage.flushPendingWrites();
   store().reset();
   useAnimationQueue.getState().reset();
   matchLogStorage.close();
@@ -428,7 +425,7 @@ describe('a v2.1.3 save on the current screen', () => {
   it('reloads to the same state in the middle of a turn', async () => {
     await openAt(AT.weapons);
     await clickId('volley-hold-fire-button');
-    await flushMatchLogWrites();
+    await matchLogStorage.flushPendingWrites();
     const before = session();
     await reload();
     expect(session().events).toEqual(before.events);

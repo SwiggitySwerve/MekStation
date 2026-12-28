@@ -60,5 +60,3 @@ export interface ISyncConflict {
   detectedAt: string;
   resolution: 'pending' | 'local' | 'remote' | 'merged' | 'forked';
 }
-
-// P2P Transport Types

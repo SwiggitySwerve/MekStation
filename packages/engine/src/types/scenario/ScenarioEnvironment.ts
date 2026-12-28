@@ -100,11 +100,4 @@ export interface IMapPreset {
   readonly radius: number;
   /** Terrain features */
   readonly features: readonly ITerrainFeature[];
-  /** Elevation variance (0 = flat, 1 = mountainous) */
-  readonly elevationVariance: number;
-  /** Temperature range */
-  readonly temperatureRange: {
-    readonly min: number;
-    readonly max: number;
-  };
 }

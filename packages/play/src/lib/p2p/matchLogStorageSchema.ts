@@ -54,7 +54,6 @@ export interface IMatchLogFlushInfo {
 
 export interface IMatchLogStorageOptions {
   readonly dbName?: string;
-  readonly dbVersion?: number;
   readonly indexedDB?: IDBFactory;
   readonly now?: () => string;
   /** When a flush of the queued events starts; default: right after this task. */

@@ -16,9 +16,8 @@
  *   - On disconnect, keeps trying to reconnect (`reconnector.ts`) until
  *     the caller invokes `close()`, the server gives an answer that
  *     another try cannot change, or the sign-in has expired or is refused.
- *   - All inbound messages are zod-validated; `BAD_ENVELOPE` traffic is
- *     dropped silently with a console warn (not surfaced to the
- *     consumer to avoid drowning the UI in malformed-frame noise).
+ *   - All inbound messages are zod-validated; an invalid frame is ignored
+ *     without any signal.
  */
 
 import type { IAttackInvalidPayload } from '@/types/gameplay/GameSessionAttackEvents';
@@ -51,6 +50,7 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { attackRefusal } from '@/utils/gameplay/attackRefusal';
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
+import { generateUUID } from '@/utils/uuid';
 
 import { credentialExpired } from './credentialExpiry';
 import {
@@ -192,9 +192,7 @@ interface IClientState {
   loadFailed: boolean;
   /** How often in a row the server found the stored match unreadable. */
   unreadableAnswers: number;
-  // Buffer for events that arrive between ReplayEnd and the
-  // consumer's `on('event', ...)` registration. Zustand-style: drain
-  // on first listener attach.
+  // Live events wait here until the replay ends.
   pendingLiveEvents: IQueuedInboundEvent[];
   /**
    * Commands sent but not yet answered, keyed by the id they went out
@@ -1041,10 +1039,8 @@ function terminateForReplayReload(
   state.replayBuffer = [];
   state.pendingLiveEvents = [];
   state.reconnector.stop();
-  if (state.heartbeatTimer !== null) clearInterval(state.heartbeatTimer);
-  state.cancelLiveness?.();
-  state.heartbeatTimer = null;
-  state.cancelLiveness = null;
+  stopHeartbeat(state);
+  stopLiveness(state);
   emit('error', {
     code:
       failure.code === 'reload-required'
@@ -1146,8 +1142,8 @@ function handleSocketClose(runtime: IClientRuntime, code?: number): void {
   // an unfinished replay nor live traffic queued behind it has applied.
   runtime.state.replayBuffer = [];
   runtime.state.pendingLiveEvents = [];
-  stopHeartbeat(runtime);
-  stopLiveness(runtime);
+  stopHeartbeat(runtime.state);
+  stopLiveness(runtime.state);
   if (runtime.state.suppressNextSocketCloseEvent) {
     runtime.state.suppressNextSocketCloseEvent = false;
   } else {
@@ -1259,7 +1255,10 @@ function handleServerMessage(
  * has a sequence (an authority stream, or an old server) is passed
  * through untouched.
  */
-function withLocalSequence(event: unknown, deliverySequence?: number): unknown {
+export function withLocalSequence(
+  event: unknown,
+  deliverySequence?: number,
+): unknown {
   if (typeof deliverySequence !== 'number') return event;
   if (typeof event !== 'object' || event === null) return event;
   if (typeof (event as { sequence?: unknown }).sequence === 'number') {
@@ -1360,9 +1359,9 @@ function admitByIdentity(
 }
 
 /**
- * How many applied sequences to remember for collision detection. Short
- * on purpose: a fork shows up immediately or not at all, and the map is
- * per-connection.
+ * How many applied numbers the client remembers, for collision detection and
+ * for what gap recovery admits. Short: a fork shows up at once or not at all.
+ * Per client: it survives a reconnect, and a replaced stream clears it.
  */
 const APPLIED_IDENTITY_WINDOW = 256;
 
@@ -1420,16 +1419,13 @@ function evictOldest<K>(map: Map<K, unknown>): void {
 }
 
 /**
- * What distinguishes one event from another at the same sequence. Its
- * `id` when it has one, else its type - enough to catch a fork without
- * digesting a payload on every frame.
+ * An event's `id`, else ''. No id means NO identity: a type-based key would
+ * silently collapse two different events of one type.
  */
 function identityOf(event: unknown): string {
   if (typeof event !== 'object' || event === null) return '';
   const record = event as { id?: unknown };
   if (typeof record.id === 'string' && record.id.length > 0) return record.id;
-  // No id means NO identity - two id-less events of the same type are
-  // different events, so a type-based key would silently collapse them.
   return '';
 }
 
@@ -1438,7 +1434,6 @@ function sequenceOf(event: unknown): number | null {
   if (
     typeof event === 'object' &&
     event !== null &&
-    'sequence' in event &&
     typeof (event as { sequence?: unknown }).sequence === 'number'
   ) {
     return (event as { sequence: number }).sequence;
@@ -1598,11 +1593,8 @@ function releaseDeliveryPin(state: IClientState, end: IReplayEnd): void {
 }
 
 function updateLastSeq(state: IClientState, event: unknown): void {
-  // Authority high-water only. Delivery is tracked on
-  // `lastAppliedDelivery`; mixing the two number spaces into `lastSeq`
-  // would make SessionJoin quote a delivery number as an authority
-  // cursor. When `event.sequence` is absent, lastSeq stays put and
-  // resume relies on `deliveryCursor` (slice B's remaining wire field).
+  // The high-water of authority events only. Delivery numbers are another
+  // space (`lastAppliedDelivery`) and never go into `lastSeq`.
   const seq = sequenceOf(event);
   if (seq !== null && seq > state.lastSeq) state.lastSeq = seq;
 }
@@ -1623,8 +1615,8 @@ function startHeartbeat(
   runtime: IClientRuntime,
   socket: IClientWebSocket,
 ): void {
-  stopHeartbeat(runtime);
-  stopLiveness(runtime);
+  stopHeartbeat(runtime.state);
+  stopLiveness(runtime.state);
   runtime.state.heartbeatTimer = setInterval(
     () => sendHeartbeat(runtime, socket, nowIso()),
     HEARTBEAT_INTERVAL_MS,
@@ -1662,12 +1654,8 @@ function sendHeartbeat(
 /**
  * Arm the deadline by which the server must have said something.
  *
- * `startHeartbeat` keeps the SERVER from reaping us for being quiet.
- * Nothing did the reverse: the inbound `Heartbeat` handler noted that
- * clients need not echo and then discarded it, so a server that stopped
- * talking - a half-open socket, a process killed without a FIN - was
- * indistinguishable from a healthy idle one, and the client waited in a
- * dead connection instead of reconnecting into a live one.
+ * `startHeartbeat` keeps the SERVER from reaping us for being quiet. Without
+ * this deadline a server that stops talking looks like an idle one.
  *
  * The drop is handled here and now: closing a socket whose peer is gone can
  * take a minute to fire `onclose`, and that late event is then ignored,
@@ -1682,7 +1670,7 @@ function armLiveness(
   socket: IClientWebSocket,
   startDeadline: typeof startOpenDeadline = startSilenceDeadline,
 ): void {
-  stopLiveness(runtime);
+  stopLiveness(runtime.state);
   runtime.state.cancelLiveness = startDeadline(() => {
     // A reconnect swaps the socket out; closing the old one would drop
     // a connection that is already healthy.
@@ -1697,41 +1685,16 @@ function armLiveness(
 }
 
 /** Idempotent, and called from every path that ends a connection. */
-function stopLiveness(runtime: IClientRuntime): void {
-  runtime.state.cancelLiveness?.();
-  runtime.state.cancelLiveness = null;
+function stopLiveness(state: IClientState): void {
+  state.cancelLiveness?.();
+  state.cancelLiveness = null;
 }
 
 /** Idempotent, and called from every path that ends a connection. */
-function stopHeartbeat(runtime: IClientRuntime): void {
-  if (runtime.state.heartbeatTimer === null) return;
-  clearInterval(runtime.state.heartbeatTimer);
-  runtime.state.heartbeatTimer = null;
-}
-
-/**
- * Mint the identity the server dedupes on.
- *
- * The field is optional for older clients and the server SKIPS the
- * duplicate check when it is absent — so an unstamped intent is exempt
- * from replay protection, and a replayed envelope could re-trigger a
- * movement or attack.
- *
- * Minted per send rather than per payload: two deliberate identical
- * commands are two commands, and giving them one id would have the
- * server refuse the second as a replay. Status inquiries use the original id.
- */
-function mintIntentId(): string {
-  if (
-    typeof crypto !== 'undefined' &&
-    typeof crypto.randomUUID === 'function'
-  ) {
-    return crypto.randomUUID();
-  }
-  // Older runtimes: timestamp plus two random segments. Not RFC-4122,
-  // but the server only needs it to be unique within a match.
-  const rand = (): string => Math.random().toString(36).slice(2, 10);
-  return `intent-${Date.now().toString(36)}-${rand()}-${rand()}`;
+function stopHeartbeat(state: IClientState): void {
+  if (state.heartbeatTimer === null) return;
+  clearInterval(state.heartbeatTimer);
+  state.heartbeatTimer = null;
 }
 
 function sendClientIntent(
@@ -1745,7 +1708,10 @@ function sendClientIntent(
     ts: nowIso(),
     playerId: runtime.auth.playerId,
     intent,
-    intentId: mintIntentId(),
+    // The server dedupes on this id and skips the check when it is absent.
+    // Minted per send: two identical commands are two commands, and one id
+    // would have the second refused as a replay. Inquiries use this id again.
+    intentId: generateUUID(),
     ...(runtime.state.streamGeneration === undefined
       ? {}
       : {
@@ -1888,8 +1854,8 @@ function addClientListener(
 
 function closeClient(runtime: IClientRuntime): void {
   runtime.state.closedByCaller = true;
-  stopHeartbeat(runtime);
-  stopLiveness(runtime);
+  stopHeartbeat(runtime.state);
+  stopLiveness(runtime.state);
   runtime.state.reconnector.stop();
   try {
     runtime.state.socket?.close();
@@ -1908,17 +1874,11 @@ function closeClient(runtime: IClientRuntime): void {
  */
 function defaultWebSocketFactory(): WebSocketFactory {
   return (url: string, protocols?: string[]) => {
-    const Ctor =
-      typeof globalThis !== 'undefined'
-        ? (
-            globalThis as {
-              WebSocket?: new (
-                url: string,
-                protocols?: string[],
-              ) => IClientWebSocket;
-            }
-          ).WebSocket
-        : undefined;
+    const Ctor = (
+      globalThis as {
+        WebSocket?: new (url: string, protocols?: string[]) => IClientWebSocket;
+      }
+    ).WebSocket;
     if (!Ctor) {
       throw new Error(
         'No WebSocket constructor available; pass options.socketFactory',

@@ -18,6 +18,7 @@ import {
 } from '@/lib/multiplayer/__tests__/hostedMovementPlan.test-helpers';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import {
+  type Facing,
   GameEventType,
   GamePhase,
   GameSide,
@@ -181,4 +182,36 @@ describe('hosted prone move: preview against the committed stand-up', () => {
     expect(preview).toMatchObject({ kind: 'refused', blockedBy: 'stand' });
     expect(preview.kind === 'refused' && preview.details).toMatch(/gyro/i);
   });
+});
+
+// TurnStep.java:76-99: the preview prices the turn as the order it sends, with
+// no hull-down exit to pay for.
+it('previews a turn that stays hull down at 1 MP a hexside', () => {
+  const mirror = buildMirrorSession(hostedMovementSession().events)!;
+  const mover = mirror.currentState.units[MOVER];
+  // Heat 10 leaves this walk-3 'Mech 1 Walk MP.
+  const session: IGameSession = {
+    ...mirror,
+    currentState: {
+      ...mirror.currentState,
+      units: {
+        ...mirror.currentState.units,
+        [MOVER]: { ...mover, hullDown: true, heat: 10 },
+      },
+    },
+  };
+  const context = networkedMoverContext(
+    session,
+    [],
+    GameSide.Player,
+    CAPABILITIES,
+  )!;
+
+  expect(
+    previewNetworkedMove(session, context, {
+      to: mover.position,
+      facing: ((mover.facing + 1) % 6) as Facing,
+      movementType: MovementType.Walk,
+    }),
+  ).toMatchObject({ kind: 'accepted', mpCost: 1, reservedMp: 0 });
 });

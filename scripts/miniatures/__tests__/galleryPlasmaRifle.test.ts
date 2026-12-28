@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -62,6 +61,23 @@ async function measure() {
 }
 let cached: ReturnType<typeof measure> | undefined;
 const measured = () => (cached ??= measure());
+
+/** Pairs the print with its held tool on an edited board. */
+function pairHeld(
+  p: Awaited<ReturnType<typeof print>>,
+  board: Parameters<typeof pairPrint>[0]['board'],
+) {
+  const { roster, status } = p.stock.find((row) => row.id === model)!;
+  return pairPrint({
+    studio: p.studio.heldTool!.body,
+    board,
+    geometry: p.geometry,
+    identified: true,
+    roster,
+    status,
+    variants: [status.weapons],
+  });
+}
 
 itWithModels(
   'removes both 5W plasma rifle shells and recovers their exact source faces for stock',
@@ -224,7 +240,6 @@ itWithModels(
   'rejects the 5W stack if one coarsened gun bends away beneath its unchanged collar',
   async () => {
     const p = await print();
-    const { roster, status } = p.stock.find((row) => row.id === model)!;
     const board = p.board.heldTool!.body;
     const raw = stripMesh(board, G.Upper);
     const top = raw.shells.find(
@@ -243,15 +258,7 @@ itWithModels(
         i % 3 === 0 && s.positions[i + 1] > 4 ? v + 0.18 : v,
       ),
     }));
-    const fit = pairPrint({
-      studio: p.studio.heldTool!.body,
-      board: [...edit.apply(board), ...bent],
-      geometry: p.geometry,
-      identified: true,
-      roster,
-      status,
-      variants: [status.weapons],
-    });
+    const fit = pairHeld(p, [...edit.apply(board), ...bent]);
     for (const { paired } of [fit.studio, fit.board]) {
       const bank = paired.filter((r) => r.location === L.RIGHT_TORSO);
       expect(bank).toHaveLength(3);
@@ -357,7 +364,6 @@ itWithModels(
   'rejects an offset board sleeve even if it still touches both the core and arm',
   async () => {
     const p = await print();
-    const { roster, status } = p.stock.find((s) => s.id === model)!;
     const board = p.board.heldTool!.body;
     const raw = stripMesh(board, G.Upper);
     const sleeve = raw.shells.find(
@@ -369,15 +375,7 @@ itWithModels(
       ...IDENTITY_FRAME,
       origin: [0.24, 0, 0],
     });
-    const fit = pairPrint({
-      studio: p.studio.heldTool!.body,
-      board: [...edit.apply(board), ...offset],
-      geometry: p.geometry,
-      identified: true,
-      roster,
-      status,
-      variants: [status.weapons],
-    });
+    const fit = pairHeld(p, [...edit.apply(board), ...offset]);
     for (const { strip, paired } of [fit.studio, fit.board]) {
       expect(paired.some((r) => r.location === L.RIGHT_ARM)).toBe(false);
       expect(strip.warnings).toContain('strip-unresolved:Right Arm:front:0/1');

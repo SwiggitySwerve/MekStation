@@ -1,6 +1,5 @@
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-/** @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md */
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import type { IMiniatureRecipe, Stance } from './recipe';

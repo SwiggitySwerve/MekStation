@@ -5,10 +5,10 @@ import type {
 
 import {
   type IProtoMechMountedEquipment,
-  type IProtoMechUnit,
   ProtoLocation,
 } from '@/types/unit/ProtoMechInterfaces';
 
+import { isSavedAmmoBin } from '../equipmentBV/catalogLoader';
 import {
   normalizeEquipmentId,
   resolveEquipmentBV,
@@ -107,29 +107,14 @@ const OFFENSIVE_EQUIPMENT_HINTS: readonly string[] = [
   'tag',
 ];
 
-function sumNumericRecord(rec: object | undefined): number {
-  if (!rec) return 0;
-  let sum = 0;
-  for (const v of Object.values(rec)) {
-    if (typeof v === 'number') sum += v;
-  }
-  return sum;
-}
-
-function armorTotal(unit: IProtoMechUnit): number {
-  return sumNumericRecord(unit.armorByLocation);
-}
-
-function structureTotal(unit: IProtoMechUnit): number {
-  return sumNumericRecord(unit.structureByLocation);
-}
-
 function classifyEquipment(
   mount: IProtoMechMountedEquipment,
 ): 'weapon' | 'defensive' | 'offensive' | 'ammo' | 'other' {
   const id = mount.equipmentId.toLowerCase();
 
-  if (id.includes('ammo')) return 'ammo';
+  // Some bins have their launcher's id.
+  if (id.includes('ammo') || isSavedAmmoBin(mount.equipmentId, mount.name))
+    return 'ammo';
   if (isProtoQuadMeleeMount(mount.equipmentId)) return 'offensive';
 
   for (const hint of DEFENSIVE_EQUIPMENT_HINTS) {
@@ -147,4 +132,4 @@ function classifyEquipment(
   return 'other';
 }
 
-export { armorTotal, structureTotal, classifyEquipment };
+export { classifyEquipment };

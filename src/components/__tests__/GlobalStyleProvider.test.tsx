@@ -208,7 +208,7 @@ describe('GlobalStyleProvider', () => {
       );
 
       act(() => {
-        useAppearanceStore.getState().setFontSize('large');
+        useAppearanceStore.setState({ fontSize: 'large' });
       });
 
       rerender(
@@ -322,7 +322,7 @@ describe('GlobalStyleProvider', () => {
   ] as const)(
     'stops interface transitions only at animation level none (%s)',
     (level, still) => {
-      act(() => useAppearanceStore.getState().setAnimationLevel(level));
+      act(() => useAppearanceStore.setState({ animationLevel: level }));
       render(
         <GlobalStyleProvider>
           <div>Test</div>

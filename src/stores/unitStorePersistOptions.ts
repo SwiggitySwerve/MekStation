@@ -8,12 +8,7 @@ export function createUnitStorePersistOptions<
 >(
   name: string,
   partialize: (state: TState) => TPersisted,
-): {
-  name: string;
-  storage: ReturnType<typeof createJSONStorage<TPersisted>>;
-  skipHydration: boolean;
-  partialize: (state: TState) => TPersisted;
-} & PersistOptions<TState, TPersisted> {
+): PersistOptions<TState, TPersisted> {
   return {
     name,
     storage: createJSONStorage(() => clientSafeStorage),

@@ -2,6 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { expectQuickSheet } from './helpers/recordSheetViews';
 
+async function addErPpc(page: Page) {
+  await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
+  await page
+    .getByRole('textbox', { name: 'Search equipment', exact: true })
+    .fill('ER PPC');
+  await page.getByRole('button', { name: 'Add ER PPC', exact: true }).click();
+}
+
 async function loadUnit(page: Page, name = 'Atlas AS7-D', variant = 'AS7-D') {
   const open = page.getByRole('button', {
     name: 'Add Unit (Ctrl+O)',
@@ -285,11 +293,7 @@ test('validation keeps section badges, guidance and focused destinations @custom
   await page.goto('/customizer');
   await loadUnit(page);
   const id = (await readDraft(page)).id;
-  await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
-  await page
-    .getByRole('textbox', { name: 'Search equipment', exact: true })
-    .fill('ER PPC');
-  await page.getByRole('button', { name: 'Add ER PPC', exact: true }).click();
+  await addErPpc(page);
   const overall = page.locator('[aria-label="Unit validation"]');
   // One build-status button names every group, in the shared wording, and
   // opens one panel.
@@ -627,11 +631,7 @@ test('critical locations fit below pinned tools and offer one phone location pil
   };
   await page.getByRole('tab', { name: 'Critical Slots', exact: true }).click();
   await checkDesktop();
-  await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
-  await page
-    .getByRole('textbox', { name: 'Search equipment', exact: true })
-    .fill('ER PPC');
-  await page.getByRole('button', { name: 'Add ER PPC', exact: true }).click();
+  await addErPpc(page);
   await page.getByRole('tab', { name: 'Critical Slots', exact: true }).click();
   await expect(
     page.getByRole('region', { name: 'Equipment to place' }),
@@ -759,11 +759,7 @@ test('phone issue card stays compact and orders errors before warnings @customiz
 }) => {
   await page.goto('/customizer');
   await loadUnit(page);
-  await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
-  await page
-    .getByRole('textbox', { name: 'Search equipment', exact: true })
-    .fill('ER PPC');
-  await page.getByRole('button', { name: 'Add ER PPC', exact: true }).click();
+  await addErPpc(page);
   await page.getByRole('tab', { name: 'Overview', exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   const card = page.getByTestId('overview-issue-summary');
@@ -986,11 +982,7 @@ test('unit switching never attributes another draft validation to the selected u
   const atlasTab = page.getByRole('tab', { name: 'Atlas AS7-D', exact: true });
   await atlasTab.click();
   await expect(atlasTab).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
-  await page
-    .getByRole('textbox', { name: 'Search equipment', exact: true })
-    .fill('ER PPC');
-  await page.getByRole('button', { name: 'Add ER PPC', exact: true }).click();
+  await addErPpc(page);
   await expect(
     page
       .locator('[aria-label="Unit validation"]')

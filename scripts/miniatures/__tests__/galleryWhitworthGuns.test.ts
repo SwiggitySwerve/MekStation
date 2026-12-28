@@ -2,7 +2,6 @@
  * The Whitworth's printed bays, shoulder racks and arm brackets.
  * @spec docs/miniature-weapon-mounts.md
  */
-import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
@@ -24,6 +23,12 @@ import {
   weaponSizeFailures,
   withRosters,
 } from '../weaponSizeCheck';
+import {
+  laser,
+  laserBattery,
+  namedRow,
+  sections as slots,
+} from './galleryGuns.test-support';
 import { exactGalleryPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -46,29 +51,7 @@ async function measure() {
 let cached: ReturnType<typeof measure> | undefined;
 const measured = () => (cached ??= measure());
 
-const slots = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
-const laser = 'Medium Laser';
-function guns(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    instanceId: `${location}:${i}:${name}`,
-    name,
-    equipmentId: name,
-    location,
-    isRearMounted: false,
-  }));
-}
-const battery = slots.flatMap(([location, count]) =>
-  guns(location, Array(count).fill(laser)),
-);
+const battery = laserBattery(namedRow);
 
 itWithModels(
   'keeps the ten stock variants and the full battery at medium-mech size',
@@ -164,7 +147,7 @@ for (const level of LEVELS) {
           expect([
             location,
             names,
-            verifier.checkLoadout(guns(location, names)),
+            verifier.checkLoadout(namedRow(location, names)),
           ]).toEqual([location, names, []]);
         };
         for (const [name, cost] of [
@@ -206,7 +189,7 @@ for (const level of LEVELS) {
       // Each launcher bank also has to clear its neighbors on the other sections.
       for (const name of ['SRM 4', 'LRM 10']) {
         const banks = slots.flatMap(([location, count]) =>
-          count >= 8 ? guns(location, Array(4).fill(name)) : [],
+          count >= 8 ? namedRow(location, Array(4).fill(name)) : [],
         );
         expect(verifier.checkLoadout(banks)).toEqual([]);
       }

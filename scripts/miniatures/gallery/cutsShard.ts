@@ -1,7 +1,6 @@
 /**
  * A capped remnant can survive at the corner of the shoulder and the nose
  * or waist. Follow the detached piece without cutting the neighboring leg.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

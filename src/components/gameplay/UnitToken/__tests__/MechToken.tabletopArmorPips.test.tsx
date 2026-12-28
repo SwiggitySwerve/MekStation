@@ -27,15 +27,7 @@ import {
 } from '@/types/gameplay';
 
 import { MechToken } from '../MechToken';
-
-const EVENT_STATE = {
-  destroyed: false,
-  pilotHitCount: 0,
-  unconscious: false,
-  killed: false,
-  critCount: 0,
-  damageEntries: [],
-} as unknown as Parameters<typeof MechToken>[0]['eventState'];
+import { EMPTY_EVENT_STATE as EVENT_STATE } from '../tokenTypes';
 
 /** An ordinary live-adapter mech token, as the tabletop map receives it. */
 function liveAdapterToken(): IMechToken {
@@ -110,6 +102,17 @@ function pipStates(c: HTMLElement): Record<string, string | null> {
   );
 }
 
+/** What SUPPLIED_STATE draws; its missing left leg has no pip. */
+const SUPPLIED_PIPS = {
+  head: 'full',
+  centerTorso: 'partial',
+  leftTorso: 'structure',
+  rightTorso: 'destroyed',
+  leftArm: 'full',
+  rightArm: 'partial',
+  rightLeg: 'full',
+};
+
 describe('MechToken tabletop armour pips', () => {
   it('draws no pip ring for a live adapter token without projected pip data', () => {
     const token = liveAdapterToken();
@@ -130,15 +133,7 @@ describe('MechToken tabletop armour pips', () => {
       armorPipState: SUPPLIED_STATE,
     });
     expect(c.querySelector('[data-testid="armor-pip-ring"]')).not.toBeNull();
-    expect(pipStates(c)).toEqual({
-      head: 'full',
-      centerTorso: 'partial',
-      leftTorso: 'structure',
-      rightTorso: 'destroyed',
-      leftArm: 'full',
-      rightArm: 'partial',
-      rightLeg: 'full',
-    });
+    expect(pipStates(c)).toEqual(SUPPLIED_PIPS);
   });
 
   it('draws a supplied all-full state on tabletop', () => {
@@ -161,14 +156,6 @@ describe('MechToken tabletop armour pips', () => {
     expect(without.querySelector('[data-testid="armor-pip-ring"]')).toBeNull();
 
     const damaged = draw(false, { ...token, armorPipState: SUPPLIED_STATE });
-    expect(pipStates(damaged)).toEqual({
-      head: 'full',
-      centerTorso: 'partial',
-      leftTorso: 'structure',
-      rightTorso: 'destroyed',
-      leftArm: 'full',
-      rightArm: 'partial',
-      rightLeg: 'full',
-    });
+    expect(pipStates(damaged)).toEqual(SUPPLIED_PIPS);
   });
 });

@@ -19,8 +19,8 @@ import { UnitContract } from '@/types/contracts';
 import { AerospaceCockpitType } from '@/types/unit/AerospaceInterfaces';
 import {
   AEROSPACE_DATA_DIR,
-  loadFixture,
-} from '@/utils/construction/aerospace/__tests__/aerospaceStateBVProjection.test-helpers';
+  loadCatalogState,
+} from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 import {
   AEROSPACE_BV_STATE_FIELDS,
   computeAerospaceBVFromState,
@@ -34,7 +34,7 @@ describe('aerospaceStateBVProjection — single owner for editor BV & record-she
       expect(AEROSPACE_RECORD_SHEET_FIELDS).toHaveProperty(key, true);
     }
 
-    const { state } = loadFixture('Striga S-STR-O Invictus.json');
+    const state = loadCatalogState('Striga S-STR-O Invictus.json');
     const bvSlice = selectAerospaceBVInput(state);
     expect(bvSlice).toHaveProperty('cockpitType', AerospaceCockpitType.SMALL);
     expect(bvSlice).not.toHaveProperty('name');
@@ -97,7 +97,7 @@ describe('aerospaceStateBVProjection — single owner for editor BV & record-she
   });
 
   it('propagates live store setCockpitType edits into both base BV and pilot-adjusted BV', () => {
-    const { state } = loadFixture('Ahab AHB-443.json');
+    const state = loadCatalogState('Ahab AHB-443.json');
     const store = createAerospaceStore(state);
     const standardBase = computeAerospaceBVFromState(store.getState()).final;
     expect(standardBase).toBe(1738);

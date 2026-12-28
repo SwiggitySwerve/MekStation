@@ -333,25 +333,25 @@ export const restockProcessor: IDayProcessor = {
           description: `Restocked ${what}`,
         },
       );
-      shoppingList = addRequest(shoppingList, {
-        ...asOrdered(
-          campaign,
-          createAcquisitionRequest({
-            // Named one by one: a need from a stock level holds more than these.
-            partId: need.partId,
-            partName: need.partName,
-            quantity: need.quantity,
-            isConsumable: need.isConsumable,
-            // An unknown part takes the rating the order form starts with.
-            availability: DEFAULT_PART_AVAILABILITY,
-            ...rating,
-            ...(price > 0 ? { price } : {}),
-            ...(unitTonnage !== undefined && { unitTonnage }),
-          }),
-          date,
-        ),
+      const request = createAcquisitionRequest(
+        {
+          // Named one by one: a need from a stock level holds more than these.
+          partId: need.partId,
+          partName: need.partName,
+          quantity: need.quantity,
+          isConsumable: need.isConsumable,
+          // An unknown part takes the rating the order form starts with.
+          availability: DEFAULT_PART_AVAILABILITY,
+          ...rating,
+          ...(price > 0 ? { price } : {}),
+          ...(unitTonnage !== undefined && { unitTonnage }),
+        },
         id,
-      });
+      );
+      shoppingList = addRequest(
+        shoppingList,
+        asOrdered(campaign, request, date),
+      );
       events.push({
         type: 'restock',
         description: `Ordered ${what} for stores`,

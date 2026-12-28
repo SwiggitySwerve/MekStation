@@ -7,7 +7,7 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import { GameSide, TokenUnitType, type IUnitToken } from '@/types/gameplay';
+import { GameSide, type IUnitToken } from '@/types/gameplay';
 
 import { Minimap } from '../Minimap';
 import { minimapBoundsForRadius } from '../minimapGeometry';
@@ -21,42 +21,22 @@ import {
   COMPACT_RAIL_WIDTH,
   compactInsetPlacement,
 } from '../minimapInset';
+import { token } from './mechToken.test-helpers';
 
 const bounds = minimapBoundsForRadius(7);
-
-function token(
-  unitId: string,
-  side: GameSide,
-  extra: Partial<IUnitToken> = {},
-): IUnitToken {
-  return {
-    unitId,
-    name: unitId,
-    side,
-    position: { q: 0, r: 0 },
-    facing: 0,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: unitId,
-    unitType: TokenUnitType.Mech,
-    ...extra,
-  } as IUnitToken;
-}
 
 function stubBox(
   el: Element,
   rect: { left: number; top: number; width: number; height: number },
 ): void {
-  (el as HTMLElement).getBoundingClientRect = () =>
-    ({
-      ...rect,
-      x: rect.left,
-      y: rect.top,
-      right: rect.left + rect.width,
-      bottom: rect.top + rect.height,
-      toJSON: () => ({}),
-    }) as DOMRect;
+  el.getBoundingClientRect = () => ({
+    ...rect,
+    x: rect.left,
+    y: rect.top,
+    right: rect.left + rect.width,
+    bottom: rect.top + rect.height,
+    toJSON: () => ({}),
+  });
 }
 
 describe('compactInsetPlacement', () => {

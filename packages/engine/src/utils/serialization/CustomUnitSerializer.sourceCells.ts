@@ -141,7 +141,12 @@ function changedSlotSystem(
   const movement = mapMovementConfiguration(source.movement);
   const jumpChanged =
     openedJumpJets(
-      { frankenStructure: source.structure, equipment, bvContext: context },
+      {
+        frankenStructure: source.structure,
+        equipment,
+        bvContext: context,
+        tonnage: state.tonnage,
+      },
       movement.jumpMP,
     ) !== state.jumpMP || movement.jumpJetType !== state.jumpJetType;
   const enhancementChanged =

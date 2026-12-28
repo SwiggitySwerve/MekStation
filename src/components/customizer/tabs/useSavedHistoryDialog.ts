@@ -2,11 +2,12 @@ import type { StoreApi } from 'zustand';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { TabInfo } from '@/stores/useTabManagerStore';
 import type { UnitStore } from '@/unit-editor/unitState';
 
 import { useToast } from '@/components/shared/Toast';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
+
+import type { GetTabById } from './unitLibrarySave';
 
 import { restoreLibraryVersionToDraft } from './restoreLibraryVersionToDraft';
 import { getSavedHistoryDisabledReason } from './savedHistoryAccess';
@@ -32,8 +33,6 @@ const INITIAL_HISTORY_DIALOG: HistoryDialogState = {
   unitName: '',
   currentVersion: 0,
 };
-
-type GetTabById = (tabId: string) => TabInfo | undefined;
 
 export function useSavedHistoryDialog(
   getTabById: GetTabById,

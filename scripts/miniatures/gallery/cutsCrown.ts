@@ -1,7 +1,6 @@
 /**
  * Keep a separate helmet crest attached to the visor, even where its
  * unpainted tips extend over the shoulder plates.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';

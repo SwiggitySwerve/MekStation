@@ -71,6 +71,31 @@ jest.mock('@/stores/aerospaceStoreRegistry', () => ({
   getAerospaceStore: jest.fn(),
 }));
 
+/** Stores the saved design, then loads it back through the custom unit path. */
+async function storeAndReload(
+  edited: { readonly chassis: string; readonly model: string },
+  saved: ReturnType<typeof serializeCustomAerospaceState>,
+) {
+  const repository = new UnitRepository();
+  const created = repository.create({
+    chassis: edited.chassis,
+    variant: edited.model,
+    data: { ...saved },
+  });
+  if (!created.success) throw new Error(created.error.message);
+  expect(repository.list()[0].family).toBe('aerospace');
+  jest
+    .mocked(customUnitApiService.getById)
+    .mockResolvedValue(JSON.parse(repository.getById(created.data.id)!.data));
+  const loaded = await new UnitLoaderService().loadCustomUnit(
+    created.data.id,
+    'aerospace',
+  );
+  if (loaded.familyState?.store !== 'aerospace')
+    throw new Error(JSON.stringify(loaded));
+  return loaded.familyState.state;
+}
+
 it.each([
   UnitType.DROPSHIP,
   UnitType.JUMPSHIP,
@@ -149,29 +174,11 @@ it.each([...groups])(
       expect(saved.armor?.byArc).toHaveProperty(
         _subtype === 'SmallCraft' ? 'LEFT_SIDE' : 'LEFT_WING',
       );
-      const repository = new UnitRepository();
-      const created = repository.create({
-        chassis: edited.chassis,
-        variant: edited.model,
-        data: { ...saved },
-      });
-      if (!created.success) throw new Error(created.error.message);
-      expect(repository.list()[0].family).toBe('aerospace');
-      jest
-        .mocked(customUnitApiService.getById)
-        .mockResolvedValue(
-          JSON.parse(repository.getById(created.data.id)!.data),
-        );
-      const loaded = await new UnitLoaderService().loadCustomUnit(
-        created.data.id,
-        'aerospace',
-      );
-      if (loaded.familyState?.store !== 'aerospace')
-        throw new Error(JSON.stringify(loaded));
+      const loaded = await storeAndReload(edited, saved);
       // This call deliberately overrides the source era. The next save must
       // preserve that new label while keeping the rest of the design intact.
-      expect(getEditorSaveEra(loaded.familyState.state)).toBe(Era.DARK_AGE);
-      expect(semantic(loaded.familyState.state)).toEqual(
+      expect(getEditorSaveEra(loaded)).toBe(Era.DARK_AGE);
+      expect(semantic(loaded)).toEqual(
         semantic({
           ...edited,
           sourcePublication: {
@@ -184,9 +191,7 @@ it.each([...groups])(
         }),
       );
       if (edited.equipment.length > 1)
-        expect(loaded.familyState.state.equipment[0].linkedAmmoId).toBe(
-          loaded.familyState.state.equipment[1].id,
-        );
+        expect(loaded.equipment[0].linkedAmmoId).toBe(loaded.equipment[1].id);
       const invalid = {
         ...saved,
         aerospaceEditor: { ...saved.aerospaceEditor, fuelTons: 'invalid' },
@@ -317,27 +322,8 @@ it.each(['AERODYNE', 'SPHEROID'])(
         LEFT_SIDE: 80,
         RIGHT_SIDE: 81,
       });
-      const repository = new UnitRepository();
-      const created = repository.create({
-        chassis: edited.chassis,
-        variant: edited.model,
-        data: { ...saved },
-      });
-      if (!created.success) throw new Error(created.error.message);
-      jest
-        .mocked(customUnitApiService.getById)
-        .mockResolvedValue(
-          JSON.parse(repository.getById(created.data.id)!.data),
-        );
-      const loaded = await new UnitLoaderService().loadCustomUnit(
-        created.data.id,
-        'aerospace',
-      );
-      if (loaded.familyState?.store !== 'aerospace')
-        throw new Error(JSON.stringify(loaded));
-      expect(loaded.familyState.state.armorAllocation).toEqual(
-        edited.armorAllocation,
-      );
+      const loaded = await storeAndReload(edited, saved);
+      expect(loaded.armorAllocation).toEqual(edited.armorAllocation);
     } finally {
       cleanup();
       resetSQLiteService();

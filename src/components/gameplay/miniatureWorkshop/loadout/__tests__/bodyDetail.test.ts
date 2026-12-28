@@ -2,7 +2,6 @@ import type { VoxelDetail } from '../types';
 
 /**
  * Finer voxel detail on the existing miniature bodies.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  *
  * Geometry is checked through the shared mesh vertex path, not through the
  * helpers that place the detail, so a placement bug cannot hide itself.

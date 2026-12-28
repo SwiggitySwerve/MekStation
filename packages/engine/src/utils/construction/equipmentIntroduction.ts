@@ -27,7 +27,6 @@ import {
   INTRO_YEAR_MARGIN,
   isExplicitValidationYear,
   isIntroducedByValidationYear,
-  resolveValidationYears,
 } from './validationYear';
 
 export type EquipmentTechSide = 'INNER_SPHERE' | 'CLAN' | 'BOTH';

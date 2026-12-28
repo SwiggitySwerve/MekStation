@@ -64,9 +64,6 @@ describe('Special Weapon Mechanics', () => {
     });
   });
 
-  // =========================================================================
-  // Combined Cluster Modifiers
-  // =========================================================================
   describe('Combined Cluster Modifiers', () => {
     it('should combine Artemis IV + Cluster Hitter without stacking Narc', () => {
       const equipment: IWeaponEquipmentFlags = { hasArtemisIV: true };
@@ -82,42 +79,20 @@ describe('Special Weapon Mechanics', () => {
     });
 
     it('should apply source-backed Sandblaster range bonuses and fill the pilot bonus', () => {
-      const shortBonus = getSandblasterClusterModifier({
-        hasSandblaster: true,
-        weaponId: 'lb-10-x-ac',
-        weaponName: 'LB 10-X AC',
-        designatedWeaponType: 'LB 10-X AC',
-        range: 6,
-        shortRange: 6,
-        mediumRange: 12,
-      });
-      const mediumBonus = getSandblasterClusterModifier({
-        hasSandblaster: true,
-        weaponId: 'lb-10-x-ac',
-        weaponName: 'LB 10-X AC',
-        designatedWeaponType: 'LB 10-X AC',
-        range: 7,
-        shortRange: 6,
-        mediumRange: 12,
-      });
-      const longBonus = getSandblasterClusterModifier({
-        hasSandblaster: true,
-        weaponId: 'lb-10-x-ac',
-        weaponName: 'LB 10-X AC',
-        designatedWeaponType: 'LB 10-X AC',
-        range: 13,
-        shortRange: 6,
-        mediumRange: 12,
-      });
-      const mismatchBonus = getSandblasterClusterModifier({
-        hasSandblaster: true,
-        weaponId: 'lb-10-x-ac',
-        weaponName: 'LB 10-X AC',
-        designatedWeaponType: 'LRM 10',
-        range: 6,
-        shortRange: 6,
-        mediumRange: 12,
-      });
+      const sandblaster = (range: number, designatedWeaponType: string) =>
+        getSandblasterClusterModifier({
+          hasSandblaster: true,
+          weaponId: 'lb-10-x-ac',
+          weaponName: 'LB 10-X AC',
+          designatedWeaponType,
+          range,
+          shortRange: 6,
+          mediumRange: 12,
+        });
+      const shortBonus = sandblaster(6, 'LB 10-X AC');
+      const mediumBonus = sandblaster(7, 'LB 10-X AC');
+      const longBonus = sandblaster(13, 'LB 10-X AC');
+      const mismatchBonus = sandblaster(6, 'LRM 10');
       const mods = calculateClusterModifiers('lb-10-x-ac', {}, {}, 4);
 
       expect(shortBonus).toBe(4);
@@ -169,15 +144,6 @@ describe('Special Weapon Mechanics', () => {
       const mods = calculateClusterModifiers('mrm-20', equipment, target);
 
       expect(mods.narcBonus).toBe(0);
-      expect(mods.total).toBe(0);
-    });
-
-    it('should not include semi-guided TAG behavior in official cluster totals', () => {
-      const equipment: IWeaponEquipmentFlags = { isSemiGuided: true };
-      const target: ITargetStatusFlags = { tagDesignated: true };
-
-      const mods = calculateClusterModifiers('lrm-10', equipment, target);
-
       expect(mods.total).toBe(0);
     });
 

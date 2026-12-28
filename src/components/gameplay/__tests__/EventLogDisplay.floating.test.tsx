@@ -15,21 +15,11 @@ import {
   createMovementDeclaredEvent,
 } from '@/utils/gameplay/gameEvents';
 
-import { ACTORS, makeLog } from './EventLogDisplay.windowing.test-helpers';
-
-type Props = Partial<React.ComponentProps<typeof EventLogDisplay>>;
-
-function renderFloating(count: number, props: Props = {}) {
-  return render(
-    <EventLogDisplay
-      events={makeLog(count)}
-      actorLookup={ACTORS}
-      floating
-      collapsed
-      {...props}
-    />,
-  );
-}
+import {
+  ACTORS,
+  makeLog,
+  renderFloating,
+} from './EventLogDisplay.windowing.test-helpers';
 
 function Controlled({ count }: { count: number }): React.ReactElement {
   const [collapsed, setCollapsed] = useState(true);

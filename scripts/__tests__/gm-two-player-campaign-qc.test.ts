@@ -8,18 +8,11 @@ const groups =
   'fixture-smoke,membership-smoke,evidence-smoke,fault-smoke,smoke,authority-pack1,exactly-once-pack,token-pack,restart-pack,resilience-pack,authority-order,authority-recovery,privacy-pack,proposal-pack,three-context-pack,two-device-pack,authority,visibility,combat-pack1,rewind-pack,combat,campaign,failure,performance,cleanup-ownership,backpressure,lifecycle-pack,conflict-pack,liveness-pack,all,traceability,quality,manual-setup,scope'.split(
     ',',
   );
-/** The server command a non-respawning implemented group is planned with. */
-const plainServerCommand = (
-  core: {
-    buildRunPlan: (input: unknown) => { environment: Record<string, string> };
-  },
-  repoRoot: string,
-): string =>
-  core.buildRunPlan({
-    group: 'token-pack',
-    runId: 'task-21-token-pack-server',
-    repoRoot,
-  }).environment.MEKSTATION_E2E_SERVER_COMMAND;
+/**
+ * The server command of every non-respawning group: the wrapper is the
+ * exception, never the default.
+ */
+const PLAIN_SERVER_COMMAND = 'node server.js';
 const run = (...args: string[]) =>
   spawnSync(process.execPath, [runner, ...args], {
     cwd: repoRoot,
@@ -64,7 +57,6 @@ describe('GM and two-player campaign QC runner', () => {
     });
 
     // The evolving smoke subset is BOTH landed specs in one plan.
-    // Falsification: drop either spec from the smoke list and this reds.
     const smokePlan = core.buildRunPlan({
       group: 'smoke',
       runId: 'task-26-smoke',
@@ -130,12 +122,6 @@ describe('GM and two-player campaign QC runner', () => {
       'node scripts/e2e/relaunching-server.mjs',
     );
 
-    // Predicted red of this pin today, before the catalog grew the
-    // group: Object.keys(REGISTERED_GROUPS) lacked `authority-order`,
-    // so the first expect(toEqual(groups)) printed
-    // `-   "authority-order",` under `resilience-pack` (Expected 28 /
-    // Received 27). The group is pinned here so that absence stays a
-    // red, not a silent skip.
     const authorityOrderPlan = core.buildRunPlan({
       group: 'authority-order',
       runId: 'task-21-authority-order',
@@ -154,11 +140,6 @@ describe('GM and two-player campaign QC runner', () => {
       'node server.js',
     );
 
-    // Predicted red of this pin today, before the catalog grew the
-    // group: Object.keys(REGISTERED_GROUPS) lacked `authority-recovery`,
-    // so the first expect(toEqual(groups)) printed
-    // `-   "authority-recovery",` after `authority-order`. The group is
-    // pinned here so that absence stays a red, not a silent skip.
     const authorityRecoveryPlan = core.buildRunPlan({
       group: 'authority-recovery',
       runId: 'task-21-authority-recovery',
@@ -172,9 +153,6 @@ describe('GM and two-player campaign QC runner', () => {
       '--workers=1',
     ]);
     // E2E-01/02 kill the process, so this group needs the wrapper.
-    expect(
-      authorityRecoveryPlan.environment.MEKSTATION_E2E_SERVER_COMMAND,
-    ).toBe('node scripts/e2e/relaunching-server.mjs');
     // No journal key: campaign genesis is live through the production flag.
     expect(authorityRecoveryPlan.environment).toEqual({
       PLAYWRIGHT_E2E_RUN_ID: 'task-21-authority-recovery',
@@ -186,10 +164,6 @@ describe('GM and two-player campaign QC runner', () => {
       MEKSTATION_E2E_SERVER_COMMAND: 'node scripts/e2e/relaunching-server.mjs',
       HOSTNAME: '127.0.0.1',
     });
-    // Every other group keeps the plain server - the wrapper is the
-    // exception, never the default.
-    expect(plainServerCommand(core, repoRoot)).toBe('node server.js');
-
     const exactlyOncePlan = core.buildRunPlan({
       group: 'exactly-once-pack',
       runId: 'task-21-exactly-once-pack',
@@ -217,7 +191,6 @@ describe('GM and two-player campaign QC runner', () => {
     ]);
 
     // The privacy pack is the tactical-channel subset of E2E-19..30.
-    // Falsification: point the group at another spec and this reds.
     const privacyPlan = core.buildRunPlan({
       group: 'privacy-pack',
       runId: 'task-30-privacy-pack',
@@ -277,12 +250,7 @@ describe('GM and two-player campaign QC runner', () => {
       'node server.js',
     );
 
-    // E2E-79 (umbrella 22.3). Predicted red of this pin before the
-    // catalog grew the group: Object.keys(REGISTERED_GROUPS) lacked
-    // `cleanup-ownership`, so the first expect(toEqual(groups)) printed
-    // it after `performance`. Absence from SPEC_BY_GROUP also left the
-    // group in the NOT_IMPLEMENTED loop. The plan pin plus implemented
-    // membership keep a silent skip from looking like a pass.
+    // E2E-79 (umbrella 22.3).
     const cleanupOwnershipPlan = core.buildRunPlan({
       group: 'cleanup-ownership',
       runId: 'task-22-cleanup-ownership',
@@ -301,10 +269,7 @@ describe('GM and two-player campaign QC runner', () => {
 
     // `combat-pack1` is the E2E-31/32/34 subset (umbrella 21.3). The
     // bare `combat` name stays reserved, same as privacy-pack versus
-    // visibility. Predicted red of this pin before the catalog grew
-    // the group: Object.keys(REGISTERED_GROUPS) lacked `combat-pack1`
-    // before `combat`. Absence from SPEC_BY_GROUP also left the group
-    // in the NOT_IMPLEMENTED loop.
+    // visibility.
     const combatPack1Plan = core.buildRunPlan({
       group: 'combat-pack1',
       runId: 'task-21-combat-pack1',
@@ -322,10 +287,7 @@ describe('GM and two-player campaign QC runner', () => {
     );
 
     // `rewind-pack` is the six E2E-40/41/42/43/44/76 rows. The bare
-    // `rewind` name stays free. Predicted red of this pin before the
-    // catalog grew the group: Object.keys(REGISTERED_GROUPS) lacked
-    // `rewind-pack` before `combat`. Absence from SPEC_BY_GROUP also
-    // left the group in the NOT_IMPLEMENTED loop.
+    // `rewind` name stays free.
     const rewindPackPlan = core.buildRunPlan({
       group: 'rewind-pack',
       runId: 'task-21-rewind-pack',
@@ -342,13 +304,7 @@ describe('GM and two-player campaign QC runner', () => {
       'node server.js',
     );
 
-    // `backpressure` is E2E-74 (umbrella 22.3). Predicted red of this
-    // pin before the catalog grew the group: Object.keys(
-    // REGISTERED_GROUPS) lacked `backpressure`, so the first
-    // expect(toEqual(groups)) printed the missing name and
-    // buildRunPlan threw NOT_IMPLEMENTED, which left the group in the
-    // NOT_IMPLEMENTED loop below. The plan pin plus the implemented
-    // whitelist are what keep a silent skip from looking like a pass.
+    // `backpressure` is E2E-74 (umbrella 22.3).
     const backpressurePlan = core.buildRunPlan({
       group: 'backpressure',
       runId: 'task-22-backpressure',
@@ -367,15 +323,7 @@ describe('GM and two-player campaign QC runner', () => {
       'node server.js',
     );
 
-    // `authority` is the E2E-01..18 union (umbrella 21.4). Predicted
-    // red of this pin today, before `authority` had a SPEC_BY_GROUP
-    // entry: the group was already in GROUP_CATALOG (owner 29) and
-    // missing from the implemented set, so
-    // `types unknown and future groups` expected
-    // `[3, '[qc:gm-two-player-campaign] NOT_IMPLEMENTED group=authority owner=29']`
-    // and `buildRunPlan({ group: 'authority' })` threw the same
-    // NOT_IMPLEMENTED. The plan pin plus implemented membership keep a
-    // silent skip from looking like a pass.
+    // `authority` is the E2E-01..18 union (umbrella 21.4).
     const authorityPlan = core.buildRunPlan({
       group: 'authority',
       runId: 'task-29-authority',
@@ -402,11 +350,7 @@ describe('GM and two-player campaign QC runner', () => {
       'node scripts/e2e/relaunching-server.mjs',
     );
     // `evidence-smoke` (E2E-78) runs the strict complete-bundle row and
-    // nothing else. Predicted red of this pin before the SPEC_BY_GROUP
-    // entry: buildRunPlan threw NOT_IMPLEMENTED group=evidence-smoke
-    // owner=27, which is the state `node scripts/qc/
-    // run-gm-two-player-campaign.mjs --group=evidence-smoke` was in on
-    // main. Not a respawning group: the row closes its own contexts.
+    // nothing else. Not a respawning group: the row closes its own contexts.
     const evidencePlan = core.buildRunPlan({
       group: 'evidence-smoke',
       runId: 'task-27-evidence-smoke',
@@ -420,13 +364,10 @@ describe('GM and two-player campaign QC runner', () => {
       '--workers=1',
     ]);
     expect(evidencePlan.environment.MEKSTATION_E2E_SERVER_COMMAND).toBe(
-      plainServerCommand(core, repoRoot),
+      PLAIN_SERVER_COMMAND,
     );
 
-    // `lifecycle-pack` (E2E-75). Predicted red before the catalog entry:
-    // the name was in NEITHER GROUP_CATALOG nor SPEC_BY_GROUP, so
-    // buildRunPlan threw UNKNOWN_GROUP - exit 2 on main, not the exit 3
-    // a reserved-but-unimplemented name gives. Not respawning.
+    // `lifecycle-pack` (E2E-75). Not respawning.
     const lifecyclePlan = core.buildRunPlan({
       group: 'lifecycle-pack',
       runId: 'task-22-lifecycle-pack',
@@ -440,13 +381,10 @@ describe('GM and two-player campaign QC runner', () => {
       '--workers=1',
     ]);
     expect(lifecyclePlan.environment.MEKSTATION_E2E_SERVER_COMMAND).toBe(
-      plainServerCommand(core, repoRoot),
+      PLAIN_SERVER_COMMAND,
     );
 
-    // `conflict-pack` (E2E-77). Predicted red before the catalog entry:
-    // the name was in NEITHER GROUP_CATALOG nor SPEC_BY_GROUP, so
-    // buildRunPlan threw UNKNOWN_GROUP - exit 2 on main, not the exit 3
-    // a reserved-but-unimplemented name gives. Not respawning.
+    // `conflict-pack` (E2E-77). Not respawning.
     const conflictPlan = core.buildRunPlan({
       group: 'conflict-pack',
       runId: 'task-22-conflict-pack',
@@ -460,7 +398,7 @@ describe('GM and two-player campaign QC runner', () => {
       '--workers=1',
     ]);
     expect(conflictPlan.environment.MEKSTATION_E2E_SERVER_COMMAND).toBe(
-      plainServerCommand(core, repoRoot),
+      PLAIN_SERVER_COMMAND,
     );
 
     // `liveness-pack` (E2E-35/65). Not respawning.
@@ -477,7 +415,7 @@ describe('GM and two-player campaign QC runner', () => {
       '--workers=1',
     ]);
     expect(livenessPlan.environment.MEKSTATION_E2E_SERVER_COMMAND).toBe(
-      plainServerCommand(core, repoRoot),
+      PLAIN_SERVER_COMMAND,
     );
 
     // `campaign` (E2E-38/54) kills the server, so it needs the wrapper.
@@ -498,14 +436,6 @@ describe('GM and two-player campaign QC runner', () => {
     );
 
     // `all` is the union of every registered SPEC_BY_GROUP entry.
-    // Predicted red of this pin today, before `all` had a SPEC_BY_GROUP
-    // entry: the group was already in GROUP_CATALOG (owner 34) and
-    // missing from the implemented set, so
-    // `types unknown and future groups` expected
-    // `[3, '[qc:gm-two-player-campaign] NOT_IMPLEMENTED group=all owner=34']`
-    // and `buildRunPlan({ group: 'all' })` threw the same
-    // NOT_IMPLEMENTED. The plan pin plus implemented membership keep a
-    // silent skip from looking like a pass.
     const allPlan = core.buildRunPlan({
       group: 'all',
       runId: 'task-34-all',
@@ -543,7 +473,7 @@ describe('GM and two-player campaign QC runner', () => {
     ]);
     // restart-pack, resilience-pack, authority-recovery, campaign, and
     // the `authority` union are members, so the composite must use the
-    // relaunching wrapper. `authority`'s eight specs already appear
+    // relaunching wrapper. `authority`'s specs already appear
     // earlier as leaf packs; the Set de-dup keeps each path once. A
     // future member that respawns stays covered by the "any member"
     // rule in the core.
@@ -585,15 +515,11 @@ describe('GM and two-player campaign QC runner', () => {
       'combat-pack1',
       'rewind-pack',
       'backpressure',
-      // 22.3's E2E-78 complete-bundle row. `evidence-smoke` sat in
-      // GROUP_CATALOG as owner 27 from the start and answered
-      // NOT_IMPLEMENTED for the whole program; it leaves this loop only
-      // now that a spec exists for it.
+      // 22.3's E2E-78 complete-bundle row.
       'evidence-smoke',
-      // 22.3's E2E-75 row. Never a reserved name, so before this change
-      // it answered UNKNOWN_GROUP (exit 2), not NOT_IMPLEMENTED (exit 3).
+      // 22.3's E2E-75 row.
       'lifecycle-pack',
-      // 22.3's E2E-77 row. Same UNKNOWN_GROUP-before-registration shape.
+      // 22.3's E2E-77 row.
       'conflict-pack',
       // E2E-35/65's rows.
       'liveness-pack',

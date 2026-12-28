@@ -141,30 +141,26 @@ export function BattleUnitChip({
             <strong data-side={token?.side}>{visibleName}</strong>
           </span>
         </button>
-        {cycle && !surface?.phone && (
-          <button
-            type="button"
-            className={styles.cycle}
-            data-ally-cycle="previous"
-            aria-label={`Previous ${neighbour}`}
-            title={`Previous ${neighbour}`}
-            onClick={cycle.previous}
-          >
-            <AppIcon name="chevron-left" size="inline" />
-          </button>
-        )}
-        {cycle && !surface?.phone && (
-          <button
-            type="button"
-            className={styles.cycle}
-            data-ally-cycle="next"
-            aria-label={`Next ${neighbour}`}
-            title={`Next ${neighbour}`}
-            onClick={cycle.next}
-          >
-            <AppIcon name="chevron-right" size="inline" />
-          </button>
-        )}
+        {cycle &&
+          !surface?.phone &&
+          (
+            [
+              ['previous', 'Previous', 'chevron-left'],
+              ['next', 'Next', 'chevron-right'],
+            ] as const
+          ).map(([side, word, icon]) => (
+            <button
+              key={side}
+              type="button"
+              className={styles.cycle}
+              data-ally-cycle={side}
+              aria-label={`${word} ${neighbour}`}
+              title={`${word} ${neighbour}`}
+              onClick={cycle[side]}
+            >
+              <AppIcon name={icon} size="inline" />
+            </button>
+          ))}
       </div>
     </>
   );

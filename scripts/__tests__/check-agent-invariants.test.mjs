@@ -700,12 +700,13 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     ]);
   });
 
+  // simulation.test.ts's perfIt: closed where JEST_EXCLUDE_PERF_SENSITIVE is
+  // true, open where nothing perf-related is set.
+  const orPerfIt =
+    "const perfIt = process.env.SIMULATION_PERF_ASSERTIONS === 'true' || process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true' ? it : it.skip;\n";
+  const gatedBudget = `perfIt('b', () => {\n${clocked(['expect(elapsed).toBeLessThan(5);'])}});\n`;
+
   it('rejects budgets in a11y and corpus jobs, which set no JEST_EXCLUDE_PERF_SENSITIVE', () => {
-    // simulation.test.ts's perfIt: closed where JEST_EXCLUDE_PERF_SENSITIVE is
-    // true, open where nothing perf-related is set.
-    const orPerfIt =
-      "const perfIt = process.env.SIMULATION_PERF_ASSERTIONS === 'true' || process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true' ? it : it.skip;\n";
-    const gatedBudget = `perfIt('b', () => {\n${clocked(['expect(elapsed).toBeLessThan(5);'])}});\n`;
     const hits = wallClockHits({
       'src/ui/__tests__/panel.a11y.test.tsx': clocked([
         'expect(elapsed).toBeLessThan(5);', // 5
@@ -758,9 +759,6 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
   });
 
   it('pins the job surfaces: a11y env, unloaded helpers, split suites in coverage, bv-provenance', () => {
-    const orPerfIt =
-      "const perfIt = process.env.SIMULATION_PERF_ASSERTIONS === 'true' || process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true' ? it : it.skip;\n";
-    const gatedBudget = `perfIt('b', () => {\n${clocked(['expect(elapsed).toBeLessThan(5);'])}});\n`;
     const hits = wallClockHits({
       // Open in the a11y job, which sets no JEST_EXCLUDE_PERF_SENSITIVE.
       'src/ui/__tests__/perf.a11y.test.tsx': orPerfIt + gatedBudget, // 7
@@ -868,11 +866,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'planted `node node_modules/jest/bin/jest.js`': plant(
         'node node_modules/jest/bin/jest.js --ci',
       ),
-      // test is `jest`.
       'planted `npm test`': plant('npm test -- --ci'),
-      // test:coverage is `jest --coverage`.
       'planted `npm run test:coverage`': plant('npm run test:coverage'),
-      // verify:full → verify → … && npm run test:stable → run-jest-lane.mjs
       'planted `npm run verify:full`': plant('npm run verify:full'),
       'planted `npx tsx` of a script that spawns Jest': plant(
         'npx tsx scripts/jest/run-jest-lane.mjs stable',

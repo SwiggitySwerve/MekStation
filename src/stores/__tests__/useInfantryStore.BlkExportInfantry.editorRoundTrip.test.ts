@@ -9,6 +9,10 @@ import {
   importBlkOrThrow,
 } from '@/services/units/__tests__/infantryBlkRoundTrip.test-helpers';
 import { createInfantryHandler } from '@/services/units/handlers/InfantryUnitHandler';
+import {
+  addGun,
+  removeGuns,
+} from '@/stores/__tests__/fieldGunEdits.test-helpers';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
@@ -92,9 +96,9 @@ describe('BlkExportInfantry — detached & edited editor round-trips', () => {
       // 2. Remove one exact assignment + add AC/5 (sourceRow: null)
       const store = createInfantryStore(detach(openFromContract(doc), false));
       const firstId = store.getState().fieldGuns[0].assignmentId!;
-      store.getState().removeFieldGunAssignment(firstId);
+      removeGuns(store, (gun) => gun.assignmentId === firstId);
       const ac5 = findFieldGunById('ac5')!;
-      store.getState().addFieldGun(buildFieldGun(ac5, 0));
+      addGun(store, buildFieldGun(ac5, 0));
 
       const addedState = detach(store.getState(), true);
       const addedDoc = parseBlkOrThrow(exportBlkOrThrow(addedState));

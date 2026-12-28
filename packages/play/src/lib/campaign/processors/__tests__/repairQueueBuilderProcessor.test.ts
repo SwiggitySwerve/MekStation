@@ -1,7 +1,3 @@
-/**
- * Tests for repairQueueBuilderProcessor.
- */
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type {
@@ -10,38 +6,15 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
-import { Money } from '@/types/campaign/Money';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-
 import type { ICampaignWithBattleState } from '../planBattleOutcome';
 
 import { repairQueueBuilderProcessor } from '../repairQueueBuilderProcessor';
+import { outcomeFixture, unitDelta } from './planBattleOutcome.scenarios';
+import { makeBaseCampaign } from './repairQueueCampaign.test-helpers';
 
 const TEST_DATE = new Date('2026-04-17T00:00:00.000Z');
 const TEST_MATCH_ID = 'match-1';
 const UNIT_ID = 'unit-1';
-
-function makeBaseCampaign(): ICampaign {
-  return {
-    id: 'camp-1',
-    name: 'Test Campaign',
-    currentDate: TEST_DATE,
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'force-root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    options: createDefaultCampaignOptions(),
-    campaignType: CampaignType.MERCENARY,
-    createdAt: TEST_DATE.toISOString(),
-    updatedAt: TEST_DATE.toISOString(),
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: {},
-  };
-}
 
 function makeMaxState(): IUnitMaxState {
   return {
@@ -67,43 +40,36 @@ function makeDamagedState(): IUnitCombatState {
   };
 }
 
-/** Player deltas for roster units, with the manifest that names them. */
-function playerUnits(unitIds: readonly string[]) {
-  return {
-    unitDeltas: unitIds.map((unitId) => ({ unitId, side: GameSide.Player })),
-    unitManifest: Object.fromEntries(
-      unitIds.map((unitId) => [unitId, { rosterUnitId: unitId }]),
-    ),
-  };
-}
-
 function makePendingOutcome(
   unitIds: readonly string[] = [UNIT_ID],
 ): ICombatOutcome {
-  return {
+  return outcomeFixture({
     matchId: TEST_MATCH_ID,
-    ...playerUnits(unitIds),
-  } as unknown as ICombatOutcome;
+    unitDeltas: unitIds.map((unitId) => unitDelta(unitId)),
+  });
+}
+
+function damagedPendingCampaign(): ICampaignWithBattleState {
+  return {
+    ...makeBaseCampaign(TEST_DATE),
+    pendingBattleOutcomes: [makePendingOutcome()],
+    unitCombatStates: { [UNIT_ID]: makeDamagedState() },
+    unitMaxStates: { [UNIT_ID]: makeMaxState() },
+  };
 }
 
 describe('repairQueueBuilderProcessor', () => {
   it('returns the campaign unchanged when there are no pending outcomes', () => {
-    const base = makeBaseCampaign();
+    const base = makeBaseCampaign(TEST_DATE);
     const result = repairQueueBuilderProcessor.process(base, TEST_DATE);
     expect(result.events).toEqual([]);
     expect(result.campaign).toBe(base);
   });
 
   it('appends tickets for a damaged unit and emits a creation event', () => {
-    const base: ICampaignWithBattleState = {
-      ...makeBaseCampaign(),
-      pendingBattleOutcomes: [makePendingOutcome()],
-      unitCombatStates: { [UNIT_ID]: makeDamagedState() },
-      unitMaxStates: { [UNIT_ID]: makeMaxState() },
-    };
+    const base = damagedPendingCampaign();
     const result = repairQueueBuilderProcessor.process(base, TEST_DATE);
-    const queue =
-      (result.campaign as ICampaignWithBattleState).repairQueue ?? [];
+    const queue = result.campaign.repairQueue ?? [];
     expect(queue).toHaveLength(1);
     expect(queue[0].kind).toBe('armor');
     expect(queue[0].location).toBe('LT');
@@ -115,15 +81,9 @@ describe('repairQueueBuilderProcessor', () => {
   });
 
   it('is idempotent on (matchId, ticketId) — second run adds no tickets', () => {
-    const base: ICampaignWithBattleState = {
-      ...makeBaseCampaign(),
-      pendingBattleOutcomes: [makePendingOutcome()],
-      unitCombatStates: { [UNIT_ID]: makeDamagedState() },
-      unitMaxStates: { [UNIT_ID]: makeMaxState() },
-    };
+    const base = damagedPendingCampaign();
     const first = repairQueueBuilderProcessor.process(base, TEST_DATE);
-    const firstQueue =
-      (first.campaign as ICampaignWithBattleState).repairQueue ?? [];
+    const firstQueue = first.campaign.repairQueue ?? [];
     expect(firstQueue).toHaveLength(1);
 
     // Re-run with the queue carried forward; the same ticket IDs must
@@ -132,8 +92,7 @@ describe('repairQueueBuilderProcessor', () => {
       first.campaign,
       TEST_DATE,
     );
-    const secondQueue =
-      (second.campaign as ICampaignWithBattleState).repairQueue ?? [];
+    const secondQueue = second.campaign.repairQueue ?? [];
     expect(secondQueue).toHaveLength(1);
     // No new events on the second pass.
     expect(second.events).toEqual([]);
@@ -141,14 +100,11 @@ describe('repairQueueBuilderProcessor', () => {
 
   it('skips units that lack either current state or max state', () => {
     const base: ICampaignWithBattleState = {
-      ...makeBaseCampaign(),
+      ...damagedPendingCampaign(),
       pendingBattleOutcomes: [makePendingOutcome([UNIT_ID, 'missing-unit'])],
-      unitCombatStates: { [UNIT_ID]: makeDamagedState() },
-      unitMaxStates: { [UNIT_ID]: makeMaxState() },
     };
     const result = repairQueueBuilderProcessor.process(base, TEST_DATE);
-    const queue =
-      (result.campaign as ICampaignWithBattleState).repairQueue ?? [];
+    const queue = result.campaign.repairQueue ?? [];
     expect(queue).toHaveLength(1);
     expect(queue.every((t) => t.unitId === UNIT_ID)).toBe(true);
   });
@@ -170,15 +126,11 @@ describe('repairQueueBuilderProcessor', () => {
       status: 'queued',
     };
     const base: ICampaignWithBattleState = {
-      ...makeBaseCampaign(),
-      pendingBattleOutcomes: [makePendingOutcome()],
-      unitCombatStates: { [UNIT_ID]: makeDamagedState() },
-      unitMaxStates: { [UNIT_ID]: makeMaxState() },
+      ...damagedPendingCampaign(),
       repairQueue: [priorTicket],
     };
     const result = repairQueueBuilderProcessor.process(base, TEST_DATE);
-    const queue =
-      (result.campaign as ICampaignWithBattleState).repairQueue ?? [];
+    const queue = result.campaign.repairQueue ?? [];
     // Existing ticket preserved + 1 new combat ticket = 2 total.
     expect(queue).toHaveLength(2);
     expect(queue[0].ticketId).toBe('prior-ticket');

@@ -7,7 +7,6 @@
 import type { IShareableBundle, IBundleMetadata } from '@/types/vault';
 
 import {
-  BUNDLE_VERSION,
   serializeBundle,
   parseBundle,
   validateBundleMetadata,
@@ -19,10 +18,6 @@ import {
 // =============================================================================
 
 describe('Bundle Version', () => {
-  it('should have a valid version format', () => {
-    expect(BUNDLE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
-  });
-
   describe('isBundleVersionCompatible', () => {
     it('should accept same major version', () => {
       expect(isBundleVersionCompatible('1.0.0')).toBe(true);
@@ -67,11 +62,6 @@ describe('Bundle Serialization', () => {
       expect(parsed.metadata).toEqual(mockBundle.metadata);
       expect(parsed.payload).toBe(mockBundle.payload);
       expect(parsed.signature).toBe(mockBundle.signature);
-    });
-
-    it('should format with indentation', () => {
-      const json = serializeBundle(mockBundle);
-      expect(json).toContain('\n');
     });
   });
 
@@ -169,6 +159,3 @@ describe('Metadata Validation', () => {
     expect(errors).toContain('Missing creation timestamp');
   });
 });
-
-// =============================================================================
-// Content Type Labels

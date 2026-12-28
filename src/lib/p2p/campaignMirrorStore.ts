@@ -70,23 +70,19 @@ interface CampaignMirrorActions {
    * join and on a large-gap resync — the snapshot REPLACES whatever
    * state the mirror held.
    *
-   * The framing baseline carries `sequence: -1`, so a join seeds the
-   * mirror and the following log events (sequence 0+) all pass the
-   * `applyEvent` ordering guard. For a large-gap resync the caller
-   * passes `resumeSequence` — the live stream's next sequence minus one
-   * — so `applyEvent` accepts the post-snapshot live events and rejects
-   * stale tail events the snapshot already folded in.
+   * Afterwards `applyEvent` takes only events after the adopted cursor:
+   * `resumeSequence` when the caller gives it (a join passes 0, a large-gap
+   * resync the live stream's next sequence minus one), else the
+   * snapshot's own revision or sequence (-1 on the framing baseline).
    */
   applySnapshot: (
     snapshot: ICampaignEvent,
     resumeSequence?: number,
   ) => ICampaignAuthoritativeFold | null;
   /**
-   * Advance the mirror by ONE host-broadcast campaign event through the
-   * shared `applyCampaignEvent` reducer. This is the ONLY way a guest
-   * mirror's `campaign` field ever changes. Out-of-order or duplicate
-   * events (sequence <= `lastSequence`) are ignored — a replay burst
-   * that arrived interleaved with live events still converges.
+   * Apply ONE host-broadcast event on top of the mirror (a snapshot
+   * replaces it instead). Events at or below `lastSequence` are ignored,
+   * so a replay burst interleaved with live events still converges.
    */
   applyEvent: (event: ICampaignEvent) => ICampaignAuthoritativeFold | null;
   /** Reset the mirror (leaving a campaign / test teardown). */
@@ -102,24 +98,11 @@ const INITIAL_STATE: CampaignMirrorState = {
   lastSequence: -1,
 };
 
-/**
- * The guest's campaign mirror store. A guest in a shared co-op campaign
- * binds this store; its `campaign` field is advanced SOLELY by
- * host-broadcast events through `applyEvent` — never by a local
- * mutation. There is intentionally no `updateCampaign` /
- * `spendFunds` / `hirePilot` action: a guest action is an intent to the
- * host, not a local write.
- */
 export const useCampaignMirrorStore = create<CampaignMirrorStore>()((set) => ({
   ...INITIAL_STATE,
 
   beginMirror: (peers: ICampaignMirrorPeers, localPeerId: string): void => {
-    set({
-      peers,
-      localPeerId,
-      campaign: null,
-      lastSequence: -1,
-    });
+    set({ ...INITIAL_STATE, peers, localPeerId });
   },
 
   applySnapshot: (snapshot, resumeSequence) => {

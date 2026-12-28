@@ -192,7 +192,6 @@ export function SkirmishLauncher({
           }
           className="bg-accent text-on-accent hover:bg-accent-hover disabled:bg-surface-raised disabled:text-text-theme-secondary rounded-control px-6 py-3 text-sm font-normal transition-colors disabled:cursor-not-allowed"
           data-testid="launch-skirmish-btn"
-          aria-disabled={validationError !== null || isLaunching || isSaving}
         >
           {isLaunching ? 'Launching…' : 'Launch Skirmish'}
         </button>

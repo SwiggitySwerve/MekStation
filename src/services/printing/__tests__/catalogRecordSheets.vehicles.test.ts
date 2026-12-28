@@ -1,3 +1,3 @@
 import { defineCatalogFamilyParity } from './catalogRecordSheets.helpers';
 
-defineCatalogFamilyParity('vehicles');
+defineCatalogFamilyParity('vehicles', 1444);

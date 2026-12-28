@@ -1,16 +1,9 @@
 /**
  * Multiplayer Lobby Browser API — `GET /api/multiplayer/lobbies`.
  *
- * `add-matchmaking-and-spectator` (M3). Backs the match browser: returns
- * the joinable-lobby projection (matches in `status: 'lobby'` with at
- * least one open human seat) and, when `?include=spectatable` is set,
- * also the spectatable-match projection (matches in `status: 'active'`).
- *
- * Authentication: requires a valid signed `IPlayerToken` in the
- * `Authorization: Bearer <token>` header — consistent with the other
- * multiplayer endpoints (`POST /matches`, `GET /matches/:id`). An
- * unauthenticated request is rejected `401`. Discovery is gated so the
- * lobby list is not world-readable.
+ * Lists the joinable lobbies (matches in `status: 'lobby'` with an open human
+ * seat) and, with `?include=spectatable`, also the running matches that can be
+ * watched. Needs a signed `IPlayerToken` bearer, else `401`.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

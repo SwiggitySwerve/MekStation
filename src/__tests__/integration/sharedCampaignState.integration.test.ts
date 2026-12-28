@@ -2,13 +2,8 @@
  * Shared campaign state — end-to-end integration tests (CO1, task 7).
  *
  * These wire a real `CampaignMatchHost` + `CampaignSyncSession` to a
- * real guest `useCampaignMirrorStore` and assert host/guest convergence
- * across the four spec scenarios:
- *
- *   7.1 host opens, guest joins, host advances the day → mirror reflects
- *   7.2 guest SpendFunds within balance → host commits, both converge
- *   7.3 guest SpendFunds over balance → host rejects, both keep balance
- *   7.4 guest disconnect + reconnect → mirror resyncs with no gaps/dupes
+ * real guest `useCampaignMirrorStore` and assert guest disconnect and
+ * reconnect (7.4) and convergence in a mixed session.
  *
  * The guest mirror is advanced SOLELY by host-broadcast events — there
  * is no local mutation path — so convergence here is the real CO1
@@ -79,13 +74,13 @@ describe('7.4 — guest disconnect and reconnect', () => {
     expect(joinResult.ok).toBe(true);
 
     // Two events arrive live, then the guest disconnects.
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'pre-1',
       payload: {},
     });
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'pre-2',
@@ -95,13 +90,13 @@ describe('7.4 — guest disconnect and reconnect', () => {
     joinResult.disconnect();
 
     // While the guest is offline the host commits two more events.
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'offline-1',
       payload: {},
     });
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'SpendFunds',
       campaignId: CAMPAIGN_ID,
       intentId: 'offline-2',
@@ -136,7 +131,7 @@ describe('7.4 — guest disconnect and reconnect', () => {
     expect(joinResult.ok).toBe(true);
 
     // A representative mix of every committing intent kind.
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'HirePilot',
       campaignId: CAMPAIGN_ID,
       intentId: 'mix-hire',
@@ -145,13 +140,13 @@ describe('7.4 — guest disconnect and reconnect', () => {
         cost: 100_000,
       },
     });
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'mix-day',
       payload: { days: 3 },
     });
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'SpendFunds',
       campaignId: CAMPAIGN_ID,
       intentId: 'mix-spend',

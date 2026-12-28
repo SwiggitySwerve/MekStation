@@ -11,7 +11,7 @@ describe('capital defensive BV (MegaMek 48fcb2f64)', () => {
     ['Crucible', UnitType.SPACE_STATION, 60, 1, 1064, 2004],
   ] as const)(
     '%s exposes Java defense with final BV unavailable',
-    (_name, unitType, armor, si, defense, javaTotal) => {
+    (_name, unitType, armor, si, defense, _javaTotal) => {
       // Native Comitatus equipment subtotal: 12 Clan AMS (384) + ammo (352).
       // Supplying native facts isolates arithmetic from catalog/converter gaps;
       // the external 185-row comparison uses unmodified converted equipment.
@@ -22,8 +22,9 @@ describe('capital defensive BV (MegaMek 48fcb2f64)', () => {
         defensiveEquipmentBV: unitType === UnitType.JUMPSHIP ? 736 : 0,
       };
       const result = calculateBattleValueForUnit(unit);
-      expect(result?.kind).toBe('capital-ship');
-      expect(result?.breakdown).toMatchObject({
+      if (result?.kind !== 'capital-ship')
+        throw new Error('Capital dispatch missing');
+      expect(result.breakdown).toMatchObject({
         calculationScope: 'defensive-only',
         armorBV: armor * 25,
         siBV: si * 20,
@@ -31,11 +32,8 @@ describe('capital defensive BV (MegaMek 48fcb2f64)', () => {
         defensiveFactor: 1,
         explosivePenalties: 0,
       });
-      if (result?.kind !== 'capital-ship')
-        throw new Error('Capital dispatch missing');
       expect(result.breakdown.offensive).toBeUndefined();
       expect(result?.breakdown.final).toBeUndefined();
-      expect(result?.breakdown.final).not.toBe(javaTotal);
     },
   );
 

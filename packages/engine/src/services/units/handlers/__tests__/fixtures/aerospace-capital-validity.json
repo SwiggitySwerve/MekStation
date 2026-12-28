@@ -809,19 +809,5 @@
     "kimagurepursuitcruisersurprise",
     "leviathaniiibattleship",
     "aquillatransportjumpship"
-  ],
-  "viewerCatalogDisagreements": {
-    "polaris": ["Weight: 6079.5 is greater than 6000.0"],
-    "confederatec3048": ["Weight: 1929.0 is greater than 1900.0"],
-    "lion3005wd": [
-      "Weight: 7422.0 is greater than 7300.0",
-      "Total armor,56.0 tons, is greater than the maximum: 50.0",
-      "More armor allocated than is available according to armor tonnage."
-    ],
-    "nagasawa": [
-      "Weight: 3122.0 is greater than 3000.0",
-      "Total armor,121.0 tons, is greater than the maximum: 90.0",
-      "More armor allocated than is available according to armor tonnage."
-    ]
-  }
+  ]
 }

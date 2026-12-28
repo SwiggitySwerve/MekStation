@@ -1,7 +1,6 @@
 /**
  * An extra point on the side or the top of a limb: the gun lies on the armor
  * with that side, whatever its size, and ends at one muzzle plane.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';

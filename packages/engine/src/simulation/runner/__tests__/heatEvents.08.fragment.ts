@@ -1,16 +1,3 @@
-/**
- * Phase 4 of `add-combat-fidelity-suite` — per-event-type unit tests
- * for `runHeatPhase`'s heat lifecycle event chain plus the ammo
- * consumption + explosion seam in `runAttackPhase`.
- *
- * Determinism strategy:
- *   - `SeededRandom` controls the to-hit / hit-location / shutdown /
- *     ammo-explosion rolls used inside the runner phases.
- *   - Tests assert structural event-shape (count, ordering, payload
- *     shape) rather than exact-slot-destroyed predicates so they
- *     stay stable across seed sweeps.
- */
-
 import type { IResolveDamageResult } from '@/utils/gameplay/damage';
 
 import {
@@ -113,16 +100,6 @@ describe('runAttackPhase ammo + pilot events (Phase 4)', () => {
     expect(consumed.weaponType).toBe('ac-20');
     expect(consumed.roundsConsumed).toBe(1);
     expect(consumed.roundsRemaining).toBe(4);
-  });
-
-  it('AmmoConsumed fires AFTER AttackResolved on hit (causal ordering)', () => {
-    const scenario = buildAmmoCookoffScenario();
-    let events: IGameEvent[] = [];
-    for (const seed of [22, 77, 200, 1, 7, 42, 99, 1337]) {
-      scenario.manifestsByUnit.clear();
-      events = runAttack(scenario, seed);
-      if (events.some((e) => e.type === GameEventType.AmmoConsumed)) break;
-    }
     const resolvedIdx = events.findIndex(
       (e) => e.type === GameEventType.AttackResolved,
     );

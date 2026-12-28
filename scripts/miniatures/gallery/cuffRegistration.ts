@@ -1,7 +1,6 @@
 /**
  * Register an arm casting by its painted surface area. An outer plate
  * or shoulder ball independently verifies the fitted frame.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Matrix3, Triangle, Vector3 } from 'three';
 

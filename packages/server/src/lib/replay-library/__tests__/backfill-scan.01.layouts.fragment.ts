@@ -2,9 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import {
   GameSide,
-  IReplayManifestEntry,
   ReplaySource,
-  fs,
   gameCreatedEvent,
   gameEndedEvent,
   makeTmpCwd,
@@ -52,31 +50,26 @@ describe('scanReplayDirectory', () => {
     expect(entries).toHaveLength(2);
 
     const byId = new Map(entries.map((e) => [e.id, e]));
-    const swarm = byId.get('sim-1');
-    const quick = byId.get('quick-9');
-    expect(swarm).toBeDefined();
-    expect(quick).toBeDefined();
-
-    if (!swarm || swarm.replaySource !== ReplaySource.Swarm) {
-      throw new Error('expected swarm narrowing');
-    }
-    expect(swarm.path).toBe('swarm/sim-1.jsonl');
-    expect(swarm.bvTotal).toBe(3500);
-    expect(swarm.turns).toBe(7);
-    expect(swarm.winner).toBe(GameSide.Player);
-    expect(swarm.configName).toBe('');
-    expect(swarm.seed).toBe(0);
-    expect(swarm.batchTimestamp).toBe(swarm.createdAt);
-
-    if (!quick || quick.replaySource !== ReplaySource.Quick) {
-      throw new Error('expected quick narrowing');
-    }
-    expect(quick.path).toBe('quick/quick-9.jsonl');
-    expect(quick.bvTotal).toBe(800);
-    expect(quick.turns).toBe(5);
-    expect(quick.winner).toBe(GameSide.Opponent);
-    expect(quick.aiVariant).toBe('unknown');
-    expect(quick.playerSide).toBe(GameSide.Player);
+    expect(byId.get('sim-1')).toMatchObject({
+      replaySource: ReplaySource.Swarm,
+      path: 'swarm/sim-1.jsonl',
+      bvTotal: 3500,
+      turns: 7,
+      winner: GameSide.Player,
+      configName: '',
+      seed: 0,
+      createdAt: '2026-05-07T12:00:00.000Z',
+      batchTimestamp: '2026-05-07T12:00:00.000Z',
+    });
+    expect(byId.get('quick-9')).toMatchObject({
+      replaySource: ReplaySource.Quick,
+      path: 'quick/quick-9.jsonl',
+      bvTotal: 800,
+      turns: 5,
+      winner: GameSide.Opponent,
+      aiVariant: 'unknown',
+      playerSide: GameSide.Player,
+    });
   });
 
   it('covers legacy flat layout (games/<ts>/<id>.jsonl)', async () => {
@@ -177,11 +170,37 @@ describe('scanReplayDirectory', () => {
       ],
     );
 
+    await writeNDJSON(
+      path.join(cwd, 'simulation-reports', 'encounter', 'enc-b.jsonl'),
+      [
+        gameCreatedEvent('enc-b', [{ id: 'u1', bv: 2000 }], {
+          encounterMeta: {
+            encounterId: 'enc-b',
+            encounterName: 'Encounter B',
+            // A free-form encounter has no template.
+            templateType: null,
+            playerForceSummary: 'Player B (2000 BV, 2 units)',
+            opponentSummary: 'Generated lance (~2000 BV)',
+          },
+        }),
+        gameEndedEvent('enc-b', 'draw', { turns: 6 }),
+      ],
+    );
+
     const first = await scanReplayDirectory({ cwd });
     const second = await scanReplayDirectory({ cwd });
 
     // Deep-equal across both runs — id-sorted output guarantees stable order.
     expect(second).toEqual(first);
-    expect(first.map((e) => e.id)).toEqual(['quick-b', 'sim-a', 'sim-c']);
+    expect(first.map((e) => e.id)).toEqual([
+      'enc-b',
+      'quick-b',
+      'sim-a',
+      'sim-c',
+    ]);
+    expect(first[0]).toMatchObject({
+      replaySource: ReplaySource.Encounter,
+      templateType: null,
+    });
   });
 });

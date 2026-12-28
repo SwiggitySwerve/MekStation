@@ -1,20 +1,8 @@
 /**
  * The co-op host adopts the saved record's new version after it folds a
- * committed co-op update (roadmap unit U35f; owner decision
- * OD-u35d-server-and-host-fix, host half).
- *
- * On a journal-native campaign every committed co-op command rewrites the
- * campaigns row at the next version inside its append's transaction
- * (U35e). The host browser folds the committed frame into its own campaign
- * object but kept the row version it held before the command, so its next
- * whole-envelope save carried a stale compare-and-swap token: the server
- * answered 409 and the persistence store rolled the co-op host back with a
- * "save was refused" toast. These rows drive the real campaign store, the
- * real persistence store and its dirty wiring through the connected
- * surface; only the socket and the network are faked. The network is a
- * campaigns row that answers a GET with its record and a PUT with the
- * compare-and-swap the item route performs; a co-op commit is modelled as
- * U35e's rewrite of that row plus the frame the server broadcasts.
+ * committed co-op update, so its next save is not refused as stale. The real
+ * stores run; the faked row answers a GET with its record and a PUT with the
+ * item route's compare-and-swap, and a commit rewrites the row and sends a frame.
  */
 
 import { act, cleanup, render } from '@testing-library/react';
@@ -517,6 +505,20 @@ async function hostStartsRename(
   return { done };
 }
 
+/**
+ * A host campaign loaded from its row and mounted on a fake transport, with the
+ * server's baseline frame delivered unless `baseline` is off.
+ */
+async function mountLoadedHost({ baseline = true } = {}) {
+  const row = installCampaignsRow(loadedRecord(hostCampaign()));
+  await loadAs(hostCampaign());
+  const emit = installTransport('host');
+  mountSurface();
+  await settle();
+  if (baseline) await deliver(emit, baselineFrame());
+  return { row, emit };
+}
+
 // This browser hosts the session, as one that started it does.
 beforeEach(() => rememberHostedCoopMatch(MATCH_ID, 'host-player'));
 
@@ -550,12 +552,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
   });
 
   it('(h1) a journal-native host folds an approved co-op spend and its next save carries it at the rewritten version', async () => {
-    const row = installCampaignsRow(loadedRecord(hostCampaign()));
-    await loadAs(hostCampaign());
-    const emit = installTransport('host');
-    mountSurface();
-    await settle();
-    await deliver(emit, baselineFrame());
+    const { row, emit } = await mountLoadedHost();
     const beforeCommit = row.requests.length;
 
     // The GM approved a guest's spend: the server committed it and, the
@@ -603,12 +600,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
   });
 
   it("(h2) after the host's own day advance commits, its next edit is saved at the rewritten version, not refused and reverted", async () => {
-    const row = installCampaignsRow(loadedRecord(hostCampaign()));
-    await loadAs(hostCampaign());
-    const emit = installTransport('host');
-    mountSurface();
-    await settle();
-    await deliver(emit, baselineFrame());
+    const { row, emit } = await mountLoadedHost();
 
     // The day advance saves first (useCampaignStore.dayActions.ts), then
     // sends its AdvanceDay intent; that commit rewrites the row again.
@@ -685,12 +677,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
   });
 
   it('(o) a committed frame for another campaign does not read the record', async () => {
-    const row = installCampaignsRow(loadedRecord(hostCampaign()));
-    await loadAs(hostCampaign());
-    const emit = installTransport('host');
-    mountSurface();
-    await settle();
-    await deliver(emit, baselineFrame());
+    const { row, emit } = await mountLoadedHost();
     const beforeFrame = row.requests.length;
 
     await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE, OTHER_CAMPAIGN_ID));
@@ -701,12 +688,12 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
     );
   });
 
-  describe('2.3.45: server state the host folds is not an unsaved edit', () => {
-    const saveSnapshot = () => {
-      const state = useCampaignPersistenceStore.getState();
-      return { dirty: state.dirty, label: describeSaveState(state).label };
-    };
+  const saveSnapshot = () => {
+    const state = useCampaignPersistenceStore.getState();
+    return { dirty: state.dirty, label: describeSaveState(state).label };
+  };
 
+  describe('2.3.45: server state the host folds is not an unsaved edit', () => {
     /** A host edit on the store, as a page control makes it, not yet saved. */
     function hostEditsUnsaved(updates: Partial<ICampaign>): void {
       const store = useCampaignStore();
@@ -718,12 +705,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
     }
 
     it("(n2) the checkpoint echoing the host's own save leaves it clean", async () => {
-      const row = installCampaignsRow(loadedRecord(hostCampaign()));
-      await loadAs(hostCampaign());
-      const emit = installTransport('host');
-      mountSurface();
-      await settle();
-      await deliver(emit, baselineFrame());
+      const { row, emit } = await mountLoadedHost();
       await hostEdits({ name: 'Renamed Command' });
       expect(row.record.body.name).toBe('Renamed Command');
       const afterSave = saveSnapshot();
@@ -742,12 +724,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
     ])(
       "(n8) the host's own day, in a campaign %s, stays saved when the answer comes %s",
       async (kind, answer) => {
-        const row = installCampaignsRow(loadedRecord(hostCampaign()));
-        await loadAs(hostCampaign());
-        const emit = installTransport('host');
-        mountSurface();
-        await settle();
-        await deliver(emit, baselineFrame());
+        const { row, emit } = await mountLoadedHost();
         const held = holdPutResponses();
         let saving: Promise<unknown> = Promise.resolve();
         await act(async () => {
@@ -814,11 +791,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
     });
 
     it('(n3) an edit made just before the fold stays unsaved and is saved', async () => {
-      const row = installCampaignsRow(loadedRecord(hostCampaign()));
-      await loadAs(hostCampaign());
-      const emit = installTransport('host');
-      mountSurface();
-      await settle();
+      const { row, emit } = await mountLoadedHost({ baseline: false });
       const beforeEdit = row.requests.length;
 
       hostEditsUnsaved({ name: 'Edited Before Fold' });
@@ -898,12 +871,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
     );
 
     it('(n5) journal-native: after a committed fold, the refreshed record leaves the host clean', async () => {
-      const row = installCampaignsRow(loadedRecord(hostCampaign()));
-      await loadAs(hostCampaign());
-      const emit = installTransport('host');
-      mountSurface();
-      await settle();
-      await deliver(emit, baselineFrame());
+      const { row, emit } = await mountLoadedHost();
 
       commitCoopCommand(row, { balance: SPENT_BALANCE });
       await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
@@ -951,11 +919,6 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
   });
 
   describe('2.3.61: the host reads "Unsaved changes" while its saved row is behind the server log', () => {
-    const saveSnapshot = () => {
-      const state = useCampaignPersistenceStore.getState();
-      return { dirty: state.dirty, label: describeSaveState(state).label };
-    };
-
     /** The PUTs after the first `from` requests, as the server judged them. */
     const putsSince = (row: IFakeCampaignsRow, from: number) =>
       requestsSince(row, from, 'PUT').map((put) => ({
@@ -965,11 +928,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
       }));
 
     it('(a) a full reload of a snapshot-authority campaign whose row is behind the log reads unsaved, and saved after the next host save', async () => {
-      const row = installCampaignsRow(loadedRecord(hostCampaign()));
-      await loadAs(hostCampaign());
-      const emit = installTransport('host');
-      mountSurface();
-      await settle();
+      const { row, emit } = await mountLoadedHost({ baseline: false });
       const beforeFold = row.requests.length;
 
       // The server log is at 3; the row holds what was saved through 1.
@@ -993,11 +952,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
     });
 
     it('(b) a baseline at saved-through stays clean, and a remount on the live transport stays clean and reads nothing', async () => {
-      const row = installCampaignsRow(loadedRecord(hostCampaign()));
-      await loadAs(hostCampaign());
-      const emit = installTransport('host');
-      mountSurface();
-      await settle();
+      const { row, emit } = await mountLoadedHost({ baseline: false });
       const beforeFold = row.requests.length;
 
       await deliver(emit, baselineFrame(3, 3));
@@ -1018,11 +973,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
     });
 
     it('(c) snapshot authority: after a committed fold the refresh keeps "Unsaved changes" until the next save', async () => {
-      const row = installCampaignsRow(loadedRecord(hostCampaign()));
-      await loadAs(hostCampaign());
-      const emit = installTransport('host');
-      mountSurface();
-      await settle();
+      const { row, emit } = await mountLoadedHost({ baseline: false });
       await deliver(emit, baselineFrame(0, 0));
       const beforeCommit = row.requests.length;
 
@@ -1057,11 +1008,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
     });
 
     it('(d) journal-native: a reload whose row is current reads saved, and a committed fold the refresh adopts stays clean', async () => {
-      const row = installCampaignsRow(loadedRecord(hostCampaign()));
-      await loadAs(hostCampaign());
-      const emit = installTransport('host');
-      mountSurface();
-      await settle();
+      const { row, emit } = await mountLoadedHost({ baseline: false });
 
       await deliver(emit, baselineFrame(2, 2));
       const afterBaseline = saveSnapshot();
@@ -1087,11 +1034,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
     // next day advance (2.3.45). A clean host's day advance does not save
     // first, so it publishes no checkpoint for the advance to race.
     it('(e) a baseline with no saved-through (an older server) installs clean, as before', async () => {
-      const row = installCampaignsRow(loadedRecord(hostCampaign()));
-      await loadAs(hostCampaign());
-      const emit = installTransport('host');
-      mountSurface();
-      await settle();
+      const { row, emit } = await mountLoadedHost({ baseline: false });
       const beforeFold = row.requests.length;
 
       await deliver(emit, baselineFrame(3));
@@ -1109,12 +1052,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
   });
 
   it('(p1) snapshot authority: after a co-op 409 rollback, a folded co-op spend survives the refresh and the next save', async () => {
-    const row = installCampaignsRow(loadedRecord(hostCampaign()));
-    await loadAs(hostCampaign());
-    const emit = installTransport('host');
-    mountSurface();
-    await settle();
-    await deliver(emit, baselineFrame());
+    const { row, emit } = await mountLoadedHost();
 
     // Another writer (a second tab) saved the campaign: the row moved, and
     // the host's next save meets 409 and rolls back to that record.
@@ -1171,12 +1109,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
   });
 
   it('(p2) snapshot authority: a co-op spend folded while the host rename is in flight survives the refresh and the next save', async () => {
-    const row = installCampaignsRow(loadedRecord(hostCampaign()));
-    await loadAs(hostCampaign());
-    const emit = installTransport('host');
-    mountSurface();
-    await settle();
-    await deliver(emit, baselineFrame());
+    const { row, emit } = await mountLoadedHost();
     const beforeEdit = row.requests.length;
 
     // The rename's PUT is written at the next version; its answer is held.
@@ -1231,12 +1164,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
   });
 
   it('(p3) journal-native: a co-op spend committed while the host rename is in flight leaves the host saving at the rewritten version', async () => {
-    const row = installCampaignsRow(loadedRecord(hostCampaign()));
-    await loadAs(hostCampaign());
-    const emit = installTransport('host');
-    mountSurface();
-    await settle();
-    await deliver(emit, baselineFrame());
+    const { row, emit } = await mountLoadedHost();
     const beforeEdit = row.requests.length;
 
     // The rename lands first (its answer held); the co-op spend then

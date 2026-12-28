@@ -3,7 +3,6 @@
  * manifests describe from the pinned pack (config/miniature-packs.json) or
  * from `--from`, check every byte and write them under `--dest`.
  * Run from the repository root. See README.md, "Model files live outside git".
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -12,6 +11,7 @@ import { FETCH_USAGE, parseFetchArgs } from './fetch/args';
 import { parsePin, resolvePackLocation } from './fetch/contract';
 import { runFetch } from './fetch/run';
 import { sourceFor } from './fetch/source';
+import { errorMessage } from './fetch/types';
 
 const PIN_PATH = 'config/miniature-packs.json';
 const MANIFEST_ROOT = 'public';
@@ -45,7 +45,7 @@ main().then(
   },
   (error: unknown) => {
     process.stderr.write(
-      `miniatures:fetch: ${error instanceof Error ? error.message : String(error)}\n${FETCH_USAGE}\n`,
+      `miniatures:fetch: ${errorMessage(error)}\n${FETCH_USAGE}\n`,
     );
     process.exitCode = 1;
   },

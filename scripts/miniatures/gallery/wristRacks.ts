@@ -1,7 +1,6 @@
 /**
  * A wrist-mounted launcher can have the same holes in both a detachable
  * insert and the forearm casting. Keep the fist and its housing intact.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

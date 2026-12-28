@@ -180,6 +180,9 @@ it('leaves the general table empty, never pointing at itself', () => {
   expect(ordinary.factions).toEqual({ IS: [], KID: 'IS' });
 });
 
+const chassisOf = (name: string, unitType: string) =>
+  `<chassis name="${name}" unitType="${unitType}"><availability>IS:6</availability><model name=""><availability>IS:8</availability></model></chassis>`;
+
 it('draws tanks and VTOLs for the vehicles, but no trailer, train or boat', () => {
   const vehicle = (id: string, motionType: string, cruiseMP = 4) => ({
     unit: {
@@ -212,8 +215,6 @@ it('draws tanks and VTOLs for the vehicles, but no trailer, train or boat', () =
     introductory: new Set(),
     kind: 'Vehicle',
   });
-  const chassisOf = (name: string, unitType: string) =>
-    `<chassis name="${name}" unitType="${unitType}"><availability>IS:6</availability><model name=""><availability>IS:8</availability></model></chassis>`;
   const root = new DOMParser().parseFromString(
     `<ratgen><factions><faction key="IS"/></factions><units>${[
       chassisOf('Tank', 'Tank'),
@@ -310,10 +311,8 @@ it('draws aerospace fighters by weight, and no conventional ones', () => {
     introductory: new Set(),
     kind: 'Aircraft',
   });
-  const unit = (name: string, unitType: string) =>
-    `<chassis name="${name}" unitType="${unitType}"><availability>IS:6</availability><model name=""><availability>IS:8</availability></model></chassis>`;
   const root = new DOMParser().parseFromString(
-    `<ratgen><factions><faction key="IS"><pctOmni>50,50,50,50,50</pctOmni><weightDistribution era="3000" unitType="Mek">0,0,0,1</weightDistribution><weightDistribution era="3000" unitType="AeroSpaceFighter">1,3,1</weightDistribution></faction></factions><units>${unit('Light', 'AeroSpaceFighter')}${unit('Medium', 'AeroSpaceFighter')}${unit('Jet', 'Conventional Fighter')}</units></ratgen>`,
+    `<ratgen><factions><faction key="IS"><pctOmni>50,50,50,50,50</pctOmni><weightDistribution era="3000" unitType="Mek">0,0,0,1</weightDistribution><weightDistribution era="3000" unitType="AeroSpaceFighter">1,3,1</weightDistribution></faction></factions><units>${chassisOf('Light', 'AeroSpaceFighter')}${chassisOf('Medium', 'AeroSpaceFighter')}${chassisOf('Jet', 'Conventional Fighter')}</units></ratgen>`,
     'text/xml',
   ).documentElement as Element;
   const era = readEra(3000, root, match, 'aircraft');

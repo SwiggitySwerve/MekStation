@@ -1,8 +1,11 @@
+/**
+ * @jest-environment node
+ */
+
 import type Database from 'better-sqlite3';
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
-import { webcrypto } from 'node:crypto';
 
 import type { PermissionScopeType } from '@/types/vault';
 
@@ -37,14 +40,9 @@ const LEGACY_EXPIRED = [
 describe('vault sharing with real in-memory SQLite', () => {
   let database: Database.Database;
   let permissions: PermissionService;
-  const originalCrypto = globalThis.crypto;
   const shares = () => getShareLinkService();
 
   beforeAll(async () => {
-    Object.defineProperty(globalThis, 'crypto', {
-      configurable: true,
-      value: webcrypto,
-    });
     resetSQLiteService();
     const sqlite = getSQLiteService({ path: ':memory:' });
     sqlite.initialize();
@@ -68,7 +66,6 @@ describe('vault sharing with real in-memory SQLite', () => {
     resetShareLinkService();
     resetShareLinkRepository();
     resetSQLiteService();
-    Object.defineProperty(globalThis, 'crypto', { value: originalCrypto });
   });
 
   async function createLink(expiresAt: string | null = null) {

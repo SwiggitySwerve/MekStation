@@ -44,13 +44,13 @@ export function selectRetreatMove(
   unit: IAIUnitState & { readonly retreatTargetEdge: LockedRetreatEdge },
 ): IMove {
   const edge = unit.retreatTargetEdge;
-  const mapRadius = inferMapRadiusFromMoves(moves, unit.position);
-  const previousDistance = distanceToEdge(unit.position, edge, mapRadius);
+  // Only differences of distances to one edge are used, so any radius does.
+  const previousDistance = distanceToEdge(unit.position, edge, 0);
 
   let bestScore = -Infinity;
   let bestMoves: IMove[] = [];
   for (const move of moves) {
-    const newDistance = distanceToEdge(move.destination, edge, mapRadius);
+    const newDistance = distanceToEdge(move.destination, edge, 0);
     const progress = scoreRetreatMove({
       previousDistanceToEdge: previousDistance,
       newDistanceToEdge: newDistance,
@@ -68,19 +68,4 @@ export function selectRetreatMove(
 
   const idx = random.nextInt(bestMoves.length);
   return itemAt(bestMoves, idx);
-}
-
-export function inferMapRadiusFromMoves(
-  moves: readonly IMove[],
-  origin: IHexCoordinate,
-): number {
-  let radius = Math.max(Math.abs(origin.q), Math.abs(origin.r));
-  for (const move of moves) {
-    radius = Math.max(
-      radius,
-      Math.abs(move.destination.q),
-      Math.abs(move.destination.r),
-    );
-  }
-  return radius;
 }

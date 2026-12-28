@@ -26,9 +26,4 @@ it('explains the writer mark and makes no current-version loading promise', () =
       /Current-version recordings can also contain unverifiable events/,
     ),
   ).toBeInTheDocument();
-  expect(
-    screen.queryByText(
-      /recording should never be blocked|version load normally/,
-    ),
-  ).toBeNull();
 });

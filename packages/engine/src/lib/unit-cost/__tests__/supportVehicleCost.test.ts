@@ -5,21 +5,15 @@
  * engine, armor, the tech rating factor on those three, then heat sinks,
  * turret, equipment and bays, then the multipliers.
  */
-import fs from 'node:fs';
-import path from 'node:path';
 
 import type { ISupportVehicleCostUnit } from '../supportVehicleCost';
 
 import { catalogPrice } from '../catalogPrice';
 import { calculateUnitCost } from '../unitCost';
+import { unitFile } from './unitFile.test-support';
 
-const vehicle = (name: string): ISupportVehicleCostUnit =>
-  JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/vehicles', `${name}.json`),
-      'utf8',
-    ),
-  ) as ISupportVehicleCostUnit;
+const vehicle = (name: string) =>
+  unitFile(`vehicles/${name}`) as ISupportVehicleCostUnit;
 const priceNew = (name: string) =>
   calculateUnitCost(vehicle(name), catalogPrice);
 

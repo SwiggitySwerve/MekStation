@@ -10,6 +10,7 @@
 
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import type { IUnitMetadata } from '@/types/unit/BattleMechInterfaces';
+import type { ICarriedQuirks } from '@/types/unit/CarriedQuirks';
 import type { IUnitPublication } from '@/types/unit/UnitPublication';
 
 import { isSupportBarRating } from '@/types/construction/SupportArmorCodes';
@@ -21,6 +22,7 @@ import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkPars
 
 import { formatTechType } from './BlkExportServiceCore.formatters';
 import { tag, writeLicenseHeader } from './BlkExportServiceCore.writers';
+import { validateBlkLine } from './blkLine';
 
 export interface IBlkExportIdentity {
   readonly chassis: string;
@@ -95,11 +97,9 @@ export function extractBlkIdentity(
  */
 export function formatBlkTypeHeader(identity: IBlkExportIdentity): string {
   if (identity.techBaseMode === TechBaseMode.MIXED) {
-    const chassisSide = identity.chassisTechBase ?? identity.techBase;
-    const base =
-      chassisSide === TechBase.CLAN
-        ? 'Mixed (Clan Chassis)'
-        : 'Mixed (IS Chassis)';
+    const base = isClanChassisIdentity(identity)
+      ? 'Mixed (Clan Chassis)'
+      : 'Mixed (IS Chassis)';
     if (identity.isUnofficial) return `${base} Unofficial`;
     if (identity.rulesLevel === RulesLevel.ADVANCED) {
       return `${base} Advanced`;
@@ -127,31 +127,12 @@ export function isClanChassisIdentity(identity: IBlkExportIdentity): boolean {
 }
 
 /**
- * Validate that a single BLK value line contains no embedded line breaks or
- * tag delimiters (`<` / `>`) that would corrupt block boundaries.
- */
-export function validateBlkLine(
-  value: string,
-  label: string,
-  errors: string[],
-): void {
-  if (/[\r\n<>]/.test(value)) {
-    errors.push(
-      `${label} must be a single BLK line without tags: ${JSON.stringify(value)}`,
-    );
-  }
-}
-
-/**
  * The unit's quirks as BLK blocks (`BLKFile.java:825-850`), empty without any.
  * A weapon quirk under a plain weapon name has no slot, so it is not written
  * (the saved-design download reports it).
  */
 export function blkQuirkBlocks(
-  unit: {
-    readonly quirks?: readonly string[];
-    readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
-  },
+  unit: ICarriedQuirks,
   errors: string[],
 ): string[] {
   const weaponLines = Object.entries(unit.weaponQuirks ?? {}).flatMap(
@@ -230,3 +211,4 @@ export function validateSupportBarRating(
 }
 
 export { barArmorTypeCode } from '@/types/construction/SupportArmorCodes';
+export { validateBlkLine };

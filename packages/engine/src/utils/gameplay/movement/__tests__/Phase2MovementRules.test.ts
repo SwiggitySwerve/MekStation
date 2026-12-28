@@ -38,16 +38,11 @@ import {
   type IHexCoordinate,
   type IHexGrid,
   type IMovementCapability,
+  N,
+  STRAIGHT_NORTH_4,
+  hillGrid,
 } from './reachable.test-helpers';
 
-const N = (n: number): IHexCoordinate => ({ q: 0, r: n === 0 ? 0 : -n });
-const STRAIGHT_NORTH_4: readonly IHexCoordinate[] = [
-  N(0),
-  N(1),
-  N(2),
-  N(3),
-  N(4),
-];
 const WATER_1 = terrainStringFromFeatures([
   { type: TerrainType.Water, level: 1 },
 ]);
@@ -189,7 +184,7 @@ describe('explicit path: different MP for the same 4 hexes (Lock In)', () => {
   it('one level up and one down: 1 + 2 + 1 + 2 = 6 MP', () => {
     // Walking the same path at exactly 6 MP is refused today; see
     // Phase2MovementOwnerGaps.test.ts.
-    const grid = setHex(setHex(clearGrid(), N(2), '', 1), N(3), '', 1);
+    const grid = hillGrid();
 
     expect(
       commit({
@@ -202,12 +197,7 @@ describe('explicit path: different MP for the same 4 hexes (Lock In)', () => {
   });
 
   it('three levels climbed one at a time: 1 + 2 + 1 + 1 = 5 MP', () => {
-    const grid = setHex(
-      setHex(setHex(clearGrid(), N(2), '', 1), N(3), '', 1),
-      N(4),
-      '',
-      1,
-    );
+    const grid = setHex(hillGrid(), N(4), '', 1);
 
     expect(
       commit({

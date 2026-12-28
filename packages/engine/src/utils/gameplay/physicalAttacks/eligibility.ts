@@ -1,22 +1,9 @@
 /**
- * getEligiblePhysicalAttacks — UI-facing projection per the
- * `physical-attack-system` spec requirement "UI-Facing Eligibility
- * Projection".
- *
- * For a given attacker + target pair, returns one row per physical
- * attack type (punch × up to 2 arms, kick × up to 2 legs, charge, DFA,
- * push, and any equipped melee weapons). Eligible rows carry an empty
- * `restrictionsFailed`; ineligible rows include the blocking reason
- * codes so the UI can render a disabled row + tooltip without
- * duplicating rules-engine logic.
- *
- * Per spec scenario "Non-adjacent target returns empty list", callers
- * passing `null`/non-adjacent targets receive an empty array — the
- * sub-panel uses that to render the "No eligible physical attacks this
- * turn" empty state.
- *
- * Adjacency is computed via `hexDistance(attacker.position,
- * target.position) === 1`.
+ * getEligiblePhysicalAttacks: one row per physical attack type (punch and kick
+ * per limb, charge, DFA, push and equipped melee weapons) for a target up to one
+ * hex away. Eligible rows have an empty `restrictionsFailed`; the others carry
+ * the blocking reason codes, so the UI can show a disabled row with a tooltip
+ * without repeating rules logic. A null or more distant target gives no rows.
  */
 
 import {

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry, ExtrudeGeometry, Shape, Vector2 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -26,13 +25,12 @@ import type { IRemoval } from '../gallery/types';
 
 import { registerTorsoCollars } from '../gallery/collarBounds';
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
-import { readGalleryJobs } from '../gallery/inputs';
 import { fitPodFaces } from '../gallery/pods';
 import { detailComparison } from '../gallery/registration';
-import { readGalleryRoster } from '../gallery/rosters';
 import { distance, fitGallerySeats, seatContact } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { readStockPrint } from './galleryPrint.test-support';
+import { geometrySurface } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -45,14 +43,7 @@ const box = (
   h: number,
   material = M.Armor,
 ): IMiniatureSurface => {
-  const geometry = new BoxGeometry(w, 8, h).translate(x, 0, z);
-  return {
-    group: G.Upper,
-    material,
-    positions: Float32Array.from(geometry.getAttribute('position').array),
-    normals: Float32Array.from(geometry.getAttribute('normal').array),
-    indices: Uint32Array.from(geometry.getIndex()!.array),
-  };
+  return geometrySurface(new BoxGeometry(w, 8, h).translate(x, 0, z), material);
 };
 
 // One solid shell with a rectangular tower above one flank.
@@ -151,18 +142,6 @@ describe('shoulder launchers on exposed armor', () => {
   );
 });
 
-async function print(referenceId: string) {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([referenceId]);
-  const rosters = new Map();
-  for (const id of job.body.variantIds)
-    rosters.set(id, await readGalleryRoster(id, C.BIPED));
-  return selectGalleryPrint(job, recipes, rosters, directory);
-}
-
 for (const [referenceId, ids] of [
   ['thunderbolt-iic-unknown', ['rt-front']],
   ['exhumer-exr-2x', ['lt-front', 'rt-front']],
@@ -172,7 +151,7 @@ for (const [referenceId, ids] of [
   itWithModels(
     `anchors the measured ${referenceId} sockets on the matching shoulder at both detail levels`,
     async () => {
-      const pick = await print(referenceId);
+      const { print: pick } = await readStockPrint(referenceId);
       const { geometry } = pick;
       let reference: ISeatHardpoint[] | undefined;
       for (const { strip, paired } of [pick.studio, pick.board]) {

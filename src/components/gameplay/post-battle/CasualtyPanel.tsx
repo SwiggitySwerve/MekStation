@@ -1,14 +1,7 @@
 /**
  * CasualtyPanel
  *
- * Lists every player-side unit that ended damaged or destroyed, or that
- * ejected or retreated, with a per-unit damage summary: exit badge, final
- * status badge,
- * destroyed locations, destroyed components, ammo bins consumed, and
- * final heat reading.
- *
- * Operates on the campaign-facing `IUnitCombatDelta` slice of the
- * outcome; exits are read through `readDeltaExitReason`, which consults
+ * Exits are read through `readDeltaExitReason`, which consults
  * the report log only for outcomes stored before `exitReason` existed.
  *
  * @module components/gameplay/post-battle/CasualtyPanel

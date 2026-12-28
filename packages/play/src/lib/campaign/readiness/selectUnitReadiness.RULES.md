@@ -19,10 +19,10 @@ combat flag, ticket, or journal event.
   (head gone, cockpit broken, three engine hits), vehicles (a location other
   than a turret or the rotor gone), VTOLs (also rotor gone or unable to lift,
   including cruise MP used up by rotor hits and criticals, or engine hit) and
-  aircraft (no structural integrity, three engine hits, or engine hits that use
-  up the safe thrust, 2 each and 1 each on a small craft). Limits saved without
-  the design's cruise MP or safe thrust are not judged by it. It
-  blocks here and in `battleCondition`. A unit that is not already Destroyed
+  aircraft (no structural integrity, three engine hits, six on a small craft, or
+  engine hits that use up the safe thrust, 2 each and 1 each on a small craft).
+  Limits saved without the design's cruise MP or safe thrust are not judged by
+  it. It blocks here and in `battleCondition`. A unit that is not already Destroyed
   stays Damaged and can be repaired.
 - A stale false flag is reconciled only when current armor, structure, and ammo
   match every recorded maximum with identical key coverage, positive structure

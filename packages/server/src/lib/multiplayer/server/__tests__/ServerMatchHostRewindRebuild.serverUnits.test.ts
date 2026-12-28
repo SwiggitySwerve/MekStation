@@ -3,7 +3,6 @@
  * MP-REWIND-DICE-1: live rolls use capture; recovery and replay consume no dice.
  */
 import Database from 'better-sqlite3';
-import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,7 +10,6 @@ import path from 'node:path';
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
-import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
@@ -63,6 +61,7 @@ import {
   nextRecoveryTurnStep,
   stepRecoveryTurn,
 } from './interactiveRecoveryTurn.test-helpers';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 const ID = 'recovery2-live-rewind',
   AT = '2026-10-18T00:00:00.000Z';
@@ -76,18 +75,7 @@ beforeEach(async () => {
   getSQLiteService({ path: path.join(dir, 'journal.db') }).initialize();
   store = new DurableMatchStore({ path: path.join(dir, 'matches.db') });
   _setCombatJournalAuthorityModeForTests('enabled');
-  global.fetch = (async (input) => {
-    const url = new URL(String(input), 'http://localhost');
-    const body = readFileSync(
-      path.join(process.cwd(), 'public', decodeURIComponent(url.pathname)),
-      'utf8',
-    );
-    return {
-      ok: true,
-      status: 200,
-      json: async () => JSON.parse(body) as unknown,
-    } as Response;
-  }) as typeof fetch;
+  global.fetch = strictCatalogFetch();
 });
 afterEach(async () => {
   await Promise.all(hosts.splice(0).map((host) => host.closeMatch()));
@@ -223,7 +211,7 @@ it.each(['current', 'legacy'] as const)(
     global.fetch = fetch as unknown as typeof global.fetch;
     const order: string[] = [];
     let rebuilt: InteractiveSession | undefined;
-    const host: IRewindRebuildHost & { d6: D6Roller } = {
+    const host: IRewindRebuildHost = {
       d6: roller,
       matchId: ID,
       store,

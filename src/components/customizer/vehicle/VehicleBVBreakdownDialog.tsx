@@ -1,9 +1,7 @@
 /**
  * Vehicle BV Breakdown Dialog
- *
- * Surfaces every field on IVehicleBVBreakdown so players can audit how the
- * final BV was computed (required by spec: defensive, offensive, pilot
- * multiplier, turret modifier, final + supporting components).
+ * Lets players audit the final BV: defensive, offensive, pilot multiplier,
+ * turret modifier and final, with selected supporting terms.
  */
 
 import React from 'react';

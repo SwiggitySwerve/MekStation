@@ -37,9 +37,6 @@ export type IntelConfidence =
 
 /**
  * Intel confidence + optional staleness attached to target projections.
- *
- * `isOutdated` is true when the tier is 'last-known' and the data was
- * last seen more than `stalenessThresholdTurns` turns ago.
  */
 export interface IIntelConfidence {
   /** Overall confidence bucket derived from the active tier. */

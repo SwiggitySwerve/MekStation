@@ -162,8 +162,10 @@ function updateEncounterAction(
   set: EncounterSet,
   get: EncounterGet,
 ): EncounterStore['updateEncounter'] {
-  return (id: string, input: IUpdateEncounterInput) =>
-    changeEncounter(
+  return (id: string, input: IUpdateEncounterInput) => {
+    // Numbered once: sent again, an edit keeps its place among the others.
+    const patch = encounterPatch(input);
+    return changeEncounter(
       set,
       get,
       () =>
@@ -174,7 +176,7 @@ function updateEncounterAction(
                 sendRequest(
                   'The encounter could not be saved',
                   encounterPath(id),
-                  encounterPatch(input),
+                  patch,
                 ),
               () => set({ error: 'The server did not answer. Saving again…' }),
             ),
@@ -182,6 +184,7 @@ function updateEncounterAction(
         ),
       'Failed to update encounter',
     );
+  };
 }
 
 function deleteEncounterAction(

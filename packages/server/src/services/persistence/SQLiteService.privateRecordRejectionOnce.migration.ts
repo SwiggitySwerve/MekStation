@@ -1,14 +1,6 @@
 /**
- * Append-once private rejection-detail identity (task 2.3 residual 9).
- *
- * rejection-detail rows are the one private kind keyed by session plus
- * command. The partial unique index names that pair without forcing
- * gm-draft (and the other kinds) to carry a command_id or to be unique
- * on one. command_id stays nullable on the table.
- *
- * The INSERT trigger requires a nonempty command_id only for
- * rejection-detail. No UPDATE trigger is added: erase and redact must
- * keep working through the shipped private_record_no_rewrite.
+ * One rejection detail per command: only rejection details are unique per command
+ * and need one. No UPDATE guard, since erasing must keep working.
  */
 export const PRIVATE_RECORD_REJECTION_ONCE_MIGRATION = {
   version: 29,

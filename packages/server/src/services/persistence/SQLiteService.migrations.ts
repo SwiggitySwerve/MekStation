@@ -1,15 +1,8 @@
-/**
- * SQLite migration catalog.
- *
- * Extracted from `SQLiteService.ts` so the service module stays under
- * the per-file line limit (mirrors the `SyncEngine.conflictResolution.ts`
- * split pattern). The runner in `SQLiteService.runMigration` applies each
- * entry inside a single transaction together with its migrations-table
- * record (audit 2026-06-09 W5.2).
- */
+/** Migrations, run in order. Each one and its record are written in one transaction. */
 
 import type Database from 'better-sqlite3';
 
+import { columnsOf } from './sqliteSchema';
 import { ACTION_AUDIT_MIGRATION } from './SQLiteService.actionAudit.migration';
 import { ACTION_AUDIT_SESSION_IDENTITY_MIGRATION } from './SQLiteService.actionAuditSessionIdentity.migration';
 import { EVENT_HISTORY_ARTIFACT_MANIFEST_MIGRATION } from './SQLiteService.artifactManifest.migration';
@@ -40,10 +33,8 @@ import { CAMPAIGN_SESSION_PARTICIPANTS_MIGRATION } from './SQLiteService.session
 import { CAMPAIGN_SESSION_STATE_MIGRATION } from './SQLiteService.sessionState.migration';
 
 /**
- * Migration definition. `up` is either a raw SQL script or a function —
- * functions are used by migrations that must inspect live schema state
- * (e.g. `pragma table_info` guards that make ALTERs idempotent, so a
- * half-applied migration can be re-run safely after a crash).
+ * `up` is a SQL script, or a function when live schema must be inspected so that
+ * a half-applied step can run again.
  */
 export interface IMigration {
   readonly version: number;
@@ -51,22 +42,15 @@ export interface IMigration {
   readonly up: string | ((db: Database.Database) => void);
 }
 
-/**
- * Add a column only when it does not already exist. SQLite's
- * `ALTER TABLE ... ADD COLUMN` has no `IF NOT EXISTS` form, and a bare
- * re-run throws "duplicate column name" — which is exactly how a
- * half-applied migration (columns added, record write lost) used to
- * brick startup in a crash-loop (audit 2026-06-09 W5.2).
- */
+/** SQLite has no `IF NOT EXISTS` for `ADD COLUMN`, so a rerun would throw. */
 function addColumnIfMissing(
   db: Database.Database,
   table: string,
   column: string,
-  ddl: string,
+  type: string,
 ): void {
-  const cols = db.pragma(`table_info(${table})`) as Array<{ name: string }>;
-  if (cols.some((c) => c.name === column)) return;
-  db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+  if (columnsOf(db, table).includes(column)) return;
+  db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
 }
 
 /**
@@ -265,43 +249,19 @@ export const MIGRATIONS: readonly IMigration[] = [
   {
     version: 4,
     name: 'pilot_abilities_spa_designation',
-    // SPA designation + xp accounting columns on pilot_abilities.
-    // Nullable, because rows written before this migration have none.
-    // Each ALTER is guarded on table_info so a half-applied state
-    // (columns exist, migrations record missing) re-runs cleanly instead
-    // of crash-looping on "duplicate column name".
+    // Nullable, for rows written before this migration.
     up: (db: Database.Database): void => {
-      addColumnIfMissing(
-        db,
-        'pilot_abilities',
-        'designation_kind',
-        'designation_kind TEXT',
-      );
-      addColumnIfMissing(
-        db,
-        'pilot_abilities',
-        'designation_value',
-        'designation_value TEXT',
-      );
-      // xp_spent stores the XP cost paid at acquisition so the panel can
-      // refund the exact amount during the creation flow. Nullable for
-      // pre-Wave-2a rows (no historical record of cost).
-      addColumnIfMissing(db, 'pilot_abilities', 'xp_spent', 'xp_spent INTEGER');
+      addColumnIfMissing(db, 'pilot_abilities', 'designation_kind', 'TEXT');
+      addColumnIfMissing(db, 'pilot_abilities', 'designation_value', 'TEXT');
+      // The XP paid, so it can be refunded exactly; empty for older rows.
+      addColumnIfMissing(db, 'pilot_abilities', 'xp_spent', 'INTEGER');
     },
   },
   {
     version: 5,
     name: 'match_logs',
     up: `
-      -- Per add-victory-and-post-battle-summary design D10: match log
-      -- persistence. Stores the full IPostBattleReport JSON blob
-      -- keyed by match id. Narrow column set — only fields we filter /
-      -- order on get real types; the JSON payload is the source of
-      -- truth for read.
-      --
-      -- Version field is denormalized as a column (cheap server-side
-      -- filter) AND embedded in the JSON payload (read-time
-      -- authority, re-validated on GET).
+      -- The JSON payload is what is read; the version column only filters.
       CREATE TABLE IF NOT EXISTS match_logs (
         id          TEXT    PRIMARY KEY,        -- IPostBattleReport.matchId == IGameSession.id
         version     INTEGER NOT NULL,           -- POST_BATTLE_REPORT_VERSION literal (currently 1)
@@ -312,10 +272,8 @@ export const MIGRATIONS: readonly IMigration[] = [
         created_at  INTEGER NOT NULL            -- Date.now() at insert (epoch ms)
       );
 
-      -- created_at: match-history list view sorts by recency.
-      -- version: operators upgrading across a future schema bump can
-      --   query stale rows (SELECT id FROM match_logs WHERE version < ?)
-      --   before running a migration.
+      -- created_at: the match list sorts by recency. version: stale rows can
+      -- be found before a schema bump.
       CREATE INDEX IF NOT EXISTS idx_match_logs_created_at ON match_logs(created_at);
       CREATE INDEX IF NOT EXISTS idx_match_logs_version    ON match_logs(version);
     `,
@@ -324,12 +282,7 @@ export const MIGRATIONS: readonly IMigration[] = [
     version: 6,
     name: 'campaigns_schema',
     up: `
-      -- Server-side campaign persistence per add-campaign-persistence
-      -- design D8. Stores the full SerializedCampaign envelope JSON keyed
-      -- by campaign id under a dedicated keyspace (its own table). The
-      -- envelope's metadata fields are denormalized as columns for cheap
-      -- server-side filtering and for the list endpoint's summary
-      -- projection (D7) — the JSON payload remains the read authority.
+      -- The columns copy the envelope for listing; the JSON payload is what is read.
       CREATE TABLE IF NOT EXISTS campaigns (
         id           TEXT    PRIMARY KEY,    -- SerializedCampaign.campaignId
         version      INTEGER NOT NULL,       -- monotonic write counter (D5)
@@ -350,20 +303,13 @@ export const MIGRATIONS: readonly IMigration[] = [
   {
     version: 7,
     name: 'campaigns_current_date_rename',
-    // `current_date` is a SQLite builtin (CURRENT_DATE): a bare-column
-    // reference parses as the keyword and returns TODAY, never the
-    // stored value — silently shadowing the v6 column (audit 2026-06-09
-    // W5.2; verified against better-sqlite3 / SQLite 3.51.1). Rename to
-    // `campaign_date`. Guarded on table_info so the rename is
-    // idempotent: fresh DBs that ran v6 get renamed, re-runs after a
-    // lost migration record no-op.
+    // A bare `current_date` is a SQLite keyword that returns today.
     up: (db: Database.Database): void => {
-      const cols = db.pragma('table_info(campaigns)') as Array<{
-        name: string;
-      }>;
-      const hasOld = cols.some((c) => c.name === 'current_date');
-      const hasNew = cols.some((c) => c.name === 'campaign_date');
-      if (hasOld && !hasNew) {
+      const columns = columnsOf(db, 'campaigns');
+      if (
+        columns.includes('current_date') &&
+        !columns.includes('campaign_date')
+      ) {
         // Quote the old name — bare `current_date` would parse as the
         // builtin even inside ALTER ... RENAME COLUMN.
         db.exec(
@@ -376,11 +322,7 @@ export const MIGRATIONS: readonly IMigration[] = [
   {
     version: 9,
     name: 'campaign_authority_migration_schema',
-    // Durable per-campaign authority cutover marker (design-campaign-
-    // authority-and-sync D10, task 5.2). One row per campaign; the payload
-    // is the JSON ICampaignCutoverMarker. State-machine legality lives in
-    // src/lib/campaign/authority/ - the table only guarantees identity and
-    // non-empty payload, matching the campaigns-table idiom.
+    // One marker per campaign; legality is checked in the authority code.
     up: `
       CREATE TABLE IF NOT EXISTS campaign_authority_migration (
         campaign_id TEXT PRIMARY KEY CHECK (length(trim(campaign_id)) > 0),
@@ -415,31 +357,22 @@ export const MIGRATIONS: readonly IMigration[] = [
   {
     version: 34,
     name: 'pilot_awards',
-    // IPilot.awards is the authoritative award record (advisor ruling Q2,
-    // 2026-12-09). JSON array of IPilotAward; rows saved before this column
-    // read as no awards. Guarded so a half-applied run re-runs cleanly.
+    // JSON array of IPilotAward.
     up: (db: Database.Database): void => {
-      addColumnIfMissing(
-        db,
-        'pilots',
-        'awards',
-        "awards TEXT NOT NULL DEFAULT '[]'",
-      );
+      addColumnIfMissing(db, 'pilots', 'awards', "TEXT NOT NULL DEFAULT '[]'");
     },
   },
   {
     version: 35,
     name: 'pilot_battle_records',
-    // IPilot.battleRecords (row 2.3.13 PR3a): JSON array of
-    // IPilotBattleRecord, one per applied campaign battle; career stats derive
-    // from it. Rows saved before this column read as no records. Guarded so a
-    // half-applied run re-runs cleanly.
+    // One IPilotBattleRecord per applied campaign battle; career stats derive
+    // from them.
     up: (db: Database.Database): void => {
       addColumnIfMissing(
         db,
         'pilots',
         'battle_records',
-        "battle_records TEXT NOT NULL DEFAULT '[]'",
+        "TEXT NOT NULL DEFAULT '[]'",
       );
     },
   },

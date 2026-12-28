@@ -2,6 +2,16 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
 import { CustomUnitApiService } from '@/services/units/CustomUnitApiService';
 
+const atlas = (id: string): IFullUnit => ({
+  id,
+  chassis: 'Atlas',
+  variant: 'AS7-X',
+  tonnage: 100,
+  techBase: 'INNER_SPHERE',
+  era: 'LATE_SUCCESSION_WARS',
+  unitType: 'BattleMech',
+});
+
 // Mock fetch globally
 global.fetch = jest.fn();
 
@@ -115,12 +125,7 @@ describe('CustomUnitApiService', () => {
 
   describe('create', () => {
     it('should create a new unit', async () => {
-      const unit: IFullUnit = {
-        id: 'temp',
-        chassis: 'Atlas',
-        variant: 'AS7-X',
-        tonnage: 100,
-      } as IFullUnit;
+      const unit = atlas('temp');
 
       // Mock findByName to return null (no conflict)
       mockFetch.mockResolvedValueOnce({
@@ -142,12 +147,7 @@ describe('CustomUnitApiService', () => {
     });
 
     it('should reject duplicate names', async () => {
-      const unit: IFullUnit = {
-        id: 'temp',
-        chassis: 'Atlas',
-        variant: 'AS7-X',
-        tonnage: 100,
-      } as IFullUnit;
+      const unit = atlas('temp');
 
       // Mock findByName to return existing unit
       mockFetch.mockResolvedValueOnce({
@@ -175,12 +175,7 @@ describe('CustomUnitApiService', () => {
     });
 
     it('should handle API errors', async () => {
-      const unit: IFullUnit = {
-        id: 'temp',
-        chassis: 'Atlas',
-        variant: 'AS7-X',
-        tonnage: 100,
-      } as IFullUnit;
+      const unit = atlas('temp');
 
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -220,12 +215,7 @@ describe('CustomUnitApiService', () => {
 
   describe('save', () => {
     it('should save an existing unit', async () => {
-      const unit: IFullUnit = {
-        id: 'custom-1',
-        chassis: 'Atlas',
-        variant: 'AS7-X',
-        tonnage: 100,
-      } as IFullUnit;
+      const unit = atlas('custom-1');
 
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -248,12 +238,7 @@ describe('CustomUnitApiService', () => {
 
   describe('save error handling', () => {
     it('should surface save API errors', async () => {
-      const unit: IFullUnit = {
-        id: 'custom-1',
-        chassis: 'Atlas',
-        variant: 'AS7-X',
-        tonnage: 100,
-      } as IFullUnit;
+      const unit = atlas('custom-1');
 
       mockFetch.mockResolvedValueOnce({
         ok: false,

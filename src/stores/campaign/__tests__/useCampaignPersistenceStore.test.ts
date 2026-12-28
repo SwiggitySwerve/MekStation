@@ -1,15 +1,7 @@
 /**
- * Campaign persistence store tests (tasks 4.6, 5.3)
- *
- * Exercises dirty tracking, debounce coalescing, load-rehydrate, conflict
- * surfacing, offline non-fatal errors, and save-metadata updates. `fetch`
- * is stubbed; the live-campaign seam is satisfied with a minimal mock
- * campaign store registered through `campaignStoreAccessor`.
+ * Campaign persistence store, with `fetch` stubbed and a stand-in live campaign
+ * store.
  */
-
-import type { StoreApi } from 'zustand';
-
-import { createStore } from 'zustand/vanilla';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -25,58 +17,23 @@ import {
 } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
-import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   AUTO_SAVE_DEBOUNCE_MS,
   useCampaignPersistenceStore,
 } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
+import {
+  jsonResponse,
+  registerStubCampaignStore,
+} from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({
   toast: jest.fn(),
 }));
 
 // =============================================================================
-// Minimal mock campaign store for the live-campaign seam
-// =============================================================================
-
-interface MockCampaignStore {
-  campaign: ICampaign | null;
-  updateCampaign: (updates: Partial<ICampaign>) => void;
-  switchCampaign: (campaign: ICampaign) => void;
-}
-
-/** The accessor signature `registerCampaignStoreAccessor` expects. */
-type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
-
-function makeMockCampaignStore(
-  initial: ICampaign | null,
-): StoreApi<MockCampaignStore> {
-  return createStore<MockCampaignStore>((set, get) => ({
-    campaign: initial,
-    updateCampaign: (updates) => {
-      const current = get().campaign;
-      set({
-        campaign: current ? { ...current, ...updates } : (updates as ICampaign),
-      });
-    },
-    switchCampaign: (nextCampaign) => {
-      set({ campaign: nextCampaign });
-    },
-  }));
-}
-
-// =============================================================================
 // Fetch stubbing
 // =============================================================================
-
-function jsonResponse(status: number, body: unknown): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-  } as Response;
-}
 
 /**
  * The typed 409 the PUT boundary now returns: the reason the base could
@@ -157,15 +114,12 @@ async function flushPromises(times = 4): Promise<void> {
 
 describe('useCampaignPersistenceStore', () => {
   let campaign: ICampaign;
-  let mockStore: StoreApi<MockCampaignStore>;
+  let mockStore: ReturnType<typeof registerStubCampaignStore>;
 
   beforeEach(() => {
     jest.useFakeTimers();
     campaign = buildPopulatedCampaign();
-    mockStore = makeMockCampaignStore(campaign);
-    registerCampaignStoreAccessor(
-      () => mockStore as unknown as ReturnType<MockAccessor>,
-    );
+    mockStore = registerStubCampaignStore(campaign);
     useCampaignPersistenceStore.getState().reset();
     useCampaignRosterStore.getState().reset();
     jest.mocked(toast).mockClear();
@@ -285,10 +239,6 @@ describe('useCampaignPersistenceStore', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
-
-  // ---------------------------------------------------------------------------
-  // Load rehydrate
-  // ---------------------------------------------------------------------------
 
   it('loadCampaign fetches, migrates, deserializes, and writes the live campaign', async () => {
     const envelope = buildSerializedCampaign(campaign, 'device-y', 3);
@@ -724,9 +674,6 @@ describe('useCampaignPersistenceStore', () => {
     useCampaignPersistenceStore.getState().markDirty();
     const result = await useCampaignPersistenceStore.getState().saveCampaign();
 
-    // The rollback used to wait for a second refused attempt. There is no
-    // second attempt now, so it has to happen here or the co-op client
-    // keeps rendering an optimistic change the server rejected.
     expect(result).toMatchObject({ status: 'conflict' });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(mockStore.getState().campaign?.currentDate.toISOString()).toBe(
@@ -820,12 +767,7 @@ describe('useCampaignPersistenceStore', () => {
     ).toEqual(['unit-atlas-as7d']);
   });
 
-  // ---------------------------------------------------------------------------
-  // CAMPAIGN-LIVE-WRITE-1: the stored co-op bearer rides the record save, and
-  // a refusal for want of it is shown, not rolled back or called "offline"
-  // ---------------------------------------------------------------------------
-
-  describe('co-op record writes and the session bearer (CAMPAIGN-LIVE-WRITE-1)', () => {
+  describe('co-op record writes and the session bearer', () => {
     const MATCH = 'match-coop';
 
     afterEach(() => {

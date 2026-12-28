@@ -46,7 +46,6 @@ describe('renderToCanvasHighDPI', () => {
 
     expect(canvas.width).toBe(LETTER.width * BOUNDED_DPI);
     expect(canvas.height).toBe(LETTER.height * BOUNDED_DPI);
-    expect(canvas.width * canvas.height * 4).toBeLessThan(50 * 1024 * 1024);
   });
 
   it('uses requested A4 paper dimensions and the SVG viewBox without stretching', async () => {

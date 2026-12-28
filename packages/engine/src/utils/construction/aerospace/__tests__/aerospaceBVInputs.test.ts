@@ -20,6 +20,7 @@ import { BlkParserService } from '@/services/conversion/BlkParserService';
 import fwsFixtures from '@/services/units/handlers/__tests__/fixtures/fixed-wing-support.json';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { AEROSPACE_DATA_DIR } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
@@ -38,11 +39,6 @@ import {
   type IDropShipBVUnit,
 } from '../dropShipBV';
 import { calculateLargeAerospaceBV } from '../dropShipComplete';
-
-const AEROSPACE_DATA_DIR = path.join(
-  process.cwd(),
-  'public/data/units/aerospace',
-);
 
 function loadCanonicalAerospace(fileName: string): Record<string, unknown> {
   return JSON.parse(
@@ -246,48 +242,43 @@ describe('aerospaceBVUnitAdapter structural input guards (MegaMek 48fcb2f64)', (
       ['NaN heatSinks', { heatSinks: Number.NaN }, /heatSinks/i],
       ['negative heatCapacity', { heatCapacity: -5 }, /heatCapacity/i],
       ['NaN heatCapacity', { heatCapacity: Number.NaN }, /heatCapacity/i],
+      // Negative Aft cancels out part of Nose so sum looks positive (10), which must fail closed
+      [
+        'a negative arc under a positive totalArmorPoints',
+        { totalArmorPoints: 10, armorByArc: { NOSE: 20, AFT: -10 } },
+        /armorByArc\.AFT/i,
+      ],
+      [
+        'a NaN patchwork arc allocation',
+        {
+          totalArmorPoints: 20,
+          armorAllocation: { Nose: 20, Aft: Number.NaN },
+          armorTypeByArc: { NOSE: 0, AFT: 2 },
+        },
+        /armorAllocation\.Aft/i,
+      ],
+      [
+        'a negative patchwork arc type code',
+        {
+          totalArmorPoints: 20,
+          armorByArc: { NOSE: 20 },
+          armorTypeByArc: { NOSE: -1 },
+        },
+        /armorTypeByArc\.NOSE/i,
+      ],
+      [
+        'patchwork with a total but no per-arc points',
+        {
+          totalArmorPoints: 20,
+          armorByArc: undefined,
+          armorAllocation: undefined,
+          armorTypeByArc: { NOSE: 4 },
+        },
+        /patchwork/i,
+      ],
     ] as const)('rejects %s', (_label, patch, pattern) => {
       const unit = makeBaseUnit(patch);
       expect(() => buildAerospaceBVInputFromUnit(unit)).toThrow(pattern);
-    });
-
-    it('rejects negative or non-finite per-arc armor even when totalArmorPoints is positive', () => {
-      // Negative Aft cancels out part of Nose so sum looks positive (10), which must fail closed
-      const negativeArc = makeBaseUnit({
-        totalArmorPoints: 10,
-        armorByArc: { NOSE: 20, AFT: -10 },
-      });
-      expect(() => buildAerospaceBVInputFromUnit(negativeArc)).toThrow(
-        /armorByArc\.AFT/i,
-      );
-
-      const nanPatchworkArc = makeBaseUnit({
-        totalArmorPoints: 20,
-        armorAllocation: { Nose: 20, Aft: Number.NaN },
-        armorTypeByArc: { NOSE: 0, AFT: 2 },
-      });
-      expect(() => buildAerospaceBVInputFromUnit(nanPatchworkArc)).toThrow(
-        /armorAllocation\.Aft/i,
-      );
-
-      const invalidPatchworkCode = makeBaseUnit({
-        totalArmorPoints: 20,
-        armorByArc: { NOSE: 20 },
-        armorTypeByArc: { NOSE: -1 },
-      });
-      expect(() => buildAerospaceBVInputFromUnit(invalidPatchworkCode)).toThrow(
-        /armorTypeByArc\.NOSE/i,
-      );
-
-      const patchworkMissingArcs = makeBaseUnit({
-        totalArmorPoints: 20,
-        armorByArc: undefined,
-        armorAllocation: undefined,
-        armorTypeByArc: { NOSE: 4 },
-      });
-      expect(() => buildAerospaceBVInputFromUnit(patchworkMissingArcs)).toThrow(
-        /patchwork/i,
-      );
     });
 
     it.each([0, 1, 11, -2, 6.5, Number.NaN, Number.POSITIVE_INFINITY])(
@@ -349,30 +340,17 @@ describe('dropShipBV and capitalShipBV structural input guards (MegaMek 48fcb2f6
   };
 
   it('rejects negative SI/armor on DropShip that would otherwise produce a false positive BV', () => {
-    // Previously: SI=-5 (-10) + 100 armor (+250) => defensive=240, final=240!
-    expect(() =>
-      calculateDropShipDefensiveBV({
-        ...validDropShip,
-        structuralIntegrity: -5,
-        totalArmorPoints: 100,
-      }),
-    ).toThrow(/non-negative integer SI and total armor/i);
-
-    // Previously: SI=20 (+40) + armor=-10 (-25) => defensive=15, final=15!
-    expect(() =>
-      calculateDropShipDefensiveBV({
-        ...validDropShip,
-        structuralIntegrity: 20,
-        totalArmorPoints: -10,
-      }),
-    ).toThrow(/non-negative integer SI and total armor/i);
-
-    expect(() =>
-      calculateDropShipDefensiveBV({
-        ...validDropShip,
-        structuralIntegrity: 1.5,
-      }),
-    ).toThrow(/non-negative integer SI and total armor/i);
+    for (const patch of [
+      // Previously: SI=-5 (-10) + 100 armor (+250) => defensive=240, final=240!
+      { structuralIntegrity: -5, totalArmorPoints: 100 },
+      // Previously: SI=20 (+40) + armor=-10 (-25) => defensive=15, final=15!
+      { structuralIntegrity: 20, totalArmorPoints: -10 },
+      { structuralIntegrity: 1.5 },
+    ]) {
+      expect(() =>
+        calculateDropShipDefensiveBV({ ...validDropShip, ...patch }),
+      ).toThrow(/non-negative integer SI and total armor/i);
+    }
 
     expect(() =>
       calculateDropShipDefensiveBV({
@@ -391,43 +369,22 @@ describe('dropShipBV and capitalShipBV structural input guards (MegaMek 48fcb2f6
     (unitType) => {
       const base: ICapitalShipBVUnit = { ...validWarShip, unitType };
 
-      // Previously: SI=-5 (-100) + armor=100 (+2500) => false valid positive defensive BV!
-      expect(() =>
-        calculateCapitalShipDefensiveBV({
-          ...base,
-          structuralIntegrity: -5,
-          totalArmorPoints: 100,
-        }),
-      ).toThrow(/non-negative integer SI and total armor/i);
+      for (const patch of [
+        // Previously: SI=-5 (-100) + armor=100 (+2500) => false valid positive defensive BV!
+        { structuralIntegrity: -5, totalArmorPoints: 100 },
+        { structuralIntegrity: 20, totalArmorPoints: -10 },
+        { structuralIntegrity: 2.5 },
+      ]) {
+        expect(() =>
+          calculateCapitalShipDefensiveBV({ ...base, ...patch }),
+        ).toThrow(/non-negative integer SI and total armor/i);
+      }
 
-      expect(() =>
-        calculateCapitalShipDefensiveBV({
-          ...base,
-          structuralIntegrity: 20,
-          totalArmorPoints: -10,
-        }),
-      ).toThrow(/non-negative integer SI and total armor/i);
-
-      expect(() =>
-        calculateCapitalShipDefensiveBV({
-          ...base,
-          structuralIntegrity: 2.5,
-        }),
-      ).toThrow(/non-negative integer SI and total armor/i);
-
-      expect(() =>
-        calculateCapitalShipDefensiveBV({
-          ...base,
-          defensiveEquipmentBV: -25,
-        }),
-      ).toThrow(/defensiveEquipmentBV/i);
-
-      expect(() =>
-        calculateCapitalShipDefensiveBV({
-          ...base,
-          defensiveEquipmentBV: Number.NaN,
-        }),
-      ).toThrow(/defensiveEquipmentBV/i);
+      for (const defensiveEquipmentBV of [-25, Number.NaN]) {
+        expect(() =>
+          calculateCapitalShipDefensiveBV({ ...base, defensiveEquipmentBV }),
+        ).toThrow(/defensiveEquipmentBV/i);
+      }
 
       expect(() =>
         calculateCapitalShipDefensiveBV({

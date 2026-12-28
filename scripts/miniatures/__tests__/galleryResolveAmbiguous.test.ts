@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import {
   BoxGeometry,
   LatheGeometry,
@@ -18,6 +17,7 @@ import { barrelAxis } from '../gallery/barrelAxis';
 import { resolveAmbiguous } from '../gallery/resolveAmbiguous';
 import { supported } from '../gallery/stripCandidates';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
+import { geometrySurface } from './geometrySurface.test-support';
 
 function setup(sign: number, arm: boolean, change = '') {
   const surface = (
@@ -25,13 +25,7 @@ function setup(sign: number, arm: boolean, change = '') {
     material = M.Weapon,
   ): IMiniatureSurface => {
     if (sign < 0) geometry.scale(1, -1, 1);
-    return {
-      material,
-      group: G.Upper,
-      positions: Float32Array.from(geometry.getAttribute('position').array),
-      normals: Float32Array.from(geometry.getAttribute('normal').array),
-      indices: Uint32Array.from(geometry.getIndex()!.array),
-    };
+    return geometrySurface(geometry, material);
   };
   const box = (
     x: number,

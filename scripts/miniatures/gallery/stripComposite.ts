@@ -1,6 +1,5 @@
 /**
  * Resolve hardware composed of several separate artist shells.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ITrimResult } from '../mounts/trimTypes';
 import type { ICandidate, IProtrusion } from './stripCandidates';

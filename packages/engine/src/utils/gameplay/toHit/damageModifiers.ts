@@ -372,20 +372,19 @@ export function calculateCalledShotModifier(
     };
   }
 
-  const calledShotReduction =
-    (calledShotInput.applyLocalAbilityReduction ?? true)
-      ? -(calledShotInput.abilities
-          ? getSharpshooterBonus(calledShotInput.abilities)
-          : 0)
+  const bonus =
+    (calledShotInput.applyLocalAbilityReduction ?? true) &&
+    calledShotInput.abilities
+      ? getSharpshooterBonus(calledShotInput.abilities)
       : 0;
-  const value = 3 - calledShotReduction;
+  const value = 3 + bonus;
 
   return {
     name: 'Called Shot',
     value,
     source: 'other',
     description:
-      calledShotReduction > 0
+      bonus < 0
         ? `Called shot (Sharpshooter): +${value}`
         : `Called shot: +${value}`,
   };

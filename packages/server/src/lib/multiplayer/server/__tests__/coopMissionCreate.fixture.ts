@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { cpSync, mkdirSync } from 'node:fs';
-import path from 'node:path';
 
 import type { CreateCoopMissionMatchBody } from '@/lib/api/securitySchemas';
 import type {
@@ -41,6 +39,7 @@ import { fieldedBattleValue } from '@/services/forces/ForceRepository.helpers.se
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
@@ -50,6 +49,26 @@ import type { ICampaignHostRegistryEntry } from '../CampaignHostRegistry';
 import { canonicalTokenPayload } from '../auth';
 
 export const FIXTURE_AT = '2026-09-27T00:00:00.000Z';
+
+/** A unit's combat state with its cockpit destroyed. */
+export function brokenCockpit(unitId: string) {
+  return {
+    ...createInitialCombatState({
+      unitId,
+      armorPerLocation: { center_torso: 30 },
+      structurePerLocation: { center_torso: 20, head: 3 },
+    }),
+    destroyedComponents: [
+      {
+        location: 'head',
+        slot: 2,
+        componentType: 'cockpit',
+        name: 'Cockpit',
+        destroyedAt: 'match-1',
+      },
+    ],
+  };
+}
 
 export async function loadOpponentTables(): Promise<void> {
   await Promise.all([
@@ -106,17 +125,6 @@ export function opponentAssertion({
   unitRef,
 }: Pick<IMatchUnitBootstrapEntry, 'unitId' | 'unitRef'>) {
   return { unitId, unitRef, side: 'opponent' as const };
-}
-
-export function archiveRouteFixture(root: string): void {
-  const archive = process.env.P2B_EVIDENCE_DIR;
-  if (!archive) return;
-  mkdirSync(archive, { recursive: true });
-  cpSync(root, path.join(archive, path.basename(root)), {
-    recursive: true,
-    errorOnExist: true,
-    force: false,
-  });
 }
 
 export function fixtureIdentity(): {
@@ -268,8 +276,7 @@ export async function acceptFixtureParticipation(
   }
 }
 
-/** Keep launch fixtures on the same review protocol as real participants.
- */
+/** Keep launch fixtures on the same review protocol as real participants. */
 export async function reviewFixtureRules(
   entry: ICampaignHostRegistryEntry,
   participants: readonly string[],

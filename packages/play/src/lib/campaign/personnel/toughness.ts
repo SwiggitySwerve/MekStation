@@ -12,9 +12,7 @@ import { roll2d6 } from '../utils/campaignDice';
 import { createKeyedRandom } from '../utils/campaignRng';
 
 /** Also what the stored campaign body has. */
-export type WithToughness = Pick<ICampaign, 'id' | 'options'> & {
-  readonly rngSeed?: number;
-};
+export type WithToughness = Pick<ICampaign, 'id' | 'options' | 'rngSeed'>;
 
 /** 0 for everybody while the campaign does not use Toughness. */
 export function toughnessScore(

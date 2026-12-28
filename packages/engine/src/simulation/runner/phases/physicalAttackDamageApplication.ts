@@ -8,13 +8,14 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { isReactiveArmorSlotName } from '@/utils/equipment/unhittableSlots';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
-  buildDefaultCriticalSlotManifest,
   type CriticalHitEvent,
   type CriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
 import { lostThisPhase } from '@/utils/gameplay/criticalHitResolution/phaseLosses';
+import { reactiveArmorBlast } from '@/utils/gameplay/criticalHitResolution/resolverState';
 import {
   phaseDamageField,
   phaseDamageOf,
@@ -41,6 +42,7 @@ import {
   applyDumpingAmmoExplosions,
 } from './weaponAttackAmmoExplosions';
 import { emitCritEvents } from './weaponAttackCriticalEvents';
+import { createWeaponAttackManifestResolver } from './weaponAttackManifest';
 import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
 interface IApplyPhysicalDamageOptions {
@@ -61,23 +63,14 @@ interface IApplyPhysicalDamageOptions {
   criticalHitModifier?: number;
   /** An Edge reroll that moved the damage to `hitLocation`. */
   edge?: IHitLocationEdgeSpend;
+  /** The physical phase when left out. */
+  phase?: GamePhase;
 }
+
+const phaseOf = (options: { phase?: GamePhase }): GamePhase =>
+  options.phase ?? GamePhase.PhysicalAttack;
 
 type PhysicalDamageResult = ReturnType<typeof resolveDamage>;
-
-function getOrSeedPhysicalCriticalManifest(
-  manifestsByUnit: Map<string, CriticalSlotManifest> | undefined,
-  unitId: string,
-): CriticalSlotManifest | undefined {
-  if (!manifestsByUnit) return undefined;
-
-  const existing = manifestsByUnit.get(unitId);
-  if (existing) return existing;
-
-  const seeded = buildDefaultCriticalSlotManifest();
-  manifestsByUnit.set(unitId, seeded);
-  return seeded;
-}
 
 function resolvePhysicalDamageResult(
   options: IApplyPhysicalDamageOptions & {
@@ -112,7 +105,7 @@ function resolvePhysicalDamageResult(
               options.events,
               options.unitId,
               options.state.turn,
-              GamePhase.PhysicalAttack,
+              phaseOf(options),
             ),
           },
         },
@@ -170,6 +163,7 @@ function applyPhysicalCriticalStateEffects(options: {
 }
 
 function emitPhysicalDamageAppliedEvents(options: {
+  phase?: GamePhase;
   events: IGameEvent[];
   gameId: string;
   nextState: IGameState;
@@ -189,7 +183,7 @@ function emitPhysicalDamageAppliedEvents(options: {
         options.events.length,
         GameEventType.DamageApplied,
         options.nextState.turn,
-        GamePhase.PhysicalAttack,
+        phaseOf(options),
         {
           unitId: options.unitId,
           location: locationDamage.location,
@@ -210,6 +204,7 @@ function emitPhysicalDamageAppliedEvents(options: {
 }
 
 function emitPhysicalUnitDestroyedEvent(options: {
+  phase?: GamePhase;
   events: IGameEvent[];
   gameId: string;
   nextState: IGameState;
@@ -225,7 +220,7 @@ function emitPhysicalUnitDestroyedEvent(options: {
     events: options.events,
     gameId: options.gameId,
     turn: options.nextState.turn,
-    phase: GamePhase.PhysicalAttack,
+    phase: phaseOf(options),
     unitId: options.unitId,
     cause:
       options.damageResult.result.destructionCause ??
@@ -253,7 +248,7 @@ export function applyPhysicalAmmoExplosions(
     damageResult: { criticalEvents: options.criticalEvents },
     critUnitDestroyed: false,
     critDestructionCause: undefined,
-    phase: GamePhase.PhysicalAttack,
+    phase: phaseOf(options),
   }).currentState;
 }
 
@@ -263,10 +258,10 @@ export function applyPhysicalDamage(
   const unitBefore = options.state.units[options.unitId];
   if (!unitBefore || unitBefore.destroyed) return options.state;
 
-  const kept = getOrSeedPhysicalCriticalManifest(
-    options.manifestsByUnit,
-    options.unitId,
-  );
+  // Undefined without a map: a default manifest would start rolling criticals.
+  const kept =
+    options.manifestsByUnit &&
+    createWeaponAttackManifestResolver(options.manifestsByUnit)(options.unitId);
   const manifest = kept && criticalSlotsNow(unitBefore, kept);
   const damageResult = resolvePhysicalDamageResult({
     ...options,
@@ -334,7 +329,7 @@ export function applyPhysicalDamage(
     targetId: options.unitId,
     critEvents: criticalEvents,
     targetPilotingSkill: unitBefore.piloting,
-    phase: GamePhase.PhysicalAttack,
+    phase: phaseOf(options),
   });
   nextState = applyPhysicalAmmoExplosions({
     ...options,
@@ -346,7 +341,7 @@ export function applyPhysicalDamage(
       ...options,
       targetId: options.unitId,
       unitId: options.sourceUnitId ?? options.unitId,
-      phase: GamePhase.PhysicalAttack,
+      phase: phaseOf(options),
     },
     nextState,
     damageResult.result.locationDamages.map(({ location }) => location),
@@ -359,7 +354,7 @@ export function applyPhysicalDamage(
     targetId: options.unitId,
     damageResult,
     target: entryAt(nextState.units, options.unitId),
-    phase: GamePhase.PhysicalAttack,
+    phase: phaseOf(options),
   });
   emitPhysicalUnitDestroyedEvent({
     ...options,
@@ -369,4 +364,44 @@ export function applyPhysicalDamage(
   });
 
   return nextState;
+}
+
+/**
+ * A critical hit on a Reactive armor slot sets the armor off: ordinary damage,
+ * each part with its own events. Any other event leaves the state as it is.
+ */
+export function applyReactiveArmorCritical(
+  context: Pick<
+    IApplyPhysicalDamageOptions,
+    | 'events'
+    | 'gameId'
+    | 'd6Roller'
+    | 'optionalRules'
+    | 'manifestsByUnit'
+    | 'phase'
+  > & { readonly targetId: string; readonly unitId: string },
+  state: IGameState,
+  event: CriticalHitEvent,
+): IGameState {
+  if (
+    event.type !== 'critical_hit_resolved' ||
+    !isReactiveArmorSlotName(event.payload.componentName)
+  )
+    return state;
+  const { targetId } = context;
+  const { armor } = entryAt(state.units, targetId);
+  return reactiveArmorBlast(armor, event.payload.location).reduce(
+    (current, hit) =>
+      applyPhysicalDamage({
+        ...context,
+        state: current,
+        unitId: targetId,
+        sourceUnitId: context.unitId,
+        hitLocation: hit.location,
+        damage: hit.damage,
+        hitKind: null,
+        phase: context.phase ?? GamePhase.WeaponAttack,
+      }),
+    state,
+  );
 }

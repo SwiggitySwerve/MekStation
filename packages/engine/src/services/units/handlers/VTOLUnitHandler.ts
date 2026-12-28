@@ -149,7 +149,7 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
     const patchwork = extractCombatVehiclePatchwork(document, layoutArmor);
 
     // Chin turret configuration
-    const chinTurret = this.parseChinTurret(document);
+    const chinTurret = this.parseChinTurret(document, layoutArmor);
 
     // Equipment
     const equipment = this.parseEquipment(document);
@@ -159,7 +159,7 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
 
     // Rotor type
     const rawTags = document.rawTags;
-    const rotorType = this.getStringFromRaw(rawTags, 'rotortype') || 'Standard';
+    const rotorType = getRawTagString(rawTags, 'rotortype') || 'Standard';
 
     return withNativeVTOLWeight(document, {
       unitType: UnitType.VTOL,
@@ -177,7 +177,7 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
       armorByLocation,
       armorLayoutError,
       totalArmorPoints,
-      maxArmorPoints: this.calculateMaxArmor(document.tonnage),
+      maxArmorPoints: getTankMaxTotalArmor(document.tonnage),
       chinTurret,
       equipment,
       transporters: document.transporters ?? [],
@@ -219,19 +219,15 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
    */
   private parseChinTurret(
     document: IBlkDocument,
+    layoutArmor: ReturnType<typeof resolveBlkVehicleArmor>,
   ): ITurretConfiguration | undefined {
     const rawTags = document.rawTags;
-    const turretType = this.getStringFromRaw(rawTags, 'turrettype');
+    const turretType = getRawTagString(rawTags, 'turrettype');
 
     return getPrimaryVehicleTurretConfiguration(
       document,
       turretType?.toLowerCase() === 'chin' ? turretType : undefined,
-      resolveBlkVehicleArmor(
-        'VTOL',
-        document.motionType,
-        document.tonnage,
-        document.armor,
-      ),
+      layoutArmor,
       true,
     );
   }
@@ -261,24 +257,6 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
   private normalizeLocation(locationKey: string): VTOLLocation {
     const normalized = locationKey.toLowerCase().replace(' equipment', '');
     return VTOL_LOCATION_MAP[normalized] || VTOLLocation.BODY;
-  }
-
-  /**
-   * Calculate maximum armor points for VTOL tonnage
-   * (TestTank.java:338: tonnage * 7 / 2 + 40, rounded down)
-   */
-  private calculateMaxArmor(tonnage: number): number {
-    return getTankMaxTotalArmor(tonnage);
-  }
-
-  /**
-   * Get string value from raw tags
-   */
-  private getStringFromRaw(
-    rawTags: Record<string, string | string[]>,
-    key: string,
-  ): string | undefined {
-    return getRawTagString(rawTags, key);
   }
 
   /**

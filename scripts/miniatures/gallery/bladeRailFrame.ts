@@ -1,7 +1,6 @@
 /**
  * A blade's cross-sections give its forward axis and roll, and the
  * contact patch on the original rail determines its insertion depth.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

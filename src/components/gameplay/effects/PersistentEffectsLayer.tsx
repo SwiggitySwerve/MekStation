@@ -5,7 +5,6 @@ import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/TabletopContext';
-import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { TokenUnitType } from '@/types/gameplay';
 
 import {
@@ -21,6 +20,7 @@ import {
 } from './damageEffectHelpers';
 import { DebrisCloud } from './DebrisCloud';
 import { EngineFire } from './EngineFire';
+import { useEffectiveReducedMotion } from './primitives/shared';
 import { SmokePuff } from './SmokePuff';
 
 export interface PersistentEffectsLayerProps {
@@ -46,8 +46,7 @@ export function PersistentEffectsLayer({
   prefersReducedMotion,
   children,
 }: PersistentEffectsLayerProps): React.ReactElement | null {
-  const systemPrefersReducedMotion = usePrefersReducedMotion();
-  const reducedMotion = prefersReducedMotion ?? systemPrefersReducedMotion;
+  const reducedMotion = useEffectiveReducedMotion(prefersReducedMotion);
   // Tabletop effects sit on the lifted centre; legacy modes keep hexToPixel.
   const hexCenter = useTabletopProjection()?.center;
   const effectStates = useMemo(
@@ -60,9 +59,7 @@ export function PersistentEffectsLayer({
       {effectStates.length > 0 && (
         <g
           data-testid="persistent-effects-layer"
-          // add-damage-feedback-effects task 7.3 chose the delta-spec path:
-          // selected/target rings remain token-local, so this layer documents
-          // the actual map order instead of pretending it is split inside tokens.
+          // Selected and target rings stay token-local, not split into here.
           data-layer-position="above-token-layer-below-attack-effects"
           pointerEvents="none"
         >
@@ -72,7 +69,6 @@ export function PersistentEffectsLayer({
                 <WreckMarker token={state.token} x={state.x} y={state.y} />
                 <SmokePuff
                   unitId={state.token.unitId}
-                  location="wreck"
                   variant="wreck"
                   x={state.x}
                   y={state.y}
@@ -158,9 +154,7 @@ function projectPersistentEffects(
     .map((token) => {
       const { x, y } = hexCenter(token.position);
       const destroyed = token.isDestroyed || destroyedUnitIds.has(token.unitId);
-      // armorPipState lives on the Mech variant only — narrow before
-      // accessing so the discriminated union stays sound. Non-mech tokens
-      // contribute no per-location smoke from prior structure damage.
+      // Only 'Mech armor adds smoke from earlier structure damage.
       const armorPipState =
         token.unitType === TokenUnitType.Mech ? token.armorPipState : undefined;
       const smokeLocations = destroyed
@@ -269,9 +263,7 @@ type WreckArchetype = 'humanoid' | 'quad' | 'lam';
 
 function resolveWreckArchetype(token: IUnitToken): WreckArchetype {
   // chassisArchetype / isQuad / isLAM live on the Mech variant only.
-  // Non-mech wrecks fall back to the humanoid silhouette — the wreck
-  // marker is only ever wired for mechs today; if a vehicle/aero wreck
-  // surface ships later, route to a per-type wreck silhouette here.
+  // Non-mech wrecks fall back to the humanoid silhouette.
   if (token.unitType !== TokenUnitType.Mech) return 'humanoid';
   if (token.chassisArchetype) return token.chassisArchetype;
   if (token.isQuad) return 'quad';

@@ -67,20 +67,10 @@ export const WARM_UP: readonly ('SpendFunds' | 'AdvanceDay')[] = [
   'SpendFunds',
   'AdvanceDay',
 ];
-export const MEASURED: readonly ('SpendFunds' | 'AdvanceDay')[] = [
-  'SpendFunds',
-  'AdvanceDay',
-  'SpendFunds',
-  'AdvanceDay',
-  'SpendFunds',
-  'AdvanceDay',
-  'SpendFunds',
-  'AdvanceDay',
-  'SpendFunds',
-  'AdvanceDay',
-  'SpendFunds',
-  'AdvanceDay',
-];
+export const MEASURED: readonly ('SpendFunds' | 'AdvanceDay')[] = Array.from(
+  { length: 6 },
+  () => ['SpendFunds', 'AdvanceDay'] as const,
+).flat();
 export const PUTS = 3;
 
 // Functional callers keep the same scenario and ingest synchronization without
@@ -172,8 +162,7 @@ function eventSequences(
     if (frame.kind !== 'CampaignEvent') return [];
     return [
       {
-        sequence: (frame as unknown as { event: ICampaignEvent }).event
-          .sequence,
+        sequence: frame.event.sequence,
         at,
       },
     ];
@@ -220,8 +209,6 @@ export async function joinedByGrant(
 ): Promise<{ readonly socket: RowSocket; readonly grantId: string }> {
   const { grantStore } = createCampaignGrantChannelDepsFromSqlite({
     clock: nowIso,
-    nowMs: Date.now,
-    nowIso,
   }).projectDeps;
   const grant = grantStore.issueGrant({
     campaignId,

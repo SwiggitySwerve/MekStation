@@ -1,12 +1,6 @@
 /**
- * Row 2.3.20: the award saves of a day must not lose an award or move its
- * `earnedAt`, whatever order the server's responses arrive in.
- *
- * Since #3497 `persistPilotAwards` sent one un-awaited `updatePilot` per pilot,
- * and each one reloaded the whole pilot list after its PUT. With two pilots
- * granted in one day, the first pilot's reload could be answered from a server
- * that had not stored the second pilot's award yet, and replace the vault
- * (the authoritative `IPilot.awards`) with that stale list.
+ * The award saves of a day must not lose an award or move its `earnedAt`,
+ * whatever order the server's responses arrive in.
  *
  * The processor and stores here are the real ones. Pilot requests go to the
  * real Pages Router handlers over the real `PilotService` / `PilotRepository`
@@ -16,20 +10,13 @@
  * is a controller the test fires itself.
  */
 
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-
-import { getDayPipeline, _resetDayPipeline } from '@/lib/campaign/dayPipeline';
+import { getDayPipeline } from '@/lib/campaign/dayPipeline';
 import {
   createAutoAwardsProcessor,
   persistDayAwardGrants,
   registerBuiltinProcessors,
-  _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
-import { resetPilotRepository, resetPilotService } from '@/services/pilots';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   answer,
   awardsOf,
@@ -46,18 +33,15 @@ import {
   type Awards,
   type HeldRequest,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
+import {
+  battleRosterEntry,
+  resetDayWorld,
+} from '@/stores/campaign/__tests__/campaignDayWorld.test-helpers';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import {
-  resetCampaignStore,
-  useCampaignStore as getCampaignStore,
-} from '@/stores/campaign/useCampaignStore';
+import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
-import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
 
@@ -66,19 +50,9 @@ jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 const JUNE_1 = new Date('3025-06-01T00:00:00Z');
 const JULY_1 = new Date('3025-07-01T00:00:00Z');
 
-const rosterEntry = (pilotId: string): ICampaignRosterEntry => ({
-  pilotId,
-  pilotName: pilotId,
-  status: CampaignPilotStatus.Active,
-  wounds: 0,
-  recoveryTime: 0,
-  xp: 0,
-  campaignXpEarned: 0,
+const rosterEntry = (pilotId: string) => ({
+  ...battleRosterEntry(pilotId),
   campaignKills: 10,
-  campaignMissions: 0,
-  hireDate: new Date('3020-01-01T00:00:00Z'),
-  primaryRole: CampaignPersonnelRole.PILOT,
-  rankIndex: 0,
 });
 
 /**
@@ -105,20 +79,6 @@ function currentCampaign(store: ReturnType<typeof getCampaignStore>) {
   const { campaign } = store.getState();
   if (!campaign) throw new Error('expected a campaign in the store');
   return campaign;
-}
-
-function resetWorld(): void {
-  jest.restoreAllMocks();
-  resetCampaignStore();
-  _resetDayPipeline();
-  _resetBuiltinRegistration();
-  useCampaignRosterStore.setState({ campaignId: null, units: [], pilots: [] });
-  usePilotStore.setState({ pilots: [], error: null });
-  resetPilotService();
-  resetPilotRepository();
-  resetSQLiteService();
-  clientSafeStorage.removeItem('campaign-store');
-  resetPilotRequestsForTests();
 }
 
 /**
@@ -234,8 +194,8 @@ async function raceSaves(
 }
 
 describe('row 2.3.20: pilot award saves under out-of-order responses', () => {
-  beforeEach(resetWorld);
-  afterEach(resetWorld);
+  beforeEach(resetDayWorld);
+  afterEach(resetDayWorld);
 
   it.each([
     ['first pilot answered first', 0],
@@ -378,27 +338,6 @@ describe('row 2.3.20: pilot award saves under out-of-order responses', () => {
         sqlite: july[id],
       });
     }
-  });
-
-  it('resetPilotRequestsForTests drops a hung save, so the next save for that pilot goes out at once', async () => {
-    controlAbortTimeouts();
-    const { store, held, pilotIds } = buildWorld();
-    const [hungPilot] = pilotIds;
-    const june = await grantJune(store, pilotIds);
-
-    // A save left unanswered at the end of one test must not hold the next
-    // test's saves for that pilot behind it until the 15 s bound.
-    hang(held, openPut(held, hungPilot));
-    await drain(held);
-    resetPilotRequestsForTests();
-    const july = await grantJuly(store, pilotIds, june);
-
-    const sentAtOnce = open(held, 'PUT').filter(
-      (r) => r.path === `/api/pilots/${hungPilot}`,
-    );
-    expect({ sentAtOnce: sentAtOnce.length }).toEqual({ sentAtOnce: 1 });
-    await drain(held);
-    expect(awardsOf(serverPilot(hungPilot))).toEqual(july[hungPilot]);
   });
 
   it('a queued award save carries no awards of a later day that is then rolled back', async () => {

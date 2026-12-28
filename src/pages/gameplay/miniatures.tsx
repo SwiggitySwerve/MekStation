@@ -1,6 +1,5 @@
 import dynamic from 'next/dynamic';
 
-/** @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md */
 import type { WorkshopEntry } from '@/components/gameplay/miniatureWorkshop/catalog';
 
 export default dynamic(

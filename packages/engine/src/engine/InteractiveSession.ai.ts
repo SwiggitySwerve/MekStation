@@ -22,7 +22,7 @@ import {
 import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { declareBombing } from '@/utils/gameplay/bombAttack';
-import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
+import { isHeldInGrapple } from '@/utils/gameplay/chainWhipHold';
 import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { lockAttack, lockHeldFire } from '@/utils/gameplay/gameSession';
 import {
@@ -150,13 +150,6 @@ function runInteractiveSessionMovementAI(
   context: IInteractiveSessionAIContext,
   sortedEntries: readonly InteractiveSessionAIUnitEntry[],
 ): void {
-  let session = context.getSession();
-  const setSession = (next: IGameSession): void => {
-    context.setSession(next);
-    // The commit may have added events of its own.
-    session = context.getSession();
-  };
-
   for (const [unitId, unit, unitSide] of sortedEntries) {
     if (
       unitSide !== context.side ||
@@ -164,7 +157,7 @@ function runInteractiveSessionMovementAI(
       swarmHostId(unit) !== undefined ||
       unit.cameOffHost ||
       unit.layingCharges !== undefined ||
-      isHeldByChainWhip(unit) ||
+      isHeldInGrapple(unit) ||
       isActivationComplete(unit)
     ) {
       continue;
@@ -177,10 +170,10 @@ function runInteractiveSessionMovementAI(
     };
 
     emitRetreatIfNeeded(context, unitId);
-    session = context.getSession();
+    const session = context.getSession();
     const abandoned = withAbandonedUnits(session, context, [unitId]);
     if (abandoned !== session) {
-      setSession(abandoned);
+      context.setSession(abandoned);
       continue;
     }
     const refreshedUnit = entryAt(session.currentState.units, unitId);
@@ -211,7 +204,7 @@ function runInteractiveSessionMovementAI(
     });
     const moved = withAIUnload(drove, { ...context, unitId });
     applyChangedSessionTerrain(context.grid, session, moved);
-    setSession(moved);
+    context.setSession(moved);
     emitUnitRetreatedIfNeeded(context, unitId);
   }
 }
@@ -494,10 +487,6 @@ function runInteractiveSessionPhysicalAI(
     if (!canActInPhysicalAttack(session, unitId)) continue;
     emitRetreatIfNeeded(context, unitId);
     session = context.getSession();
-    if (holdsFireToLeave({ ...context, ...session }, unitId)) {
-      setSession(lockPhysicalAttack(session, unitId));
-      continue;
-    }
 
     const enemies = buildEnemyAIUnits(context, context.side);
     let declared = physicalAttackDeclarationsForTurn(

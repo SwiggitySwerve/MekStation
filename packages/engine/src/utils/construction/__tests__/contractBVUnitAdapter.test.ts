@@ -62,6 +62,46 @@ const fighter = (
   ...overrides,
 });
 
+function tamerlaneUnit() {
+  const source = fixture.units.find((row) =>
+    row.path.endsWith('Tamerlane Strike Sled (Flamer).blk'),
+  );
+  if (!source) throw new Error('Missing Tamerlane fixture');
+  return source.unit;
+}
+
+/** The sponson-laser Tamerlane through the Tank handler and the adapter. */
+function parseBothWays(
+  unit: ReturnType<typeof tamerlaneUnit>,
+  armorTags: readonly string[],
+  armorByLocation: Readonly<Record<string, number>>,
+) {
+  const parsed = new VehicleUnitHandler().parse({
+    blockVersion: 1,
+    version: 'MAM0',
+    unitType: 'Tank',
+    mappedUnitType: UnitType.VEHICLE,
+    name: unit.chassis,
+    model: unit.model,
+    year: unit.year,
+    type: 'IS Level 2',
+    tonnage: unit.tonnage,
+    motionType: unit.motionType,
+    cruiseMP: unit.movement.cruiseMP,
+    armor: armorTags.map((tag) => armorByLocation[tag] ?? 0),
+    equipmentByLocation: { 'Sponson Turret Equipment': ['Medium Laser'] },
+    rawTags: {},
+  });
+  expect(parsed.success).toBe(true);
+  if (!parsed.success) throw new Error('Tamerlane handler parse failed');
+  const adapted = contractUnitToBVUnit({
+    ...unit,
+    armor: { type: unit.armor.type, byLocation: armorByLocation },
+    equipment: [{ id: 'medium-laser', location: 'SPONSON' }],
+  }) as IContractBVVehicle;
+  return { adapted, handlerUnit: parsed.data.unit };
+}
+
 describe('Converted vehicle location vocabulary', () => {
   it.each([
     ['FRONT_LEFT', SuperHeavyVehicleLocation.FRONT_LEFT],
@@ -131,88 +171,40 @@ describe('contractUnitToBVUnit (vehicles)', () => {
   );
 
   it('matches the handler for a Tamerlane that keeps its Turret armor and has a sponson laser', () => {
-    const source = fixture.units.find((row) =>
-      row.path.endsWith('Tamerlane Strike Sled (Flamer).blk'),
-    );
-    if (!source) throw new Error('Missing Tamerlane fixture');
-    const unit = source.unit;
+    const unit = tamerlaneUnit();
     const armorByLocation = unit.armor.byLocation as Readonly<
       Record<string, number>
     >;
-    const parsed = new VehicleUnitHandler().parse({
-      blockVersion: 1,
-      version: 'MAM0',
-      unitType: 'Tank',
-      mappedUnitType: UnitType.VEHICLE,
-      name: unit.chassis,
-      model: unit.model,
-      year: unit.year,
-      type: 'IS Level 2',
-      tonnage: unit.tonnage,
-      motionType: unit.motionType,
-      cruiseMP: unit.movement.cruiseMP,
-      armor: ['FRONT', 'RIGHT', 'LEFT', 'REAR', 'TURRET'].map(
-        (tag) => armorByLocation[tag] ?? 0,
-      ),
-      equipmentByLocation: { 'Sponson Turret Equipment': ['Medium Laser'] },
-      rawTags: {},
-    });
-    expect(parsed.success).toBe(true);
-    if (!parsed.success) throw new Error('Tamerlane handler parse failed');
-    const adapted = contractUnitToBVUnit({
-      ...unit,
-      armor: { type: unit.armor.type, byLocation: armorByLocation },
-      equipment: [{ id: 'medium-laser', location: 'SPONSON' }],
-    }) as IContractBVVehicle;
+    const { adapted, handlerUnit } = parseBothWays(
+      unit,
+      ['FRONT', 'RIGHT', 'LEFT', 'REAR', 'TURRET'],
+      armorByLocation,
+    );
     expect(adapted.turret).toEqual({ type: TurretType.SINGLE });
     expect(calculateBattleValueForUnit(adapted)?.breakdown).toEqual(
-      calculateBattleValueForUnit(parsed.data.unit)?.breakdown,
+      calculateBattleValueForUnit(handlerUnit)?.breakdown,
     );
   });
 
   it('matches the handler for a Tamerlane with one sponson Medium Laser', () => {
-    const source = fixture.units.find((row) =>
-      row.path.endsWith('Tamerlane Strike Sled (Flamer).blk'),
-    );
-    if (!source) throw new Error('Missing Tamerlane fixture');
-    const unit = source.unit;
+    const unit = tamerlaneUnit();
     // Drop the Turret armor value: MegaMek installs a turret from a Turret
     // armor entry (BLKTankFile.java:185), and this case checks that a sponson
     // alone does not.
     const { TURRET: _turret, ...armorByLocation } = unit.armor
       .byLocation as Readonly<Record<string, number>>;
-    const parsed = new VehicleUnitHandler().parse({
-      blockVersion: 1,
-      version: 'MAM0',
-      unitType: 'Tank',
-      mappedUnitType: UnitType.VEHICLE,
-      name: unit.chassis,
-      model: unit.model,
-      year: unit.year,
-      type: 'IS Level 2',
-      tonnage: unit.tonnage,
-      motionType: unit.motionType,
-      cruiseMP: unit.movement.cruiseMP,
-      armor: ['FRONT', 'RIGHT', 'LEFT', 'REAR'].map(
-        (tag) => armorByLocation[tag] ?? 0,
-      ),
-      equipmentByLocation: { 'Sponson Turret Equipment': ['Medium Laser'] },
-      rawTags: {},
-    });
-    expect(parsed.success).toBe(true);
-    if (!parsed.success) throw new Error('Tamerlane handler parse failed');
-    const adapted = contractUnitToBVUnit({
-      ...unit,
-      armor: { type: unit.armor.type, byLocation: armorByLocation },
-      equipment: [{ id: 'medium-laser', location: 'SPONSON' }],
-    }) as IContractBVVehicle;
+    const { adapted, handlerUnit } = parseBothWays(
+      unit,
+      ['FRONT', 'RIGHT', 'LEFT', 'REAR'],
+      armorByLocation,
+    );
     expect(adapted.equipment[0]).toMatchObject({
       location: VehicleLocation.BODY,
       isTurretMounted: true,
       isSponsonMounted: true,
     });
     const actual = calculateBattleValueForUnit(adapted);
-    const expected = calculateBattleValueForUnit(parsed.data.unit);
+    const expected = calculateBattleValueForUnit(handlerUnit);
     expect(actual?.breakdown.final).toBe(265);
     expect(actual?.breakdown).toEqual(expected?.breakdown);
     expect(adapted.turret).toBeUndefined();

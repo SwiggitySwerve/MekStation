@@ -1,7 +1,6 @@
 /**
  * A wide torso launcher can span the centerline above the cockpit. Its
  * complete carrier must follow the same side as the measured missile face.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';

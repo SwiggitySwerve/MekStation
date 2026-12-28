@@ -24,14 +24,13 @@ import {
 // Event Emitter
 // =============================================================================
 
-type EventListeners = Map<SyncEventListener, boolean>;
-const listeners: EventListeners = new Map();
+const listeners = new Set<SyncEventListener>();
 
 /**
  * Subscribe to sync events.
  */
 export function onSyncEvent(listener: SyncEventListener): () => void {
-  listeners.set(listener, true);
+  listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
@@ -41,7 +40,7 @@ export function onSyncEvent(listener: SyncEventListener): () => void {
  * Emit a sync event to all listeners.
  */
 function emitEvent(event: SyncEvent): void {
-  listeners.forEach((_, listener) => {
+  listeners.forEach((listener) => {
     try {
       listener(event);
     } catch (error) {
@@ -56,17 +55,17 @@ function emitEvent(event: SyncEvent): void {
 
 interface RetryState {
   attempts: number;
-  lastAttemptAt: number;
   timeoutId: ReturnType<typeof setTimeout> | null;
   isRetrying: boolean;
 }
 
-let retryState: RetryState = {
+const initialRetryState = (): RetryState => ({
   attempts: 0,
-  lastAttemptAt: 0,
   timeoutId: null,
   isRetrying: false,
-};
+});
+
+let retryState = initialRetryState();
 
 /**
  * Calculate delay for exponential backoff.
@@ -89,12 +88,7 @@ function resetRetryState(): void {
   if (retryState.timeoutId) {
     clearTimeout(retryState.timeoutId);
   }
-  retryState = {
-    attempts: 0,
-    lastAttemptAt: 0,
-    timeoutId: null,
-    isRetrying: false,
-  };
+  retryState = initialRetryState();
 }
 
 /** The retry state, for tests: no screen shows it. */
@@ -135,9 +129,6 @@ export function getActiveRoom(): ISyncRoom | null {
 // Reconnection Logic
 // =============================================================================
 
-/**
- * Attempt to reconnect with exponential backoff.
- */
 function attemptReconnect(room: ISyncRoom): void {
   // Check if we've exceeded max attempts
   if (retryState.attempts >= P2P_CONFIG.maxReconnectAttempts) {
@@ -151,7 +142,6 @@ function attemptReconnect(room: ISyncRoom): void {
 
   retryState.isRetrying = true;
   retryState.attempts++;
-  retryState.lastAttemptAt = Date.now();
 
   const delay = calculateRetryDelay(retryState.attempts - 1);
 
@@ -222,9 +212,7 @@ export function createSyncRoom(options: ISyncRoomOptions = {}): ISyncRoom {
     maxConns: options.maxConnections ?? P2P_CONFIG.maxConnections,
   });
 
-  // Set up event handlers
   webrtcProvider.on('synced', () => {
-    // Connection successful, reset retry state
     resetRetryState();
     emitEvent({ type: 'connected', roomCode });
   });
@@ -248,7 +236,6 @@ export function createSyncRoom(options: ISyncRoomOptions = {}): ISyncRoom {
     },
   );
 
-  // Handle connection status changes for retry logic
   webrtcProvider.on('status', (event: { connected: boolean }) => {
     if (
       !event.connected &&
@@ -256,7 +243,6 @@ export function createSyncRoom(options: ISyncRoomOptions = {}): ISyncRoom {
       !closedRooms.has(room) &&
       !retryState.isRetrying
     ) {
-      // Connection lost, start retry sequence
       attemptReconnect(room);
     }
   });
@@ -345,6 +331,20 @@ export function getLocalPeerId(): string | null {
   }
 
   return String(activeRoom.webrtcProvider.awareness.clientID);
+}
+
+/**
+ * The injected local peer ID, else the active room's, read on every call.
+ * Throws when there is neither.
+ */
+export function requireLocalPeerId(options: {
+  readonly localPeerId?: string;
+}): string {
+  const peerId = options.localPeerId ?? getLocalPeerId();
+  if (!peerId) {
+    throw new Error('No local peer id available');
+  }
+  return peerId;
 }
 
 // =============================================================================

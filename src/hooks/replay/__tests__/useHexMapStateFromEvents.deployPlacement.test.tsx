@@ -111,11 +111,11 @@ describe('GameCreated seeds tokens at the engine deploy hex and facing', () => {
     for (const token of projection.tokens) {
       const engineUnit = engineState.units[token.unitId];
       expect({ id: token.unitId, position: token.position }).toEqual({
-        id: token.unitId,
+        id: engineUnit.id,
         position: engineUnit.position,
       });
       expect({ id: token.unitId, facing: token.facing }).toEqual({
-        id: token.unitId,
+        id: engineUnit.id,
         facing: engineUnit.facing,
       });
     }

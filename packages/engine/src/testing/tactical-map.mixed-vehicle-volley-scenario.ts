@@ -3,16 +3,14 @@ import type { IGameState, IUnitToken } from '@/types/gameplay';
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { Facing, TokenUnitType, VehicleMotionType } from '@/types/gameplay';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
-import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
 import { entryAt } from '@/utils/indexed';
 
 import {
+  tacticalMapPivotedChinTurretState,
   tacticalMapAttackerToken,
   tacticalMapCombatProjection,
-  tacticalMapCombatStateForTokens,
   tacticalMapCommitInput,
   tacticalMapTargetToken,
   tacticalMapUnitWeapons,
@@ -64,38 +62,8 @@ export const tacticalMapMixedChinTurretPivotTokens: readonly [
   }),
 ];
 
-const tacticalMapMixedChinTurretPivotBaseCombatState =
-  tacticalMapCombatStateForTokens(tacticalMapMixedChinTurretPivotTokens);
-
-const tacticalMapMixedChinTurretPivotVehicleState = {
-  ...createVehicleCombatState({
-    unitId: 'attacker',
-    motionType: GroundMotionType.TRACKED,
-    turretType: TurretType.CHIN,
-    originalCruiseMP: 4,
-    armor: {},
-    structure: {},
-  }),
-  turretPivotedThisTurn: true,
-};
-
-export const tacticalMapMixedChinTurretPivotCombatState: IGameState = {
-  ...tacticalMapMixedChinTurretPivotBaseCombatState,
-  units: {
-    ...tacticalMapMixedChinTurretPivotBaseCombatState.units,
-    attacker: {
-      ...entryAt(
-        tacticalMapMixedChinTurretPivotBaseCombatState.units,
-        'attacker',
-      ),
-      secondaryFacing: Facing.Southwest,
-      combatState: {
-        kind: 'vehicle',
-        state: tacticalMapMixedChinTurretPivotVehicleState,
-      },
-    },
-  },
-};
+export const tacticalMapMixedChinTurretPivotCombatState: IGameState =
+  tacticalMapPivotedChinTurretState(tacticalMapMixedChinTurretPivotTokens);
 
 export const tacticalMapMixedChinTurretPivotUnitWeapons =
   tacticalMapUnitWeapons(

@@ -1,6 +1,5 @@
 /**
  * Left arm and side-torso loss on the released Catapult C1, and the loss of both.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  *   Scenario: Side-torso loss on the Catapult C1
  */
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';

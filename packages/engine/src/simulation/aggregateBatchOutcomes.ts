@@ -63,10 +63,6 @@ export function withCountedEventsOnly(
   };
 }
 
-type SuccessfulOutcome = {
-  report: IPostBattleReport;
-};
-
 function emptyResult(baseSeed: number): IBatchResult {
   return {
     totalRuns: 0,
@@ -145,31 +141,21 @@ function resolveBaseSeed(
 }
 
 function partitionOutcomes(outcomes: readonly IBatchOutcome[]): {
-  successful: SuccessfulOutcome[];
+  successful: IPostBattleReport[];
   erroredRuns: number;
 } {
-  const successful: SuccessfulOutcome[] = [];
-  let erroredRuns = 0;
-
-  for (const outcome of outcomes) {
-    if (outcome.report) {
-      successful.push({ report: outcome.report });
-    } else {
-      erroredRuns++;
-    }
-  }
-
-  return { successful, erroredRuns };
+  const successful = outcomes.flatMap(({ report }) => (report ? [report] : []));
+  return { successful, erroredRuns: outcomes.length - successful.length };
 }
 
 function winProbabilityFromReports(
-  successful: readonly SuccessfulOutcome[],
+  successful: readonly IPostBattleReport[],
 ): IBatchWinProbability {
   let playerWins = 0;
   let opponentWins = 0;
   let draws = 0;
 
-  for (const { report } of successful) {
+  for (const report of successful) {
     if (report.winner === GameSide.Player) {
       playerWins++;
     } else if (report.winner === GameSide.Opponent) {
@@ -202,11 +188,10 @@ function mostLikelyOutcomeFrom(
 }
 
 function turnCountFromReports(
-  successful: readonly SuccessfulOutcome[],
+  successful: readonly IPostBattleReport[],
 ): IBatchTurnCount {
   const turnCounts = successful
-    .map(({ report }) => report.turnCount)
-    .slice()
+    .map((report) => report.turnCount)
     .sort((a, b) => a - b);
   const sum = turnCounts.reduce((acc, turnCount) => acc + turnCount, 0);
 
@@ -222,13 +207,13 @@ function turnCountFromReports(
 }
 
 function sideFrequencyFromReports(
-  successful: readonly SuccessfulOutcome[],
+  successful: readonly IPostBattleReport[],
   predicate: (report: IPostBattleReport, side: GameSide) => boolean,
 ): IBatchSideFrequency {
   let playerMatches = 0;
   let opponentMatches = 0;
 
-  for (const { report } of successful) {
+  for (const report of successful) {
     if (predicate(report, GameSide.Player)) playerMatches++;
     if (predicate(report, GameSide.Opponent)) opponentMatches++;
   }
@@ -241,11 +226,11 @@ function sideFrequencyFromReports(
 }
 
 function perUnitSurvivalFromReports(
-  successful: readonly SuccessfulOutcome[],
+  successful: readonly IPostBattleReport[],
 ): Record<string, number> {
   const survivalCounts = new Map<string, number>();
 
-  for (const { report } of successful) {
+  for (const report of successful) {
     const destroyed = destroyedUnitsFromReport(report);
     for (const unit of report.units) {
       if (!destroyed.has(unit.unitId)) {

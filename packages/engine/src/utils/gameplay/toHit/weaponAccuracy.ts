@@ -50,6 +50,8 @@ const WEAPON_MODIFIERS: readonly (readonly [name: RegExp, value: number])[] = [
   [/^prototype er large laser$/, 1],
   // ISBombastLaser.java:128-142: +2 for the 16-damage shot, the only one here.
   [/^bombast laser$/, 2],
+  // ISGAC2.java, ISGAC4.java, ISGAC6.java, ISGAC8.java (weapons/unofficial/).
+  [/^gac\/\d+$/, -1],
   // MRMWeapon.java:74-76 with TWRulesWeapons.java:103. The Core rules give 0
   // (CoreRulesWeapons.java:113) and a worse cluster roll instead.
   [/^mrm \d+(?: \((?:i )?os\))?$/, 1],

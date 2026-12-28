@@ -6,6 +6,11 @@ import type {
 
 import { isAutocannon } from '../autocannonModes';
 import { usesCoreAutocannonHits } from '../coreRules';
+import {
+  isEmergencyCoolantSystemCriticalComponent,
+  isSuperCooledMyomerCriticalComponent,
+  normalizeEquipmentText,
+} from '../gameState/criticalHitPayloadPredicates';
 import { hasPlaytest3Rule } from '../optionalRuleKeys';
 import { isRiscPulseModuleName } from '../riscPulseModule';
 
@@ -44,29 +49,18 @@ export function isShieldEquipment(slot: ICriticalSlotEntry): boolean {
 export function isEmergencyCoolantSystemEquipment(
   slot: ICriticalSlotEntry,
 ): boolean {
-  if (slot.componentType !== 'equipment') {
-    return false;
-  }
-
-  const normalized = normalizeEquipmentName(slot.componentName);
   return (
-    normalized === 'emergencycoolantsystem' ||
-    normalized.includes('emergencycoolant')
+    slot.componentType === 'equipment' &&
+    isEmergencyCoolantSystemCriticalComponent(slot.componentName)
   );
 }
 
 export function isSuperCooledMyomerEquipment(
   slot: ICriticalSlotEntry,
 ): boolean {
-  if (slot.componentType !== 'equipment') {
-    return false;
-  }
-
-  const normalized = normalizeEquipmentName(slot.componentName);
   return (
-    normalized === 'scm' ||
-    normalized === 'supercooledmyomer' ||
-    normalized.includes('supercooledmyomer')
+    slot.componentType === 'equipment' &&
+    isSuperCooledMyomerCriticalComponent(slot.componentName)
   );
 }
 
@@ -75,7 +69,7 @@ export function isHarJelEquipment(slot: ICriticalSlotEntry): boolean {
     return false;
   }
 
-  return normalizeEquipmentName(slot.componentName) === 'harjel';
+  return normalizeEquipmentText(slot.componentName) === 'harjel';
 }
 
 export function isHarJelSecondaryCriticalEquipment(
@@ -86,7 +80,7 @@ export function isHarJelSecondaryCriticalEquipment(
     return false;
   }
 
-  const normalized = normalizeEquipmentName(slot.componentName);
+  const normalized = normalizeEquipmentText(slot.componentName);
   return (
     options.secondaryEffects !== false &&
     (normalized === 'harjelii' || normalized === 'harjeliii')
@@ -115,11 +109,9 @@ export function isArtemisFcsCriticalSlot(
     return false;
   }
 
-  const normalized = normalizeEquipmentName(slot.componentName);
+  const normalized = normalizeEquipmentText(slot.componentName);
   return (
     normalized.includes('artemisiv') ||
-    normalized.includes('prototypeartemisiv') ||
-    normalized.includes('protoartemisiv') ||
     normalized.includes('artemisv') ||
     normalized.includes('apollo')
   );
@@ -129,34 +121,27 @@ export function representedEquipmentExplosionDamage(
   slot: ICriticalSlotEntry,
   options: ICriticalEffectOptions,
 ): number | undefined {
-  if (
-    slot.componentType !== 'equipment' ||
-    slot.explosionDamage === undefined ||
-    slot.explosionDamage <= 0
-  ) {
-    return undefined;
-  }
-
-  if (
-    slot.explosionRequiresSecondaryEffects === true &&
-    options.secondaryEffects === false
-  ) {
-    return undefined;
-  }
-
-  return slot.explosionDamage;
+  return slot.componentType === 'equipment'
+    ? representedExplosionDamage(slot, options)
+    : undefined;
 }
 
 export function representedHotLoadedWeaponExplosionDamage(
   slot: ICriticalSlotEntry,
   options: ICriticalEffectOptions,
 ): number | undefined {
-  if (
-    slot.hotLoaded !== true ||
-    (slot.componentType !== 'weapon' && slot.componentType !== 'equipment') ||
-    slot.explosionDamage === undefined ||
-    slot.explosionDamage <= 0
-  ) {
+  return slot.hotLoaded === true &&
+    (slot.componentType === 'weapon' || slot.componentType === 'equipment')
+    ? representedExplosionDamage(slot, options)
+    : undefined;
+}
+
+/** A slot's positive explosion damage, unless its rule is switched off. */
+function representedExplosionDamage(
+  slot: ICriticalSlotEntry,
+  options: ICriticalEffectOptions,
+): number | undefined {
+  if (slot.explosionDamage === undefined || slot.explosionDamage <= 0) {
     return undefined;
   }
 
@@ -175,8 +160,4 @@ function isAutocannonCriticalSlot(slot: ICriticalSlotEntry): boolean {
     (slot.componentType === 'weapon' || slot.componentType === 'equipment') &&
     isAutocannon(slot.weaponId ?? '', slot.componentName)
   );
-}
-
-function normalizeEquipmentName(componentName: string): string {
-  return componentName.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }

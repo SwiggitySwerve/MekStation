@@ -472,11 +472,9 @@ describe('ForceRepository.helpers.server registered server seam and assigned sta
 
     const paths = [
       {
-        label: 'catalog canonical',
         call: () => resolveNodeCanonicalUnitStats('atlas-as7-d'),
       },
       {
-        label: 'assigned canonical',
         call: () =>
           resolveNodeCanonicalUnitStats('atlas-as7-d', {
             campaignId: 'camp-zero',
@@ -484,7 +482,6 @@ describe('ForceRepository.helpers.server registered server seam and assigned sta
           }),
       },
       {
-        label: 'assigned custom',
         call: () =>
           resolveNodeCanonicalUnitStats('custom-zero-bv', {
             campaignId: 'camp-zero',

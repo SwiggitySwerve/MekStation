@@ -9,6 +9,7 @@ import type { IMatchRecordRefusal } from '@/lib/multiplayer/server/matchRecordTy
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { DOOR_RECORD_PAGE } from '@/lib/multiplayer/homeDoorGame';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { WELCOME_PASS } from '../homeDoorWelcome';
 
@@ -72,7 +73,7 @@ const headerSchema = z.looseObject({
     z.looseObject({
       playerId: text,
       displayName: text.optional(),
-      side: z.enum(['player', 'opponent']).optional(),
+      side: z.enum(GameSide).optional(),
       unitIds: z.array(text).optional(),
     }),
   ),

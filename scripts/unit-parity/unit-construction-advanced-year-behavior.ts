@@ -19,11 +19,8 @@
  * or committed fixture files. Uses type-only imports from
  * `unit-construction-settings.ts` to avoid circular runtime dependencies.
  *
- * Pinned reference commits (`config/reference-policy/derivation.json` `goalPins`):
- * - megamek:    `48fcb2f64a1b3f2d575707ce5653dad64927b587`
- * - megameklab: `62bf19360382049e2e6a1e8f24e859e27bdc5878`
- * - mm-data:    `50f7efef0c9f775b0258f8283525ed4f906e1985`
- * - mekhq:      `e7adc2c6f3b17ec8ad243d30843e22207fe935e4`
+ * Java line references are at `goalPins.megamek` in
+ * `config/reference-policy/derivation.json`.
  */
 import type {
   ISettingContext,
@@ -38,7 +35,11 @@ import {
   type BehaviorProbeStatus,
   type IRulePin,
 } from './unit-construction-behavior';
-import { combineOwners } from './unit-construction-behavior-core';
+import {
+  aggregateCellObservations,
+  classifyOutcomeIntegrity,
+  toBehaviorLocalSetting,
+} from './unit-construction-behavior-core';
 
 export const ADVANCED_YEAR_CELL_IDS = [
   'aerospace/TestSmallCraft',
@@ -130,7 +131,7 @@ export interface IAdvancedYearDesignSpec {
 }
 
 export interface IAdvancedYearOutcome {
-  readonly stage: 'ok' | 'parse-error' | 'unit-type-drift' | 'exception';
+  readonly stage: 'ok' | 'parse-error' | 'handler-drift' | 'exception';
   readonly isValid: boolean;
   readonly errors: readonly string[];
   readonly measuredWeight?: number;
@@ -567,7 +568,7 @@ function evaluateViaProductionAssess(
     const doc = parsed.data.document;
     if (doc.mappedUnitType !== expectedMappedUnitType) {
       return {
-        stage: 'unit-type-drift',
+        stage: 'handler-drift',
         isValid: false,
         errors: [],
         failure: `unit-type dispatch drift: expected ${expectedMappedUnitType}, got ${String(doc.mappedUnitType)}`,
@@ -620,38 +621,13 @@ const ADVANCED_YEAR_STATUS_PRECEDENCE: readonly Exclude<
   'observed',
 ];
 
-function checkOutcomeIntegrity(
-  outcome: IAdvancedYearOutcome,
-  label: string,
-): IFailure | null {
-  if (outcome.stage === 'unit-type-drift') {
-    return {
-      status: 'drift',
-      reason: outcome.failure ?? `${label}: unit-type dispatch drift`,
-    };
-  }
-  if (outcome.stage !== 'ok') {
-    return {
-      status: 'refusal',
-      reason: outcome.failure ?? `${label}: failed at stage ${outcome.stage}`,
-    };
-  }
-  if (outcome.isValid !== (outcome.errors.length === 0)) {
-    return {
-      status: 'drift',
-      reason: `${label}: inconsistent validator verdict (isValid=${String(outcome.isValid)} with ${outcome.errors.length} error(s))`,
-    };
-  }
-  return null;
-}
-
 function classifySoleArmorTechRejection(
   outcome: IAdvancedYearOutcome,
   expectedArmorName: string,
   expectedUnitYear: number,
   label: string,
 ): IFailure | null {
-  const integrity = checkOutcomeIntegrity(outcome, label);
+  const integrity = classifyOutcomeIntegrity(outcome, label);
   if (integrity) return integrity;
   if (outcome.isValid) {
     return {
@@ -695,7 +671,7 @@ function classifyLegalOutcome(
   techRejectStatus: FailureStatus,
   techRejectDetail: string,
 ): IFailure | null {
-  const integrity = checkOutcomeIntegrity(outcome, label);
+  const integrity = classifyOutcomeIntegrity(outcome, label);
   if (integrity) return integrity;
   if (outcome.isValid) return null;
   const hasNonTech = outcome.errors.some((e) => !isAdvancedTechArmorError(e));
@@ -783,7 +759,7 @@ function probeSubtypeAdvancedYear(
     'overweight',
     LEGAL_CONTROL_YEAR,
   );
-  const overweightIntegrity = checkOutcomeIntegrity(
+  const overweightIntegrity = classifyOutcomeIntegrity(
     overweight,
     `${design.subtype} control-overweight`,
   );
@@ -935,7 +911,10 @@ function probeSubtypeAdvancedYear(
       ['opp-above-threshold', oppAboveThreshold],
     ];
   for (const [label, out] of phase2Entries) {
-    const integrity = checkOutcomeIntegrity(out, `${design.subtype} ${label}`);
+    const integrity = classifyOutcomeIntegrity(
+      out,
+      `${design.subtype} ${label}`,
+    );
     if (integrity) return finish(integrity.status, null, integrity.reason);
   }
 
@@ -1090,7 +1069,7 @@ function probeSubtypeAdvancedYear(
     LEGAL_CONTROL_YEAR,
     E - 1,
   );
-  const tightenIntegrity = checkOutcomeIntegrity(
+  const tightenIntegrity = classifyOutcomeIntegrity(
     oppOverrideTightenBefore,
     `${design.subtype} opp-override-tighten-before`,
   );
@@ -1140,7 +1119,7 @@ function probeSubtypeAdvancedYear(
     -1,
     E - 1,
   );
-  const origBeforeIntegrity = checkOutcomeIntegrity(
+  const origBeforeIntegrity = classifyOutcomeIntegrity(
     oppOrigBefore,
     `${design.subtype} opp-orig-build-before`,
   );
@@ -1198,7 +1177,7 @@ function probeSubtypeAdvancedYear(
     LEGAL_CONTROL_YEAR,
     LOW_ETL_FUTURE_YEAR,
   );
-  const lowEtlIntegrity = checkOutcomeIntegrity(
+  const lowEtlIntegrity = classifyOutcomeIntegrity(
     oppLowEtl,
     `${design.subtype} opp-low-etl-no-rescue`,
   );
@@ -1262,53 +1241,14 @@ export function probeCellAdvancedGameYear(
     return probeSubtypeAdvancedYear(family, verifierClass, design, evaluator);
   });
 
-  const nonObserved = observations.filter((o) => o.status !== 'observed');
-  if (nonObserved.length > 0) {
-    const status =
-      ADVANCED_YEAR_STATUS_PRECEDENCE.find((candidate) =>
-        nonObserved.some((o) => o.status === candidate),
-      ) ?? 'drift';
-    return {
-      key: 'gameYear',
-      family,
-      verifierClass,
-      status,
-      value: null,
-      owner: null,
-      javaPin,
-      reason: nonObserved
-        .map((o) => `${o.subtype} (${o.status}): ${o.reason ?? 'unknown'}`)
-        .join(' | '),
-      observations,
-    };
-  }
-
-  const values = new Set(observations.map((o) => o.observed));
-  if (values.size !== 1 || observations[0]?.observed === null) {
-    return {
-      key: 'gameYear',
-      family,
-      verifierClass,
-      status: 'drift',
-      value: null,
-      owner: null,
-      javaPin,
-      reason: `subtype disagreement inside ${cellId}: ${observations.map((o) => `${o.subtype}=${String(o.observed)}`).join(', ')}`,
-      observations,
-    };
-  }
-
-  return {
-    key: 'gameYear',
+  return aggregateCellObservations(
+    'gameYear',
     family,
     verifierClass,
-    status: 'observed',
-    value: observations[0].observed,
-    owner: combineOwners(observations.map((o) => o.owner)),
     javaPin,
-    reason: null,
     observations,
-  };
+    { statusPrecedence: ADVANCED_YEAR_STATUS_PRECEDENCE },
+  );
 }
 
 /**
@@ -1330,10 +1270,5 @@ export function advancedYearBehaviorLocalSetting(
     options,
   );
   if (!result) return undefined;
-  if (result.status === 'observed' && result.value !== null && result.owner) {
-    return { value: result.value, owner: result.owner };
-  }
-  return {
-    gap: `${result.status}: ${result.reason ?? `unable to observe gameYear for ${ctx.family}/${ctx.verifierClass}`}`,
-  };
+  return toBehaviorLocalSetting(key, ctx.family, ctx.verifierClass, result);
 }

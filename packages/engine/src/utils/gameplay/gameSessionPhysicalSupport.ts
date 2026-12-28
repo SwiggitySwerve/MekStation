@@ -32,9 +32,8 @@ export function weaponsFiredFromArmForAttack(
   return resolveWeaponsFiredForPhysicalAttack(options.usage, {
     attackType,
     arm: context.arm,
-    limb: options.limb ?? context.limb,
-    twoHandedZweihander:
-      options.twoHandedZweihander ?? context.twoHandedZweihander,
+    limb: options.limb,
+    twoHandedZweihander: options.twoHandedZweihander,
     explicitWeaponsFiredFromArm: context.weaponsFiredFromArm,
   });
 }
@@ -102,6 +101,8 @@ export function appendInvalidPhysicalResolution(
     'attackerId' | 'targetId' | 'attackType'
   >,
   reason: string,
+  /** Left out, the event is of the physical attack phase. */
+  phase?: GamePhase,
 ): IGameSession {
   return appendEvent(
     session,
@@ -117,6 +118,13 @@ export function appendInvalidPhysicalResolution(
       false,
       undefined,
       reason,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      phase,
     ),
   );
 }

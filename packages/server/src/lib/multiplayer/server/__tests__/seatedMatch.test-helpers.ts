@@ -9,7 +9,7 @@ import {
   type TeamLayout,
 } from '@/types/multiplayer/Lobby';
 
-import { CrewBattle } from './coopUnitControl.test-helpers';
+import { CrewBattle, fakeTimeouts } from './coopUnitControl.test-helpers';
 
 /** A battle whose seats, in order, are played by these; null is the computer. */
 export async function openSeated(
@@ -52,18 +52,7 @@ export async function openSeated(
     neverJoined: ['host', 'guest'],
     meta: seated,
   });
-  // Only the reconnect timer is simulated; the store and queue are real.
-  jest.useFakeTimers({
-    doNotFake: [
-      'Date',
-      'hrtime',
-      'nextTick',
-      'performance',
-      'queueMicrotask',
-      'setInterval',
-      'clearInterval',
-    ],
-  });
+  fakeTimeouts();
   for (const id of new Set(players)) if (id) await battle.join(id);
   return battle;
 }

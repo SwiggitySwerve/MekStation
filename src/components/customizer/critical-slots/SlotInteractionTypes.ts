@@ -52,12 +52,3 @@ export interface DoubleSlotDropState {
   onDrop: (equipmentId: string) => void;
   setIsDragOver: Dispatch<SetStateAction<boolean>>;
 }
-
-export interface DoubleSlotRemoveState {
-  canUnassign: boolean;
-  onRemove: () => void;
-}
-
-export interface DoubleSlotContextMenuState extends DoubleSlotRemoveState {
-  setContextMenu: Dispatch<SetStateAction<{ x: number; y: number } | null>>;
-}

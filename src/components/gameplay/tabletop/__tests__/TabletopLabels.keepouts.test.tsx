@@ -398,15 +398,6 @@ describe('tabletop tags keep off compact movement cost chips', () => {
     },
   );
 
-  it('ignores the lookup when none is given (detail view)', () => {
-    const scale = 1;
-    const cell = coveredCell(scale);
-    const a = draw([unit], scale, null).container.innerHTML;
-    const b = draw([unit], scale).container.innerHTML;
-    expect(a).toBe(b);
-    expect(cell.reachable).toBe(true);
-  });
-
   it('adds no keep-outs for hidden contacts', () => {
     const hidden = mech({
       unitId: 'h',

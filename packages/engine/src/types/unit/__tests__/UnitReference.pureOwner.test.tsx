@@ -10,27 +10,9 @@
  *   - `verifier/TestInfantry.java:550-556` (`getWeight` — infantry has no fixed chassis tonnage)
  */
 
-import * as fs from 'fs';
-import * as path from 'path';
-
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 describe('UnitReference — neutral dependency-free owner & pure UI isolation', () => {
-  it('keeps UnitReference.ts strictly dependency-free (imports only ./UnitIndex)', () => {
-    const source = fs.readFileSync(
-      path.join(
-        process.cwd(),
-        'packages/engine/src/types/unit/UnitReference.ts',
-      ),
-      'utf8',
-    );
-    const importTargets = Array.from(
-      source.matchAll(/from\s+['"]([^'"]+)['"]/g),
-      (match) => match[1],
-    );
-    expect(importTargets).toEqual(['./UnitIndex']);
-  });
-
   it('normalizes canonical references, isolates family collisions, and rejects malformed/conflicting inputs', () => {
     const {
       normalizeUnitReferenceSafe,

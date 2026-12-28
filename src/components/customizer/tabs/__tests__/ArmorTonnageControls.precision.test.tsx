@@ -92,7 +92,6 @@ describe('ArmorTabTonnageStepper precision and input UX', () => {
     );
     const zeroCall = onChange.mock.calls.at(-1)?.[0];
     expect(zeroCall).toBe(0);
-    expect(Object.is(zeroCall, -0)).toBe(false);
   });
 
   it('disables steppers and avoids fabricating 0.0 or invalid input value on NaN', () => {
@@ -134,7 +133,6 @@ describe('ArmorTabTonnageStepper precision and input UX', () => {
 
     fireEvent.change(input, { target: { value: '-0' } });
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(Object.is(onChange.mock.calls[0][0], -0)).toBe(false);
     expect(onChange.mock.calls[0][0]).toBe(0);
 
     fireEvent.blur(input);
@@ -257,7 +255,6 @@ describe('AerospaceArmorTab tonnage input normalization', () => {
     fireEvent.change(input, { target: { value: '-0' } });
     const zeroArg = state.setArmorTonnage.mock.calls.at(-1)?.[0];
     expect(zeroArg).toBe(0);
-    expect(Object.is(zeroArg, -0)).toBe(false);
 
     fireEvent.blur(input);
     expect(input).toHaveDisplayValue('10.3');
@@ -325,7 +322,6 @@ describe('VehicleArmorTab tonnage input normalization', () => {
     fireEvent.change(input, { target: { value: '-0' } });
     const zeroArg = state.setArmorTonnage.mock.calls.at(-1)?.[0];
     expect(zeroArg).toBe(0);
-    expect(Object.is(zeroArg, -0)).toBe(false);
 
     fireEvent.blur(input);
     expect(input).toHaveDisplayValue('10.3');

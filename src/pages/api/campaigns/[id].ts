@@ -2,55 +2,19 @@
  * /api/campaigns/[id] item endpoint
  *
  * GET    — returns the stored `SerializedCampaign`, `404` if absent.
- * PUT    — persists a `SerializedCampaign`, sent plain or gzipped, with the optimistic-concurrency
- *          stale-write guard; `409 Conflict` (with the current record)
- *          on a `baseVersion` mismatch, otherwise `200` with the stored
- *          record at its incremented `version`. A journal-native save or
- *          a create under journal authority commits the row with a journal
- *          snapshot in one transaction (`campaignRecordJournalSave`).
- *          The first PUT of a new ordinary campaign (no prior row or
- *          history) commits the pinned v1 battle rules at revision 1 by
- *          SetHouseRules in that same create; every PUT keeps the server's
- *          selection and ignores the one in the body (`newCampaignRules`).
- *          While a live co-op host holds the campaign (an entry of the
- *          shared `CampaignHostRegistry` whose host is not closed), only
- *          the host's own save is taken. "Own" is decided from the verified
- *          bearer - its principal is the entry's `hostPlayerId` - and never
- *          from the envelope's co-op session, which any client can write.
- *          The host's save runs as above under that host's single-writer
- *          lock, and the host folds and publishes the checkpoint it
- *          appended. A request with no usable bearer (absent, malformed,
- *          expired, wrong scope) is refused `401` with code
- *          `HOST_SESSION_REQUIRED` (`HOST_SESSION_EXPIRED` when the
- *          bearer only expired). A verified principal that is not the host
- *          is refused `409` with reason `live-coop-session` and the live
- *          `matchId`, in the conflict shape with the stored record (the
- *          blocked shape when no record is readable). A host save that
- *          takes a unit fighting in this session's battle off the roster, or
- *          brings a game master's correction of its condition, is refused `403` with code `UNIT_IN_BATTLE`. A save with a new order
- *          for a part the campaign's options rule out is refused `403` with
- *          code `PART_NOT_ALLOWED` (`orderableParts`), one that opens a
- *          second refit for a unit with `REFIT_ALREADY_OPEN`
- *          (`savedRefitRefusal`), and one whose money
- *          does not follow from the stored record with `MONEY_MISMATCH`
- *          (`savedMoneyRefusal`, and `savedRefitCheck` for refits). A host save that moves the date is the
- *          day advance (`liveDayAdvance`): it is refused `403` with code
- *          `CAMPAIGN_NOT_CONVERGED` while a guest is behind and
- *          `SYSTEM_CLOSED` for a jump into a closed system. Training paid for in the save takes the
- *          pilot's experience in the same transaction, and the awards and
- *          battle records a day gave its pilots (`pilotRecords`) are written
- *          in it too (`saveDayPilotRecords`). Every refusal writes
- *          nothing and tells the live host nothing.
- * DELETE — removes the server record; `204`. Idempotent. While a live
- *          co-op host holds the campaign, everyone is refused: no usable
- *          bearer is `401`, another principal `403`, and the host `403`
- *          with `LIVE_SESSION_ACTIVE`. With no live host it is unprotected -
- *          the disclosed v2.2.0 residual (record-scoped authority is B15-3).
- *
- * Spec scenarios this satisfies:
- *  - "Save a campaign", "Load a saved campaign", "Load a missing campaign"
- *  - "Delete a server record"
- *  - "Clean write increments the version", "Stale write is rejected"
+ * PUT    — persists a `SerializedCampaign`, sent plain or gzipped. A save
+ *          whose `baseVersion` is not the stored version is `409 Conflict`
+ *          with the current record; otherwise `200` with the stored record
+ *          at its incremented `version`. While a live co-op host holds the
+ *          campaign (an entry of the shared `CampaignHostRegistry` whose host
+ *          is not closed), only the host's own save is taken. "Own" is decided
+ *          from the verified bearer - its principal is the entry's
+ *          `hostPlayerId` - and never from the envelope's co-op session, which
+ *          any client can write. Every refusal writes nothing and tells the
+ *          live host nothing.
+ * DELETE — removes the server record; `204`. Idempotent. Refused to everyone
+ *          while a live co-op host holds the campaign; with no live host it
+ *          is unprotected.
  */
 
 import type { NextApiRequest, NextApiResponse, PageConfig } from 'next';
@@ -226,15 +190,13 @@ const REFIT_ALREADY_OPEN = 'REFIT_ALREADY_OPEN';
 /** Why a save whose money does not follow from the stored record is refused. */
 const MONEY_MISMATCH = 'MONEY_MISMATCH';
 
-type TradeRefusal = {
-  error: string;
-  kind: 'refused';
-} & (
+type TradeRefusalCause =
   | { code: typeof PART_NOT_ALLOWED; reason: 'part-not-allowed' }
   | { code: typeof REFIT_ALREADY_OPEN; reason: 'refit-already-open' }
   | { code: typeof MONEY_MISMATCH; reason: 'money-mismatch' }
-  | { code: 'CAMPAIGN_NOT_CONVERGED' | 'SYSTEM_CLOSED'; reason: string }
-);
+  | { code: 'CAMPAIGN_NOT_CONVERGED' | 'SYSTEM_CLOSED'; reason: string };
+
+type TradeRefusal = { error: string; kind: 'refused' } & TradeRefusalCause;
 
 /** What a page can still do with a campaign that takes no save. */
 const WRITE_REFUSED: Readonly<Record<CampaignDamage, string>> = {
@@ -472,12 +434,10 @@ async function handler(
         });
         return;
       }
-      // Task 5.7: authority is per campaign, read from the durable marker.
-      // A campaign whose marker says journal but whose journal has no
-      // stream must NOT take this write - accepting it would either start
-      // a fresh log or silently fall back to snapshot authority the
-      // marker has already superseded. It blocks, truthfully. So does one
-      // whose record is damaged or newer: it is never written over.
+      // A campaign whose marker says journal but whose journal has no stream
+      // must NOT take this write: it would start a fresh log or fall back to
+      // the superseded snapshot authority. A damaged or newer record blocks
+      // too: it is never written over.
       const { damage, hasLog } = checkCampaign(id);
       if (damage) {
         res.status(409).json({
@@ -518,51 +478,37 @@ async function handler(
         refuseForLiveSession(res, id, live.matchId);
         return;
       }
-      if (
-        live !== null &&
-        stored.kind === 'ok' &&
-        (await removesUnitInBattle(
+      if (live !== null && stored.kind === 'ok') {
+        const change = [
           live.matchId,
           stored.record.body,
           body.envelope.body,
-        ))
-      ) {
-        res.status(403).json({
-          error: 'A unit in a battle being fought cannot leave the company.',
-          kind: 'refused',
-          code: UNIT_IN_BATTLE,
-          reason: 'unit-in-battle',
-          matchId: live.matchId,
-        });
-        return;
+        ] as const;
+        const inBattle = (await removesUnitInBattle(...change))
+          ? 'A unit in a battle being fought cannot leave the company.'
+          : (await correctsUnitInBattle(...change))
+            ? 'This unit is in a battle being fought. Correct it there, or after it.'
+            : null;
+        if (inBattle) {
+          res.status(403).json({
+            error: inBattle,
+            kind: 'refused',
+            code: UNIT_IN_BATTLE,
+            reason: 'unit-in-battle',
+            matchId: live.matchId,
+          });
+          return;
+        }
       }
-      if (
-        live !== null &&
-        stored.kind === 'ok' &&
-        (await correctsUnitInBattle(
-          live.matchId,
-          stored.record.body,
-          body.envelope.body,
-        ))
-      ) {
-        res.status(403).json({
-          error:
-            'This unit is in a battle being fought. Correct it there, or after it.',
-          kind: 'refused',
-          code: UNIT_IN_BATTLE,
-          reason: 'unit-in-battle',
-          matchId: live.matchId,
-        });
-        return;
-      }
+
+      const refuse = (error: string, cause: TradeRefusalCause): void =>
+        void res.status(403).json({ error, kind: 'refused', ...cause });
 
       const orderRefusal =
         stored.kind === 'ok' &&
         savedOrderRefusal(stored.record.body, body.envelope.body);
       if (orderRefusal) {
-        res.status(403).json({
-          error: orderRefusal,
-          kind: 'refused',
+        refuse(orderRefusal, {
           code: PART_NOT_ALLOWED,
           reason: 'part-not-allowed',
         });
@@ -581,9 +527,7 @@ async function handler(
           body.envelope.body.refitOrders ?? [],
         );
       if (refitRefusal) {
-        res.status(403).json({
-          error: refitRefusal,
-          kind: 'refused',
+        refuse(refitRefusal, {
           code: REFIT_ALREADY_OPEN,
           reason: 'refit-already-open',
         });
@@ -599,12 +543,7 @@ async function handler(
           live !== null,
         );
       const refuseMoney = (error: string): void =>
-        res.status(403).json({
-          error,
-          kind: 'refused',
-          code: MONEY_MISMATCH,
-          reason: 'money-mismatch',
-        });
+        refuse(error, { code: MONEY_MISMATCH, reason: 'money-mismatch' });
       if (moneyRefusal) {
         refuseMoney(moneyRefusal);
         return;
@@ -622,11 +561,7 @@ async function handler(
         base &&
         (await liveDayAdvanceRefusal(live, base, body.envelope.body));
       if (dayRefusal) {
-        res.status(403).json({
-          error: 'The host cannot move the date yet.',
-          kind: 'refused',
-          ...dayRefusal,
-        });
+        refuse('The host cannot move the date yet.', dayRefusal);
         return;
       }
 
@@ -721,27 +656,11 @@ async function handler(
             res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
             return;
           }
-          // A stale whole-envelope write, refused in the same typed shape
-          // the command boundary uses (umbrella 8.3/8.4): why, what to do
-          // next, and the current record so the one safe recovery has
-          // something to adopt.
-          //
-          // The reason is always `base-state-unavailable`, and it is a
-          // property of this boundary rather than of this request. A `PUT`
-          // carries a whole campaign, not a command, so there is nothing
-          // to compare field-by-field; and the state this client wrote
-          // against is not recoverable, because the campaigns table keeps
-          // one row per campaign. Disjointness cannot be decided here at
-          // all, so it is not attempted.
-          //
-          // NO JOURNAL HEAD IS REPORTED, deliberately. `version` is the
-          // campaigns-table write counter, NOT a journal revision - the
-          // trap the launch-head route documents - so it is named
-          // `currentVersion` and never dressed up as a branch head.
-          //
-          // The gate above read the row before the write queue ran; a row
-          // that changed since is checked again here, because `current` is
-          // the one place this route returns a stored body.
+          // A stale save. It carries a whole campaign, so there are no fields
+          // to compare and the reason is constant; `currentVersion` is the
+          // row's write counter, not a journal head.
+          // A row that changed while this save waited is checked again for
+          // the reader, because `current` returns its stored body.
           if (
             refuseCampaignLifecycle(req, res, {
               operation: 'write',

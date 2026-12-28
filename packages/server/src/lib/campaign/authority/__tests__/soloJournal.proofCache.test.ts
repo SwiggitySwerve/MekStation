@@ -673,43 +673,9 @@ describe('readSoloJournalState content-addressed snapshot proof cache', () => {
 
   it('handles multi-page streams (>500 revisions) with exact ordering, paging and baseRevision', () => {
     const campaignId = 'multipage-505';
-    createSoloCampaign(makeDraft(campaignId), 'journal');
-    const genesis = readSoloJournalState(db(), campaignId, 1).journalState;
-
-    // Append 504 valid solo snapshots directly in one transaction (total 505 > 500 page size).
+    // 505 revisions: more than the 500-row page size.
     const totalRevisions = EVENT_JOURNAL_MAX_PAGE_SIZE + 5;
-    db()
-      .transaction(() => {
-        const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(db());
-        for (let rev = 2; rev <= totalRevisions; rev += 1) {
-          const nextState: ICampaignAuthoritativeState = {
-            ...genesis,
-            day: genesis.day + rev,
-            balance: genesis.balance + rev * 10,
-          };
-          const event: ICampaignEvent<'CampaignSnapshotPublished'> = {
-            type: 'CampaignSnapshotPublished',
-            campaignId,
-            sequence: rev - 1,
-            ts: new Date(
-              Date.parse('2026-08-01T00:00:00.000Z') + rev * 1000,
-            ).toISOString(),
-            authorPlayerId: 'owner-1',
-            scope: 'campaign',
-            payload: { state: nextState, revision: rev - 1 },
-          };
-          const res = journal.appendInBorrowedTransaction(
-            toJournalBatch({
-              campaignId,
-              commandId: `mp-${rev}`,
-              events: [event],
-              expectedPostStateDigest: computeCampaignStateDigest(nextState),
-            }),
-          );
-          if (res.kind !== 'committed') throw new Error(res.kind);
-        }
-      })
-      .immediate();
+    const genesis = populateSnapshotStream(campaignId, totalRevisions);
 
     const acrossPages = readSoloJournalState(
       db(),
@@ -845,60 +811,37 @@ describe('readSoloJournalState content-addressed snapshot proof cache', () => {
     populateSnapshotStream('sql-full-new', 512);
     populateSnapshotStream('sql-over-new', 520);
 
-    // 1. Full-to-full 512 -> 512 switch
-    reopen();
-    const cacheA = getSoloSnapshotProofCache(db());
-    const refNew512 = referenceReadSoloJournalState(
-      db(),
-      'sql-full-new',
-      512,
-      256,
-    );
-    for (let p = 0; p < 15; p += 1) {
-      readSoloJournalState(db(), 'sql-full-old', 512);
-    }
-    let lastRate512 = 0;
-    for (let p = 1; p <= 8; p += 1) {
-      const b = cacheA.stats();
-      const res = readSoloJournalState(db(), 'sql-full-new', 512, 256);
-      const a = cacheA.stats();
-      if (p === 8) {
-        expect(canonicalResult(res)).toBe(canonicalResult(refNew512));
-      }
-      expect(a.size).toBeLessThanOrEqual(SOLO_PROOF_CACHE_MAX_ENTRIES);
-      expect(cacheA.auxiliaryKeyCount()).toBeLessThanOrEqual(
-        cacheA.maxAuxiliaryKeys,
+    // A full-to-full 512 -> 512 switch, then a full-to-oversize 512 -> 520 one.
+    for (const [target, size, baseRevision] of [
+      ['sql-full-new', 512, 256],
+      ['sql-over-new', 520, 500],
+    ] as const) {
+      reopen();
+      const cache = getSoloSnapshotProofCache(db());
+      const reference = referenceReadSoloJournalState(
+        db(),
+        target,
+        size,
+        baseRevision,
       );
-      lastRate512 = (a.hits - b.hits) / 512;
-    }
-    expect(lastRate512).toBeGreaterThanOrEqual(0.95);
-
-    // 2. Full-to-oversize 512 -> 520 switch
-    reopen();
-    const cacheB = getSoloSnapshotProofCache(db());
-    const refNew520 = referenceReadSoloJournalState(
-      db(),
-      'sql-over-new',
-      520,
-      500,
-    );
-    for (let p = 0; p < 15; p += 1) {
-      readSoloJournalState(db(), 'sql-full-old', 512);
-    }
-    let lastRate520 = 0;
-    for (let p = 1; p <= 8; p += 1) {
-      const b = cacheB.stats();
-      const res = readSoloJournalState(db(), 'sql-over-new', 520, 500);
-      const a = cacheB.stats();
-      if (p === 8) {
-        expect(canonicalResult(res)).toBe(canonicalResult(refNew520));
+      for (let p = 0; p < 15; p += 1) {
+        readSoloJournalState(db(), 'sql-full-old', 512);
       }
-      expect(a.size).toBeLessThanOrEqual(SOLO_PROOF_CACHE_MAX_ENTRIES);
-      expect(cacheB.auxiliaryKeyCount()).toBeLessThanOrEqual(
-        cacheB.maxAuxiliaryKeys,
-      );
-      lastRate520 = (a.hits - b.hits) / 520;
+      let lastRate = 0;
+      for (let p = 1; p <= 8; p += 1) {
+        const b = cache.stats();
+        const res = readSoloJournalState(db(), target, size, baseRevision);
+        const a = cache.stats();
+        if (p === 8) {
+          expect(canonicalResult(res)).toBe(canonicalResult(reference));
+        }
+        expect(a.size).toBeLessThanOrEqual(SOLO_PROOF_CACHE_MAX_ENTRIES);
+        expect(cache.auxiliaryKeyCount()).toBeLessThanOrEqual(
+          cache.maxAuxiliaryKeys,
+        );
+        lastRate = (a.hits - b.hits) / size;
+      }
+      expect(lastRate).toBeGreaterThanOrEqual(0.95);
     }
-    expect(lastRate520).toBeGreaterThanOrEqual(0.95);
   });
 });

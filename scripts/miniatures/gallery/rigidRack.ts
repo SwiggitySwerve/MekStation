@@ -1,7 +1,6 @@
 /**
  * A filled missile cartridge can become a separate shell once its floor
  * stops sharing vertices with the hull. Keep the leg-bearing hip intact.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

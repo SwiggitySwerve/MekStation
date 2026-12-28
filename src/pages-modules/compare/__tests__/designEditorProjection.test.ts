@@ -2,9 +2,6 @@
  * The editor open-and-save projection the comparison reads both sides
  * through, with the real equipment catalog.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import {
   diffDesigns,
   toComparableDesign,
@@ -17,26 +14,15 @@ import {
   resetEquipmentRegistry,
 } from '@/services/equipment/EquipmentRegistry';
 
+import { stock } from './stockRecord.test-support';
+
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 type Dict = Record<string, unknown>;
-
-function stock(path: string): Dict {
-  return JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'public/data/units', `${path}.json`),
-      'utf8',
-    ),
-  ) as Dict;
-}
 
 const ATLAS = stock('battlemechs/2-star-league/standard/Atlas AS7-D');
 const MANTICORE = stock('vehicles/Manticore Heavy Tank');

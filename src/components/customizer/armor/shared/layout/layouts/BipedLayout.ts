@@ -19,6 +19,7 @@ import type {
 import {
   connectAnchors,
   edgeAnchor,
+  headAndTorsoJoints,
   layoutConfig,
   offsetAnchor,
   pathPart,
@@ -145,32 +146,7 @@ export const BIPED_PARTS = {
 
 /** How head, torsos, arms and the two outer legs join on a humanoid. */
 export const HUMANOID_JOINTS: LayoutConstraint[] = [
-  // Head connects to center torso neck
-  connectAnchors(
-    'head-to-neck',
-    { part: MechLocation.HEAD, anchor: 'bottom' },
-    { part: MechLocation.CENTER_TORSO, anchor: 'neck' },
-    5,
-    100,
-  ),
-
-  // Left torso flanks center torso on the left
-  connectAnchors(
-    'left-torso-to-center',
-    { part: MechLocation.LEFT_TORSO, anchor: 'inner' },
-    { part: MechLocation.CENTER_TORSO, anchor: 'left_side' },
-    0,
-    90,
-  ),
-
-  // Right torso flanks center torso on the right
-  connectAnchors(
-    'right-torso-to-center',
-    { part: MechLocation.RIGHT_TORSO, anchor: 'inner' },
-    { part: MechLocation.CENTER_TORSO, anchor: 'right_side' },
-    0,
-    90,
-  ),
+  ...headAndTorsoJoints(),
 
   // Left arm connects to left torso (no gap - arm directly adjacent)
   connectAnchors(

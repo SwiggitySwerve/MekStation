@@ -2,7 +2,6 @@
  * Aerospace Unit Handler
  *
  * Handler for parsing, validating, and serializing aerospace fighters.
- * Supports standard aerospace fighters, conventional fighters, and small craft.
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
@@ -233,11 +232,6 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
   }
 }
 
-// Registration Helper
-
-/**
- * Create and optionally register the aerospace handler
- */
 export function createAerospaceHandler(): AerospaceUnitHandler {
   return new AerospaceUnitHandler();
 }

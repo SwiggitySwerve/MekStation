@@ -1,10 +1,9 @@
+import { declareDominoCharge } from './battlemechPhysicalCombat.behavior.domino.test-helpers';
 import {
   Facing,
   GameEventType,
-  GameSide,
   MovementType,
   PSRTrigger,
-  physicalPhaseSession,
   scriptedDice,
   physicalContext,
   adjacentPhysicalGrid,
@@ -12,15 +11,63 @@ import {
   dominoChargeDisplacementGrid,
   elevatedChargeDisplacementGrid,
   withUnitState,
-  withPhysicalPositions,
   declareAdjacentPhysicalAttack,
-  declarePhysicalAttack,
   resolveAllPhysicalAttacks,
   type IDamageAppliedPayload,
   type IPhysicalAttackResolvedPayload,
   type IPSRTriggeredPayload,
   type IUnitDestroyedPayload,
 } from './battlemechPhysicalCombat.behavior.test-helpers';
+
+/** A charge that hits on a grid where nobody can be displaced. */
+function expectChargeWithoutDisplacement(
+  grid: ReturnType<typeof adjacentPhysicalGrid>,
+) {
+  const context = physicalContext({
+    hexesMoved: 5,
+    attackerRanThisTurn: true,
+  });
+  const declared = declareAdjacentPhysicalAttack('charge', context, {
+    facing: Facing.South,
+  });
+
+  const resolved = resolveAllPhysicalAttacks(
+    declared,
+    new Map([['attacker', context]]),
+    scriptedDice([6, 6, 3, 3, 3, 3, 3, 3]),
+    grid,
+  );
+  const event = resolved.events.find(
+    (entry) => entry.type === GameEventType.PhysicalAttackResolved,
+  );
+  const payload = event?.payload as IPhysicalAttackResolvedPayload;
+  const damageEvents = resolved.events
+    .filter((entry) => entry.type === GameEventType.DamageApplied)
+    .map((entry) => entry.payload as IDamageAppliedPayload);
+  const chargedPsrs = resolved.events
+    .filter((entry) => entry.type === GameEventType.PSRTriggered)
+    .map((entry) => entry.payload as IPSRTriggeredPayload)
+    .filter((entry) => entry.reasonCode === PSRTrigger.Charged);
+  const destroyed = resolved.events.find(
+    (entry) =>
+      entry.type === GameEventType.UnitDestroyed &&
+      (entry.payload as IUnitDestroyedPayload).cause ===
+        'impossible_displacement',
+  );
+
+  expect(payload).toMatchObject({
+    attackType: 'charge',
+    hit: true,
+  });
+  expect(payload.damage).toBeGreaterThan(0);
+  expect(payload.displacements).toBeUndefined();
+  expect(
+    damageEvents.filter((entry) => entry.unitId === 'target'),
+  ).toHaveLength(Math.ceil((payload.damage ?? 0) / 5));
+  expect(chargedPsrs).toHaveLength(0);
+  expect(destroyed).toBeUndefined();
+  return damageEvents;
+}
 
 describe('BattleMech physical combat behavior validation lane', () => {
   it('applies event-sourced domino step-out CFR decisions without forced DominoEffect PSRs', () => {
@@ -43,41 +90,11 @@ describe('BattleMech physical combat behavior validation lane', () => {
         path: [{ q: 2, r: 0 }],
       },
     });
-    const positioned = withPhysicalPositions(
-      physicalPhaseSession([
-        {
-          id: 'domino-blocker',
-          name: 'Domino Blocker',
-          side: GameSide.Opponent,
-          unitRef: 'domino-blocker-ref',
-          pilotRef: 'domino-blocker-pilot',
-          gunnery: 4,
-          piloting: 5,
-        },
-      ]),
-      {
-        facing: Facing.South,
-      },
+    const declared = withUnitState(
+      declareDominoCharge(context),
+      'domino-blocker',
+      { facing: Facing.Northeast, movementThisTurn: MovementType.Walk },
     );
-    let declared = declarePhysicalAttack(
-      positioned,
-      'attacker',
-      'target',
-      'charge',
-      context,
-    );
-    declared = withUnitState(declared, 'attacker', {
-      position: { q: 0, r: 0 },
-      facing: Facing.South,
-    });
-    declared = withUnitState(declared, 'target', {
-      position: { q: 1, r: 0 },
-    });
-    declared = withUnitState(declared, 'domino-blocker', {
-      position: { q: 1, r: 1 },
-      facing: Facing.Northeast,
-      movementThisTurn: MovementType.Walk,
-    });
 
     const resolved = resolveAllPhysicalAttacks(
       declared,
@@ -139,98 +156,16 @@ describe('BattleMech physical combat behavior validation lane', () => {
   });
 
   it('emits event-sourced charge damage without displacement when blocked', () => {
-    const context = physicalContext({
-      hexesMoved: 5,
-      attackerRanThisTurn: true,
-    });
-    const declared = declareAdjacentPhysicalAttack('charge', context, {
-      facing: Facing.South,
-    });
-
-    const resolved = resolveAllPhysicalAttacks(
-      declared,
-      new Map([['attacker', context]]),
-      scriptedDice([6, 6, 3, 3, 3, 3, 3, 3]),
+    const damageEvents = expectChargeWithoutDisplacement(
       blockedChargeDisplacementGrid(),
     );
-    const event = resolved.events.find(
-      (entry) => entry.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = event?.payload as IPhysicalAttackResolvedPayload;
-    const damageEvents = resolved.events
-      .filter((entry) => entry.type === GameEventType.DamageApplied)
-      .map((entry) => entry.payload as IDamageAppliedPayload);
-    const chargedPsrs = resolved.events
-      .filter((entry) => entry.type === GameEventType.PSRTriggered)
-      .map((entry) => entry.payload as IPSRTriggeredPayload)
-      .filter((entry) => entry.reasonCode === PSRTrigger.Charged);
-    const destroyed = resolved.events.find(
-      (entry) =>
-        entry.type === GameEventType.UnitDestroyed &&
-        (entry.payload as IUnitDestroyedPayload).cause ===
-          'impossible_displacement',
-    );
-
-    expect(payload).toMatchObject({
-      attackType: 'charge',
-      hit: true,
-    });
-    expect(payload.damage).toBeGreaterThan(0);
-    expect(payload.displacements).toBeUndefined();
-    expect(
-      damageEvents.filter((entry) => entry.unitId === 'target'),
-    ).toHaveLength(Math.ceil((payload.damage ?? 0) / 5));
     expect(
       damageEvents.filter((entry) => entry.unitId === 'attacker').length,
     ).toBeGreaterThan(0);
-    expect(chargedPsrs).toHaveLength(0);
-    expect(destroyed).toBeUndefined();
   });
 
   it('emits event-sourced charge damage without displacement when the target climb is too high', () => {
-    const context = physicalContext({
-      hexesMoved: 5,
-      attackerRanThisTurn: true,
-    });
-    const declared = declareAdjacentPhysicalAttack('charge', context, {
-      facing: Facing.South,
-    });
-
-    const resolved = resolveAllPhysicalAttacks(
-      declared,
-      new Map([['attacker', context]]),
-      scriptedDice([6, 6, 3, 3, 3, 3, 3, 3]),
-      elevatedChargeDisplacementGrid(),
-    );
-    const event = resolved.events.find(
-      (entry) => entry.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = event?.payload as IPhysicalAttackResolvedPayload;
-    const damageEvents = resolved.events
-      .filter((entry) => entry.type === GameEventType.DamageApplied)
-      .map((entry) => entry.payload as IDamageAppliedPayload);
-    const chargedPsrs = resolved.events
-      .filter((entry) => entry.type === GameEventType.PSRTriggered)
-      .map((entry) => entry.payload as IPSRTriggeredPayload)
-      .filter((entry) => entry.reasonCode === PSRTrigger.Charged);
-    const destroyed = resolved.events.find(
-      (entry) =>
-        entry.type === GameEventType.UnitDestroyed &&
-        (entry.payload as IUnitDestroyedPayload).cause ===
-          'impossible_displacement',
-    );
-
-    expect(payload).toMatchObject({
-      attackType: 'charge',
-      hit: true,
-    });
-    expect(payload.damage).toBeGreaterThan(0);
-    expect(payload.displacements).toBeUndefined();
-    expect(
-      damageEvents.filter((entry) => entry.unitId === 'target'),
-    ).toHaveLength(Math.ceil((payload.damage ?? 0) / 5));
-    expect(chargedPsrs).toHaveLength(0);
-    expect(destroyed).toBeUndefined();
+    expectChargeWithoutDisplacement(elevatedChargeDisplacementGrid());
   });
 
   it('emits event-sourced charge-miss domino displacement from an occupied side hex', () => {

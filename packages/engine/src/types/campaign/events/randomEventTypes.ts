@@ -37,16 +37,6 @@ export type IRandomEventEffect =
   | { readonly type: 'prisoner_casualty'; readonly count: number }
   | { readonly type: 'scenario_trigger'; readonly scenarioType: string }
   | {
-      readonly type: 'personnel_status_change';
-      readonly personId: string;
-      readonly newStatus: string;
-    }
-  | {
-      readonly type: 'xp_award';
-      readonly personId: string;
-      readonly amount: number;
-    }
-  | {
       readonly type: 'notification';
       readonly message: string;
       readonly severity: string;

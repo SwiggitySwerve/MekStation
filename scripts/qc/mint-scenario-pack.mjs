@@ -35,9 +35,7 @@ const repoRoot = path.resolve(
 );
 
 // Kept in sync with `e2e/scenario-pack-minting.spec.ts`'s `MINT_MODES` keys
-// by hand (the same duplication `run-flow-audit.mjs` accepts for its own
-// `--list` printer vs. the TS-side FLOW_MANIFEST — this list is only used
-// for the CLI's own arg validation, never fed into a test).
+// by hand. A pack id listed here is minted through the Playwright transport.
 const PLAYWRIGHT_PACK_IDS = [
   'navigation-briefing',
   'personnel-roster',
@@ -135,6 +133,11 @@ async function runJestMint(packId, extraArgs) {
     shell: process.platform === 'win32',
   });
 
+  forwardExit(child);
+}
+
+/** Ends this process the way the child ended: 1 on a spawn error or signal, else its exit code. */
+function forwardExit(child) {
   child.on('error', (error) => {
     console.error(error);
     process.exit(1);
@@ -166,11 +169,5 @@ async function runPlaywrightMint(packId, extraArgs) {
     stdio: 'inherit',
   });
 
-  child.on('error', (error) => {
-    console.error(error);
-    process.exit(1);
-  });
-  child.on('exit', (code, signal) => {
-    process.exit(signal ? 1 : (code ?? 1));
-  });
+  forwardExit(child);
 }

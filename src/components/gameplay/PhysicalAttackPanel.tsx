@@ -40,7 +40,7 @@ import {
   useGameplaySelector,
   useSelectedUnit,
 } from '@/stores/useGameplayStore';
-import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import { GamePhase, type IHexCoordinate } from '@/types/gameplay';
 import { uniqueINarcPodTargets } from '@/utils/gameplay/specialWeaponMechanics';
 
@@ -167,11 +167,8 @@ export function PhysicalAttackPanel({
     [interactiveSession, selected, unitWeapons],
   );
 
-  /**
-   * Compute the list of adjacent enemy targets for the current
-   * attacker. "Adjacent" = `hexDistance(...) === 1`. Destroyed units
-   * are excluded — you can't melee a wreck.
-   */
+  // Visible enemies still on the field in the attacker's hex or an adjacent
+  // one, with their iNarc pods as separate brush-off choices.
   const meleeTargets = useMemo<MeleeTarget[]>(
     () => buildMeleeTargets({ selected, session, isHidden }),
     [isHidden, selected, session],
@@ -227,23 +224,12 @@ export function PhysicalAttackPanel({
    * Per task 3.1-3.3: project the engine's `getEligiblePhysicalAttacks`
    * into one row per attack type. Rows include both eligible and
    * ineligible options — ineligible rows render disabled + with a
-   * tooltip (task 4.4).
+   * tooltip (task 4.4). The forecast input for the inline preview mirrors
+   * the staged attack type + limb, so the preview's TN + damage numbers
+   * match the row.
    */
-  const options = useMemo<readonly IPhysicalAttackOption[]>(
-    () =>
-      buildPhysicalAttackOptions({
-        selected,
-        targetState,
-        session,
-        physicalAttackPlan,
-        selectedTargetIsINarcPod,
-        attackerTonnage,
-        targetTonnage,
-        physicalGrid,
-        attackerWeapons,
-        attackerJumpMP,
-      }),
-    [
+  const { options, forecastInput } = useMemo(() => {
+    const args = {
       selected,
       targetState,
       session,
@@ -254,51 +240,29 @@ export function PhysicalAttackPanel({
       physicalGrid,
       attackerWeapons,
       attackerJumpMP,
-    ],
-  );
-
-  /**
-   * The attack input for the inline preview of the staged attack. It mirrors
-   * the staged attack type + limb, so the preview's TN + damage numbers match
-   * the row.
-   */
-  const forecastInput = useMemo(
-    () =>
-      buildPhysicalAttackForecastInput({
-        selected,
-        targetState,
-        session,
-        physicalAttackPlan,
-        selectedTargetIsINarcPod,
-        attackerTonnage,
-        targetTonnage,
-        physicalGrid,
-        attackerWeapons,
-        attackerJumpMP,
-      }),
-    [
-      selected,
-      targetState,
-      session,
-      physicalAttackPlan,
-      selectedTargetIsINarcPod,
-      attackerTonnage,
-      targetTonnage,
-      physicalGrid,
-      attackerWeapons,
-      attackerJumpMP,
-    ],
-  );
+    };
+    return {
+      options: buildPhysicalAttackOptions(args),
+      forecastInput: buildPhysicalAttackForecastInput(args),
+    };
+  }, [
+    selected,
+    targetState,
+    session,
+    physicalAttackPlan,
+    selectedTargetIsINarcPod,
+    attackerTonnage,
+    targetTonnage,
+    physicalGrid,
+    attackerWeapons,
+    attackerJumpMP,
+  ]);
 
   const showZweihanderToggle = showZweihanderToggleFor(
     physicalAttackPlan.attackType,
     selected?.state.abilities,
     physicalAttackPlan.limb,
   );
-
-  // ---------------------------------------------------------------------------
-  // Callbacks
-  // ---------------------------------------------------------------------------
 
   const handleSelectTarget = useCallback(
     (target: MeleeTarget) => {
@@ -398,10 +362,6 @@ export function PhysicalAttackPanel({
     clearPhysicalAttackPlan();
     onIntentChange?.(null);
   };
-
-  // ---------------------------------------------------------------------------
-  // Render
-  // ---------------------------------------------------------------------------
 
   if (!session || !selected) return null;
   if (phase !== GamePhase.PhysicalAttack) return null;

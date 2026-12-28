@@ -133,6 +133,39 @@ describe('PosturePalette', () => {
     expect(drop).toHaveBeenCalledTimes(1);
   });
 
+  it('says why a drafted posture clashes with the route behind its picture only, and still takes it back', () => {
+    const drop = jest.fn();
+    const refusal = 'Careful stand ends the move. Remove the route.';
+    render(
+      <PosturePalette
+        entries={[
+          entry({ action: 'CAREFUL_STAND', label: 'Careful Stand' }),
+          entry({ action: 'GO_PRONE', label: 'Go Prone', mpCost: 1 }),
+          entry({ action: 'EVADE', label: 'Evade', mpCost: 0 }),
+        ]}
+        onAddPosture={() => {}}
+        dropOf={(action) =>
+          action === 'CAREFUL_STAND' || action === 'EVADE' ? drop : undefined
+        }
+        refusal={refusal}
+      />,
+    );
+    const refused = screen.getByTestId('posture-action-CAREFUL_STAND');
+    expect(refused).toHaveTextContent(/^$/);
+    expect(refused).toHaveAttribute('title', `Careful Stand · ${refusal}`);
+    expect(refused).toHaveAccessibleName(`Careful Stand, 2 MP. ${refusal}`);
+    // Neither an order nobody drafted nor evading, which goes with any route.
+    expect(screen.getAllByTestId('order-refused')).toHaveLength(1);
+    expect(refused).toContainElement(screen.getByTestId('order-refused'));
+    for (const action of ['GO_PRONE', 'EVADE'])
+      expect(
+        screen.getByTestId(`posture-action-${action}`),
+      ).not.toHaveAccessibleName(expect.stringContaining(refusal));
+
+    fireEvent.click(refused);
+    expect(drop).toHaveBeenCalledTimes(1);
+  });
+
   it('gives the reason of a disabled entry and does not dispatch', () => {
     const onAddPosture = jest.fn();
     render(

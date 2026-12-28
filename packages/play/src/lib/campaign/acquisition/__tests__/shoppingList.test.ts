@@ -149,6 +149,9 @@ describe('Shopping List Queue Management', () => {
 
       expect(updated.items.length).toBe(1);
       expect(updated.items[0]).toEqual(request);
+      // The original list is unchanged.
+      expect(list.items.length).toBe(0);
+      expect(list).not.toBe(updated);
     });
 
     it('should add multiple requests in sequence', () => {
@@ -162,16 +165,6 @@ describe('Shopping List Queue Management', () => {
       list = addRequest(list, req3);
 
       expect(list.items).toEqual([req1, req2, req3]);
-    });
-
-    it('should maintain immutability (original list unchanged)', () => {
-      const list = createShoppingList();
-      const request = createTestRequest();
-      const updated = addRequest(list, request);
-
-      expect(list.items.length).toBe(0);
-      expect(updated.items.length).toBe(1);
-      expect(list).not.toBe(updated);
     });
   });
 
@@ -239,6 +232,9 @@ describe('Shopping List Queue Management', () => {
 
       expect(updated.items[0].status).toBe('in_transit');
       expect(updated.items[0].id).toBe('req-1');
+      // The original list is unchanged.
+      expect(list.items[0].status).toBe('pending');
+      expect(list).not.toBe(updated);
     });
 
     it('should update multiple fields', () => {
@@ -271,18 +267,6 @@ describe('Shopping List Queue Management', () => {
       });
 
       expect(updated.items[0].status).toBe('pending');
-    });
-
-    it('should maintain immutability (original list unchanged)', () => {
-      const req1 = createTestRequest({ id: 'req-1', status: 'pending' });
-      let list = createShoppingList();
-      list = addRequest(list, req1);
-
-      const updated = updateRequest(list, 'req-1', { status: 'in_transit' });
-
-      expect(list.items[0].status).toBe('pending');
-      expect(updated.items[0].status).toBe('in_transit');
-      expect(list).not.toBe(updated);
     });
 
     it('should preserve other items when updating one', () => {

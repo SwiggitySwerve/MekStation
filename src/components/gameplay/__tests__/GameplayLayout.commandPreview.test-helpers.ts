@@ -183,6 +183,79 @@ function gridWithTerrain(
   };
 }
 
+/** A fresh shooter and, two hexes east, the valid target it has not fired on. */
+function makeShotScene() {
+  return {
+    grid: createMinimalGrid(3),
+    attacker: makeToken({
+      unitId: 'a1',
+      isSelected: true,
+      position: { q: 0, r: 0 },
+      facing: Facing.Southeast,
+    }),
+    target: makeToken({
+      unitId: 't1',
+      side: GameSide.Opponent,
+      isValidTarget: true,
+      position: { q: 2, r: 0 },
+      facing: Facing.North,
+    }),
+  };
+}
+
+/** The preview of a physical attack by `a1` on `t1` in the next hex. */
+function buildAdjacentAttackPreview({
+  attacker,
+  unitBindings = [makeUnitBinding()],
+  grid = createMinimalGrid(3),
+  ...attack
+}: Pick<
+  IBuildCommandPreviewInputsParams,
+  'physicalAttackType' | 'physicalAttackLimb'
+> & {
+  readonly attacker?: Partial<IUnitGameState>;
+  readonly unitBindings?: IGameUnit[];
+  readonly grid?: IHexGrid;
+}) {
+  const currentState = makeState({
+    phase: GamePhase.PhysicalAttack,
+    units: {
+      a1: {
+        ...makeUnitState({
+          id: 'a1',
+          side: GameSide.Player,
+          position: { q: 0, r: 0 },
+        }),
+        ...attacker,
+      },
+      t1: makeUnitState({
+        id: 't1',
+        side: GameSide.Opponent,
+        position: { q: 1, r: 0 },
+      }),
+    },
+  });
+  return buildLayoutPreviewInputs({
+    currentState,
+    selectedUnitId: 'a1',
+    activeTargetId: null,
+    tokens: [
+      makeToken({
+        unitId: 't1',
+        side: GameSide.Opponent,
+        position: currentState.units.t1.position,
+      }),
+    ],
+    unitBindings,
+    mapRadius: 3,
+    grid,
+    unitWeapons: {},
+    hitChance: null,
+    physicalAttackTargetId: 't1',
+    ...attack,
+  });
+}
+
 export {
   Facing,
   GamePhase,
@@ -192,9 +265,11 @@ export {
   TerrainType,
   TokenUnitType,
   UnitType,
+  buildAdjacentAttackPreview,
   buildLayoutPreviewInputs,
   createMinimalGrid,
   gridWithTerrain,
+  makeShotScene,
   makeState,
   makeToken,
   makeUnitBinding,

@@ -11,27 +11,25 @@ import {
 import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
 import { useAppearanceStore } from '@/stores/useAppearanceStore';
 
+/** A media query list that matches only the reduced-motion query. */
+function matchReducedMotion(query: string): MediaQueryList {
+  return {
+    matches: query === REDUCED_MOTION_QUERY,
+    media: query,
+    onchange: null,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => true,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+  };
+}
+
 describe('getPrefersReducedMotion', () => {
   it('reads the reduced-motion media query', () => {
-    const mediaQueryList: MediaQueryList = {
-      matches: true,
-      media: REDUCED_MOTION_QUERY,
-      onchange: null,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      dispatchEvent: () => true,
-      addListener: () => undefined,
-      removeListener: () => undefined,
-    };
-
-    expect(
-      getPrefersReducedMotion({
-        matchMedia: (query) =>
-          query === REDUCED_MOTION_QUERY
-            ? mediaQueryList
-            : { ...mediaQueryList, matches: false, media: query },
-      }),
-    ).toBe(true);
+    expect(getPrefersReducedMotion({ matchMedia: matchReducedMotion })).toBe(
+      true,
+    );
   });
 });
 
@@ -49,7 +47,7 @@ describe('the app motion settings', () => {
     ['none', true],
   ] as const)('animation level %s reduces motion: %s', (level, reduced) => {
     const { result } = renderHook(() => usePrefersReducedMotion());
-    act(() => useAppearanceStore.getState().setAnimationLevel(level));
+    act(() => useAppearanceStore.setState({ animationLevel: level }));
     expect(result.current).toBe(reduced);
     expect(getPrefersReducedMotion()).toBe(reduced);
   });
@@ -64,12 +62,7 @@ describe('the app motion settings', () => {
 
 it('corrects a server-drawn page after hydration instead of redrawing it', async () => {
   const original = window.matchMedia;
-  window.matchMedia = (query: string) =>
-    ({
-      matches: query === REDUCED_MOTION_QUERY,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }) as unknown as MediaQueryList;
+  window.matchMedia = matchReducedMotion;
   function Probe() {
     return createElement(
       'i',

@@ -65,16 +65,12 @@ export function useSpectatorPlayback({
     setPlaying((prev) => !prev);
   }, []);
 
-  const handleStepForward = useCallback(() => {
-    runOneFullTurn();
-  }, [runOneFullTurn]);
-
   return {
     playing,
     speed,
     gameOver,
     handleTogglePlay,
-    handleStepForward,
+    handleStepForward: runOneFullTurn,
     handleSetSpeed: setSpeed,
   };
 }

@@ -22,10 +22,7 @@
  *   - `SVArmorTab.java:286-355` (`autoAllocateArmor` 30/25/25/20 + Nose remainder)
  */
 
-import {
-  ArmorTypeEnum,
-  getArmorDefinition,
-} from '@/types/construction/ArmorType';
+import { getArmorDefinition } from '@/types/construction/ArmorType';
 import {
   barArmorTypeCode,
   resolveBarMaterialRating,
@@ -45,7 +42,6 @@ import {
 } from '../vehicle/armor';
 import { isSmallSupportVehicle } from '../vehicle/engine';
 import {
-  computeSupportNonBarAvailableArmorPoints,
   computeSupportNonBarMaxUsefulArmorTonnage,
   computeSupportNonBarRawArmorPoints,
   getSupportNonBarArmorWeightPerPoint,
@@ -55,22 +51,17 @@ import { computeSupportArmorWeight } from '../vehicle/supportWeight';
 import { isValidTechRating } from './editorMassMappings';
 import { isClanAerospaceChassis } from './engineRating';
 import {
+  FWS_ARMOR_LOCATIONS,
   getFixedWingSupportMaxArmorPoints,
   sumValidatedArmorPoints,
 } from './fixedWingSupportValidation';
 import {
+  isFwsArmorStatePatchwork,
   isFwsStateUsingBarArmor,
   resolveFwsNonBarArmor,
 } from './fwsArmorIdentity';
 
 const TECH_RATING_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
-
-const FWS_ARMOR_LOCATIONS = [
-  AerospaceLocation.NOSE,
-  AerospaceLocation.LEFT_WING,
-  AerospaceLocation.RIGHT_WING,
-  AerospaceLocation.AFT,
-] as const;
 
 /** Structural Pick of AerospaceState accepted by FWS armor editor helpers. */
 export type FwsArmorEditorState = Pick<
@@ -193,10 +184,7 @@ export function getFwsArmorEditorFigures(
 
   const maximumPoints = getFixedWingSupportMaxArmorPoints(state.tonnage);
 
-  if (
-    state.armorType === ArmorTypeEnum.PATCHWORK ||
-    state.armorTypeByArc !== undefined
-  ) {
+  if (isFwsArmorStatePatchwork(state)) {
     return unavailableFigures(
       maximumPoints,
       'Patchwork armor is configured per arc and has no uniform Fixed-Wing Support armor budget.',
@@ -280,10 +268,7 @@ export function getFwsArmorEditorFigures(
       maximumPoints,
       maximumTonnage,
       kgPerPoint,
-      rawPoints:
-        rawPoints !== undefined && Number.isFinite(rawPoints)
-          ? rawPoints
-          : undefined,
+      rawPoints,
       availablePoints,
       installedTonnage,
       budgetValid,
@@ -343,13 +328,8 @@ export function getFwsArmorEditorFigures(
     computedRaw !== undefined && Number.isFinite(computedRaw)
       ? computedRaw
       : undefined;
-  const availablePoints = budgetValid
-    ? computeSupportNonBarAvailableArmorPoints(
-        state.armorTonnage,
-        pointsPerTon,
-        maximumPoints,
-      )
-    : undefined;
+  const availablePoints =
+    rawPoints !== undefined ? Math.min(rawPoints, maximumPoints) : undefined;
 
   let installedTonnage: number | undefined;
   if (allocatedPoints !== undefined) {

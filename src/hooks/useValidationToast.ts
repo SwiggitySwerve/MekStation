@@ -17,7 +17,7 @@ import {
 } from '@/types/validation/UnitValidationInterfaces';
 import {
   getPrimaryFixTab,
-  getTabLabel,
+  TAB_LABELS,
 } from '@/utils/validation/validationNavigation';
 
 interface UseValidationToastOptions {
@@ -102,7 +102,7 @@ export function useValidationToast(
       duration: critical ? 6000 : 4000,
       action: onNavigate
         ? {
-            label: `Go to ${getTabLabel(tabId)}`,
+            label: `Go to ${TAB_LABELS[tabId]}`,
             onClick: () => onNavigate(tabId),
           }
         : undefined,

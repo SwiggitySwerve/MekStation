@@ -109,7 +109,7 @@ export function planSkiddingPSRs(
   ];
 }
 
-function isPaved(features: readonly ITerrainFeature[]): boolean {
+export function isPaved(features: readonly ITerrainFeature[]): boolean {
   return features.some(
     (feature) => feature.level > 0 && isPavementSurfaceFeature(feature),
   );

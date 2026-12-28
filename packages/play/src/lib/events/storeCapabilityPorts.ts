@@ -32,6 +32,25 @@ export interface ICampaignSessionMembership {
   readonly revokedAt: string | null;
 }
 
+/** What a caller states to bind a seat. */
+export type ICampaignSessionSeatRequest = Omit<
+  ICampaignSessionMembership,
+  'revokedAt'
+>;
+
+export interface ICampaignSessionRevocation {
+  readonly campaignId: string;
+  readonly sessionId: string;
+  readonly participantId: string;
+  readonly revokedAt: string;
+}
+
+export interface IParticipantDeliveryCursorKey {
+  readonly campaignId: string;
+  readonly grantId: string;
+  readonly participantId: string;
+}
+
 export type BindParticipantResult =
   | { readonly kind: 'bound'; readonly membership: ICampaignSessionMembership }
   /** Same participant, same seat, already active. Not an error. */
@@ -103,13 +122,9 @@ export interface IEventHistoryBranchPort {
 
 /** Session membership surface mirrored from CampaignSessionParticipantStore. */
 export interface ICampaignSessionParticipantPort {
-  bindCampaignSessionParticipant(input: {
-    readonly campaignId: string;
-    readonly sessionId: string;
-    readonly participantId: string;
-    readonly seat: CampaignSeat;
-    readonly boundAt: string;
-  }): BindParticipantResult;
+  bindCampaignSessionParticipant(
+    input: ICampaignSessionSeatRequest,
+  ): BindParticipantResult;
   activeCampaignSessionMembership(
     campaignId: string,
     sessionId: string,
@@ -122,12 +137,7 @@ export interface ICampaignSessionParticipantPort {
     campaignId: string,
     sessionId: string,
   ): readonly ICampaignSessionMembership[];
-  revokeCampaignSessionParticipant(input: {
-    readonly campaignId: string;
-    readonly sessionId: string;
-    readonly participantId: string;
-    readonly revokedAt: string;
-  }): boolean;
+  revokeCampaignSessionParticipant(input: ICampaignSessionRevocation): boolean;
   /** Raw revoked_at IS NOT NULL check from campaignSessionMembershipPort. */
   isRevokedCampaignSessionParticipant(
     campaignId: string,
@@ -157,11 +167,9 @@ export interface IParticipantAckAuthorization {
 
 /** Per-grant delivery cursor mirrored from participantDeliveryCursor. */
 export interface IParticipantDeliveryCursorPort {
-  readParticipantDeliveryCursor(key: {
-    readonly campaignId: string;
-    readonly grantId: string;
-    readonly participantId: string;
-  }): IParticipantDeliveryCursor | null;
+  readParticipantDeliveryCursor(
+    key: IParticipantDeliveryCursorKey,
+  ): IParticipantDeliveryCursor | null;
   recordParticipantAcknowledgement(
     request: IParticipantAckRequest,
     authorization: IParticipantAckAuthorization,

@@ -42,7 +42,6 @@ function sweep(
   adapt: typeof adaptInfantryConstruction | typeof adaptBattleArmorConstruction,
 ) {
   const failed: string[] = [];
-  const unarmed: string[] = [];
   const unresolved: string[] = [];
   const lost: string[] = [];
   const all = files(family);
@@ -54,7 +53,6 @@ function sweep(
       else battleArmorSchema.parse(adapted.battleArmorInit);
       if (!Number.isFinite(adapted.bv) || adapted.bv <= 0)
         failed.push(`${file}: bv ${adapted.bv}`);
-      if (adapted.equipment.length === 0) unarmed.push(file);
       const weapons = extractSmallUnitWeapons(adapted.equipment, unit.id);
       if (weapons.length !== adapted.equipment.length) lost.push(file);
       for (const name of adapted.unresolvedWeapons)
@@ -63,7 +61,7 @@ function sweep(
       failed.push(`${file}: ${String(error).slice(0, 300)}`);
     }
   }
-  return { failed, unarmed, unresolved, lost };
+  return { failed, unresolved, lost };
 }
 
 /** What the tests below ask of every small unit, each adapted once. */

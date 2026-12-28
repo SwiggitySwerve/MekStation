@@ -304,7 +304,6 @@ describe('MapHtmlOverlays compact tabletop tooltip', () => {
     const { rerender } = renderOverlays({
       compactTabletop: true,
       hoverUnreachable: true,
-      hoverUnreachableReason: 'Beyond run range',
       hoverTerrainInfo: PAVEMENT,
       hoverProjectionInfo: buildTacticalMapHexProjection({
         inLegacyAttackRange: false,
@@ -315,9 +314,6 @@ describe('MapHtmlOverlays compact tabletop tooltip', () => {
 
     const unreachable = screen.getByTestId('hex-unreachable-tooltip');
     expect(unreachable.textContent).not.toMatch(DEVELOPER_PROSE);
-    expect(
-      screen.getByTestId('hex-unreachable-tooltip-reason'),
-    ).toHaveTextContent('Beyond run range');
 
     rerender(
       <MapHtmlOverlays

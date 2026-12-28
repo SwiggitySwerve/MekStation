@@ -8,11 +8,9 @@ const mockRouter: { isReady: boolean; query: Record<string, string> } = {
 };
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }));
 
-const mockMapClassNames: (string | undefined)[] = [];
 const mockMapProps: Record<string, unknown>[] = [];
 jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
-  HexMapDisplay: (props: { className?: string }) => {
-    mockMapClassNames.push(props.className);
+  HexMapDisplay: (props: Record<string, unknown>) => {
     mockMapProps.push(props);
     return null;
   },
@@ -40,12 +38,7 @@ describe('TacticalMapE2EHarness tabletop-urban play view', () => {
     } = baseline;
     expect(baseProjection).toBeUndefined();
     expect(baseCoordinates).toBe(true);
-    expect(projectionMode).not.toBe(baseProjection);
-    expect(showCoordinates).not.toBe(baseCoordinates);
-    expect(Object.keys(playRest).sort()).toEqual(Object.keys(baseRest).sort());
-    for (const key of Object.keys(baseRest)) {
-      expect(playRest[key]).toEqual(baseRest[key]);
-    }
+    expect(playRest).toStrictEqual(baseRest);
     expect(
       screen
         .getAllByTestId('tactical-map-e2e-frame')
@@ -56,6 +49,8 @@ describe('TacticalMapE2EHarness tabletop-urban play view', () => {
   it.each<Record<string, string>>([
     {},
     { scenario: 'large-topdown-legibility', view: 'play' },
+    { scenario: 'tabletop-urban', view: 'Play' },
+    { view: 'play' },
   ])('keeps the baseline view for query %p', (query) => {
     const props = lastMapProps(query);
     expect(props.projectionMode).toBeUndefined();

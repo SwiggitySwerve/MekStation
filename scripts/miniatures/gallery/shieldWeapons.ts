@@ -2,7 +2,6 @@
  * Four independent ranged inserts on the CN11-OD torso. A short lens
  * beside the center seam and the adjacent launcher share the main backing.
  * Their actual mouths determine facing, even inside a broad torso casting.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

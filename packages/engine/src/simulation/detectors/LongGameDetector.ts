@@ -1,17 +1,3 @@
-/**
- * LongGameDetector - Detects battles exceeding expected turn count
- *
- * Identifies battles that extend beyond a configurable threshold of turns.
- * This detector tracks the highest turn number seen and creates a single
- * battle-level anomaly when the threshold is exceeded.
- *
- * @example
- * ```typescript
- * const detector = new LongGameDetector();
- * const anomalies = detector.detect(gameEvents, 50);
- * ```
- */
-
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IAnomaly } from '@/types/simulation-viewer/IAnomaly';
 
@@ -53,13 +39,6 @@ interface DetectorTrackingState {
  * ```
  */
 export class LongGameDetector {
-  /**
-   * Detects long-game anomalies from a stream of game events.
-   *
-   * @param events - Ordered array of game events to process
-   * @param threshold - Long-game threshold in turns (default: 50)
-   * @returns Array of detected anomalies
-   */
   detect(
     events: readonly IGameEvent[],
     threshold: number = DEFAULT_LONG_GAME_THRESHOLD,

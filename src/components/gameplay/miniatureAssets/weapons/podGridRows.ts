@@ -1,6 +1,5 @@
 /**
  * Replacement grids read from a printed bank: its rows, shelves and rims.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ModuleStyle } from './index';
 

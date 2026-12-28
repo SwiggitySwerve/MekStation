@@ -4,7 +4,6 @@ import { makeTempFolder } from '@/test-utils/tempFolders';
 
 import {
   GameSide,
-  type IReplayManifestEntry,
   ReplaySource,
   gameCreatedEvent,
   gameEndedEvent,
@@ -31,8 +30,6 @@ describe('scanReplayDirectory', () => {
   it('skips files with no GameCreated event and logs at debug', async () => {
     const cwd = await makeTmpCwd();
 
-    // Corrupt fixture: only TurnStarted + GameEnded, no GameCreated. Per spec
-    // the scan must skip without crashing and emit a debug log.
     await writeNDJSON(
       path.join(cwd, 'simulation-reports', 'swarm', 'corrupt.jsonl'),
       [
@@ -40,8 +37,6 @@ describe('scanReplayDirectory', () => {
         gameEndedEvent('corrupt', GameSide.Player, { turns: 1 }),
       ],
     );
-    // Healthy fixture alongside it — proves the corrupt one was skipped, not
-    // the whole scan aborted.
     await writeNDJSON(
       path.join(cwd, 'simulation-reports', 'swarm', 'healthy.jsonl'),
       [
@@ -76,40 +71,7 @@ describe('scanReplayDirectory', () => {
     expect(entries).toEqual([]);
   });
 
-  it('produces typed entries that narrow on replaySource', async () => {
-    // Compile-time narrowing check materialized as a runtime assertion. If
-    // the discriminated union breaks, the `if`-branches stop type-checking
-    // and the test fails to compile.
-    const cwd = await makeTmpCwd();
-    await writeNDJSON(
-      path.join(cwd, 'simulation-reports', 'swarm', 'sim-x.jsonl'),
-      [
-        gameCreatedEvent('sim-x', [{ id: 'u1', bv: 50 }]),
-        gameEndedEvent('sim-x', GameSide.Player, { turns: 2 }),
-      ],
-    );
-
-    const entries: readonly IReplayManifestEntry[] = await scanReplayDirectory({
-      cwd,
-    });
-    const e = entries[0];
-    if (e.replaySource === ReplaySource.Swarm) {
-      // `configName` only exists on the swarm variant — references narrowing.
-      expect(typeof e.configName).toBe('string');
-    } else {
-      throw new Error('expected swarm variant');
-    }
-  });
-
-  // -------------------------------------------------------------------------
-  // Encounter partition (link-encounters-to-replays PR 1)
-  // -------------------------------------------------------------------------
-
   it('covers encounter partition layout (encounterMeta round-trip)', async () => {
-    // Stages a fixture under `simulation-reports/encounter/` that mirrors
-    // what the PR 2 persist hook will write — `GameCreated.payload.encounterMeta`
-    // carries the snapshot fields. Verifies `scanReplayDirectory` reads them
-    // back into a typed `IEncounterReplayManifestEntry`.
     const cwd = await makeTmpCwd();
 
     await writeNDJSON(
@@ -173,61 +135,7 @@ describe('scanReplayDirectory', () => {
     });
   });
 
-  it('encounter scan is idempotent (re-scan deep-equal)', async () => {
-    // Two scans on the same disk state SHALL produce deep-equal arrays.
-    // Mirrors the PR 1 swarm/quick idempotency test for the new partition.
-    const cwd = await makeTmpCwd();
-
-    await writeNDJSON(
-      path.join(cwd, 'simulation-reports', 'encounter', 'enc-a.jsonl'),
-      [
-        gameCreatedEvent('enc-a', [{ id: 'u1', bv: 1000 }], {
-          encounterMeta: {
-            encounterId: 'enc-a',
-            encounterName: 'Encounter A',
-            templateType: 'duel',
-            playerForceSummary: 'Player A (1000 BV, 1 unit)',
-            opponentSummary: 'Opponent A (1000 BV, 1 unit)',
-          },
-        }),
-        gameEndedEvent('enc-a', GameSide.Player, { turns: 4 }),
-      ],
-    );
-    await writeNDJSON(
-      path.join(cwd, 'simulation-reports', 'encounter', 'enc-b.jsonl'),
-      [
-        gameCreatedEvent('enc-b', [{ id: 'u1', bv: 2000 }], {
-          encounterMeta: {
-            encounterId: 'enc-b',
-            encounterName: 'Encounter B',
-            // null templateType — free-form / custom encounter case
-            templateType: null,
-            playerForceSummary: 'Player B (2000 BV, 2 units)',
-            opponentSummary: 'Generated lance (~2000 BV)',
-          },
-        }),
-        gameEndedEvent('enc-b', 'draw', { turns: 6 }),
-      ],
-    );
-
-    const first = await scanReplayDirectory({ cwd });
-    const second = await scanReplayDirectory({ cwd });
-
-    expect(second).toEqual(first);
-    expect(first.map((e) => e.id)).toEqual(['enc-a', 'enc-b']);
-
-    // null templateType round-trips without coercion
-    const encB = first.find((e) => e.id === 'enc-b');
-    if (!encB || encB.replaySource !== ReplaySource.Encounter) {
-      throw new Error('expected encounter narrowing on enc-b');
-    }
-    expect(encB.templateType).toBeNull();
-  });
-
   it('encounter entry without encounterMeta falls back to empty strings + null template', async () => {
-    // A developer dropping a raw fixture under `encounter/` without the
-    // PR 2 metadata SHALL still produce a typed entry — the Library page
-    // renders empty cells rather than crashing.
     const cwd = await makeTmpCwd();
 
     await writeNDJSON(

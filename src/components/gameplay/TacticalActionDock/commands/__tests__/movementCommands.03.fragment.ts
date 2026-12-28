@@ -1,26 +1,11 @@
 import * as H from './movementCommands.test-helpers';
 
-const {
-  ActuatorType,
-  GamePhase,
-  GroundMotionType,
-  LockState,
-  MovementType,
-  TerrainType,
-  buildMovementCommands,
-  makeComponentDamage,
-  makeCtx,
-  makeMovementProjection,
-  terrainStringFromFeatures,
-} = H;
+const { buildMovementCommands, makeCtx } = H;
 
-type IComponentDamageState = H.IComponentDamageState;
-type IMovementRangeHex = H.IMovementRangeHex;
-type ITacticalCommandContext = H.ITacticalCommandContext;
 describe('movementCommands', () => {
   const commands = buildMovementCommands();
 
-  it('hull down explains existing hull-down, non-Mek, and MP blockers', () => {
+  it('hull down explains existing hull-down and non-Mek blockers', () => {
     const hullDown = commands.find((c) => c.id === 'movement.hullDown')!;
 
     expect(
@@ -51,6 +36,13 @@ describe('movementCommands', () => {
       available: false,
       reason: 'Hull-down entry is only available for Mek-style movement.',
     });
+  });
+
+  // An evading 'Mech is running (MoveStep.java:2256), so hull down may take its
+  // running MP.
+  it('offers hull down on 1 Walk MP to a unit that can evade', () => {
+    const hullDown = commands.find((c) => c.id === 'movement.hullDown')!;
+
     expect(
       hullDown.availability(
         makeCtx({
@@ -58,10 +50,7 @@ describe('movementCommands', () => {
           movementCapability: { walkMP: 1, runMP: 2, jumpMP: 0 },
         }),
       ),
-    ).toEqual({
-      available: false,
-      reason: 'Needs 2 MP to enter hull-down.',
-    });
+    ).toEqual({ available: true });
   });
 
   it('go prone commits a 0 MP hull-down posture action for Mek-style units', () => {
@@ -79,9 +68,10 @@ describe('movementCommands', () => {
     });
   });
 
-  it('go prone explains non-hull-down and non-Mek-style blockers', () => {
+  it('offers go prone to a standing Mek and explains the blockers', () => {
     const goProne = commands.find((c) => c.id === 'movement.goProne')!;
 
+    // MoveStep.java:2865-2874: a standing 'Mech drops prone for 1 MP.
     expect(
       goProne.availability(
         makeCtx({
@@ -89,10 +79,7 @@ describe('movementCommands', () => {
           activeUnitHullDown: false,
         }),
       ),
-    ).toEqual({
-      available: false,
-      reason: 'Unit must be hull-down.',
-    });
+    ).toEqual({ available: true });
     expect(
       goProne.availability(
         makeCtx({
@@ -109,8 +96,7 @@ describe('movementCommands', () => {
       ),
     ).toEqual({
       available: false,
-      reason:
-        'Hull-down go-prone action is only available for Mek-style movement.',
+      reason: 'Go Prone is only available for Mek-style movement.',
     });
   });
 

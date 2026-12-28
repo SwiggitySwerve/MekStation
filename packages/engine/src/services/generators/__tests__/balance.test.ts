@@ -82,14 +82,7 @@ describe('Balance Testing', () => {
       expect(result.totalBV).toBeGreaterThan(12000);
     });
 
-    // De-flaked 2026-04-25: pin a seeded RNG per iteration so the
-    // `avgDeviation < 0.2` and `maxDeviation < 0.3` assertions are
-    // deterministic. WrapC's 30-run verification of #421 surfaced a
-    // 1/30 failure here (`maxDeviation = 0.3997 >= 0.3`) under
-    // full-suite Math.random jitter. Same fix pattern as the sibling
-    // "scale OpFor BV proportionally with difficulty" test below —
-    // a per-iteration seed (1..10) preserves the multi-sample shape
-    // (10 distinct generations) while removing global RNG variance.
+    // Seeded, so the deviation bounds below are deterministic.
     it('should consistently hit BV targets across multiple generations', () => {
       const playerBV = 10000;
       const config = createOpForConfig(

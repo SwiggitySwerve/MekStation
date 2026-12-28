@@ -1,6 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
-
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -22,6 +19,7 @@ import { readGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { galleryEyes } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { upperCorners } from './bodyShapes.test-support';
 import { exactGalleryPrint } from './galleryPrint.test-support';
 
 /** The mech's tonnage sets every gun's size. */
@@ -95,20 +93,8 @@ itWithModels(
 // Sample the modeled canopy and the grille independently of the paint tags.
 // The old glass mask covered the grille, so comparing the mask alone passed
 // even as torso loss shaved the left-hand window off the actual head.
-function corners(
-  body: readonly IMiniatureSurface[],
-  include: (x: number, y: number, z: number) => boolean,
-) {
-  const vertices = new Set<string>();
-  for (const s of body) {
-    if (s.group !== G.Upper) continue;
-    for (const i of s.indices) {
-      const p = s.positions.subarray(3 * i, 3 * i + 3);
-      if (include(p[0], p[1], p[2])) vertices.add(p.join(','));
-    }
-  }
-  return [...vertices].sort();
-}
+const corners = (...of: Parameters<typeof upperCorners>) =>
+  [...upperCorners(...of)].sort();
 
 for (const level of ['board', 'studio'] as const) {
   itWithModels(

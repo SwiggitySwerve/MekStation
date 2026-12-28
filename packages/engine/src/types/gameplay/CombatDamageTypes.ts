@@ -8,25 +8,6 @@ import type { CriticalSeverity, IDiceRoll } from './CombatAttackTypes';
 import type { CombatLocation } from './CombatLocationTypes';
 import type { FiringArc } from './HexGridInterfaces';
 
-export interface IHitLocationRow {
-  /** 2d6 roll value */
-  readonly roll: number;
-  /** Location hit (uses CombatLocation to distinguish rear) */
-  readonly location: CombatLocation;
-  /** Is this a critical location (head, CT)? */
-  readonly isCritical: boolean;
-}
-
-/**
- * Hit location table for an attack arc.
- */
-export interface IHitLocationTable {
-  /** Attack arc */
-  readonly arc: FiringArc;
-  /** Table rows */
-  readonly rows: readonly IHitLocationRow[];
-}
-
 /**
  * Hit location result.
  */
@@ -110,18 +91,6 @@ export interface IDamageResult {
    * destruction cause.
    */
   readonly destructionCause?: UnitDestroyedCause;
-}
-
-/**
- * Critical hit roll.
- */
-export interface ICriticalHitRoll {
-  /** Roll to determine if critical happens */
-  readonly triggerRoll: IDiceRoll;
-  /** Did critical hit trigger? (8+) */
-  readonly triggered: boolean;
-  /** Number of critical hits (if triggered) */
-  readonly numberOfHits: number;
 }
 
 /**

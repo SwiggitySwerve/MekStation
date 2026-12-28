@@ -2,9 +2,7 @@
  * Infantry Customizer Component
  *
  * Main component for customizing Infantry platoons.
- * Tab set is data-driven from INFANTRY_TABS registry. The Field Guns tab is
- * automatically hidden for Jump and Mechanized platoons via a visibleWhen
- * predicate that reads infantryMotive from the store.
+ * Tab set is data-driven from INFANTRY_TABS registry.
  */
 
 import React, { useMemo, useState } from 'react';
@@ -98,13 +96,7 @@ function InfantryCustomizerInner({
   const carryingWeight = computeInfantryStateCarryingWeight(state);
   const movement = useMemo(() => platoonMovement(state), [state]);
   const [bvDialogOpen, setBvDialogOpen] = useState(false);
-  const fieldGunsTabVisible = visibleSpecs.some(
-    (spec) => spec.id === 'fieldGuns',
-  );
-  const guidance = useMemo(
-    () => getInfantryBuildGuidance(state, { fieldGunsTabVisible }),
-    [state, fieldGunsTabVisible],
-  );
+  const guidance = useMemo(() => getInfantryBuildGuidance(state), [state]);
 
   return (
     <div data-testid="infantry-customizer" className="flex h-full flex-col">
@@ -177,16 +169,6 @@ function InfantryCustomizerInner({
   );
 }
 
-// =============================================================================
-// Main Component
-// =============================================================================
-
-/**
- * Main Infantry customizer with registry-driven tabbed interface.
- *
- * Wraps InfantryCustomizerInner inside the store context so the inner
- * component can read infantryMotive for the Field Guns tab visibility predicate.
- */
 export function InfantryCustomizer({
   store,
   initialTab = 'platoon',

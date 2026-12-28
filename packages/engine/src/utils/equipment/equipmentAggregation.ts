@@ -7,14 +7,9 @@ import type { IWeapon } from '@/types/equipment/weapons';
  * Functions that aggregate equipment from multiple type-definition arrays
  * into unified IEquipmentItem collections for browsing and lookup.
  *
- * Moved from packages/engine/src/types/equipment/index.ts to resolve types→utils
- * reverse dependency (these functions import from categoryRegistry).
  */
 import { convertWeapon } from '@/services/equipment/EquipmentConverters';
-import {
-  ALL_AMMUNITION,
-  type IAmmunition,
-} from '@/types/equipment/AmmunitionTypes';
+import { type IAmmunition } from '@/types/equipment/AmmunitionTypes';
 import {
   ARTILLERY_WEAPONS,
   CAPITAL_WEAPONS,
@@ -27,7 +22,6 @@ import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import {
   ALL_MISC_EQUIPMENT,
   type IMiscEquipment,
-  MiscEquipmentCategory,
 } from '@/types/equipment/MiscEquipmentTypes';
 import {
   PHYSICAL_WEAPON_DEFINITIONS,
@@ -39,15 +33,6 @@ import registryWeapons from '../../../../../public/data/equipment/official/weapo
 import { weaponCategoryToEquipmentCategory } from './categoryRegistry';
 import { AMS_WEAPON_IDS } from './equipmentConstants';
 
-/**
- * Categories of misc equipment to exclude from browser
- * (handled by Structure tab configuration)
- */
-const EXCLUDED_MISC_CATEGORIES: readonly MiscEquipmentCategory[] = [
-  MiscEquipmentCategory.JUMP_JET,
-  MiscEquipmentCategory.HEAT_SINK,
-];
-
 // The legacy artillery table uses the cannon's catalog ID for the field piece.
 // Keep both official identities available before asynchronous loading finishes.
 // MegaMek 48fcb2f64, LongTomCannon.java:60–73 and LongTom.java:57–74.
@@ -56,15 +41,33 @@ const longTomDefinitions = [
   ...registryWeapons.items.filter((item) => item.id === 'islongtom-registry'),
 ];
 
+// The ids `arrow-iv` and `clan-arrow-iv` stand for the catalog's launchers.
+const arrowIvDefinitions = [
+  { id: 'arrow-iv', name: 'Arrow IV', record: 'arrow-iv-launcher' },
+  {
+    id: 'clan-arrow-iv',
+    name: 'Arrow IV (Clan)',
+    record: 'clan-arrow-iv-launcher',
+  },
+].flatMap(({ id, name, record }) =>
+  ballisticOther.items
+    .filter((item) => item.id === record)
+    .map((item) => ({ ...item, id, name })),
+);
+
 export function getAllWeapons(): readonly IWeapon[] {
   const artillery = ARTILLERY_WEAPONS.flatMap((item) =>
     item.id === 'long-tom' ? longTomDefinitions.map(convertWeapon) : [item],
   );
-  return [...artillery, ...CAPITAL_WEAPONS];
+  return [
+    ...artillery,
+    ...arrowIvDefinitions.map(convertWeapon),
+    ...CAPITAL_WEAPONS,
+  ];
 }
 
 export function getAllAmmunition(): readonly IAmmunition[] {
-  return ALL_AMMUNITION;
+  return [];
 }
 
 export function getAllElectronics(): readonly IElectronics[] {
@@ -81,7 +84,6 @@ function getAllPhysicalWeapons(): readonly IPhysicalWeapon[] {
 
 /**
  * Get equipment as unified items (for browsing UI)
- * Excludes Jump Jets and Heat Sinks (configured via Structure tab).
  */
 export function getAllEquipmentItems(): IEquipmentItem[] {
   const items: IEquipmentItem[] = [];
@@ -137,48 +139,8 @@ export function getAllEquipmentItems(): IEquipmentItem[] {
     });
   }
 
-  // Electronics (including targeting computers with variable properties)
-  for (const electronics of getAllElectronics()) {
-    items.push({
-      id: electronics.id,
-      name: electronics.name,
-      category: EquipmentCategory.ELECTRONICS,
-      techBase: electronics.techBase,
-      rulesLevel: electronics.rulesLevel,
-      weight: electronics.weight,
-      criticalSlots: electronics.criticalSlots,
-      costCBills: electronics.costCBills,
-      battleValue: electronics.battleValue,
-      introductionYear: electronics.introductionYear,
-      extinctionYear: electronics.extinctionYear,
-      reintroductionYear: electronics.reintroductionYear,
-      variableEquipmentId: electronics.variableEquipmentId,
-    });
-  }
-
-  // Misc Equipment (excluding Jump Jets and Heat Sinks - handled by Structure tab)
-  for (const misc of getAllMiscEquipment()) {
-    // Skip categories that are configured via Structure tab
-    if (EXCLUDED_MISC_CATEGORIES.includes(misc.category)) {
-      continue;
-    }
-
-    items.push({
-      id: misc.id,
-      name: misc.name,
-      category: EquipmentCategory.MISC_EQUIPMENT,
-      techBase: misc.techBase,
-      rulesLevel: misc.rulesLevel,
-      weight: misc.weight,
-      criticalSlots: misc.criticalSlots,
-      costCBills: misc.costCBills,
-      battleValue: misc.battleValue,
-      introductionYear: misc.introductionYear,
-      extinctionYear: misc.extinctionYear,
-      reintroductionYear: misc.reintroductionYear,
-      variableEquipmentId: misc.variableEquipmentId,
-    });
-  }
+  // Electronics and misc equipment have no synchronous fallback: they come
+  // from the JSON catalogs through the async loader.
 
   // Physical Weapons (melee weapons like Hatchet, Sword, Lance, etc.)
   // Weight and slots are variable based on mech tonnage - set to 0 to indicate variable

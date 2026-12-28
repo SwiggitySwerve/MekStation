@@ -42,7 +42,6 @@ import { entryAt } from '@/utils/indexed';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
-import type { SeededRandom } from '../../core/SeededRandom';
 
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {
@@ -64,10 +63,9 @@ import {
 export interface IRunnerPhysicalTurnOptions {
   readonly currentState: IGameState;
   readonly unitId: string;
-  readonly botPlayer?: IAIPlayer;
+  readonly botPlayer: IAIPlayer;
   readonly events: IGameEvent[];
   readonly gameId: string;
-  readonly random: SeededRandom;
   readonly d6Roller: () => number;
   readonly grid?: IHexGrid;
   readonly movementCapabilitiesByUnit?: ReadonlyMap<
@@ -206,10 +204,7 @@ export function declareRunnerPhysicalAttack(
       unit,
       enemies,
       botPlayer: options.botPlayer,
-      random: options.random,
-      grid: options.grid,
       movementCapabilitiesByUnit: options.movementCapabilitiesByUnit,
-      optionalRules: options.optionalRules,
       events: options.events,
       turn: state.turn,
       attackTypes,
@@ -359,7 +354,6 @@ export function resolveRunnerPhysicalAttack(
     manifestsByUnit: options.manifestsByUnit,
     environmentalConditions: options.environmentalConditions,
     effectiveLimb: built.effectiveLimb,
-    declaredTwoHandedZweihander: selection.declaredTwoHandedZweihander,
     selectedINarcPod: declaration.selectedINarcPod,
     blockerStepOutDecision: selection.blockerStepOutDecision,
     targetHasINarcPods: built.targetHasINarcPods,

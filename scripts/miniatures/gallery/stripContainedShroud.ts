@@ -1,7 +1,6 @@
 /**
  * An enclosed shaft travels with its casing. A bounding box alone cannot
  * separate an independent ornament from the weapon it overlaps.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitParts';
 

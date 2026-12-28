@@ -301,7 +301,6 @@ test('E2E-35 a lost tactical player pauses the match until they are back @livene
     await hostTap.install();
     await guestTap.install();
     const launched = await launchOneVersusOne({
-      browser,
       request,
       hostPage,
       guestPage,

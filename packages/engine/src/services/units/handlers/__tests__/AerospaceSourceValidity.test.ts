@@ -260,8 +260,7 @@ it.each(fixtures.validCapitalKeys)(
       ])
         expectJavaCatalogAddition(getEquipmentEntry(native), 'bv');
     }
-    // The four historical viewerCatalogDisagreements predate the corrected
-    // mixed-tech chassis and armor fields. Every Java-valid ship must open cleanly.
+    // Every Java-valid ship must open cleanly.
     expect(errors).toEqual([]);
   },
 );

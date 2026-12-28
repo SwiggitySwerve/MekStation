@@ -2,14 +2,12 @@ import type { IApplyAttackInput } from '@/engine/InteractiveSession.actions';
 import type { IGameState, IUnitToken } from '@/types/gameplay';
 
 import { Facing } from '@/types/gameplay';
-import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 
+import { tacticalMapCombatProjection } from './tactical-map.arc-scenario-helpers';
 import {
-  requireCombatProjection,
+  tacticalMapAttackCommitInput,
   tacticalMapCombatGrid,
-  tacticalMapCombatSession,
   tacticalMapSelectedWeapons,
-  tacticalMapWeaponsByUnit,
 } from './tactical-map.combat-scenarios';
 import {
   createTacticalMapGameStateForTokens,
@@ -45,35 +43,22 @@ export const tacticalMapSameHexCombatState: IGameState =
 
 const tacticalMapSameHexGrid = tacticalMapCombatGrid();
 
-export const tacticalMapSameHexCombatProjection = requireCombatProjection(
-  deriveCombatRangeHexes({
-    attacker: tacticalMapSameHexTokens[0],
-    targetUnitId: tacticalMapSameHexTargetId,
-    hexes: Array.from(
-      tacticalMapSameHexGrid.hexes.values(),
-      (hex) => hex.coord,
-    ),
-    grid: tacticalMapSameHexGrid,
-    tokens: tacticalMapSameHexTokens,
-    weapons: tacticalMapSelectedWeapons(tacticalMapSameHexSelectedWeaponIds),
-    combatState: tacticalMapSameHexCombatState,
-  }).find(
-    (projection) =>
-      projection.hex.q === tacticalMapSameHexTargetHex.q &&
-      projection.hex.r === tacticalMapSameHexTargetHex.r,
-  ),
-);
+export const tacticalMapSameHexCombatProjection = tacticalMapCombatProjection({
+  attacker: tacticalMapSameHexTokens[0],
+  targetUnitId: tacticalMapSameHexTargetId,
+  targetHex: tacticalMapSameHexTargetHex,
+  grid: tacticalMapSameHexGrid,
+  tokens: tacticalMapSameHexTokens,
+  weapons: tacticalMapSelectedWeapons(tacticalMapSameHexSelectedWeaponIds),
+  combatState: tacticalMapSameHexCombatState,
+});
 
 export function tacticalMapSameHexCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapSameHexTokens,
-      combatState: tacticalMapSameHexCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapSameHexTokens,
+    combatState: tacticalMapSameHexCombatState,
     targetId: tacticalMapSameHexTargetId,
     weaponIds: tacticalMapSameHexSelectedWeaponIds,
     grid: tacticalMapSameHexGrid,
-  };
+  });
 }

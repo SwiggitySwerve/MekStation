@@ -22,8 +22,6 @@
  *   - MetricsCollector hydration (P5)
  */
 
-import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
-import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import {
   GameEventType,
   GameSide,
@@ -35,52 +33,16 @@ import {
 } from '@/types/gameplay';
 
 import type { ISimulationConfig, ISimulationResult } from '../core/types';
-import type { IHydratedUnitData } from '../runner/UnitHydration';
 
 import { SimulationRunner } from '../runner/SimulationRunner';
+import { buildAtlasMirrorHydration } from './atlasMirror.test-helpers';
 import { expectDeclaredThenResolved } from './declaredThenResolved';
 
 jest.setTimeout(60_000);
 
-/**
- * Build a 1v1 Atlas-vs-Atlas hydration map at the canonical 304-armor
- * profile. Mirrors `atlasMirrorMultiWeapon.integration.test.ts` so the
- * Phase 1 invariant tests stay valid alongside the new event-chain
- * assertions.
- */
-async function buildAtlasMirrorHydration(): Promise<
-  ReadonlyMap<string, IHydratedUnitData>
-> {
-  const atlas = catalogUnitById('atlas-as7-d');
-  expect(atlas).not.toBeNull();
-  if (!atlas) throw new Error('Atlas catalog miss');
-
-  const aiWeapons = adaptUnitFromData(atlas).weapons;
-  expect(aiWeapons.length).toBe(7);
-
-  const map = new Map<string, IHydratedUnitData>();
-  map.set('player-1', {
-    runnerUnitId: 'player-1',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    fullUnit: atlas,
-    gunnery: 4,
-    piloting: 5,
-  });
-  map.set('opponent-1', {
-    runnerUnitId: 'opponent-1',
-    side: GameSide.Opponent,
-    position: { q: 0, r: 0 },
-    fullUnit: atlas,
-    gunnery: 4,
-    piloting: 5,
-  });
-  return map;
-}
-
 describe('Atlas-vs-Atlas event chain — P2 (task 2.7)', () => {
   it('AttackDeclared count equals AttackResolved count (every shot resolves)', async () => {
-    const hydration = await buildAtlasMirrorHydration();
+    const hydration = buildAtlasMirrorHydration();
     const config: ISimulationConfig = {
       seed: 5,
       turnLimit: 5,
@@ -120,7 +82,7 @@ describe('Atlas-vs-Atlas event chain — P2 (task 2.7)', () => {
   });
 
   it('emits DamageApplied events for the hydrated mirror engagement', async () => {
-    const hydration = await buildAtlasMirrorHydration();
+    const hydration = buildAtlasMirrorHydration();
     // Audit C-8: re-tuned from seed 2 when arm-mounted weapons gained
     // MegaMek front+side arcs — the changed fire lists shift the seeded
     // RNG stream and seed 2 dropped to a sparse damage stream. Seed 3 keeps a
@@ -152,7 +114,7 @@ describe('Atlas-vs-Atlas event chain — P2 (task 2.7)', () => {
   });
 
   it('AttackResolved on hit carries hitLocation; on miss it does not', async () => {
-    const hydration = await buildAtlasMirrorHydration();
+    const hydration = buildAtlasMirrorHydration();
     const config: ISimulationConfig = {
       seed: 5,
       turnLimit: 5,
@@ -188,7 +150,7 @@ describe('Atlas-vs-Atlas event chain — P2 (task 2.7)', () => {
   });
 
   it('AttackDeclared payloads carry weapons array, range, firingArc, and modifiers', async () => {
-    const hydration = await buildAtlasMirrorHydration();
+    const hydration = buildAtlasMirrorHydration();
     const config: ISimulationConfig = {
       seed: 5,
       turnLimit: 5,
@@ -252,7 +214,7 @@ describe('Atlas-vs-Atlas event chain — P2 (task 2.7)', () => {
     // that fire (existence is highly probable but not guaranteed for
     // every seed at 10 turns; the Phase 6 long-run scenario tests
     // close that statistical gap).
-    const hydration = await buildAtlasMirrorHydration();
+    const hydration = buildAtlasMirrorHydration();
     const config: ISimulationConfig = {
       seed: 5,
       turnLimit: 10,
@@ -294,7 +256,7 @@ describe('Atlas-vs-Atlas event chain — P2 (task 2.7)', () => {
   });
 
   it('TransferDamage events fire with valid from/to/damage when residual flows', async () => {
-    const hydration = await buildAtlasMirrorHydration();
+    const hydration = buildAtlasMirrorHydration();
     const config: ISimulationConfig = {
       seed: 5,
       turnLimit: 10,
@@ -327,7 +289,7 @@ describe('Atlas-vs-Atlas event chain — P2 (task 2.7)', () => {
   });
 
   it('Causal ordering: AttackDeclared → AttackResolved → DamageApplied → LocationDestroyed → TransferDamage', async () => {
-    const hydration = await buildAtlasMirrorHydration();
+    const hydration = buildAtlasMirrorHydration();
     const config: ISimulationConfig = {
       seed: 5,
       turnLimit: 5,
@@ -353,7 +315,7 @@ describe('Atlas-vs-Atlas event chain — P2 (task 2.7)', () => {
     // events authored by `player-1` MUST land with `side === Player`,
     // events authored by `opponent-1` MUST land with `side === Opponent`,
     // and system-authored events (no actorId) MUST omit `side`.
-    const hydration = await buildAtlasMirrorHydration();
+    const hydration = buildAtlasMirrorHydration();
     const config: ISimulationConfig = {
       seed: 5,
       turnLimit: 5,
@@ -400,7 +362,7 @@ describe('Atlas-vs-Atlas event chain — P2 (task 2.7)', () => {
     // events on every seed, so this test asserts conditional on
     // presence: when PSR / fall events are emitted, every one of them
     // SHALL carry a defined `reasonCode`.
-    const hydration = await buildAtlasMirrorHydration();
+    const hydration = buildAtlasMirrorHydration();
     const config: ISimulationConfig = {
       seed: 5,
       turnLimit: 5,

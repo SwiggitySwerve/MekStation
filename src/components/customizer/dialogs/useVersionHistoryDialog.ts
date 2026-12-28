@@ -99,21 +99,19 @@ export function useVersionHistoryDialog({
     customUnitApiService
       .getVersion(unitId, selectedVersion)
       .then((data) => {
-        if (cancelled || requestedVersion !== selectedVersion) return;
+        if (cancelled) return;
         setPreviewData(data?.version === requestedVersion ? data : null);
         if (!data || data.version !== requestedVersion)
           setPreviewError('Failed to load preview');
       })
       .catch((err) => {
         logger.error('Failed to load version preview:', err);
-        if (cancelled || requestedVersion !== selectedVersion) return;
+        if (cancelled) return;
         setPreviewData(null);
         setPreviewError('Failed to load preview');
       })
       .finally(() => {
-        if (!cancelled && requestedVersion === selectedVersion) {
-          setIsLoadingPreview(false);
-        }
+        if (!cancelled) setIsLoadingPreview(false);
       });
 
     return () => {

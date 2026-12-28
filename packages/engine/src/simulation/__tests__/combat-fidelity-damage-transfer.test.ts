@@ -1,27 +1,7 @@
 /**
- * Phase 6a — `add-combat-fidelity-suite` test pyramid (Task 6.4).
- *
- * Damage transfer chain coverage: 8 tests, one per source location:
- *
- *   HD → null (head doesn't transfer; overflow discarded)
- *   CT → null (terminal)
- *   LT → CT (with overflow)
- *   RT → CT
- *   LA → LT
- *   RA → RT
- *   LL → LT
- *   RL → RT
- *
- * Per `getTransferCombatLocation` at
- * `packages/engine/src/types/gameplay/CombatInterfaces.ts:801-822`.
- *
- * Each fixture: source location at 1 armor + 1 structure, attack delivers
- * 5 damage. After transfer: source destroyed (armor 0, structure 0),
- * 3 damage transferred to next location in chain (5 - 1 armor - 1
- * structure = 3 overflow).
- *
- * Covers "Damage Transfer Chain".
- * MegaMek reference: `Mek.getTransferLocation`.
+ * The two locations whose damage does not transfer: head and center torso.
+ * The transfer table is tested in
+ * `types/gameplay/__tests__/CombatLocationHelpers.test.ts`.
  */
 
 import type { CombatLocationValues } from '@/types/gameplay';
@@ -86,10 +66,10 @@ function makeBaselineState(): IUnitDamageState {
 }
 
 // ---------------------------------------------------------------------------
-// Tests — 8 total covering every source-location transfer.
+// Tests
 // ---------------------------------------------------------------------------
 
-describe('combat-fidelity / Damage transfer chain (8 source locations)', () => {
+describe('combat-fidelity / Damage transfer chain (locations that do not transfer)', () => {
   it('HD: head does not transfer (overflow discarded)', () => {
     const state = makeBaselineState();
     const { state: after, results } = applyDamageWithTransfer(state, 'head', 5);

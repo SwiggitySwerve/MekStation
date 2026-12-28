@@ -1,7 +1,6 @@
 /**
  * Use the line between two existing sockets to clock a replacement on the
  * lower one. The two mouths do not identify the replacement weapon.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

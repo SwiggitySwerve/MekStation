@@ -33,6 +33,7 @@ import {
   freshAccess,
   operationSettings,
   saveProgress,
+  deskRequest,
 } from './soloOperationsFixture';
 
 withSoloDatabase();
@@ -41,13 +42,7 @@ function unsupportedFutureRules() {
   const access = freshAccess();
   enrollSoloWorkspace(access, twoUnitCompany(), 'snapshot');
   const first = soloOperationDesk(access);
-  const input = {
-    ...operationSettings,
-    commandId: 'prepare',
-    expected: first.head,
-    offerId: first.offers[0].id,
-    forceId: first.forces[0].id,
-  };
+  const input = deskRequest(first, 'prepare');
   const review = prepareSoloOperation(access, input);
   function changeVersion() {
     soloDatabase()
@@ -156,13 +151,7 @@ it.each(['snapshot', 'journal'] as const)(
     expect(first.pilots).toHaveLength(3);
     expect(first.forces[0].unitIds).toEqual(['alpha', 'bravo']);
     expect(first.offers[0].victory).toBeGreaterThan(0);
-    const raw = {
-      ...operationSettings,
-      commandId: 'prepare-one',
-      expected: first.head,
-      forceId: first.forces[0].id,
-      offerId: first.offers[0].id,
-    };
+    const raw = deskRequest(first, 'prepare-one');
     expect(() =>
       prepareSoloOperation(access, { ...raw, payment: 9999 }),
     ).toThrow();

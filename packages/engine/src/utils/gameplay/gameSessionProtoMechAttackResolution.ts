@@ -21,11 +21,7 @@
  * before firing; this owner refuses an unsupported state before it rolls or
  * emits anything.
  */
-import type {
-  IProtoMechCombatState,
-  IUnitGameState,
-  IWeaponAttackData,
-} from '@/types/gameplay';
+import type { IProtoMechCombatState, IUnitGameState } from '@/types/gameplay';
 
 import { GamePhase } from '@/types/gameplay';
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
@@ -41,13 +37,13 @@ import { coreRollIn, resolvePilotConsciousnessCheck } from './damage/pilot';
 import { infernoTriples, isInfernoShot } from './damage/targetHeat';
 import { roll2d6 } from './diceTypes';
 import {
-  createAttackResolvedEvent,
   createCriticalHitResolvedEvent,
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
   createPilotHitEvent,
   createTransferDamageEvent,
 } from './gameEvents';
+import { reportHit as emitAttackResolved } from './nativeAttackHitReport';
 import {
   applyProtoCriticalHits,
   PROTO_CRITICAL_SLOTS,
@@ -64,7 +60,6 @@ import {
   protoMechLiveProtection,
 } from './protomech/liveProtection';
 import { isSupportedProtoMechDamageState } from './protomech/structure';
-import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 
 /** `componentType` of non-Head ProtoMech system criticals. */
 const PROTO_SYSTEM_CRITICAL_COMPONENT = 'proto_system';
@@ -449,34 +444,6 @@ function resolutionContext(
 function rollLocation(input: BurningProtoMech, state: IProtoMechCombatState) {
   const { dice } = input.diceRoller();
   return determineProtoHitLocationFromRoll([dice[0] ?? 0, dice[1] ?? 0], state);
-}
-
-function emitAttackResolved(
-  input: INativeAttackHit,
-  output: INativeHitEventWriter,
-  location: ProtoLocation | undefined,
-  damage: number,
-  targetHeat?: number,
-): void {
-  output.emit(
-    createAttackResolvedEvent({
-      gameId: output.gameId,
-      sequence: output.nextSequence,
-      turn: output.turn,
-      attackerId: input.attackerId,
-      targetId: input.targetId,
-      weaponId: input.weaponId,
-      roll: input.attackRollTotal,
-      toHitNumber: input.toHitNumber,
-      hit: true,
-      location,
-      damage,
-      targetHeat,
-      heat: input.weaponData.heat,
-      attackerArc: input.attackDirection,
-      ammoBinId: input.ammoBinId ?? null,
-    }),
-  );
 }
 
 /**

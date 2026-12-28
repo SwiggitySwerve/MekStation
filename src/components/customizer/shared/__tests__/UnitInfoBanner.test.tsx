@@ -6,8 +6,9 @@ import {
   UnitStats,
 } from '@/components/customizer/shared/UnitInfoBanner';
 import { STAT_STATUS_TEXT_CLASS } from '@/components/customizer/shared/unitStatStatus';
-import { UnitValidationState } from '@/hooks/useUnitValidation';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
+
+import { createValidationState } from './validationState.test-support';
 
 describe('UnitInfoBanner', () => {
   const createStats = (overrides?: Partial<UnitStats>): UnitStats => ({
@@ -26,9 +27,6 @@ describe('UnitInfoBanner', () => {
     criticalSlotsTotal: 78,
     heatGenerated: 20,
     heatDissipation: 30,
-    validationStatus: 'valid',
-    errorCount: 0,
-    warningCount: 0,
     ...overrides,
   });
 
@@ -48,18 +46,9 @@ describe('UnitInfoBanner', () => {
 
   it('should render validation badge', () => {
     const stats = createStats();
-    const mockValidation: UnitValidationState = {
-      isValid: true,
-      errorCount: 0,
-      warningCount: 0,
-      infoCount: 0,
-      status: 'valid',
-      hasCriticalErrors: false,
-      result: null,
-      isLoading: false,
-      isValidating: false,
-    };
-    render(<UnitInfoBanner stats={stats} validation={mockValidation} />);
+    render(
+      <UnitInfoBanner stats={stats} validation={createValidationState()} />,
+    );
 
     expect(screen.getByRole('status')).toHaveTextContent('Ready');
     expect(

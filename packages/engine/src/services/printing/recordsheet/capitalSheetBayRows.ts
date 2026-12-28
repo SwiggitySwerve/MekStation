@@ -116,9 +116,7 @@ function weaponItems(bay: IBay): ICapitalSheetItem[] {
     const facts = getCapitalEquipmentBVFacts(first.id);
     const missile =
       facts?.isCapital && getEquipmentEntry(first.id)?.category === 'Missile';
-    if (facts?.ammoType === 'AR10' && tally.length)
-      text += ` (${tally.map((b) => `${b.shots} ${b.name}`).join(', ')})`;
-    else if (tally.length === 1)
+    if (tally.length === 1 && facts?.ammoType !== 'AR10')
       text += ` (${itemAt(tally, 0).shots} ${missile ? 'missiles' : 'rounds'})`;
     else if (tally.length)
       text += ` (${tally.map((b) => `${b.shots} ${b.name}`).join(', ')})`;

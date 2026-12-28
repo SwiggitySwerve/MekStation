@@ -17,10 +17,7 @@ import React from 'react';
 import type { IInfantryToken } from '@/types/gameplay';
 
 import { HEX_SIZE } from '@/constants/hexMap';
-import {
-  InfantryMotiveType,
-  InfantryTokenSpecialization,
-} from '@/types/gameplay';
+import { InfantryMotiveType } from '@/types/gameplay';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
@@ -54,24 +51,6 @@ function motiveLabel(m: InfantryMotiveType | undefined): string {
   }
 }
 
-/** Short label for specialization overlays. */
-function specLabel(s: InfantryTokenSpecialization | undefined): string | null {
-  switch (s) {
-    case InfantryTokenSpecialization.AntiMech:
-      return 'AM';
-    case InfantryTokenSpecialization.Marine:
-      return 'MR';
-    case InfantryTokenSpecialization.Scuba:
-      return 'SC';
-    case InfantryTokenSpecialization.Mountain:
-      return 'MN';
-    case InfantryTokenSpecialization.XCT:
-      return 'XC';
-    default:
-      return null;
-  }
-}
-
 export interface InfantryTokenProps extends ITokenSharedProps {
   token: IInfantryToken;
 }
@@ -90,8 +69,6 @@ export const InfantryToken = React.memo(function InfantryToken({
 
   const ringColor = selectionTargetRingColor(token);
 
-  const spec = specLabel(token.infantrySpecialization);
-
   return (
     <>
       {/* Selection ring — no facing rotation for infantry */}
@@ -102,7 +79,6 @@ export const InfantryToken = React.memo(function InfantryToken({
         strokeWidth={2.5}
       />
 
-      {/* Background circle */}
       <circle
         r={INF_TOKEN_RADIUS}
         fill={bodyColor}
@@ -166,34 +142,6 @@ export const InfantryToken = React.memo(function InfantryToken({
         </text>
       </g>
 
-      {/* Specialization icon — bottom-right corner (optional) */}
-      {spec !== null && (
-        <g
-          transform={`translate(${INF_TOKEN_RADIUS - 2}, ${INF_TOKEN_RADIUS - 2})`}
-        >
-          <rect
-            x={-8}
-            y={-8}
-            width={16}
-            height={11}
-            rx={2}
-            fill="#7c3aed"
-            opacity={0.9}
-          />
-          <text
-            textAnchor="middle"
-            fontSize={6}
-            fontWeight="bold"
-            fill="white"
-            dy={-1}
-            data-testid="infantry-spec"
-          >
-            {spec}
-          </text>
-        </g>
-      )}
-
-      {/* Designation label */}
       <TokenDesignationLabel y={INF_RING_RADIUS + 10} fontSize={7}>
         {token.designation}
       </TokenDesignationLabel>
@@ -226,7 +174,6 @@ export const InfantryToken = React.memo(function InfantryToken({
         </g>
       )}
 
-      {/* Destroyed cross overlay */}
       {isDestroyed && <DestroyedCrossOverlay xRadius={10} strokeWidth={2.5} />}
     </>
   );

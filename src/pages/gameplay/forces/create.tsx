@@ -17,7 +17,11 @@ import {
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useForceSelector } from '@/stores/useForceStore';
-import { ForceType } from '@/types/force';
+import {
+  ForceType,
+  getDefaultSlotCount,
+  getForceTypeName,
+} from '@/types/force';
 import { plural } from '@/utils/formatting/plural';
 
 // =============================================================================
@@ -26,48 +30,19 @@ import { plural } from '@/utils/formatting/plural';
 
 interface ForceTypeOption {
   type: ForceType;
-  name: string;
   description: string;
-  slots: number;
 }
 
 const FORCE_TYPE_OPTIONS: ForceTypeOption[] = [
-  {
-    type: ForceType.Lance,
-    name: 'Lance',
-    description: 'Standard Inner Sphere tactical unit',
-    slots: 4,
-  },
-  {
-    type: ForceType.Star,
-    name: 'Star',
-    description: 'Standard Clan tactical unit',
-    slots: 5,
-  },
+  { type: ForceType.Lance, description: 'Standard Inner Sphere tactical unit' },
+  { type: ForceType.Star, description: 'Standard Clan tactical unit' },
   {
     type: ForceType.Level_II,
-    name: 'Level II',
     description: 'ComStar/Word of Blake tactical unit',
-    slots: 6,
   },
-  {
-    type: ForceType.Company,
-    name: 'Company',
-    description: 'Three lances combined',
-    slots: 12,
-  },
-  {
-    type: ForceType.Binary,
-    name: 'Binary',
-    description: 'Two stars combined',
-    slots: 10,
-  },
-  {
-    type: ForceType.Custom,
-    name: 'Custom',
-    description: 'Custom force configuration',
-    slots: 4,
-  },
+  { type: ForceType.Company, description: 'Three lances combined' },
+  { type: ForceType.Binary, description: 'Two stars combined' },
+  { type: ForceType.Custom, description: 'Custom force configuration' },
 ];
 
 // =============================================================================
@@ -94,9 +69,11 @@ function ForceTypeCard({
       className={`rounded-box flex flex-col p-4 text-left transition-colors ${choiceClasses(isSelected)}`}
     >
       <div className="mb-2 flex items-start justify-between gap-2">
-        <h3 className="text-text-theme-primary font-semibold">{option.name}</h3>
+        <h3 className="text-text-theme-primary font-semibold">
+          {getForceTypeName(option.type)}
+        </h3>
         <Badge variant={isSelected ? 'amber' : 'slate'} size="sm">
-          {plural(option.slots, 'slot')}
+          {plural(getDefaultSlotCount(option.type), 'slot')}
         </Badge>
       </div>
       <p className="text-text-theme-secondary text-sm">{option.description}</p>

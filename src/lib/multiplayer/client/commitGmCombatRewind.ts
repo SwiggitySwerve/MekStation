@@ -63,9 +63,6 @@ export async function commitGmCombatRewind(
           'Content-Type': 'application/json',
           Authorization: `Bearer ${input.wireToken}`,
         },
-        // WHY: these are the fields the preview request carried. Replacing
-        // expectedRevision with 0 (or any freshly derived head) would
-        // confirm a different CAS binding than the blast radius the GM saw.
         body: JSON.stringify({
           targetRevision: input.targetRevision,
           expectedBranchId: input.expectedBranchId,

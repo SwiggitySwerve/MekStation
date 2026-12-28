@@ -21,7 +21,7 @@ import {
 
 import { CATEGORY_LABELS } from '../campaignLogLine';
 import { CampaignLogRow } from '../CampaignLogRow';
-import { DashboardCard } from './CampaignDashboardCardShell';
+import { CampaignPanel } from '../CampaignPanel';
 
 export interface IActivityLogCardProps {
   readonly campaignId: string;
@@ -44,11 +44,16 @@ export function ActivityLogCard({
   );
 
   return (
-    <DashboardCard
+    <CampaignPanel
+      level={3}
       title="Recent Activity"
-      testid="dashboard-card-activity-log"
-      headerNote={sourceLabel}
-      headerNoteTestId="activity-log-source-label"
+      data-testid="dashboard-card-activity-log"
+      // Honest origin text: solo FIFO is not the shared log.
+      note={
+        sourceLabel && (
+          <span data-testid="activity-log-source-label">{sourceLabel}</span>
+        )
+      }
       footer={
         <Link
           prefetch={false}
@@ -116,6 +121,6 @@ export function ActivityLogCard({
           )}
         </>
       )}
-    </DashboardCard>
+    </CampaignPanel>
   );
 }

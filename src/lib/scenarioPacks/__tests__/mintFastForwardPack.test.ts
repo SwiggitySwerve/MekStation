@@ -42,11 +42,9 @@
  *    production has no writer for `unitMaxStates` on the fast-forward
  *    path, `fastForwardCampaign.test.ts`'s own doc comment; without it,
  *    `repairQueueBuilderProcessor` early-exits on every damaged unit,
- *    `combatReady === false` write-offs get no tickets at all, and — the
- *    load-bearing finding — `repairQueueBuilderProcessor` is COUPLED to
- *    the SAME day `recentlyAppliedOutcomes`/`pendingBattleOutcomes` is
- *    populated: injecting `unitMaxStates` on any LATER day never
- *    retroactively builds tickets from pre-existing `unitCombatStates`).
+ *    and `combatReady === false` write-offs get no tickets at all. The
+ *    maximums go in before the first drain, so that the jobs are captured
+ *    untouched).
  *    The minted payload's tickets are captured `status: 'parts-needed'`
  *    (no `partsInventory` present yet in the day the tickets were built);
  *    a matching `partsInventory` is stitched onto the campaign
@@ -68,6 +66,7 @@ import type {
   FastForwardBridgedScenarioHandoff,
 } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
+import type { CampaignRosterState } from '@/stores/campaign/campaignRosterStore.types';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 import type { IPartsInventory } from '@/types/campaign/PartsInventory';
@@ -207,7 +206,6 @@ const ECONOMY_PACK_ID = 'economy-midcampaign';
  */
 function buildPaidEconomyFixtureCampaign(): {
   readonly campaign: ICampaign;
-  readonly contractId: string;
 } {
   const fixture = buildMechFixture({
     useRoleBasedSalaries: false,
@@ -235,7 +233,6 @@ function buildPaidEconomyFixtureCampaign(): {
       ...fixture.campaign,
       missions: new Map([[contract.id, paidContract]]),
     },
-    contractId: fixture.contractId,
   };
 }
 
@@ -283,17 +280,6 @@ async function runEconomyFastForward(): Promise<EconomyMintResult> {
 // =============================================================================
 
 const MAINTENANCE_PACK_ID = 'maintenance-repairbay';
-
-interface MaintenanceMintResult {
-  readonly campaign: ICampaign;
-  readonly startingBalanceCents: number;
-  readonly battleOutcomes: readonly {
-    readonly scenarioId: string;
-    readonly outcome: CapturedBattleOutcome['outcome'];
-  }[];
-  /** The tickets' aggregate `partsRequired`, stitched into `campaign.partsInventory` — recorded so the parity spec/provenance can name it. */
-  readonly partsInventory: IPartsInventory;
-}
 
 /** `${side}-${slotIndex+1}-${unitRef}` (`preBattleSessionBuilder.ts`'s `buildSessionUnitId`) — strips the side+slot prefix to recover the catalog `unitRef` `CANONICAL_COMBAT_SHEETS` is keyed by. */
 function unitRefFromSessionUnitId(sessionUnitId: string): string {
@@ -370,10 +356,8 @@ async function fightAndDrainMaintenanceFixture(
     );
   }
 
-  // Inject unitMaxStates for every player-side unit that fought — BEFORE
-  // the drain (module doc: repairQueueBuilderProcessor is same-day-coupled
-  // to the outcome's apply, so injecting later never retroactively builds
-  // tickets).
+  // Inject unitMaxStates for every player-side unit that fought, before the
+  // first drain.
   // Keyed by ROSTER unit id (T1): damage lands there, resolved through the
   // battle's launch manifest exactly as the post-battle apply resolves it.
   const unitMaxStates: Record<string, IUnitMaxState> = {};
@@ -402,9 +386,7 @@ async function fightAndDrainMaintenanceFixture(
       'runMaintenanceFastForward: no player-side unit delta resolved against CANONICAL_COMBAT_SHEETS — cannot seed unitMaxStates',
     );
   }
-  await store.getState().updateCampaign({
-    ...({ unitMaxStates } as unknown as Record<string, unknown>),
-  } as never);
+  await store.getState().updateCampaign({ unitMaxStates });
 
   // Drain — repairQueueBuilderProcessor creates tickets THIS pass
   // (status: 'parts-needed', no partsInventory yet).
@@ -440,7 +422,7 @@ async function fightAndDrainMaintenanceFixture(
  * so the loader's post-load `advance-day` action has something to work
  * with on first use.
  */
-async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
+async function runMaintenanceFastForward(): Promise<EconomyMintResult> {
   // Eight teams produce 12.1 hours of repairs, so an order exists that leaves
   // partial work after an eight-hour day. Eleven teams' battle logs no longer
   // fit the browser store's 5 MB while they wait to be processed. The real
@@ -477,9 +459,7 @@ async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
       acquiredAt: afterDrain.currentDate.toISOString(),
     }),
   );
-  await store.getState().updateCampaign({
-    ...({ partsInventory } as unknown as Record<string, unknown>),
-  } as never);
+  await store.getState().updateCampaign({ partsInventory });
 
   // D8 needs visible partial work after the next day, rather than only
   // completed jobs (which the bay hides): the 8-hour repair day must end
@@ -546,11 +526,7 @@ async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
   return {
     campaign: finalCampaign,
     startingBalanceCents,
-    battleOutcomes: captured.map((c) => ({
-      scenarioId: c.scenarioId,
-      outcome: c.outcome,
-    })),
-    partsInventory,
+    battleOutcomes: captured,
   };
 }
 
@@ -559,7 +535,7 @@ async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
 // =============================================================================
 
 function snapshotComparableRunState(
-  result: EconomyMintResult | MaintenanceMintResult,
+  result: EconomyMintResult,
 ): ComparableRunState {
   return buildComparableRunState({
     campaign: result.campaign,
@@ -663,13 +639,13 @@ function assertNoCrossStoreReferences(payload: CampaignPackPayload): void {
 // Always-on regression suite (task 5.1 acceptance — no env gate)
 // =============================================================================
 
-describe('mint-from-fast-forward — economy fixture (task 5.1/5.2 acceptance)', () => {
-  beforeEach(() => primeWorld());
-  afterEach(() => {
-    resetWorld();
-    adaptUnitMock.mockReset();
-  });
+beforeEach(() => primeWorld());
+afterEach(() => {
+  resetWorld();
+  adaptUnitMock.mockReset();
+});
 
+describe('mint-from-fast-forward — economy fixture (task 5.1/5.2 acceptance)', () => {
   it('mints a payload that round-trips campaignPackSchema and carries no cross-store references', async () => {
     const result = await economyMint();
     const { payload } = dumpAndCanonicalizeFastForwardCampaign(
@@ -730,21 +706,12 @@ describe('mint-from-fast-forward — economy fixture (task 5.1/5.2 acceptance)',
 });
 
 describe('mint-from-fast-forward — maintenance fixture (task 5.1/5.3 acceptance)', () => {
-  beforeEach(() => primeWorld());
-  afterEach(() => {
-    resetWorld();
-    adaptUnitMock.mockReset();
-  });
-
   it('drains every battle outcome from a pilot vault that starts unloaded, whatever ran before', async () => {
     const { campaign, battleOutcomes } = await maintenanceMint();
 
     expect(battleOutcomes.length).toBeGreaterThan(0);
     expect(maintenancePendingOutcomes).toBe(0);
-    expect(
-      (campaign as { readonly processedBattleIds?: readonly string[] })
-        .processedBattleIds,
-    ).toEqual(
+    expect(campaign.processedBattleIds).toEqual(
       expect.arrayContaining(battleOutcomes.map((b) => b.outcome.matchId)),
     );
   });
@@ -857,12 +824,6 @@ describe('mint-from-fast-forward — maintenance fixture (task 5.1/5.3 acceptanc
 describe('a minted pack carries no retained-outcome history, and loses nothing downstream', () => {
   const DAYS = 33; // crosses the 31-day retention boundary of the applied-outcome list
 
-  beforeEach(() => primeWorld());
-  afterEach(() => {
-    resetWorld();
-    adaptUnitMock.mockReset();
-  });
-
   /** A finished player win, derived as production does (wall-clock capturedAt). */
   function playerWin(matchId: string) {
     let session = createGameSession(
@@ -916,14 +877,11 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
    */
   async function advanceAndTrace(
     campaign: ICampaign,
-    roster: { readonly units: unknown; readonly pilots: unknown },
+    roster: Pick<CampaignRosterState, 'units' | 'pilots'>,
     originalMatchIds: ReadonlySet<string>,
     days: number,
   ): Promise<IDayTrace[]> {
-    useCampaignRosterStore.setState({
-      units: roster.units,
-      pilots: roster.pilots,
-    } as never);
+    useCampaignRosterStore.setState(roster);
     const store = useCampaignStore();
     store.getState().switchCampaign(campaign);
     const trace: IDayTrace[] = [];
@@ -933,11 +891,8 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
         store.getState().enqueueOutcome(playerWin('equivalence-win'));
       }
       expect(store.getState().advanceDay()).not.toBeNull();
-      const c = store.getState().campaign as ICampaign & {
-        readonly recentlyAppliedOutcomes?: readonly {
-          readonly matchId: string;
-        }[];
-      };
+      const c = store.getState().campaign;
+      if (!c) throw new Error('The advanced campaign left the store');
       trace.push({
         moraleState: c.moraleState,
         transitions: JSON.stringify(
@@ -1047,11 +1002,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
       result.campaign,
       { packId: MAINTENANCE_PACK_ID },
     );
-    const loaded = deserializeCampaignBody(
-      payload.body as never,
-    ) as ICampaign & {
-      readonly processedBattleIds?: readonly string[];
-    };
+    const loaded = deserializeCampaignBody(payload.body as never);
     const processedId = loaded.processedBattleIds?.[0] as string;
     expect(processedId).toBeTruthy();
     const resubmitted = {
@@ -1060,30 +1011,18 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
     };
 
     primeWorld();
-    useCampaignRosterStore.setState({
-      units: roster.units,
-      pilots: roster.pilots,
-    } as never);
+    useCampaignRosterStore.setState(roster);
     const store = useCampaignStore();
     store.getState().switchCampaign(loaded);
     const snapshot = () => {
-      const c = store.getState().campaign as ICampaign & {
-        readonly repairQueue?: readonly { readonly ticketId: string }[];
-        readonly processedBattleIds?: readonly string[];
-        readonly recentlyAppliedOutcomes?: readonly unknown[];
-      };
+      const c = store.getState().campaign;
+      if (!c) throw new Error('The campaign left the store');
       return {
         tickets: (c.repairQueue ?? []).map((t) => t.ticketId).sort(),
         processed: [...(c.processedBattleIds ?? [])],
         applied: (c.recentlyAppliedOutcomes ?? []).length,
         pendingCount: store.getState().pendingBattleOutcomes.length,
-        unitStates: (c.unitCombatStates ?? {}) as Record<
-          string,
-          {
-            readonly currentArmorPerLocation: Record<string, number | null>;
-            readonly lastCombatOutcomeId: string | null;
-          }
-        >,
+        unitStates: c.unitCombatStates ?? {},
         prestige: JSON.stringify(c.unitPrestige ?? []),
       };
     };
@@ -1098,24 +1037,14 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
     // match forced into the pending queue (a persisted queue, a sync path),
     // skips it as a duplicate and changes nothing.
     const direct = postBattleProcessor.process(
-      {
-        ...loaded,
-        pendingBattleOutcomes: [resubmitted],
-      } as unknown as ICampaign,
+      { ...loaded, pendingBattleOutcomes: [resubmitted] },
       loaded.currentDate,
     );
     expect(direct.events).toEqual([]);
-    expect(
-      (direct.campaign as unknown as { processedBattleIds?: readonly string[] })
-        .processedBattleIds,
-    ).toEqual(loaded.processedBattleIds);
-    expect(
-      (
-        direct.campaign as unknown as {
-          recentlyAppliedOutcomes?: readonly unknown[];
-        }
-      ).recentlyAppliedOutcomes ?? [],
-    ).toEqual([]);
+    expect(direct.campaign.processedBattleIds).toEqual(
+      loaded.processedBattleIds,
+    );
+    expect(direct.campaign.recentlyAppliedOutcomes ?? []).toEqual([]);
 
     // Guard 3: through the store and day pipeline, the queue is filtered
     // against the processed ids before the processor runs.
@@ -1223,49 +1152,27 @@ function writePackPayload(
 }
 
 describe('scenario pack minting: fast-forward mode (tasks 5.2/5.3, env-gated write)', () => {
-  beforeEach(() => primeWorld());
-  afterEach(() => {
-    resetWorld();
-    adaptUnitMock.mockReset();
-  });
-
-  const shouldMintEconomy = MINT_PACK_ID === ECONOMY_PACK_ID;
-  (shouldMintEconomy ? it : it.skip)(
-    `mint ${ECONOMY_PACK_ID}`,
-    async () => {
-      const result = await runEconomyFastForward();
-      const { payload } = dumpAndCanonicalizeFastForwardCampaign(
-        result.campaign,
-        { packId: ECONOMY_PACK_ID },
-      );
-      campaignPackSchema.parse(payload);
-      writePackPayload(
-        ECONOMY_PACK_ID,
-        payload,
-        `fast-forward:${ECONOMY_PACK_ID}`,
-        snapshotComparableRunState(result),
-      );
-    },
-    30_000,
-  );
-
-  const shouldMintMaintenance = MINT_PACK_ID === MAINTENANCE_PACK_ID;
-  (shouldMintMaintenance ? it : it.skip)(
-    `mint ${MAINTENANCE_PACK_ID}`,
-    async () => {
-      const result = await runMaintenanceFastForward();
-      const { payload } = dumpAndCanonicalizeFastForwardCampaign(
-        result.campaign,
-        { packId: MAINTENANCE_PACK_ID },
-      );
-      campaignPackSchema.parse(payload);
-      writePackPayload(
-        MAINTENANCE_PACK_ID,
-        payload,
-        `fast-forward:${MAINTENANCE_PACK_ID}`,
-        snapshotComparableRunState(result),
-      );
-    },
-    30_000,
-  );
+  for (const [packId, run] of [
+    [ECONOMY_PACK_ID, runEconomyFastForward],
+    [MAINTENANCE_PACK_ID, runMaintenanceFastForward],
+  ] as const) {
+    (MINT_PACK_ID === packId ? it : it.skip)(
+      `mint ${packId}`,
+      async () => {
+        const result = await run();
+        const { payload } = dumpAndCanonicalizeFastForwardCampaign(
+          result.campaign,
+          { packId },
+        );
+        campaignPackSchema.parse(payload);
+        writePackPayload(
+          packId,
+          payload,
+          `fast-forward:${packId}`,
+          snapshotComparableRunState(result),
+        );
+      },
+      30_000,
+    );
+  }
 });

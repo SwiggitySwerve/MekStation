@@ -61,28 +61,18 @@ export interface ForceComparisonPanelProps {
 // =============================================================================
 
 /**
- * Tailwind color classes per severity tier. Low → neutral gray;
- * moderate → amber; high → red. Color is paired with the signed text in
- * `formatDelta` so color-blind users still parse severity (spec § 11.1).
- */
-const SEVERITY_BG: Record<DeltaSeverity, string> = {
-  low: 'bg-surface-raised/40 text-text-theme-primary',
-  moderate: 'bg-amber-500/20 text-amber-300',
-  high: 'bg-red-500/20 text-red-300',
-};
-
-/**
  * Sign-aware accent for delta badges. Once the panel knows which side
  * benefits, low-severity deltas stay neutral (regardless of sign) and
  * non-low deltas pick green (player advantage) or red (opponent
- * advantage). Per spec § 5.2.
+ * advantage). Per spec § 5.2. Color is paired with the signed text in
+ * `formatDelta` so color-blind users still parse the difference (spec § 11.1).
  */
 function deltaBadgeClass(
   severity: DeltaSeverity,
   playerAdv: boolean | null,
 ): string {
   if (severity === 'low' || playerAdv === null) {
-    return SEVERITY_BG.low;
+    return 'bg-surface-raised/40 text-text-theme-primary';
   }
   return playerAdv
     ? 'bg-emerald-500/20 text-emerald-300'
@@ -329,32 +319,26 @@ export function ForceComparisonPanel({
             </p>
           )}
 
-          {(player?.warnings.length ?? 0) > 0 && (
-            <Notice
-              tone="warning"
-              className="mb-3"
-              data-testid="force-comparison-player-warnings"
-            >
-              <ul className="list-disc pl-4">
-                {player!.warnings.map((w) => (
-                  <li key={`p-${w}`}>Player: {w}</li>
-                ))}
-              </ul>
-            </Notice>
-          )}
-          {(opponent?.warnings.length ?? 0) > 0 && (
-            <Notice
-              tone="warning"
-              className="mb-3"
-              data-testid="force-comparison-opponent-warnings"
-            >
-              <ul className="list-disc pl-4">
-                {opponent!.warnings.map((w) => (
-                  <li key={`o-${w}`}>Opponent: {w}</li>
-                ))}
-              </ul>
-            </Notice>
-          )}
+          {(['player', 'opponent'] as const).map((side) => {
+            const summary = side === 'player' ? player : opponent;
+            if (!summary || summary.warnings.length === 0) return null;
+            return (
+              <Notice
+                key={side}
+                tone="warning"
+                className="mb-3"
+                data-testid={`force-comparison-${side}-warnings`}
+              >
+                <ul className="list-disc pl-4">
+                  {summary.warnings.map((w) => (
+                    <li key={`${side[0]}-${w}`}>
+                      {side === 'player' ? 'Player' : 'Opponent'}: {w}
+                    </li>
+                  ))}
+                </ul>
+              </Notice>
+            );
+          })}
 
           <table
             className="w-full table-auto"

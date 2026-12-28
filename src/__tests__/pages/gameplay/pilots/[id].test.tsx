@@ -85,15 +85,26 @@ const mockReplace = jest.fn();
 let mockQuery: Record<string, string> = { id: 'pilot-001' };
 
 jest.mock('next/router', () => ({
-  useRouter: () => ({
-    route: '/gameplay/pilots/[id]',
-    pathname: '/gameplay/pilots/[id]',
-    query: mockQuery,
-    asPath: `/gameplay/pilots/${mockQuery.id}`,
-    push: mockPush,
-    replace: mockReplace,
-    back: jest.fn(),
-  }),
+  // A replace puts the new address's query in place and draws the page again.
+  useRouter: () => {
+    const [, redraw] = jest
+      .requireActual('react')
+      .useReducer((draws: number) => draws + 1, 0);
+    return {
+      route: '/gameplay/pilots/[id]',
+      pathname: '/gameplay/pilots/[id]',
+      query: mockQuery,
+      asPath: `/gameplay/pilots/${mockQuery.id}`,
+      push: mockPush,
+      replace: (url: string, ...rest: unknown[]) => {
+        mockReplace(url, ...rest);
+        const next = new URL(url, 'http://localhost').searchParams;
+        mockQuery = { id: mockQuery.id, ...Object.fromEntries(next) };
+        redraw();
+      },
+      back: jest.fn(),
+    };
+  },
 }));
 
 jest.mock('next/head', () => ({
@@ -235,9 +246,7 @@ beforeEach(() => {
     showActiveOnly: false,
     searchQuery: '',
   });
-  usePilotStore.setState({ loadPilots: loadPilotsMock } as unknown as Partial<
-    ReturnType<typeof usePilotStore.getState>
-  >);
+  usePilotStore.setState({ loadPilots: loadPilotsMock });
 
   // Reset timeline mock
   mockUsePilotTimeline.allEvents = [];
@@ -436,45 +445,19 @@ describe('Pilot Detail Page', () => {
       expect(statValue('Missions')).toBe('4');
     });
 
-    it('displays victories count', async () => {
+    // Win rate is 2 victories of 4 battles.
+    it.each([
+      ['victories count', 'Victories', '2'],
+      ['defeats count', 'Defeats', '1'],
+      ['draws count', 'Draws', '1'],
+      ['win rate', 'Win Rate', '50%'],
+      ['total kills', 'Total Kills', '6'],
+    ])('displays %s', async (_what, label, value) => {
       await act(async () => {
         renderPage();
       });
 
-      expect(statValue('Victories')).toBe('2');
-    });
-
-    it('displays defeats count', async () => {
-      await act(async () => {
-        renderPage();
-      });
-
-      expect(statValue('Defeats')).toBe('1');
-    });
-
-    it('displays draws count', async () => {
-      await act(async () => {
-        renderPage();
-      });
-
-      expect(statValue('Draws')).toBe('1');
-    });
-
-    it('displays win rate', async () => {
-      await act(async () => {
-        renderPage();
-      });
-
-      // 2 victories / 4 battles = 50%
-      expect(statValue('Win Rate')).toBe('50%');
-    });
-
-    it('displays total kills', async () => {
-      await act(async () => {
-        renderPage();
-      });
-
-      expect(statValue('Total Kills')).toBe('6');
+      expect(statValue(label)).toBe(value);
     });
   });
 
@@ -733,9 +716,7 @@ describe('Pilot Detail Page', () => {
 
     it('calls deletePilot and navigates on confirm', async () => {
       const mockDeletePilot = jest.fn().mockResolvedValue(true);
-      usePilotStore.setState({
-        deletePilot: mockDeletePilot,
-      } as unknown as Partial<ReturnType<typeof usePilotStore.getState>>);
+      usePilotStore.setState({ deletePilot: mockDeletePilot });
 
       await act(async () => {
         renderPage();
@@ -798,9 +779,7 @@ describe('Pilot Detail Page', () => {
 
     it('calls updatePilot on save', async () => {
       const mockUpdatePilot = jest.fn().mockResolvedValue(true);
-      usePilotStore.setState({
-        updatePilot: mockUpdatePilot,
-      } as unknown as Partial<ReturnType<typeof usePilotStore.getState>>);
+      usePilotStore.setState({ updatePilot: mockUpdatePilot });
 
       await act(async () => {
         renderPage();

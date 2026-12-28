@@ -48,14 +48,6 @@ interface DetectorTrackingState extends TurnTracking {
  * Movement-only changes count as progress and reset the counter.
  */
 export class NoProgressDetector {
-  /**
-   * Detects no-progress anomalies from a stream of game events.
-   *
-   * @param events - Ordered array of game events to process
-   * @param battleState - Static battle context (units, sides)
-   * @param threshold - No-progress threshold in turns (default: 5)
-   * @returns Array of detected anomalies
-   */
   detect(
     events: readonly IGameEvent[],
     battleState: BasicBattleState,

@@ -30,10 +30,8 @@ export interface IShapeValidator {
  * Map per-shape `$schema`-filename suffix to the matching contract.
  *
  * Used by `detectShapeValidator` to pick the right Zod schema for an
- * equipment file. Ammunition files in the corpus today don't carry a
- * `$schema` reference, so the loader falls back to the per-loop default
- * (see `validateShapeFromFile`). New shapes only need an entry here
- * plus a default-fallback in the call site.
+ * equipment file. New shapes only need an entry here plus a default-fallback
+ * in the call site.
  */
 const SHAPE_VALIDATORS = {
   'weapon-schema.json': {
@@ -76,8 +74,8 @@ const SHAPE_VALIDATORS_BY_SCHEMA_FILE: Record<string, IShapeValidator> =
  * Resolve a contract validator from an `IEquipmentFile.$schema` reference.
  *
  * Returns `undefined` when the file has no `$schema` or the suffix isn't
- * mapped — callers can pass an explicit `fallback` validator (typical
- * for ammunition files which omit the header) so the gate still runs.
+ * mapped — callers can pass an explicit `fallback` validator so the gate
+ * still runs.
  */
 function detectShapeValidator(
   schemaRef: string | undefined,
@@ -100,8 +98,6 @@ function detectShapeValidator(
  *    error message. Useful for one-off `npx jest` runs where you want
  *    to fail fast on any new drift introduced by a code change.
  *
- * Dev/test only — production callers never reach this code path because
- * every consumer wraps the call in `process.env.NODE_ENV !== 'production'`.
  */
 function validateShape(
   validator: IShapeValidator,
@@ -144,7 +140,7 @@ function validateShape(
  * Run the dev-loader schema gate for a single equipment file.
  *
  * Resolves the contract from the file's `$schema` header and falls back
- * to `defaultValidator` when the header is missing (ammunition today)
+ * to `defaultValidator` when the header is missing
  * or points at an unknown shape. No-ops in production builds.
  */
 export function validateShapeFromFile(

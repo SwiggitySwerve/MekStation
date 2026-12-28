@@ -9,8 +9,6 @@ const {
 } = H;
 
 describe('movementCommands', () => {
-  const commands = buildMovementCommands();
-
   it('adds represented VTOL and WiGE altitude controls as runtime state actions', () => {
     const vtolCtx = makeCtx({
       activeUnitProne: false,

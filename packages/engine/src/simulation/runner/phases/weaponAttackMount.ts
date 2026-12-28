@@ -70,7 +70,7 @@ export function declareWeaponAttackMount(options: {
     unitId: options.unitId,
     targetId,
     firedTargetIds: options.firedTargetIds,
-    declaredWeaponIds: [options.weaponId],
+    weaponId: options.weaponId,
   });
   if (!targetValidation.permitted) {
     return undefined;

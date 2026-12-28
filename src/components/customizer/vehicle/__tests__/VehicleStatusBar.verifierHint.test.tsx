@@ -12,8 +12,6 @@ import React from 'react';
 
 import type { IEquipmentItem } from '@/types/equipment';
 
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   createVehicleStore,
   VehicleStoreContext,
@@ -30,16 +28,15 @@ import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import { VehicleStatusBar } from '../VehicleStatusBar';
 import { formatVehicleWeightHint } from '../VehicleStatusBar.utils';
+import { resetFakeCatalog } from './VehicleStatusBar.test-support';
 
 const catalog = new Map<string, IEquipmentItem>();
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
-  useEquipmentRegistry: () => ({
-    isReady: true,
-    status: 'ready',
-    error: null,
-    recheckReady: jest.fn(),
-  }),
+  useEquipmentRegistry: () =>
+    jest
+      .requireActual('@/hooks/__tests__/equipmentRegistryHook.test-helpers')
+      .equipmentRegistryHookResult('ready'),
 }));
 
 function makeItem(id: string, weight: number): IEquipmentItem {
@@ -71,13 +68,7 @@ function makeMount(id: string) {
 }
 
 beforeEach(() => {
-  localStorage.clear();
-  catalog.clear();
-  jest.restoreAllMocks();
-  jest.spyOn(getEquipmentRegistry(), 'isReady').mockReturnValue(true);
-  jest
-    .spyOn(getEquipmentLookupService(), 'getMountedById')
-    .mockImplementation((id) => catalog.get(id));
+  resetFakeCatalog(catalog);
 });
 
 describe('formatVehicleWeightHint', () => {

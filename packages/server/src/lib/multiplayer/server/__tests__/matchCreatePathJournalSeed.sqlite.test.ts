@@ -17,12 +17,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { CombatJournalAuthorityMode } from '@/lib/multiplayer/server/matchJournalAuthority';
 
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { journalHeadRevisionForNextMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
   _resetJournalMirrorFailuresForTests,
@@ -33,78 +31,24 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import {
-  getUnitRepository,
-  resetUnitRepository,
-} from '@/services/units/UnitRepository';
+import { resetUnitRepository } from '@/services/units/UnitRepository';
 import { type IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { deriveMatchJournalAuthorityStartedHead } from '../matchJournalAuthorityStartedDerived';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
+import {
+  AT,
+  atlasDuelMeta,
+  persistCustomAtlas,
+} from './customAtlasDuel.test-helpers';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
 
 const MATCH_ID = 'match-create-path-seed';
 const STREAM = { streamType: 'match', streamId: MATCH_ID } as const;
-const AT = '3025-09-15T00:00:00.000Z';
-const MAP_RADIUS = 4;
 /** `GameCreated` + `GameStarted`: the engine's whole opening log. */
 const OPENING_EVENT_COUNT = 2;
-
-/** The launch unit, persisted the way the R2.combat residual fixture
- * does — catalog refs are not resolvable inside a jest process. */
-function persistCustomUnit(): string {
-  const created = getUnitRepository().create({
-    chassis: 'Atlas',
-    variant: 'AS7-CREATE-SEED',
-    data: { ...atlas, id: 'ignored-inner-id', variant: 'Create Seed' },
-    notes: 'create-path seed fixture',
-  });
-  if (!created.success || !created.data) {
-    throw new Error(
-      `custom unit create failed: ${created.error?.message ?? 'unknown'}`,
-    );
-  }
-  return created.data.id;
-}
-
-function matchMeta(unitRef: string): IMatchMeta {
-  return {
-    matchId: MATCH_ID,
-    hostPlayerId: 'p1',
-    playerIds: ['p1', 'p2'],
-    sideAssignments: [
-      { playerId: 'p1', side: 'player' },
-      { playerId: 'p2', side: 'opponent' },
-    ],
-    status: 'active',
-    createdAt: AT,
-    updatedAt: AT,
-    config: { mapRadius: MAP_RADIUS, turnLimit: 5 },
-    unitBootstrap: [
-      {
-        unitId: 'player-1-seed',
-        unitRef,
-        side: 'player',
-        pilotRef: 'pilot-player',
-        gunnery: 3,
-        piloting: 4,
-        startHex: { q: -2, r: 0 },
-      },
-      {
-        unitId: 'opponent-1-seed',
-        unitRef,
-        side: 'opponent',
-        pilotRef: 'pilot-opponent',
-        gunnery: 4,
-        piloting: 5,
-        startHex: { q: 2, r: 0 },
-      },
-    ],
-  };
-}
 
 let sqliteDir = '';
 let campaignPath = '';
@@ -118,7 +62,9 @@ function primary(): Database.Database {
 /** The production create path: the real host factory on a real store. */
 async function createHost(mode: CombatJournalAuthorityMode) {
   _setCombatJournalAuthorityModeForTests(mode);
-  const bootstrap = await buildMatchHostBootstrapFromMeta(matchMeta(unitRef));
+  const bootstrap = await buildMatchHostBootstrapFromMeta(
+    atlasDuelMeta(MATCH_ID, 'seed', unitRef),
+  );
   return createPersistedHost(() =>
     ServerMatchHost.create(MATCH_ID, store!, bootstrap),
   );
@@ -152,10 +98,10 @@ function journalEventIds(): readonly string[] {
   }
 }
 
-/** The head the match LOG implies, through S5's named translation. */
+/** The head the match LOG implies: one revision for each event it holds. */
 async function storeDerivedHeadRevision(): Promise<number> {
   const events = await store!.getEvents(MATCH_ID);
-  return journalHeadRevisionForNextMatchSequence(events.length);
+  return events.length;
 }
 
 beforeEach(async () => {
@@ -165,12 +111,16 @@ beforeEach(async () => {
   resetUnitRepository();
   getSQLiteService({ path: campaignPath }).initialize();
   _resetJournalMirrorFailuresForTests();
-  unitRef = persistCustomUnit();
+  unitRef = persistCustomAtlas(
+    'AS7-CREATE-SEED',
+    'Create Seed',
+    'create-path seed fixture',
+  );
   store = new DurableMatchStore({
     path: path.join(sqliteDir, 'multiplayer-matches.db'),
     capabilityDb: primary,
   });
-  await store.createMatch(matchMeta(unitRef));
+  await store.createMatch(atlasDuelMeta(MATCH_ID, 'seed', unitRef));
 });
 
 afterEach(async () => {
@@ -204,10 +154,8 @@ describe('the create path seeds the match journal stream', () => {
     await createHost('enabled');
     const [opening] = await store!.getEvents(MATCH_ID);
 
-    // At 'enabled' the expected revision comes from the head, not from
-    // the match log. Without the seed the head is 0 while the log is
-    // already at 2, and the batch would land at revision 1 with the
-    // opening prefix silently absent (S6-R1).
+    // Without the seed the head is 0 while the log is at 2, and the batch would
+    // land at revision 1 with the opening silently absent.
     const committed = await store!.appendCommandBatch!(MATCH_ID, {
       commandId: 'cmd-first',
       actorId: 'p1',
@@ -239,10 +187,7 @@ describe('the create path seeds the match journal stream', () => {
   });
 
   it('reports a match created before this change rather than seeding it', async () => {
-    // The pre-change create path, reproduced exactly: the opening events
-    // appended one at a time through `appendEvent`, never through the
-    // batch boundary the mirror hooks. This is the shape every match
-    // already in a deployed database has.
+    // A log written event by event has no journal rows and is never seeded.
     _setCombatJournalAuthorityModeForTests('enabled');
     for (let sequence = 0; sequence < OPENING_EVENT_COUNT; sequence += 1) {
       await store!.appendEvent(MATCH_ID, {
@@ -258,14 +203,11 @@ describe('the create path seeds the match journal stream', () => {
     }
 
     expect(await storeDerivedHeadRevision()).toBe(OPENING_EVENT_COUNT);
-    // Not seeded, and not silently seeded by any later read: S3-a's
-    // derivation answers about the STREAM, and the stream has no row.
     expect(journalEventIds()).toEqual([]);
     expect(deriveMatchJournalAuthorityStartedHead(store!, MATCH_ID)).toEqual({
       kind: 'not-started',
     });
-    // The disagreement stays VISIBLE - head 0 against a log at 2 -
-    // rather than being papered over with an invented prefix.
+    // The disagreement stays visible: head 0 against a log at 2.
     expect(head().revision).toBe(0);
   });
 });

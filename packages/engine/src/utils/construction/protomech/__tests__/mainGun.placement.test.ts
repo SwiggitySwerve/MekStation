@@ -60,21 +60,14 @@ describe('location limits (TestProtoMek.java:606-678)', () => {
 });
 
 describe('Main Gun', () => {
-  it('accepts one weapon, whatever it is and however heavy', () => {
-    expect(
-      check(5, ProtoChassis.BIPED, [
-        { equipmentId: PULSE, location: P.MAIN_GUN },
-      ]),
-    ).toEqual([]);
-  });
-
-  it('accepts an enabled Main Gun with nothing in it, as Java does', () => {
-    expect(check(5, ProtoChassis.BIPED, [])).toEqual([]);
-  });
-
-  it('no longer rejects weapons that were missing from the hand-written list', () => {
-    // CLSRM2 and CLERMicroLaser were never in the nine-id approved list.
-    for (const id of ['CLSRM2', MICRO, 'CLAPGaussRifle', 'CLProtoMechAC2']) {
+  it('accepts any one ProtoMech weapon, however heavy', () => {
+    for (const id of [
+      PULSE,
+      'CLSRM2',
+      MICRO,
+      'CLAPGaussRifle',
+      'CLProtoMechAC2',
+    ]) {
       expect(
         check(5, ProtoChassis.BIPED, [
           { equipmentId: id, location: P.MAIN_GUN },
@@ -83,12 +76,15 @@ describe('Main Gun', () => {
     }
   });
 
+  it('accepts an enabled Main Gun with nothing in it, as Java does', () => {
+    expect(check(5, ProtoChassis.BIPED, [])).toEqual([]);
+  });
+
   it('rejects a second weapon on a biped', () => {
     const result = check(5, ProtoChassis.BIPED, [
       { equipmentId: MICRO, location: P.MAIN_GUN },
       { equipmentId: SMALL, location: P.MAIN_GUN },
     ]);
-    expect(result).not.toEqual([]);
     expect(result).toEqual(['Exceeds 1 slot limit in Main Gun (2 mounted).']);
   });
 
@@ -179,8 +175,7 @@ describe('arms', () => {
     expect(result).toContain('Exceeds 0 slot limit in Left Arm (1 mounted).');
   });
 
-  it('replaces the invented heavy-weapon rule with the pinned weight limit', () => {
-    // The old rule named clan-gauss-rifle "heavy"; the pin rejects it by weight.
+  it('rejects a Gauss rifle in an arm by weight and accepts it in the Main Gun', () => {
     const arm = check(5, ProtoChassis.BIPED, [
       { equipmentId: 'CLGaussRifle', location: P.LEFT_ARM },
     ]);

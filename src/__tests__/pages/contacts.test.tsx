@@ -333,17 +333,14 @@ describe('Contacts Page', () => {
   // ===========================================================================
 
   describe('Add Contact Dialog', () => {
+    /** Clicks the header's Add Contact, the only one while the dialog is shut. */
+    const openAddDialog = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Add Contact' }));
+
     it('opens add dialog when clicking Add Contact button', async () => {
       await renderContacts();
 
-      const addButtons = screen.getAllByText('Add Contact');
-      const headerButton = addButtons.find(
-        (el) => el.closest('button') !== null,
-      );
-
-      await act(async () => {
-        fireEvent.click(headerButton!);
-      });
+      openAddDialog();
 
       expect(
         screen.getByRole('dialog', { name: 'Add Contact' }),
@@ -356,14 +353,7 @@ describe('Contacts Page', () => {
     it('shows friend code, nickname, and notes fields', async () => {
       await renderContacts();
 
-      const addButtons = screen.getAllByText('Add Contact');
-      const headerButton = addButtons.find(
-        (el) => el.closest('button') !== null,
-      );
-
-      await act(async () => {
-        fireEvent.click(headerButton!);
-      });
+      openAddDialog();
 
       expect(
         screen.getByPlaceholderText('XXXX-XXXX-XXXX-XXXX'),
@@ -378,7 +368,7 @@ describe('Contacts Page', () => {
 
     it('says why Add Contact is off until a code is entered', async () => {
       await renderContacts([]);
-      fireEvent.click(screen.getByRole('button', { name: 'Add Contact' }));
+      openAddDialog();
       const submit = within(
         screen.getByRole('dialog', { name: 'Add Contact' }),
       ).getByRole('button', { name: 'Add Contact' });
@@ -396,14 +386,7 @@ describe('Contacts Page', () => {
     it('closes add dialog on Cancel click', async () => {
       await renderContacts();
 
-      const addButtons = screen.getAllByText('Add Contact');
-      const headerButton = addButtons.find(
-        (el) => el.closest('button') !== null,
-      );
-
-      await act(async () => {
-        fireEvent.click(headerButton!);
-      });
+      openAddDialog();
 
       expect(
         screen.getByRole('dialog', { name: 'Add Contact' }),
@@ -422,13 +405,7 @@ describe('Contacts Page', () => {
       await renderContacts();
 
       // Open dialog
-      const addButtons = screen.getAllByText('Add Contact');
-      const headerButton = addButtons.find(
-        (el) => el.closest('button') !== null,
-      );
-      await act(async () => {
-        fireEvent.click(headerButton!);
-      });
+      openAddDialog();
 
       // Fill in friend code
       const friendCodeInput = screen.getByPlaceholderText(

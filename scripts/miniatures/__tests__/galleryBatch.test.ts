@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { EventEmitter } from 'node:events';
 import { setImmediate } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';

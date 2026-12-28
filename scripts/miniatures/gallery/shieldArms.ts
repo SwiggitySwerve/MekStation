@@ -1,7 +1,6 @@
 /**
  * The CN11-OD has two complete, separately articulated fists. Follow each
  * shell back to its cuff before claiming a grip, even on the reduced mesh.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 

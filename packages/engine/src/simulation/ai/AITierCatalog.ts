@@ -1,17 +1,20 @@
 import type { AITierName, IAITierParameters } from './AITierParameters';
 
+import {
+  INERT_ADVANCED_PARAMETERS,
+  INERT_COORDINATION_PARAMETERS,
+  INERT_OBJECTIVE_PARAMETERS,
+} from './AITierDefaults';
+
 /**
- * The frozen tier table.
+ * The tier table. Each tier turns on:
  *
- * Tiered scoring, lower tiers run the legacy scorer:
- *
- *   - `Green` / `Regular`: `pathfinderEnabled: false` with zeroed weights.
- *     These tiers reproduce today's straight-line move scorer exactly so the
- *     SimulationRunner determinism golden traces stay byte-identical.
- *   - `Veteran` / `Elite`: `pathfinderEnabled: true` with tuned weights so
- *     the bot routes around costly terrain, seeks cover, and breaks enemy
- *     line of sight. `Elite` weights the new terms more heavily than
- *     `Veteran`, making it the top tier that accumulates depth.
+ *   - `Green`: nothing beyond the straight-line move scorer.
+ *   - `Regular`: weapon-mode selection.
+ *   - `Veteran`: also the pathfinder movement terms (terrain cost, cover, line
+ *     of sight denial) and resource planning.
+ *   - `Elite`: also lance coordination, objective awareness and the advanced
+ *     systems, with heavier movement and resource weights.
  *
  * Weight magnitudes are chosen relative to the existing `scoreMove` scale
  * (LOS term `+1000`, forward-arc `+500`, per-hex distance `-100`): the cover
@@ -40,31 +43,16 @@ export const AI_TIER_REGISTRY: Readonly<Record<AITierName, IAITierParameters>> =
       },
       // A3a: fully inert — `lanceCoordination: false` means the lance
       // planner is never consulted; the bot fights every unit as an island.
-      coordination: {
-        lanceCoordination: false,
-        cohesionRadius: 0,
-        cohesionWeight: 0,
-        focusFireWeight: 0,
-      },
+      coordination: INERT_COORDINATION_PARAMETERS,
       // A3b: fully inert — `objectiveAwareness: false` means the objective
       // planner is never consulted; the bot is blind to the objective map
       // and plays every scenario as pure attrition (`Destroy`).
-      objective: {
-        objectiveAwareness: false,
-        objectiveSeekingWeight: 0,
-        objectiveHoldWeight: 0,
-      },
+      objective: INERT_OBJECTIVE_PARAMETERS,
       // A4: fully inert — `advancedSystems: false` means the jump-tactics
       // gate, ECM advisor, and vision advisor are never consulted; the bot
       // keeps the flat 20% jump roll and the three advanced move terms
       // contribute nothing.
-      advanced: {
-        advancedSystems: false,
-        jumpTacticsWeight: 0,
-        ecmAvoidanceWeight: 0,
-        ecmCoverageWeight: 0,
-        visionWeight: 0,
-      },
+      advanced: INERT_ADVANCED_PARAMETERS,
     },
     Regular: {
       tier: 'Regular',
@@ -84,29 +72,14 @@ export const AI_TIER_REGISTRY: Readonly<Record<AITierName, IAITierParameters>> =
       },
       // A3a: fully inert — see `Green`. The determinism golden traces are
       // pinned to this tier, so every coordination weight must stay zero.
-      coordination: {
-        lanceCoordination: false,
-        cohesionRadius: 0,
-        cohesionWeight: 0,
-        focusFireWeight: 0,
-      },
+      coordination: INERT_COORDINATION_PARAMETERS,
       // A3b: fully inert — see `Green`. The determinism golden traces are
       // pinned to this tier, so the bot must stay blind to the objective map.
-      objective: {
-        objectiveAwareness: false,
-        objectiveSeekingWeight: 0,
-        objectiveHoldWeight: 0,
-      },
+      objective: INERT_OBJECTIVE_PARAMETERS,
       // A4: fully inert — see `Green`. The determinism golden traces are
       // pinned to this tier, so the jump roll must stay the flat 20% draw
       // and every A4 weight must stay zero here.
-      advanced: {
-        advancedSystems: false,
-        jumpTacticsWeight: 0,
-        ecmAvoidanceWeight: 0,
-        ecmCoverageWeight: 0,
-        visionWeight: 0,
-      },
+      advanced: INERT_ADVANCED_PARAMETERS,
     },
     Veteran: {
       tier: 'Veteran',
@@ -132,34 +105,19 @@ export const AI_TIER_REGISTRY: Readonly<Record<AITierName, IAITierParameters>> =
       // `Veteran` tier stays exactly A1+A2 depth — `lanceCoordination` is
       // `false` so the lance planner is never consulted and the cohesion /
       // focus-fire terms contribute nothing.
-      coordination: {
-        lanceCoordination: false,
-        cohesionRadius: 0,
-        cohesionWeight: 0,
-        focusFireWeight: 0,
-      },
+      coordination: INERT_COORDINATION_PARAMETERS,
       // A3b: fully inert. The
       // `Veteran` tier plays every scenario as `Destroy` — `objectiveAwareness`
       // is `false`, so the objective planner is never consulted and the
       // objective movement terms contribute nothing. `Elite` is the only tier
       // that reads the objective map.
-      objective: {
-        objectiveAwareness: false,
-        objectiveSeekingWeight: 0,
-        objectiveHoldWeight: 0,
-      },
+      objective: INERT_OBJECTIVE_PARAMETERS,
       // A4: fully inert. The
       // `Veteran` tier stays exactly A1+A2 depth — `advancedSystems` is
       // `false` so the jump-tactics gate, ECM advisor, and vision advisor
       // are never consulted and `selectMovementType` keeps the flat 20%
       // jump roll. `Elite` is the only tier that runs the advanced systems.
-      advanced: {
-        advancedSystems: false,
-        jumpTacticsWeight: 0,
-        ecmAvoidanceWeight: 0,
-        ecmCoverageWeight: 0,
-        visionWeight: 0,
-      },
+      advanced: INERT_ADVANCED_PARAMETERS,
     },
     Elite: {
       tier: 'Elite',

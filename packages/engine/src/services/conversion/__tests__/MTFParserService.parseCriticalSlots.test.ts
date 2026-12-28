@@ -1,9 +1,3 @@
-/**
- * MTF Parser Service Tests
- *
- * Comprehensive tests for parsing MTF (MegaMek Text Format) files into ISerializedUnit format.
- */
-
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
@@ -15,9 +9,16 @@ describe('MTFParserService', () => {
     service = new MTFParserService();
   });
 
-  // ============================================================================
-  // mapEngineType()
-  // ============================================================================
+  /** The HEAD cells parsed from an Atlas file holding only that section. */
+  const parseHead = (section: string) =>
+    service.parse(
+      withRequiredMtfLines(`
+chassis:Atlas
+model:AS7-D
+mass:100
+
+Head:${section}`),
+    ).unit?.criticalSlots.HEAD ?? [];
 
   describe('parseCriticalSlots()', () => {
     it('should parse critical slots for all locations', () => {
@@ -75,35 +76,23 @@ Life Support
     });
 
     it('should pad slots to expected count', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-
-Head:
+      const head = parseHead(`
 Life Support
 Sensors
 Cockpit
-`;
+`);
 
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.criticalSlots.HEAD).toHaveLength(6);
-      expect(result.unit?.criticalSlots.HEAD[0]).toBe('Life Support');
-      expect(result.unit?.criticalSlots.HEAD[1]).toBe('Sensors');
-      expect(result.unit?.criticalSlots.HEAD[2]).toBe('Cockpit');
-      expect(result.unit?.criticalSlots.HEAD[3]).toBeNull();
-      expect(result.unit?.criticalSlots.HEAD[4]).toBeNull();
-      expect(result.unit?.criticalSlots.HEAD[5]).toBeNull();
+      expect(head).toHaveLength(6);
+      expect(head[0]).toBe('Life Support');
+      expect(head[1]).toBe('Sensors');
+      expect(head[2]).toBe('Cockpit');
+      expect(head[3]).toBeNull();
+      expect(head[4]).toBeNull();
+      expect(head[5]).toBeNull();
     });
 
     it('should trim slots if exceeding expected count', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-
-Head:
+      const head = parseHead(`
 Life Support
 Sensors
 Cockpit
@@ -116,77 +105,52 @@ Extra4
 Extra5
 Extra6
 Extra7
-`;
+`);
 
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.criticalSlots.HEAD).toHaveLength(6);
-      expect(result.unit?.criticalSlots.HEAD[5]).toBe('Life Support');
+      expect(head).toHaveLength(6);
+      expect(head[5]).toBe('Life Support');
     });
 
     it('should handle empty slots', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
+      const head = parseHead(`
+-Empty-
+-Empty-
+-Empty-
+-Empty-
+-Empty-
+-Empty-
+`);
 
-Head:
--Empty-
--Empty-
--Empty-
--Empty-
--Empty-
--Empty-
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.criticalSlots.HEAD).toHaveLength(6);
-      expect(
-        result.unit?.criticalSlots.HEAD.every((slot) => slot === null),
-      ).toBe(true);
+      expect(head).toHaveLength(6);
+      expect(head.every((slot) => slot === null)).toBe(true);
     });
 
     it('should stop parsing location at section break', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-
-Head:
+      const head = parseHead(`
 Life Support
 Sensors
 Cockpit
 overview:This is the overview section
-`;
+`);
 
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.criticalSlots.HEAD).toHaveLength(6);
-      expect(result.unit?.criticalSlots.HEAD[0]).toBe('Life Support');
-      expect(result.unit?.criticalSlots.HEAD[1]).toBe('Sensors');
-      expect(result.unit?.criticalSlots.HEAD[2]).toBe('Cockpit');
-      expect(result.unit?.criticalSlots.HEAD[3]).toBeNull();
+      expect(head).toHaveLength(6);
+      expect(head[0]).toBe('Life Support');
+      expect(head[1]).toBe('Sensors');
+      expect(head[2]).toBe('Cockpit');
+      expect(head[3]).toBeNull();
     });
 
     it('should skip comment lines', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-
-Head:
+      const head = parseHead(`
 Life Support
 # This is a comment
 Sensors
 Cockpit
-`;
+`);
 
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.criticalSlots.HEAD[0]).toBe('Life Support');
-      expect(result.unit?.criticalSlots.HEAD[1]).toBe('Sensors');
-      expect(result.unit?.criticalSlots.HEAD[2]).toBe('Cockpit');
+      expect(head[0]).toBe('Life Support');
+      expect(head[1]).toBe('Sensors');
+      expect(head[2]).toBe('Cockpit');
     });
   });
 });

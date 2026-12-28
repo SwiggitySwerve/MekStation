@@ -1,6 +1,5 @@
 /**
  * Tests for pure browser-safe planar clipping geometry and 2D ear-clipping cap triangulation.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import {
   capLoops2D,
@@ -10,6 +9,23 @@ import {
   traceLoops,
   type Uv2,
 } from '../planarClip';
+
+/** Sum of the triangle areas, each of which must wind counter-clockwise. */
+function positiveArea(
+  tris: ReturnType<typeof capLoops2D>,
+  uv: (n: number) => Uv2,
+): number {
+  let area = 0;
+  for (const [a, b, c] of tris) {
+    const [ax, ay] = uv(a);
+    const [bx, by] = uv(b);
+    const [cx, cy] = uv(c);
+    const triArea = ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2;
+    expect(triArea).toBeGreaterThan(0);
+    area += triArea;
+  }
+  return area;
+}
 
 describe('planarClip', () => {
   it('constructs a right-handed orthonormal planeFrame and rejects invalid inputs', () => {
@@ -103,15 +119,7 @@ describe('planarClip', () => {
     const lUv = (n: number) => lPts[n];
     const lTris = capLoops2D([[0, 1, 2, 3, 4, 5]], lUv);
     expect(lTris).toHaveLength(4);
-    let lArea = 0;
-    for (const [a, b, c] of lTris) {
-      const [ax, ay] = lUv(a);
-      const [bx, by] = lUv(b);
-      const [cx, cy] = lUv(c);
-      const triArea = ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2;
-      expect(triArea).toBeGreaterThan(0);
-      lArea += triArea;
-    }
+    const lArea = positiveArea(lTris, lUv);
     expect(lArea).toBeCloseTo(12, 10);
 
     // Outer 6x6 square (area 36) with inner 2x2 clockwise hole (area -4) -> net 32
@@ -134,15 +142,7 @@ describe('planarClip', () => {
       hUv,
     );
     expect(hTris.length).toBeGreaterThanOrEqual(8);
-    let hArea = 0;
-    for (const [a, b, c] of hTris) {
-      const [ax, ay] = hUv(a);
-      const [bx, by] = hUv(b);
-      const [cx, cy] = hUv(c);
-      const triArea = ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2;
-      expect(triArea).toBeGreaterThan(0);
-      hArea += triArea;
-    }
+    const hArea = positiveArea(hTris, hUv);
     expect(hArea).toBeCloseTo(32, 10);
 
     // Orphan clockwise hole outside any outline is skipped cleanly

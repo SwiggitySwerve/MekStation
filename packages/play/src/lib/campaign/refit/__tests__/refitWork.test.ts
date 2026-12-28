@@ -12,9 +12,7 @@ import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { TechBase } from '@/types/enums/TechBase';
-import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
-import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
-import { createDefaultUnitState } from '@/unit-editor/unitState';
+import { EquipmentCategory } from '@/types/equipment';
 import { createHeatSinkEquipmentList } from '@/utils/equipment/heatSinkEquipmentUtils';
 
 import { orderedPartPrice } from '../../repair/supplyPrice';
@@ -22,32 +20,9 @@ import { refitPartsCost } from '../refitParts';
 import { refitPartLimits } from '../refitPipeline';
 import { refitSupply, takeFromStores } from '../refitStores';
 import { refitWork } from '../refitWork';
+import { mount, testDesign } from './refitFixtures.test-helpers';
 
 type Item = UnitState['equipment'][number];
-
-const mount = (
-  id: string,
-  name: string,
-  location: MechLocation,
-  slot: number,
-  more: Partial<Item> = {},
-): Item => ({
-  ...createMountedEquipment(
-    {
-      id,
-      name,
-      category: EquipmentCategory.ENERGY_WEAPON,
-      weight: 1,
-      criticalSlots: 1,
-      heat: 3,
-      techBase: TechBase.INNER_SPHERE,
-    } as IEquipmentItem,
-    `${id}-${location}-${slot}`,
-  ),
-  location,
-  slots: [slot],
-  ...more,
-});
 
 const { LEFT_ARM, RIGHT_ARM, RIGHT_TORSO } = MechLocation;
 const left = mount('medium-laser', 'Medium Laser', LEFT_ARM, 4);
@@ -56,13 +31,7 @@ const ppc = (location: MechLocation) => mount('ppc', 'PPC', location, 5);
 
 /** 50 tons, a 250 standard fusion engine with ten single heat sinks in it. */
 const base: UnitState = {
-  ...createDefaultUnitState({
-    id: 'unit',
-    name: 'Test',
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-    walkMP: 5,
-  }),
+  ...testDesign(),
   heatSinkCount: 10,
   heatSinkType: HeatSinkType.SINGLE,
   equipment: [left, right],
@@ -382,6 +351,19 @@ describe('the part limits', () => {
     expect(refusal(after, { limitByYear: false })).toBeUndefined();
     expect(refusal(after, { useAcquisitionSystem: false })).toBeUndefined();
   });
+
+  // MegaMek calls the Dual cockpit unofficial, in every year.
+  it.each([false, true])(
+    'refuses a Dual cockpit below Unofficial (level by year: %s)',
+    (variableTechLevel) => {
+      const after = { cockpitType: CockpitType.DUAL };
+      const options = { variableTechLevel, limitByYear: false };
+      expect(refusal(after, options, 3075)).toMatch(/technology level/);
+      expect(
+        refusal(after, { ...options, techLevel: 4 }, 3075),
+      ).toBeUndefined();
+    },
+  );
 
   it('refuses a Clan engine where Clan equipment is closed', () => {
     const after = { engineType: EngineType.XL_CLAN };

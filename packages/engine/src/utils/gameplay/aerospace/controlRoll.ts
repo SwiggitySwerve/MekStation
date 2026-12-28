@@ -220,18 +220,13 @@ export function aerospaceControlChecks(
   let outOfControl = startedOut;
   let { altitude } = state;
   const checks: IAerospaceControlCheck[] = [];
-  const roll = (
-    reason: string,
-    targetNumber: number,
-    after: (passed: boolean) => boolean,
-    mayUseEdge = true,
-  ) => {
+  const roll = (reason: string, targetNumber: number, mayUseEdge = true) => {
     const rolled = roll2d6(d6Roller);
     const { total } = rolled;
     // An unconscious pilot fails every control roll.
     const passed = conscious && total >= targetNumber;
     const wasOut = outOfControl;
-    outOfControl = after(passed);
+    outOfControl = !passed;
     let altitudeLost =
       outOfControl && !wasOut && altitude > 0 ? d6Roller() : undefined;
     const edge =
@@ -262,14 +257,13 @@ export function aerospaceControlChecks(
   const added = causes.reduce((sum, { modifier }) => sum + modifier, 0);
   for (const { reason } of causes) {
     if (outOfControl) break;
-    roll(reason, target(added), (passed) => !passed);
+    roll(reason, target(added));
   }
-  const crashed = altitude <= 0 && state.altitude > 0;
-  if (startedOut && conscious) roll('recovery', target(0), (passed) => !passed);
+  if (startedOut && conscious) roll('recovery', target(0));
   const heatTarget = heatControlTarget(unit.heat);
-  if (heatTarget !== undefined && !outOfControl && !crashed) {
+  if (heatTarget !== undefined && !outOfControl) {
     const hotDog = getHotDogHeatTargetNumberModifier(unit.abilities ?? []);
-    roll(`${unit.heat} heat`, heatTarget + hotDog, (passed) => !passed, false);
+    roll(`${unit.heat} heat`, heatTarget + hotDog, false);
   }
   return checks;
 }

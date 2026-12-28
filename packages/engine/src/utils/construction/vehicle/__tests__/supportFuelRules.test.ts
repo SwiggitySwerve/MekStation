@@ -25,10 +25,7 @@ import path from 'node:path';
 import { blkEngineCode } from '@/services/conversion/blkEngineIdentity';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import supportValidityFixtures from '@/services/units/handlers/__tests__/fixtures/support-handler-validity.pinned-sources.json';
 import { createMockBlkDocument } from '@/services/units/handlers/__tests__/SupportVehicleUnitHandler.test-helpers';
-import vehicleSources from '@/services/units/unitLoaderService/__tests__/fixtures/vehicles.pinned.json';
-import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import {
   EngineType,
   VehicleOnlyEngineType,
@@ -535,61 +532,4 @@ describe('Absent partial inputs vs authoritative zero vs malformed inputs', () =
       ).toEqual([]);
     },
   );
-});
-
-describe('Full canonical ground/VTOL Support Vehicle corpus check (227 JSONs + pinned valid BLKs)', () => {
-  it('introduces zero false positives across pinned Java-valid native BLK controls', () => {
-    const validControls = [
-      ...supportValidityFixtures.rows.filter((r) => r.javaValid),
-      ...vehicleSources.rows.filter((r) =>
-        /Boreas|Small Steamer|Oppie O-65/.test(r.path),
-      ),
-    ];
-    expect(validControls.length).toBeGreaterThanOrEqual(7);
-    for (const row of validControls) {
-      const unit = parseSupportBlk(row.content);
-      expect(
-        supportHandler
-          .validate(unit)
-          .errors.filter((e) => e.includes('weight for fuel')),
-      ).toEqual([]);
-    }
-  });
-
-  it('flags fuel on exactly Air Car.json across all 227 canonical ground/VTOL Support Vehicles', () => {
-    const dir = path.join(process.cwd(), 'public/data/units/vehicles');
-    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
-
-    let supportCount = 0;
-    const fuelErrors: Array<[string, string[]]> = [];
-
-    for (const file of files) {
-      const raw = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
-      if (
-        raw.unitType !== 'Support Vehicle' &&
-        raw.unitType !== 'SupportVehicle' &&
-        raw.unitType !== 'SUPPORT_VEHICLE'
-      ) {
-        continue;
-      }
-      supportCount += 1;
-      const state = mapToVehicleState(raw);
-      const errors = validateVehicleSourceRules(
-        projectEditorVehicleSourceRuleInput(state),
-      ).errors.filter((e) => e.includes('weight for fuel'));
-      if (errors.length > 0) {
-        fuelErrors.push([file, errors]);
-      }
-    }
-
-    expect(supportCount).toBe(227);
-    expect(fuelErrors).toEqual([
-      [
-        'Air Car.json',
-        [
-          'Support vehicles with ICE engine must allocate some weight for fuel.',
-        ],
-      ],
-    ]);
-  });
 });

@@ -18,4 +18,14 @@ export const phoenixHawk = sculptedBody(
     'ct-link-2-l',
     'ct-link-2-r',
   ],
+  {
+    restore: [
+      'rt-frame-exhaust',
+      'll-thigh-back-3',
+      'ct-socket-plate-r',
+      'ct-frame-socket-l',
+      'ct-frame-socket-r',
+    ],
+    splitEdges: ['hd-bulge', 'hd-mask'],
+  },
 );

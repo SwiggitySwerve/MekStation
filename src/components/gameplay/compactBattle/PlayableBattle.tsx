@@ -18,7 +18,10 @@ import { ArrivalPickPrompt } from '../ArrivalOrders';
 import { AutomaticStepsStrip } from '../automaticSteps/AutomaticStepsStrip';
 import { GameplayTopBand } from '../GameplayLayout.topBand';
 import { HotkeyHelpOverlay } from '../help/HotkeyHelpOverlay';
-import { movementDecision } from '../MovementIntentComposer/movementDecision';
+import {
+  draftRefusalText,
+  movementDecision,
+} from '../MovementIntentComposer/movementDecision';
 import {
   attackPassLabel,
   attackPassReason,
@@ -131,12 +134,16 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     (state) => state.movementIntent.items.length,
   );
   const context = view.composerDockContext;
+  const refusal = useGameplaySelector((state) =>
+    draftRefusalText(state.movementIntent, context?.unit),
+  );
   const decision =
     context?.active && currentState.phase === GamePhase.Movement
       ? movementDecision(
           items,
           context.budgetOptions ?? [],
           context.choice?.[0],
+          refusal,
         )
       : null;
   // An affordable choice keeps one forecast and commit on the board while

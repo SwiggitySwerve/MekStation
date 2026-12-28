@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -21,30 +21,44 @@ const sources = {
 // loading (an eager base build fails there).
 const loaderChunkSource = /"loadUnitIntoTab"|async function loadUnitIntoTab\(/;
 
+/** Saves a copy of the family's source unit under a fresh variant name. */
+async function createSavedCopy(
+  request: APIRequestContext,
+  family: 'mech' | 'capital',
+  prefix: string,
+) {
+  const data = JSON.parse(
+    readFileSync(path.join('public/data/units', sources[family]), 'utf8'),
+  );
+  const variant = `${prefix}-${Date.now()}`;
+  const created = await request.post('/api/units/custom', {
+    data: {
+      chassis: data.chassis,
+      variant,
+      data: {
+        ...data,
+        model: variant,
+        ...(family === 'capital' ? { family: 'capital' } : {}),
+      },
+    },
+  });
+  expect(created.status()).toBe(201);
+  const {
+    data: { id },
+  } = await created.json();
+  return { data, variant, id };
+}
+
 for (const family of ['mech', 'capital'] as const) {
   test(`cold saved ${family} details and library opening work @customizer`, async ({
     page,
     request,
   }, testInfo) => {
-    const data = JSON.parse(
-      readFileSync(path.join('public/data/units', sources[family]), 'utf8'),
+    const { data, variant, id } = await createSavedCopy(
+      request,
+      family,
+      `Lazy ${testInfo.testId}`,
     );
-    const variant = `Lazy ${testInfo.testId}-${Date.now()}`;
-    const created = await request.post('/api/units/custom', {
-      data: {
-        chassis: data.chassis,
-        variant,
-        data: {
-          ...data,
-          model: variant,
-          ...(family === 'capital' ? { family: 'capital' } : {}),
-        },
-      },
-    });
-    expect(created.status()).toBe(201);
-    const {
-      data: { id },
-    } = await created.json();
     try {
       await page.goto(`/units/${id}`);
       await expect(
@@ -102,21 +116,11 @@ for (const failure of [false, true]) {
     page,
     request,
   }, testInfo) => {
-    const data = JSON.parse(
-      readFileSync(path.join('public/data/units', sources.capital), 'utf8'),
+    const { data, variant, id } = await createSavedCopy(
+      request,
+      'capital',
+      `Chunk ${testInfo.testId}`,
     );
-    const variant = `Chunk ${testInfo.testId}-${Date.now()}`;
-    const created = await request.post('/api/units/custom', {
-      data: {
-        chassis: data.chassis,
-        variant,
-        data: { ...data, model: variant, family: 'capital' },
-      },
-    });
-    expect(created.status()).toBe(201);
-    const {
-      data: { id },
-    } = await created.json();
     let armed = false;
     let intercepted = false;
     let pending = 0;

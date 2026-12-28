@@ -47,7 +47,7 @@ describe('dispatchToEngine', () => {
     },
   );
 
-  it('forwards hullDownEntryAttempt: true to InteractiveSession.applyMovement options while preserving 4-arg omission/false dispatch', () => {
+  it('forwards hullDownEntryAttempt: true to InteractiveSession.applyMovement options and no option for omission/false', () => {
     const applyMovement = jest.fn();
     const session = {
       applyMovement,
@@ -88,6 +88,9 @@ describe('dispatchToEngine', () => {
       { q: 2, r: 0 },
       4,
       MovementType.Walk,
+      undefined,
+      undefined,
+      {},
     );
 
     dispatchToEngine(session, {
@@ -104,7 +107,30 @@ describe('dispatchToEngine', () => {
       { q: 2, r: 0 },
       4,
       MovementType.Walk,
+      undefined,
+      undefined,
+      {},
     );
+  });
+
+  it('passes a careful stand and going prone on to the engine', () => {
+    const applyMovement = jest.fn();
+    const session = { applyMovement } as unknown as InteractiveSession;
+    const order = {
+      kind: 'Move' as const,
+      unitId: 'opp-1',
+      to: { q: 2, r: 0 },
+      facing: 4,
+      movementType: 'walk',
+    };
+
+    dispatchToEngine(session, { ...order, standUpMode: 'careful' });
+    expect(applyMovement.mock.lastCall?.[5]).toBe('careful');
+
+    dispatchToEngine(session, { ...order, goProneAttempt: true });
+    expect(applyMovement.mock.lastCall?.[6]).toMatchObject({
+      goProneAttempt: true,
+    });
   });
 
   it('walks a unit backwards when the order says so', () => {
@@ -160,106 +186,58 @@ describe('dispatchToEngine', () => {
     }
   });
 
-  it.each(['true', 1, 0, null, {}])(
-    'rejects forged non-boolean hullDownEntryAttempt (%j) before calling InteractiveSession.applyMovement',
-    (invalidFlag) => {
-      const applyMovement = jest.fn();
+  it.each([
+    [
+      'applyPhysicalAttack',
+      {
+        kind: 'Physical',
+        attackerId: 'player-1',
+        targetId: 'opponent-1',
+        attackType: 'lance',
+      },
+      ['player-1', 'opponent-1', 'lance'],
+    ],
+    [
+      'requestSpot',
+      { kind: 'RequestSpot', unitId: 'player-1', targetId: 'opponent-1' },
+      ['player-1', 'opponent-1'],
+    ],
+    ['ejectUnit', { kind: 'Eject', unitId: 'player-1' }, ['player-1']],
+    ['attemptStandUp', { kind: 'Stand', unitId: 'player-1' }, ['player-1']],
+    ['goProne', { kind: 'GoProne', unitId: 'player-1' }, ['player-1']],
+    [
+      'activateMovementEnhancement',
+      {
+        kind: 'ActivateMovementEnhancement',
+        unitId: 'player-1',
+        enhancement: 'MASC',
+      },
+      ['player-1', 'MASC'],
+    ],
+    [
+      'torsoTwist',
+      { kind: 'TorsoTwist', unitId: 'player-1', secondaryFacing: 1 },
+      ['player-1', 1],
+    ],
+    [
+      'declareWithdrawal',
+      { kind: 'Withdraw', unitId: 'player-1', edge: 'north' },
+      ['player-1', 'north'],
+    ],
+  ] as const)(
+    'routes a wire intent to InteractiveSession.%s',
+    (method, intent, args) => {
+      const call = jest.fn();
       const session = {
-        applyMovement,
+        getSession: () => ({ currentState: { units: {} } }),
+        [method]: call,
       } as unknown as InteractiveSession;
 
-      expect(() =>
-        dispatchToEngine(session, {
-          kind: 'Move',
-          unitId: 'opp-1',
-          to: { q: 2, r: 0 },
-          facing: 4,
-          movementType: 'walk',
-          hullDownEntryAttempt: invalidFlag as unknown as boolean,
-        }),
-      ).toThrow('Invalid hullDownEntryAttempt flag');
-      expect(applyMovement).not.toHaveBeenCalled();
+      dispatchToEngine(session, intent);
+
+      expect(call.mock.calls).toEqual([args]);
     },
   );
-
-  it('routes Physical wire intents to InteractiveSession.applyPhysicalAttack', () => {
-    const physicalCalls: Array<readonly [string, string, string]> = [];
-    const session = {
-      getSession: () => ({ currentState: { units: {} } }),
-      applyPhysicalAttack: (
-        attackerId: string,
-        targetId: string,
-        attackType: string,
-      ) => {
-        physicalCalls.push([attackerId, targetId, attackType]);
-      },
-    } as unknown as InteractiveSession;
-
-    dispatchToEngine(session, {
-      kind: 'Physical',
-      attackerId: 'player-1',
-      targetId: 'opponent-1',
-      attackType: 'lance',
-    });
-
-    expect(physicalCalls).toEqual([['player-1', 'opponent-1', 'lance']]);
-  });
-
-  it('routes RequestSpot wire intents to InteractiveSession.requestSpot', () => {
-    const spotCalls: Array<readonly [string, string]> = [];
-    const session = {
-      requestSpot: (unitId: string, targetId: string) => {
-        spotCalls.push([unitId, targetId]);
-      },
-    } as unknown as InteractiveSession;
-
-    dispatchToEngine(session, {
-      kind: 'RequestSpot',
-      unitId: 'player-1',
-      targetId: 'opponent-1',
-    });
-
-    expect(spotCalls).toEqual([['player-1', 'opponent-1']]);
-  });
-
-  it('routes Eject wire intents to InteractiveSession.ejectUnit', () => {
-    const ejectedUnitIds: string[] = [];
-    const session = {
-      ejectUnit: (unitId: string) => {
-        ejectedUnitIds.push(unitId);
-      },
-    } as unknown as InteractiveSession;
-
-    dispatchToEngine(session, { kind: 'Eject', unitId: 'player-1' });
-
-    expect(ejectedUnitIds).toEqual(['player-1']);
-  });
-
-  it('routes Stand wire intents to InteractiveSession.attemptStandUp', () => {
-    const stoodUnitIds: string[] = [];
-    const session = {
-      attemptStandUp: (unitId: string) => {
-        stoodUnitIds.push(unitId);
-      },
-    } as unknown as InteractiveSession;
-
-    dispatchToEngine(session, { kind: 'Stand', unitId: 'player-1' });
-
-    expect(stoodUnitIds).toEqual(['player-1']);
-  });
-
-  it('routes GoProne wire intents to InteractiveSession.goProne', () => {
-    const proneUnitIds: string[] = [];
-    const session = {
-      goProne: (unitId: string) => {
-        proneUnitIds.push(unitId);
-      },
-    } as unknown as InteractiveSession;
-
-    dispatchToEngine(session, { kind: 'GoProne', unitId: 'player-1' });
-
-    expect(proneUnitIds).toEqual(['player-1']);
-  });
 
   it('routes ChangeAltitude wire intents, and refuses one that changes nothing', () => {
     const orders: Array<readonly [string, string]> = [];
@@ -284,57 +262,6 @@ describe('dispatchToEngine', () => {
       ['player-1', 'down'],
       ['player-1', 'up'],
     ]);
-  });
-
-  it('routes ActivateMovementEnhancement wire intents to InteractiveSession.activateMovementEnhancement', () => {
-    const activations: Array<readonly [string, string]> = [];
-    const session = {
-      activateMovementEnhancement: (unitId: string, enhancement: string) => {
-        activations.push([unitId, enhancement]);
-      },
-    } as unknown as InteractiveSession;
-
-    dispatchToEngine(session, {
-      kind: 'ActivateMovementEnhancement',
-      unitId: 'player-1',
-      enhancement: 'MASC',
-    });
-
-    expect(activations).toEqual([['player-1', 'MASC']]);
-  });
-
-  it('routes TorsoTwist wire intents to InteractiveSession.torsoTwist', () => {
-    const twists: Array<readonly [string, number]> = [];
-    const session = {
-      torsoTwist: (unitId: string, secondaryFacing: number) => {
-        twists.push([unitId, secondaryFacing]);
-      },
-    } as unknown as InteractiveSession;
-
-    dispatchToEngine(session, {
-      kind: 'TorsoTwist',
-      unitId: 'player-1',
-      secondaryFacing: 1,
-    });
-
-    expect(twists).toEqual([['player-1', 1]]);
-  });
-
-  it('routes Withdraw wire intents to InteractiveSession.declareWithdrawal', () => {
-    const withdrawals: Array<readonly [string, string]> = [];
-    const session = {
-      declareWithdrawal: (unitId: string, edge: string) => {
-        withdrawals.push([unitId, edge]);
-      },
-    } as unknown as InteractiveSession;
-
-    dispatchToEngine(session, {
-      kind: 'Withdraw',
-      unitId: 'player-1',
-      edge: 'north',
-    });
-
-    expect(withdrawals).toEqual([['player-1', 'north']]);
   });
 });
 

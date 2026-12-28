@@ -30,10 +30,9 @@ function runAiPhase(session: InteractiveSession, phase: GamePhase): void {
 }
 
 /**
- * Plays one full AI-vs-AI turn of a spectator session: advance Initiative;
- * in Movement, WeaponAttack and PhysicalAttack run the Player then the
- * Opponent AI and advance; advance Heat; advance End. `continued` is false
- * when the game is over, before or after the turn.
+ * Plays one AI-vs-AI turn: initiative and the active units in sequenced play,
+ * else Player then Opponent in each action phase. `continued` is false if the
+ * game was already over or ended during the turn.
  */
 export function runSpectatorTurn(session: InteractiveSession): {
   continued: boolean;

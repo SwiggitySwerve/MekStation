@@ -39,10 +39,6 @@ export class AttackAI {
     attacker: IAIUnitState,
     allUnits: readonly IAIUnitState[],
   ): readonly IAIUnitState[] {
-    if (attacker.weapons.length === 0) {
-      return [];
-    }
-
     const maxWeaponRange = Math.max(
       ...attacker.weapons
         .filter((w) => !w.destroyed)
@@ -145,28 +141,15 @@ export class AttackAI {
   }
 
   /**
-   * The resource-aware fire-list
-   * planner. Wraps `selectWeapons` with the three A2 priority modulators —
-   * ammo-runway conservation, weapon-mode selection — and reports the
-   * per-weapon mode so the caller can record it on the declared attack.
+   * The resource-aware fire-list planner. It reports each weapon's mode so the
+   * caller can record it on the declared attack.
    *
-   * The pipeline:
-   *
-   *   1. Run the legacy `selectWeapons` filter pipeline (destroyed / range /
-   *      ammo / arc / minRange / efficiency sort).
-   *   2. For each surviving weapon, project its ammo runway (`AIAmmoRunway`)
-   *      and select its firing mode (`AIWeaponModeSelector`).
-   *   3. Re-order the list by an effective priority that folds the ammo
-   *      `conservationWeight` into the legacy damage-per-heat efficiency —
-   *      a scarce-ammo weapon sinks toward the tail so the downstream
-   *      heat-budget trim drops it first; an abundant / energy weapon is
-   *      unchanged. The binary 0-ammo cull from `selectWeapons` is
-   *      untouched — conservation modulates ORDER, never eligibility.
-   *
-   * When `resource` is the inert block (`Green`/`Regular`, or omitted),
-   * `ammoConservationWeight` is `0` so the re-order is a no-op and
-   * `weaponModeSelection` is `false` so every weapon reports its default
-   * mode — the result is the legacy `selectWeapons` order, byte-for-byte.
+   *   1. Run `selectWeapons` (destroyed / range / ammo / arc / minRange /
+   *      efficiency sort) and, for each weapon left, project its ammo runway
+   *      and select its firing mode.
+   *   2. When the ammo conservation weight is above 0, re-order by
+   *      damage-per-heat scaled down for scarce ammo, so the heat-budget trim
+   *      drops a scarce weapon first. This changes order, never eligibility.
    *
    * Pure function — no `SeededRandom` consumption.
    */
@@ -259,7 +242,7 @@ export class AttackAI {
     // leaves priority at full efficiency; a scarce runway pulls it toward
     // zero in proportion to `ammoConservationWeight`. A stable sort keeps
     // equal-priority weapons in their legacy relative order.
-    const withPriority = entries.map((entry, index) => {
+    const withPriority = entries.map((entry) => {
       const efficiency =
         entry.mode.effectiveDamage / Math.max(1, entry.mode.effectiveHeat);
       // conservationFactor in [1 - w, 1]: weight 1 -> factor 1 (neutral);
@@ -269,15 +252,10 @@ export class AttackAI {
         resource.ammoConservationWeight * (1 - entry.runway.conservationWeight);
       return {
         entry,
-        index,
         priority: efficiency * conservationFactor,
       };
     });
-    withPriority.sort((a, b) => {
-      if (b.priority !== a.priority) return b.priority - a.priority;
-      // Stable tie-break — preserve the legacy efficiency order.
-      return a.index - b.index;
-    });
+    withPriority.sort((a, b) => b.priority - a.priority);
     return withPriority.map((p) => p.entry);
   }
 }

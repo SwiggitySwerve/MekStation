@@ -7,7 +7,10 @@
 
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 import { type D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
-import { resolveSmallCraftHitLocationArc } from './groundedDropshipHit';
+import {
+  resolveSmallCraftHitLocationArc,
+  spheroidSide,
+} from './groundedDropshipHit';
 import { AerospaceAttackDirection } from './state';
 
 export interface IAerospaceHitLocation {
@@ -103,12 +106,7 @@ export function determineAerospaceHitLocation(
   const roller = options.diceRoller ?? defaultD6Roller;
   const { dice, total } = roll2d6(roller);
   const turned = options.isSpheroid ? roller() : 0;
-  const direction =
-    turned === 1
-      ? AerospaceAttackDirection.FRONT
-      : turned === 6
-        ? AerospaceAttackDirection.REAR
-        : from;
+  const direction = spheroidSide(from, turned);
   return {
     arc: aerospaceArcForRoll(direction, total, options.isSmallCraft),
     direction,

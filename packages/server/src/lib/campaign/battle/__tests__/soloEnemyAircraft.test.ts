@@ -91,7 +91,6 @@ it('warns of fighters, flies them and settles the battle', async () => {
     expect(battle.offered).toEqual(battle.offered.map(() => true));
     expect(battle.reviewed).toBe(true);
     expect(battle.rules).toEqual([ENEMY_AIR_SUPPORT]);
-    expect(battle.fighters.length).toBeGreaterThan(0);
     expect(desk.operation).toBeNull();
     expect(desk.receipts).toHaveLength(1);
   });

@@ -74,6 +74,9 @@ export function appendMineEffects<Log extends ICombatLog>(
       create(current.id, current.events.length, current.currentState.turn),
     );
   };
+  const appendAll = (events: readonly IGameEvent[]): void => {
+    current = events.reduce(appendEvent, current);
+  };
 
   const vehicleInput = (unitId: string): IVehicleMineInput => ({
     gameId: current.id,
@@ -126,22 +129,13 @@ export function appendMineEffects<Log extends ICombatLog>(
       );
     },
     infernoVehicle: (unitId) => {
-      current = vehicleMineInferno(vehicleInput(unitId)).reduce(
-        appendEvent,
-        current,
-      );
+      appendAll(vehicleMineInferno(vehicleInput(unitId)));
     },
     infernoSalvo: (unitId, missiles) => {
-      current = mineInfernoSalvo(vehicleInput(unitId), missiles).reduce(
-        appendEvent,
-        current,
-      );
+      appendAll(mineInfernoSalvo(vehicleInput(unitId), missiles));
     },
     shakeVehicleMotive: (unitId) => {
-      current = vehicleMineMotive(vehicleInput(unitId)).reduce(
-        appendEvent,
-        current,
-      );
+      appendAll(vehicleMineMotive(vehicleInput(unitId)));
     },
     ...(rollNow
       ? {

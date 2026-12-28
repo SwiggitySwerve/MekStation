@@ -16,7 +16,6 @@ describe('grayMonday', () => {
     it('should return start event on 3132-08-03', () => {
       const event = processGrayMonday('3132-08-03', true, 1000000);
 
-      expect(event).toBeDefined();
       expect(event?.title).toBe('Gray Monday Begins');
       expect(event?.category).toBe(RandomEventCategory.HISTORICAL);
       expect(event?.severity).toBe(RandomEventSeverity.CRITICAL);
@@ -40,7 +39,6 @@ describe('grayMonday', () => {
     it('should return bankruptcy event on 3132-08-09', () => {
       const event = processGrayMonday('3132-08-09', true, 1000000);
 
-      expect(event).toBeDefined();
       expect(event?.title).toBe('Gray Monday - Financial Collapse');
       expect(event?.category).toBe(RandomEventCategory.HISTORICAL);
       expect(event?.severity).toBe(RandomEventSeverity.CRITICAL);
@@ -77,7 +75,6 @@ describe('grayMonday', () => {
     it('should return employer begging event on 3132-08-10', () => {
       const event = processGrayMonday('3132-08-10', true, 1000000);
 
-      expect(event).toBeDefined();
       expect(event?.title).toBe('Gray Monday - Employer Begging');
       expect(event?.category).toBe(RandomEventCategory.HISTORICAL);
       expect(event?.severity).toBe(RandomEventSeverity.CRITICAL);
@@ -101,7 +98,6 @@ describe('grayMonday', () => {
     it('should return end event on 3132-08-12', () => {
       const event = processGrayMonday('3132-08-12', true, 1000000);
 
-      expect(event).toBeDefined();
       expect(event?.title).toBe('Gray Monday Ends');
       expect(event?.category).toBe(RandomEventCategory.HISTORICAL);
       expect(event?.severity).toBe(RandomEventSeverity.MAJOR);

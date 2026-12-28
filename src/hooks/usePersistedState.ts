@@ -1,10 +1,3 @@
-/**
- * usePersistedState Hook
- *
- * A useState hook that persists to localStorage.
- * Useful for remembering UI state like sidebar collapse, theme preferences, etc.
- */
-
 import { useState, useEffect } from 'react';
 
 import { logger } from '@/utils/logger';

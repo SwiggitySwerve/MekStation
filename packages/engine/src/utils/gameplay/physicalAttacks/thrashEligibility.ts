@@ -1,3 +1,8 @@
+import {
+  type ITerrainFeature,
+  TerrainType,
+} from '@/types/gameplay/TerrainTypes';
+
 export type ThrashAttackInvalidReason =
   | 'FriendlyTarget'
   | 'AttackerNotMek'
@@ -19,30 +24,25 @@ export type ThrashAttackBlockingTerrain =
   | 'fuel-tank'
   | 'building';
 
-const TERRAIN_TOKEN_SPLIT = /[,_:+|/\s-]+/;
+const BLOCKING_TERRAIN: Partial<
+  Record<TerrainType, ThrashAttackBlockingTerrain>
+> = {
+  [TerrainType.LightWoods]: 'woods',
+  [TerrainType.HeavyWoods]: 'woods',
+  [TerrainType.Jungle]: 'jungle',
+  [TerrainType.Rough]: 'rough',
+  [TerrainType.Rubble]: 'rubble',
+  [TerrainType.Building]: 'building',
+};
 
-function terrainTokens(terrain: string | undefined): readonly string[] {
-  return (terrain ?? '')
-    .trim()
-    .toLowerCase()
-    .split(TERRAIN_TOKEN_SPLIT)
-    .filter(Boolean);
-}
-
-export function thrashBlockingTerrainsForHexTerrain(
-  terrain: string | undefined,
+/** What of a hex's terrain stops a thrash (ThrashAttackAction.java:142-151). */
+export function thrashBlockingTerrainsForFeatures(
+  features: readonly ITerrainFeature[],
 ): readonly ThrashAttackBlockingTerrain[] {
-  const tokens = new Set(terrainTokens(terrain));
-  const blockers: ThrashAttackBlockingTerrain[] = [];
-
-  if (tokens.has('woods') || tokens.has('wood')) blockers.push('woods');
-  if (tokens.has('jungle')) blockers.push('jungle');
-  if (tokens.has('rough')) blockers.push('rough');
-  if (tokens.has('rubble')) blockers.push('rubble');
-  if (tokens.has('building')) blockers.push('building');
-  if (tokens.has('fuel') && tokens.has('tank')) blockers.push('fuel-tank');
-
-  return blockers;
+  return features.flatMap(({ type, fuelTankElevation }) => {
+    if (fuelTankElevation !== undefined) return ['fuel-tank'];
+    return BLOCKING_TERRAIN[type] ?? [];
+  });
 }
 
 interface IThrashAttackEligibilityInput {
@@ -150,10 +150,6 @@ export function canThrash(
   }
 
   return { allowed: true };
-}
-
-export function isThrashAttackAutomaticSuccess(): boolean {
-  return true;
 }
 
 export function getThrashAttackDamageForWeight(weightTons: number): number {

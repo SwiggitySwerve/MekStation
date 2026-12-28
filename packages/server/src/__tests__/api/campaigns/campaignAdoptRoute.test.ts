@@ -27,23 +27,14 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
+import { disjointCampaign } from './campaignRouteFixture';
+
 const CAMPAIGN_ID = 'campaign-legacy-copy';
 
 /** A browser copy: disjoint forces so the projection accepts it. */
 function browserEnvelope(campaignId = CAMPAIGN_ID, version = 6) {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
   return buildSerializedCampaign(
-    {
-      ...campaign,
-      id: campaignId,
-      forces: new Map(
-        forces.map((force, index) => [
-          force.id,
-          { ...force, unitIds: [`unit-${index}`] },
-        ]),
-      ),
-    },
+    disjointCampaign(campaignId),
     'device-legacy',
     version,
   );

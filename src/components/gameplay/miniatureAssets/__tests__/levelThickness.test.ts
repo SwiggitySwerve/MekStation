@@ -2,7 +2,6 @@
  * Both detail levels use one factor per gun, so the two modules themselves
  * must agree. The barrel and the height of the body match within 5%. The map
  * module may be narrower where it lacks a small side part; those are listed.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { G } from '../../miniatureWorkshop/sculpture/sculpt';
 import { groupBounds } from '../surfaces';

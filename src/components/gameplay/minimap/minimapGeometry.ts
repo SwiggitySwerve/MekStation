@@ -1,11 +1,4 @@
-/**
- * Minimap geometry helpers.
- *
- * Extracted from the component so the math can be unit-tested in
- * isolation. Keeps the component file under 300 lines per project
- * guidance and means a failing "minimap click centers camera" test
- * can target the conversion, not the React render.
- */
+/** Minimap geometry helpers. */
 
 import { HEX_HEIGHT, HEX_SIZE, HEX_WIDTH } from '@/constants/hexMap';
 

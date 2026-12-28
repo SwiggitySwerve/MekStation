@@ -1,7 +1,6 @@
 /**
  * The Scorpion's welded PPC case reaches behind and inboard of the side
  * plate. Extending the main cut through the full casting leaves detached pieces.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 

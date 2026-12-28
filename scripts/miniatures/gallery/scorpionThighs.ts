@@ -1,7 +1,6 @@
 /**
  * The Scorpion's four legs rise above its roof before turning down to the
  * feet. Follow each welded leg out of its own corner of the hull.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';

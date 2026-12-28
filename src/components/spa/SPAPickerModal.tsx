@@ -1,25 +1,9 @@
-/**
- * SPAPickerModal — thin modal wrapper around `<SPAPicker>`.
- *
- * Phase 5 Wave 2a (add-pilot-spa-editor-integration). Reuses the
- * project-standard `ModalOverlay` so focus trap + Escape + click-outside
- * behavior matches every other dialog in the app, then delegates the
- * picker UX entirely to the Wave 1 component.
- *
- * Why a thin wrapper instead of inlining the picker into every consumer:
- *   - Each Phase 5 entry point (pilot editor today, the wizard later)
- *     needs the same chrome (header, padding, close button) and the
- *     same selection-side semantics. A wrapper keeps the picker pure.
- *   - The picker emits `onSelect(spa, designation?)` directly — the
- *     wrapper turns that into a "select then close" flow, which is what
- *     consumers want 100% of the time. Consumers that want
- *     "select-without-close" can drop down to `<SPAPicker>` directly.
- */
+/** The ability picker in a dialog that closes after a choice. */
 
 import React from 'react';
 
 import type { ISPADesignation } from '@/types/pilot/SPADesignation';
-import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
+import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
 import { IconButton } from '@/components/ui';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
@@ -40,9 +24,7 @@ export interface SPAPickerModalProps {
   excludedIds?: readonly string[];
   /** Pilot's available XP — controls affordability filtering. */
   availableXP?: number;
-  /** Optional source whitelist (campaign legality filter). */
-  allowedSources?: readonly SPASource[];
-  /** Picker mode — `purchase` hides unaffordable rows. */
+  /** Picker mode: `purchase` hides flaws and origin-only abilities. */
   mode?: SPAPickerMode;
   /** Optional title override. Defaults to "Add Special Ability". */
   title?: string;
@@ -58,7 +40,6 @@ export function SPAPickerModal({
   onSelect,
   excludedIds,
   availableXP,
-  allowedSources,
   mode = 'purchase',
   title = 'Add Special Ability',
 }: SPAPickerModalProps): React.ReactElement | null {
@@ -100,7 +81,6 @@ export function SPAPickerModal({
             onCancel={onClose}
             excludedIds={excludedIds}
             availableXP={availableXP}
-            allowedSources={allowedSources}
             mode={mode}
           />
         </div>

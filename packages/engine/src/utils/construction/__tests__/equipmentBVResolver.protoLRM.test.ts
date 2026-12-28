@@ -18,6 +18,7 @@ import {
   resetCatalogCache,
   resolveEquipmentBV,
 } from '../equipmentBVResolver';
+import { itResolvesClanNames } from './equipmentBVResolver.test-helpers';
 
 afterEach(resetCatalogCache);
 const lookup = buildWeaponLookupFromCatalogFiles(WEAPON_CATALOG_FILES);
@@ -25,21 +26,13 @@ const lookup = buildWeaponLookupFromCatalogFiles(WEAPON_CATALOG_FILES);
 describe.each(nativeProtoLRMs)(
   '$native',
   ({ native, rack, names, expected }) => {
-    it.each(
-      names.flatMap((name) => [name, name.toLowerCase(), name.toUpperCase()]),
-    )('resolves native %s', (name) => {
-      expect(normalizeEquipmentId(name)).toBe(expected.id);
-      expect(getEquipmentEntry(name)).toMatchObject({
-        id: expected.id,
-        techBase: 'CLAN',
-        battleValue: expected.battleValue,
-      });
-      expect(resolveEquipmentBV(name)).toEqual({
-        resolved: true,
-        battleValue: expected.battleValue,
-        heat: 0,
-      });
-    });
+    itResolvesClanNames(
+      'resolves native %s',
+      names,
+      expected.id,
+      expected.battleValue,
+      0,
+    );
 
     it('uses type BV without mutating source equipment', () => {
       const unit = buildProto({
@@ -72,7 +65,6 @@ describe.each(nativeProtoLRMs)(
           ...expectedData,
         });
         const stats = lookup(name);
-        expect(stats).not.toBeNull();
         if (!stats) throw new Error('Missing catalog weapon');
         expect(toAIWeapon(stats, 0)).toMatchObject(expectedData);
       },

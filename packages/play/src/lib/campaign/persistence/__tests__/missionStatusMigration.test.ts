@@ -7,11 +7,6 @@
  * over a campaign holding one contract per status the old enum allowed.
  * Do not regenerate it: it is the "old shape" this test pins.
  */
-import { readFileSync } from 'fs';
-import { join } from 'path';
-
-import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
-
 import {
   isTerminalMissionStatus,
   MissionStatus,
@@ -26,13 +21,9 @@ import {
   rehydrateMissionMap,
 } from '../missionSerialization';
 import { deserializeCampaignBody } from '../serializeCampaign';
+import { readPreMachineSave } from './campaignFixture';
 
-const fixture = JSON.parse(
-  readFileSync(
-    join(__dirname, 'fixtures', 'missionStatusesPreMachine.json'),
-    'utf8',
-  ),
-) as SerializedCampaignBody;
+const fixture = readPreMachineSave();
 
 function statusesOf(missions: ReadonlyMap<string, { status: string }>) {
   return Object.fromEntries(

@@ -1,7 +1,6 @@
 /**
  * Separate the four waist lasers from their stepped carriers and restore
  * the single central lens between the launchers on the same artist print.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

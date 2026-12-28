@@ -2,7 +2,6 @@
  * Trace the painted boundary in grid coordinates. Outer contours wind
  * clockwise on screen and holes wind counterclockwise, so the default SVG
  * fill and the hit target both match the opaque pixels.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IPaintedMiniature } from './paintMiniature';
 

@@ -44,9 +44,6 @@ function makeSummaryData(
       criticalSlotsTotal: 78,
       heatGenerated: 24,
       heatDissipation: 30,
-      validationStatus: 'valid',
-      errorCount: 0,
-      warningCount: 0,
     },
     calculations: {
       structureWeight: 3.75,
@@ -75,6 +72,7 @@ function makeSummaryData(
       walkMP: 5,
       runMP: 8,
       jumpMP: 3,
+      totalJumpMP: 3,
       installedMass: overrides.installedMass,
     },
     equipmentWeight,

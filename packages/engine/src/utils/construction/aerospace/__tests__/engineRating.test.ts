@@ -186,10 +186,7 @@ describe('aerospace engine rating & thrust single owner (MegaMek 48fcb2f64)', ()
     ).toBe(14.5);
     const ahabProjected = projectAerospaceBlkDefinition(
       makeBlkDoc({ tonnage: 90, safeThrust: 5 }),
-      makeFighterUnit({
-        tonnage: 90,
-        movement: { safeThrust: 5, maxThrust: 8 },
-      }),
+      makeFighterUnit(),
     );
     expect(ahabProjected.engine).toEqual({ type: 'FUSION', rating: 270 });
 

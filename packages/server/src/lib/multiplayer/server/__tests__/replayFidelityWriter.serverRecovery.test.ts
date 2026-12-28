@@ -1,4 +1,3 @@
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { createDemoSession } from '@/__fixtures__/gameplay/demoSession';

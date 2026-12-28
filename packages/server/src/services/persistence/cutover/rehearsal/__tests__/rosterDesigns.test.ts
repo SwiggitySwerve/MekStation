@@ -1,8 +1,3 @@
-/**
- * A solo campaign roster unit loses its frozen construction on the source
- * copy. Solo launch admitted that unit only with a bound copy, so the
- * suspended battle cannot settle without it and activation must block.
- */
 import Database from 'better-sqlite3';
 
 import { freshAccess } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';

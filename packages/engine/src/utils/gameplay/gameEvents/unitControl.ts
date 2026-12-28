@@ -1,21 +1,17 @@
 import {
   GameEventType,
-  type GamePhase,
   type IGameSession,
   type IGameEvent,
   type IUnitControlChangedPayload,
 } from '@/types/gameplay';
 
+import type { IGameplayEventContext } from './eventContext';
+
 import { createEventBase } from './base';
 
-interface ICreateUnitControlChangedEventInput extends IUnitControlChangedPayload {
-  readonly gameId: string;
-  readonly sequence: number;
-  readonly turn: number;
-  readonly phase: GamePhase;
-}
+type ICreateUnitControlChangedEventInput = IGameplayEventContext &
+  IUnitControlChangedPayload;
 
-/** Builds the event that names a unit's new commander in a shared battle. */
 export function createUnitControlChangedEvent(
   input: ICreateUnitControlChangedEventInput,
 ): IGameEvent {

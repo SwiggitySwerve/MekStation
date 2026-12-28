@@ -63,7 +63,6 @@ export class ErrorBoundary extends Component<
     // CRITICAL: Generate unique error ID for tracking
     const errorId = `error_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-    // CRITICAL: Determine if error is recoverable
     const canRecover = ErrorBoundary.isRecoverableError(error);
 
     return {
@@ -77,7 +76,6 @@ export class ErrorBoundary extends Component<
 
   override componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     this.invalidateReport();
-    // CRITICAL: Log error for debugging
     logger.error(
       `[ErrorBoundary] Error caught in ${this.props.componentName || 'component'}:`,
       error,
@@ -89,15 +87,12 @@ export class ErrorBoundary extends Component<
   }
 
   private static isRecoverableError(error: Error): boolean {
-    // CRITICAL: Determine if error is recoverable based on error type
     const nonRecoverableErrors = ['SyntaxError', 'URIError'];
 
-    // CRITICAL: Check error name
     if (nonRecoverableErrors.includes(error.name)) {
       return false;
     }
 
-    // CRITICAL: Check error message for specific patterns
     const nonRecoverablePatterns = [
       'Maximum call stack size exceeded',
       'Out of memory',
@@ -118,7 +113,6 @@ export class ErrorBoundary extends Component<
   }
 
   private logError(error: Error, errorInfo: ErrorInfo): void {
-    // CRITICAL: Log error with comprehensive information
     const errorLog = {
       timestamp: new Date().toISOString(),
       errorId: this.state.errorId,
@@ -158,7 +152,6 @@ export class ErrorBoundary extends Component<
       `[ErrorBoundary] Attempting recovery (attempt ${this.state.recoveryAttempts + 1})`,
     );
 
-    // CRITICAL: Attempt recovery by resetting state
     this.setState((prevState) => ({
       hasError: false,
       error: undefined,
@@ -171,7 +164,6 @@ export class ErrorBoundary extends Component<
     this.invalidateReport();
     logger.debug('[ErrorBoundary] Resetting component state');
 
-    // CRITICAL: Reset to initial state
     this.setState({
       hasError: false,
       error: undefined,
@@ -199,7 +191,6 @@ export class ErrorBoundary extends Component<
           : null,
       );
     };
-    // CRITICAL: Generate error report for user
     const errorReport = {
       errorId: this.state.errorId,
       componentName: this.props.componentName || 'Unknown',
@@ -209,7 +200,6 @@ export class ErrorBoundary extends Component<
       url: window.location.href,
     };
 
-    // CRITICAL: Copy error report to clipboard
     try {
       if (typeof navigator.clipboard?.writeText !== 'function') {
         throw new Error('Clipboard API is unavailable');
@@ -229,12 +219,10 @@ export class ErrorBoundary extends Component<
 
   override render(): ReactNode {
     if (this.state.hasError) {
-      // CRITICAL: Custom fallback UI if provided
       if (this.props.fallback) {
         return this.props.fallback;
       }
 
-      // CRITICAL: Default error UI with dark theme tokens
       return (
         <div className="error-boundary bg-surface-raised rounded-box m-4 border border-red-500/40 p-6">
           <div className="mb-4 flex items-center">

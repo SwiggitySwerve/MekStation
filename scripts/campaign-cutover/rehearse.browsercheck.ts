@@ -140,6 +140,11 @@ test('one rehearsal verifies an active host, local match and matching recording 
     const local = await seedRehearsalMatches(campaign, matches, at);
     const name = local.id + '.jsonl';
     const recording = join(files, name);
+    const writeRecording = (events: readonly IGameEvent[]) =>
+      writeFileSync(
+        recording,
+        events.map((e) => JSON.stringify(e) + '\n').join(''),
+      );
     async function saveLocal(events: readonly IGameEvent[]) {
       const factory = new IDBFactory();
       const log = new MatchLogStorage({
@@ -162,10 +167,7 @@ test('one rehearsal verifies an active host, local match and matching recording 
       });
       assert.ok(snapshot.ok);
       writeFileSync(browser, serializeBrowserSnapshot(snapshot.snapshot));
-      writeFileSync(
-        recording,
-        events.map((e) => JSON.stringify(e) + '\n').join(''),
-      );
+      writeRecording(events);
       return snapshot.snapshot.proof;
     }
     const snapshotProof = await saveLocal(local.events);
@@ -210,10 +212,7 @@ test('one rehearsal verifies an active host, local match and matching recording 
     const altered = local.events.map((event, index) =>
       index === 0 ? { ...event, id: event.id + '-other' } : event,
     );
-    writeFileSync(
-      recording,
-      altered.map((e) => JSON.stringify(e) + '\n').join(''),
-    );
+    writeRecording(altered);
     const changed = originals();
     const blocked = run({
       copies,

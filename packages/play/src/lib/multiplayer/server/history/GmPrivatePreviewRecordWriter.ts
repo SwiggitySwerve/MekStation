@@ -1,10 +1,7 @@
 /**
- * Server-only producer for unfinalized GM intervention data.
- *
- * GM preview computation remains on the existing intervention surface
- * today. When the 14.1 correction-routing surface receives that preview,
- * it calls this writer; this seam persists only private records and emits
- * no player-visible marker, event, history row, or wire frame.
+ * Server-only producer for unfinalized GM intervention data: this seam
+ * persists only private records and emits no player-visible marker, event,
+ * history row, or wire frame.
  */
 
 import type {
@@ -34,8 +31,7 @@ export interface IGmPrivatePreviewRecords {
 
 /**
  * The authorized ingress for GM previews and private reasons. It is not
- * a correction router: callers receive only private opaque references,
- * and public correction publication remains the later 14.1 concern.
+ * a correction router: callers receive only private opaque references.
  */
 export class GmPrivatePreviewRecordWriter {
   public constructor(
@@ -52,36 +48,30 @@ export class GmPrivatePreviewRecordWriter {
       );
     }
 
+    const create = (recordKind: 'gm-draft' | 'gm-reason', payload: string) =>
+      this.privateRecords.createAuthorizedPrivateRecord({
+        resolver: input.resolver,
+        principalId: input.principalId,
+        matchId: input.campaignSessionId,
+        campaignSessionId: input.campaignSessionId,
+        commandId: input.commandId,
+        recordKind,
+        payload,
+        retentionClass: 'session',
+        createdAt: input.createdAt,
+        occurredAt: input.createdAt,
+      });
     const preview =
       input.preview === undefined
         ? undefined
-        : await this.privateRecords.createAuthorizedPrivateRecord({
-            resolver: input.resolver,
-            principalId: input.principalId,
-            matchId: input.campaignSessionId,
-            campaignSessionId: input.campaignSessionId,
-            commandId: input.commandId,
-            recordKind: 'gm-draft',
-            payload: serializePreview(input.preview, input.derivedSummary),
-            retentionClass: 'session',
-            createdAt: input.createdAt,
-            occurredAt: input.createdAt,
-          });
+        : await create(
+            'gm-draft',
+            serializePreview(input.preview, input.derivedSummary),
+          );
     const reason =
       input.privateReason === undefined
         ? undefined
-        : await this.privateRecords.createAuthorizedPrivateRecord({
-            resolver: input.resolver,
-            principalId: input.principalId,
-            matchId: input.campaignSessionId,
-            campaignSessionId: input.campaignSessionId,
-            commandId: input.commandId,
-            recordKind: 'gm-reason',
-            payload: input.privateReason,
-            retentionClass: 'session',
-            createdAt: input.createdAt,
-            occurredAt: input.createdAt,
-          });
+        : await create('gm-reason', input.privateReason);
     return Object.freeze({ preview, reason });
   }
 }

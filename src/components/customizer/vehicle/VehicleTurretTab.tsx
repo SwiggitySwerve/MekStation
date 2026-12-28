@@ -15,6 +15,10 @@ import {
 
 import { ReadOnlyNotice } from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
+import {
+  TURRET_TYPE_OPTIONS,
+  type TurretOption,
+} from './vehicleStructureOptions';
 import { VehicleTurretFigures } from './VehicleTurretFigures';
 
 interface VehicleTurretTabProps {
@@ -24,12 +28,8 @@ interface VehicleTurretTabProps {
   className?: string;
 }
 
-type TurretOption = { value: TurretType; label: string; description: string };
 type SelectHandler = (e: React.ChangeEvent<HTMLSelectElement>) => void;
 type EquipmentAction = (instanceId: string) => void;
-type TurretStats = {
-  equipmentCount: number;
-};
 type SecondaryProps = {
   hasSecondaryTurret: boolean;
   onSecondaryTurretToggle: (enabled: boolean) => void;
@@ -42,7 +42,7 @@ type ConfigProps = SecondaryProps & {
   isVTOL: boolean;
   canHaveSecondaryTurret: boolean;
   onTurretTypeChange: SelectHandler;
-  stats: TurretStats;
+  equipmentCount: number;
   turret: ITurretConfiguration | null;
   turretOptions: TurretOption[];
 };
@@ -56,29 +56,6 @@ type WeaponsProps = {
 };
 type RowProps = { item: IVehicleMountedEquipment; readOnly: boolean };
 
-const TURRET_TYPE_OPTIONS: TurretOption[] = [
-  {
-    value: TurretType.NONE,
-    label: 'No Turret',
-    description: 'Fixed weapon mounts only',
-  },
-  {
-    value: TurretType.SINGLE,
-    label: 'Single Turret',
-    description: '360\u00b0 rotation for weapons',
-  },
-  {
-    value: TurretType.DUAL,
-    label: 'Dual Turret',
-    description: 'Two independent turrets',
-  },
-  {
-    value: TurretType.CHIN,
-    label: 'Chin Turret (VTOL)',
-    description: 'Forward-facing VTOL turret',
-  },
-];
-
 function getTurretOptions(isVTOL: boolean): TurretOption[] {
   if (isVTOL)
     return TURRET_TYPE_OPTIONS.filter(
@@ -87,11 +64,9 @@ function getTurretOptions(isVTOL: boolean): TurretOption[] {
   return TURRET_TYPE_OPTIONS.filter((opt) => opt.value !== TurretType.CHIN);
 }
 
-function getSecondaryTurretTypeOptions(): TurretOption[] {
-  return TURRET_TYPE_OPTIONS.filter(
-    (opt) => opt.value !== TurretType.CHIN && opt.value !== TurretType.NONE,
-  );
-}
+const SECONDARY_TURRET_TYPE_OPTIONS = TURRET_TYPE_OPTIONS.filter(
+  (opt) => opt.value !== TurretType.CHIN && opt.value !== TurretType.NONE,
+);
 
 function SecondaryTurretControl({
   hasSecondaryTurret,
@@ -141,10 +116,10 @@ function TurretStat({
 }
 
 function TurretStatsPanel({
-  stats,
+  equipmentCount,
   turret,
 }: {
-  stats: TurretStats;
+  equipmentCount: number;
   turret: ITurretConfiguration;
 }) {
   return (
@@ -154,7 +129,7 @@ function TurretStatsPanel({
           {turret.rotationArc}
           {'\u00b0'}
         </TurretStat>
-        <TurretStat label="Items Mounted">{stats.equipmentCount}</TurretStat>
+        <TurretStat label="Items Mounted">{equipmentCount}</TurretStat>
       </div>
     </div>
   );
@@ -184,7 +159,7 @@ function TurretConfigurationSection({
   readOnly,
   secondaryTurret,
   secondaryTurretTypeOptions,
-  stats,
+  equipmentCount,
   turret,
   turretOptions,
 }: ConfigProps) {
@@ -216,7 +191,7 @@ function TurretConfigurationSection({
       )}
       {turret ? (
         <>
-          <TurretStatsPanel turret={turret} stats={stats} />
+          <TurretStatsPanel turret={turret} equipmentCount={equipmentCount} />
           <TurretWeightInfo />
         </>
       ) : (
@@ -314,11 +289,6 @@ export function VehicleTurretTab({
     () => equipment.filter((e) => !e.isTurretMounted),
     [equipment],
   );
-  const secondaryTurretTypeOptions = useMemo(getSecondaryTurretTypeOptions, []);
-  const stats = useMemo<TurretStats>(
-    () => ({ equipmentCount: turretEquipment.length }),
-    [turretEquipment.length],
-  );
 
   const handleTurretTypeChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -361,8 +331,8 @@ export function VehicleTurretTab({
           onTurretTypeChange={handleTurretTypeChange}
           readOnly={readOnly}
           secondaryTurret={secondaryTurret}
-          secondaryTurretTypeOptions={secondaryTurretTypeOptions}
-          stats={stats}
+          secondaryTurretTypeOptions={SECONDARY_TURRET_TYPE_OPTIONS}
+          equipmentCount={turretEquipment.length}
           turret={turret}
           turretOptions={turretOptions}
         />

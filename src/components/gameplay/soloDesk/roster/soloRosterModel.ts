@@ -81,8 +81,6 @@ export function variantSuffix(
   return unitName.includes(chassisVariant) ? '' : chassisVariant;
 }
 
-export { plural };
-
 function measures(
   current: Readonly<Record<string, number>>,
   limits: Readonly<Record<string, number>> | undefined,

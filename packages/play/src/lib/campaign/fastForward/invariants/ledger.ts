@@ -46,13 +46,9 @@ export function assertLedgerReconciles(
  * `tx-contract-close-<contractId>-*` transaction in the ledger
  * (`contractClosure.ts:45`'s id format) AND exactly one membership of
  * `contractId` in `processedFulfilledContractIds`
- * (`postBattleProcessor.ts:224-226`). Only sound under the D8
- * bounded-contract-window fixture contract — a contract that can be
- * re-fought after first reaching terminal status will legitimately trip
- * this (R9: production's status-blind `getActiveContracts` + no
- * once-only guard on `applyContractClosure` is a documented gap, out of
- * this change's scope; fixtures bound contract windows so the shape is
- * unreachable in these suites rather than papered over here).
+ * (`processors/planBattleOutcome.ts` writes that list). Assumes the fixture
+ * bounds its contract windows, so a contract is not fought again after it
+ * first reaches a terminal status.
  */
 export function assertContractPayoutExactlyOnce(
   contractId: string,
@@ -79,9 +75,10 @@ export function assertContractPayoutExactlyOnce(
 }
 
 /**
- * Assert exactly one salary path posted personnel costs across the run,
- * per `campaign.options.useRoleBasedSalaries` (spec scenario: "Exactly
- * one salary path posts"). The legacy path (`dailyCostsProcessor` /
+ * Assert the two salary paths stayed exclusive: the one that
+ * `campaign.options.useRoleBasedSalaries` turns off posted nothing (spec
+ * scenario: "Exactly one salary path posts"). Posting no salary at all
+ * passes, as when nobody is billable. The legacy path (`dailyCostsProcessor` /
  * `processDailyCosts`) posts salary as `TransactionType.Expense` with a
  * `tx-salary-*` id (`dailyCostsProcessing.ts:124-133`); the role-based
  * path (`financialProcessor`) posts `TransactionType.Salary`

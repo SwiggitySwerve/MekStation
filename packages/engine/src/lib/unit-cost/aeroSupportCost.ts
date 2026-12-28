@@ -1,5 +1,3 @@
-import type { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-
 /**
  * Fixed-wing support vehicles, after MegaMek 48fcb2f64
  * common/cost/FixedWingSupportCostCalculator.java ("FWSC").
@@ -42,7 +40,6 @@ import { supportStructureTons } from './supportVehicleStructure';
 
 /** The parts of a canonical support aircraft file that make its price. */
 export interface IAeroSupportUnit extends IAeroEquipmentUnit {
-  readonly tonnage: number;
   readonly isOmni?: boolean;
   readonly structuralTechRating?: number;
   readonly engineTechRating?: number;
@@ -62,8 +59,7 @@ function chassisCost(
 ): number {
   const tons = supportStructureTons(
     unit.tonnage,
-    // The construction rule takes fixed wing; this function's type does not say so.
-    FIXED_WING_SUPPORT_MOTION as GroundMotionType,
+    FIXED_WING_SUPPORT_MOTION,
     unit.structuralTechRating,
     mounts,
   );

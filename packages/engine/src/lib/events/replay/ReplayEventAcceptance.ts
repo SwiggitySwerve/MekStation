@@ -98,6 +98,13 @@ export class ReplayUnverifiableEventError extends UnsupportedReplayHistoryError 
 const HOST_STAMPED_FORMATS: ReadonlySet<string> = new Set(['match-broadcast']);
 const HOST_STAMP_KEYS = ['rolls', 'intentId'] as const;
 
+function withoutKeys(record: object, keys: readonly string[]) {
+  const copy: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(record))
+    if (!keys.includes(key)) copy[key] = value;
+  return copy;
+}
+
 /** Host transport stamps stay in consumed envelopes, outside canonical payloads. */
 function splitHostStamps(
   formatId: string,
@@ -113,12 +120,7 @@ function splitHostStamps(
   const record = payload as Record<string, unknown>;
   if (HOST_STAMP_KEYS.every((key) => !(key in record)))
     return { canonical: payload, stamped: false };
-  const canonical: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(record)) {
-    if (!(HOST_STAMP_KEYS as readonly string[]).includes(key))
-      canonical[key] = value;
-  }
-  return { canonical, stamped: true };
+  return { canonical: withoutKeys(record, HOST_STAMP_KEYS), stamped: true };
 }
 
 /**
@@ -144,11 +146,7 @@ function splitLocalRandomStamp(
       error instanceof Error ? error.message : String(error),
     );
   }
-  const canonical: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(payload as object))
-    if (!(LOCAL_RANDOM_STAMP_KEYS as readonly string[]).includes(key))
-      canonical[key] = value;
-  return canonical;
+  return withoutKeys(payload as object, LOCAL_RANDOM_STAMP_KEYS);
 }
 
 export interface IAcceptedReplayEvent {

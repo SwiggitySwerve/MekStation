@@ -47,6 +47,39 @@ export function unitState(
   };
 }
 
+/** A walking 4/6 LAM with the given jump MP. */
+export function lamCapability(jumpMP: number): IMovementCapability {
+  return {
+    walkMP: 4,
+    runMP: 6,
+    jumpMP,
+    movementMode: 'walk',
+    unitHeight: 1,
+    unitHeightProfile: { kind: 'lam', standingHeight: 1 },
+  };
+}
+
+/** An airborne aerospace state at altitude 1 with the given velocity. */
+export function lamAeroState(
+  velocity: number,
+): NonNullable<IUnitGameState['combatState']> {
+  return {
+    kind: 'aero',
+    state: createAerospaceCombatState({
+      maxSI: 3,
+      armorByArc: { nose: 1, leftWing: 1, rightWing: 1, aft: 1 },
+      heatSinks: 10,
+      fuelPoints: 20,
+      safeThrust: 5,
+      maxThrust: 8,
+      altitude: 1,
+      currentVelocity: velocity,
+      nextVelocity: velocity,
+      airborneState: 'airborne',
+    }),
+  };
+}
+
 export {
   AIRBORNE_LAM_AIRMEK_GROUND_MOVEMENT_BLOCKED_REASON,
   AIRBORNE_LAM_FIGHTER_GROUND_MOVEMENT_BLOCKED_REASON,

@@ -1,5 +1,4 @@
-/* oxlint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment */
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { describe, it, expect } from '@jest/globals';
 
 import type {
   IAcquisitionRequest,
@@ -13,7 +12,6 @@ import { CampaignType } from '@/types/campaign/CampaignType';
 import { Money } from '@/types/campaign/Money';
 
 import { addCampaignDays } from '../../campaignCalendar';
-import { _resetDayPipeline } from '../../dayPipeline';
 import { createAcquisitionProcessor } from '../acquisitionProcessor';
 
 const acquisitionProcessor = createAcquisitionProcessor();
@@ -49,7 +47,6 @@ function createTestCampaign(
     },
     createdAt: '3025-01-01T00:00:00Z',
     updatedAt: '3025-01-15T00:00:00Z',
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
     unitCombatStates: {},
     ...campaignOverrides,
     campaignType: CampaignType.MERCENARY,
@@ -80,8 +77,6 @@ function createPendingRequest(
 function createInTransitRequest(
   overrides?: Partial<IAcquisitionRequest>,
 ): IAcquisitionRequest {
-  const baseDate = new Date('3025-01-15');
-  const deliveryDate = new Date(baseDate.getTime() - 5 * 24 * 60 * 60 * 1000);
   return {
     id: 'req-002',
     partId: 'part-002',
@@ -91,7 +86,7 @@ function createInTransitRequest(
     isConsumable: false,
     status: 'in_transit',
     orderedDate: '3025-01-10T00:00:00Z',
-    deliveryDate: deliveryDate.toISOString(),
+    deliveryDate: '3025-01-10T00:00:00.000Z',
     attempts: 1,
     lastAttemptDate: '3025-01-10T00:00:00Z',
     ...overrides,
@@ -192,10 +187,6 @@ describe('acquisitionProcessor', () => {
     ).toHaveLength(0);
   });
 
-  beforeEach(() => {
-    _resetDayPipeline();
-  });
-
   // ==========================================================================
   // Acquisition system off
   // ==========================================================================
@@ -253,14 +244,6 @@ describe('acquisitionProcessor', () => {
     });
   });
 
-  // ==========================================================================
-  // Empty Shopping List
-  // ==========================================================================
-
-  // ==========================================================================
-  // Pending Acquisitions
-  // ==========================================================================
-
   describe('pending acquisitions', () => {
     it('should attempt pending acquisitions', () => {
       const request = createPendingRequest();
@@ -314,9 +297,6 @@ describe('acquisitionProcessor', () => {
       const request = createInTransitRequest({
         id: 'req-medium-laser',
         partId: 'medium-laser',
-        partName: 'Medium Laser',
-        quantity: 2,
-        deliveryDate: new Date('3025-01-10').toISOString(),
       });
       const campaign = createTestCampaign({
         currentDate: new Date('3025-01-15'),
@@ -409,7 +389,6 @@ describe('acquisitionProcessor', () => {
         deterministicRandom,
       );
 
-      expect(result.events.length).toBeGreaterThan(0);
       const eventTypes = result.events.map((e) => e.data?.eventType);
       expect(eventTypes).toContain('acquisition_success');
       expect(eventTypes).toContain('delivery');

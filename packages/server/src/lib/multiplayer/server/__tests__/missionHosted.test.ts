@@ -1,24 +1,9 @@
 /** A hosted match or co-op mission set up with a battle mission. */
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
 import { CrewBattle, type ICrewOptions } from './coopUnitControl.test-helpers';
-
-// The browser match log does not exist on the server.
-jest.mock('@/lib/p2p/matchLogStorage', () => {
-  const actual = jest.requireActual<typeof import('@/lib/p2p/matchLogStorage')>(
-    '@/lib/p2p/matchLogStorage',
-  );
-  return {
-    ...actual,
-    matchLogStorage: {
-      ...actual.matchLogStorage,
-      appendEvent: jest.fn(async () => undefined),
-    },
-  };
-});
 
 let battle: CrewBattle;
 

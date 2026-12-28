@@ -1,14 +1,3 @@
-/**
- * Vehicle damage pipeline tests.
- *
- * Covers:
- *  - Armor → structure → no-transfer chain (task 3.1–3.3)
- *  - Location destruction → vehicle destroyed on fatal loc (task 3.4)
- *  - Motive rolls follow the location roll
- *  - Turret destruction does NOT destroy vehicle
- *  - Rotor destruction → crash check + immobilized (task 7.2)
- */
-
 import type { IVehicleHitLocationResult } from '@/types/gameplay';
 
 import {
@@ -21,20 +10,18 @@ import {
   createVehicleCombatState,
   vehicleResolveDamage,
 } from '../vehicleDamage';
-import { determineVehicleHitLocationFromRoll } from '../vehicleHitLocation';
+import { determineVehicleHitLocationFromRoll as hitFrom } from '../vehicleHitLocation';
+import { scriptedD6 } from './d6Stream.test-helpers';
 
 function mkHit(
   location: IVehicleHitLocationResult['location'],
-  direction: IVehicleHitLocationResult['direction'] = 'front',
-  roll = 7,
-  isTAC = false,
 ): IVehicleHitLocationResult {
   return {
     dice: [3, 4],
-    roll,
-    direction,
+    roll: 7,
+    direction: 'front',
     location,
-    isTAC,
+    isTAC: false,
   };
 }
 
@@ -60,11 +47,6 @@ function mkState() {
       [VehicleLocation.BODY]: 5,
     } as Partial<Record<VehicleLocation | VTOLLocation, number>>,
   });
-}
-
-function fixedDiceRoller(values: readonly number[]) {
-  let index = 0;
-  return () => values[index++] ?? 1;
 }
 
 describe('vehicleDamage', () => {
@@ -94,13 +76,15 @@ describe('vehicleDamage', () => {
   });
 
   describe('no-adjacent-transfer (task 3.3)', () => {
-    it('overflow damage past structure does NOT transfer to another location', () => {
+    it('overflow damage past structure loses the front and destroys the vehicle without transferring', () => {
       const state = mkState();
       const result = vehicleResolveDamage(state, mkHit('front'), 100);
 
       expect(result.locationDamages).toHaveLength(1);
       expect(result.locationDamages[0].location).toBe(VehicleLocation.FRONT);
       expect(result.locationDamages[0].destroyed).toBe(true);
+      expect(result.unitDestroyed).toBe(true);
+      expect(result.destructionCause).toBe('damage');
       // Other locations untouched.
       expect(
         (result.state.armor as Record<string, number>)[VehicleLocation.LEFT],
@@ -109,13 +93,6 @@ describe('vehicleDamage', () => {
   });
 
   describe('destruction (task 3.4)', () => {
-    it('fatal-location destruction destroys the vehicle', () => {
-      const state = mkState();
-      const result = vehicleResolveDamage(state, mkHit('front'), 100);
-      expect(result.unitDestroyed).toBe(true);
-      expect(result.destructionCause).toBe('damage');
-    });
-
     it.each(['turret', 'left_side'] as const)(
       'losing the %s destroys the vehicle',
       (location) => {
@@ -138,7 +115,7 @@ describe('vehicleDamage', () => {
       });
       return { ...state, motive: { ...state.motive, penaltyMP } };
     };
-    const rotorHit = determineVehicleHitLocationFromRoll('front', [5, 5], {
+    const rotorHit = hitFrom('front', [5, 5], {
       isVTOL: true,
     });
 
@@ -172,17 +149,13 @@ describe('vehicleDamage', () => {
   });
 
   describe('motive damage follows the location roll', () => {
-    const hitFrom = (
-      direction: 'front' | 'left' | 'rear',
-      dice: [number, number],
-    ) => determineVehicleHitLocationFromRoll(direction, dice);
     const roll = (
       motionType: GroundMotionType,
       hit: ReturnType<typeof hitFrom>,
       armoredMotiveSystem = false,
     ) =>
       vehicleResolveDamage({ ...mkState(), motionType }, hit, 1, {
-        diceRoller: fixedDiceRoller([2, 2]),
+        diceRoller: scriptedD6([2, 2]),
         armoredMotiveSystem,
       }).motiveRoll?.roll;
     const { HOVER, TRACKED, WHEELED } = GroundMotionType;

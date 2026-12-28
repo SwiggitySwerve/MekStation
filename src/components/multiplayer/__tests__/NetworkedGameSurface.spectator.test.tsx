@@ -1,11 +1,3 @@
-/**
- * NetworkedGameSurface spectator-mode tests — M3 (task 7).
- *
- * Covers design D5: the spectator surface renders the read-only mirror
- * session and exposes NO movement, attack, phase, or concede controls,
- * plus a visible spectator indicator (task 7.2).
- */
-
 import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';
 

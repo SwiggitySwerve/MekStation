@@ -1,6 +1,5 @@
 /**
  * The gap check that the damage tests rely on, on meshes small enough to read.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

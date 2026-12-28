@@ -1,9 +1,3 @@
-/**
- * MTF Parser Service Tests
- *
- * Comprehensive tests for parsing MTF (MegaMek Text Format) files into ISerializedUnit format.
- */
-
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
@@ -14,10 +8,6 @@ describe('MTFParserService', () => {
   beforeEach(() => {
     service = new MTFParserService();
   });
-
-  // ============================================================================
-  // mapEngineType()
-  // ============================================================================
 
   describe('parse()', () => {
     it('should parse a valid minimal MTF file', () => {
@@ -53,7 +43,6 @@ RTC armor:14
 
       expect(result.success).toBe(true);
       expect(result.errors).toHaveLength(0);
-      expect(result.unit).toBeDefined();
       expect(result.unit?.chassis).toBe('Atlas');
       expect(result.unit?.model).toBe('AS7-D');
       expect(result.unit?.tonnage).toBe(100);
@@ -97,7 +86,6 @@ mass:100
       const result = service.parse(mtf);
 
       expect(result.success).toBe(false);
-      expect(result.errors.length).toBeGreaterThan(0);
       expect(result.errors[0]).toContain('Parse error:');
     });
 

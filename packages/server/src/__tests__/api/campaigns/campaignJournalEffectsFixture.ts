@@ -2,8 +2,7 @@
  * Shared fixture for the U35e suites (journal-only campaign effects survive
  * a whole-envelope save). Real SQLite on a temp file, the live item route
  * and the live command route through node-mocks-http, the co-op host over
- * the store the production selector builds, with campaign/combat E2E arms
- * disarmed for each row.
+ * the store the production selector builds.
  *
  * A campaign is made journal-native by the route create: under journal
  * authority the create appends the genesis itself; otherwise the genesis
@@ -65,7 +64,6 @@ import {
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 
-import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
 import {
   bearerOf,
   disjointCampaign,
@@ -82,11 +80,10 @@ export interface IRouteAnswer {
 
 /**
  * Registers beforeEach/afterEach hooks that give every row a fresh SQLite
- * file under a temp directory (prefix `prefix`), with E2E arms disarmed,
- * and remove the directory and restore the arms afterwards.
+ * file under a temp directory (prefix `prefix`) and remove the directory
+ * afterwards.
  */
 export function useTempCampaignDatabase(prefix: string): void {
-  useCampaignE2eEnvironment();
   let dir = '';
   beforeEach(async () => {
     dir = await mkdtemp(path.join(tmpdir(), prefix));
@@ -131,6 +128,30 @@ export async function callId(
       unknown
     >,
   };
+}
+
+/** Answers `/api/campaigns/:id` with the real route; anything else is 404. */
+export async function routeCampaignFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  const url = String(input);
+  const match = /^\/api\/campaigns\/([^/?]+)$/.exec(url);
+  if (!match) {
+    return { ok: false, status: 404, json: async () => ({}) } as Response;
+  }
+  const headers = (init?.headers ?? {}) as Record<string, string>;
+  const answer = await callId(
+    (init?.method ?? 'GET') as 'GET' | 'PUT',
+    decodeURIComponent(match[1]),
+    init?.body ? JSON.parse(String(init.body)) : undefined,
+    headers.Authorization?.replace('Bearer ', ''),
+  );
+  return {
+    ok: answer.status >= 200 && answer.status < 300,
+    status: answer.status,
+    json: async () => answer.json,
+  } as Response;
 }
 
 /** Posts one command to the live command route as the bearer `wire`, if one is given. */

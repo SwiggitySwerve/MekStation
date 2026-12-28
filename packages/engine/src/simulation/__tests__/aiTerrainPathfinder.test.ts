@@ -26,17 +26,15 @@ import { findAllPaths, findPath } from '../ai/AITerrainPathfinder';
 function buildGrid(
   radius: number,
   terrainAt: Record<string, string> = {},
-  occupied: IHexCoordinate[] = [],
 ): IHexGrid {
   const hexes = new Map<string, IHex>();
-  const occupiedSet = new Set(occupied.map((c) => `${c.q},${c.r}`));
   for (let q = -radius; q <= radius; q++) {
     for (let r = -radius; r <= radius; r++) {
       if (Math.abs(q + r) > radius) continue;
       const key = `${q},${r}`;
       hexes.set(key, {
         coord: { q, r },
-        occupantId: occupiedSet.has(key) ? 'blocker' : null,
+        occupantId: null,
         terrain: terrainAt[key] ?? 'clear',
         elevation: 0,
       });
@@ -68,8 +66,8 @@ describe('AITerrainPathfinder.findPath', () => {
     const passesThroughWoods = path.hexes.some((h) => h.q === 1 && h.r === 0);
     expect(passesThroughWoods).toBe(false);
 
-    // A straight route through heavy woods would cost 1 (enter 1,0 at +3)
-    // + 1 (enter 2,0) = 4. The chosen clear detour costs 1 per hex.
+    // Heavy woods entry (3) plus clear (1) is 4, so the clear detour at 1
+    // per hex costs less.
     const straightCost = 3 + 1; // heavy woods entry (3) + clear entry (1)
     expect(path.totalMpCost).toBeLessThan(straightCost);
   });

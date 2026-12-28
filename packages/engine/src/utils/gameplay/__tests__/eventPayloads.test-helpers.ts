@@ -123,15 +123,12 @@ function createUnitDestroyedEvent(): IGameEvent {
 }
 
 export {
-  GameEventType,
-  GamePhase,
   GameSide,
   getGameCreatedPayload,
   getGameEndedPayload,
   getAttackResolvedPayload,
   getDamageAppliedPayload,
   getUnitDestroyedPayload,
-  createBaseEvent,
   createGameCreatedEvent,
   createGameStartedEvent,
   createGameEndedEvent,
@@ -139,4 +136,3 @@ export {
   createDamageAppliedEvent,
   createUnitDestroyedEvent,
 };
-export type { IGameEvent };

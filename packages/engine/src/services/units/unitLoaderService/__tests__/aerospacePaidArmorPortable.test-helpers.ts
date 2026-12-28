@@ -14,27 +14,9 @@
  * - `BLKAeroSpaceFighterFile.java:212`, `BLKConvFighterFile.java:174`, `BLKFixedWingSupportFile.java:168`
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
-import { UnitContract } from '@/types/contracts';
-
 import { type AerospaceDefinition } from '../aerospaceDefinitionMapper';
-import { isDefinitionForFamily } from '../definitionTypes';
 
-export function loadCatalogAerospace(fileName: string): AerospaceDefinition {
-  const raw = JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/aerospace', fileName),
-      'utf8',
-    ),
-  );
-  const parsed = UnitContract.parse(raw);
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error(`Expected aerospace definition for ${fileName}`);
-  }
-  return parsed;
-}
+export { loadCatalogAerospaceDefinition as loadCatalogAerospace } from './aerospaceArmorTechSide.roundTrip.test-helpers';
 
 type ArmorWithPaidTonnage = NonNullable<AerospaceDefinition['armor']> & {
   paidTonnage?: number;

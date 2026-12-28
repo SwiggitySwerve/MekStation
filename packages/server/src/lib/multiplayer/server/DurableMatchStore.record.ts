@@ -90,9 +90,6 @@ export interface IStoredMatchRecord {
 export interface IRecordHead {
   readonly header: IMatchRecordHeader;
   readonly lastSequence: number;
-  readonly newest:
-    | { readonly sequence: number; readonly digest: string | null }
-    | undefined;
 }
 
 export interface IProvenEntryRow extends IMatchRecordEntry {
@@ -224,19 +221,13 @@ export class MatchRecordBook {
       .prepare('SELECT 1 FROM mp_device_signing_key WHERE public_key = ?')
       .get(signer) !== undefined;
 
-  /** The first entry and the newest row, without reading the log. */
+  /** The header and how far the record reaches, without reading the log. */
   head = (matchId: string): IRecordHead | null => {
     const record = this.recordRow(matchId);
     if (!record?.header_json) return null;
     return {
       header: JSON.parse(record.header_json) as IMatchRecordHeader,
       lastSequence: record.last_sequence,
-      newest: this.db
-        .prepare(
-          `SELECT sequence, digest FROM mp_match_events
-            WHERE match_id = ? ORDER BY sequence DESC LIMIT 1`,
-        )
-        .get(matchId) as Pick<IEntryRow, 'sequence' | 'digest'> | undefined,
     };
   };
 

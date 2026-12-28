@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   isLauncherStyle,
@@ -94,7 +93,7 @@ itWithModels(
     expect(record.review).toContain('strip-unlabeled:mad-cat-pathfinder');
     for (const level of ['studio', 'board'] as const) {
       const body = readGalleryLevel(job.asset, level, directory);
-      const { table, stockPlacements, removals, warnings, sectionIssues } =
+      const { table, stockPlacements, removals, warnings } =
         record.levels[level];
       expect(removals.some((r) => r.openings)).toBe(false);
       const towers = table.hardpoints.filter((s) => s.podFace);
@@ -139,7 +138,6 @@ itWithModels(
             expect(sample(afterSide, -sign)).toBeCloseTo(y, 3);
           }
       }
-      expect(sectionIssues).toEqual([]);
     }
     await expectListedGaps(record);
     expect(row.clear).toBe(row.variants - listedVariants(record).length);

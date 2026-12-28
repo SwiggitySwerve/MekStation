@@ -1,6 +1,5 @@
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';

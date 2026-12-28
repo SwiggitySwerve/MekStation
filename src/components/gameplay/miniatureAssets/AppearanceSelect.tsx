@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import React, { useMemo } from 'react';
 
 import { availableModels, stockModel, modelCredit } from './catalog';

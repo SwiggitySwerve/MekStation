@@ -16,8 +16,8 @@ import type { IMidMove, IMidMoveCheckResult } from './gameSessionMidMoveChecks';
 import type { TerrainBearingMovementStep } from './movement/terrainPsrTriggers';
 import type { IPlannedMovementCheck } from './movement/vehicleControlChecks';
 
-import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
-import { appendEvent } from './gameSessionEvents';
+import { resolveDropOnSwarmers } from './battlearmor/swarmAfterMove';
+import { appendMovementInterrupted } from './gameSessionMoveRoll';
 import { stopWhereMet, walkedTo } from './gameSessionMoveStop';
 import { resolvePSRNow } from './gameSessionPSRResolution';
 import { leavesMpToUse } from './gameState/movementInterrupted';
@@ -72,6 +72,10 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
     (step) => step.kind === 'forward' || step.kind === 'lateral',
   );
   const last = steps.at(-1);
+  // The drop or hull down that ends a move is one more step, which the walk
+  // up to the last hex does not list.
+  const posturesAfter =
+    declared.goProneAttempt === true || declared.hullDownEntryAttempt === true;
   const met = noMinesMet();
   let entered = 0;
   /** A blast with steps still to take, or a field found on any step. */
@@ -113,9 +117,23 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
         wentOff = enterMinedSteps(host, unitId, [step], met);
       },
     );
+    const settled = stop.settled(wentOff ? gravity(after) : after);
+    const fallen = stop.ended();
+    const destroyed = settled.currentState.units[unitId]?.destroyed === true;
+    // A wreck with no fall of its own still lies where the blast struck it.
+    if (fallen || step === last || !wentOff || !destroyed)
+      return { session: settled, ended: fallen, wentOff };
+    const { counted, ...soFar } = walkedTo(move, step);
+    const ended = {
+      unitId,
+      cause: 'destroyed' as const,
+      at,
+      ...soFar,
+      ...counted,
+    };
     return {
-      session: stop.settled(wentOff ? gravity(after) : after),
-      ended: stop.ended(),
+      session: appendMovementInterrupted(settled, ended),
+      ended,
       wentOff,
     };
   };
@@ -132,7 +150,7 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
       if (searched !== current) found = true;
       const met = enter(searched, step);
       current = met.session;
-      if (met.wentOff && step !== last) blasted = true;
+      if (met.wentOff && (step !== last || posturesAfter)) blasted = true;
       if (met.ended || current.currentState.units[unitId]?.destroyed)
         return { session: current, ended: met.ended };
     }
@@ -169,30 +187,25 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
       facing: declared.facing,
       mpSpent: declared.mpUsed,
     };
-    const told = appendEvent(
-      session,
-      createMovementInterruptedEvent({
-        gameId: session.id,
-        sequence: session.events.length,
-        turn: session.currentState.turn,
-        payload: {
-          unitId,
-          cause,
-          at: stopped.at,
-          facing: stopped.facing,
-          hexesMoved: stopped.hexesMoved,
-          mpSpent: stopped.mpSpent,
-          ...(roadBonusLost && { roadBonusLost }),
-          path: stopped.path,
-        },
-      }),
-    );
+    const told = appendMovementInterrupted(session, {
+      unitId,
+      cause,
+      at: stopped.at,
+      facing: stopped.facing,
+      hexesMoved: stopped.hexesMoved,
+      mpSpent: stopped.mpSpent,
+      ...(roadBonusLost && { roadBonusLost }),
+      path: stopped.path,
+    });
     return mayMoveOnAfterFall(
       told.currentState.units[unitId],
       pricing.capability,
       pricing.optionalRules,
     )
-      ? told
+      ? resolveDropOnSwarmers(told, unitId, {
+          d6Roller: move.checkRoller ?? d6Roller,
+          grid,
+        })
       : session;
   };
 

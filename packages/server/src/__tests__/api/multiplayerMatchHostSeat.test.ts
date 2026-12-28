@@ -8,8 +8,6 @@
  * path and the boot sweep need the rule revisited, so this fails loudly.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import {
   _resetDefaultMatchStore,
@@ -18,9 +16,9 @@ import {
 import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import { holdsAutoReleasableSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { _resetMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
-import handler from '@/pages/api/multiplayer/matches';
 
 import { publicCatalogFetch } from '../../lib/multiplayer/server/__tests__/publicCatalogFetch.test-helpers';
+import { postCreateFromLoopback } from './loopbackCreate.test-helpers';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
   authenticateRequest: jest.fn().mockResolvedValue({
@@ -40,35 +38,12 @@ jest.mock('@/lib/multiplayer/server/auth', () => ({
 async function createMatch(
   extra: Record<string, unknown> = {},
 ): Promise<IMatchMeta> {
-  const result: { statusCode: number; body: unknown } = {
-    statusCode: 0,
-    body: undefined,
-  };
-  const req = {
-    method: 'POST',
-    headers: { host: 'test.local' },
-    socket: { remoteAddress: '127.0.0.1' },
-    body: {
-      config: { mapRadius: 6, turnLimit: 10 },
-      layout: '1v1',
-      displayName: 'Host',
-      ...extra,
-    },
-  } as unknown as NextApiRequest;
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(payload: unknown) {
-      result.body = payload;
-      return this;
-    },
-    setHeader() {
-      return this;
-    },
-  } as unknown as NextApiResponse;
-  await handler(req, res);
+  const result = await postCreateFromLoopback({
+    config: { mapRadius: 6, turnLimit: 10 },
+    layout: '1v1',
+    displayName: 'Host',
+    ...extra,
+  });
   if (result.statusCode !== 201) {
     throw new Error(
       `POST /matches answered ${result.statusCode}: ${JSON.stringify(result.body)}`,

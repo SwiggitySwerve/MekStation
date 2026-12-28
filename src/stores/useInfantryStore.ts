@@ -13,7 +13,6 @@ import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions'
 import {
   InfantryMotive,
   IPlatoonComposition,
-  IInfantryFieldGun,
 } from '@/types/unit/InfantryInterfaces';
 import {
   InfantryState,
@@ -96,17 +95,10 @@ export function createInfantryStore(
         return {
           // Spread initial state (with seeded bvBreakdown)
           ...seededState,
-
-          // =================================================================
-          // Identity Actions
-          // =================================================================
+          removedFieldGuns: [],
 
           ...createUnitIdentityActions<InfantryStore>(set),
           ...createSmallUnitQuirkActions<InfantryStore>(set),
-
-          // =================================================================
-          // Classification Actions
-          // =================================================================
 
           setTechBase: (techBase) =>
             set({
@@ -278,37 +270,13 @@ export function createInfantryStore(
           // Field Gun Actions
           // =================================================================
 
-          addFieldGun: (gun: IInfantryFieldGun) =>
-            setWithBV((state) => ({
-              fieldGuns: [
-                ...state.fieldGuns.map(normalizeInfantryFieldGun),
-                {
-                  ...normalizeInfantryFieldGun(gun),
-                  assignmentId: undefined,
-                  sourceRow: null,
-                },
-              ],
+          setFieldGuns: (guns, removed = []) =>
+            setWithBV({
+              fieldGuns: guns.map(normalizeInfantryFieldGun),
+              removedFieldGuns: removed,
               isModified: true,
               lastModifiedAt: Date.now(),
-            })),
-
-          removeFieldGun: (equipmentId: string) =>
-            setWithBV((state) => ({
-              fieldGuns: state.fieldGuns.filter(
-                (g) => g.equipmentId !== equipmentId,
-              ),
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            })),
-
-          removeFieldGunAssignment: (assignmentId: string) =>
-            setWithBV((state) => ({
-              fieldGuns: state.fieldGuns.filter(
-                (g) => g.assignmentId !== assignmentId,
-              ),
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            })),
+            }),
 
           removeMountedInstallation: (id: string) =>
             setWithBV((state) => {

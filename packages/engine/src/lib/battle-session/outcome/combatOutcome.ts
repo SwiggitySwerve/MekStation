@@ -408,6 +408,11 @@ function unitToDelta(
     if (!isPodRound(slot)) ammoRemaining[binId] = slot.remainingRounds;
   }
 
+  const opening = unit.structureByLocation ?? {};
+  const lostStructure =
+    sumLocationValues(structureForConstruction(structure, opening)) <
+    sumLocationValues(opening);
+
   return {
     unitId: unit.id,
     unitRef: unit.unitRef,
@@ -447,6 +452,7 @@ function unitToDelta(
       ]),
     ),
     internalsRemaining: structure,
+    ...(lostStructure && { openingStructure: opening }),
     destroyedLocations: lostLocationsByName(state?.destroyedLocations ?? []),
     destroyedComponents: (state?.destroyedEquipment ?? []).filter(
       (name) =>
@@ -506,11 +512,6 @@ export function deriveUnitCombatDeltas(
   );
 }
 
-/**
- * Pure derivation of `ICombatOutcome` from a session. Reuses
- * `derivePostBattleReport` for the UI-compatible shape and adds
- * the per-unit `IUnitCombatDelta[]` plus contract / scenario linkage.
- */
 export function deriveCombatOutcome(
   session: IGameSession,
   options: IDeriveCombatOutcomeOptions = {},

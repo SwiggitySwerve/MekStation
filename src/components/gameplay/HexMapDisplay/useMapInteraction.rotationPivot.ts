@@ -8,7 +8,7 @@ import type {
 
 import type { ITabletopProjection } from './tabletopProjection';
 import type { CameraTarget } from './useMapInteraction.actions';
-import type { IMapLayerInteractionState } from './useMapLayerState';
+import type { MapInteractionLatestRefs } from './useMapInteraction.refs';
 
 import { projectMapPoint } from './projection';
 import {
@@ -118,12 +118,7 @@ export function useHeadingPivot(
     zoomRef,
     viewBoxRef,
     layerInteractionRef,
-  }: {
-    readonly panRef: MutableRefObject<CameraPoint>;
-    readonly zoomRef: MutableRefObject<number>;
-    readonly viewBoxRef: MutableRefObject<ViewBox>;
-    readonly layerInteractionRef: MutableRefObject<IMapLayerInteractionState>;
-  },
+  }: MapInteractionLatestRefs,
   easeRafRef: MutableRefObject<number | null>,
   setCamera: (next: CameraTarget) => void,
 ): (

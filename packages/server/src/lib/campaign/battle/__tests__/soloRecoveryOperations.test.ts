@@ -30,9 +30,9 @@ import {
   enrollSeededPair,
   freshAccess,
   saveProgress,
-  operationSettings,
   orderRows,
   soloHeadPosition,
+  deskRequest,
 } from './soloOperationsFixture';
 
 withSoloDatabase();
@@ -40,14 +40,7 @@ withSoloDatabase();
 type Access = ReturnType<typeof freshAccess>;
 
 function nextMission(desk: ISoloOperationDesk, commandId: string) {
-  return {
-    ...operationSettings,
-    turnLimit: 2,
-    commandId,
-    expected: desk.head,
-    offerId: desk.offers[0].id,
-    forceId: desk.forces[0].id,
-  };
+  return deskRequest(desk, commandId, { turnLimit: 2 });
 }
 
 /** An open order for alpha that buys at least two of one part. */

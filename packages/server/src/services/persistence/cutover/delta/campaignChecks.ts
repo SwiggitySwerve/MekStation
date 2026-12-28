@@ -55,17 +55,13 @@ export interface ICampaignTables {
 }
 
 export interface ICampaignOutcome {
-  readonly pins: IJournalPin[];
-  readonly replicas: number;
-  readonly envelopeMigrations: number;
-  readonly pinned: number;
-  readonly decisionsAdded: number;
-  readonly receiptsAdded: number;
+  pins: IJournalPin[];
+  replicas: number;
+  envelopeMigrations: number;
+  pinned: number;
+  decisionsAdded: number;
+  receiptsAdded: number;
 }
-
-type MutableOutcome = {
-  -readonly [K in keyof ICampaignOutcome]: ICampaignOutcome[K];
-};
 
 interface IContext {
   readonly before: Database.Database;
@@ -208,7 +204,7 @@ function verifyOne(
   ctx: IContext,
   key: string,
   row: IConvertedCampaign,
-  outcome: MutableOutcome,
+  outcome: ICampaignOutcome,
 ) {
   const { campaignId } = row;
   const { report } = ctx;
@@ -293,7 +289,7 @@ export function verifyCampaigns(
   ctx: IContext,
   rows: readonly IConvertedCampaign[],
 ): ICampaignOutcome {
-  const outcome: MutableOutcome = {
+  const outcome: ICampaignOutcome = {
     pins: [],
     replicas: 0,
     envelopeMigrations: 0,

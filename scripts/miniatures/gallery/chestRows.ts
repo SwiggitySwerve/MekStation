@@ -1,7 +1,6 @@
 /**
  * Two pairs of launcher shells can form a V below a removable helmet.
  * The lower pair flanks the bearing, inside the normal torso search.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

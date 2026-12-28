@@ -7,11 +7,10 @@ import {
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 
 import {
-  CreatedSchema,
   launchedUnits,
   openRevisionFixture,
-  post,
   type IRevisionFixture,
+  launch,
 } from './coopMissionCreate.revisionFixture';
 
 let fixture: IRevisionFixture | undefined;
@@ -52,9 +51,7 @@ it('opens with the bombs in the stores', async () => {
   );
   assert.equal(saved.kind, 'ok', JSON.stringify(saved));
 
-  const response = await post(fixture.request, fixture.host);
-  assert.equal(response.status, 201, JSON.stringify(response.body));
-  const { matchId } = CreatedSchema.parse(response.body);
+  const matchId = await launch(fixture);
   const units = await launchedUnits(fixture.store, matchId);
   expect(units.get('unit-bomber')?.campaignCondition?.bombs).toEqual({
     he: 6,

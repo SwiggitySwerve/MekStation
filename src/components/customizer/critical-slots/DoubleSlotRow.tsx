@@ -10,25 +10,28 @@ import React, { useState, memo } from 'react';
 
 import type { CritEntry } from './criticalSlotTypes';
 import type {
-  DoubleSlotContextMenuState,
   DoubleSlotDragStartState,
   DoubleSlotDropState,
-  DoubleSlotRemoveState,
 } from './SlotInteractionTypes';
 
 import {
   getDoubleSlotContainerClasses,
   getDoubleSlotTitle,
   getPairDoubleSlotAriaLabel,
-  getSingleDoubleSlotAriaLabel,
 } from './DoubleSlotVisualHelpers';
 import { SlotContextMenuShell } from './SlotContextMenuShell';
 import { SlotEquipmentLabel } from './SlotEquipmentLabel';
+import {
+  handleSlotContextMenu,
+  handleSlotDoubleClick,
+  handleSlotKeyDown,
+} from './slotRowInteractions';
 import { SlotUnassignButton } from './SlotUnassignButton';
 import {
   getMergedSlotClasses,
   isMultiSlotEquipment,
   isSlotContinuation,
+  getSlotAriaLabel,
   getSlotContentClasses,
   getSlotDisplayName,
   getSlotSizeClasses,
@@ -45,7 +48,6 @@ interface DoubleSlotContextMenuProps {
   primaryName: string;
   secondaryName?: string;
   onUnassign: () => void;
-  onUnpair?: () => void;
   onClose: () => void;
 }
 
@@ -55,7 +57,6 @@ function DoubleSlotContextMenu({
   primaryName,
   secondaryName,
   onUnassign,
-  onUnpair,
   onClose,
 }: DoubleSlotContextMenuProps): React.ReactElement {
   return (
@@ -64,17 +65,6 @@ function DoubleSlotContextMenu({
         {primaryName}
         {secondaryName && ` + ${secondaryName}`}
       </div>
-      {secondaryName && onUnpair && (
-        <button
-          onClick={() => {
-            onUnpair();
-            onClose();
-          }}
-          className="text-accent hover:bg-surface-raised w-full px-3 py-1 text-left text-sm transition-colors pointer-coarse:min-h-11"
-        >
-          Unpair
-        </button>
-      )}
       <button
         onClick={() => {
           onUnassign();
@@ -120,38 +110,6 @@ function handleDoubleSlotDrop(
   }
 }
 
-function handleDoubleSlotDoubleClick(state: DoubleSlotRemoveState): void {
-  if (state.canUnassign) {
-    state.onRemove();
-  }
-}
-
-function handleDoubleSlotContextMenu(
-  e: React.MouseEvent,
-  state: DoubleSlotContextMenuState,
-): void {
-  if (state.canUnassign) {
-    e.preventDefault();
-    state.setContextMenu({ x: e.clientX, y: e.clientY });
-  }
-}
-
-function handleDoubleSlotKeyDown(
-  e: React.KeyboardEvent,
-  state: DoubleSlotRemoveState & { onClick: () => void },
-): void {
-  if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    state.onClick();
-    return;
-  }
-
-  if ((e.key === 'Delete' || e.key === 'Backspace') && state.canUnassign) {
-    e.preventDefault();
-    state.onRemove();
-  }
-}
-
 // =============================================================================
 // Main Component
 // =============================================================================
@@ -173,8 +131,6 @@ interface DoubleSlotRowProps {
   onDrop: (equipmentId: string) => void;
   /** Remove all from this entry */
   onRemove: () => void;
-  /** Remove only the secondary mount */
-  onUnpair?: () => void;
   /** Drag start from this entry */
   onDragStart?: (equipmentId: string) => void;
 }
@@ -192,7 +148,6 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
   onClick,
   onDrop,
   onRemove,
-  onUnpair,
   onDragStart,
 }: DoubleSlotRowProps) {
   const [isDragOver, setIsDragOver] = useState(false);
@@ -236,10 +191,8 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
           tabIndex={0}
           className={`focus-visible:ring-accent rounded-tag my-0.5 flex items-stretch border transition-all focus-visible:ring-2 ${selectionClasses} ${sizeClasses}`}
           onClick={onClick}
-          onDoubleClick={() => handleDoubleSlotDoubleClick(removeState)}
-          onContextMenu={(e) =>
-            handleDoubleSlotContextMenu(e, contextMenuState)
-          }
+          onDoubleClick={() => handleSlotDoubleClick(removeState)}
+          onContextMenu={(e) => handleSlotContextMenu(e, contextMenuState)}
           onDragOver={(e) => {
             e.preventDefault();
             setIsDragOver(true);
@@ -247,7 +200,7 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
           onDragLeave={() => setIsDragOver(false)}
           onDrop={(e) => handleDoubleSlotDrop(e, { onDrop, setIsDragOver })}
           onKeyDown={(e) => {
-            handleDoubleSlotKeyDown(e, { ...removeState, onClick });
+            handleSlotKeyDown(e, { ...removeState, onClick });
           }}
           title="Two ammunition bins share this slot. Double-click or right-click to unassign both."
           aria-label={getPairDoubleSlotAriaLabel(entry, secondary)}
@@ -294,7 +247,6 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
             primaryName={primary.name ?? 'unknown'}
             secondaryName={secondary.name}
             onUnassign={onRemove}
-            onUnpair={onUnpair}
             onClose={() => setContextMenu(null)}
           />
         )}
@@ -312,8 +264,8 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
         style={getSlotColorStyle(primary)}
         className={`focus-visible:ring-accent rounded-tag my-0.5 flex items-center border transition-all focus-visible:ring-2 ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${containerClasses} ${selectionClasses} ${sizeClasses} ${getMergedSlotClasses(primary)}`}
         onClick={onClick}
-        onDoubleClick={() => handleDoubleSlotDoubleClick(removeState)}
-        onContextMenu={(e) => handleDoubleSlotContextMenu(e, contextMenuState)}
+        onDoubleClick={() => handleSlotDoubleClick(removeState)}
+        onContextMenu={(e) => handleSlotContextMenu(e, contextMenuState)}
         onDragStart={(e) =>
           handleDoubleSlotDragStart(e, {
             canDrag,
@@ -328,10 +280,10 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
         onDragLeave={() => setIsDragOver(false)}
         onDrop={(e) => handleDoubleSlotDrop(e, { onDrop, setIsDragOver })}
         onKeyDown={(e) => {
-          handleDoubleSlotKeyDown(e, { ...removeState, onClick });
+          handleSlotKeyDown(e, { ...removeState, onClick });
         }}
         title={singleSlotTitle}
-        aria-label={getSingleDoubleSlotAriaLabel(entry)}
+        aria-label={getSlotAriaLabel(primary)}
       >
         {!isMultiSlotEquipment(primary) && (
           <span

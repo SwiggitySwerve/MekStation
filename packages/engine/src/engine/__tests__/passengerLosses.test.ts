@@ -17,7 +17,12 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { withPassengerLosses } from '@/utils/gameplay/transport/passengerLosses';
 
-import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import {
+  catalogBattle,
+  changeUnit,
+  type ICatalogBattle,
+} from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 import { expectReloads } from './expectReloads';
 
 const APC = 'vehicles/Heavy Tracked APC';
@@ -63,13 +68,7 @@ function change(
   to: (unit: Apc) => Partial<Apc>,
   id = 'target',
 ): void {
-  const held = battle.session as unknown as { session: IGameSession };
-  const { currentState, events } = held.session;
-  const unit = currentState.units[id];
-  const units = { ...currentState.units, [id]: { ...unit, ...to(unit) } };
-  const changed = { ...currentState, units };
-  stampFoldRevision(changed, events);
-  held.session = { ...held.session, currentState: changed };
+  changeUnit(battle.session, id, to);
 }
 
 /** The APC's combat state with other values in it. */
@@ -108,9 +107,7 @@ function shoot(battle: ICatalogBattle, ...dice: readonly number[]) {
 }
 
 const ofType = (events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map(({ payload }) => payload as unknown as Record<string, unknown>);
+  of<{ readonly unitId?: unknown }>(events, type);
 
 it('passes the damage of a cargo hit on to the platoon', () => {
   // From behind: through the armor, and the cargo.
@@ -201,7 +198,6 @@ describe('a wreck', () => {
   function platoonAfter(
     battle: ICatalogBattle,
     events: readonly Partial<IGameEvent>[],
-    die = 1,
   ) {
     const held = session(battle);
     const from = held.events.length;
@@ -218,7 +214,7 @@ describe('a wreck', () => {
     const { foe } = withPassengerLosses(now, from, {
       grid,
       movementByUnit,
-      d6Roller: () => die,
+      d6Roller: () => 1,
     }).currentState.units;
     return foe.destroyed ? 'lost' : foe.position;
   }
@@ -266,9 +262,7 @@ describe('a wreck', () => {
   it('in water takes a platoon that cannot stand there', () => {
     const battle = awesomeAndLoadedApc();
     const { q, r } = state(battle).units.target.position;
-    const { grid } = battle.session as unknown as {
-      grid: { hexes: Map<string, { terrain: string }> };
-    };
+    const grid = battle.session.getGrid();
     const hex = grid.hexes.get(`${q},${r}`);
     if (!hex) throw new Error('No hex');
     grid.hexes.set(`${q},${r}`, { ...hex, terrain: 'water' });

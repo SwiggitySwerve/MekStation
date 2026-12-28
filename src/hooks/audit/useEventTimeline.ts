@@ -132,8 +132,7 @@ const DEFAULT_FILTERS: ITimelineFilters = {};
 function toQueryFilters(filters: ITimelineFilters): IEventQueryFilters {
   return {
     category: filters.category,
-    types:
-      filters.types && filters.types.length > 0 ? filters.types : undefined,
+    types: filters.types,
     context: filters.context,
     rootEventsOnly: filters.rootEventsOnly,
   };
@@ -146,9 +145,9 @@ function toQueryFilters(filters: ITimelineFilters): IEventQueryFilters {
 function applySearchFilter(
   events: readonly IBaseEvent[],
   query: string,
-): IBaseEvent[] {
+): readonly IBaseEvent[] {
   if (!query.trim()) {
-    return [...events];
+    return events;
   }
 
   const lowerQuery = query.toLowerCase();
@@ -293,7 +292,7 @@ export function useEventTimeline(
           },
         };
 
-        let result: IEventQueryResult<IBaseEvent>;
+        let result: Pick<IEventQueryResult<IBaseEvent>, 'events' | 'total'>;
 
         if (filtersAfterQuery(currentFilters)) {
           const matches = readAllMatches(eventStore, currentFilters);
@@ -301,9 +300,6 @@ export function useEventTimeline(
           result = {
             events: matches.slice(offset, offset + currentPageSize),
             total: matches.length,
-            hasMore: offset + currentPageSize < matches.length,
-            offset,
-            limit: currentPageSize,
           };
         } else {
           result = eventStore.query(queryOptions);
@@ -313,11 +309,8 @@ export function useEventTimeline(
         if (appendMode && infiniteScroll) {
           // Append mode: add new events to accumulated list
           setAllEvents((prev) => [...prev, ...result.events]);
-        } else if (infiniteScroll) {
-          // Initial load in infinite scroll: start fresh accumulation
-          setAllEvents(result.events);
         } else {
-          // Non-infinite scroll: allEvents mirrors current page
+          // Otherwise the list starts over with this page
           setAllEvents(result.events);
         }
         setEvents(result.events);
@@ -384,7 +377,7 @@ export function useEventTimeline(
 // =============================================================================
 
 /**
- * Hook for pilot event timeline (filtered to Pilot category).
+ * Hook for the event timeline of one pilot.
  */
 export function usePilotTimeline(
   pilotId: string,

@@ -1,6 +1,6 @@
 /**
- * Aerospace state seams: definition mapping, duplication, custom save/reload,
- * and live construction-mass verification across original, edited, duplicated,
+ * Aerospace state seams: definition mapping, custom save/reload,
+ * and live construction-mass verification across original, edited,
  * and reopened records (including FixedWingSupport, Mixed-tech fighters,
  * Primitive fighters, ConventionalFighter VSTOL, Omni fighters, and SmallCraft).
  *
@@ -31,7 +31,6 @@ import { isDefinitionForFamily } from '@/services/units/unitLoaderService/defini
 import {
   clearAllAerospaceStores,
   createAerospaceFromFullState,
-  duplicateAerospace,
 } from '@/stores/aerospaceStoreRegistry';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
@@ -93,6 +92,7 @@ async function importBlkAerospace(
 function saveAndReopen(
   state: AerospaceState,
   id: string,
+  { portable = false }: { readonly portable?: boolean } = {},
 ): {
   readonly saved: ReturnType<typeof serializeCustomAerospaceState>;
   readonly reopened: AerospaceState;
@@ -103,38 +103,11 @@ function saveAndReopen(
     variant: state.model,
     era: Era.DARK_AGE,
   });
-  const jsonRoundTrip = JSON.parse(JSON.stringify(saved));
-  const parsed = UnitContract.parse(jsonRoundTrip);
+  const raw = JSON.parse(JSON.stringify(saved));
+  if (portable) delete raw.aerospaceEditor;
+  const parsed = UnitContract.parse(raw);
   if (!isDefinitionForFamily('aerospace', parsed)) {
     throw new Error(`Expected aerospace contract after save for ${id}`);
-  }
-  return {
-    saved,
-    reopened: mapAerospaceDefinitionToState(parsed),
-  };
-}
-
-function saveAndReopenPortable(
-  state: AerospaceState,
-  id: string,
-): {
-  readonly saved: ReturnType<typeof serializeCustomAerospaceState>;
-  readonly reopened: AerospaceState;
-} {
-  const saved = serializeCustomAerospaceState(state, {
-    id,
-    chassis: state.chassis,
-    variant: state.model,
-    era: Era.DARK_AGE,
-  });
-  const { aerospaceEditor: _stripped, ...portableRaw } = JSON.parse(
-    JSON.stringify(saved),
-  );
-  const parsed = UnitContract.parse(portableRaw);
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error(
-      `Expected aerospace contract after portable save for ${id}`,
-    );
   }
   return {
     saved,
@@ -158,7 +131,7 @@ function makeMediumLaser(): IEquipmentItem {
   };
 }
 
-describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass parity', () => {
+describe('aerospace state seams: mapper, custom save/reload, and mass parity', () => {
   beforeEach(() => {
     clearAllAerospaceStores();
     localStorage.clear();
@@ -169,114 +142,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
   });
 
   describe('FixedWingSupport ratings, fire control, transporters, edits, and mass parity', () => {
-    it('populates King Karnov KC-6 armorTechRating/transporters/BAR mass and retains edited values across duplicate and save/reload', async () => {
-      const def = await importBlkAerospace(
-        fixedWingFixtures.rows,
-        'King Karnov Transport KC-6.blk',
-      );
-      const original = mapAerospaceDefinitionToState(def);
-
-      // BLKFixedWingSupportFile.java:132-147; ArmorType.java BAR 7 tech D (3) = 0.045 t/pt -> 133*0.045=5.985 -> 6.0t
-      expect(original).toMatchObject({
-        isFixedWingSupport: true,
-        barRating: 7,
-        structuralTechRating: 3,
-        engineTechRating: 3,
-        armorTechRating: 3,
-        armorTonnage: 6,
-        engineRating: 500,
-        transporters: ['cargobay:59.5:1:1::-1:0'],
-      });
-
-      const origMass = computeAerospaceEditorMass(original);
-      expect(origMass.available).toBe(true);
-      if (!origMass.available) return;
-      expect(origMass.terms.getWeightArmor).toBe(6);
-      expect(origMass.terms.getWeightCarryingSpace).toBe(59.5);
-      expect(origMass.used).toBe(200);
-      expect(origMass.remaining).toBe(0);
-
-      // Edit armorTechRating D(3) -> E(4) (BAR 7 E = 0.04 t/pt -> 133*0.04=5.32 -> 5.5t),
-      // add Nose armor +10 pts (143*0.04=5.72 -> 6.0t), add Medium Laser on ICE FWS
-      // (+1t weapon + 3t heat sinks + 0.5t ICE power amplifier = +4.5t).
-      const store = createAerospaceFromFullState(original);
-      store.getState().setSupportRating('armorTechRating', 4);
-      store.getState().setArcArmor(AerospaceLocation.NOSE, 44);
-      store.getState().addEquipment(makeMediumLaser(), AerospaceLocation.NOSE);
-      const edited = store.getState();
-
-      const editedMass = computeAerospaceEditorMass(edited);
-      expect(editedMass.available).toBe(true);
-      if (!editedMass.available) return;
-      expect(editedMass.terms.getWeightArmor).toBe(6);
-      expect(editedMass.terms.getWeightWeapon).toBe(1);
-      expect(editedMass.terms.getWeightHeatSinks).toBe(3);
-      expect(editedMass.terms.getWeightPowerAmp).toBe(0.5);
-      expect(editedMass.used).toBe(204.5);
-      expect(editedMass.remaining).toBe(-4.5);
-
-      // Duplicate must retain all edited FWS fields, transporters, and equipment without aliasing
-      const dupStore = duplicateAerospace(edited.id, 'King Karnov Custom Copy');
-      expect(dupStore).not.toBeNull();
-      const dup = dupStore!.getState();
-      expect(dup).toMatchObject({
-        isFixedWingSupport: true,
-        barRating: 7,
-        structuralTechRating: 3,
-        engineTechRating: 3,
-        armorTechRating: 4,
-        engineType: EngineType.ICE,
-        aerospaceEngineType: AerospaceEngineType.ICE,
-        engineRating: 500,
-        transporters: ['cargobay:59.5:1:1::-1:0'],
-      });
-      expect(dup.equipment).toHaveLength(edited.equipment.length);
-      expect(dup.transporters).not.toBe(edited.transporters);
-      const dupMass = computeAerospaceEditorMass(dup);
-      expect(dupMass.available).toBe(true);
-      if (!dupMass.available) return;
-      expect(dupMass.used).toBe(editedMass.used);
-      expect(dupMass.terms.getWeightArmor).toBe(
-        editedMass.terms.getWeightArmor,
-      );
-      expect(dupMass.terms.getWeightWeapon).toBe(
-        editedMass.terms.getWeightWeapon,
-      );
-
-      // Save and reopen must retain edited values without substituting original snapshot
-      const { saved, reopened } = saveAndReopen(edited, 'custom-kc6-edited');
-      expect(saved).toMatchObject({
-        structuralTechRating: 3,
-        engineTechRating: 3,
-        armorTechRating: 4,
-        transporters: ['cargobay:59.5:1:1::-1:0'],
-      });
-      expect(reopened).toMatchObject({
-        isFixedWingSupport: true,
-        barRating: 7,
-        structuralTechRating: 3,
-        engineTechRating: 3,
-        armorTechRating: 4,
-        transporters: ['cargobay:59.5:1:1::-1:0'],
-      });
-      expect(reopened.armorAllocation[AerospaceLocation.NOSE]).toBe(44);
-      expect(reopened.equipment).toHaveLength(edited.equipment.length);
-
-      const reopenedMass = computeAerospaceEditorMass(reopened);
-      expect(reopenedMass.available).toBe(true);
-      if (!reopenedMass.available) return;
-      expect(reopenedMass.used).toBe(editedMass.used);
-      expect(reopenedMass.remaining).toBe(editedMass.remaining);
-      expect(reopenedMass.terms.getWeightArmor).toBe(
-        editedMass.terms.getWeightArmor,
-      );
-      expect(reopenedMass.terms.getWeightWeapon).toBe(
-        editedMass.terms.getWeightWeapon,
-      );
-      expect(reopenedMass.terms.getWeightCarryingSpace).toBe(59.5);
-    });
-
-    it('populates Zugvogel Omni FWS baseChassisFireConWeight and retains edits/clearing across duplicate and save/reload', async () => {
+    it('populates Zugvogel Omni FWS baseChassisFireConWeight and retains edits/clearing across save/reload', async () => {
       const def = await importBlkAerospace(
         fixedWingFixtures.rows,
         'Zugvogel Omni Support Aircraft Prime.blk',
@@ -296,12 +162,6 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
       const store = createAerospaceFromFullState(original);
       store.getState().setBaseChassisFireConWeight(3.5);
       const edited = store.getState();
-
-      const dup = duplicateAerospace(edited.id)!.getState();
-      expect(dup.isOmni).toBe(true);
-      expect(dup.baseChassisFireConWeight).toBe(3.5);
-      expect(dup.armorTechRating).toBe(4);
-      expect(dup.transporters).toEqual(['cargobay:23.5:1:1::-1:0:omni']);
 
       const { saved, reopened } = saveAndReopen(edited, 'custom-zugvogel-fc');
       expect(saved.baseChassisFireConWeight).toBe(3.5);
@@ -363,7 +223,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
   });
 
   describe('Source armor type/tech where typed across ASF, Mixed-tech, Primitive, and Patchwork', () => {
-    it('maps IS Ferro-Aluminum (Ahab AHB-443b) to typed FERRO_FIBROUS_IS with exact 90.0t live mass, and tracks armor/payload edits', () => {
+    it('maps IS Ferro-Aluminum (Ahab AHB-443b) to typed FERRO_FIBROUS_IS with exact 90.0t live mass, and keeps paid armor through a portable save after an armor edit', () => {
       const def = loadCatalogDefinition('Ahab AHB-443b.json');
       const original = mapAerospaceDefinitionToState(def);
 
@@ -378,38 +238,25 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
       expect(origMass.used).toBe(90);
       expect(origMass.remaining).toBe(0);
 
-      // Edit armor to Heavy Ferro (19.84 pts/t -> 14.0t allocated, -1.5t) and add Medium Laser (+1.0t).
-      // ASStructureTab.java:481-484 & TestAero.java:1108 preserve paid armorTonnage (15.5t -> 91.0t used)
-      // while independent allocatedWeight drops to 14.0t; trimming paid armorTonnage to 14.0t yields 89.5t.
+      // Edit armor to Heavy Ferro and add a Medium Laser. ASStructureTab.java:481-484 &
+      // TestAero.java:1108 preserve paid armorTonnage (15.5t) while allocatedWeight drops to 14.0t.
       const store = createAerospaceFromFullState(original);
       store.getState().setArmorType(ArmorTypeEnum.HEAVY_FERRO);
       store.getState().addEquipment(makeMediumLaser(), AerospaceLocation.NOSE);
       const editedBeforeTrim = store.getState();
 
-      const editedBeforeTrimMass = computeAerospaceEditorMass(editedBeforeTrim);
-      expect(editedBeforeTrimMass.available).toBe(true);
-      if (!editedBeforeTrimMass.available) return;
-      expect(editedBeforeTrimMass.terms.getWeightArmor).toBe(15.5);
-      expect(editedBeforeTrimMass.used).toBe(91);
-      expect(editedBeforeTrimMass.remaining).toBe(-1);
-      const editedBeforeTrimArmor = resolveAerospaceSourceArmor(
-        editedBeforeTrimMass.document,
-      );
-      expect(editedBeforeTrimArmor.supported).toBe(true);
-      if (!editedBeforeTrimArmor.supported) return;
-      expect(editedBeforeTrimArmor.weight).toBe(15.5);
-      expect(editedBeforeTrimArmor.allocatedWeight).toBe(14);
-      expect(
-        aerospaceSupportSaveFields(
-          editedBeforeTrim,
-          ARMOR_TYPE[editedBeforeTrim.armorType],
-        ).armor.paidTonnage,
-      ).toBe(15.5);
-
       const { saved: savedDivergent, reopened: reopenedDivergentPortable } =
-        saveAndReopenPortable(editedBeforeTrim, 'custom-ahab-443b-divergent');
+        saveAndReopen(editedBeforeTrim, 'custom-ahab-443b-divergent', {
+          portable: true,
+        });
       expect(savedDivergent.armor?.paidTonnage).toBe(15.5);
       expect(reopenedDivergentPortable.armorTonnage).toBe(15.5);
+      expect(reopenedDivergentPortable.armorType).toBe(
+        ArmorTypeEnum.HEAVY_FERRO,
+      );
+      expect(reopenedDivergentPortable.equipment).toHaveLength(
+        editedBeforeTrim.equipment.length,
+      );
       const reopenedDivergentMass = computeAerospaceEditorMass(
         reopenedDivergentPortable,
       );
@@ -422,37 +269,6 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
       expect(reopenedDivergentArmor.supported).toBe(true);
       if (!reopenedDivergentArmor.supported) return;
       expect(reopenedDivergentArmor.allocatedWeight).toBe(14);
-
-      store.getState().setArmorTonnage(14);
-      const edited = store.getState();
-
-      const editedMass = computeAerospaceEditorMass(edited);
-      expect(editedMass.available).toBe(true);
-      if (!editedMass.available) return;
-      expect(editedMass.terms.getWeightArmor).toBe(14);
-      expect(editedMass.used).toBe(89.5);
-      expect(editedMass.remaining).toBe(0.5);
-
-      const dup = duplicateAerospace(edited.id)!.getState();
-      expect(dup.armorType).toBe(ArmorTypeEnum.HEAVY_FERRO);
-      expect(dup.armorTonnage).toBe(14);
-      expect(dup.equipment).toHaveLength(edited.equipment.length);
-
-      const { saved, reopened } = saveAndReopen(
-        edited,
-        'custom-ahab-443b-edited',
-      );
-      expect(Object.hasOwn(saved.armor ?? {}, 'paidTonnage')).toBe(false);
-      expect(reopened.armorType).toBe(ArmorTypeEnum.HEAVY_FERRO);
-      expect(reopened.armorTonnage).toBe(14);
-      expect(reopened.equipment).toHaveLength(edited.equipment.length);
-
-      const reopenedMass = computeAerospaceEditorMass(reopened);
-      expect(reopenedMass.available).toBe(true);
-      if (!reopenedMass.available) return;
-      expect(reopenedMass.terms.getWeightArmor).toBe(14);
-      expect(reopenedMass.used).toBe(89.5);
-      expect(reopenedMass.remaining).toBe(0.5);
     });
 
     it('resolves Mixed-tech armor and engine sides (Goth D, Ironsides CX-19, Kublai E, Shikra) and retains edited Mixed armor side across reopen', () => {
@@ -516,10 +332,9 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
       const {
         saved: gothSavedDivergent,
         reopened: gothReopenedDivergentPortable,
-      } = saveAndReopenPortable(
-        gothBeforeBudgetAdjust,
-        'custom-goth-d-divergent',
-      );
+      } = saveAndReopen(gothBeforeBudgetAdjust, 'custom-goth-d-divergent', {
+        portable: true,
+      });
       expect(gothSavedDivergent.armor?.paidTonnage).toBe(12);
       expect(gothReopenedDivergentPortable.armorTonnage).toBe(12);
       const gothReopenedDivergentMass = computeAerospaceEditorMass(
@@ -562,7 +377,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
       expect(reopenedMass.terms.getWeightArmor).toBe(13);
     });
 
-    it('maps Primitive ASF armor and 1.2x ceil-5 engine rating (Centurion CNT-1A) and retains Patchwork armorTypeByArc across duplicate', () => {
+    it('maps Primitive ASF armor and 1.2x ceil-5 engine rating (Centurion CNT-1A) and clears Patchwork armorTypeByArc across save/reload', () => {
       // Centurion CNT-1A: 30t, 8T, PRIMITIVE cockpit & armor (96 pts)
       const centurionOrig = mapAerospaceDefinitionToState(
         loadCatalogDefinition('Centurion CNT-1A.json'),
@@ -587,16 +402,14 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
       expect(reopened.cockpitType).toBe(AerospaceCockpitType.PRIMITIVE);
       expect(reopened.engineRating).toBe(220);
 
-      // Patchwork ASF Nanook retains armorTypeByArc and XXL engine across duplicate
+      // Patchwork ASF Nanook has armorTypeByArc and an XXL engine
       const nanookOrig = mapAerospaceDefinitionToState(
         loadCatalogDefinition("Sangihe Shrike-Thrush 'Nanook'.json"),
       );
       const nanookStore = createAerospaceFromFullState(nanookOrig);
-      const nanookDup = duplicateAerospace(nanookOrig.id)!.getState();
-      expect(nanookDup.armorTypeByArc).toEqual(nanookOrig.armorTypeByArc);
-      expect(nanookDup.armorTypeByArc).not.toBe(nanookOrig.armorTypeByArc);
-      expect(nanookDup.engineType).toBe(EngineType.XXL);
-      expect(nanookDup.aerospaceEngineType).toBe(AerospaceEngineType.FUSION);
+      expect(nanookOrig.armorTypeByArc).toBeDefined();
+      expect(nanookOrig.engineType).toBe(EngineType.XXL);
+      expect(nanookOrig.aerospaceEngineType).toBe(AerospaceEngineType.FUSION);
 
       // Clearing patchwork via setArmorType removes armorTypeByArc across save/reload
       nanookStore.getState().setArmorType(ArmorTypeEnum.FERRO_FIBROUS_CLAN);
@@ -610,7 +423,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
   });
 
   describe('SmallCraft raw transporters, lifeBoats, escapePods, originalBuildYear, designType', () => {
-    it('populates and retains SmallCraft facts through duplicate and save/reload, and strips stale quarters when crew is edited', () => {
+    it('populates and retains SmallCraft facts through save/reload, and strips stale quarters when crew is edited', () => {
       const baseDef = loadCatalogDefinition("'Astrolux' Staryacht LC-100.json");
       const enrichedDef: AerospaceDefinition = {
         ...baseDef,
@@ -641,19 +454,6 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
       expect(origMass.used).toBe(261);
 
       const store = createAerospaceFromFullState(original);
-      const dup = duplicateAerospace(original.id)!.getState();
-      expect(dup).toMatchObject({
-        lifeBoats: 2,
-        escapePods: 3,
-        originalBuildYear: 2331,
-        designType: 0,
-        smallCraftArmorType: original.smallCraftArmorType,
-        transporters: original.transporters,
-      });
-      expect(dup.transporters).not.toBe(original.transporters);
-      expect(dup.bays).toEqual(original.bays);
-      expect(dup.bays).not.toBe(original.bays);
-
       const { reopened } = saveAndReopen(original, 'custom-astrolux-full');
       expect(reopened).toMatchObject({
         engineRating: 0,
@@ -710,7 +510,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
   });
 
   describe('VSTOL, omniPodHeatSinks, and coupled engine rating & thrust', () => {
-    it('populates and retains ConvFighter vstol, ASF omniPodHeatSinks, and coupled engine rating/thrust across edits, duplicate, and save/reload', async () => {
+    it('populates and retains ConvFighter vstol, ASF omniPodHeatSinks, and coupled engine rating/thrust across edits and save/reload', async () => {
       // ConvFighter VSTOL (BLKConvFighterFile.java:165-167; TestAero.java:473-480)
       const cfDef: AerospaceDefinition = {
         ...loadCatalogDefinition('Bluehawk Combat Support Fighter MSF-42.json'),
@@ -728,9 +528,6 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
       expect(cfMass.used).toBe(52.5);
 
       const cfStore = createAerospaceFromFullState(cfOrig);
-      const cfDup = duplicateAerospace(cfOrig.id)!.getState();
-      expect(cfDup.vstol).toBe(true);
-      expect(cfDup.engineRating).toBe(250);
       const { reopened: cfReopened } = saveAndReopen(
         cfStore.getState(),
         'custom-bluehawk-vstol',
@@ -761,17 +558,6 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
       scythaStore.getState().setSafeThrust(7);
       const scythaEdited = scythaStore.getState();
       expect(scythaEdited.engineRating).toBe(450);
-
-      const scythaDup = duplicateAerospace(scythaEdited.id)!.getState();
-      expect(scythaDup).toMatchObject({
-        isOmni: true,
-        omniPodHeatSinks: 4,
-        engineType: EngineType.XL_CLAN,
-        aerospaceEngineType: AerospaceEngineType.XL,
-        safeThrust: 7,
-        engineRating: 450,
-        fuelTons: scythaEdited.fuelTons,
-      });
 
       const { saved: scythaSaved, reopened: scythaReopened } = saveAndReopen(
         scythaEdited,

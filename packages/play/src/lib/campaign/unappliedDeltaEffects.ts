@@ -37,15 +37,16 @@ function unappliedDeltaFlags(
   }));
 }
 
-/** `existing` plus each added flag not already present. */
-function withLegacyCombatStateFlags(
-  existing: readonly ILegacyCombatStateFlag[] | undefined,
-  added: readonly ILegacyCombatStateFlag[],
-): readonly ILegacyCombatStateFlag[] {
-  const known = new Set((existing ?? []).map(legacyCombatStateFlagKey));
+/** `existing` plus each added item whose key is not already present. */
+function withNewByKey<T>(
+  existing: readonly T[] | undefined,
+  added: readonly T[],
+  keyOf: (item: T) => string,
+): readonly T[] {
+  const known = new Set((existing ?? []).map(keyOf));
   return [
     ...(existing ?? []),
-    ...added.filter((flag) => !known.has(legacyCombatStateFlagKey(flag))),
+    ...added.filter((item) => !known.has(keyOf(item))),
   ];
 }
 
@@ -64,18 +65,6 @@ function unappliedDeltaRecords(
     delta,
     flag: itemAt(flags, index),
   }));
-}
-
-/** `existing` plus each added record not already pending. */
-function withPendingQuarantineRecords(
-  existing: readonly IUnappliedDeltaQuarantineRecord[] | undefined,
-  added: readonly IUnappliedDeltaQuarantineRecord[],
-): readonly IUnappliedDeltaQuarantineRecord[] {
-  const known = new Set((existing ?? []).map(pendingQuarantineKey));
-  return [
-    ...(existing ?? []),
-    ...added.filter((record) => !known.has(pendingQuarantineKey(record))),
-  ];
 }
 
 /**
@@ -106,13 +95,15 @@ export function unappliedDeltaEffects(
   return {
     records,
     campaignFields: {
-      legacyCombatStateFlags: withLegacyCombatStateFlags(
+      legacyCombatStateFlags: withNewByKey(
         campaign.legacyCombatStateFlags,
         flags,
+        legacyCombatStateFlagKey,
       ),
-      pendingQuarantineRecords: withPendingQuarantineRecords(
+      pendingQuarantineRecords: withNewByKey(
         campaign.pendingQuarantineRecords,
         records,
+        pendingQuarantineKey,
       ),
     },
   };

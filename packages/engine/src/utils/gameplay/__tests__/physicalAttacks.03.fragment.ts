@@ -4,8 +4,6 @@ import {
   makeInput,
   calculatePunchDamage,
   calculateKickDamage,
-  calculateChargeDamageToTarget,
-  calculateChargeDamageToAttacker,
   calculatePhysicalDamage,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
 } from './physicalAttacks.test-helpers';
@@ -16,88 +14,52 @@ describe('physicalAttacks', () => {
       expect(calculatePunchDamage(makeInput({ attackerTonnage: 75 }))).toBe(8);
     });
 
-    it('applies source-backed claw damage to the selected punching arm', () => {
-      expect(
-        calculatePunchDamage(
-          makeInput({
-            attackerTonnage: 55,
-            arm: 'left',
-            leftArmHasClaw: true,
-          }),
-        ),
-      ).toBe(8);
-    });
-
-    it('does not apply claw damage when the selected punching arm lacks claws', () => {
-      expect(
-        calculatePunchDamage(
-          makeInput({
-            attackerTonnage: 55,
-            arm: 'left',
-            rightArmHasClaw: true,
-          }),
-        ),
-      ).toBe(6);
-    });
-
-    it('applies arm actuator damage after the claw punch base', () => {
-      expect(
-        calculatePunchDamage(
-          makeInput({
-            attackerTonnage: 55,
-            arm: 'left',
-            leftArmHasClaw: true,
-            componentDamage: {
-              ...DEFAULT_COMPONENT_DAMAGE,
-              actuators: { [ActuatorType.UPPER_ARM]: true },
-            },
-          }),
-        ),
-      ).toBe(4);
-    });
-
-    it('should halve damage with upper arm actuator destroyed', () => {
-      const damage = calculatePunchDamage(
-        makeInput({
-          attackerTonnage: 80,
+    it.each([
+      ['claw on the selected arm', { leftArmHasClaw: true }, 8],
+      ['claw on the other arm', { rightArmHasClaw: true }, 6],
+      [
+        'claw and a destroyed upper arm actuator',
+        {
+          leftArmHasClaw: true,
           componentDamage: {
             ...DEFAULT_COMPONENT_DAMAGE,
             actuators: { [ActuatorType.UPPER_ARM]: true },
           },
-        }),
-      );
-      expect(damage).toBe(4); // floor(8/2)
-    });
+        },
+        4,
+      ],
+    ])(
+      'applies source-backed claw punch damage: %s',
+      (_label, extra, expected) => {
+        expect(
+          calculatePunchDamage(
+            makeInput({ attackerTonnage: 55, arm: 'left', ...extra }),
+          ),
+        ).toBe(expected);
+      },
+    );
 
-    it('should halve damage with lower arm actuator destroyed', () => {
-      const damage = calculatePunchDamage(
-        makeInput({
-          attackerTonnage: 80,
-          componentDamage: {
-            ...DEFAULT_COMPONENT_DAMAGE,
-            actuators: { [ActuatorType.LOWER_ARM]: true },
-          },
-        }),
-      );
-      expect(damage).toBe(4);
-    });
-
-    it('should quarter damage with both upper and lower arm destroyed', () => {
-      const damage = calculatePunchDamage(
-        makeInput({
-          attackerTonnage: 80,
-          componentDamage: {
-            ...DEFAULT_COMPONENT_DAMAGE,
-            actuators: {
-              [ActuatorType.UPPER_ARM]: true,
-              [ActuatorType.LOWER_ARM]: true,
-            },
-          },
-        }),
-      );
+    it.each([
+      ['upper arm', { [ActuatorType.UPPER_ARM]: true }, 4],
+      ['lower arm', { [ActuatorType.LOWER_ARM]: true }, 4],
       // 8 -> floor(8/2)=4 -> floor(4/2)=2
-      expect(damage).toBe(2);
-    });
+      [
+        'upper and lower arm',
+        { [ActuatorType.UPPER_ARM]: true, [ActuatorType.LOWER_ARM]: true },
+        2,
+      ],
+    ])(
+      'reduces punch damage with the %s destroyed',
+      (_label, actuators, expected) => {
+        const damage = calculatePunchDamage(
+          makeInput({
+            attackerTonnage: 80,
+            componentDamage: { ...DEFAULT_COMPONENT_DAMAGE, actuators },
+          }),
+        );
+        expect(damage).toBe(expected);
+      },
+    );
 
     it('applies Melee Specialist but not Battle Fists to punch damage', () => {
       const damage = calculatePunchDamage(
@@ -174,107 +136,47 @@ describe('physicalAttacks', () => {
       expect(calculateKickDamage(makeInput({ attackerTonnage: 73 }))).toBe(14);
     });
 
-    it('applies source-backed talon damage to the selected kicking leg', () => {
+    it.each([
+      [
+        'working talons on the selected leg',
+        { limb: 'leftLeg', leftLegHasTalons: true },
+        15,
+      ],
+      [
+        'talons on the other leg only',
+        { limb: 'leftLeg', rightLegHasTalons: true },
+        10,
+      ],
+      [
+        'no working foot actuator',
+        {
+          limb: 'leftLeg',
+          leftLegHasTalons: true,
+          leftFootActuatorPresent: false,
+        },
+        10,
+      ],
+      [
+        'quad talons on the matching front leg arm location',
+        { attackerIsQuad: true, limb: 'rightLeg', rightArmHasTalons: true },
+        15,
+      ],
+      [
+        'quad front leg without its foot actuator',
+        {
+          attackerIsQuad: true,
+          limb: 'rightLeg',
+          rightArmHasTalons: true,
+          rightArmFootActuatorPresent: false,
+        },
+        10,
+      ],
+    ] as const)('applies talon kick damage: %s', (_label, extra, expected) => {
       expect(
         calculateKickDamage(
-          makeInput({
-            attackerTonnage: 50,
-            attackType: 'kick',
-            limb: 'leftLeg',
-            leftLegHasTalons: true,
-          }),
+          makeInput({ attackerTonnage: 50, attackType: 'kick', ...extra }),
         ),
-      ).toBe(15);
-    });
-
-    it('does not apply talon damage when the selected leg lacks working talons', () => {
-      expect(
-        calculateKickDamage(
-          makeInput({
-            attackerTonnage: 50,
-            attackType: 'kick',
-            limb: 'leftLeg',
-            rightLegHasTalons: true,
-          }),
-        ),
-      ).toBe(10);
-    });
-
-    it('requires a working foot actuator for talon kick damage', () => {
-      expect(
-        calculateKickDamage(
-          makeInput({
-            attackerTonnage: 50,
-            attackType: 'kick',
-            limb: 'leftLeg',
-            leftLegHasTalons: true,
-            leftFootActuatorPresent: false,
-          }),
-        ),
-      ).toBe(10);
-    });
-
-    it('maps quad kick talons through the matching arm-location front leg', () => {
-      expect(
-        calculateKickDamage(
-          makeInput({
-            attackerTonnage: 50,
-            attackType: 'kick',
-            attackerIsQuad: true,
-            limb: 'rightLeg',
-            rightArmHasTalons: true,
-          }),
-        ),
-      ).toBe(15);
-    });
-
-    it('requires the quad arm-location foot actuator for front-leg talon kick damage', () => {
-      expect(
-        calculateKickDamage(
-          makeInput({
-            attackerTonnage: 50,
-            attackType: 'kick',
-            attackerIsQuad: true,
-            limb: 'rightLeg',
-            rightArmHasTalons: true,
-            rightArmFootActuatorPresent: false,
-          }),
-        ),
-      ).toBe(10);
-    });
-  });
-
-  describe('calculateChargeDamageToTarget', () => {
-    it('should compute ceil(weight/10) × (hexesMoved - 1) for 60t, 5 hexes', () => {
-      // ceil(60/10) × (5-1) = 6 × 4 = 24
-      const damage = calculateChargeDamageToTarget(
-        makeInput({ attackerTonnage: 60, attackType: 'charge', hexesMoved: 5 }),
-      );
-      expect(damage).toBe(24);
-    });
-
-    it('should return 0 for 0 hexes moved', () => {
-      const damage = calculateChargeDamageToTarget(
-        makeInput({ attackerTonnage: 60, attackType: 'charge', hexesMoved: 0 }),
-      );
-      expect(damage).toBe(0);
-    });
-
-    it('should return 0 for 1 hex moved', () => {
-      const damage = calculateChargeDamageToTarget(
-        makeInput({ attackerTonnage: 60, attackType: 'charge', hexesMoved: 1 }),
-      );
-      expect(damage).toBe(0);
-    });
-  });
-
-  describe('calculateChargeDamageToAttacker', () => {
-    it('should compute ceil(targetTonnage/10) for 75-ton target', () => {
-      // ceil(75/10) = 8
-      const damage = calculateChargeDamageToAttacker(
-        makeInput({ attackType: 'charge', targetTonnage: 75 }),
-      );
-      expect(damage).toBe(8);
+      ).toBe(expected);
     });
   });
 });

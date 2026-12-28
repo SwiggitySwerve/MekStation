@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
@@ -13,11 +12,8 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { quadDrums } from '../gallery/quadDrums';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import {
@@ -27,6 +23,7 @@ import {
   stripMesh,
 } from '../gallery/stripMesh';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
+import { readSingleRosterPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -36,19 +33,14 @@ itWithModels(
   'takes only a mirrored pair of four-bore cartridges from the Arion, keeping both retainers and independent flank damage',
   async () => {
     const id = 'arion-unknown';
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs([id]);
     const { configuration } = checkedGalleryUnit(id);
-    const roster = await readGalleryRoster(id, configuration);
-    const choice = selectGalleryPrint(
+    const {
       job,
       recipes,
-      new Map([[id, roster]]),
       directory,
-    );
+      roster,
+      pick: choice,
+    } = await readSingleRosterPrint(id, configuration);
     expect(choice.score.identified).toBe(false);
     expect(choice.score.paired).toBe(3);
     const { record } = await prepareBody(job, recipes, directory, false);

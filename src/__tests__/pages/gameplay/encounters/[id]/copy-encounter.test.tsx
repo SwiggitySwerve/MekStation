@@ -5,15 +5,13 @@
  * Lives under src/__tests__/pages so Next's route validator ignores it.
  */
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import React from 'react';
 
-import { ToastProvider } from '@/components/shared/Toast';
-import EncounterDetailPage from '@/pages/gameplay/encounters/[id]';
 import { useEncounterStore } from '@/stores/useEncounterStore';
-import { useForceStore } from '@/stores/useForceStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
+
+import { mountEncounterPage } from './encounterPage.test-helpers';
 
 const mockPush = jest.fn();
 
@@ -64,21 +62,7 @@ async function renderPlayedEncounter(
     cloneEncounter,
     ...loaded,
   });
-  useForceStore.setState({
-    forces: [],
-    loadForces: jest.fn(async () => undefined) as never,
-  });
-  usePilotStore.setState({
-    pilots: [],
-    loadPilots: jest.fn(async () => undefined) as never,
-  });
-  await act(async () => {
-    render(
-      <ToastProvider>
-        <EncounterDetailPage />
-      </ToastProvider>,
-    );
-  });
+  await mountEncounterPage();
 }
 
 async function clickCopy(): Promise<void> {

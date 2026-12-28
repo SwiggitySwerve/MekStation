@@ -35,11 +35,7 @@ import {
   recoverInteractiveSession,
 } from '@/engine/InteractiveSession';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
-import {
-  flushMatchLogWrites,
-  getEventsForMatch,
-  matchLogStorage,
-} from '@/lib/p2p/matchLogStorage';
+import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import {
   GameEventType,
   GameSide,
@@ -165,7 +161,7 @@ function drive(session: InteractiveSession, steps: number): void {
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 3; i++) {
-    await flushMatchLogWrites();
+    await matchLogStorage.flushPendingWrites();
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 }
@@ -291,10 +287,13 @@ describe('local GameEngine battle reload continuation', () => {
     );
     expect(stateOf(resumedAgain)).toEqual(stateOf(reference));
     expect(
-      normalize(withoutEventIds(await getEventsForMatch(matchId)), matchId),
+      normalize(
+        withoutEventIds(await matchLogStorage.getEventsForMatch(matchId)),
+        matchId,
+      ),
     ).toEqual(
       normalize(
-        withoutEventIds(await getEventsForMatch(referenceId)),
+        withoutEventIds(await matchLogStorage.getEventsForMatch(referenceId)),
         referenceId,
       ),
     );

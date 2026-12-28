@@ -8,11 +8,11 @@ import type {
 } from '@/types/gameplay';
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GameEventType } from '@/types/gameplay';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 
-import { catalogBattle } from './catalogBattle';
+import { closeQuarters } from './meleeBattle';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
@@ -22,12 +22,7 @@ function toHit(
   attackType: PhysicalAttackType,
   limb?: 'rightLeg' | 'rightArm',
 ): number {
-  const { session } = catalogBattle(ATLAS, 1, ATLAS, [], {
-    attackerPilot: pilot,
-  });
-  while (session.getSession().currentState.phase !== GamePhase.PhysicalAttack) {
-    session.advancePhase();
-  }
+  const { session } = closeQuarters(ATLAS, ATLAS, { attackerPilot: pilot });
   const { currentState } = session.getSession();
   const { attacker, target } = currentState.units;
   const offered = getEligiblePhysicalAttacks(

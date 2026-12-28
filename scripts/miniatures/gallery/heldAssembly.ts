@@ -2,7 +2,6 @@
  * Rehearse a detached artist tool on the final, ranged-stripped carrier.
  * Keep the piece in memory. The candidate stores the verified grip,
  * original identity, transforms and digests, never the triangle arrays.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

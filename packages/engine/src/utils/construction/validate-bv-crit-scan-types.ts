@@ -65,8 +65,6 @@ export interface CritScan {
   riscViralJammerCount: number;
   /** Blue Shield Particle Field Damper: +0.2 to armor and structure multipliers */
   hasBlueShield: boolean;
-  /** Accumulated BV from misc equipment with offensive BV, such as bridge layers. */
-  miscEquipBV: number;
   hasRamPlate: boolean;
   critLaserHSCount: number;
   /** Super-Cooled Myomer: moveHeat = 0 per MegaMek MekBVCalculator heatEfficiency() */
@@ -130,7 +128,6 @@ export function createEmptyCritScan(): CritScan {
     mineDispenserCount: 0,
     riscViralJammerCount: 0,
     hasBlueShield: false,
-    miscEquipBV: 0,
     hasRamPlate: false,
     critLaserHSCount: 0,
     hasSCM: false,

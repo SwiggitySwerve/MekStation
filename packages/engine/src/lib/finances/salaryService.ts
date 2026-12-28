@@ -1,17 +1,6 @@
 /**
  * Salary Service - Role-based salary calculation for campaign personnel
  *
- * Provides salary calculation:
- * - salaryRoles.ts: monthly base salary by role
- * - XP_SALARY_MULTIPLIER: Salary multiplier by earned experience points
- * - SPECIAL_MULTIPLIERS: Special case multipliers
- * - calculatePersonSalary: Calculate individual salary from roster entry + vault pilot
- * - calculateTotalMonthlySalary: Calculate total monthly salary for all campaign personnel
- *
- * Salary formula (a second job counts only with payForSecondaryRole):
- *   (baseSalary × experience + secondJobBaseSalary × 0.5 × experience)
- *   × rankMultiplier × salaryMultiplier
- *
  * NPC domain matrix (finance = PROCESS): NPC roster entries (pilot === null) still
  * incur salary costs — NPCs cost money regardless of vault pilot presence. Under
  * the 'earned' rule an NPC's points are those earned in this campaign.
@@ -72,14 +61,7 @@ export const XP_SALARY_MULTIPLIER: Record<ExperienceLevel, number> = {
   legendary: 2.0,
 };
 
-/**
- * Special multipliers for specific unit types or conditions.
- */
 export const SPECIAL_MULTIPLIERS = {
-  /** Anti-Mech infantry salary multiplier */
-  antiMek: 1.5,
-  /** Specialist infantry salary multiplier */
-  specialistInfantry: 1.28,
   /** Secondary role pays 50% of its base salary */
   secondaryRoleRatio: 0.5,
 } as const;
@@ -164,9 +146,7 @@ export function createSalaryOptions(
 ): SalaryOptions {
   return {
     ...campaignOptions,
-    salaryMultiplier: campaignOptions.salaryMultiplier,
     payForSecondaryRole: campaignOptions.payForSecondaryRole ?? true,
-    rankSystemCode: campaignOptions.rankSystemCode,
   };
 }
 
@@ -306,19 +286,7 @@ export function calculateTotalMonthlySalary(
   let civilianSalaries = Money.ZERO;
   let personnelCount = 0;
 
-  // Skip salary calculation entirely if salaries are disabled
-  if (!options.payForSalaries) {
-    return {
-      total: Money.ZERO,
-      combatSalaries: Money.ZERO,
-      supportSalaries: Money.ZERO,
-      civilianSalaries: Money.ZERO,
-      personnelCount: 0,
-      entries: salaryEntries,
-    };
-  }
-
-  for (const entry of rosterEntries) {
+  for (const entry of options.payForSalaries ? rosterEntries : []) {
     if (!isRosterPilotPaid(entry)) {
       continue;
     }
@@ -330,7 +298,6 @@ export function calculateTotalMonthlySalary(
     total = total.add(salary);
     personnelCount++;
 
-    // Categorize by role
     if (isCombatRole(entry.primaryRole)) {
       combatSalaries = combatSalaries.add(salary);
     } else if (isSupportRole(entry.primaryRole)) {

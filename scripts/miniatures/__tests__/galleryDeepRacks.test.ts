@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -229,7 +228,6 @@ itWithModels(
     });
     await expectListedGaps(record);
     for (const level of [record.levels.studio, record.levels.board]) {
-      expect(level.sectionIssues).toEqual([]);
       expect(level.registrationIssues).toEqual([]);
       for (const side of [
         SectionId.LEFT_UPPER_ARM,

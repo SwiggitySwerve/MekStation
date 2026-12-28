@@ -7,7 +7,6 @@
 import type {
   IAttackDeclaredPayload,
   IAttackResolvedPayload,
-  IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 
 import {
@@ -149,6 +148,17 @@ describe('an ECM suite switched to ECCM', () => {
     expect(cutOff()).toBe(false);
   });
 
+  // Battle armor suites have the modes ECM and Off alone (MiscType.java:11016,11048,11134,11169).
+  it('offers a squad only to switch its suite off', () => {
+    const battle = catalogBattle(
+      ATLAS,
+      9,
+      'battlearmor/Constable Pacification Suit [ECM] (Sqd4)',
+    );
+
+    expect(orders(battle, 'target')).toEqual(['ecm-off']);
+  });
+
   it('is offered each mode it is not on, and nothing without a suite', () => {
     const battle = catalogBattle(RAVEN, 6, ATLAS);
     activate(battle, 'attacker');
@@ -283,24 +293,6 @@ describe('Dodge Maneuver', () => {
     const battle = catalogBattle(ATLAS, 1, ATLAS, [], setting);
     reach(battle, GamePhase.PhysicalAttack);
     return battle;
-  };
-  /** The attacker's punch as declared after the target had its activation. */
-  const punchAfter = (dodge: boolean) => {
-    const battle = inPhysical();
-    activate(battle, 'target');
-    if (dodge) battle.session.giveUnitOrder('target', 'dodge');
-    else battle.session.passActivation('target');
-    activate(battle, 'attacker');
-    battle.session.applyPhysicalAttack(
-      'attacker',
-      'target',
-      'punch',
-      'rightArm',
-    );
-    return battle.session
-      .getSession()
-      .events.findLast((e) => e.type === GameEventType.PhysicalAttackDeclared)!
-      .payload as IPhysicalAttackDeclaredPayload;
   };
 
   it('uses up the dodger’s physical attack and ends with the phase', () => {

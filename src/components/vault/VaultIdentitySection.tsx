@@ -20,10 +20,6 @@ import {
 
 import { DeviceName } from './DeviceName';
 
-// =============================================================================
-// Sub-components
-// =============================================================================
-
 const vaultGroupClasses = 'border-edge-box border-t pt-3';
 
 /** Gives the identity a password. */
@@ -200,9 +196,6 @@ function PasswordChoice(): React.ReactElement {
   );
 }
 
-/**
- * Unlock identity form
- */
 function UnlockIdentityForm({
   displayName,
 }: {
@@ -296,10 +289,6 @@ function FriendCode({ code }: { readonly code: string }): React.ReactElement {
   );
 }
 
-// =============================================================================
-// Main Component
-// =============================================================================
-
 export function VaultIdentitySection(): React.ReactElement {
   const initialized = useIdentitySelector((state) => state.initialized);
   const hasIdentity = useIdentitySelector((state) => state.hasIdentity);
@@ -312,7 +301,6 @@ export function VaultIdentitySection(): React.ReactElement {
   const lockIdentity = useIdentitySelector((state) => state.lockIdentity);
   const friendCode = useIdentitySelector(selectFriendCode);
 
-  // Check identity status on mount
   useEffect(() => {
     if (!initialized) void checkIdentity();
   }, [initialized, checkIdentity]);
@@ -344,7 +332,6 @@ export function VaultIdentitySection(): React.ReactElement {
     );
   }
 
-  // Has identity but locked - show unlock form
   if (asksPassword && !isUnlocked) {
     return (
       <UnlockIdentityForm

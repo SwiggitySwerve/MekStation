@@ -44,7 +44,6 @@ export type PerTurnResetPresence = 'explicit' | 'sparse';
  * - `damageThisPhase` for the `sparse` shape: both paths now zero it per phase
  *   (MegaMek `TWGameManager.resetEntityPhase`); the runner does it as each phase
  *   begins (`resetPhaseDamage`) and at its own turn reset. The `explicit` shape
- *   zeroes it too (C7 D8);
  * - `lockState` / `pendingAction`: the interactive lock protocol, reducer only;
  * - persistent state (stuck, posture, shutdown, wounds, retreat, ...).
  *

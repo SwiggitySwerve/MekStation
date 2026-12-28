@@ -66,20 +66,14 @@ describe('selectEffectiveValidationYear (validationYear vs campaignYear)', () =>
     ).toBe(3060);
   });
 
-  it('honors explicit sentinel validationYear <= 0 without falling back to campaignYear', () => {
-    expect(
-      selectEffectiveValidationYear({
-        validationYear: -1,
-        campaignYear: 3025,
-      }),
-    ).toBeUndefined();
-    expect(
-      selectEffectiveValidationYear({
-        validationYear: 0,
-        campaignYear: 3025,
-      }),
-    ).toBeUndefined();
-  });
+  it.each([-1, 0])(
+    'honors explicit sentinel validationYear %i without falling back to campaignYear',
+    (validationYear) => {
+      expect(
+        selectEffectiveValidationYear({ validationYear, campaignYear: 3025 }),
+      ).toBeUndefined();
+    },
+  );
 
   it('falls back to positive campaignYear only when validationYear is omitted', () => {
     expect(selectEffectiveValidationYear({ campaignYear: 3025 })).toBe(3025);
@@ -172,47 +166,22 @@ describe('Omni technology introduction dates (Entity.java:1774-1818,1876-1882)',
   });
 
   it('emits exact MegaMek diagnostic outside margin and passes inside margin', () => {
-    expect(
-      omniIntroductionErrors({
-        isOmni: false,
-        years: [2500],
-        clan: false,
-        mixed: false,
-      }),
-    ).toEqual([]);
-    expect(
-      omniIntroductionErrors({
-        isOmni: true,
-        years: [3046],
-        clan: false,
-        mixed: false,
-      }),
-    ).toEqual(['Omni technology has intro date of 3052']);
-    expect(
-      omniIntroductionErrors({
-        isOmni: true,
-        years: [3047],
-        clan: false,
-        mixed: false,
-      }),
-    ).toEqual([]);
-    expect(
-      omniIntroductionErrors({
-        isOmni: true,
-        years: [2997],
-        clan: false,
-        mixed: false,
-        isTank: true,
-      }),
-    ).toEqual(['Omni technology has intro date of 3003']);
-    expect(
-      omniIntroductionErrors({
-        isOmni: true,
-        years: [2998],
-        clan: false,
-        mixed: false,
-        isTank: true,
-      }),
-    ).toEqual([]);
+    for (const [input, errors] of [
+      [{ isOmni: false, years: [2500] }, []],
+      [
+        { isOmni: true, years: [3046] },
+        ['Omni technology has intro date of 3052'],
+      ],
+      [{ isOmni: true, years: [3047] }, []],
+      [
+        { isOmni: true, years: [2997], isTank: true },
+        ['Omni technology has intro date of 3003'],
+      ],
+      [{ isOmni: true, years: [2998], isTank: true }, []],
+    ] as const) {
+      expect(
+        omniIntroductionErrors({ ...input, clan: false, mixed: false }),
+      ).toEqual(errors);
+    }
   });
 });

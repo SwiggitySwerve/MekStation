@@ -1,7 +1,6 @@
 /**
  * A five-gun forearm has a recessed center and four corner bores. The
  * simplified caps can corroborate the shafts after their lips disappear.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

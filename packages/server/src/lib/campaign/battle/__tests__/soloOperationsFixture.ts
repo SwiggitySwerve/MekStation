@@ -6,6 +6,7 @@ import type {
   ISoloCampaignAccess,
   SoloHead,
 } from '@/types/campaign/SoloCampaign';
+import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
 import {
   readSoloSource,
@@ -15,6 +16,7 @@ import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';
 import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
 import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
 import { registerSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -26,21 +28,29 @@ import { TerrainPreset } from '@/types/encounter';
 import { hashState } from '@/utils/events/hashUtils';
 
 import { campaignOutcome, type ICampaignBattle } from '../campaignBattle';
+import {
+  launchSoloOperation,
+  prepareSoloOperation,
+  soloOperationDesk,
+} from '../soloOperations';
 import { inSoloDatabase, nondefault } from './soloFixture';
 
 /** The owner's own progress write, through the writer a settlement uses. */
 export function saveProgress(
   access: ISoloCampaignAccess,
   edit: (body: SerializedCampaignBody) => SerializedCampaignBody,
+  updatedAt?: string,
 ) {
   const db = soloDatabase();
   db.transaction(() => {
     const source = readSoloSource(db, access);
     saveSoloProgress(db, access, source, {
       ...edit(source.record.body),
-      updatedAt: new Date(
-        Date.parse(source.record.body.updatedAt) + 60_000,
-      ).toISOString(),
+      updatedAt:
+        updatedAt ??
+        new Date(
+          Date.parse(source.record.body.updatedAt) + 60_000,
+        ).toISOString(),
     });
   }).immediate();
 }
@@ -136,6 +146,51 @@ export const operationSettings = {
   rosterUnitIds: ['alpha'],
 };
 
+/** A review request for the desk's first offer and force. */
+export function deskRequest(
+  desk: ISoloOperationDesk,
+  commandId: string,
+  overrides: object = {},
+) {
+  return {
+    ...operationSettings,
+    rosterUnitIds: [...operationSettings.rosterUnitIds],
+    ...overrides,
+    commandId,
+    expected: desk.head,
+    offerId: desk.offers[0].id,
+    forceId: desk.forces[0].id,
+  };
+}
+
+/** The pilots of alpha and bravo, the unassigned reserve, and a fresh read of
+ * their vault records in that order. */
+export function pairPilots(desk: ISoloOperationDesk) {
+  const assigned = (unitId: string) =>
+    desk.units.find((row) => row.unit.unitId === unitId)!.unit.pilotId!;
+  const alphaPilot = assigned('alpha');
+  const bravoPilot = assigned('bravo');
+  const reserve = desk.pilots.find((pilot) => !pilot.assignedUnitId)!;
+  const vault = () =>
+    [alphaPilot, bravoPilot, reserve.pilotId].map((pilotId) =>
+      getPilotRepository().getById(pilotId),
+    );
+  return { alphaPilot, bravoPilot, reserve, vault };
+}
+
+/** Remaining rounds by bin. */
+export const bins = (unit: {
+  readonly ammoState?: Readonly<
+    Record<string, { readonly binId: string; readonly remainingRounds: number }>
+  >;
+}) =>
+  Object.fromEntries(
+    Object.values(unit.ammoState ?? {}).map((bin) => [
+      bin.binId,
+      bin.remainingRounds,
+    ]),
+  );
+
 /** Pin the two inputs to the contract market and scenario seed. Let the real
  * wizard enrollment, deployment and engine generate everything else. */
 export function enrollSeededPair(
@@ -208,4 +263,43 @@ export function enrollSeededCompany(
       registerSoloWorkspace(access, hashState(enrollment));
     })
     .immediate();
+}
+
+/** Enrolls the seeded pair on a snapshot campaign and launches both against an Atlas. */
+export async function launchSeededPair(rngSeed: number, commandId: string) {
+  const access = freshAccess();
+  enrollSeededPair(access, 'snapshot', {
+    currentDate: '2026-01-01T00:00:00.000Z',
+    rngSeed,
+  });
+  const review = prepareSoloOperation(
+    access,
+    deskRequest(soloOperationDesk(access), commandId, {
+      turnLimit: 10,
+      opponentRef: 'atlas-as7-d',
+      rosterUnitIds: ['alpha', 'bravo'],
+    }),
+  );
+  return { access, opened: await launchSoloOperation(access, review) };
+}
+
+/** A seeded snapshot company whose enemies are one vehicle lance. */
+export function enrollAgainstVehicles(rngSeed: number) {
+  const access = freshAccess();
+  enrollSeededCompany(
+    access,
+    'snapshot',
+    soloEnrollmentSchema.parse(twoUnitCompany()),
+    { currentDate: '3025-06-01T00:00:00.000Z', rngSeed },
+  );
+  saveProgress(access, (body) => ({
+    ...body,
+    options: {
+      ...body.options,
+      enemyMechLances: 0,
+      enemyMixedLances: 0,
+      enemyVehicleLances: 1,
+    },
+  }));
+  return access;
 }

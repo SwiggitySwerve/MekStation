@@ -1,9 +1,8 @@
 /**
  * Post-battle damage and kill credit honour the authoritative
  * `DamageApplied.sourceUnitId` and `UnitDestroyed.killerUnitId` when a
- * producer sets them (native family hits, DropShip cover redirection),
- * and fall back to the last `AttackResolved` attacker only when they are
- * absent (legacy logs).
+ * producer sets them (native family hits, DropShip cover redirection).
+ * `combatStatistics` owns the continuing-hit and last-blow fallbacks.
  */
 
 import {

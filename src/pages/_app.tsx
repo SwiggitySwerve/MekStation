@@ -64,34 +64,27 @@ async function shareHostSession(): Promise<void> {
 function AppContent({
   Component,
   pageProps,
-  servicesReady,
 }: {
   Component: AppProps['Component'];
   pageProps: Record<string, unknown>;
-  servicesReady: boolean;
 }): React.ReactElement {
-  const router = useRouter();
-  const pageKey = router.route || router.pathname;
+  const { pathname } = useRouter();
 
   // Initialize offline indicator
-  useOfflineIndicator(router.pathname);
+  useOfflineIndicator(pathname);
 
   // Register service worker
   const sw = useServiceWorker();
 
   return (
-    <ErrorBoundary key={pageKey} componentName={`App:${pageKey}`}>
+    <ErrorBoundary key={pathname} componentName={`App:${pathname}`}>
       <Layout
-        pathname={router.pathname}
+        pathname={pathname}
         topBarComponent={<TopBar />}
         installPrompt={sw.isSupported && <InstallPrompt />}
       >
         <HomeDoorGate>
-          <Component
-            key={pageKey}
-            {...(pageProps as AppProps['pageProps'])}
-            servicesReady={servicesReady}
-          />
+          <Component key={pathname} {...(pageProps as AppProps['pageProps'])} />
         </HomeDoorGate>
 
         {/* Awards a campaign day or battle review granted */}
@@ -105,7 +98,8 @@ export default function App({
   Component,
   pageProps,
 }: AppProps): React.ReactElement {
-  const [servicesReady, setServicesReady] = useState(false);
+  // Setting this draws the page again once the services are up.
+  const [, setServicesReady] = useState(false);
   // The data restore page writes browser storage, so nothing else may run
   // beside it: no services, no screens that save what they hold.
   const bare = useRouter().pathname === '/data-restore';
@@ -140,7 +134,6 @@ export default function App({
           <AppContent
             Component={Component}
             pageProps={pageProps as Record<string, unknown>}
-            servicesReady={servicesReady}
           />
         </DesktopSettingsProvider>
       </ToastProvider>

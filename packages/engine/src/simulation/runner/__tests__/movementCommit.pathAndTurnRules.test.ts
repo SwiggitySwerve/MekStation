@@ -446,6 +446,8 @@ describe('F6: commitValidatedMovement preserves authoritative path, turn rules, 
       (e) => e.type === GameEventType.MovementDeclared,
     )?.payload as IMovementDeclaredPayload;
     expect(declared.path).toBeDefined();
+    // A way round was found, not the bare two-hex line.
+    expect(declared.path!.length).toBeGreaterThan(2);
     // Wheeled path MUST NOT pass through S1 (water).
     expect(
       declared.path?.some((coord) => coord.q === S1.q && coord.r === S1.r),

@@ -16,7 +16,13 @@ import {
   type AimedLocation,
   type MekAimedLocation,
 } from '@/types/gameplay/CombatLocationTypes';
-export { type D6Roller, defaultD6Roller, rollD6, roll2d6 } from './diceTypes';
+export {
+  createDiceRoll,
+  type D6Roller,
+  defaultD6Roller,
+  rollD6,
+  roll2d6,
+} from './diceTypes';
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import { type D6Roller, defaultD6Roller, rollD6, roll2d6 } from './diceTypes';
@@ -120,25 +126,10 @@ export function getHitLocationTable(
       return RIGHT_HIT_LOCATION_TABLE;
     case FiringArc.Rear:
       return REAR_HIT_LOCATION_TABLE;
-    default:
-      return FRONT_HIT_LOCATION_TABLE;
   }
 }
 
 // Dice Rolling (re-exported from diceTypes.ts — single source of truth)
-
-/**
- * Create a dice roll result from a predetermined value (for testing/replays).
- */
-export function createDiceRoll(die1: number, die2: number): IDiceRoll {
-  const total = die1 + die2;
-  return {
-    dice: [die1, die2],
-    total,
-    isSnakeEyes: total === 2,
-    isBoxcars: total === 12,
-  };
-}
 
 // Hit Location Determination
 
@@ -270,8 +261,7 @@ const BELOW_TABLE: D6Table = [
 function belowLocation(die: number, d6: D6Roller, isTripod?: boolean) {
   const location = itemAt(BELOW_TABLE, die - 1);
   if (!isTripod || !isLegLocation(location, {})) return location;
-  const leg = rollD6(d6);
-  return leg <= 2 ? 'right_leg' : leg <= 4 ? 'center_leg' : 'left_leg';
+  return resolveTripodLegHitFromRoll(FiringArc.Front, rollD6(d6));
 }
 
 /**

@@ -1,11 +1,3 @@
-/**
- * Tests for the automatic outcome enqueue trigger.
- *
- * Per `add-campaign-combat-loop` task 4.4: a campaign-linked session
- * completion enqueues exactly once; a standalone skirmish is ignored;
- * a duplicate `matchId` is dropped.
- */
-
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import type {
@@ -139,6 +131,7 @@ describe('automatic outcome enqueue trigger (D7)', () => {
       contractId: 'contract-1',
       scenarioId: 'scn-1',
     });
+    publishCombatOutcome({ matchId: outcome.matchId, outcome });
     publishCombatOutcome({ matchId: outcome.matchId, outcome });
 
     expect(store.getState().getPendingOutcomeCount()).toBe(1);

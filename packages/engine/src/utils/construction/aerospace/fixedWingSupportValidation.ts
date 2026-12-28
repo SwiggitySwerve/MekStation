@@ -8,9 +8,8 @@
  * - Over-allocation, BAR 2..10 & tech-rating max, and non-BAR Armored Chassis
  *   Mod (`TestSupportVehicle.java:630-639,1055-1075,1291-1297`):
  *   `validateSupportVehicleArmorRules` (`vehicle/supportArmorRules.ts`)
- * - Patchwork extraction & armor density recognition:
- *   `extractSupportPatchworkArmor`, `supportPatchworkPointsPerTon`
- *   (`vehicle/supportPatchworkArmor.ts`)
+ * - Patchwork is rejected; `supportPatchworkPointsPerTon`
+ *   (`vehicle/supportPatchworkArmor.ts`) only recognizes uniform armor here
  * - BLK armor/tech/equipment extraction:
  *   `fixedWingSupportBlk.ts`, `unitTechnology.ts`
  *
@@ -67,7 +66,7 @@ const FWS_ARMOR_ARCS = [
   AerospaceArc.AFT,
 ] as const;
 
-const FWS_ARMOR_LOCATIONS = [
+export const FWS_ARMOR_LOCATIONS = [
   AerospaceLocation.NOSE,
   AerospaceLocation.RIGHT_WING,
   AerospaceLocation.LEFT_WING,
@@ -334,15 +333,13 @@ export function validateFixedWingSupportSourceArmor(
 ): string[] {
   if (!isFixedWingSupportSource(document.unitType)) return [];
   if (!Number.isFinite(document.tonnage) || document.tonnage <= 0) return [];
-  if (
-    !Array.isArray(document.armor) ||
-    document.armor.length !== 4 ||
-    document.armor.some((points) => !Number.isSafeInteger(points) || points < 0)
-  ) {
+  if (!Array.isArray(document.armor) || document.armor.length !== 4) {
     return [];
   }
+  const summed = sumValidatedArmorPoints(document.armor);
+  if (!summed.ok) return [];
 
-  const totalArmorPoints = document.armor.reduce((sum, val) => sum + val, 0);
+  const totalArmorPoints = summed.total;
   const maxArmorPoints = getFixedWingSupportMaxArmorPoints(document.tonnage);
   const errors = formatFwsMaxArmorErrors(totalArmorPoints, document.tonnage);
 

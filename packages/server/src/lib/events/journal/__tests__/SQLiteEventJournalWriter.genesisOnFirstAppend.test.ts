@@ -15,6 +15,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
 import { EVENT_HISTORY_GENESIS_DIGEST } from '@/lib/events/journal/EventHistoryBranchContract';
@@ -28,11 +29,6 @@ type Payload = Readonly<{ value: string }>;
 const NOW = '2026-09-22T12:00:00.000Z';
 const CAMPAIGN = { streamType: 'campaign', streamId: 'campaign-1' } as const;
 const MATCH = { streamType: 'match', streamId: 'match-1' } as const;
-
-interface IStreamRef {
-  readonly streamType: string;
-  readonly streamId: string;
-}
 
 interface IGenesisCensus {
   readonly branches: readonly Record<string, unknown>[];
@@ -65,7 +61,7 @@ describe('SQLiteEventJournalWriter genesis branch on first append (U19)', () => 
 
   /** One single-event batch for `stream` on `branchId` at `expectedRevision`. */
   function batch(
-    stream: IStreamRef,
+    stream: IEventHistoryStreamRef,
     expectedRevision: number,
     branchId = 'root',
   ): Journal.IAppendEventBatch<Payload> {
@@ -110,7 +106,7 @@ describe('SQLiteEventJournalWriter genesis branch on first append (U19)', () => 
   }
 
   /** Every branch and effective-head row of one stream, as plain objects. */
-  function census(stream: IStreamRef): IGenesisCensus {
+  function census(stream: IEventHistoryStreamRef): IGenesisCensus {
     const plain = (rows: unknown[]) =>
       rows.map((row) => Object.assign({}, row as Record<string, unknown>));
     return {
@@ -156,7 +152,7 @@ describe('SQLiteEventJournalWriter genesis branch on first append (U19)', () => 
 
   /** The root-shaped effective genesis row the backfill would write. */
   function expectGenesisShape(
-    stream: IStreamRef,
+    stream: IEventHistoryStreamRef,
     branchId: string,
     generation: number,
   ): void {
@@ -273,8 +269,7 @@ describe('SQLiteEventJournalWriter genesis branch on first append (U19)', () => 
       extra.getDatabase(),
       () => NOW,
     );
-    // Both writers built their batch against revision 0. The IMMEDIATE
-    // transaction serializes them: whichever runs second sees the head.
+    // Both batches were built at revision 0; the second append sees the head.
     const mine = batch(CAMPAIGN, 0);
     const theirs = batch(CAMPAIGN, 0);
     await committed(mine);

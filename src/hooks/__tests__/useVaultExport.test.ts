@@ -11,7 +11,6 @@ import { StrictMode } from 'react';
 import {
   cleanupVaultExportTest,
   createExportOptions,
-  createMockBundle,
   createMockForce,
   createMockPilot,
   createMockUnit,
@@ -22,6 +21,7 @@ import {
   mockWriteText,
   setupVaultExportTest,
 } from './useVaultExport.test-helpers';
+import { createMockBundle } from './vaultBundle.test-helpers';
 
 const { useVaultExport } =
   require('../useVaultExport') as typeof import('../useVaultExport');
@@ -36,21 +36,11 @@ describe('useVaultExport', () => {
   });
 
   describe('initial state', () => {
-    it('should start not exporting', () => {
+    it('should start with no export in progress, result or error', () => {
       const { result } = renderHook(() => useVaultExport());
 
       expect(result.current.exporting).toBe(false);
-    });
-
-    it('should start with no result', () => {
-      const { result } = renderHook(() => useVaultExport());
-
       expect(result.current.result).toBeNull();
-    });
-
-    it('should start with no error', () => {
-      const { result } = renderHook(() => useVaultExport());
-
       expect(result.current.error).toBeNull();
     });
   });
@@ -58,17 +48,9 @@ describe('useVaultExport', () => {
   describe('export units', () => {
     it('should fail when identity not unlocked', async () => {
       mockUseIdentityStore.mockReturnValue({
+        ...mockUseIdentityStore(),
         isUnlocked: false,
-        initialized: true,
-        hasIdentity: true,
         publicIdentity: null,
-        loading: false,
-        error: null,
-        checkIdentity: jest.fn(),
-        createIdentity: jest.fn(),
-        unlockIdentity: jest.fn(),
-        lockIdentity: jest.fn(),
-        clearError: jest.fn(),
       });
 
       const { result } = renderHook(() => useVaultExport());
@@ -124,19 +106,6 @@ describe('useVaultExport', () => {
       });
     });
 
-    it('should complete export and set result', async () => {
-      const { result } = renderHook(() => useVaultExport());
-      const units = [createMockUnit()];
-      const options = createExportOptions();
-
-      await act(async () => {
-        await result.current.exportUnits(units, options);
-      });
-
-      expect(result.current.exporting).toBe(false);
-      expect(result.current.result?.success).toBe(true);
-    });
-
     it('should return success result on successful export', async () => {
       const { result } = renderHook(() => useVaultExport());
       const units = [createMockUnit()];
@@ -153,6 +122,8 @@ describe('useVaultExport', () => {
           'test-unit-20240101.mekbundle',
         );
       }
+      expect(result.current.exporting).toBe(false);
+      expect(result.current.result?.success).toBe(true);
     });
 
     it('should handle API error response', async () => {
@@ -227,46 +198,6 @@ describe('useVaultExport', () => {
 
   // W2.2-vaultsignpageleave: no bundle can reach a user who has left.
   describe('unmount mid-sign', () => {
-    it('aborts the sign request and reports the export cancelled', async () => {
-      let releaseSign: () => void = () => undefined;
-      let signal: AbortSignal | undefined;
-      mockFetch.mockImplementation(
-        (_url: string, init?: RequestInit) =>
-          new Promise((resolve, reject) => {
-            signal = init?.signal ?? undefined;
-            releaseSign = () =>
-              resolve({
-                ok: true,
-                json: () =>
-                  Promise.resolve({
-                    success: true,
-                    bundle: createMockBundle(),
-                  }),
-              });
-            signal?.addEventListener('abort', () =>
-              reject(new DOMException('Aborted', 'AbortError')),
-            );
-          }),
-      );
-      const { result, unmount } = renderHook(() => useVaultExport());
-
-      let pending: Promise<unknown> = Promise.resolve();
-      act(() => {
-        pending = result.current.exportUnits(
-          [createMockUnit()],
-          createExportOptions(),
-        );
-      });
-      unmount();
-      releaseSign();
-
-      await expect(pending).resolves.toEqual({
-        success: false,
-        error: { message: 'Export cancelled', cancelled: true },
-      });
-      expect(signal?.aborted).toBe(true);
-    });
-
     // Signs the test releases by hand; an aborted one rejects like fetch.
     function heldSigns(): {
       signal?: AbortSignal;
@@ -290,6 +221,27 @@ describe('useVaultExport', () => {
       ok: true,
       json: () =>
         Promise.resolve({ success: true, bundle: createMockBundle() }),
+    });
+
+    it('aborts the sign request and reports the export cancelled', async () => {
+      const calls = heldSigns();
+      const { result, unmount } = renderHook(() => useVaultExport());
+
+      let pending: Promise<unknown> = Promise.resolve();
+      act(() => {
+        pending = result.current.exportUnits(
+          [createMockUnit()],
+          createExportOptions(),
+        );
+      });
+      unmount();
+      calls[0].resolve(signed());
+
+      await expect(pending).resolves.toEqual({
+        success: false,
+        error: { message: 'Export cancelled', cancelled: true },
+      });
+      expect(calls[0].signal?.aborted).toBe(true);
     });
 
     it('never aborts a sign across an in-page remount (StrictMode)', async () => {

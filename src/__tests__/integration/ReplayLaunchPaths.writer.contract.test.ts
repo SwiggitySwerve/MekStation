@@ -7,7 +7,6 @@ import { IDBFactory } from 'fake-indexeddb';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { deserialize, serialize } from 'node:v8';
 
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
@@ -75,28 +74,16 @@ import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
+import { installStructuredCloneFallback } from './structuredCloneFallback.test-helpers';
+
 // The enemy is drawn from the faction tables, loaded with the star map.
 beforeAll(loadStarMap);
 
 const SEED = 42;
 const AT = '2026-11-11T00:00:00.000Z';
 let cwd: string;
-const originalClone = Object.getOwnPropertyDescriptor(
-  globalThis,
-  'structuredClone',
-);
 
-beforeAll(() => {
-  if (!originalClone)
-    Object.defineProperty(globalThis, 'structuredClone', {
-      configurable: true,
-      writable: true,
-      value: <T>(value: T): T => deserialize(serialize(value)) as T,
-    });
-});
-afterAll(() => {
-  if (!originalClone) Reflect.deleteProperty(globalThis, 'structuredClone');
-});
+installStructuredCloneFallback();
 
 function force(id: string, unitRef: string): IForce {
   return {

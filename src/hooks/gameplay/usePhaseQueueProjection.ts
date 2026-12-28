@@ -102,11 +102,8 @@ const EMPTY_PROJECTION: IPhaseQueueProjection = {
 /**
  * Returns a typed projection of the current game phase's activation queue.
  *
- * Selector memoised inside `useMemo` so component re-renders only on
- * structural changes to session state (phase, turn, unit lock states).
- *
- * Wave 8 visibility note: opponent-fog filtering will gate rail projection by
- * viewerPlayerId once multi-viewer visibility lands.
+ * The projection is rebuilt once per session object; what the viewer cannot
+ * see comes from the state's `fogView`.
  */
 export function usePhaseQueueProjection(
   source?: IGameSession,
@@ -147,10 +144,9 @@ export function usePhaseQueueProjection(
     }
     const sideLists = [...bySide.values()];
 
-    // For alternating phases the activation order is strictly interleaved:
-    // one unit per side in turn (BattleTech standard). For non-alternating
-    // phases (Initiative, Heat, End) the full list is still meaningful
-    // for display purposes but no unit "acts" individually.
+    // Alternating phases take their order from phaseAlternation. For
+    // non-alternating phases (Initiative, Heat, End) the full list is still
+    // meaningful for display purposes but no unit "acts" individually.
     let activationOrder: UnitId[];
     if (hasPhaseQueue(phase)) {
       activationOrder = phaseAlternation(
@@ -183,8 +179,6 @@ export function usePhaseQueueProjection(
         ? actionOrder
         : [...activationOrder, ...unassignedUnits.map((unit) => unit.id)];
 
-    // Unresolved units: in play (not destroyed/retreated/withdrawn) AND
-    // lockState is not Resolved.
     const missingAction = getPhaseMissingActionLabel(phase);
 
     const unresolvedUnits: UnitId[] = [];

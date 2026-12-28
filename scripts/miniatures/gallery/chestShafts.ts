@@ -1,7 +1,6 @@
 /**
  * Two separate chest inserts on a stepped casting. The upper copy can
  * cross the bottom corner of the helmet paint mask by a narrow stripe.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

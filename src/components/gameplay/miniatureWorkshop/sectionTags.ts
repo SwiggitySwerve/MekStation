@@ -9,8 +9,6 @@
  *   CT+RT saddle -> RIGHT_TORSO).
  * - Core exception: full-width torso core boxes (`torso`, `torso-base`,
  *   `torso-top`) stay `CENTER_TORSO` so non-fatal side-torso loss keeps the core.
- *
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import type { IMechPart } from '../tabletop/mechKitParts';
 import type { Accent } from './recipe';
@@ -367,8 +365,6 @@ function upperSection(id: string, isStudy: boolean): S | undefined {
   if (
     UPPER_SIDE_TORSO_PAIRED.has(base) ||
     base.startsWith('baffle-') ||
-    base.startsWith('exhaust-') ||
-    base.startsWith('louvre-') ||
     (!isStudy && base === 'rail')
   ) {
     return sideOf(side, S.LEFT_TORSO, S.RIGHT_TORSO);
@@ -420,8 +416,7 @@ export function tagSections<T extends IMechPart>(
   });
 }
 
-/** Lists part IDs tagged under the core exception (full-width CT/pelvis hulls
- * that stay `CENTER_TORSO` so non-fatal side-torso loss keeps the core). */
+/** The `CENTER_TORSO` core-exception torso IDs; the pelvis is not one. */
 export function coreExceptionPartIds(
   _recipeId: string,
   parts: readonly IMechPart[],

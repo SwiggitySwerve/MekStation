@@ -1,19 +1,6 @@
-/** Non-whitespace TEXT CHECK fragment shared by identity columns. */
-const nonempty = (column: string): string => `length(trim(${column})) > 0`;
+import { hex32, nonempty } from './migrationChecks';
 
-/**
- * True when a TEXT column is exactly 32 lowercase hex chars. Grant ids
- * are server-minted crypto randomness, never a digest of participant
- * or campaign identity.
- */
-const opaqueGrantId = (column: string): string =>
-  `length(${column}) = 32 AND ${column} NOT GLOB '*[^0-9a-f]*'`;
-
-/**
- * Identity columns stay pinned across the only legal UPDATE (active to
- * revoked). Scopes are included: a holder must not widen the set by
- * rewriting the stored row.
- */
+/** Scopes are pinned too, so a holder cannot widen a grant. */
 const identityUnchanged = [
   'OLD.grant_id = NEW.grant_id',
   'OLD.campaign_id = NEW.campaign_id',
@@ -26,29 +13,16 @@ const identityUnchanged = [
 ].join('\n      AND ');
 
 /**
- * Source-instance campaign grants.
- *
- * ADDITIVE ONLY: one new table, no foreign keys into journal, audit,
- * delivery-epoch, or campaign tables, and no column or trigger changes
- * on them. Linkage to a campaign is by identity values only.
- *
- * Grant ids are opaque 32-hex handles minted server-side. Scopes are
- * stored as the canonical JSON array of a sorted, deduped set so one
- * logical set has exactly one byte representation (the same bytes the
- * grant token signs). INSERT is active-only; revoke is a one-way UPDATE
- * that stamps revoked_at and pins every identity column. DELETE is
- * refused: a revoked grant is an audit fact.
- *
- * Re-revoke: the trigger ABORTS a second UPDATE. The store maps that
- * to a typed already-revoked result without rewriting the timestamp
- * (the first revocation is the durable fact).
+ * Source-instance campaign grants. `scopes` is the canonical JSON array the grant
+ * token signs. A grant may be revoked once: the first revocation stands and a
+ * second is refused. Rows are never deleted.
  */
 export const CAMPAIGN_GRANTS_MIGRATION = {
   version: 14,
   name: 'campaign_grants_schema',
   up: `
     CREATE TABLE IF NOT EXISTS campaign_grant (
-      grant_id TEXT PRIMARY KEY NOT NULL CHECK (${opaqueGrantId('grant_id')}),
+      grant_id TEXT PRIMARY KEY NOT NULL CHECK (${hex32('grant_id')}),
       campaign_id TEXT NOT NULL CHECK (${nonempty('campaign_id')}),
       participant_id TEXT NOT NULL CHECK (${nonempty('participant_id')}),
       -- The issuing identity's Ed25519 public key, pinned at issue time.

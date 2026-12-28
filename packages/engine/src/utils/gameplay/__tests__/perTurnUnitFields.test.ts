@@ -160,24 +160,18 @@ function intendedRunnerReset(unit: IUnitGameState): IUnitGameState {
   };
 }
 
-function sortedKeys(unit: IUnitGameState): string[] {
-  return Object.keys(unit).sort();
-}
-
 describe('resetPerTurnUnitFields', () => {
   describe.each(Object.entries(MATRIX))('%s', (_label, unit) => {
     it("explicit presence matches the reducer's old inline reset plus damageThisPhase (D8), key for key and in order", () => {
       const reset = resetPerTurnUnitFields(unit, { presence: 'explicit' });
-      expect(reset).toStrictEqual(intendedReducerReset(unit));
-      expect(JSON.stringify(reset)).toBe(
-        JSON.stringify(intendedReducerReset(unit)),
-      );
+      const expected = intendedReducerReset(unit);
+      expect(reset).toStrictEqual(expected);
+      expect(JSON.stringify(reset)).toBe(JSON.stringify(expected));
     });
 
     it("sparse presence matches the runner's old inline reset plus the EMP decrement (D2) and cleared spotting and cargo (D3-D4), including which keys exist", () => {
       const reset = resetPerTurnUnitFields(unit, { presence: 'sparse' });
       expect(reset).toStrictEqual(intendedRunnerReset(unit));
-      expect(sortedKeys(reset)).toEqual(sortedKeys(intendedRunnerReset(unit)));
     });
   });
 

@@ -1,6 +1,5 @@
 /**
  * A fused forearm barrel angled back toward the center of the chassis.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ITrimBox } from '../mounts/trimTypes';
 import type { IStripMesh } from './stripMesh';

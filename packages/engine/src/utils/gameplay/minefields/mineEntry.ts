@@ -11,7 +11,6 @@ import type {
   IHexCoordinate,
   IHexGrid,
   IMinefieldChangedPayload,
-  IRepresentedMinefieldState,
   IUnitGameState,
 } from '@/types/gameplay';
 
@@ -244,14 +243,7 @@ function setOffOnMech(
   minefield: RepresentedMinefieldEntry,
 ): void {
   applyMinefieldToMech(host, unitId, hex, minefield);
-  if (minefield.stateCoord && minefield.stateMinefield) {
-    changeAfterDetonation(
-      host,
-      unitId,
-      minefield.stateCoord,
-      minefield.stateMinefield,
-    );
-  }
+  changeAfterDetonation(host, unitId, minefield);
 }
 
 /**
@@ -287,14 +279,7 @@ function enterMinedHexByNative(
     );
   }
 
-  if (minefield.stateCoord && minefield.stateMinefield) {
-    changeAfterDetonation(
-      host,
-      unit.id,
-      minefield.stateCoord,
-      minefield.stateMinefield,
-    );
-  }
+  changeAfterDetonation(host, unit.id, minefield);
   return true;
 }
 
@@ -314,16 +299,14 @@ function enterMinedHexByInfantry(
     ? roll2d6(host.d6Roller).total >= HOVER_WIGE_DETONATION_TARGET
     : detonates(unit, host.d6Roller, minefield.detonationTarget);
   if (!triggered) return false;
-  const { stateCoord, stateMinefield } = minefield;
   if (inferno) {
     burnTogether(host, unit, to, minefield);
   } else {
-    const strength = stateMinefield?.density ?? minefield.damagePerLeg ?? 0;
+    const strength =
+      minefield.stateMinefield?.density ?? minefield.damagePerLeg ?? 0;
     blastInfantry(host, unit.id, to, Math.trunc(strength), MINE_CLUSTER);
   }
-  if (stateCoord && stateMinefield) {
-    changeAfterDetonation(host, unit.id, stateCoord, stateMinefield);
-  }
+  changeAfterDetonation(host, unit.id, minefield);
   return true;
 }
 
@@ -465,13 +448,16 @@ export function blastMechLegs(
 function changeAfterDetonation(
   host: IMineHost,
   unitId: string,
-  coord: IHexCoordinate,
-  minefield: IRepresentedMinefieldState,
+  {
+    stateCoord,
+    stateMinefield,
+  }: Pick<RepresentedMinefieldEntry, 'stateCoord' | 'stateMinefield'>,
 ): void {
+  if (!stateCoord || !stateMinefield) return;
   const change = minefieldAfterDetonation({
     unitId,
-    coord,
-    minefield,
+    coord: stateCoord,
+    minefield: stateMinefield,
     d6Roller: host.d6Roller,
   });
   if (change) host.changeMinefield(change);
@@ -521,7 +507,10 @@ function fireVibrabombs(
       // Every 'Mech it strikes, moving or not (TWGameManager.java:8498,8765).
       if (!native) host.rollNow?.(target);
     }
-    changeAfterDetonation(host, unitId, mineCoord, minefield);
+    changeAfterDetonation(host, unitId, {
+      stateCoord: mineCoord,
+      stateMinefield: minefield,
+    });
   }
   return wentOff;
 }

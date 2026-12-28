@@ -7,10 +7,7 @@ import type {
 import type { IGameEvent } from '@/types/gameplay';
 
 import { readEncounterRules } from '@/lib/campaign/authority/encounterRules';
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '@/services/core/createSingleton';
+import { createSingleton } from '@/services/core/createSingleton';
 import {
   encounterTransitionError,
   recalculateEncounterLifecycleStatus,
@@ -31,8 +28,8 @@ import { getSQLiteService } from '../persistence/SQLiteService';
 import {
   canPublishEncounter,
   encounterOpeningError,
-  hasOrdinaryBattle,
 } from './EncounterBattleOpening';
+import { hasOrdinaryBattle } from './EncounterOpeningReceipt';
 import {
   buildEncounterUpdateParts,
   clearEncounterForceReferenceRows,
@@ -44,9 +41,6 @@ import {
 import { writeEncounterStatus } from './encounterStatusWrite';
 import { readLinkedEncounterId } from './hostedEncounterCompletion';
 import { isHostedEncounterLink } from './HostedEncounterLink';
-
-export { EncounterErrorCode };
-export type { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 
 export class EncounterRepository {
   private initialized = false;
@@ -230,44 +224,40 @@ export class EncounterRepository {
     gameSessionId: string,
     options: IEncounterSessionLinkOptions = {},
     events?: readonly IGameEvent[],
-  ): IEncounterOperationResult => {
-    if (!gameSessionId.trim())
-      return this.invalidStatus('Game session ID is required');
-    return this.transitionStatus(
-      encounterId,
-      EncounterStatus.Launched,
-      gameSessionId,
-      false,
-      options.restart === true,
+  ): IEncounterOperationResult =>
+    this.transitionStatus(encounterId, EncounterStatus.Launched, {
+      sessionId: gameSessionId,
+      restart: options.restart === true,
       events,
-    );
-  };
+    });
 
   completeEncounter = (
     encounterId: string,
     gameSessionId: string,
     events?: readonly IGameEvent[],
-  ): IEncounterOperationResult => {
-    if (!gameSessionId.trim())
-      return this.invalidStatus('Game session ID is required');
-    return this.transitionStatus(
-      encounterId,
-      EncounterStatus.Completed,
-      gameSessionId,
-      false,
-      false,
+  ): IEncounterOperationResult =>
+    this.transitionStatus(encounterId, EncounterStatus.Completed, {
+      sessionId: gameSessionId,
       events,
-    );
-  };
+    });
 
   private transitionStatus(
     id: string,
     status: EncounterStatus,
-    gameSessionId?: string,
-    forceDeletion = false,
-    restart = false,
-    events?: readonly IGameEvent[],
+    {
+      sessionId,
+      restart = false,
+      forceDeletion = false,
+      events,
+    }: {
+      sessionId?: string;
+      restart?: boolean;
+      forceDeletion?: boolean;
+      events?: readonly IGameEvent[];
+    },
   ): IEncounterOperationResult {
+    if (sessionId !== undefined && !sessionId.trim())
+      return this.invalidStatus('Game session ID is required');
     this.initialize();
     const db = getSQLiteService().getDatabase();
     try {
@@ -275,7 +265,7 @@ export class EncounterRepository {
         .transaction((): IEncounterOperationResult => {
           const existing = this.getEncounterById(id);
           if (!existing) return this.notFound();
-          const nextSessionId = gameSessionId ?? existing.gameSessionId;
+          const nextSessionId = sessionId ?? existing.gameSessionId;
           const error = encounterTransitionError(
             existing,
             status,
@@ -373,7 +363,9 @@ export class EncounterRepository {
       )
         return;
     }
-    const result = this.transitionStatus(id, status, undefined, true);
+    const result = this.transitionStatus(id, status, {
+      forceDeletion: true,
+    });
     if (!result.success) throw new Error(result.error);
   }
 
@@ -394,8 +386,9 @@ export class EncounterRepository {
   }
 }
 
-const encounterRepositoryFactory: SingletonFactory<EncounterRepository> =
-  createSingleton((): EncounterRepository => new EncounterRepository());
+const encounterRepositoryFactory = createSingleton(
+  () => new EncounterRepository(),
+);
 
 export function getEncounterRepository(): EncounterRepository {
   return encounterRepositoryFactory.get();

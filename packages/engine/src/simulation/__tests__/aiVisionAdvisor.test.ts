@@ -12,11 +12,8 @@ import { join } from 'path';
 
 import type { IHex, IHexGrid } from '@/types/gameplay';
 
-import { Facing, MovementType } from '@/types/gameplay';
-
-import type { IAIUnitState } from '../ai/types';
-
 import { adviseDestination } from '../ai/AIVisionAdvisor';
+import { makeUnit } from './botCombatFixtures.test-helpers';
 
 /**
  * Build a hexagonal grid. `terrainAt` maps a `"q,r"` key to a terrain tag;
@@ -40,23 +37,6 @@ function buildGrid(
     }
   }
   return { config: { radius }, hexes };
-}
-
-function makeUnit(
-  overrides: Partial<IAIUnitState> & { unitId: string },
-): IAIUnitState {
-  return {
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    weapons: [],
-    ammo: {},
-    destroyed: false,
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    ...overrides,
-  };
 }
 
 describe('AIVisionAdvisor.adviseDestination', () => {

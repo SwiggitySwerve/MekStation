@@ -1,7 +1,6 @@
 /**
  * Retry the common side wall of a striding biped as one change. Never
  * widen a single limb into the opposite limb's region.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ILegChain } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';

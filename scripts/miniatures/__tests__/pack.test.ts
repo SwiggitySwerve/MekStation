@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { readFileSync } from 'node:fs';
 
 import type { IMiniaturePack } from '@/components/gameplay/miniatureAssets/pack';
@@ -18,6 +17,25 @@ import {
   modelTreatment,
   type IRecipe,
 } from '../recipes';
+
+const readPack = (): IMiniaturePack =>
+  JSON.parse(readFileSync('public/miniatures/manifest.json', 'utf8'));
+
+/** Decodes the released file of one level and measures the model's height. */
+function readLevel(
+  asset: IMiniaturePack['bodies'][number]['models'][number],
+  level: 'board' | 'studio',
+) {
+  const file = readFileSync(
+    'public/miniatures/' + asset.id + '.' + level + '.glb',
+  );
+  const parts = decodeMiniature(new Uint8Array(file).buffer, {
+    ...asset,
+    level,
+  });
+  const height = Math.max(...parts.map((p) => p.center[2] + p.size[2] / 2));
+  return { parts, height };
+}
 
 it('aligns each MetroMech pose to the same forward heading without changing its siblings', () => {
   const row = readRecipes().find((r) => r.default === 'urbanmech-metro-1')!;
@@ -54,9 +72,7 @@ it('rejects an unrelated design in a body and two defaults for the same body', (
   ).toThrow(/default/i);
 });
 it('indexes the current canonical roster and every conversion without modifying stock records', () => {
-  const pack: IMiniaturePack = JSON.parse(
-    readFileSync('public/miniatures/manifest.json', 'utf8'),
-  );
+  const pack = readPack();
   const roster = new Map(workshopEntries().map((entry) => [entry.id, entry]));
   const all = readRecipes().flatMap((r) => r.models);
   const models = pack.bodies.flatMap((body) => body.models);
@@ -81,9 +97,7 @@ it('indexes the current canonical roster and every conversion without modifying 
 itWithModels.each(['board', 'studio'] as const)(
   'keeps the %s knee assemblies and planted feet on the base when the torso turns',
   (level) => {
-    const pack: IMiniaturePack = JSON.parse(
-      readFileSync('public/miniatures/manifest.json', 'utf8'),
-    );
+    const pack = readPack();
     // Each print has a different clear space between its hanging weapons.
     // For Malice the lower side panels are leg armour.
     const clearances: Record<string, number> = {
@@ -109,14 +123,7 @@ itWithModels.each(['board', 'studio'] as const)(
         misplaced.push(id + ' missing');
         continue;
       }
-      const file = readFileSync(
-        'public/miniatures/' + id + '.' + level + '.glb',
-      );
-      const parts = decodeMiniature(new Uint8Array(file).buffer, {
-        ...asset,
-        level,
-      });
-      const height = Math.max(...parts.map((p) => p.center[2] + p.size[2] / 2));
+      const { parts, height } = readLevel(asset, level);
       const waist = Math.max(
         ...parts
           .filter((p) => p.group === G.Lower)
@@ -143,20 +150,11 @@ itWithModels.each(['board', 'studio'] as const)(
 itWithModels.each(['board', 'studio'] as const)(
   'keeps the ground-length blade on Shiro 1V separate from both %s ankles',
   (level) => {
-    const pack: IMiniaturePack = JSON.parse(
-      readFileSync('public/miniatures/manifest.json', 'utf8'),
-    );
+    const pack = readPack();
     const asset = pack.bodies
       .flatMap((b) => b.models)
       .find((m) => m.id === 'shiro-sh-1v')!;
-    const file = readFileSync(
-      'public/miniatures/' + asset.id + '.' + level + '.glb',
-    );
-    const parts = decodeMiniature(new Uint8Array(file).buffer, {
-      ...asset,
-      level,
-    });
-    const height = Math.max(...parts.map((p) => p.center[2] + p.size[2] / 2));
+    const { parts, height } = readLevel(asset, level);
     // The trailing end of the polearm touches the floor on the positive-X
     // side. Nothing on the other side below knee height should turn.
     const low: number[] = [];
@@ -175,9 +173,7 @@ itWithModels.each(['board', 'studio'] as const)(
 itWithModels.each(['board', 'studio'] as const)(
   'loads the supplied Atlas %s with its original hash and distinct skull, visor and armor',
   (level) => {
-    const pack: IMiniaturePack = JSON.parse(
-      readFileSync('public/miniatures/manifest.json', 'utf8'),
-    );
+    const pack = readPack();
     const atlas = pack.bodies.find((b) => b.referenceId === 'atlas-as7-d')!
       .models[0];
     const file = readFileSync(

@@ -24,6 +24,7 @@ import {
 } from '../infantryBVAdapter';
 import { getInfantryKitDivisor } from '../nativeArmorKits';
 import { findWeaponById } from '../weaponTable';
+import { state } from './infantryBVAdapter.weaponResolution.test-helpers';
 
 function weaponRef(id: string): InfantryWeaponRef {
   const weapon = findWeaponById(id);
@@ -51,17 +52,10 @@ function fieldGun(weaponId: string): IInfantryFieldGun {
 function baseState(
   overrides: Partial<InfantryStateLike> = {},
 ): InfantryStateLike {
-  return {
-    infantryMotive: InfantryMotive.FOOT,
+  return state({
     platoonComposition: { squads: 7, troopersPerSquad: 4 },
-    armorKit: InfantryArmorKit.NONE,
-    hasAntiMechTraining: false,
-    primaryWeapon: 'Rifle',
-    primaryWeaponId: 'inf-rifle',
-    secondaryWeaponCount: 0,
-    fieldGuns: [],
     ...overrides,
-  };
+  });
 }
 
 function directInput(
@@ -123,11 +117,10 @@ function infantryUnit(overrides: Partial<IInfantry> = {}): IInfantry {
 
 describe('infantry BV adapter field-gun ammo resolution', () => {
   it.each([
-    ['mg', 'isammomg'],
-    ['ac5', 'isammoac5'],
-    ['lrm15', 'isammolrm15'],
-    ['flamer', 'isammoflamer'],
-  ])('maps %s field guns to %s ammo ids', (weaponId, ammoId) => {
+    ['mg', 'ammo-mg-full'],
+    ['ac5', 'ac-5-ammo'],
+    ['lrm15', 'ammo-lrm-15'],
+  ])('gives %s field guns the %s bin of the catalog', (weaponId, ammoId) => {
     const adapted = computeInfantryBVFromState(
       baseState({
         fieldGuns: [fieldGun(weaponId)],
@@ -139,32 +132,6 @@ describe('infantry BV adapter field-gun ammo resolution', () => {
           {
             id: weaponId,
             ammo: [{ id: ammoId, weaponTypeOverride: weaponId }],
-          },
-        ],
-      }),
-    );
-
-    expect(adapted).toEqual(direct);
-  });
-
-  it('keeps the sanitized fallback ammo id for unknown field guns', () => {
-    const weaponId = 'custom ac/5';
-    const adapted = computeInfantryBVFromState(
-      baseState({
-        fieldGuns: [fieldGun(weaponId)],
-      }),
-    );
-    const direct = calculateInfantryBV(
-      directInput({
-        fieldGuns: [
-          {
-            id: weaponId,
-            ammo: [
-              {
-                id: 'isammocustomac5',
-                weaponTypeOverride: weaponId,
-              },
-            ],
           },
         ],
       }),

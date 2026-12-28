@@ -16,8 +16,7 @@ type RegistryModule = typeof import('../CampaignHostRegistry');
 function loadRegistryModuleInNewGraph(): RegistryModule {
   let loaded: RegistryModule | undefined;
   jest.isolateModules(() => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    loaded = require('../CampaignHostRegistry') as RegistryModule;
+    loaded = jest.requireActual<RegistryModule>('../CampaignHostRegistry');
   });
   if (!loaded) {
     throw new Error('isolated CampaignHostRegistry load returned nothing');

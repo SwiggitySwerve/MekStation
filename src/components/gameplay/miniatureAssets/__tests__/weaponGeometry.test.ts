@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- */
 import { sha256 } from 'js-sha256';
 
 import type { IFrame } from '../../miniatureHierarchy/frames';
@@ -23,6 +20,7 @@ import {
   transformByFrame,
 } from '../weaponGeometry';
 import { MODULE_STYLES, sculptModule } from '../weapons';
+import { tri } from './triangle.test-support';
 
 describe('weaponGeometry single-owner exports and transformByFrame', () => {
   it('has 122 module styles', () => {
@@ -71,26 +69,6 @@ describe('weaponGeometry single-owner exports and transformByFrame', () => {
 });
 
 describe('loadAssetSurfaces and loadBodySurfaces', () => {
-  function tri(group: G, material: M, offset: number): IMiniatureSurface {
-    return {
-      group,
-      material,
-      positions: new Float32Array([
-        offset,
-        0,
-        0,
-        offset + 1,
-        0,
-        0,
-        offset,
-        1,
-        0,
-      ]),
-      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
-      indices: new Uint32Array([0, 1, 2]),
-    };
-  }
-
   it('loads and caches raw unnormalized surfaces for gallery prints, bare bodies, and v2 assembled mounts, honoring abort', async () => {
     const lower = tri(G.Lower, M.Frame, 0);
     const upper = tri(G.Upper, M.Armor, 2);

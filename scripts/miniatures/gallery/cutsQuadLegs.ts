@@ -1,7 +1,6 @@
 /**
  * Staggered hind feet can both cross the middle of a rigid quad. Follow
  * each foot to its own calf and linked thigh instead of slicing both toes.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

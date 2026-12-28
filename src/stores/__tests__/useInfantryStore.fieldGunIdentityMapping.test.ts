@@ -3,6 +3,10 @@
  * (pinned MegaMek 48fcb2f64).
  */
 
+import {
+  addGun,
+  removeGuns,
+} from '@/stores/__tests__/fieldGunEdits.test-helpers';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { UnitContract } from '@/types/contracts';
 import {
@@ -17,6 +21,7 @@ import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   loadCatalogDoc,
   openFromContract,
+  saveAndStripWrappers,
   saveFull,
   stripToPortable,
 } from '@/utils/construction/infantry/__tests__/infantryContract.test-helpers';
@@ -26,7 +31,6 @@ import {
 } from '@/utils/construction/infantry/carryingWeight';
 import {
   buildFieldGun,
-  FIELD_GUN_CATALOG,
   findFieldGunById,
 } from '@/utils/construction/infantry/fieldGuns';
 
@@ -87,11 +91,11 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
     );
     expect(computeInfantryStateBV(reopenedUnedited).final).toBe(stockBV);
 
-    // Removing the Thumper via the editor's removeFieldGun action prunes ISThumper + ISThumperAmmo,
+    // Removing the Thumper via the editor's gun removal prunes ISThumper + ISThumperAmmo,
     // drops mass 40 t -> 24 t, updates live BV, and preserves the unrelated trooper kit.
     const store = createInfantryStore(opened);
     const thumperId = store.getState().fieldGuns[0].equipmentId;
-    store.getState().removeFieldGun(thumperId);
+    removeGuns(store, (gun) => gun.equipmentId === thumperId);
 
     const edited = store.getState();
     expect(edited.fieldGuns).toEqual([]);
@@ -160,9 +164,10 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
 
     // Remove exactly ONE of the two CLLBXAC10 guns: -10 t, ammo bins stay because one gun still fires LBX-10.
     const store = createInfantryStore(opened);
-    store
-      .getState()
-      .removeFieldGunAssignment(store.getState().fieldGuns[0].assignmentId!);
+    removeGuns(
+      store,
+      (gun) => gun.assignmentId === store.getState().fieldGuns[0].assignmentId!,
+    );
     expect(store.getState().fieldGuns).toHaveLength(1);
     const oneLeftWeight = computeInfantryCarryingWeightFromState(
       store.getState(),
@@ -192,9 +197,10 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
     expect(openFromContract(oneLeftPortable).fieldGuns).toHaveLength(1);
 
     // Remove the remaining CLLBXAC10: prunes orphaned ammo bins too.
-    store
-      .getState()
-      .removeFieldGunAssignment(store.getState().fieldGuns[0].assignmentId!);
+    removeGuns(
+      store,
+      (gun) => gun.assignmentId === store.getState().fieldGuns[0].assignmentId!,
+    );
     expect(store.getState().fieldGuns).toEqual([]);
     const zeroLeftWeight = computeInfantryCarryingWeightFromState(
       store.getState(),
@@ -229,11 +235,11 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
 
     // Removing the gun removes CLArrowIV + CLArrowIVAmmo and persists through detached portable reopen.
     const arrowStore = createInfantryStore(arrow);
-    arrowStore
-      .getState()
-      .removeFieldGunAssignment(
-        arrowStore.getState().fieldGuns[0].assignmentId!,
-      );
+    removeGuns(
+      arrowStore,
+      (gun) =>
+        gun.assignmentId === arrowStore.getState().fieldGuns[0].assignmentId!,
+    );
     const arrowClearedWeight = computeInfantryCarryingWeightFromState(
       arrowStore.getState(),
     );
@@ -300,13 +306,7 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
     );
   });
 
-  it('leaves default bare-row behavior, FIELD_GUN_CATALOG, unresolved rows, and ENGINEER enum intact', () => {
-    // Only ENGINEER exists in InfantrySpecialization (no COMBAT_ENGINEERS enum member).
-    expect(Object.values(InfantrySpecialization)).toContain('Engineer');
-    expect(
-      (InfantrySpecialization as Record<string, unknown>).COMBAT_ENGINEERS,
-    ).toBeUndefined();
-
+  it('leaves default bare-row behavior, unresolved rows, and the ENGINEER save intact', () => {
     // Passing InfantrySpecialization.ENGINEER serializes cleanly without ZodError.
     const engineerStore = createInfantryStore(
       openFromContract(
@@ -316,14 +316,9 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
     engineerStore.getState().setSpecialization(InfantrySpecialization.ENGINEER);
     expect(() => saveFull(engineerStore.getState())).not.toThrow();
 
-    // Approved editor FIELD_GUN_CATALOG stays 13 entries; non-approved gauss-rifle stays outside findFieldGunById.
-    expect(FIELD_GUN_CATALOG).toHaveLength(13);
-    expect(findFieldGunById('gauss-rifle')).toBeUndefined();
-    expect(findFieldGunById('isthumper-registry')).toBeUndefined();
-
     // A fresh editor addition saves bare rows, the gun and its bin.
     const freshStore = createInfantryStore(createDefaultInfantryState());
-    freshStore.getState().addFieldGun(buildFieldGun(findFieldGunById('ac2')!));
+    addGun(freshStore, buildFieldGun(findFieldGunById('ac2')!));
     const freshSaved = saveFull(freshStore.getState());
     expect(freshSaved.equipment).toEqual([
       expect.objectContaining({
@@ -349,6 +344,13 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
     expect(unresolvedState.fieldGuns).toEqual([]);
     expect(
       computeInfantryCarryingWeightFromState(unresolvedState).available,
+    ).toBe(false);
+    const savedUnresolved = saveAndStripWrappers({
+      ...unresolvedState,
+      librarySource: undefined,
+    });
+    expect(
+      computeInfantryCarryingWeightFromContract(savedUnresolved).available,
     ).toBe(false);
   });
 });

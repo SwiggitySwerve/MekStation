@@ -1,3 +1,4 @@
+import './multiUnitTabsMocks.test-support';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import {
@@ -12,27 +13,6 @@ import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { MultiUnitTabs } from '../MultiUnitTabs';
-
-const router = { push: jest.fn(), query: {} };
-jest.mock('next/router', () => ({ useRouter: () => router }));
-jest.mock('next/dynamic', () => ({
-  __esModule: true,
-  default: () => () => null,
-}));
-jest.mock('@/components/shared/Toast', () => ({
-  useToast: () => ({ showToast: jest.fn() }),
-}));
-jest.mock('@/hooks/useUnitValidation', () => ({
-  useUnitValidation: () => ({ isValid: true }),
-}));
-jest.mock('@/components/customizer/dialogs/SaveUnitDialog', () => ({
-  SaveUnitDialog: () => null,
-}));
-jest.mock('@/components/customizer/dialogs/UnitLoadDialog', () => ({
-  UnitLoadDialog: () => null,
-}));
-jest.mock('../NewTabModal', () => ({ NewTabModal: () => null }));
-jest.mock('../SavedHistoryDialog', () => ({ SavedHistoryDialog: () => null }));
 
 beforeEach(() => {
   localStorage.clear();

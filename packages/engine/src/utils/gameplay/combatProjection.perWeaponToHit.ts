@@ -2,7 +2,6 @@ import type {
   ICombatWeaponRangeOption,
   IGameState,
   IUnitToken,
-  IWeaponStatus,
 } from '@/types/gameplay';
 
 import {
@@ -128,25 +127,11 @@ export function withPerWeaponToHitProjections({
   optionalRules,
   losContext,
   environmentalConditions,
-}: {
+}: Omit<ToHitProjectionInput, 'rangeBracket'> & {
   readonly enabled: boolean;
   readonly options: readonly ICombatWeaponRangeOption[];
-  readonly attacker: IUnitToken;
-  readonly targetUnitId?: string;
-  readonly firedTargetIds?: readonly string[];
-  readonly firingFacts?: ToHitProjectionInput['firingFacts'];
-  readonly combatState?: IGameState | null;
-  readonly distance: number;
-  readonly weapons: readonly IWeaponStatus[];
-  readonly targetPartialCover: boolean;
-  readonly targetAirborneTerrainFeatures?: ToHitProjectionInput['targetAirborneTerrainFeatures'];
   readonly targetTerrainModifier: ToHitProjectionInput['targetTerrainModifier'];
   readonly interveningTerrainEffects: readonly ILOSInterveningTerrainEffect[];
-  readonly indirectFire?: ToHitProjectionInput['indirectFire'];
-  readonly grid?: ToHitProjectionInput['grid'];
-  readonly optionalRules?: ToHitProjectionInput['optionalRules'];
-  readonly losContext?: ToHitProjectionInput['losContext'];
-  readonly environmentalConditions?: ToHitProjectionInput['environmentalConditions'];
 }): readonly ICombatWeaponRangeOption[] {
   if (!enabled) return options;
 

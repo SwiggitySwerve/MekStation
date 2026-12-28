@@ -116,11 +116,6 @@ class CampaignGrantChannelSession {
     this.cursor = joinCursor;
   }
 
-  /**
-   * Projects the join cursor first. A stale epoch sends rebaseline and
-   * leaves the socket open without a live subscription. A page streams
-   * items, then subscribes for durable-append wakeups.
-   */
   public async start(): Promise<void> {
     // Subscribed before the first read, so nothing committed during the
     // replay can be missed by BOTH the replay and the live path. Wakeups
@@ -221,8 +216,6 @@ class CampaignGrantChannelSession {
    * Null-cursor join on the snapshot path: scoped snapshot as-of the
    * projected head, then the remaining tail (empty at a quiet head),
    * then the cursor sits at asOf so live items continue contiguously.
-   * Does not call advanceCursor on an empty tail, which would reset a
-   * null cursor to sequence 0 and re-send the whole stream live.
    */
   private async deliverSnapshotJoin(): Promise<'page' | 'stale' | 'closed'> {
     let built;
@@ -342,10 +335,7 @@ class CampaignGrantChannelSession {
     return 'page';
   }
 
-  /**
-   * Moves the exclusive cursor to the last delivered sequence, or to
-   * sequence 0 of the current epoch when the page is empty.
-   */
+  /** Advance to the last item. Only an empty first page initializes zero. */
   private advanceCursor(
     deliveryEpochId: string,
     items: readonly ICampaignGrantDeliveryItem[],

@@ -30,28 +30,18 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import type {
-  CampaignLifecycleRefusalCode,
-  ICampaignCommandRefusal,
-} from '@/lib/campaign/lifecycle/campaignLifecycleState';
+import type { CampaignLifecycleRefusalCode } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 
 import { CAMPAIGN_CONFLICT_REBASE_ACTION } from '@/lib/campaign/authority/campaignConflictDecision';
 import { deriveGmLifecyclePosture } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 
 import { HostGmReviewSurface } from '../HostGmReviewSurface';
 import { pendingProposal } from './pendingProposal.test-helpers';
+import { expectDisabledWithReason, refusal } from './rebuildGate.test-helpers';
 
 // =============================================================================
 // Fixtures
 // =============================================================================
-
-/** A refusal as received, with no server-named action unless one is given. */
-function refusal(
-  code: CampaignLifecycleRefusalCode,
-  recoveryAction: string | null = null,
-): ICampaignCommandRefusal {
-  return { code, recoveryAction };
-}
 
 /** The host posture under one refusal, built through the real derivation. */
 function postureUnder(
@@ -69,20 +59,6 @@ const QUEUE = [
   pendingProposal('p-day', 'AdvanceDay'),
   pendingProposal('p-spend', 'SpendFunds'),
 ];
-
-/**
- * Asserts the anti-dead-button contract on one control: disabled, and
- * pointing at an element that EXISTS and actually says something. A
- * `data-` attribute is not a reason - nothing reads it to a human.
- */
-function expectDisabledWithReason(control: HTMLElement): void {
-  expect(control).toBeDisabled();
-  const describedBy = control.getAttribute('aria-describedby');
-  expect(describedBy).toBeTruthy();
-  const reason = document.getElementById(describedBy as string);
-  expect(reason).not.toBeNull();
-  expect((reason as HTMLElement).textContent?.trim() ?? '').not.toBe('');
-}
 
 afterEach(() => {
   cleanup();

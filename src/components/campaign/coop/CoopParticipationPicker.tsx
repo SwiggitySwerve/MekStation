@@ -1,17 +1,3 @@
-/**
- * CoopParticipationPicker — the pre-launch participation choice.
- *
- * Before a co-op mission launches, each player chooses a
- * `CoopParticipationChoice` of `deploy` or `command-hq`.
- * This component presents that choice for one player and surfaces the
- * launch-blocking rule: a launch where NO player chose `deploy` has no
- * one to fight it and is blocked.
- *
- * The component is presentational — the choice is owned by the caller.
- * It renders the two options and, when given the OTHER player's choice,
- * shows whether the current selection would block the launch.
- */
-
 import React, { useId } from 'react';
 
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
@@ -20,10 +6,6 @@ import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Notice, choiceClasses } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
-
-// =============================================================================
-// Props
-// =============================================================================
 
 export interface CoopParticipationPickerProps {
   /** Display name of the player making the choice. */
@@ -49,10 +31,6 @@ export interface CoopParticipationPickerProps {
   readonly children?: React.ReactNode;
 }
 
-// =============================================================================
-// Option metadata
-// =============================================================================
-
 interface IOption {
   readonly choice: CoopParticipationChoice;
   readonly label: string;
@@ -62,10 +40,6 @@ const OPTIONS: readonly IOption[] = [
   { choice: 'deploy', label: 'Deploy on the Map' },
   { choice: 'command-hq', label: 'Remain in Command HQ' },
 ];
-
-// =============================================================================
-// Component
-// =============================================================================
 
 /**
  * The per-player participation picker for a co-op mission launch.

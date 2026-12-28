@@ -70,8 +70,6 @@ export function stopReplicaSyncClient(
 
 /** Test seam: drop every registration without touching durable state. */
 export function resetReplicaSyncRegistryForTests(): void {
-  // Array.from rather than iterating the MapIterator directly: the
-  // build target does not enable downlevel iteration.
-  for (const client of Array.from(running.values())) client.disconnect();
+  for (const client of running.values()) client.disconnect();
   running.clear();
 }

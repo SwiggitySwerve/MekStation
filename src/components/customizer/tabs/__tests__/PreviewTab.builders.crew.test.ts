@@ -4,13 +4,14 @@
  */
 import { buildBattleMechPreviewProjection } from '@/components/customizer/preview/recordSheetPreview.logic';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { RecordSheetDataSchema } from '@/types/printing';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import type { PreviewUnitState } from '../PreviewTab.builders';
+
+import { previewArmorAllocation } from './previewArmor.test-support';
 
 const state = (
   configuration: MechConfiguration,
@@ -31,24 +32,7 @@ const state = (
   internalStructureType: 'Standard',
   cockpitType: 'Standard',
   armorType: 'Standard',
-  armorAllocation: {
-    [MechLocation.HEAD]: 9,
-    [MechLocation.CENTER_TORSO]: 20,
-    centerTorsoRear: 6,
-    [MechLocation.LEFT_TORSO]: 15,
-    leftTorsoRear: 5,
-    [MechLocation.RIGHT_TORSO]: 15,
-    rightTorsoRear: 5,
-    [MechLocation.LEFT_ARM]: 10,
-    [MechLocation.RIGHT_ARM]: 10,
-    [MechLocation.LEFT_LEG]: 14,
-    [MechLocation.RIGHT_LEG]: 14,
-    [MechLocation.FRONT_LEFT_LEG]: 11,
-    [MechLocation.FRONT_RIGHT_LEG]: 12,
-    [MechLocation.REAR_LEFT_LEG]: 13,
-    [MechLocation.REAR_RIGHT_LEG]: 14,
-    [MechLocation.CENTER_LEG]: 15,
-  },
+  armorAllocation: previewArmorAllocation(),
   heatSinkType: 'Single',
   heatSinkCount: 10,
   enhancement: null,

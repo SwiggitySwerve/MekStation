@@ -325,8 +325,8 @@ export interface ICreateEncounterInput {
 export interface IUpdateEncounterInput {
   /** Updated name */
   readonly name?: string;
-  /** Updated description */
-  readonly description?: string;
+  /** Updated description; null clears it */
+  readonly description?: string | null;
   /** Updated player force; null clears it, as for the opponent below */
   readonly playerForceId?: string | null;
   /** Updated opponent force (explicit) */

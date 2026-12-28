@@ -7,25 +7,13 @@
  * same list behind the rail's Pending tokens and the End Phase gate.
  */
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 
-import {
-  createDemoHeatSinks,
-  createDemoMaxArmor,
-  createDemoMaxStructure,
-  createDemoPilotNames,
-  createDemoSession,
-  createDemoUnitSpas,
-  createDemoWeapons,
-} from '@/__fixtures__/gameplay';
-import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
+import { createDemoSession } from '@/__fixtures__/gameplay';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import {
-  GamePhase,
-  GameSide,
-  LockState,
-  type IGameSession,
-} from '@/types/gameplay';
+import { GamePhase, LockState, type IGameSession } from '@/types/gameplay';
+
+import { renderLayout as renderSmokeLayout } from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
 function sessionIn(phase: GamePhase, lockState: LockState): IGameSession {
   const base = createDemoSession();
@@ -41,22 +29,7 @@ function sessionIn(phase: GamePhase, lockState: LockState): IGameSession {
 function renderLayout(session: IGameSession): void {
   // The queue projection reads the store's session, as on the game page.
   useGameplayStore.setState({ session });
-  render(
-    <GameplayLayout
-      session={session}
-      selectedUnitId={null}
-      onUnitSelect={jest.fn()}
-      onAction={jest.fn()}
-      isPlayerTurn={true}
-      unitWeapons={createDemoWeapons()}
-      maxArmor={createDemoMaxArmor()}
-      maxStructure={createDemoMaxStructure()}
-      pilotNames={createDemoPilotNames()}
-      heatSinks={createDemoHeatSinks()}
-      unitSpas={createDemoUnitSpas()}
-      playerSide={GameSide.Player}
-    />,
-  );
+  renderSmokeLayout({ session });
 }
 
 function instruction(): HTMLElement {

@@ -21,6 +21,7 @@ import {
   FileRecordKind,
 } from '@/services/persistence/cutover/files/fileCutoverTypes';
 
+import { compareText } from '../sqlite/sqliteCanonical';
 import { probeFile, checkRoot } from './fileCutoverIo';
 import { aliasKey, checkRelativePath } from './fileCutoverPaths';
 import { recognizeFileShape } from './fileCutoverShapes';
@@ -36,7 +37,7 @@ export type InventoryResult = FileCutoverResult<{
 }>;
 
 const byPath = (a: { path: string }, b: { path: string }) =>
-  a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+  compareText(a.path, b.path);
 
 function aliasFailures(
   requests: readonly IFileRecordRequest[],
@@ -231,21 +232,7 @@ export function reconciliationFailures(
   reconciliation: IFileReconciliation,
   code: FileCutoverFailureCode,
 ): IFileCutoverFailure[] {
-  return [
-    ...reconciliation.missing.map((p) => ({
-      code,
-      path: p,
-      detail: 'missing',
-    })),
-    ...reconciliation.changed.map((p) => ({
-      code,
-      path: p,
-      detail: 'changed',
-    })),
-    ...reconciliation.unexpected.map((p) => ({
-      code,
-      path: p,
-      detail: 'unexpected',
-    })),
-  ];
+  return (['missing', 'changed', 'unexpected'] as const).flatMap((detail) =>
+    reconciliation[detail].map((path) => ({ code, path, detail })),
+  );
 }

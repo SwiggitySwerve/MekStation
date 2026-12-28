@@ -2,7 +2,6 @@
  * Rebuild a prepared bare body from the installed approved mount GLBs on one
  * body: the common prefix of every approved stock assembly is the bare body.
  * Shared by the real-mesh tests that need the exact prepared carrier.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

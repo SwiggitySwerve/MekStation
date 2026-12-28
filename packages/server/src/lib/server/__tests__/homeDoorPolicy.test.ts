@@ -13,6 +13,15 @@ const battle = { matchId: 'match-1', roomCode: 'ABC234' };
 const ME = 'pid_guest';
 
 describe('home door addresses', () => {
+  const entry = (address: string, internal = false, family = 'IPv4') => ({
+    address,
+    netmask: '255.255.255.0',
+    family: family as 'IPv4',
+    mac: '00:00:00:00:00:00',
+    internal,
+    cidr: null,
+  });
+
   it.each(['10.0.0.5', '172.16.0.1', '172.31.255.254', '192.168.1.20'])(
     'takes the private address %s',
     (address) => expect(isHomeAddress(address)).toBe(true),
@@ -37,14 +46,6 @@ describe('home door addresses', () => {
   ])('refuses %s', (address) => expect(isHomeAddress(address)).toBe(false));
 
   it('lists only real private IPv4 addresses, with their interface names', () => {
-    const entry = (address: string, internal = false, family = 'IPv4') => ({
-      address,
-      netmask: '255.255.255.0',
-      family: family as 'IPv4',
-      mac: '00:00:00:00:00:00',
-      internal,
-      cidr: null,
-    });
     expect(
       listHomeAddresses({
         lo: [entry('127.0.0.1', true)],
@@ -84,17 +85,8 @@ describe('home door addresses', () => {
     // The host may still choose a VPN; nothing picks it alone.
     ['wg0', true],
   ])('offers the network %s: %s', (name, offered) => {
-    const entry = {
-      address: '192.168.1.20',
-      netmask: '255.255.255.0',
-      family: 'IPv4' as const,
-      mac: '00:00:00:00:00:00',
-      internal: false,
-      cidr: null,
-    };
-    expect(listHomeAddresses({ [name]: [entry] })).toHaveLength(
-      offered ? 1 : 0,
-    );
+    const found = listHomeAddresses({ [name]: [entry('192.168.1.20')] });
+    expect(found).toHaveLength(offered ? 1 : 0);
   });
 
   it('admits a peer only from the bound subnet', () => {

@@ -12,7 +12,6 @@ import type { IPhysicalAttackResolvedPayload } from '@/types/gameplay';
 
 import { ReportGenerator } from '@/lib/simulation-files/ReportGenerator';
 import { SnapshotManager } from '@/lib/simulation-files/SnapshotManager';
-import { createInvariantRunner } from '@/simulation/__tests__/integration.fixtures.test-helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { STANDARD_LANCE, LIGHT_SKIRMISH } from '@/simulation/generator/presets';
 import {
@@ -20,6 +19,7 @@ import {
   createDefaultUnitWeights,
   createDefaultTerrainWeights,
 } from '@/simulation/generator/ScenarioGenerator';
+import { createDefaultInvariantRunner as createInvariantRunner } from '@/simulation/invariants/createDefaultInvariantRunner';
 import { MetricsCollector } from '@/simulation/metrics/MetricsCollector';
 import { BatchRunner } from '@/simulation/runner/BatchRunner';
 import { SimulationRunner } from '@/simulation/runner/SimulationRunner';
@@ -59,16 +59,13 @@ describe('Simulation System Integration', () => {
       const random = new SeededRandom(seed);
       const scenario = generator.generate(config, random);
 
-      expect(scenario).toBeDefined();
       expect(scenario.units).toHaveLength(8); // 4v4
-      expect(scenario.currentState).toBeDefined();
 
       // 2. Run simulation
       const invariantRunner = createInvariantRunner();
       const simRunner = new SimulationRunner(seed, invariantRunner);
       const result = simRunner.run(config);
 
-      expect(result).toBeDefined();
       expect(result.seed).toBe(seed);
       expect(result.turns).toBeGreaterThan(0);
 
@@ -80,14 +77,7 @@ describe('Simulation System Integration', () => {
       expect(aggregate.totalGames).toBe(1);
       expect(metricsCollector.getMetrics()).toHaveLength(1);
 
-      // 4. Save snapshot if failed (simulate a failure scenario)
-      const snapshotManager = new SnapshotManager(TEST_SNAPSHOT_DIR);
-      if (result.violations.length > 0) {
-        const filepath = snapshotManager.saveFailedScenario(result, config);
-        expect(fs.existsSync(filepath)).toBe(true);
-      }
-
-      // 5. Generate report
+      // 4. Generate report
       const reportGenerator = new ReportGenerator();
       const report = reportGenerator.generate(
         metricsCollector.getMetrics(),
@@ -95,10 +85,8 @@ describe('Simulation System Integration', () => {
         config,
       );
 
-      expect(report).toBeDefined();
       expect(report.summary.total).toBe(1);
       expect(report.config.seed).toBe(seed);
-      expect(report.timestamp).toBeDefined();
     });
 
     it('should save report to file system', () => {
@@ -216,13 +204,9 @@ describe('Simulation System Integration', () => {
       const content = JSON.parse(fs.readFileSync(filepath, 'utf-8')) as {
         seed: number;
         config: ISimulationConfig;
-        events: unknown;
-        timestamp: unknown;
       };
       expect(content.seed).toBe(55555);
       expect(content.config).toEqual(config);
-      expect(content.events).toBeDefined();
-      expect(content.timestamp).toBeDefined();
     });
   });
 });

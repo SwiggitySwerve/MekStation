@@ -18,7 +18,11 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { recordEvent } from '@/engine/__tests__/recordEvent';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
+import {
+  nowIso,
+  type IIntent,
+  type IServerMessage,
+} from '@/types/multiplayer/Protocol';
 
 import type { ServerMatchHost } from '../ServerMatchHost';
 import type { IMatchSocket } from '../ServerMatchSocketTypes';
@@ -82,6 +86,39 @@ export function recordingSocket(frames: IWireFrame[]): IMatchSocket {
       readyState = SOCKET_CLOSED;
     },
   };
+}
+
+/** Every event `frames` hand over, each with its delivery number. */
+export function numberedEvents(
+  frames: readonly IServerMessage[],
+): { readonly event: IGameEvent; readonly number: number }[] {
+  return frames.flatMap((frame) => {
+    if (frame.kind === 'Event')
+      return [
+        { event: frame.event as IGameEvent, number: frame.deliverySequence! },
+      ];
+    if (frame.kind !== 'ReplayChunk') return [];
+    return frame.events.map((event, index) => ({
+      event: event as IGameEvent,
+      number: frame.deliverySequences![index],
+    }));
+  });
+}
+
+/**
+ * Sends the receipt a client sends: the last of `numbers` with nothing
+ * missing before it. `generation` is asked only when there is one to send.
+ */
+export async function sendReceipt(
+  host: ServerMatchHost,
+  playerId: string,
+  numbers: readonly number[],
+  generation: () => string | undefined,
+): Promise<void> {
+  const held = new Set(numbers);
+  let last = -1;
+  while (held.has(last + 1)) last += 1;
+  if (last >= 0) await host.handleDeliveryAck(playerId, last, generation());
 }
 
 /** The head a client would hold after applying `frames` in order. */

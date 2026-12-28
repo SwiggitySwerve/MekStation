@@ -12,6 +12,8 @@ import {
   declarePhysicalAttack,
   resolveAllPhysicalAttacks,
   type IPhysicalAttackResolvedPayload,
+  expectDeclarationRefused,
+  expectStaleDeclarationRefused,
 } from './battlemechPhysicalCombat.behavior.test-helpers';
 
 describe('BattleMech physical combat behavior validation lane', () => {
@@ -80,23 +82,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       physicalContext(),
     );
 
-    const declarations = rejected.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
-    );
-    const payload = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'dfa',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'MechanicalJumpBooster',
-    });
+    expectDeclarationRefused(rejected, 'dfa', 'MechanicalJumpBooster');
   });
 
   it('resolves stale DFA declarations against mechanical jump booster state as invalid events', () => {
@@ -112,27 +98,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       scriptedDice([6, 6, 3]),
     );
 
-    const resolvedEvents = resolved.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = resolvedEvents.at(-1)
-      ?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(resolvedEvents).toHaveLength(1);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'dfa',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'MechanicalJumpBooster',
-    });
-    expect(
-      resolved.events.some(
-        (event) => event.type === GameEventType.DamageApplied,
-      ),
-    ).toBe(false);
+    expectStaleDeclarationRefused(resolved, 'dfa', 'MechanicalJumpBooster');
   });
 
   it('rejects evading physical attackers before scheduling resolution', () => {
@@ -144,23 +110,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       physicalContext(),
     );
 
-    const declarations = rejected.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
-    );
-    const payload = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'kick',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'AttackerEvading',
-    });
+    expectDeclarationRefused(rejected, 'kick', 'AttackerEvading');
   });
 
   it('resolves stale physical declarations by evading attackers as invalid events', () => {
@@ -171,27 +121,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       scriptedDice([6, 6, 3]),
     );
 
-    const resolvedEvents = resolved.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = resolvedEvents.at(-1)
-      ?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(resolvedEvents).toHaveLength(1);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'kick',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'AttackerEvading',
-    });
-    expect(
-      resolved.events.some(
-        (event) => event.type === GameEventType.DamageApplied,
-      ),
-    ).toBe(false);
+    expectStaleDeclarationRefused(resolved, 'kick', 'AttackerEvading');
   });
 
   it('rejects cargo-interacting physical attackers before scheduling resolution', () => {
@@ -205,23 +135,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       physicalContext(),
     );
 
-    const declarations = rejected.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
-    );
-    const payload = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'kick',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'AttackerCargoInteraction',
-    });
+    expectDeclarationRefused(rejected, 'kick', 'AttackerCargoInteraction');
   });
 
   it('resolves stale physical declarations by cargo-interacting attackers as invalid events', () => {
@@ -234,27 +148,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       scriptedDice([6, 6, 3]),
     );
 
-    const resolvedEvents = resolved.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = resolvedEvents.at(-1)
-      ?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(resolvedEvents).toHaveLength(1);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'kick',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'AttackerCargoInteraction',
-    });
-    expect(
-      resolved.events.some(
-        (event) => event.type === GameEventType.DamageApplied,
-      ),
-    ).toBe(false);
+    expectStaleDeclarationRefused(resolved, 'kick', 'AttackerCargoInteraction');
   });
 
   it('rejects different-board physical declarations before scheduling resolution', () => {
@@ -270,23 +164,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       physicalContext(),
     );
 
-    const declarations = rejected.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
-    );
-    const payload = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'kick',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'DifferentBoard',
-    });
+    expectDeclarationRefused(rejected, 'kick', 'DifferentBoard');
   });
 
   it('resolves stale physical declarations against different-board targets as invalid events', () => {
@@ -302,26 +180,6 @@ describe('BattleMech physical combat behavior validation lane', () => {
       scriptedDice([6, 6, 3]),
     );
 
-    const resolvedEvents = resolved.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = resolvedEvents.at(-1)
-      ?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(resolvedEvents).toHaveLength(1);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'kick',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'DifferentBoard',
-    });
-    expect(
-      resolved.events.some(
-        (event) => event.type === GameEventType.DamageApplied,
-      ),
-    ).toBe(false);
+    expectStaleDeclarationRefused(resolved, 'kick', 'DifferentBoard');
   });
 });

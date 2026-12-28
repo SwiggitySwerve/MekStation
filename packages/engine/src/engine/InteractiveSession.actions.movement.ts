@@ -34,12 +34,10 @@ import {
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
 import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
+import { hexEquals } from '@/utils/gameplay/hexMath';
 import {
-  getMaxMP,
   gridWithUnitOccupants,
-  getHullDownEntryCost,
   getHullDownExitCost,
-  getStandingCost,
   hasPendingStandaloneStandUp,
   movementDeclarationLockInvalidState,
   resolveRuntimeMovementCapability,
@@ -49,7 +47,16 @@ import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/al
 import { automaticWigeLandingRuntimePatch } from '@/utils/gameplay/movement/automaticWigeLanding';
 import { pendingConversionMovementCost } from '@/utils/gameplay/movement/conversionAccounting';
 import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declaredOptions';
+import { getGoProneMpCost } from '@/utils/gameplay/movement/hullDownExit';
 import { hexesMovedSinceGearChange } from '@/utils/gameplay/movement/mixedMove';
+import {
+  hullDownEntryInvalidDetails,
+  orderedPostureGait,
+} from '@/utils/gameplay/movement/postureInPlace';
+import {
+  inPlacePostureGait,
+  moverBeforeProne,
+} from '@/utils/gameplay/movement/postureMove';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { movementAttemptsStandUp } from '@/utils/gameplay/standUpRules';
 import {
@@ -60,16 +67,9 @@ import {
   standsForCargo,
 } from '@/utils/gameplay/transport/cargoOrder';
 
-import {
-  commitFailedStandUpMovement,
-  inPlaceWalkHeat,
-} from './InteractiveSession.actions.failedStand';
+import { commitFailedStandUpMovement } from './InteractiveSession.actions.failedStand';
 import { lockMovementOrFlyOn } from './InteractiveSession.actions.flight';
-import {
-  appendInteractiveMovementInvalid,
-  hullDownEntryInvalidDetails,
-  hullDownGoProneInvalidDetails,
-} from './InteractiveSession.actions.movementPosture';
+import { appendInteractiveMovementInvalid } from './InteractiveSession.actions.movementPosture';
 
 export interface IApplyMovementInput {
   readonly session: IGameSession;
@@ -135,7 +135,7 @@ export function applyInteractiveSessionMovement(
 ): IGameSession {
   const unit = order.session.currentState.units[order.unitId];
   if (!unit) return order.session;
-  const input = order.cargo
+  let input = order.cargo
     ? { ...order, movementType: cargoMovementType(order, unit) }
     : order;
 
@@ -176,24 +176,38 @@ export function applyInteractiveSessionMovement(
       rawMovementCapability)
     : undefined;
   const hasJustStood = hasPendingStandaloneStandUp(input.session, input.unitId);
-  const validation = standsForCargo(input, unit)
-    ? standingOrderValidation(unit)
-    : validateCommittedMovement({
-        grid: gridWithOccupants,
-        unit,
-        to: input.to,
-        facing: input.facing,
-        movementType: input.movementType,
-        capability: movementCapability,
-        path: input.path,
-        backward: input.backward,
-        backwardHexes: input.backwardHexes,
-        standUpMode: input.standUpMode,
-        stayProne: input.stayProne,
-        hasJustStood,
-        environmentalConditions: input.session.config.environmentalConditions,
-        optionalRules: input.session.config.optionalRules,
-      });
+  const price = (movementType: MovementType) =>
+    standsForCargo(input, unit)
+      ? standingOrderValidation(unit)
+      : validateCommittedMovement({
+          grid: gridWithOccupants,
+          unit,
+          to: input.to,
+          facing: input.facing,
+          movementType,
+          capability: movementCapability,
+          path: input.path,
+          backward: input.backward,
+          backwardHexes: input.backwardHexes,
+          standUpMode: input.standUpMode,
+          stayProne: input.stayProne,
+          hullDownEntryAttempt: input.hullDownEntryAttempt,
+          goProneAttempt: input.goProneAttempt,
+          hasJustStood,
+          environmentalConditions: input.session.config.environmentalConditions,
+          optionalRules: input.session.config.optionalRules,
+        });
+  input = {
+    ...input,
+    movementType: orderedPostureGait(
+      input,
+      unit,
+      movementCapability,
+      price,
+      input.session.config.environmentalConditions,
+    ),
+  };
+  const validation = price(input.movementType);
 
   if (!validation.valid) {
     return appendInteractiveMovementInvalid({
@@ -268,80 +282,43 @@ export function applyInteractiveSessionMovement(
   }
   const mpUsed = validation.mpCost + shakeOffMp + cargoMpCost(input.cargo);
 
+  // MASC and Supercharger are checked before the unit moves or goes down.
+  const boost = () =>
+    appendMovementBoosterChecks(
+      input.session,
+      {
+        unit,
+        capability: movementCapability,
+        movementType: input.movementType,
+        mpUsed,
+        heatPenalty: getHeatMovementPenalty(unit.heat),
+        optionalRules: input.session.config.optionalRules,
+      },
+      () => d6RollerFromDice(input.diceRoller ?? roll2d6),
+    );
+
+  // A 'Mech that goes somewhere or turns first is recorded as a move below.
+  const turns = input.facing !== unit.facing;
+  const movesFirst = !hexEquals(from, input.to) || turns;
+  const evades = input.movementType === MovementType.Evade;
   if (input.hullDownEntryAttempt === true) {
     const invalidHullDownEntryDetails = hullDownEntryInvalidDetails({
-      unit,
+      // By the end of a move the 'Mech is on its feet.
+      unit: movesFirst ? { ...unit, prone: false } : unit,
       movementCapability,
-      from,
-      to: input.to,
-      facing: input.facing,
+      movesFirst,
       movementType: input.movementType,
+      gait:
+        movementCapability &&
+        inPlacePostureGait(
+          unit,
+          movementCapability,
+          validation.mpCost,
+          input.session.config.environmentalConditions,
+        ),
       optionalRules: input.session.config.optionalRules,
     });
-    const priorStandingCost =
-      hasJustStood && movementCapability
-        ? getStandingCost(movementCapability, 'normal')
-        : 0;
-    const hullDownEntryCost = movementCapability
-      ? getHullDownEntryCost(unit, movementCapability) + priorStandingCost
-      : 0;
-    const effectiveWalkMp = movementCapability
-      ? getMaxMP(
-          movementCapability,
-          MovementType.Walk,
-          getHeatMovementPenalty(unit.heat),
-        )
-      : 0;
-    const combinedHullDownInvalidDetails =
-      invalidHullDownEntryDetails ??
-      (priorStandingCost > 0 && effectiveWalkMp < hullDownEntryCost
-        ? `Needs ${hullDownEntryCost} MP to stand and enter hull-down`
-        : null);
-    if (combinedHullDownInvalidDetails) {
-      return appendInteractiveMovementInvalid({
-        session: input.session,
-        unitId: input.unitId,
-        from,
-        to: input.to,
-        facing: input.facing,
-        movementType: input.movementType,
-        reason:
-          invalidHullDownEntryDetails === null
-            ? 'InsufficientMP'
-            : 'InvalidDestination',
-        details: combinedHullDownInvalidDetails,
-        mpCost: hullDownEntryCost,
-        heatGenerated: 0,
-      });
-    }
-
-    let session = input.session;
-    session = declareMovement(
-      session,
-      input.unitId,
-      from,
-      from,
-      unit.facing,
-      MovementType.Walk,
-      hullDownEntryCost,
-      inPlaceWalkHeat(movementCapability),
-      [from],
-      { hullDownEntryAttempt: true },
-    );
-    session = lockMovement(session, input.unitId);
-    return session;
-  }
-
-  if (input.goProneAttempt === true) {
-    const invalidGoProneDetails = hullDownGoProneInvalidDetails({
-      unit,
-      movementCapability,
-      from,
-      to: input.to,
-      facing: input.facing,
-      movementType: input.movementType,
-    });
-    if (invalidGoProneDetails) {
+    if (invalidHullDownEntryDetails) {
       return appendInteractiveMovementInvalid({
         session: input.session,
         unitId: input.unitId,
@@ -350,48 +327,79 @@ export function applyInteractiveSessionMovement(
         facing: input.facing,
         movementType: input.movementType,
         reason: 'InvalidDestination',
-        details: invalidGoProneDetails,
-        mpCost: 0,
+        details: invalidHullDownEntryDetails,
+        mpCost: validation.mpCost,
         heatGenerated: 0,
       });
     }
 
-    let session = input.session;
-    session = declareMovement(
-      session,
-      input.unitId,
-      from,
-      from,
-      unit.facing,
-      MovementType.Stationary,
-      0,
-      0,
-      [from],
-      { goProneAttempt: true },
-    );
-    session = lockMovement(session, input.unitId);
-    return session;
+    if (!movesFirst) {
+      const checked = boost();
+      if (!checked.mayMove) return checked.session;
+      let session = declareMovement(
+        checked.session,
+        input.unitId,
+        from,
+        from,
+        unit.facing,
+        input.movementType,
+        validation.mpCost,
+        validation.heatGenerated,
+        [from],
+        { hullDownEntryAttempt: true },
+      );
+      // Running or evading, a hull-down 'Mech can fall.
+      if (input.movementType !== MovementType.Walk) {
+        session = appendInteractiveMovementTerrainEffects(session, {
+          grid: input.grid,
+          unitId: input.unitId,
+          fromFacing: unit.facing,
+          capability: movementCapability,
+          d6Roller: d6RollerFromDice(input.diceRoller ?? roll2d6),
+          checkRoller: createD6Roller(input.diceRoller ?? roll2d6),
+        });
+      }
+      session = lockMovement(session, input.unitId);
+      return session;
+    }
+  }
+
+  // The commit check has refused a drop the unit may not make. From hull down
+  // it is recorded where the unit lies.
+  if (input.goProneAttempt === true && unit.hullDown) {
+    // A turn or Evade is recorded as a move below.
+    if (!turns && !evades) {
+      let session = input.session;
+      session = declareMovement(
+        session,
+        input.unitId,
+        from,
+        from,
+        unit.facing,
+        MovementType.Stationary,
+        0,
+        0,
+        [from],
+        { goProneAttempt: true },
+      );
+      session = lockMovement(session, input.unitId);
+      return session;
+    }
   }
 
   const standUpAttempt =
     movementCapability !== undefined &&
     movementAttemptsStandUp(unit, input.movementType, input.stayProne);
   const hullDownExitAttempt =
+    !input.stayProne &&
     movementCapability !== undefined &&
-    getHullDownExitCost(unit, movementCapability, input.movementType) > 0;
+    getHullDownExitCost(
+      moverBeforeProne(unit, input.goProneAttempt),
+      movementCapability,
+      input.movementType,
+    ) > 0;
 
-  const boosted = appendMovementBoosterChecks(
-    input.session,
-    {
-      unit,
-      capability: movementCapability,
-      movementType: input.movementType,
-      mpUsed,
-      heatPenalty: getHeatMovementPenalty(unit.heat),
-      optionalRules: input.session.config.optionalRules,
-    },
-    () => d6RollerFromDice(input.diceRoller ?? roll2d6),
-  );
+  const boosted = boost();
   if (!boosted.mayMove) return boosted.session;
 
   let session = boosted.session;
@@ -450,6 +458,9 @@ export function applyInteractiveSessionMovement(
       backwardHexes: validation.backwardHexes,
       shakeOffSwarm: input.shakeOffSwarm,
       stayProne: input.stayProne,
+      hullDownEntryAttempt: input.hullDownEntryAttempt,
+      goProneAttempt: input.goProneAttempt,
+      goProneMpCost: getGoProneMpCost(unit),
       standUpAttempt,
       standUpSucceeded,
       standUpMode,

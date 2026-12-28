@@ -1,9 +1,7 @@
 import { groundToAirIndirectWeaponBlockedReason } from '../groundToAir';
 import { createAerospaceCombatState } from '../state';
 
-function groundUnit() {
-  return { combatState: undefined };
-}
+const groundUnit = { combatState: undefined };
 
 function aeroUnit(altitude: number) {
   return {
@@ -25,7 +23,7 @@ function aeroUnit(altitude: number) {
 describe('ground-to-air indirect fire restriction', () => {
   it('does not block direct shots, airborne attackers, or grounded targets', () => {
     expect(
-      groundToAirIndirectWeaponBlockedReason(groundUnit(), aeroUnit(3), {
+      groundToAirIndirectWeaponBlockedReason(groundUnit, aeroUnit(3), {
         id: 'minimum-lrm',
         mode: 'Direct',
       }),
@@ -37,7 +35,7 @@ describe('ground-to-air indirect fire restriction', () => {
       }),
     ).toBeUndefined();
     expect(
-      groundToAirIndirectWeaponBlockedReason(groundUnit(), aeroUnit(0), {
+      groundToAirIndirectWeaponBlockedReason(groundUnit, aeroUnit(0), {
         id: 'minimum-lrm',
         mode: 'Indirect',
       }),

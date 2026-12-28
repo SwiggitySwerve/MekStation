@@ -1,44 +1,12 @@
 import type { IRecordSheetMechCrew } from '@/types/printing';
 
-import { type IUnitConfig } from '@/services/printing/recordsheet/types';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { getMechCrewRoles } from '@/types/pilot';
 import { RecordSheetDataSchema } from '@/types/printing';
 
-const unit: IUnitConfig = {
-  id: 'explicit-crew',
-  name: 'Crew fixture',
-  chassis: 'Fixture',
-  model: 'Test',
-  tonnage: 150,
-  techBase: 'Inner Sphere',
-  rulesLevel: 'Advanced',
-  era: '3150',
-  configuration: 'Tripod',
-  engine: { type: 'Fusion', rating: 300 },
-  gyro: { type: 'Standard' },
-  structure: { type: 'Standard' },
-  armor: {
-    type: 'Standard',
-    allocation: {
-      head: 9,
-      centerTorso: 30,
-      centerTorsoRear: 10,
-      leftTorso: 20,
-      leftTorsoRear: 8,
-      rightTorso: 20,
-      rightTorsoRear: 8,
-      leftArm: 20,
-      rightArm: 20,
-      leftLeg: 30,
-      rightLeg: 30,
-      centerLeg: 30,
-    },
-  },
-  heatSinks: { type: 'Single', count: 10 },
-  movement: { walkMP: 3, runMP: 5, jumpMP: 0 },
-  equipment: [],
-};
+import { bareMechConfig } from './bareMechConfig.test-helpers';
+
+const unit = bareMechConfig();
 const crew: IRecordSheetMechCrew = {
   crewType: 'SUPERHEAVY_TRIPOD',
   slots: [
@@ -97,7 +65,6 @@ it('keeps an unassigned tech slot empty and designated abilities crew-global', (
   expect(data.crew?.slots[2]).toEqual({ slotIndex: 2, role: 'Tech Officer' });
   expect(data.specialAbilities?.[0].headline).toBe('Weapon Specialist (PPC)');
   expect(JSON.parse(JSON.stringify(data.crew))).toEqual(crew);
-  expect(crew.slots[0].pilot?.name).toBe(crew.slots[1].pilot?.name);
   expect(data.pilot).toBeUndefined();
 });
 

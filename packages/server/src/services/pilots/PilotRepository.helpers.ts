@@ -205,12 +205,7 @@ function rowToPilot(
 // `kind`). When the column holds an older row we fall back to the legacy
 // `{ kind: string, value: string }` migrator so the row decodes cleanly.
 
-/**
- * Encode a typed `ISPADesignation` for SQLite storage. Splits the
- * discriminator off into its own column and JSON-encodes the body. A
- * missing/undefined designation returns `{ kind: null, value: null }`
- * so callers can spread the result into a parameterized INSERT.
- */
+/** Splits the discriminator into its own column; the body is stored as JSON. */
 export function encodeDesignation(
   designation: ISPADesignation | null | undefined,
 ): { kind: string | null; value: string | null } {
@@ -223,12 +218,7 @@ export function encodeDesignation(
   return { kind, value: JSON.stringify(body) };
 }
 
-/**
- * Decode an SQLite row's `(designation_kind, designation_value)` pair
- * back into a typed `ISPADesignation`. Returns `undefined` when the row
- * has no designation; tries the JSON-typed shape first and falls back to
- * the legacy `{ kind, value }` migrator so older rows keep loading.
- */
+/** Reads the JSON body; an older row goes through the legacy migrator. */
 function decodeDesignation(
   kind: string | null,
   value: string | null,

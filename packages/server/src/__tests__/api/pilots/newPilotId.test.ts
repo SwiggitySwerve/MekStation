@@ -7,25 +7,13 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createMocks } from 'node-mocks-http';
 
 import pilotsHandler from '@/pages/api/pilots/index';
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
-import {
-  getPilotRepository,
-  resetPilotRepository,
-  resetPilotService,
-} from '@/services/pilots';
+import { getPilotRepository } from '@/services/pilots';
 import { PilotExperienceLevel, PilotType } from '@/types/pilot';
 import { generateUUID } from '@/utils/uuid';
 
-beforeEach(() => {
-  resetSQLiteService();
-  resetPilotRepository();
-  resetPilotService();
-  getSQLiteService({ path: ':memory:' }).initialize();
-});
-afterEach(() => resetSQLiteService());
+import { useMemoryPilotStore } from './pilotStore.test-helpers';
+
+useMemoryPilotStore();
 
 const identity = { name: 'Rookie' };
 const MODES = [

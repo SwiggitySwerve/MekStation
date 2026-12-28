@@ -1,20 +1,8 @@
-/**
- * Tests for `persistEncounterGame` + `buildEncounterManifestEntry`. Per
- * `link-encounters-to-replays` PR 2 (game-session-management spec —
- * Encounter Game Event Log Persistence ADDED scenarios): completion →
- * file written to `simulation-reports/encounter/<gameId>.jsonl` AND
- * manifest entry appended AND replaySource=Encounter stamped on every
- * event.
- *
- * Mirror of the quick-game pipeline tests with the encounter-specific
- * fields added. Tests use a tmpdir cwd to avoid touching the real
- * `simulation-reports/` tree.
- */
-
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
 import {
   GameEventType,
@@ -24,66 +12,23 @@ import {
   type IGameCreatedPayload,
   type IGameEvent,
   type IGameUnit,
-  type ITurnStartedPayload,
 } from '@/types/gameplay';
 
+import { readReplayIndex } from '../index-reader';
 import {
   buildEncounterManifestEntry,
   persistEncounterGame,
   type IPersistEncounterGameInput,
 } from '../persistEncounterGame';
-import { toRecordableGameCreatedFixture } from './replayWriterFixtures';
+import {
+  toRecordableGameCreatedFixture,
+  unit,
+  writerEvents,
+} from './replayWriterFixtures';
 
 const FIXTURE_GAME_ID = 'encounter-test-1';
 
-// Build a minimal IGameUnit shape — only `bv` matters for the manifest
-// builder; everything else is a placeholder so the type-checker is happy
-// without depending on the full IGameUnit surface.
-function unit(id: string, bv: number): IGameUnit {
-  return {
-    id,
-    name: `unit-${id}`,
-    side: GameSide.Player,
-    bv,
-    type: 'mech',
-  } as unknown as IGameUnit;
-}
-
-function gameCreatedEvent(units: readonly IGameUnit[]): IGameEvent {
-  const payload: IGameCreatedPayload = {
-    config: {
-      mapRadius: 10,
-      turnLimit: 10,
-      victoryConditions: ['destruction'],
-      optionalRules: [],
-    },
-    units,
-  };
-  return {
-    id: `${FIXTURE_GAME_ID}-evt-0`,
-    gameId: FIXTURE_GAME_ID,
-    sequence: 0,
-    timestamp: new Date(0).toISOString(),
-    type: GameEventType.GameCreated,
-    turn: 0,
-    phase: GamePhase.Initiative,
-    payload,
-  };
-}
-
-function turnStartedEvent(sequence: number, turn: number): IGameEvent {
-  const payload: ITurnStartedPayload = {};
-  return {
-    id: `${FIXTURE_GAME_ID}-evt-${sequence}`,
-    gameId: FIXTURE_GAME_ID,
-    sequence,
-    timestamp: new Date(sequence * 1000).toISOString(),
-    type: GameEventType.TurnStarted,
-    turn,
-    phase: GamePhase.Initiative,
-    payload,
-  };
-}
+const { gameCreatedEvent, turnStartedEvent } = writerEvents(FIXTURE_GAME_ID);
 
 // Convenience: a baseline encounter input with sensible defaults so each
 // test can override only the fields it cares about.
@@ -125,27 +70,14 @@ describe('buildEncounterManifestEntry', () => {
     expect(entry.templateType).toBeNull();
   });
 
-  it('extracts winner=Player from "player" winner string', () => {
-    const entry = buildEncounterManifestEntry(
-      makeBaseInput({ winner: 'player' }),
-    );
-    expect(entry.winner).toBe(GameSide.Player);
-  });
-
-  it('extracts winner=Opponent from "opponent" winner string', () => {
-    const entry = buildEncounterManifestEntry(
-      makeBaseInput({ winner: 'opponent' }),
-    );
-    expect(entry.winner).toBe(GameSide.Opponent);
-  });
-
-  it('collapses winner="draw" and winner=null to null', () => {
-    expect(
-      buildEncounterManifestEntry(makeBaseInput({ winner: 'draw' })).winner,
-    ).toBeNull();
-    expect(
-      buildEncounterManifestEntry(makeBaseInput({ winner: null })).winner,
-    ).toBeNull();
+  it.each([
+    ['player', GameSide.Player],
+    ['opponent', GameSide.Opponent],
+    ['draw', null],
+    [null, null],
+  ] as const)('reads the winner string %j as %j', (winner, expected) => {
+    const entry = buildEncounterManifestEntry(makeBaseInput({ winner }));
+    expect(entry.winner).toBe(expected);
   });
 
   it('records unknown BV when no GameCreated event is present', () => {
@@ -179,16 +111,10 @@ describe('buildEncounterManifestEntry', () => {
 describe('persistEncounterGame (Node env)', () => {
   let cwd: string;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     // Each test gets its own tmpdir so concurrent tests don't trip the
     // file-mutex in `appendManifestEntry`.
-    cwd = await mkdtemp(path.join(tmpdir(), 'mekstation-encounter-pr2-'));
-  });
-
-  afterEach(async () => {
-    if (cwd !== '') {
-      await rm(cwd, { recursive: true, force: true });
-    }
+    cwd = makeTempFolder('mekstation-encounter-pr2-');
   });
 
   it('happy path: writes file under tmpdir, appends manifest, returns persisted=true with the right discriminator', async () => {
@@ -213,37 +139,34 @@ describe('persistEncounterGame (Node env)', () => {
         `${FIXTURE_GAME_ID}.jsonl`,
       ),
     );
-    expect(result.manifestEntry).not.toBeNull();
-    expect(result.manifestEntry!.replaySource).toBe(ReplaySource.Encounter);
-    expect(result.manifestEntry!.encounterId).toBe('enc-row-1');
-    expect(result.manifestEntry!.encounterName).toBe('Storming the Citadel');
-    expect(result.manifestEntry!.templateType).toBe(
-      ScenarioTemplateType.Skirmish,
-    );
-
+    expect(result.manifestEntry).toMatchObject({
+      replaySource: ReplaySource.Encounter,
+      id: FIXTURE_GAME_ID,
+      path: `encounter/${FIXTURE_GAME_ID}.jsonl`,
+      bvTotal: 3200,
+      encounterId: 'enc-row-1',
+      encounterName: 'Storming the Citadel',
+      templateType: ScenarioTemplateType.Skirmish,
+      playerForceSummary: "Wolf's Dragoons (4500 BV, 4 units)",
+      opponentSummary: 'Clan Jade Falcon (5200 BV, 5 units)',
+    });
     // Manifest entry was appended to replay-index.json.
-    const indexPath = path.resolve(
-      cwd,
-      'simulation-reports',
-      'replay-index.json',
-    );
-    const entries = JSON.parse(await readFile(indexPath, 'utf-8')) as unknown[];
-    expect(entries).toHaveLength(1);
-    const entry = entries[0] as {
-      replaySource: ReplaySource;
-      id: string;
-      encounterId: string;
-    };
-    expect(entry.replaySource).toBe(ReplaySource.Encounter);
-    expect(entry.id).toBe(FIXTURE_GAME_ID);
-    expect(entry.encounterId).toBe('enc-row-1');
+    expect(await readReplayIndex({ cwd })).toEqual([result.manifestEntry]);
+
+    const written = await readFile(result.path!, 'utf-8');
+    const parsed = written
+      .split('\n')
+      .map((line) => JSON.parse(line) as IGameEvent);
+    expect(parsed.map((event) => event.type)).toEqual([
+      GameEventType.GameCreated,
+      GameEventType.TurnStarted,
+    ]);
+    for (const event of parsed) {
+      expect(event.replaySource).toBe(ReplaySource.Encounter);
+    }
   });
 
   it('test env without cwd: no-op (jest-jsdom guard)', async () => {
-    // process.env.NODE_ENV === 'test' under jest. Without a cwd override,
-    // shouldPersistToDisk should return false and the call short-circuits.
-    expect(process.env.NODE_ENV).toBe('test');
-
     const result = await persistEncounterGame(
       makeBaseInput({ events: [gameCreatedEvent([])] }),
       // no cwd — explicitly omitted
@@ -275,81 +198,7 @@ describe('persistEncounterGame (Node env)', () => {
     expect(parsed[1].replaySource).toBe(ReplaySource.Campaign);
   });
 
-  it('manifest entry shape: replaySource=encounter, all source-specific fields populated correctly', async () => {
-    const created = gameCreatedEvent([
-      {
-        id: 'p1',
-        name: 'Locust',
-        side: GameSide.Player,
-        unitRef: 'locust-lct-1v',
-        pilotRef: 'pilot',
-        gunnery: 4,
-        piloting: 5,
-      },
-    ]);
-    const events: IGameEvent[] = [
-      {
-        ...created,
-        payload: {
-          ...(created.payload as IGameCreatedPayload),
-          quickMeta: { bvTotal: 2000 },
-        },
-      },
-    ];
-    const result = await persistEncounterGame({
-      ...makeBaseInput({
-        events,
-        encounterId: 'enc-shape-1',
-        encounterName: 'Shape Test',
-        templateType: ScenarioTemplateType.Duel,
-        playerForceSummary: 'Player Force (2000 BV, 1 unit)',
-        opponentSummary: 'Generated lance (~2200 BV)',
-      }),
-      cwd,
-    });
-
-    const entry = result.manifestEntry!;
-    expect(entry.replaySource).toBe('encounter');
-    expect(entry.replaySource).toBe(ReplaySource.Encounter);
-    expect(entry.encounterId).toBe('enc-shape-1');
-    expect(entry.encounterName).toBe('Shape Test');
-    expect(entry.templateType).toBe(ScenarioTemplateType.Duel);
-    expect(entry.playerForceSummary).toBe('Player Force (2000 BV, 1 unit)');
-    expect(entry.opponentSummary).toBe('Generated lance (~2200 BV)');
-    expect(entry.path).toBe(`encounter/${FIXTURE_GAME_ID}.jsonl`);
-    expect(entry.bvTotal).toBe(2000);
-  });
-
-  it('round-trip: written file parses back into an event array with the post-stamped source', async () => {
-    const events: IGameEvent[] = [
-      toRecordableGameCreatedFixture(gameCreatedEvent([unit('p1', 1500)])),
-      turnStartedEvent(1, 1),
-      turnStartedEvent(2, 2),
-    ];
-
-    const result = await persistEncounterGame({
-      ...makeBaseInput({ events }),
-      cwd,
-    });
-    expect(result.persisted).toBe(true);
-
-    const written = await readFile(result.path!, 'utf-8');
-    const lines = written.split('\n');
-    expect(lines).toHaveLength(events.length);
-
-    const parsed = lines.map((line) => JSON.parse(line) as IGameEvent);
-    for (const event of parsed) {
-      expect(event.replaySource).toBe(ReplaySource.Encounter);
-    }
-    // First event survived the round-trip with its type intact.
-    expect(parsed[0].type).toBe(GameEventType.GameCreated);
-    expect(parsed[1].type).toBe(GameEventType.TurnStarted);
-  });
-
-  it('audit W5.2: a payload-less game_created throws BEFORE any write — no orphan JSONL, no manifest', async () => {
-    // The old ordering wrote the JSONL first, then threw building the
-    // manifest entry off `payload.units` — leaving an orphan file on
-    // disk that the manifest never references.
+  it('writes nothing when the opening has no payload', async () => {
     const malformed = { ...gameCreatedEvent([]) } as unknown as Record<
       string,
       unknown
@@ -363,23 +212,6 @@ describe('persistEncounterGame (Node env)', () => {
       }),
     ).rejects.toThrow();
 
-    // Nothing may exist on disk: neither the partition file nor the
-    // manifest. ENOENT on the reports dir is the fully-clean outcome.
-    let partitionFiles: string[] = [];
-    try {
-      partitionFiles = await readdir(
-        path.resolve(cwd, 'simulation-reports', 'encounter'),
-      );
-    } catch {
-      // ENOENT — directory never created. Expected.
-    }
-    expect(partitionFiles).toHaveLength(0);
-
-    await expect(
-      readFile(
-        path.resolve(cwd, 'simulation-reports', 'replay-index.json'),
-        'utf-8',
-      ),
-    ).rejects.toThrow();
+    expect(existsSync(path.join(cwd, 'simulation-reports'))).toBe(false);
   });
 });

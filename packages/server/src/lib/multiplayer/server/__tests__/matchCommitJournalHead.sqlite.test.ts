@@ -1,30 +1,9 @@
 /**
- * S5-b of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.6): the
- * expected revision for a committed batch comes FROM the journal head,
- * and the refusals that guard it are proven against a race.
+ * A committed batch takes its expected revision from the journal head. The
+ * race is between reading the head and appending, opened by reading for both
+ * writers before either appends; this is no two-process test.
  *
- * Real boundary only, as S1 and S5 did: temp-file SQLite databases
- * opened the way production opens them, the losing writer on its OWN
- * connection to the same campaign file, and every assertion read back
- * over a third connection.
- *
- * THE RACE THIS PROVES, STATED HONESTLY. `better-sqlite3` executes a
- * transaction synchronously on the one Node thread, so two writers
- * cannot be inside `appendPrepared` at the same instant. The race that
- * DOES exist — and the only one that does, once the journal head is the
- * authority — is between the moment a writer CONSULTS the head and the
- * moment its append re-checks it: writer B computed its expectation
- * from a head writer A has since moved. That window is opened here by
- * consulting for both writers before either appends, which is exactly
- * the state a second process would be in. It is not a multi-process
- * concurrency harness and does not claim to be.
- *
- * The rewound stream is where all of this is NEW. S5 refused to mirror
- * one at all (`rewound-stream`) because the store's next sequence stops
- * describing a journal revision the moment a tail is superseded; the
- * head-sourced expectation is what makes such a stream mirrorable
- * again, and therefore what makes its race and its duplicate refusal
- * reachable for the first time.
+ * Writers use their own connections to real temp-file SQLite databases.
  */
 
 import Database from 'better-sqlite3';
@@ -237,9 +216,7 @@ beforeEach(async () => {
   campaignPath = path.join(sqliteDir, 'mekstation.db');
   resetSQLiteService();
   getSQLiteService({ path: campaignPath }).initialize();
-  // The head is authoritative for a committed batch ONLY at 'enabled',
-  // and this override is the only way to get there: the production
-  // const stays 'off' and no cutover lands in this seam.
+  // The head is authoritative for a committed batch only at enabled.
   _setCombatJournalAuthorityModeForTests('enabled');
   store = new DurableMatchStore({
     path: path.join(sqliteDir, 'multiplayer-matches.db'),
@@ -269,10 +246,7 @@ describe('the expected revision for a commit comes from the journal head', () =>
   it('mirrors a rewound stream onto the activated branch at the head revision', async () => {
     const branchId = await seedThenRewind();
 
-    // The store's next sequence is 1 again after the tail moved out. S5
-    // refused this batch for being rewound at all; the head says the
-    // activated branch ends at its base revision 1, so the batch lands
-    // at revision 2 - on the branch that is actually effective.
+    // The activated branch ends at its base revision 1, so the batch lands at 2.
     const committed = await store!.appendCommandBatch!(MATCH_ID, {
       ...batch(),
       commandId: 'cmd-rebuilt',
@@ -305,11 +279,7 @@ describe('the expected revision for a commit comes from the journal head', () =>
       events: [event(3)],
     });
 
-    // The head answered 2, so the batch lands at 3. Sourcing the store's
-    // next sequence instead would have aimed at 3 and been refused. The
-    // journal then holds no row for the log's sequence 2 - that gap is
-    // the create-path seeding S7 owes, not something this seam hides:
-    // the head is the authority and it never claimed that event.
+    // The head decides; the journal's gap at the log's sequence 2 is known.
     expect(ahead.kind).toBe('committed');
     expect(journalRows().map((r) => `${r.branchId}@${r.revision}`)).toEqual(
       [1, 2, 3].map((revision) => `${LIVE_BRANCH}@${revision}`),

@@ -85,12 +85,9 @@ export function roomCodeAdmitsGuest(
   entry: Pick<ICampaignHostRegistryEntry, 'syncSession'>,
   roomCode: string | undefined,
 ): boolean {
-  // The LIVE invite only. There is deliberately no fallback to
-  // `entry.roomCode`: that field holds the code the entry opened with
-  // and never changes, so falling back to it made an expired invite
-  // keep admitting newcomers - the session had stopped resolving the
-  // code and this path handed back the original anyway. `null` here
-  // means expired, and expired must mean refused.
+  // Only the live invite admits, never `entry.roomCode`: that is the code the
+  // entry opened with and it outlives expiry. `null` means expired, and
+  // expired must mean refused.
   const expected = entry.syncSession.getRoomCode();
   if (!roomCode || expected === null || expected.length === 0) return false;
   return normalizeRoomCode(roomCode) === normalizeRoomCode(expected);
@@ -171,10 +168,8 @@ export async function handleRoomCodeGuestJoin(
   };
   let snapshotReleased = false;
   /**
-   * Holds live frames until the client baseline is published so
-   * applyEvent cannot run against an empty mirror. Only the unified
-   * live sink below feeds this gate, so nothing else can slip past the
-   * baseline.
+   * Holds live frames until the client baseline is published, so applyEvent
+   * cannot run against an empty mirror.
    */
   const sendAfterSnapshot = function (message: IServerMessage): void {
     if (!snapshotReleased) {
@@ -183,19 +178,12 @@ export async function handleRoomCodeGuestJoin(
     }
     sendOnce(message);
   };
-  // The SAME scoped live attach every other join arm uses (finding
-  // #12, delivery unification). Attached BEFORE the hydration reads so
-  // a commit landing mid-hydration cannot fall between "not in the
-  // snapshot" and "not yet subscribed"; the gate above buffers it until
-  // the baseline is out, and re-applying an event the snapshot already
-  // folded is safe because campaign payloads are absolute.
-  //
-  // Retention FIRST, then attach, so the delivered watermark the attach
-  // records cannot land on a participant the session does not know yet.
-  // This is the bookkeeping half of the finding: a grant-arm guest used
-  // to receive frames from a path the session never heard of, so the
-  // launch gate read converged while they were arbitrarily behind and
-  // their CampaignAck was refused unknown-participant.
+  // Retain the participant, attach, then read. Attaching before the reads
+  // means no commit can fall between them; the gate above holds live frames
+  // until the first state is out, and applying one the snapshot already holds
+  // is safe because campaign payloads are absolute. Retention comes first so
+  // the attach records its delivered watermark on a participant the session
+  // knows.
   const joinHead = Math.max(
     0,
     (await deps.entry.host.getEventLog().nextSequence()) - 1,
@@ -225,7 +213,7 @@ export async function handleRoomCodeGuestJoin(
       sendOnce(campaignEventWireFrame(deps.matchId, event, channel.nowIso()));
     }
     snapshotReleased = true;
-    flushPendingLive(pendingLive, sendOnce);
+    for (const message of pendingLive) sendOnce(message);
   };
 
   const state = await composeGuestBaseline({
@@ -350,19 +338,6 @@ function sendGuestSnapshot(
       revision,
     }),
   });
-}
-
-/**
- * Flushes live frames that arrived while the snapshot was unpublished.
- * These commits are preserved across the baseline read.
- */
-function flushPendingLive(
-  pending: readonly IServerMessage[],
-  send: (message: IServerMessage) => void,
-): void {
-  for (const message of pending) {
-    send(message);
-  }
 }
 
 /**

@@ -1,7 +1,10 @@
 import type { IBudgetProjectionContext } from '@/lib/battle-session/planning/movementIntent';
 import type { IGroundTurnRules } from '@/utils/gameplay/movement/groundTurnRules';
 
-import { turnsWhileProne } from '@/lib/battle-session/planning/movementIntent.composition';
+import {
+  draftsPosture,
+  turnsWhileProne,
+} from '@/lib/battle-session/planning/movementIntent.composition';
 import {
   MovementType,
   type IEnvironmentalConditions,
@@ -27,6 +30,7 @@ import {
   resolveSingleForwardLateralShiftSurcharge,
 } from '@/utils/gameplay/movement/lateralShift';
 import { mpSpentBeforeFall } from '@/utils/gameplay/movement/movingOnAfterFall';
+import { moverBeforeProne } from '@/utils/gameplay/movement/postureMove';
 import {
   hasPendingStandaloneStandUp,
   resolveStandingPostureAccounting,
@@ -42,10 +46,7 @@ export function hasStandUpPostureBeforeLocomotion(
 ): boolean {
   for (const item of intent.items) {
     if (item.kind === 'locomotion') return false;
-    if (
-      item.kind === 'posture' &&
-      (item.action === 'STAND_UP' || item.action === 'CAREFUL_STAND')
-    ) {
+    if (item.action === 'STAND_UP' || item.action === 'CAREFUL_STAND') {
       return true;
     }
   }
@@ -96,7 +97,13 @@ export function implicitStandingMpCostForIntent(
     return spent;
   }
   return (
-    spent + unitStandingMpCostForMode(unit, capability, mode, hasJustStood)
+    spent +
+    unitStandingMpCostForMode(
+      moverBeforeProne(unit, draftsPosture(intent, 'GO_PRONE')),
+      capability,
+      mode,
+      hasJustStood,
+    )
   );
 }
 
@@ -123,7 +130,12 @@ export function intentStartsAfterStanding(
   }
   return (
     hasStandUpPostureBeforeLocomotion(intent) ||
-    unitStandingMpCostForMode(unit, capability, mode, hasJustStood) > 0
+    unitStandingMpCostForMode(
+      moverBeforeProne(unit, draftsPosture(intent, 'GO_PRONE')),
+      capability,
+      mode,
+      hasJustStood,
+    ) > 0
   );
 }
 

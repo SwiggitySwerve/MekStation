@@ -24,10 +24,9 @@ export type RearArmorLocation = 'center_torso' | 'left_torso' | 'right_torso';
  * A side torso takes its engine slots with it only when this is present
  * (`loseSideTorsoEngineSlots`), so every damage path supplies it.
  *
- * When present, `resolveDamage`
- * dispatches `resolveCriticalHits()` for every location whose structure was
- * damaged and populates `IDamageResult.criticalHits[]` with the resolved
- * slots. Without it no critical is rolled.
+ * With it, a roller and `rollCriticalHits` not false, `resolveDamage` rolls
+ * criticals into `IDamageResult.criticalHits[]` for each location that lost
+ * structure and survived. Without it no critical is rolled.
  *
  * The fields mirror the `resolveCriticalHits` parameter list. Held here as a
  * single bundle so callers don't have to thread positional arguments through
@@ -86,11 +85,6 @@ export interface IUnitDamageState {
   readonly coreRoll?: CoreRoll;
   readonly destroyed: boolean;
   readonly destructionCause?: UnitDestroyedCause;
-  /**
-   * When supplied, `resolveDamage`
-   * dispatches `resolveCriticalHits` per location where the trigger
-   * fires. Optional + last so existing callers compile unchanged.
-   */
   readonly criticalContext?: ICriticalContext;
   /** The unit's shields, when it carries any. */
   readonly shields?: import('../shields').HoldingUnit;
@@ -129,11 +123,8 @@ export interface IResolveDamageResult {
   /** Enhanced imaging's wound from the same hit, taken after VDNI's. */
   eiFeedbackPilotDamage?: IPilotDamageResult;
   /**
-   * When `state.criticalContext`
-   * was populated and at least one crit triggered, this carries the
-   * post-resolution `IComponentDamageState` for the runner to apply to
-   * `IUnitGameState.componentDamage`. Undefined when no crits fired or
-   * no context was supplied.
+   * The component damage to apply after this hit: lost side torso engine slots
+   * and rolled criticals. Set whenever `state.criticalContext` was supplied.
    */
   componentDamage?: IComponentDamageState;
   /**
@@ -154,12 +145,4 @@ export interface IResolveDamageResult {
   manifest?: CriticalSlotManifest;
 }
 
-export type PilotDamageSource =
-  | 'head_hit'
-  | 'ammo_explosion'
-  | 'mech_destruction'
-  | 'fall'
-  | 'physical_attack'
-  | 'heat'
-  | 'neural_feedback'
-  | 'myomer_booster';
+export type { PilotDamageSource } from '@/types/gameplay/CombatDamageTypes';

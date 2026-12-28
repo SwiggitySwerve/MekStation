@@ -26,11 +26,10 @@ import {
   UNAVAILABLE_CANONICAL_CATALOG,
 } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import platoon from '../../../../../../../public/data/units/infantry/foot-platoon-rifle.json';
+import { makeRosterPilot } from '../../processors/__tests__/rosterPilot.test-helpers';
 
 const CAMPAIGN = 'campaign-1';
 const CUSTOM_REF = 'custom-deleted-atlas';
@@ -104,20 +103,10 @@ function admitWith(
 }
 
 function pilot(pilotId: string): ICampaignRosterEntry {
-  return {
-    pilotId,
+  return makeRosterPilot(pilotId, {
     pilotName: pilotId,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
     hireDate: new Date('3025-01-01T00:00:00.000Z'),
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-  };
+  });
 }
 
 describe('needsAssignedDesign', () => {

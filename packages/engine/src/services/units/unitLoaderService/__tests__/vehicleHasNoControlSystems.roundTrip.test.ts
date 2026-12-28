@@ -14,9 +14,6 @@
  * - `TestTank.java:243-250,415-418` (`getWeightControls()` returns `0` iff `hasNoControlSystems()`)
  */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
 import { exportVehicleUnit } from '@/services/conversion/BlkExportVehicle';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
@@ -38,13 +35,9 @@ import {
 } from './vehicleHasNoControlSystems.roundTrip.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 const vtolBlk = pinnedVehicles.rows.find(
   (row) => row.kind === 'VTOL chin',

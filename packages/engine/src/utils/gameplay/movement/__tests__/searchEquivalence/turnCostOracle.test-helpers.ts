@@ -355,14 +355,6 @@ export function oracleGroundPathTurningMpCost(
   return total;
 }
 
-function turns(
-  from: number,
-  to: number,
-  turnOptions?: IOracleTurnOptions,
-): number {
-  return oracleHexsideTurnCost(from, to, turnOptions?.turnRules);
-}
-
 function turnCost(
   path: readonly IHexCoordinate[],
   facing: number,
@@ -378,7 +370,8 @@ function turnCost(
     if (dir < 0) throw new Error('Non-adjacent reference path');
     const intoOnlyHex =
       path.length === 2 && freeIntoOnlyHex(facing, dir, turnOptions?.turnRules);
-    if (!free && !intoOnlyHex) total += turns(facing, dir, turnOptions);
+    if (!free && !intoOnlyHex)
+      total += oracleHexsideTurnCost(facing, dir, turnOptions?.turnRules);
     free = false;
     facing = dir;
   }
@@ -433,7 +426,7 @@ function routesByBudget(
             turnOptions?.startsAfterStanding === true) ||
           intoOnlyHex
             ? 0
-            : turns(route.facing, dir, turnOptions);
+            : oracleHexsideTurnCost(route.facing, dir, turnOptions?.turnRules);
         const cost = mp + stepTurn + entry;
         if (!Number.isFinite(cost) || cost > maxCost) continue;
         if (!Number.isInteger(cost))

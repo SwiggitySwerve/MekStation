@@ -1,7 +1,6 @@
 /**
  * Two chest guns can also fall inside the head search window. A single
  * remaining chin gun must match its long counterpart on the chest.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   MechPartGroup as G,

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { SectionId } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 
@@ -12,13 +11,16 @@ import { battleMasterCuts } from './battleMasterCuts';
 import { centurionCuts } from './centurionCuts';
 import { cicadaCuts } from './cicadaCuts';
 import { clintHipCrownCuts } from './clintHipCrownCuts';
+import { commandoCuts } from './commandoCuts';
 import { crusaderCuts } from './crusaderCuts';
 import { cyclopsCuts } from './cyclopsCuts';
 import { dervishTorsoCuts } from './dervishTorsoCuts';
 import { dragonCuts } from './dragonCuts';
 import { enforcerCuts } from './enforcerCuts';
+import { grasshopperCuts } from './grasshopperCuts';
 import { griffinCuts } from './griffinCuts';
 import { hatchetmanCuts } from './hatchetmanCuts';
+import { hunchbackCuts } from './hunchbackCuts';
 import { jagermechTorsoCuts } from './jagermechTorsoCuts';
 import { jagermechWaistTrim } from './jagermechWaistTrim';
 import { jennerArmCuts } from './jennerArmCuts';
@@ -31,14 +33,19 @@ import { mediumArmCuts } from './mediumArmCuts';
 import { mediumLegCuts } from './mediumLegCuts';
 import { orionCuts } from './orionCuts';
 import { phoenixHawkCuts } from './phoenixHawkCuts';
+import { quickdrawCuts } from './quickdrawCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
+import { riflemanCuts } from './riflemanCuts';
+import { spiderCuts } from './spiderCuts';
+import { stalkerCuts } from './stalkerCuts';
 import { valkyrieCuts } from './valkyrieCuts';
 import { vindicatorCuts } from './vindicatorCuts';
 import { waistTrimCuts } from './waistTrimCuts';
 import { warhammerLegCuts } from './warhammerLegCuts';
 import { warhammerShoulderCuts } from './warhammerShoulderCuts';
 import { whitworthLegCuts } from './whitworthLegCuts';
+import { zeusCuts } from './zeusCuts';
 
 interface IFinalLimbCuts {
   readonly table: GalleryTable;
@@ -68,8 +75,11 @@ export function finalizeLimbCuts(
     jennerArmCuts,
     mediumLegCuts,
     clintHipCrownCuts,
+    commandoCuts,
     mediumArmCuts,
     refinedShoulderCuts,
+    riflemanCuts,
+    spiderCuts,
     warhammerLegCuts,
     marauderJointCuts,
     whitworthLegCuts,
@@ -88,11 +98,16 @@ export function finalizeLimbCuts(
     crusaderCuts,
     dragonCuts,
     enforcerCuts,
+    grasshopperCuts,
     griffinCuts,
     hatchetmanCuts,
+    hunchbackCuts,
     phoenixHawkCuts,
+    quickdrawCuts,
+    stalkerCuts,
     valkyrieCuts,
     vindicatorCuts,
+    zeusCuts,
     dervishTorsoCuts,
     cyclopsCuts,
   ])

@@ -3,8 +3,6 @@
  * cells the editor cannot manipulate but a save can write back unchanged move
  * from the loss diagnostics to bvContext.sourceOnlySlots, independently of unrelated losses.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
 
@@ -20,15 +18,12 @@ import { mapEquipmentWithDiagnostics } from '../equipmentMapping';
 import { normalizeUnitConfiguration } from '../normalizeUnitConfiguration';
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
+import { mechJson as catalog } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -36,12 +31,8 @@ beforeAll(async () => {
   await getEquipmentLookupService().initialize();
 });
 
-const ROOT = join(process.cwd(), 'public/data/units/battlemechs');
 const TSM_TOKEN = 'Triple Strength Myomer';
 type Grid = Record<string, (string | null)[]>;
-
-const catalog = (file: string): IRawSerializedUnit =>
-  JSON.parse(readFileSync(join(ROOT, `${file}.json`), 'utf8'));
 
 /** A copy of `file` with grid cells replaced (catalog location keys). */
 function withCells(
@@ -157,12 +148,10 @@ describe('Triple Strength Myomer beside a Supercharger', () => {
   });
 
   it('leaves a conflicting system in the loss list', () => {
+    const base = catalog(DAEDALUS);
     const source = {
-      ...catalog(DAEDALUS),
-      movement: {
-        ...catalog(DAEDALUS).movement,
-        enhancements: ['Supercharger'],
-      },
+      ...base,
+      movement: { ...base.movement, enhancements: ['Supercharger'] },
     } as IRawSerializedUnit;
     const state = open(source);
     expect(textAt(state.bvContext?.sourceOnlySlots, TSM_TOKEN)).toHaveLength(0);

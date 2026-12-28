@@ -81,8 +81,8 @@ export function shortUnitLabels(
     }
   }
   const ordinals = new Map<string, number>();
-  // Each side counts by unit id, as the map's labels do (`deriveLabelNames`),
-  // so "Atlas 2" is the same unit in both.
+  // One ordinal runs per short name across sides: by side as first seen, then
+  // by unit id.
   const sides = [...new Set(units.map(({ side }) => side))];
   const sideOf = new Map(
     units.map(({ id, side }) => [id, sides.indexOf(side)]),

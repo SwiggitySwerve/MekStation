@@ -11,9 +11,10 @@ import { render } from '@testing-library/react';
 import type { IUnitToken } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
-import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 
 import { HexMapDisplay } from '../HexMapDisplay';
+import { makeMapToken as token } from './mapTokens.test-helpers';
 
 function marker(overrides: Partial<IObjectiveMarker> = {}): IObjectiveMarker {
   return {
@@ -27,22 +28,6 @@ function marker(overrides: Partial<IObjectiveMarker> = {}): IObjectiveMarker {
     holdProgress: 0,
     ...overrides,
   };
-}
-
-function token(overrides: Partial<IUnitToken>): IUnitToken {
-  return {
-    unitId: 'unit',
-    name: 'Unit',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: 'UNT',
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
 }
 
 function renderMap(

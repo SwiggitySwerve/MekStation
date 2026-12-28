@@ -12,7 +12,7 @@ import { isLegLost } from '../legDamage';
 import { legLocations } from '../legLocations';
 import { getStandingCost } from './validation';
 
-const STANDING_HULL_DOWN_ENTRY_MP_COST = 2;
+export const STANDING_HULL_DOWN_ENTRY_MP_COST = 2;
 const PRONE_HULL_DOWN_ENTRY_BASE_MP_COST = 1;
 export const HULL_DOWN_DESTROYED_SUPPORT_LOCATION_MP_PENALTY = 99;
 
@@ -80,6 +80,13 @@ function getStandingHullDownEntryCost(
   }
 
   return STANDING_HULL_DOWN_ENTRY_MP_COST;
+}
+
+/** The drop is 1 MP from the feet and free from hull down (GoProneStep.java:55-59). */
+export function getGoProneMpCost(unit: {
+  readonly hullDown?: boolean;
+}): number {
+  return unit.hullDown === true ? 0 : 1;
 }
 
 export function getHullDownEntryCost(

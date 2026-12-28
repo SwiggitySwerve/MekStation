@@ -1,16 +1,6 @@
 /**
- * Mech Bay
- *
- * The roster-wide unit-status grid (CP2a — `add-campaign-bay-ui`,
- * design D2). One row per roster unit showing damage state (readiness),
- * repair-ticket count, and combat-readiness, with a drill-down link to
- * that unit's Repair Bay detail.
- *
- * The Mech Bay owns NO mutation — it is the post-battle hub. It reads the
- * roster projection (`IRosterUnitProjection`, which carries the derived
- * `readiness`) and the repair-bay ticket list.
- *
- * @module components/campaign/bays/MechBay
+ * Mech Bay: one row per roster unit with its readiness, repair-ticket count and
+ * a link to its Repair Bay detail. It changes nothing.
  */
 
 import Link from 'next/link';
@@ -42,10 +32,6 @@ import {
 import { isBattleMechReference } from '@/types/unit/UnitIndex';
 import { plural } from '@/utils/formatting/plural';
 
-// =============================================================================
-// Row
-// =============================================================================
-
 interface MechBayRowProps {
   /** The roster-unit projection for this row. */
   readonly unit: IRosterUnitProjection;
@@ -67,7 +53,7 @@ interface MechBayRowProps {
   /** Campaign id — used to build the Repair Bay drill-down link. */
   readonly campaignId: string;
   /**
-   * Open the refit launch flow for this unit (CP3 — design D6). When
+   * Open the refit launch flow for this unit. When
    * omitted, the Refit affordance is hidden.
    */
   readonly onLaunchRefit?: (unitId: string) => void;
@@ -94,7 +80,7 @@ function maintenanceText(kept: IUnitMaintenance, reversed?: boolean): string {
 
 /**
  * One Mech Bay grid row. Shows the unit's damage state and repair-ticket
- * count, drills into the unit's Repair Bay detail, and (CP3) opens the
+ * count, drills into the unit's Repair Bay detail, and opens the
  * refit launch flow.
  */
 function MechBayRow({
@@ -245,10 +231,6 @@ function MechBayRow({
   );
 }
 
-// =============================================================================
-// Grid
-// =============================================================================
-
 export interface MechBayProps {
   /** Roster-unit projections (typically `useCampaignRosterStore.units`). */
   readonly units: readonly IRosterUnitProjection[];
@@ -272,7 +254,7 @@ export interface MechBayProps {
   /** `campaign.options.qualityNamesReversed`. */
   readonly qualityNamesReversed?: boolean;
   /**
-   * Open the refit launch flow for a unit (CP3 — design D6). When
+   * Open the refit launch flow for a unit. When
    * omitted, the per-row Refit affordance is hidden.
    */
   readonly onLaunchRefit?: (unitId: string) => void;
@@ -280,7 +262,7 @@ export interface MechBayProps {
 
 /**
  * The Mech Bay roster-wide unit-status grid. Renders an empty state when
- * the campaign has no roster units (design D7 — empty, not error).
+ * the campaign has no roster units.
  */
 export function MechBay({
   units,

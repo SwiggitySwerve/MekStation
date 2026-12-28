@@ -35,26 +35,13 @@ import {
   expectSameSoloPlay,
   soloHeadPosition,
   freshAccess,
-  operationSettings,
+  bins,
+  deskRequest,
+  pairPilots,
 } from './soloOperationsFixture';
 
-const settings = {
-  ...operationSettings,
-  radius: 4,
-  turnLimit: 2,
-  opponentRef: 'locust-lct-1v',
-};
-
-function operation(desk: ISoloOperationDesk, commandId: string) {
-  return {
-    ...settings,
-    commandId,
-    rosterUnitIds: ['alpha'],
-    expected: desk.head,
-    offerId: desk.offers[0].id,
-    forceId: desk.forces[0].id,
-  };
-}
+const operation = (desk: ISoloOperationDesk, commandId: string) =>
+  deskRequest(desk, commandId, { turnLimit: 2 });
 
 const sum = (values: Readonly<Record<string, number>>) =>
   Object.values(values).reduce((total, value) => total + value, 0);
@@ -91,15 +78,7 @@ it('plays the same damaging battle in both storage modes, redeploys the survivor
         fits: ({ firstFinal }) => damagedButDeployable(firstFinal),
       });
     const source = () => readSoloSource(soloDatabase(), access);
-    const assigned = (unitId: string) =>
-      first.units.find((row) => row.unit.unitId === unitId)!.unit.pilotId!;
-    const alphaPilot = assigned('alpha');
-    const bravoPilot = assigned('bravo');
-    const reserve = first.pilots.find((pilot) => !pilot.assignedUnitId)!;
-    const vault = () =>
-      [alphaPilot, bravoPilot, reserve.pilotId].map((pilotId) =>
-        getPilotRepository().getById(pilotId),
-      );
+    const { alphaPilot, bravoPilot, reserve, vault } = pairPilots(first);
 
     // First battle: the real engine damages the deployed Locust.
     const firstId = firstFinal.session.id;
@@ -216,12 +195,7 @@ it('plays the same damaging battle in both storage modes, redeploys the survivor
       heat: live.heat,
       armor: live.armor,
       structure: live.structure,
-      ammo: Object.fromEntries(
-        Object.values(live.ammoState ?? {}).map((bin) => [
-          bin.binId,
-          bin.remainingRounds,
-        ]),
-      ),
+      ammo: bins(live),
       destroyedLocations: live.destroyedLocations,
     }).toEqual({
       pilotWounds: 0,

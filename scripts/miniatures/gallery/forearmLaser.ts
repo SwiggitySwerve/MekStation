@@ -1,7 +1,6 @@
 /**
  * A forearm pod can include a short optical sleeve in the same shell as
  * its carrier. Separate just the sleeve, leaving the arm and hand intact.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';

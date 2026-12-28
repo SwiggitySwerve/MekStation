@@ -55,7 +55,9 @@ export interface IMatchIdentity {
 /** The per-run Playwright token, or a loud failure naming the gap. */
 export function e2eRunId(): string {
   const value = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  if (!value) throw new Error('PLAYWRIGHT_E2E_RUN_ID missing');
+  if (!value) {
+    throw new Error('PLAYWRIGHT_E2E_RUN_ID missing from Playwright config');
+  }
   return value;
 }
 
@@ -116,6 +118,17 @@ export async function markReady(page: Page, slotId: string): Promise<void> {
   });
 }
 
+/** Ready both slots, launch, and wait for the battle on both pages. */
+export async function launchHomeBattle(host: Page, game: Page) {
+  await markReady(host, 'alpha-1');
+  await markReady(game, 'bravo-1');
+  await host.getByRole('button', { name: 'Launch match' }).click();
+  for (const page of [host, game])
+    await expect(page.getByTestId('networked-game-surface')).toBeVisible({
+      timeout: 60_000,
+    });
+}
+
 /**
  * Drive a real 1v1 to the Movement phase and return the handles.
  *
@@ -126,7 +139,6 @@ export async function markReady(page: Page, slotId: string): Promise<void> {
  * match with a live socket start here.
  */
 export async function launchOneVersusOne(input: {
-  readonly browser: Browser;
   readonly request: APIRequestContext;
   readonly hostPage: Page;
   readonly guestPage: Page;
@@ -199,15 +211,7 @@ export async function launchOneVersusOne(input: {
     await guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
       timeout: 30_000,
     });
-    await markReady(hostPage, 'alpha-1');
-    await markReady(guestPage, 'bravo-1');
-    await hostPage.getByRole('button', { name: 'Launch match' }).click();
-    await expect(hostPage.getByTestId('networked-game-surface')).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(guestPage.getByTestId('networked-game-surface')).toBeVisible({
-      timeout: 60_000,
-    });
+    await launchHomeBattle(hostPage, guestPage);
     // `advanceToMovement` puts its FIRST page first and waits on its Pass.
     if (input.first === 'guest') await advanceToMovement(guestPage, hostPage);
     else await advanceToMovement(hostPage, guestPage);
@@ -235,7 +239,6 @@ export function tapErrorFrames(page: Page): {
   readonly received: readonly string[];
   /** Terminal match Close observed, after any preceding Error on this socket. */
   readonly matchClosed: boolean;
-  /** Check a fatal refusal after both sockets received their terminal Close. */
   /** This player alone was told of the failure, and the battle is still open. */
   readonly expectPrivateError: (
     code: string,
@@ -351,16 +354,12 @@ export function tapErrorFrames(page: Page): {
   };
 }
 
-/**
- * The host's own unit id on the rendered board.
- *
- * Ending a phase needs both players (finding #88), so a partition
- * scenario cannot AdvancePhase while the guest is offline. GoProne is
- * the unilateral command the host can still commit, and it needs this
- * id. `side player` is the viewer's own tokens — on the host page that
- * is the host-owned unit, matching the privacy pack's unitIdOnSide.
- */
-export async function hostOwnedUnitId(page: Page): Promise<string> {
+/** WHAT: token id on an absolute side. WHY: host force is player, guest is opponent. */
+export async function unitIdOnSide(
+  page: Page,
+  side: 'player' | 'opponent',
+  missingMessage = `No rendered token on side ${side}`,
+): Promise<string> {
   const tokens = page.locator('[data-testid^="unit-token-"]');
   await expect
     .poll(() => tokens.count(), { timeout: 30_000 })
@@ -369,12 +368,26 @@ export async function hostOwnedUnitId(page: Page): Promise<string> {
   for (let index = 0; index < total; index += 1) {
     const token = tokens.nth(index);
     const label = (await token.getAttribute('aria-label')) ?? '';
-    if (!label.includes('side player')) continue;
+    if (!label.includes(`side ${side}`)) continue;
     const testId = (await token.getAttribute('data-testid')) ?? '';
-    if (!testId.startsWith('unit-token-')) continue;
-    return testId.slice('unit-token-'.length);
+    if (testId.startsWith('unit-token-')) {
+      return testId.slice('unit-token-'.length);
+    }
   }
-  throw new Error('No host-owned unit token on the board');
+  throw new Error(missingMessage);
+}
+
+/**
+ * The host's own unit id on the rendered board.
+ *
+ * Ending a phase needs both players (finding #88), so a partition
+ * scenario cannot AdvancePhase while the guest is offline. GoProne is
+ * the unilateral command the host can still commit, and it needs this
+ * id. `side player` is the viewer's own tokens — on the host page that
+ * is the host-owned unit.
+ */
+export async function hostOwnedUnitId(page: Page): Promise<string> {
+  return unitIdOnSide(page, 'player', 'No host-owned unit token on the board');
 }
 
 /** Make the server let go of a running match everybody has left. */

@@ -9,7 +9,6 @@ import type { IAIUnitState } from '@/simulation/ai/IAIPlayer';
 import type {
   IAttackResolvedPayload,
   ICriticalHitResolvedPayload,
-  IGameEvent,
 } from '@/types/gameplay';
 
 import { selectWeaponMode } from '@/simulation/ai/AIWeaponModeSelector';
@@ -23,11 +22,9 @@ import {
 import { GameEventType } from '@/types/gameplay';
 
 import { catalogBattle } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 
 const TEMPLAR = 'battlemechs/6-dark-age/standard/Templar TLR1-ORISC';
-
-const of = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events.filter((e) => e.type === type).map((e) => e.payload as T);
 
 /** One Large Laser shot; `toHit` is what the computer weighs the shot at. */
 function simulate(

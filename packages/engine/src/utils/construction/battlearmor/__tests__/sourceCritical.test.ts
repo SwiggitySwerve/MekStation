@@ -1,4 +1,3 @@
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { BattleArmorUnitHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
 
 import {
@@ -7,66 +6,69 @@ import {
 } from '../sourceCritical';
 import { getBattleArmorMountSlotCapacities } from '../sourceCriticalRules';
 import { validateBattleArmorSource } from '../validation';
+import { parseBattleArmorTags } from './blkFixtures.test-helpers';
 
 // Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 & mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985.
-const parser = new BlkParserService();
 const handler = new BattleArmorUnitHandler();
 
-function parseBlk(tags: Record<string, string>) {
-  const text = Object.entries({
-    UnitType: 'BattleArmor',
-    Name: 'Fixture BA',
-    year: '3075',
-    ...tags,
-  })
-    .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
-    .join('\n');
-  const parsed = parser.parse(text);
-  if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-  return parsed.data.document;
-}
+const parseBlk = (tags: Record<string, string>) =>
+  parseBattleArmorTags('3075', tags);
+
+const fenrirModularTurret = {
+  type: 'IS Level 2',
+  motion_type: 'Leg',
+  cruiseMP: '4',
+  armor: '5',
+  'Trooper Count': '4',
+  weightclass: '4',
+  chassis: 'quad',
+  Turret: 'Modular:3',
+  'Squad Equipment': 'ISBAERMediumLaser:TU',
+};
 
 describe('Battle Armor source critical-slot and unallocated-equipment validation (MegaMek 48fcb2f64)', () => {
+  const makeDoc = (equip: string[], extra: Record<string, string> = {}) =>
+    parseBlk({
+      type: 'IS Level 2',
+      motion_type: 'Leg',
+      cruiseMP: '1',
+      armor: '6',
+      'Trooper Count': '4',
+      weightclass: '2',
+      chassis: 'biped',
+      'Squad Equipment': equip.join('\n'),
+      ...extra,
+    });
+
   describe('slot capacities (BattleArmor.java:1640-1709)', () => {
     it('matches pinned biped and quad slot tables including standard and modular turret body deductions', () => {
-      expect(
-        getBattleArmorMountSlotCapacities({ weightClass: 0, isQuad: false }),
-      ).toEqual({ BODY: 2, LA: 2, RA: 2, TU: 0 });
-      expect(
-        getBattleArmorMountSlotCapacities({ weightClass: 1, isQuad: false }),
-      ).toEqual({ BODY: 4, LA: 2, RA: 2, TU: 0 });
-      expect(
-        getBattleArmorMountSlotCapacities({ weightClass: 2, isQuad: false }),
-      ).toEqual({ BODY: 4, LA: 3, RA: 3, TU: 0 });
-      expect(
-        getBattleArmorMountSlotCapacities({ weightClass: 3, isQuad: false }),
-      ).toEqual({ BODY: 6, LA: 3, RA: 3, TU: 0 });
-      expect(
-        getBattleArmorMountSlotCapacities({ weightClass: 4, isQuad: false }),
-      ).toEqual({ BODY: 6, LA: 4, RA: 4, TU: 0 });
+      for (const [weightClass, isQuad, BODY, LA, RA] of [
+        [0, false, 2, 2, 2],
+        [1, false, 4, 2, 2],
+        [2, false, 4, 3, 3],
+        [3, false, 6, 3, 3],
+        [4, false, 6, 4, 4],
+        [0, true, 0, 0, 0],
+        [4, true, 11, 0, 0],
+      ] as const) {
+        expect(
+          getBattleArmorMountSlotCapacities({ weightClass, isQuad }),
+        ).toEqual({ BODY, LA, RA, TU: 0 });
+      }
 
-      expect(
-        getBattleArmorMountSlotCapacities({ weightClass: 0, isQuad: true }),
-      ).toEqual({ BODY: 0, LA: 0, RA: 0, TU: 0 });
-      expect(
-        getBattleArmorMountSlotCapacities({ weightClass: 4, isQuad: true }),
-      ).toEqual({ BODY: 11, LA: 0, RA: 0, TU: 0 });
-      expect(
-        getBattleArmorMountSlotCapacities({
-          weightClass: 4,
-          isQuad: true,
-          turretCapacity: 3,
-          modularTurret: false,
-        }),
-      ).toEqual({ BODY: 10, LA: 0, RA: 0, TU: 3 });
-      expect(
-        getBattleArmorMountSlotCapacities({
-          weightClass: 4,
-          isQuad: true,
-          turretCapacity: 3,
-          modularTurret: true,
-        }),
-      ).toEqual({ BODY: 9, LA: 0, RA: 0, TU: 3 });
+      for (const [modularTurret, BODY] of [
+        [false, 10],
+        [true, 9],
+      ] as const) {
+        expect(
+          getBattleArmorMountSlotCapacities({
+            weightClass: 4,
+            isQuad: true,
+            turretCapacity: 3,
+            modularTurret,
+          }),
+        ).toEqual({ BODY, LA: 0, RA: 0, TU: 3 });
+      }
     });
   });
 
@@ -131,17 +133,7 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
       });
       expect(validateBattleArmorSourceCriticals(elemental).isValid).toBe(true);
 
-      const fenrir = parseBlk({
-        type: 'IS Level 2',
-        motion_type: 'Leg',
-        cruiseMP: '4',
-        armor: '5',
-        'Trooper Count': '4',
-        weightclass: '4',
-        chassis: 'quad',
-        Turret: 'Modular:3',
-        'Squad Equipment': 'ISBAERMediumLaser:TU',
-      });
+      const fenrir = parseBlk(fenrirModularTurret);
       const fenrirRes = validateBattleArmorSourceCriticals(fenrir);
       expect(fenrirRes.errors).toEqual([]);
       expect(fenrirRes.isValid).toBe(true);
@@ -196,6 +188,7 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
     });
 
     it('accepts Nephilim (per-trooper DWP Taser + Mimetic), Kanazuchi (BAMEA + dual Body APM), and Nighthawk PA(L)', () => {
+      const dwpTaser = 'ISDetachableWeaponPack:Body\nISBATaser:DWP';
       const nephilim = parseBlk({
         Name: 'Nephilim Assault Battle Armor',
         type: 'IS Level 3',
@@ -219,22 +212,10 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
           'IS BA Mimetic:RA',
           'IS BA Mimetic:LA',
         ].join('\n'),
-        'Trooper 1 Equipment': [
-          'ISDetachableWeaponPack:Body',
-          'ISBATaser:DWP',
-        ].join('\n'),
-        'Trooper 2 Equipment': [
-          'ISDetachableWeaponPack:Body',
-          'ISBATaser:DWP',
-        ].join('\n'),
-        'Trooper 3 Equipment': [
-          'ISDetachableWeaponPack:Body',
-          'ISBATaser:DWP',
-        ].join('\n'),
-        'Trooper 4 Equipment': [
-          'ISDetachableWeaponPack:Body',
-          'ISBATaser:DWP',
-        ].join('\n'),
+        'Trooper 1 Equipment': dwpTaser,
+        'Trooper 2 Equipment': dwpTaser,
+        'Trooper 3 Equipment': dwpTaser,
+        'Trooper 4 Equipment': dwpTaser,
       });
       const nephilimRes = validateBattleArmorSourceCriticals(nephilim);
       expect(nephilimRes.errors).toEqual([]);
@@ -315,17 +296,17 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
         weightclass: '0',
         chassis: 'biped',
       };
+      const mounts = [
+        'BAArmoredGlove:LA',
+        'BAArmoredGlove:RA',
+        'BAAPMount:RA',
+        'BAAPMount:LA',
+        'Mission Equipment Storage:LA:SIZE:30.0',
+        'Mission Equipment Storage:RA:SIZE:30.0',
+      ];
       const invalidDoc = parseBlk({
         ...base,
-        'Point Equipment': [
-          'BAArmoredGlove:LA',
-          'BAArmoredGlove:RA',
-          'BAAPMount:RA',
-          'BAAPMount:LA',
-          'Mission Equipment Storage:LA:SIZE:30.0',
-          'Mission Equipment Storage:RA:SIZE:30.0',
-          'BABattleMechNIU',
-        ].join('\n'),
+        'Point Equipment': [...mounts, 'BABattleMechNIU'].join('\n'),
       });
       const invalidRes = validateBattleArmorSourceCriticals(invalidDoc);
       expect(invalidRes.isValid).toBe(false);
@@ -336,15 +317,7 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
 
       const fixedDoc = parseBlk({
         ...base,
-        'Point Equipment': [
-          'BAArmoredGlove:LA',
-          'BAArmoredGlove:RA',
-          'BAAPMount:RA',
-          'BAAPMount:LA',
-          'Mission Equipment Storage:LA:SIZE:30.0',
-          'Mission Equipment Storage:RA:SIZE:30.0',
-          'BABattleMechNIU:Body',
-        ].join('\n'),
+        'Point Equipment': [...mounts, 'BABattleMechNIU:Body'].join('\n'),
       });
       const fixedRes = validateBattleArmorSourceCriticals(fixedDoc);
       expect(fixedRes.errors).toEqual([]);
@@ -352,19 +325,6 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
     });
 
     it('rejects general unallocated BA weapons, misc, ammo, slotless non-zero items, and non-APM infantry weapons', () => {
-      const makeDoc = (equip: string[], extra: Record<string, string> = {}) =>
-        parseBlk({
-          type: 'IS Level 2',
-          motion_type: 'Leg',
-          cruiseMP: '1',
-          armor: '6',
-          'Trooper Count': '4',
-          weightclass: '2',
-          chassis: 'biped',
-          'Squad Equipment': equip.join('\n'),
-          ...extra,
-        });
-
       for (const [label, doc] of [
         ['unallocated weapon', makeDoc(['ISBASmallLaser'])],
         ['unallocated misc', makeDoc(['BASearchlight'])],
@@ -474,65 +434,46 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
     });
 
     it('bans BA Taser and BA NARC as squad/point weapons but allows individual trooper mounts (TestBattleArmor.java:684-696)', () => {
-      const squadTaser = parseBlk({
-        type: 'IS Level 3',
-        motion_type: 'Leg',
-        cruiseMP: '2',
-        armor: '10',
-        'Trooper Count': '4',
-        weightclass: '3',
-        chassis: 'biped',
-        'Squad Equipment': 'ISBATaser:Body',
-      });
-      expect(
-        validateBattleArmorSourceCriticals(squadTaser).issues.some(
-          (i) => i.code === 'taser-squad',
-        ),
-      ).toBe(true);
+      for (const [weapon, block, code, header] of [
+        [
+          'ISBATaser:Body',
+          'Squad Equipment',
+          'taser-squad',
+          {
+            type: 'IS Level 3',
+            motion_type: 'Leg',
+            cruiseMP: '2',
+            armor: '10',
+            'Trooper Count': '4',
+            weightclass: '3',
+            chassis: 'biped',
+          },
+        ],
+        [
+          'CLBACompactNarc:Body',
+          'Point Equipment',
+          'narc-squad',
+          {
+            type: 'Clan Level 2',
+            motion_type: 'Leg',
+            cruiseMP: '1',
+            armor: '10',
+            'Trooper Count': '5',
+            weightclass: '2',
+            chassis: 'biped',
+          },
+        ],
+      ] as const) {
+        const shared = parseBlk({ ...header, [block]: weapon });
+        expect(
+          validateBattleArmorSourceCriticals(shared).issues.some(
+            (i) => i.code === code,
+          ),
+        ).toBe(true);
 
-      const trooperTaser = parseBlk({
-        type: 'IS Level 3',
-        motion_type: 'Leg',
-        cruiseMP: '2',
-        armor: '10',
-        'Trooper Count': '4',
-        weightclass: '3',
-        chassis: 'biped',
-        'Trooper 1 Equipment': 'ISBATaser:Body',
-      });
-      expect(validateBattleArmorSourceCriticals(trooperTaser).isValid).toBe(
-        true,
-      );
-
-      const squadNarc = parseBlk({
-        type: 'Clan Level 2',
-        motion_type: 'Leg',
-        cruiseMP: '1',
-        armor: '10',
-        'Trooper Count': '5',
-        weightclass: '2',
-        chassis: 'biped',
-        'Point Equipment': 'CLBACompactNarc:Body',
-      });
-      expect(
-        validateBattleArmorSourceCriticals(squadNarc).issues.some(
-          (i) => i.code === 'narc-squad',
-        ),
-      ).toBe(true);
-
-      const trooperNarc = parseBlk({
-        type: 'Clan Level 2',
-        motion_type: 'Leg',
-        cruiseMP: '1',
-        armor: '10',
-        'Trooper Count': '5',
-        weightclass: '2',
-        chassis: 'biped',
-        'Trooper 1 Equipment': 'CLBACompactNarc:Body',
-      });
-      expect(validateBattleArmorSourceCriticals(trooperNarc).isValid).toBe(
-        true,
-      );
+        const single = parseBlk({ ...header, 'Trooper 1 Equipment': weapon });
+        expect(validateBattleArmorSourceCriticals(single).isValid).toBe(true);
+      }
     });
 
     it('enforces turret slot capacity, quad turret body slot deduction, and turret-to-body weapon rollover', () => {
@@ -578,7 +519,7 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
         'BASearchlight:Body',
         'BASearchlight:Body',
       ].join('\n');
-      const standardTurretQuad = parseBlk({
+      const lightQuad = {
         type: 'IS Level 2',
         motion_type: 'Leg',
         cruiseMP: '3',
@@ -588,22 +529,13 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
         chassis: 'quad',
         Turret: 'Standard:2',
         'Squad Equipment': fourBodyCrits,
-      });
+      };
+      const standardTurretQuad = parseBlk(lightQuad);
       expect(
         validateBattleArmorSourceCriticals(standardTurretQuad).isValid,
       ).toBe(true);
 
-      const modularTurretQuad = parseBlk({
-        type: 'IS Level 2',
-        motion_type: 'Leg',
-        cruiseMP: '3',
-        armor: '4',
-        'Trooper Count': '4',
-        weightclass: '1',
-        chassis: 'quad',
-        Turret: 'Modular:2',
-        'Squad Equipment': fourBodyCrits,
-      });
+      const modularTurretQuad = parseBlk({ ...lightQuad, Turret: 'Modular:2' });
       expect(
         validateBattleArmorSourceCriticals(modularTurretQuad).issues.some(
           (i) => i.code === 'slot-overflow' && i.mountLoc === 'BODY',
@@ -638,17 +570,20 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
 
   describe('dedicated carriers (DWP, APM, Armored Glove, SSWM), ammo shots, and non-BA weapons', () => {
     it('validates DWP carrier links, empty carriers, light-BA restriction, and DWP ammo links', () => {
+      const heavyBiped = (...equipment: string[]) =>
+        parseBlk({
+          type: 'IS Level 3',
+          motion_type: 'Leg',
+          cruiseMP: '2',
+          armor: '8',
+          'Trooper Count': '4',
+          weightclass: '3',
+          chassis: 'biped',
+          'Squad Equipment': equipment.join('\n'),
+        });
+
       // Unlinked :DWP weapon at NONE fails as unallocated.
-      const dwpWeaponNoCarrier = parseBlk({
-        type: 'IS Level 3',
-        motion_type: 'Leg',
-        cruiseMP: '2',
-        armor: '8',
-        'Trooper Count': '4',
-        weightclass: '3',
-        chassis: 'biped',
-        'Squad Equipment': 'ISBAMediumLaser:DWP',
-      });
+      const dwpWeaponNoCarrier = heavyBiped('ISBAMediumLaser:DWP');
       expect(
         validateBattleArmorSourceCriticals(dwpWeaponNoCarrier).issues.some(
           (i) => i.code === 'unallocated',
@@ -656,16 +591,7 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
       ).toBe(true);
 
       // :DWP weapon with explicit mount location but no DWP carrier fails dwp-link.
-      const dwpLocatedNoCarrier = parseBlk({
-        type: 'IS Level 3',
-        motion_type: 'Leg',
-        cruiseMP: '2',
-        armor: '8',
-        'Trooper Count': '4',
-        weightclass: '3',
-        chassis: 'biped',
-        'Squad Equipment': 'ISBAMediumLaser:RA:DWP',
-      });
+      const dwpLocatedNoCarrier = heavyBiped('ISBAMediumLaser:RA:DWP');
       expect(
         validateBattleArmorSourceCriticals(dwpLocatedNoCarrier).issues.some(
           (i) => i.code === 'dwp-link',
@@ -673,20 +599,11 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
       ).toBe(true);
 
       // Two :DWP weapons with only one DWP carrier leaves the second unallocated.
-      const twoDwpOneCarrier = parseBlk({
-        type: 'IS Level 3',
-        motion_type: 'Leg',
-        cruiseMP: '2',
-        armor: '8',
-        'Trooper Count': '4',
-        weightclass: '3',
-        chassis: 'biped',
-        'Squad Equipment': [
-          'ISDetachableWeaponPack:Body',
-          'ISBAMediumLaser:DWP',
-          'ISBASmallLaser:DWP',
-        ].join('\n'),
-      });
+      const twoDwpOneCarrier = heavyBiped(
+        'ISDetachableWeaponPack:Body',
+        'ISBAMediumLaser:DWP',
+        'ISBASmallLaser:DWP',
+      );
       expect(
         validateBattleArmorSourceCriticals(twoDwpOneCarrier).issues.some(
           (i) => i.code === 'unallocated',
@@ -694,20 +611,11 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
       ).toBe(true);
 
       // Unlinked :DWP ammo (no matching :DWP weapon) fails as unallocated.
-      const orphanDwpAmmo = parseBlk({
-        type: 'IS Level 3',
-        motion_type: 'Leg',
-        cruiseMP: '2',
-        armor: '8',
-        'Trooper Count': '4',
-        weightclass: '3',
-        chassis: 'biped',
-        'Squad Equipment': [
-          'ISDetachableWeaponPack:Body',
-          'ISBAMediumLaser:DWP',
-          'ISBATubeArtilleryAmmo:DWP:Shots4#',
-        ].join('\n'),
-      });
+      const orphanDwpAmmo = heavyBiped(
+        'ISDetachableWeaponPack:Body',
+        'ISBAMediumLaser:DWP',
+        'ISBATubeArtilleryAmmo:DWP:Shots4#',
+      );
       expect(
         validateBattleArmorSourceCriticals(orphanDwpAmmo).issues.some(
           (i) => i.code === 'unallocated',
@@ -715,16 +623,7 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
       ).toBe(true);
 
       // Empty DWP carrier fails dwp-carrier (TestBattleArmor.java:1412-1414).
-      const emptyDwp = parseBlk({
-        type: 'IS Level 3',
-        motion_type: 'Leg',
-        cruiseMP: '2',
-        armor: '8',
-        'Trooper Count': '4',
-        weightclass: '3',
-        chassis: 'biped',
-        'Squad Equipment': 'ISDetachableWeaponPack:Body',
-      });
+      const emptyDwp = heavyBiped('ISDetachableWeaponPack:Body');
       expect(
         validateBattleArmorSourceCriticals(emptyDwp).issues.some(
           (i) => i.code === 'dwp-carrier',
@@ -892,36 +791,23 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
         ),
       ).toBe(true);
 
-      const tubeArtillery8 = parseBlk({
-        type: 'IS Level 3',
-        motion_type: 'Leg',
-        cruiseMP: '1',
-        armor: '8',
-        'Trooper Count': '4',
-        weightclass: '3',
-        chassis: 'biped',
-        'Squad Equipment': [
-          'ISBATubeArtillery:Body',
-          'ISBATubeArtilleryAmmo:Body:Shots8#',
-        ].join('\n'),
-      });
+      const tubeArtillery = (shots: number) =>
+        parseBlk({
+          type: 'IS Level 3',
+          motion_type: 'Leg',
+          cruiseMP: '1',
+          armor: '8',
+          'Trooper Count': '4',
+          weightclass: '3',
+          chassis: 'biped',
+          'Squad Equipment': `ISBATubeArtillery:Body\nISBATubeArtilleryAmmo:Body:Shots${shots}#`,
+        });
+      const tubeArtillery8 = tubeArtillery(8);
       expect(validateBattleArmorSourceCriticals(tubeArtillery8).isValid).toBe(
         true,
       );
 
-      const tubeArtillery9 = parseBlk({
-        type: 'IS Level 3',
-        motion_type: 'Leg',
-        cruiseMP: '1',
-        armor: '8',
-        'Trooper Count': '4',
-        weightclass: '3',
-        chassis: 'biped',
-        'Squad Equipment': [
-          'ISBATubeArtillery:Body',
-          'ISBATubeArtilleryAmmo:Body:Shots9#',
-        ].join('\n'),
-      });
+      const tubeArtillery9 = tubeArtillery(9);
       expect(
         validateBattleArmorSourceCriticals(tubeArtillery9).issues.some(
           (i) => i.code === 'ammo-shots',
@@ -949,51 +835,41 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
 
   describe('manipulator rules (TestBattleArmor.java:968-1030)', () => {
     it('validates unallocated, non-arm, quad, duplicate, pair-mounted, and BAMEA-XOR manipulators', () => {
-      const mk = (equip: string[], overrides: Record<string, string> = {}) =>
-        parseBlk({
-          type: 'IS Level 2',
-          motion_type: 'Leg',
-          cruiseMP: '1',
-          armor: '6',
-          'Trooper Count': '4',
-          weightclass: '2',
-          chassis: 'biped',
-          'Squad Equipment': equip.join('\n'),
-          ...overrides,
-        });
-
       expect(
-        validateBattleArmorSourceCriticals(mk(['BABattleClaw'])).issues.some(
-          (i) => i.code === 'manipulator-unallocated',
-        ),
+        validateBattleArmorSourceCriticals(
+          makeDoc(['BABattleClaw']),
+        ).issues.some((i) => i.code === 'manipulator-unallocated'),
       ).toBe(true);
 
       expect(
         validateBattleArmorSourceCriticals(
-          mk(['BABattleClaw:Body']),
+          makeDoc(['BABattleClaw:Body']),
         ).issues.some((i) => i.code === 'manipulator-location'),
       ).toBe(true);
 
       expect(
         validateBattleArmorSourceCriticals(
-          mk(['BABattleClaw:LA'], { chassis: 'quad' }),
+          makeDoc(['BABattleClaw:LA'], { chassis: 'quad' }),
         ).issues.some((i) => i.code === 'manipulator-quad'),
       ).toBe(true);
 
       expect(
         validateBattleArmorSourceCriticals(
-          mk(['BABattleClaw:LA', 'BABasicManipulator:LA']),
+          makeDoc(['BABattleClaw:LA', 'BABasicManipulator:LA']),
         ).issues.some((i) => i.code === 'manipulator-duplicate'),
       ).toBe(true);
 
       expect(
         validateBattleArmorSourceCriticals(
-          mk(['BABasicManipulatorMineClearance:LA', 'BABasicManipulator:RA']),
+          makeDoc([
+            'BABasicManipulatorMineClearance:LA',
+            'BABasicManipulator:RA',
+          ]),
         ).issues.some((i) => i.code === 'manipulator-pair'),
       ).toBe(true);
 
       // Single BAMEA + pair-mounted manipulator fails; dual BAMEA passes.
-      const singleBamea = mk(
+      const singleBamea = makeDoc(
         ['BABattleClawMagnets:LA', 'BABattleClawMagnets:RA', 'BAMEA:LA'],
         { weightclass: '4' },
       );
@@ -1003,7 +879,7 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
         ),
       ).toBe(true);
 
-      const dualBamea = mk(
+      const dualBamea = makeDoc(
         [
           'BABattleClawMagnets:LA',
           'BABattleClawMagnets:RA',
@@ -1040,17 +916,7 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
 
       // Canonical Quad with Modular:3 turret still passes IBattleArmor-only validation
       // and records an explicit turret-capacity gap instead of assuming 0 turret slots.
-      const fenrirDoc = parseBlk({
-        type: 'IS Level 2',
-        motion_type: 'Leg',
-        cruiseMP: '4',
-        armor: '5',
-        'Trooper Count': '4',
-        weightclass: '4',
-        chassis: 'quad',
-        Turret: 'Modular:3',
-        'Squad Equipment': 'ISBAERMediumLaser:TU',
-      });
+      const fenrirDoc = parseBlk(fenrirModularTurret);
       const fenrirParsed = handler.parse(fenrirDoc);
       expect(fenrirParsed.success).toBe(true);
       expect(validateBattleArmorSource(fenrirParsed.data!.unit)).toEqual([]);

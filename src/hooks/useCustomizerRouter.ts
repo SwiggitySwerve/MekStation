@@ -17,22 +17,26 @@ import { useCallback, useMemo } from 'react';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
+import { decodePathSegment } from '@/utils/routeSegments';
 import { isValidUUID } from '@/utils/uuid';
 
 // =============================================================================
 // Types
 // =============================================================================
 
+const MECH_TAB_IDS = [
+  'overview',
+  'structure',
+  'armor',
+  'weapons',
+  'equipment',
+  'criticals',
+  'fluff',
+  'preview',
+] as const;
+
 /** The tabs of the 'Mech editor. */
-export type CustomizerTabId =
-  | 'overview'
-  | 'structure'
-  | 'armor'
-  | 'weapons'
-  | 'equipment'
-  | 'criticals'
-  | 'fluff'
-  | 'preview';
+export type CustomizerTabId = (typeof MECH_TAB_IDS)[number];
 
 /** The tabs only the editors of the other unit families have. */
 const FAMILY_TAB_IDS = [
@@ -59,16 +63,7 @@ export type CustomizerRouteTabId =
   | (typeof FAMILY_TAB_IDS)[number];
 
 /** The 'Mech editor's tabs. */
-export const VALID_TAB_IDS: readonly CustomizerTabId[] = [
-  'overview',
-  'structure',
-  'armor',
-  'weapons',
-  'equipment',
-  'criticals',
-  'fluff',
-  'preview',
-] as const;
+export const VALID_TAB_IDS: readonly CustomizerTabId[] = MECH_TAB_IDS;
 
 /**
  * Default tab when none specified
@@ -113,11 +108,10 @@ export interface CustomizerRouteParams {
   /** Whether we're on the index page (no unit specified) */
   isIndex: boolean;
   /**
-   * Whether the Next router has parsed the URL (`router.isReady`).
-   * Until this is true, `router.query` is empty on a full-page load, so
-   * `unitId` reads null even for a deep link like `/customizer/<id>/armor`.
-   * Consumers MUST NOT run URL<->state sync while this is false — doing so
-   * rewrote deep links to the stored active tab (e2e triage RC15).
+   * Whether the URL is parsed: the Next router is ready, or a concrete path
+   * already gave the route. Consumers MUST NOT run URL<->state sync while this
+   * is false — doing so rewrote deep links to the stored active tab (e2e
+   * triage RC15).
    */
   isReady: boolean;
 }
@@ -158,39 +152,6 @@ export function isMechTabId(id: string): id is CustomizerTabId {
   return (VALID_TAB_IDS as readonly string[]).includes(id);
 }
 
-/**
- * Parse and validate tab ID from route
- */
-function parseTabId(
-  rawTabId: string | string[] | undefined,
-): CustomizerRouteTabId {
-  if (!rawTabId) return DEFAULT_TAB;
-
-  const tabId = Array.isArray(rawTabId) ? rawTabId[0] : rawTabId;
-
-  if (isValidTabId(tabId)) {
-    return tabId;
-  }
-
-  return DEFAULT_TAB;
-}
-
-/**
- * Parse and validate unit ID from route
- */
-function parseUnitId(rawUnitId: string | string[] | undefined): string | null {
-  if (!rawUnitId) return null;
-
-  const unitId = Array.isArray(rawUnitId) ? rawUnitId[0] : rawUnitId;
-
-  // Validate UUID format
-  if (isValidUUID(unitId)) {
-    return unitId;
-  }
-
-  return null;
-}
-
 function appendQuery(path: string, query: CustomizerRouteQuery): string {
   const params = new URLSearchParams();
   if (query) {
@@ -207,14 +168,6 @@ function appendQuery(path: string, query: CustomizerRouteQuery): string {
   }
   const serialized = params.toString();
   return serialized ? `${path}?${serialized}` : path;
-}
-
-function decodePathSegment(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
 }
 
 function browserAsPath(): string | null {
@@ -287,12 +240,10 @@ export function useCustomizerRouter(): CustomizerRouterResult {
     const rawUnitId = routeSlug[0];
     const rawTabId = routeSlug[1];
     const hasExplicitTab = rawTabId !== undefined && isValidTabId(rawTabId);
-
-    const unitId = parseUnitId(rawUnitId);
-    const tabId = parseTabId(rawTabId);
+    const tabId = hasExplicitTab ? rawTabId : DEFAULT_TAB;
 
     // Invalid unit ID in URL
-    if (!unitId) {
+    if (!isValidUUID(rawUnitId)) {
       return {
         unitId: null,
         tabId: DEFAULT_TAB,
@@ -305,7 +256,7 @@ export function useCustomizerRouter(): CustomizerRouterResult {
     }
 
     return {
-      unitId,
+      unitId: rawUnitId,
       tabId,
       hasExplicitTab,
       tabSegment: rawTabId ?? null,
@@ -339,6 +290,8 @@ export function useCustomizerRouter(): CustomizerRouterResult {
     });
   }, [router]);
 
+  const { unitId: currentUnitId, tabId: currentTabId } = params;
+
   const syncUrl = useCallback(
     (unitId: string, tabId: CustomizerRouteTabId) => {
       if (!isValidUUID(unitId) || !isValidTabId(tabId)) {
@@ -346,20 +299,19 @@ export function useCustomizerRouter(): CustomizerRouterResult {
       }
 
       // Only sync if the URL doesn't already match
-      if (params.unitId === unitId && params.tabId === tabId) {
+      if (currentUnitId === unitId && currentTabId === tabId) {
         return;
       }
 
       // Leaving another unit is a step the Back button can undo.
-      router[params.unitId ? 'push' : 'replace'](
-        buildCustomizerUrl(unitId, tabId, router.query),
-        undefined,
-        {
-          shallow: true,
-        },
-      );
+      const url = buildCustomizerUrl(unitId, tabId, router.query);
+      if (currentUnitId) {
+        router.push(url, undefined, { shallow: true });
+      } else {
+        router.replace(url, undefined, { shallow: true });
+      }
     },
-    [router, params.unitId, params.tabId],
+    [router, currentUnitId, currentTabId],
   );
 
   const replaceTab = useCallback(

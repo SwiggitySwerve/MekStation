@@ -265,7 +265,7 @@ function projectTacticalGmPlayerLog(
 }
 
 function buildUnavailablePreview(
-  request: IGmTacticalCommandPreviewRequest,
+  _request: IGmTacticalCommandPreviewRequest,
 ): IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect> {
   return {
     interventionId: 'gm-tactical-unavailable',

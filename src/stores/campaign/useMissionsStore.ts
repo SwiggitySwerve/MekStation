@@ -1,12 +1,4 @@
-/**
- * Missions Store Factory
- *
- * Creates isolated Zustand stores for campaign mission management.
- * Each campaign has its own store instance with independent persistence.
- *
- * Manages IMission/IContract entities and carries saved IScenario entities.
- * Persists to IndexedDB via localStorage with Map serialization.
- */
+/** The campaign's missions, stored per campaign in localStorage. */
 
 import { create, StoreApi } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -49,21 +41,6 @@ export type MissionsStore = MissionsState & MissionsActions;
 // Store Factory
 // =============================================================================
 
-/**
- * Create an isolated Zustand store for campaign missions
- *
- * Each campaign gets its own store instance that:
- * - Contains only that campaign's missions and scenarios
- * - Uses Map for efficient lookups
- *
- * @param campaignId - Unique identifier for the campaign
- * @returns A Zustand store instance
- *
- * @example
- * const store = createMissionsStore('campaign-001');
- * const addMission = store.getState().addMission;
- * addMission(newMission);
- */
 export function createMissionsStore(
   campaignId: string,
 ): StoreApi<MissionsStore> {

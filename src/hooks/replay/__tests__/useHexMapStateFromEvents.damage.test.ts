@@ -1,23 +1,15 @@
 import {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
   IDamageAppliedPayload,
   IGameCreatedPayload,
   IGameEvent,
-  IHexTerrain,
   ILocationDestroyedPayload,
-  IMovementDeclaredPayload,
-  ITerrainChangedPayload,
   IUnitDestroyedPayload,
-  IUnitToken,
-  MovementType,
-  TerrainType,
   TokenUnitType,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { logger } from '@/utils/logger';
 
 import { deriveHexMapStateFromEvents } from '../useHexMapStateFromEvents';
 import {
@@ -25,6 +17,7 @@ import {
   makeStandardGameCreatedEvent,
   requireHumanoidArmorPipState,
   requireMechToken,
+  requirePlayerPips,
 } from './useHexMapStateFromEvents.test-helpers';
 
 describe('deriveHexMapStateFromEvents damage scenarios', () => {
@@ -152,12 +145,7 @@ describe('deriveHexMapStateFromEvents damage scenarios', () => {
         }),
       ];
       const state = deriveHexMapStateFromEvents(events, 1);
-      const mech = requireMechToken(
-        state.tokens.find((t) => t.unitId === 'player-1'),
-        'player-1',
-      );
-      // armorPipState should be populated.
-      const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+      const { pipState } = requirePlayerPips(state);
       expect(pipState.locations.leftArm).toBe('structure');
       // All other locations remain 'full'.
       expect(pipState.locations.head).toBe('full');
@@ -182,11 +170,7 @@ describe('deriveHexMapStateFromEvents damage scenarios', () => {
         }),
       ];
       const state = deriveHexMapStateFromEvents(events, 1);
-      const mech = requireMechToken(
-        state.tokens.find((t) => t.unitId === 'player-1'),
-        'player-1',
-      );
-      const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+      const { pipState } = requirePlayerPips(state);
       expect(pipState.locations.rightTorso).toBe('partial');
     });
   });
@@ -216,11 +200,7 @@ describe('deriveHexMapStateFromEvents damage scenarios', () => {
         }),
       ];
       const state = deriveHexMapStateFromEvents(events, 10);
-      const mech = requireMechToken(
-        state.tokens.find((t) => t.unitId === 'player-1'),
-        'player-1',
-      );
-      const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+      const { pipState } = requirePlayerPips(state);
       expect(pipState.locations.leftLeg).toBe('destroyed');
     });
   });
@@ -293,11 +273,7 @@ describe('deriveHexMapStateFromEvents damage scenarios', () => {
         }),
       ];
       const state = deriveHexMapStateFromEvents(events, 1);
-      const mech = requireMechToken(
-        state.tokens.find((t) => t.unitId === 'player-1'),
-        'player-1',
-      );
-      const pipState = requireHumanoidArmorPipState(mech.armorPipState);
+      const { pipState } = requirePlayerPips(state);
       expect(pipState.locations.centerTorso).toBe('structure');
     });
   });

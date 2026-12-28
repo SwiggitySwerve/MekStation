@@ -1,7 +1,6 @@
 /**
  * Map targeting and model selection have different permissions. A hosted
  * player's verified loadout can inform an order but cannot select a model.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import type { GameSide, IGameSession } from '@/types/gameplay';
 

@@ -1,9 +1,5 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-/**
- * Pilot Roster Page
- * Browse, search, and manage all pilots in the roster.
- */
 import { useEffect, useState } from 'react';
 
 import { AwardRibbon } from '@/components/award';

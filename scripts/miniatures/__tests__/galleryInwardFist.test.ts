@@ -1,11 +1,9 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   groupBounds,
   surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   SectionId as S,
   sectionSubtree,
@@ -16,48 +14,19 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import { registerTorsoCollars } from '../gallery/collarBounds';
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
 import { clearArmShards } from '../gallery/cutsShard';
-import { readGalleryJobs } from '../gallery/inputs';
 import { repairArm } from '../gallery/repairArm';
 import { repairFragments } from '../gallery/repairFragments';
-import { readGalleryRoster } from '../gallery/rosters';
 import { fitGallerySeats } from '../gallery/seats';
-import { selectGalleryPrint, type IGalleryPrint } from '../gallery/selection';
-import { stripMesh, type IStripMesh } from '../gallery/stripMesh';
+import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { vertices } from './catapult.test-support';
+import { galleryPrintFixture } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-let print: IGalleryPrint | undefined;
-async function verfolger() {
-  if (print) return print;
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs(['verfolger-vr5-r']);
-  const rosters = new Map();
-  for (const id of job.body.variantIds)
-    rosters.set(id, await readGalleryRoster(id, C.BIPED));
-  print = selectGalleryPrint(job, recipes, rosters, directory);
-  return print;
-}
-
-function vertices(mesh: IStripMesh, parts = mesh.shells) {
-  const points = new Set<string>();
-  for (const s of parts)
-    for (const t of s.triangles)
-      for (const v of mesh.indices.subarray(t * 3, t * 3 + 3))
-        points.add(
-          pointKey(
-            mesh.positions[3 * v],
-            mesh.positions[3 * v + 1],
-            mesh.positions[3 * v + 2],
-          ),
-        );
-  return points;
-}
+const verfolger = galleryPrintFixture('verfolger-vr5-r');
 
 for (const level of ['studio', 'board'] as const) {
   itWithModels(
@@ -114,14 +83,24 @@ for (const level of ['studio', 'board'] as const) {
         if (omitted.includes(S.RIGHT_FOREARM)) expected.push(...sleeve);
         if (omitted.includes(S.RIGHT_UPPER_ARM)) expected.push(...shoulder);
         expect(
-          [...vertices(mesh, expected)].filter((p) => kept.has(p)).length,
+          [
+            ...vertices(
+              mesh,
+              expected.flatMap((s) => s.triangles),
+            ),
+          ].filter((p) => kept.has(p)).length,
         ).toBe(0);
         if (section === S.RIGHT_TORSO) continue;
         const rest = mesh.shells.filter((s) => !expected.includes(s));
         expect(result.capTriangles).toBe(0);
         expect(after.shells).toHaveLength(rest.length);
         expect(
-          [...vertices(mesh, rest)].filter((p) => !kept.has(p)).length,
+          [
+            ...vertices(
+              mesh,
+              rest.flatMap((s) => s.triangles),
+            ),
+          ].filter((p) => !kept.has(p)).length,
         ).toBe(0);
         expect(result.removedTriangles).toBe(
           expected.reduce((n, s) => n + s.triangles.length, 0),

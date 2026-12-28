@@ -8,7 +8,7 @@ import { bounds } from '../bodies/measure';
 import { type Mesh } from '../bodies/mesh';
 import { box, mirrorX } from '../bodies/shapes';
 import { place } from '../bodies/solids';
-import { encodeStl, readTriangles } from '../bodies/stlFile';
+import { written } from './bodyShapes.test-support';
 
 const hull = box(-28, 28, -39, 39, 48, 80);
 const turret = box(-16, 16, -40, 30, 74, 100);
@@ -37,13 +37,11 @@ describe('Goliath working file', () => {
   const parts = goliath(kit());
   const mesh = (name: string) => parts.find((p) => p.name === name)!.mesh;
   it('writes one connected body of outward solids without the spare parts', () => {
-    const written = readTriangles(
-      encodeStl(parts.flatMap((p) => p.mesh)).bytes,
-    );
+    const file = written(parts.flatMap((p) => p.mesh));
     expect(brokenParts(parts)).toEqual([]);
     expect(repeatedParts(parts)).toEqual([]);
-    expect(attachedGroups(written)).toHaveLength(1);
-    const { lo, hi } = bounds(written);
+    expect(attachedGroups(file)).toHaveLength(1);
+    const { lo, hi } = bounds(file);
     expect([lo[2], hi[2]]).toEqual([0, 100]);
     expect(hi[0]).toBeLessThan(60);
     expect(lo[0]).toBeCloseTo(-hi[0], 4);

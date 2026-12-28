@@ -1,10 +1,6 @@
 /**
- * Solo campaign battle saves. The record owner proves storage integrity,
- * identity and sequence (reviewable); the recovery owner checks the opening,
- * deployment and accepted commands (what a continuation needs). Neither
- * replays the rules. The save's own row and its encounter must name the
- * same campaign, encounter and match as the recorded opening. A completed
- * history may outlive its encounter row; an unfinished one may not.
+ * Solo campaign battle saves. A completed history may outlive its encounter
+ * row; an unfinished one may not.
  */
 import type { ICampaignBattleSave } from '@/lib/campaign/battle/campaignBattleRecord';
 

@@ -1,14 +1,10 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { BoxGeometry, LatheGeometry, Vector2 } from 'three';
+import { LatheGeometry, Vector2 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import { projectStockSeat } from '../gallery/alignment';
@@ -22,6 +18,7 @@ import { galleryBounds, stripMesh } from '../gallery/stripMesh';
 import { shellTree } from '../gallery/stripShellGeometry';
 import { crosses, meshTree } from '../mounts/checks';
 import { exactGalleryPrint } from './galleryPrint.test-support';
+import { platedBarrel } from './geometrySurface.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -54,20 +51,7 @@ function ridged(sign: number, change?: 'offset' | 'long' | 'sloped') {
     if (y > -1 && p.getZ(i) > 0.99)
       p.setZ(i, p.getZ(i) + 0.24 * (1 - y / length));
   }
-  const plate = new BoxGeometry(6, 2, 6).translate(0, -1, 0);
-  const mesh = stripMesh(
-    [barrel, plate].map((g) => {
-      if (sign < 0) g.rotateZ(Math.PI);
-      return {
-        group: G.Upper,
-        material: M.Armor,
-        positions: Float32Array.from(g.getAttribute('position').array),
-        normals: Float32Array.from(g.getAttribute('normal').array),
-        indices: Uint32Array.from(g.getIndex()!.array),
-      };
-    }),
-    G.Upper,
-  );
+  const mesh = platedBarrel(barrel, sign);
   const { lo, hi } = mesh.shells[0];
   const c = supported(mesh, { kind: 'shell', shell: 0, lo, hi }, sign, 40)!;
   return barrelAxis(mesh, c, sign)!;

@@ -39,7 +39,7 @@ import {
   readBlkInteger,
 } from './blkConstructionFields';
 import { validateSupportTechRating } from './BlkExportCommon';
-import { tag } from './BlkExportServiceCore.writers';
+import { pushOptionalTag, tag } from './BlkExportServiceCore.writers';
 import {
   resolveSmallCraftUnitPaidTonnage,
   validateSmallCraftArmorTonnage,
@@ -57,14 +57,6 @@ export interface ResolvedAerospaceExportMetadata {
   readonly smallCraftLifeBoats?: number;
   readonly smallCraftEscapePods?: number;
   readonly smallCraftArmorWeight?: number;
-}
-
-function pushOptionalTag(
-  lines: string[],
-  name: string,
-  value: number | undefined,
-): void {
-  if (value !== undefined) lines.push(tag(name, value.toString()));
 }
 
 function validateNonNegativeInt(

@@ -735,7 +735,7 @@ describe('the Orion', () => {
       expect(custom.asset).toBe(print + '-bare');
       expect(custom.leftOff).toEqual([]);
       expect(custom.guns).toHaveLength(5);
-      // One file served them all.
+      // The variants share one bare file; the own print loads apart from it.
       expect(urls.filter((name) => name.endsWith('.glb'))).toEqual([
         print + '-bare.board.glb',
         print + '.board.glb',

@@ -2,7 +2,7 @@
  * Corrected attacks on aircraft, platoons, battle armor and ProtoMechs. An
  * attack taken back must leave the unit as a battle in which it missed.
  */
-import type { IGameEvent, IGmCorrectionAppliedPayload } from '@/types/gameplay';
+import type { IGmCorrectionAppliedPayload } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
 import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
@@ -20,7 +20,7 @@ import {
   type ICatalogBattle,
   withInfernos,
 } from './catalogBattle';
-import { recordEvent } from './recordEvent';
+import { recordPayload } from './recordHit';
 
 const AWESOME = 'battlemechs/2-star-league/standard/Awesome AWS-8Q';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -152,7 +152,6 @@ it.each([
 
 describe('an aircraft', () => {
   it('gives back only the structure lost through the arc that was hit', () => {
-    const wing = [['leftWing', 4, 9]] as const;
     const battle = shots(FIGHTER, [NOSE], [['nose', 5, 9]]);
     const [{ attackSequence, location, damage }] = attacks(battle);
     expect({ location, damage }).toEqual({ location: 'nose', damage: 8 });
@@ -165,7 +164,7 @@ describe('an aircraft', () => {
     battle.session.applyGmCorrection({
       family: 'damage',
       unitId: 'target',
-      location: wing[0][0],
+      location: 'leftWing',
       armor: 4,
       structure: 2,
     });
@@ -319,29 +318,9 @@ describe('a squad', () => {
 });
 
 describe('what stays', () => {
-  const event = (
-    battle: ICatalogBattle,
-    type: GameEventType,
-    payload: object,
-  ) =>
-    recordEvent(
-      battle.session,
-      ({ id, currentState: { turn, phase } }, sequence) =>
-        ({
-          id: `event-${sequence}`,
-          gameId: id,
-          timestamp: '2026-12-25T00:00:00.000Z',
-          sequence,
-          turn,
-          phase,
-          type,
-          payload,
-        }) as IGameEvent,
-    );
-
   it('refuses an attack on an aircraft whose gun exploded with it', () => {
     const battle = catalogBattle(ATLAS, 3, FIGHTER);
-    event(battle, GameEventType.AttackResolved, {
+    recordPayload(battle.session, GameEventType.AttackResolved, {
       attackerId: 'attacker',
       targetId: 'target',
       weaponId: 'gun',
@@ -351,7 +330,7 @@ describe('what stays', () => {
       location: 'Nose',
       damage: 5,
     });
-    event(battle, GameEventType.CriticalHitResolved, {
+    recordPayload(battle.session, GameEventType.CriticalHitResolved, {
       unitId: 'target',
       location: 'nose',
       slotIndex: 0,
@@ -372,7 +351,7 @@ describe('what stays', () => {
     const [{ attackSequence, location }] = attacks(battle);
     expect(location).toBe('left_arm');
     // How a critical hit that blows the arm off is recorded.
-    event(battle, GameEventType.DamageApplied, {
+    recordPayload(battle.session, GameEventType.DamageApplied, {
       unitId: 'target',
       location: 'left_arm',
       damage: 0,

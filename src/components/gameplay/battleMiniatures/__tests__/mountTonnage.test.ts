@@ -3,11 +3,9 @@
  * with a measured bore only, as the customizer's unit store already does.
  * Synthetic two-bore arms with the JagerMech's sizes, and a seat without a
  * bore as on the real body, so no model files.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { FiringArc } from '@/types/gameplay';
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 
 import type { IMiniatureSurface } from '../../miniatureAssets/format';
@@ -20,29 +18,25 @@ import { assembleCustomMount } from '../../miniatureAssets/assembleCustomMount';
 import { mountBodyForBase } from '../../miniatureAssets/catalog';
 import { loadBodySurfaces } from '../../miniatureAssets/load';
 import { surfaceDigest } from '../../miniatureAssets/surfaces';
-import {
-  MountLevel,
-  sculpt,
-  surfaces,
-} from '../../miniatureAssets/weaponGeometry';
+import { surfaces } from '../../miniatureAssets/weaponGeometry';
 import { IDENTITY_FRAME } from '../../miniatureHierarchy/frames';
 import {
-  ChassisSource,
   HardpointAnchorKind,
   HardpointFacing,
 } from '../../miniatureHierarchy/hardpoints';
 import { PREPARED_HARDPOINTS } from '../../miniatureHierarchy/preparedHardpointRegistry';
 import {
   omittedSectionsForLocations,
-  SECTION_TREE,
   SectionId,
 } from '../../miniatureHierarchy/sectionHierarchy';
 import { workshopRoster } from '../../miniatureWorkshop/catalog';
 import { loadStockMounts } from '../../miniatureWorkshop/stockLoadout';
-import { MechPartGroup, MechPartMaterial } from '../../tabletop/mechKitParts';
+import { MechPartGroup } from '../../tabletop/mechKitParts';
 import { loadBattleParts } from '../loadBattleParts';
 import { omittedParts, registerArtistSurfaces } from '../omittedParts';
 import { resolveBody, resolveCustomBody } from '../resolveBody';
+import { twoBoreArms } from './mountSeats.fixture';
+import { torsoAndArmBlocks } from './sculptedParts.test-support';
 
 jest.mock('../resolveBody', () => ({
   resolveBody: jest.fn(),
@@ -120,27 +114,8 @@ function plainSeat(
   };
 }
 
-function bore(
-  location: MechLocation,
-  section: SectionId,
-  id: string,
-  size: number,
-  x: number,
-  z: number,
-) {
-  return {
-    ...plainSeat(location, section, id, x, z),
-    barrelFit: { width: size, height: size, front: 5 },
-  };
-}
-
 const twoBores: IChassisHardpointTable = {
-  version: 1,
-  chassisId: 'jagermech-rangefinder',
-  configuration: MechConfiguration.BIPED,
-  source: ChassisSource.GALLERY_CANDIDATE,
-  sections: SECTION_TREE.map((s) => s.id),
-  joints: [],
+  ...twoBoreArms,
   hardpoints: [
     plainSeat(
       MechLocation.CENTER_TORSO,
@@ -149,49 +124,11 @@ const twoBores: IChassisHardpointTable = {
       0,
       36,
     ),
-    bore(
-      MechLocation.LEFT_ARM,
-      SectionId.LEFT_FOREARM,
-      'la-big',
-      4.29,
-      -12,
-      38,
-    ),
-    bore(
-      MechLocation.LEFT_ARM,
-      SectionId.LEFT_FOREARM,
-      'la-small',
-      1.93,
-      -12,
-      32,
-    ),
-    bore(
-      MechLocation.RIGHT_ARM,
-      SectionId.RIGHT_FOREARM,
-      'ra-big',
-      4.29,
-      12,
-      38,
-    ),
-    bore(
-      MechLocation.RIGHT_ARM,
-      SectionId.RIGHT_FOREARM,
-      'ra-small',
-      1.93,
-      12,
-      32,
-    ),
+    ...twoBoreArms.hardpoints,
   ],
 };
 
-const bodySurfaces: readonly IMiniatureSurface[] = surfaces(
-  sculpt(MountLevel.Board, (f) => {
-    f.block('ct', MechPartMaterial.Armor, [0, 0, 36], [8, 8, 12], 0.4, 0.1);
-    f.block('la', MechPartMaterial.Armor, [-12, 0, 35], [5, 5, 10], 0.3, 0.1);
-    f.block('ra', MechPartMaterial.Armor, [12, 0, 35], [5, 5, 10], 0.3, 0.1);
-  }),
-  MechPartGroup.Upper,
-);
+const bodySurfaces: readonly IMiniatureSurface[] = torsoAndArmBlocks();
 const bareBody = { id: 'jagermech-bare' } as IMountBodyFiles;
 
 const design = 'jagermech-jm6-s';
@@ -246,7 +183,6 @@ let warn: jest.SpyInstance | undefined;
 afterEach(() => warn?.mockRestore());
 
 beforeEach(() => {
-  jest.clearAllMocks();
   watchLookupLoads();
   jest.mocked(resolveBody).mockResolvedValue({
     id: design,

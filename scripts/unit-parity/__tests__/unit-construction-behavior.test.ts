@@ -1,20 +1,11 @@
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
+import derivation from '../../../config/reference-policy/derivation.json';
 import { resetEquipmentLoader } from '../../../packages/engine/src/services/equipment/EquipmentLoaderService';
 import {
   getEquipmentLookupService,
   resetEquipmentLookupService,
 } from '../../../packages/engine/src/services/equipment/EquipmentLookupService';
-import {
-  getEquipmentRegistry,
-  resetEquipmentRegistry,
-} from '../../../packages/engine/src/services/equipment/EquipmentRegistry';
-import { resetHandlerInitialization } from '../../../packages/engine/src/services/units/handlers/initializeHandlers';
+import { resetEquipmentRegistry } from '../../../packages/engine/src/services/equipment/EquipmentRegistry';
 import { UnitLoaderService } from '../../../packages/engine/src/services/units/unitLoaderService';
-import { resetUnitTypeRegistry } from '../../../packages/engine/src/services/units/UnitTypeRegistry';
-import { resetUnitValidationRules } from '../../../packages/engine/src/services/validation/initializeUnitValidation';
-import { resetUnitValidationOrchestrator } from '../../../packages/engine/src/services/validation/UnitValidationOrchestrator';
 import {
   getMechValidationTonnage,
   projectMechValidation,
@@ -27,7 +18,6 @@ import {
   probeCellSkip,
   type BehaviorCellId,
   type IBehaviorProbeOptions,
-  type IValidationOutcome,
 } from '../unit-construction-behavior';
 import {
   CELL_DESIGN_SPECS,
@@ -42,6 +32,13 @@ import {
 import acceptance from '../unit-construction-settings-acceptance.json';
 import { renderMechCalculations } from '../unit-construction-validity';
 import { captureConstructionWeights } from '../unit-construction-weights';
+import {
+  okOutcome,
+  registerCatalogHooks,
+  VERIFIER_SETTINGS,
+} from './unit-construction-behavior.test-helpers';
+
+const { goalPins } = derivation;
 
 // Equipment catalog reads public/data/equipment/official from disk under jsdom.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -86,52 +83,14 @@ const APPLICABLE_UNDERWEIGHT_CELLS: readonly (readonly [string, string])[] = [
   ['vehicles', 'TestTank'],
 ];
 
-const okOutcome = (
-  isValid: boolean,
-  errors: readonly string[] = isValid ? [] : ['opaque-validation-error'],
-  handlerName = 'InjectedHandler',
-): IValidationOutcome => ({
-  stage: 'ok',
-  isValid,
-  errors,
-  warnings: [],
-  handlerName,
-});
-
-beforeEach(async () => {
-  resetHandlerInitialization();
-  resetUnitTypeRegistry();
-  resetUnitValidationRules();
-  resetUnitValidationOrchestrator();
-  await getEquipmentRegistry().initialize();
-  await getEquipmentLookupService().initialize();
-});
-
-afterEach(() => {
-  resetEquipmentLookupService();
-  resetEquipmentRegistry();
-  resetEquipmentLoader();
-  resetHandlerInitialization();
-  resetUnitTypeRegistry();
-  resetUnitValidationRules();
-  resetUnitValidationOrchestrator();
-});
+registerCatalogHooks();
 
 describe('pinned Java citations and independent design hygiene', () => {
   test('matches local goalPins in config/reference-policy/derivation.json', () => {
-    const raw = fs.readFileSync(
-      path.join(process.cwd(), 'config/reference-policy/derivation.json'),
-      'utf8',
-    );
-    const match = /"goalPins"\s*:\s*\{[\s\S]*?\}/.exec(raw);
-    expect(match).not.toBeNull();
-    const parsed = JSON.parse(`{${match![0]}}`) as {
-      goalPins: Record<string, string>;
-    };
-    expect(BEHAVIOR_GOAL_PINS.megamek).toBe(parsed.goalPins.megamek);
-    expect(BEHAVIOR_GOAL_PINS.megameklab).toBe(parsed.goalPins.megameklab);
-    expect(BEHAVIOR_GOAL_PINS.mmData).toBe(parsed.goalPins['mm-data']);
-    expect(BEHAVIOR_GOAL_PINS.mekhq).toBe(parsed.goalPins.mekhq);
+    expect(BEHAVIOR_GOAL_PINS.megamek).toBe(goalPins.megamek);
+    expect(BEHAVIOR_GOAL_PINS.megameklab).toBe(goalPins.megameklab);
+    expect(BEHAVIOR_GOAL_PINS.mmData).toBe(goalPins['mm-data']);
+    expect(BEHAVIOR_GOAL_PINS.mekhq).toBe(goalPins.mekhq);
   });
 });
 
@@ -479,32 +438,7 @@ describe('adverse detection: unexpected skips, refusal, drift, fallback, and non
 
 describe('production settings comparison', () => {
   test('reads live decisions independently of the supplied reference flags', () => {
-    const baseSettings: Record<string, unknown> = {
-      getWeightCeilingEngine: 'HALF_TON',
-      getWeightCeilingStructure: 'HALF_TON',
-      getWeightCeilingArmor: 'HALF_TON',
-      getWeightCeilingControls: 'HALF_TON',
-      getWeightCeilingWeapons: 'TON',
-      getWeightCeilingTargComp: 'TON',
-      getWeightCeilingGyro: 'HALF_TON',
-      getWeightCeilingTurret: 'HALF_TON',
-      getWeightCeilingLifting: 'HALF_TON',
-      getWeightCeilingPowerAmp: 'HALF_TON',
-      getMaxOverweight: 0,
-      getMinUnderweight: 1,
-      showOverweightedEntity: true,
-      showUnderweightEntity: false,
-      showCorrectArmor: true,
-      showCorrectCritical: true,
-      showFailedEquip: true,
-      showIncorrectIntroYear: true,
-      getIntroYearMargin: 5,
-      skip: false,
-      getTargetingComputerCrits: 0,
-      getPrintSize: 70,
-      gameYear: -1,
-      ammoTechLevel: 1,
-    };
+    const baseSettings: Record<string, unknown> = VERIFIER_SETTINGS;
     const rows: ISettingsRow[] = [
       {
         path: 'meks/probe.mtf',

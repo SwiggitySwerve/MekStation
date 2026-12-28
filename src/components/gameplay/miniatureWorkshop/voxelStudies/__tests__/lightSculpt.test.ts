@@ -4,7 +4,7 @@ import {
   type IMechPart,
 } from '../../../tabletop/mechKitParts';
 /** Sculpted definition of the four light and medium hand-built bodies.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
+ */
 import { bounds, section, getBox as get } from '../geometry.test-helpers';
 import { hunchbackStudy } from '../hunchback';
 import { jennerStudy } from '../jenner';

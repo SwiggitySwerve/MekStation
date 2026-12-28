@@ -17,7 +17,6 @@ import type {
 
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
-import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import type { CanonicalCombatCatalogSnapshot } from './canonicalCatalogAdmission';
 
@@ -52,10 +51,8 @@ export function needsAssignedDesign(
 ): boolean {
   const { unitRef } = unit;
   if (catalog?.status !== 'ready' || !unit.unitId || !unitRef) return false;
-  const parsed = parseRosterUnitSource(unit.unitSource);
-  if (parsed.kind === 'invalid') return false;
   if (!refMatchesRecordedSource(unitRef, unit.unitSource)) return false;
-  return parsed.source === 'custom'
+  return unit.unitSource === 'custom'
     ? catalog.customCombatRefs?.has(unitRef) !== true
     : !catalog.unitRefs.has(unitRef);
 }

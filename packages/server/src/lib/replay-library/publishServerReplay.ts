@@ -3,6 +3,9 @@
  * stored events, never a client's upload, and decides whether they may be
  * shown.
  */
+
+import path from 'node:path';
+
 import type { IPvPReplayManifestEntry } from '@/lib/replay-library/types';
 import type { ScenarioTemplateType } from '@/types/encounter';
 import type { IEncounterMeta, IGameEvent, IGameState } from '@/types/gameplay';
@@ -12,8 +15,9 @@ import {
   replayBvTotal,
   replayTurnCount,
 } from '@/lib/replay-library/eventMetadata';
+import { appendManifestEntry } from '@/lib/replay-library/index-writer';
+import { writeEventLog } from '@/lib/simulation-files/eventLogPersistence';
 import { GameSide, ReplaySource } from '@/types/gameplay';
-import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 import { itemAt } from '@/utils/indexed';
 
 import { isReplayId } from './deleteReplay';
@@ -59,26 +63,14 @@ export async function publishPvPReplay(
   const { gameId } = itemAt(events, 0);
   if (!isReplayId(gameId))
     throw new Error('The match id cannot name a replay file');
-  const body = events
-    .map((event) =>
-      serializeEvent({
-        replaySource: ReplaySource.PvP,
-        ...replayLibraryImage(event),
-      }),
-    )
-    .join('\n');
-
-  const { mkdir, writeFile } = await import('node:fs/promises');
-  const path = await import('node:path');
-  const { appendManifestEntry } =
-    await import('@/lib/replay-library/index-writer');
-  const folder = path.resolve(
-    replayLibraryRoot(),
-    'simulation-reports',
-    ReplaySource.PvP,
+  await writeEventLog(
+    gameId,
+    events.map((event) => ({
+      replaySource: ReplaySource.PvP,
+      ...replayLibraryImage(event),
+    })),
+    path.resolve(replayLibraryRoot(), 'simulation-reports', ReplaySource.PvP),
   );
-  await mkdir(folder, { recursive: true });
-  await writeFile(path.join(folder, `${gameId}.jsonl`), body, 'utf-8');
 
   const winner = state.result?.winner;
   await appendManifestEntry({

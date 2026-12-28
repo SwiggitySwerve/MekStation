@@ -5,10 +5,7 @@
  */
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 
-import {
-  readSoloSource,
-  soloDatabase,
-} from '@/lib/campaign/authority/soloAuthority';
+import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import {
   restart,
   withSoloDatabase,
@@ -24,14 +21,9 @@ import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { soloEnrollmentSchema } from '@/types/campaign/SoloEnrollment';
 
-import { recoverSoloCampaign } from '../../authority/soloRecovery';
+import { accept, body, facts, quoteFor } from './soloDayReads';
 
 withSoloDatabase();
-
-type Access = ReturnType<typeof freshAccess>;
-
-const body = (access: Access) =>
-  readSoloSource(soloDatabase(), access).record.body;
 
 /** With no contract a day counts a quarter, so each unit is due every fourth.
  *
@@ -76,30 +68,11 @@ function enroll(mode: SoloMode, flag = true, allHurt = false) {
   return access;
 }
 
-function restQuote(access: Access) {
-  const desk = soloOperationDesk(access);
-  const quote = desk.recovery!.find((row) => row.title === 'Rest for 14 days')!;
-  return { desk, quote };
-}
-
-function accept(access: Access, { desk, quote }: ReturnType<typeof restQuote>) {
-  recoverSoloCampaign(access, {
-    kind: 'Recover',
-    quoteId: quote.id,
-    expected: desk.head,
-  });
-}
-
-const facts = (access: Access) => ({
-  desk: soloOperationDesk(access),
-  body: body(access),
-});
-
 describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
   it('names the checks without rolling them', () => {
     const access = enroll(mode);
     const before = body(access);
-    const { quote } = restQuote(access);
+    const { quote } = quoteFor(access, 14);
     expect(quote.checks).toEqual({
       lines: [
         'Maintenance checks on 3025-01-28, 3025-02-01, 3025-02-05.',
@@ -112,7 +85,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
 
   it('applies them on acceptance and keeps what happened, once', () => {
     const access = enroll(mode);
-    const offered = restQuote(access);
+    const offered = quoteFor(access, 14);
     accept(access, offered);
     restart();
     const after = facts(access);
@@ -146,13 +119,13 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
   });
 
   it('names a turnover check for people who recover before it', () => {
-    const { quote } = restQuote(enroll(mode, true, true));
+    const { quote } = quoteFor(enroll(mode, true, true), 14);
     expect(quote.checks?.lines).toContain('Turnover checks on 3025-02-01.');
   });
 
   it('leaves everything as it was when the campaign write fails', () => {
     const access = enroll(mode);
-    const offered = restQuote(access);
+    const offered = quoteFor(access, 14);
     const before = facts(access);
     const db = soloDatabase();
     db.exec(
@@ -170,7 +143,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
 
   it('rolls nothing in a campaign from before the checks', () => {
     const access = enroll(mode, false);
-    const offered = restQuote(access);
+    const offered = quoteFor(access, 14);
     expect(offered.quote).not.toHaveProperty('checks');
     accept(access, offered);
     const after = facts(access);

@@ -1,22 +1,8 @@
 /**
- * Campaign construction-maxima population.
- *
- * `ICampaign.unitMaxStates` is the full-health reference the repair-queue
- * builder, the maintenance cap, and the roster card's damage bar all diff
- * against. Before `R9.roster-damage` nothing in production ever wrote it,
- * so every consumer was permanently exercising its own "absent → skip"
- * branch. This module is the one writer: it resolves the missing entries
- * through the canonical/custom source authority and merges them in.
- *
- * Called at the two points a roster unit can appear without an entry:
- * when a unit joins the roster (campaign creation) and when an existing
- * campaign is loaded from the server. Reuse verified limits and recheck
- * custom limits whose origin was never recorded.
- *
- * A campaign whose roster the server already stores reads each unit's
- * assigned design copy (task 1.2.2), so library and catalog changes cannot
- * move its limits. The creation wizard resolves before that row exists and
- * keeps the exact-version path.
+ * The one writer of `ICampaign.unitMaxStates`, run when a unit joins the roster
+ * and when a campaign is loaded from the server. A campaign whose roster the
+ * server stores reads each unit's assigned design copy, so library and catalog
+ * changes cannot move its limits.
  */
 
 import type { IMaxStateRosterUnit } from '@/lib/campaign/maxState/unitMaxStateResolver';
@@ -32,12 +18,8 @@ import {
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 /**
- * The staged form, for a caller that installs the campaign itself: the
- * maxima `existing` would hold once the missing entries resolve, without
- * touching any store or saving. A caller that must not write when it has
- * gone stale (the guarded saved-record refresh) checks after this await
- * and adopts the result with the record, so no `updateCampaign` or PUT
- * runs on its behalf.
+ * Returns the limits `existing` would hold once the missing entries resolve and
+ * writes nothing; the caller checks for staleness after the await.
  *
  * `persistedCampaignId` names a campaign whose roster the server stores;
  * its units' limits then come from their assigned copies.

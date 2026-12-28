@@ -13,6 +13,7 @@ import type { ArmorLocationIssue } from '@/utils/armor/armorLocationIssues';
 
 import { MechLocation } from '@/types/construction';
 
+import { clampArmorFillRatio } from '../shared/ArmorCapacityFill';
 import { hasTorsoRear } from '../shared/MechSilhouette';
 import {
   BLUEPRINT_FISTS,
@@ -50,10 +51,7 @@ export function plateValues(
   const rear = hasRear ? (data?.rear ?? 0) : 0;
   const total = front + rear;
   const maximum = data?.maximum ?? 0;
-  const ratio =
-    maximum > 0 && Number.isFinite(total)
-      ? Math.min(1, Math.max(0, total / maximum))
-      : 0;
+  const ratio = clampArmorFillRatio(total, maximum);
   return { front, rear, total, maximum, hasRear, ratio };
 }
 

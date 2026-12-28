@@ -14,15 +14,10 @@ import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
 /**
- * Projects authoritative state onto the campaign store through the pure
- * function every viewer uses (design D9): the host's view is a grant
- * property, not a hosting property, so it has no host-specific path.
- *
- * `serverState` installs the projection as server state rather than an
- * edit, so it does not mark the record dirty (2.3.45): a baseline or
- * checkpoint the server sent is not something the host has to save, and a
- * dirty flag here made the host's next day advance save first, publishing
- * a checkpoint the guests had not acknowledged when the advance arrived.
+ * Project authoritative state onto the campaign store through the pure function
+ * every viewer uses. `serverState` marks it as the server's, so it is not dirty:
+ * the server sent it, and a dirty flag would make the host save before its next
+ * day advance.
  */
 export function projectStateOntoCampaignStore(
   store: ReturnType<typeof getCampaignStore>,

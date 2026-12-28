@@ -12,30 +12,6 @@ function formatSignedModifier(value: number): string {
   return value >= 0 ? `+${value}` : `${value}`;
 }
 
-function modifierNamesAttribute(
-  modifiers: readonly IToHitModifier[],
-): string | undefined {
-  return modifiers.length > 0
-    ? modifiers.map((modifier) => modifier.name).join('|')
-    : undefined;
-}
-
-function modifierValuesAttribute(
-  modifiers: readonly IToHitModifier[],
-): string | undefined {
-  return modifiers.length > 0
-    ? modifiers.map((modifier) => `${modifier.value}`).join('|')
-    : undefined;
-}
-
-function modifierSourcesAttribute(
-  modifiers: readonly IToHitModifier[],
-): string | undefined {
-  return modifiers.length > 0
-    ? modifiers.map((modifier) => modifier.source).join('|')
-    : undefined;
-}
-
 function modifierDescriptionsAttribute(
   modifiers: readonly IToHitModifier[],
 ): string | undefined {
@@ -67,9 +43,15 @@ export function CombatToHitModifierRows({
       {...projectionAttributes}
       data-combat-to-hit-number={combatInfo.toHitNumber}
       data-combat-to-hit-modifier-count={modifiers.length}
-      data-combat-to-hit-modifier-names={modifierNamesAttribute(modifiers)}
-      data-combat-to-hit-modifier-values={modifierValuesAttribute(modifiers)}
-      data-combat-to-hit-modifier-sources={modifierSourcesAttribute(modifiers)}
+      data-combat-to-hit-modifier-names={modifiers
+        .map((modifier) => modifier.name)
+        .join('|')}
+      data-combat-to-hit-modifier-values={modifiers
+        .map((modifier) => `${modifier.value}`)
+        .join('|')}
+      data-combat-to-hit-modifier-sources={modifiers
+        .map((modifier) => modifier.source)
+        .join('|')}
       data-combat-to-hit-modifier-descriptions={modifierDescriptionsAttribute(
         modifiers,
       )}

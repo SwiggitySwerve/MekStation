@@ -9,8 +9,9 @@ import type {
   IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
-import type { IGameEvent, IGameUnit } from '@/types/gameplay';
+import type { IGameEvent } from '@/types/gameplay';
 
+import { gameUnit as isolationGameUnit } from '@/__tests__/helpers/roster';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
@@ -21,10 +22,6 @@ import type { InMemoryMatchStore } from '../InMemoryMatchStore';
 
 import { ServerMatchHost } from '../ServerMatchHost';
 
-/**
- * WHAT: a host-ready adapted unit for isolation fixtures.
- * WHY: recovery needs a real GameCreated log, not a stub event list.
- */
 export function isolationAdaptedUnit(
   id: string,
   side: GameSide,
@@ -72,27 +69,9 @@ export function isolationAdaptedUnit(
   } as unknown as IAdaptedUnit;
 }
 
-/**
- * WHAT: catalog-facing game unit paired with isolationAdaptedUnit.
- * WHY: ServerMatchHost.create requires both adapted and game units.
- */
-export function isolationGameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  };
-}
+export { isolationGameUnit };
 
-/**
- * WHAT: durable match meta for an isolation pair.
- * WHY: listActiveMatches only returns status active; lobby stays the
- * control that recovery never saw.
- */
+/** Only active matches are recovered; a lobby one is the control. */
 export function isolationMatchMeta(
   matchId: string,
   status: IMatchMeta['status'] = 'active',
@@ -123,10 +102,6 @@ export function isolationMatchMeta(
   };
 }
 
-/**
- * WHAT: a live host whose appends become the store's authority log.
- * WHY: a gapped copy has to start from a real contiguous history.
- */
 export async function isolationLiveHost(
   matchId: string,
   store: IMatchStore,
@@ -148,15 +123,11 @@ export async function isolationLiveHost(
     ],
     diceSeed: 9,
   });
-  await Promise.resolve();
-  await Promise.resolve();
+  await host.whenOpeningSaved();
   return host;
 }
 
-/**
- * WHAT: copies a healthy log onto another match with a sequence hole.
- * WHY: sequence-gap is the corruption class recovery will quarantine.
- */
+/** Copies a healthy log to another match, skipping one sequence number. */
 export async function punchSequenceGap(
   store: InMemoryMatchStore,
   targetMatchId: string,
@@ -175,10 +146,6 @@ export async function punchSequenceGap(
   });
 }
 
-/**
- * WHAT: probe socket that records outbound frames.
- * WHY: isolation asserts the healthy recovered host still admits.
- */
 export function isolationProbeSocket(): {
   send(data: string): void;
   close(): void;

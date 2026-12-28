@@ -1,22 +1,4 @@
-/**
- * BattleMech Unit State Duplication Helper
- *
- * Builds an independent duplicate UnitState from an active Mech store snapshot:
- * - Reuses getEditableUnitSnapshot as the single owner of editable design fields
- *   (including lamType and originalBuildYear)
- * - Deep-clones all nested structures and remaps equipment instanceIds + ammo links
- * - Preserves loader-owned source context and diagnostics (bvContext,
- *   unrecoveredCriticalSlots, failedEquipment)
- * - Mints a fresh unit UUID, fresh timestamps, modified draft status, and drops
- *   library save receipts and originating definition provenance.
- */
-
-import type { IMechBVContext } from '@/services/construction/editableMechProjection';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
-import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';
-import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
-import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
-import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
 import { getEditableUnitSnapshot } from '@/unit-editor/unitEditSnapshot';
 import { type ISelectionMemory, type UnitState } from '@/unit-editor/unitState';
@@ -35,6 +17,7 @@ function clonePlainValue<T>(value: T): T {
   return value;
 }
 
+/** A category missing from an older draft becomes an empty one. */
 function cloneSelectionMemory(memory: ISelectionMemory): ISelectionMemory {
   return {
     engine: { ...memory.engine },
@@ -44,38 +27,6 @@ function cloneSelectionMemory(memory: ISelectionMemory): ISelectionMemory {
     heatSink: { ...memory.heatSink },
     armor: { ...memory.armor },
   };
-}
-
-function cloneFluff(
-  fluff: ISerializedFluff | undefined,
-): ISerializedFluff | undefined {
-  if (fluff === undefined) return undefined;
-  return {
-    ...fluff,
-    ...(fluff.systemManufacturer !== undefined
-      ? { systemManufacturer: { ...fluff.systemManufacturer } }
-      : {}),
-  };
-}
-
-function cloneCrewSeats(
-  crewSeats: readonly IMechCrewSeat[] | undefined,
-): readonly IMechCrewSeat[] | undefined {
-  return crewSeats === undefined
-    ? undefined
-    : crewSeats.map((seat) => ({ ...seat }));
-}
-
-function cloneArmActuators(
-  armActuators: ArmActuatorConfig | undefined,
-): ArmActuatorConfig | undefined {
-  if (armActuators === undefined) return undefined;
-  return Object.fromEntries(
-    Object.entries(armActuators).map(([location, config]) => [
-      location,
-      config ? { ...config } : config,
-    ]),
-  ) as ArmActuatorConfig;
 }
 
 function cloneMountedEquipmentWithFreshIds(
@@ -121,26 +72,13 @@ function cloneMountedEquipmentWithFreshIds(
   });
 }
 
-function cloneUnrecoveredCriticalSlots(
-  entries: readonly IUnrecoveredCriticalSlot[] | undefined,
-): readonly IUnrecoveredCriticalSlot[] | undefined {
-  return entries === undefined
-    ? undefined
-    : entries.map((entry) => ({ ...entry }));
-}
-
-function cloneBVContext(
-  context: IMechBVContext | undefined,
-): IMechBVContext | undefined {
-  return context === undefined ? undefined : clonePlainValue(context);
-}
-
 /**
  * Build a complete, independent duplicate BattleMech UnitState.
  *
  * Preserves existing name semantics (`newName ?? "${sourceState.name} (Copy)"`),
  * mints a fresh unit ID, equipment instance IDs, and timestamps, marks the copy
  * as a modified unsaved draft, and omits `librarySave` and `sourceDefinition`.
+ * Loader-owned context and diagnostics are preserved.
  */
 export function buildDuplicateUnitState(
   sourceState: UnitState,
@@ -148,8 +86,8 @@ export function buildDuplicateUnitState(
 ): UnitState {
   const now = Date.now();
   const snapshot = getEditableUnitSnapshot(sourceState);
-  const bvContext = cloneBVContext(sourceState.bvContext);
-  const unrecoveredCriticalSlots = cloneUnrecoveredCriticalSlots(
+  const bvContext = clonePlainValue(sourceState.bvContext);
+  const unrecoveredCriticalSlots = clonePlainValue(
     sourceState.unrecoveredCriticalSlots,
   );
   const failedEquipment =
@@ -161,13 +99,13 @@ export function buildDuplicateUnitState(
     ...snapshot,
     id: generateUUID(),
     name: newName ?? `${sourceState.name} (Copy)`,
-    fluff: cloneFluff(snapshot.fluff),
-    crewSeats: cloneCrewSeats(snapshot.crewSeats),
+    fluff: clonePlainValue(snapshot.fluff),
+    crewSeats: clonePlainValue(snapshot.crewSeats),
     componentTechBases: { ...snapshot.componentTechBases },
     selectionMemory: cloneSelectionMemory(snapshot.selectionMemory),
     frankenStructure: cloneSerializedStructure(snapshot.frankenStructure),
     armorAllocation: { ...snapshot.armorAllocation },
-    armActuators: cloneArmActuators(snapshot.armActuators),
+    armActuators: clonePlainValue(snapshot.armActuators),
     equipment: cloneMountedEquipmentWithFreshIds(snapshot.equipment),
     ...(bvContext !== undefined ? { bvContext } : {}),
     ...(unrecoveredCriticalSlots !== undefined

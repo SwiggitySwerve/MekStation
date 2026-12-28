@@ -2,7 +2,6 @@
  * A hosted free-for-all: every seat is a side of its own, and a side that is
  * gives up leaves the battle to the others while two or more still stand.
  */
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { CreateMultiplayerMatchBodySchema } from '@/lib/api/securitySchemas';
@@ -10,10 +9,14 @@ import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { sidesStanding } from '@/utils/gameplay/battleSides';
-import { hexDistance } from '@/utils/gameplay/hexMath';
+import { hexDistance, hexNeighbor } from '@/utils/gameplay/hexMath';
 import { DEFAULT_SENSOR_RANGE } from '@/utils/gameplay/visibility';
 
-import { CrewBattle, refusals } from './coopUnitControl.test-helpers';
+import {
+  CrewBattle,
+  fakeTimeouts,
+  refusals,
+} from './coopUnitControl.test-helpers';
 
 const PLAYERS = ['host', 'guest', 'ally'] as const;
 const SIDES = [GameSide.Player, GameSide.Opponent, GameSide.Third] as const;
@@ -53,18 +56,7 @@ beforeEach(async () => {
     neverJoined: ['host', 'guest'],
     meta: threeSides,
   });
-  // Only the reconnect timer is simulated; the store and queue are real.
-  jest.useFakeTimers({
-    doNotFake: [
-      'Date',
-      'hrtime',
-      'nextTick',
-      'performance',
-      'queueMicrotask',
-      'setInterval',
-      'clearInterval',
-    ],
-  });
+  fakeTimeouts();
   for (const playerId of PLAYERS) await battle.join(playerId);
 });
 
@@ -90,6 +82,30 @@ it('gives every seat its own side and lets each act in turn', async () => {
     expect(refusals(await battle.pass(owner, unitId))).toEqual([]);
   }
   expect(acted.sort()).toEqual([...PLAYERS].sort());
+});
+
+it('lets the third side walk after the host restarts', async () => {
+  // A journaled host decides each order on a session built from its own units.
+  await battle.dispose();
+  battle = await CrewBattle.open({
+    versus: true,
+    neverJoined: ['host', 'guest'],
+    meta: threeSides,
+  });
+  await battle.restart();
+  for (const playerId of PLAYERS) await battle.join(playerId);
+  await battle.untilPhase(GamePhase.Movement);
+  await battle.untilActive('unit-ally');
+  const { position, facing } = battle.state.units['unit-ally'];
+  const walk = {
+    kind: 'Move',
+    unitId: 'unit-ally',
+    to: hexNeighbor(position, facing),
+    facing,
+    movementType: 'walk',
+  } as const;
+  expect(refusals(await battle.order('ally', walk))).toEqual([]);
+  expect(battle.state.units['unit-ally'].position).toEqual(walk.to);
 });
 
 it('fights on when a player concedes, and ends with the next one', async () => {

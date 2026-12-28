@@ -277,6 +277,7 @@ export function readSoloDeployment(
           ...crew.flatMap(({ pilotId }) => repository.getById(pilotId) ?? []),
         ],
       };
+      const adapted = [...prepared.playerAdapted, ...prepared.opponentAdapted];
       const tired = (
         unit: IGameUnit,
         instance?: (typeof roster)[number],
@@ -286,9 +287,7 @@ export function readSoloDeployment(
           instance?.unit,
           instance && deserializeRosterEntry(instance.pilot),
           people,
-          [...prepared.playerAdapted, ...prepared.opponentAdapted].find(
-            ({ id }) => id === unit.id,
-          )?.crewSlots,
+          adapted.find(({ id }) => id === unit.id)?.crewSlots,
         );
         return crewFatigue ? { ...unit, crewFatigue } : unit;
       };

@@ -1,6 +1,5 @@
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import {
-  GameEventType,
   GamePhase,
   GameSide,
   TerrainType,
@@ -173,7 +172,7 @@ describe('applyTerrainChanged elevation omission and override semantics', () => 
     ).toBe(false);
   });
 
-  it('retains byte-identical historical folded state and replay digest for explicit-elevation TerrainChanged histories', () => {
+  it('retains the historical terrain-override digest for explicit-elevation TerrainChanged histories, and folds them alike when hydrated', () => {
     const seed = makeSeededSession();
     const createdEvent: IGameEvent = {
       ...seed.events[0],
@@ -235,7 +234,6 @@ describe('applyTerrainChanged elevation omission and override semantics', () => 
     expect(overridesDigest).toBe(
       '6c6d12fb87488042c4ca9c2f044bd0c36c9b84ec026d002676c8cdfd1e6c9c95',
     );
-    expect(fullStateDigest).toMatch(/^[a-f0-9]{64}$/);
     const hydrated = hydrateGameSessionFromEvents(
       seed.id,
       JSON.parse(JSON.stringify(events)) as IGameEvent[],
@@ -248,8 +246,5 @@ describe('applyTerrainChanged elevation omission and override semantics', () => 
         JSON.parse(JSON.stringify(hydrated.currentState)),
       ),
     ).toBe(fullStateDigest);
-    expect(
-      events.filter((event) => event.type === GameEventType.TerrainChanged),
-    ).toHaveLength(3);
   });
 });

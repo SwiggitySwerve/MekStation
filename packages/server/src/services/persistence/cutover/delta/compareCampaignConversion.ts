@@ -45,12 +45,10 @@ const WRITE_SET = new Set<string>([
   RECEIPTS,
   ...Object.values(JOURNAL),
 ]);
-function hashes(inventory: ISqliteDatabaseInventory) {
-  return {
-    contentHash: inventory.contentHash,
-    schemaHash: inventory.schemaHash,
-  };
-}
+const hashes = ({ contentHash, schemaHash }: ISqliteDatabaseInventory) => ({
+  contentHash,
+  schemaHash,
+});
 
 export function compareCampaignConversion(
   input: ICampaignConversionInput,
@@ -146,7 +144,7 @@ export function compareCampaignConversion(
   const added = compareConversionSchema(
     was.schema,
     now.schema,
-    decided ? [...owners.receipts, ...owners.decisions] : [],
+    decided ? owners : [],
     report,
   );
 

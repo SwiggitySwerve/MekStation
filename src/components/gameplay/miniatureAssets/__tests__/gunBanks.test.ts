@@ -34,6 +34,7 @@ import { seatHardware } from '../seatHardware';
 import { groupBounds } from '../surfaces';
 import { MountLevel } from '../weaponGeometry';
 import { gunBox } from '../weaponSize';
+import { orders } from './rightArm.test-support';
 
 const TONNAGE = 50;
 const HUGE = { width: 100, height: 100, length: 100 };
@@ -265,23 +266,10 @@ describe('a bank of guns', () => {
   });
 
   const cannon = gun('x', 'ac-20');
-  const orders = <T>(list: readonly T[]): T[][] =>
-    list.length < 2
-      ? [[...list]]
-      : list.flatMap((first, i) =>
-          orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [
-            first,
-            ...rest,
-          ]),
-        );
-
   it('yields to a larger gun of its section, in any order of the loadout', () => {
     for (const guns of orders([cannon, laser('a'), laser('b'), laser('c')])) {
       const { x, ...lasers } = seats(assemble(table, guns));
-      expect([guns.map((g) => g.instanceId), x]).toEqual([
-        guns.map((g) => g.instanceId),
-        'house',
-      ]);
+      expect(x).toEqual('house');
       expect(Object.values(lasers).sort()).toEqual([
         'spare-1',
         'spare-2',
@@ -795,6 +783,12 @@ describe('a round collar', () => {
     expect(hardpointTableErrors(tableFor([side])).join()).toMatch(/saddle/);
   });
 
+  /** Distances from the bore of the vertices on one y plane. */
+  const radii = (positions: Float32Array, y: number) =>
+    Array.from({ length: positions.length / 3 }, (_, i) => 3 * i)
+      .filter((i) => Math.abs(positions[i + 1] - y) < 1e-5)
+      .map((i) => Math.hypot(positions[i], positions[i + 2] - 40));
+
   it('keeps a thin collar inside its own rim and depth', () => {
     const thin: ISeatSaddle = {
       center: [0, 0, 0],
@@ -812,10 +806,7 @@ describe('a round collar', () => {
     expect(lo[1]).toBeCloseTo(1.96);
     expect(hi[1]).toBeCloseTo(2.04);
     const { positions } = supports[0];
-    const rim: number[] = [];
-    for (let i = 0; i < positions.length; i += 3)
-      if (Math.abs(positions[i + 1] - 2.04) < 1e-5)
-        rim.push(Math.hypot(positions[i], positions[i + 2] - 40));
+    const rim = radii(positions, 2.04);
     expect(Math.min(...rim)).toBeCloseTo(0.09, 5);
     expect(Math.max(...rim)).toBeLessThan(0.1);
   });
@@ -831,12 +822,8 @@ describe('a round collar', () => {
     const { lo, hi } = groupBounds(supports, G.Upper);
     expect(supports.map((s) => s.material)).toEqual([M.Armor]);
     const { positions } = supports[0];
-    const radii = (y: number) =>
-      Array.from({ length: positions.length / 3 }, (_, i) => 3 * i)
-        .filter((i) => Math.abs(positions[i + 1] - y) < 1e-5)
-        .map((i) => Math.hypot(positions[i], positions[i + 2] - 40));
-    expect(Math.min(...radii(8.5))).toBeCloseTo(1.6);
-    expect(Math.max(...radii(7.9))).toBeCloseTo(1.6);
+    expect(Math.min(...radii(positions, 8.5))).toBeCloseTo(1.6);
+    expect(Math.max(...radii(positions, 7.9))).toBeCloseTo(1.6);
     expect(lo[1]).toBeCloseTo(7.5);
     expect(hi[1]).toBeCloseTo(8.5);
     expect(hi[0] - lo[0]).toBeCloseTo(4, 1);

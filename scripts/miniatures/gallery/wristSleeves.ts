@@ -1,7 +1,6 @@
 /**
  * Short pulse lasers slide into two parallel sleeves on the same forearm.
  * A simplified rim can hide either insert from the ordinary four rays.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

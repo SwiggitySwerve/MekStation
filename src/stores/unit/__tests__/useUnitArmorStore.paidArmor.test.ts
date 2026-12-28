@@ -34,13 +34,9 @@ import {
 } from '@/utils/validation/mechValidationProjection';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 function loadCatalogMech(relPath: string) {
@@ -237,7 +233,6 @@ describe('useUnitArmorStore — deliberate paid armor vs patchwork allocated arm
     // 40 pts Clan FF (19.2 pts/t) = 2.0833 t -> 2.5 t.
     expect(store.getState().armorTonnage).toBe(2.5);
 
-    // Raising CT to 55/40 (95 pts Clan FF): 95 / 19.2 = 4.9479 t -> 5.0 t (IS FF would be 5.5 t; Standard would be 6.0 t).
     store.getState().setLocationArmor(MechLocation.CENTER_TORSO, 45, 10);
     // 55 / 19.2 = 2.8645 t -> 3.0 t (Standard 55 / 16 = 3.4375 -> 3.5 t).
     expect(store.getState().armorTonnage).toBe(3);

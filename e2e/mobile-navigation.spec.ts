@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 import { expectTouchTargets } from './helpers/compactLayout';
+import { waitForHydration } from './helpers/wait';
 
 const archer = JSON.parse(
   readFileSync(
@@ -9,21 +10,6 @@ const archer = JSON.parse(
     'utf8',
   ),
 ) as { chassis: string };
-
-/**
- * Waits for React hydration. The hamburger's onClick is a React handler —
- * clicking before hydration is a silent no-op and the overlay menu (which
- * renders only while open) never mounts (e2e triage RC9). `__E2E_MODE__`
- * is set by `_app.tsx`'s post-hydration `exposeStoresForE2E()` effect, so
- * it is a true hydration-complete signal under NEXT_PUBLIC_E2E_MODE.
- */
-async function waitForHydration(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => (window as { __E2E_MODE__?: boolean }).__E2E_MODE__ === true,
-    undefined,
-    { timeout: 15_000 },
-  );
-}
 
 // =============================================================================
 // Mobile Navigation Header Tests

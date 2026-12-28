@@ -286,40 +286,33 @@ export function mergeLedgerRows<
   );
 }
 
+/** The first projected event of `family`. */
+function findEffect<TEffect>(
+  events: readonly unknown[],
+  family: string,
+): TEffect | null {
+  const found = events.find(
+    (event) =>
+      event &&
+      typeof event === 'object' &&
+      (event as { family?: unknown }).family === family,
+  );
+  return (found as TEffect | undefined) ?? null;
+}
+
 export function findFundsEffect(
   events: readonly unknown[],
 ): Extract<
   IGmCampaignProjectedEffect,
   { readonly family: 'funds-transaction' }
 > | null {
-  for (const event of events) {
-    if (
-      event &&
-      typeof event === 'object' &&
-      (event as { family?: unknown }).family === 'funds-transaction'
-    ) {
-      return event as Extract<
-        IGmCampaignProjectedEffect,
-        { readonly family: 'funds-transaction' }
-      >;
-    }
-  }
-  return null;
+  return findEffect(events, 'funds-transaction');
 }
 
 export function findTimeEffect(
   events: readonly unknown[],
 ): IGmTimeCascadeProjectedEffect | null {
-  for (const event of events) {
-    if (
-      event &&
-      typeof event === 'object' &&
-      (event as { family?: unknown }).family === 'time-advance'
-    ) {
-      return event as IGmTimeCascadeProjectedEffect;
-    }
-  }
-  return null;
+  return findEffect(events, 'time-advance');
 }
 
 /** One line of what a jump's days did, and the days it happened on. */

@@ -1,6 +1,5 @@
 /**
  * Compare one candidate at a single detail level with fixed cameras and scale.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMechPart } from '@/components/gameplay/tabletop/mechKitParts';

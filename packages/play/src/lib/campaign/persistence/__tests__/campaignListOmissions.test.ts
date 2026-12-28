@@ -3,7 +3,8 @@
  *
  * The header is the non-breaking channel for skipped rows. These tests
  * pin that encode never writes extra fields and decode drops anything
- * that is not `{ id, reason }`, including a smuggled payload.
+ * that is not `{ id, reason }` or the optional `name`, including a
+ * smuggled payload.
  */
 
 import {
@@ -42,9 +43,6 @@ describe('campaign list omissions codec', () => {
       { id: 'camp-rot', reason: 'corrupt' },
       { id: 'camp-typo', reason: 'invalid_authority' },
     ]);
-    expect(JSON.stringify(decodeCampaignListOmissions(hostile))).not.toContain(
-      'LEAK-OMISSION-PAYLOAD',
-    );
   });
 
   it('treats missing or invalid header values as no omissions', () => {

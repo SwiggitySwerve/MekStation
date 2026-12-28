@@ -1,6 +1,5 @@
 /**
  * A worn sleeve can confirm the axis of a separately measured studio lens.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

@@ -125,6 +125,44 @@ describe('campaign command pipeline', () => {
     expect(retry).toEqual({ kind: 'duplicate', commandId: 'cmd-all' });
   });
 
+  it('refuses a command id reused for different work', async () => {
+    await run(spend(100_000), 'cmd-reused');
+
+    expect(await run(spend(200_000), 'cmd-reused')).toEqual({
+      kind: 'rejected',
+      reason: 'command-id-reused',
+    });
+    // A retry under a fresh intent id is still the same work.
+    expect(await run(spend(100_000, 'intent-2'), 'cmd-reused')).toEqual({
+      kind: 'duplicate',
+      commandId: 'cmd-reused',
+    });
+  });
+
+  it('refuses a command id that another campaign already used', async () => {
+    await run(spend(100_000), 'cmd-shared');
+    const other = 'campaign-other';
+    await importCampaignBaseline(journal, {
+      campaignId: other,
+      state: { ...createEmptyCampaignState(other), balance: 1_000_000 },
+      sourceSnapshotRevision: 1,
+      importedAt: NOW,
+    });
+
+    const result = await executeCampaignCommand(
+      { journal, authority: JOURNAL_AUTHORITY },
+      {
+        campaignId: other,
+        intent: { ...spend(100_000), campaignId: other },
+        authorPlayerId: AUTHOR,
+        commandId: 'cmd-shared',
+        ts: NOW,
+      },
+    );
+
+    expect(result).toEqual({ kind: 'rejected', reason: 'command-id-reused' });
+  });
+
   it('refuses to run at all on a blocked campaign', async () => {
     const result = await executeCampaignCommand(
       {

@@ -1,11 +1,6 @@
-/**
- * A Solo battle against tanks: the server fields them, the real engine fights
- * them, and the beaten ones are salvaged under their own name and price and
- * leave a prisoner each.
- */
+/** A Solo tank battle: salvage carries the tank's name and price, and crew are captured. */
 import { unitNewPrice } from '@/lib/campaign/maxState/unitNewPrice';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { soloEnrollmentSchema } from '@/types/campaign/SoloEnrollment';
 import { GameSide } from '@/types/gameplay';
 
 import { simulateSoloBattle } from '../soloEncounter';
@@ -17,32 +12,14 @@ import {
 import { applySoloBattle } from '../soloSettlement';
 import { findSoloBattle, inSoloDatabase } from './soloFixture';
 import {
-  enrollSeededCompany,
-  freshAccess,
+  enrollAgainstVehicles,
   operationSettings,
-  saveProgress,
-  twoUnitCompany,
 } from './soloOperationsFixture';
 
 const { opponentRef: _, ...settings } = operationSettings;
 
 async function fight(seed: number) {
-  const access = freshAccess();
-  enrollSeededCompany(
-    access,
-    'snapshot',
-    soloEnrollmentSchema.parse(twoUnitCompany()),
-    { currentDate: '3025-06-01T00:00:00.000Z', rngSeed: seed },
-  );
-  saveProgress(access, (body) => ({
-    ...body,
-    options: {
-      ...body.options,
-      enemyMechLances: 0,
-      enemyMixedLances: 0,
-      enemyVehicleLances: 1,
-    },
-  }));
+  const access = enrollAgainstVehicles(seed);
   const desk = soloOperationDesk(access);
   const review = prepareSoloOperation(access, {
     ...settings,

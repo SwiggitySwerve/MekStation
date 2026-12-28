@@ -1,5 +1,7 @@
-import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
+import {
+  handler,
+  load,
+} from '@/services/units/handlers/__tests__/ProtoMechEquipmentSource.test-helpers';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
   createDefaultProtoMechState,
@@ -80,34 +82,21 @@ describe('Pinned undamaged ProtoMech running movement', () => {
   it.each([false, true])(
     'projects a real raw source with explicit booster=%s',
     (booster) => {
-      const tags = {
-        UnitType: 'ProtoMek',
+      const unit = load({
         Name: 'Run probe',
-        Model: 'A',
-        year: '3060',
         type: 'Clan Level 2',
-        Tonnage: '2',
-        motion_type: 'Biped',
+        tonnage: '2',
         cruiseMP: '5',
         armor: '0\n0\n0\n0\n0',
         'Torso Equipment': booster ? 'CLMyomerBooster' : '',
-      };
-      const parsed = new BlkParserService().parse(
-        Object.entries(tags)
-          .map(([key, value]) => `<${key}>\n${value}\n</${key}>`)
-          .join('\n'),
-      );
-      if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-      const handler = new ProtoMechUnitHandler();
-      const loaded = handler.parse(parsed.data.document);
-      if (!loaded.success) throw new Error(loaded.error.errors.join('; '));
-      expect(loaded.data.unit).toMatchObject({
+      });
+      expect(unit).toMatchObject({
         cruiseMP: 5,
         engineRating: 16,
         hasMyomerBooster: booster,
       });
-      const before = JSON.stringify(loaded.data.unit);
-      handler.calculateBV(loaded.data.unit);
+      const before = JSON.stringify(unit);
+      handler.calculateBV(unit);
       expect(
         jest.mocked(calculateProtoMechBV).mock.lastCall?.[0],
       ).toMatchObject({
@@ -115,7 +104,7 @@ describe('Pinned undamaged ProtoMech running movement', () => {
         runMP: booster ? 10 : 8,
         engineRating: 16,
       });
-      expect(JSON.stringify(loaded.data.unit)).toBe(before);
+      expect(JSON.stringify(unit)).toBe(before);
     },
   );
 });

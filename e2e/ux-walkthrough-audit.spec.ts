@@ -2,10 +2,11 @@
  * UX Walkthrough Audit — normal-user journeys with per-step screenshot catalog
  *
  * Run via `npm run qc:ux-audit` (see scripts/qc/run-ux-walkthrough.mjs). Each
- * test below walks one user journey the way a first-time player would — no
- * seeded fixtures, no harness routes — and records every step (screenshot,
- * route, console errors, timing) through WalkthroughRecorder into the per-run
- * catalog under .sisyphus/evidence/ux-walkthrough/<runId>/.
+ * test below walks one user journey the way a first-time player would, without
+ * seeded fixtures or harness routes (but `placeOffers` moves contract offers to
+ * Terra, so no travel is walked), and records every step (screenshot, route,
+ * console errors, timing) through WalkthroughRecorder into the per-run catalog
+ * under .sisyphus/evidence/ux-walkthrough/<runId>/.
  *
  * Journeys are intentionally tolerant: a broken step records its failure
  * evidence and fails the journey test, but every journey runs regardless of
@@ -380,15 +381,9 @@ test.describe('ux walkthrough audit — desktop', () => {
         ).toBeVisible({ timeout: 20_000 });
       });
 
-      await walk.step(
-        'adjust heat sinks (autosave)',
-        async () => {
-          await page.getByTestId('structure-heat-sink-increment').click();
-        },
-        {
-          note: 'Edits autosave to local storage; the transient Saved toast is the only save feedback.',
-        },
-      );
+      await walk.step('adjust heat sinks (autosave)', async () => {
+        await page.getByTestId('structure-heat-sink-increment').click();
+      });
 
       await walk.step('view armor diagram', async () => {
         await page.getByRole('tab', { name: 'Armor' }).click();
@@ -491,25 +486,19 @@ test.describe('ux walkthrough audit — desktop', () => {
         expect(campaignId).not.toBe('');
       });
 
-      await walk.step(
-        'save the campaign to the server',
-        async () => {
-          const saveButton = page.getByTestId('campaign-save-now-btn');
-          await expect(saveButton).toBeEnabled({ timeout: 20_000 });
-          const saved = page.waitForResponse(
-            (response) =>
-              response.url().includes('/api/campaigns/') &&
-              response.request().method() === 'PUT' &&
-              response.ok(),
-            { timeout: 20_000 },
-          );
-          await saveButton.click();
-          await saved;
-        },
-        {
-          note: 'A new campaign lives only in browser storage until the player finds the Save now card — easy to lose a campaign without noticing.',
-        },
-      );
+      await walk.step('save the campaign to the server', async () => {
+        const saveButton = page.getByTestId('campaign-save-now-btn');
+        await expect(saveButton).toBeEnabled({ timeout: 20_000 });
+        const saved = page.waitForResponse(
+          (response) =>
+            response.url().includes('/api/campaigns/') &&
+            response.request().method() === 'PUT' &&
+            response.ok(),
+          { timeout: 20_000 },
+        );
+        await saveButton.click();
+        await saved;
+      });
 
       await walk.step('visit the starmap', async () => {
         await page.getByRole('link', { name: 'Starmap' }).click();
@@ -541,23 +530,22 @@ test.describe('ux walkthrough audit — desktop', () => {
         await accept.click();
       });
 
+      // Resolved against the page at each use.
+      const launchLink = missionId
+        ? page.getByTestId(`mission-launch-${missionId}`)
+        : page.locator('[data-testid^="mission-launch-"]').first();
+
       await walk.step('see the mission on the missions page', async () => {
         await page.getByRole('link', { name: 'Missions', exact: true }).click();
         await expect(
           page.locator('[data-testid^="mission-card-"]').first(),
         ).toBeVisible({ timeout: 20_000 });
-        const launchLink = missionId
-          ? page.getByTestId(`mission-launch-${missionId}`)
-          : page.locator('[data-testid^="mission-launch-"]').first();
         await expect(launchLink).toBeVisible({ timeout: 20_000 });
       });
 
       await walk.step(
         'open the mission launch screen',
         async () => {
-          const launchLink = missionId
-            ? page.getByTestId(`mission-launch-${missionId}`)
-            : page.locator('[data-testid^="mission-launch-"]').first();
           await launchLink.click();
           await expect(page.getByTestId('mission-launch-briefing')).toBeVisible(
             { timeout: 30_000 },

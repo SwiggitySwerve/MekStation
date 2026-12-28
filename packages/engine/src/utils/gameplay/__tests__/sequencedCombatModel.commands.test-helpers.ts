@@ -113,7 +113,6 @@ function weapon(id: string): IWeaponAttack {
         damage: 5,
         heat: 3,
         category: WeaponCategory.ENERGY,
-        isCluster: false,
         ...range,
       }
     : {
@@ -122,7 +121,6 @@ function weapon(id: string): IWeaponAttack {
         damage: 20,
         heat: 7,
         category: WeaponCategory.BALLISTIC,
-        isCluster: false,
         ...range,
       };
 }

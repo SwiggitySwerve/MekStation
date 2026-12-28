@@ -130,27 +130,13 @@ export function buildObjectiveMarkerAfter(
   correction: IGmCombatObjectiveStateCorrection,
   before: IObjectiveMarker | undefined,
 ): IObjectiveMarker | undefined {
-  if (correction.marker) {
-    const marker = {
-      ...correction.marker,
-      ...definedObjectPatch(correction.patch ?? {}),
-    };
-    return isObjectiveMarker(marker) ? marker : undefined;
-  }
+  const base = correction.marker ?? (correction.patch ? before : undefined);
+  if (!base) return undefined;
 
-  if (!before || !correction.patch) return undefined;
-
-  const marker = {
-    ...before,
-    ...definedObjectPatch(correction.patch),
-  };
+  const marker = { ...base, ...definedObjectPatch(correction.patch ?? {}) };
   return isObjectiveMarker(marker) ? marker : undefined;
 }
 
 export function hasObjectKeys(value: object | undefined): boolean {
   return value !== undefined && Object.keys(value).length > 0;
-}
-
-export function hasOwn(value: object, key: string): boolean {
-  return Object.prototype.hasOwnProperty.call(value, key);
 }

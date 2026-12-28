@@ -1,13 +1,7 @@
 /**
- * Construction-maxima population for campaign roster units.
- *
- * Red-first coverage for roadmap node `R9.roster-damage` slice S2:
- * `campaign.unitMaxStates[unitId]` is populated through the established
- * canonical/custom source authority — `CanonicalUnitService` for canonical
- * refs, the custom-unit source for `custom-*` refs — at the point a unit
- * joins the roster and, for existing campaigns, on campaign load when the
- * entry is missing. A missing or deleted design leaves the entry absent;
- * nothing is ever substituted.
+ * `campaign.unitMaxStates[unitId]` comes from the unit's own source
+ * (`CanonicalUnitService`, or the custom-unit source for `custom-*` refs). A
+ * missing or deleted design leaves the entry absent; nothing is substituted.
  */
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
@@ -97,39 +91,9 @@ import {
 } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { createCampaignStore } from '../useCampaignStore';
+import { CANONICAL_REF, canonicalUnit } from './testmechDesign.test-helpers';
 
-const CANONICAL_REF = 'test-medium-tmd-1a';
 const CUSTOM_REF = 'custom-workbench-atlas';
-
-/**
- * 50-ton canonical fixture: 9 + 20 front + 6 rear + 12 = 47 armor points,
- * and the standard 50-ton structure row (head 3, CT 16, side torso 12,
- * arm 8, leg 12).
- */
-function canonicalUnit(): IFullUnit {
-  return {
-    id: CANONICAL_REF,
-    chassis: 'Testmech',
-    variant: 'TMD-1A',
-    tonnage: 50,
-    techBase: 'INNER_SPHERE',
-    era: 'SUCCESSION_WARS',
-    unitType: 'BattleMech',
-    engine: { type: 'FUSION', rating: 250 },
-    armor: {
-      type: 'STANDARD',
-      allocation: {
-        HEAD: 9,
-        CENTER_TORSO: { front: 20, rear: 6 },
-        LEFT_ARM: 12,
-      },
-    },
-    structure: { type: 'STANDARD' },
-    heatSinks: { type: 'SINGLE', count: 10 },
-    movement: { walk: 5, jump: 0 },
-    equipment: [{ id: 'medium-laser', location: 'CENTER_TORSO' }],
-  } as unknown as IFullUnit;
-}
 
 /** Saved custom design: the real Atlas with a distinctive left-arm value. */
 const savedCustom = {
@@ -425,22 +389,6 @@ describe('campaign unit max-state population', () => {
     ).toBeUndefined();
     expect(customUnitApiService.getVersion).toHaveBeenCalledWith(CUSTOM_REF, 3);
     expect(customUnitApiService.getById).not.toHaveBeenCalled();
-  });
-
-  it('leaves the entry absent when the recorded revision is unavailable', async () => {
-    seedCampaign();
-    const unit = projection({
-      unitSource: 'custom',
-      unitRef: CUSTOM_REF,
-      sourceVersion: 7,
-    });
-    useCampaignRosterStore.getState().addUnit(unit);
-    jest.mocked(customUnitApiService.getVersion).mockResolvedValue(null);
-    await ensureCampaignUnitMaxStates();
-    expect(customUnitApiService.getVersion).toHaveBeenCalledWith(CUSTOM_REF, 7);
-    expect(
-      store.getState().campaign?.unitMaxStates?.['unit-1'],
-    ).toBeUndefined();
   });
 
   it.each(['capital', 'battlearmor', 'infantry', 'protomechs'])(

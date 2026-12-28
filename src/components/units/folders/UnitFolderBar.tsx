@@ -26,15 +26,6 @@ import { removeFilings, type IUnitFolder } from './unitFolderApi';
 import { folderPath } from './unitFolderNames';
 import { useUnitFolders } from './useUnitFolders';
 
-interface UnitFolderBarProps {
-  /** Ids of all saved designs that exist now. */
-  readonly unitIds: readonly string[];
-  /** Designs the player has ticked on the page. */
-  readonly selectedIds: ReadonlySet<string>;
-  /** null = all designs; otherwise only these ids are shown. */
-  readonly onFilterChange: (ids: ReadonlySet<string> | null) => void;
-}
-
 interface FolderBarProps {
   readonly kind: FolderItemKind;
   /** Ids of everything of this kind that the page can list. */
@@ -57,22 +48,6 @@ const UNFILED = 'unfiled';
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Request failed.';
-}
-
-/** The folder bar of the Custom Units page. */
-export function UnitFolderBar({
-  unitIds,
-  selectedIds,
-  onFilterChange,
-}: UnitFolderBarProps): React.ReactElement {
-  return (
-    <FolderBar
-      kind="unit"
-      itemIds={unitIds}
-      selectedIds={selectedIds}
-      onFilterChange={onFilterChange}
-    />
-  );
 }
 
 export function FolderBar({

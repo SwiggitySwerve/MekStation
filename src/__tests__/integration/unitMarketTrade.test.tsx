@@ -1,7 +1,6 @@
 /**
  * Buying and selling a unit on the Unit Market page, through the live campaign
- * and roster stores. Only the server is replaced: the save, and the design it
- * stores for a roster unit.
+ * and roster stores. We mock the shell, saves and server-stored roster design.
  */
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -35,29 +34,11 @@ import { PartQuality } from '@/types/campaign/quality/PartQuality';
 jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(),
 }));
-jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
-  useCampaignPageShell: () => {
-    const store = jest
-      .requireActual('@/stores/campaign/useCampaignStore')
-      .useCampaignStore();
-    return { campaign: store().campaign, store, isClient: true };
-  },
-  useCampaignLoadStatus: () => ({}),
-  renderPendingCampaignPage: () => null,
-  getLoadedCampaign: (shell: { campaign: unknown }) => shell.campaign,
-  CampaignPageFrameFromShell: ({ children }: React.PropsWithChildren) => (
-    <div>{children}</div>
-  ),
-  CampaignCommandBody: ({
-    actionError,
-    children,
-  }: React.PropsWithChildren<{ actionError?: string | null }>) => (
-    <>
-      {actionError && <p data-testid="action-error">{actionError}</p>}
-      {children}
-    </>
-  ),
-}));
+jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () =>
+  jest
+    .requireActual('./campaignPageShell.test-helpers')
+    .campaignPageShellMock(),
+);
 
 const LOCUST_PRICE = 1_512_400;
 const START = 5_000_000;

@@ -3,11 +3,9 @@ import type { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { classifyGameEventVisibility } from '@/utils/gameplay/gameEventVisibility';
-import { generateUUID } from '@/utils/uuid';
+import { generateUUID as generateEventId } from '@/utils/uuid';
 
-export function generateEventId(): string {
-  return generateUUID();
-}
+export { generateEventId };
 
 /**
  * The side an actor's id names (`player-1`), for every event a session or the

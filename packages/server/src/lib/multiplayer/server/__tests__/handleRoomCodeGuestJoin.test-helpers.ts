@@ -86,6 +86,24 @@ export async function closeRoomCodeGuestSession(): Promise<void> {
   await closeCampaignDeliveryHarness(harness);
 }
 
+/** The registered campaign. */
+export function entry() {
+  const registered = registry.get(MATCH_ID);
+  if (registered === null) throw new Error('expected a registered host');
+  return registered;
+}
+
+/** Advances the campaign through the host. */
+export async function advanceDay(intentId: string, days = 1): Promise<void> {
+  const result = await entry().host.applyHostIntent({
+    kind: 'AdvanceDay',
+    campaignId: CAMPAIGN_ID,
+    intentId,
+    payload: { days },
+  });
+  expect(result.ok).toBe(true);
+}
+
 /** Binds a guest socket with grant channel and test issuer. */
 export async function bindGuest(
   socket: MockWireSocket,

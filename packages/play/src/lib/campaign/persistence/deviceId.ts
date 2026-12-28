@@ -15,10 +15,6 @@ const DEVICE_ID_STORAGE_KEY = 'mekstation:campaign-device-id';
 /** Sentinel returned when no browser storage is available (SSR). */
 const SERVER_DEVICE_ID = 'server';
 
-/**
- * Get the stable device id for this browser, minting and persisting a new
- * UUID on first call. Returns the `server` sentinel under SSR.
- */
 export function getDeviceId(): string {
   if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
     return SERVER_DEVICE_ID;

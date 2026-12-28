@@ -22,10 +22,6 @@ import {
 import { EXTRA_SIDE_LOOKS, isExtraSide } from './sideLook';
 import { moraleLabel, turnSideLabel } from './turnSequence/turnPresentation';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 export interface MoraleIndicatorProps {
   /** Per-side in-battle morale, from `IGameState.battleMorale`. */
   readonly battleMorale: SideRecord<MoraleLevel>;
@@ -37,10 +33,6 @@ export interface MoraleIndicatorProps {
   readonly sideOrder: readonly GameSide[];
 }
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
 /** Tactical HUD status tokens for the battle header's compact readout. */
 function compactMoraleColorClass(level: MoraleLevel): string {
   const ordinal = MORALE_LEVELS.indexOf(level);
@@ -50,10 +42,6 @@ function compactMoraleColorClass(level: MoraleLevel): string {
   if (ordinal === steady) return 'text-tactical-text';
   return 'text-tactical-success';
 }
-
-// =============================================================================
-// Component
-// =============================================================================
 
 /**
  * Renders the dense readout the battle header's turn rail mounts beside its

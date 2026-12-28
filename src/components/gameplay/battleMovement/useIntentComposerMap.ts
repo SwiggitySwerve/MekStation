@@ -26,6 +26,7 @@ import {
 } from '@/components/gameplay/help/tacticalShortcuts';
 import {
   appendWaypointReducer,
+  draftRefusal,
   selectIntentWithoutSameHexTurn,
   setBackwardReducer,
   type IBudgetProjectionContext,
@@ -235,8 +236,7 @@ export function useIntentComposerMap({
     hasJustStood,
   ]);
 
-  // Check the draft once for both the ledger and routing. A new waypoint
-  // replaces a same-hex turn, so only then does routing need a second view.
+  // Check the draft once for both the ledger and routing.
   const { budgetOptions, affordableBudgets } = useMemo(() => {
     if (!ready || !unit || !capability || !grid || !budgetContext) {
       return { budgetOptions: undefined, affordableBudgets: undefined };
@@ -254,10 +254,17 @@ export function useIntentComposerMap({
       ...inputs,
       intent: movementIntent,
     });
-    const routing =
-      routingIntent === movementIntent
+    // A refused draft has no route to plot; an order that forbids leaving the
+    // hex (Careful Stand, Go Prone) projects no reachable route hexes.
+    const routing = draftRefusal(routingIntent, unit)
+      ? []
+      : routingIntent === movementIntent && options.length > 0
         ? options
-        : selectIntentBudgetOptions({ ...inputs, intent: routingIntent });
+        : selectIntentBudgetOptions({
+            ...inputs,
+            budgetContext: { ...budgetContext, plottingRoute: true },
+            intent: routingIntent,
+          });
     return {
       budgetOptions: options,
       affordableBudgets: routing.filter((budget) => budget.affordable),
@@ -307,47 +314,43 @@ export function useIntentComposerMap({
     routeCache,
   ]);
 
-  const resolveHoverPreview = useCallback(
-    (hoveredHex: IHexCoordinate | null): IIntentHoverPreview | null => {
-      if (
-        !ready ||
-        !unit ||
-        !capability ||
-        !grid ||
-        !budgetContext ||
-        !unitId
-      ) {
-        return null;
-      }
-      return resolveIntentHoverPreview({
-        intent: routingIntent,
-        unit,
-        capability,
-        grid,
-        budgetContext,
-        hoveredHex,
-        routeCache,
-        unitId,
-        environmentalConditions,
-        optionalRules,
-        hasJustStood,
-        affordableBudgets,
-      });
-    },
-    [
-      ready,
+  // What a hover preview and a hex click both route from; null until ready.
+  const routing = useMemo(() => {
+    if (!ready || !unit || !capability || !grid || !budgetContext || !unitId) {
+      return null;
+    }
+    return {
+      intent: routingIntent,
       unit,
+      unitId,
       capability,
       grid,
       budgetContext,
-      unitId,
-      routingIntent,
       routeCache,
       environmentalConditions,
       optionalRules,
       hasJustStood,
       affordableBudgets,
-    ],
+    };
+  }, [
+    ready,
+    unit,
+    capability,
+    grid,
+    budgetContext,
+    unitId,
+    routingIntent,
+    routeCache,
+    environmentalConditions,
+    optionalRules,
+    hasJustStood,
+    affordableBudgets,
+  ]);
+
+  const resolveHoverPreview = useCallback(
+    (hoveredHex: IHexCoordinate | null): IIntentHoverPreview | null =>
+      routing ? resolveIntentHoverPreview({ ...routing, hoveredHex }) : null,
+    [routing],
   );
 
   const locomotion = movementIntent.items.find(
@@ -413,30 +416,8 @@ export function useIntentComposerMap({
 
   const handleComposerHexClick = useCallback(
     (hex: IHexCoordinate): boolean => {
-      if (
-        !ready ||
-        !unit ||
-        !capability ||
-        !grid ||
-        !budgetContext ||
-        !unitId
-      ) {
-        return false;
-      }
-      const result = resolveWaypointClick({
-        intent: routingIntent,
-        unit,
-        unitId,
-        capability,
-        grid,
-        budgetContext,
-        clickedHex: hex,
-        routeCache,
-        environmentalConditions,
-        optionalRules,
-        hasJustStood,
-        affordableBudgets,
-      });
+      if (!routing) return false;
+      const result = resolveWaypointClick({ ...routing, clickedHex: hex });
       if (result.kind === 'append') {
         appendWaypoint(result.leg, result.finalFacing);
         return true;
@@ -447,22 +428,7 @@ export function useIntentComposerMap({
       }
       return false;
     },
-    [
-      ready,
-      unit,
-      capability,
-      grid,
-      budgetContext,
-      unitId,
-      routingIntent,
-      routeCache,
-      environmentalConditions,
-      optionalRules,
-      hasJustStood,
-      affordableBudgets,
-      appendWaypoint,
-      popWaypoint,
-    ],
+    [routing, appendWaypoint, popWaypoint],
   );
 
   const plannedFacing = lastWaypointHex

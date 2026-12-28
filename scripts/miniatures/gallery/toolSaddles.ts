@@ -1,7 +1,6 @@
 /**
  * Keep custom guns off a welded drill and cutter. The tools remain part
  * of the print. These contacts do not establish any stock removals.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

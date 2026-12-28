@@ -2,7 +2,6 @@
  * hand-directed silhouettes keyed to exact stock IDs. Rows read
  * id, stance, hull, cockpit, [left, right] arms, [left, right] shoulders,
  * pack, detail, then accents, all from the figure's own view.
- * @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
  */
 import { model } from '../recipe';
 

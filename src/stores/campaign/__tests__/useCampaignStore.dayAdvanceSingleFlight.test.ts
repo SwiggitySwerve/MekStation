@@ -8,6 +8,7 @@
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { toast } from '@/components/shared/Toast';
 import { _resetCampaignSyncTransportsForTest } from '@/lib/campaign/coop/campaignSyncTransport';
 import { getDayPipeline, _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
@@ -27,12 +28,9 @@ import {
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
 
-jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
+import { answerCampaignRequest } from './fakeCampaignRecord.test-helpers';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { toast } = require('@/components/shared/Toast') as {
-  toast: jest.Mock;
-};
+jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 const MATCH_ID = 'match-k13-day';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -46,14 +44,6 @@ interface IFakeServer {
   /** Let the waiting requests through; `false` makes them fail. */
   readonly waiting: ((isAnswered: boolean) => void)[];
   puts: number;
-}
-
-function jsonResponse(status: number, body: unknown): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-  } as unknown as Response;
 }
 
 /** The item route: GET the record, PUT with the version compare-and-swap. */
@@ -71,24 +61,7 @@ function stubServer(server: IFakeServer): void {
         );
         if (!isAnswered) throw new TypeError('Failed to fetch');
       }
-      if (method === 'PUT') {
-        const body = JSON.parse(init?.body ?? '{}') as {
-          envelope: SerializedCampaign;
-          baseVersion: number;
-        };
-        const current = server.record?.version ?? 0;
-        if (body.baseVersion !== current) {
-          return jsonResponse(409, {
-            kind: 'conflict',
-            current: server.record,
-          });
-        }
-        server.record = { ...body.envelope, version: current + 1 };
-        return jsonResponse(200, server.record);
-      }
-      return server.record
-        ? jsonResponse(200, server.record)
-        : jsonResponse(404, {});
+      return answerCampaignRequest(server, init);
     },
   ) as unknown as typeof fetch;
 }
@@ -103,11 +76,13 @@ function resetWorld(): void {
   _resetDayPipeline();
   _resetBuiltinRegistration();
   clientSafeStorage.removeItem('campaign-store');
-  toast.mockClear();
+  jest.mocked(toast).mockClear();
 }
 
 const toastMessages = (): string[] =>
-  toast.mock.calls.map((call) => (call[0] as { message: string }).message);
+  jest
+    .mocked(toast)
+    .mock.calls.map((call) => (call[0] as { message: string }).message);
 
 const dayMs = (): number =>
   getCampaignStore().getState().campaign?.currentDate.getTime() ?? NaN;
@@ -299,7 +274,7 @@ it('says so and stays usable when the browser storage is full', async () => {
   store.getState().createCampaign('Full Storage Co.', 'mercenary');
   const day = () => store.getState().campaign!.currentDate.getTime();
   const start = day();
-  toast.mockClear();
+  jest.mocked(toast).mockClear();
   const full = jest
     .spyOn(Storage.prototype, 'setItem')
     .mockImplementation(() => {

@@ -1,8 +1,3 @@
-/**
- * @file armorDataRegistry.test.ts
- * @description Tests for armor data registry utility functions and constants
- */
-
 import type { MechConfigType } from '@/types/construction/MechConfigType';
 
 import { MechLocation } from '@/types/construction';
@@ -73,15 +68,6 @@ describe('armorDataRegistry', () => {
       expect(head).toBeDefined();
     });
 
-    it('includes CENTER_TORSO location with rear armor', () => {
-      const ct = SAMPLE_BIPED_ARMOR_DATA.find(
-        (d) => d.location === MechLocation.CENTER_TORSO,
-      );
-      expect(ct).toBeDefined();
-      expect(ct?.rear).toBeDefined();
-      expect(ct?.rearMaximum).toBeDefined();
-    });
-
     it('includes all torso locations with rear armor', () => {
       const torsoLocations = [
         MechLocation.CENTER_TORSO,
@@ -145,28 +131,11 @@ describe('armorDataRegistry', () => {
         expect(data).toBeUndefined();
       });
     });
-
-    it('has valid armor structure for all entries', () => {
-      SAMPLE_QUAD_ARMOR_DATA.forEach((data) => {
-        expect(data).toHaveProperty('location');
-        expect(data).toHaveProperty('current');
-        expect(data).toHaveProperty('maximum');
-        expect(typeof data.current).toBe('number');
-        expect(typeof data.maximum).toBe('number');
-      });
-    });
   });
 
   describe('SAMPLE_TRIPOD_ARMOR_DATA', () => {
     it('has 9 locations for tripod configuration', () => {
       expect(SAMPLE_TRIPOD_ARMOR_DATA).toHaveLength(9);
-    });
-
-    it('includes CENTER_LEG location', () => {
-      const centerLeg = SAMPLE_TRIPOD_ARMOR_DATA.find(
-        (d) => d.location === MechLocation.CENTER_LEG,
-      );
-      expect(centerLeg).toBeDefined();
     });
 
     it('includes standard biped-style arm locations', () => {

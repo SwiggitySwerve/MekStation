@@ -34,6 +34,17 @@ import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/edito
 
 import { computeAerospaceEditorMass } from '../editorMass';
 
+/** Exports the state to BLK, requires success with text, and parses it. */
+function exportAndParse(state: Parameters<typeof exportAerospace>[0]) {
+  const exported = exportAerospace(state);
+  if (exported.success !== true || typeof exported.content !== 'string') {
+    throw new Error(
+      `BLK export failed: ${exported.errors.join('; ') || 'no content'}`,
+    );
+  }
+  return parseBlkOrThrow(exported.content);
+}
+
 describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelity', () => {
   describe('explicit zero facts vs unknown/sparse facts', () => {
     it('retains explicit zero SmallCraft designType, lifeBoats, escapePods, and zero-ton quarters across import, editor mass, and export', async () => {
@@ -65,9 +76,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
       expect(mass.terms.getWeightQuarters).toBe(0);
       expect(mass.used).toBe(130);
 
-      const exported = exportAerospace(state);
-      expect(exported.success).toBe(true);
-      const doc = parseBlkOrThrow(exported.content!);
+      const doc = exportAndParse(state);
       expect(doc.designType).toBe(0);
       expect(doc.lifeBoat).toBe(0);
       expect(doc.escapePod).toBe(0);
@@ -99,9 +108,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
       expect(mass.document.escapePod).toBeUndefined();
       expect(mass.document.originalBuildYear).toBeUndefined();
 
-      const exported = exportAerospace(state);
-      expect(exported.success).toBe(true);
-      const doc = parseBlkOrThrow(exported.content!);
+      const doc = exportAndParse(state);
       expect(doc.designType).toBeUndefined();
       expect(doc.lifeBoat).toBeUndefined();
       expect(doc.escapePod).toBeUndefined();
@@ -134,9 +141,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
       expect(mass.document.rawTags.baseChassisFireConWeight).toBe('0');
       expect(mass.terms.getWeightMiscEquip).toBe(0);
 
-      const exported = exportAerospace(state);
-      expect(exported.success).toBe(true);
-      const doc = parseBlkOrThrow(exported.content!);
+      const doc = exportAndParse(state);
       expect(doc.rawTags.armor_tech_rating).toBe('0');
       expect(doc.rawTags.baseChassisFireConWeight).toBe('0');
     });
@@ -193,11 +198,8 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
         expect(editedMass.terms?.getWeightCarryingSpace).toBeUndefined();
       }
 
-      const editedBlk = exportAerospace(editedBaysState);
-      expect(editedBlk.success).toBe(true);
-      const editedDoc = parseBlkOrThrow(editedBlk.content!);
+      const editedDoc = exportAndParse(editedBaysState);
       expect(editedDoc.transporters).toEqual(['cargobay:20:1:1::-1:0']);
-      expect(editedDoc.transporters).not.toContain('cargobay:59.5:1:1::-1:0');
 
       // Clear all bays -> stale raw bay line excluded, 0t carrying space, no gap
       const clearedBaysState = { ...state, bays: [] };
@@ -209,9 +211,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
         expect(clearedMass.remaining).toBe(59.5);
       }
 
-      const clearedBlk = exportAerospace(clearedBaysState);
-      expect(clearedBlk.success).toBe(true);
-      const clearedDoc = parseBlkOrThrow(clearedBlk.content!);
+      const clearedDoc = exportAndParse(clearedBaysState);
       expect(clearedDoc.transporters).toBeUndefined();
     });
 
@@ -233,9 +233,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
         expect(mass.terms?.getWeightCarryingSpace).toBeUndefined();
       }
 
-      const exported = exportAerospace(editedBaysState);
-      expect(exported.success).toBe(true);
-      const doc = parseBlkOrThrow(exported.content!);
+      const doc = exportAndParse(editedBaysState);
       expect(doc.transporters).toContain('steeragequarters:20.0:0:-1::-1:0');
       expect(doc.transporters).toContain('cargobay:10:1:1::-1:0');
       expect(doc.transporters).not.toContain('battlearmorbay:3.0:2:1::-1:0');
@@ -287,9 +285,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
         expect(disabledMass.terms.getWeightMisc).toBe(0);
       }
 
-      const exported = exportAerospace(state);
-      expect(exported.success).toBe(true);
-      const doc = parseBlkOrThrow(exported.content!);
+      const doc = exportAndParse(state);
       expect(doc.rawTags.vstol).toBe('1');
     });
 
@@ -307,9 +303,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
       // Primitive 2331 engine multiplier increases 49t -> 69t
       expect(mass.terms.getWeightEngine).toBeGreaterThan(49);
 
-      const exported = exportAerospace(state);
-      expect(exported.success).toBe(true);
-      const doc = parseBlkOrThrow(exported.content!);
+      const doc = exportAndParse(state);
       expect(doc.originalBuildYear).toBe(2331);
     });
 
@@ -325,9 +319,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
         engineType: EngineType.STANDARD,
         aerospaceEngineType: AerospaceEngineType.XL,
       };
-      const xlExport = exportAerospace(mixedClanXl);
-      expect(xlExport.success).toBe(true);
-      const xlDoc = parseBlkOrThrow(xlExport.content!);
+      const xlDoc = exportAndParse(mixedClanXl);
       expect(xlDoc.engineType).toBe(2);
       expect(xlDoc.rawTags.clan_engine).toBe('true');
 
@@ -341,9 +333,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
         engineType: EngineType.XL_CLAN,
         aerospaceEngineType: AerospaceEngineType.FUSION,
       };
-      const fusionExport = exportAerospace(divergedFusion);
-      expect(fusionExport.success).toBe(true);
-      const fusionDoc = parseBlkOrThrow(fusionExport.content!);
+      const fusionDoc = exportAndParse(divergedFusion);
       expect(fusionDoc.engineType).toBe(0);
     });
   });

@@ -1,3 +1,5 @@
+import { withUnitState } from '@/__tests__/helpers/sessionState';
+import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import {
   Facing,
   GameEventType,
@@ -23,35 +25,21 @@ import { applyEvent } from '../gameState';
 import { createMinimalGrid } from '../sessionTerrain';
 import { spotRefusal } from '../spotRefusal';
 
+function unit(
+  id: string,
+  name: string,
+  side: GameSide,
+  unitRef: string,
+  pilotRef: string,
+): IGameUnit {
+  return { id, name, side, unitRef, pilotRef, gunnery: 4, piloting: 5 };
+}
+
 function units(): readonly IGameUnit[] {
   return [
-    {
-      id: 'player-a',
-      name: 'Spotter',
-      side: GameSide.Player,
-      unitRef: 'spotter',
-      pilotRef: 'pilot-a',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'player-b',
-      name: 'Friendly',
-      side: GameSide.Player,
-      unitRef: 'friendly',
-      pilotRef: 'pilot-b',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'opponent-a',
-      name: 'Target',
-      side: GameSide.Opponent,
-      unitRef: 'target',
-      pilotRef: 'pilot-c',
-      gunnery: 4,
-      piloting: 5,
-    },
+    unit('player-a', 'Spotter', GameSide.Player, 'spotter', 'pilot-a'),
+    unit('player-b', 'Friendly', GameSide.Player, 'friendly', 'pilot-b'),
+    unit('opponent-a', 'Target', GameSide.Opponent, 'target', 'pilot-c'),
   ];
 }
 
@@ -178,18 +166,14 @@ describe('requestSpot', () => {
   describe('sight', () => {
     const at = (q: number, fogOfWar = false): IGameSession => {
       const session = weaponAttackSession();
-      const { units: placed } = session.currentState;
-      return {
-        ...session,
-        config: { ...session.config, fogOfWar },
-        currentState: {
-          ...session.currentState,
-          units: {
-            ...placed,
-            'opponent-a': { ...placed['opponent-a'], position: { q, r: 0 } },
-          },
+      return withUnitState(
+        { ...session, config: { ...session.config, fogOfWar } },
+        'opponent-a',
+        {
+          ...session.currentState.units['opponent-a'],
+          position: { q, r: 0 },
         },
-      };
+      );
     };
     const board = (woods: readonly string[]) => {
       const grid = createMinimalGrid(12);
@@ -221,25 +205,75 @@ describe('requestSpot', () => {
     });
   });
 
+  // Entity.java:2297 and :11287-11293: getting off leaves a unit inactive.
+  it('rejects a platoon that got off its carrier this turn', () => {
+    const { session } = catalogBattle(
+      'vehicles/Heavy Tracked APC',
+      10,
+      undefined,
+      [],
+      { friend: 'infantry/clan-foot-point-rifle' },
+    );
+    const state = () => session.getSession().currentState;
+    const reach = (phase: GamePhase): void => {
+      do session.advancePhase();
+      while (state().phase !== phase);
+    };
+    const drive = (kind: 'load' | 'unload'): void =>
+      session.applyMovement(
+        'attacker',
+        state().units.attacker.position,
+        state().units.attacker.facing,
+        MovementType.Stationary,
+        undefined,
+        undefined,
+        { cargo: { kind, unitIds: ['friend'] } },
+      );
+    reach(GamePhase.Movement);
+    session.applyMovement(
+      'attacker',
+      state().units.friend.position,
+      state().units.attacker.facing,
+      MovementType.Walk,
+      undefined,
+      undefined,
+      { cargo: { kind: 'load', unitIds: ['friend'] } },
+    );
+    reach(GamePhase.Movement);
+    drive('unload');
+    reach(GamePhase.WeaponAttack);
+    expect(state().units.friend).toBeDefined();
+
+    expect(() => session.requestSpot('friend', 'target')).toThrow(
+      'This unit cannot spot.',
+    );
+  });
+
+  // Tank.java:2377-2379.
+  it('rejects a vehicle with a stunned crew', () => {
+    const stunned = {
+      kind: 'vehicle',
+      state: { motive: { crewStunnedPhases: 1 } },
+    } as unknown as IGameSession['currentState']['units'][string]['combatState'];
+    expect(() =>
+      requestSpot(
+        weaponAttackSession({ combatState: stunned }),
+        'player-a',
+        'opponent-a',
+      ),
+    ).toThrow('This unit cannot spot.');
+  });
+
   it('rejects friendly and terminal targets', () => {
     expect(() =>
       requestSpot(weaponAttackSession(), 'player-a', 'player-b'),
     ).toThrow('Cannot spot a friendly target');
 
     const terminalTarget = weaponAttackSession();
-    const destroyedTarget: IGameSession = {
-      ...terminalTarget,
-      currentState: {
-        ...terminalTarget.currentState,
-        units: {
-          ...terminalTarget.currentState.units,
-          'opponent-a': {
-            ...terminalTarget.currentState.units['opponent-a'],
-            destroyed: true,
-          },
-        },
-      },
-    };
+    const destroyedTarget = withUnitState(terminalTarget, 'opponent-a', {
+      ...terminalTarget.currentState.units['opponent-a'],
+      destroyed: true,
+    });
 
     expect(() =>
       requestSpot(destroyedTarget, 'player-a', 'opponent-a'),

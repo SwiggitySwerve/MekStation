@@ -9,15 +9,7 @@
  * The browser cannot write to the local filesystem, so the React
  * `<QuickGameResults>` POSTs here on the `endedAt` transition.
  *
- * Idempotency:
- *   - Hard refresh of an already-persisted game would re-fire the
- *     React effect (the `useRef` guard resets on remount).
- *   - `persistQuickGame()` would rewrite the event log and stamp a new
- *     `createdAt`, so we short-circuit on duplicates HERE — read the
- *     current manifest and return
- *     `200 { persisted: false, alreadyPersisted: true }` when the
- *     `gameId` already exists. Never invoke `persistQuickGame()` twice
- *     for the same game.
+ * A repeat of an already persisted `gameId` is answered without writing again.
  *
  * The checks shared with `encounter.ts` are in `replayPersistRequest`.
  *
@@ -76,11 +68,6 @@ type SuccessResponse = {
 // Validation helpers
 // =============================================================================
 
-/**
- * Validates the POST body. Returns `null` on valid input + the typed
- * `IPersistQuickGameInput`, or an `ApiErrorResponse` describing the first
- * rejection. Callers should `res.status(400).json(...)` the error.
- */
 function parseBody(
   body: unknown,
 ):

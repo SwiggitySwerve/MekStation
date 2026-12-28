@@ -8,7 +8,6 @@ import {
   combat,
   formatTacticalProjectionRuleReferences,
   formatTacticalProjectionSourceReferences,
-  movement,
   terrain,
 } from './tacticalMapProjection.test-helpers';
 

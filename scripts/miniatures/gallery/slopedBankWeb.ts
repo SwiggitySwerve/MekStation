@@ -1,7 +1,6 @@
 /**
  * Read a sloped web with raised missile tips or recessed wells. The
  * feature may be oblique to its web, so measure the mouth at the rim.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

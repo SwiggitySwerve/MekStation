@@ -115,9 +115,8 @@ export function alternateMedicalCheck(
   // Someone nobody treats is their own healer.
   const healer = doctor ?? patient;
   const eased = (id: DoctorAbilityId) => (hasDoctorAbility(healer, id) ? 1 : 0);
-  const severity =
-    Math.max(0, injurySeverity(patient) - toughness) - eased('trauma_surgeon');
-  if (severity > 0) modifiers.push({ name: 'Injuries', value: severity });
+  const penalty = injurySeverity(patient) - toughness - eased('trauma_surgeon');
+  if (penalty > 0) modifiers.push({ name: 'Injuries', value: penalty });
   const limb = primaryLocation(injury.location);
   if (
     patient.injuries?.some(

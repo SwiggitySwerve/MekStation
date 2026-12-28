@@ -12,94 +12,55 @@
  *   - Neither flag set (undefined) → backward-compat: no override, rejected
  */
 
-import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
-
-import { MovementType } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
-
 import {
   resolveIndirectFire,
   type IIndirectFireRequest,
-  type ISpotterCandidate,
 } from '../indirectFire';
+import {
+  makeBlockedGrid,
+  makeRequest,
+  makeSpotter,
+} from './indirectFire.test-helpers';
 
 // =============================================================================
 // Fixtures
 // =============================================================================
 
-function makeHex(q: number, r: number, terrain = 'clear', elevation = 0): IHex {
-  return { coord: { q, r }, occupantId: null, terrain, elevation };
-}
-
-function makeClearGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -5; q <= 10; q++) {
-    for (let r = -5; r <= 10; r++) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
-  return { config: { radius: 10 }, hexes };
-}
-
-/** Grid with cumulative woods density blocking attacker LOS from (0,0) to (5,0). */
-function makeBlockedGrid(): IHexGrid {
-  const grid = makeClearGrid();
-  grid.hexes.set('2,0', makeHex(2, 0, TerrainType.LightWoods));
-  grid.hexes.set('3,0', makeHex(3, 0, TerrainType.HeavyWoods));
-  return grid;
-}
-
-function makeSpotter(
-  overrides: Partial<ISpotterCandidate> = {},
-): ISpotterCandidate {
-  return {
-    entityId: 'spotter-1',
-    teamId: 'team-A',
-    // Position (5,1) is off-axis — it has clear LOS to (5,0) but is NOT on the
-    // blocked (0,0)→(5,0) line, so it can serve as a valid LOS spotter.
-    position: { q: 5, r: 1 },
-    movementType: MovementType.Stationary,
-    isOperational: true,
-    ...overrides,
-  };
-}
-
 /** Build a base request with no LOS and no spotters by default. */
 function makeNoLosNoSpotterRequest(
   overrides: Partial<IIndirectFireRequest> = {},
 ): IIndirectFireRequest {
-  return {
-    attackerEntityId: 'attacker-1',
-    attackerTeamId: 'team-A',
-    attackerPosition: { q: 0, r: 0 },
-    targetPosition: { q: 5, r: 0 },
-    weaponId: 'lrm-15',
-    attackerHasLOS: false,
+  // The blocked grid's cumulative woods deny attacker LOS from (0,0) to (5,0).
+  return makeRequest({
     spotterCandidates: [],
     grid: makeBlockedGrid(),
     ...overrides,
-  };
+  });
 }
 
 // =============================================================================
-// §3.1 — NARC-marked target (attacker's team)
+// §3.1 and §3.2 — NARC or iNarc marked target (attacker's team)
 // =============================================================================
 
-describe('NARC spotter override', () => {
-  it('permits indirect fire when target is NARC-marked by attacker team and no LOS spotter exists', () => {
-    const result = resolveIndirectFire(
-      makeNoLosNoSpotterRequest({ targetNarcMarkedByTeam: true }),
-    );
+describe('NARC and iNarc spotter override', () => {
+  it.each([
+    ['NARC', { targetNarcMarkedByTeam: true }, 'narc'],
+    ['iNarc', { targetINarcMarkedByTeam: true }, 'inarc'],
+  ])(
+    'permits indirect fire when target is %s-marked by attacker team and no LOS spotter exists',
+    (_beacon, mark, basis) => {
+      const result = resolveIndirectFire(makeNoLosNoSpotterRequest(mark));
 
-    expect(result.permitted).toBe(true);
-    expect(result.isIndirect).toBe(true);
-    expect(result.basis).toBe('narc');
-    // No human spotter elected — spotterId is absent on the helper result.
-    expect(result.spotter).toBeUndefined();
-    // Base +1 only — no spotter-walked add since there is no spotter.
-    expect(result.toHitPenalty).toBe(1);
-    expect(result.spotterWalked).toBe(false);
-  });
+      expect(result.permitted).toBe(true);
+      expect(result.isIndirect).toBe(true);
+      expect(result.basis).toBe(basis);
+      // No human spotter elected — spotterId is absent on the helper result.
+      expect(result.spotter).toBeUndefined();
+      // Base +1 only — no spotter-walked add since there is no spotter.
+      expect(result.toHitPenalty).toBe(1);
+      expect(result.spotterWalked).toBe(false);
+    },
+  );
 
   it('rejects when NARC mark is by enemy team (flag not set for attacker team)', () => {
     // Simulate an enemy team's NARC mark: the flag for the attacker's team is false.
@@ -109,25 +70,6 @@ describe('NARC spotter override', () => {
 
     expect(result.permitted).toBe(false);
     expect(result.basis).toBeUndefined();
-  });
-});
-
-// =============================================================================
-// §3.2 — iNarc-marked target (attacker's team)
-// =============================================================================
-
-describe('iNarc spotter override', () => {
-  it('permits indirect fire when target is iNarc-marked by attacker team and no LOS spotter exists', () => {
-    const result = resolveIndirectFire(
-      makeNoLosNoSpotterRequest({ targetINarcMarkedByTeam: true }),
-    );
-
-    expect(result.permitted).toBe(true);
-    expect(result.isIndirect).toBe(true);
-    expect(result.basis).toBe('inarc');
-    expect(result.spotter).toBeUndefined();
-    expect(result.toHitPenalty).toBe(1);
-    expect(result.spotterWalked).toBe(false);
   });
 });
 
@@ -160,8 +102,9 @@ describe('LOS spotter preference over NARC override', () => {
     const result = resolveIndirectFire(
       makeNoLosNoSpotterRequest({
         targetNarcMarkedByTeam: true,
-        spotterCandidates: [makeSpotter()],
-        grid: makeBlockedGrid(),
+        // Position (5,1) is off-axis — it has clear LOS to (5,0) but is NOT on
+        // the blocked (0,0)→(5,0) line, so it can serve as a valid LOS spotter.
+        spotterCandidates: [makeSpotter({ position: { q: 5, r: 1 } })],
       }),
     );
 
@@ -180,18 +123,14 @@ describe('LOS spotter preference over NARC override', () => {
 
 describe('direct-fire pass-through ignores NARC', () => {
   it('returns isIndirect=false when attacker has LOS, regardless of NARC mark', () => {
-    const result = resolveIndirectFire({
-      attackerEntityId: 'attacker-1',
-      attackerTeamId: 'team-A',
-      attackerPosition: { q: 0, r: 0 },
-      targetPosition: { q: 5, r: 0 },
-      weaponId: 'lrm-15',
-      attackerHasLOS: true,
-      spotterCandidates: [],
-      grid: makeClearGrid(),
-      targetNarcMarkedByTeam: true,
-      targetINarcMarkedByTeam: true,
-    });
+    const result = resolveIndirectFire(
+      makeRequest({
+        attackerHasLOS: true,
+        spotterCandidates: [],
+        targetNarcMarkedByTeam: true,
+        targetINarcMarkedByTeam: true,
+      }),
+    );
 
     expect(result.permitted).toBe(true);
     expect(result.isIndirect).toBe(false);

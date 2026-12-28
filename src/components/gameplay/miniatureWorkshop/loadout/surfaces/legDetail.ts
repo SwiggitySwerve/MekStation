@@ -1,7 +1,6 @@
 import type { DetailSheet } from './frame';
 
 /** Leg detail: greaves, thigh plates, knees, boots and toes.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import { MechPartMaterial } from '../../../tabletop/mechKitParts';
 import { HALF, QUARTER, outboard, request, type IRequest } from './requests';

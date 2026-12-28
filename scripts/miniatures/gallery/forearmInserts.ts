@@ -1,7 +1,6 @@
 /**
  * Two lenses beside a raised fist are mounted inside permanent forearm rails.
  * The rail's axis fixes the aim. Its inside clearance limits the replacement.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Triangle, Vector3 } from 'three';
 

@@ -1,7 +1,6 @@
 /**
  * One subscription per visible detail level. Reject superseded results even
  * when the old fetch finished between rendering and the cleanup effect.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { useEffect, useState } from 'react';
 

@@ -2,14 +2,11 @@ import type {
   CommandDiagnosticEvent,
   CommandScreenAuthority,
   CommandScreenDomain,
-  ICommandCommitResult,
   ICommandSubjectRef,
 } from '@/types/command-screen';
 import type { IDiagnosticLogEntry, LogLevel } from '@/utils/logger';
 
 import { logger } from '@/utils/logger';
-
-import { buildCommitDiagnosticMetadata } from './commandScreenProjection';
 
 export const COMMAND_DIAGNOSTIC_SERVICE = 'command-screen';
 
@@ -33,13 +30,6 @@ export interface ICommandDiagnosticInput {
   readonly entityIds?: Record<string, string>;
   readonly metadata?: Record<string, unknown>;
   readonly error?: unknown;
-}
-
-export interface ICommandReloadValidationInput extends Omit<
-  ICommandDiagnosticInput,
-  'event' | 'level'
-> {
-  readonly resultCount?: number;
 }
 
 export interface IMalformedCommandPayloadInput extends Omit<
@@ -84,51 +74,6 @@ export function logCommandDiagnostic(
   });
 
   return entry;
-}
-
-export function logCommandCommitResult(
-  result: ICommandCommitResult,
-  options: Partial<ICommandDiagnosticInput> = {},
-): IDiagnosticLogEntry {
-  const metadata = buildCommitDiagnosticMetadata(result);
-  return logCommandDiagnostic({
-    event: result.diagnosticEvent,
-    level: result.status === 'committed' ? 'info' : 'warn',
-    message:
-      result.status === 'committed'
-        ? 'Committed command result.'
-        : 'Rejected command result.',
-    commandId: result.commandId,
-    previewId: result.previewId,
-    domain: result.domain,
-    status: result.status,
-    authority: result.authority,
-    subjectRefs: result.subjectRefs,
-    reasonCodes: metadata.reasonCodes,
-    userVisibleStateChanged: metadata.userVisibleStateChanged,
-    ledgerRef: result.ledgerRef,
-    resultingStateSummary: result.resultingState?.label,
-    ...options,
-    metadata: {
-      publicEffect: result.publicEffect,
-      ...(options.metadata ?? {}),
-    },
-  });
-}
-
-export function logCommandReloadValidated(
-  input: ICommandReloadValidationInput,
-): IDiagnosticLogEntry {
-  return logCommandDiagnostic({
-    event: 'command_reload_validated',
-    level: 'info',
-    message: 'Validated command result through persisted reload/replay path.',
-    ...input,
-    metadata: {
-      resultCount: input.resultCount,
-      ...(input.metadata ?? {}),
-    },
-  });
 }
 
 export function logMalformedCommandPayload(

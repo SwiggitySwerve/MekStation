@@ -7,9 +7,9 @@
  *   - Spec section 3 defines a single consolidated hotkey contract; having
  *     one effect that owns the listener makes precedence explicit
  *     (Esc first, then modal-guarded keys, then camera keys).
- *   - Esc must close modal overlays and clear hover state even while
- *     other keys are suppressed. A single handler sees the whole
- *     state bag and can act accordingly.
+ *   - Esc and the help key stay live while a modal suppresses the other
+ *     keys, so the shortcuts help can be closed; no other modal is
+ *     dismissed from here.
  */
 
 import { useEffect } from 'react';

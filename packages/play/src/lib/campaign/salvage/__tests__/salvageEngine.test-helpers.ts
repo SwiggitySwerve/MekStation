@@ -40,9 +40,16 @@ import {
 } from '../salvageEngine';
 import { validateSalvageUnitRecovery } from '../salvageUnitRecovery';
 
-// =============================================================================
-// Fixture helpers
-// =============================================================================
+const baselineStructure: Readonly<Record<string, number>> = {
+  CT: 10,
+  LT: 7,
+  RT: 7,
+  LA: 5,
+  RA: 5,
+  LL: 7,
+  RL: 7,
+  HD: 3,
+};
 
 function makeDelta(overrides?: Partial<IUnitCombatDelta>): IUnitCombatDelta {
   return {
@@ -51,16 +58,8 @@ function makeDelta(overrides?: Partial<IUnitCombatDelta>): IUnitCombatDelta {
     destroyed: false,
     finalStatus: UnitFinalStatus.Damaged,
     armorRemaining: { CT: 10, LT: 8, RT: 8, LA: 6, RA: 6, LL: 6, RL: 6, HD: 5 },
-    internalsRemaining: {
-      CT: 10,
-      LT: 7,
-      RT: 7,
-      LA: 5,
-      RA: 5,
-      LL: 7,
-      RL: 7,
-      HD: 3,
-    },
+    internalsRemaining: { ...baselineStructure },
+    openingStructure: baselineStructure,
     destroyedLocations: [],
     destroyedComponents: [],
     heatEnd: 0,
@@ -92,17 +91,6 @@ function makeOutcome(overrides?: Partial<ICombatOutcome>): ICombatOutcome {
     ...overrides,
   };
 }
-
-const baselineStructure: Readonly<Record<string, number>> = {
-  CT: 10,
-  LT: 7,
-  RT: 7,
-  LA: 5,
-  RA: 5,
-  LL: 7,
-  RL: 7,
-  HD: 3,
-};
 
 describe('salvage compatibility bytes', () => {
   it('preserves the existing candidate fixture set outside later additions', () => {
@@ -316,10 +304,6 @@ describe('whole-unit recovery payload', () => {
   });
 });
 
-// =============================================================================
-// Damage classification
-// =============================================================================
-
 describe('classifyDamageLevel', () => {
   it('classifies INTACT when no structure lost', () => {
     expect(
@@ -328,7 +312,6 @@ describe('classifyDamageLevel', () => {
           finalStatus: UnitFinalStatus.Intact,
           internalsRemaining: { ...baselineStructure },
         }),
-        baselineStructure,
       ),
     ).toBe(DamageLevel.Intact);
   });
@@ -348,9 +331,7 @@ describe('classifyDamageLevel', () => {
         HD: 3,
       },
     });
-    expect(classifyDamageLevel(delta, baselineStructure)).toBe(
-      DamageLevel.Light,
-    );
+    expect(classifyDamageLevel(delta)).toBe(DamageLevel.Light);
   });
 
   it('classifies MODERATE for 30–60% structure lost', () => {
@@ -368,9 +349,7 @@ describe('classifyDamageLevel', () => {
         HD: 0,
       },
     });
-    expect(classifyDamageLevel(delta, baselineStructure)).toBe(
-      DamageLevel.Moderate,
-    );
+    expect(classifyDamageLevel(delta)).toBe(DamageLevel.Moderate);
   });
 
   it('classifies HEAVY for 60–99% structure lost (Crippled)', () => {
@@ -387,9 +366,7 @@ describe('classifyDamageLevel', () => {
         HD: 0,
       },
     });
-    expect(classifyDamageLevel(delta, baselineStructure)).toBe(
-      DamageLevel.Heavy,
-    );
+    expect(classifyDamageLevel(delta)).toBe(DamageLevel.Heavy);
   });
 
   it('classifies DESTROYED when delta.destroyed is true', () => {
@@ -397,9 +374,7 @@ describe('classifyDamageLevel', () => {
       destroyed: true,
       finalStatus: UnitFinalStatus.Destroyed,
     });
-    expect(classifyDamageLevel(delta, baselineStructure)).toBe(
-      DamageLevel.Destroyed,
-    );
+    expect(classifyDamageLevel(delta)).toBe(DamageLevel.Destroyed);
   });
 
   it('classifies DESTROYED when CT is in destroyedLocations', () => {
@@ -407,15 +382,9 @@ describe('classifyDamageLevel', () => {
       destroyedLocations: ['CT'],
       finalStatus: UnitFinalStatus.Destroyed,
     });
-    expect(classifyDamageLevel(delta, baselineStructure)).toBe(
-      DamageLevel.Destroyed,
-    );
+    expect(classifyDamageLevel(delta)).toBe(DamageLevel.Destroyed);
   });
 });
-
-// =============================================================================
-// Recovery percentage table
-// =============================================================================
 
 describe('computeRecoveryPercentage', () => {
   it('returns canonical percentages per damage level', () => {
@@ -426,10 +395,6 @@ describe('computeRecoveryPercentage', () => {
     expect(computeRecoveryPercentage(DamageLevel.Destroyed)).toBe(0.0);
   });
 });
-
-// =============================================================================
-// Estimators
-// =============================================================================
 
 describe('estimateUnitValue', () => {
   it('multiplies BV by CBILLS_PER_BATTLE_VALUE', () => {
@@ -482,10 +447,6 @@ describe('estimatePartRepairCost', () => {
     expect(estimatePartRepairCost(50_000, 1.0)).toBe(0);
   });
 });
-
-// =============================================================================
-// Aggregation
-// =============================================================================
 
 describe('aggregateSalvageCandidates', () => {
   it('skips player-side units', () => {
@@ -571,31 +532,12 @@ describe('aggregateSalvageCandidates', () => {
   });
 });
 
-// =============================================================================
-// Contract split
-// =============================================================================
-
 describe('splitByContract', () => {
   function buildPool() {
     const outcome = makeOutcome({
-      unitDeltas: [
-        makeDelta({
-          unitId: 'enemy-1',
-          finalStatus: UnitFinalStatus.Damaged,
-        }),
-        makeDelta({
-          unitId: 'enemy-2',
-          finalStatus: UnitFinalStatus.Damaged,
-        }),
-        makeDelta({
-          unitId: 'enemy-3',
-          finalStatus: UnitFinalStatus.Damaged,
-        }),
-        makeDelta({
-          unitId: 'enemy-4',
-          finalStatus: UnitFinalStatus.Damaged,
-        }),
-      ],
+      unitDeltas: Array.from({ length: 4 }, (_, index) =>
+        makeDelta({ unitId: `enemy-${index + 1}` }),
+      ),
     });
     return aggregateSalvageCandidates(outcome, {
       lookup: () => ({ designation: 'X', tonnage: 50, battleValue: 1000 }),
@@ -644,10 +586,6 @@ describe('splitByContract', () => {
   });
 });
 
-// =============================================================================
-// Hostile-territory modifier
-// =============================================================================
-
 describe('applyHostileTerritoryModifier', () => {
   it('halves the mercenary award when withdrawing from hostile territory', () => {
     const outcome = makeOutcome({
@@ -691,10 +629,6 @@ describe('applyHostileTerritoryModifier', () => {
     );
   });
 });
-
-// =============================================================================
-// Top-level + contract integration
-// =============================================================================
 
 describe('resolveSalvagePercent', () => {
   const baseContract = createContract({

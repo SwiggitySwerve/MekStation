@@ -40,7 +40,6 @@
   border-top: 1px solid var(--tactical-border);
 }
 /* Nothing above the line: the menu starts with looking around. */
-.menu p + hr,
 .menu p + div:empty + hr {
   display: none;
 }

@@ -1,8 +1,4 @@
 import Head from 'next/head';
-/**
- * Game Session Page
- * Main gameplay interface for an active game session.
- */
 import { useRouter } from 'next/router';
 import React, { useEffect, useMemo } from 'react';
 
@@ -35,95 +31,41 @@ import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-function useGameplayBindings() {
-  return {
-    session: useGameplaySelector((state) => state.session),
-    isLoading: useGameplaySelector((state) => state.isLoading),
-    error: useGameplaySelector((state) => state.error),
-    loadSession: useGameplaySelector((state) => state.loadSession),
-    setSession: useGameplaySelector((state) => state.setSession),
-    ui: useGameplaySelector((state) => state.ui),
-    selectUnit: useGameplaySelector((state) => state.selectUnit),
-    handleAction: useGameplaySelector((state) => state.handleAction),
-    unitWeapons: useGameplaySelector((state) => state.unitWeapons),
-    maxArmor: useGameplaySelector((state) => state.maxArmor),
-    maxStructure: useGameplaySelector((state) => state.maxStructure),
-    pilotNames: useGameplaySelector((state) => state.pilotNames),
-    heatSinks: useGameplaySelector((state) => state.heatSinks),
-    unitSpas: useGameplaySelector((state) => state.unitSpas),
-    clearError: useGameplaySelector((state) => state.clearError),
-    interactiveSession: useGameplaySelector(
-      (state) => state.interactiveSession,
-    ),
-    interactivePhase: useGameplaySelector((state) => state.interactivePhase),
-    spectatorMode: useGameplaySelector((state) => state.spectatorMode),
-    validTargetIds: useGameplaySelector((state) => state.validTargetIds),
-    hitChance: useGameplaySelector((state) => state.hitChance),
-    handleInteractiveHexClick: useGameplaySelector(
-      (state) => state.handleInteractiveHexClick,
-    ),
-    handleInteractiveTokenClick: useGameplaySelector(
-      (state) => state.handleInteractiveTokenClick,
-    ),
-    advanceInteractivePhase: useGameplaySelector(
-      (state) => state.advanceInteractivePhase,
-    ),
-    runAITurn: useGameplaySelector((state) => state.runAITurn),
-    skipPhase: useGameplaySelector((state) => state.skipPhase),
-    checkGameOver: useGameplaySelector((state) => state.checkGameOver),
-    standActiveUnit: useGameplaySelector((state) => state.standActiveUnit),
-    enterHullDownActiveUnit: useGameplaySelector(
-      (state) => state.enterHullDownActiveUnit,
-    ),
-    goProneActiveUnit: useGameplaySelector((state) => state.goProneActiveUnit),
-    applyRuntimeMovementState: useGameplaySelector(
-      (state) => state.applyRuntimeMovementState,
-    ),
-    setPlannedMovement: useGameplaySelector(
-      (state) => state.setPlannedMovement,
-    ),
-    setSpectatorMode: useGameplaySelector((state) => state.setSpectatorMode),
-  };
-}
-
 export default function GameSessionPage(): React.ReactElement {
   const router = useRouter();
   const routeContext = gameSessionRouteContext(router);
-  const bindings = useGameplayBindings();
-  const {
-    advanceInteractivePhase,
-    applyRuntimeMovementState,
-    checkGameOver,
-    clearError,
-    enterHullDownActiveUnit,
-    error,
-    goProneActiveUnit,
-    handleAction,
-    handleInteractiveHexClick,
-    handleInteractiveTokenClick,
-    heatSinks,
-    hitChance,
-    interactivePhase,
-    interactiveSession,
-    isLoading,
-    loadSession,
-    maxArmor,
-    maxStructure,
-    pilotNames,
-    runAITurn,
-    selectUnit,
-    session,
-    setPlannedMovement,
-    setSession,
-    setSpectatorMode,
-    skipPhase,
-    spectatorMode,
-    standActiveUnit,
-    ui,
-    unitSpas,
-    unitWeapons: listedWeapons,
-    validTargetIds,
-  } = bindings;
+  const session = useGameplaySelector((state) => state.session);
+  const isLoading = useGameplaySelector((state) => state.isLoading);
+  const error = useGameplaySelector((state) => state.error);
+  const loadSession = useGameplaySelector((state) => state.loadSession);
+  const setSession = useGameplaySelector((state) => state.setSession);
+  const ui = useGameplaySelector((state) => state.ui);
+  const selectUnit = useGameplaySelector((state) => state.selectUnit);
+  const listedWeapons = useGameplaySelector((state) => state.unitWeapons);
+  const maxArmor = useGameplaySelector((state) => state.maxArmor);
+  const maxStructure = useGameplaySelector((state) => state.maxStructure);
+  const pilotNames = useGameplaySelector((state) => state.pilotNames);
+  const heatSinks = useGameplaySelector((state) => state.heatSinks);
+  const unitSpas = useGameplaySelector((state) => state.unitSpas);
+  const interactiveSession = useGameplaySelector(
+    (state) => state.interactiveSession,
+  );
+  const interactivePhase = useGameplaySelector(
+    (state) => state.interactivePhase,
+  );
+  const spectatorMode = useGameplaySelector((state) => state.spectatorMode);
+  const validTargetIds = useGameplaySelector((state) => state.validTargetIds);
+  const hitChance = useGameplaySelector((state) => state.hitChance);
+  const handleInteractiveHexClick = useGameplaySelector(
+    (state) => state.handleInteractiveHexClick,
+  );
+  const handleInteractiveTokenClick = useGameplaySelector(
+    (state) => state.handleInteractiveTokenClick,
+  );
+  const runAITurn = useGameplaySelector((state) => state.runAITurn);
+  const setSpectatorMode = useGameplaySelector(
+    (state) => state.setSpectatorMode,
+  );
   const unitWeapons = useMemo(
     () =>
       session
@@ -185,12 +127,12 @@ export default function GameSessionPage(): React.ReactElement {
       ? session
       : null;
   // A local session has a match ID too. Only P2P routes supply a gate.
-  const allowLocalAi =
+  const isLocalPlay =
     !routeContext.isSpectatorMode &&
     !spectatorMode?.enabled &&
     commandGate === undefined;
   useEffect(() => {
-    if (!allowLocalAi) return;
+    if (!isLocalPlay) return;
     if (isInteractive && (pendingWinner === GameSide.Opponent || unseenTurn)) {
       runAITurn();
       return;
@@ -210,7 +152,7 @@ export default function GameSessionPage(): React.ReactElement {
     phase,
     pendingWinner,
     unseenTurn,
-    allowLocalAi,
+    isLocalPlay,
     activeSide,
     activeUnitId,
     isComputersUnit,
@@ -222,9 +164,7 @@ export default function GameSessionPage(): React.ReactElement {
     isInteractive &&
     phase === GamePhase.Movement &&
     isPlayersActivation &&
-    !routeContext.isSpectatorMode &&
-    !spectatorMode?.enabled &&
-    commandGate === undefined
+    isLocalPlay
       ? activeUnitId
       : null;
   // After a fall the same unit may be up again, with less MP each time.
@@ -258,23 +198,9 @@ export default function GameSessionPage(): React.ReactElement {
     useGameSessionCallbacks({
       routeId: routeContext.routeId,
       isInteractive,
-      handleAction,
       phase,
       session,
       selectedUnitId: ui.selectedUnitId,
-      selectUnit,
-      handleInteractiveTokenClick,
-      setPlannedMovement,
-      skipPhase,
-      standActiveUnit,
-      enterHullDownActiveUnit,
-      goProneActiveUnit,
-      applyRuntimeMovementState,
-      runAITurn,
-      advanceInteractivePhase,
-      checkGameOver,
-      clearError,
-      loadSession,
     });
   const handleGameplayUnitSelect = (unitId: string | null): void => {
     if (phase !== GamePhase.PhysicalAttack) return handleTokenClick(unitId);

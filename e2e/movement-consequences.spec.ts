@@ -412,7 +412,6 @@ function layerTools(page: Page) {
     [1280, 720],
   ] as const;
   return {
-    layer,
     movement,
     cover,
     elevation,
@@ -659,7 +658,7 @@ test('keeps wide desktop terrain layers readable across widths and shares their 
 }, info) => {
   const opening = await openWideOrder(page);
   const { map, normal } = opening;
-  const { panel, terrainTool } = edgeTools(page);
+  const { terrainTool } = edgeTools(page);
   const { movement, cover, elevation, rail, pin, pinLayers, pressed, sizes } =
     layerTools(page);
   await pinLayers();
@@ -1498,8 +1497,7 @@ for (const phone of [false, true]) {
           id,
         );
       expect(await triggered()).toEqual([]);
-      if (phone) await run.tap();
-      else await run.click();
+      await press(run);
       await expect(run).toHaveAttribute('data-budget-selected', 'true');
       const marker = page.getByTestId('movement-check-marker');
       await expect(marker).toHaveAttribute('data-hex', turnHex);
@@ -1631,8 +1629,7 @@ for (const phone of [false, true]) {
       await expect(warning).toBeInViewport({ ratio: 1, timeout: 3000 });
       await expect(lock).toBeInViewport({ ratio: 1 });
       const text = await warning.innerText();
-      if (phone) await lock.tap();
-      else await lock.click();
+      await press(lock);
       await expect.poll(triggered).toHaveLength(1);
       const [actual] = await triggered();
       expect(actual.reasonCode).toBe(reasonCode);

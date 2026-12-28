@@ -296,8 +296,4 @@ describe('SupportVehicleUnitHandler', () => {
       expect(result.data?.unit?.motionType).toBe(GroundMotionType.TRACKED);
     });
   });
-
-  // ==========================================================================
-  // Parsing - Movement
-  // ==========================================================================
 });

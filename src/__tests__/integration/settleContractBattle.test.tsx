@@ -392,7 +392,6 @@ it('lets the employer’s unit fight along without putting it on the roster', as
   const ally = units.find(({ unitRef }) => unitRef === 'griffin-grf-1n')!;
   expect(ally).toMatchObject({ side: 'player', playedBy: 'computer' });
   expect(events.some(({ actorId }) => actorId === ally.id)).toBe(true);
-  // The enemy is as strong as the company's own units ask for.
   expect(units.filter(({ playedBy }) => playedBy)).toHaveLength(1);
   const [outcome] = useCampaignStore().getState().pendingBattleOutcomes;
   expect(
@@ -485,7 +484,8 @@ it('takes a contract battle to a result the campaign records', async () => {
   expect(own.map(({ unitRef }) => unitRef)).toEqual(['atlas-as7-d']);
 }, 120_000);
 
-it('fights a contract battle with hidden information to a result that counts', async () => {
+/** A seeded, loaded campaign whose contract battle has been prepared. */
+async function prepareSeededBattle() {
   const { campaignId, contract } = seedCampaign();
   await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
   const started = await prepareContractBattleSettlement({
@@ -497,6 +497,11 @@ it('fights a contract battle with hidden information to a result that counts', a
     onSilent: jest.fn(),
     left: new AbortController().signal,
   });
+  return { campaignId, contract, started };
+}
+
+it('fights a contract battle with hidden information to a result that counts', async () => {
+  const { contract, started } = await prepareSeededBattle();
   // Chosen on the pre-battle page, and read back from the server.
   const encounterId = started.linkage!.encounterId!;
   const encounters = useEncounterStore.getState();
@@ -568,17 +573,7 @@ it('fights a contract battle with hidden information to a result that counts', a
 }, 120_000);
 
 it('hides nothing in a battle the player only watches or settles', async () => {
-  const { campaignId, contract } = seedCampaign();
-  await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
-  const started = await prepareContractBattleSettlement({
-    campaign: useCampaignStore().getState().campaign!,
-    missionId: contract.id,
-    battle: BATTLE,
-    selectedRosterUnitIds: ['ff-roster-unit-1'],
-    router: { push: mockPush } as never,
-    onSilent: jest.fn(),
-    left: new AbortController().signal,
-  });
+  const { started } = await prepareSeededBattle();
   for (const mode of ['spectator', 'auto'] as const) {
     await launchPreBattle(
       mode,
@@ -598,17 +593,7 @@ it('hides nothing in a battle the player only watches or settles', async () => {
 }, 120_000);
 
 it('settles a battle the player had begun, whose own result then no longer counts', async () => {
-  const { campaignId, contract } = seedCampaign();
-  await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
-  const started = await prepareContractBattleSettlement({
-    campaign: useCampaignStore().getState().campaign!,
-    missionId: contract.id,
-    battle: BATTLE,
-    selectedRosterUnitIds: ['ff-roster-unit-1'],
-    router: { push: mockPush } as never,
-    onSilent: jest.fn(),
-    left: new AbortController().signal,
-  });
+  const { campaignId, contract, started } = await prepareSeededBattle();
   await launchPreBattle(
     'interactive',
     { ...started, showToast: jest.fn() },
@@ -757,11 +742,7 @@ it('is not offered in a co-op campaign', () => {
       coopSession: createHostCoopSession('host', 'match'),
     },
   }));
-  render(
-    <ToastProvider>
-      <Card campaignId={campaignId} id={contract.id} />
-    </ToastProvider>,
-  );
+  renderCard(campaignId, contract);
   expect(screen.getByText('Fight')).toBeInTheDocument();
   expect(screen.queryByText('Settle Without Playing')).toBeNull();
 });

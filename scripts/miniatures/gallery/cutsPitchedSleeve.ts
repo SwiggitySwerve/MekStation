@@ -1,7 +1,6 @@
 /**
  * In a lowered firing stance the fist is in front of the sleeve, while
  * the angled socket and both of its guards hang below the fingertips.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

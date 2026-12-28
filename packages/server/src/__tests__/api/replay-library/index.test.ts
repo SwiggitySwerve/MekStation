@@ -1,11 +1,6 @@
 /**
  * Replay Library list API route — handler tests.
  *
- * Covers the four scenarios called out in the PR 6 phase A breakdown:
- *   1. Returns the parsed index when the file exists
- *   2. Falls back to scanReplayDirectory when index missing (ENOENT)
- *   3. Rejects non-GET methods with 405
- *   4. Returns 500 + logged error on read failure
  *
  * The reader is exercised via its real implementation against a tmpdir cwd
  * (mocked through `process.cwd`) so we get coverage of the handler ↔ reader

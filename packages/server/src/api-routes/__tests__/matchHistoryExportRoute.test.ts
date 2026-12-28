@@ -8,36 +8,40 @@
  * catch.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IActionAuditInsert } from '@/lib/events/audit/IActionAuditRepository';
 import type { IViewerTimelineEntry } from '@/lib/multiplayer/server/history/ViewerHistoryTypes';
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IVaultIdentity } from '@/types/vault';
 
 import exportHandler from '@/api-routes/matchHistoryExportRoute';
 import timelineHandler from '@/api-routes/matchHistoryTimelineRoute';
+import { viewerProjectionHash } from '@/lib/campaign/sync/campaignViewerProjection';
 import { SQLiteActionAuditRepository } from '@/lib/events/audit/SQLiteActionAuditRepository';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
-import { viewerTimelineDigest } from '@/lib/multiplayer/server/history/viewerTimelineDigest';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { generateKeyPair } from '@/services/vault/IdentityService';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
+
+import type { IRecordedAnswer } from '../../__tests__/api/nextApiMocks';
+
+import {
+  type IHolder,
+  mintMatchHolder,
+} from '../../__tests__/api/holders.test-helpers';
+import {
+  activeMatchMeta,
+  bearerRequest,
+  isRecord,
+} from '../../__tests__/api/matchFixtures.test-helpers';
 
 const MATCH_ID = 'match-history-http';
 const STREAM_TYPE = 'history-proof';
@@ -47,71 +51,13 @@ const PRIVATE_SECRET = 'GM-PRIVATE-PAYLOAD-HISTORY-PR9';
 const GM_FIRST_REV = 9001;
 const GM_LAST_REV = 9003;
 
-interface IHolder {
-  readonly playerId: string;
-  readonly wire: string;
-}
-
-interface IResult {
-  statusCode: number;
-  body: unknown;
-  headers: Record<string, unknown>;
-}
-
 interface IStreamFact {
   readonly factType: string;
   readonly payload: unknown;
 }
 
-/** Minimal Next req/res pair capturing what the handler wrote. */
-function mockReqRes(
-  query: Record<string, unknown>,
-  method = 'GET',
-  wire?: string,
-): { req: NextApiRequest; res: NextApiResponse; result: IResult } {
-  const result: IResult = { statusCode: 0, body: undefined, headers: {} };
-  const req = {
-    method,
-    headers: wire ? { authorization: `Bearer ${wire}` } : {},
-    query,
-  } as unknown as NextApiRequest;
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(payload: unknown) {
-      result.body = payload;
-      return this;
-    },
-    setHeader(name: string, value: unknown) {
-      result.headers[name] = value;
-      return this;
-    },
-  } as unknown as NextApiResponse;
-  return { req, res, result };
-}
-
-async function mintHolder(name: string, scoped = true): Promise<IHolder> {
-  const keys = await generateKeyPair();
-  const identity: IVaultIdentity = {
-    id: `identity-${name}`,
-    displayName: name,
-    publicKey: Buffer.from(keys.publicKey).toString('base64'),
-    privateKey: Buffer.from(keys.privateKey).toString('base64'),
-    friendCode: 'AAAA-BBBB-CCCC-DDDD',
-    createdAt: '2026-08-23T00:00:00.000Z',
-  };
-  const token = await issuePlayerToken(
-    identity,
-    scoped ? { scope: { kind: 'match', id: MATCH_ID } } : undefined,
-  );
-  return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+/** A match-scoped bearer of a new identity. */
+const mintHolder = (name: string) => mintMatchHolder(name, MATCH_ID);
 
 function timelineRows(body: unknown): readonly IViewerTimelineEntry[] {
   if (!isRecord(body) || !Array.isArray(body['timeline'])) {
@@ -152,7 +98,7 @@ describe('GET /api/matches/:id/timeline and /export', () => {
     stranger = await mintHolder('stranger');
     store = new DurableMatchStore({ path: ':memory:' });
     _setDefaultMatchStoreForTests(store);
-    await store.createMatch(activeMeta());
+    await store.createMatch(activeMatchMeta(MATCH_ID, host, player, AT));
     await seedAuditAndJournal();
   });
 
@@ -162,41 +108,6 @@ describe('GET /api/matches/:id/timeline and /export', () => {
     resetSQLiteService();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
-
-  function activeMeta(): IMatchMeta {
-    const seats = defaultSeats('1v1').map((seat) => {
-      if (seat.slotId === 'alpha-1') {
-        return {
-          ...seat,
-          occupant: { playerId: host.playerId, displayName: 'Host' },
-          ready: true,
-        };
-      }
-      if (seat.slotId === 'bravo-1') {
-        return {
-          ...seat,
-          occupant: { playerId: player.playerId, displayName: 'Player' },
-          ready: true,
-        };
-      }
-      return seat;
-    });
-    return {
-      matchId: MATCH_ID,
-      hostPlayerId: host.playerId,
-      playerIds: [host.playerId, player.playerId],
-      sideAssignments: [
-        { playerId: host.playerId, side: 'player' },
-        { playerId: player.playerId, side: 'opponent' },
-      ],
-      status: 'active',
-      createdAt: AT,
-      updatedAt: AT,
-      config: { mapRadius: 4, turnLimit: 5 },
-      layout: '1v1',
-      seats,
-    };
-  }
 
   /**
    * GM-revision audit row plus the public/hidden journal pair the
@@ -304,16 +215,15 @@ describe('GET /api/matches/:id/timeline and /export', () => {
     expect(hiddenAppend.kind).toBe('committed');
   }
 
-  async function getTimeline(wire?: string): Promise<IResult> {
-    const { req, res, result } = mockReqRes({ id: MATCH_ID }, 'GET', wire);
+  async function getTimeline(wire?: string): Promise<IRecordedAnswer> {
+    const { req, res, result } = bearerRequest({ id: MATCH_ID }, wire);
     await timelineHandler(req, res);
     return result;
   }
 
-  async function getExport(wire?: string): Promise<IResult> {
-    const { req, res, result } = mockReqRes(
+  async function getExport(wire?: string): Promise<IRecordedAnswer> {
+    const { req, res, result } = bearerRequest(
       { id: MATCH_ID, streamType: STREAM_TYPE },
-      'GET',
       wire,
     );
     await exportHandler(req, res);
@@ -329,7 +239,7 @@ describe('GET /api/matches/:id/timeline and /export', () => {
     const exportDigest = timelineDigestOf(exported.body);
     expect(exportDigest).toBe(timelineDigestOf(timeline.body));
     expect(exportDigest).toBe(
-      viewerTimelineDigest(timelineRows(exported.body)),
+      viewerProjectionHash(timelineRows(exported.body)),
     );
   });
 

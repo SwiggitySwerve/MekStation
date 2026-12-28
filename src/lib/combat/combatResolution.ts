@@ -16,14 +16,6 @@ import {
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
 
-// =============================================================================
-// Implementation
-// =============================================================================
-
-/**
- * Derive an `IPostBattleReport` from `session`, persist it
- * via POST `/api/matches`, and return the report.
- */
 export async function finalize(
   session: IGameSession,
 ): Promise<IPostBattleReport> {

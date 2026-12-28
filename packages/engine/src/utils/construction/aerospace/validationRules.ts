@@ -198,7 +198,6 @@ export function validateFuel(
 
 function sumApplicableArcArmor(
   allocation: Partial<Record<AerospaceArc, number>>,
-  tonnage: number,
   subType: AerospaceSubType,
 ): number {
   let total = 0;
@@ -392,11 +391,7 @@ export function validateAerospaceUnit(
 
   if (input.subType === AerospaceSubType.SMALL_CRAFT && input.smallCraftArmor) {
     const limits = smallCraftArmor(input.smallCraftArmor);
-    const total = sumApplicableArcArmor(
-      input.arcArmor,
-      input.tonnage,
-      input.subType,
-    );
+    const total = sumApplicableArcArmor(input.arcArmor, input.subType);
     // Pinned MegaMek 48fcb2f64 TestSmallCraft.java:514-528 compares armor
     // tonnage strictly against maxArmorWeight (0t cap valid when SI=0, no
     // whole-unit aero allowance).
@@ -428,10 +423,7 @@ export function validateAerospaceUnit(
     input.subType !== AerospaceSubType.SMALL_CRAFT &&
     input.fighterArmor &&
     !input.fighterArmor.isPatchwork &&
-    !isFwsArmorStatePatchwork({
-      armorType: input.fighterArmor.armorType,
-      armorTypeByArc: input.fighterArmor.armorTypeByArc,
-    })
+    !isFwsArmorStatePatchwork(input.fighterArmor)
   ) {
     if (!isValidWeight(input.fighterArmor.armorTonnage)) {
       errors.push({
@@ -445,11 +437,7 @@ export function validateAerospaceUnit(
         armorType: input.fighterArmor.armorType,
         armorTonnage: input.fighterArmor.armorTonnage,
       });
-      const total = sumApplicableArcArmor(
-        input.arcArmor,
-        input.tonnage,
-        input.subType,
-      );
+      const total = sumApplicableArcArmor(input.arcArmor, input.subType);
       const overAllocation = armorOverAllocationError(
         total,
         limits.availablePoints,

@@ -4,8 +4,8 @@
  * Validates unit names (Chassis + Variant) against canonical and custom units
  * to ensure uniqueness and prevent overwriting official units.
  *
- * CRITICAL: Canonical units are NEVER overwritable. If a name matches a canonical
- * unit, the save is BLOCKED and the user must choose a different name.
+ * A name matching a unit in the available BattleMech index blocks the save, so
+ * the user must choose another. If the index cannot be read, the check passes.
  */
 
 import type { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';

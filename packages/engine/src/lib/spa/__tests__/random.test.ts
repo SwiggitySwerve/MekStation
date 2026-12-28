@@ -1,7 +1,3 @@
-/**
- * Tests for the random SPA picker.
- */
-
 import { getEligibleSPAs, pickRandomSPA, rollVeteranAbility } from '../random';
 
 describe('getEligibleSPAs', () => {
@@ -42,19 +38,12 @@ describe('pickRandomSPA', () => {
     expect(a?.id).not.toBe(b?.id);
   });
 
-  it('never returns a flaw by default', () => {
-    // Sample a range of random values; none should produce a flaw.
+  it('never returns a flaw or an origin-only ability by default', () => {
+    // Sample a range of random values; none should produce either.
     for (let i = 0; i < 20; i++) {
       const r = i / 20;
       const spa = pickRandomSPA(() => r);
       expect(spa?.isFlaw).toBe(false);
-    }
-  });
-
-  it('never returns an origin-only ability by default', () => {
-    for (let i = 0; i < 20; i++) {
-      const r = i / 20;
-      const spa = pickRandomSPA(() => r);
       expect(spa?.isOriginOnly).toBe(false);
     }
   });

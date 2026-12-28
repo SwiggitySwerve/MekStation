@@ -7,7 +7,6 @@
  * and the next monthly tick grants the same awards again.
  */
 
-import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -105,26 +104,18 @@ describe('PilotRepository awards', () => {
       (m) => m.name === 'pilot_awards',
     )?.version;
     expect(awardsVersion).toBeDefined();
-    const legacy = new Database(dbPath);
-    legacy.exec(`CREATE TABLE IF NOT EXISTS migrations (
-      version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)`);
-    for (const migration of MIGRATIONS) {
-      if (migration.version >= awardsVersion!) continue;
-      if (typeof migration.up === 'string') legacy.exec(migration.up);
-      else migration.up(legacy);
-      legacy
-        .prepare(
-          'INSERT INTO migrations (version, name, applied_at) VALUES (?, ?, ?)',
-        )
-        .run(migration.version, migration.name, 'then');
-    }
-    legacy
+    getSQLiteService({
+      path: dbPath,
+      maxMigrationVersion: awardsVersion! - 1,
+    }).initialize();
+    getSQLiteService()
+      .getDatabase()
       .prepare(
         `INSERT INTO pilots (id, name, type, status, gunnery, piloting, created_at, updated_at)
          VALUES ('pilot-old', 'Old Hand', 'persistent', 'active', 4, 5, 'then', 'then')`,
       )
       .run();
-    legacy.close();
+    resetSQLiteService();
 
     getSQLiteService({ path: dbPath }).initialize();
 

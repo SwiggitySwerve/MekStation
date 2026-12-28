@@ -5,15 +5,12 @@
  */
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
   type IDamageAppliedPayload,
   type IGameEvent,
 } from '@/types/gameplay';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import {
   computerAttacks,
@@ -21,9 +18,9 @@ import {
   declared,
   destroySlot,
   duel,
+  simulate,
   strike,
 } from './meleeBattle';
-import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 import { hasFallen } from './unitCircumstances';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -252,29 +249,6 @@ describe('the computer player', () => {
     expect(simulated).toMatchObject([{ attackType: 'mace', toHitNumber: 6 }]);
   });
 });
-
-/** The simulator's turn for the attacker on `dice`, then 3s. */
-function simulate(
-  { session }: MeleeBattle,
-  dice: readonly number[],
-  manifestsByUnit?: Map<string, CriticalSlotManifest>,
-) {
-  const live = session.getSession();
-  const events: IGameEvent[] = [];
-  let next = 0;
-  runPhysicalAttackForUnit({
-    currentState: live.currentState,
-    unitId: 'attacker',
-    botPlayer: new BotPlayer(new SeededRandom(1)),
-    events,
-    gameId: live.id,
-    random: new SeededRandom(1),
-    d6Roller: () => dice[next++] ?? 3,
-    grid: createRecoveredGridFromSession(live),
-    manifestsByUnit,
-  });
-  return events;
-}
 
 const damageIn = (events: readonly IGameEvent[]) =>
   events

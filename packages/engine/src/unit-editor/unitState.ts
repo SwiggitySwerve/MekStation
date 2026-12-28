@@ -5,12 +5,6 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
-/**
- * Unit State Interface
- *
- * Defines the complete state for a single unit.
- * This is the shape of data stored in each isolated unit store.
- */
 import type {
   ISerializedFluff,
   ISerializedStructure,
@@ -20,7 +14,6 @@ import type {
   ArmLocation,
 } from '@/utils/construction/armActuators';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
-import type { SourceRulesLevel } from '@/utils/construction/unitTechnologyDecoder';
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
@@ -54,6 +47,7 @@ import { generateUUID } from '@/utils/uuid';
 
 import type { UnitEquipmentActions } from './unitEquipmentTypes';
 import type { ILibrarySaveReceipt } from './unitSaveState';
+import type { UnitIdentityActions } from './unitStoreIdentityActions';
 
 import { MECH_DESIGN_YEAR } from './unitTemplates';
 
@@ -127,10 +121,6 @@ export function createEmptySelectionMemory(): ISelectionMemory {
     armor: {},
   };
 }
-
-// Mounted Equipment Types
-
-// Unit State Interface
 
 /**
  * Complete state for a single unit
@@ -304,17 +294,10 @@ export interface UnitState {
 /**
  * Actions available on a unit store
  */
-export interface UnitActions extends UnitEquipmentActions {
+export interface UnitActions
+  extends UnitEquipmentActions, UnitIdentityActions<UnitState> {
   // Identity
-  setName: (name: string) => void;
-  setChassis: (chassis: string) => void;
   setClanName: (clanName: string) => void;
-  setModel: (model: string) => void;
-  setMulId: (mulId: string) => void;
-  setYear: (year: number) => void;
-  setRulesLevel: (rulesLevel: RulesLevel) => void;
-  /** The level picked in the editor, which may be the loaded Unofficial. */
-  pickRulesLevel: (choice: SourceRulesLevel) => void;
   setRole: (role: string) => void;
   updateFluff: (patch: Partial<ISerializedFluff>) => void;
 

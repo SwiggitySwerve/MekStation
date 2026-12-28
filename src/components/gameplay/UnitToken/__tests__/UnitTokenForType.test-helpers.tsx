@@ -27,15 +27,7 @@ import {
 } from '@/types/gameplay';
 
 import { UnitTokenForType } from '../UnitTokenForType';
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-/** Wrap the dispatcher in an <svg> element so jsdom renders it correctly. */
-function renderInSvg(ui: React.ReactElement) {
-  return render(<svg>{ui}</svg>);
-}
+import { renderInSvg } from './renderInSvg.test-helpers';
 
 /** Base token fixture — override fields per test. */
 function makeToken(overrides: Partial<IUnitToken> = {}): IUnitToken {
@@ -70,10 +62,6 @@ function makeEvent(
     payload,
   };
 }
-
-// =============================================================================
-// Dispatcher routing — each unitType → correct wrapper data-testid
-// =============================================================================
 
 let rafCallbacks = new Map<number, FrameRequestCallback>();
 

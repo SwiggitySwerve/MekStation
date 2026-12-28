@@ -36,7 +36,6 @@ import { withoutUsedBombs } from '../battle/bombStores';
 import { planOutcomeUnitWrites } from '../battleUnitManifest';
 import { offerBattleLosses } from '../contracts/battleLossCompensation';
 import { offerFollowUp } from '../contracts/followUpContract';
-import { enemyKeepsField } from '../contracts/interception';
 import { personnelNews } from '../dayPipeline';
 import {
   applyContractStanding,
@@ -49,7 +48,10 @@ import { capturePrisoners } from '../prisoners/capture';
 import { unappliedDeltaEffects } from '../unappliedDeltaEffects';
 import { applyContractClosure } from './contractClosure';
 import { applyOutcomeDeltas } from './postBattleProcessor.deltas';
-import { applyContractDelta, playerWon } from './postBattleProcessor.helpers';
+import {
+  applyContractDelta,
+  playerHoldsField,
+} from './postBattleProcessor.helpers';
 import { withDriversRolled } from './vehicleCrewFate';
 
 export interface IPostBattleCampaignExtensions {
@@ -172,12 +174,7 @@ export function planBattleOutcome({
     ...(campaign.unitCombatStates ?? {}),
   };
   // Who can recover wrecks and take prisoners afterwards.
-  const holdsField =
-    playerWon(outcome) &&
-    !enemyKeepsField(
-      outcome.contractId ? missions.get(outcome.contractId) : undefined,
-      outcome,
-    );
+  const holdsField = playerHoldsField(missions, outcome);
   // T1: which roster unit each player delta is written under. A delta the
   // launch manifest does not name is written to no unit and flagged.
   const plan = planOutcomeUnitWrites(campaign, outcome);
@@ -195,7 +192,7 @@ export function planBattleOutcome({
     campaign,
     outcome,
     plan,
-    wonByPlayer: holdsField,
+    holdsField,
     unitStates,
     nowIso,
     writesVault,
@@ -215,6 +212,7 @@ export function planBattleOutcome({
     // As the battle left them: a strained old injury can have killed someone.
     roster.map((entry) => ({ ...entry, ...battlePatches.get(entry.pilotId) })),
     crewDeltas,
+    holdsField,
   );
   // Whoever was gone before this battle was applied is not there to be taken.
   const wasThere = ({ pilotId }: { readonly pilotId: string }) =>
@@ -281,11 +279,7 @@ export function planBattleOutcome({
   const contractClosure = terminalContract
     ? applyContractClosure(campaign, terminalContract, nowIso)
     : null;
-  const updatedCampaign: ICampaignWithBattleState & {
-    readonly recentlyAppliedOutcomes: readonly IAppliedCombatOutcome[];
-    readonly pendingFulfilledContractIds: readonly string[];
-    readonly processedFulfilledContractIds: readonly string[];
-  } = {
+  const updatedCampaign: ICampaignWithBattleState = {
     ...campaign,
     missions,
     factionStandings: terminalContract
@@ -395,12 +389,7 @@ export function planBattleOutcome({
         matchId: outcome.matchId,
       },
     });
-    events.push({
-      type: 'contract_payment',
-      description: contractClosure!.event.description,
-      severity: contractClosure!.event.severity,
-      data: contractClosure!.event.data,
-    });
+    events.push({ ...contractClosure!.event, type: 'contract_payment' });
     events.push(
       ...standingChangeEvents(
         campaign,

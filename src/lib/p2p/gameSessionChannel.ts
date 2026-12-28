@@ -26,7 +26,7 @@ import {
   type IGameIntent,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import { getLocalPeerId, getYArray } from './SyncProvider';
+import { getYArray, requireLocalPeerId } from './SyncProvider';
 
 export {
   deserializeGameSessionEnvelope,
@@ -95,7 +95,7 @@ export function createGameSessionChannel(
   };
 
   const persistEvent = (event: IGameEvent): void => {
-    const matchId = getPersistenceMatchId(options);
+    const matchId = options.matchId;
     if (!matchId) return;
 
     const storage = options.matchLog ?? matchLogStorage;
@@ -274,20 +274,6 @@ function requireGameEventsArray(
   }
 
   return eventArray;
-}
-
-function requireLocalPeerId(options: IGameSessionChannelOptions): string {
-  const peerId = options.localPeerId ?? getLocalPeerId();
-  if (!peerId) {
-    throw new Error('No local peer id available');
-  }
-  return peerId;
-}
-
-function getPersistenceMatchId(
-  options: IGameSessionChannelOptions,
-): string | null {
-  return options.matchId ?? null;
 }
 
 function insertedValues(event: Y.YArrayEvent<string>): readonly string[] {

@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
@@ -15,13 +12,9 @@ import {
 } from '../EquipmentLookupService';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -132,6 +125,9 @@ it.each([
   'ac-2-ap-ammo',
   'ac-5-ap-ammo',
   'ac-2-precision-ammo',
+  'ac-5-precision-ammo',
+  'ac-10-precision-ammo',
+  'ac-20-precision-ammo',
   'lb-2-x-ammo',
   'lb-5-x-ammo',
   'ammo-lrm-5-fragmentation',

@@ -48,14 +48,16 @@ export function applyUnitRetreated(
   payload: Pick<IUnitRetreatedPayload, 'unitId'> &
     Partial<IUnitRetreatedPayload>,
 ): IGameState {
-  const next = updateUnitState(state, payload.unitId, (unit) =>
-    hasLeftBattle(unit)
-      ? undefined
-      : {
-          ...unit,
-          hasRetreated: true,
-        },
-  );
+  const next = updateUnitState(state, payload.unitId, (unit) => {
+    if (hasLeftBattle(unit)) return undefined;
+    return {
+      ...unit,
+      hasRetreated: true,
+      ...(payload.capturedBy !== undefined
+        ? { capturedBy: payload.capturedBy }
+        : {}),
+    };
+  });
   return next === state ? state : clearAttackLinks(next, payload.unitId);
 }
 

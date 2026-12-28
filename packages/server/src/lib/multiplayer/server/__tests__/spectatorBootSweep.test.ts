@@ -1,10 +1,6 @@
 /**
- * M-H2 (Wave 4): a spectator seat that survived a crash is released at boot.
- *
- * A seat is normally released when the viewer's last socket detaches. A process
- * that died first never ran that, and the seat then counts toward the
- * 16-spectator cap for the life of the match. No socket survives a restart, so
- * at boot every persisted spectator seat is a leftover.
+ * No socket survives a restart, so at boot every persisted spectator seat is a
+ * leftover.
  */
 
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';

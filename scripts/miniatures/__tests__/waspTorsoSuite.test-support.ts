@@ -2,10 +2,8 @@
  * Side-torso loss on every released model of the Wasp body: the original print
  * and each weapon mount built on it, cut with the runtime's own segmentation at
  * both levels of detail. PR Checks reads the meshes in `PR_MESHES`, because
- * all of them take minutes. Nightly Validation reads the rest, and it has no
- * schedule: dispatch it for a change to the Wasp's mounts or its cuts.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * all of them take minutes. Nightly Validation reads the rest: dispatch it
+ * for a change to the Wasp's mounts or its cuts.
  *   Requirement: Corrected damage cuts on reviewed bodies
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';

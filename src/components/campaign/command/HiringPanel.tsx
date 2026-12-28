@@ -1,16 +1,4 @@
-/**
- * Hiring Panel
- *
- * The Personnel & Hiring surface. Renders the current personnel-market
- * candidate pool — one row per candidate showing role, skills, hire cost
- * (salary), and the experience-level trait — with a hire action per candidate.
- *
- * The panel owns NO mutation: the hire action is a callback the page
- * wires to `campaignCommandActions.hireCandidate`, which routes through
- * the existing personnel-management hiring logic.
- *
- * @module components/campaign/command/HiringPanel
- */
+/** The panel changes nothing: hiring is a callback the page owns. */
 
 import Link from 'next/link';
 import React from 'react';
@@ -149,10 +137,6 @@ function CandidateCard({
     />
   );
 }
-
-// =============================================================================
-// Panel
-// =============================================================================
 
 export interface HiringPanelProps {
   /** The personnel-market candidate pool. */

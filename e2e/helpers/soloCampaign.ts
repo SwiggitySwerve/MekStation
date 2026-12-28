@@ -16,6 +16,7 @@ import {
   battleAdvance,
   openBattleDetails,
 } from './sharedBattle';
+import { FACING_NEIGHBOUR_OFFSETS } from './tabletopPickGeometry';
 
 type Amounts = Record<string, number>;
 interface ICondition {
@@ -355,22 +356,13 @@ async function stepTowardsEnemy(
 ): Promise<string> {
   const own = units[unitId].position;
   const enemy = Object.values(units).find(({ side }) => side !== 'player')!;
-  const steps = [
-    [0, -1],
-    [1, -1],
-    [1, 0],
-    [0, 1],
-    [-1, 1],
-    [-1, 0],
-  ]
-    .map(([dq, dr]) => {
-      const q = own.q + dq;
-      const r = own.r + dr;
-      const [x, y] = [q - enemy.position.q, r - enemy.position.r];
-      const distance = Math.max(Math.abs(x), Math.abs(y), Math.abs(x + y));
-      return { id: `hex-${q}-${r}`, distance };
-    })
-    .sort((a, b) => a.distance - b.distance);
+  const steps = FACING_NEIGHBOUR_OFFSETS.map(({ q: dq, r: dr }) => {
+    const q = own.q + dq;
+    const r = own.r + dr;
+    const [x, y] = [q - enemy.position.q, r - enemy.position.r];
+    const distance = Math.max(Math.abs(x), Math.abs(y), Math.abs(x + y));
+    return { id: `hex-${q}-${r}`, distance };
+  }).sort((a, b) => a.distance - b.distance);
   const walkable = page.locator(
     '[data-reachable="true"][data-movement-option-costs*="walk:"]',
   );

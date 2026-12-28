@@ -91,7 +91,6 @@ async function withFinishedBattle(
   let ids: readonly string[] = [];
   try {
     ({ identityIds: ids } = await launchOneVersusOne({
-      browser,
       request,
       hostPage: host,
       guestPage: guest,

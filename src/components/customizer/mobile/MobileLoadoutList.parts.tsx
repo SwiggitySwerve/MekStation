@@ -64,9 +64,6 @@ export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
     stats.heatDissipation,
     stats.equipmentDataError,
   );
-  const heatNegative =
-    stats.heatGenerated !== undefined &&
-    stats.heatGenerated > stats.heatDissipation;
   const battleValue = getBattleValueReadout(
     stats.battleValue,
     stats.equipmentDataUnavailable,
@@ -105,7 +102,7 @@ export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
       <div>
         <div className="text-text-theme-secondary text-xs uppercase">Heat</div>
         <div
-          className={`text-sm font-semibold ${heat.unavailableReason ? 'text-amber-400' : heatNegative ? 'text-warning' : 'text-green-400'}`}
+          className={`text-sm font-semibold ${heat.unavailableReason ? 'text-amber-400' : heat.status === 'warning' ? 'text-warning' : 'text-green-400'}`}
         >
           {heat.text}
           <span className="text-text-theme-muted font-normal">
@@ -159,7 +156,3 @@ export function SectionColumnHeaders(): React.ReactElement {
     </div>
   );
 }
-
-// =============================================================================
-// Main Component
-// =============================================================================

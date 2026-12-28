@@ -1,12 +1,4 @@
-/**
- * The journal's branch pin, and the rule that replaces it
- * (umbrella task 16.2 prerequisite, Seam B1).
- *
- * Three journal tables pinned `branch_id` to the literal `'root'` at the
- * schema level, so a replacement branch could not exist in the journal
- * even though the branches leaf shipped every table above it. This suite
- * pins what the pin did (row a) and what replaces it (row b).
- */
+/** The journal takes any branch name that is not blank. */
 
 import type Database from 'better-sqlite3';
 
@@ -23,7 +15,6 @@ const NOW = '2026-09-02T00:00:00.000Z';
 const DIGEST_A = 'a'.repeat(64);
 const DIGEST_B = 'b'.repeat(64);
 
-/** The three tables that carried `CHECK (branch_id = 'root')`. */
 const BATCH_INSERT = `
   INSERT INTO event_journal_batches (
     command_id, command_digest, canonicalizer_version,
@@ -72,7 +63,6 @@ describe('journal branch pin', () => {
     return getSQLiteService().getDatabase();
   }
 
-  /** A committed root-era command, exactly as the journal writes one. */
   function seedRootEra(db: Database.Database): void {
     db.prepare(BATCH_INSERT).run({
       commandId: 'cmd-root',
@@ -130,9 +120,7 @@ describe('journal branch pin', () => {
     (_table, statement, params) => {
       const db = database();
       seedRootEra(db);
-      // After migration 26 the CHECK is gone: a non-root id is admitted by
-      // the SCHEMA. What refuses an arbitrary one is the head rule, which
-      // lives above this layer - the schema is no longer the gate.
+      // Which branch a stream accepts is decided above the schema.
       expect(() =>
         db.prepare(statement).run({ ...params, branchId: 'candidate-1' }),
       ).not.toThrow();

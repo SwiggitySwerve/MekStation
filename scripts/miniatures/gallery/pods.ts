@@ -1,7 +1,6 @@
 /**
  * A shallow, supported launcher insert leaves its casing behind. Reuse
  * that opening for a new missile plate or for an empty armor cover.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
@@ -44,11 +43,8 @@ import {
   type ISeatScene,
   type ISeatSample,
 } from './seatProjection';
-import { HEEL_INSET, patches, seatContact } from './seats';
+import { distance, HEEL_INSET, patches, seatContact } from './seats';
 import { slopedShoulderDepth } from './slopedShoulder';
-
-const distance = (a: FrameVec3, b: FrameVec3) =>
-  Math.hypot(...a.map((v, i) => v - b[i]));
 
 function profileArea(points: ILauncherOutline['outline']) {
   return loopArea(

@@ -28,13 +28,6 @@ export function isClan(techBaseName: string): boolean {
 }
 
 /**
- * Check if a tech base name represents Mixed technology
- */
-export function isMixed(techBaseName: string): boolean {
-  return techBaseName.toLowerCase().includes('mixed');
-}
-
-/**
  * Get a shortened display label for a tech base
  *
  * @param techBaseName - The tech base name (e.g., "Inner Sphere", "Clan", "Mixed")

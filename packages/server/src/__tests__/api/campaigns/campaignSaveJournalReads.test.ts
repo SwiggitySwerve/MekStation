@@ -53,7 +53,6 @@ import {
   swapIn,
 } from '../../../../../../desktop/services/local/dataSwap';
 import { DEFAULT_DESKTOP_SETTINGS } from '../../../../../../desktop/types/BaseTypes';
-import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
 
 const ID = 'campaign-journal-reads';
 const NOW = '3025-07-04T00:00:00.000Z';
@@ -270,8 +269,6 @@ async function fullReplay(): Promise<ICampaignAuthoritativeState> {
 }
 
 describe('campaign saves and the length of the journal', () => {
-  useCampaignE2eEnvironment();
-
   beforeEach(() => {
     dir = mkdtempSync(path.join(tmpdir(), 'campaign-journal-reads-'));
     open();

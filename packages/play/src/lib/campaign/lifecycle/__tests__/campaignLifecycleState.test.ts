@@ -1,17 +1,7 @@
 /**
- * Campaign and GM lifecycle derivation (umbrella 19.1 / 19.2).
- *
- * The rows that matter most here are the GUARD rows at the bottom.
- * `rewound` and `rebuilding` are postures the product cannot reach yet -
- * they belong to `add-authoritative-history-branches` - and a reserved
- * posture is only honest if nothing live can wander into it. The
- * tactical half of this task learned that the hard way: its first guard
- * was a single sample, and a mutant that routed a live signal into the
- * reserved branch survived it. So the guard here is a SWEEP over every
- * wire error code crossed with every sync state and every fact
- * combination, plus a row proving the reserved postures are reachable
- * when the branch work does inject its typed signal - a guard that
- * nothing can satisfy is just as useless as one everything can.
+ * Campaign and GM lifecycle derivation (umbrella 19.1 / 19.2). The guard rows
+ * sweep every wire code, sync state and fact combination to show nothing live
+ * reaches a reserved posture, and one row shows the typed signal does.
  */
 
 import type {
@@ -28,7 +18,6 @@ import {
   toCampaignLifecyclePosture,
 } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 import { deriveCampaignSyncUxPosture } from '@/lib/campaign/replica/campaignSyncUxState';
-import { REBUILD_RETRY_ACTION } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { ErrorCodeSchema } from '@/types/multiplayer/Protocol';
 
@@ -129,25 +118,11 @@ function refusal(
   return { code, recoveryAction };
 }
 
-/**
- * Every code the wire can carry, READ FROM THE SCHEMA rather than typed
- * out here.
- *
- * The hand-written list this replaces had drifted: it carried
- * `STALE_BRANCH`, `STALE_OWNERSHIP` and `PROJECTION_REWOUND`, none of
- * which are members of `ErrorCodeSchema` and none of which any socket can
- * therefore deliver. A sweep over codes the wire cannot send is a sweep
- * that proves less than it claims, and it would have gone on passing
- * while a real new code was added to the enum and never swept at all.
- */
+/** Every code the wire can carry, READ FROM THE SCHEMA. */
 const LIVE_WIRE_CODES: readonly string[] = ErrorCodeSchema.options;
 
-/**
- * Codes that are NOT wire codes, swept through the wire door anyway.
- *
- * None of these is a member of `ErrorCodeSchema`.
- */
-const NON_WIRE_CODES = [
+/** Inputs that are no campaign refusal on the wire; the door rejects each. */
+const NON_CAMPAIGN_CODES = [
   'STALE_BRANCH',
   'STALE_REVISION',
   'STALE_GENERATION',
@@ -156,22 +131,9 @@ const NON_WIRE_CODES = [
 ] as const;
 
 /**
- * The one posture still reachable from nothing.
- *
- * `rebuilding` LEFT this list in 19.2 seam 3, and that is the point of
- * the list: `PROJECTION_REBUILDING` is a member of `ErrorCodeSchema` and
- * a real refusal from the command-admission gate, so a guard still
- * calling it unreachable would be guarding a lie. `rewound` is emitted by
- * nothing, in any vocabulary, and stays.
- *
- * `sealed` joins it, with an honest caveat: this one lands green on the
- * day it is added. The host posture cannot even name it (its state is
- * `GmReachableState`, which excludes it at compile time) and the guest
- * producers are exhaustive over a narrowed union, so the sweep confirms
- * a property the type system already enforces rather than falsifying a
- * reachable path. It is worth pinning anyway: a campaign has no
- * declare-then-reveal phase, and if a future producer widens either
- * union this row is what notices.
+ * Postures no live signal reaches. A campaign has no `sealed` phase, which the
+ * narrowed host state type already excludes. `rewound` has only its typed
+ * signal; `rebuilding` is reached by the live `PROJECTION_REBUILDING` refusal.
  */
 const RESERVED_STATES = ['rewound', 'sealed'] as const;
 
@@ -392,10 +354,8 @@ describe('the wire refusal door', () => {
     });
   });
 
-  it('turns away codes outside the wire vocabulary', () => {
-    // The function agrees with the schema rather than being more generous
-    // than it.
-    for (const code of NON_WIRE_CODES) {
+  it('turns away codes that are no campaign refusal', () => {
+    for (const code of NON_CAMPAIGN_CODES) {
       expect(campaignRefusalFromServerErrorCode(code)).toBeNull();
     }
   });
@@ -458,14 +418,6 @@ describe('the wire refusal door', () => {
  * hint cannot quietly claim a resync.
  */
 describe('a recovery label says what pressing it does', () => {
-  /** Every refusal the vocabulary admits - the whole table, not a sample. */
-  const ALL_REFUSALS: readonly CampaignLifecycleRefusalCode[] = [
-    'CAMPAIGN_NOT_CONVERGED',
-    'STALE_BRANCH',
-    'PROJECTION_REWOUND',
-    'PROJECTION_REBUILDING',
-  ];
-
   /** What the one shared handler actually does, in the user's words. */
   const CLEAR_HINT_LABEL = 'Check again';
 
@@ -473,7 +425,7 @@ describe('a recovery label says what pressing it does', () => {
   const MOVEMENT_PROMISE = /resync|rebase/i;
 
   it('gives every pressable recovery the one label its handler earns', () => {
-    for (const code of ALL_REFUSALS) {
+    for (const code of LIVE_REFUSALS) {
       const recovery = deriveGmLifecyclePosture({
         refusal: refusal(code),
         pendingProposalCount: 0,
@@ -494,7 +446,7 @@ describe('a recovery label says what pressing it does', () => {
       EXPECTED_HEAD_RESYNC_ACTION,
       CAMPAIGN_CONFLICT_REBASE_ACTION,
     ];
-    for (const code of ALL_REFUSALS) {
+    for (const code of LIVE_REFUSALS) {
       for (const serverAction of serverActions) {
         const recovery = deriveGmLifecyclePosture({
           refusal: refusal(code, serverAction),
@@ -509,7 +461,7 @@ describe('a recovery label says what pressing it does', () => {
   it('does not let the description keep the promise the label gave up', () => {
     // Moving the lie from the button to the sentence under it would be no
     // fix at all.
-    for (const code of ALL_REFUSALS) {
+    for (const code of LIVE_REFUSALS) {
       const recovery = deriveGmLifecyclePosture({
         refusal: refusal(code),
         pendingProposalCount: 0,
@@ -532,7 +484,9 @@ describe('rewound is still reachable from nothing', () => {
       ...LIVE_WIRE_CODES.map((code) =>
         campaignRefusalFromServerErrorCode(code),
       ),
-      ...NON_WIRE_CODES.map((code) => campaignRefusalFromServerErrorCode(code)),
+      ...NON_CAMPAIGN_CODES.map((code) =>
+        campaignRefusalFromServerErrorCode(code),
+      ),
     ];
 
     for (const produced of doorProducts) {

@@ -1,8 +1,6 @@
 /**
- * Power amplifier rules: which engines need them, and which energy weapons
- * count towards them (MegaMek TestTank.getWeightPowerAmp: non-fusion,
- * non-fission engines; energy weapons except Clan chemical lasers and
- * vehicle flamers, which burn ammunition).
+ * MegaMek TestTank.getWeightPowerAmp: non-fusion, non-fission engines need
+ * amplifiers; Clan chemical lasers and vehicle flamers burn ammunition instead.
  */
 
 import { EngineType } from '@/types/construction/EngineType';

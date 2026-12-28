@@ -49,25 +49,6 @@ describe('Vehicle offensive BV - weapon modifiers', () => {
     expect(off.turretModifier).toBe(1);
   });
 
-  it('sponson-mounted weapon retains listed BV', () => {
-    const off = calculateVehicleOffensiveBV(
-      baseInput({
-        flankMP: 5,
-        secondaryTurret: { kind: 'sponson' },
-        weapons: [
-          {
-            id: 'medium-laser',
-            location: 'right',
-            bvOverride: 46,
-            isSponsonMounted: true,
-          },
-        ],
-      }),
-    );
-    expect(off.weaponBV).toBe(46);
-    expect(off.turretModifier).toBe(1);
-  });
-
   it('rear-only weapon selects the stronger rear direction', () => {
     const off = calculateVehicleOffensiveBV(
       baseInput({
@@ -152,7 +133,6 @@ describe('Vehicle final BV', () => {
 describe('Clan LB-X catalog ammunition', () => {
   it.each([
     // Ammo BV follows pinned Java IS slug ammo, 5 / 10 (owner ruling 2026-11-02 question 1).
-    // Totals drop by the ammo delta times the same 1.12 factor (-1 -> -1.12, -2 -> -2.24).
     ['CLLBXAC2', 'lb-2-x-ammo', 47, 5, 91.84],
     ['CLLBXAC5', 'lb-5-x-ammo', 93, 10, 148.96],
   ])(

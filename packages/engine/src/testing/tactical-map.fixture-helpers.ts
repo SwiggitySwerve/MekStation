@@ -1,5 +1,6 @@
 import type {
   IGameState,
+  IHexCoordinate,
   IHexGrid,
   IHexTerrain,
   IMovementRangeHex,
@@ -14,6 +15,7 @@ import {
   GameStatus,
   LockState,
   MovementType,
+  TerrainType,
   TokenUnitType,
 } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
@@ -27,20 +29,8 @@ type TacticalMapUnitStateInput = Pick<
 > &
   Partial<Omit<IUnitGameState, 'id' | 'side' | 'position' | 'facing'>>;
 
-type TacticalMapGameStateInput = Partial<
-  Omit<
-    IGameState,
-    'gameId' | 'status' | 'turn' | 'phase' | 'activationIndex' | 'turnEvents'
-  >
-> & {
-  readonly gameId?: string;
-  readonly status?: GameStatus;
-  readonly turn?: number;
-  readonly phase?: GamePhase;
-  readonly activationIndex?: number;
-  readonly turnEvents?: IGameState['turnEvents'];
-  readonly units: IGameState['units'];
-};
+type TacticalMapGameStateInput = Partial<IGameState> &
+  Pick<IGameState, 'units'>;
 
 type TacticalMapMechTokenInput = Pick<
   IUnitToken,
@@ -149,6 +139,19 @@ export function createTacticalMapGameStateForTokens(
   });
 }
 
+export function tacticalMapCombatStateForTokens(
+  tokens: readonly IUnitToken[],
+): IGameState {
+  return createTacticalMapGameStateForTokens(tokens, {
+    unitOverrides: () => ({
+      prone: false,
+      shutdown: false,
+      hasRetreated: false,
+      gunnery: 4,
+    }),
+  });
+}
+
 export function createTacticalMapMechToken(
   input: TacticalMapMechTokenInput,
 ): IUnitToken {
@@ -215,6 +218,26 @@ export function createTacticalMapTerrainGrid(
   }
 
   return { ...grid, hexes };
+}
+
+/** `terrain` with the listed hexes replaced, in order, by level clear ground. */
+export function clearTacticalMapTerrain(
+  terrain: readonly IHexTerrain[],
+  cleared: readonly IHexCoordinate[],
+): readonly IHexTerrain[] {
+  return [
+    ...terrain.filter(
+      ({ coordinate }) =>
+        !cleared.some(
+          (hex) => hex.q === coordinate.q && hex.r === coordinate.r,
+        ),
+    ),
+    ...cleared.map((coordinate) => ({
+      coordinate,
+      elevation: 0,
+      features: [{ type: TerrainType.Clear, level: 0 }],
+    })),
+  ];
 }
 
 export function requireTacticalMapMovementProjection(

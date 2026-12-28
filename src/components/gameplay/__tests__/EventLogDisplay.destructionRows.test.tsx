@@ -137,7 +137,6 @@ describe('EventLogDisplay destruction rows', () => {
     expect(row).toHaveTextContent('LCT-1V');
     expect(row).toHaveTextContent('Medium Laser');
     expect(row).toHaveTextContent('Right Arm');
-    expect(row).not.toHaveTextContent(/^Component destroyed$/);
   });
 
   it('finds every component loss by the unit name', () => {

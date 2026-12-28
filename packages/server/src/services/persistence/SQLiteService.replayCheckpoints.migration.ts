@@ -1,36 +1,14 @@
-const MAX_SAFE_INTEGER = 9007199254740991;
-
-const nonempty = (column: string): string => `length(trim(${column})) > 0`;
-const safeIntegerRange = (column: string, minimum: number): string =>
-  `typeof(${column}) = 'integer' AND ${column} BETWEEN ${minimum} AND ${MAX_SAFE_INTEGER}`;
-const safeNonnegative = (column: string): string => safeIntegerRange(column, 0);
-const safePositive = (column: string): string => safeIntegerRange(column, 1);
-const digest = (column: string): string =>
-  `length(${column}) = 64 AND ${column} NOT GLOB '*[^0-9a-f]*'`;
+import {
+  digest,
+  nonempty,
+  safeNonnegative,
+  safePositive,
+} from './migrationChecks';
 
 /**
- * Replay checkpoint storage.
- *
- * ADDITIVE ONLY: one new table binding exactly the PR-14
- * IReplayCheckpointMetadata identity set plus the cached state bytes.
- * Nothing here touches journal authority - no foreign keys into, no
- * triggers on, and no column changes to any event_journal_* table, so
- * a corrupt, deleted, or tampered checkpoint row can never alter
- * authoritative history (the migration test proves this directly).
- *
- * Rows are WRITE-ONCE: an UPDATE trigger aborts, because a checkpoint
- * is an immutable claim about one prefix under one pipeline identity.
- * DELETE stays allowed - checkpoints are disposable caches and discard
- * is their designed failure mode (spec: "discarded without changing
- * authoritative events").
- *
- * The digest columns enforce sha256 hex shape at the row level; whether
- * state_json actually hashes to state_digest is repository-level
- * integrity - SQLite CHECKs cannot hash.
- *
- * The UNIQUE identity tuple doubles as the selection index (SQLite
- * scans it in either direction), so no extra index is needed for
- * "newest compatible revision" selection.
+ * Saved states to start a replay from. A row is a cache: it is never changed, but
+ * may be deleted. The store checks the state digest, as SQLite cannot hash. The
+ * unique key also serves selection of the newest compatible revision.
  */
 export const REPLAY_CHECKPOINTS_MIGRATION = {
   version: 10,

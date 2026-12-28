@@ -18,11 +18,12 @@ import {
   MotiveTypeControl,
   SystemSelects,
   TonnageControl,
+  type ChassisSelectHandlers,
 } from './StructureTabChassisControls';
 import { StructureTabFrankenMek } from './StructureTabFrankenMek';
 import { STRUCTURE_CARD } from './StructureTabRowLayout';
 
-interface StructureTabChassisSectionProps {
+interface StructureTabChassisSectionProps extends ChassisSelectHandlers {
   readonly readOnly: boolean;
   readonly tonnage: number;
   readonly isSuperheavy: boolean;
@@ -40,18 +41,6 @@ interface StructureTabChassisSectionProps {
   readonly walkMP: number;
   readonly handleTonnageChange: (newTonnage: number) => void;
   readonly handleConfigurationChange: (
-    e: React.ChangeEvent<HTMLSelectElement>,
-  ) => void;
-  readonly handleEngineTypeChange: (
-    e: React.ChangeEvent<HTMLSelectElement>,
-  ) => void;
-  readonly handleGyroTypeChange: (
-    e: React.ChangeEvent<HTMLSelectElement>,
-  ) => void;
-  readonly handleStructureTypeChange: (
-    e: React.ChangeEvent<HTMLSelectElement>,
-  ) => void;
-  readonly handleCockpitTypeChange: (
     e: React.ChangeEvent<HTMLSelectElement>,
   ) => void;
 }

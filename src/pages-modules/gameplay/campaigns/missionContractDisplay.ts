@@ -96,16 +96,6 @@ export function contractTermFacts(
   ];
 }
 
-const MORALE_LABEL: Readonly<Record<AtBMoraleLevel, string>> = {
-  [AtBMoraleLevel.ROUTED]: 'Routed',
-  [AtBMoraleLevel.CRITICAL]: 'Critical',
-  [AtBMoraleLevel.WEAKENED]: 'Weakened',
-  [AtBMoraleLevel.STALEMATE]: 'Stalemate',
-  [AtBMoraleLevel.ADVANCING]: 'Advancing',
-  [AtBMoraleLevel.DOMINATING]: 'Dominating',
-  [AtBMoraleLevel.OVERWHELMING]: 'Overwhelming',
-};
-
 export const FORCE_ROLES: readonly {
   readonly value: CombatRole;
   readonly label: string;
@@ -221,7 +211,7 @@ export function contractProgress(
       : []),
     {
       label: 'Enemy Morale',
-      value: MORALE_LABEL[contract.moraleLevel ?? AtBMoraleLevel.STALEMATE],
+      value: titleWords(contract.moraleLevel ?? AtBMoraleLevel.STALEMATE),
     },
     {
       label: 'Paid So Far',

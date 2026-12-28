@@ -288,13 +288,7 @@ function buildWeaponAttackSession(options: {
       victoryConditions: ['elimination'],
       optionalRules: [],
     },
-    makeMechUnits({
-      targetUnitType: options.targetUnitType,
-      targetIsTripod: options.targetIsTripod,
-      targetAbilities: options.targetAbilities,
-      targetEdgePointsRemaining: options.targetEdgePointsRemaining,
-      attackerAmmo: options.attackerAmmo,
-    }),
+    makeMechUnits(options),
     { hexTerrain: options.hexTerrain },
   );
   session = startGame(session, GameSide.Player);
@@ -335,6 +329,32 @@ function buildWeaponAttackSession(options: {
   session = advancePhase(session); // WeaponAttack
 
   return session;
+}
+
+/** An AttackDeclared as recorded, keeping the given to-hit and modifiers. */
+function recordedLaserDeclaration(
+  session: IGameSession,
+  toHitNumber: number,
+  modifiers: readonly IToHitModifier[],
+) {
+  return createAttackDeclaredEvent(
+    session.id,
+    session.events.length,
+    session.currentState.turn,
+    'attacker',
+    'target',
+    [MEDIUM_LASER.id],
+    toHitNumber,
+    modifiers,
+    [
+      {
+        weaponId: MEDIUM_LASER.id,
+        weaponName: MEDIUM_LASER.name,
+        damage: MEDIUM_LASER.damage,
+        heat: MEDIUM_LASER.heat,
+      },
+    ],
+  );
 }
 
 // d5b4184e8 gameSessionAttackResolution.hit.ts:116-137 used the ordinary
@@ -398,40 +418,14 @@ function runSimulatedHit(options: {
   readonly locationDice: readonly [number, number];
   readonly attackRoll?: number;
   readonly toHitNumber?: number;
-  readonly targetIsTripod?: boolean;
-  readonly extraDice?: readonly number[];
 }) {
   const events: IGameEvent[] = [];
   const target: IUnitGameState = {
     ...createMinimalUnitState('target', GameSide.Opponent, { q: 2, r: 0 }),
     facing: targetFacingForArc(options.arc),
     hullDown: options.hullDown,
-    ...(options.targetIsTripod ? { isTripod: true } : {}),
-    armor: {
-      head: 9,
-      center_torso: 47,
-      left_torso: 32,
-      right_torso: 32,
-      left_arm: 34,
-      right_arm: 34,
-      left_leg: 41,
-      right_leg: 41,
-      ...(options.targetIsTripod ? { center_leg: 41 } : {}),
-      center_torso_rear: 14,
-      left_torso_rear: 10,
-      right_torso_rear: 10,
-    },
-    structure: {
-      head: 3,
-      center_torso: 31,
-      left_torso: 21,
-      right_torso: 21,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-      ...(options.targetIsTripod ? { center_leg: 21 } : {}),
-    },
+    armor: { ...DEFAULT_MECH_ARMOR },
+    structure: { ...DEFAULT_MECH_STRUCTURE },
   };
   const state = {
     gameId: 'sim-cover-parity',
@@ -448,10 +442,7 @@ function runSimulatedHit(options: {
       target,
     },
   };
-  const dice = scriptedD6Roller([
-    ...options.locationDice,
-    ...(options.extraDice ?? []),
-  ]);
+  const dice = scriptedD6Roller(options.locationDice);
   const nextState = resolveSimulatedWeaponHit({
     currentState: state,
     events,
@@ -864,24 +855,9 @@ describe('gameSessionAttackResolution — covered and hull-down BattleMech hit-l
     const preRL = session.currentState.units.target.armor.right_leg;
 
     // Deliberately record AttackDeclared with no Partial Cover modifier.
-    const attackEvent = createAttackDeclaredEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      'attacker',
-      'target',
-      [MEDIUM_LASER.id],
-      4,
-      [{ name: 'Gunnery Skill', value: 4, source: 'base' }],
-      [
-        {
-          weaponId: MEDIUM_LASER.id,
-          weaponName: MEDIUM_LASER.name,
-          damage: MEDIUM_LASER.damage,
-          heat: MEDIUM_LASER.heat,
-        },
-      ],
-    );
+    const attackEvent = recordedLaserDeclaration(session, 4, [
+      { name: 'Gunnery Skill', value: 4, source: 'base' },
+    ]);
     const declaredSession = appendEvent(session, attackEvent);
     const dice = scripted2d6Roller([
       [4, 4], // attack roll 8 >= 4
@@ -923,23 +899,10 @@ describe('gameSessionAttackResolution — covered and hull-down BattleMech hit-l
     });
     expect(proneSession.currentState.units.target.prone).toBe(true);
     const preProneRL = proneSession.currentState.units.target.armor.right_leg;
-    const proneAttack = createAttackDeclaredEvent(
-      proneSession.id,
-      proneSession.events.length,
-      proneSession.currentState.turn,
-      'attacker',
-      'target',
-      [MEDIUM_LASER.id],
+    const proneAttack = recordedLaserDeclaration(
+      proneSession,
       7,
       staleCoverModifiers,
-      [
-        {
-          weaponId: MEDIUM_LASER.id,
-          weaponName: MEDIUM_LASER.name,
-          damage: MEDIUM_LASER.damage,
-          heat: MEDIUM_LASER.heat,
-        },
-      ],
     );
     const proneResolved = resolveAttack(
       appendEvent(proneSession, proneAttack),
@@ -970,23 +933,10 @@ describe('gameSessionAttackResolution — covered and hull-down BattleMech hit-l
     // ProtoMek.java:685-736. A roll of five hits the single Legs location.
     // Four armor points absorb the first four damage. Roll for the breach.
     const critical = scriptedD6Roller([1, 2]);
-    const protoAttack = createAttackDeclaredEvent(
-      protoSession.id,
-      protoSession.events.length,
-      protoSession.currentState.turn,
-      'attacker',
-      'target',
-      [MEDIUM_LASER.id],
+    const protoAttack = recordedLaserDeclaration(
+      protoSession,
       7,
       staleCoverModifiers,
-      [
-        {
-          weaponId: MEDIUM_LASER.id,
-          weaponName: MEDIUM_LASER.name,
-          damage: MEDIUM_LASER.damage,
-          heat: MEDIUM_LASER.heat,
-        },
-      ],
     );
     const protoResolved = resolveAttack(
       appendEvent(protoSession, protoAttack),
@@ -1142,9 +1092,6 @@ describe('gameSessionAttackResolution — covered and hull-down BattleMech hit-l
     expect(
       interactive.resolvedSession.currentState.units.target.edgePointsRemaining,
     ).toBe(0);
-    expect(
-      interactive.newEvents.some((e) => e.type === GameEventType.AmmoConsumed),
-    ).toBe(true);
     expect(interactive.diceCalls).toBe(3);
     expect(interactive.newEvents.map((event) => event.type)).toEqual([
       GameEventType.AmmoConsumed,
@@ -1158,28 +1105,11 @@ describe('gameSessionAttackResolution — covered and hull-down BattleMech hit-l
       arc: 'rear',
       targetHullDown: true,
     });
-    const stackedAttack = createAttackDeclaredEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      'attacker',
-      'target',
-      [MEDIUM_LASER.id],
-      7,
-      [
-        { name: 'Gunnery Skill', value: 4, source: 'base' },
-        { name: 'Partial Cover', value: 1, source: 'terrain' },
-        { name: 'Hull-Down', value: 2, source: 'terrain' },
-      ],
-      [
-        {
-          weaponId: MEDIUM_LASER.id,
-          weaponName: MEDIUM_LASER.name,
-          damage: MEDIUM_LASER.damage,
-          heat: MEDIUM_LASER.heat,
-        },
-      ],
-    );
+    const stackedAttack = recordedLaserDeclaration(session, 7, [
+      { name: 'Gunnery Skill', value: 4, source: 'base' },
+      { name: 'Partial Cover', value: 1, source: 'terrain' },
+      { name: 'Hull-Down', value: 2, source: 'terrain' },
+    ]);
     const resolvedSession = resolveAttack(
       appendEvent(session, stackedAttack),
       stackedAttack,

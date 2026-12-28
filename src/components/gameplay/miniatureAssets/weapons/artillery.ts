@@ -2,7 +2,6 @@
  * Tube artillery (Sniper, Thumper and similar): a long slim barrel in a
  * recoil cradle, twin recuperator cylinders and a double-baffle brake.
  * Larger classes draw longer, heavier guns.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   M,

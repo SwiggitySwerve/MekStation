@@ -5,6 +5,8 @@
 import dynamic from 'next/dynamic';
 import React, { useState, useEffect, useCallback, ReactNode } from 'react';
 
+import { useElectron } from './useElectron';
+
 // Both are loaded only inside the desktop app.
 const DesktopBridge = dynamic(
   () =>
@@ -21,19 +23,10 @@ const DesktopSettingsDialog = dynamic(
   { ssr: false },
 );
 
-import { useElectron } from './useElectron';
-
-// Provider props
 interface DesktopSettingsProviderProps {
   children: ReactNode;
 }
 
-/**
- * Desktop Settings Provider
- *
- * Renders the settings dialog.
- * Handles menu commands from the Electron main process.
- */
 export function DesktopSettingsProvider({
   children,
 }: DesktopSettingsProviderProps): React.ReactElement {

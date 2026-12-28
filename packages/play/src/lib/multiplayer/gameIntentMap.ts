@@ -13,8 +13,7 @@
  * shapes the wire payload; the server validates it, runs engine
  * resolution, and broadcasts the resulting `Event`. An unmappable or
  * malformed intent returns `null` so the caller can surface a non-fatal
- * notification rather than send garbage (D3 / scenario "Rejected intent
- * surfaces without breaking the surface").
+ * notification rather than send garbage.
  */
 
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
@@ -52,6 +51,15 @@ import {
   HostedConcedeIntentSchema,
   ChangeAltitudeIntentSchema,
   MoveIntentSchema,
+  StandIntentSchema,
+  GoProneIntentSchema,
+  ClearTurretJamIntentSchema,
+  PassIntentSchema,
+  EjectIntentSchema,
+  ActivateMovementEnhancementIntentSchema,
+  SwitchStealthArmorIntentSchema,
+  RequestSpotIntentSchema,
+  WithdrawIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
 import {
@@ -81,6 +89,8 @@ export interface IDeclareMovementPayload {
   /** A prone unit turns in its hex and does not get up. */
   readonly stayProne?: true;
   readonly hullDownEntryAttempt?: boolean;
+  /** The 'Mech goes prone where the move ends. */
+  readonly goProneAttempt?: true;
 }
 
 /**
@@ -196,8 +206,6 @@ export interface IEjectPayload {
   readonly unitId: string;
 }
 
-export type WithdrawalEdge = 'north' | 'south' | 'east' | 'west';
-
 // Intent constructors
 
 /**
@@ -301,8 +309,7 @@ export function declareHexAttackIntent(
   authorPeerId: string,
   payload: IHexAttackOrder,
 ): IGameIntent {
-  const order = { ...payload, kind: 'HexAttack' as const };
-  return { type: 'declareHexAttack', payload: order, authorPeerId };
+  return { type: 'declareHexAttack', payload, authorPeerId };
 }
 
 export function strafeIntent(
@@ -389,7 +396,7 @@ export function gmCorrectionIntent(
 
 /**
  * Translate an `IGameIntent` into the server's `IIntentPayload` wire
- * shape. Returns `null` when the intent type is not one the Wave-3
+ * shape. Returns `null` when the intent type is not one the
  * server protocol accepts, or when the payload is structurally invalid
  * — the caller surfaces a non-fatal notification instead of sending.
  *
@@ -410,26 +417,31 @@ const SERVER_INTENT_MAPPERS: Partial<
   Record<GameIntentType, ServerIntentMapper>
 > = {
   declareMovement: toMoveIntent,
-  stand: (payload) => toUnitIntent(payload, 'Stand'),
-  goProne: (payload) => toUnitIntent(payload, 'GoProne'),
+  stand: parsedAs('Stand', StandIntentSchema),
+  goProne: parsedAs('GoProne', GoProneIntentSchema),
   changeAltitude: parsedAs('ChangeAltitude', ChangeAltitudeIntentSchema),
-  activateMovementEnhancement: toActivateMovementEnhancementIntent,
+  activateMovementEnhancement: parsedAs(
+    'ActivateMovementEnhancement',
+    ActivateMovementEnhancementIntentSchema,
+  ),
   torsoTwist: toTorsoTwistIntent,
-  clearTurretJam: (payload) => toUnitIntent(payload, 'ClearTurretJam'),
+  clearTurretJam: parsedAs('ClearTurretJam', ClearTurretJamIntentSchema),
   clearWeaponJam: parsedAs('ClearWeaponJam', ClearWeaponJamIntentSchema),
-  switchStealthArmor: toSwitchStealthArmorIntent,
+  switchStealthArmor: parsedAs(
+    'SwitchStealthArmor',
+    SwitchStealthArmorIntentSchema,
+  ),
   switchEquipment: parsedAs('SwitchEquipment', SwitchEquipmentIntentSchema),
   giveUnitOrder: parsedAs('UnitOrder', UnitOrderIntentSchema),
   fly: parsedAs('Fly', FlyIntentSchema),
   chooseC3Network: parsedAs('ChooseC3Network', C3NetworkIntentSchema),
   chooseArrivalHex: parsedAs('ChooseArrivalHex', ArrivalHexIntentSchema),
   declareAttack: parsedAs('Attack', AttackIntentSchema),
-  declareHexAttack: (payload) =>
-    HexAttackIntentSchema.safeParse(payload).data ?? null,
+  declareHexAttack: parsedAs('HexAttack', HexAttackIntentSchema),
   strafe: parsedAs('Strafe', StrafeIntentSchema),
   bomb: parsedAs('Bomb', BombIntentSchema),
   declarePhysical: toPhysicalIntent,
-  requestSpot: toRequestSpotIntent,
+  requestSpot: parsedAs('RequestSpot', RequestSpotIntentSchema),
   endPhase: (payload) => {
     if (!isRecord(payload) || payload.firstMover === undefined)
       return advancePhaseIntent();
@@ -438,10 +450,10 @@ const SERVER_INTENT_MAPPERS: Partial<
       ? { kind: 'AdvancePhase', firstMover }
       : null;
   },
-  passActivation: (payload) => toUnitIntent(payload, 'Pass'),
+  passActivation: parsedAs('Pass', PassIntentSchema),
   confirmHeat: advancePhaseIntent,
-  eject: (payload) => toUnitIntent(payload, 'Eject'),
-  withdraw: toWithdrawIntent,
+  eject: parsedAs('Eject', EjectIntentSchema),
+  withdraw: parsedAs('Withdraw', WithdrawIntentSchema),
   concede: parsedAs('Concede', HostedConcedeIntentSchema),
   gmCorrection: (payload) =>
     GmCorrectionIntentSchema.safeParse({
@@ -491,29 +503,15 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
     ...(payload.stayProne !== undefined
       ? { stayProne: payload.stayProne }
       : {}),
+    ...(payload.standUpMode !== undefined
+      ? { standUpMode: payload.standUpMode }
+      : {}),
+    ...(payload.goProneAttempt !== undefined
+      ? { goProneAttempt: payload.goProneAttempt }
+      : {}),
     ...(hullDownEntryAttempt !== undefined ? { hullDownEntryAttempt } : {}),
   });
   return result.success ? result.data : null;
-}
-
-function toUnitIntent(
-  payload: unknown,
-  kind: 'Stand' | 'Pass' | 'GoProne' | 'Eject' | 'ClearTurretJam',
-): IIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  const { unitId } = payload;
-  if (typeof unitId !== 'string' || unitId.length === 0) return null;
-  return { kind, unitId };
-}
-
-function toActivateMovementEnhancementIntent(
-  payload: unknown,
-): IIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  const { unitId, enhancement } = payload;
-  if (typeof unitId !== 'string' || unitId.length === 0) return null;
-  if (enhancement !== 'MASC' && enhancement !== 'Supercharger') return null;
-  return { kind: 'ActivateMovementEnhancement', unitId, enhancement };
 }
 
 function toTorsoTwistIntent(payload: unknown): IIntentPayload | null {
@@ -540,14 +538,6 @@ function parsedAs(
     null;
 }
 
-function toSwitchStealthArmorIntent(payload: unknown): IIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  const { unitId, on } = payload;
-  if (typeof unitId !== 'string' || unitId.length === 0) return null;
-  if (typeof on !== 'boolean') return null;
-  return { kind: 'SwitchStealthArmor', unitId, on };
-}
-
 function toPhysicalIntent(payload: unknown): IIntentPayload | null {
   if (!isRecord(payload)) return null;
   const { attackerId, targetId, attackType, limb, twoHandedZweihander } =
@@ -569,29 +559,4 @@ function toPhysicalIntent(payload: unknown): IIntentPayload | null {
     ...(limb !== undefined ? { limb: limb as PhysicalOrderLimb } : {}),
     ...(twoHandedZweihander === true ? { twoHandedZweihander } : {}),
   };
-}
-
-function toRequestSpotIntent(payload: unknown): IIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  const { unitId, targetId } = payload;
-  if (typeof unitId !== 'string' || unitId.length === 0) return null;
-  if (typeof targetId !== 'string' || targetId.length === 0) return null;
-  return { kind: 'RequestSpot', unitId, targetId };
-}
-
-function isWithdrawalEdge(value: unknown): value is WithdrawalEdge {
-  return (
-    value === 'north' ||
-    value === 'south' ||
-    value === 'east' ||
-    value === 'west'
-  );
-}
-
-function toWithdrawIntent(payload: unknown): IIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  const { unitId, edge } = payload;
-  if (typeof unitId !== 'string' || unitId.length === 0) return null;
-  if (!isWithdrawalEdge(edge)) return null;
-  return { kind: 'Withdraw', unitId, edge };
 }

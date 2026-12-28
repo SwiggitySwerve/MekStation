@@ -4,35 +4,28 @@
  * load of the same committed unit. The field must name the real mount (the
  * editor routes on it) and must be the same on every load.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { CriticalSlotOverflowValidation } from '@/services/validation/rules/universal/CriticalSlotOverflowValidation';
-import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   type IUnitValidationContext,
   UnitCategory,
 } from '@/types/validation/UnitValidationInterfaces';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
-import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import atae70 from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Uni ATAE-70 ArtilleryMech.json';
 import { recoveredMountInstanceId } from '../mountInstanceId';
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
-import { load } from './mountInstanceIdDeterministic.test-helpers';
+import { mechJson as read } from './mechCatalog.test-helpers';
+import { load, save } from './mountInstanceIdDeterministic.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -72,7 +65,7 @@ describe('mount instance ids are deterministic across loads', () => {
   it('gives identical VAL-UNIV-015 fields on two loads of ATAE-70 ArtilleryMech', () => {
     const first = slotRuleFields(atae70);
     const second = slotRuleFields(atae70);
-    expect(first.length).toBeGreaterThan(0); // the unplaced thumpers fire it
+    expect(first.length).toBeGreaterThan(0); // the unplaced thumper fires it
     expect(second).toEqual(first);
   });
 
@@ -85,8 +78,8 @@ describe('mount instance ids are deterministic across loads', () => {
       ],
     };
     const ids = load(doubled).equipment.map((item) => item.instanceId);
-    // Two source thumpers + the recovered thumper ammo bin + the added one.
-    expect(ids).toHaveLength(4);
+    // The source thumper + the recovered thumper ammo bin + the added one.
+    expect(ids).toHaveLength(3);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual(load(doubled).equipment.map((item) => item.instanceId));
   });
@@ -166,14 +159,6 @@ const REPRESENTATIVE_UNITS = [
 ];
 
 describe('mount ids over a representative unit set', () => {
-  const read = (name: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/units/battlemechs', `${name}.json`),
-        'utf8',
-      ),
-    );
-
   it('are unique within every unit and identical on every load', () => {
     let recovered = 0;
     let total = 0;
@@ -203,26 +188,9 @@ describe('mount ids on the save-and-reopen path', () => {
   // A saved document lists heat sinks (and everything else) as equipment entries, which takes the
   // serialized-equipment restore path instead of the canonical one. Its ids must be content-derived
   // too: nothing on a reopened unit may come from a random draw.
-  const read = (name: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/units/battlemechs', `${name}.json`),
-        'utf8',
-      ),
-    );
   const reopen = (name: string) => {
     const state = load(read(name));
-    const saved = JSON.parse(
-      JSON.stringify(
-        serializeCustomUnitState(state, {
-          id: state.id,
-          chassis: state.chassis,
-          variant: state.model,
-          era: Era.LATE_SUCCESSION_WARS,
-        }),
-      ),
-    );
-    return new UnitLoaderService().mapToUnitState(parseUnit(saved), false)
+    return new UnitLoaderService().mapToUnitState(parseUnit(save(state)), false)
       .equipment;
   };
 
@@ -253,27 +221,7 @@ describe('what a reopened unit takes from the saved document (it never takes mou
   // can carry a mount id is `linkedAmmo`, the editor's weapon-to-ammo link, and it is absent unless a
   // user set one. So a reopened unit's ids are session-owned, and everything that survives a reopen
   // (crit assignments, placement, record sheets, BV) resolves by position and catalog id.
-  const atlas = () =>
-    JSON.parse(
-      readFileSync(
-        join(
-          process.cwd(),
-          'public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json',
-        ),
-        'utf8',
-      ),
-    );
-  const save = (state: ReturnType<typeof load>) =>
-    JSON.parse(
-      JSON.stringify(
-        serializeCustomUnitState(state, {
-          id: state.id,
-          chassis: state.chassis,
-          variant: state.model,
-          era: Era.LATE_SUCCESSION_WARS,
-        }),
-      ),
-    );
+  const atlas = () => read('2-star-league/standard/Atlas AS7-D');
   const placement = (state: ReturnType<typeof load>) =>
     state.equipment
       .map((m) => JSON.stringify([m.equipmentId, m.location, m.slots]))

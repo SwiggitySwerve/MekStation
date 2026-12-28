@@ -1,9 +1,8 @@
 /**
  * Physical attack command family: punch, kick, push, charge, DFA, melee.
  *
- * Physical attacks resolve as single irreversible actions (unlike a
- * multi-weapon volley). All variants set `requiresConfirmation: true`
- * because a charge or DFA can self-damage and a player must opt in.
+ * All variants ask for confirmation, because a charge or DFA can self-damage.
+ * Most then stage a plan; the vibro-claw declares its attack at once.
  */
 
 import type { ITacticalCommandContext } from '@/types/gameplay';
@@ -15,9 +14,10 @@ import {
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
+import { attackTypeLabel } from '../../PhysicalAttackPanel.helpers';
+import { requireActiveAndTarget } from './commandDescriptorHelpers';
 import {
   isPhysicalOptionAvailable,
-  requireActiveAndTarget,
   requireProjectedPhysicalAttack,
 } from './physicalAttackAvailability';
 
@@ -71,16 +71,14 @@ function gasCommands(
         (option) => option.attackType === attackType,
       ),
     )
-    .map((attackType) =>
-      attackCommand(attackType, physicalAttackTypeLabel(attackType)),
-    );
+    .map((attackType) => attackCommand(attackType));
 }
 
 /** An order that needs nothing but the target, and a fixed limb if it has one. */
 function attackCommand(
   attackType: PhysicalAttackType,
-  label: string,
   limb?: PhysicalAttackLimb,
+  label = attackTypeLabel(attackType),
 ): ITacticalCommand {
   return {
     id: `physical.${attackType}`,
@@ -99,7 +97,7 @@ function attackCommand(
 }
 
 /** A ProtoMech's attack on a unit in its own hex. */
-const PhysicalFrenzyCommand = attackCommand('frenzy', 'Frenzy');
+const PhysicalFrenzyCommand = attackCommand('frenzy');
 
 const PhysicalVibroClawCommand: ITacticalCommand = {
   id: 'physical.vibro-claw',
@@ -109,9 +107,7 @@ const PhysicalVibroClawCommand: ITacticalCommand = {
   requiresConfirmation: true,
   undoable: false,
   targetsEnemy: true,
-  availability(ctx) {
-    return requireActiveAndTarget(ctx);
-  },
+  availability: requireActiveAndTarget,
   commit(ctx) {
     return {
       actionId: 'vibro-claw-attack',
@@ -120,29 +116,25 @@ const PhysicalVibroClawCommand: ITacticalCommand = {
   },
 };
 
-const PhysicalPunchCommand = attackCommand('punch', 'Punch');
-const PhysicalKickCommand = attackCommand('kick', 'Kick');
-const PhysicalPushCommand = attackCommand('push', 'Push');
-const PhysicalTripCommand = attackCommand('trip', 'Trip');
-const PhysicalThrashCommand = attackCommand('thrash', 'Thrash');
+const PhysicalPunchCommand = attackCommand('punch');
+const PhysicalKickCommand = attackCommand('kick');
+const PhysicalPushCommand = attackCommand('push');
+const PhysicalTripCommand = attackCommand('trip');
+const PhysicalThrashCommand = attackCommand('thrash');
 const PhysicalJumpJetAttackCommand = attackCommand(
   'jump-jet-attack',
-  'Jump Jet Attack',
   'rightLeg',
 );
-const PhysicalBrushOffCommand = attackCommand(
-  'brush-off',
-  'Brush Off',
-  'rightArm',
-);
-const PhysicalGrappleCommand = attackCommand('grapple', 'Grapple');
-const PhysicalBreakGrappleCommand = attackCommand(
-  'break-grapple',
-  'Break Grapple',
-);
-const PhysicalChargeCommand = attackCommand('charge', 'Charge');
+const PhysicalBrushOffCommand = attackCommand('brush-off', 'rightArm');
+const PhysicalGrappleCommand = attackCommand('grapple');
+const PhysicalBreakGrappleCommand = attackCommand('break-grapple');
+const PhysicalChargeCommand = attackCommand('charge');
 // The rules refuse a unit without jump jets.
-const PhysicalDeathFromAboveCommand = attackCommand('dfa', 'Death From Above');
+const PhysicalDeathFromAboveCommand = attackCommand(
+  'dfa',
+  undefined,
+  'Death From Above',
+);
 
 /**
  * A hand weapon's command: open only when the unit holds the weapon, and
@@ -151,8 +143,8 @@ const PhysicalDeathFromAboveCommand = attackCommand('dfa', 'Death From Above');
 function weaponCommand(
   id: string,
   attackType: PhysicalAttackType,
-  label: string,
 ): ITacticalCommand {
+  const label = physicalAttackTypeLabel(attackType);
   const rows = (ctx: ITacticalCommandContext) =>
     [
       ...(ctx.targetPhysicalAttackOption
@@ -187,24 +179,18 @@ function weaponCommand(
   };
 }
 
-const PhysicalClubCommand = weaponCommand(
-  'physical.club',
-  'hatchet',
-  'Hatchet',
-);
-const PhysicalSwordCommand = weaponCommand('physical.sword', 'sword', 'Sword');
-const PhysicalMaceCommand = weaponCommand('physical.mace', 'mace', 'Mace');
-const PhysicalLanceCommand = weaponCommand('physical.lance', 'lance', 'Lance');
+const PhysicalClubCommand = weaponCommand('physical.club', 'hatchet');
+const PhysicalSwordCommand = weaponCommand('physical.sword', 'sword');
+const PhysicalMaceCommand = weaponCommand('physical.mace', 'mace');
+const PhysicalLanceCommand = weaponCommand('physical.lance', 'lance');
 const PhysicalRetractableBladeCommand = weaponCommand(
   'physical.retractable-blade',
   'retractable-blade',
-  'Retractable Blade',
 );
-const PhysicalFlailCommand = weaponCommand('physical.flail', 'flail', 'Flail');
+const PhysicalFlailCommand = weaponCommand('physical.flail', 'flail');
 const PhysicalWreckingBallCommand = weaponCommand(
   'physical.wrecking-ball',
   'wrecking-ball',
-  'Wrecking Ball',
 );
 
 const TOOL_ATTACK_TYPES: readonly PhysicalAttackType[] = [
@@ -222,11 +208,7 @@ const TOOL_ATTACK_TYPES: readonly PhysicalAttackType[] = [
 
 const TOOL_COMMANDS = TOOL_ATTACK_TYPES.map((attackType) => ({
   attackType,
-  command: weaponCommand(
-    `physical.${attackType}`,
-    attackType,
-    physicalAttackTypeLabel(attackType),
-  ),
+  command: weaponCommand(`physical.${attackType}`, attackType),
 }));
 
 /** Picking a club up and swinging it; 'physical.club' is the hatchet's. */
@@ -237,7 +219,7 @@ const CLUB_COMMANDS = (
   ] as const
 ).map(([id, attackType]) => ({
   attackType,
-  command: weaponCommand(id, attackType, physicalAttackTypeLabel(attackType)),
+  command: weaponCommand(id, attackType),
 }));
 
 /** The commands of the tools, blades and clubs the projection lists. */

@@ -1,7 +1,6 @@
 /**
  * Shared physical checks for a complete arm or forearm exchanged at
  * one retained artist joint. Each print identifies its own joint.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';

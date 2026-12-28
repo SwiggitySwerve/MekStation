@@ -72,11 +72,7 @@ export function validateConstruction(
   steps.push(calculateArmor(config.armorType, config.totalArmorPoints));
 
   const movement = calculateMovementEquipment(config);
-  if (
-    !Number.isFinite(movement.weight) ||
-    movement.weight !== 0 ||
-    !movement.isValid
-  ) {
+  if (movement.weight !== 0 || !movement.isValid) {
     steps.push(movement);
   }
 

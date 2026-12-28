@@ -1,15 +1,6 @@
 /**
- * Finances Panel
- *
- * The Finances & Loans surface (CP2b — `add-campaign-command-ui`,
- * design D3). Renders the campaign balance, the `campaign-finances`
- * transaction ledger, a daily-cost projection, and the loan surface
- * (take a loan, view outstanding loans with their repayment schedule).
- *
- * The panel owns NO mutation: the take-loan action is a callback the page
- * wires to `loanActions.takeLoan`.
- *
- * @module components/campaign/command/FinancesPanel
+ * Balance, transaction ledger, daily costs and loans. The page owns taking a
+ * loan (`loanActions.takeLoan`); the panel only calls back.
  */
 
 import React from 'react';
@@ -32,10 +23,6 @@ import { plural } from '@/utils/formatting/plural';
 import { FinanceLedgerSection } from './FinanceLedgerSection';
 import { FinanceSummarySection } from './FinanceSummarySection';
 import { TakeLoanForm } from './TakeLoanForm';
-
-// =============================================================================
-// Balance + Daily Cost
-// =============================================================================
 
 interface BalanceSummaryProps {
   /** Current campaign balance. */
@@ -119,10 +106,6 @@ function BalanceSummary({
   );
 }
 
-// =============================================================================
-// Outstanding Loans
-// =============================================================================
-
 interface OutstandingLoansProps {
   readonly balance: Money;
   /** The campaign's active loans. */
@@ -134,7 +117,7 @@ interface OutstandingLoansProps {
 
 /**
  * The outstanding-loan ledger. Each active loan shows its remaining
- * balance and repayment schedule (design D3). Renders an empty state
+ * balance and repayment schedule. Renders an empty state
  * when the campaign has no active loans.
  */
 function OutstandingLoans({
@@ -192,7 +175,6 @@ function OutstandingLoans({
               {loan.overdue && !paymentPossible(loan, balance.amount) && (
                 <HostOnly>
                   <Button
-                    size="sm"
                     variant="danger"
                     onClick={() => onDefault(loan)}
                     data-testid={`loan-default-${loan.id}`}
@@ -214,10 +196,6 @@ function OutstandingLoans({
     </ul>
   );
 }
-
-// =============================================================================
-// Panel
-// =============================================================================
 
 export interface FinancesPanelProps {
   /** Current campaign balance. */

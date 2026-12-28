@@ -2,7 +2,6 @@
  * A deep removable launcher on either side of a turret can run right
  * through its housing. Require the same retained support under all four
  * bores and behind their exhausts. Never remove only one side.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { ExtrudeGeometry, Path, Shape } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -8,16 +7,14 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { twinSleeves } from '../gallery/twinSleeves';
+import { readSingleRosterPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -27,18 +24,7 @@ const id = 'thunderbolt-tdr-5s';
 itWithModels(
   'recognizes the welded shoulder disk independently of the smaller torso launcher',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs([id]);
-    const roster = await readGalleryRoster(id, C.BIPED);
-    const pick = selectGalleryPrint(
-      job,
-      recipes,
-      new Map([[id, roster]]),
-      directory,
-    );
+    const { roster, pick } = await readSingleRosterPrint(id);
     expect(pick.score.identified).toBe(false);
     for (const { original, strip, paired } of [pick.studio, pick.board]) {
       const bank = paired.find(

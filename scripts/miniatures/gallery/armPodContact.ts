@@ -1,7 +1,6 @@
 /**
  * A matched pair of outboard pods can hang beside the forearms. Reconstruct
  * the full shell depth only when both upper inboard brackets are present.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';

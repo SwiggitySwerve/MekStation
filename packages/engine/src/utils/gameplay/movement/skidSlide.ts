@@ -20,15 +20,16 @@ import type { pilotMovementFacts } from './costContext';
 import { standingBuildingOf } from '../buildingShelter';
 import { computeBuildingDamageTerrainChange } from '../damageableCover';
 import { type D6Roller, roll2d6 } from '../diceTypes';
+import { splitPhysicalDamageIntoClusters } from '../physicalAttacks/physicalHitTable';
 import { getMovementStepCostBreakdown } from './calculations';
 import { footing } from './fallDrop';
+import { isPaved } from './skidPsr';
 import {
   hasTerrainFeature,
   hasOverloadedBuildingFeature,
   terrainFeaturesFromTag,
   terrainLevelFromFeatures,
 } from './terrainFeatureQueries';
-import { isPavementSurfaceFeature } from './terrainRules';
 import { vehicleBarringFeature } from './vehicleTerrain';
 
 /** A unit that may be in the way. */
@@ -154,20 +155,9 @@ export interface ISlidePlan {
   readonly consequences: readonly SlideConsequence[];
 }
 
-/** Damage split into groups of five. */
-export function groupsOfFive(damage: number): readonly number[] {
-  return Array.from({ length: Math.ceil(damage / 5) }, (_, index) =>
-    Math.min(5, damage - index * 5),
-  );
-}
-
 const featuresOf = (hex: IHex) => terrainFeaturesFromTag(hex.terrain);
 const isWooded = (hex: IHex) =>
   featuresOf(hex).some((feature) => feature.level > 0 && isFoliage(feature));
-const isPaved = (hex: IHex) =>
-  featuresOf(hex).some(
-    (feature) => feature.level > 0 && isPavementSurfaceFeature(feature),
-  );
 const buildingLevel = (hex: IHex) =>
   terrainLevelFromFeatures(featuresOf(hex), TerrainType.Building) ?? 0;
 
@@ -230,7 +220,9 @@ export function planSlide(input: ISlideInput): ISlidePlan {
         consequences.push({
           type: 'higher_ground',
           hex: coord,
-          groups: groupsOfFive(Math.floor((input.tonnage + 19) / 20)),
+          groups: splitPhysicalDamageIntoClusters(
+            Math.floor((input.tonnage + 19) / 20),
+          ),
         });
         break;
       }
@@ -283,7 +275,8 @@ export function planSlide(input: ISlideInput): ISlidePlan {
       break;
     }
 
-    const alongRoad = isPaved(previous) && isPaved(ground);
+    const alongRoad =
+      isPaved(featuresOf(previous)) && isPaved(featuresOf(ground));
     const wet =
       !skims && footing(grid, next.coord, next.elevation) < next.elevation;
     const sinks = wet && input.amphibious !== true;
@@ -296,7 +289,9 @@ export function planSlide(input: ISlideInput): ISlidePlan {
       consequences.push({
         type: 'prohibited_terrain',
         hex: coord,
-        groups: groupsOfFive(Math.floor((input.tonnage + 4) / 5)),
+        groups: splitPhysicalDamageIntoClusters(
+          Math.floor((input.tonnage + 4) / 5),
+        ),
         sinks,
       });
       break;
@@ -323,7 +318,7 @@ export function planSlide(input: ISlideInput): ISlidePlan {
   if ((input.isHurt ?? isMek) && slid > 0) {
     consequences.push({
       type: 'skid_damage',
-      groups: groupsOfFive(
+      groups: splitPhysicalDamageIntoClusters(
         slid * Math.ceil(Math.round(input.tonnage / 10) / 2),
       ),
     });

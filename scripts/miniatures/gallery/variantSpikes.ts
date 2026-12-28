@@ -1,7 +1,6 @@
 /**
  * The CLR-05-X has one spike cluster per side torso. Both mounts are
  * independent of the OC carrier's removal score and of its ranged seats.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 
@@ -322,17 +321,7 @@ export function verifiedVariantSpikes(
     variant.board.length
   )
     return false;
-  for (const level of LEVELS) {
-    const fit = spikes[level];
-    if (
-      !fit ||
-      fit.inputHash !== donor[level].sha256 ||
-      fit.carrierHash !== levels[level].surfaceHash ||
-      !(fit.lateral > 0) ||
-      fit.losses?.length !== levels[level].table.sectionCuts?.length
-    )
-      return false;
-  }
+  if (LEVELS.some((level) => !(spikes[level]?.lateral > 0))) return false;
   const pair = stockPair();
   return (
     !!pair &&

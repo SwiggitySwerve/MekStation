@@ -12,7 +12,6 @@ import {
 import { orderBattle } from '@/lib/campaign/contracts/contractBattles';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { createCampaign } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
@@ -21,6 +20,7 @@ import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { createContract, type IContract } from '@/types/campaign/Mission';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
+import { makeRosterPilot } from '../../processors/__tests__/rosterPilot.test-helpers';
 import {
   forcesToRoll,
   type IReinforcementTerms,
@@ -104,13 +104,7 @@ function company(
 }
 
 const person = (pilotId: string, more: Partial<ICampaignRosterEntry> = {}) =>
-  ({
-    pilotId,
-    pilotName: pilotId,
-    rankIndex: 0,
-    status: CampaignPilotStatus.Active,
-    ...more,
-  }) as ICampaignRosterEntry;
+  makeRosterPilot(pilotId, { pilotName: pilotId, ...more });
 
 const termsOf = (
   campaign: ICampaign,

@@ -19,11 +19,8 @@ export type AerospaceTemplateKey =
   | 'smallcraft_spheroid_default';
 
 /**
- * Select the canonical Wave-1 template key for an aerospace unit.
- *
- * Branches on the unit's `isConventional` flag, which the aerospace
- * extractor sets from the construction unit's `ConvFighter` type —
- * mirroring `PrintAero`'s `aero instanceof ConvFighter` check.
+ * `isConventional` is set by the aerospace extractor from the construction
+ * unit's `ConvFighter` type.
  */
 export function selectAerospaceTemplate(
   data: IAerospaceRecordSheetData,

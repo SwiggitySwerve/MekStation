@@ -60,25 +60,8 @@ jest.mock('@/pages-modules/gameplay/games/GameSessionPage.lifecycle', () => ({
   useGameSessionLifecycle: jest.fn(),
 }));
 
-jest.mock(
-  '@/components/gameplay/battleMovement/useGameMovementPlanning',
-  () => ({
-    useGameMovementPlanning: () => ({
-      isPlayerControlled: false,
-      handleHexClick: jest.fn(),
-      resolveMovementHover: () => ({
-        movementRange: [],
-        hoverMovementInfo: undefined,
-        highlightPath: [],
-        hoverMpCost: undefined,
-        hoverUnreachable: false,
-      }),
-      mpLegend: undefined,
-      handleMovementModeSelect: jest.fn(),
-      effectiveMovementMps: null,
-      capability: null,
-    }),
-  }),
+jest.mock('@/components/gameplay/battleMovement/useGameMovementPlanning', () =>
+  jest.requireActual('./movementPlanning.test-helpers').movementPlanningMock(),
 );
 
 jest.mock('next/router', () => ({

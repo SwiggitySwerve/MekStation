@@ -32,7 +32,6 @@ const TABS_ID = 'spa-picker';
 
 interface IBaseFilterInput {
   readonly allSpas: readonly ISPADefinition[];
-  readonly allowedSources: readonly SPASource[] | undefined;
   readonly activeSources: ReadonlySet<SPASource>;
   readonly search: string;
   readonly mode: SPAPickerProps['mode'];
@@ -49,21 +48,6 @@ function deriveCategories(allSpas: readonly ISPADefinition[]): string[] {
   }
 
   return ordered;
-}
-
-function deriveVisibleSources(
-  allowedSources: readonly SPASource[] | undefined,
-): readonly SPASource[] {
-  if (!allowedSources) return SPA_ALL_SOURCES;
-  const allow = new Set(allowedSources);
-  return SPA_ALL_SOURCES.filter((source) => allow.has(source));
-}
-
-function matchesAllowedSources(
-  spa: ISPADefinition,
-  allowedSources: readonly SPASource[] | undefined,
-): boolean {
-  return !allowedSources || allowedSources.includes(spa.source);
 }
 
 function matchesActiveSources(
@@ -90,7 +74,6 @@ function isVisibleForPurchaseMode(
 
 function filterBaseSpas({
   allSpas,
-  allowedSources,
   activeSources,
   search,
   mode,
@@ -99,7 +82,6 @@ function filterBaseSpas({
 
   return allSpas.filter(
     (spa) =>
-      matchesAllowedSources(spa, allowedSources) &&
       matchesActiveSources(spa, activeSources) &&
       matchesSearch(spa, loweredSearch) &&
       isVisibleForPurchaseMode(spa, mode),
@@ -207,15 +189,10 @@ export function SPAPicker({
   onCancel,
   excludedIds,
   availableXP,
-  allowedSources,
   mode = 'browse',
 }: SPAPickerProps): React.ReactElement {
   const allSpas = useMemo(() => getAllSPAs().filter(isOfferedSPA), []);
   const categories = useMemo(() => deriveCategories(allSpas), [allSpas]);
-  const visibleSources = useMemo(
-    () => deriveVisibleSources(allowedSources),
-    [allowedSources],
-  );
   const excludedSet = useMemo(
     () => new Set<string>(canonicalizeSPAIds(excludedIds ?? [])),
     [excludedIds],
@@ -243,12 +220,11 @@ export function SPAPicker({
     () =>
       filterBaseSpas({
         allSpas,
-        allowedSources,
         activeSources,
         search,
         mode,
       }),
-    [allSpas, allowedSources, activeSources, search, mode],
+    [allSpas, activeSources, search, mode],
   );
   const counts = useMemo(
     () => countSpasByCategory(baseFiltered, categories),
@@ -294,7 +270,7 @@ export function SPAPicker({
           onChange={setSearch}
         />
         <SourceFilters
-          sources={visibleSources}
+          sources={SPA_ALL_SOURCES}
           active={activeSources}
           onToggle={handleSourceToggle}
         />

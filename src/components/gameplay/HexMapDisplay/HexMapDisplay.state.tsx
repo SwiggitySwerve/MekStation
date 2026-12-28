@@ -40,7 +40,6 @@ import {
   useHighlightPathLookup,
   useIsometricOccluderInfo,
   useIsometricOcclusionIds,
-  useIsometricOcclusionInfo,
   useIsometricOcclusionInfos,
   useIsometricOcclusionInfosByUnit,
   useMovementAnimationsByUnit,
@@ -235,33 +234,29 @@ export function useHexMapDisplayState({
     attackRange,
     enabled: !hasConfiguredWeaponList,
   });
-  const derivedTacticalMapProjectionLookup = useMemo(
+  const tacticalMapProjectionFrame = useMemo<ITacticalMapProjectionFrame>(
     () =>
-      buildTacticalMapHexProjectionLookup({
-        hexes,
-        terrainLookup,
-        movementRangeLookup,
-        combatRangeLookup: derivedCombatRangeLookup,
-        highlightPathIndexLookup,
-        legacyAttackRangeLookup,
-      }),
+      suppliedTacticalProjectionFrame ?? {
+        source: 'hex-map-derived-fallback',
+        lookup: buildTacticalMapHexProjectionLookup({
+          hexes,
+          terrainLookup,
+          movementRangeLookup,
+          combatRangeLookup: derivedCombatRangeLookup,
+          highlightPathIndexLookup,
+          legacyAttackRangeLookup,
+        }),
+        label: 'HexMapDisplay locally derived projection fallback',
+      },
     [
       derivedCombatRangeLookup,
       hexes,
       highlightPathIndexLookup,
       legacyAttackRangeLookup,
       movementRangeLookup,
+      suppliedTacticalProjectionFrame,
       terrainLookup,
     ],
-  );
-  const tacticalMapProjectionFrame = useMemo<ITacticalMapProjectionFrame>(
-    () =>
-      suppliedTacticalProjectionFrame ?? {
-        source: 'hex-map-derived-fallback',
-        lookup: derivedTacticalMapProjectionLookup,
-        label: 'HexMapDisplay locally derived projection fallback',
-      },
-    [derivedTacticalMapProjectionLookup, suppliedTacticalProjectionFrame],
   );
   const tacticalMapProjectionLookup = tacticalMapProjectionFrame.lookup;
   const combatRangeLookup = useMemo<
@@ -295,18 +290,14 @@ export function useHexMapDisplayState({
     [renderedHexes, tacticalMapProjectionLookup],
   );
   // Audit 2026-06-09 G (W5.1a): ONE occlusion sweep per render pass.
-  // The list is derived first; the by-unit "first hit" map below is
-  // derived FROM that list instead of running a second identical
+  // The list is derived first; the by-unit map below groups that list
+  // instead of running a second identical
   // `deriveIsometricTerrainOcclusionInfo` sweep with the same inputs.
   const isometricTerrainOcclusionInfos = useIsometricOcclusionInfos({
     isIsometricView,
     tokens,
     terrainLookup,
     rotationStep: interaction.isometricRotationStep,
-  });
-  const isometricTerrainOcclusionInfoByUnit = useIsometricOcclusionInfo({
-    isIsometricView,
-    isometricTerrainOcclusionInfos,
   });
   const isometricTerrainOcclusionInfosByUnit = useIsometricOcclusionInfosByUnit(
     {
@@ -323,7 +314,7 @@ export function useHexMapDisplayState({
     tokens,
     combatRangeLookup,
     combatProjectionValidTargetUnitIds,
-    isometricTerrainOcclusionInfoByUnit,
+    isometricTerrainOcclusionInfosByUnit,
   });
   const isometricForegroundUnitIds = useIsometricForegroundUnitIds({
     isometricOcclusionUnitIds,
@@ -413,7 +404,6 @@ export function useHexMapDisplayState({
     movementAnimationsByUnit,
     orderedTokens,
     hasActiveMovementAnimation,
-    isometricTerrainOcclusionInfoByUnit,
     isometricTerrainOcclusionInfosByUnit,
     isometricOcclusionUnitIds,
     combatProjectionValidTargetUnitIds,

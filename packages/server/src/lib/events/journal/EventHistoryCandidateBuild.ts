@@ -15,10 +15,9 @@
  *
  * What a candidate is, and is not:
  *
- * - It is a `building` child anchored to EXACTLY the head its lease bound -
- *   that branch, revision, event, and digest. The binding is re-verified
- *   here against the live head, because an append between acquisition and
- *   build would leave the candidate anchored to history that moved.
+ * - It is a `building` child of the branch its lease bound, cut at the leased
+ *   revision or a lower `baseRevision`. The leased head is re-verified here
+ *   against the live head, because it may have moved since acquisition.
  * - It is NOT effective, and creating it changes nothing about who answers
  *   for the stream. No effective head moves, no generation increments, no
  *   supersession is written. Activation is a later seam.
@@ -73,19 +72,10 @@ export interface ICandidateBuildRequest
   extends IEventHistoryStreamRef, IHeldCorrectionLease {
   readonly createdAt: string;
   /**
-   * Where to CUT, when that is not where the correction is FENCED.
-   *
-   * These were one number, and conflating them made a rewind impossible
-   * to express. The lease's expected revision must equal the live head -
-   * that is fencing, and it is how an owner learns somebody else moved
-   * the stream while it was away. But a rewind's whole purpose is to
-   * anchor a replacement BELOW the head and leave the facts above it
-   * behind, so a candidate that could only ever be cut at the head could
-   * only ever replay history forward.
-   *
-   * Absent, this is the lease's expected revision, which is exactly what
-   * every existing caller got. Present, it is validated against the
-   * lease rather than trusted - see `resolveCandidateBaseRevision`.
+   * Where to CUT, when that is below where the correction is FENCED: the
+   * lease's expected revision must equal the live head, while a rewind
+   * anchors its replacement below it. Absent, it is the lease's expected
+   * revision. Present, `resolveCandidateBaseRevision` validates it.
    */
   readonly baseRevision?: number;
 }
@@ -246,26 +236,10 @@ function resolveCandidateBaseRevision(
 }
 
 /**
- * Anchor the candidate's journal head at the base it was cut from.
- *
- * `createBranch` writes `event_history_branches` and nothing else, so
- * before this a candidate had NO `event_journal_stream_heads` row - and
- * the journal writer reads that row for three things at once: the
- * revision an append is expected at (`?? 0`), the revision it numbers
- * from, and the digest it chains to (`?? null`). A first append onto a
- * candidate anchored at base revision N therefore committed at revision
- * 1 chained to nothing, while `EventHistoryBranchResolver.verifySegment`
- * requires revision N+1 chained to the branch's own `baseDigest`. The
- * candidate was storable and unmaterializable at the same time.
- *
- * Seeding the head is what makes the two agree, and it is done HERE, in
- * the transaction that mints the branch, because a candidate that exists
- * without its anchor is exactly the state that was wrong: there is no
- * window in which a caller could observe one and not the other.
- *
- * The values are not a choice. `baseRevision` and `baseDigest` are the
- * branch record's own, so the head this seeds and the base the resolver
- * verifies against are the same two numbers read from the same row.
+ * Anchor the candidate's journal head at the base it was cut from, so its
+ * first append is numbered `baseRevision + 1` and chained to `baseDigest`,
+ * as the resolver requires. Both come from the branch record. Runs in the
+ * transaction that mints the branch: neither exists without the other.
  */
 function seedCandidateJournalHead(
   db: Database.Database,

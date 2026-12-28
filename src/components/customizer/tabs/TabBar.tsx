@@ -1,9 +1,4 @@
 import React, { useEffect, useRef } from 'react';
-/**
- * Tab Bar Component
- *
- * Horizontal tab bar with tab management.
- */
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useTabKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
@@ -11,10 +6,10 @@ import { useTabKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
 import type { TabDisplayInfo } from './tabTypes';
 
 import { ToolbarHint } from '../shared/ToolbarHint';
-import { UnitActionsMenu } from './UnitActionsMenu';
+import { UnitActionsMenu, type UnitActionsMenuProps } from './UnitActionsMenu';
 import { UnitTab as UnitTabComponent } from './UnitTab';
 
-interface TabBarProps {
+interface TabBarProps extends Omit<UnitActionsMenuProps, 'canExport'> {
   /** Array of tabs */
   tabs: readonly TabDisplayInfo[];
   /** Currently active tab ID */
@@ -27,17 +22,8 @@ interface TabBarProps {
   onRenameTab: (tabId: string, name: string) => void;
   /** Called when load unit button is clicked */
   onLoadUnit: () => void;
-  /** Called when export button is clicked */
-  onExport?: () => void;
-  /** Called when import button is clicked */
-  onImport?: () => void;
-  onDuplicate?: () => void;
   /** Whether export is available (has active unit) */
   canExport?: boolean;
-  /** Open saved library history for the active unit */
-  onOpenSavedHistory?: () => void;
-  /** Why saved history is unavailable, if it is */
-  savedHistoryDisabledReason?: string | null;
   /** Commands that lead the right-hand group, before the unit menu (Save) */
   actions?: React.ReactNode;
   /** Additional CSS classes */

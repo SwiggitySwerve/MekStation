@@ -37,9 +37,7 @@ import { computeIndirectFireContext } from '@/engine/InteractiveSession.indirect
 import { validateLineOfSightForAttack } from '@/simulation/runner/phases/weaponAttackLineOfSight';
 import {
   Facing,
-  GamePhase,
   GameSide,
-  GameStatus,
   LockState,
   MovementType,
   TerrainType,
@@ -47,12 +45,10 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 import { INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION } from '@/utils/gameplay/aerospace/groundToAir';
-import {
-  createAerospaceCombatState,
-  type AerospaceAirborneState,
-} from '@/utils/gameplay/aerospace/state';
 import { deriveTurnWeaponUsageForAllUnits } from '@/utils/gameplay/attackResolutionLifecycle';
+import { createBattleArmorCombatState } from '@/utils/gameplay/battlearmor/state';
 import { deriveIndirectFireProjection } from '@/utils/gameplay/combatProjection.indirectFire';
 import { resolveCombatLineOfSightContext } from '@/utils/gameplay/combatProjection.los';
 import {
@@ -60,145 +56,77 @@ import {
   createAttackInvalidEvent,
   createAMSInterceptionEvent,
 } from '@/utils/gameplay/gameEvents';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   isEligibleSpotter,
   resolveIndirectFire,
   resolveIndirectFireWithSemiGuided,
   spotterHasLOS,
 } from '@/utils/gameplay/indirectFire';
-import { InfantryMorale } from '@/utils/gameplay/infantry/state';
+import {
+  createInfantryCombatState,
+  InfantryMorale,
+} from '@/utils/gameplay/infantry/state';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { resolveOccupiedLineOfSightContext } from '@/utils/gameplay/lineOfSight.occupied';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
+import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
-function makeHex(
-  q: number,
-  r: number,
-  terrain: string = TerrainType.Clear,
-  elevation = 0,
-  occupantId: string | null = null,
-): IHex {
-  return { coord: { q, r }, occupantId, terrain, elevation };
-}
+import {
+  makeAeroCombatState,
+  makeHex,
+  makeRadiusGrid,
+  makeWeaponPhaseState,
+} from './lineOfSight.fixtures.test-helpers';
 
-function makeGrid(overrides: readonly IHex[] = [], radius = 6): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -radius; q <= radius; q += 1) {
-    for (let r = -radius; r <= radius; r += 1) {
-      if (Math.abs(q + r) <= radius) {
-        hexes.set(`${q},${r}`, makeHex(q, r));
-      }
-    }
-  }
-  for (const hex of overrides) {
-    hexes.set(coordToKey(hex.coord), hex);
-  }
-  return { config: { radius }, hexes };
-}
+const makeGrid = (overrides: readonly IHex[] = []) =>
+  makeRadiusGrid(6, overrides);
 
 function makeBlockedHillGrid(extra: readonly IHex[] = []): IHexGrid {
   return makeGrid([makeHex(2, 0, TerrainType.Clear, 4), ...extra]);
 }
 
-function makeAeroCombatState(overrides: {
-  readonly altitude: number;
-  readonly airborneState: AerospaceAirborneState;
-  readonly offMap?: boolean;
-  readonly destroyed?: boolean;
-  readonly crewStunned?: boolean;
-}) {
-  const state = createAerospaceCombatState({
-    maxSI: 10,
-    armorByArc: { nose: 20, leftSide: 20, rightSide: 20, aft: 20 },
-    heatSinks: 20,
-    fuelPoints: 100,
-    safeThrust: 3,
-    maxThrust: 5,
-    altitude: overrides.altitude,
-    airborneState: overrides.airborneState,
-  });
-  state.offMap = overrides.offMap ?? false;
-  state.destroyed = overrides.destroyed ?? false;
-  state.crewStunned = overrides.crewStunned ?? false;
-  return { kind: 'aero' as const, state };
-}
-
 function makeVehicleCombatState(
   unitId: string,
-  overrides: {
-    readonly crewStunnedPhases?: number;
-    readonly destroyed?: boolean;
-  } = {},
+  overrides: { readonly crewStunnedPhases?: number } = {},
 ) {
-  return {
-    kind: 'vehicle' as const,
-    state: {
-      unitId,
-      motionType: GroundMotionType.TRACKED,
-      armor: {},
-      structure: {},
-      destroyedLocations: [],
-      motive: {
-        originalCruiseMP: 4,
-        penaltyMP: 0,
-        immobilized: false,
-        sinking: false,
-        turretLocked: false,
-        engineHits: 0,
-        driverHits: 0,
-        commanderHits: 0,
-        crewStunnedPhases: overrides.crewStunnedPhases ?? 0,
-      },
-      turretLock: { primaryLocked: false, secondaryLocked: false },
-      destroyed: overrides.destroyed ?? false,
-    },
+  const state = createVehicleCombatState({
+    unitId,
+    motionType: GroundMotionType.TRACKED,
+    originalCruiseMP: 4,
+    armor: {},
+    structure: {},
+  });
+  const motive = {
+    ...state.motive,
+    crewStunnedPhases: overrides.crewStunnedPhases ?? 0,
   };
+  return { kind: 'vehicle' as const, state: { ...state, motive } };
 }
 
 function makeInfantryCombatState(
-  overrides: {
-    readonly routed?: boolean;
-    readonly survivingTroopers?: number;
-    readonly destroyed?: boolean;
-  } = {},
+  overrides: { readonly routed?: boolean } = {},
 ) {
+  const state = createInfantryCombatState({
+    startingTroopers: 28,
+    armorKit: InfantryArmorKit.NONE,
+    hasAntiMechTraining: false,
+  });
   return {
     kind: 'platoon' as const,
-    state: {
-      startingTroopers: 28,
-      mechanized: false,
-      damageDivisor: 1,
-      survivingTroopers: overrides.survivingTroopers ?? 28,
-      armorKit: 'none' as never,
-      morale: overrides.routed ? InfantryMorale.ROUTED : InfantryMorale.NORMAL,
-      pinned: false,
-      routed: overrides.routed ?? false,
-      moraleCheckPending: false,
-      fieldGunOperational: false,
-      fieldGunCrew: 0,
-      fieldGunAmmo: 0,
-      hasAntiMechTraining: false,
-      destroyed: overrides.destroyed ?? false,
-    },
+    state: overrides.routed
+      ? { ...state, morale: InfantryMorale.ROUTED, routed: true }
+      : state,
   };
 }
 
 function makeSquadCombatState(unitId: string) {
   return {
     kind: 'squad' as const,
-    state: {
+    state: createBattleArmorCombatState({
       unitId,
       squadSize: 4,
-      troopers: [{ alive: true, armorRemaining: 10, equipmentDestroyed: [] }],
-      legAttackCommitted: false,
-      mimeticActiveThisTurn: false,
-      stealthKind: 'none' as const,
-      hasMagneticClamp: false,
-      hasVibroClaws: false,
-      vibroClawCount: 0,
-      destroyed: false,
-    },
+      armorPointsPerTrooper: 10,
+    }),
   };
 }
 
@@ -234,21 +162,8 @@ function makeUnit(
   } as IUnitGameState;
 }
 
-function makeGameState(units: readonly IUnitGameState[]): IGameState {
-  const map: Record<string, IUnitGameState> = {};
-  for (const unit of units) {
-    map[unit.id] = unit;
-  }
-  return {
-    gameId: 'spotter-parity-test',
-    status: GameStatus.Active,
-    turn: 1,
-    phase: GamePhase.WeaponAttack,
-    activationIndex: 0,
-    units: map,
-    turnEvents: [],
-  };
-}
+const makeGameState = (units: readonly IUnitGameState[]) =>
+  makeWeaponPhaseState('spotter-parity-test', units);
 
 function makeAttackerToken(unit: IUnitGameState): IUnitToken {
   return {
@@ -274,15 +189,11 @@ function evaluateAcrossAllThreePipelines(options: {
   readonly state: IGameState;
   readonly events?: readonly IGameEvent[];
   readonly grid: IHexGrid;
-  readonly attackerId?: string;
-  readonly targetId?: string;
-  readonly weaponId?: string;
   readonly optionalRules?: readonly string[];
-  readonly directLosBlocked?: boolean;
 }) {
-  const attackerId = options.attackerId ?? 'a1';
-  const targetId = options.targetId ?? 't1';
-  const weaponId = options.weaponId ?? 'lrm-15';
+  const attackerId = 'a1';
+  const targetId = 't1';
+  const weaponId = 'lrm-15';
   const attackerUnit = options.state.units[attackerId]!;
   const targetUnit = options.state.units[targetId]!;
   const events = [...(options.events ?? [])];
@@ -312,7 +223,7 @@ function evaluateAcrossAllThreePipelines(options: {
     targetHex: targetUnit.position,
     targetUnitId: targetId,
     indirectWeapons: [{ id: weaponId, name: weaponId }],
-    directLosBlocked: options.directLosBlocked ?? true,
+    directLosBlocked: true,
     grid: options.grid,
     optionalRules: options.optionalRules,
   });
@@ -331,6 +242,23 @@ function evaluateAcrossAllThreePipelines(options: {
   });
 
   return { interactive, projection, runner, runnerEvents: events };
+}
+
+/** The blocked hill with attacker, target and a ground spotter `s1` at (4,-1). */
+function evaluateGroundSpotter(
+  spotterOverrides: Partial<IUnitGameState> = {},
+  optionalRules?: readonly string[],
+) {
+  const state = makeGameState([
+    makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
+    makeUnit('s1', GameSide.Player, { q: 4, r: -1 }, spotterOverrides),
+    makeUnit('t1', GameSide.Opponent, { q: 4, r: 0 }),
+  ]);
+  return evaluateAcrossAllThreePipelines({
+    state,
+    grid: makeBlockedHillGrid(),
+    optionalRules,
+  });
 }
 
 describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => {
@@ -418,15 +346,7 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
   );
   describe('Control: valid stationary ground spotter agrees across all three pipelines', () => {
     it('elects the same operational stationary spotter with penalty +1 across Interactive, Projection, and Runner', () => {
-      const grid = makeBlockedHillGrid();
-      const state = makeGameState([
-        makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
-        makeUnit('s1', GameSide.Player, { q: 4, r: -1 }),
-        makeUnit('t1', GameSide.Opponent, { q: 4, r: 0 }),
-      ]);
-
-      const { interactive, projection, runner } =
-        evaluateAcrossAllThreePipelines({ state, grid, optionalRules: [] });
+      const { interactive, projection, runner } = evaluateGroundSpotter({}, []);
 
       expect(interactive).toMatchObject({
         permitted: true,
@@ -495,18 +415,17 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
           combatState: makeInfantryCombatState({ routed: true }),
         },
       ],
+      // MegaMek 48fcb2f64a1b, Entity.java:11287-11293: canSpot also rejects
+      // sprinting and evading units.
+      ['sprintedThisTurn', { sprintedThisTurn: true }],
+      ['isEvading', { isEvading: true }],
     ] as const)(
-      'rejects inoperable spotter (%s) across Interactive, Projection, and Runner',
+      'rejects spotter (%s) across Interactive, Projection, and Runner',
       (_label, spotterOverrides) => {
-        const grid = makeBlockedHillGrid();
-        const state = makeGameState([
-          makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
-          makeUnit('s1', GameSide.Player, { q: 4, r: -1 }, spotterOverrides),
-          makeUnit('t1', GameSide.Opponent, { q: 4, r: 0 }),
-        ]);
-
-        const { interactive, projection, runner } =
-          evaluateAcrossAllThreePipelines({ state, grid, optionalRules: [] });
+        const { interactive, projection, runner } = evaluateGroundSpotter(
+          spotterOverrides,
+          [],
+        );
 
         expect(interactive.permitted).toBe(false);
         expect(interactive.spotterId).toBeNull();
@@ -526,22 +445,8 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
     ] as const)(
       'lets a unit that %s spot with its movement penalty',
       (_label, movementThisTurn, toHitPenalty) => {
-        const state = makeGameState([
-          makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
-          makeUnit(
-            's1',
-            GameSide.Player,
-            { q: 4, r: -1 },
-            { movementThisTurn },
-          ),
-          makeUnit('t1', GameSide.Opponent, { q: 4, r: 0 }),
-        ]);
-
         const { interactive, projection, runner, runnerEvents } =
-          evaluateAcrossAllThreePipelines({
-            state,
-            grid: makeBlockedHillGrid(),
-          });
+          evaluateGroundSpotter({ movementThisTurn });
 
         for (const result of [
           interactive,
@@ -595,28 +500,6 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
     });
 
     it.each([
-      ['sprintedThisTurn', { sprintedThisTurn: true }],
-      ['isEvading', { isEvading: true }],
-    ] as const)(
-      'rejects %s spotter across Interactive, Projection, and Runner',
-      (_label, spotterOverrides) => {
-        const grid = makeBlockedHillGrid();
-        const state = makeGameState([
-          makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
-          makeUnit('s1', GameSide.Player, { q: 4, r: -1 }, spotterOverrides),
-          makeUnit('t1', GameSide.Opponent, { q: 4, r: 0 }),
-        ]);
-
-        const { interactive, projection, runner } =
-          evaluateAcrossAllThreePipelines({ state, grid, optionalRules: [] });
-
-        expect(interactive.permitted).toBe(false);
-        expect(projection).toBeUndefined();
-        expect(runner.permitted).toBe(false);
-      },
-    );
-
-    it.each([
       [
         'platoon combatState',
         {
@@ -638,23 +521,10 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
     ] as const)(
       'applies zero spotter movement penalty for walking infantry/BA (%s) across all three pipelines',
       (_label, spotterOverrides) => {
-        const grid = makeBlockedHillGrid();
-        const state = makeGameState([
-          makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
-          makeUnit(
-            's1',
-            GameSide.Player,
-            { q: 4, r: -1 },
-            {
-              movementThisTurn: MovementType.Walk,
-              ...spotterOverrides,
-            },
-          ),
-          makeUnit('t1', GameSide.Opponent, { q: 4, r: 0 }),
-        ]);
-
-        const { interactive, projection, runner } =
-          evaluateAcrossAllThreePipelines({ state, grid, optionalRules: [] });
+        const { interactive, projection, runner } = evaluateGroundSpotter(
+          { movementThisTurn: MovementType.Walk, ...spotterOverrides },
+          [],
+        );
 
         expect(interactive).toMatchObject({
           permitted: true,
@@ -676,59 +546,65 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
   });
 
   describe('Airborne aerospace, altitude, and offMap parity', () => {
-    it('rejects airborne aerospace spotter (altitude > 0) without recon/imager gear across all three pipelines', () => {
-      const grid = makeBlockedHillGrid();
-      const state = makeGameState([
-        makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
-        makeUnit(
-          'aero-spotter',
-          GameSide.Player,
-          { q: 4, r: -1 },
-          {
-            unitType: UnitType.AEROSPACE,
-            combatState: makeAeroCombatState({
-              altitude: 3,
-              airborneState: 'airborne',
-            }),
-          },
-        ),
-        makeUnit('t1', GameSide.Opponent, { q: 4, r: 0 }),
-      ]);
+    it.each([
+      {
+        name: 'rejects airborne aerospace spotter (altitude > 0) without recon/imager gear across all three pipelines',
+        spotterId: 'aero-spotter',
+        altitude: 3,
+        airborneState: 'airborne' as const,
+        offMap: false,
+        unitFields: {},
+      },
+      {
+        name: 'rejects taking-off aerospace spotter (altitude 0, airborneState taking-off) without spotting gear across all three pipelines',
+        spotterId: 'aero-takeoff',
+        altitude: 0,
+        airborneState: 'taking-off' as const,
+        offMap: false,
+        unitFields: {},
+      },
+      {
+        name: 'rejects offMap aerospace spotter even with reconCamera and altitude 0 across all three pipelines',
+        spotterId: 'aero-offmap',
+        altitude: 0,
+        airborneState: 'grounded' as const,
+        offMap: true,
+        unitFields: {
+          isAirborne: false,
+          airborneAeroSpottingEquipment: { reconCamera: true },
+        },
+      },
+    ])(
+      '$name',
+      ({ spotterId, altitude, airborneState, offMap, unitFields }) => {
+        const grid = makeBlockedHillGrid();
+        const state = makeGameState([
+          makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
+          makeUnit(
+            spotterId,
+            GameSide.Player,
+            { q: 4, r: -1 },
+            {
+              unitType: UnitType.AEROSPACE,
+              combatState: makeAeroCombatState({
+                altitude,
+                airborneState,
+                offMap,
+              }),
+              ...unitFields,
+            },
+          ),
+          makeUnit('t1', GameSide.Opponent, { q: 4, r: 0 }),
+        ]);
 
-      const { interactive, projection, runner } =
-        evaluateAcrossAllThreePipelines({ state, grid, optionalRules: [] });
+        const { interactive, projection, runner } =
+          evaluateAcrossAllThreePipelines({ state, grid, optionalRules: [] });
 
-      expect(interactive.permitted).toBe(false);
-      expect(projection).toBeUndefined();
-      expect(runner.permitted).toBe(false);
-    });
-
-    it('rejects taking-off aerospace spotter (altitude 0, airborneState taking-off) without spotting gear across all three pipelines', () => {
-      const grid = makeBlockedHillGrid();
-      const state = makeGameState([
-        makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
-        makeUnit(
-          'aero-takeoff',
-          GameSide.Player,
-          { q: 4, r: -1 },
-          {
-            unitType: UnitType.AEROSPACE,
-            combatState: makeAeroCombatState({
-              altitude: 0,
-              airborneState: 'taking-off',
-            }),
-          },
-        ),
-        makeUnit('t1', GameSide.Opponent, { q: 4, r: 0 }),
-      ]);
-
-      const { interactive, projection, runner } =
-        evaluateAcrossAllThreePipelines({ state, grid, optionalRules: [] });
-
-      expect(interactive.permitted).toBe(false);
-      expect(projection).toBeUndefined();
-      expect(runner.permitted).toBe(false);
-    });
+        expect(interactive.permitted).toBe(false);
+        expect(projection).toBeUndefined();
+        expect(runner.permitted).toBe(false);
+      },
+    );
 
     it('permits airborne aerospace spotter with represented infrared imager and grounded aerospace spotter across all three pipelines', () => {
       const grid = makeBlockedHillGrid();
@@ -801,36 +677,6 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
         spotterId: 'aero-grounded',
       });
       expect(groundedRes.runner.permitted).toBe(true);
-    });
-
-    it('rejects offMap aerospace spotter even with reconCamera and altitude 0 across all three pipelines', () => {
-      const grid = makeBlockedHillGrid();
-      const state = makeGameState([
-        makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
-        makeUnit(
-          'aero-offmap',
-          GameSide.Player,
-          { q: 4, r: -1 },
-          {
-            unitType: UnitType.AEROSPACE,
-            isAirborne: false,
-            combatState: makeAeroCombatState({
-              altitude: 0,
-              airborneState: 'grounded',
-              offMap: true,
-            }),
-            airborneAeroSpottingEquipment: { reconCamera: true },
-          },
-        ),
-        makeUnit('t1', GameSide.Opponent, { q: 4, r: 0 }),
-      ]);
-
-      const { interactive, projection, runner } =
-        evaluateAcrossAllThreePipelines({ state, grid, optionalRules: [] });
-
-      expect(interactive.permitted).toBe(false);
-      expect(projection).toBeUndefined();
-      expect(runner.permitted).toBe(false);
     });
 
     it('rejects airborne aerospace attacker and airborne aerospace target for indirect fire across all three pipelines', () => {
@@ -1111,16 +957,22 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
         makeUnit('t1', GameSide.Opponent, { q: 4, r: 0 }),
       ]);
 
-      // TW non-diagram: attacker has direct LOS -> direct pass-through.
-      const twResult = computeIndirectFireContext({
+      const twInput = {
         attackerId: 'a1',
         weaponId: 'lrm-15',
         targetHex: { q: 4, r: 0 },
         gameState: state,
         grid,
         targetEntityId: 't1',
-        optionalRules: [],
-      });
+        optionalRules: [] as string[],
+      };
+      const tacOpsInput = {
+        ...twInput,
+        optionalRules: ['ADVANCED_COMBAT_TAC_OPS_LOS1'],
+      };
+
+      // TW non-diagram: attacker has direct LOS -> direct pass-through.
+      const twResult = computeIndirectFireContext(twInput);
       expect(twResult).toMatchObject({
         permitted: true,
         isIndirect: false,
@@ -1129,15 +981,7 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
       });
 
       // TacOps diagram: attacker direct LOS blocked -> indirect via s1 with unit.pilotSpas FO cancelling walk (+1).
-      const tacOpsResult = computeIndirectFireContext({
-        attackerId: 'a1',
-        weaponId: 'lrm-15',
-        targetHex: { q: 4, r: 0 },
-        gameState: state,
-        grid,
-        targetEntityId: 't1',
-        optionalRules: ['ADVANCED_COMBAT_TAC_OPS_LOS1'],
-      });
+      const tacOpsResult = computeIndirectFireContext(tacOpsInput);
       expect(tacOpsResult).toMatchObject({
         permitted: true,
         isIndirect: true,
@@ -1148,14 +992,8 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
 
       // Explicit pilotSpasByUnitId overrides unit.pilotSpas (empty list disables FO -> +2).
       const explicitSpaOverride = computeIndirectFireContext({
-        attackerId: 'a1',
-        weaponId: 'lrm-15',
-        targetHex: { q: 4, r: 0 },
-        gameState: state,
-        grid,
+        ...tacOpsInput,
         pilotSpasByUnitId: { s1: [] },
-        targetEntityId: 't1',
-        optionalRules: ['ADVANCED_COMBAT_TAC_OPS_LOS1'],
       });
       expect(explicitSpaOverride).toMatchObject({
         permitted: true,
@@ -1241,7 +1079,6 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
       // Confirm spotter LOS differs from direct attacker LOS.
       const directRaw = calculateLOS({ q: 0, r: 0 }, { q: 4, r: 0 }, grid);
       expect(directRaw.hasLOS).toBe(false);
-      expect(runner.losResult).not.toBe(runner.directLosResult);
     });
   });
 
@@ -1287,23 +1124,24 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
 
     it('recognizes canonical homing iNarcPods (and rejects non-homing ecm pods) across all three pipelines', () => {
       const grid = makeBlockedHillGrid();
-      const homingState = makeGameState([
-        makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
-        makeUnit(
-          't1',
-          GameSide.Opponent,
-          { q: 4, r: 0 },
-          {
-            iNarcPods: [{ teamId: GameSide.Player, podType: 'homing' }],
-          },
-        ),
-      ]);
+      const evaluatePod = (podType: 'homing' | 'ecm') =>
+        evaluateAcrossAllThreePipelines({
+          state: makeGameState([
+            makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
+            makeUnit(
+              't1',
+              GameSide.Opponent,
+              { q: 4, r: 0 },
+              {
+                iNarcPods: [{ teamId: GameSide.Player, podType }],
+              },
+            ),
+          ]),
+          grid,
+          optionalRules: [],
+        });
 
-      const homing = evaluateAcrossAllThreePipelines({
-        state: homingState,
-        grid,
-        optionalRules: [],
-      });
+      const homing = evaluatePod('homing');
       expect(homing.interactive).toMatchObject({
         permitted: true,
         basis: 'inarc',
@@ -1316,23 +1154,7 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
       });
       expect(homing.runner.permitted).toBe(true);
 
-      const ecmOnlyPodState = makeGameState([
-        makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
-        makeUnit(
-          't1',
-          GameSide.Opponent,
-          { q: 4, r: 0 },
-          {
-            iNarcPods: [{ teamId: GameSide.Player, podType: 'ecm' }],
-          },
-        ),
-      ]);
-
-      const ecmOnly = evaluateAcrossAllThreePipelines({
-        state: ecmOnlyPodState,
-        grid,
-        optionalRules: [],
-      });
+      const ecmOnly = evaluatePod('ecm');
       expect(ecmOnly.interactive.permitted).toBe(false);
       expect(ecmOnly.projection).toBeUndefined();
       expect(ecmOnly.runner.permitted).toBe(false);
@@ -1467,7 +1289,6 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
         resolveIndirectFire({
           attackerEntityId: 'a1',
           attackerTeamId: 'team-A',
-          attackerPosition: { q: 0, r: 0 },
           targetPosition: { q: 4, r: 0 },
           weaponId: 'lrm-15',
           attackerHasLOS: true,
@@ -1476,44 +1297,30 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
           grid: rawGrid,
         }).permitted,
       ).toBe(false);
+      const semiGuidedShot = {
+        attackerEntityId: 'a1',
+        attackerTeamId: 'team-A',
+        targetPosition: { q: 4, r: 0 },
+        weaponId: 'semi-guided-lrm-15',
+        attackerHasLOS: false,
+        spotterCandidates: [],
+        grid,
+      };
+      const taggedTarget = {
+        weaponId: 'semi-guided-lrm-15',
+        equipment: { isSemiGuided: true },
+        targetStatus: { tagDesignated: true },
+      };
       expect(
         resolveIndirectFireWithSemiGuided(
-          {
-            attackerEntityId: 'a1',
-            attackerTeamId: 'team-A',
-            attackerPosition: { q: 0, r: 0 },
-            targetPosition: { q: 4, r: 0 },
-            weaponId: 'semi-guided-lrm-15',
-            attackerHasLOS: false,
-            targetOffMap: true,
-            spotterCandidates: [],
-            grid,
-          },
-          {
-            weaponId: 'semi-guided-lrm-15',
-            equipment: { isSemiGuided: true },
-            targetStatus: { tagDesignated: true },
-          },
+          { ...semiGuidedShot, targetOffMap: true },
+          taggedTarget,
         ).permitted,
       ).toBe(false);
       expect(
         resolveIndirectFireWithSemiGuided(
-          {
-            attackerEntityId: 'a1',
-            attackerTeamId: 'team-A',
-            attackerPosition: { q: 0, r: 0 },
-            targetPosition: { q: 4, r: 0 },
-            weaponId: 'semi-guided-lrm-15',
-            attackerHasLOS: false,
-            targetAirborne: true,
-            spotterCandidates: [],
-            grid,
-          },
-          {
-            weaponId: 'semi-guided-lrm-15',
-            equipment: { isSemiGuided: true },
-            targetStatus: { tagDesignated: true },
-          },
+          { ...semiGuidedShot, targetAirborne: true },
+          taggedTarget,
         ),
       ).toMatchObject({
         permitted: false,

@@ -63,6 +63,7 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
     dir = await mkdtemp(path.join(tmpdir(), 'local-seat-repo-'));
     resetSQLiteService();
     getSQLiteService({ path: path.join(dir, 'seats.db') }).initialize();
+    repository = new LocalSeatCredentialRepository();
   });
 
   afterEach(async () => {
@@ -71,21 +72,12 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  function repo(): LocalSeatCredentialRepository {
-    repository ??= new LocalSeatCredentialRepository();
-    return repository;
-  }
-
-  beforeEach(() => {
-    repository = undefined as unknown as LocalSeatCredentialRepository;
-  });
-
   it('provisions generation 1 and reads back public and encrypted material only', () => {
-    expect(repo().provision(provisionWrite())).toEqual({
+    expect(repository.provision(provisionWrite())).toEqual({
       kind: 'applied',
       generation: 1,
     });
-    expect(repo().get('local-seat-1')).toMatchObject({
+    expect(repository.get('local-seat-1')).toMatchObject({
       seatId: 'local-seat-1',
       label: 'Player 1',
       generation: 1,
@@ -94,34 +86,36 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
       lockedUntilMs: 0,
       encryptedPrivateKey: { ciphertext: 'Yw==', iv: 'aQ==', salt: 'cw==' },
     });
-    expect(repo().get('local-seat-2')).toBeNull();
+    expect(repository.get('local-seat-2')).toBeNull();
   });
 
   it('replays an identical operation and refuses a reused id for a different request', () => {
-    repo().provision(provisionWrite());
-    expect(repo().provision(provisionWrite())).toEqual({
+    repository.provision(provisionWrite());
+    expect(repository.provision(provisionWrite())).toEqual({
       kind: 'replayed',
       generation: 1,
     });
-    expect(repo().provision(provisionWrite({ fingerprint: fp(2) }))).toEqual({
+    expect(
+      repository.provision(provisionWrite({ fingerprint: fp(2) })),
+    ).toEqual({
       kind: 'operation-mismatch',
     });
     expect(
-      repo().provision(provisionWrite({ seatId: 'local-seat-2' })),
+      repository.provision(provisionWrite({ seatId: 'local-seat-2' })),
     ).toEqual({ kind: 'operation-mismatch' });
     expect(
-      repo().revoke(
+      repository.revoke(
         revokeWrite({ operationId: 'op-provision-1', fingerprint: fp(1) }),
       ),
     ).toEqual({ kind: 'operation-mismatch' });
-    expect(repo().get('local-seat-1')?.generation).toBe(1);
-    expect(repo().get('local-seat-2')).toBeNull();
+    expect(repository.get('local-seat-1')?.generation).toBe(1);
+    expect(repository.get('local-seat-2')).toBeNull();
   });
 
   it('fences competing writers on the expected generation', () => {
-    repo().provision(provisionWrite());
+    repository.provision(provisionWrite());
     expect(
-      repo().provision(
+      repository.provision(
         provisionWrite({ operationId: 'op-2', fingerprint: fp(3) }),
       ),
     ).toEqual({
@@ -129,7 +123,7 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
       currentGeneration: 1,
     });
     expect(
-      repo().provision(
+      repository.provision(
         provisionWrite({
           operationId: 'op-3',
           fingerprint: fp(4),
@@ -138,14 +132,14 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
         }),
       ),
     ).toEqual({ kind: 'applied', generation: 2 });
-    expect(repo().get('local-seat-1')?.publicKey).toBe('cm90YXRlZA==');
+    expect(repository.get('local-seat-1')?.publicKey).toBe('cm90YXRlZA==');
   });
 
   it('refuses a nonzero expected generation for an empty seat', () => {
-    expect(repo().provision(provisionWrite({ expectedGeneration: 2 }))).toEqual(
-      { kind: 'generation-conflict', currentGeneration: 0 },
-    );
-    expect(repo().get('local-seat-1')).toBeNull();
+    expect(
+      repository.provision(provisionWrite({ expectedGeneration: 2 })),
+    ).toEqual({ kind: 'generation-conflict', currentGeneration: 0 });
+    expect(repository.get('local-seat-1')).toBeNull();
     expect(
       getSQLiteService()
         .getDatabase()
@@ -155,11 +149,11 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
   });
 
   it('never shortens a durable lock when the wall clock moves backward', () => {
-    repo().provision(provisionWrite());
+    repository.provision(provisionWrite());
     for (let i = 0; i < 5; i++)
-      repo().recordFailure('local-seat-1', 1, 10_000, POLICY);
-    repo().recordFailure('local-seat-1', 1, 1_000, POLICY);
-    expect(repo().get('local-seat-1')).toMatchObject({
+      repository.recordFailure('local-seat-1', 1, 10_000, POLICY);
+    repository.recordFailure('local-seat-1', 1, 1_000, POLICY);
+    expect(repository.get('local-seat-1')).toMatchObject({
       failedAttempts: 6,
       lockedUntilMs: 70_000,
     });
@@ -169,7 +163,7 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
     const second = new Database(path.join(dir, 'seats.db'));
     try {
       const other = new LocalSeatCredentialRepository(() => second);
-      repo().provision(provisionWrite());
+      repository.provision(provisionWrite());
       const before = other.get('local-seat-1');
       expect(other.provision(provisionWrite({ operationId: 'loser' }))).toEqual(
         { kind: 'generation-conflict', currentGeneration: 1 },
@@ -190,8 +184,8 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
   it.each(['provision', 'revoke'] as const)(
     'requires exactly one changed row for %s CAS (CF-LSC1DB-1)',
     (kind) => {
-      repo().provision(provisionWrite());
-      const before = repo().get('local-seat-1');
+      repository.provision(provisionWrite());
+      const before = repository.get('local-seat-1');
       const db = getSQLiteService().getDatabase();
       const prepare = db.prepare.bind(db);
       jest.spyOn(db, 'prepare').mockImplementation((sql: string) => {
@@ -209,18 +203,18 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
       });
       const result =
         kind === 'provision'
-          ? repo().provision(
+          ? repository.provision(
               provisionWrite({
                 operationId: 'cas-loser',
                 expectedGeneration: 1,
               }),
             )
-          : repo().revoke(revokeWrite());
+          : repository.revoke(revokeWrite());
       expect(result).toEqual({
         kind: 'generation-conflict',
         currentGeneration: 1,
       });
-      expect(repo().get('local-seat-1')).toEqual(before);
+      expect(repository.get('local-seat-1')).toEqual(before);
       expect(
         db
           .prepare('SELECT COUNT(*) AS n FROM local_seat_credential_operations')
@@ -230,18 +224,18 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
   );
 
   it('rolls back the credential write if recording the operation fails', () => {
-    repo().provision(provisionWrite());
-    const before = repo().get('local-seat-1');
+    repository.provision(provisionWrite());
+    const before = repository.get('local-seat-1');
     const db = getSQLiteService().getDatabase();
     db.exec(
       "CREATE TRIGGER refuse_operation BEFORE INSERT ON local_seat_credential_operations BEGIN SELECT RAISE(ABORT, 'operation failed'); END",
     );
     expect(() =>
-      repo().provision(
+      repository.provision(
         provisionWrite({ operationId: 'rollback', expectedGeneration: 1 }),
       ),
     ).toThrow();
-    expect(repo().get('local-seat-1')).toEqual(before);
+    expect(repository.get('local-seat-1')).toEqual(before);
     expect(
       db
         .prepare('SELECT COUNT(*) AS n FROM local_seat_credential_operations')
@@ -249,66 +243,46 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
     ).toEqual({ n: 1 });
   });
 
-  it('revokes once, then reports not-revocable for a second revoke and an unprovisioned revoke', () => {
-    repo().provision(provisionWrite());
-    expect(repo().revoke(revokeWrite())).toEqual({
+  it('revokes once, advancing the generation and recording when', () => {
+    repository.provision(provisionWrite());
+    expect(repository.revoke(revokeWrite())).toEqual({
       kind: 'applied',
       generation: 2,
     });
-    expect(repo().get('local-seat-1')?.revokedAt).toBe(
+    expect(repository.get('local-seat-1')?.revokedAt).toBe(
       '2026-10-18T00:01:00.000Z',
     );
-    expect(
-      repo().revoke(
-        revokeWrite({ operationId: 'op-revoke-2', expectedGeneration: 2 }),
-      ),
-    ).toEqual({
-      kind: 'not-revocable',
-      currentGeneration: 2,
-    });
-    expect(
-      repo().revoke(
-        revokeWrite({
-          operationId: 'op-revoke-3',
-          seatId: 'local-seat-2',
-          expectedGeneration: 0,
-        }),
-      ),
-    ).toEqual({
-      kind: 'not-revocable',
-      currentGeneration: 0,
-    });
   });
 
   it('locks after 5 failures, keeps the lock through a revoke and clears it on re-provision (CF-LSC0-8)', () => {
-    repo().provision(provisionWrite());
+    repository.provision(provisionWrite());
     for (let i = 1; i <= 4; i += 1)
-      repo().recordFailure('local-seat-1', 1, i * 1000, POLICY);
-    expect(repo().get('local-seat-1')).toMatchObject({
+      repository.recordFailure('local-seat-1', 1, i * 1000, POLICY);
+    expect(repository.get('local-seat-1')).toMatchObject({
       failedAttempts: 4,
       lockedUntilMs: 0,
     });
-    repo().recordFailure('local-seat-1', 1, 5000, POLICY);
-    expect(repo().get('local-seat-1')).toMatchObject({
+    repository.recordFailure('local-seat-1', 1, 5000, POLICY);
+    expect(repository.get('local-seat-1')).toMatchObject({
       failedAttempts: 5,
       lockedUntilMs: 65_000,
     });
 
-    repo().revoke(revokeWrite());
-    expect(repo().get('local-seat-1')).toMatchObject({
+    repository.revoke(revokeWrite());
+    expect(repository.get('local-seat-1')).toMatchObject({
       generation: 2,
       failedAttempts: 5,
       lockedUntilMs: 65_000,
     });
 
-    repo().provision(
+    repository.provision(
       provisionWrite({
         operationId: 'op-reprovision',
         fingerprint: fp(5),
         expectedGeneration: 2,
       }),
     );
-    expect(repo().get('local-seat-1')).toMatchObject({
+    expect(repository.get('local-seat-1')).toMatchObject({
       generation: 3,
       revokedAt: null,
       failedAttempts: 0,
@@ -317,32 +291,32 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
   });
 
   it('re-locks on the first failure after a lock expires, and only a success clears the count (CF-LSC0-16)', () => {
-    repo().provision(provisionWrite());
+    repository.provision(provisionWrite());
     for (let i = 1; i <= 5; i += 1)
-      repo().recordFailure('local-seat-1', 1, i, POLICY);
-    expect(repo().get('local-seat-1')?.lockedUntilMs).toBe(
+      repository.recordFailure('local-seat-1', 1, i, POLICY);
+    expect(repository.get('local-seat-1')?.lockedUntilMs).toBe(
       5 + POLICY.lockoutMs,
     );
     // The lock has expired; the count is still 5, so one more failure re-locks.
-    repo().recordFailure('local-seat-1', 1, 200_000, POLICY);
-    expect(repo().get('local-seat-1')).toMatchObject({
+    repository.recordFailure('local-seat-1', 1, 200_000, POLICY);
+    expect(repository.get('local-seat-1')).toMatchObject({
       failedAttempts: 6,
       lockedUntilMs: 260_000,
     });
-    repo().clearFailures('local-seat-1', 1);
-    expect(repo().get('local-seat-1')).toMatchObject({
+    repository.clearFailures('local-seat-1', 1);
+    expect(repository.get('local-seat-1')).toMatchObject({
       failedAttempts: 0,
       lockedUntilMs: 0,
     });
   });
 
   it('ignores failures and clears fenced by a stale generation, and keeps the lock across a restart', () => {
-    repo().provision(provisionWrite());
+    repository.provision(provisionWrite());
     for (let i = 1; i <= 5; i += 1)
-      repo().recordFailure('local-seat-1', 1, 1000, POLICY);
-    repo().recordFailure('local-seat-1', 0, 2000, POLICY);
-    repo().clearFailures('local-seat-1', 0);
-    expect(repo().get('local-seat-1')).toMatchObject({
+      repository.recordFailure('local-seat-1', 1, 1000, POLICY);
+    repository.recordFailure('local-seat-1', 0, 2000, POLICY);
+    repository.clearFailures('local-seat-1', 0);
+    expect(repository.get('local-seat-1')).toMatchObject({
       failedAttempts: 5,
       lockedUntilMs: 61_000,
     });
@@ -358,8 +332,8 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
   });
 
   it('keeps operation records and seat rows free of secrets and never creates vault_identities (CF-LSC0-6)', () => {
-    repo().provision(provisionWrite());
-    repo().revoke(revokeWrite());
+    repository.provision(provisionWrite());
+    repository.revoke(revokeWrite());
     const db = getSQLiteService().getDatabase();
     const dump = JSON.stringify([
       db.prepare('SELECT * FROM local_seat_credential_operations').all(),
@@ -387,20 +361,22 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
         .get();
 
     it('O01 refuses a fresh revoke of an absent seat at the matching generation without writing', () => {
-      expect(repo().revoke(revokeWrite({ expectedGeneration: 0 }))).toEqual({
-        kind: 'not-revocable',
-        currentGeneration: 0,
-      });
-      expect(repo().get('local-seat-1')).toBeNull();
+      expect(repository.revoke(revokeWrite({ expectedGeneration: 0 }))).toEqual(
+        {
+          kind: 'not-revocable',
+          currentGeneration: 0,
+        },
+      );
+      expect(repository.get('local-seat-1')).toBeNull();
       expect(operationCount()).toEqual({ n: 0 });
     });
 
     it('O02 refuses a fresh revoke of an already-revoked seat at the matching generation without writing', () => {
-      repo().provision(provisionWrite());
-      repo().revoke(revokeWrite());
-      const before = repo().get('local-seat-1');
+      repository.provision(provisionWrite());
+      repository.revoke(revokeWrite());
+      const before = repository.get('local-seat-1');
       expect(
-        repo().revoke(
+        repository.revoke(
           revokeWrite({
             operationId: 'op-revoke-again',
             fingerprint: fp(10),
@@ -408,27 +384,29 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
           }),
         ),
       ).toEqual({ kind: 'not-revocable', currentGeneration: 2 });
-      expect(repo().get('local-seat-1')).toEqual(before);
+      expect(repository.get('local-seat-1')).toEqual(before);
       expect(operationCount()).toEqual({ n: 2 });
     });
 
     it('O03 keeps generation-conflict for a stale generation on absent, active and revoked seats', () => {
-      expect(repo().revoke(revokeWrite({ expectedGeneration: 3 }))).toEqual({
-        kind: 'generation-conflict',
-        currentGeneration: 0,
-      });
-      repo().provision(provisionWrite());
+      expect(repository.revoke(revokeWrite({ expectedGeneration: 3 }))).toEqual(
+        {
+          kind: 'generation-conflict',
+          currentGeneration: 0,
+        },
+      );
+      repository.provision(provisionWrite());
       expect(
-        repo().revoke(
+        repository.revoke(
           revokeWrite({
             operationId: 'op-stale-active',
             expectedGeneration: 0,
           }),
         ),
       ).toEqual({ kind: 'generation-conflict', currentGeneration: 1 });
-      repo().revoke(revokeWrite());
+      repository.revoke(revokeWrite());
       expect(
-        repo().revoke(
+        repository.revoke(
           revokeWrite({
             operationId: 'op-stale-revoked',
             expectedGeneration: 1,
@@ -439,45 +417,45 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
     });
 
     it('O04 looks up the operation id first, so a replayed revoke keeps its original generation', () => {
-      repo().provision(provisionWrite());
-      expect(repo().revoke(revokeWrite())).toEqual({
+      repository.provision(provisionWrite());
+      expect(repository.revoke(revokeWrite())).toEqual({
         kind: 'applied',
         generation: 2,
       });
-      expect(repo().revoke(revokeWrite())).toEqual({
+      expect(repository.revoke(revokeWrite())).toEqual({
         kind: 'replayed',
         generation: 2,
       });
-      repo().provision(
+      repository.provision(
         provisionWrite({
           operationId: 'op-reprovision',
           fingerprint: fp(5),
           expectedGeneration: 2,
         }),
       );
-      expect(repo().revoke(revokeWrite())).toEqual({
+      expect(repository.revoke(revokeWrite())).toEqual({
         kind: 'replayed',
         generation: 2,
       });
-      expect(repo().get('local-seat-1')).toMatchObject({
+      expect(repository.get('local-seat-1')).toMatchObject({
         generation: 3,
         revokedAt: null,
       });
     });
 
     it('O05 still refuses an operation id reused with a different kind, seat or fingerprint', () => {
-      repo().provision(provisionWrite());
-      repo().revoke(revokeWrite());
-      expect(repo().revoke(revokeWrite({ fingerprint: fp(11) }))).toEqual({
+      repository.provision(provisionWrite());
+      repository.revoke(revokeWrite());
+      expect(repository.revoke(revokeWrite({ fingerprint: fp(11) }))).toEqual({
         kind: 'operation-mismatch',
       });
       expect(
-        repo().revoke(
+        repository.revoke(
           revokeWrite({ seatId: 'local-seat-2', expectedGeneration: 0 }),
         ),
       ).toEqual({ kind: 'operation-mismatch' });
       expect(
-        repo().provision(
+        repository.provision(
           provisionWrite({
             operationId: 'op-revoke-1',
             fingerprint: fp(9),
@@ -485,7 +463,7 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
           }),
         ),
       ).toEqual({ kind: 'operation-mismatch' });
-      expect(repo().get('local-seat-1')?.generation).toBe(2);
+      expect(repository.get('local-seat-1')?.generation).toBe(2);
     });
   });
 });

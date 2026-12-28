@@ -1,26 +1,3 @@
-/**
- * getDefaultMatchStore — environment-aware `IMatchStore` selection.
- *
- * The production code
- * paths (`MatchHostRegistry`, the REST routes, the WebSocket upgrade
- * handler) depend only on `IMatchStore`. This factory picks the
- * concrete implementation:
- *   - production            → `DurableMatchStore` (SQLite, survives a
- *     server process restart, satisfies "Server Restart Survives
- *     Matches" against a real backend).
- *   - development / test     → `InMemoryMatchStore` (the explicitly
- *     dev-labeled fallback — fast, isolated, no disk footprint).
- *
- * The selection is a singleton so every HTTP handler + the WebSocket
- * upgrade in one Node process share one store. Tests that want a
- * specific implementation construct it directly (or call
- * `_setDefaultMatchStoreForTests`).
- *
- * Rollback (design Migration Plan): force `getDefaultMatchStore()` back
- * to the in-memory store by setting `MULTIPLAYER_STORE=memory` — the
- * durable code paths go dormant.
- */
-
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
@@ -53,9 +30,10 @@ export function openDatabaseOfDurableMatches(): void {
 }
 
 /**
- * Default factory used by the REST routes, the WebSocket upgrade
- * handler, and `MatchHostRegistry`. Returns the durable store in
- * production and the in-memory fallback in dev/test.
+ * The process's one `IMatchStore`, shared by the REST routes, the socket upgrade
+ * and `MatchHostRegistry`: durable (SQLite) in production, in memory in
+ * development and test or with `MULTIPLAYER_STORE=memory`. Tests install
+ * another with `_setDefaultMatchStoreForTests`.
  */
 export function getDefaultMatchStore(): IMatchStore {
   openDatabaseOfDurableMatches();

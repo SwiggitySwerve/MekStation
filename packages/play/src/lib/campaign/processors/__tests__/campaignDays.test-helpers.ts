@@ -3,8 +3,6 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
 import { loadStarMap } from '@/lib/starmap/starMap';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import {
   campaignDayStores,
@@ -13,30 +11,12 @@ import {
 } from '../../__tests__/campaignDayStores.test-helpers';
 import { _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
 import { _resetBuiltinRegistration, registerBuiltinProcessors } from '../index';
+import { makeRosterPilot } from './rosterPilot.test-helpers';
+
+export { makeRosterPilot };
 
 // A month start draws contract offers, which need the map.
 beforeAll(loadStarMap);
-
-export function makeRosterPilot(
-  pilotId: string,
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId,
-    pilotName: `Pilot ${pilotId}`,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    hireDate: new Date('3024-01-01T00:00:00Z'),
-    ...overrides,
-  };
-}
 
 /** Fresh pipeline, empty vault, and exactly these pilots on the roster. */
 export function resetCampaignDays(

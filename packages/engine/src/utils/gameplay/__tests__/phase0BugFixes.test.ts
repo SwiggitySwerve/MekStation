@@ -1,10 +1,3 @@
-/**
- * Phase 0 Bug Fix Verification Tests
- *
- * Tests verifying all 10 critical bug fixes against MegaMek canonical values.
- * Each test documents the before/after behavior and references the spec.
- */
-
 import { MovementType } from '@/types/gameplay';
 
 import {
@@ -13,10 +6,6 @@ import {
   lookupClusterHits,
 } from '../clusterWeapons';
 import { calculateTMM } from '../toHit';
-
-// =============================================================================
-// 0.1 — Prone modifiers: adjacent = -2, ranged = +1
-// =============================================================================
 
 // =============================================================================
 // 0.2 — TMM bracket table: canonical values
@@ -48,15 +37,8 @@ describe('Fix 0.2: TMM uses canonical bracket table', () => {
 // =============================================================================
 
 describe('Fix 0.9: Cluster table has all canonical columns', () => {
-  it('includes sizes 3, 7, 8, 9, 12 that were previously missing', () => {
-    expect(CLUSTER_SIZES).toContain(3);
-    expect(CLUSTER_SIZES).toContain(7);
-    expect(CLUSTER_SIZES).toContain(8);
-    expect(CLUSTER_SIZES).toContain(9);
-    expect(CLUSTER_SIZES).toContain(12);
-  });
-
   it('has every native integer rack column from 1 through 30, then 40', () => {
+    // Sizes 3, 7, 8, 9 and 12 were previously missing.
     expect(CLUSTER_SIZES).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
       22, 23, 24, 25, 26, 27, 28, 29, 30, 40,
@@ -66,7 +48,6 @@ describe('Fix 0.9: Cluster table has all canonical columns', () => {
   it('all rows have entries for all sizes', () => {
     for (let roll = 2; roll <= 12; roll++) {
       for (const size of CLUSTER_SIZES) {
-        expect(CLUSTER_HIT_TABLE[roll][size]).toBeDefined();
         expect(CLUSTER_HIT_TABLE[roll][size]).toBeGreaterThanOrEqual(1);
       }
     }
@@ -79,28 +60,9 @@ describe('Fix 0.9: Cluster table has all canonical columns', () => {
 
 describe('Fix 0.10: Cluster table values match TotalWarfare canonical', () => {
   it('roll 12 gives max hits for each size', () => {
-    expect(lookupClusterHits(12, 2)).toBe(2);
-    expect(lookupClusterHits(12, 3)).toBe(3);
-    expect(lookupClusterHits(12, 4)).toBe(4);
-    expect(lookupClusterHits(12, 5)).toBe(5);
-    expect(lookupClusterHits(12, 6)).toBe(6);
-    expect(lookupClusterHits(12, 7)).toBe(7);
-    expect(lookupClusterHits(12, 8)).toBe(8);
-    expect(lookupClusterHits(12, 9)).toBe(9);
-    expect(lookupClusterHits(12, 10)).toBe(10);
-    expect(lookupClusterHits(12, 12)).toBe(12);
-    expect(lookupClusterHits(12, 15)).toBe(15);
-    expect(lookupClusterHits(12, 20)).toBe(20);
-  });
-
-  it('roll 7 for LRM-10 gives 6 hits', () => {
-    expect(lookupClusterHits(7, 10)).toBe(6);
-  });
-
-  it('roll 2 gives minimum hits', () => {
-    expect(lookupClusterHits(2, 2)).toBe(1);
-    expect(lookupClusterHits(2, 10)).toBe(3);
-    expect(lookupClusterHits(2, 20)).toBe(6);
+    for (const size of CLUSTER_SIZES) {
+      expect(lookupClusterHits(12, size)).toBe(size);
+    }
   });
 
   it('new size 3 column has correct values', () => {

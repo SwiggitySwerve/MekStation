@@ -90,62 +90,47 @@ describe('UnitTokenForType dispatcher routing', () => {
     const token = makeToken({ unitType: TokenUnitType.Vehicle });
     renderInSvg(<UnitTokenForType token={token} onClick={noop} />);
     const wrapper = screen.getByTestId('unit-token-unit-1');
-    // VehicleToken uses a <rect> for its body shape.
     expect(wrapper.querySelectorAll('rect').length).toBeGreaterThan(0);
   });
 
-  it('Vehicle VTOL → exposes altitude metadata and aria context', () => {
-    const token = makeToken({
-      unitType: TokenUnitType.Vehicle,
-      vehicleMotionType: VehicleMotionType.VTOL,
-      altitude: 4,
-    });
-    renderInSvg(<UnitTokenForType token={token} onClick={noop} />);
-    const wrapper = screen.getByTestId('unit-token-unit-1');
+  it.each([
+    ['VTOL', VehicleMotionType.VTOL, 4],
+    ['WiGE', VehicleMotionType.WiGE, 2],
+  ])(
+    'Vehicle %s exposes altitude metadata and aria context',
+    (name, vehicleMotionType, altitude) => {
+      const token = makeToken({
+        unitType: TokenUnitType.Vehicle,
+        vehicleMotionType,
+        altitude,
+      });
+      renderInSvg(<UnitTokenForType token={token} onClick={noop} />);
+      const wrapper = screen.getByTestId('unit-token-unit-1');
 
-    expect(wrapper).toHaveAttribute('data-unit-type', TokenUnitType.Vehicle);
-    expect(wrapper).toHaveAttribute(
-      'data-vehicle-motion-type',
-      VehicleMotionType.VTOL,
-    );
-    expect(wrapper).toHaveAttribute('data-vehicle-altitude', '4');
-    expect(wrapper).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('motion VTOL'),
-    );
-    expect(wrapper).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('altitude 4'),
-    );
-  });
-
-  it('Vehicle WiGE exposes altitude metadata and aria context', () => {
-    const token = makeToken({
-      unitType: TokenUnitType.Vehicle,
-      vehicleMotionType: VehicleMotionType.WiGE,
-      altitude: 2,
-    });
-    renderInSvg(<UnitTokenForType token={token} onClick={noop} />);
-    const wrapper = screen.getByTestId('unit-token-unit-1');
-
-    expect(wrapper).toHaveAttribute('data-unit-type', TokenUnitType.Vehicle);
-    expect(wrapper).toHaveAttribute(
-      'data-vehicle-motion-type',
-      VehicleMotionType.WiGE,
-    );
-    expect(wrapper).toHaveAttribute('data-vehicle-altitude', '2');
-    expect(wrapper).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('motion WiGE'),
-    );
-    expect(wrapper).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('altitude 2'),
-    );
-    expect(screen.getByTestId('vehicle-altitude-badge')).toHaveTextContent(
-      'ALT2',
-    );
-  });
+      expect(wrapper).toHaveAttribute('data-unit-type', TokenUnitType.Vehicle);
+      expect(wrapper).toHaveAttribute(
+        'data-vehicle-motion-type',
+        vehicleMotionType,
+      );
+      expect(wrapper).toHaveAttribute(
+        'data-vehicle-altitude',
+        String(altitude),
+      );
+      expect(wrapper).toHaveAttribute(
+        'aria-label',
+        expect.stringContaining(`motion ${name}`),
+      );
+      expect(wrapper).toHaveAttribute(
+        'aria-label',
+        expect.stringContaining(`altitude ${altitude}`),
+      );
+      if (vehicleMotionType === VehicleMotionType.WiGE) {
+        expect(screen.getByTestId('vehicle-altitude-badge')).toHaveTextContent(
+          'ALT2',
+        );
+      }
+    },
+  );
 
   it('Aerospace → renders altitude badge text element', () => {
     const token = makeToken({
@@ -205,14 +190,8 @@ describe('UnitTokenForType dispatcher routing', () => {
       trooperCount: 4,
     });
     renderInSvg(<UnitTokenForType token={token} onClick={noop} />);
-    // Not mounted → no ba-badge testid.
     expect(screen.queryByTestId('ba-badge-unit-1')).toBeNull();
     const wrapper = screen.getByTestId('unit-token-unit-1');
     expect(wrapper.querySelectorAll('circle').length).toBeGreaterThan(0);
   });
-
-  // Removed test "undefined unitType defaults to Mech renderer" — under PR8's
-  // discriminated-union flip, IUnitToken requires unitType. The dispatcher
-  // exhaustively narrows on unitType with no default fallback. Callers must
-  // pass a TokenUnitType variant; undefined is no longer a valid input.
 });

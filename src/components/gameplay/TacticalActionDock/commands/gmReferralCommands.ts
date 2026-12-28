@@ -11,124 +11,52 @@ import type { CommandAvailability, ITacticalCommand } from '@/types/gameplay';
 
 import {
   buildGmTacticalCommandIntent,
+  GM_TACTICAL_COMMAND_IDS,
   GM_TACTICAL_PREVIEW_ACTION_ID,
   type GmTacticalCommandId,
 } from '@/lib/interventions';
 
 import { ALL_GAME_PHASES, alwaysAvailable } from './commandDescriptorHelpers';
 
+/** What differs between the commands; `needsUnit` ones correct one unit. */
+const GM_COMMAND_DISPLAY: Readonly<
+  Record<
+    GmTacticalCommandId,
+    { readonly label: string; readonly needsUnit?: true }
+  >
+> = {
+  'gm.advance-phase': { label: 'Advance Phase (GM)' },
+  'gm.set-position-facing': {
+    label: 'Set Position/Facing (GM)',
+    needsUnit: true,
+  },
+  'gm.set-damage': { label: 'Set Damage (GM)', needsUnit: true },
+  'gm.set-heat-ammo': { label: 'Set Heat and Ammo (GM)', needsUnit: true },
+  'gm.set-initiative': { label: 'Set Initiative (GM)' },
+  'gm.set-lifecycle': { label: 'Mark Rescued (GM)', needsUnit: true },
+  'gm.correct-attack': { label: 'Correct Attack (GM)' },
+  'gm.restore-equipment': { label: 'Take Back Critical Hit (GM)' },
+  'gm.set-objective': { label: 'Set Objective (GM)' },
+};
+
+const GM_COMMANDS: readonly ITacticalCommand[] = GM_TACTICAL_COMMAND_IDS.map(
+  (id) => ({
+    id,
+    category: 'gm',
+    label: GM_COMMAND_DISPLAY[id].label,
+    phaseConstraints: ALL_GAME_PHASES,
+    requiresConfirmation: true,
+    undoable: id !== 'gm.advance-phase',
+    availability: GM_COMMAND_DISPLAY[id].needsUnit
+      ? selectedOrActiveUnitAvailability
+      : alwaysAvailable,
+    commit: commitGmPreviewIntent(id),
+  }),
+);
+
 export function buildGmReferralCommands(): readonly ITacticalCommand[] {
-  return [
-    GmAdvancePhaseCommand,
-    GmSetPositionFacingCommand,
-    GmSetDamageCommand,
-    GmSetHeatAmmoCommand,
-    GmSetInitiativeCommand,
-    GmSetLifecycleCommand,
-    GmCorrectAttackCommand,
-    GmRestoreEquipmentCommand,
-    GmSetObjectiveCommand,
-  ];
+  return [...GM_COMMANDS];
 }
-
-const GmAdvancePhaseCommand: ITacticalCommand = {
-  id: 'gm.advance-phase',
-  category: 'gm',
-  label: 'Advance Phase (GM)',
-  phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: true,
-  undoable: false,
-  availability: alwaysAvailable,
-  commit: commitGmPreviewIntent('gm.advance-phase'),
-};
-
-const GmSetPositionFacingCommand: ITacticalCommand = {
-  id: 'gm.set-position-facing',
-  category: 'gm',
-  label: 'Set Position/Facing (GM)',
-  phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: true,
-  undoable: true,
-  availability: selectedOrActiveUnitAvailability,
-  commit: commitGmPreviewIntent('gm.set-position-facing'),
-};
-
-const GmSetDamageCommand: ITacticalCommand = {
-  id: 'gm.set-damage',
-  category: 'gm',
-  label: 'Set Damage (GM)',
-  phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: true,
-  undoable: true,
-  availability: selectedOrActiveUnitAvailability,
-  commit: commitGmPreviewIntent('gm.set-damage'),
-};
-
-const GmSetHeatAmmoCommand: ITacticalCommand = {
-  id: 'gm.set-heat-ammo',
-  category: 'gm',
-  label: 'Set Heat and Ammo (GM)',
-  phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: true,
-  undoable: true,
-  availability: selectedOrActiveUnitAvailability,
-  commit: commitGmPreviewIntent('gm.set-heat-ammo'),
-};
-
-const GmSetInitiativeCommand: ITacticalCommand = {
-  id: 'gm.set-initiative',
-  category: 'gm',
-  label: 'Set Initiative (GM)',
-  phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: true,
-  undoable: true,
-  availability: alwaysAvailable,
-  commit: commitGmPreviewIntent('gm.set-initiative'),
-};
-
-const GmSetLifecycleCommand: ITacticalCommand = {
-  id: 'gm.set-lifecycle',
-  category: 'gm',
-  label: 'Mark Rescued (GM)',
-  phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: true,
-  undoable: true,
-  availability: selectedOrActiveUnitAvailability,
-  commit: commitGmPreviewIntent('gm.set-lifecycle'),
-};
-
-const GmCorrectAttackCommand: ITacticalCommand = {
-  id: 'gm.correct-attack',
-  category: 'gm',
-  label: 'Correct Attack (GM)',
-  phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: true,
-  undoable: true,
-  availability: alwaysAvailable,
-  commit: commitGmPreviewIntent('gm.correct-attack'),
-};
-
-const GmRestoreEquipmentCommand: ITacticalCommand = {
-  id: 'gm.restore-equipment',
-  category: 'gm',
-  label: 'Take Back Critical Hit (GM)',
-  phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: true,
-  undoable: true,
-  availability: alwaysAvailable,
-  commit: commitGmPreviewIntent('gm.restore-equipment'),
-};
-
-const GmSetObjectiveCommand: ITacticalCommand = {
-  id: 'gm.set-objective',
-  category: 'gm',
-  label: 'Set Objective (GM)',
-  phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: true,
-  undoable: true,
-  availability: alwaysAvailable,
-  commit: commitGmPreviewIntent('gm.set-objective'),
-};
 
 function selectedOrActiveUnitAvailability(
   ctx: Parameters<ITacticalCommand['availability']>[0],

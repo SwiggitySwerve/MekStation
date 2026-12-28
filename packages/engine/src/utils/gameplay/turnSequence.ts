@@ -69,9 +69,9 @@ function recordFreeForAllInitiative<Log extends ICombatLog>(
     session.currentState,
     diceRoller,
   );
-  const [firstMover, secondMover = firstMover] = order;
+  const [firstMover] = order;
   const winner = order.at(-1);
-  if (!firstMover || !secondMover || !winner)
+  if (!firstMover || !winner)
     throw new Error('No side is left to roll initiative');
   const rollOf = (side: GameSide) =>
     sideRolls.find((each) => each.side === side)?.rolls.at(-1) ?? 0;

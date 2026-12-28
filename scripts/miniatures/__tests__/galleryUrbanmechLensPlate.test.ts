@@ -2,7 +2,6 @@
  * Owner ruling 2026-12-21 ("Armour plate cap"): below the seated laser, the
  * trimmed UrbanMech twin-lens socket is covered by an armour plate flush
  * with the old lens faces, and the plate leaves with the left arm.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

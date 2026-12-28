@@ -6,7 +6,7 @@ import { UnitValidationState } from '@/hooks/useUnitValidation';
 import { IUnitValidationError } from '@/types/validation/UnitValidationInterfaces';
 import {
   getPrimaryFixTab,
-  getTabForCategory,
+  CATEGORY_TAB_MAP,
 } from '@/utils/validation/validationNavigation';
 
 import styles from '../CustomizerWorkbench.module.css';
@@ -183,7 +183,7 @@ export function ValidationSummary({
   // the Overview readiness row offers for it, so the two lists match.
   const issueDestinations = (issue: ValidationIssue): FixDestination[] => {
     if (!onNavigate && !onIssueNavigate) return [];
-    const ownTab = getTabForCategory(issue.error.category);
+    const ownTab = CATEGORY_TAB_MAP[issue.error.category];
     const tabId = getPrimaryFixTab(issue.error.category);
     return [
       {

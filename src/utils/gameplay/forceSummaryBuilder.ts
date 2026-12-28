@@ -1,18 +1,4 @@
-/**
- * Force Summary Builder
- *
- * Page-side glue between the canonical unit/pilot stores and the pure
- * `deriveForceSummary` aggregator. Loads each assigned unit's full
- * data (heat sinks, weapons, tonnage), looks up the assigned pilot's
- * skills + SPAs, and produces a list of `IForceSummaryUnitInput` ready
- * for the aggregator.
- *
- * The pre-battle page calls `buildForceSummaryInput` for both sides and
- * passes the resulting `IForceSummary` values to the
- * `ForceComparisonPanel`. Re-running the builder when an assignment
- * changes is what satisfies the `onForcesChange` re-derivation
- * contract (spec § 7.3).
- */
+/** Loads each unit and pilot of a force for `deriveForceSummary`. */
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
@@ -49,10 +35,6 @@ import {
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import { weaponsWithArrays } from '@/utils/gameplay/machineGunArrays';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /** Input bundle for `buildForceSummaryInput`. */
 export interface IBuildForceSummaryArgs {
   readonly side: GameSide;
@@ -75,10 +57,6 @@ export interface IBuildForceSummaryArgs {
   /** Optional assigned-design reader override (defaults to `fetchAssignedDesign`). */
   readonly readCampaignDesign?: CampaignDesignReader;
 }
-
-// =============================================================================
-// Helpers
-// =============================================================================
 
 /** Assigned pilot SPAs → names, marked when no battle reads them. */
 function pilotSpas(pilot: IPilot | undefined): IForcePilotSpa[] {
@@ -196,10 +174,6 @@ function toUnitInput(
     return invalidUnitInput(unitId);
   }
 }
-
-// =============================================================================
-// Public API
-// =============================================================================
 
 /**
  * Build the input bundle for `deriveForceSummary` from the page-level

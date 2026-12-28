@@ -5,7 +5,6 @@
  */
 import type {
   IAttackDeclaredPayload,
-  IAttackResolvedPayload,
   IAttackIntentState,
   IDamageAppliedPayload,
   IGameEvent,
@@ -91,9 +90,6 @@ function fire(
     toHit: shot.toHitNumber ?? declared.toHitNumber,
     modifiers: Object.fromEntries(
       (shot.modifiers ?? declared.modifiers).map((m) => [m.name, m.value]),
-    ),
-    hits: payloads<IAttackResolvedPayload>(GameEventType.AttackResolved).map(
-      ({ location }) => location,
     ),
     damaged: payloads<IDamageAppliedPayload>(GameEventType.DamageApplied).map(
       ({ location }) => location,
@@ -232,19 +228,24 @@ it('offers pulse lasers and clusters to neither, and no lost location', () => {
     expect(offered(name, undefined, down)).toEqual([]);
 });
 
+const statusOf = (
+  laser: ReturnType<typeof weaponNamed>,
+  id: string,
+): IWeaponStatus => ({
+  id,
+  name: laser.name,
+  location: 'left_arm',
+  destroyed: false,
+  firedThisTurn: false,
+  heat: laser.heat,
+  damage: laser.damage,
+  ranges: weaponRangeProfile(laser),
+});
+
 it('shows the number of the aimed shot before it is fired', () => {
   const battle = catalogBattle(ARGUS, 3);
   const laser = weaponNamed(battle, 'ER Medium Laser');
-  const status: IWeaponStatus = {
-    id: laser.id,
-    name: laser.name,
-    location: 'left_arm',
-    destroyed: false,
-    firedThisTurn: false,
-    heat: laser.heat,
-    damage: laser.damage,
-    ranges: weaponRangeProfile(laser),
-  };
+  const status = statusOf(laser, laser.id);
   const intent: IAttackIntentState = {
     focusedTargetId: 'target',
     composedTwist: null,
@@ -425,16 +426,6 @@ it('counts each weapon at its own aim, before and after firing', () => {
     .filter(({ name }) => name === 'ER Medium Laser')
     .map(({ id }) => id);
   const laser = weaponNamed(battle, 'ER Medium Laser');
-  const status = (id: string): IWeaponStatus => ({
-    id,
-    name: laser.name,
-    location: 'left_arm',
-    destroyed: false,
-    firedThisTurn: false,
-    heat: laser.heat,
-    damage: laser.damage,
-    ranges: weaponRangeProfile(laser),
-  });
   const { forecasts } = projectComposerAssignments(
     {
       focusedTargetId: 'target',
@@ -449,7 +440,7 @@ it('counts each weapon at its own aim, before and after firing', () => {
       active: true,
       attackerId: 'attacker',
       unit: stateOf(battle),
-      weapons: [status(one), status(two)],
+      weapons: [statusOf(laser, one), statusOf(laser, two)],
       session: battle.session.getSession(),
       grid: battle.session.getGrid(),
       gunnery: 4,

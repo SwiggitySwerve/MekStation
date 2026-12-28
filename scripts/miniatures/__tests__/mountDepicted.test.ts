@@ -2,7 +2,6 @@
  * A recipe may list non-weapon items its mount physically shows. Each must
  * be among the stock design's own recorded fittings, judged by the battle
  * gate's functions, or no viewer could ever load the mount.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/tactical-map-interface/spec.md
  */
 import { readFileSync } from 'node:fs';
 
@@ -25,10 +24,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 );
 jest.setTimeout(60_000);
 
-const wasp = () =>
-  JSON.parse(
-    JSON.stringify(readBodyRecipe(BODY_DIRECTORY + '/wasp-wsp-1l.json')),
-  ) as IMountRecipe;
+const wasp = () => readBodyRecipe(BODY_DIRECTORY + '/wasp-wsp-1l.json');
 const tag = (name: string, location: string) => [
   { family: 'sensor', name, location },
 ];

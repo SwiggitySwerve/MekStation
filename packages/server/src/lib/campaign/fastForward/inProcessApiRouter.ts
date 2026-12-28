@@ -240,15 +240,7 @@ function parseRequestBody(
   return JSON.parse(body) as Record<string, unknown>;
 }
 
-/**
- * Build a `fetch`-shaped adapter over the real `/api/forces` and
- * `/api/encounters` Pages Router handlers. Each call builds a
- * `node-mocks-http` request/response pair, awaits the imported real
- * handler module, and adapts the result into the minimal `Response`
- * surface `readApiJson` consumes. Unmatched routes throw, naming the
- * method and path, so handler drift breaks the fast-forward suite rather
- * than rotting silently.
- */
+/** A `fetch`-shaped entry point to the handlers listed in `ROUTES`. */
 export function createInProcessApiFetch(): typeof fetch {
   async function inProcessApiFetch(
     input: RequestInfo | URL,

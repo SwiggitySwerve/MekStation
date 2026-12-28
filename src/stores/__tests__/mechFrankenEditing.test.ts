@@ -236,20 +236,7 @@ describe('building a FrankenMek', () => {
   });
 
   it('leaves a published FrankenMek as it was loaded', () => {
-    const state = new UnitLoaderService().mapToUnitState(
-      parseUnit(
-        JSON.parse(
-          readFileSync(
-            join(
-              process.cwd(),
-              'public/data/units/battlemechs/5-civil-war/standard/Temax Cat Ninjabolt TMC-NB.json',
-            ),
-            'utf8',
-          ),
-        ),
-      ),
-      true,
-    );
+    const state = published(TEMAX);
     const store = createUnitStore(state);
     // Asking for what it already is changes nothing.
     const loaded = store.getState();
@@ -446,16 +433,7 @@ describe('a published FrankenMek', () => {
 describe('the structure slots of a published design made a FrankenMek', () => {
   /** What the check says once FrankenMek is on; first the type may change. */
   const faults = (file: string, type?: InternalStructureType) => {
-    const source = readFileSync(
-      join('public/data/units/battlemechs', `${file}.json`),
-      'utf8',
-    );
-    const store = createUnitStore(
-      new UnitLoaderService().mapToUnitState(
-        parseUnit(JSON.parse(source)),
-        true,
-      ),
-    );
+    const store = createUnitStore(published(`${file}.json`));
     if (type) store.getState().setInternalStructureType(type);
     store.getState().setRulesLevel(RulesLevel.EXPERIMENTAL);
     store.getState().setFrankenMek(true);

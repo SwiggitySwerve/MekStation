@@ -47,10 +47,8 @@ interface IP2PMirrorState {
   /** The divergence for this match, or `null`. */
   divergenceFor(matchId: string | null): IP2PMirrorDivergence | null;
   /**
-   * The ONE recovery path (E4c-B2): the board has been rebuilt from
-   * the peer's authoritative log, so the fact this flag records is
-   * no longer true. Call it from the rebuild and nowhere else - a
-   * clear reachable from the UI would be a button that lies.
+   * Call only once the board has been rebuilt from the peer's log; no
+   * other path may clear the flag (see the module header).
    */
   resolveDivergenceAfterRebuild(matchId: string): void;
   /** Session-level reset. Not a recovery path - see the module header. */

@@ -2,13 +2,13 @@ import type { ReactElement } from 'react';
 
 import { Card } from '@/components/ui';
 import { battleMissionNamed } from '@/lib/quick-game/quickGameScenarios';
-import { settingLabel } from '@/pages-modules/gameplay/encounters/settingLabel';
 import {
   VictoryConditionType,
   type IMapConfiguration,
   type IScenarioTemplate,
   type IVictoryCondition,
 } from '@/types/encounter';
+import { titleWords } from '@/utils/formatting/titleWords';
 
 interface ScenarioTemplateCardProps {
   template: IScenarioTemplate;
@@ -42,7 +42,7 @@ function formatVictoryConditions(
 
 function formatMapDefault(mapConfig: IMapConfiguration): string {
   const width = mapConfig.radius * 2 + 1;
-  return `Radius ${mapConfig.radius} (${width}x${width}), ${settingLabel(mapConfig.terrain)}`;
+  return `Radius ${mapConfig.radius} (${width}x${width}), ${titleWords(mapConfig.terrain)}`;
 }
 
 function formatSuggestedBvRange(template: IScenarioTemplate): string {
@@ -58,16 +58,12 @@ export function ScenarioTemplateCard({
       data-testid="scenario-template-card"
     >
       <div className="p-4">
-        <div className="flex items-start justify-between">
-          <div>
-            <h3 className="text-accent text-sm font-semibold">
-              Scenario: {template.name}
-            </h3>
-            <p className="text-text-theme-muted mt-1 text-sm">
-              {template.description}
-            </p>
-          </div>
-        </div>
+        <h3 className="text-accent text-sm font-semibold">
+          Scenario: {template.name}
+        </h3>
+        <p className="text-text-theme-muted mt-1 text-sm">
+          {template.description}
+        </p>
         <div className="mt-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
           <div data-testid="scenario-template-objective">
             <span className="text-text-theme-muted block text-xs">

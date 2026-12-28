@@ -75,12 +75,7 @@ export interface VariantArmorDiagramProps extends BaseArmorDiagramProps {
   variant?: ArmorDiagramVariant;
 }
 
-export interface BaseArmorLocationProps {
-  location: MechLocation;
-  position: ResolvedPosition;
-  data?: LocationArmorData;
-  isSelected: boolean;
-  isHovered: boolean;
+export interface BaseArmorLocationProps extends ArmorLocationRenderState {
   onClick: () => void;
   onHover: (hovered: boolean) => void;
 }

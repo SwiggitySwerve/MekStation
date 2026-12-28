@@ -14,149 +14,25 @@ import { describe, it, expect } from '@jest/globals';
 
 import {
   GameEventType,
-  GameSide,
-  type IGameConfig,
   type IGameEvent,
-  type IGameSession,
-  type IGameUnit,
   type IPhysicalAttackDeclaredPayload,
   type IPhysicalAttackResolvedPayload,
   type IPSRTriggeredPayload,
   type IDamageAppliedPayload,
-  MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
-import { Facing } from '@/types/gameplay';
 import {
-  advancePhase,
-  createGameSession,
-  declareMovement,
   declarePhysicalAttack,
-  type DiceRoller,
   type IPhysicalAttackContext,
-  lockMovement,
   resolveAllPhysicalAttacks,
-  startGame,
 } from '@/utils/gameplay/gameSession';
-import { deriveState } from '@/utils/gameplay/gameState';
 
-const config: IGameConfig = {
-  mapRadius: 10,
-  turnLimit: 10,
-  victoryConditions: ['destruction'],
-  optionalRules: [],
-};
-
-const units: IGameUnit[] = [
-  {
-    id: 'attacker',
-    name: 'Attacker',
-    side: GameSide.Player,
-    unitRef: 'hbk-4g',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 4,
-  },
-  {
-    id: 'target',
-    name: 'Target',
-    side: GameSide.Opponent,
-    unitRef: 'mad-3r',
-    pilotRef: 'pilot-2',
-    gunnery: 4,
-    piloting: 4,
-  },
-];
-
-function mockDiceRoller(
-  rolls: Array<{ dice: [number, number]; total: number }>,
-): DiceRoller {
-  let i = 0;
-  return () => {
-    const r = rolls[i] ?? rolls[rolls.length - 1];
-    i++;
-    return {
-      dice: r.dice,
-      total: r.total,
-      isSnakeEyes: r.total === 2,
-      isBoxcars: r.total === 12,
-    };
-  };
-}
-
-/**
- * Seed armor + structure so resolveDamagePipeline has values to reduce.
- * Mirrors the helper used in integrate-damage-pipeline smoke tests.
- */
-function seedArmor(
-  session: IGameSession,
-  unitId: string,
-  armor: Record<string, number>,
-  structure: Record<string, number>,
-): IGameSession {
-  let current = session;
-  const locs: Record<string, true> = {};
-  for (const k of Object.keys(armor)) locs[k] = true;
-  for (const k of Object.keys(structure)) locs[k] = true;
-  for (const loc of Object.keys(locs)) {
-    const event: IGameEvent = {
-      id: `seed-${unitId}-${loc}`,
-      gameId: current.id,
-      sequence: current.events.length,
-      timestamp: new Date().toISOString(),
-      type: GameEventType.DamageApplied,
-      turn: current.currentState.turn,
-      phase: current.currentState.phase,
-      actorId: unitId,
-      payload: {
-        unitId,
-        location: loc,
-        damage: 0,
-        armorRemaining: armor[loc] ?? 0,
-        structureRemaining: structure[loc] ?? 0,
-        locationDestroyed: false,
-      },
-    };
-    const newEvents = [...current.events, event];
-    current = {
-      ...current,
-      events: newEvents,
-      currentState: deriveState(current.id, newEvents),
-    };
-  }
-  return current;
-}
-
-function setupPhysicalPhase(): IGameSession {
-  let session = createGameSession(config, units);
-  session = startGame(session, GameSide.Player);
-  session = advancePhase(session); // movement
-  session = declareMovement(
-    session,
-    'attacker',
-    { q: 0, r: 0 },
-    { q: 0, r: 0 },
-    Facing.North,
-    MovementType.Stationary,
-    0,
-    0,
-  );
-  session = lockMovement(session, 'attacker');
-  session = declareMovement(
-    session,
-    'target',
-    { q: 0, r: -1 },
-    { q: 0, r: -1 },
-    Facing.South,
-    MovementType.Stationary,
-    0,
-    0,
-  );
-  session = lockMovement(session, 'target');
-  session = advancePhase(session); // weapon
-  session = advancePhase(session); // physical
-  return session;
-}
+import { mockDiceRoller } from './diceRoller.test-helpers';
+import {
+  heavyStructure,
+  seedArmor,
+  setupPhysicalPhase,
+} from './physicalAttackSession.test-helpers';
 
 const heavyArmor = {
   head: 9,
@@ -168,17 +44,6 @@ const heavyArmor = {
   left_leg: 12,
   right_leg: 12,
 };
-const heavyStructure = {
-  head: 3,
-  center_torso: 16,
-  left_torso: 12,
-  right_torso: 12,
-  left_arm: 8,
-  right_arm: 8,
-  left_leg: 12,
-  right_leg: 12,
-};
-
 describe('implement-physical-attack-phase — smoke test', () => {
   it('declarePhysicalAttack emits PhysicalAttackDeclared with attackType + TN', () => {
     let session = setupPhysicalPhase();
@@ -266,7 +131,6 @@ describe('implement-physical-attack-phase — smoke test', () => {
   });
 
   it('kick miss queues a kick_miss PSR for the attacker', () => {
-    let session = setupPhysicalPhase();
     const ctx: IPhysicalAttackContext = {
       attackerTonnage: 50,
       targetTonnage: 75,
@@ -274,20 +138,14 @@ describe('implement-physical-attack-phase — smoke test', () => {
       hexesMoved: 0,
       weaponsFiredFromArm: [],
     };
-    session = declarePhysicalAttack(session, 'attacker', 'target', 'kick', ctx);
-
-    // Kick TN = piloting - 2 = 2. Force a miss with two d6=1 → roll 2.
-    // Wait: roll 2 >= 2 = hit. To miss, the resolver evaluates result.hit
-    // first. Let me check: kick base toHit = piloting - 2 = 2. Roll 2 ≥ 2,
-    // so it hits. To miss, need roll < 2, which is impossible with 2d6.
-    // Use a TN that makes missing achievable: piloting 12 (impossible TN).
+    // The kick needs piloting - 2, so at piloting 12 a roll of 2 misses.
     const ctxHardKick: IPhysicalAttackContext = {
       ...ctx,
       pilotingSkill: 12,
     };
-    let session2 = setupPhysicalPhase();
-    session2 = declarePhysicalAttack(
-      session2,
+    let session = setupPhysicalPhase();
+    session = declarePhysicalAttack(
+      session,
       'attacker',
       'target',
       'kick',
@@ -297,8 +155,8 @@ describe('implement-physical-attack-phase — smoke test', () => {
     const ctxMap = new Map<string, IPhysicalAttackContext>([
       ['attacker', ctxHardKick],
     ]);
-    session2 = resolveAllPhysicalAttacks(
-      session2,
+    session = resolveAllPhysicalAttacks(
+      session,
       ctxMap,
       mockDiceRoller([
         { dice: [1, 0], total: 1 },
@@ -306,13 +164,13 @@ describe('implement-physical-attack-phase — smoke test', () => {
       ]),
     );
 
-    const resolved = session2.events.find(
+    const resolved = session.events.find(
       (e: IGameEvent) => e.type === GameEventType.PhysicalAttackResolved,
     );
     const resolvedPayload = resolved!.payload as IPhysicalAttackResolvedPayload;
     expect(resolvedPayload.hit).toBe(false);
 
-    const kickMissPSR = session2.events.find(
+    const kickMissPSR = session.events.find(
       (e: IGameEvent) =>
         e.type === GameEventType.PSRTriggered &&
         (e.payload as IPSRTriggeredPayload).triggerSource === 'kick_miss',

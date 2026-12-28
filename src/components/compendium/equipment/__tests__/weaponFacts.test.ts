@@ -69,14 +69,14 @@ describe('weapon facts from the shipped catalog', () => {
 
   it('reads the ranges, and leaves out the ones a weapon does not have', () => {
     expect(weaponRanges(weapon('lrm-20'))).toEqual([
-      { label: 'Minimum', hexes: 6 },
-      { label: 'Short', hexes: 7 },
-      { label: 'Medium', hexes: 14 },
-      { label: 'Long', hexes: 21 },
+      { label: 'Minimum', distance: '6 hexes' },
+      { label: 'Short', distance: '7 hexes' },
+      { label: 'Medium', distance: '14 hexes' },
+      { label: 'Long', distance: '21 hexes' },
     ]);
-    expect(weaponRanges(weapon('medium-laser')).map((r) => r.hexes)).toEqual([
-      3, 6, 9,
-    ]);
+    expect(weaponRanges(weapon('medium-laser')).map((r) => r.distance)).toEqual(
+      ['3 hexes', '6 hexes', '9 hexes'],
+    );
     expect(weaponRanges(weapon('hatchet'))).toEqual([]);
   });
 });

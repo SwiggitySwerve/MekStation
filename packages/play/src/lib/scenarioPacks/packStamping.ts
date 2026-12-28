@@ -32,6 +32,8 @@
  * exercises that allowance rather than remapping them.
  */
 
+import { generateUUID } from '@/utils/uuid';
+
 import type { CampaignPackPayload, EncounterPackPayload } from './packSchemas';
 
 // Shared types
@@ -99,28 +101,9 @@ function cloneJsonPayload<T>(payload: T): T {
 }
 
 /**
- * Mints a fresh, collision-resistant id segment. Prefers
- * `crypto.randomUUID()` (it cannot collide inside one millisecond the way
- * the legacy `${workerIndex}-${Date.now()}` e2e convention can); falls
- * back to a timestamp + random-base36 pair when unavailable (mirrors
- * `packages/play/src/lib/campaign/persistence/deviceId.ts`'s `mintUuid` — jsdom does
- * not reliably expose `crypto.randomUUID`).
- */
-function mintUniqueIdSegment(): string {
-  if (
-    typeof crypto !== 'undefined' &&
-    typeof crypto.randomUUID === 'function'
-  ) {
-    return crypto.randomUUID();
-  }
-  const rand = (): string => Math.random().toString(36).slice(2, 10);
-  return `${Date.now().toString(36)}-${rand()}-${rand()}`;
-}
-
-/**
  * Recursively walks a JSON-safe value looking for any string that
  * exactly equals one of `forbiddenValues`. Returns the first offending
- * path (`a.b[2].c` form) or `undefined` when none is found. Exact-match
+ * path (`a.b[2].c` form) and its value, or `undefined` when none is found. Exact-match
  * (not substring) by design: production id generators
  * (`createEventId()` → `uuidv4()`, `generateUniqueId()`) never embed one
  * id as a substring of another, so exact matching avoids false
@@ -131,9 +114,9 @@ function findFirstResiduePath(
   value: unknown,
   forbiddenValues: ReadonlySet<string>,
   path: string,
-): string | undefined {
+): { readonly path: string; readonly value: string } | undefined {
   if (typeof value === 'string') {
-    return forbiddenValues.has(value) ? path : undefined;
+    return forbiddenValues.has(value) ? { path, value } : undefined;
   }
   if (Array.isArray(value)) {
     for (let index = 0; index < value.length; index += 1) {
@@ -176,51 +159,13 @@ function assertZeroResidue(
   const forbidden = new Set(remapTable.keys());
   if (forbidden.size === 0) return;
   const hit = findFirstResiduePath(payload, forbidden, '$');
-  if (hit) {
-    const value = readAtDottedPath(payload, hit);
-    throw new PackIdResidueError(
-      context,
-      hit,
-      typeof value === 'string' ? value : String(value),
-    );
-  }
-}
-
-/** Resolves a `$.a.b[2].c`-shaped path (as produced by `findFirstResiduePath`) back to its value, for error messages. */
-function readAtDottedPath(root: unknown, path: string): unknown {
-  const segments = path
-    .replace(/^\$\.?/, '')
-    .split(/\.|\[|\]/)
-    .filter((segment) => segment.length > 0);
-  let current: unknown = root;
-  for (const segment of segments) {
-    if (current === null || typeof current !== 'object') return undefined;
-    current = (current as Record<string, unknown>)[segment];
-  }
-  return current;
+  if (hit) throw new PackIdResidueError(context, hit.path, hit.value);
 }
 
 function isCampaignPackPayload(
   payload: CampaignPackPayload | EncounterPackPayload,
 ): payload is CampaignPackPayload {
-  return (
-    typeof payload === 'object' &&
-    payload !== null &&
-    'body' in payload &&
-    'campaignId' in payload
-  );
-}
-
-function isEncounterPackPayload(
-  payload: CampaignPackPayload | EncounterPackPayload,
-): payload is EncounterPackPayload {
-  return (
-    typeof payload === 'object' &&
-    payload !== null &&
-    'events' in payload &&
-    'matchId' in payload &&
-    !('body' in payload)
-  );
+  return 'body' in payload;
 }
 
 // Load-side stamping (`stampPackIds`)
@@ -249,12 +194,7 @@ export function stampPackIds(
   if (isCampaignPackPayload(payload)) {
     return stampCampaignPackIds(payload, options);
   }
-  if (isEncounterPackPayload(payload)) {
-    return stampEncounterPackIds(payload, options);
-  }
-  throw new Error(
-    'stampPackIds: payload is neither a campaign pack nor an encounter pack',
-  );
+  return stampEncounterPackIds(payload, options);
 }
 
 /**
@@ -312,7 +252,7 @@ function stampCampaignPackIds(
   payload: CampaignPackPayload,
   { packId, workerIndex }: StampOptions,
 ): CampaignPackResult {
-  const stampedCampaignId = `${packId}-w${workerIndex}-${mintUniqueIdSegment()}`;
+  const stampedCampaignId = `${packId}-w${workerIndex}-${generateUUID()}`;
 
   // Every one of these is swept into the same stamped id and the residue
   // scan proves none of the originals survive.
@@ -320,13 +260,11 @@ function stampCampaignPackIds(
 
   const clone = cloneJsonPayload(payload);
   clone.campaignId = stampedCampaignId;
-  if (clone.body) {
-    clone.body.id = stampedCampaignId;
-    if (clone.body.rosterProjection) {
-      clone.body.rosterProjection.campaignId = stampedCampaignId;
-      for (const mission of clone.body.rosterProjection.missions ?? []) {
-        mission.campaignId = stampedCampaignId;
-      }
+  clone.body.id = stampedCampaignId;
+  if (clone.body.rosterProjection) {
+    clone.body.rosterProjection.campaignId = stampedCampaignId;
+    for (const mission of clone.body.rosterProjection.missions ?? []) {
+      mission.campaignId = stampedCampaignId;
     }
   }
 
@@ -348,7 +286,7 @@ function stampEncounterPackIds(
 ): EncounterPackResult {
   return remapMatchId(
     payload,
-    `${packId}-w${workerIndex}-${mintUniqueIdSegment()}`,
+    `${packId}-w${workerIndex}-${generateUUID()}`,
     `stampPackIds(encounter, packId=${packId})`,
   );
 }
@@ -383,12 +321,7 @@ export function canonicalizePackPayload(
   if (isCampaignPackPayload(payload)) {
     return canonicalizeCampaignPackPayload(payload, options);
   }
-  if (isEncounterPackPayload(payload)) {
-    return canonicalizeEncounterPackPayload(payload, options);
-  }
-  throw new Error(
-    'canonicalizePackPayload: payload is neither a campaign pack nor an encounter pack',
-  );
+  return canonicalizeEncounterPackPayload(payload, options);
 }
 
 /**
@@ -456,15 +389,13 @@ function canonicalizeCampaignPackPayload(
 
   const clone = cloneJsonPayload(payload);
   clone.campaignId = canonicalCampaignId;
-  if (clone.body) {
-    clone.body.id = canonicalCampaignId;
-  }
+  clone.body.id = canonicalCampaignId;
 
   const remapTable = new Map(
     Array.from(fromValues, (from) => [from, canonicalCampaignId]),
   );
 
-  const clonedRosterProjection = clone.body?.rosterProjection;
+  const clonedRosterProjection = clone.body.rosterProjection;
   if (clonedRosterProjection) {
     clonedRosterProjection.campaignId = canonicalCampaignId;
 
@@ -509,19 +440,7 @@ function canonicalizeCampaignPackPayload(
     }
   }
 
-  // Cross-store reference stripping, group-1's expanded inventory (task
-  // 1.2, honored per the orchestrator ruling carried into group 5): fields
-  // that name a `matchId`/game-session id but live on otherwise
-  // campaign-internal state (`unitCombatStates`, `repairQueue`,
-  // `dailyBattleAudit`'s per-day match refs). Flow-checkpoint packs
-  // (groups 3/4) never populate these — battle-free capture points — so
-  // this is a no-op there; fast-forward-minted packs (group 5) are the
-  // first genesis class whose captured state carries real combat/repair
-  // data, making these fields the first ones actually at risk of
-  // dangling. `repairQueue[].matchId` is typed `string | null` on the
-  // production interface (`RepairTicket.ts`), so nulling it (never
-  // deleting) matches the "campaign-internal idempotency marker" shape
-  // the interface already allows for a manual/maintenance ticket.
+  // These fields name battles that do not travel with a pack.
   stripDanglingMatchReferences(clone);
 
   assertZeroResidue(

@@ -9,112 +9,14 @@
 
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 
-import type { RandomFn } from '../contractRandomHelpers';
-
+import { createSeededRandom } from '../../events/eventProbability';
 import {
   calculateContractLength,
   contractLengthToDays,
 } from '../contractLength';
 
-/**
- * Create a seeded random number generator for deterministic testing.
- * Uses a linear congruential generator (LCG) for reproducibility.
- */
-function createSeededRandom(seed: number): RandomFn {
-  let state = seed;
-  return () => {
-    state = (1103515245 * state + 12345) & 0x7fffffff;
-    return state / 0x7fffffff;
-  };
-}
-
 describe('contractLength', () => {
   describe('calculateContractLength', () => {
-    describe('Garrison Duty (18 months)', () => {
-      const type = AtBContractType.GARRISON_DUTY;
-      // min = round(18 * 0.75) = 14
-      // variance = round(18 * 0.5) = 9
-      // range: 14-22
-
-      it('should return minimum length when random returns 0', () => {
-        const result = calculateContractLength(type, () => 0);
-        expect(result).toBe(14);
-      });
-
-      it('should return maximum length when random returns 0.999', () => {
-        const result = calculateContractLength(type, () => 0.999);
-        expect(result).toBe(22);
-      });
-    });
-
-    describe('Diversionary Raid (3 months)', () => {
-      const type = AtBContractType.DIVERSIONARY_RAID;
-      // min = round(3 * 0.75) = 2
-      // variance = round(3 * 0.5) = 2
-      // range: 2-3
-
-      it('should return minimum length when random returns 0', () => {
-        const result = calculateContractLength(type, () => 0);
-        expect(result).toBe(2);
-      });
-
-      it('should return maximum length when random returns 0.999', () => {
-        const result = calculateContractLength(type, () => 0.999);
-        expect(result).toBe(3);
-      });
-    });
-
-    describe('Guerrilla Warfare (24 months)', () => {
-      const type = AtBContractType.GUERRILLA_WARFARE;
-      // min = round(24 * 0.75) = 18
-      // variance = round(24 * 0.5) = 12
-      // range: 18-29
-
-      it('should return minimum length when random returns 0', () => {
-        const result = calculateContractLength(type, () => 0);
-        expect(result).toBe(18);
-      });
-
-      it('should return maximum length when random returns 0.999', () => {
-        const result = calculateContractLength(type, () => 0.999);
-        expect(result).toBe(29);
-      });
-    });
-
-    describe('Cadre Duty (12 months)', () => {
-      const type = AtBContractType.CADRE_DUTY;
-      // min = round(12 * 0.75) = 9
-      // variance = round(12 * 0.5) = 6
-      // range: 9-14
-
-      it('should return minimum length when random returns 0', () => {
-        const result = calculateContractLength(type, () => 0);
-        expect(result).toBe(9);
-      });
-
-      it('should return maximum length when random returns 0.999', () => {
-        const result = calculateContractLength(type, () => 0.999);
-        expect(result).toBe(14);
-      });
-    });
-
-    describe('Riot Duty (4 months)', () => {
-      const type = AtBContractType.RIOT_DUTY;
-      // min = round(4 * 0.75) = 3
-      // variance = round(4 * 0.5) = 2
-      // range: 3-4
-
-      it('should return minimum length when random returns 0', () => {
-        const result = calculateContractLength(type, () => 0);
-        expect(result).toBe(3);
-      });
-
-      it('should return maximum length when random returns 0.999', () => {
-        const result = calculateContractLength(type, () => 0.999);
-        expect(result).toBe(4);
-      });
-    });
-
     describe('All 19 contract types', () => {
       it('should produce positive lengths for all types', () => {
         const allTypes = Object.values(AtBContractType);
@@ -139,6 +41,8 @@ describe('contractLength', () => {
       });
     });
 
+    // MekHQ AtB: round(base * 0.75) months plus a roll below round(base * 0.5).
+    // Garrison Duty's 18 months give 14 to 22.
     it.each([
       [AtBContractType.GARRISON_DUTY, 14, 22],
       [AtBContractType.DIVERSIONARY_RAID, 2, 3],

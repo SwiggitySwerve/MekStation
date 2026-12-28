@@ -1,19 +1,3 @@
-/**
- * Gameplay Store
- *
- * Zustand store for game session state management. The store body is
- * a thin composition layer that delegates to four sibling slice files:
- *
- *   - useGameplayStore.session.ts      — load/demo/setSession/spectator
- *   - useGameplayStore.interactions.ts — selectUnit/move/fire/click handlers
- *   - useGameplayStore.combatFlows.ts  — movement + attack plan helpers
- *   - useGameplayStore.helpers.ts      — phase advance / AI turn / skip
- *
- * The split keeps each file under the per-file LOC budget while
- * leaving the public hook surface (`useGameplayStore`,
- * `InteractivePhase`, `useSelectedUnit`) unchanged.
- */
-
 import { createContext, useContext } from 'react';
 import {
   create,
@@ -101,19 +85,8 @@ import {
 } from './useGameplayStore.attackIntent';
 import {
   clearAttackPlanLogic,
-  clearPlannedMovementLogic,
-  commitAttackLogic,
-  commitFlightLogic,
-  commitPlannedMovementLogic,
-  enterHullDownActiveUnitLogic,
-  goProneActiveUnitLogic,
-  applyRuntimeMovementStateForSelectedUnitLogic,
-  setAttackTargetLogic,
-  setPlannedMovementLogic,
-  standActiveUnitLogic,
   togglePlannedWeaponLogic,
-  usePhysicalAttackPlanStore,
-} from './useGameplayStore.combatFlows';
+} from './useGameplayStore.attackPlan';
 import {
   advanceInteractivePhaseLogic,
   handleActionLogic,
@@ -131,6 +104,17 @@ import {
   selectUnitLogic,
 } from './useGameplayStore.interactions';
 import { withMirrorDiceNotice } from './useGameplayStore.mirrorDice';
+import {
+  applyRuntimeMovementStateForSelectedUnitLogic,
+  clearPlannedMovementLogic,
+  commitFlightLogic,
+  commitPlannedMovementLogic,
+  enterHullDownActiveUnitLogic,
+  goProneActiveUnitLogic,
+  setPlannedMovementLogic,
+  standActiveUnitLogic,
+} from './useGameplayStore.movementPlan';
+import { usePhysicalAttackPlanStore } from './useGameplayStore.physicalAttackPlan';
 import {
   deriveSupplementalDisplayData,
   loadSessionLogic,
@@ -186,7 +170,6 @@ interface GameplayState {
    * state. Missing key → treated the same as an empty array.
    */
   unitSpas: Record<string, readonly IPilotSpaSummary[]>;
-  weaponModesByUnitId: Record<string, Readonly<Record<string, WeaponFireMode>>>;
   /**
    * Per `add-combat-phase-ui-flows`: in-progress movement the player is
    * building in the Movement phase. `null` until they pick a
@@ -257,15 +240,7 @@ interface GameplayActions {
    * over or there is no live session.
    */
   stepSpectatorTurn: () => { continued: boolean };
-  /**
-   * Per `add-combat-phase-ui-flows`: Movement-phase planning actions.
-   * `setPlannedMovement` replaces the in-progress plan (used by both
-   * hex picker and facing picker so each can update the plan
-   * incrementally). `clearPlannedMovement` resets it to `null` (called
-   * when the type switcher changes types or the player picks a new
-   * destination). `commitPlannedMovement` emits a `MovementDeclared`
-   * event via `interactiveSession.applyMovement` and clears the plan.
-   */
+  /** Setting replaces the whole draft; committing declares it and clears it. */
   setPlannedMovement: (plan: IPlannedMovement) => void;
   clearPlannedMovement: () => void;
   commitPlannedMovement: () => void;
@@ -281,16 +256,11 @@ interface GameplayActions {
   ) => void;
   /**
    * Per `add-combat-phase-ui-flows`: Attack-phase planning actions.
-   * `setAttackTarget` sets the target id when an enemy token is
-   * clicked. `togglePlannedWeapon` flips a weapon id in the
-   * `selectedWeapons` queue. `clearAttackPlan` resets target +
-   * weapons. `commitAttack` emits an `AttackDeclared` event via
-   * `interactiveSession.applyAttack` and clears the plan.
+   * `togglePlannedWeapon` flips a weapon id in the `selectedWeapons`
+   * queue. `clearAttackPlan` resets target + weapons.
    */
-  setAttackTarget: (unitId: string | null) => void;
   togglePlannedWeapon: (weaponId: string) => void;
   clearAttackPlan: () => void;
-  commitAttack: () => void;
   /**
    * Per `tactical-movement-intent-composer` (design D5): Movement Intent
    * Composer actions. Reducers mutate `movementIntent.items` (each edit clears
@@ -397,7 +367,6 @@ const initialState: GameplayState = {
   pilotNames: {},
   heatSinks: {},
   unitSpas: {},
-  weaponModesByUnitId: {},
   plannedMovement: null,
   attackPlan: {
     targetUnitId: null,
@@ -606,15 +575,14 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   },
   stepSpectatorTurn: () => {
     const { interactiveSession } = get();
-    if (!interactiveSession) return { continued: false };
+    if (!interactiveSession || interactiveSession.isGameOver()) {
+      return { continued: false };
+    }
     const step = runSpectatorTurn(interactiveSession);
-    if (step.continued) set({ session: interactiveSession.getSession() });
+    set({ session: interactiveSession.getSession() });
     return step;
   },
 
-  // -------------------------------------------------------------------------
-  // Movement / attack plan (delegated to useGameplayStore.combatFlows)
-  // -------------------------------------------------------------------------
   setPlannedMovement: (plan) => setPlannedMovementLogic(plan, set),
   clearPlannedMovement: () => clearPlannedMovementLogic(set),
   commitPlannedMovement: () => {
@@ -625,10 +593,8 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   goProneActiveUnit: () => goProneActiveUnitLogic(get, set),
   applyRuntimeMovementState: (patch) =>
     applyRuntimeMovementStateForSelectedUnitLogic(get, set, patch),
-  setAttackTarget: (unitId) => setAttackTargetLogic(unitId, set),
   togglePlannedWeapon: (weaponId) => togglePlannedWeaponLogic(weaponId, set),
   clearAttackPlan: () => clearAttackPlanLogic(set),
-  commitAttack: () => commitAttackLogic(get, set),
   // -------------------------------------------------------------------------
   // Movement Intent Composer (tactical-movement-intent-composer, design D5)
   // -------------------------------------------------------------------------
@@ -694,6 +660,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
       lockedMode,
       unitState.position,
       unitState.facing,
+      unitState,
     );
     const declaration = order
       ? moveWithOrder(composed, unitState, lockedMode)
@@ -708,18 +675,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
     // Feed the EXISTING movement declaration path: stage the equivalent
     // planned movement, then delegate to the legacy commit so animation,
     // event emission, and phase reset stay byte-identical to a normal move.
-    set({
-      plannedMovement: {
-        unitId,
-        destination: declaration.destination,
-        facing: declaration.facing,
-        movementType: declaration.movementType,
-        path: declaration.path,
-        backward: declaration.backward,
-        backwardHexes: declaration.backwardHexes,
-        stayProne: declaration.stayProne,
-      },
-    });
+    set({ plannedMovement: { unitId, ...declaration } });
     if (commitPlannedMovementLogic(get, set, order)) {
       set({ movementIntent: resetCompositionReducer() });
       return;
@@ -822,44 +778,13 @@ export function useBattleDraftStore(): StoreApi<GameplayStore> {
 // Selector hooks
 // ---------------------------------------------------------------------------
 
-/**
- * Subscribe to the currently selected unit's projection. Selects the
- * three primitives (id / session) separately so Zustand's
- * shallow-equality only re-renders when the relevant inputs change —
- * `projectSelectedUnit` then composes them into the projected shape.
- */
 export function useSelectedUnit(): ISelectedUnitProjection | null {
   const id = useGameplayStore((s) => s.ui.selectedUnitId);
   const session = useGameplayStore((s) => s.session);
   return projectSelectedUnit(id, session);
 }
 
-// ---------------------------------------------------------------------------
-// Selector helper (perf pattern POC)
-// ---------------------------------------------------------------------------
-//
-// Components should pull individual fields via this helper (or call
-// `useGameplayStore(selector)` directly) instead of destructuring the
-// full store. Destructuring the full store causes the component to
-// re-render on ANY state mutation, even when the consumed fields
-// haven't changed. Per-field selectors with primitive returns get
-// Zustand's reference-equality short-circuit and skip re-renders for
-// unrelated mutations.
-//
-// Pattern:
-//   const session = useGameplaySelector((s) => s.session);
-//   const phase  = useGameplaySelector((s) => s.interactivePhase);
-//
-// Note: Zustand's `useStore(selector)` already implements this — the
-// helper exists purely to give a named, store-scoped convention so
-// follow-up rollouts to other stores can ship matching helpers
-// (`selectFromCustomizerStore`, etc.) and grep cleanly.
-//
-// CAUTION: prefer primitive-returning selectors. If the selector
-// returns an object (e.g. `(s) => s.user`) Zustand's default
-// reference-equality will re-render on every store mutation that
-// recreates the object — use `zustand/shallow` or split into multiple
-// primitive selectors to avoid the trap.
+/** Reads the board's own draft when there is one. */
 export function useGameplaySelector<T>(
   selector: (state: GameplayStore) => T,
 ): T {

@@ -10,7 +10,10 @@ import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { resolveInfantryArmorKitNames } from '@/utils/construction/infantry/infantryBVAdapter';
 import { parseInfantryProstheticEnhancements } from '@/utils/construction/infantry/infantryBVFactors';
 import { lookupDeclaredInfantryMotion } from '@/utils/construction/infantry/infantryMotionFacts';
-import { hasTroopersAntiMekGear } from '@/utils/construction/infantry/infantrySourceMounts';
+import {
+  hasTroopersAntiMekGear,
+  unknownFieldGunLines,
+} from '@/utils/construction/infantry/infantrySourceMounts';
 import {
   getInfantryKitDivisor,
   resolveInfantryArmorFlags,
@@ -226,6 +229,18 @@ export function projectInfantryBlkDefinition(
         : [];
     },
   );
+
+  // A platoon has no construction weight without each of its field gun lines.
+  const unknownGuns = unknownFieldGunLines(
+    equipment.flatMap((row) =>
+      row.location === 'FIELD_GUNS' ? [row.name] : [],
+    ),
+  );
+  if (unknownGuns.length > 0) {
+    throw new BlkProjectionError(
+      `Field guns equipment not in the equipment catalog: ${unknownGuns.join(', ')}`,
+    );
+  }
 
   // BLKInfantryFile.java:250-260 (48fcb2f64): legacy <antimek> != 8 equips AntiMekGear.
   const rawAntiMek = findRawTag(document.rawTags, 'antimek');

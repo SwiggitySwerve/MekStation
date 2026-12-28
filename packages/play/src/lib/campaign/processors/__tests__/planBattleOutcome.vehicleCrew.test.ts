@@ -9,13 +9,9 @@ import type {
 } from '@/types/combat/CombatOutcome';
 
 import { correctedOutcome } from '@/lib/campaign/battle/battleCorrection';
-import { settledRoster } from '@/lib/campaign/battle/settledRoster';
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
-import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { captureOwnPeople } from '@/lib/campaign/prisoners/captives';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { createContract } from '@/types/campaign/Mission';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -31,6 +27,8 @@ import {
   unitDelta,
   unitReport,
   vaultPilot,
+  raidContract,
+  settledAfter,
 } from './planBattleOutcome.scenarios';
 
 const crewIds = Array.from({ length: 12 }, (_, index) => `gunner-${index}`);
@@ -307,15 +305,7 @@ describe('the driver of a lost vehicle', () => {
 
 const defeat = (): IPlanBattleOutcomeInput => {
   const base = input(true);
-  const contract = {
-    ...createContract({
-      id: 'job',
-      name: 'Raid',
-      employerId: 'Davion',
-      targetId: 'Liao',
-    }),
-    status: MissionStatus.ACTIVE,
-  };
+  const contract = raidContract();
   return {
     ...base,
     campaign: campaignFixture({ missions: new Map([['job', contract]]) }),
@@ -359,6 +349,8 @@ it('never captures somebody an old injury killed in the battle', () => {
       campaign,
       outcome,
       roster.map((entry) => ({ ...entry, status })),
+      [],
+      false,
     );
     return held.length + lost.length;
   };
@@ -393,22 +385,7 @@ it("moves the next of the crew up when the vehicle's driver dies", () => {
       unitDeltas: [unitDelta('tank', { pilotRef: 'driver', pilotState: dead })],
     }),
   });
-  const after = settledRoster(
-    {
-      campaignId: 'camp-1',
-      units,
-      pilots: roster.map(serializeRosterEntry),
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-    },
-    roster.map((entry) => ({
-      ...entry,
-      ...plan.pilotPatches.get(entry.pilotId),
-    })),
-    ['tank'],
-    { unitCombatStates: {}, unitMaxStates: {} },
-  );
+  const after = settledAfter(units, roster, plan, 'tank');
   const [tank] = after.units;
   expect(tank!.pilotId).not.toBe('driver');
   expect(crewIds).toContain(tank!.pilotId);

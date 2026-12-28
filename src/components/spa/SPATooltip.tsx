@@ -17,11 +17,11 @@
  *     announce the description when focus lands on the badge.
  */
 
-import React, { useId, useState, useCallback } from 'react';
+import React, { useId, useState } from 'react';
 
 interface SPATooltipProps {
   /** The trigger node (typically `<SPABadge>`). */
-  children: React.ReactNode;
+  children: React.ReactElement<{ 'aria-describedby'?: string }>;
   /** Tooltip body — usually the SPA description + source line. */
   content: React.ReactNode;
 }
@@ -38,31 +38,18 @@ export function SPATooltip({
   const tooltipId = useId();
   const [visible, setVisible] = useState(false);
 
-  // Three handlers share one state setter. `useCallback` is overkill for
-  // such tiny closures but keeps render-stable for nested memo trees.
-  const show = useCallback(() => setVisible(true), []);
-  const hide = useCallback(() => setVisible(false), []);
-
-  // Inject the aria-describedby onto the immediate child so screen readers
-  // announce the tooltip when the badge gains focus. Falling back to the
-  // wrapper span when children aren't a single React element keeps the
-  // component permissive.
-  const child = React.isValidElement(children)
-    ? React.cloneElement(
-        children as React.ReactElement<{ 'aria-describedby'?: string }>,
-        {
-          'aria-describedby': visible ? tooltipId : undefined,
-        },
-      )
-    : children;
+  // Screen readers announce the tooltip when the trigger gains focus.
+  const child = React.cloneElement(children, {
+    'aria-describedby': visible ? tooltipId : undefined,
+  });
 
   return (
     <span
       className="relative inline-block"
-      onMouseEnter={show}
-      onMouseLeave={hide}
-      onFocus={show}
-      onBlur={hide}
+      onMouseEnter={() => setVisible(true)}
+      onMouseLeave={() => setVisible(false)}
+      onFocus={() => setVisible(true)}
+      onBlur={() => setVisible(false)}
     >
       {child}
       {visible && (

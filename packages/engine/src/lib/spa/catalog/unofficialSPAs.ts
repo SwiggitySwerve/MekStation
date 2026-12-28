@@ -26,7 +26,6 @@ export const UNOFFICIAL_SPAS: readonly ISPADefinition[] = [
     displayName: 'Gunnery: Energy',
     description: 'Unofficial specialization: -1 to-hit with energy weapons.',
     source: 'Unofficial',
-    requiresDesignation: false,
   }),
   gunnery({
     id: 'gunnery_missile',

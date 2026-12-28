@@ -110,26 +110,49 @@ function makeMovementSession(
   return session;
 }
 
-function lastMovementDeclared(
+function lastPayload<T>(
   session: IGameSession,
-): IMovementDeclaredPayload | undefined {
-  const events = session.events.filter(
-    (e) => e.type === GameEventType.MovementDeclared,
-  );
-  return events[events.length - 1]?.payload as
-    | IMovementDeclaredPayload
-    | undefined;
+  type: GameEventType,
+): T | undefined {
+  const events = session.events.filter((event) => event.type === type);
+  return events[events.length - 1]?.payload as T | undefined;
 }
 
-function lastMovementInvalid(
+const GRID: IHexGrid = createHexGrid({ radius: 6 });
+
+/**
+ * Commits u1's move from where it stands to the hex `toward` names, keeping its
+ * facing, and returns the target with the last declared and invalid payloads.
+ */
+function commit(
   session: IGameSession,
-): IMovementInvalidPayload | undefined {
-  const events = session.events.filter(
-    (e) => e.type === GameEventType.MovementInvalid,
-  );
-  return events[events.length - 1]?.payload as
-    | IMovementInvalidPayload
-    | undefined;
+  capability: IMovementCapability,
+  toward: (from: IHexCoordinate, facing: Facing) => IHexCoordinate,
+  movementType: MovementType = MovementType.Walk,
+) {
+  const unit = session.currentState.units.u1;
+  const to = toward(unit.position, unit.facing);
+  const next = applyInteractiveSessionMovement({
+    session,
+    grid: GRID,
+    movementByUnit: new Map([['u1', capability]]),
+    unitId: 'u1',
+    to,
+    facing: unit.facing,
+    movementType,
+  });
+  return {
+    to,
+    facing: unit.facing,
+    declared: lastPayload<IMovementDeclaredPayload>(
+      next,
+      GameEventType.MovementDeclared,
+    ),
+    invalid: lastPayload<IMovementInvalidPayload>(
+      next,
+      GameEventType.MovementInvalid,
+    ),
+  };
 }
 
 describe('buildCommittedMovementContext leg-profile delegation to lateralShift owner', () => {
@@ -284,46 +307,27 @@ describe('buildCommittedMovementContext leg-profile delegation to lateralShift o
 });
 
 describe('validateCommittedMovement & real applyInteractiveSessionMovement parity across chassis modes', () => {
-  const grid: IHexGrid = createHexGrid({ radius: 6 });
-
   it('preserves ordinary modes (Walk/Run/Jump/Stationary, tracked tank) in real interactive commits', () => {
     const walkCap: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 4 };
 
     // Biped ordinary forward walk
-    const walkSession0 = makeMovementSession();
-    const walkU1 = walkSession0.currentState.units.u1;
-    const walkTo = forwardOf(walkU1.position, walkU1.facing);
-    const bipedWalk = applyInteractiveSessionMovement({
-      session: walkSession0,
-      grid,
-      movementByUnit: new Map([['u1', walkCap]]),
-      unitId: 'u1',
-      to: walkTo,
-      facing: walkU1.facing,
-      movementType: MovementType.Walk,
-    });
-    expect(lastMovementDeclared(bipedWalk)).toMatchObject({
-      to: walkTo,
-      facing: walkU1.facing,
+    const bipedWalk = commit(makeMovementSession(), walkCap, forwardOf);
+    expect(bipedWalk.declared).toMatchObject({
+      to: bipedWalk.to,
+      facing: bipedWalk.facing,
       movementType: MovementType.Walk,
       mpUsed: 1,
     });
 
     // Biped Jump to lateral hex (not a lateral shift)
-    const jumpSession0 = makeMovementSession();
-    const jumpU1 = jumpSession0.currentState.units.u1;
-    const jumpTo = lateralRightOf(jumpU1.position, jumpU1.facing);
-    const bipedJump = applyInteractiveSessionMovement({
-      session: jumpSession0,
-      grid,
-      movementByUnit: new Map([['u1', walkCap]]),
-      unitId: 'u1',
-      to: jumpTo,
-      facing: jumpU1.facing,
-      movementType: MovementType.Jump,
-    });
-    expect(lastMovementDeclared(bipedJump)).toMatchObject({
-      to: jumpTo,
+    const bipedJump = commit(
+      makeMovementSession(),
+      walkCap,
+      lateralRightOf,
+      MovementType.Jump,
+    );
+    expect(bipedJump.declared).toMatchObject({
+      to: bipedJump.to,
       movementType: MovementType.Jump,
       mpUsed: 1,
     });
@@ -336,27 +340,21 @@ describe('validateCommittedMovement & real applyInteractiveSessionMovement parit
       movementMode: 'tracked',
       movementHeatProfile: 'none',
     };
-    const tankSession0 = makeMovementSession({
-      unitType: UnitType.VEHICLE,
-      abilities: ['maneuvering_ace'],
-      vehicleInit: {
-        ...SAMPLE_VEHICLE_INIT,
-        motionType: GroundMotionType.TRACKED,
-        originalCruiseMP: 2,
-      },
-    });
-    const tankU1 = tankSession0.currentState.units.u1;
-    const tankSession = applyInteractiveSessionMovement({
-      session: tankSession0,
-      grid,
-      movementByUnit: new Map([['u1', tankCap]]),
-      unitId: 'u1',
-      to: lateralRightOf(tankU1.position, tankU1.facing),
-      facing: tankU1.facing,
-      movementType: MovementType.Walk,
-    });
-    expect(lastMovementDeclared(tankSession)).toBeUndefined();
-    expect(lastMovementInvalid(tankSession)).toMatchObject({
+    const tank = commit(
+      makeMovementSession({
+        unitType: UnitType.VEHICLE,
+        abilities: ['maneuvering_ace'],
+        vehicleInit: {
+          ...SAMPLE_VEHICLE_INIT,
+          motionType: GroundMotionType.TRACKED,
+          originalCruiseMP: 2,
+        },
+      }),
+      tankCap,
+      lateralRightOf,
+    );
+    expect(tank.declared).toBeUndefined();
+    expect(tank.invalid).toMatchObject({
       reason: 'InsufficientMP',
       mpCost: 3,
     });
@@ -367,83 +365,43 @@ describe('validateCommittedMovement & real applyInteractiveSessionMovement parit
     const cap1: IMovementCapability = { walkMP: 1, runMP: 2, jumpMP: 0 };
 
     // 1. Biped + MA: lateral shift succeeds at 2 MP (1 entry + 1 surcharge)
-    const bipedMa0 = makeMovementSession({ abilities: ['maneuvering_ace'] });
-    const bipedMaU1 = bipedMa0.currentState.units.u1;
-    const bipedMaTo = lateralRightOf(bipedMaU1.position, bipedMaU1.facing);
-    const bipedMaSession = applyInteractiveSessionMovement({
-      session: bipedMa0,
-      grid,
-      movementByUnit: new Map([['u1', cap2]]),
-      unitId: 'u1',
-      to: bipedMaTo,
-      facing: bipedMaU1.facing,
-      movementType: MovementType.Walk,
-    });
-    expect(lastMovementDeclared(bipedMaSession)).toMatchObject({
-      to: bipedMaTo,
-      facing: bipedMaU1.facing,
+    const bipedMa = commit(
+      makeMovementSession({ abilities: ['maneuvering_ace'] }),
+      cap2,
+      lateralRightOf,
+    );
+    expect(bipedMa.declared).toMatchObject({
+      to: bipedMa.to,
+      facing: bipedMa.facing,
       mpUsed: 2,
     });
 
     // 2. Ordinary Quad (+1 -> 2 MP) and MA Quad (+0 -> 1 MP)
-    const quad0 = makeMovementSession({ isQuad: true });
-    const quadU1 = quad0.currentState.units.u1;
-    const quadTo = lateralRightOf(quadU1.position, quadU1.facing);
-    const quadSession = applyInteractiveSessionMovement({
-      session: quad0,
-      grid,
-      movementByUnit: new Map([['u1', cap2]]),
-      unitId: 'u1',
-      to: quadTo,
-      facing: quadU1.facing,
-      movementType: MovementType.Walk,
-    });
-    expect(lastMovementDeclared(quadSession)).toMatchObject({
-      to: quadTo,
-      mpUsed: 2,
-    });
+    const quad = commit(
+      makeMovementSession({ isQuad: true }),
+      cap2,
+      lateralRightOf,
+    );
+    expect(quad.declared).toMatchObject({ to: quad.to, mpUsed: 2 });
 
-    const quadMa0 = makeMovementSession({
-      isQuad: true,
-      abilities: ['maneuvering_ace'],
-    });
-    const quadMaU1 = quadMa0.currentState.units.u1;
-    const quadMaTo = lateralRightOf(quadMaU1.position, quadMaU1.facing);
-    const quadMaSession = applyInteractiveSessionMovement({
-      session: quadMa0,
-      grid,
-      movementByUnit: new Map([['u1', cap1]]),
-      unitId: 'u1',
-      to: quadMaTo,
-      facing: quadMaU1.facing,
-      movementType: MovementType.Walk,
-    });
-    expect(lastMovementDeclared(quadMaSession)).toMatchObject({
-      to: quadMaTo,
-      mpUsed: 1,
-    });
+    const quadMa = commit(
+      makeMovementSession({ isQuad: true, abilities: ['maneuvering_ace'] }),
+      cap1,
+      lateralRightOf,
+    );
+    expect(quadMa.declared).toMatchObject({ to: quadMa.to, mpUsed: 1 });
 
     // 3. QuadVee Mek mode (+1 ordinary), then vehicle mode & converting via real runtime state events
     const quadVeeCap2: IMovementCapability = {
       ...cap2,
       unitHeightProfile: QUADVEE_PROFILE,
     };
-    const qvMek0 = makeMovementSession({ isQuad: true });
-    const qvMekU1 = qvMek0.currentState.units.u1;
-    const qvMekTo = lateralRightOf(qvMekU1.position, qvMekU1.facing);
-    const qvMekSession = applyInteractiveSessionMovement({
-      session: qvMek0,
-      grid,
-      movementByUnit: new Map([['u1', quadVeeCap2]]),
-      unitId: 'u1',
-      to: qvMekTo,
-      facing: qvMekU1.facing,
-      movementType: MovementType.Walk,
-    });
-    expect(lastMovementDeclared(qvMekSession)).toMatchObject({
-      to: qvMekTo,
-      mpUsed: 2,
-    });
+    const qvMek = commit(
+      makeMovementSession({ isQuad: true }),
+      quadVeeCap2,
+      lateralRightOf,
+    );
+    expect(qvMek.declared).toMatchObject({ to: qvMek.to, mpUsed: 2 });
 
     // QuadVee already in vehicle mode (no same-turn conversion reserve): lateral blocked at 3 MP > Walk 2 even with MA + pre-stamped mekLegProfile='quad'
     const qvVehicleBase = applyInteractiveSessionRuntimeMovementState({
@@ -454,37 +412,21 @@ describe('validateCommittedMovement & real applyInteractiveSessionMovement parit
       unitId: 'u1',
       patch: { source: 'scenario_setup', conversionMode: 'vehicle' },
     });
-    const qvVehicleU1 = qvVehicleBase.currentState.units.u1;
-    const qvVehicleLateral = applyInteractiveSessionMovement({
-      session: qvVehicleBase,
-      grid,
-      movementByUnit: new Map([
-        ['u1', { ...quadVeeCap2, mekLegProfile: 'quad' }],
-      ]),
-      unitId: 'u1',
-      to: lateralRightOf(qvVehicleU1.position, qvVehicleU1.facing),
-      facing: qvVehicleU1.facing,
-      movementType: MovementType.Walk,
-    });
-    expect(lastMovementDeclared(qvVehicleLateral)).toBeUndefined();
-    expect(lastMovementInvalid(qvVehicleLateral)).toMatchObject({
+    const qvVehicleLateral = commit(
+      qvVehicleBase,
+      { ...quadVeeCap2, mekLegProfile: 'quad' },
+      lateralRightOf,
+    );
+    expect(qvVehicleLateral.declared).toBeUndefined();
+    expect(qvVehicleLateral.invalid).toMatchObject({
       reason: 'InsufficientMP',
       mpCost: 3,
     });
 
     // Vehicle-mode QuadVee still commits normal straight movement cleanly
-    const qvStraightTo = forwardOf(qvVehicleU1.position, qvVehicleU1.facing);
-    const qvVehicleStraight = applyInteractiveSessionMovement({
-      session: qvVehicleBase,
-      grid,
-      movementByUnit: new Map([['u1', quadVeeCap2]]),
-      unitId: 'u1',
-      to: qvStraightTo,
-      facing: qvVehicleU1.facing,
-      movementType: MovementType.Walk,
-    });
-    expect(lastMovementDeclared(qvVehicleStraight)).toMatchObject({
-      to: qvStraightTo,
+    const qvVehicleStraight = commit(qvVehicleBase, quadVeeCap2, forwardOf);
+    expect(qvVehicleStraight.declared).toMatchObject({
+      to: qvVehicleStraight.to,
       mpUsed: 1,
     });
 
@@ -502,7 +444,6 @@ describe('validateCommittedMovement & real applyInteractiveSessionMovement parit
         conversionMpCost: 2,
       },
     });
-    const qvConvU1 = qvConvertingBase.currentState.units.u1;
     const qvConvertingCap4: IMovementCapability = {
       walkMP: 4,
       runMP: 6,
@@ -510,65 +451,42 @@ describe('validateCommittedMovement & real applyInteractiveSessionMovement parit
       unitHeightProfile: QUADVEE_PROFILE,
       mekLegProfile: 'quad',
     };
-    const qvConvertingLateral = applyInteractiveSessionMovement({
-      session: qvConvertingBase,
-      grid,
-      movementByUnit: new Map([['u1', qvConvertingCap4]]),
-      unitId: 'u1',
-      to: lateralRightOf(qvConvU1.position, qvConvU1.facing),
-      facing: qvConvU1.facing,
-      movementType: MovementType.Walk,
-    });
+    const qvConvertingLateral = commit(
+      qvConvertingBase,
+      qvConvertingCap4,
+      lateralRightOf,
+    );
     // 2 conversion reserve + 3 turn-move-turn = 5 > 4 -> InsufficientMP
-    expect(lastMovementDeclared(qvConvertingLateral)).toBeUndefined();
-    expect(lastMovementInvalid(qvConvertingLateral)).toMatchObject({
+    expect(qvConvertingLateral.declared).toBeUndefined();
+    expect(qvConvertingLateral.invalid).toMatchObject({
       reason: 'InsufficientMP',
       mpCost: 5,
     });
 
     // 4. Intact Tripod (+1 even with MA) vs damaged-leg Tripod (blocked even with MA)
-    const intactTripodMa0 = makeMovementSession({
-      isTripod: true,
-      abilities: ['maneuvering_ace'],
-    });
-    const intactTripodMaU1 = intactTripodMa0.currentState.units.u1;
-    const intactTripodMa = applyInteractiveSessionMovement({
-      session: intactTripodMa0,
-      grid,
-      movementByUnit: new Map([['u1', cap1]]),
-      unitId: 'u1',
-      to: lateralRightOf(intactTripodMaU1.position, intactTripodMaU1.facing),
-      facing: intactTripodMaU1.facing,
-      movementType: MovementType.Walk,
-    });
-    expect(lastMovementDeclared(intactTripodMa)).toBeUndefined();
-    expect(lastMovementInvalid(intactTripodMa)).toMatchObject({
+    const intactTripodMa = commit(
+      makeMovementSession({ isTripod: true, abilities: ['maneuvering_ace'] }),
+      cap1,
+      lateralRightOf,
+    );
+    expect(intactTripodMa.declared).toBeUndefined();
+    expect(intactTripodMa.invalid).toMatchObject({
       reason: 'InsufficientMP',
       mpCost: 2,
     });
 
-    const intactTripodWalk20 = makeMovementSession({ isTripod: true });
-    const intactTripodWalk2U1 = intactTripodWalk20.currentState.units.u1;
-    const intactTripodWalk2To = lateralRightOf(
-      intactTripodWalk2U1.position,
-      intactTripodWalk2U1.facing,
+    const intactTripodWalk2 = commit(
+      makeMovementSession({ isTripod: true }),
+      cap2,
+      lateralRightOf,
     );
-    const intactTripodWalk2 = applyInteractiveSessionMovement({
-      session: intactTripodWalk20,
-      grid,
-      movementByUnit: new Map([['u1', cap2]]),
-      unitId: 'u1',
-      to: intactTripodWalk2To,
-      facing: intactTripodWalk2U1.facing,
-      movementType: MovementType.Walk,
-    });
-    expect(lastMovementDeclared(intactTripodWalk2)).toMatchObject({
-      to: intactTripodWalk2To,
+    expect(intactTripodWalk2.declared).toMatchObject({
+      to: intactTripodWalk2.to,
       mpUsed: 2,
     });
 
     const damagedTripodCommit = validateCommittedMovement({
-      grid,
+      grid: GRID,
       unit: unitAtOrigin({
         isTripod: true,
         abilities: ['maneuvering_ace'],

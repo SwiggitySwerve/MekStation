@@ -1,7 +1,7 @@
 /**
  * Aerospace definition to AerospaceState (UL-12a).
  *
- * Fixtures are the repo converter's output for five pinned mm-data sources
+ * Fixtures are historical converter output for five pinned mm-data sources
  * (50f7efef0c9f775b0258f8283525ed4f906e1985). Their structuralIntegrity is
  * the pinned MegaMek value (48fcb2f64a1b3f2d575707ce5653dad64927b587):
  * - Aero.java:804-808: ASF and ConvFighter SI = max(floor(t / 10), safe thrust)
@@ -117,8 +117,8 @@ describe('mapAerospaceDefinitionToState', () => {
   });
 
   it('copies the bomb fields the definition carries (Lucifer III LCR-3)', async () => {
-    // The converter sets hasBombBay from a "bomb" name match; here it is the
-    // Bombast Laser. The mapper copies the definition as carried.
+    // The historical fixture flags a Bombast Laser as a bomb bay. The mapper
+    // passes the definition's flag through as carried.
     const definition = await load('lucifer-iii-lcr-3');
     expect(definition.hasBombBay).toBe(true);
     expect(mapAerospaceDefinitionToState(definition, session)).toMatchObject({

@@ -26,8 +26,7 @@ const mace: IEquipmentItem = {
   battleValue: 0,
   introductionYear: 3061,
 };
-type DateUnit = IValidatableUnit;
-function unit(overrides: Partial<DateUnit> = {}): DateUnit {
+function unit(overrides: Partial<IValidatableUnit> = {}): IValidatableUnit {
   return {
     id: 'date-test',
     name: 'date-test',
@@ -42,7 +41,7 @@ function unit(overrides: Partial<DateUnit> = {}): DateUnit {
     ...overrides,
   };
 }
-function withEquipment(equipment = mace): Partial<DateUnit> {
+function withEquipment(equipment = mace): Partial<IValidatableUnit> {
   return {
     mountedEquipment: [{ equipmentId: equipment.id, weight: 1 }],
     equipmentCatalog: [equipment],
@@ -53,7 +52,7 @@ function yearWarnings(result: IUnitValidationResult) {
   return result.results.find((r) => r.ruleId === 'VAL-BM-011')?.warnings ?? [];
 }
 function check(
-  overrides: Partial<DateUnit>,
+  overrides: Partial<IValidatableUnit>,
   campaignYear?: number,
   validationYear?: number,
 ) {
@@ -496,6 +495,38 @@ describe('BattleMech component introduction years', () => {
     expect(early.introWarnings.map(({ message }) => message)).toEqual([
       'Omni technology exists from 3052, the check is for 3046',
     ]);
+  });
+  // Reactive armor is from 3063 for the Inner Sphere and 3065 for the Clans
+  // (ArmorType.java via getJavaArmorTechProgression).
+  it('dates armor that differs by location on its own side', () => {
+    const said = (
+      overrides: Partial<IValidatableUnit>,
+      techBaseByLocation?: Record<string, 'CLAN' | 'INNER_SPHERE'>,
+    ) =>
+      check({
+        introductionYear: 3059,
+        patchworkArmor: {
+          typeByLocation: { LEFT_ARM: 2, RIGHT_ARM: 2, HEAD: 0 },
+          techBaseByLocation,
+        },
+        ...overrides,
+      } as Partial<IValidatableUnit>).introWarnings.map(
+        ({ message }) => message,
+      );
+    const clanReactive = [
+      'Reactive exists from 3065, this design is from 3059',
+    ];
+
+    // Without a side, the armor is the design's own.
+    expect(said({})).toEqual([]);
+    expect(said({ techBase: TechBase.CLAN })).toEqual(clanReactive);
+    // Both sides on one design: the later one is still reported.
+    expect(
+      said(
+        { techBaseMode: TechBaseMode.MIXED },
+        { LEFT_ARM: 'CLAN', RIGHT_ARM: 'INNER_SPHERE' },
+      ),
+    ).toEqual(clanReactive);
   });
   it('does not apply the mech rule to vehicles', () => {
     expect(

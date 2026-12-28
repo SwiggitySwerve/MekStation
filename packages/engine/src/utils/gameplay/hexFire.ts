@@ -72,7 +72,7 @@ export const isBurning = (features: Features): boolean =>
   features.some((feature) => feature.type === TerrainType.Fire);
 
 /** A fire lit on an earlier turn; one lit this turn neither heats nor spreads. */
-const burnsSinceEarlier = (features: Features) =>
+export const burnsSinceEarlier = (features: Features): boolean =>
   features.some(
     (feature) => feature.type === TerrainType.Fire && !feature.justLit,
   );
@@ -132,7 +132,7 @@ export function ignitionModifier(
 function startsNoFires(weaponId: string, weaponName: string): boolean {
   const name = weaponTypeText(weaponId, weaponName);
   return (
-    /gauss|\btag\b|narc|c3 remote|extinguisher|micro/i.test(name) ||
+    /gauss|rail gun|\btag\b|narc|c3 remote|extinguisher|micro/i.test(name) ||
     (/small/i.test(name) &&
       /laser/i.test(name) &&
       !/pulse|heavy|chemical|improved/i.test(name)) ||
@@ -176,7 +176,7 @@ const burnsWithoutFuel = (features: Features): boolean =>
   features.some(({ type, level }) => type === TerrainType.Fire && level > 1);
 
 /** One hex rewritten from `features`, as the event that records it. */
-function change(
+export function change(
   hex: IHex,
   features: Features,
   reason: ITerrainChangedPayload['reason'],
@@ -193,7 +193,7 @@ function change(
   };
 }
 
-function record<Log extends ICombatLog>(
+export function record<Log extends ICombatLog>(
   log: Log,
   payload: ITerrainChangedPayload,
 ): Log {

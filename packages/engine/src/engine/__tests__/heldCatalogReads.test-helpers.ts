@@ -11,7 +11,6 @@ export interface IHeldReads {
 }
 
 interface IWaitingRead {
-  readonly file: string;
   readonly answer: () => void;
 }
 
@@ -46,7 +45,6 @@ export function holdCatalogReads(
     reads.asked.push(file);
     return new Promise((resolve, reject) => {
       waiting.push({
-        file,
         answer: () =>
           broken.includes(file)
             ? reject(new Error(`${file} is unreadable`))

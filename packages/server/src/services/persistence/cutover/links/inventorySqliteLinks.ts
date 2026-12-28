@@ -1,12 +1,7 @@
 /**
- * Read-only semantic link inventory over explicit campaign and match
- * handles. It complements `inventorySqliteDatabase`, which proves bytes,
- * keys and declared foreign keys: this reports the undeclared links
- * between records, the identities a conversion must keep apart, and every
- * conflict, ambiguity, dangling reference and unsupported record found.
- *
- * Only the handles passed in are read, only with statements SQLite
- * reports as read-only, and nothing global is opened or changed.
+ * Reports the undeclared links between the records of both stores. Only the
+ * handles passed in are read, only with statements SQLite reports as
+ * read-only, and nothing global is opened or changed.
  *
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
@@ -54,7 +49,7 @@ export function inventorySqliteLinks(
     ? new SqliteLinkReader(SqliteLinkStore.Matches, matchDb)
     : null;
   const out = new SqliteLinkCollector();
-  const empty = { rows: new Map(), parsed: new Map() };
+  const empty = { parsed: new Map() };
 
   let designs = {
     identities: [] as ISqliteLinkInventory['designs'][number][],

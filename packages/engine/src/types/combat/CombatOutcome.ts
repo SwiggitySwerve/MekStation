@@ -114,8 +114,9 @@ export interface IUnitCombatDelta {
   readonly destroyed: boolean;
   /**
    * How the unit left the battle without being destroyed, when it did:
-   * `'ejected'` (MegaMek leaves the abandoned unit as a salvageable wreck)
-   * or `'retreated'` (off a map edge). Omitted for a unit that stayed, so
+   * `'ejected'` (MegaMek leaves the abandoned unit as a salvageable wreck),
+   * `'retreated'` (off a map edge) or `'captured'` (a squad carried off by the
+   * unit it swarmed). Omitted for a unit that stayed, so
    * outcomes without exits keep their bytes. Outcomes persisted before
    * this field existed lack it; read it through `readDeltaExitReason`,
    * which falls back to the outcome's `report.log`.
@@ -136,6 +137,12 @@ export interface IUnitCombatDelta {
    * `destroyedLocations`; results from before that say 0.
    */
   readonly internalsRemaining: Readonly<Record<string, number>>;
+  /**
+   * Structure per location at the start of this battle, which salvage measures
+   * the loss against. Omitted for a unit that lost none and on outcomes from
+   * before it was recorded.
+   */
+  readonly openingStructure?: Readonly<Record<string, number>>;
   /** Locations destroyed or blown off. */
   readonly destroyedLocations: readonly string[];
   /** Component IDs / names destroyed by criticals (engine, gyro, weapons, ...). */

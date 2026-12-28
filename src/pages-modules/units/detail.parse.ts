@@ -20,6 +20,7 @@ import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { isUnitFamily } from '@/types/unit/UnitIndex';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 import { getEquipmentById } from '@/utils/equipment/equipmentAggregation';
+import { titleWords } from '@/utils/formatting/titleWords';
 
 import type { UnitData } from './detail.types';
 
@@ -56,26 +57,17 @@ function asDict(value: unknown): Dict | undefined {
     : undefined;
 }
 
-function asNumber(value: unknown): number | undefined {
+export function asNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value)
     ? value
     : undefined;
-}
-
-/** `'medium-laser'` -> `'Medium Laser'` readable fallback for unknown ids. */
-function humanizeEquipmentId(id: string): string {
-  return id
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
 }
 
 function resolveEquipmentName(id: string): string {
   return (
     getEquipmentLookupService().getById(id)?.name ??
     getEquipmentById(id)?.name ??
-    humanizeEquipmentId(id)
+    titleWords(id)
   );
 }
 
@@ -171,7 +163,9 @@ function parseHeatSinks(raw: unknown): IParsedUnitFields['heatSinks'] {
   };
 }
 
-export function parseUnitFields(unit: UnitData): IParsedUnitFields {
+export function parseUnitFields(
+  unit: Pick<UnitData, 'parsedData'>,
+): IParsedUnitFields {
   const parsed = unit.parsedData ?? {};
   const weaponQuirks = UnitContract.options[0].shape.weaponQuirks.safeParse(
     parsed.weaponQuirks,

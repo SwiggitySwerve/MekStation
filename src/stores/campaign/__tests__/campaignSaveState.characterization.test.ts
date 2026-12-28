@@ -9,12 +9,9 @@ import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnve
 import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
+import { jsonResponse as response } from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
-
-function response(status: number, body: unknown): Response {
-  return { ok: status < 400, status, json: async () => body } as Response;
-}
 
 function deferredResponse() {
   let answer!: (value: Response) => void;

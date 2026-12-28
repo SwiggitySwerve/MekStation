@@ -17,7 +17,11 @@ import {
   type IHexCoordinate,
   type IPhysicalAttackResolvedPayload,
 } from '@/types/gameplay';
-import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
+import {
+  MELEE_CONTEXT as ctx,
+  sequencedConfig,
+  turnUnit,
+} from '@/utils/gameplay/__tests__/sequencedRoster';
 
 import { createMovementDeclaredEvent } from '../gameEvents';
 import {
@@ -51,13 +55,8 @@ import {
 } from '../physicalTiming';
 import { chooseFirstMover } from '../turnSequence';
 import { isPhaseActivationEligible } from '../unitOperability';
+import { cold } from './sequenced.test-helpers';
 
-const ctx = {
-  attackerTonnage: 50,
-  pilotingSkill: 5,
-  targetMovementComplete: true,
-  hexesMoved: 3,
-};
 const hit = () => createDiceRoll(6, 6);
 const miss = () => createDiceRoll(1, 1);
 // Hits the arm (location 10), so the first charge target stays on the field.
@@ -72,26 +71,13 @@ interface IPlacement {
   readonly type?: Move;
 }
 
-function cold(session: IGameSession): IGameSession {
-  const restored = hydrateGameSessionFromEvents(
-    session.id,
-    JSON.parse(JSON.stringify(session.events)),
-  );
-  expect(restored.currentState).toEqual(session.currentState);
-  return restored;
-}
-
 function battle(placements: readonly IPlacement[]): IGameSession {
   const units = placements.map(({ id }) => turnUnit(id));
-  const config = {
-    mapRadius: 6,
-    turnLimit: 10,
-    optionalRules: [],
-    victoryConditions: ['elimination'],
-    seed: 12,
-  };
   const started = startGame(
-    createGameSession(config, units, { id: 'displace', sequencedTurns: true }),
+    createGameSession(sequencedConfig(6), units, {
+      id: 'displace',
+      sequencedTurns: true,
+    }),
     Side.Player,
   );
   let s = advancePhase(
@@ -176,6 +162,17 @@ const attacker = (type: Move): IPlacement => ({
 });
 const target: IPlacement = { id: 'o', to: north(0, -1), facing: Facing.South };
 
+/** A DFA on a target with its friendly in the hex behind. */
+const dfaOntoBlocker = () =>
+  earlyStrike(
+    [
+      attacker(Move.Jump),
+      target,
+      { id: 'o2', to: north(0, -2), facing: Facing.South },
+    ],
+    [['p', 'o', 'dfa']],
+  );
+
 describe('sequenced physical displacement reads live occupancy', () => {
   it('dominoes a blocker behind a charged target although the stored grid is empty', () => {
     const s = resolve(
@@ -237,16 +234,7 @@ describe('sequenced physical displacement reads live occupancy', () => {
   });
 
   it('dominoes the blocker in the DFA displacement hex', () => {
-    const s = resolve(
-      earlyStrike(
-        [
-          attacker(Move.Jump),
-          target,
-          { id: 'o2', to: north(0, -2), facing: Facing.South },
-        ],
-        [['p', 'o', 'dfa']],
-      ),
-    );
+    const s = resolve(dfaOntoBlocker());
     expect(resolvedPayloads(s)[0].hit).toBe(true);
     expect(at(s, 'o')).toEqual(north(0, -2));
     expect(at(s, 'o2')).toEqual(north(0, -3));
@@ -255,17 +243,7 @@ describe('sequenced physical displacement reads live occupancy', () => {
   });
 
   it('keeps a missed DFA target off its live friendly and still drops the attacker', () => {
-    const s = resolve(
-      earlyStrike(
-        [
-          attacker(Move.Jump),
-          target,
-          { id: 'o2', to: north(0, -2), facing: Facing.South },
-        ],
-        [['p', 'o', 'dfa']],
-      ),
-      miss,
-    );
+    const s = resolve(dfaOntoBlocker(), miss);
     expect(resolvedPayloads(s)[0].hit).toBe(false);
     expect(at(s, 'o2')).toEqual(north(0, -2));
     expect(at(s, 'o')).not.toEqual(north(0, -2));
@@ -500,17 +478,10 @@ describe('legacy physical displacement', () => {
       { id: 'o2', to: north(0, -2), facing: Facing.South },
     ];
     const units = placements.map(({ id }) => turnUnit(id));
-    const config = {
-      mapRadius: 6,
-      turnLimit: 10,
-      optionalRules: [],
-      victoryConditions: ['elimination'],
-      seed: 12,
-    };
     let s = advancePhase(
       rollInitiative(
         startGame(
-          createGameSession(config, units, { id: 'legacy' }),
+          createGameSession(sequencedConfig(6), units, { id: 'legacy' }),
           Side.Player,
         ),
         Side.Player,

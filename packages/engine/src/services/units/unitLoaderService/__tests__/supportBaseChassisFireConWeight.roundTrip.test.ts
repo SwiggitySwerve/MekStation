@@ -15,9 +15,6 @@
  * - `BLKFile.java:1285-1287` (writes `baseChassisFireConWeight` for Omni support vehicles)
  */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
 import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import { exportVehicleUnit } from '@/services/conversion/BlkExportVehicle';
@@ -48,13 +45,9 @@ import {
 } from './supportBaseChassisFireConWeight.roundTrip.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

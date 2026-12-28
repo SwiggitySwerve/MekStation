@@ -1,16 +1,4 @@
-/**
- * Post-Battle Review Page
- *
- * Rich review surface bridging the tactical session and the campaign
- * queue. Renders the six post-battle panels (header, casualty, pilot
- * XP, salvage, contract, repair preview) and provides a single
- * "Apply Outcome" CTA that drains the matching outcome from the
- * campaign store via `applyPostBattle`.
- *
- * Pages Router (this project does NOT use the App Router). Layout
- * mirrors the Phase 1 victory screen so the two pages feel like
- * siblings.
- */
+/** Applies the waiting battle result to the campaign. */
 
 import Head from 'next/head';
 import Link from 'next/link';
@@ -48,6 +36,7 @@ import { withDriversRolled } from '@/lib/campaign/processors/vehicleCrewFate';
 import { salvageReport } from '@/lib/campaign/salvage/storedSalvage';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
 import { encounterHome } from '@/lib/encounters/encounterRouteIdentity';
+import { useClientReady } from '@/pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage.hooks';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { openCampaignFromServer } from '@/stores/campaign/campaignResultKeeping';
@@ -100,14 +89,9 @@ export interface PostBattleReviewScreenProps {
   readonly isApplying?: boolean;
   /** Disables the apply button (e.g., outcome already applied). */
   readonly applyDisabled?: boolean;
-  /**
-   * Per `wire-encounter-to-campaign-round-trip` Wave 5 §11.2: error
-   * message recorded by the post-battle processor on its last try to
-   * apply this outcome. When set, the screen renders an inline error
-   * panel + a "Try Again" button.
-   */
+  /** The last error of applying this outcome. */
   readonly applyError?: string | null;
-  /** Click handler for the "Try Again" button (Wave 5 §11.3). */
+  /** Click handler for the "Try Again" button. */
   readonly onRetry?: () => void;
   /** True while the retry action is in flight. */
   readonly isRetrying?: boolean;
@@ -198,7 +182,6 @@ export function PostBattleReviewScreen({
               onRetry && (
                 <Button
                   variant="secondary"
-                  size="md"
                   onClick={onRetry}
                   disabled={isRetrying}
                   data-testid="retry-application-cta"
@@ -215,7 +198,6 @@ export function PostBattleReviewScreen({
         <div className="mt-8 flex flex-col items-center gap-3">
           <Button
             variant="primary"
-            size="lg"
             onClick={onApply}
             disabled={applyDisabled || isApplying || !onApply}
             aria-describedby={applyDisabled ? appliedNoteId : undefined}
@@ -288,12 +270,8 @@ export default function PostBattleReviewPage(): React.ReactElement {
 
   const store = useCampaignStore();
 
-  // Hydration guard — store reads happen client-side only so SSR
-  // never renders a half-formed page.
-  const [isClient, setIsClient] = useState(false);
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
+  // The store is read only in the browser.
+  const isClient = useClientReady();
 
   // Whether the server was asked for a result this browser does not have.
   const [asked, setAsked] = useState(false);
@@ -377,10 +355,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
     if (result.applied) returnToCampaign();
   };
 
-  /**
-   * Per `wire-encounter-to-campaign-round-trip` Wave 5 (task 4.3): the
-   * dashboard highlights the just-applied outcome named in `pendingBattle`.
-   */
+  /** The dashboard highlights the outcome named in `pendingBattle`. */
   const returnToCampaign = (): void => {
     const campaign = store.getState().campaign;
     if (!campaign) return;
@@ -389,12 +364,6 @@ export default function PostBattleReviewPage(): React.ReactElement {
     );
   };
 
-  /**
-   * Per `wire-encounter-to-campaign-round-trip` Wave 5 §11.3: manual
-   * retry path for an outcome the day pipeline failed to apply. Calls
-   * the store's `retryOutcomeApplication` which mirrors the post-battle
-   * processor's apply logic and clears the recorded error on success.
-   */
   const handleRetry = (): void => {
     setIsRetrying(true);
     setRetryFailureMessage(null);
@@ -408,29 +377,22 @@ export default function PostBattleReviewPage(): React.ReactElement {
   };
 
   const settleRetry = (ok: boolean): void => {
-    try {
-      if (ok) {
-        setApplied(true);
-        returnToCampaign();
-      } else {
-        // The store stamps the latest error onto outcomeApplyErrors;
-        // we surface a generic "still failing" hint here. The detailed
-        // message is available via the live store snapshot used in
-        // `applyError` below.
-        setRetryFailureMessage(
-          'The outcome still could not be applied. Try again.',
-        );
-      }
-    } finally {
-      setIsRetrying(false);
+    setIsRetrying(false);
+    if (ok) {
+      setApplied(true);
+      returnToCampaign();
+      return;
     }
+    // Shown only when the store recorded no error of its own.
+    setRetryFailureMessage(
+      'The outcome still could not be applied. Try again.',
+    );
   };
 
   // Live error message for this specific match (if any).
   const applyError =
     store.getState().getOutcomeApplyErrors()[outcome.matchId] ??
-    retryFailureMessage ??
-    null;
+    retryFailureMessage;
   const outcomeApplied = isOutcomeApplied(
     store.getState(),
     store.getState().campaign,

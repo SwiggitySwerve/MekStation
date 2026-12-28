@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -31,18 +30,16 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
-import { readGalleryJobs } from '../gallery/inputs';
 import { exerciseLoadout, type GalleryTable } from '../gallery/refine';
 import { detailComparison } from '../gallery/registration';
 import { repairFragments } from '../gallery/repairFragments';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { seatScene } from '../gallery/seatProjection';
 import { fitGallerySeats, seatContact } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { supportedFragments } from '../gallery/verifyFragments';
 import { printWithToolRetained } from './galleryHeldTool.test-support';
+import { readStockPrint } from './galleryPrint.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 35;
@@ -180,15 +177,7 @@ it.each([-1, 1])(
 itWithModels(
   'keeps the Rokurokubi sword in the hand and the added gun on the forearm at both detail levels',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs(['rokurokubi-rk-4k']);
-    const rosters = new Map<string, IGalleryRoster>();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const print = selectGalleryPrint(job, recipes, rosters, directory);
+    const { rosters, print } = await readStockPrint('rokurokubi-rk-4k');
     expect(print.asset.id).toBe('rokurokubi-rk-4t');
     expect(rosters.get(print.stockId)!.warnings).toContainEqual(
       expect.stringContaining('missing-style:mount:Right Arm:sword:0'),

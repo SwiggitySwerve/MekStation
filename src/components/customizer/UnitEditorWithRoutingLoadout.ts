@@ -15,8 +15,6 @@ import { MechLocation } from '@/types/construction';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
-import { EquipmentCategory } from '@/types/equipment';
-import { JUMP_JETS } from '@/types/equipment/MiscEquipmentTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import {
@@ -28,8 +26,6 @@ import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 
 import { mountedTechTwin } from './equipment/mountedTechTwin';
 import { getEquipmentNeedingPlacement } from './tabs/CriticalSlotsTab.placement';
-
-const JUMP_JET_IDS = new Set(JUMP_JETS.map((jj) => jj.id));
 
 interface UseUnitEditorLoadoutOptions {
   unitId: string;
@@ -74,10 +70,6 @@ function toLoadoutEquipmentItem(
   item: IMountedEquipmentInstance,
   isAllocated: boolean,
 ): LoadoutEquipmentItem {
-  const normalizedCategory = JUMP_JET_IDS.has(item.equipmentId)
-    ? EquipmentCategory.MOVEMENT
-    : item.category;
-
   const weapon = getWeaponById(item.equipmentId);
 
   return {
@@ -86,7 +78,7 @@ function toLoadoutEquipmentItem(
     name: item.name,
     // OmniMechs and IndustrialMechs are offered the same shared names.
     techTwin: mountedTechTwin(UnitType.BATTLEMECH, item.equipmentId, item.name),
-    category: normalizedCategory,
+    category: item.category,
     weight: item.weight,
     criticalSlots: item.criticalSlots,
     heat: weapon?.heat ?? item.heat,
@@ -174,28 +166,6 @@ export function useUnitEditorLoadout({
     tonnage,
   ]);
 
-  const handleRemoveEquipment = useCallback(
-    (instanceId: string) => {
-      removeEquipment(instanceId);
-    },
-    [removeEquipment],
-  );
-
-  const handleRemoveAllEquipment = useCallback(() => {
-    clearAllEquipment();
-  }, [clearAllEquipment]);
-
-  const handleSelectEquipment = useCallback((id: string | null) => {
-    setSelectedEquipmentId(id);
-  }, []);
-
-  const handleUnassignEquipment = useCallback(
-    (instanceId: string) => {
-      clearEquipmentLocation(instanceId);
-    },
-    [clearEquipmentLocation],
-  );
-
   const getAvailableLocationsForEquipment = useCallback(
     (instanceId: string) => {
       const item = equipment.find(
@@ -268,10 +238,10 @@ export function useUnitEditorLoadout({
     selectedEquipmentId,
     loadoutEquipment,
     availableLocations,
-    handleSelectEquipment,
-    handleRemoveEquipment,
-    handleRemoveAllEquipment,
-    handleUnassignEquipment,
+    handleSelectEquipment: setSelectedEquipmentId,
+    handleRemoveEquipment: removeEquipment,
+    handleRemoveAllEquipment: clearAllEquipment,
+    handleUnassignEquipment: clearEquipmentLocation,
     handleQuickAssign,
     getAvailableLocationsForEquipment,
   };

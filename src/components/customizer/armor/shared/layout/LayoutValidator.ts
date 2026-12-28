@@ -20,18 +20,6 @@ import {
 // ============================================================================
 
 /**
- * Convert a resolved position to a bounding box
- */
-function toBoundingBox(pos: ResolvedPosition): BoundingBox {
-  return {
-    x: pos.x,
-    y: pos.y,
-    width: pos.width,
-    height: pos.height,
-  };
-}
-
-/**
  * Check if two bounding boxes overlap
  */
 function boxesOverlap(
@@ -63,16 +51,12 @@ function calculateGap(a: BoundingBox, b: BoundingBox): number {
     b.y - (a.y + a.height), // b is below a
   );
 
-  // If either gap is positive, they don't overlap
-  if (horizontalGap > 0 || verticalGap > 0) {
-    // Return the actual gap (minimum of positive gaps)
-    if (horizontalGap > 0 && verticalGap > 0) {
-      return Math.min(horizontalGap, verticalGap);
-    }
-    return Math.max(horizontalGap, verticalGap);
+  // Apart on both axes: the smaller gap
+  if (horizontalGap > 0 && verticalGap > 0) {
+    return Math.min(horizontalGap, verticalGap);
   }
 
-  // They overlap - return the negative overlap amount
+  // Otherwise the larger one, negative when the boxes overlap
   return Math.max(horizontalGap, verticalGap);
 }
 
@@ -121,13 +105,10 @@ function checkOverlaps(
   const errors: ValidationError[] = [];
 
   for (const [loc1, pos1, loc2, pos2] of partPairs(layout)) {
-    const box1 = toBoundingBox(pos1);
-    const box2 = toBoundingBox(pos2);
-
     // Allow small overlaps for connected parts
     const tolerance = arePartsConnected(config, loc1, loc2) ? 2 : 0;
 
-    if (boxesOverlap(box1, box2, tolerance)) {
+    if (boxesOverlap(pos1, pos2, tolerance)) {
       errors.push({
         type: 'overlap',
         parts: [loc1, loc2],
@@ -152,9 +133,7 @@ function checkGapViolations(
     // Skip connected parts - they have their own gap rules
     if (arePartsConnected(config, loc1, loc2)) continue;
 
-    const box1 = toBoundingBox(pos1);
-    const box2 = toBoundingBox(pos2);
-    const gap = calculateGap(box1, box2);
+    const gap = calculateGap(pos1, pos2);
 
     if (gap >= 0 && gap < config.minGap) {
       errors.push({
@@ -195,9 +174,7 @@ function checkSymmetricPartOverlaps(
 
     if (!leftPos || !rightPos) continue;
 
-    const leftBox = toBoundingBox(leftPos);
-    const rightBox = toBoundingBox(rightPos);
-    const gap = calculateGap(leftBox, rightBox);
+    const gap = calculateGap(leftPos, rightPos);
 
     if (gap < 0) {
       // Parts overlap
@@ -232,22 +209,15 @@ function checkMissingParts(
   );
 
   for (const constraint of config.constraints) {
-    if (!resolvedParts.has(constraint.source.part)) {
-      errors.push({
-        type: 'missing_part',
-        parts: [constraint.source.part],
-        message: `Part ${constraint.source.part} is referenced but not resolved`,
-        constraint,
-      });
-    }
-
-    if (!resolvedParts.has(constraint.target.part)) {
-      errors.push({
-        type: 'missing_part',
-        parts: [constraint.target.part],
-        message: `Part ${constraint.target.part} is referenced but not resolved`,
-        constraint,
-      });
+    for (const { part } of [constraint.source, constraint.target]) {
+      if (!resolvedParts.has(part)) {
+        errors.push({
+          type: 'missing_part',
+          parts: [part],
+          message: `Part ${part} is referenced but not resolved`,
+          constraint,
+        });
+      }
     }
   }
 
@@ -264,25 +234,14 @@ function checkMissingAnchors(
   const errors: ValidationError[] = [];
 
   for (const constraint of config.constraints) {
-    if (constraint.source.anchor) {
-      const pos = layout.positions[constraint.source.part];
-      if (pos && !pos.anchors[constraint.source.anchor]) {
+    for (const { part, anchor } of [constraint.source, constraint.target]) {
+      if (!anchor) continue;
+      const pos = layout.positions[part];
+      if (pos && !pos.anchors[anchor]) {
         errors.push({
           type: 'missing_anchor',
-          parts: [constraint.source.part],
-          message: `Anchor '${constraint.source.anchor}' not found on part ${constraint.source.part}`,
-          constraint,
-        });
-      }
-    }
-
-    if (constraint.target.anchor) {
-      const pos = layout.positions[constraint.target.part];
-      if (pos && !pos.anchors[constraint.target.anchor]) {
-        errors.push({
-          type: 'missing_anchor',
-          parts: [constraint.target.part],
-          message: `Anchor '${constraint.target.anchor}' not found on part ${constraint.target.part}`,
+          parts: [part],
+          message: `Anchor '${anchor}' not found on part ${part}`,
           constraint,
         });
       }

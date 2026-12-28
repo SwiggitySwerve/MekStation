@@ -33,10 +33,8 @@ import type {
 } from '@/simulation/ai/AIPlayerEvents';
 import type { IAIUnitState } from '@/simulation/ai/types';
 import type {
-  IGameConfig,
   IGameSession,
   IGameUnit,
-  IHexCoordinate,
   IHexGrid,
   IMovementCapability,
   IMovementDeclaredPayload,
@@ -47,7 +45,6 @@ import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { resolveAIMoveTurnOptions } from '@/simulation/ai/BotPlayerMovementDecision';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
-import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   Facing,
   GameEventType,
@@ -58,30 +55,32 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
-  createDamageAppliedEvent,
-  createFacingChangedEvent,
-  createRuntimeMovementStateChangedEvent,
   createUnitFellEvent,
   createUnitStoodEvent,
 } from '@/utils/gameplay/gameEvents';
 import {
-  advancePhase,
   appendEvent,
   createGameSession,
-  declareMovement,
   lockMovement,
-  rollInitiative,
-  startGame,
 } from '@/utils/gameplay/gameSession';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
-import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
+import { hexNeighbor } from '@/utils/gameplay/hexMath';
 
 import { toAIUnitState } from '../GameEngine.helpers';
-import { runMovementPhase } from '../GameEngine.phases';
 import {
   runInteractiveSessionAITurn,
   type IInteractiveSessionAIContext,
 } from '../InteractiveSession.ai';
+import {
+  advanceToNextMovementPhase,
+  applyPostureEvents,
+  declareHullDown,
+  makeConfig,
+  openFirstMovement,
+  openOnlyGrid,
+  opponentUnit,
+  runComplete,
+  vehiclePoints,
+} from './movementPosture.test-helpers';
 
 interface ISpiedMoveDecision {
   readonly aiUnit: IAIUnitState;
@@ -131,28 +130,8 @@ interface ISessionFixtureOptions {
   readonly conversionMode?: 'tracked';
 }
 
-function makeConfig(): IGameConfig {
-  return {
-    mapRadius: 7,
-    turnLimit: 30,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-  };
-}
-
 function makeUnits(options: ISessionFixtureOptions): readonly IGameUnit[] {
-  const armor: Partial<Record<VehicleLocation, number>> = {
-    [VehicleLocation.FRONT]: 20,
-    [VehicleLocation.LEFT]: 15,
-    [VehicleLocation.RIGHT]: 15,
-    [VehicleLocation.REAR]: 15,
-  };
-  const structure: Partial<Record<VehicleLocation, number>> = {
-    [VehicleLocation.FRONT]: 10,
-    [VehicleLocation.LEFT]: 10,
-    [VehicleLocation.RIGHT]: 10,
-    [VehicleLocation.REAR]: 10,
-  };
+  const { armor, structure } = vehiclePoints();
   const playerUnit: IGameUnit = {
     id: 'unit-player',
     name: options.vehicle ? 'AC-2 Carrier' : 'Ares',
@@ -176,57 +155,14 @@ function makeUnits(options: ISessionFixtureOptions): readonly IGameUnit[] {
       : {}),
   };
 
-  return [
-    playerUnit,
-    {
-      id: 'unit-opponent',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'marauder-mad-3r',
-      pilotRef: 'pilot-opponent',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
-}
-
-function advanceToNextMovementPhase(session: IGameSession): IGameSession {
-  let current = session;
-  // Movement -> WeaponAttack -> PhysicalAttack -> Heat -> End -> Initiative -> Movement
-  for (let i = 0; i < 6; i++) {
-    if (current.currentState.phase === GamePhase.Initiative) {
-      current = rollInitiative(current, GameSide.Player, () => 6);
-    }
-    current = advancePhase(current);
-    if (current.currentState.phase === GamePhase.Movement) {
-      return current;
-    }
-  }
-  throw new Error(
-    `Failed to reach next Movement phase (ended at ${current.currentState.phase})`,
-  );
+  return [playerUnit, opponentUnit()];
 }
 
 function createEventSourcedMovementSession(
   options: ISessionFixtureOptions = {},
 ): IGameSession {
   let session = createGameSession(makeConfig(), makeUnits(options));
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session, GameSide.Player, () => 6);
-  session = advancePhase(session);
-
-  // Align unit-player to Facing.North so directional hexes (N1, S1, S2, SE1) are uniform.
-  session = appendEvent(
-    session,
-    createFacingChangedEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      GamePhase.Movement,
-      'unit-player',
-      { facing: Facing.North, secondaryFacing: Facing.North },
-    ),
-  );
+  session = openFirstMovement(session);
 
   // If we need hull-down or previous-turn UnitStood on a fresh unlocked turn,
   // apply them in Turn 1 Movement and advance cleanly to Turn 2 Movement.
@@ -260,114 +196,16 @@ function createEventSourcedMovementSession(
       );
     }
     if (options.hullDown) {
-      session = declareMovement(
-        session,
-        'unit-player',
-        pos,
-        pos,
-        Facing.North,
-        MovementType.Walk,
-        2,
-        0,
-        [pos],
-        { hullDownEntryAttempt: true },
-      );
+      session = declareHullDown(session, pos);
     }
     session = lockMovement(session, 'unit-player');
     session = lockMovement(session, 'unit-opponent');
     session = advanceToNextMovementPhase(session);
   }
 
-  for (const location of options.destroyedLocations ?? []) {
-    session = appendEvent(
-      session,
-      createDamageAppliedEvent({
-        gameId: session.id,
-        sequence: session.events.length,
-        turn: session.currentState.turn,
-        unitId: 'unit-player',
-        location,
-        damage: 40,
-        armorRemaining: 0,
-        structureRemaining: 0,
-        locationDestroyed: true,
-      }),
-    );
-  }
-
-  if (options.conversionMode) {
-    session = appendEvent(
-      session,
-      createRuntimeMovementStateChangedEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        'unit-player',
-        {
-          source: 'conversion_action',
-          conversionMode: options.conversionMode,
-        },
-      ),
-    );
-  }
-
-  if (options.prone || options.stoodThisTurn) {
-    session = appendEvent(
-      session,
-      createUnitFellEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        GamePhase.Movement,
-        'unit-player',
-        0,
-        Facing.North,
-        0,
-      ),
-    );
-  }
-
-  if (options.stoodThisTurn) {
-    session = appendEvent(
-      session,
-      createUnitStoodEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        GamePhase.Movement,
-        'unit-player',
-        8,
-        5,
-      ),
-    );
-  }
+  session = applyPostureEvents(session, options);
 
   return session;
-}
-
-function openOnlyGrid(
-  session: IGameSession,
-  openHexes: readonly IHexCoordinate[],
-  radius = 7,
-): IHexGrid {
-  const base = createHexGrid({ radius });
-  const hexes = new Map(base.hexes);
-  for (const [key, hex] of hexes.entries()) {
-    hexes.set(key, { ...hex, terrain: '', elevation: 5 });
-  }
-  const open = (coord: IHexCoordinate): void => {
-    const key = coordToKey(coord);
-    const existing = hexes.get(key);
-    if (!existing) throw new Error(`Missing hex ${key}`);
-    hexes.set(key, { ...existing, terrain: '', elevation: 0 });
-  };
-  for (const unit of Object.values(session.currentState.units)) {
-    open(unit.position);
-  }
-  for (const coord of openHexes) {
-    open(coord);
-  }
-  return { ...base, hexes };
 }
 
 function movementPayloadsForTurn(
@@ -392,20 +230,7 @@ function runCompleteMovement(
   seed = 7,
 ): { readonly session: IGameSession; readonly bot: SpyingMoveBot } {
   const bot = new SpyingMoveBot('unit-player', seed);
-  const next = runMovementPhase(
-    session,
-    grid,
-    bot,
-    new Map(),
-    new Map([
-      ['unit-player', capability],
-      ['unit-opponent', capability],
-    ]),
-    new Map([
-      ['unit-player', 4],
-      ['unit-opponent', 4],
-    ]),
-  );
+  const next = runComplete(session, grid, capability, bot);
   return { session: next, bot };
 }
 

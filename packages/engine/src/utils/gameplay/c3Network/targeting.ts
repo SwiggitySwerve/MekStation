@@ -19,19 +19,10 @@ import { weaponAttackDistance } from '../weaponAttackDistance';
 import { getUnitNetwork } from './state';
 
 /**
- * Get the best range bracket to a target from all operational, non-ECM-disrupted
- * units in the attacker's C3 network.
- *
- * This is the core C3 targeting mechanic: the attacker uses the best range bracket
- * among all operational networked units.
- *
- * @param attackerEntityId - The attacking unit's entity ID
- * @param targetPosition - Target hex position
- * @param weaponRangeProfile - The weapon's range profile
- * @param c3State - Battlefield C3 network state
- * @param attackerEcmDisrupted - Whether the attacker is ECM-disrupted
- *   (overrides the per-unit flag; for callers who compute ECM externally)
- * @returns C3 targeting result with best bracket and spotter info
+ * The best range bracket to a target among the operational, unjammed units of
+ * the attacker's C3 network, or, under the Core rule, a better one from a
+ * jammed spotter that sees the target. `attackerEcmDisrupted`, when given,
+ * overrides the attacker's own flag.
  */
 export function getC3TargetingBenefit(
   attackerEntityId: string,
@@ -85,7 +76,6 @@ function benefitWithin(
     denialReason: reason,
   });
 
-  // Find the attacker's network
   const network = getUnitNetwork(c3State, attackerEntityId);
   if (!network) {
     return noBenefit('Unit is not in a C3 network');
@@ -105,7 +95,6 @@ function benefitWithin(
     return noBenefit('A DropShip cannot use C3 on a ground map');
   }
 
-  // Check ECM disruption on the attacker
   const isDisrupted =
     attackerEcmDisrupted !== undefined
       ? attackerEcmDisrupted
@@ -147,7 +136,6 @@ function benefitWithin(
     return noBenefit('Not enough active units in network');
   }
 
-  // Find the best range bracket among all active network members
   let bestBracket: RangeBracket = RangeBracket.OutOfRange;
   let bestDistance = Infinity;
   let spotterId: string | null = null;
@@ -163,7 +151,6 @@ function benefitWithin(
       bestDistance = distance;
       spotterId = member.entityId;
     } else if (bracket === bestBracket && distance < bestDistance) {
-      // Same bracket but closer — prefer closer spotter
       bestDistance = distance;
       spotterId = member.entityId;
     }

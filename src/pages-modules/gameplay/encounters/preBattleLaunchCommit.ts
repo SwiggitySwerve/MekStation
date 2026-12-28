@@ -6,10 +6,7 @@ import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
  */
 import type { IGameSession } from '@/types/gameplay';
 
-import {
-  publishCombatOutcome,
-  type ICombatOutcomeReadyEvent,
-} from '@/engine/combatOutcomeBus';
+import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import {
@@ -74,11 +71,7 @@ export function publishAutoResolvedCampaignOutcome(
       contractId: nonEmpty(linkage.contractId) ?? undefined,
       scenarioId: nonEmpty(linkage.scenarioId) ?? undefined,
     });
-    const event: ICombatOutcomeReadyEvent = {
-      matchId: outcome.matchId,
-      outcome,
-    };
-    return publishCombatOutcome(event);
+    return publishCombatOutcome({ matchId: outcome.matchId, outcome });
   } catch (error) {
     logger.warn('Auto-resolve outcome publish failed', {
       sessionId: session.id,

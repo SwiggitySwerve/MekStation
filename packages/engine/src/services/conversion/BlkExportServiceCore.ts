@@ -9,27 +9,7 @@
  * @see BlkParserService for the corresponding import/parser
  */
 
-import type {
-  IAerospace,
-  IConventionalFighter,
-  ISmallCraft,
-} from '@/types/unit/AerospaceInterfaces';
 import type { ICarriedQuirks } from '@/types/unit/CarriedQuirks';
-import type {
-  IBattleArmor,
-  IInfantry,
-  IProtoMech,
-} from '@/types/unit/PersonnelInterfaces';
-import type {
-  ISupportVehicle,
-  IVehicle,
-  IVTOL,
-} from '@/types/unit/VehicleInterfaces';
-import type { AerospaceState } from '@/unit-editor/aerospaceState';
-import type { BattleArmorState } from '@/unit-editor/battleArmorState';
-import type { InfantryState } from '@/unit-editor/infantryState';
-import type { ProtoMechState } from '@/unit-editor/protoMechState';
-import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import {
   createSingleton,
@@ -71,9 +51,6 @@ function exportedQuirks(unit: ExportableBlkUnit): ICarriedQuirks {
   );
 }
 
-/**
- * BLK Export Service
- */
 export class BlkExportService {
   /**
    * Export unit state or native parsed unit object to BLK format string
@@ -104,9 +81,7 @@ export class BlkExportService {
         unitType === UnitType.VTOL ||
         unitType === UnitType.SUPPORT_VEHICLE
       ) {
-        return exportVehicle(
-          unit as VehicleState | IVehicle | IVTOL | ISupportVehicle,
-        );
+        return exportVehicle(unit);
       }
 
       if (
@@ -114,28 +89,21 @@ export class BlkExportService {
         unitType === UnitType.CONVENTIONAL_FIGHTER ||
         unitType === UnitType.SMALL_CRAFT
       ) {
-        return exportAerospace(
-          unit as
-            | AerospaceState
-            | IAerospace
-            | IConventionalFighter
-            | ISmallCraft,
-        );
+        return exportAerospace(unit);
       }
 
       if (unitType === UnitType.BATTLE_ARMOR) {
-        return exportBattleArmorUnit(unit as BattleArmorState | IBattleArmor);
+        return exportBattleArmorUnit(unit);
       }
 
       if (unitType === UnitType.INFANTRY) {
-        return exportInfantryUnit(unit as InfantryState | IInfantry);
+        return exportInfantryUnit(unit);
       }
 
       if (unitType === UnitType.PROTOMECH) {
-        return exportProtoMech(unit as ProtoMechState | IProtoMech);
+        return exportProtoMech(unit);
       }
 
-      // Unsupported type
       errors.push(`Unsupported unit type for BLK export: ${unitType}`);
       return { success: false, errors };
     } catch (e) {

@@ -1,4 +1,7 @@
-import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
+import type {
+  IKeyMoment,
+  KeyMomentType,
+} from '@/types/simulation-viewer/IKeyMoment';
 
 import {
   GameEventType,
@@ -144,7 +147,7 @@ export class KeyMomentDetector {
   }
 
   private createMoment(
-    type: string,
+    type: KeyMomentType,
     event: IGameEvent,
     description: string,
     relatedUnitIds: string[],
@@ -152,16 +155,10 @@ export class KeyMomentDetector {
     metadata?: Record<string, unknown>,
   ): IKeyMoment {
     const id = `km-${type}-${event.turn}-${state.momentCounter++}`;
-    // `type` is the caller-supplied string discriminator that we already
-    // hand-constructed from `keyof typeof TIER_MAP` upstream — narrow
-    // with a single cast since `string` is the supertype of `keyof
-    // typeof TIER_MAP` here, so the double-cast was redundant.
-    const momentType = type as keyof typeof TIER_MAP;
-
     return {
       id,
-      type: momentType,
-      tier: TIER_MAP[momentType],
+      type,
+      tier: TIER_MAP[type],
       turn: event.turn,
       phase: event.phase,
       description,

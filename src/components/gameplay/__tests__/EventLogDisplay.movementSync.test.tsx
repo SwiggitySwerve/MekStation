@@ -1,15 +1,10 @@
 import { render, screen } from '@testing-library/react';
 
-import type { IGameEvent } from '@/types/gameplay';
-
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  MovementType,
-} from '@/types/gameplay';
+import { Facing, GameEventType, MovementType } from '@/types/gameplay';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
+
+import { makeEvent } from './EventLogDisplay.windowing.test-helpers';
 
 describe('EventLogDisplay movement animation sync', () => {
   it('holds movement and heat entries until the movement animation settles', () => {
@@ -91,21 +86,3 @@ describe('EventLogDisplay movement animation sync', () => {
     );
   });
 });
-
-function makeEvent(
-  sequence: number,
-  type: GameEventType,
-  payload: IGameEvent['payload'],
-): IGameEvent {
-  return {
-    id: `event-${sequence}`,
-    gameId: 'map-1',
-    sequence,
-    timestamp: `2026-04-29T00:00:0${sequence}.000Z`,
-    type,
-    turn: 1,
-    phase: GamePhase.Movement,
-    actorId: 'unit-a',
-    payload,
-  };
-}

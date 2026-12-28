@@ -1,7 +1,3 @@
-/**
- * Unit tests for `clusterHitStats` and the cached `expectedClusterHits` table.
- */
-
 import type { IWeapon } from '@/simulation/ai/types';
 
 import {
@@ -10,11 +6,6 @@ import {
   TWO_D6_PROBABILITY_MASS,
 } from '../expectedDamage';
 
-// ---------------------------------------------------------------------------
-// Test fixtures
-// ---------------------------------------------------------------------------
-
-/** Helper: build a minimal `IWeapon` for the AI-shape used by the UI. */
 function makeWeapon(overrides: Partial<IWeapon>): IWeapon {
   return {
     id: 'medium-laser',
@@ -32,11 +23,7 @@ function makeWeapon(overrides: Partial<IWeapon>): IWeapon {
 }
 
 const mediumLaser: IWeapon = makeWeapon({});
-// Fixtures carry the hydrated launcher TOTAL in `damage` (LRM 10 = 10 x 1,
-// Streak SRM-4 = 4 x 2, SRM-2 = 2 x 2), as `toAIWeapon` / `extractWeapons` do.
-// They were per-missile (1 / 2 / 2), which the previews wrongly multiplied by
-// the landed missiles on real weapons. Expected values below are unchanged
-// because total / rack gives the same per-missile damage.
+// Fixtures carry the whole rack in `damage`: LRM 10 = 10 x 1, Streak SRM-4 = 4 x 2.
 const lrm10: IWeapon = makeWeapon({
   id: 'lrm-10',
   name: 'LRM 10',
@@ -52,25 +39,13 @@ const streakSrm4: IWeapon = makeWeapon({
   id: 'streak-srm-4',
   name: 'Streak SRM-4',
   damage: 8,
-  shortRange: 3,
-  mediumRange: 6,
-  longRange: 9,
   ammoPerTon: 50,
-  heat: 3,
 });
-
-// ---------------------------------------------------------------------------
-// expectedClusterHits cached table
-// ---------------------------------------------------------------------------
 
 describe('expectedClusterHits cached table', () => {
   it('has ~6.31 expected hits for a 10-missile rack against the existing table', () => {
-    // § 6.1 / Scenario "Expected hits for 10-missile rack" — the spec
-    // scenario quotes 6.14 (the canonical TM "Cluster Hit Table 2.0"
-    // value); the in-repo `CLUSTER_HIT_TABLE` derives from a slightly
-    // tilted source that yields 6.305. The expectation here pins to
-    // the actual derivation so a future cluster-table normalization
-    // (separate change) can update both numbers in lockstep.
+    // 227/36 (about 6.31): the rack-10 row of `clusterWeapons/hitTable.ts`
+    // (Compute.java:164-195 at the pin) weighted by the 2d6 odds.
     expect(expectedClusterHits[10]).toBeCloseTo(6.31, 1);
   });
 
@@ -106,10 +81,6 @@ describe('expectedClusterHits cached table', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// clusterHitStats
-// ---------------------------------------------------------------------------
-
 describe('clusterHitStats', () => {
   it('returns mean=1, stddev=0 for non-cluster weapons', () => {
     expect(clusterHitStats(mediumLaser)).toEqual({ mean: 1, stddev: 0 });
@@ -117,8 +88,6 @@ describe('clusterHitStats', () => {
 
   it('returns the cached LRM-10 expected hits with positive stddev', () => {
     const stats = clusterHitStats(lrm10);
-    // Mirrors the in-repo cluster table value (≈ 6.31). See the
-    // cached-table test for the canonical-vs-actual delta note.
     expect(stats.mean).toBeCloseTo(6.31, 1);
     expect(stats.stddev).toBeGreaterThan(0);
   });

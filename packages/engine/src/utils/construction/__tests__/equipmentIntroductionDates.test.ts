@@ -12,18 +12,14 @@ interface IntroductionDate {
 const fixtures = join(__dirname, 'fixtures', 'java-introduction-dates');
 const catalog = join(process.cwd(), 'public/data/equipment/official');
 // One JSON row per line, one file per batch (probe-regenerated data).
-const batches = new Map<string, IntroductionDate[]>(
-  readdirSync(fixtures)
-    .filter((file) => file.endsWith('.jsonl'))
-    .map((file) => [
-      file,
-      readFileSync(join(fixtures, file), 'utf8')
-        .split('\n')
-        .filter((line) => line.trim())
-        .map((line) => JSON.parse(line)),
-    ]),
-);
-const rows = [...batches.values()].flat();
+const rows: IntroductionDate[] = readdirSync(fixtures)
+  .filter((file) => file.endsWith('.jsonl'))
+  .flatMap((file) =>
+    readFileSync(join(fixtures, file), 'utf8')
+      .split('\n')
+      .filter((line) => line.trim())
+      .map((line): IntroductionDate => JSON.parse(line)),
+  );
 
 interface CatalogDates {
   readonly id: string;

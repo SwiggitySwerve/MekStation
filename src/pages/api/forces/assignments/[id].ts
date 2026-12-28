@@ -35,18 +35,12 @@ const FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_CLEAR_ASSIGNMENT_6 =
   'Failed to clear assignment';
 
 // =============================================================================
-// Response Types
-// =============================================================================
-
-type OperationResponse = ForceChangeResponse;
-
-// =============================================================================
 // Handler
 // =============================================================================
 
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse<OperationResponse | ApiErrorResponse>,
+  res: NextApiResponse<ForceChangeResponse | ApiErrorResponse>,
 ): Promise<void> {
   if (!initAssignmentDb(res)) return;
 
@@ -80,7 +74,7 @@ function handlePut(
   forceService: ReturnType<typeof getForceService>,
   assignmentId: string,
   req: NextApiRequest,
-  res: NextApiResponse<OperationResponse | ApiErrorResponse>,
+  res: NextApiResponse<ForceChangeResponse | ApiErrorResponse>,
 ) {
   try {
     saveAssignment(forceService, assignmentId, req.body as AssignmentRequest);
@@ -102,7 +96,7 @@ function handlePut(
 function handleDelete(
   forceService: ReturnType<typeof getForceService>,
   assignmentId: string,
-  res: NextApiResponse<OperationResponse | ApiErrorResponse>,
+  res: NextApiResponse<ForceChangeResponse | ApiErrorResponse>,
 ) {
   try {
     const db = getSQLiteService().getDatabase();

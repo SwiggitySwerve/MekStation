@@ -309,6 +309,7 @@ export class UnitLoaderService {
               frankenStructure: configuration.frankenStructure,
               equipment,
               bvContext: { sourceOnlySlots },
+              tonnage: configuration.tonnage,
             },
             configuration.jumpMP,
           ),
@@ -340,5 +341,4 @@ export class UnitLoaderService {
   }
 }
 
-// Singleton instance
 export const unitLoaderService = new UnitLoaderService();

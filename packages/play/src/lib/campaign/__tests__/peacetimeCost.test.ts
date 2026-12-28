@@ -1,12 +1,9 @@
 /** MekHQ's peacetime costs: the force's total and the charge on the first. */
-import { readFileSync } from 'node:fs';
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IForce } from '@/types/campaign/Force';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { monthlyPeacetimeCosts } from '@/lib/finances/peacetimeCost';
-import { unitRunningCosts } from '@/lib/unit-cost/runningCosts';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
 
@@ -14,18 +11,7 @@ import { selectDailyCostProjection } from '../dailyCostProjection';
 import { processDailyCosts } from '../dailyCostsProcessing';
 import { createDailyCostsProcessor } from '../processors/dailyCostsProcessor';
 import { useCampaignRosterStore } from './campaignDayStores.test-helpers';
-
-/** A unit's limits holding only what these costs are read from. */
-function limits(path: string, maintenanceQuirks?: string[]): IUnitMaxState {
-  const design = JSON.parse(
-    readFileSync(`public/data/units/${path}.json`, 'utf8'),
-  ) as object;
-  const runningCosts = unitRunningCosts(design);
-  return {
-    maintenanceQuirks,
-    newPrice: { cBills: 1, upkeep: { tons: 1, runningCosts } },
-  } as unknown as IUnitMaxState;
-}
+import { limits } from './peacetimeLimits.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const DROPSHIP = 'capital/Achilles (2582)';

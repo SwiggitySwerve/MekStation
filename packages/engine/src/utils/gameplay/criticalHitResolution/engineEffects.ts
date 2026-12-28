@@ -20,7 +20,6 @@ import {
 
 export function applyEngineHit(
   unitId: string,
-  _location: string,
   componentDamage: IComponentDamageState,
   events: CriticalHitEvent[],
 ): { effect: ICriticalEffect; updatedDamage: IComponentDamageState } {
@@ -63,8 +62,6 @@ export function applyGyroHit(
     optionalRules,
   });
 
-  // Per `structure-psr-reason-as-discriminated-code` (PR E): canonical
-  // damage-bucket reasonCode for crit-driven gyro PSRs.
   if (additionalModifier !== undefined) {
     events.push({
       type: 'psr_triggered',
@@ -91,9 +88,25 @@ export function applyGyroHit(
   };
 }
 
+/** A head hit that kills the pilot: the fatal wound, then the unit's loss. */
+export function fatalHeadWoundEvents(unitId: string): CriticalHitEvent[] {
+  return [
+    {
+      type: 'pilot_hit',
+      payload: {
+        unitId,
+        wounds: PILOT_DEATH_WOUND_THRESHOLD,
+        totalWounds: PILOT_DEATH_WOUND_THRESHOLD,
+        source: 'head_hit',
+        consciousnessCheckRequired: false,
+      },
+    },
+    { type: 'unit_destroyed', payload: { unitId, cause: 'pilot_death' } },
+  ];
+}
+
 export function applyCockpitHit(
   unitId: string,
-  _location: string,
   componentDamage: IComponentDamageState,
   events: CriticalHitEvent[],
   secondSeatAlive = false,
@@ -106,24 +119,7 @@ export function applyCockpitHit(
     };
   }
 
-  events.push({
-    type: 'pilot_hit',
-    payload: {
-      unitId,
-      wounds: PILOT_DEATH_WOUND_THRESHOLD,
-      totalWounds: PILOT_DEATH_WOUND_THRESHOLD,
-      source: 'head_hit',
-      consciousnessCheckRequired: false,
-    },
-  });
-
-  events.push({
-    type: 'unit_destroyed',
-    payload: {
-      unitId,
-      cause: 'pilot_death',
-    },
-  });
+  events.push(...fatalHeadWoundEvents(unitId));
 
   return {
     effect: {

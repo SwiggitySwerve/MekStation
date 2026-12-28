@@ -136,8 +136,4 @@ export function runHeatSuicideDetectionTests({
       expect(anomalies).toHaveLength(0);
     });
   });
-
-  // =========================================================================
-  // Anomaly Structure Tests
-  // =========================================================================
 }

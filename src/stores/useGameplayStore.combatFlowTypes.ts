@@ -8,7 +8,6 @@ import type {
   IGameSession,
   IGameplayUIState,
   IWeaponStatus,
-  WeaponFireMode,
 } from '@/types/gameplay';
 
 import type { InteractivePhase } from './useGameplayStore.helpers';
@@ -23,7 +22,6 @@ export interface CombatFlowsSlice {
   plannedMovement: IPlannedMovement | null;
   attackPlan: IAttackPlan;
   attackIntent: IAttackIntentState;
-  weaponModesByUnitId: Record<string, Readonly<Record<string, WeaponFireMode>>>;
   unitWeapons: Record<string, readonly IWeaponStatus[]>;
   interactivePhase: InteractivePhase;
   validMovementHexes: readonly { q: number; r: number }[];

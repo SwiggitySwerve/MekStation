@@ -9,11 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
-import { TargetedSaveUnitDialog } from '@/components/customizer/tabs/MultiUnitTabs';
-import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabsController.dialogs';
 import { useUnitValidation } from '@/hooks/useUnitValidation';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -28,15 +24,12 @@ import {
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 
 import zeusX from '../../../../../public/data/units/battlemechs/4-clan-invasion/standard/Zeus-X ZEU-X.json';
+import { Harness } from './readinessHarness.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { create: jest.fn(), save: jest.fn() },
@@ -59,6 +52,8 @@ jest.mock('@/components/shared/Toast', () => ({
 const yearWarnings = (year: number) => [
   `Warning: CASE II exists from 3064, this design is from ${year}`,
   `Warning: Composite exists from 3061, this design is from ${year}`,
+  // The armor of the arms and legs only.
+  `Warning: Reactive exists from 3063, this design is from ${year}`,
 ];
 
 function EditorMessages(): React.ReactElement {
@@ -87,20 +82,10 @@ function open(design: unknown, published: boolean) {
   const tab = { id, name, tonnage, techBase, unitType };
   useTabManagerStore.setState({ tabs: [tab], activeTabId: id });
   function Editor(): React.ReactElement {
-    const handlers = useDialogHandlers(jest.fn(), jest.fn(), () => tab);
     return (
       <UnitStoreContext.Provider value={store}>
         <EditorMessages />
-        <button onClick={() => handlers.openSaveDialog(id)}>Begin save</button>
-        <TargetedSaveUnitDialog
-          isOpen={handlers.saveDialog.isOpen}
-          isSaving={handlers.isSaving}
-          currentUnitId={handlers.saveDialog.tabId ?? undefined}
-          initialChassis={handlers.saveDialog.chassis}
-          initialVariant={handlers.saveDialog.variant}
-          onSave={handlers.handleSaveDialogSave}
-          onCancel={handlers.handleSaveDialogCancel}
-        />
+        <Harness tab={tab} />
       </UnitStoreContext.Provider>
     );
   }

@@ -1,7 +1,6 @@
 /**
  * Separate a single measured head laser only when both levels expose the
  * same complete aperture and neither edit can touch the glass.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

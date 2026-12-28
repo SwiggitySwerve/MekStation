@@ -1,5 +1,6 @@
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 
+import { validateBlkLine } from './blkLine';
 import { readBlkProtoEquipmentName } from './BlkProtoEquipmentEntry';
 
 /**
@@ -148,12 +149,7 @@ export function getBlkProtoEquipmentExportErrors(
   const errors: string[] = [];
   for (const names of Object.values(emitted)) {
     for (const name of names) {
-      // Line breaks and tags change the block structure rather than name a mount.
-      if (/[\r\n<>]/.test(name)) {
-        errors.push(
-          `ProtoMek equipment must be a single BLK line without tags: ${JSON.stringify(name)}`,
-        );
-      }
+      validateBlkLine(name, 'ProtoMek equipment', errors);
     }
   }
   if (errors.length > 0) return errors;

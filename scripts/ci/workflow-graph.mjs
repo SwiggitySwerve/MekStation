@@ -34,8 +34,7 @@ function readAllWorkflows(root) {
         typeof value.name !== 'string' ||
         !value.on ||
         typeof value.on !== 'object' ||
-        Array.isArray(value.on) ||
-        !value.jobs
+        Array.isArray(value.on)
       )
         throw new Error(`Unknown workflow shape: ${file}`);
       return { file, ...value };

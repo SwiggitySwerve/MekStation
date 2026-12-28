@@ -1,7 +1,6 @@
 /**
  * A shield across five tubes of a shoulder rack leaves fifteen visible.
  * Require both levels and a matching, smaller insert beneath the shield.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   isLauncherStyle,

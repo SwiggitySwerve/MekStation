@@ -87,9 +87,7 @@ export function getRecentPromotionModifier(
   campaign: ICampaign,
 ): number {
   const now = toDate(campaign.currentDate);
-  const promotionDate = toDate(
-    entry.lastPromotionDate as Date | string | undefined,
-  );
+  const promotionDate = toDate(entry.lastPromotionDate);
 
   if (!now || !promotionDate) return 0;
 

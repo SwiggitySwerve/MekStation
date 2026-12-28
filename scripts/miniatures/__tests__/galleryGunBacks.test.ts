@@ -1,7 +1,6 @@
 /**
  * The hanging backs of a real print: each detail level gives its seats their
  * own heels, and names the stock guns which no short heel can close.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 

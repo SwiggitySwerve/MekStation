@@ -1,13 +1,4 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import {
-  BoxGeometry,
-  LatheGeometry,
-  PlaneGeometry,
-  Vector2,
-  type BufferGeometry,
-} from 'three';
-
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import { BoxGeometry, LatheGeometry, PlaneGeometry, Vector2 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -28,20 +19,11 @@ import { barrelShells } from '../gallery/stripCandidates';
 import { nestedTubes } from '../gallery/stripComposite';
 import { dorsalCannon } from '../gallery/stripDorsal';
 import { galleryEyes, stripMesh, StripEdits } from '../gallery/stripMesh';
+import { geometrySurface as part } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
-
-function part(geometry: BufferGeometry, material = M.Armor): IMiniatureSurface {
-  return {
-    group: G.Upper,
-    material,
-    positions: Float32Array.from(geometry.getAttribute('position').array),
-    normals: Float32Array.from(geometry.getAttribute('normal').array),
-    indices: Uint32Array.from(geometry.getIndex()!.array),
-  };
-}
 
 function dorsal(side: number, centered: boolean, change = '') {
   // The vision panel and hull share a vertex. The housing bridges the
@@ -68,22 +50,16 @@ function dorsal(side: number, centered: boolean, change = '') {
   ];
   if (change !== 'flat') profile.push([0.8, 8], [0.8, 7.5]);
   profile.push([0, profile.at(-1)![1]]);
-  const barrel = part(
-    new LatheGeometry(
-      profile.map(([r, y]) => new Vector2(r, y)),
-      24,
-    ).translate(x, 0, z),
-    change === 'protected' ? M.Glint : M.Armor,
-  );
-  if (change === 'second')
-    original.push(
-      part(
-        new LatheGeometry(
-          profile.map(([r, y]) => new Vector2(r, y)),
-          24,
-        ).translate(-x, 0, z),
-      ),
+  const barrelAt = (at: number, material?: M) =>
+    part(
+      new LatheGeometry(
+        profile.map(([r, y]) => new Vector2(r, y)),
+        24,
+      ).translate(at, 0, z),
+      material,
     );
+  const barrel = barrelAt(x, change === 'protected' ? M.Glint : M.Armor);
+  if (change === 'second') original.push(barrelAt(-x));
   if (change === 'loose')
     original.push(part(new BoxGeometry(0.5, 1, 0.5).translate(x + 1.5, -2, z)));
   if (change === 'screen')

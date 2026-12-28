@@ -160,23 +160,14 @@ async function handleDelete(
     deleted += 1;
   }
 
-  // Restore AFTER the deletes: reactivating first would just be undone
-  // by nothing, but doing it last means the final state is the one the
-  // caller asked for even if it named an id it also deleted.
   const restoreActiveId =
     typeof body.restoreActiveId === 'string' ? body.restoreActiveId : null;
   if (restoreActiveId === null) {
-    // Response shape stays exactly as it was for callers that did not
-    // ask for a restore - adding a field they never requested would
-    // change their contract for no benefit.
     res.status(200).json({ success: true, deleted });
     return;
   }
 
-  // A restore target that no longer exists is reported, not thrown:
-  // the harness cannot know whether the identity it saw at start was
-  // removed by something else meanwhile, and failing teardown over it
-  // would turn a tidy-up into a test failure.
+  // A missing restore target is reported, not thrown.
   const existing = await repository.getById(restoreActiveId);
   if (existing) await repository.setActive(restoreActiveId);
 

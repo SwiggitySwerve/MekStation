@@ -8,14 +8,7 @@
  * must first be transformed by @babel/plugin-transform-typescript").
  * Every module that reaches the campaign journal - the genesis append,
  * the migration state machine - imports it, so a spec cannot load them at
- * all. `npx tsx` compiles them without complaint, which is the runner
- * this repo already uses for TypeScript CLIs (`scripts/validate-units/validate-bv.ts`
- * and the rest of the `npx tsx` package scripts). The relative `../../src`
- * imports below follow that same precedent rather than the `@/` alias.
- *
- * `flags` reports the production flag and the resolver's answer as a
- * real Node process that loaded the modules sees them, so a caller can
- * assert them rather than trust a comment.
+ * all. `npx tsx` compiles them without complaint.
  *
  * The database path must name an EXISTING file. `SQLiteService` creates
  * and migrates whatever it is pointed at, so a typo would manufacture an

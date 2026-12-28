@@ -24,10 +24,6 @@ import {
   buildHeadline,
 } from './QuickSimResultPanel.summary';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 export interface QuickSimResultSummaryProps {
   /** Encounter id used to construct the deep-link URL. */
   encounterId: string;
@@ -42,10 +38,6 @@ export interface QuickSimResultSummaryProps {
   /** Optional className for layout containers. */
   className?: string;
 }
-
-// =============================================================================
-// Component
-// =============================================================================
 
 /**
  * Compact summary bar. Renders empty-state CTA when `result` is null /

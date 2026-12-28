@@ -15,7 +15,6 @@ import {
 } from '../RecordSheetCanvasPreview';
 
 type PendingRender = {
-  canvas: HTMLCanvasElement;
   id: string;
   resolve: () => void;
   reject: (error: Error) => void;
@@ -31,7 +30,6 @@ const mockRenderPreview = jest.fn(
   (canvas: HTMLCanvasElement, data: { id: string }) =>
     new Promise<void>((resolve, reject) => {
       pendingRenders.push({
-        canvas,
         id: data.id,
         reject,
         resolve: () => {
@@ -89,7 +87,6 @@ function PreviewWithRenderer({
       testId="sheet-canvas"
       width={612}
       height={792}
-      scale={0.8}
     />
   );
 }

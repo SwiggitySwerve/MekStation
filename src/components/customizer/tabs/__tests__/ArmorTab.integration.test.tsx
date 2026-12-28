@@ -361,9 +361,6 @@ test('keeps the click and keyboard instructions for screen readers only', () => 
     </UnitStoreContext.Provider>,
   );
 
-  expect(
-    screen.queryByText('Click a location to edit armor values'),
-  ).not.toBeInTheDocument();
   // The FRONT and REAR headers replace the old visible caption.
   expect(screen.queryByText(/click a location to edit/i)).toBeNull();
   expect(screen.queryByText(/^(Left|Right)$/)).toBeNull();

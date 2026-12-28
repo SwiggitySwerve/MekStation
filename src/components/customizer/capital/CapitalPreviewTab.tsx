@@ -167,7 +167,6 @@ export function CapitalPreviewTab({
         onExportPDF: () =>
           getRecordSheetService().exportPDF(data, {
             paperSize,
-            includePilotData: false,
           }),
         onPrint: () =>
           getRecordSheetService().printRecordSheet(data, paperSize),

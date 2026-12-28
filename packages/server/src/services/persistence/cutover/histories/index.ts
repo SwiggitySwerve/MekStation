@@ -1,9 +1,3 @@
-/**
- * Read-only evidence owner for copied SQLite histories, for the Phase 5
- * cutover coordinator. See README.md in this folder.
- *
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
 export { inspectSqliteHistories } from './inspectSqliteHistories';
 export {
   inspectAndVerifyHostedContinuations,

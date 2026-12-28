@@ -1,28 +1,15 @@
 /** What the order screen promises is what the day's search rolls against. */
 import type { IAcquisitionRequest } from '@/types/campaign/acquisition/acquisitionTypes';
-import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
-import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
 import { searchOdds } from '../searchOdds';
-
-const campaign = (options: object): ICampaign =>
-  ({
-    currentDate: new Date('3025-06-15T00:00:00Z'),
-    campaignType: CampaignType.MERCENARY,
-    options: {
-      ...createDefaultCampaignOptions(),
-      useAcquisitionSystem: true,
-      ...options,
-    },
-  }) as unknown as ICampaign;
+import { campaign } from './searchCampaign.test-helpers';
 
 const tech = (pilotName: string, experienceLevel: MarketExperienceLevel) =>
   ({

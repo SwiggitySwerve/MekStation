@@ -1,7 +1,6 @@
 /**
  * A sword variant exchanges only its gripping hand. Keep the selected
  * carrier's removal count, ordinary poses and custom sockets unchanged.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

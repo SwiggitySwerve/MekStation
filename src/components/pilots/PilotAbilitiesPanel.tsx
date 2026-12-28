@@ -1,24 +1,8 @@
 /**
- * PilotAbilitiesPanel — Phase 5 Wave 2a SPA editor section.
- *
- * Mounted on the pilot detail page (and the post-creation flow) below
- * the existing skills + career stats. Lists every SPA the pilot owns
- * with category accent + designation + source, and exposes an
- * "Add Ability" button that opens `<SPAPickerModal>` configured for
- * purchase.
- *
- * Architectural notes:
- *   - All catalog lookups go through `@/lib/spa.getOwnedSPADefinition()` —
- *     never duplicate the catalog or hardcode displayName/description.
- *   - State changes (purchase + remove) flow through `usePilotStore`
- *     so the rest of the app (roster, mech assignment) sees fresh data.
- *   - The "Remove" affordance is rendered for every row but disabled
- *     outside the creation flow, with the reason in text above the list — that's
- *     less surprising than hiding it entirely (per spec task 6.3).
- *   - When a flaw is added, the panel surfaces the XP grant in a toast
- *     so the user understands why their XP pool went up.
- *   - Creation uses the browse picker so origin-only implants with no
- *     XP price remain selectable. The pilot service validates purchases.
+ * The pilot's special abilities: what they own, and adding more. Remove stays
+ * visible on every row but is off after creation, with the reason above the
+ * list. Creation uses the browse picker so that origin-only implants with no XP
+ * price can still be chosen; the pilot service validates purchases.
  */
 
 import React, { useCallback, useId, useMemo, useState } from 'react';
@@ -38,10 +22,6 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 import { usePilotSelector, usePilotStore } from '@/stores/usePilotStore';
 
-// =============================================================================
-// Props
-// =============================================================================
-
 export interface IPilotAbilitiesPanelProps {
   /** The pilot whose abilities are being edited. */
   pilot: IPilot;
@@ -52,10 +32,6 @@ export interface IPilotAbilitiesPanelProps {
   /** Inside the progression panel, which shows the XP and the error. */
   embedded?: boolean;
 }
-
-// =============================================================================
-// Owned-ability row
-// =============================================================================
 
 interface OwnedRowProps {
   abilityRef: IPilotAbilityRef;
@@ -161,10 +137,6 @@ function OwnedAbilityRow({
     </li>
   );
 }
-
-// =============================================================================
-// Main panel
-// =============================================================================
 
 /**
  * The Abilities section. Encapsulates list + add button + modal so the

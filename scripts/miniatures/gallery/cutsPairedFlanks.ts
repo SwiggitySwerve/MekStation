@@ -1,7 +1,6 @@
 /**
  * A pair of single-piece gun arms can have separate ornamental bolts.
  * Trace their actual contacts before matching the two shoulder selectors.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Triangle, Vector3 } from 'three';
 

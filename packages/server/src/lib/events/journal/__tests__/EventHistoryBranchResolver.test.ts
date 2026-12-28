@@ -4,10 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type {
-  EventHistoryBranchErrorCode,
-  IEventHistoryBranch,
-} from '@/lib/events/journal/EventHistoryBranchContract';
+import type { IEventHistoryBranch } from '@/lib/events/journal/EventHistoryBranchContract';
 
 import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import {
@@ -28,6 +25,7 @@ import {
   materializeBranchPath,
   resolveBranchPath,
 } from '../EventHistoryBranchResolver';
+import { codeOfAsync } from './eventHistorySeed.test-helpers';
 
 const STREAM = { streamType: 'match', streamId: 'stream-1' } as const;
 const DIGEST_A = 'a'.repeat(64);
@@ -92,18 +90,6 @@ function readerOver(events: readonly IBranchEventView[]): IBranchSegmentReader {
           event.streamRevision <= segment.throughRevision,
       ),
   };
-}
-
-async function codeOf(
-  run: () => Promise<unknown>,
-): Promise<EventHistoryBranchErrorCode | 'no-throw'> {
-  try {
-    await run();
-  } catch (error) {
-    if (error instanceof EventHistoryBranchError) return error.code;
-    throw error;
-  }
-  return 'no-throw';
 }
 
 describe('EventHistoryBranchResolver', () => {
@@ -315,7 +301,7 @@ describe('EventHistoryBranchResolver', () => {
 
     // Missing revision inside the child suffix.
     expect(
-      await codeOf(() =>
+      await codeOfAsync(() =>
         materializeBranchPath(
           readerOver(complete.filter((e) => e.eventId !== 'candidate-1#3')),
           head,
@@ -326,7 +312,7 @@ describe('EventHistoryBranchResolver', () => {
     // The child anchors to a base event that is not what the parent
     // actually holds at that revision.
     expect(
-      await codeOf(() =>
+      await codeOfAsync(() =>
         materializeBranchPath(
           readerOver(
             complete.map((e) =>
@@ -340,7 +326,7 @@ describe('EventHistoryBranchResolver', () => {
 
     // Broken digest linkage across the parent/child boundary.
     expect(
-      await codeOf(() =>
+      await codeOfAsync(() =>
         materializeBranchPath(
           readerOver(
             complete.map((e) =>
@@ -356,7 +342,7 @@ describe('EventHistoryBranchResolver', () => {
 
     // A root prefix whose first event claims a predecessor.
     expect(
-      await codeOf(() =>
+      await codeOfAsync(() =>
         materializeBranchPath(
           readerOver(
             complete.map((e) =>
@@ -372,7 +358,7 @@ describe('EventHistoryBranchResolver', () => {
 
     // An event schema version that is not a positive safe integer.
     expect(
-      await codeOf(() =>
+      await codeOfAsync(() =>
         materializeBranchPath(
           readerOver(
             complete.map((e) =>
@@ -386,7 +372,7 @@ describe('EventHistoryBranchResolver', () => {
 
     // A reader that answers with another branch's events.
     expect(
-      await codeOf(() =>
+      await codeOfAsync(() =>
         materializeBranchPath(
           {
             read: async () => [view('elsewhere', 1, null)],

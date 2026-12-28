@@ -4,9 +4,6 @@
  * that read model bytes run only when every described file is installed,
  * and are reported as skipped otherwise. A job that must have the files sets
  * MEKSTATION_REQUIRE_MODELS=1, which turns a missing file into a load error.
- *
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';

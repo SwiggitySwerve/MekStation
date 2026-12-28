@@ -148,9 +148,7 @@ export function renderAerospaceSVG(data: IAerospaceRecordSheetData): string {
   <text x="${MARGIN + 4}" y="${pilotY + 22}" font-family="${FONT}" font-size="7" fill="#000">Gunnery: ${esc(data.pilot.gunnery)}   Piloting: ${esc(data.pilot.piloting)}${data.pilot.edge !== undefined ? `   Edge: ${esc(data.pilot.edge)}` : ''}</text>`;
   }
 
-  // ── Special Abilities block ─────────────────────────────────────────────
-  // Phase 5 Wave 3 — SPA block sits to the right of the pilot panel so it
-  // doesn't collide with the footer or pilot stat box.
+  // Right of the pilot panel, clear of the footer and the pilot stat box.
   if (data.specialAbilities && data.specialAbilities.length > 0) {
     body += buildSPASectionString(
       { entries: data.specialAbilities, hasContent: true },

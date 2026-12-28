@@ -1,7 +1,6 @@
 /**
  * The Uraeus carries a removable blade below a rail and pivot. Both
  * fittings stay on the forearm when the blade or the hand is removed.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 

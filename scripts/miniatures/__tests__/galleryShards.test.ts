@@ -1,6 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { BoxGeometry } from 'three';
-
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -24,38 +21,18 @@ import { registerTorsoCollars } from '../gallery/collarBounds';
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
 import { registerTorsoAttachments } from '../gallery/cutsAttachments';
 import { clearArmShards } from '../gallery/cutsShard';
-import { readGalleryJobs } from '../gallery/inputs';
 import { registerPodShoulders } from '../gallery/podBounds';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { ShellContacts } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { box } from './armorBox.test-support';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
 type Body = readonly IMiniatureSurface[];
-
-function box(
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  d: number,
-  h: number,
-  material = M.Armor,
-): IMiniatureSurface {
-  const geo = new BoxGeometry(w, d, h).translate(x, y, z);
-  return {
-    group: G.Upper,
-    material,
-    positions: Float32Array.from(geo.getAttribute('position').array),
-    normals: Float32Array.from(geo.getAttribute('normal').array),
-    indices: Uint32Array.from(geo.getIndex()!.array),
-  };
-}
 
 function damage(body: Body, cuts: readonly ISectionCut[], root: S) {
   const loss = sectionSubtree(root, C.BIPED);
@@ -95,17 +72,7 @@ const gun = box(-12, 5, 32, 2, 9, 3, M.Trim);
 const body = [...core, shoulder, gun];
 const repair = (surfaces: Body) => clearArmShards(surfaces, cuts, C.BIPED);
 
-async function pickBiped(id: string) {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([id]);
-  const rosters = new Map();
-  for (const stock of job.body.variantIds)
-    rosters.set(stock, await readGalleryRoster(stock, C.BIPED));
-  return selectGalleryPrint(job, recipes, rosters, directory);
-}
+const pickBiped = async (id: string) => (await readStockPrint(id)).print;
 
 function priorCuts(
   pick: Awaited<ReturnType<typeof pickBiped>>,

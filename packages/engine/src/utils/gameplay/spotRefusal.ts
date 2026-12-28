@@ -6,6 +6,7 @@ import {
 } from '@/types/gameplay';
 
 import { sessionAttackLineOfSight } from './combatProjection.los';
+import { isRepresentedSpotterOperational } from './indirectFireSpotters';
 import { effectiveSessionGrid } from './sessionTerrain';
 import { isWithinSensorRange } from './visibility';
 
@@ -33,7 +34,9 @@ export function spotRefusal(
   if (!unit || unit.destroyed || unit.hasRetreated || unit.hasEjected) {
     return 'This unit is out of the battle.';
   }
-  if (unit.shutdown || !unit.pilotConscious) return 'This unit cannot spot.';
+  // The same facts an indirect attack asks of its spotter: among them, a unit
+  // that got off its host this turn is inactive (Entity.java:2297, :11288).
+  if (!isRepresentedSpotterOperational(unit)) return 'This unit cannot spot.';
   if (unit.sprintedThisTurn || unit.isEvading) {
     return 'This unit cannot spot after sprinting or evading.';
   }

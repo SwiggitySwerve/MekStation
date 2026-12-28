@@ -2,7 +2,6 @@
  * Leave a thin leftover of a cut as it is without the repair. Closed with a
  * cap, it turns into a slab that hangs in the air. It is not taken away: a gun
  * that the plane slices lengthwise is as thin, and still looks whole.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '../miniatureAssets/format';
 import type { IClipResult } from './boundedClip';

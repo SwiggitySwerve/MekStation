@@ -2,7 +2,7 @@
  * Ways to measure the downloaded print at build time: a flat face, a cross
  * section and the circle of a round part.
  */
-import { areaOf, areaVector, shells, weldCorners } from '../measure';
+import { areaOf, areaVector, bounds, shells, weldCorners } from '../measure';
 import {
   add,
   dot,
@@ -45,13 +45,7 @@ const MIN_AREA = 10;
 /** The box round some points, and its middle. */
 export function span(points: readonly Vec3[]): ISpan {
   if (!points.length) throw Error('Cyclops print: nothing to measure');
-  const side = (pick: (...v: number[]) => number): Vec3 => {
-    const [x, y, z] = [0, 1, 2].map((j) =>
-      points.reduce((best, p) => pick(best, p[j]), points[0][j]),
-    );
-    return [x, y, z];
-  };
-  const [lo, hi] = [side(Math.min), side(Math.max)];
+  const { lo, hi } = bounds([points]);
   return { lo, hi, mid: mul(add(lo, hi), 0.5) };
 }
 
@@ -113,15 +107,9 @@ export function faceAt(
       return groups;
     }, [])
     .map((group) => {
-      const plane = planeOf(group.map((h) => h.t));
-      return {
-        plane,
-        whole: patch(
-          mesh,
-          plane,
-          group.map((h) => h.t),
-        ),
-      };
+      const seed = group.map((h) => h.t);
+      const plane = planeOf(seed);
+      return { plane, whole: patch(mesh, plane, seed) };
     })
     .filter(({ whole }) => areaOf(whole) >= MIN_AREA);
   if (faces.length !== 1)

@@ -20,12 +20,32 @@ export function buildTargetGeometryFields(
       (grid && targetState
         ? buildPhysicalTerrainContext(attackerState, targetState, grid)
         : undefined),
-    targetInFrontArc: resolveTargetInFrontArc(options),
+    targetInFrontArc:
+      context.targetInFrontArc ??
+      (targetState
+        ? isTargetInFrontArc(
+            attackerState.position,
+            attackerState.facing,
+            targetState.position,
+          )
+        : undefined),
     standingAttackerHeightAboveTargetHeight:
       context.standingAttackerHeightAboveTargetHeight,
     proneTargetElevationInRange: context.proneTargetElevationInRange,
-    targetDirectlyAheadOfFeet: resolveTargetDirectlyAheadOfFeet(options),
-    targetDirectlyBehindFeet: resolveTargetDirectlyBehindFeet(options),
+    targetDirectlyAheadOfFeet:
+      context.targetDirectlyAheadOfFeet ??
+      (targetState
+        ? isTargetDirectlyAhead(
+            attackerState.position,
+            attackerState.facing,
+            targetState.position,
+          )
+        : undefined),
+    targetDirectlyBehindFeet:
+      context.targetDirectlyBehindFeet ??
+      (targetState
+        ? isTargetDirectlyBehindFeet(attackerState, targetState)
+        : undefined),
     targetIsSwarmingInfantryOnAttacker:
       context.targetIsSwarmingInfantryOnAttacker ??
       targetIsSwarmingInfantryOnAttacker(attackerId, targetState),
@@ -46,45 +66,4 @@ export function buildTargetGeometryFields(
         )
       : undefined,
   };
-}
-
-function resolveTargetInFrontArc(
-  options: IBuildPhysicalAttackInputOptions,
-): boolean | undefined {
-  const { attackerState, context, targetState } = options;
-  if (!targetState) return context.targetInFrontArc;
-  return (
-    context.targetInFrontArc ??
-    isTargetInFrontArc(
-      attackerState.position,
-      attackerState.facing,
-      targetState.position,
-    )
-  );
-}
-
-function resolveTargetDirectlyAheadOfFeet(
-  options: IBuildPhysicalAttackInputOptions,
-): boolean | undefined {
-  const { attackerState, context, targetState } = options;
-  if (!targetState) return context.targetDirectlyAheadOfFeet;
-  return (
-    context.targetDirectlyAheadOfFeet ??
-    isTargetDirectlyAhead(
-      attackerState.position,
-      attackerState.facing,
-      targetState.position,
-    )
-  );
-}
-
-function resolveTargetDirectlyBehindFeet(
-  options: IBuildPhysicalAttackInputOptions,
-): boolean | undefined {
-  const { attackerState, context, targetState } = options;
-  if (!targetState) return context.targetDirectlyBehindFeet;
-  return (
-    context.targetDirectlyBehindFeet ??
-    isTargetDirectlyBehindFeet(attackerState, targetState)
-  );
 }

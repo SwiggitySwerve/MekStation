@@ -1,9 +1,5 @@
 import {
   logger,
-  debug,
-  info,
-  warn,
-  error,
   enableTestMode,
   disableTestMode,
   clearCapturedDiagnostics,
@@ -47,24 +43,24 @@ describe('logger', () => {
     });
   });
 
-  describe('exported functions', () => {
-    it('should export debug function', () => {
-      debug('test');
+  describe('level functions', () => {
+    it('should write debug output', () => {
+      logger.debug('test');
       expect(consoleDebugSpy).toHaveBeenCalledWith('test');
     });
 
-    it('should export info function', () => {
-      info('test');
+    it('should write info output', () => {
+      logger.info('test');
       expect(consoleInfoSpy).toHaveBeenCalledWith('test');
     });
 
-    it('should export warn function', () => {
-      warn('test');
+    it('should write warn output', () => {
+      logger.warn('test');
       expect(consoleWarnSpy).toHaveBeenCalledWith('test');
     });
 
-    it('should export error function', () => {
-      error('test');
+    it('should write error output', () => {
+      logger.error('test');
       expect(consoleErrorSpy).toHaveBeenCalledWith('test');
     });
   });

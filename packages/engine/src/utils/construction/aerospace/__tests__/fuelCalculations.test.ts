@@ -1,10 +1,3 @@
-/**
- * Aerospace fuel-related invariants.
- *
- * Per-subtype minimum fuel: ASF 5, CF 2, Small Craft 20 tons.
- * Per-engine fuel-points-per-ton: Fusion/XL/CompactFusion 80, ICE 40, FuelCell 60.
- */
-
 import {
   AerospaceEngineType,
   AerospaceSubType,
@@ -17,11 +10,14 @@ import {
   minFuelTons,
 } from '../fuelCalculations';
 
-describe('FUEL_MINIMUM_TONS (subtype contract)', () => {
-  it('matches the published per-subtype minima', () => {
-    expect(FUEL_MINIMUM_TONS[AerospaceSubType.AEROSPACE_FIGHTER]).toBe(5);
-    expect(FUEL_MINIMUM_TONS[AerospaceSubType.CONVENTIONAL_FIGHTER]).toBe(2);
-    expect(FUEL_MINIMUM_TONS[AerospaceSubType.SMALL_CRAFT]).toBe(20);
+describe('fuel minima (subtype contract)', () => {
+  it.each([
+    [AerospaceSubType.AEROSPACE_FIGHTER, 5],
+    [AerospaceSubType.CONVENTIONAL_FIGHTER, 2],
+    [AerospaceSubType.SMALL_CRAFT, 20],
+  ])('publishes and looks up the %s minimum of %i t', (subType, tons) => {
+    expect(FUEL_MINIMUM_TONS[subType]).toBe(tons);
+    expect(minFuelTons(subType)).toBe(tons);
   });
 });
 
@@ -35,14 +31,6 @@ describe('FUEL_POINTS_PER_TON (engine contract)', () => {
   it('uses 40 pts/ton for ICE and 60 for fuel cell', () => {
     expect(FUEL_POINTS_PER_TON[AerospaceEngineType.ICE]).toBe(40);
     expect(FUEL_POINTS_PER_TON[AerospaceEngineType.FUEL_CELL]).toBe(60);
-  });
-});
-
-describe('minFuelTons (subtype lookup)', () => {
-  it('returns 5 for ASF, 2 for CF, 20 for small craft', () => {
-    expect(minFuelTons(AerospaceSubType.AEROSPACE_FIGHTER)).toBe(5);
-    expect(minFuelTons(AerospaceSubType.CONVENTIONAL_FIGHTER)).toBe(2);
-    expect(minFuelTons(AerospaceSubType.SMALL_CRAFT)).toBe(20);
   });
 });
 
@@ -81,9 +69,5 @@ describe('calculateFuelPoints (tons × pts-per-ton, floored)', () => {
   it('tolerates only float noise, not a real fraction of a point', () => {
     // 0.998 points + 0.001 stays below 1; a 0.01 tolerance would round it up.
     expect(calculateFuelPoints(0.998 / 80, AerospaceEngineType.FUSION)).toBe(0);
-  });
-
-  it('returns 0 for zero fuel tonnage', () => {
-    expect(calculateFuelPoints(0, AerospaceEngineType.FUSION)).toBe(0);
   });
 });

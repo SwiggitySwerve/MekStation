@@ -1,14 +1,11 @@
 /**
  * Aerospace Combat Events
  *
- * Discriminated-union event types emitted by the aerospace combat pipeline.
- * The combat engine is expected to collect these from resolver return values
- * and fan them out onto whatever event bus / replay log is in use.
+ * Discriminated-union events returned by the aerospace resolvers; an attack
+ * records them in the `aerospaceEvents` field of DamageApplied.
  */
 
 import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
-
-// Event tag enum
 
 export enum AerospaceEventType {
   /** SI value changed (usually decreased). */
@@ -17,11 +14,8 @@ export enum AerospaceEventType {
   CONTROL_ROLL = 'ControlRoll',
   /** A component / system was destroyed by an aerospace crit. */
   COMPONENT_DESTROYED = 'ComponentDestroyed',
-  /** The unit was destroyed. */
   UNIT_DESTROYED = 'UnitDestroyed',
 }
-
-// Event payloads
 
 export interface ISIReducedEvent {
   readonly type: AerospaceEventType.SI_REDUCED;

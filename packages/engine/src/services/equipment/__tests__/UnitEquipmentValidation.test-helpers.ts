@@ -1,15 +1,4 @@
-/**
- * Unit Equipment Validation Integration Tests
- *
- * Validates that all canonical units can have their equipment properly resolved
- * and their configurations validated against BattleTech construction rules.
- *
- * This test programmatically loads all mech units and verifies:
- * - Equipment IDs can be resolved by the EquipmentRegistry
- * - Unit configurations are valid
- * - Critical slot assignments are correct
- * - Tech base compatibility
- */
+/** Reports how many canonical mech equipment ids the registry resolves. */
 
 import * as fs from 'fs';
 import * as path from 'path';

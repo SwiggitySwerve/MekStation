@@ -2,7 +2,6 @@
  * A pair of blind, vertical sockets can hold separate rounded inserts or
  * be bored into the projecting sleeves of an integral forearm. The two
  * rims determine the roll on that arm, independently of the opposite arm.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

@@ -1,6 +1,6 @@
 import * as H from './movementCommands.test-helpers';
 
-const { ActuatorType, buildMovementCommands, makeCtx } = H;
+const { ActuatorType, buildMovementCommands, makeComponentDamage, makeCtx } = H;
 
 describe('movementCommands', () => {
   const commands = buildMovementCommands();
@@ -158,32 +158,15 @@ describe('movementCommands', () => {
   it('hull down explains prone actuator cost and destroyed support blockers', () => {
     const hullDown = commands.find((c) => c.id === 'movement.hullDown')!;
 
+    // MP, heat and a destroyed gyro are the battle's rules; its answer shows.
     expect(
       hullDown.availability(
         makeCtx({
           activeUnitProne: true,
-          activeUnitComponentDamage: {
-            engineHits: 0,
-            gyroHits: 0,
-            sensorHits: 0,
-            lifeSupport: 0,
-            cockpitHit: false,
-            actuators: {},
-            actuatorsByLocation: {
-              right_leg: { [ActuatorType.UPPER_LEG]: true },
-              left_leg: { [ActuatorType.HIP]: true },
-            },
-            weaponsDestroyed: [],
-            heatSinksDestroyed: 0,
-            jumpJetsDestroyed: 0,
-          },
-          movementCapability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+          activeUnitPostureRefusals: { hullDown: 'Going hull down costs 3 MP' },
         }),
       ),
-    ).toEqual({
-      available: false,
-      reason: 'Needs 3 MP to enter hull-down.',
-    });
+    ).toEqual({ available: false, reason: 'Going hull down costs 3 MP.' });
     expect(
       hullDown.availability(
         makeCtx({

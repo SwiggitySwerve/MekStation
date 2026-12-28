@@ -1,7 +1,6 @@
 /**
  * A forearm sleeve can be cast in one piece with the elbow. Keep the brace
  * and seal the sleeve just ahead of it when detaching the forward shells.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   SectionCutMode,

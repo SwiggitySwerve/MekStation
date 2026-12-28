@@ -26,6 +26,17 @@ export function setBlock(
   return value === null ? rest : `${rest}\n<${name}>\n${value}\n</${name}>\n`;
 }
 
+/** Sets several blocks; `null` removes one. */
+export function setBlocks(
+  body: string,
+  blocks: Readonly<Record<string, string | null>>,
+): string {
+  return Object.entries(blocks).reduce(
+    (text, [name, value]) => setBlock(text, name, value),
+    body,
+  );
+}
+
 /** Calls `run` with a temporary folder that holds the given files. */
 export function withFiles<T>(
   files: Readonly<Record<string, string | Buffer>>,

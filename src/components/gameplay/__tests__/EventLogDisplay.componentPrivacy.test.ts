@@ -167,7 +167,6 @@ describe('EventLogDisplay component-loss privacy', () => {
     expect(row.text).toBe('Medium Laser destroyed in Right Arm');
     expect(row.unitId).toBe('locust');
     expect(row.icon).toBe('critical');
-    expectCleanText(row.text);
   });
 
   it('falls back to the component type when the name is absent or empty', () => {

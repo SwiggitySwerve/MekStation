@@ -1,14 +1,4 @@
-/**
- * Offline copy run over a real campaign database and a separate real match
- * database. The run must include rows that exist only in each `-wal`, leave
- * the originals byte-identical, retain their raw files, record per-table
- * hashes, keys and edges, repeat to the same run, survive interruption at
- * every stage and refuse a source that changes during the copy.
- *
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
 import Database from 'better-sqlite3';
-import { createHash } from 'node:crypto';
 import fs, {
   copyFileSync,
   existsSync,
@@ -30,6 +20,7 @@ import {
   type ICreateSqliteCopyRunOptions,
 } from '@/services/persistence/cutover/sqlite';
 
+import { fileSha } from '../../histories/__tests__/continuationChecks';
 import {
   BLOB_BYTES,
   LATEST_DESIGN_ID,
@@ -39,14 +30,11 @@ import {
 
 const QUIET = { writersStopped: true, note: 'test fixture' } as const;
 
-function sha(file: string): string {
-  return createHash('sha256').update(readFileSync(file)).digest('hex');
-}
-
 function rawFiles(main: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const suffix of ['', '-wal', '-journal']) {
-    if (existsSync(main + suffix)) out[suffix || 'main'] = sha(main + suffix);
+    if (existsSync(main + suffix))
+      out[suffix || 'main'] = fileSha(main + suffix);
   }
   return out;
 }
@@ -172,7 +160,7 @@ describe('createSqliteCopyRun', () => {
     // Retained originals are the source bytes, WAL included.
     for (const original of campaign.originals) {
       const retained = path.join(result.runDir, original.file);
-      expect(sha(retained)).toBe(original.sha256);
+      expect(fileSha(retained)).toBe(original.sha256);
     }
     expect(campaign.originals.map((o) => o.role)).toEqual(
       expect.arrayContaining(['main', 'wal']),

@@ -64,30 +64,25 @@ export async function buyUnit(offerId: string): Promise<UnitTradeResult> {
   const bought = purchaseUnit(campaign, offerId, offers, dayAdvanceInFlight);
   if (!bought.success || !bought.campaign || !design)
     return refuse(bought.reason ?? 'This unit is no longer for sale.');
-  if (bought.swindled) {
-    const { unitName } = bought.swindled;
-    const paid = await getCampaignStore()
+  if (bought.swindled || bought.arrivesOn) {
+    const saved = await getCampaignStore()
       .getState()
       .commitRosterChange(campaign, (roster) => roster, bought.campaign);
-    if (!paid.committed)
-      return refuse(paid.reason ?? 'The campaign could not be saved.');
-    logUnitEvent(
-      'purchase',
-      offerId,
-      `Swindled: ${unitName}, no unit delivered`,
-      'warning',
-    );
-    return {
-      applied: true,
-      swindle: `Swindled. ${new Money(bought.cost!).format()} paid for ${unitName}, and no unit was delivered.`,
-    };
-  }
-  if (bought.arrivesOn) {
-    const ordered = await getCampaignStore()
-      .getState()
-      .commitRosterChange(campaign, (roster) => roster, bought.campaign);
-    if (!ordered.committed)
-      return refuse(ordered.reason ?? 'The campaign could not be saved.');
+    if (!saved.committed)
+      return refuse(saved.reason ?? 'The campaign could not be saved.');
+    if (bought.swindled) {
+      const { unitName } = bought.swindled;
+      logUnitEvent(
+        'purchase',
+        offerId,
+        `Swindled: ${unitName}, no unit delivered`,
+        'warning',
+      );
+      return {
+        applied: true,
+        swindle: `Swindled. ${new Money(bought.cost!).format()} paid for ${unitName}, and no unit was delivered.`,
+      };
+    }
     logUnitEvent(
       'purchase',
       offerId,

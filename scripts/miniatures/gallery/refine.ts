@@ -1,7 +1,6 @@
 /**
  * Test a replacement pose against every affected design. A change must
  * remove at least one problem without creating another on any loadout.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type {
   IChassisHardpointTable,

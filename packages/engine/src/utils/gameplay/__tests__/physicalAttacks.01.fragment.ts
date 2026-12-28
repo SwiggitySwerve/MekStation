@@ -42,59 +42,31 @@ describe('physicalAttacks', () => {
       ).toEqual({ q: 0, r: 2 });
     });
 
-    it('detects same-board grounded DropShip source context for displaced units', () => {
-      const target = {
-        id: 'target',
-        position: { q: 1, r: 0 },
-        boardId: 'ground-map',
-      };
+    it.each([
+      ['grounded-dropship', 'ground-map', false, true],
+      ['airborne-dropship', 'ground-map', true, false],
+      ['other-board-dropship', 'space-map', false, false],
+    ])(
+      'detects same-board grounded DropShip source context from a %s',
+      (id, boardId, isAirborne, expected) => {
+        const target = {
+          id: 'target',
+          position: { q: 1, r: 0 },
+          boardId: 'ground-map',
+        };
+        const ship = {
+          id,
+          unitType: UnitType.DROPSHIP,
+          isAirborne,
+          boardId,
+          position: { q: 1, r: 0 },
+        };
 
-      expect(
-        sourceContainsGroundedDropShip(
-          [
-            target,
-            {
-              id: 'grounded-dropship',
-              unitType: UnitType.DROPSHIP,
-              isAirborne: false,
-              boardId: 'ground-map',
-              position: { q: 1, r: 0 },
-            },
-          ],
-          target,
-        ),
-      ).toBe(true);
-      expect(
-        sourceContainsGroundedDropShip(
-          [
-            target,
-            {
-              id: 'airborne-dropship',
-              unitType: UnitType.DROPSHIP,
-              isAirborne: true,
-              boardId: 'ground-map',
-              position: { q: 1, r: 0 },
-            },
-          ],
-          target,
-        ),
-      ).toBe(false);
-      expect(
-        sourceContainsGroundedDropShip(
-          [
-            target,
-            {
-              id: 'other-board-dropship',
-              unitType: UnitType.DROPSHIP,
-              isAirborne: false,
-              boardId: 'space-map',
-              position: { q: 1, r: 0 },
-            },
-          ],
-          target,
-        ),
-      ).toBe(false);
-    });
+        expect(sourceContainsGroundedDropShip([target, ship], target)).toBe(
+          expected,
+        );
+      },
+    );
 
     it('walks the grounded DropShip radius-two ring before trying the next displacement offset', () => {
       expect(
@@ -142,31 +114,15 @@ describe('physicalAttacks', () => {
       ).toEqual([]);
     });
 
-    it('treats explicit impassable BattleMech displacement terrain as invalid', () => {
-      const grid = makeProhibitedChargeDisplacementGrid();
-
-      expect(
-        computeValidDisplacement(grid, 'target', { q: 1, r: 0 }, Facing.South),
-      ).toEqual({ q: 0, r: 1 });
-      expect(
-        computeChargeDisplacementOutcome({
-          grid,
-          attackerId: 'attacker',
-          attackerPosition: { q: 0, r: 0 },
-          attackerFacing: Facing.South,
-          targetId: 'target',
-          targetPosition: { q: 1, r: 0 },
-        }).displacements,
-      ).toEqual([]);
-    });
-
-    it('treats overgrown BattleMech displacement terrain above level two as invalid', () => {
-      for (const terrain of [
-        terrainFeature('heavy_woods', 3),
-        terrainFeature('jungle', 3),
-        'woods:3',
-        'ultra_woods',
-      ]) {
+    it.each([
+      ['impassable', 'impassable'],
+      ['level 3 heavy woods', terrainFeature('heavy_woods', 3)],
+      ['level 3 jungle', terrainFeature('jungle', 3)],
+      ['woods:3', 'woods:3'],
+      ['ultra woods', 'ultra_woods'],
+    ])(
+      'treats %s BattleMech displacement terrain as invalid',
+      (_label, terrain) => {
         const grid = makeProhibitedChargeDisplacementGrid(terrain);
 
         expect(
@@ -187,8 +143,10 @@ describe('physicalAttacks', () => {
             targetPosition: { q: 1, r: 0 },
           }).displacements,
         ).toEqual([]);
-      }
+      },
+    );
 
+    it('allows charge displacement into level 2 heavy woods', () => {
       expect(
         computeChargeDisplacementOutcome({
           grid: makeProhibitedChargeDisplacementGrid(

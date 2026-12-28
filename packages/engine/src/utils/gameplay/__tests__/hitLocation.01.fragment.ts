@@ -22,106 +22,45 @@ import {
 // Hit Location Table Tests
 // =============================================================================
 
-describe('FRONT_HIT_LOCATION_TABLE', () => {
+describe.each([
+  ['FRONT_HIT_LOCATION_TABLE', FRONT_HIT_LOCATION_TABLE, 'center_torso'],
+  ['LEFT_HIT_LOCATION_TABLE', LEFT_HIT_LOCATION_TABLE, 'left_torso'],
+  ['RIGHT_HIT_LOCATION_TABLE', RIGHT_HIT_LOCATION_TABLE, 'right_torso'],
+  ['REAR_HIT_LOCATION_TABLE', REAR_HIT_LOCATION_TABLE, 'center_torso_rear'],
+])('%s', (_name, table, torso) => {
   it('should have entries for all 2d6 rolls (2-12)', () => {
     for (let roll = 2; roll <= 12; roll++) {
-      expect(FRONT_HIT_LOCATION_TABLE[roll]).toBeDefined();
+      expect(table[roll]).toBeDefined();
     }
   });
 
-  it('should have head on roll of 12', () => {
-    expect(FRONT_HIT_LOCATION_TABLE[12]).toBe('head');
-  });
-
-  it('should have center torso on roll of 7', () => {
-    expect(FRONT_HIT_LOCATION_TABLE[7]).toBe('center_torso');
-  });
-
-  it('should have center torso (critical) on roll of 2', () => {
-    expect(FRONT_HIT_LOCATION_TABLE[2]).toBe('center_torso');
+  it(`should have ${torso} on rolls of 2 (critical) and 7`, () => {
+    expect(table[2]).toBe(torso);
+    expect(table[7]).toBe(torso);
   });
 });
 
-describe('LEFT_HIT_LOCATION_TABLE', () => {
-  it('should have entries for all 2d6 rolls', () => {
-    for (let roll = 2; roll <= 12; roll++) {
-      expect(LEFT_HIT_LOCATION_TABLE[roll]).toBeDefined();
-    }
-  });
-
-  it('should have left torso on roll of 2 (critical)', () => {
-    expect(LEFT_HIT_LOCATION_TABLE[2]).toBe('left_torso');
-  });
-
-  it('should have left torso on roll of 7', () => {
-    expect(LEFT_HIT_LOCATION_TABLE[7]).toBe('left_torso');
-  });
-
-  it('should have head on roll of 12', () => {
-    expect(LEFT_HIT_LOCATION_TABLE[12]).toBe('head');
-  });
+it.each([
+  ['front', FRONT_HIT_LOCATION_TABLE],
+  ['left', LEFT_HIT_LOCATION_TABLE],
+  ['right', RIGHT_HIT_LOCATION_TABLE],
+])('the %s table has head on roll of 12', (_name, table) => {
+  expect(table[12]).toBe('head');
 });
 
-describe('RIGHT_HIT_LOCATION_TABLE', () => {
-  it('should have entries for all 2d6 rolls', () => {
-    for (let roll = 2; roll <= 12; roll++) {
-      expect(RIGHT_HIT_LOCATION_TABLE[roll]).toBeDefined();
-    }
-  });
-
-  it('should have right torso on roll of 2 (critical)', () => {
-    expect(RIGHT_HIT_LOCATION_TABLE[2]).toBe('right_torso');
-  });
-
-  it('should have right torso on roll of 7', () => {
-    expect(RIGHT_HIT_LOCATION_TABLE[7]).toBe('right_torso');
-  });
-
-  it('should have head on roll of 12', () => {
-    expect(RIGHT_HIT_LOCATION_TABLE[12]).toBe('head');
-  });
-});
-
-describe('REAR_HIT_LOCATION_TABLE', () => {
-  it('should have entries for all 2d6 rolls', () => {
-    for (let roll = 2; roll <= 12; roll++) {
-      expect(REAR_HIT_LOCATION_TABLE[roll]).toBeDefined();
-    }
-  });
-
-  it('should have center torso rear on roll of 2', () => {
-    expect(REAR_HIT_LOCATION_TABLE[2]).toBe('center_torso_rear');
-  });
-
-  it('should have center torso rear on roll of 7', () => {
-    expect(REAR_HIT_LOCATION_TABLE[7]).toBe('center_torso_rear');
-  });
-
-  it('should use rear torso locations', () => {
-    expect(REAR_HIT_LOCATION_TABLE[6]).toBe('right_torso_rear');
-    expect(REAR_HIT_LOCATION_TABLE[8]).toBe('left_torso_rear');
-  });
+it('the rear table uses rear torso locations on 6 and 8', () => {
+  expect(REAR_HIT_LOCATION_TABLE[6]).toBe('right_torso_rear');
+  expect(REAR_HIT_LOCATION_TABLE[8]).toBe('left_torso_rear');
 });
 
 describe('getHitLocationTable', () => {
-  it('should return front table for front arc', () => {
-    const table = getHitLocationTable(FiringArc.Front);
-    expect(table).toBe(FRONT_HIT_LOCATION_TABLE);
-  });
-
-  it('should return left table for left arc', () => {
-    const table = getHitLocationTable(FiringArc.Left);
-    expect(table).toBe(LEFT_HIT_LOCATION_TABLE);
-  });
-
-  it('should return right table for right arc', () => {
-    const table = getHitLocationTable(FiringArc.Right);
-    expect(table).toBe(RIGHT_HIT_LOCATION_TABLE);
-  });
-
-  it('should return rear table for rear arc', () => {
-    const table = getHitLocationTable(FiringArc.Rear);
-    expect(table).toBe(REAR_HIT_LOCATION_TABLE);
+  it.each([
+    [FiringArc.Front, FRONT_HIT_LOCATION_TABLE],
+    [FiringArc.Left, LEFT_HIT_LOCATION_TABLE],
+    [FiringArc.Right, RIGHT_HIT_LOCATION_TABLE],
+    [FiringArc.Rear, REAR_HIT_LOCATION_TABLE],
+  ])('should return the %s arc table', (arc, table) => {
+    expect(getHitLocationTable(arc)).toBe(table);
   });
 });
 

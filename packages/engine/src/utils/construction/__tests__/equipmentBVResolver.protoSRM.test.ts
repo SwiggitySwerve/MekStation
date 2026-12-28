@@ -8,11 +8,11 @@ import {
 import { calculateProtoMechBV } from '@/utils/construction/protomech/protoMechBV';
 
 import {
-  getEquipmentEntry,
   normalizeEquipmentId,
   resetCatalogCache,
   resolveEquipmentBV,
 } from '../equipmentBVResolver';
+import { itResolvesClanNames } from './equipmentBVResolver.test-helpers';
 
 afterEach(resetCatalogCache);
 
@@ -32,21 +32,13 @@ describe.each(native)('ProtoMek SRM %i', (rack, bv) => {
     `SRM ${rack}`,
   ];
 
-  it.each(
-    names.flatMap((name) => [name, name.toLowerCase(), name.toUpperCase()]),
-  )('resolves native %s independently of battle armor', (name) => {
-    expect(normalizeEquipmentId(name)).toBe(id);
-    expect(getEquipmentEntry(name)).toMatchObject({
-      id,
-      techBase: 'CLAN',
-      battleValue: bv,
-    });
-    expect(resolveEquipmentBV(name)).toEqual({
-      resolved: true,
-      battleValue: bv,
-      heat: 0,
-    });
-  });
+  itResolvesClanNames(
+    'resolves native %s independently of battle armor',
+    names,
+    id,
+    bv,
+    0,
+  );
 
   it('contributes native weapon BV once per mount', () => {
     const unit = buildProto({

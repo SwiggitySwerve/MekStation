@@ -1,15 +1,3 @@
-/**
- * JsonlFileLoader — unit tests covering the 5 spec scenarios from
- * `add-replay-viewer-from-ndjson` (quick-session delta — Replay Viewer
- * Consumes Persisted NDJSON Files) plus an explicit no-network
- * assertion.
- *
- * The component is split into a pure parse helper (`parseNdjsonEvents`)
- * + the React shell. Most assertions hit the pure helper directly so we
- * don't have to mock `FileReader` for every case; two component-level
- * tests cover the drag-drop wiring and the clear-upload affordance.
- */
-
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
@@ -97,14 +85,6 @@ function makeValidNdjson(count: number): string {
   }
   return lines.join('\n');
 }
-
-// =============================================================================
-// parseNdjsonEvents — spec scenarios
-// =============================================================================
-
-// =============================================================================
-// Component-level tests
-// =============================================================================
 
 describe('JsonlFileLoader component', () => {
   describe('spec scenario: clearing the upload reverts the replay page to its DB event source', () => {

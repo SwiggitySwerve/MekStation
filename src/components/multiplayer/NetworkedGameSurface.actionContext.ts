@@ -1,12 +1,6 @@
 /**
- * The action bar's control context and the lifecycle gate applied to it
- * (umbrella 19.2, 3b-i).
- *
- * Extracted from `NetworkedGameSurface.actionbar.tsx` when the gate
- * pushed that file past its presentational size target, following the
- * split the surface already uses for its `.overlays` / `.panels`
- * siblings rather than inventing a new seam. The bar renders; this
- * module decides what a control is allowed to be and to do.
+ * What the action bar's controls may be and do, including the lifecycle gate
+ * applied to them.
  */
 
 import type {

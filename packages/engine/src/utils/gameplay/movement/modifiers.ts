@@ -62,14 +62,8 @@ function calculateAirMekMovementHeat(
 }
 
 /**
- * Options for `calculateMovementHeat`.
- *
- * Audit 2026-06-09 B-3: the previous 3rd parameter was a
- * `MovementMotiveMode | number` union, which forced every caller to choose
- * between the motive-mode gate and the Partial Wing jump bonus — the
- * projection dropped the wing bonus while validateMovement/MoveAI dropped
- * the motive-mode gate. A single options object lets every caller pass the
- * full capability state so projection and engine compute identical heat.
+ * A single options object lets every caller pass the full capability state so
+ * projection and engine compute identical heat.
  */
 interface IMovementHeatOptions {
   /** Chassis/squad motive mode; non-Mek modes generate no engine heat. */

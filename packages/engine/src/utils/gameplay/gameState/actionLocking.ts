@@ -11,7 +11,6 @@ import {
   type IRuntimeMovementStateChangedPayload,
   type IUnitGameState,
   LockState,
-  MovementType,
 } from '@/types/gameplay';
 import { withStoresLoaded } from '@/utils/gameplay/aerospace/bombs';
 import { withStrike } from '@/utils/gameplay/aerospace/flightAttack';
@@ -33,6 +32,7 @@ import { heatWithMove } from '../movement/declaredHeat';
 import { movingOnAfterOrder } from '../movement/movingOnAfterFall';
 import { withTurretJamCleared } from '../vehicleTurretLifecycle';
 import { withWeaponJamCleared } from '../vehicleWeaponJam';
+import { declaredPosture, endOfMoveProne } from './movementPosture';
 
 type CombatStateKind = NonNullable<IUnitGameState['combatState']>['kind'];
 
@@ -57,37 +57,11 @@ export function applyMovementDeclared(
   if (!unit) {
     return state;
   }
-  const wentProne =
-    payload.steps?.some((step) => step.kind === 'goProne') ?? false;
-  const goProneMovement = payload.goProneAttempt === true || wentProne;
-  const prone =
-    payload.hullDownEntryAttempt === true
-      ? false
-      : goProneMovement || payload.stayProne === true
-        ? true
-        : payload.standUpAttempt === true
-          ? payload.standUpSucceeded !== true
-          : unit.prone && payload.movementType !== MovementType.Stationary
-            ? false
-            : unit.prone;
-  const hullDown =
-    payload.hullDownEntryAttempt === true
-      ? true
-      : goProneMovement
-        ? false
-        : payload.hullDownExitAttempt === true
-          ? false
-          : payload.standUpAttempt === true && payload.standUpSucceeded === true
-            ? false
-            : unit.hullDown &&
-                payload.movementType !== MovementType.Stationary &&
-                payload.standUpAttempt !== true
-              ? false
-              : unit.hullDown;
+  const posture = declaredPosture(unit, payload);
   const hullDownEnteredBackwards =
     payload.hullDownEntryAttempt === true
       ? pathContainsBackwardStep(payload.steps)
-      : hullDown === true
+      : posture.hullDown === true
         ? unit.hullDownEnteredBackwards
         : false;
 
@@ -97,10 +71,8 @@ export function applyMovementDeclared(
       ...declaredMovementState(payload, unit),
       ...movingOnAfterOrder(unit, payload),
       heat: heatWithMove(state, unit, payload.heatGenerated),
-      prone,
-      hullDown,
+      ...posture,
       hullDownEnteredBackwards,
-      ...(goProneMovement ? { infernoBurning: false } : {}),
       lockState: lockStateAfter(state, unit, LockState.Planning),
     }),
   );
@@ -151,9 +123,7 @@ export function applyFacingChanged(
     ...(payload.frontTurretFacing !== undefined
       ? { frontTurretOffset: (payload.frontTurretFacing - facing + 6) % 6 }
       : {}),
-    ...(payload.torsoTwist !== undefined
-      ? { torsoTwist: payload.torsoTwist }
-      : { torsoTwist: undefined }),
+    torsoTwist: payload.torsoTwist,
   };
 
   return {
@@ -187,6 +157,7 @@ export function applyMovementLocked(
         ...unit,
         lockState: LockState.Locked,
         ...(unit.movingOnAfterFall ? { movingOnAfterFall: undefined } : {}),
+        ...endOfMoveProne(unit),
       },
     },
     activationIndex: state.activationIndex + 1,

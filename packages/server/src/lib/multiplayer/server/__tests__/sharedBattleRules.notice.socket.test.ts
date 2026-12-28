@@ -28,10 +28,7 @@ type Fixture = Awaited<ReturnType<typeof openAnnouncementFixture>>;
 const NOTICE = 'CampaignRulesChanged';
 const SECRET = 'gm-only-rules-notice-secret';
 
-const notices = (socket: ObservedSocket): Record<string, unknown>[] =>
-  (socket.sent as unknown as Record<string, unknown>[]).filter(
-    (frame) => frame.kind === NOTICE,
-  );
+const notices = (socket: ObservedSocket) => framesOf(socket, NOTICE);
 
 async function seated(fixture: Fixture) {
   const gm = await fixture.join(undefined, fixture.host);

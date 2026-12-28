@@ -53,12 +53,7 @@ interface IWeaponToHitDescriptor extends VehicleWeaponToHitContext {
   readonly aimedLocation?: AimedLocation;
 }
 
-/**
- * Audit B-5 (W1.2): the called-shot inputs were three adjacent positional
- * booleans, which let `declareAttack` pass `targetPartialCover` into the
- * `applyLocalCalledShotAbilityReduction` slot unnoticed (the call still
- * type-checked). A named options object makes that bug class impossible.
- */
+/** The called-shot facts, named so that two booleans cannot be swapped. */
 export interface ICalledShotHydrationOptions {
   readonly firingFacts?: IRecordedFiringFacts;
   /** Keep mixed mount contexts together when computing a volley-wide result. */

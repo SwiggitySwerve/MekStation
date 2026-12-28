@@ -1,20 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
-/**
- * Campaign Personnel Page
- * Manage pilot roster for the campaign.
- *
- * Reads from `useCampaignRosterStore.pilots` (the live `ICampaignRosterEntry`
- * records written at campaign creation), NOT from a campaign-level personnel
- * map. The legacy personnel sub-store was deleted in
- * `migrate-personnel-to-roster-employment` Phase 5 — see council decision
- * below for the architectural reason.
- *
- * Pilot data (skills, abilities, XP) resolves via vault join through
- * `usePilotById` inside the side panel. The XP-spend mechanic flows through
- * the existing `usePilotStore` actions, which already POST to the correct
- * routes.
- */
+// The people come from the campaign roster, their skills from the pilot vault.
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
@@ -182,10 +168,6 @@ function PilotRosterRow({
 /** Joins the status tabs to the list below them. */
 const STATUS_TABS_ID = 'personnel-status';
 
-// =============================================================================
-// Main Page Component
-// =============================================================================
-
 export default function PersonnelPage(): React.ReactElement {
   const shell = useCampaignPageShell('Personnel');
   const pilots = useCampaignRosterStore((state) => state.pilots);
@@ -340,7 +322,6 @@ export default function PersonnelPage(): React.ReactElement {
             {selected ? (
               <PersonnelSidePanel
                 pilotId={selected.pilotId}
-                isOpen
                 onClose={() => setSelectedPilotId(null)}
                 campaignTerms={{
                   traits: selected.traits,

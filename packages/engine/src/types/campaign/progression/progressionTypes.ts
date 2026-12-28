@@ -17,8 +17,6 @@
  * - vocational: Vocational training (monthly roll)
  * - admin: Administrative duties (periodic award)
  * - mission: Mission completion (success/failure/outstanding)
- * - education: Education/academy training (future)
- * - award: Special award or bonus
  */
 export type XPSource =
   | 'scenario'
@@ -26,9 +24,7 @@ export type XPSource =
   | 'task'
   | 'vocational'
   | 'admin'
-  | 'mission'
-  | 'education'
-  | 'award';
+  | 'mission';
 
 /**
  * Represents a single XP award event.

@@ -1,7 +1,6 @@
 /**
  * The conversion waist can split both rows of torso guns. Remove each
  * detached lower tip only with its original, already removed upper shell.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

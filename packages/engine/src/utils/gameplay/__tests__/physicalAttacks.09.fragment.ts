@@ -1,3 +1,4 @@
+import { GRAPPLE_WEIGHT_CLASS_CASES } from './physicalAttacks.rows.test-helpers';
 import {
   canGrapple,
   getGrappleAttackToHitModifiers,
@@ -137,36 +138,15 @@ describe('physicalAttacks', () => {
           attackerWeightClass: 2,
           targetWeightClass: 5,
         }).modifiers,
-      ).toEqual([
-        expect.objectContaining({
-          value: 2,
-          reasonCode: 'LeftUpperArmActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 2,
-          reasonCode: 'LeftLowerArmActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 1,
-          reasonCode: 'LeftHandActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 2,
-          reasonCode: 'RightUpperArmActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 2,
-          reasonCode: 'RightLowerArmActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 1,
-          reasonCode: 'RightHandActuatorDestroyed',
-        }),
-        expect.objectContaining({ value: -1, reasonCode: 'ArmAES' }),
-        expect.objectContaining({
-          value: 3,
-          reasonCode: 'WeightClassDifference',
-        }),
+      ).toMatchObject([
+        { value: 2, reasonCode: 'LeftUpperArmActuatorDestroyed' },
+        { value: 2, reasonCode: 'LeftLowerArmActuatorDestroyed' },
+        { value: 1, reasonCode: 'LeftHandActuatorDestroyed' },
+        { value: 2, reasonCode: 'RightUpperArmActuatorDestroyed' },
+        { value: 2, reasonCode: 'RightLowerArmActuatorDestroyed' },
+        { value: 1, reasonCode: 'RightHandActuatorDestroyed' },
+        { value: -1, reasonCode: 'ArmAES' },
+        { value: 3, reasonCode: 'WeightClassDifference' },
       ]);
     });
 
@@ -181,59 +161,27 @@ describe('physicalAttacks', () => {
           rightArmAesFunctional: true,
           attackerHasActiveTsm: true,
         }).modifiers,
-      ).toEqual([
-        expect.objectContaining({
-          value: 2,
-          reasonCode: 'RightUpperArmActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 2,
-          reasonCode: 'RightLowerArmActuatorDestroyed',
-        }),
-        expect.objectContaining({
-          value: 1,
-          reasonCode: 'RightHandActuatorDestroyed',
-        }),
-        expect.objectContaining({ value: -1, reasonCode: 'ArmAES' }),
-        expect.objectContaining({ value: -2, reasonCode: 'TSMActiveBonus' }),
+      ).toMatchObject([
+        { value: 2, reasonCode: 'RightUpperArmActuatorDestroyed' },
+        { value: 2, reasonCode: 'RightLowerArmActuatorDestroyed' },
+        { value: 1, reasonCode: 'RightHandActuatorDestroyed' },
+        { value: -1, reasonCode: 'ArmAES' },
+        { value: -2, reasonCode: 'TSMActiveBonus' },
       ]);
     });
 
     it('uses MegaMek grapple weight-class branches for ProtoMeks', () => {
+      const { mekOnProtoMek, protoMekOnMek, protoMekPair } =
+        GRAPPLE_WEIGHT_CLASS_CASES;
       expect(
-        getGrappleAttackToHitModifiers({
-          attackerUnitKind: 'mek',
-          targetUnitKind: 'protoMek',
-          attackerWeightClass: 4,
-          targetWeightClass: 1,
-        }).modifiers,
-      ).toEqual([
-        expect.objectContaining({
-          value: -4,
-          reasonCode: 'WeightClassDifference',
-        }),
-      ]);
+        getGrappleAttackToHitModifiers(mekOnProtoMek).modifiers,
+      ).toMatchObject([{ value: -4, reasonCode: 'WeightClassDifference' }]);
       expect(
-        getGrappleAttackToHitModifiers({
-          attackerUnitKind: 'protoMek',
-          targetUnitKind: 'mek',
-          attackerWeightClass: 1,
-          targetWeightClass: 5,
-        }).modifiers,
-      ).toEqual([
-        expect.objectContaining({
-          value: 5,
-          reasonCode: 'WeightClassDifference',
-        }),
-      ]);
-      expect(
-        getGrappleAttackToHitModifiers({
-          attackerUnitKind: 'protoMek',
-          targetUnitKind: 'protoMek',
-          attackerWeightClass: 1,
-          targetWeightClass: 2,
-        }).modifiers,
-      ).toEqual([]);
+        getGrappleAttackToHitModifiers(protoMekOnMek).modifiers,
+      ).toMatchObject([{ value: 5, reasonCode: 'WeightClassDifference' }]);
+      expect(getGrappleAttackToHitModifiers(protoMekPair).modifiers).toEqual(
+        [],
+      );
     });
   });
 });

@@ -3,6 +3,8 @@
  * the shared physical-attack rules but historically skipped by the runner.
  */
 
+import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
+
 import { Facing, MovementType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -13,30 +15,74 @@ import {
   runPhase,
   damageEventsFor,
   resolvedPayload,
+  expectRefused,
   expectUnmoved,
 } from './physicalAttackRunner.behavior.test-helpers';
 
-it('rejects injected thrash declarations in non-clear same-hex terrain before side effects', () => {
-  const { events, result } = runPhase('thrash', {
-    attacker: { prone: true },
-    target: {
-      position: { q: 0, r: 0 },
-      unitType: UnitType.INFANTRY,
-    },
-    grid: createSameHexPhysicalGrid(TerrainType.LightWoods),
-  });
-
-  expect(resolvedPayload(events)).toMatchObject({
+it.each<{
+  name: string;
+  attackType: PhysicalAttackType;
+  location: string;
+  options: Parameters<typeof runPhase>[1];
+}>([
+  {
+    name: 'rejects injected thrash declarations in non-clear same-hex terrain before side effects',
     attackType: 'thrash',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
     location: 'TerrainNotClearOrPavement',
-  });
-  expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
-  expect(result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
+    options: {
+      attacker: { prone: true },
+      target: { position: { q: 0, r: 0 }, unitType: UnitType.INFANTRY },
+      grid: createSameHexPhysicalGrid(TerrainType.LightWoods),
+    },
+  },
+  {
+    name: 'rejects injected physical declarations against swarming targets before side effects',
+    attackType: 'kick',
+    location: 'TargetSwarming',
+    options: { target: { isSwarming: true } },
+  },
+  {
+    name: 'rejects injected physical declarations against targets making DFA before side effects',
+    attackType: 'kick',
+    location: 'TargetMakingDFA',
+    options: { target: { isMakingDFA: true } },
+  },
+  {
+    name: 'rejects injected charge declarations against targets making displacement attacks before side effects',
+    attackType: 'charge',
+    location: 'TargetMakingDisplacementAttack',
+    options: {
+      attacker: { movementThisTurn: MovementType.Run, hexesMovedThisTurn: 5 },
+      target: { isMakingDisplacementAttack: true },
+    },
+  },
+  {
+    name: 'rejects injected push declarations against targets pushing another unit before side effects',
+    attackType: 'push',
+    location: 'TargetPushingAnotherMek',
+    options: {
+      attacker: { facing: Facing.Southeast },
+      target: {
+        isMakingDisplacementAttack: true,
+        isPushing: true,
+        displacementAttackTargetId: 'third-unit',
+      },
+    },
+  },
+  {
+    name: 'rejects injected physical declarations against targets inside another building before side effects',
+    attackType: 'kick',
+    location: 'TargetInsideBuilding',
+    options: { target: { occupiedBuildingId: 'building-east' } },
+  },
+  {
+    name: 'rejects injected physical declarations against airborne targets before side effects',
+    attackType: 'kick',
+    location: 'TargetAirborne',
+    options: { target: { isAirborne: true } },
+  },
+])('$name', ({ attackType, location, options }) => {
+  expectRefused(runPhase(attackType, options), attackType, location);
 });
 
 it('removes ejected units from runner physical target selection', () => {
@@ -56,127 +102,6 @@ it('removes retreated units from runner physical target selection', () => {
   });
 
   expect(events).toHaveLength(0);
-  expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
-  expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(result);
-});
-
-it('rejects injected physical declarations against swarming targets before side effects', () => {
-  const { events, result } = runPhase('kick', {
-    target: { isSwarming: true },
-  });
-
-  expect(resolvedPayload(events)).toMatchObject({
-    attackType: 'kick',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'TargetSwarming',
-  });
-  expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
-  expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(result);
-});
-
-it('rejects injected physical declarations against targets making DFA before side effects', () => {
-  const { events, result } = runPhase('kick', {
-    target: { isMakingDFA: true },
-  });
-
-  expect(resolvedPayload(events)).toMatchObject({
-    attackType: 'kick',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'TargetMakingDFA',
-  });
-  expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
-  expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(result);
-});
-
-it('rejects injected charge declarations against targets making displacement attacks before side effects', () => {
-  const { events, result } = runPhase('charge', {
-    attacker: {
-      movementThisTurn: MovementType.Run,
-      hexesMovedThisTurn: 5,
-    },
-    target: { isMakingDisplacementAttack: true },
-  });
-
-  expect(resolvedPayload(events)).toMatchObject({
-    attackType: 'charge',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'TargetMakingDisplacementAttack',
-  });
-  expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
-  expect(damageEventsFor(events, 'player-1')).toHaveLength(0);
-  expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(result);
-});
-
-it('rejects injected push declarations against targets pushing another unit before side effects', () => {
-  const { events, result } = runPhase('push', {
-    attacker: { facing: Facing.Southeast },
-    target: {
-      isMakingDisplacementAttack: true,
-      isPushing: true,
-      displacementAttackTargetId: 'third-unit',
-    },
-  });
-
-  expect(resolvedPayload(events)).toMatchObject({
-    attackType: 'push',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'TargetPushingAnotherMek',
-  });
-  expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
-  expect(damageEventsFor(events, 'player-1')).toHaveLength(0);
-  expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(result);
-});
-
-it('rejects injected physical declarations against targets inside another building before side effects', () => {
-  const { events, result } = runPhase('kick', {
-    target: { occupiedBuildingId: 'building-east' },
-  });
-
-  expect(resolvedPayload(events)).toMatchObject({
-    attackType: 'kick',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'TargetInsideBuilding',
-  });
-  expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
-  expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(result);
-});
-
-it('rejects injected physical declarations against airborne targets before side effects', () => {
-  const { events, result } = runPhase('kick', {
-    target: { isAirborne: true },
-  });
-
-  expect(resolvedPayload(events)).toMatchObject({
-    attackType: 'kick',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'TargetAirborne',
-  });
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
   expectUnmoved(result);

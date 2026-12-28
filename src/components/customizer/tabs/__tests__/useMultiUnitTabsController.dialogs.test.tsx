@@ -5,13 +5,14 @@ import type { TabInfo } from '@/stores/useTabManagerStore';
 import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabsController.dialogs';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
-import { createNewUnitStore } from '@/stores/useUnitStore';
 import { createVehicleStore } from '@/stores/useVehicleStore';
 import { getVehicleStore } from '@/stores/vehicleStoreRegistry';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
+
+import { invalidVehicleStore, mechStore } from './dialogStores.test-support';
 
 const showToastMock = jest.fn();
 
@@ -40,15 +41,9 @@ jest.mock('@/utils/logger', () => ({
 const UNIT_ID = '44444444-4444-4444-8444-444444444444';
 const performCloseTab = jest.fn();
 const renameTab = jest.fn();
-const mockGetUnitStore = getUnitStore as jest.MockedFunction<
-  typeof getUnitStore
->;
-const mockCreate = customUnitApiService.create as jest.MockedFunction<
-  typeof customUnitApiService.create
->;
-const mockSave = customUnitApiService.save as jest.MockedFunction<
-  typeof customUnitApiService.save
->;
+const mockGetUnitStore = jest.mocked(getUnitStore);
+const mockCreate = jest.mocked(customUnitApiService.create);
+const mockSave = jest.mocked(customUnitApiService.save);
 
 function tab(unitType: UnitType): TabInfo {
   return {
@@ -60,22 +55,6 @@ function tab(unitType: UnitType): TabInfo {
   };
 }
 
-function makeStore() {
-  const store = createNewUnitStore({
-    id: UNIT_ID,
-    name: 'Old Chassis OLD-1',
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-  });
-  store.setState({
-    chassis: 'Old Chassis',
-    model: 'OLD-1',
-    name: 'Old Chassis OLD-1',
-    isModified: true,
-  });
-  return store;
-}
-
 beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
@@ -85,7 +64,7 @@ describe('useDialogHandlers library save', () => {
   it.each([undefined, 'existing-library'])(
     'admits only one same-tick save with overwrite id %s',
     async (overwriteId) => {
-      mockGetUnitStore.mockReturnValue(makeStore());
+      mockGetUnitStore.mockReturnValue(mechStore(UNIT_ID));
       const getTabById = jest.fn(() => tab(UnitType.BATTLEMECH));
       let finish!: (value: {
         success: true;
@@ -130,7 +109,7 @@ describe('useDialogHandlers library save', () => {
   );
 
   it('ignores same-tick cancellation and closes the original tab only after save completion', async () => {
-    mockGetUnitStore.mockReturnValue(makeStore());
+    mockGetUnitStore.mockReturnValue(mechStore(UNIT_ID));
     const getTabById = jest.fn(() => tab(UnitType.BATTLEMECH));
     let finish!: (value: {
       success: true;
@@ -171,7 +150,7 @@ describe('useDialogHandlers library save', () => {
   it.each(['failure', 'rejection', 'missing identity'] as const)(
     'unlocks a %s for retry and later cancellation',
     async (outcome) => {
-      mockGetUnitStore.mockReturnValue(makeStore());
+      mockGetUnitStore.mockReturnValue(mechStore(UNIT_ID));
       const getTabById = jest.fn(() => tab(UnitType.BATTLEMECH));
       let finish!: () => void;
       mockCreate.mockReturnValue(
@@ -215,16 +194,7 @@ describe('useDialogHandlers library save', () => {
   );
 
   it('unlocks a serialization failure so the corrected draft can retry', async () => {
-    const store = createVehicleStore(
-      createDefaultVehicleState({
-        id: UNIT_ID,
-        name: 'Carrier C',
-        tonnage: 60,
-        techBase: TechBase.INNER_SPHERE,
-        unitType: UnitType.VEHICLE,
-      }),
-    );
-    store.setState({ crewSize: -1 });
+    const store = invalidVehicleStore(UNIT_ID);
     jest.mocked(getVehicleStore).mockReturnValue(store);
     const getTabById = jest.fn(() => tab(UnitType.VEHICLE));
     const { result } = renderHook(() =>
@@ -344,7 +314,7 @@ describe('useDialogHandlers library save', () => {
   });
 
   it('records the returned library id even when it differs from the draft id', async () => {
-    const store = makeStore();
+    const store = mechStore(UNIT_ID);
     mockGetUnitStore.mockReturnValue(store);
     mockCreate.mockResolvedValue({
       success: true,
@@ -392,7 +362,7 @@ describe('useDialogHandlers library save', () => {
       draftFingerprint: 'draft-fp',
       writerVersion: 7,
     };
-    const store = makeStore();
+    const store = mechStore(UNIT_ID);
     store.setState({ librarySave: receipt, isModified: true });
     mockGetUnitStore.mockReturnValue(store);
     mockSave.mockResolvedValue({

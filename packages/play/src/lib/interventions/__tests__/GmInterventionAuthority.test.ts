@@ -46,11 +46,10 @@ const makeCommand = (
   ...overrides,
 });
 
-const makeRecord = (
-  overrides: Partial<
-    IInterventionLedgerRecord<IGmPrivateMetadata, IGmPublicEffect>
-  > = {},
-): IInterventionLedgerRecord<IGmPrivateMetadata, IGmPublicEffect> => ({
+const makeRecord = (): IInterventionLedgerRecord<
+  IGmPrivateMetadata,
+  IGmPublicEffect
+> => ({
   id: 'gm-int-1',
   domain: 'combat',
   kind: 'fix',
@@ -68,7 +67,6 @@ const makeRecord = (
   },
   createdAt: '2026-06-20T00:00:00.000Z',
   approvedAt: '2026-06-20T00:01:00.000Z',
-  ...overrides,
 });
 
 function makeLedger(preview: jest.Mock): InterventionLedger<TestState> {

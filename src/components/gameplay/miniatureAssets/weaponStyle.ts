@@ -2,9 +2,7 @@
  * Deterministic total mapper from any BattleTech equipment mount to one of
  * the 122 reviewed `ModuleStyle` keys, delegating classification to the single
  * `mountStyle` owner.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { normalizeWeaponKey } from '@/utils/effects/weaponEffectMap';
 
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';
@@ -85,14 +83,7 @@ function nearestBySize(
 export function weaponModuleStyle(
   mount: Pick<IMiniatureMount, 'equipmentId' | 'name' | 'category' | 'weight'>,
 ): ModuleStyle | undefined {
-  const classified = mountStyle({
-    instanceId: '',
-    location: MechLocation.CENTER_TORSO,
-    equipmentId: mount.equipmentId,
-    name: mount.name,
-    ...(mount.category !== undefined ? { category: mount.category } : {}),
-    ...(mount.weight !== undefined ? { weight: mount.weight } : {}),
-  });
+  const classified = mountStyle(mount);
   if (classified.internal || !WEAPON_FAMILIES.has(classified.family)) {
     return undefined;
   }
@@ -128,10 +119,8 @@ export function weaponModuleStyle(
     if (byVariantRating) return byVariantRating;
     const byFamilyRating = nearestByRating(sameFamily, rating, size);
     if (byFamilyRating) return byFamilyRating;
-  }
 
-  // 4. Drop rating: [family, variant, sN] then [family, sN]
-  if (rating !== undefined) {
+    // 4. Drop rating: [family, variant, sN] then [family, sN]
     if (variant) {
       const varNoRating = buildKey(family, size, variant);
       if (isModuleStyle(varNoRating)) return varNoRating;

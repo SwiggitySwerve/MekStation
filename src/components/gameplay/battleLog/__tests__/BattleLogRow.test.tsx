@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import type { IReplayLogRow } from '@/components/gameplay/battleLog/replayLogRows';
 
 import { BattleLogRow } from '../BattleLogRow';
+import { seen } from './battleLog.test-helpers';
 
 const row = (fields: Partial<IReplayLogRow>): IReplayLogRow => ({
   id: 'e1',
@@ -16,18 +17,6 @@ const row = (fields: Partial<IReplayLogRow>): IReplayLogRow => ({
   sentence: 'The whole sentence',
   ...fields,
 });
-
-/** What a reader sees: icons by name, and the words no icon replaced. */
-function seen(container: HTMLElement): string {
-  const copy = container.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll('.sr-only').forEach((node) => node.remove());
-  copy
-    .querySelectorAll('[data-icon-name]')
-    .forEach((node) =>
-      node.replaceWith(`<${node.getAttribute('data-icon-name')}>`),
-    );
-  return copy.textContent!.replace(/\s+/g, ' ').trim();
-}
 
 it.each<[Partial<IReplayLogRow>, string]>([
   [{ text: 'Forces deployed' }, '<force> Forces deployed'],

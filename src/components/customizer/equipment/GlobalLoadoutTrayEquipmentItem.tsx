@@ -28,23 +28,19 @@ export function GlobalLoadoutTrayEquipmentItem({
   onRemove,
   onContextMenu,
 }: EquipmentItemProps): React.ReactElement {
-  const initialView = buildEquipmentItemView({
-    item,
-    isOmni,
-    isDragging: false,
-    isSelected,
-  });
-  const interactions = useEquipmentItemInteractions({
-    canDrag: initialView.canDrag,
-    instanceId: item.instanceId,
-    onSelect,
-    onRemove,
-  });
+  const [isDragging, setIsDragging] = useState(false);
   const view = buildEquipmentItemView({
     item,
     isOmni,
-    isDragging: interactions.isDragging,
+    isDragging,
     isSelected,
+  });
+  const interactions = useEquipmentItemInteractions({
+    canDrag: view.canDrag,
+    setIsDragging,
+    instanceId: item.instanceId,
+    onSelect,
+    onRemove,
   });
   const [actionsOpen, setActionsOpen] = useState(false);
   const actionsId = useId();

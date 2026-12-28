@@ -11,8 +11,6 @@ const {
 
 type ITacticalCommandContext = H.ITacticalCommandContext;
 describe('movementCommands', () => {
-  const commands = buildMovementCommands();
-
   it('adds source-backed AirMek landing control context for damaged landings', () => {
     const ctx = makeCtx({
       activeUnitProne: false,

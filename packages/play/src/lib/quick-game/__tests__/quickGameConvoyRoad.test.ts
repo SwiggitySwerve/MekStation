@@ -36,13 +36,13 @@ function hexesWithAWay(
   const ahead = scenarioType === 'ConvoyEscort' ? -1 : 1;
   return [-2, -1, 0, 1, 2, 3].filter(
     (q) =>
-      findPath(
+      findPath({
         grid,
-        { q, r: -5 * ahead },
-        { q: 0, r: radius * ahead },
-        Infinity,
-        'wheeled',
-      ) !== null,
+        start: { q, r: -5 * ahead },
+        end: { q: 0, r: radius * ahead },
+        maxCost: Infinity,
+        movementType: 'wheeled',
+      }) !== null,
   ).length;
 }
 

@@ -33,11 +33,13 @@ import {
   createGameSession,
   declareAttack,
   declareMovement,
-  type DiceRoller,
   lockMovement,
   resolveAllAttacks,
   startGame,
 } from '@/utils/gameplay/gameSession';
+
+import { mockDiceRoller } from './diceRoller.test-helpers';
+import { seedArmor } from './physicalAttackSession.test-helpers';
 
 const config: IGameConfig = {
   mapRadius: 10,
@@ -88,7 +90,6 @@ const mediumLaser = [
     shortRange: 3,
     mediumRange: 6,
     longRange: 9,
-    isCluster: false,
   },
 ];
 
@@ -103,91 +104,8 @@ const ac20 = [
     shortRange: 3,
     mediumRange: 6,
     longRange: 9,
-    isCluster: false,
   },
 ];
-
-function mockDiceRoller(
-  rolls: Array<{ dice: [number, number]; total: number }>,
-): DiceRoller {
-  let i = 0;
-  return () => {
-    const r = rolls[i] ?? rolls[rolls.length - 1];
-    i++;
-    return {
-      dice: r.dice,
-      total: r.total,
-      isSnakeEyes: r.total === 2,
-      isBoxcars: r.total === 12,
-    };
-  };
-}
-
-/**
- * Seed armor + structure by emitting zero-damage `DamageApplied` events
- * (one per location). The reducer's `applyDamageApplied` unconditionally
- * sets `newArmor[loc] = payload.armorRemaining` and
- * `newStructure[loc] = payload.structureRemaining`, so passing
- * damage=0 with the desired remaining values produces the intended
- * starting state while staying on the event-sourced path (no direct
- * currentState mutation that gets wiped on the next `appendEvent`).
- */
-function seedArmorStructure(
-  session: IGameSession,
-  unitId: string,
-  armor: Record<string, number>,
-  structure: Record<string, number>,
-): IGameSession {
-  let current = session;
-  const locationSet: Record<string, true> = {};
-  for (const k of Object.keys(armor)) locationSet[k] = true;
-  for (const k of Object.keys(structure)) locationSet[k] = true;
-  const locations = Object.keys(locationSet);
-  for (const loc of locations) {
-    const sequence = current.events.length;
-    const { turn, phase } = current.currentState;
-    const event: IGameEvent = {
-      id: `seed-${unitId}-${loc}`,
-      gameId: current.id,
-      sequence,
-      timestamp: new Date().toISOString(),
-      type: GameEventType.DamageApplied,
-      turn,
-      phase,
-      actorId: unitId,
-      payload: {
-        unitId,
-        location: loc,
-        damage: 0,
-        armorRemaining: armor[loc] ?? 0,
-        structureRemaining: structure[loc] ?? 0,
-        locationDestroyed: false,
-      },
-    };
-    current = {
-      ...current,
-      events: [...current.events, event],
-      currentState: {
-        ...current.currentState,
-        units: {
-          ...current.currentState.units,
-          [unitId]: {
-            ...current.currentState.units[unitId],
-            armor: {
-              ...current.currentState.units[unitId].armor,
-              [loc]: armor[loc] ?? 0,
-            },
-            structure: {
-              ...current.currentState.units[unitId].structure,
-              [loc]: structure[loc] ?? 0,
-            },
-          },
-        },
-      },
-    };
-  }
-  return current;
-}
 
 function setupAttackPhase() {
   let session = createGameSession(config, units);
@@ -233,50 +151,71 @@ function realDamageEvents(session: IGameSession): IGameEvent[] {
   );
 }
 
+const fullArmor = {
+  head: 9,
+  center_torso: 20,
+  left_torso: 15,
+  right_torso: 15,
+  left_arm: 10,
+  right_arm: 10,
+  left_leg: 12,
+  right_leg: 12,
+};
+const fullStructure = {
+  head: 3,
+  center_torso: 16,
+  left_torso: 12,
+  right_torso: 12,
+  left_arm: 8,
+  right_arm: 8,
+  left_leg: 12,
+  right_leg: 12,
+};
+
+/**
+ * Fires once at the target from range 4 (short bracket): a to-hit roll of 10,
+ * then `locationDice`. `armor` and `structure` replace single locations of the
+ * full maps.
+ */
+function fireAtTarget(
+  weapon: typeof mediumLaser,
+  locationDice: [number, number],
+  armor: Partial<typeof fullArmor> = {},
+  structure: Partial<typeof fullStructure> = {},
+): IGameSession {
+  let session = setupAttackPhase();
+  session = seedArmor(
+    session,
+    'target',
+    { ...fullArmor, ...armor },
+    { ...fullStructure, ...structure },
+  );
+  session = declareAttack(
+    session,
+    'attacker',
+    'target',
+    weapon,
+    4,
+    RangeBracket.Short,
+  );
+  const roller = mockDiceRoller([
+    { dice: [5, 5], total: 10 },
+    { dice: locationDice, total: locationDice[0] + locationDice[1] },
+  ]);
+  return resolveAllAttacks(session, roller);
+}
+
 describe('integrate-damage-pipeline — smoke test', () => {
   it('emits DamageApplied with real armor/structure absorption from the pipeline', () => {
     // Target CT has 1 armor + 10 structure. A 5-damage ML front-hit
     // should absorb 1 into armor, 4 into structure, leaving 6 structure.
-    let session = setupAttackPhase();
-    session = seedArmorStructure(
-      session,
-      'target',
-      {
-        head: 9,
-        center_torso: 1,
-        left_torso: 15,
-        right_torso: 15,
-        left_arm: 10,
-        right_arm: 10,
-        left_leg: 12,
-        right_leg: 12,
-      },
-      {
-        head: 3,
-        center_torso: 10,
-        left_torso: 12,
-        right_torso: 12,
-        left_arm: 8,
-        right_arm: 8,
-        left_leg: 12,
-        right_leg: 12,
-      },
-    );
-    session = declareAttack(
-      session,
-      'attacker',
-      'target',
+    // location roll 7 → CT front
+    const session = fireAtTarget(
       mediumLaser,
-      4,
-      RangeBracket.Short,
+      [4, 3],
+      { center_torso: 1 },
+      { center_torso: 10 },
     );
-
-    // attack roll 10 (hit TN 4); hit location roll 7 → CT front
-    const roller = mockDiceRoller([
-      { dice: [5, 5], total: 10 },
-      { dice: [4, 3], total: 7 },
-    ]);
-    session = resolveAllAttacks(session, roller);
 
     const damageEvents = realDamageEvents(session);
     expect(damageEvents.length).toBeGreaterThan(0);
@@ -293,46 +232,13 @@ describe('integrate-damage-pipeline — smoke test', () => {
     // Left arm: 0 armor, 2 structure. A 5-damage hit destroys the arm
     // (absorbs 0 armor + 2 structure) and transfers 3 damage to LT.
     // Front-arc roll 11 hits left_arm per FRONT_HIT_LOCATION_TABLE.
-    let session = setupAttackPhase();
-    session = seedArmorStructure(
-      session,
-      'target',
-      {
-        head: 9,
-        center_torso: 20,
-        left_torso: 15,
-        right_torso: 15,
-        left_arm: 0,
-        right_arm: 10,
-        left_leg: 12,
-        right_leg: 12,
-      },
-      {
-        head: 3,
-        center_torso: 16,
-        left_torso: 12,
-        right_torso: 12,
-        left_arm: 2,
-        right_arm: 8,
-        left_leg: 12,
-        right_leg: 12,
-      },
-    );
-    session = declareAttack(
-      session,
-      'attacker',
-      'target',
+    // location roll 11 → left_arm (front table)
+    const session = fireAtTarget(
       mediumLaser,
-      4,
-      RangeBracket.Short,
+      [6, 5],
+      { left_arm: 0 },
+      { left_arm: 2 },
     );
-
-    // attack roll 10, hit location 11 → left_arm (front table)
-    const roller = mockDiceRoller([
-      { dice: [5, 5], total: 10 },
-      { dice: [6, 5], total: 11 },
-    ]);
-    session = resolveAllAttacks(session, roller);
 
     const types = session.events.map((e: IGameEvent) => e.type);
     expect(types).toContain(GameEventType.LocationDestroyed);
@@ -357,46 +263,13 @@ describe('integrate-damage-pipeline — smoke test', () => {
     // LT: 0 armor, 1 structure. A 5-damage hit destroys LT, cascades to
     // LA, transfers remaining 4 damage to CT. Verify both locations fire
     // `LocationDestroyed`, with the first carrying `cascadedTo: 'left_arm'`.
-    let session = setupAttackPhase();
-    session = seedArmorStructure(
-      session,
-      'target',
-      {
-        head: 9,
-        center_torso: 20,
-        left_torso: 0,
-        right_torso: 15,
-        left_arm: 10,
-        right_arm: 10,
-        left_leg: 12,
-        right_leg: 12,
-      },
-      {
-        head: 3,
-        center_torso: 16,
-        left_torso: 1,
-        right_torso: 12,
-        left_arm: 8,
-        right_arm: 8,
-        left_leg: 12,
-        right_leg: 12,
-      },
-    );
-    session = declareAttack(
-      session,
-      'attacker',
-      'target',
+    // location roll 8 → left_torso (front table)
+    const session = fireAtTarget(
       mediumLaser,
-      4,
-      RangeBracket.Short,
+      [4, 4],
+      { left_torso: 0 },
+      { left_torso: 1 },
     );
-
-    // attack roll 10, hit location 8 → left_torso (front table)
-    const roller = mockDiceRoller([
-      { dice: [5, 5], total: 10 },
-      { dice: [4, 4], total: 8 },
-    ]);
-    session = resolveAllAttacks(session, roller);
 
     const destroyedEvents = session.events.filter(
       (e: IGameEvent) => e.type === GameEventType.LocationDestroyed,
@@ -418,46 +291,8 @@ describe('integrate-damage-pipeline — smoke test', () => {
 
   it('AC/20 to head applies full damage and destroys the head', () => {
     // Head: 9 armor, 3 structure. AC/20 (20 damage) applies in full.
-    let session = setupAttackPhase();
-    session = seedArmorStructure(
-      session,
-      'target',
-      {
-        head: 9,
-        center_torso: 20,
-        left_torso: 15,
-        right_torso: 15,
-        left_arm: 10,
-        right_arm: 10,
-        left_leg: 12,
-        right_leg: 12,
-      },
-      {
-        head: 3,
-        center_torso: 16,
-        left_torso: 12,
-        right_torso: 12,
-        left_arm: 8,
-        right_arm: 8,
-        left_leg: 12,
-        right_leg: 12,
-      },
-    );
-    session = declareAttack(
-      session,
-      'attacker',
-      'target',
-      ac20,
-      4,
-      RangeBracket.Short,
-    );
-
-    // attack roll 10 (hit); hit location 12 → head (front table)
-    const roller = mockDiceRoller([
-      { dice: [5, 5], total: 10 },
-      { dice: [6, 6], total: 12 },
-    ]);
-    session = resolveAllAttacks(session, roller);
+    // location roll 12 → head (front table)
+    const session = fireAtTarget(ac20, [6, 6]);
 
     const resolved = session.events.find(
       (e: IGameEvent) => e.type === GameEventType.AttackResolved,
@@ -479,46 +314,8 @@ describe('integrate-damage-pipeline — smoke test', () => {
     // AC/20 to torso deals 20 damage, which alone crosses the 20-damage
     // phase threshold. Expect a PSRTriggered event with triggerSource
     // '20+_damage'.
-    let session = setupAttackPhase();
-    session = seedArmorStructure(
-      session,
-      'target',
-      {
-        head: 9,
-        center_torso: 20,
-        left_torso: 15,
-        right_torso: 15,
-        left_arm: 10,
-        right_arm: 10,
-        left_leg: 12,
-        right_leg: 12,
-      },
-      {
-        head: 3,
-        center_torso: 16,
-        left_torso: 12,
-        right_torso: 12,
-        left_arm: 8,
-        right_arm: 8,
-        left_leg: 12,
-        right_leg: 12,
-      },
-    );
-    session = declareAttack(
-      session,
-      'attacker',
-      'target',
-      ac20,
-      4,
-      RangeBracket.Short,
-    );
-
-    // attack roll 10; hit location 7 → CT front (not head, so full 20)
-    const roller = mockDiceRoller([
-      { dice: [5, 5], total: 10 },
-      { dice: [4, 3], total: 7 },
-    ]);
-    session = resolveAllAttacks(session, roller);
+    // location roll 7 → CT front (not head, so full 20)
+    const session = fireAtTarget(ac20, [4, 3]);
 
     const psrEvents = session.events.filter(
       (e: IGameEvent) => e.type === GameEventType.PSRTriggered,

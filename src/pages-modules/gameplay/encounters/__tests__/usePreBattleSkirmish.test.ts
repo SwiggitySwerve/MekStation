@@ -64,6 +64,16 @@ function makeWeapon(id: string): IWeapon {
 }
 
 function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
+  const structure = {
+    head: 3,
+    center_torso: 21,
+    left_torso: 14,
+    right_torso: 14,
+    left_arm: 11,
+    right_arm: 11,
+    left_leg: 14,
+    right_leg: 14,
+  };
   return {
     id,
     side,
@@ -82,26 +92,8 @@ function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
       left_leg: 21,
       right_leg: 21,
     },
-    structure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    startingInternalStructure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
+    structure,
+    startingInternalStructure: structure,
     destroyedLocations: [],
     destroyedEquipment: [],
     ammo: {},

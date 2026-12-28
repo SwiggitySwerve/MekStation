@@ -1,11 +1,9 @@
 import { TechBase, RulesLevel, Era } from '@/types/enums';
 import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  type IValidatableUnit,
-  UnitCategory,
-} from '@/types/validation/UnitValidationInterfaces';
+import { type IValidatableUnit } from '@/types/validation/UnitValidationInterfaces';
 
+import { createContext } from '../../mech/__tests__/mechContext.test-helpers';
 import { MissingAmmunitionRule } from '../MissingAmmunitionRule';
 
 export const weapon: IEquipmentItem = {
@@ -51,12 +49,5 @@ export function unit(
   };
 }
 export function run(input: IValidatableUnit) {
-  return MissingAmmunitionRule.validate({
-    unit: input,
-    unitType: input.unitType,
-    unitCategory: UnitCategory.MECH,
-    options: {},
-    techBase: input.techBase,
-    cache: new Map(),
-  });
+  return MissingAmmunitionRule.validate(createContext(input));
 }

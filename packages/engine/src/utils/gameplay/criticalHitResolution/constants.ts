@@ -1,9 +1,8 @@
 export const ENGINE_DESTRUCTION_THRESHOLD = 3;
 export const ENGINE_HEAT_PER_HIT = 5;
 /**
- * Per Total Warfare p. 43: two life-support
- * critical hits disable life support. Once disabled, the pilot suffers
- * heat-damage on every subsequent heat phase.
+ * Total Warfare p. 43: two life-support critical hits disable life support.
+ * Heat damage to the pilot is a separate rule (`getPilotHeatDamage`).
  */
 export const LIFE_SUPPORT_DESTRUCTION_THRESHOLD = 2;
 export const CANNOT_STAND_PENALTY = 999;

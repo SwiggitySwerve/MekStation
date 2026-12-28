@@ -17,7 +17,6 @@ import { TechBaseBadge } from '@/components/ui/Badge';
 import { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import { UnitValidationState } from '@/hooks/useUnitValidation';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
-import { ValidationStatus } from '@/utils/colors/statusColors';
 import { getTechBaseModeBadge } from '@/utils/colors/techBaseColors';
 import { formatTons } from '@/utils/formatting';
 import { formatTonnage } from '@/utils/physical/tonnage';
@@ -48,6 +47,8 @@ export interface UnitStats {
   walkMP: number;
   runMP: number;
   jumpMP: number;
+  /** A winged 'Mech's jump jets, which jump less far than `jumpMP`. */
+  jumpJets?: number;
   maxRunMP?: number;
   weightUsed: number;
   weightRemaining: number;
@@ -68,9 +69,6 @@ export interface UnitStats {
   battleValue?: number;
   equipmentDataUnavailable?: boolean;
   equipmentDataError?: string;
-  validationStatus: ValidationStatus;
-  errorCount: number;
-  warningCount: number;
 }
 
 interface UnitInfoBannerProps {
@@ -188,6 +186,7 @@ export function UnitInfoBanner({
             run={stats.runMP}
             runPlus={hasRunPlus ? stats.maxRunMP : undefined}
             jump={stats.jumpMP}
+            jumpJets={stats.jumpJets}
           />
           <SimpleStat label="Engine" value={stats.engineRating} />
         </div>
@@ -209,6 +208,10 @@ export function UnitInfoBanner({
       </div>
     </div>
   );
+
+  const toggleLabel = showReadouts
+    ? 'Fewer stats (Armor, Movement, BV)'
+    : 'More stats (Armor, Movement, BV)';
 
   return (
     <section
@@ -246,6 +249,8 @@ export function UnitInfoBanner({
           <span className="tabular-nums">
             {formatTons(stats.tonnage)} {'\u00b7'} {stats.walkMP} /{' '}
             {stats.runMP} / {stats.jumpMP} MP
+            {stats.jumpJets !== undefined &&
+              ` (${stats.jumpJets} ${stats.jumpJets === 1 ? 'Jet' : 'Jets'})`}
           </span>
           <span>
             {showReadouts ? 'Hide Readouts' : 'Show Readouts'}{' '}
@@ -272,16 +277,8 @@ export function UnitInfoBanner({
             className={`text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised focus-visible:outline-text-theme-primary rounded-control flex h-11 w-11 flex-col items-center justify-center gap-0.5 !p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] md:hidden ${workbenchStyles.compactToggle}`}
             aria-expanded={showReadouts}
             aria-controls={readoutsId}
-            aria-label={
-              showReadouts
-                ? 'Fewer stats (Armor, Movement, BV)'
-                : 'More stats (Armor, Movement, BV)'
-            }
-            title={
-              showReadouts
-                ? 'Fewer stats (Armor, Movement, BV)'
-                : 'More stats (Armor, Movement, BV)'
-            }
+            aria-label={toggleLabel}
+            title={toggleLabel}
             onClick={() => setShowReadouts((value) => !value)}
           >
             <span

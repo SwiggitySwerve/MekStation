@@ -24,17 +24,12 @@ function freezeReadonlyEntryField(
 function cloneEntryWithFrozenReadonlyFields(
   entry: EquipmentCatalogEntry,
 ): EquipmentCatalogEntry {
-  const copy: EquipmentCatalogEntry = { ...entry };
-  if (copy.special !== undefined) {
-    copy.special = Object.freeze([...copy.special]);
-  }
-  if (copy.allowedUnitTypes !== undefined) {
-    copy.allowedUnitTypes = Object.freeze([...copy.allowedUnitTypes]);
-  }
-  if (copy.ranges !== undefined) {
-    copy.ranges = Object.freeze({ ...copy.ranges });
-  }
-  return copy;
+  return Object.fromEntries(
+    Object.entries(entry).map(([key, value]) => [
+      key,
+      freezeReadonlyEntryField(key, value),
+    ]),
+  ) as unknown as EquipmentCatalogEntry;
 }
 
 function createWriteTrackingHandler<T extends object>(

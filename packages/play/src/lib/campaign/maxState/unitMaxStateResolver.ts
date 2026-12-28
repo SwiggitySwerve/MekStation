@@ -21,6 +21,7 @@ import type { CustomUnitDefinitionReader, IAdaptedUnit } from '@/engine/types';
 import type {
   AssignedDesignResult,
   AssignedDesignUnit,
+  IAssignedDesignSubject,
 } from '@/types/campaign/AssignedDesign';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
@@ -68,12 +69,7 @@ import { unitNewPrice } from './unitNewPrice';
  * `IRosterUnitProjection`; declared narrowly so the resolver does not
  * depend on display fields it never reads.
  */
-export interface IMaxStateRosterUnit {
-  readonly unitId: string;
-  readonly unitRef?: string;
-  readonly unitSource?: unknown;
-  readonly sourceVersion?: number;
-}
+export type IMaxStateRosterUnit = IAssignedDesignSubject;
 
 type AssignedCopy = NonNullable<IUnitMaxState['assignedCopy']>;
 
@@ -134,18 +130,8 @@ export function matchesAssignedMaxima(
 export function unitMaxStateFromAdapted(
   unitId: string,
   adapted: IAdaptedUnit,
-  provenance: Pick<
-    IUnitMaxState,
-    | 'designRevision'
-    | 'assignedCopy'
-    | 'newPrice'
-    | 'crewRole'
-    | 'crewSize'
-    | 'mechCrew'
-    | 'vesselCrew'
-    | 'fieldKitchens'
-    | 'mashTheatres'
-  > = {},
+  provenance: DesignFacts &
+    Pick<IUnitMaxState, 'designRevision' | 'assignedCopy'> = {},
 ): IUnitMaxState {
   const maxAmmoPerBin = ammoCapacityByBin(adapted.ammoConstruction);
   if (!maxAmmoPerBin) throw new Error('Invalid ammunition bin construction');
@@ -173,10 +159,7 @@ export function unitMaxStateFromAdapted(
   return limits;
 }
 
-/** What the campaign reads from the raw design next to its limits. */
-export function designFacts(
-  design: unknown,
-): Pick<
+type DesignFacts = Pick<
   IUnitMaxState,
   | 'newPrice'
   | 'crewRole'
@@ -185,7 +168,10 @@ export function designFacts(
   | 'vesselCrew'
   | 'fieldKitchens'
   | 'mashTheatres'
-> {
+>;
+
+/** What the campaign reads from the raw design next to its limits. */
+export function designFacts(design: unknown): DesignFacts {
   const newPrice = unitNewPrice(design);
   const crewRole = crewTradeOf(design);
   const crewSize = designCrewSize(design);

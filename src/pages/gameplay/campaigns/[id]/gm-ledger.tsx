@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 
 import {
   GmCampaignInterventionControlPlane,
@@ -25,19 +25,11 @@ const GM_LEDGER_LOADING = {
 } as const;
 
 /**
- * The campaign GM ledger route: the intervention control plane for a viewer
- * with GM controls, the player-visible ledger otherwise. An approved funds
- * correction on a co-op campaign is sent to the live host as
- * ApplyGmIntervention; once the host commits it the saved record is re-read
- * (the host wrote it, with the correction in its intervention history), and a
- * refusal is toasted with nothing written and handed back to the control
- * plane as its answer. A time jump is played by the campaign store like any
- * other days. Every other approval is written to the campaign store (marked
- * dirty on a solo campaign); a save the co-op server refuses is answered too.
+ * The campaign GM ledger route. The live host commits a co-op funds correction,
+ * and the page then re-reads the saved record.
  */
 export default function GmLedgerPage(): React.ReactElement {
   const shell = useCampaignPageShell('GM Ledger');
-  const [, setActionTick] = useState(0);
   const hostsSession = useHostsCoopSession(shell.campaign?.coopSession);
   const pendingPage = renderPendingCampaignPage(shell, GM_LEDGER_LOADING);
   if (pendingPage) return pendingPage;
@@ -99,7 +91,6 @@ export default function GmLedgerPage(): React.ReactElement {
                 useCampaignPersistenceStore.getState().markDirty();
               }
             }
-            setActionTick((tick) => tick + 1);
             return refusal;
           }}
         />

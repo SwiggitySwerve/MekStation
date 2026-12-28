@@ -151,19 +151,6 @@ class OccupiedLosHexMap extends Map<string, IHex> {
   }
 }
 
-function buildRosterUnitTypeLookup(
-  rosterUnits: readonly Pick<IGameUnit, 'id' | 'unitType'>[] | undefined,
-): ReadonlyMap<string, string> | undefined {
-  if (!rosterUnits || rosterUnits.length === 0) return undefined;
-  let lookup: Map<string, string> | undefined;
-  for (const unit of rosterUnits) {
-    if (unit.unitType === undefined) continue;
-    if (!lookup) lookup = new Map();
-    lookup.set(unit.id, unit.unitType);
-  }
-  return lookup;
-}
-
 /**
  * Resolve the single authoritative occupied LOS grid and calculation options
  * for direct attacks, previews, cached projections, indirect/C3 spotters,
@@ -193,8 +180,6 @@ export function resolveOccupiedLineOfSightContext({
     return sightLevels.get(unitId);
   };
 
-  let rosterUnitTypeById: ReadonlyMap<string, string> | undefined;
-  let rosterLookupInitialized = false;
   let groundedDropShipOccupants:
     | Record<string, ILOSUnitOccupantState>
     | undefined;
@@ -203,14 +188,10 @@ export function resolveOccupiedLineOfSightContext({
   for (const unit of Object.values(units)) {
     if (!unit.position) continue;
 
-    let rosterUnitType: string | undefined;
-    if (rosterUnits !== undefined && unit.unitType === undefined) {
-      if (!rosterLookupInitialized) {
-        rosterUnitTypeById = buildRosterUnitTypeLookup(rosterUnits);
-        rosterLookupInitialized = true;
-      }
-      rosterUnitType = rosterUnitTypeById?.get(unit.id);
-    }
+    const rosterUnitType =
+      unit.unitType === undefined
+        ? rosterUnits?.find((entry) => entry.id === unit.id)?.unitType
+        : undefined;
 
     const occupant = groundedDropShipOccupant(unit, rosterUnitType);
     if (!occupant) continue;

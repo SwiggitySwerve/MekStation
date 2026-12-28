@@ -2,7 +2,6 @@
  * With a gallery body in the pack the Workshop draws a stock version as the
  * battle map does: its own guns on the bare body, or the artist's print when
  * the body cannot be loaded. Synthetic body, no model files.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TextDecoder } from 'node:util';
@@ -50,21 +49,9 @@ jest.mock('../../miniatureAssets/load', () => {
     ]),
   };
 });
-jest.mock('../../tabletop/miniatureRendering/miniatureImage', () => ({
-  ...jest.requireActual('../../tabletop/miniatureRendering/miniatureImage'),
-  useMiniatureCanvas: () => true,
-  useMiniatureImage: (parts?: readonly unknown[]) =>
-    parts?.length
-      ? {
-          href: 'data:image/png;base64,AA==',
-          x: -10,
-          y: -48,
-          width: 20,
-          height: 48,
-          outline: 'M0 0H10V10Z',
-        }
-      : undefined,
-}));
+jest.mock('../../tabletop/miniatureRendering/miniatureImage', () =>
+  jest.requireActual('./miniatureImageMock.test-support').miniatureImageMock(),
+);
 
 const original = Object.getOwnPropertyDescriptor(window, 'TextDecoder');
 const originalFetch = global.fetch;

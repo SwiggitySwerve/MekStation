@@ -18,7 +18,6 @@ import {
 import {
   SVG_NS,
   STRUCTURE_TEXT_IDS,
-  PREMADE_PIP_TYPES,
   ELEMENT_IDS,
   BIPED_STRUCTURE_PIP_GROUP_IDS,
   QUAD_STRUCTURE_PIP_GROUP_IDS,
@@ -51,7 +50,8 @@ export async function fillStructurePips(
   // Check if this mech type uses pre-made pip files
   const pipType = mechType || 'biped';
 
-  if (PREMADE_PIP_TYPES.includes(pipType)) {
+  // Biped pips are pre-drawn SVG files from mm-data.
+  if (pipType === 'biped') {
     // Biped: Load pre-made structure pip SVG files
     let structurePipsGroup: Element | null = svgDoc.getElementById(
       ELEMENT_IDS.CANON_STRUCTURE_PIPS,

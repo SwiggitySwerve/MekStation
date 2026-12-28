@@ -1,13 +1,6 @@
 /**
- * Aerospace / conventional-fighter family — template bindings.
- *
- * Pure function mapping an `IAerospaceRecordSheetData` to the
- * `{ texts, pips }` structure consumed by `TemplateRecordSheetRenderer`.
- * Text targets are keyed against the Phase-0 `AEROSPACE_TEMPLATE_IDS`
- * catalog; pip groups carry a typed `PipCounts` contract for the four
- * standard armor arcs.
- *
- * No I/O, no DOM, no asset access — a deterministic pure function.
+ * Maps aerospace and conventional-fighter sheet data to text and armor-pip
+ * bindings. The element IDs are owned by `../templateElementIds`.
  */
 
 import type {

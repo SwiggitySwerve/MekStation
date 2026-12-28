@@ -1,9 +1,3 @@
-/**
- * Contact Repository Tests
- *
- * Tests for contact persistence including CRUD operations and queries.
- */
-
 import type { IContact, IStoredContact } from '@/types/vault';
 
 import {
@@ -57,10 +51,6 @@ Object.defineProperty(globalThis, 'crypto', {
   },
 });
 
-// =============================================================================
-// Test Helpers
-// =============================================================================
-
 const createMockStoredContact = (
   overrides: Partial<IStoredContact> = {},
 ): IStoredContact => ({
@@ -105,10 +95,6 @@ const createContactInput = (
   ...overrides,
 });
 
-// =============================================================================
-// Tests
-// =============================================================================
-
 describe('ContactRepository', () => {
   let repository: ContactRepository;
 
@@ -117,15 +103,10 @@ describe('ContactRepository', () => {
     resetContactRepository();
     repository = new ContactRepository();
 
-    // Reset mock statement
     mockStatement.run.mockReturnValue({ changes: 1 });
     mockStatement.get.mockReturnValue(undefined);
     mockStatement.all.mockReturnValue([]);
   });
-
-  // ===========================================================================
-  // Initialization
-  // ===========================================================================
 
   describe('initialize', () => {
     it('should initialize the database and create table', async () => {

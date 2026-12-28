@@ -1,16 +1,6 @@
-/**
- * Unit Repository
- *
- * Data access layer for custom units stored in SQLite.
- * Handles CRUD operations and name uniqueness.
- */
-
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '@/services/core/createSingleton';
+import { createSingleton } from '@/services/core/createSingleton';
 import {
   customUnitNotFound,
   customUnitVersionConflict,
@@ -54,6 +44,21 @@ export function malformedStoredUnitDataResult(): IUnitOperationResult {
   };
 }
 
+/** The result when a database call throws: "Failed to <action>: <why>". */
+export function databaseError(
+  action: string,
+  error: unknown,
+): IUnitOperationResult {
+  const message = error instanceof Error ? error.message : 'Unknown error';
+  return {
+    success: false,
+    error: {
+      message: `Failed to ${action}: ${message}`,
+      errorCode: UnitErrorCode.DATABASE_ERROR,
+    },
+  };
+}
+
 /** The refusal of a design no player may save, or undefined. */
 function lookUpOnlyResult(data: unknown): IUnitOperationResult | undefined {
   return isLookUpOnlyDefinition(data)
@@ -69,9 +74,6 @@ function lookUpOnlyResult(data: unknown): IUnitOperationResult | undefined {
 
 type ListedCustomUnit = ICustomUnitIndexEntry & Pick<IUnitIndexEntry, 'family'>;
 
-/**
- * Unit Repository implementation
- */
 export class UnitRepository {
   /** One write-access boundary shared by updates and history reverts. */
   checkUpdateAllowed = (
@@ -103,9 +105,6 @@ export class UnitRepository {
     return { success: true, data: { id: current.id } };
   };
 
-  /**
-   * Create a new custom unit
-   */
   create = (request: ICreateUnitRequest): IUnitOperationResult => {
     const refused = lookUpOnlyResult(request.data);
     if (refused) return refused;
@@ -113,7 +112,6 @@ export class UnitRepository {
     const now = new Date().toISOString();
     const id = `custom-${generateUUID()}`;
 
-    // Check for duplicate name
     if (this.nameExists(request.chassis, request.variant)) {
       const suggestion = this.suggestCloneName(
         request.chassis,
@@ -128,7 +126,6 @@ export class UnitRepository {
       };
     }
 
-    // Validate and extract metadata from unit data before writing
     const unitData = request.data;
     const projected = projectCustomUnitMetadata(
       unitData,
@@ -186,20 +183,10 @@ export class UnitRepository {
         data: { id, version: 1 },
       };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      return {
-        success: false,
-        error: {
-          message: `Failed to create unit: ${message}`,
-          errorCode: UnitErrorCode.DATABASE_ERROR,
-        },
-      };
+      return databaseError('create unit', error);
     }
   };
 
-  /**
-   * Update an existing custom unit (increments version)
-   */
   update = (id: string, request: IUpdateUnitRequest): IUnitOperationResult => {
     const invalidBase = validateCustomUnitBaseVersion(request.baseVersion);
     if (invalidBase) return invalidBase;
@@ -285,20 +272,10 @@ export class UnitRepository {
 
       return writeTransaction.immediate();
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      return {
-        success: false,
-        error: {
-          message: `Failed to update unit: ${message}`,
-          errorCode: UnitErrorCode.DATABASE_ERROR,
-        },
-      };
+      return databaseError('update unit', error);
     }
   };
 
-  /**
-   * Delete a custom unit and all its versions
-   */
   delete = (id: string): IUnitOperationResult => {
     const db = getSQLiteService().getDatabase();
 
@@ -309,20 +286,10 @@ export class UnitRepository {
 
       return { success: true, data: { id } };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      return {
-        success: false,
-        error: {
-          message: `Failed to delete unit: ${message}`,
-          errorCode: UnitErrorCode.DATABASE_ERROR,
-        },
-      };
+      return databaseError('delete unit', error);
     }
   };
 
-  /**
-   * Get a custom unit by ID
-   */
   getById = (id: string): ICustomUnitRecord | null => {
     const db = getSQLiteService().getDatabase();
 
@@ -339,9 +306,6 @@ export class UnitRepository {
     return mapCustomUnitRowToRecord(row);
   };
 
-  /**
-   * List all custom units as index entries
-   */
   list = (): readonly ListedCustomUnit[] =>
     this.readListed('', mapCustomUnitRowToIndexEntry);
 
@@ -407,9 +371,6 @@ export class UnitRepository {
     });
   }
 
-  /**
-   * Check if a name is already taken
-   */
   nameExists = (chassis: string, variant: string): boolean => {
     const db = getSQLiteService().getDatabase();
     const result = db
@@ -421,9 +382,6 @@ export class UnitRepository {
     return result !== undefined;
   };
 
-  /**
-   * Suggest a unique clone name
-   */
   suggestCloneName = (
     chassis: string,
     baseVariant: string,
@@ -447,21 +405,12 @@ export class UnitRepository {
   };
 }
 
-// Singleton instance
-const unitRepositoryFactory: SingletonFactory<UnitRepository> = createSingleton(
-  (): UnitRepository => new UnitRepository(),
-);
+const unitRepositoryFactory = createSingleton(() => new UnitRepository());
 
-/**
- * Get or create the unit repository singleton
- */
 export function getUnitRepository(): UnitRepository {
   return unitRepositoryFactory.get();
 }
 
-/**
- * Reset the singleton (for testing)
- */
 export function resetUnitRepository(): void {
   unitRepositoryFactory.reset();
 }

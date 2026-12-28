@@ -87,7 +87,6 @@ const nextConfig = (phase: string): NextConfig => ({
     },
   },
 
-  // Configure page extensions to exclude test files
   pageExtensions: ['ts', 'tsx', 'js', 'jsx'],
 
   // Enable standalone output for Docker and Electron deployment
@@ -125,17 +124,13 @@ const nextConfig = (phase: string): NextConfig => ({
     turbopackFileSystemCacheForBuild: false,
   },
 
-  // Enable static optimization
   trailingSlash: false,
 
-  // Optimize images
   images: {
     // No runtime image optimization in the standalone server or Electron:
     // assets are pre-sized, and sharp is excluded from every deployment image
     // (its libvips never shipped; PARITY-PLAN 1.0.53).
     unoptimized: true,
-    formats: ['image/webp', 'image/avif'],
-    minimumCacheTTL: 31536000, // 1 year
   },
 
   // Enable compression

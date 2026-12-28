@@ -1,20 +1,11 @@
-import * as path from 'node:path';
-
 import { resetEquipmentLoader } from '../../../packages/engine/src/services/equipment/EquipmentLoaderService';
 import {
   getEquipmentLookupService,
   resetEquipmentLookupService,
 } from '../../../packages/engine/src/services/equipment/EquipmentLookupService';
-import {
-  getEquipmentRegistry,
-  resetEquipmentRegistry,
-} from '../../../packages/engine/src/services/equipment/EquipmentRegistry';
-import { resetHandlerInitialization } from '../../../packages/engine/src/services/units/handlers/initializeHandlers';
+import { resetEquipmentRegistry } from '../../../packages/engine/src/services/equipment/EquipmentRegistry';
 import { UnitLoaderService } from '../../../packages/engine/src/services/units/unitLoaderService';
-import { resetUnitTypeRegistry } from '../../../packages/engine/src/services/units/UnitTypeRegistry';
-import { resetUnitValidationRules } from '../../../packages/engine/src/services/validation/initializeUnitValidation';
 import { FailedEquipmentValidation } from '../../../packages/engine/src/services/validation/rules/universal/FailedEquipmentValidation';
-import { resetUnitValidationOrchestrator } from '../../../packages/engine/src/services/validation/UnitValidationOrchestrator';
 import {
   FAILED_EQUIPMENT_IGNORE_BY_PROFILE,
   failedEquipmentErrors,
@@ -43,6 +34,11 @@ import {
 } from '../unit-construction-settings';
 import acceptance from '../unit-construction-settings-acceptance.json';
 import { renderMechCalculations } from '../unit-construction-validity';
+import {
+  okOutcome,
+  registerCatalogHooks,
+  VERIFIER_SETTINGS,
+} from './unit-construction-behavior.test-helpers';
 
 // Equipment catalog reads public/data/equipment/official from disk under jsdom.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -72,38 +68,7 @@ const ACTIVE_FAILED_EQUIP_CELLS: readonly (readonly [string, string])[] = [
   ['vehicles', 'TestTank'],
 ];
 
-const okOutcome = (
-  isValid: boolean,
-  errors: readonly string[] = isValid ? [] : ['opaque-validation-error'],
-  handlerName = 'InjectedHandler',
-  parsedFailedEquipment?: readonly string[],
-): IValidationOutcome => ({
-  stage: 'ok',
-  isValid,
-  errors,
-  warnings: [],
-  handlerName,
-  ...(parsedFailedEquipment !== undefined ? { parsedFailedEquipment } : {}),
-});
-
-beforeEach(async () => {
-  resetHandlerInitialization();
-  resetUnitTypeRegistry();
-  resetUnitValidationRules();
-  resetUnitValidationOrchestrator();
-  await getEquipmentRegistry().initialize();
-  await getEquipmentLookupService().initialize();
-});
-
-afterEach(() => {
-  resetEquipmentLookupService();
-  resetEquipmentRegistry();
-  resetEquipmentLoader();
-  resetHandlerInitialization();
-  resetUnitTypeRegistry();
-  resetUnitValidationRules();
-  resetUnitValidationOrchestrator();
-});
+registerCatalogHooks();
 
 describe('real production validator probes for showFailedEquip across all 11 cells', () => {
   test.each(ACTIVE_FAILED_EQUIP_CELLS)(
@@ -264,9 +229,7 @@ describe('real production validator probes for showFailedEquip across all 11 cel
     expect(obs.owner).toContain('retains');
     expect(obs.owner).toContain('unavailable mass');
     expect(obs.owner).toContain('TestProtoMek.java:265');
-    expect(obs.owner).not.toMatch(/BLKProtoMekFile\.java:216-247 loader drop/);
     expect(obs.mountSite).toContain('retained raw mount');
-    expect(obs.mountSite).not.toContain('(loader drop)');
 
     expect(obs.baseline.stage).toBe('ok');
     expect(obs.baseline.isValid).toBe(true);
@@ -836,32 +799,7 @@ describe('adverse-condition detection: specificity, controls, Mek ignores, Proto
 
 describe('integration seam with compareSettings (without editing unit-construction-settings.ts)', () => {
   test('plugs cleanly into LocalSettingFn for showFailedEquip across active cells and Infantry', () => {
-    const baseSettings: Record<string, unknown> = {
-      getWeightCeilingEngine: 'HALF_TON',
-      getWeightCeilingStructure: 'HALF_TON',
-      getWeightCeilingArmor: 'HALF_TON',
-      getWeightCeilingControls: 'HALF_TON',
-      getWeightCeilingWeapons: 'TON',
-      getWeightCeilingTargComp: 'TON',
-      getWeightCeilingGyro: 'HALF_TON',
-      getWeightCeilingTurret: 'HALF_TON',
-      getWeightCeilingLifting: 'HALF_TON',
-      getWeightCeilingPowerAmp: 'HALF_TON',
-      getMaxOverweight: 0,
-      getMinUnderweight: 1,
-      showOverweightedEntity: true,
-      showUnderweightEntity: false,
-      showCorrectArmor: true,
-      showCorrectCritical: true,
-      showFailedEquip: true,
-      showIncorrectIntroYear: true,
-      getIntroYearMargin: 5,
-      skip: false,
-      getTargetingComputerCrits: 0,
-      getPrintSize: 70,
-      gameYear: -1,
-      ammoTechLevel: 1,
-    };
+    const baseSettings: Record<string, unknown> = VERIFIER_SETTINGS;
     const rows: ISettingsRow[] = [
       {
         path: 'meks/probe.mtf',

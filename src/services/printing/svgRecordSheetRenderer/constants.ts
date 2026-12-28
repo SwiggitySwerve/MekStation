@@ -7,9 +7,7 @@ export const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export { LOCATION_TO_PIP_NAME } from '@/services/assets/bipedPipAssets';
 
-// MegaMek template element IDs
 export const ELEMENT_IDS = {
-  // 'MECH DATA section
   TYPE: 'type',
   TONNAGE: 'tonnage',
   TECH_BASE: 'techBase',
@@ -179,6 +177,3 @@ export const TRIPOD_PIP_GROUP_IDS: Record<string, string> = {
 
 // Rear armor locations
 export const REAR_LOCATIONS = ['CT', 'LT', 'RT'];
-
-// Mech types whose pips are pre-drawn SVG files from mm-data
-export const PREMADE_PIP_TYPES: string[] = ['biped'];

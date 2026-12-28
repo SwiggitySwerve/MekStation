@@ -1,16 +1,16 @@
-import type { IAttackerState, ITargetState } from '@/types/gameplay';
+import type { IAttackerState } from '@/types/gameplay';
 
-import { RangeBracket, MovementType } from '@/types/gameplay';
+import { RangeBracket } from '@/types/gameplay';
 import { parseBlkWeaponQuirkEntries } from '@/utils/serialization/weaponQuirkParsing';
 
 import {
   UNIT_QUIRK_IDS,
   calculateAttackerQuirkModifiers,
 } from '../quirkModifiers';
-
-// =============================================================================
-// Targeting Quirks (Task 12.3)
-// =============================================================================
+import {
+  createTestAttackerState,
+  createTestTargetState,
+} from './toHit.test-helpers';
 
 describe('Weapon Quirk Parsing — BLK', () => {
   it('parses quirk_name:weapon_name entries', () => {
@@ -33,25 +33,9 @@ describe('Weapon Quirk Parsing — BLK', () => {
   });
 });
 
-// =============================================================================
-// Aggregation — calculateAttackerQuirkModifiers
-// =============================================================================
-
 describe('calculateAttackerQuirkModifiers', () => {
-  const baseAttacker: IAttackerState = {
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    heat: 0,
-    damageModifiers: [],
-  };
-
-  const baseTarget: ITargetState = {
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    prone: false,
-    immobile: false,
-    partialCover: false,
-  };
+  const baseAttacker = createTestAttackerState();
+  const baseTarget = createTestTargetState();
 
   it('returns empty for no quirks', () => {
     const mods = calculateAttackerQuirkModifiers(
@@ -62,30 +46,42 @@ describe('calculateAttackerQuirkModifiers', () => {
     expect(mods).toHaveLength(0);
   });
 
-  it('returns targeting quirk modifier', () => {
-    const attacker: IAttackerState = {
-      ...baseAttacker,
-      unitQuirks: [UNIT_QUIRK_IDS.IMPROVED_TARGETING_SHORT],
-    };
+  it.each<[string, Partial<IAttackerState>, string, string | undefined]>([
+    [
+      'targeting quirk modifier',
+      { unitQuirks: [UNIT_QUIRK_IDS.IMPROVED_TARGETING_SHORT] },
+      'Improved Targeting',
+      undefined,
+    ],
+    [
+      'Sensor Ghosts penalty',
+      { unitQuirks: [UNIT_QUIRK_IDS.SENSOR_GHOSTS] },
+      'Sensor Ghosts',
+      undefined,
+    ],
+    [
+      'weapon quirk modifiers when weaponId provided',
+      { weaponQuirks: { 'wpn-1': ['accurate'] } },
+      'Accurate Weapon',
+      'wpn-1',
+    ],
+    [
+      'Multi-Trac modifier for front-arc secondary',
+      {
+        unitQuirks: [UNIT_QUIRK_IDS.MULTI_TRAC],
+        secondaryTarget: { isSecondary: true, inFrontArc: true },
+      },
+      'Multi-Trac',
+      undefined,
+    ],
+  ])('returns %s', (_label, overrides, name, weaponId) => {
     const mods = calculateAttackerQuirkModifiers(
-      attacker,
+      { ...baseAttacker, ...overrides },
       baseTarget,
       RangeBracket.Short,
+      weaponId,
     );
-    expect(mods.some((m) => m.name === 'Improved Targeting')).toBe(true);
-  });
-
-  it('returns Sensor Ghosts penalty', () => {
-    const attacker: IAttackerState = {
-      ...baseAttacker,
-      unitQuirks: [UNIT_QUIRK_IDS.SENSOR_GHOSTS],
-    };
-    const mods = calculateAttackerQuirkModifiers(
-      attacker,
-      baseTarget,
-      RangeBracket.Short,
-    );
-    expect(mods.some((m) => m.name === 'Sensor Ghosts')).toBe(true);
+    expect(mods.some((m) => m.name === name)).toBe(true);
   });
 
   it.each([UNIT_QUIRK_IDS.DISTRACTING, UNIT_QUIRK_IDS.LOW_PROFILE])(
@@ -99,32 +95,4 @@ describe('calculateAttackerQuirkModifiers', () => {
       expect(mods).toEqual([]);
     },
   );
-
-  it('returns weapon quirk modifiers when weaponId provided', () => {
-    const attacker: IAttackerState = {
-      ...baseAttacker,
-      weaponQuirks: { 'wpn-1': ['accurate'] },
-    };
-    const mods = calculateAttackerQuirkModifiers(
-      attacker,
-      baseTarget,
-      RangeBracket.Short,
-      'wpn-1',
-    );
-    expect(mods.some((m) => m.name === 'Accurate Weapon')).toBe(true);
-  });
-
-  it('returns Multi-Trac modifier for front-arc secondary', () => {
-    const attacker: IAttackerState = {
-      ...baseAttacker,
-      unitQuirks: [UNIT_QUIRK_IDS.MULTI_TRAC],
-      secondaryTarget: { isSecondary: true, inFrontArc: true },
-    };
-    const mods = calculateAttackerQuirkModifiers(
-      attacker,
-      baseTarget,
-      RangeBracket.Short,
-    );
-    expect(mods.some((m) => m.name === 'Multi-Trac')).toBe(true);
-  });
 });

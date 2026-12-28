@@ -1,4 +1,5 @@
 /* eslint-disable typescript-eslint/no-require-imports */
+/* eslint-disable no-console */
 /**
  * The HTTP listener and multiplayer socket both MekStation servers run on:
  * `server.js` (the app, in front of Next) and `startApiServer.ts` (the API
@@ -75,15 +76,9 @@ function resolveListenerHostname(packaged) {
 }
 
 /**
- * Refuse to boot a non-test process that carries fault configuration
- * (umbrella task 20.2).
- *
- * `packages/server/src/lib/server/__tests__/faultControlsStartup.test.ts` spawns
- * server.js to prove the refusal.
- *
- * Exiting rather than ignoring is the point. A process that boots and
- * merely declines to honour fault config is one refactor away from
- * honouring it; a process that refuses to start cannot rot that way.
+ * Refuse to start with fault controls outside a test, rather than ignore them:
+ * a process that never starts cannot later come to honour them.
+ * faultControlsStartup.test.ts proves it.
  */
 function assertNoFaultControlsConfigured() {
   const configured = process.env.MEKSTATION_FAULT_CONTROLS;
@@ -115,27 +110,12 @@ function resolveListener({ packaged }) {
 }
 
 /**
- * Read the `?seed=N` debug dice seed, and REFUSE it in production.
+ * Read the `?seed=N` debug dice seed, and refuse it in production.
  *
- * This parameter selects `SeededDiceRoller` for the whole match, and it
- * arrives on the WebSocket upgrade URL - which means the actor who sets
- * it is a CLIENT, not an operator. `SeededRandom` is Mulberry32, so a
- * client that chose the seed can compute every subsequent server d6
- * locally: initiative, to-hit, hit location, crits. Whoever opens the
- * first socket on a match would decide its dice, and the opponent would
- * have no way to notice.
- *
- * That is precisely what the crypto-backed default exists to prevent:
- * the server must be the sole source of randomness, never trust a value claimed by a
- * client, and accept a seed only in a debug mode that is never permitted in
- * production.
- *
- * IGNORE, DO NOT EXIT. The sibling `assertNoFaultControlsConfigured`
- * kills the process, and that is right for an operator-set env var
- * read once at boot. This one is client-set and read per connection, so
- * exiting would hand any client a one-request kill switch. The seed is
- * simply not an affordance that exists in production; the warning is
- * there so a misconfigured deployment is still visible.
+ * The seed comes from a client, on the upgrade URL, and selects the dice for
+ * the whole match: whoever chose it could compute every later server d6. It is
+ * ignored, not fatal, because any client can send it and exiting would let one
+ * request stop the server.
  */
 function readDebugDiceSeed(parsedUrl, matchId) {
   const seedString = firstQueryValue(parsedUrl.query.seed);
@@ -143,11 +123,8 @@ function readDebugDiceSeed(parsedUrl, matchId) {
     return undefined;
   }
   if (process.env.NODE_ENV === 'production') {
-    // eslint-disable-next-line no-console
     console.warn(
-      `[mp-socket] DICE_SEED_REFUSED_IN_PRODUCTION matchId=${
-        typeof matchId === 'string' ? matchId : ''
-      }`,
+      `[mp-socket] DICE_SEED_REFUSED_IN_PRODUCTION matchId=${matchId ?? ''}`,
     );
     return undefined;
   }
@@ -157,14 +134,9 @@ function readDebugDiceSeed(parsedUrl, matchId) {
   return Number.isFinite(seedValue) ? seedValue : undefined;
 }
 
-// =============================================================================
-// HTTP and WebSocket set-up
-// =============================================================================
-
 const WS_UPGRADE_PATH = '/api/multiplayer/socket';
 // Inbound frame cap for the match and campaign channels (one WebSocketServer).
-// The ws default is 100 MiB, and a 95 MiB frame held the event loop for 5.2 s
-// (S5-03).
+// The ws default is 100 MiB, and a 95 MiB frame held the event loop for 5.2 s.
 const WS_MAX_PAYLOAD_BYTES = 1024 * 1024;
 const E2E_READY_PATH = '/__playwright_e2e_ready__';
 const HOME_DOOR_PORT = 3816;
@@ -226,31 +198,16 @@ function sendWebSocketUpgradeRequired(res) {
  * needs. The first call opens the database.
  */
 function prepareMultiplayerRuntime(runtimeModule) {
-  // Under Next the socket graph holds its OWN copy of the SQLite singleton -
-  // it is a module graph separate from Next's API bundle, and only the API
-  // side ever called initialize(). The membership and force-claim ports
-  // read durable rows on every
-  // campaign join, so the first dispatch threw "Database not
-  // initialized" and closed the socket. initialize() is idempotent and
-  // shares DATABASE_PATH with the API side; WAL makes the two graphs'
-  // connections to the same file safe.
+  // Under Next the socket graph holds its own copy of the SQLite service, which
+  // only the API side initializes. initialize() is idempotent, and WAL lets
+  // both connections share the one DATABASE_PATH file.
   runtimeModule.getSQLiteService().initialize();
   return {
-    bootstrapMultiplayerServer: runtimeModule.bootstrapMultiplayerServer,
-    // Sourced from the store module rather than reimplemented here: the
-    // sentinel path convention has exactly one owner, so a sweep in
-    // this file can never drift from the paths the store writes.
-    clearStaleE2EFaultSentinels: runtimeModule.clearStaleE2EFaultSentinels,
-    bindMultiplayerSocketConnection:
-      runtimeModule.bindMultiplayerSocketConnection,
-    bindCampaignSyncConnection: runtimeModule.bindCampaignSyncConnection,
-    // Supplied here rather than defaulted inside the bind function: a
-    // default would reach for SQLite from every test that binds a
-    // socket, and those tests have no database (umbrella 6.2).
+    ...runtimeModule,
+    // Made here, not defaulted in the bind function: a default would reach for
+    // SQLite from every test that binds a socket without a database.
     campaignSessionMembership:
       runtimeModule.createCampaignSessionMembershipPort(),
-    attachHomeDoor: runtimeModule.attachHomeDoor,
-    finishHostedWork: runtimeModule.finishHostedWork,
   };
 }
 
@@ -321,7 +278,6 @@ async function startMultiplayerHttpServer({
   try {
     sameHostGuard = loadSameHostGuard();
   } catch (err) {
-    // eslint-disable-next-line no-console
     console.error('[mp-boot] same-host guard unavailable', err);
     process.exit(1);
   }
@@ -384,7 +340,6 @@ async function startMultiplayerHttpServer({
   function loadRecoveredRuntime() {
     runtimeLoad ??= recoverRuntime().catch((err) => {
       runtimeLoad = null;
-      // eslint-disable-next-line no-console
       console.error('[mp-boot] runtime load failed', err);
       throw err;
     });
@@ -413,13 +368,10 @@ async function startMultiplayerHttpServer({
   let writeDeferredCheckpoints = null;
   async function recoverRuntime() {
     const runtime = loadMultiplayerRuntime();
-    // Clear any fault sentinel left behind by an ABORTED earlier run
-    // before anything can trip over it (finding #72). Sentinels are
-    // keyed by Playwright run id, so this only ever removes foreign
-    // ones, and it is a no-op outside e2e mode.
+    // Clear the fault sentinels an aborted earlier run left behind. Only other
+    // Playwright run ids are removed, and nothing outside e2e mode.
     const staleSentinels = runtime.clearStaleE2EFaultSentinels();
     if (staleSentinels > 0) {
-      // eslint-disable-next-line no-console
       console.log(
         `[e2e-fault] cleared ${staleSentinels} stale fault sentinel dir(s) from earlier runs`,
       );
@@ -440,11 +392,9 @@ async function startMultiplayerHttpServer({
       const soloStart = loadSoloStart();
       if (!(await soloStart.startWithoutMatchServer())) return false;
       soloStart.attachLateHomeDoor(loadRecoveredRuntime);
-      // eslint-disable-next-line no-console
       console.log('[mp-boot] no shared game waits; match server on demand');
       return true;
     } catch (err) {
-      // eslint-disable-next-line no-console
       console.error('[mp-boot] solo start failed', err);
       return false;
     }
@@ -480,7 +430,6 @@ async function startMultiplayerHttpServer({
       }
       await answer(req, res, parsedUrl);
     } catch (err) {
-      // eslint-disable-next-line no-console
       console.error('Error handling request', req.url, err);
       res.statusCode = 500;
       res.end('Internal Server Error');
@@ -529,7 +478,6 @@ async function startMultiplayerHttpServer({
       );
       return;
     }
-    // eslint-disable-next-line no-console
     console.log(
       `[mp-socket] connection accepted matchId=${matchId} channel=${
         isCampaignSync ? 'campaign' : 'combat'
@@ -538,7 +486,6 @@ async function startMultiplayerHttpServer({
       }`,
     );
     ws.on('close', (code, reason) => {
-      // eslint-disable-next-line no-console
       console.log(
         `[mp-socket] socket closed matchId=${matchId} code=${code} reason=${reason.toString()}`,
       );
@@ -547,7 +494,6 @@ async function startMultiplayerHttpServer({
       );
     });
     ws.on('error', (err) => {
-      // eslint-disable-next-line no-console
       console.error(`[mp-socket] socket error matchId=${matchId}`, err);
     });
     if (ws._socket) {
@@ -585,7 +531,6 @@ async function startMultiplayerHttpServer({
       void bindPromise
         .then((bound) => {
           if (bound) {
-            // eslint-disable-next-line no-console
             console.log(
               `[mp-socket] bound matchId=${matchId} channel=${
                 isCampaignSync ? 'campaign' : 'combat'
@@ -598,12 +543,10 @@ async function startMultiplayerHttpServer({
           }
         })
         .catch((err) => {
-          // eslint-disable-next-line no-console
           console.error('[mp-socket] bind failed', err);
           sendTerminalSocketFrame(ws, matchId, 'INTERNAL_ERROR', 'bind-failed');
         });
     } catch (err) {
-      // eslint-disable-next-line no-console
       console.error('[mp-socket] runtime load failed', err);
       sendTerminalSocketFrame(
         ws,
@@ -726,14 +669,12 @@ async function startMultiplayerHttpServer({
       expectedScope,
       req._mpSessionCurrent,
     );
-    // eslint-disable-next-line no-console
     console.log(
       `[mp-socket] upgrade verification result matchId=${matchId} ok=${verification.ok}${
         verification.ok ? '' : ` reason=${verification.reason}`
       }`,
     );
     if (!verification.ok) {
-      // eslint-disable-next-line no-console
       console.warn(
         `[mp-socket] upgrade rejected matchId=${matchId} reason=${verification.reason}`,
       );
@@ -743,7 +684,6 @@ async function startMultiplayerHttpServer({
       else refuseSignIn(req, socket, head);
       return;
     }
-    // eslint-disable-next-line no-console
     console.log(
       `[mp-socket] upgrade verified matchId=${matchId} playerId=${verification.playerId}`,
     );
@@ -752,7 +692,6 @@ async function startMultiplayerHttpServer({
     // private-prefixed property avoids collisions with existing
     // request fields.
     req._mpVerifiedPlayerId = verification.playerId;
-    // Wave 3a: optional debug seed for bug reproduction, gated below.
     const debugSeed = readDebugDiceSeed(parsedUrl, matchId);
     if (debugSeed !== undefined) {
       req._mpDiceSeed = debugSeed;
@@ -775,7 +714,6 @@ async function startMultiplayerHttpServer({
         });
       })
       .catch((err) => {
-        // eslint-disable-next-line no-console
         console.error('Upgrade error', err);
         socket.destroy();
       });
@@ -803,30 +741,19 @@ async function startMultiplayerHttpServer({
       // keep logging the token, so the header would be an option
       // rather than a guarantee.
       if (firstQueryValue(parsedUrl.query.token)) {
-        // eslint-disable-next-line no-console
         console.warn(
-          `[mp-socket] upgrade rejected matchId=${
-            typeof matchId === 'string' ? matchId : ''
-          } reason=token-in-url`,
+          `[mp-socket] upgrade rejected matchId=${matchId ?? ''} reason=token-in-url`,
         );
         rejectUpgrade(socket, '400 Bad Request');
         return;
       }
-      // eslint-disable-next-line no-console
       console.log(
-        `[mp-socket] upgrade requested matchId=${
-          typeof matchId === 'string' ? matchId : ''
-        } hasToken=${typeof token === 'string' && token.length > 0}`,
+        `[mp-socket] upgrade requested matchId=${matchId ?? ''} hasToken=${typeof token === 'string' && token.length > 0}`,
       );
       attachVerifiedMpUpgrade(req, socket, head, parsedUrl, matchId, token);
     } catch (err) {
-      // eslint-disable-next-line no-console
       console.error('Upgrade error', err);
-      try {
-        socket.destroy();
-      } catch {
-        // ignore
-      }
+      socket.destroy();
     }
   });
 
@@ -871,7 +798,6 @@ async function startMultiplayerHttpServer({
     // recovers through an earlier checkpoint or a full replay.
     if (writeDeferredCheckpoints) {
       writeDeferredCheckpoints().catch((err) => {
-        // eslint-disable-next-line no-console
         console.error('[mp-boot] deferred checkpoint writes failed', err);
       });
     }

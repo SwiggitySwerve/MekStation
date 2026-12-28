@@ -1,7 +1,7 @@
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { getPilotSkillModifier } from '@/types/validation/BattleValue';
 
-import { calculateProtoMechBV, calculateProtoPointBV } from '../protoMechBV';
+import { calculateProtoMechBV } from '../protoMechBV';
 import * as defense from '../protoMechBVDefensive';
 import * as offense from '../protoMechBVOffensive';
 import { buildProto } from './protoMechBV.test.helpers';
@@ -44,493 +44,28 @@ beforeEach(() => {
 
 // Actual MegaMek 48fcb2f6 weight/type/summary/adjustBV observations.
 // Reference pools isolate summary and skill rules from equipment resolution.
+// [defensive BV, offensive BV, rounded base BV] before the skill factor.
+const inputs = [
+  [0.0, 0.0, 0],
+  [0.0, 0.49, 0],
+  [0.0, 0.5, 1],
+  [0.49, 0.01, 1],
+  [17.5, 23.49, 41],
+  [125.0, 43.51, 169],
+  [280.0, 0.0, 280],
+  [600.0, 0.0, 600],
+] as const;
+// finals[i] is the Java result for inputs[i].
 const reference = [
-  {
-    gunnery: 0,
-    factor: 1.75,
-    applications: [
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.0,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.49,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.5,
-        roundedBase: 1,
-        final: 2,
-      },
-      {
-        defensiveBefore: 0.49,
-        offensiveBefore: 0.01,
-        roundedBase: 1,
-        final: 2,
-      },
-      {
-        defensiveBefore: 17.5,
-        offensiveBefore: 23.49,
-        roundedBase: 41,
-        final: 72,
-      },
-      {
-        defensiveBefore: 125.0,
-        offensiveBefore: 43.51,
-        roundedBase: 169,
-        final: 296,
-      },
-      {
-        defensiveBefore: 280.0,
-        offensiveBefore: 0.0,
-        roundedBase: 280,
-        final: 490,
-      },
-      {
-        defensiveBefore: 600.0,
-        offensiveBefore: 0.0,
-        roundedBase: 600,
-        final: 1050,
-      },
-    ],
-  },
-  {
-    gunnery: 1,
-    factor: 1.6,
-    applications: [
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.0,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.49,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.5,
-        roundedBase: 1,
-        final: 2,
-      },
-      {
-        defensiveBefore: 0.49,
-        offensiveBefore: 0.01,
-        roundedBase: 1,
-        final: 2,
-      },
-      {
-        defensiveBefore: 17.5,
-        offensiveBefore: 23.49,
-        roundedBase: 41,
-        final: 66,
-      },
-      {
-        defensiveBefore: 125.0,
-        offensiveBefore: 43.51,
-        roundedBase: 169,
-        final: 270,
-      },
-      {
-        defensiveBefore: 280.0,
-        offensiveBefore: 0.0,
-        roundedBase: 280,
-        final: 448,
-      },
-      {
-        defensiveBefore: 600.0,
-        offensiveBefore: 0.0,
-        roundedBase: 600,
-        final: 960,
-      },
-    ],
-  },
-  {
-    gunnery: 2,
-    factor: 1.4,
-    applications: [
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.0,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.49,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.5,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 0.49,
-        offensiveBefore: 0.01,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 17.5,
-        offensiveBefore: 23.49,
-        roundedBase: 41,
-        final: 57,
-      },
-      {
-        defensiveBefore: 125.0,
-        offensiveBefore: 43.51,
-        roundedBase: 169,
-        final: 237,
-      },
-      {
-        defensiveBefore: 280.0,
-        offensiveBefore: 0.0,
-        roundedBase: 280,
-        final: 392,
-      },
-      {
-        defensiveBefore: 600.0,
-        offensiveBefore: 0.0,
-        roundedBase: 600,
-        final: 840,
-      },
-    ],
-  },
-  {
-    gunnery: 3,
-    factor: 1.2,
-    applications: [
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.0,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.49,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.5,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 0.49,
-        offensiveBefore: 0.01,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 17.5,
-        offensiveBefore: 23.49,
-        roundedBase: 41,
-        final: 49,
-      },
-      {
-        defensiveBefore: 125.0,
-        offensiveBefore: 43.51,
-        roundedBase: 169,
-        final: 203,
-      },
-      {
-        defensiveBefore: 280.0,
-        offensiveBefore: 0.0,
-        roundedBase: 280,
-        final: 336,
-      },
-      {
-        defensiveBefore: 600.0,
-        offensiveBefore: 0.0,
-        roundedBase: 600,
-        final: 720,
-      },
-    ],
-  },
-  {
-    gunnery: 4,
-    factor: 1.0,
-    applications: [
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.0,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.49,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.5,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 0.49,
-        offensiveBefore: 0.01,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 17.5,
-        offensiveBefore: 23.49,
-        roundedBase: 41,
-        final: 41,
-      },
-      {
-        defensiveBefore: 125.0,
-        offensiveBefore: 43.51,
-        roundedBase: 169,
-        final: 169,
-      },
-      {
-        defensiveBefore: 280.0,
-        offensiveBefore: 0.0,
-        roundedBase: 280,
-        final: 280,
-      },
-      {
-        defensiveBefore: 600.0,
-        offensiveBefore: 0.0,
-        roundedBase: 600,
-        final: 600,
-      },
-    ],
-  },
-  {
-    gunnery: 5,
-    factor: 0.9,
-    applications: [
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.0,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.49,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.5,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 0.49,
-        offensiveBefore: 0.01,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 17.5,
-        offensiveBefore: 23.49,
-        roundedBase: 41,
-        final: 37,
-      },
-      {
-        defensiveBefore: 125.0,
-        offensiveBefore: 43.51,
-        roundedBase: 169,
-        final: 152,
-      },
-      {
-        defensiveBefore: 280.0,
-        offensiveBefore: 0.0,
-        roundedBase: 280,
-        final: 252,
-      },
-      {
-        defensiveBefore: 600.0,
-        offensiveBefore: 0.0,
-        roundedBase: 600,
-        final: 540,
-      },
-    ],
-  },
-  {
-    gunnery: 6,
-    factor: 0.85,
-    applications: [
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.0,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.49,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.5,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 0.49,
-        offensiveBefore: 0.01,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 17.5,
-        offensiveBefore: 23.49,
-        roundedBase: 41,
-        final: 35,
-      },
-      {
-        defensiveBefore: 125.0,
-        offensiveBefore: 43.51,
-        roundedBase: 169,
-        final: 144,
-      },
-      {
-        defensiveBefore: 280.0,
-        offensiveBefore: 0.0,
-        roundedBase: 280,
-        final: 238,
-      },
-      {
-        defensiveBefore: 600.0,
-        offensiveBefore: 0.0,
-        roundedBase: 600,
-        final: 510,
-      },
-    ],
-  },
-  {
-    gunnery: 7,
-    factor: 0.8,
-    applications: [
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.0,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.49,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.5,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 0.49,
-        offensiveBefore: 0.01,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 17.5,
-        offensiveBefore: 23.49,
-        roundedBase: 41,
-        final: 33,
-      },
-      {
-        defensiveBefore: 125.0,
-        offensiveBefore: 43.51,
-        roundedBase: 169,
-        final: 135,
-      },
-      {
-        defensiveBefore: 280.0,
-        offensiveBefore: 0.0,
-        roundedBase: 280,
-        final: 224,
-      },
-      {
-        defensiveBefore: 600.0,
-        offensiveBefore: 0.0,
-        roundedBase: 600,
-        final: 480,
-      },
-    ],
-  },
-  {
-    gunnery: 8,
-    factor: 0.75,
-    applications: [
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.0,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.49,
-        roundedBase: 0,
-        final: 0,
-      },
-      {
-        defensiveBefore: 0.0,
-        offensiveBefore: 0.5,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 0.49,
-        offensiveBefore: 0.01,
-        roundedBase: 1,
-        final: 1,
-      },
-      {
-        defensiveBefore: 17.5,
-        offensiveBefore: 23.49,
-        roundedBase: 41,
-        final: 31,
-      },
-      {
-        defensiveBefore: 125.0,
-        offensiveBefore: 43.51,
-        roundedBase: 169,
-        final: 127,
-      },
-      {
-        defensiveBefore: 280.0,
-        offensiveBefore: 0.0,
-        roundedBase: 280,
-        final: 210,
-      },
-      {
-        defensiveBefore: 600.0,
-        offensiveBefore: 0.0,
-        roundedBase: 600,
-        final: 450,
-      },
-    ],
-  },
+  { gunnery: 0, factor: 1.75, finals: [0, 0, 2, 2, 72, 296, 490, 1050] },
+  { gunnery: 1, factor: 1.6, finals: [0, 0, 2, 2, 66, 270, 448, 960] },
+  { gunnery: 2, factor: 1.4, finals: [0, 0, 1, 1, 57, 237, 392, 840] },
+  { gunnery: 3, factor: 1.2, finals: [0, 0, 1, 1, 49, 203, 336, 720] },
+  { gunnery: 4, factor: 1.0, finals: [0, 0, 1, 1, 41, 169, 280, 600] },
+  { gunnery: 5, factor: 0.9, finals: [0, 0, 1, 1, 37, 152, 252, 540] },
+  { gunnery: 6, factor: 0.85, finals: [0, 0, 1, 1, 35, 144, 238, 510] },
+  { gunnery: 7, factor: 0.8, finals: [0, 0, 1, 1, 33, 135, 224, 480] },
+  { gunnery: 8, factor: 0.75, finals: [0, 0, 1, 1, 31, 127, 210, 450] },
 ];
 
 afterEach(() => {
@@ -559,14 +94,16 @@ describe.each(Object.values(ProtoChassis))(
         const offensive = offense.calculateProtoOffensive(unit);
         const defSpy = jest.mocked(defense.calculateProtoDefensive);
         const offSpy = jest.mocked(offense.calculateProtoOffensive);
-        for (const sample of row.applications) {
+        for (const [index, sample] of inputs.entries()) {
+          const [defensiveBefore, offensiveBefore, roundedBase] = sample;
+          const final = row.finals[index];
           defSpy.mockReturnValue({
             ...defensive,
-            defensiveBV: sample.defensiveBefore,
+            defensiveBV: defensiveBefore,
           });
           offSpy.mockReturnValue({
             ...offensive,
-            offensiveBV: sample.offensiveBefore,
+            offensiveBV: offensiveBefore,
           });
           for (let piloting = 0; piloting <= 8; piloting++) {
             const options = { gunnery: row.gunnery, piloting };
@@ -574,11 +111,8 @@ describe.each(Object.values(ProtoChassis))(
             const result = calculateProtoMechBV(unit, options);
             expect(result.chassisMultiplier).toBe(1);
             expect(result.pilotMultiplier).toBe(row.factor);
-            expect(result.baseBV).toBe(sample.roundedBase);
-            expect(result.final).toBe(sample.final);
-            expect(calculateProtoPointBV([unit, unit], options)).toBe(
-              sample.final * 2,
-            );
+            expect(result.baseBV).toBe(roundedBase);
+            expect(result.final).toBe(final);
             expect(JSON.stringify({ unit, options })).toBe(before);
           }
         }
@@ -590,7 +124,8 @@ describe.each(Object.values(ProtoChassis))(
 it('defaults Gunnery to four and keeps the generic skill owner unchanged', () => {
   const unit = buildProto({ tonnage: 5 });
   expect(calculateProtoMechBV(unit).pilotMultiplier).toBe(1);
-  expect(calculateProtoMechBV(unit, { piloting: 0 }).pilotMultiplier).toBe(1);
+  const withPiloting = { gunnery: 4, piloting: 0 };
+  expect(calculateProtoMechBV(unit, withPiloting).pilotMultiplier).toBe(1);
   expect(getPilotSkillModifier(4, 0)).toBe(1.38);
   expect(getPilotSkillModifier(4, 8)).toBe(0.85);
 });

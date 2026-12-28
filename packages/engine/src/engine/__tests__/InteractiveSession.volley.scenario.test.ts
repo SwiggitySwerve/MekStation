@@ -13,15 +13,14 @@
  *   2. MULTI-TARGET — two groups declare in group order with exactly one
  *      AttackLocked after the final group.
  *   3. HOLD FIRE — an empty groups array locks with zero declarations.
- *   4. DEFENSIVE ABORT — an invalid group stops the fold WITHOUT locking,
- *      mirroring the single-target invalid path (player can adjust).
+ *   4. DEFENSIVE ABORT — see the split-volley rejection in
+ *      InteractiveSession.attackLiveLegality.test.ts.
  *
  * Uses the pure-function path (same approach as the indirect-fire K5
  * scenario suite) to stay focused on the volley wiring contract.
  */
 
 import type { IWeapon } from '@/simulation/ai/types';
-import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
 import { withUnitState } from '@/__tests__/helpers/sessionState';
 import {
@@ -34,7 +33,6 @@ import {
   type IGameSession,
   type IAttackDeclaredPayload,
 } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import {
   advancePhase,
   createGameSession,
@@ -46,6 +44,11 @@ import {
   applyInteractiveSessionAttack,
   applyInteractiveSessionVolley,
 } from '../InteractiveSession.actions';
+import {
+  buildWeaponsMap as buildLrmMap,
+  makeBlockedGrid,
+  setupSessionAtWeaponAttack as setupIndirectSession,
+} from './indirectFireScenario.test-helpers';
 
 // =============================================================================
 // Fixtures
@@ -258,16 +261,14 @@ describe('applyInteractiveSessionVolley — called-shot / indirect pass-through 
   });
 
   it('INDIRECT: a blocked-LOS LRM volley with a spotter resolves indirect fire through the volley path', () => {
-    // Dedicated fixture: LRM attacker behind woods, friendly spotter with
-    // LOS beside the target (mirrors the PR-K5 scenario geometry).
-    const spotterSession = setupIndirectSessionWithSpotter();
+    const session = setupIndirectSession(true);
 
     const result = applyInteractiveSessionVolley(
       {
-        session: spotterSession.session,
-        weaponsByUnit: spotterSession.weaponsByUnit,
+        session,
+        weaponsByUnit: buildLrmMap(),
         attackerId: 'a1',
-        grid: spotterSession.grid,
+        grid: makeBlockedGrid(),
       },
       [{ targetId: 't1', weaponIds: ['lrm-15-1'], modesByWeaponId: {} }],
     );
@@ -287,120 +288,11 @@ describe('applyInteractiveSessionVolley — called-shot / indirect pass-through 
     ).toBe(true);
     expect(
       result.events
-        .slice(spotterSession.session.events.length)
+        .slice(session.events.length)
         .filter((event) => event.type === GameEventType.AttackLocked),
     ).toHaveLength(1);
   });
 });
-
-/**
- * Indirect-fire fixture (mirrors the PR-K5 scenario suite): LRM attacker at
- * (0,0), target at (5,0) behind cumulative woods, friendly spotter at (5,1)
- * with LOS.
- */
-function setupIndirectSessionWithSpotter(): {
-  readonly session: IGameSession;
-  readonly weaponsByUnit: Map<string, readonly IWeapon[]>;
-  readonly grid: IHexGrid;
-} {
-  const units: IGameUnit[] = [
-    {
-      id: 'a1',
-      name: 'LRM Attacker',
-      side: GameSide.Player,
-      unitRef: 'lrm-mech',
-      pilotRef: 'p1',
-      gunnery: 4,
-      piloting: 5,
-    } as IGameUnit,
-    {
-      id: 't1',
-      name: 'Target',
-      side: GameSide.Opponent,
-      unitRef: 'target-mech',
-      pilotRef: 'p2',
-      gunnery: 4,
-      piloting: 5,
-    } as IGameUnit,
-    {
-      id: 's1',
-      name: 'Spotter',
-      side: GameSide.Player,
-      unitRef: 'spotter-mech',
-      pilotRef: 'p3',
-      gunnery: 4,
-      piloting: 5,
-    } as IGameUnit,
-  ];
-  let s = createGameSession(
-    {
-      mapRadius: 12,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    } as never,
-    units,
-  );
-  s = startGame(s, GameSide.Player);
-  s = rollInitiative(s);
-  s = advancePhase(s); // Initiative → Movement
-  s = advancePhase(s); // Movement → WeaponAttack
-  s = withUnitState(s, 'a1', {
-    ...s.currentState.units.a1,
-    position: { q: 0, r: 0 },
-    movementThisTurn: MovementType.Stationary,
-  });
-  s = withUnitState(s, 't1', {
-    ...s.currentState.units.t1,
-    position: { q: 5, r: 0 },
-    facing: Facing.South,
-  });
-  s = withUnitState(s, 's1', {
-    ...s.currentState.units.s1,
-    position: { q: 5, r: 1 },
-    movementThisTurn: MovementType.Stationary,
-  });
-
-  const hexes = new Map<string, IHex>();
-  for (let q = -5; q <= 12; q++) {
-    for (let r = -5; r <= 12; r++) {
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  hexes.set('2,0', {
-    coord: { q: 2, r: 0 },
-    occupantId: null,
-    terrain: TerrainType.LightWoods,
-    elevation: 0,
-  });
-  hexes.set('3,0', {
-    coord: { q: 3, r: 0 },
-    occupantId: null,
-    terrain: TerrainType.HeavyWoods,
-    elevation: 0,
-  });
-  const grid: IHexGrid = { config: { radius: 12 }, hexes };
-
-  const lrm15 = {
-    id: 'lrm-15-1',
-    name: 'LRM-15',
-    damage: 9,
-    heat: 5,
-    minRange: 6,
-    shortRange: 7,
-    mediumRange: 14,
-    longRange: 21,
-  } as unknown as IWeapon;
-  const weaponsByUnit = new Map<string, readonly IWeapon[]>();
-  weaponsByUnit.set('a1', [lrm15]);
-
-  return { session: s, weaponsByUnit, grid };
-}
 
 it.each([LockState.Locked, LockState.Revealed, LockState.Resolved])(
   'refuses single attacks, volleys, and Hold Fire after %s',

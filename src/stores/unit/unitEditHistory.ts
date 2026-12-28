@@ -1,6 +1,10 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import type { UnitActions, UnitStore } from '@/unit-editor/unitState';
+import type {
+  UnitActions,
+  UnitState,
+  UnitStore,
+} from '@/unit-editor/unitState';
 
 import {
   getEditableUnitSnapshot,
@@ -19,10 +23,14 @@ export interface IUnitEditHistoryState {
   redo: () => void;
 }
 
+/** What undo and redo restore. An edit can also change the source's mounts and
+ * reserved cells (freed jump jets), which no fingerprint reads. */
+type UndoneUnit = UnitEditSnapshot & Pick<UnitState, 'bvContext'>;
+
 interface IEditEntry {
   label: string;
-  before: UnitEditSnapshot;
-  after: UnitEditSnapshot;
+  before: UndoneUnit;
+  after: UndoneUnit;
 }
 interface IHistoryController {
   store: StoreApi<IUnitEditHistoryState>;
@@ -32,15 +40,17 @@ interface IHistoryController {
 const histories = new WeakMap<StoreApi<UnitStore>, IHistoryController>();
 const MAX_ENTRIES = 50;
 
-function copySnapshot(state: UnitStore): UnitEditSnapshot {
+function copySnapshot(state: UnitStore): UndoneUnit {
   const snapshot = getEditableUnitSnapshot(state);
   const copy = JSON.parse(getUnitEditFingerprint(state)) as UnitEditSnapshot;
-  return Object.fromEntries(
+  const edited = Object.fromEntries(
     (Object.keys(snapshot) as Array<keyof UnitEditSnapshot>).map((key) => [
       key,
       copy[key],
     ]),
   ) as UnitEditSnapshot;
+  // Replaced, never changed in place, so the value itself is kept.
+  return { ...edited, bvContext: state.bvContext };
 }
 
 function createHistory(unit: StoreApi<UnitStore>): IHistoryController {
@@ -86,14 +96,14 @@ function createHistory(unit: StoreApi<UnitStore>): IHistoryController {
     try {
       const current = unit.getState();
       const patch = Object.fromEntries(
-        (Object.keys(entry.before) as Array<keyof UnitEditSnapshot>)
+        (Object.keys(entry.before) as Array<keyof UndoneUnit>)
           .filter(
             (key) =>
               JSON.stringify(entry.before[key]) !==
               JSON.stringify(entry.after[key]),
           )
           .map((key) => [key, entry[direction][key]]),
-      ) as Partial<UnitEditSnapshot>;
+      ) as Partial<UndoneUnit>;
       const restored = { ...current, ...patch };
       const baseline =
         current.librarySave?.draftFingerprint ?? cleanFingerprint;

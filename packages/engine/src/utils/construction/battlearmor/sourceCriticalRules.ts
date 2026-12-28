@@ -4,6 +4,7 @@
  * pin `48fcb2f64`).
  */
 
+import { plural } from '@/utils/formatting/plural';
 import { itemAt } from '@/utils/indexed';
 
 import type { ResolvedBACriticalMount } from './sourceCriticalCatalog';
@@ -197,12 +198,7 @@ export function evaluateBattleArmorCriticalsCore(
   input: CoreCriticalEvaluationInput,
 ): BattleArmorSourceCriticalResult {
   const issues: BattleArmorCriticalIssue[] = [];
-  const capacities = getBattleArmorMountSlotCapacities({
-    weightClass: input.weightClass,
-    isQuad: input.isQuad,
-    turretCapacity: input.turretCapacity,
-    modularTurret: input.modularTurret,
-  });
+  const capacities = getBattleArmorMountSlotCapacities(input);
   const { linked, linkedBy, dwpAmmoLinked } = buildBattleArmorCarrierLinks(
     input.mounts,
     input.squadSize,
@@ -408,7 +404,14 @@ export function evaluateBattleArmorCriticalsCore(
     isValid: issues.length === 0,
     issues,
     errors: issues.map((issue) => issue.message),
-    gaps: [...input.initialGaps],
+    gaps: [
+      ...input.initialGaps,
+      ...(input.unresolved.length > 0
+        ? [
+            `Unresolved critical-slot metadata for ${plural(input.unresolved.length, 'equipment line')}`,
+          ]
+        : []),
+    ],
     unresolved: [...input.unresolved],
     capacities,
   };

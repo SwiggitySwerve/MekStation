@@ -18,6 +18,8 @@ import type {
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
 
+import type { ArmorHitKind } from './damage/specialArmor';
+
 import {
   type IGroundedDropshipHitResult,
   rollGroundedDropshipHit,
@@ -65,13 +67,19 @@ export interface INativeAttackHit {
   readonly physical?: boolean;
   /** A gas cloud, which open ground does not double on a platoon. */
   readonly gas?: boolean;
-  /** Inside a vehicle: no open ground, but the air counts. */
-  readonly aboard?: boolean;
+  /** Inside a vehicle or building: no open ground, but the air counts. */
+  readonly indoors?: boolean;
   /**
    * A blast, which harms a platoon twice as much and every trooper of a squad.
    * It finds a platoon in the open always, or as the ground has it.
    */
   readonly areaEffect?: 'open' | 'terrain';
+  /**
+   * What the hit is to armor where the weapon does not tell: an explosion's
+   * blast, a homing round's direct hit, or null for a blow with no damage
+   * type, such as a mine's.
+   */
+  readonly hitKind?: ArmorHitKind | null;
   /** The location struck makes a vehicle roll nothing for its motive system. */
   readonly sparesMotive?: boolean;
   /** A lance blow, which may pierce the armor it leaves. */
@@ -265,9 +273,10 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly grid?: IHexGrid;
   readonly lance?: boolean;
   readonly gas?: boolean;
-  readonly aboard?: boolean;
+  readonly indoors?: boolean;
   readonly fromFront?: boolean;
   readonly areaEffect?: INativeAttackHit['areaEffect'];
+  readonly hitKind?: ArmorHitKind | null;
   readonly destroysRotor?: boolean;
   readonly sparesMotive?: boolean;
   /** The physical phase when left out. */

@@ -252,10 +252,7 @@ export const BLUEPRINT_FISTS: Readonly<Record<string, BlueprintFist>> = {
   },
 };
 
-/**
- * Type sizes in viewBox units. Both views draw at about 1.93 px per unit on
- * desktop and 1.95 on a 390px phone, so 7 units renders at 13.5px or more.
- */
+/** Type sizes in viewBox units; BlueprintArmorDiagram.module.css sets px widths. */
 export const BLUEPRINT_TYPE = {
   code: 7,
   value: 8.6,

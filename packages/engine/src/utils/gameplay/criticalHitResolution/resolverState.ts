@@ -148,6 +148,23 @@ export function criticalHitLocation(
   return lost ? null : location;
 }
 
+/**
+ * The damage of exploding Reactive armor, in order: the location's front armor,
+ * a torso's rear armor and one more point (TWGameManager.java:23552-23570).
+ */
+export function reactiveArmorBlast(
+  armor: Readonly<Partial<Record<string, number>>>,
+  location: string,
+): readonly { location: CombatLocation; damage: number }[] {
+  const front = getFrontCombatLocation(location as CombatLocation);
+  const rear = `${front}_rear` as CombatLocation;
+  return [
+    { location: front, damage: armor[front] ?? 0 },
+    { location: rear, damage: armor[rear] ?? 0 },
+    { location: front, damage: 1 },
+  ].filter(({ damage }) => damage > 0);
+}
+
 export function createResolutionResult(
   state: ICriticalResolutionState,
   flags: {
@@ -193,27 +210,17 @@ function trackDestructionEvents(
   state: ICriticalResolutionState,
   events: readonly CriticalHitEvent[],
 ): void {
-  if (events.some(isEngineDestructionEvent)) {
-    state.unitDestroyed = true;
-    state.destructionCause = 'engine_destroyed';
+  // Pilot death comes last, so it wins over an engine loss in the same batch.
+  for (const cause of ['engine_destroyed', 'pilot_death'] as const) {
+    const lost = events.some(
+      (event) =>
+        event.type === 'unit_destroyed' && event.payload.cause === cause,
+    );
+    if (lost) {
+      state.unitDestroyed = true;
+      state.destructionCause = cause;
+    }
   }
-  if (events.some(isPilotDeathDestructionEvent)) {
-    state.unitDestroyed = true;
-    state.destructionCause = 'pilot_death';
-  }
-}
-
-function isEngineDestructionEvent(event: CriticalHitEvent): boolean {
-  return (
-    event.type === 'unit_destroyed' &&
-    event.payload.cause === 'engine_destroyed'
-  );
-}
-
-function isPilotDeathDestructionEvent(event: CriticalHitEvent): boolean {
-  return (
-    event.type === 'unit_destroyed' && event.payload.cause === 'pilot_death'
-  );
 }
 
 function getLinkedCriticalWeaponId(

@@ -17,12 +17,6 @@ const REVIEW_ONLY: ReadonlySet<SqliteHistoryIssueCode> = new Set([
   SqliteHistoryIssueCode.RewoundBranchUnverified,
 ]);
 
-function severityOf(code: SqliteHistoryIssueCode): SqliteHistorySeverity {
-  return REVIEW_ONLY.has(code)
-    ? SqliteHistorySeverity.Review
-    : SqliteHistorySeverity.Blocking;
-}
-
 /** Only the error class: owner messages can quote stored content. */
 export function refusedBy(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;
@@ -52,7 +46,9 @@ export class SqliteHistoryCollector {
     this.issues.push({
       historyId,
       code,
-      severity: severityOf(code),
+      severity: REVIEW_ONLY.has(code)
+        ? SqliteHistorySeverity.Review
+        : SqliteHistorySeverity.Blocking,
       refs,
       detail,
     });

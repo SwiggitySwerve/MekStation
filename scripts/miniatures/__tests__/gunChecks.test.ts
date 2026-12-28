@@ -329,14 +329,11 @@ describe('the muzzles', () => {
 
   it('are looked at from behind on a rear gun', () => {
     const back = seat('back', [16, -5.5, 50], { facing: HardpointFacing.REAR });
-    const { rest } = back.anchor as Extract<
-      ISeatHardpoint['anchor'],
-      { rest: unknown }
-    >;
-    const rear = {
+    const { rest } = back.anchor;
+    const rear: ISeatHardpoint = {
       ...back,
       anchor: { ...back.anchor, rest: { ...rest, forward: [0, -1, 0] } },
-    } as ISeatHardpoint;
+    };
     const loadouts = [
       { id: 'stock', loadout: [{ ...laser('a'), isRearMounted: true }] },
     ];

@@ -21,7 +21,6 @@ import {
   E2E_APP_IMPORT_ALLOWLIST,
   EXTERNAL_WORKFLOW_BLEED_ALLOWLIST,
   FORBIDDEN_SERVICE_SUFFIX_RE,
-  SERVER_DYNAMIC_NODE_FS_ALLOWLIST,
   TEST_RESET_DEFINING_FILES,
   isBrowserOnlySpecifier,
   isServerRuntimeSpecifier,
@@ -100,7 +99,6 @@ function isCheckableDocToken(token, line) {
   if (!token.includes('/') && !KNOWN_PATH_EXT_RE.test(token)) return false;
   const clean = token.replace(/\/$/, '');
   if (clean === 'src/app' && /\bno\b|\bnever\b/i.test(line)) return false;
-  if (clean === 'routeHelpers.ts') return false;
   return true;
 }
 
@@ -273,7 +271,7 @@ function checkSrcFile(root, relFile, signalStore, lookChecks, add) {
     checkSrcImport(relFile, surfaces, imp, add);
   }
 
-  if (surfaces.browser && !SERVER_DYNAMIC_NODE_FS_ALLOWLIST.has(relFile)) {
+  if (surfaces.browser) {
     for (const dyn of signals.dynamicImports) {
       if (isServerRuntimeSpecifier(relFile, dyn.specifier)) {
         add(

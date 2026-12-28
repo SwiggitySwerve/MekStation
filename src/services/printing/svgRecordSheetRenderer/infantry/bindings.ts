@@ -1,24 +1,12 @@
 /**
- * Conventional Infantry family — template bindings.
- *
- * Pure function mapping an `IInfantryRecordSheetData` to the
- * `{ texts, pipCounts }` structure consumed by the templated
- * render path. Text targets are keyed against the Phase-0
- * `INFANTRY_TEMPLATE_IDS` catalog; the typed `PipCounts` contract
- * carries the platoon trooper count, and the damage row is computed via
- * the Phase-1 damage-per-trooper formula module.
- *
- * The infantry sheet's pips are NOT per-location single-region groups
- * (the Wave-1 `PipFill` model) — they are a single platoon grid.
- * `pipCounts` is therefore the typed `PipCounts` structure the
- * `layoutInfantryPlatoonPipGrid` pip-engine helper consumes directly;
- * the dispatch wrapper hands it straight to that helper rather than
- * through the shared `applyPips` path.
- *
- * No I/O, no DOM, no asset access — a deterministic pure function.
+ * Maps infantry sheet data to its template texts. The platoon pip grid is
+ * drawn separately, from `pipCounts`.
  */
 
-import type { IInfantryRecordSheetData } from '@/types/printing';
+import type {
+  IInfantryFieldGunSheet,
+  IInfantryRecordSheetData,
+} from '@/types/printing';
 
 import { secondaryWeaponCount } from '@/utils/construction/infantry/platoonComposition';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
@@ -33,14 +21,6 @@ import {
 import { generateDamageRow, getDamagePerTrooper } from './infantryDamage';
 import { infantryMovementLines } from './movement';
 
-/**
- * Platoon pip counts for a conventional infantry platoon — the typed
- * fidelity-gate contract.
- *
- * `platoonSize` is the total trooper count; the infantry platoon pip
- * grid renders exactly that many pip markers, and the fidelity gate
- * asserts the rendered count equals it.
- */
 export interface InfantryPipCounts {
   /** Total platoon trooper count — the platoon pip-grid size. */
   readonly platoonSize: number;
@@ -56,13 +36,6 @@ export interface InfantryBindings {
    * use the Wave-1 `PipFill` per-location model.
    */
   readonly pipCounts: InfantryPipCounts;
-  /**
-   * The per-trooper-count damage row — 30 integers, `DAMAGE+j` for `j`
-   * in `1..30`. Exposed for test assertions; the values are also bound
-   * into `texts` against the `damage_1`..`damage_30` IDs. Absent when a
-   * weapon in the formula is unresolved: every slot then prints `-`.
-   */
-  readonly damageRow: readonly number[] | undefined;
   /** Notes-block lines: one per unresolved weapon, naming it. */
   readonly notes: readonly string[];
   /** The second line and both its labels start hidden on the template. */
@@ -184,25 +157,33 @@ export function bindInfantry(data: IInfantryRecordSheetData): InfantryBindings {
   }
 
   // Field gun block — bound only when the platoon fields crew-served guns.
-  if (data.fieldGun) {
-    texts[INFANTRY_TEMPLATE_IDS.fieldGunType] = data.fieldGun.name;
-    texts[INFANTRY_TEMPLATE_IDS.fieldGunQty] = String(data.fieldGun.count);
-    texts[INFANTRY_TEMPLATE_IDS.fieldGunDmg] = String(data.fieldGun.damage);
+  // The template has one row, so each column lists the kinds in turn.
+  if (data.fieldGuns.length > 0) {
+    // The template ships the row hidden (PrintInfantry.java:376).
+    visibleIds.push(INFANTRY_TEMPLATE_IDS.fieldGunColumns);
+    const column = (
+      read: (gun: IInfantryFieldGunSheet) => string | number | undefined,
+    ): string => data.fieldGuns.map((gun) => read(gun) ?? '-').join(', ');
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunType] = column((gun) => gun.name);
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunQty] = column((gun) => gun.count);
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunDmg] = column((gun) => gun.damage);
     // Unknown ranges print as dashes, like unknown damage.
-    texts[INFANTRY_TEMPLATE_IDS.fieldGunShort] = String(
-      data.fieldGun.shortRange ?? '-',
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunShort] = column(
+      (gun) => gun.shortRange,
     );
-    texts[INFANTRY_TEMPLATE_IDS.fieldGunMed] = String(
-      data.fieldGun.mediumRange ?? '-',
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunMed] = column((gun) => gun.mediumRange);
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunLong] = column((gun) => gun.longRange);
+    // No minimum prints as a dash (PrintInfantry.java:413-417).
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunMinRange] = column(
+      (gun) => gun.minimumRange || undefined,
     );
-    texts[INFANTRY_TEMPLATE_IDS.fieldGunLong] = String(
-      data.fieldGun.longRange ?? '-',
-    );
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunAmmo] = column((gun) => gun.ammoRounds);
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunCrew] = column((gun) => gun.crew);
   }
 
   const notes = [data.primaryWeapon, ...data.secondaryWeapons].flatMap(
     (weapon) => (weapon.unresolved ? [weapon.unresolved] : []),
   );
 
-  return { texts, pipCounts, damageRow, notes, visibleIds };
+  return { texts, pipCounts, notes, visibleIds };
 }

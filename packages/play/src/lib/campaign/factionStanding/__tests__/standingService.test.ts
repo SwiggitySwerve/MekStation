@@ -1,10 +1,3 @@
-/**
- * Standing Service Tests
- *
- * Tests for faction standing calculation logic including regard adjustment,
- * contract outcome processing, and daily decay.
- */
-
 import {
   FactionStandingLevel,
   REGARD_DELTAS,
@@ -174,77 +167,29 @@ describe('standingService', () => {
   });
 
   describe('processContractOutcome', () => {
-    it('should adjust employer standing by contract success delta', () => {
-      const standings: Record<string, IFactionStanding> = {
-        [employerFactionId]: createDefaultStanding(employerFactionId),
-      };
+    it.each([
+      ['success', REGARD_DELTAS.CONTRACT_SUCCESS],
+      ['breach', REGARD_DELTAS.CONTRACT_BREACH],
+      ['partial', REGARD_DELTAS.CONTRACT_PARTIAL],
+      ['failure', REGARD_DELTAS.CONTRACT_FAILURE],
+    ] as const)(
+      'should adjust employer standing by contract %s delta',
+      (outcome, delta) => {
+        const standings: Record<string, IFactionStanding> = {
+          [employerFactionId]: createDefaultStanding(employerFactionId),
+        };
 
-      const updated = processContractOutcome(
-        standings,
-        employerFactionId,
-        undefined,
-        'success',
-        testDate,
-      );
+        const updated = processContractOutcome(
+          standings,
+          employerFactionId,
+          undefined,
+          outcome,
+          testDate,
+        );
 
-      expect(updated[employerFactionId].regard).toBe(
-        REGARD_DELTAS.CONTRACT_SUCCESS,
-      );
-    });
-
-    it('should adjust employer standing by contract breach delta', () => {
-      const standings: Record<string, IFactionStanding> = {
-        [employerFactionId]: createDefaultStanding(employerFactionId),
-      };
-
-      const updated = processContractOutcome(
-        standings,
-        employerFactionId,
-        undefined,
-        'breach',
-        testDate,
-      );
-
-      expect(updated[employerFactionId].regard).toBe(
-        REGARD_DELTAS.CONTRACT_BREACH,
-      );
-    });
-
-    it('should adjust employer standing by contract partial delta', () => {
-      const standings: Record<string, IFactionStanding> = {
-        [employerFactionId]: createDefaultStanding(employerFactionId),
-      };
-
-      const updated = processContractOutcome(
-        standings,
-        employerFactionId,
-        undefined,
-        'partial',
-        testDate,
-      );
-
-      expect(updated[employerFactionId].regard).toBe(
-        REGARD_DELTAS.CONTRACT_PARTIAL,
-      );
-    });
-
-    it('should adjust employer standing by contract failure delta', () => {
-      const standings: Record<string, IFactionStanding> = {
-        [employerFactionId]: createDefaultStanding(employerFactionId),
-      };
-
-      const updated = processContractOutcome(
-        standings,
-        employerFactionId,
-        undefined,
-        'failure',
-        testDate,
-      );
-
-      expect(updated[employerFactionId].regard).toBe(
-        REGARD_DELTAS.CONTRACT_FAILURE,
-      );
-    });
+        expect(updated[employerFactionId].regard).toBe(delta);
+      },
+    );
 
     it('should adjust target faction standing when different from employer', () => {
       const standings: Record<string, IFactionStanding> = {

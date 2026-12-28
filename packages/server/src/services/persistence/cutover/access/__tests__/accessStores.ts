@@ -1,17 +1,9 @@
 /**
- * Disposable campaign and match stores for the copied-access proof. The
- * production owners write every access record: `SQLiteService` runs the
- * migration ladder, `getOrCreateHostInstanceId` mints the host,
- * `SQLiteCampaignGrantStore` issues and revokes grants,
- * `CampaignSessionParticipantStore` binds and revokes seats,
- * `LocalSeatCredentialService` provisions and revokes device seat
- * credentials, and `DurableMatchStore` records the campaign session's
- * host. Campaign envelopes and the delivery cursor are plain rows that
- * satisfy their constraints, because their owners write them only
- * through a full campaign or delivery flow.
+ * Campaign envelopes and the delivery cursor are plain rows that satisfy their
+ * constraints, because their owners write them only through a full campaign or
+ * delivery flow.
  *
- * Every key and password is generated per run and never written to a
- * receipt.
+ * Every key and password is generated per run and never written to a receipt.
  */
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
@@ -20,7 +12,6 @@ import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
-import { signCampaignGrantToken } from '@/lib/campaign/grants/campaignGrantToken';
 import { SQLiteCampaignGrantStore } from '@/lib/campaign/grants/SQLiteCampaignGrantStore';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import {
@@ -72,8 +63,13 @@ export interface IAccessStores {
   readonly seatPublicKey: string;
 }
 
-function envelope(campaignId: string, authority: unknown, host: string) {
-  return {
+function insertCampaign(
+  db: ReturnType<ReturnType<typeof getSQLiteService>['getDatabase']>,
+  campaignId: string,
+  authority: unknown,
+  host: string,
+): void {
+  const payload = {
     schemaVersion: 2,
     campaignId,
     savedAt: AT,
@@ -83,13 +79,6 @@ function envelope(campaignId: string, authority: unknown, host: string) {
     authority,
     body: { id: campaignId, name: 'Fixture' },
   };
-}
-
-function insertCampaign(
-  db: ReturnType<ReturnType<typeof getSQLiteService>['getDatabase']>,
-  campaignId: string,
-  payload: unknown,
-): void {
   db.prepare(
     `INSERT INTO campaigns (id, version, schema_version, name, faction_id, campaign_date,
        balance, saved_at, origin_device_id, payload)
@@ -177,29 +166,18 @@ export async function buildAccessStores(dir: string): Promise<IAccessStores> {
   let match: DurableMatchStore | undefined;
   try {
     const hostInstanceId = getOrCreateHostInstanceId(db);
-    insertCampaign(
-      db,
-      SOURCE,
-      envelope(SOURCE, { role: 'source' }, hostInstanceId),
-    );
-    insertCampaign(
-      db,
-      OTHER,
-      envelope(OTHER, { role: 'source' }, hostInstanceId),
-    );
+    insertCampaign(db, SOURCE, { role: 'source' }, hostInstanceId);
+    insertCampaign(db, OTHER, { role: 'source' }, hostInstanceId);
     insertCampaign(
       db,
       REPLICA,
-      envelope(
-        REPLICA,
-        {
-          role: 'replica',
-          sourceInstanceId: REMOTE_HOST,
-          grantId: 'e'.repeat(32),
-          scopes: ['campaign'],
-        },
-        hostInstanceId,
-      ),
+      {
+        role: 'replica',
+        sourceInstanceId: REMOTE_HOST,
+        grantId: 'e'.repeat(32),
+        scopes: ['campaign'],
+      },
+      hostInstanceId,
     );
     db.prepare(
       'INSERT INTO campaign_session (campaign_id, session_id) VALUES (?, ?)',
@@ -236,14 +214,12 @@ export async function buildAccessStores(dir: string): Promise<IAccessStores> {
     const active = issue(PLAYER_1, LATER);
     const revoked = grants.revokeGrant(issue(PLAYER_2, LATER).grantId, AT);
     const expired = issue(PLAYER_3, '2026-12-15T00:00:00.000Z');
-    db.prepare(
+    const cursor = db.prepare(
       `INSERT INTO campaign_participant_cursor (campaign_id, grant_id, participant_id,
-         delivery_epoch_id, acked_sequence, updated_at) VALUES (?, ?, ?, 'epoch-1', 3, ?)`,
-    ).run(SOURCE, active.grantId, PLAYER_1, AT);
-    db.prepare(
-      `INSERT INTO campaign_participant_cursor (campaign_id, grant_id, participant_id,
-         delivery_epoch_id, acked_sequence, updated_at) VALUES (?, ?, ?, 'epoch-1', 1, ?)`,
-    ).run(SOURCE, revoked.grantId, PLAYER_2, AT);
+         delivery_epoch_id, acked_sequence, updated_at) VALUES (?, ?, ?, 'epoch-1', ?, ?)`,
+    );
+    cursor.run(SOURCE, active.grantId, PLAYER_1, 3, AT);
+    cursor.run(SOURCE, revoked.grantId, PLAYER_2, 1, AT);
 
     const seatPublicKey = await seatCredentials(secrets);
 
@@ -262,12 +238,4 @@ export async function buildAccessStores(dir: string): Promise<IAccessStores> {
     service.close();
     resetSQLiteService();
   }
-}
-
-/** Signs a token for a stored grant with the given issuer key pair. */
-export function tokenFor(
-  grant: ICampaignGrant,
-  signer: { readonly publicKey: string; readonly privateKey: string },
-) {
-  return signCampaignGrantToken(grant, signer);
 }

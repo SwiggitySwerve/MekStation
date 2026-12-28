@@ -37,14 +37,18 @@ export function isPendingWriteConflict(
   );
 }
 
+const NO_SAVE_FAILURE = {
+  errorMessage: null,
+  conflictServerRecord: null,
+  saveConflict: null,
+  saveRefusal: null,
+  retriesFailedSave: false,
+} as const;
+
 function idlePosture(): Extract<CampaignSavePosture, { saveState: 'idle' }> {
   return {
     saveState: 'idle',
-    errorMessage: null,
-    conflictServerRecord: null,
-    saveConflict: null,
-    saveRefusal: null,
-    retriesFailedSave: false,
+    ...NO_SAVE_FAILURE,
   };
 }
 
@@ -54,11 +58,7 @@ function savingPosture(): Extract<
 > {
   return {
     saveState: 'saving',
-    errorMessage: null,
-    conflictServerRecord: null,
-    saveConflict: null,
-    saveRefusal: null,
-    retriesFailedSave: false,
+    ...NO_SAVE_FAILURE,
   };
 }
 
@@ -67,11 +67,7 @@ function savedPosture(): Extract<CampaignSavePosture, { saveState: 'saved' }> {
     saveState: 'saved',
     dirty: false,
     recoveredPendingWrite: false,
-    errorMessage: null,
-    conflictServerRecord: null,
-    saveConflict: null,
-    saveRefusal: null,
-    retriesFailedSave: false,
+    ...NO_SAVE_FAILURE,
   };
 }
 

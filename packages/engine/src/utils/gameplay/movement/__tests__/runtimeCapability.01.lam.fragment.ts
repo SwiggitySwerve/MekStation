@@ -3,25 +3,18 @@ import { describe, expect, it } from '@jest/globals';
 import {
   AIRBORNE_LAM_AIRMEK_GROUND_MOVEMENT_BLOCKED_REASON,
   AIRBORNE_LAM_FIGHTER_GROUND_MOVEMENT_BLOCKED_REASON,
-  createAerospaceCombatState,
+  lamAeroState,
+  lamCapability,
   resolveRuntimeMovementCapability,
   runtimeMovementAltitudeControlContext,
   runtimeMovementProjectionBlockedReason,
   runtimeUnitHeightForMovement,
-  type IMovementCapability,
   unitState,
 } from './runtimeCapability.test-helpers';
 
 describe('runtime movement capability', () => {
   it('projects LAM AirMek conversion as WiGE motive, AirMek MP, and height zero from runtime state', () => {
-    const capability: IMovementCapability = {
-      walkMP: 4,
-      runMP: 6,
-      jumpMP: 2,
-      movementMode: 'walk',
-      unitHeight: 1,
-      unitHeightProfile: { kind: 'lam', standingHeight: 1 },
-    };
+    const capability = lamCapability(2);
 
     expect(
       resolveRuntimeMovementCapability(
@@ -56,14 +49,7 @@ describe('runtime movement capability', () => {
   });
 
   it('projects grounded LAM Fighter conversion as wheeled aerospace taxi movement from runtime state', () => {
-    const capability: IMovementCapability = {
-      walkMP: 4,
-      runMP: 6,
-      jumpMP: 5,
-      movementMode: 'walk',
-      unitHeight: 1,
-      unitHeightProfile: { kind: 'lam', standingHeight: 1 },
-    };
+    const capability = lamCapability(5);
 
     const resolved = resolveRuntimeMovementCapability(
       unitState({ conversionMode: 'fighter' }),
@@ -99,31 +85,10 @@ describe('runtime movement capability', () => {
   });
 
   it('keeps airborne LAM Fighter conversion on aerospace thrust and blocks ground projection fallback', () => {
-    const capability: IMovementCapability = {
-      walkMP: 4,
-      runMP: 6,
-      jumpMP: 5,
-      movementMode: 'walk',
-      unitHeight: 1,
-      unitHeightProfile: { kind: 'lam', standingHeight: 1 },
-    };
+    const capability = lamCapability(5);
     const airborneFighter = unitState({
       conversionMode: 'fighter',
-      combatState: {
-        kind: 'aero',
-        state: createAerospaceCombatState({
-          maxSI: 3,
-          armorByArc: { nose: 1, leftWing: 1, rightWing: 1, aft: 1 },
-          heatSinks: 10,
-          fuelPoints: 20,
-          safeThrust: 5,
-          maxThrust: 8,
-          altitude: 1,
-          currentVelocity: 5,
-          nextVelocity: 5,
-          airborneState: 'airborne',
-        }),
-      },
+      combatState: lamAeroState(5),
     });
 
     const resolved = resolveRuntimeMovementCapability(
@@ -155,31 +120,10 @@ describe('runtime movement capability', () => {
   });
 
   it('keeps airborne LAM AirMek conversion on WiGE capability but blocks ground projection fallback', () => {
-    const capability: IMovementCapability = {
-      walkMP: 4,
-      runMP: 6,
-      jumpMP: 2,
-      movementMode: 'walk',
-      unitHeight: 1,
-      unitHeightProfile: { kind: 'lam', standingHeight: 1 },
-    };
+    const capability = lamCapability(2);
     const airborneAirMek = unitState({
       conversionMode: 'airmek',
-      combatState: {
-        kind: 'aero',
-        state: createAerospaceCombatState({
-          maxSI: 3,
-          armorByArc: { nose: 1, leftWing: 1, rightWing: 1, aft: 1 },
-          heatSinks: 10,
-          fuelPoints: 20,
-          safeThrust: 5,
-          maxThrust: 8,
-          altitude: 1,
-          currentVelocity: 2,
-          nextVelocity: 2,
-          airborneState: 'airborne',
-        }),
-      },
+      combatState: lamAeroState(2),
     });
 
     expect(

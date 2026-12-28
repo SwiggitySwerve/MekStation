@@ -7,9 +7,7 @@
  * bodies, as these tests build one, changes the file under a stock mech the
  * moment it loses a section; whoever installs one has to decide that first.
  * Only the three file reads are stood in for; every choice is the real one.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
-import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 
 import type { IMountCatalog } from '../../miniatureAssets/catalog';
@@ -31,6 +29,7 @@ import {
 } from '../../tabletop/mechKitParts';
 import { loadBattleParts } from '../loadBattleParts';
 import { omittedParts } from '../omittedParts';
+import { stockRequest } from './mountRequest.test-support';
 
 /** The bare bodies of the pretend version 2 pack; unset for today's pack. */
 let mockPack: IMountCatalog | undefined;
@@ -88,33 +87,20 @@ jest.mock('../resolveBody', () => {
   };
 });
 // Stock facing comes from the real unit loader on the real records.
-jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      jest
-        .requireActual<typeof import('node:fs')>('node:fs')
-        .readFileSync('public/data/equipment/official/' + file, 'utf8'),
-    ),
-}));
-jest.mock('@/services/units/CanonicalUnitService', () => {
-  const node = () =>
-    jest
-      .requireActual<
-        typeof import('@/services/units/NodeCanonicalUnitService')
-      >('@/services/units/NodeCanonicalUnitService')
-      .getNodeCanonicalUnitService();
-  return {
-    ...jest.requireActual<
-      typeof import('@/services/units/CanonicalUnitService')
-    >('@/services/units/CanonicalUnitService'),
-    getCanonicalUnitService: () => ({
-      getById: async (id: string, options: { family: 'battlemechs' }) =>
-        node().getByIdSync(id, options) ?? null,
-      hasFamily: async () => true,
-      invalidateUnit: () => undefined,
-    }),
-  };
-});
+jest.mock('@/services/equipment/EquipmentFileReader', () =>
+  jest
+    .requireActual<typeof import('./serviceMocks.test-support')>(
+      './serviceMocks.test-support',
+    )
+    .equipmentFileReaderMock(),
+);
+jest.mock('@/services/units/CanonicalUnitService', () =>
+  jest
+    .requireActual<typeof import('./serviceMocks.test-support')>(
+      './serviceMocks.test-support',
+    )
+    .canonicalUnitServiceMock(),
+);
 
 const designs = [
   ['panther-pnt-9r', 'trial-panther-new-kit', 'panther-alley-cat-1', 'Panther'],
@@ -151,15 +137,8 @@ async function draw(request: IBodyRequest) {
   };
 }
 
-function stock(reference: string, appearance?: string): IBodyRequest {
-  const unit = getNodeCanonicalUnitService().getByIdSync(reference, options)!;
-  return {
-    reference,
-    appearance,
-    tonnage: unit.tonnage,
-    weapons: adaptUnitFromData(unit, options).weapons,
-  };
-}
+const stock = (reference: string, appearance?: string) =>
+  stockRequest(getNodeCanonicalUnitService(), reference, appearance);
 
 function custom(reference: string, chassis: string): IBodyRequest {
   return {

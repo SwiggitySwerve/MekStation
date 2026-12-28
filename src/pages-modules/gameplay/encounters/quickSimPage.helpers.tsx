@@ -7,7 +7,6 @@ import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
 import { QUICK_RESOLVE_RUN_COUNT_OPTIONS } from '@/components/gameplay/quickResolve/QuickResolveLauncher';
-import { QuickSimResultPanel } from '@/components/gameplay/QuickSimResultPanel';
 import { useToast } from '@/components/shared/Toast';
 import { Button, LoadingState, Notice, PageLayout } from '@/components/ui';
 import { logger } from '@/utils/logger';
@@ -229,39 +228,6 @@ export function QuickSimProgress({
         </Button>
       </div>
     </section>
-  );
-}
-
-export function QuickSimError({
-  error,
-}: {
-  readonly error: string;
-}): React.ReactElement {
-  return (
-    <Notice className="mb-6" data-testid="quick-sim-error">
-      {error}
-    </Notice>
-  );
-}
-
-export function QuickSimResult({
-  battle,
-  displayResult,
-  showPartialBanner,
-  onRerun,
-}: {
-  readonly battle: IQuickResolveBattleConfig | null;
-  readonly displayResult: IBatchResult;
-  readonly showPartialBanner: boolean;
-  readonly onRerun: () => void;
-}): React.ReactElement {
-  return (
-    <QuickSimResultPanel
-      result={displayResult}
-      unitMeta={battle?.gameUnits}
-      partial={showPartialBanner}
-      onRerun={onRerun}
-    />
   );
 }
 

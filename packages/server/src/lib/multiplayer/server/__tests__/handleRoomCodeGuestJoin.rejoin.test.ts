@@ -32,10 +32,12 @@ import {
   MATCH_ID,
   SAVE_SECRET_PILOT,
   activeGuestGrantId,
+  advanceDay,
   appendGmFunds,
   appendWithheldRulesSave,
   bindGuest,
   closeRoomCodeGuestSession,
+  entry,
   guestSnapshotState,
   harness,
   joinEnvelope,
@@ -43,24 +45,6 @@ import {
   openRoomCodeGuestSession,
   registry,
 } from './handleRoomCodeGuestJoin.test-helpers';
-
-/** The registered campaign. */
-function entry() {
-  const registered = registry.get(MATCH_ID);
-  if (registered === null) throw new Error('expected a registered host');
-  return registered;
-}
-
-/** Advances the campaign one day through the host. */
-async function advanceDay(intentId: string): Promise<void> {
-  const result = await entry().host.applyHostIntent({
-    kind: 'AdvanceDay',
-    campaignId: CAMPAIGN_ID,
-    intentId,
-    payload: { days: 1 },
-  });
-  expect(result.ok).toBe(true);
-}
 
 /** How many CampaignDayAdvanced frames `socket` received. */
 function dayFrames(socket: MockWireSocket): number {

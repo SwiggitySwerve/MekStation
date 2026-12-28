@@ -1,14 +1,3 @@
-/**
- * KeyMomentMarkers — render tests covering the spec scenarios from
- * `add-replay-timeline-markers` (combat-analytics delta —
- * "Replay Timeline Key-Moment Markers Contract"):
- *
- * 1. Position test — markers at correct relative positions
- * 2. Color test — marker color matches event type
- * 3. Click test — onSeek called with expected position
- * 4. Empty-log test — no badges render
- */
-
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import '@testing-library/jest-dom';

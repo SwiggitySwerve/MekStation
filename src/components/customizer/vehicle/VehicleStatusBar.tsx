@@ -250,10 +250,7 @@ export function validateStatusBarState(
   return validateVehicleConstruction({
     // The shared source rules and total-mass rule (3.2-vd 4a-1), read from the
     // current store facts; crew is derived and is not validated.
-    sourceRules: projectEditorVehicleSourceRuleInput({
-      ...state,
-      armorAllocation: state.armorAllocation as Record<string, number>,
-    }),
+    sourceRules: projectEditorVehicleSourceRuleInput(state),
     totalWeight: weights.exact,
     weightCalculationComplete: weights.isComplete,
     unitType: state.unitType,
@@ -278,8 +275,7 @@ export function validateStatusBarState(
     turretStructureWeight: weights.turret,
     secondaryTurretEquipmentWeight: weights.secondaryTurretEquipment,
     secondaryTurretStructureWeight: weights.secondaryTurret,
-    armorType: state.armorType,
-    armorAllocation: state.armorAllocation as Record<string, number>,
+    armorAllocation: state.armorAllocation,
     energyWeaponWeight: weights.energyWeapons,
     // Derived like the turret weight: the bar installs (and charges) the
     // amplifiers the energy weapons require.
@@ -483,17 +479,19 @@ function VehicleReadouts({
     catalogErrorMessage,
   );
 
+  const checksSummary = getBuildStatusSummary(
+    {
+      errorCount: validationResult.errors.length,
+      warningCount: validationResult.warnings.length,
+      infoCount: 0,
+    },
+    [],
+  );
+
   const checks = (
     <>
       <BuildStatusChip
-        summary={getBuildStatusSummary(
-          {
-            errorCount: validationResult.errors.length,
-            warningCount: validationResult.warnings.length,
-            infoCount: 0,
-          },
-          [],
-        )}
+        summary={checksSummary}
         pendingText={checksPending ? validationText : undefined}
         aria-label={`Review vehicle checks, ${validationText}`}
         title={
@@ -510,6 +508,7 @@ function VehicleReadouts({
       {checksPanel.open && (
         <VehicleChecksDialog
           result={validationResult}
+          summary={checksSummary}
           weights={viewState.weightBreakdown}
           weightTitle={weightTitle}
           kilogramStandard={viewState.kilogramStandard}

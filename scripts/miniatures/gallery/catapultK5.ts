@@ -1,7 +1,6 @@
 /**
  * The K5 has two independent MRM face inserts and paired CT pulse lenses.
  * Its open doors, hinges and closed backing plates stay on the empty hull.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

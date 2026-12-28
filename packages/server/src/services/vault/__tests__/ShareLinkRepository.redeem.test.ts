@@ -1,125 +1,32 @@
-/**
- * Share Link Repository Tests
- *
- * Tests for share link persistence to SQLite including CRUD operations,
- * token generation, and atomic redemption.
- */
-
-import type {
-  IStoredShareLink,
-  PermissionScopeType,
-  ContentCategory,
-} from '@/types/vault';
+import type { ShareLinkRepository } from '@/services/vault/ShareLinkRepository';
 
 import {
-  ShareLinkRepository,
-  getShareLinkRepository,
-  resetShareLinkRepository,
-} from '@/services/vault/ShareLinkRepository';
+  createMockStoredLink,
+  createShareLinkTestSubject,
+  mockDb,
+  mockSQLiteService,
+  restoreCrypto,
+} from './shareLinkRepository.test-helpers';
 
-// =============================================================================
-// Mock Setup
-// =============================================================================
-
-// Mock statement for prepared statements
-const createMockStatement = () => ({
-  run: jest.fn().mockReturnValue({ changes: 1 }),
-  get: jest.fn().mockReturnValue(undefined),
-  all: jest.fn().mockReturnValue([]),
-});
-
-// Mock database
-const mockDb = {
-  exec: jest.fn(),
-  prepare: jest.fn().mockReturnValue(createMockStatement()),
-};
-
-// Mock SQLite service
-const mockSQLiteService = {
-  initialize: jest.fn().mockResolvedValue(undefined),
-  getDatabase: jest.fn().mockReturnValue(mockDb),
-};
-
-// Mock getSQLiteService
 jest.mock('@/services/persistence', () => ({
   getSQLiteService: () => mockSQLiteService,
 }));
 
-// Mock crypto.randomUUID
-const mockUUID = 'test-uuid-12345678';
-const originalCrypto = global.crypto;
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
-
-/**
- * Creates a mock stored share link row
- */
-function createMockStoredLink(
-  overrides: Partial<IStoredShareLink> = {},
-): IStoredShareLink {
-  return {
-    id: 'link-test-id',
-    token: 'test-token-abc123',
-    scope_type: 'item',
-    scope_id: 'unit-123',
-    scope_category: null,
-    level: 'read',
-    expires_at: null,
-    max_uses: null,
-    use_count: 0,
-    created_at: '2024-01-01T00:00:00.000Z',
-    label: null,
-    is_active: 1,
-    ...overrides,
-  };
-}
-
-// =============================================================================
-// Tests
-// =============================================================================
-
 describe('ShareLinkRepository', () => {
   let repository: ShareLinkRepository;
-  let mockStatement: ReturnType<typeof createMockStatement>;
+  let mockStatement: ReturnType<
+    typeof createShareLinkTestSubject
+  >['mockStatement'];
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    resetShareLinkRepository();
-
-    // Create fresh mock statement for each test
-    mockStatement = createMockStatement();
-    mockDb.prepare.mockReturnValue(mockStatement);
-
-    repository = new ShareLinkRepository();
-
-    // Mock crypto
-    global.crypto = {
-      ...originalCrypto,
-      randomUUID: jest.fn().mockReturnValue(mockUUID),
-      getRandomValues: jest.fn((arr: Uint8Array) => {
-        for (let i = 0; i < arr.length; i++) {
-          arr[i] = i % 256;
-        }
-        return arr;
-      }),
-    } as Crypto;
+    ({ repository, mockStatement } = createShareLinkTestSubject());
   });
 
-  afterEach(() => {
-    global.crypto = originalCrypto;
-  });
-
-  // ===========================================================================
-  // Initialization
-  // ===========================================================================
+  afterEach(restoreCrypto);
 
   describe('redeem', () => {
     it('should successfully redeem a valid link', async () => {
-      // First call: atomic update succeeds
       mockStatement.run.mockReturnValue({ changes: 1 });
-      // Second call: getByToken returns updated link
       const updatedLink = createMockStoredLink({ use_count: 1 });
       mockStatement.get.mockReturnValue(updatedLink);
 
@@ -183,7 +90,6 @@ describe('ShareLinkRepository', () => {
 
       await repository.redeem('valid-token');
 
-      // Verify the atomic UPDATE was called with all conditions
       expect(mockDb.prepare).toHaveBeenCalledWith(
         expect.stringContaining('UPDATE vault_share_links'),
       );
@@ -335,27 +241,6 @@ describe('ShareLinkRepository', () => {
       const result = await repository.delete('non-existent');
 
       expect(result).toBe(false);
-    });
-  });
-
-  describe('singleton', () => {
-    beforeEach(() => {
-      resetShareLinkRepository();
-    });
-
-    it('should return same instance on multiple calls', () => {
-      const instance1 = getShareLinkRepository();
-      const instance2 = getShareLinkRepository();
-
-      expect(instance1).toBe(instance2);
-    });
-
-    it('should create new instance after reset', () => {
-      const instance1 = getShareLinkRepository();
-      resetShareLinkRepository();
-      const instance2 = getShareLinkRepository();
-
-      expect(instance1).not.toBe(instance2);
     });
   });
 });

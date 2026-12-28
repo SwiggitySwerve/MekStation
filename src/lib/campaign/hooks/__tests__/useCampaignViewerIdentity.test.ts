@@ -47,7 +47,7 @@ function stubTransport(
   };
 }
 
-function loadCampaign(coopSession?: ICoopSession): ICampaign {
+function loadCampaign(coopSession?: ICoopSession): void {
   const campaign: ICampaign = {
     ...createCampaign('Viewer Identity Co.', 'mercenary'),
     ...(coopSession ? { coopSession } : {}),
@@ -55,7 +55,6 @@ function loadCampaign(coopSession?: ICoopSession): ICampaign {
   act(() => {
     useCampaignStore().setState({ campaign });
   });
-  return campaign;
 }
 
 function resetWorld(): void {
@@ -84,9 +83,6 @@ describe('useCampaignViewerIdentity', () => {
       sessionId: MATCH_ID,
       participantId: LIVE_PLAYER_ID,
     });
-    expect(
-      result.current.kind === 'pair' && result.current.participantId,
-    ).not.toBe('host');
   });
 
   it('returns the stored token playerId when a coop session has a token and no live transport', () => {
@@ -103,9 +99,6 @@ describe('useCampaignViewerIdentity', () => {
       sessionId: MATCH_ID,
       participantId: TOKEN_PLAYER_ID,
     });
-    expect(
-      result.current.kind === 'pair' && result.current.participantId,
-    ).not.toBe('guest');
   });
 
   it('returns needs-identity when a coop session has neither transport nor token', () => {

@@ -94,8 +94,7 @@ function sumAward(candidates: readonly ISalvageCandidate[]): {
  * each candidate to whichever side is currently furthest below its
  * target. Deterministic for fixed inputs (no RNG, no map iteration).
  *
- * Total value within ±10% of target is acceptable; the greedy
- * algorithm hits this on any non-degenerate pool.
+ * Candidates are indivisible, so a side can overshoot its target.
  */
 export function splitByContract(
   pool: ISalvagePool,
@@ -104,39 +103,15 @@ export function splitByContract(
   const clamped = clampSalvagePercent(mercenaryPercent, pool.contractId);
   const targetMercenaryValue = pool.totalEstimatedValue * (clamped / 100);
 
-  // 0% short-circuit → employer keeps everything.
-  if (clamped === 0) {
-    const employerCandidates = pool.candidates.map((c) =>
-      withDisposition(c, 'employer', 'awarded'),
-    );
-    const sums = sumAward(employerCandidates);
+  // All or nothing: one side takes every candidate.
+  if (clamped === 0 || clamped === 100) {
+    const side = clamped === 0 ? 'employer' : 'mercenary';
+    const candidates = pool.candidates.map((c) => withDisposition(c, side));
+    const award = { side, candidates, ...sumAward(candidates) } as const;
     return {
       pool,
-      employerAward: {
-        side: 'employer',
-        candidates: employerCandidates,
-        ...sums,
-      },
-      mercenaryAward: emptyAward('mercenary'),
-      splitMethod: 'contract',
-      processed: false,
-    };
-  }
-
-  // 100% short-circuit → mercenary keeps everything.
-  if (clamped === 100) {
-    const mercCandidates = pool.candidates.map((c) =>
-      withDisposition(c, 'mercenary', 'awarded'),
-    );
-    const sums = sumAward(mercCandidates);
-    return {
-      pool,
-      employerAward: emptyAward('employer'),
-      mercenaryAward: {
-        side: 'mercenary',
-        candidates: mercCandidates,
-        ...sums,
-      },
+      employerAward: side === 'employer' ? award : emptyAward('employer'),
+      mercenaryAward: side === 'mercenary' ? award : emptyAward('mercenary'),
       splitMethod: 'contract',
       processed: false,
     };
@@ -144,9 +119,8 @@ export function splitByContract(
 
   // Best-fit greedy distribution. Sort by recoveredValue desc; ties broken
   // by source/unitId/designation so the result is fully deterministic.
-  // After each placement, push the next candidate to whichever side has
-  // the larger remaining shortfall vs. its target — this minimises
-  // total error vs. the requested split for any non-degenerate pool.
+  // Each candidate goes to whichever side has the larger remaining
+  // shortfall vs. its target, a heuristic for the requested split.
   const sorted = [...pool.candidates].sort(candidateRankingDesc);
 
   const mercenary: ISalvageCandidate[] = [];
@@ -162,10 +136,10 @@ export function splitByContract(
     const mercShortfall = targetMercenaryValue - mercTotal;
     const empShortfall = targetEmployerValue - empTotal;
     if (mercShortfall >= empShortfall) {
-      mercenary.push(withDisposition(c, 'mercenary', 'awarded'));
+      mercenary.push(withDisposition(c, 'mercenary'));
       mercTotal += c.recoveredValue;
     } else {
-      employer.push(withDisposition(c, 'employer', 'awarded'));
+      employer.push(withDisposition(c, 'employer'));
       empTotal += c.recoveredValue;
     }
   }
@@ -204,13 +178,12 @@ function candidateRankingDesc(
   return a.designation.localeCompare(b.designation);
 }
 
-/** Re-stamp a candidate with a new disposition + status. Pure. */
+/** The candidate awarded to a side. Pure. */
 function withDisposition(
   c: ISalvageCandidate,
   disposition: SalvageDisposition,
-  status: ISalvageCandidate['status'],
 ): ISalvageCandidate {
-  return { ...c, disposition, status };
+  return { ...c, disposition, status: 'awarded' };
 }
 
 /**
@@ -263,7 +236,7 @@ export function applyHostileTerritoryModifier(
 
   for (const c of mercenarySorted) {
     if (runningTotal > mercTarget) {
-      dropped.push(withDisposition(c, 'employer', 'awarded'));
+      dropped.push(withDisposition(c, 'employer'));
       runningTotal -= c.recoveredValue;
     } else {
       kept.push(c);

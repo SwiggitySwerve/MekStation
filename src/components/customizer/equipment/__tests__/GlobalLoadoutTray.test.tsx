@@ -18,6 +18,8 @@ import { GlobalLoadoutTrayContextMenu } from '@/components/customizer/equipment/
 import { MechLocation } from '@/types/construction';
 import { EquipmentCategory } from '@/types/equipment';
 
+import { stubDialogElement } from '../../__tests__/dialogElement.test-helpers';
+
 describe('GlobalLoadoutTray', () => {
   const createEquipment = (
     overrides?: Partial<LoadoutEquipmentItem>,
@@ -48,38 +50,7 @@ describe('GlobalLoadoutTray', () => {
     jest.clearAllMocks();
   });
 
-  const originalShow = Object.getOwnPropertyDescriptor(
-    HTMLDialogElement.prototype,
-    'showModal',
-  );
-  const originalClose = Object.getOwnPropertyDescriptor(
-    HTMLDialogElement.prototype,
-    'close',
-  );
-  beforeAll(() => {
-    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.setAttribute('open', '');
-      },
-    });
-    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.removeAttribute('open');
-      },
-    });
-  });
-  afterAll(() => {
-    for (const [key, descriptor] of [
-      ['showModal', originalShow],
-      ['close', originalClose],
-    ] as const) {
-      if (descriptor)
-        Object.defineProperty(HTMLDialogElement.prototype, key, descriptor);
-      else Reflect.deleteProperty(HTMLDialogElement.prototype, key);
-    }
-  });
+  stubDialogElement();
   afterEach(() => {
     cleanup();
     jest.restoreAllMocks();
@@ -393,14 +364,10 @@ describe('GlobalLoadoutTray', () => {
 
       await user.click(duplicateGroup);
 
-      expect(
-        screen.getAllByRole('button', {
-          name: 'Select Medium Laser in unallocated loadout',
-        }),
-      ).toHaveLength(2);
       const instanceButtons = screen.getAllByRole('button', {
         name: 'Select Medium Laser in unallocated loadout',
       });
+      expect(instanceButtons).toHaveLength(2);
       await user.click(instanceButtons[1]);
       expect(defaultProps.onSelectEquipment).toHaveBeenCalledWith('laser-2');
 

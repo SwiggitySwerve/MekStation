@@ -4,8 +4,6 @@ import type {
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
-// Benign module cycle (same shape as useGameplayStore.helpers): the
-// attackIntent module never touches this file during module evaluation.
 import { focusTargetReducer } from '@/lib/battle-session/planning/attackIntent';
 import {
   Facing,
@@ -38,7 +36,6 @@ import {
   goProne,
   lockMovement,
   requestSpot,
-  replayToSequence,
   rollInitiative,
   lockAttack,
   torsoTwist,
@@ -57,6 +54,8 @@ import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycl
 import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
 import { logger } from '@/utils/logger';
 
+// Benign module cycle: the helpers module re-exports this file's handlers. The
+// enum is read only when a handler runs, never during module evaluation.
 import { InteractivePhase } from './useGameplayStore.helpers';
 import {
   allowAttackIntentInPhase,
@@ -131,7 +130,6 @@ const GAMEPLAY_ACTION_HANDLERS: Readonly<
   'pass-activation': handleTurnChoice,
   continue: handleContinueAction,
   lock: handleLockAction,
-  undo: handleUndoAction,
   skip: handleSkipAction,
   clear: handleClearAction,
   'next-turn': handleNextTurnAction,
@@ -141,12 +139,7 @@ const GAMEPLAY_ACTION_HANDLERS: Readonly<
   'composer-focus-target': handleComposerFocusTargetAction,
 };
 
-/**
- * Single Attack Authority routing (attack-phase-intent-composer, D9):
- * the dock/menu declare command commits this action while the composer
- * is active — the result is a composer WORKING-TARGET focus, never a
- * declaration (spec scenario `Context menu routes into the composer`).
- */
+/** Focuses the target; declares nothing. */
 function handleComposerFocusTargetAction(context: GameplayActionContext): void {
   const targetUnitId = context.payload?.targetUnitId;
   if (!targetUnitId) return;
@@ -547,21 +540,6 @@ function handleLockAction(context: GameplayActionContext): void {
   if (isInFlight(session.currentState.units[unitId])) return;
 
   context.set({ session: lockMovement(session, unitId) });
-}
-
-function handleUndoAction(context: GameplayActionContext): void {
-  const { session } = context;
-  if (session.events.length <= 1) return;
-
-  const previousSequence = session.events.length - 2;
-  context.set({
-    session: {
-      ...session,
-      events: session.events.slice(0, -1),
-      currentState: replayToSequence(session, previousSequence),
-      updatedAt: new Date().toISOString(),
-    },
-  });
 }
 
 function handleSkipAction(context: GameplayActionContext): void {

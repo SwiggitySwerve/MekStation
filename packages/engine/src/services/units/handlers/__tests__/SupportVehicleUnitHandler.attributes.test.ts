@@ -23,10 +23,6 @@ describe('SupportVehicleUnitHandler', () => {
     handler = createSupportVehicleHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('parse - cargo capacity', () => {
     it('should parse cargo capacity from cargo tag', () => {
       const doc = createMockBlkDocument({
@@ -282,8 +278,4 @@ describe('SupportVehicleUnitHandler', () => {
       expect(result.data?.unit?.weightClass).toBe(WeightClass.LARGE_SUPPORT);
     });
   });
-
-  // ==========================================================================
-  // Validation
-  // ==========================================================================
 });

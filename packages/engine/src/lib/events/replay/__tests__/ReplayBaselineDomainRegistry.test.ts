@@ -1,14 +1,9 @@
 /**
  * Complete domain registry composition contract (replay-safety PR 11).
  *
- * Pins: the composed campaign + combat registration set covers EXACTLY
- * the canonical discriminant sets (the counts below); the composed fixture index covers the
- * same keys; EVERY discriminant round-trips its valid fixture at
- * baseline v1 and reaches exactly one current target; EVERY
- * discriminant fails typed on an unsupported version and unknown types
- * fail typed - full iteration, no representative sampling; and the
- * runtime completeness guard rejects missing, extra, and duplicated
- * registrations with full evidence lists.
+ * Pins: the fixtures cover exactly the canonical set; every registration is
+ * a single v1 schema that takes its fixture; incomplete device notes and
+ * missing, extra or duplicated registrations are refused.
  */
 
 import { VALID_REPLAY_BASELINE_EVENT_PAYLOADS } from '../__fixtures__/ReplayBaselineDomainRegistry.fixture';
@@ -19,6 +14,19 @@ import {
   assertReplayBaselineDomainCompleteness,
   createReplayBaselineDomainRegistry,
 } from '../ReplayBaselineDomainRegistry';
+
+/** The completeness error the guard throws for a pack; null when it passes. */
+function completenessErrorFor(
+  pack: Parameters<typeof assertReplayBaselineDomainCompleteness>[0],
+): ReplayBaselineCompletenessError | null {
+  try {
+    assertReplayBaselineDomainCompleteness(pack);
+  } catch (error) {
+    if (error instanceof ReplayBaselineCompletenessError) return error;
+    throw error;
+  }
+  return null;
+}
 
 describe('complete replay baseline domain registry', () => {
   const registry = createReplayBaselineDomainRegistry();
@@ -66,13 +74,7 @@ describe('complete replay baseline domain registry', () => {
     const partial = REPLAY_BASELINE_DOMAIN_SCHEMA_PACK.filter(
       (registration) => registration.eventType !== 'physical_attack_locked',
     );
-    let evidence: ReplayBaselineCompletenessError | null = null;
-    try {
-      assertReplayBaselineDomainCompleteness(partial);
-    } catch (error) {
-      if (error instanceof ReplayBaselineCompletenessError) evidence = error;
-      else throw error;
-    }
+    const evidence = completenessErrorFor(partial);
     expect(evidence?.missing).toEqual(['physical_attack_locked']);
     expect(evidence?.extra).toEqual([]);
     expect(evidence?.duplicated).toEqual([]);
@@ -82,14 +84,7 @@ describe('complete replay baseline domain registry', () => {
     const first = REPLAY_BASELINE_DOMAIN_SCHEMA_PACK[0];
     if (!first) throw new Error('composed pack is empty');
     const withDuplicate = [...REPLAY_BASELINE_DOMAIN_SCHEMA_PACK, first];
-    let duplicateEvidence: ReplayBaselineCompletenessError | null = null;
-    try {
-      assertReplayBaselineDomainCompleteness(withDuplicate);
-    } catch (error) {
-      if (error instanceof ReplayBaselineCompletenessError)
-        duplicateEvidence = error;
-      else throw error;
-    }
+    const duplicateEvidence = completenessErrorFor(withDuplicate);
     expect(duplicateEvidence?.duplicated).toEqual([first.eventType]);
     expect(duplicateEvidence?.missing).toEqual([]);
     expect(duplicateEvidence?.extra).toEqual([]);
@@ -98,13 +93,7 @@ describe('complete replay baseline domain registry', () => {
       ...REPLAY_BASELINE_DOMAIN_SCHEMA_PACK,
       { ...first, eventType: 'warp_drive_engaged' },
     ];
-    let evidence: ReplayBaselineCompletenessError | null = null;
-    try {
-      assertReplayBaselineDomainCompleteness(withExtra);
-    } catch (error) {
-      if (error instanceof ReplayBaselineCompletenessError) evidence = error;
-      else throw error;
-    }
+    const evidence = completenessErrorFor(withExtra);
     expect(evidence?.extra).toEqual(['warp_drive_engaged']);
   });
 });

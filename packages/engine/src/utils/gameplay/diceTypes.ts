@@ -1,12 +1,3 @@
-/**
- * Dice Types Module
- * Single source of truth for all dice roller types and basic dice functions.
- *
- * Two roller types serve different purposes:
- * - D6Roller: Returns a single d6 value (used by hitLocation, criticalHits, ammo, physicalAttacks, fallMechanics, pilotingSkillRolls)
- * - DiceRoller: Returns a full 2d6 roll result object with snake eyes/boxcars detection (used by gameSession, specialWeapons)
- */
-
 import type { IDiceRoll } from '@/types/gameplay';
 
 import { itemAt } from '@/utils/indexed';
@@ -51,19 +42,23 @@ export function rollD6(diceRoller: D6Roller = defaultD6Roller): number {
 }
 
 /**
- * Roll 2d6 and return detailed result. Accepts an optional injectable roller.
+ * Create a dice roll result from a predetermined value (for testing/replays).
  */
-export function roll2d6(diceRoller: D6Roller = defaultD6Roller): IDiceRoll {
-  const die1 = rollD6(diceRoller);
-  const die2 = rollD6(diceRoller);
+export function createDiceRoll(die1: number, die2: number): IDiceRoll {
   const total = die1 + die2;
-
   return {
     dice: [die1, die2],
     total,
     isSnakeEyes: total === 2,
     isBoxcars: total === 12,
   };
+}
+
+/**
+ * Roll 2d6 and return detailed result. Accepts an optional injectable roller.
+ */
+export function roll2d6(diceRoller: D6Roller = defaultD6Roller): IDiceRoll {
+  return createDiceRoll(rollD6(diceRoller), rollD6(diceRoller));
 }
 
 /** The two dice of a 2d6 roll, in the order drawn, as a new pair. */

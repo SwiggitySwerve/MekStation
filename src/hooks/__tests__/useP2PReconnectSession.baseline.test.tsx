@@ -1,7 +1,6 @@
 import '@/lib/p2p/localBattleHost';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import type { IGameSessionChannel } from '@/lib/p2p';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
@@ -11,6 +10,8 @@ import { useP2PMirrorStore } from '@/lib/p2p/p2pMirrorStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { makeReconnectHostEvents } from '@/utils/gameplay/__tests__/gameSessionEvents.fixtures';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+
+import { makeChannel } from './p2pReconnect.test-helpers';
 
 jest.mock('@/lib/p2p/matchLogStorage', () => ({
   ...jest.requireActual('@/lib/p2p/matchLogStorage'),
@@ -45,25 +46,7 @@ describe('P2P guest full baseline replacement', () => {
       useGameplayStore.getState().setSession(prefix);
 
       let stored = [...prefix.events.slice(0, storedCount)];
-      let replay: Parameters<IGameSessionChannel['onReplayStream']>[0] = () =>
-        undefined;
-      const channel: IGameSessionChannel = {
-        broadcastEvent: jest.fn(),
-        onPeerEvent: jest.fn(() => jest.fn()),
-        broadcastIntent: jest.fn(),
-        onPeerIntent: jest.fn(() => jest.fn()),
-        broadcastRejection: jest.fn(),
-        onPeerRejection: jest.fn(() => jest.fn()),
-        broadcastReconnectRequest: jest.fn(),
-        onReconnectRequest: jest.fn(() => jest.fn()),
-        broadcastReplayStream: jest.fn(),
-        onReplayStream: (callback) => {
-          replay = callback;
-          return jest.fn();
-        },
-        broadcastReconnectReject: jest.fn(),
-        onReconnectReject: jest.fn(() => jest.fn()),
-      };
+      const { channel, emitReplay } = makeChannel();
       const operations: string[] = [];
       const setLive = jest.fn();
       const { unmount } = renderHook(() =>
@@ -106,18 +89,8 @@ describe('P2P guest full baseline replacement', () => {
         }),
       );
       act(() => {
-        replay({
-          kind: 'replay-stream',
-          matchId: 'match-1',
-          events: events.slice(0, 8),
-          done: false,
-        });
-        replay({
-          kind: 'replay-stream',
-          matchId: 'match-1',
-          events: events.slice(8),
-          done: true,
-        });
+        emitReplay(events.slice(0, 8), false);
+        emitReplay(events.slice(8));
       });
       await waitFor(() => expect(setLive).toHaveBeenCalledTimes(1));
       const guest = useGameplayStore.getState().interactiveSession;

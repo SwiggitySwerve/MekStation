@@ -1,20 +1,8 @@
 /**
- * S1 of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.1): a
- * committed combat batch reaches `event_journal_events`, its stream
- * head, and the match's genesis / effective-head rows.
- *
- * Real boundary only: two temp-file SQLite databases opened the way
- * production opens them, read back over a SEPARATE connection, because
- * the question is whether rows LAND. Nor is the cold reopen ceremony —
- * a head living only in an open handle would pass in-process and refuse
- * `no-authoritative-history` after a restart.
- *
- * S5 (task 1.5) adds the other half: the module's REVISION OFFSET note
- * warned that the untranslated passthrough is true only on a stream
- * never rewound, and nothing enforced it. A rewound stream is built
- * here with the real machinery - a candidate anchored below the head,
- * a sealed manifest, a held lease, `activateCandidateBranch`, and the
- * store tail moved into `mp_match_events_superseded`.
+ * A committed combat batch reaches `event_journal_events`, its stream head and
+ * the match's genesis and effective-head rows, and a rewound stream refuses a
+ * revision taken from the match log. Real temp-file databases, read back over
+ * a separate connection, because the question is whether rows land.
  */
 
 import Database from 'better-sqlite3';
@@ -98,10 +86,8 @@ let matchDbPath = '';
 let store: DurableMatchStore | undefined;
 
 /**
- * Call the mirror directly, outside the match store's commit path, on
- * the STORE-derived expectation this seam has always used - task 1.6's
- * journal-sourced arm is exercised by `matchCommitJournalHead`'s own
- * suite, and these rows must keep pinning the legacy translation.
+ * Calls the mirror directly, outside the store's commit path, with a
+ * store-derived expectation, so these rows keep pinning that translation.
  */
 function mirrorDirect(commandId: string, nextMatchSequence: number) {
   return mirrorMatchBatchToJournal(getSQLiteService().getDatabase(), {

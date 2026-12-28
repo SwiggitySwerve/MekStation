@@ -11,11 +11,8 @@ import type { BasicBattleState } from './battleState';
  * Snapshot of battle state at a specific turn.
  * Captures armor, structure, heat, and position for all units.
  *
- * Per `polish-wave-6.2-gaps` (PT-001 fix): `position` is included in the
- * snapshot so two turns with identical heat/armor/structure but different
- * unit positions do NOT register as a cycle. Without this, the StateCycleDetector
- * fired at a ~96% rate on Phase-1 swarm sweeps because units shuffled freely
- * around the board while heat/damage stayed constant.
+ * `position` is part of the snapshot, so two turns with units in other hexes
+ * are not a cycle.
  */
 export interface BattleStateSnapshot {
   readonly turn: number;

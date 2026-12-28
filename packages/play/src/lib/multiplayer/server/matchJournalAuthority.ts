@@ -73,11 +73,7 @@ export function _resetJournalMirrorFailuresForTests(): void {
   journalMirrorFailures = 0;
 }
 
-/**
- * Host-side recovery contract for the journal-authority path.
- * Wire translation stays 2.3's STORE_FAILURE / INTERNAL_ERROR frames;
- * 3.x and 4.x consume this union, not a new protocol enum.
- */
+/** Host-side recovery contract for the journal-authority path. */
 export type JournalAuthorityRecovery =
   | { readonly kind: 'persistence-failure'; readonly reason: string }
   | {
@@ -141,7 +137,7 @@ export interface IDecideCommandBatchDeps {
   /**
    * When set, the scratch session consumes this roller instead of
    * re-seeding from `diceSeed`. The journal-authority host passes the
-   * live capture so decide continues the match dice cursor (L1).
+   * live capture so decide continues the match dice cursor.
    * Server-owned commands (the co-op opponent) must pass it too: a
    * `diceSeed` derived from public facts would make their rolls predictable.
    */
@@ -171,7 +167,7 @@ export function hydrateJournalAuthoritySession(
 
 /**
  * Fold the committed envelope onto the live battle, so an order costs the same
- * late in a battle as early in it. Does not re-dispatch the intent (L1).
+ * late in a battle as early in it. Does not re-dispatch the intent.
  */
 export function foldCommittedEvents(
   live: InteractiveSession,

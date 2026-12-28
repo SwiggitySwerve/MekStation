@@ -1,7 +1,6 @@
 /**
  * A watertight cut can still shear a shoulder housing. Follow integral
  * gun plates to their inside edge and remove separate accessories whole.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Ray, Vector3 } from 'three';
 

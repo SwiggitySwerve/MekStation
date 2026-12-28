@@ -1,12 +1,11 @@
-import { readFileSync } from 'fs';
-import * as path from 'path';
-
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import {
   mapBattleArmorDefinitionToState,
   mapProtoMechDefinitionToState,
 } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import { UnitContract } from '@/types/contracts';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { type UnitFamily } from '@/types/unit/UnitIndex';
 import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 
 import { calculateBattleValueForUnit } from '../battleValueCalculations';
@@ -17,16 +16,18 @@ import {
 } from '../contractBVUnitAdapter';
 import { mapInfantryDefinition } from '../infantry/libraryMapping';
 
-function load(family: string, id: string) {
-  const base = path.join(process.cwd(), 'public/data/units', family);
-  const index: { units: { id: string; path: string }[] } = JSON.parse(
-    readFileSync(path.join(base, 'index.json'), 'utf8'),
-  );
-  const entry = index.units.find((unit) => unit.id === id);
-  if (!entry) throw new Error(`Missing fixture ${id}`);
-  return UnitContract.parse(
-    JSON.parse(readFileSync(path.join(base, entry.path), 'utf8')),
-  );
+const load = (family: UnitFamily, id: string) =>
+  UnitContract.parse(catalogUnitById(id, family));
+
+function projectDomain(source: ReturnType<typeof load>) {
+  if (source.tonnage === undefined || !source.movement || !source.armor)
+    throw new Error('Missing fixture facts');
+  return contractUnitToBVUnit({
+    ...source,
+    tonnage: source.tonnage,
+    movement: source.movement as IContractBVSource['movement'],
+    armor: source.armor,
+  });
 }
 
 // MegaMek 48fcb2f64: BLKTankFile.java:200-233 loads source into a Tank;
@@ -46,27 +47,13 @@ it.each([
 
 it('retains the already domain-shaped AC/2 Carrier path', () => {
   const source = load('vehicles', 'ac-2-carrier');
-  if (source.tonnage === undefined || !source.movement || !source.armor)
-    throw new Error('Missing fixture facts');
-  const domain = contractUnitToBVUnit({
-    ...source,
-    tonnage: source.tonnage,
-    movement: source.movement as IContractBVSource['movement'],
-    armor: source.armor,
-  });
+  const domain = projectDomain(source);
   expect(calculateUnitBV(domain)).toBe(403);
 });
 
 it('projects capital sources through the existing contract owner', () => {
   const source = load('capital', 'achilles-2582');
-  if (source.tonnage === undefined || !source.movement || !source.armor)
-    throw new Error('Missing fixture facts');
-  const domain = contractUnitToBVUnit({
-    ...source,
-    tonnage: source.tonnage,
-    movement: source.movement as IContractBVSource['movement'],
-    armor: source.armor,
-  });
+  const domain = projectDomain(source);
   const expected = calculateBattleValueForUnit(domain)?.breakdown.final;
   expect(expected).toBeGreaterThan(0);
   expect(calculateUnitBV(source)).toBe(expected);

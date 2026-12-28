@@ -1,14 +1,7 @@
-/**
- * MTF Export Service Tests
- *
- * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
- */
-
 import {
   type MTFExportService,
   getMTFExportService,
 } from '@/services/conversion/MTFExportService';
-import { type ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 import { createMinimalUnit } from './MTFExportService.test-helpers';
 
@@ -18,8 +11,6 @@ describe('MTFExportService', () => {
   beforeEach(() => {
     service = getMTFExportService();
   });
-
-  // ============================================================================
 
   describe('Quirks Formatting', () => {
     it('should include quirks section when present', () => {
@@ -40,10 +31,7 @@ describe('MTFExportService', () => {
     });
 
     it('should omit quirks section when undefined', () => {
-      const unit = createMinimalUnit() as ISerializedUnit & {
-        quirks?: string[];
-      };
-      delete unit.quirks;
+      const unit = createMinimalUnit();
       const result = service.export(unit);
 
       expect(result.content).not.toContain('quirk:');

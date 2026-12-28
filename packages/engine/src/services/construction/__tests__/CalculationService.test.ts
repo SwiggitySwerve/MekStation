@@ -13,6 +13,7 @@ import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { TechBase } from '@/types/enums/TechBase';
+import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 import { calculateHeatSinkWeight } from '@/utils/construction/heatSinkCalculations';
@@ -393,12 +394,31 @@ describe('CalculationService', () => {
       const profile = service.calculateHeatProfile(mech);
 
       // 3 + 8 + 2 (running) = 13
-      expect(profile.heatGenerated).toBeGreaterThan(0);
       expect(profile.alphaStrikeHeat).toBe(11); // Just weapons, no movement
       expect(profile.movementHeat).toBe(2);
       expect(profile.movementMode).toBe('running');
       expect(profile.heatGenerated).toBe(13);
     });
+
+    // Some ammunition ids are also weapon ids, so the registry answers a bin
+    // with its launcher.
+    it.each([0, 1, 2])(
+      'counts one launcher with %i bins of the same id once',
+      (bins) => {
+        const bin = {
+          ...createEquipmentSlot('medium-laser', 'rightTorso', 0),
+          category: EquipmentCategory.AMMUNITION,
+        };
+        const mech = createTestMech({
+          equipment: [
+            createEquipmentSlot('medium-laser', 'rightArm', 0),
+            ...Array.from({ length: bins }, () => bin),
+          ],
+        });
+
+        expect(service.calculateHeatProfile(mech).alphaStrikeHeat).toBe(3);
+      },
+    );
 
     it('should include movement heat', () => {
       const mech = createTestMech({ equipment: [] });

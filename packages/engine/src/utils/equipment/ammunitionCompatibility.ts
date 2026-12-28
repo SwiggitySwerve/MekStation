@@ -17,11 +17,7 @@ export function requiresExternalAmmunition(
   weapon: IEquipmentItem,
   catalog: readonly IEquipmentItem[],
 ): boolean {
-  if (
-    !isWeaponCategory(weapon.category) ||
-    weapon.category === EquipmentCategory.PHYSICAL_WEAPON
-  )
-    return false;
+  if (!isFireWeaponCategory(weapon.category)) return false;
   if (
     isOneShotEquipment(weapon) ||
     weapon.flags?.includes(EquipmentBehaviorFlag.OneShot) ||

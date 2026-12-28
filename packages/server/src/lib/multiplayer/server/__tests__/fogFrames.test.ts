@@ -1,10 +1,14 @@
 /** The streams of a fogged match when the served history changes. */
-import type { IGameEvent } from '@/types/gameplay';
+import type { IGameEvent, IUnitRetreatedPayload } from '@/types/gameplay';
+import type { FogAudience, IFogFramePayload } from '@/types/gameplay/FogView';
 
+import { catalogBattle, place } from '@/engine/__tests__/catalogBattle';
+import { recordEvent } from '@/engine/__tests__/recordEvent';
 import { fogBattle } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { GameEventType, GameSide } from '@/types/gameplay';
 import { createInitiativeRolledEvent } from '@/utils/gameplay/gameEvents';
+import { createSwarmAttachedEvent } from '@/utils/gameplay/gameEvents/battleArmorSwarm';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import {
   appendEvent,
@@ -156,5 +160,54 @@ it.each([
     const withBonus = await read(2);
     expect(withBonus.watcher).toStrictEqual(without.watcher);
     expect(withBonus.seated).toStrictEqual(without.seated);
+  },
+);
+
+// A squad swarming a unit that flees leaves with it, in one moment.
+let flight: readonly IGameEvent[] | undefined;
+/** Each side has one unit: whoever leaves takes its side's sight along. */
+function swarmedFlight(): readonly IGameEvent[] {
+  if (flight) return flight;
+  const battle = catalogBattle(
+    'battlearmor/Elemental Battle Armor [Laser](Sqd5)',
+    0,
+    'battlemechs/2-star-league/standard/Atlas AS7-D',
+    [],
+    { fogOfWar: true },
+  );
+  recordEvent(battle.session, ({ id, currentState }, sequence) =>
+    createSwarmAttachedEvent({
+      gameId: id,
+      sequence,
+      turn: currentState.turn,
+      phase: currentState.phase,
+      unitId: 'attacker',
+      targetUnitId: 'target',
+      rollTotal: 9,
+      targetNumber: 5,
+    }),
+  );
+  const corner = { q: 0, r: -20 };
+  place(battle.session, { attacker: corner, target: corner });
+  battle.session.declareWithdrawal('target', 'north');
+  battle.session.advancePhase();
+  return (flight = battle.session.getSession().events);
+}
+
+it.each<FogAudience>([GameSide.Player, GameSide.Opponent, 'watcher'])(
+  'tells %s of both exits of a swarmed unit that flees',
+  async (audience) => {
+    const record = swarmedFlight();
+    const frames = await streams(() => record).since(audience, 0);
+    const told = frames.flatMap(({ payload }) =>
+      ((payload as unknown as IFogFramePayload).events as readonly IGameEvent[])
+        .filter(({ type }) => type === GameEventType.UnitRetreated)
+        .map((event) => event.payload as IUnitRetreatedPayload)
+        .map(({ unitId, capturedBy }) => [unitId, capturedBy]),
+    );
+    expect(told).toEqual([
+      ['attacker', 'target'],
+      ['target', undefined],
+    ]);
   },
 );

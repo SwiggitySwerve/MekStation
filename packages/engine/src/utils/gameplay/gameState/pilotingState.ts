@@ -140,6 +140,9 @@ export function applyUnitStuck(
 ): IGameState {
   return updateUnitState(state, payload.unitId, (unit) => ({
     ...unit,
+    // A move that bogs down never reaches its hull-down step
+    // (MovePathHandler.java:3949, :5124).
+    ...(unit.hullDown ? { hullDown: false } : {}),
     isStuck: true,
     ...(payload.canUnstickByJumping === true
       ? { canUnstickByJumping: true }

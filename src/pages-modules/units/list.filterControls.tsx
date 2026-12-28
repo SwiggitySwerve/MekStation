@@ -6,7 +6,7 @@ import { FiltersButton } from '@/components/shared/FiltersButton';
 import { Button, SearchField, Select, ViewModeToggle } from '@/components/ui';
 import {
   UNIT_TYPE_CONFIG,
-  WEIGHT_CLASS_CONFIG,
+  getWeightClassDisplay,
 } from '@/pages-modules/units/list.constants';
 import { ALL_RULES_LEVELS, RULES_LEVEL_TAGS } from '@/types/enums/RulesLevel';
 import { MECH_WEIGHT_CLASSES, WeightClass } from '@/types/enums/WeightClass';
@@ -59,7 +59,7 @@ const weightClassOptions = [
   WeightClass.LARGE_SUPPORT,
 ].map((wc) => ({
   value: wc,
-  label: WEIGHT_CLASS_CONFIG[wc]?.label ?? wc,
+  label: getWeightClassDisplay(wc).label,
 }));
 
 export function FilterToolbar({

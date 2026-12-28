@@ -53,7 +53,6 @@ const battle = (atmosphere: Air, target = ATLAS) =>
     conditions: createEnvironmentalConditions({ atmosphere }),
   });
 
-/** Dice that are all `die`, and how many were asked for. */
 function dice(...faces: number[]) {
   let drawn = 0;
   const roll = () => faces[drawn++] ?? 1;
@@ -61,12 +60,7 @@ function dice(...faces: number[]) {
 }
 
 /** The session after one hit that left `armor` at a location. */
-function struck(
-  session: IGameSession,
-  location: string,
-  armor: number,
-  unitId = 'target',
-) {
+function struck(session: IGameSession, location: string, armor: number) {
   const from = session.events.length;
   const hit = appendEvent(
     session,
@@ -75,7 +69,7 @@ function struck(
       sequence: from,
       turn: session.currentState.turn,
       phase: GamePhase.WeaponAttack,
-      unitId,
+      unitId: 'target',
       location,
       damage: 5,
       armorRemaining: armor,
@@ -335,6 +329,59 @@ describe('a breach check after a hit', () => {
   });
 });
 
+// TWGameManager.java:23683-23709: every location of a ship but its main turret
+// is checked in any air, and each check is on 2 more than elsewhere. The main
+// turret is checked only where the air does harm. A ship cannot be fielded in
+// trace air or vacuum.
+describe("a surface ship's breach checks", () => {
+  const SHIP = 'vehicles/Mauna Kea Command Vessel (LRM)';
+  const CLEAN = {};
+  const CAUSTIC = { taint: 'tainted', taintKind: 'caustic' } as const;
+
+  const afloat = (air: object) =>
+    catalogBattle(ATLAS, 10, SHIP, [], {
+      conditions: createEnvironmentalConditions(air),
+    }).session.getSession();
+
+  it.each<[string, string, number, number[], number, number, object]>([
+    // air, location, armor left, breach dice, dice drawn, breaches, conditions
+    ['clean', 'Front', 20, [6, 6], 2, 1, CLEAN],
+    ['clean', 'Front', 20, [6, 5], 2, 0, CLEAN],
+    ['clean', 'Front', 0, [1, 1], 0, 1, CLEAN],
+    ['clean', 'Turret', 20, [6, 6], 0, 0, CLEAN],
+    ['clean', 'Turret 2', 20, [6, 6], 2, 1, CLEAN],
+    ['clean', 'Turret 2', 20, [6, 5], 2, 0, CLEAN],
+    ['caustic', 'Front', 20, [6, 5], 2, 0, CAUSTIC],
+    ['caustic', 'Front', 20, [6, 6], 2, 1, CAUSTIC],
+    ['caustic', 'Turret', 20, [6, 5], 2, 0, CAUSTIC],
+    ['caustic', 'Turret', 20, [6, 6], 2, 1, CAUSTIC],
+  ])(
+    'in %s air: %s with %i armor, %j',
+    (_name, location, armor, faces, drawn, count, air) => {
+      const { hit, from } = struck(afloat(air), location, armor);
+      const die = dice(...faces);
+      const after = withHullBreaches(hit, from, die.roll);
+      expect(die.drawn()).toBe(drawn);
+      expect(breached(after.events)).toEqual(count ? [location] : []);
+    },
+  );
+
+  it('is rolled for a shot in a live battle', () => {
+    const { attacker, fire } = catalogBattle(ATLAS, 10, SHIP);
+    const lrm = attacker.weapons.find(({ name }) => /LRM/i.test(name));
+    // A hit, two groups of missiles on the front, and a 12 to breach.
+    const { events } = fire([lrm!.id], [6, 6, 1, 1, 3, 3, 3, 3, 6, 6]);
+    expect(breached(events)).toEqual(['Front']);
+    expect(causes(events)).toEqual(['damage']);
+  });
+
+  it('is sunk by a breach in clean air', () => {
+    const { hit, from } = struck(afloat(CLEAN), 'Front', 20);
+    const after = withHullBreaches(hit, from, dice(6, 6).roll);
+    expect(causes(after.events)).toEqual(['damage']);
+  });
+});
+
 describe('units in air too thin to breathe', () => {
   it.each<[string, RegExp | undefined]>([
     [ATLAS, undefined],
@@ -359,10 +406,7 @@ describe('units in air too thin to breathe', () => {
     ['trace', true],
     ['thin', false],
   ])('%s refuses a tank by name: %s', (atmosphere, refused) => {
-    const start = () =>
-      catalogBattle(ATLAS, 3, 'vehicles/Manticore Heavy Tank', [], {
-        conditions: createEnvironmentalConditions({ atmosphere }),
-      });
+    const start = () => battle(atmosphere, 'vehicles/Manticore Heavy Tank');
     if (refused)
       expect(start).toThrow(/target cannot fight in vacuum or trace air/);
     else expect(start).not.toThrow();
@@ -413,12 +457,9 @@ describe('units in air that harms whoever breathes it', () => {
 describe('high pressure and the conditions a battle is set up with', () => {
   it('gives a hovercraft 1 more MP', () => {
     const walk = (atmosphere: Air) => {
-      const { session } = catalogBattle(
-        ATLAS,
-        3,
+      const { session } = battle(
+        atmosphere,
         'vehicles/Saracen Medium Hover Tank',
-        [],
-        { conditions: createEnvironmentalConditions({ atmosphere }) },
       );
       const unit = session.getSession().currentState.units.target;
       const capability = session.getMovementCapability('target')!;

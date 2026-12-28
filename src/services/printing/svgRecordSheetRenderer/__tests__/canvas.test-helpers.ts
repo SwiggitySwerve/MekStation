@@ -112,3 +112,26 @@ export function restoreSvgImageMock(): void {
   URL.createObjectURL = originalCreateObjectURL;
   URL.revokeObjectURL = originalRevokeObjectURL;
 }
+
+/**
+ * Stands in for text measuring in DOM tests, which have no fonts: every
+ * character is half the font size wide.
+ */
+export function mockTextWidth(): void {
+  const context = {
+    font: '',
+    measureText(text: string) {
+      const size = parseFloat(/([\d.]+)px/.exec(this.font)?.[1] ?? '10');
+      return {
+        width: (text.length * size) / 2,
+        fontBoundingBoxAscent: size * 0.8,
+        fontBoundingBoxDescent: size * 0.2,
+      };
+    },
+  };
+  jest
+    .spyOn(HTMLCanvasElement.prototype, 'getContext')
+    .mockReturnValue(
+      context as unknown as ReturnType<HTMLCanvasElement['getContext']>,
+    );
+}

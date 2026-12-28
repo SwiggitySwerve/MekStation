@@ -3,7 +3,6 @@
  * back into the body's own units, what a cut table says must leave it, and
  * where it is open. The cut test is written out again here on purpose. A
  * proof that asked the cutter where it cuts would agree with any cut.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import type { ISectionCut } from '../../miniatureHierarchy/hardpoints';
 import type { SectionId } from '../../miniatureHierarchy/sectionHierarchy';
@@ -330,26 +329,20 @@ export function damageMeter(
   const intactRim = openRim(corners, weld.points);
   const pieces = pieceCentres(intact);
   const verdicts = intact.map((triangle, i) =>
-    cuts
-      .filter((cut) => cut.group === triangle.group)
-      .map((cut) => ({
-        section: cut.section,
-        ...judge(triangle, pieces[i], cut),
-      })),
+    cuts.flatMap((cut, n) =>
+      cut.group === triangle.group
+        ? [{ n, section: cut.section, ...judge(triangle, pieces[i], cut) }]
+        : [],
+    ),
   );
 
   // For each cut, the triangles no other cut of its section clearly takes.
   // Leaving that cut out leaves exactly these standing.
   const own = cuts.map(() => 0);
-  for (const [i, triangle] of intact.entries()) {
-    const takers = cuts.flatMap((cut, n) =>
-      cut.group === triangle.group && judge(triangle, pieces[i], cut).taken
-        ? [n]
-        : [],
-    );
-    for (const n of takers)
-      if (takers.every((m) => m === n || cuts[m].section !== cuts[n].section))
-        own[n]++;
+  for (const found of verdicts) {
+    const takers = found.filter((v) => v.taken);
+    for (const { n, section } of takers)
+      if (takers.every((m) => m.n === n || m.section !== section)) own[n]++;
   }
 
   const measure = (

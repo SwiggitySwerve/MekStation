@@ -1,8 +1,3 @@
-/**
- * Ammo State Management
- * Initialization, consumption, availability checks, bin selection, totals, and queries.
- */
-
 import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
 import type {
   IAmmoSlotState,
@@ -41,15 +36,12 @@ const WEAPON_TYPE_SPELLINGS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^prototype-ultra-autocannon-?(\d+)$/, 'uac-$1'],
   // A linked array's name ends in its number of guns.
   [/^((?:light-|heavy-)?machine-gun)-array(?:-\d)?$/, '$1'],
-  [/^machine-gun$/, 'machine-gun'],
   [/^mg$/, 'machine-gun'],
-  [/^gauss-rifle$/, 'gauss-rifle'],
   [/^clams(?:-ammo)?$/, 'ams'],
   [/^(?:ams|isams)(?:-ammo)?$/, 'ams'],
   [/^anti-missile-system(?:-ammo)?$/, 'ams'],
   [/^narc(?:-missile)?-beacon$/, 'narc'],
-  [/^i-narc(?:-launcher)?$/, 'inarc'],
-  [/^inarc(?:-launcher)?$/, 'inarc'],
+  [/^i-?narc(?:-launcher)?$/, 'inarc'],
 ];
 
 /** Imported designs bring their own names, so only the names in use are kept. */
@@ -93,7 +85,6 @@ function readAmmoWeaponType(weaponType: string): string {
     .replace(/^cl[\s-]+/, '');
   let normalized = clanStripped
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
 
   for (const [pattern, replacement] of WEAPON_TYPE_SPELLINGS) {

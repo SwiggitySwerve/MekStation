@@ -144,13 +144,8 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
               ),
             },
             activityLog: state.activityLog,
-            // Persisted WITH the copy, so the identity travels with the
-            // thing it identifies. Held separately it could survive a
-            // copy being replaced and vouch for the wrong campaign.
+            // Both describe this copy, so they are stored with it.
             cachedCampaignKey: state.cachedCampaignKey,
-            // Same reason: the claim "this copy is newer than the server"
-            // must travel with the copy it is about, or a reload would see
-            // a copy that merely looks current.
             pendingWrite: state.pendingWrite,
           };
         }),

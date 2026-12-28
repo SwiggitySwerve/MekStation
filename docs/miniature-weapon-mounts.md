@@ -753,11 +753,11 @@ Per-body calibrated section cuts, seat roles (`PRIMARY | ALTERNATE | CLEAR_ONLY`
 
 ### Requirement: Retirement Of Blocky Procedural BattleMech Fallbacks
 
-The application SHALL NOT fall back to blocky procedural BattleMech builders (`buildSculpture`, `buildMechModel`, or Orbit 3D `BIPED`/`SHOULDER_PODS` box robots) when rendering battle units, Workshop cards, or Customizer previews. The `'fitted'` appearance choice SHALL be removed from preferences, the catalog, and appearance selectors; any legacy stored `'fitted'` choice SHALL be ignored and treated as Automatic.
+The application SHALL NOT fall back to blocky procedural BattleMech builders (`buildSculpture`, or Orbit 3D `BIPED`/`SHOULDER_PODS` box robots) when rendering battle units, Workshop cards, or Customizer previews. The `'fitted'` appearance choice SHALL be removed from preferences, the catalog, and appearance selectors; any legacy stored `'fitted'` choice SHALL be ignored and treated as Automatic.
 
 When no artist model is available for a BattleMech (no gallery body, model files unavailable, or withheld under fog of war):
 
-- Tabletop SVG SHALL render a clean non-miniature tactical base token (`TabletopMechBase`) without invoking `buildMechModel`.
+- Tabletop SVG SHALL render a clean non-miniature tactical base token (`TabletopMechBase`).
 - Orbit 3D SHALL render a clean low-profile team-tinted tactical marker (`TACTICAL_MECH`) without box-robot limbs or torso.
 - Customizer 3D preview (`EditedMiniature`) SHALL render the chassis's real artist model (with live custom hot-swap when a prepared bare body is available) or a clean unavailable notice when no artist model exists.
 
@@ -771,5 +771,5 @@ When no artist model is available for a BattleMech (no gallery body, model files
 
 - **GIVEN** a visible BattleMech whose chassis has no installed artist model
 - **WHEN** Tabletop SVG and Orbit 3D render that unit
-- **THEN** Tabletop SHALL render `TabletopMechBase` without `buildMechModel`
+- **THEN** Tabletop SHALL render `TabletopMechBase`
 - **AND** Orbit 3D SHALL render the clean `TACTICAL_MECH` marker without `BIPED` box-robot parts

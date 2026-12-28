@@ -1,7 +1,6 @@
 /**
  * RK-4T's long blade is intact. The waist split left the tips of
  * the right fingers on the lower group, where they rotate with the legs.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 

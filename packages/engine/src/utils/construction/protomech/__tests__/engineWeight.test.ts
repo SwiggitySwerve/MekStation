@@ -1,4 +1,4 @@
-import { BlkParserService } from '@/services/conversion/BlkParserService';
+import { load as loadSource } from '@/services/units/handlers/__tests__/ProtoMechEquipmentSource.test-helpers';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
 import { computeProtoEngineWeight } from '@/utils/construction/protomech';
 import { calculateProtoMechBV } from '@/utils/construction/protomech/protoMechBV';
@@ -14,26 +14,13 @@ jest.mock('@/utils/construction/protomech/protoMechBV', () => {
 });
 
 function load(tonnage: number, walk: number, chassis = 'Biped') {
-  const tags = {
-    UnitType: 'ProtoMek',
-    Name: 'Mass probe',
-    Model: 'A',
-    year: '3060',
+  return loadSource({
     type: 'Clan Level 2',
-    Tonnage: String(tonnage),
+    tonnage: String(tonnage),
     motion_type: chassis,
     cruiseMP: String(walk),
     armor: '0\n0\n0\n0\n0',
-  };
-  const parsed = new BlkParserService().parse(
-    Object.entries(tags)
-      .map(([k, v]) => `<${k}>\n${v}\n</${k}>`)
-      .join('\n'),
-  );
-  if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-  const result = new ProtoMechUnitHandler().parse(parsed.data.document);
-  if (!result.success) throw new Error(result.error.errors.join('; '));
-  return result.data.unit;
+  });
 }
 
 describe('Pinned ProtoMech normal engine mass', () => {

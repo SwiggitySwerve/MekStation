@@ -1,7 +1,6 @@
 /**
  * A long keyed PPC beside two recessed pulse lasers. The reduced casting
  * advances differently at each lens, but preserves the two buried shafts.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

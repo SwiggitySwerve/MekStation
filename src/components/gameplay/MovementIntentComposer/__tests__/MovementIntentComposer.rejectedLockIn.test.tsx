@@ -16,11 +16,17 @@ import React from 'react';
 
 import type { IMovementIntentState } from '@/types/gameplay';
 
-import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/battle-session/planning/movementIntent';
+import {
+  addPostureActionReducer,
+  appendWaypointReducer,
+  INITIAL_MOVEMENT_INTENT_STATE,
+} from '@/lib/battle-session/planning/movementIntent';
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import {
   Facing,
   GamePhase,
+  GameSide,
   type IMovementCapability,
   type ITacticalCommandContext,
   type IUnitGameState,
@@ -42,13 +48,13 @@ const capability: IMovementCapability = {
   movementHeatProfile: 'mek',
 };
 
-const proneUnit = {
+const proneUnit = createTacticalMapUnitState({
   id: 'unit-a',
+  side: GameSide.Player,
   position: { q: 3, r: -2 },
   facing: Facing.North,
-  heat: 0,
   prone: true,
-} as unknown as IUnitGameState;
+});
 
 const commandContext: ITacticalCommandContext = {
   activeUnitId: 'unit-a',
@@ -71,8 +77,6 @@ function context(
     capability,
     unit: proneUnit,
     commandContext,
-    startHex: { q: 3, r: -2 },
-    startFacing: Facing.North,
     movementHeatProfile: 'mek',
     ...overrides,
   };
@@ -176,5 +180,91 @@ describe('MovementIntentComposer rejected Lock-In feedback', () => {
     const other = { ...proneUnit, id: 'unit-b' } as IUnitGameState;
     rerender(<MovementIntentComposer context={context({ unit: other })} />);
     expect(screen.queryByText(DECLINED)).not.toBeInTheDocument();
+  });
+});
+
+describe('MovementIntentComposer drafted order that cannot go with a route', () => {
+  beforeEach(() => {
+    useGameplayStore.getState().reset();
+  });
+
+  it('says why a Careful Stand with a route cannot be locked in', () => {
+    const route = appendWaypointReducer(
+      addPostureActionReducer(
+        INITIAL_MOVEMENT_INTENT_STATE,
+        'CAREFUL_STAND',
+        2,
+      ),
+      {
+        from: { hex: proneUnit.position, facingChange: 0 },
+        to: { hex: { q: 3, r: -3 }, facingChange: 0 },
+        path: [{ q: 3, r: -3 }],
+        mpCost: 1,
+      },
+      Facing.North,
+    );
+    useGameplayStore.setState({ movementIntent: route });
+    render(<MovementIntentComposer context={context({ budgetOptions: [] })} />);
+
+    expect(screen.getByTestId('movement-lock-in-hint')).toHaveTextContent(
+      'Careful stand consumes the movement for this turn. Remove the route or the order.',
+    );
+  });
+
+  it('says why going prone cannot be locked in with a route', () => {
+    const route = appendWaypointReducer(
+      addPostureActionReducer(INITIAL_MOVEMENT_INTENT_STATE, 'GO_PRONE', 0),
+      {
+        from: { hex: proneUnit.position, facingChange: 0 },
+        to: { hex: { q: 3, r: -3 }, facingChange: 0 },
+        path: [{ q: 3, r: -3 }],
+        mpCost: 1,
+      },
+      Facing.North,
+    );
+    useGameplayStore.setState({ movementIntent: route });
+    render(
+      <MovementIntentComposer
+        context={context({
+          budgetOptions: [],
+          unit: { ...proneUnit, prone: false, hullDown: true },
+        })}
+      />,
+    );
+
+    expect(screen.getByTestId('movement-lock-in-hint')).toHaveTextContent(
+      'A hull-down unit goes prone in its own hex. Remove the route or the order.',
+    );
+  });
+
+  it('keeps drafted postures interactive instead of falsely disabling them when budgets empty', () => {
+    const refused = appendWaypointReducer(
+      addPostureActionReducer(
+        INITIAL_MOVEMENT_INTENT_STATE,
+        'CAREFUL_STAND',
+        2,
+      ),
+      {
+        from: { hex: proneUnit.position, facingChange: 0 },
+        to: { hex: { q: 3, r: -3 }, facingChange: 0 },
+        path: [{ q: 3, r: -3 }],
+        mpCost: 1,
+      },
+      Facing.North,
+    );
+    useGameplayStore.setState({ movementIntent: refused });
+    render(<MovementIntentComposer context={context({ budgetOptions: [] })} />);
+
+    const careful = screen.getByTestId('posture-action-CAREFUL_STAND');
+    expect(careful).toBeEnabled();
+    expect(careful).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(careful);
+    expect(
+      useGameplayStore
+        .getState()
+        .movementIntent.items.some(
+          (item) => item.kind === 'posture' && item.action === 'CAREFUL_STAND',
+        ),
+    ).toBe(false);
   });
 });

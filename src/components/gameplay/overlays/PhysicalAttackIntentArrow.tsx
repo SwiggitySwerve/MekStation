@@ -62,11 +62,6 @@ function sideStroke(side: GameSide | undefined): string {
   return sideColor(side ?? GameSide.Player, '#2563eb', '#dc2626');
 }
 
-/**
- * Arrow geometry utility. Returns start/end pixel coordinates + a trimmed
- * polyline pulled slightly away from each hex center so the arrowhead doesn't
- * clip the unit token visual.
- */
 function arrowGeometry(
   source: { readonly x: number; readonly y: number },
   target: { readonly x: number; readonly y: number },
@@ -231,8 +226,7 @@ function PushGhost(
   // The ghost lies on the ground plane, so the lifted centre is a pure
   // translation of the flat outline.
   const { x, y } = overlayHexCenter(projection, pushDestination);
-  // Flat-top hex vertex layout matching HexCell — six points around
-  // the center at 30° increments starting at the right edge.
+  // Flat-top hex matching HexCell, starting at the right edge.
   const hexSize = 26;
   const points: string[] = [];
   for (let i = 0; i < 6; i++) {

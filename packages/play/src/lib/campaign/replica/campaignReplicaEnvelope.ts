@@ -18,19 +18,13 @@ import {
   CAMPAIGN_EVENT_TYPES,
   isCampaignEventScope,
 } from '@/types/campaign/CampaignSync';
+import { isRecord } from '@/utils/isRecord';
 
 import type { ICampaignReplicaEnvelope } from './campaignReplicaTypes';
 
 const CAMPAIGN_EVENT_TYPE_SET: ReadonlySet<string> = new Set(
   CAMPAIGN_EVENT_TYPES,
 );
-
-/**
- * True when value is a non-null object record (not an array).
- */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /**
  * True when the projected event has the grant-wire shape (no source

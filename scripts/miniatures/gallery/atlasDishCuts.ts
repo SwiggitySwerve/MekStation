@@ -2,7 +2,6 @@
  * The Atlas R3 carries a sensor dish beside the head on its right side.
  * An upright right-torso plane through the dish leaves half of it with a
  * flat cap. Tilt the plane outward at the top so the whole dish remains.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

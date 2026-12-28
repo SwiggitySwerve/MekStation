@@ -32,13 +32,7 @@ import { emitPendingOutcomeAddedEvent } from './useCampaignStore.persistence';
 type GetCampaignStore = () => CampaignStore;
 type SetCampaignStore = CampaignSet;
 
-/**
- * Per `add-campaign-combat-loop` D7: an outcome is "campaign-linked"
- * when its originating session carried campaign linkage — i.e. the
- * `ICombatOutcome` records a `contractId` and/or `scenarioId`. A
- * standalone skirmish leaves both null and is ignored by the automatic
- * enqueue trigger.
- */
+/** A result with a contract or a scenario belongs to a campaign; a skirmish has neither. */
 export function isCampaignLinkedOutcome(outcome: ICombatOutcome): boolean {
   const hasContract =
     typeof outcome.contractId === 'string' &&
@@ -147,10 +141,9 @@ export function markCampaignBattleReviewed(
     (o) => o.matchId !== matchId,
   );
   // Reviewing is acknowledgement, not evidence that battle effects ran.
-  const nextProcessed = ledgers.processedBattleIds;
   const nextLedgers = {
+    ...ledgers,
     pendingBattleOutcomes: nextPending,
-    processedBattleIds: nextProcessed,
     reviewedBattleIds,
   };
   const nextErrors = { ...get().outcomeApplyErrors };

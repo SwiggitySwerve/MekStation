@@ -2,7 +2,6 @@
  * A hollow shoulder and its forward gun are built from open-backed
  * castings. Keep separate castings intact. Check the runtime selection,
  * remaining supports and both joint chains before replacing a single cut.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

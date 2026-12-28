@@ -1,15 +1,13 @@
-/** @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
-import { miniaturePalette } from '@/components/gameplay/sprites/mechMiniatureProfiles';
 import {
   MechPosture,
   projectMechModel,
 } from '@/components/gameplay/tabletop/mechMesh';
 import { placeOnGround } from '@/components/gameplay/tabletop/mechMeshGround';
-import { mechMaterialPalette } from '@/components/gameplay/tabletop/mechPalette';
+import { sculptPalette } from '@/components/gameplay/tabletop/mechPalette';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { GameSide } from '@/types/gameplay';
 
@@ -20,13 +18,7 @@ const units = getNodeCanonicalUnitService().getIndexSync({
   family: 'battlemechs',
   strict: true,
 });
-const colors = mechMaterialPalette(
-  miniaturePalette({
-    side: GameSide.Player,
-    isDestroyed: false,
-    hasTintOverride: false,
-  }),
-);
+const colors = sculptPalette(GameSide.Player, false);
 
 it('gives each stock weight of a chassis its own body and differentiates core shapes', () => {
   const byId = new Map(units.map((unit) => [unit.id, unit]));

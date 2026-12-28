@@ -63,10 +63,7 @@ export function isRepresentedVehicleAttacker({
 }: IRepresentedVehicleAttackerInput): boolean {
   if (
     combatStateKind === 'vehicle' ||
-    tokenUnitType === TokenUnitType.Vehicle ||
-    unitType === UnitType.VEHICLE ||
-    unitType === UnitType.VTOL ||
-    unitType === UnitType.SUPPORT_VEHICLE
+    tokenUnitType === TokenUnitType.Vehicle
   ) {
     return true;
   }

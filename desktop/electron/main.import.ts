@@ -16,9 +16,14 @@ import type {
   IDesktopSettings,
   IImportInspection,
   IImportStartResult,
+  ResultType,
 } from '../types/BaseTypes';
 
-import { exportUserData, IExportDatabases } from '../services/local/dataExport';
+import {
+  exists,
+  exportUserData,
+  IExportDatabases,
+} from '../services/local/dataExport';
 import {
   assertRoomForPageData,
   countStored,
@@ -71,7 +76,7 @@ export interface IDataImportContext {
   readonly getSettings: () => IDesktopSettings | null;
   readonly applySettings: (
     settings: Partial<IDesktopSettings>,
-  ) => Promise<void>;
+  ) => Promise<ResultType<void, string>>;
   readonly setCookies: (cookies: readonly ISoloCookie[]) => Promise<void>;
   /** Why the server cannot open databases of these versions, or null. */
   readonly versionRefusal: (
@@ -262,11 +267,6 @@ export class DataImport {
   /** Solo campaigns in the checked file that this computer will own. */
   private async ownableCampaigns(current: string): Promise<number> {
     const staged = path.join(this.staging, STAGED_FILES, MAIN_DB);
-    const exists = (file: string) =>
-      fs.access(file).then(
-        () => true,
-        () => false,
-      );
     if (!(await exists(staged))) return 0;
     return countOwnableCampaigns(
       staged,
@@ -300,9 +300,10 @@ export class DataImport {
       const wanted = Object.keys(DEFAULT_DESKTOP_SETTINGS).filter(
         (key) => key in staged && !MACHINE_SETTINGS.includes(key),
       );
-      await this.context.applySettings(
+      const applied = await this.context.applySettings(
         Object.fromEntries(wanted.map((key) => [key, staged[key]])),
       );
+      if (!applied.success) throw new Error(applied.error);
     } catch (error) {
       // The data is in place; settings are not worth undoing it for.
       console.error('Imported settings were not applied:', error);

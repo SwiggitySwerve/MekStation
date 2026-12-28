@@ -27,7 +27,7 @@ import { carriedPhysicalWeapons } from './carriedWeapons';
 import { isTwoHandedZweihanderAttack } from './damage';
 import { attackerPhysicalStateRestriction } from './restrictionAttackerState';
 import {
-  anyPunchArmDestroyed,
+  eitherArmDestroyed,
   eitherArmCarryingCargo,
   armActuatorDown,
   zweihanderDeclarationRestriction,
@@ -38,6 +38,7 @@ import {
   explicitNonMekUnitType,
   sharedPhysicalTargetRestriction,
 } from './restrictionValidationShared';
+import { modifiedToHit, refusedToHit } from './toHitResult';
 import {
   appendCommonModifiers,
   appendDarknessPhysicalModifiers,
@@ -115,7 +116,7 @@ function bothArmsRestriction(
   input: IPhysicalAttackInput,
   handExempt: (arm: Arm) => boolean,
 ): IPhysicalAttackRestriction | undefined {
-  if (anyPunchArmDestroyed(input)) {
+  if (eitherArmDestroyed(input)) {
     return blocked('A club needs both arms', 'LimbMissing');
   }
   if ((input.weaponsFiredFromArm?.length ?? 0) > 0) {
@@ -218,26 +219,13 @@ export function clubOutcome(
   return lost ? { clubLost: true } : {};
 }
 
-function refused(
-  input: IPhysicalAttackInput,
-  restriction: IPhysicalAttackRestriction,
-): IPhysicalToHitResult {
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: Infinity,
-    modifiers: [],
-    allowed: false,
-    restrictionReason: restriction.reason,
-    restrictionReasonCode: restriction.reasonCode,
-  };
-}
-
 /** Picking up is certain; only a girder has to be pulled free. */
 export function calculateFindClubToHit(
   input: IPhysicalAttackInput,
 ): IPhysicalToHitResult {
   const restriction = canFindClub(input);
-  if (!restriction.allowed) return refused(input, restriction);
+  if (!restriction.allowed)
+    return refusedToHit(restriction, input.pilotingSkill);
   const target = clubInHex(input)?.target;
   return target === undefined
     ? {
@@ -260,7 +248,8 @@ export function calculateClubToHit(
   input: IPhysicalAttackInput,
 ): IPhysicalToHitResult {
   const restriction = canClub(input);
-  if (!restriction.allowed) return refused(input, restriction);
+  if (!restriction.allowed)
+    return refusedToHit(restriction, input.pilotingSkill);
   const automaticSuccess = gunEmplacementAutomaticSuccess(input);
   if (automaticSuccess) return automaticSuccess;
 
@@ -293,13 +282,5 @@ export function calculateClubToHit(
   if (input.leftArmAesFunctional && input.rightArmAesFunctional) {
     modifiers.push({ name: 'AES', value: -1, source: 'other' });
   }
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: modifiers.reduce(
-      (total, { value }) => total + value,
-      input.pilotingSkill,
-    ),
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(input.pilotingSkill, modifiers);
 }

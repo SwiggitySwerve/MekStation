@@ -553,26 +553,7 @@ describe('ServerMatchHost rewind reaches connected players', () => {
         host: hostViewer.sent.length,
         guest: guestViewer.sent.length,
       };
-      const head = readEffectiveStreamHead(
-        db,
-        new SQLiteEventHistoryBranchStore(db),
-        matchStreamRef(MATCH_ID),
-      );
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        query: { id: MATCH_ID },
-        headers: { authorization: `Bearer ${host.wire}` },
-        body: {
-          targetRevision: 2,
-          expectedBranchId: MATCH_BASELINE_BRANCH_ID,
-          expectedRevision: head.revision,
-          expectedDigest: head.digest,
-          expectedGeneration: 1,
-          reason: PRIVATE_REASON,
-        },
-      });
-      await commitHandler(req, res);
+      const res = await postRewindCommit(PRIVATE_REASON);
 
       expect(res._getStatusCode()).toBe(200);
       expect(res._getJSONData()).toMatchObject({ kind: 'committed' });

@@ -17,6 +17,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import { makeComponentDamage } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
 import {
   deriveMovementRangeHexForDestination,
   deriveReachableHexes,
@@ -484,7 +485,6 @@ it('keeps Playtest2 Mek-style run into water aligned after the first step', () =
     position: { q: 5, r: 0 },
   });
   const grid = makeGrid();
-  grid.hexes.set('1,0', makeHex(1, 0));
   grid.hexes.set(
     '2,0',
     makeHex(
@@ -779,149 +779,85 @@ it('keeps tracked ice-covered water movement legal between preview and commit va
   });
 });
 
-it('keeps tracked bridge-covered water movement legal between preview and commit validation', () => {
-  let session = setupSessionAtMovement({ facing: Facing.Southeast });
-  session = withUnitState(session, 'blocker', {
-    ...session.currentState.units.blocker,
-    position: { q: 5, r: 0 },
-  });
-  const grid = makeGrid();
-  grid.hexes.set(
-    '1,0',
-    makeHex(
-      1,
-      0,
-      terrainStringFromFeatures([
-        { type: TerrainType.Water, level: 2 },
-        { type: TerrainType.Bridge, level: 1 },
-      ]),
-    ),
-  );
-  const movementByUnit = capability({
-    walkMP: 3,
-    runMP: 5,
-    movementMode: 'tracked',
-  });
+it.each([
+  ['bridge-covered', TerrainType.Bridge],
+  ['paved-road', TerrainType.Road],
+] as const)(
+  'keeps tracked %s water movement legal between preview and commit validation',
+  (_name, surface) => {
+    let session = setupSessionAtMovement({ facing: Facing.Southeast });
+    session = withUnitState(session, 'blocker', {
+      ...session.currentState.units.blocker,
+      position: { q: 5, r: 0 },
+    });
+    const grid = makeGrid();
+    grid.hexes.set(
+      '1,0',
+      makeHex(
+        1,
+        0,
+        terrainStringFromFeatures([
+          { type: TerrainType.Water, level: 2 },
+          { type: surface, level: 1 },
+        ]),
+      ),
+    );
+    const movementByUnit = capability({
+      walkMP: 3,
+      runMP: 5,
+      movementMode: 'tracked',
+    });
 
-  const preview = deriveReachableHexes(
-    session.currentState.units.m1,
-    MovementType.Walk,
-    grid,
-    movementByUnit.get('m1')!,
-  ).find((entry) => entry.hex.q === 1 && entry.hex.r === 0);
+    const preview = deriveReachableHexes(
+      session.currentState.units.m1,
+      MovementType.Walk,
+      grid,
+      movementByUnit.get('m1')!,
+    ).find((entry) => entry.hex.q === 1 && entry.hex.r === 0);
 
-  expect(preview).toMatchObject({
-    reachable: true,
-    movementMode: 'tracked',
-    mpCost: 1,
-    terrainCost: 0,
-    elevationCost: 0,
-    heatGenerated: 0,
-    movementType: MovementType.Walk,
-  });
+    expect(preview).toMatchObject({
+      reachable: true,
+      movementMode: 'tracked',
+      mpCost: 1,
+      terrainCost: 0,
+      elevationCost: 0,
+      heatGenerated: 0,
+      movementType: MovementType.Walk,
+    });
 
-  const result = applyInteractiveSessionMovement({
-    session,
-    grid,
-    movementByUnit,
-    unitId: 'm1',
-    to: { q: 1, r: 0 },
-    facing: Facing.Southeast,
-    movementType: MovementType.Walk,
-    path: [
-      { q: 0, r: 0 },
-      { q: 1, r: 0 },
-    ],
-  });
+    const result = applyInteractiveSessionMovement({
+      session,
+      grid,
+      movementByUnit,
+      unitId: 'm1',
+      to: { q: 1, r: 0 },
+      facing: Facing.Southeast,
+      movementType: MovementType.Walk,
+      path: [
+        { q: 0, r: 0 },
+        { q: 1, r: 0 },
+      ],
+    });
 
-  expect(
-    result.events.some((event) => event.type === GameEventType.MovementInvalid),
-  ).toBe(false);
+    expect(
+      result.events.some(
+        (event) => event.type === GameEventType.MovementInvalid,
+      ),
+    ).toBe(false);
 
-  const declared = result.events.find(
-    (event) => event.type === GameEventType.MovementDeclared,
-  );
-  expect(declared).toBeDefined();
-  expect(declared!.payload as IMovementDeclaredPayload).toMatchObject({
-    unitId: 'm1',
-    to: preview!.hex,
-    movementType: preview!.movementType,
-    mpUsed: preview!.mpCost,
-    heatGenerated: preview!.heatGenerated,
-  });
-});
-
-it('keeps tracked paved-road water movement legal between preview and commit validation', () => {
-  let session = setupSessionAtMovement({ facing: Facing.Southeast });
-  session = withUnitState(session, 'blocker', {
-    ...session.currentState.units.blocker,
-    position: { q: 5, r: 0 },
-  });
-  const grid = makeGrid();
-  grid.hexes.set(
-    '1,0',
-    makeHex(
-      1,
-      0,
-      terrainStringFromFeatures([
-        { type: TerrainType.Water, level: 2 },
-        { type: TerrainType.Road, level: 1 },
-      ]),
-    ),
-  );
-  const movementByUnit = capability({
-    walkMP: 3,
-    runMP: 5,
-    movementMode: 'tracked',
-  });
-
-  const preview = deriveReachableHexes(
-    session.currentState.units.m1,
-    MovementType.Walk,
-    grid,
-    movementByUnit.get('m1')!,
-  ).find((entry) => entry.hex.q === 1 && entry.hex.r === 0);
-
-  expect(preview).toMatchObject({
-    reachable: true,
-    movementMode: 'tracked',
-    mpCost: 1,
-    terrainCost: 0,
-    elevationCost: 0,
-    heatGenerated: 0,
-    movementType: MovementType.Walk,
-  });
-
-  const result = applyInteractiveSessionMovement({
-    session,
-    grid,
-    movementByUnit,
-    unitId: 'm1',
-    to: { q: 1, r: 0 },
-    facing: Facing.Southeast,
-    movementType: MovementType.Walk,
-    path: [
-      { q: 0, r: 0 },
-      { q: 1, r: 0 },
-    ],
-  });
-
-  expect(
-    result.events.some((event) => event.type === GameEventType.MovementInvalid),
-  ).toBe(false);
-
-  const declared = result.events.find(
-    (event) => event.type === GameEventType.MovementDeclared,
-  );
-  expect(declared).toBeDefined();
-  expect(declared!.payload as IMovementDeclaredPayload).toMatchObject({
-    unitId: 'm1',
-    to: preview!.hex,
-    movementType: preview!.movementType,
-    mpUsed: preview!.mpCost,
-    heatGenerated: preview!.heatGenerated,
-  });
-});
+    const declared = result.events.find(
+      (event) => event.type === GameEventType.MovementDeclared,
+    );
+    expect(declared).toBeDefined();
+    expect(declared!.payload as IMovementDeclaredPayload).toMatchObject({
+      unitId: 'm1',
+      to: preview!.hex,
+      movementType: preview!.movementType,
+      mpUsed: preview!.mpCost,
+      heatGenerated: preview!.heatGenerated,
+    });
+  },
+);
 
 it.each([3, 4] as const)(
   'keeps tracked road level %i water blocked between preview and commit validation',
@@ -1155,151 +1091,85 @@ it('keeps TacOps infantry pavement bonus aligned between preview and commit', ()
   });
 });
 
-it('keeps naval low-bridge clearance blocked between preview and commit validation', () => {
-  let session = setupSessionAtMovement();
-  session = withUnitState(session, 'blocker', {
-    ...session.currentState.units.blocker,
-    position: { q: 5, r: 0 },
-  });
-  const grid = makeGrid();
-  grid.hexes.set('0,0', makeHex(0, 0, TerrainType.Water));
-  grid.hexes.set(
-    '1,0',
-    makeHex(
-      1,
-      0,
-      terrainStringFromFeatures([
-        { type: TerrainType.Water, level: 2 },
-        { type: TerrainType.Bridge, level: 0 },
-      ]),
-    ),
-  );
-  const movementByUnit = capability({
-    walkMP: 3,
-    runMP: 5,
-    movementMode: 'naval',
-  });
+it.each([
+  ['naval low-bridge', 0, undefined],
+  ['represented naval unit-height bridge', 1, 1],
+] as const)(
+  'keeps %s clearance blocked between preview and commit validation',
+  (_name, bridgeLevel, unitHeight) => {
+    let session = setupSessionAtMovement();
+    session = withUnitState(session, 'blocker', {
+      ...session.currentState.units.blocker,
+      position: { q: 5, r: 0 },
+    });
+    const grid = makeGrid();
+    grid.hexes.set('0,0', makeHex(0, 0, TerrainType.Water));
+    grid.hexes.set(
+      '1,0',
+      makeHex(
+        1,
+        0,
+        terrainStringFromFeatures([
+          { type: TerrainType.Water, level: 2 },
+          { type: TerrainType.Bridge, level: bridgeLevel },
+        ]),
+      ),
+    );
+    const movementByUnit = capability({
+      walkMP: 3,
+      runMP: 5,
+      movementMode: 'naval',
+      ...(unitHeight !== undefined && { unitHeight }),
+    });
 
-  const preview = deriveReachableHexes(
-    session.currentState.units.m1,
-    MovementType.Walk,
-    grid,
-    movementByUnit.get('m1')!,
-  ).find((entry) => entry.hex.q === 1 && entry.hex.r === 0);
+    const preview = deriveReachableHexes(
+      session.currentState.units.m1,
+      MovementType.Walk,
+      grid,
+      movementByUnit.get('m1')!,
+    ).find((entry) => entry.hex.q === 1 && entry.hex.r === 0);
 
-  expect(preview).toMatchObject({
-    reachable: false,
-    movementMode: 'naval',
-    movementType: MovementType.Walk,
-    blockedReason: 'Naval movement lacks bridge clearance',
-    movementInvalidReason: 'TerrainBlocked',
-    movementInvalidDetails: 'Naval movement lacks bridge clearance',
-  });
+    expect(preview).toMatchObject({
+      reachable: false,
+      movementMode: 'naval',
+      movementType: MovementType.Walk,
+      blockedReason: 'Naval movement lacks bridge clearance',
+      movementInvalidReason: 'TerrainBlocked',
+      movementInvalidDetails: 'Naval movement lacks bridge clearance',
+    });
 
-  const result = applyInteractiveSessionMovement({
-    session,
-    grid,
-    movementByUnit,
-    unitId: 'm1',
-    to: { q: 1, r: 0 },
-    facing: Facing.Southeast,
-    movementType: MovementType.Walk,
-    path: [
-      { q: 0, r: 0 },
-      { q: 1, r: 0 },
-    ],
-  });
+    const result = applyInteractiveSessionMovement({
+      session,
+      grid,
+      movementByUnit,
+      unitId: 'm1',
+      to: { q: 1, r: 0 },
+      facing: Facing.Southeast,
+      movementType: MovementType.Walk,
+      path: [
+        { q: 0, r: 0 },
+        { q: 1, r: 0 },
+      ],
+    });
 
-  expect(
-    result.events.some(
-      (event) => event.type === GameEventType.MovementDeclared,
-    ),
-  ).toBe(false);
+    expect(
+      result.events.some(
+        (event) => event.type === GameEventType.MovementDeclared,
+      ),
+    ).toBe(false);
 
-  const invalid = result.events.find(
-    (event) => event.type === GameEventType.MovementInvalid,
-  );
-  expect(invalid).toBeDefined();
-  expect(invalid!.payload as IMovementInvalidPayload).toMatchObject({
-    unitId: 'm1',
-    reason: 'TerrainBlocked',
-    details: 'Naval movement lacks bridge clearance',
-    heatGenerated: preview!.heatGenerated,
-  });
-});
-
-it('keeps represented naval unit-height bridge clearance blocked between preview and commit validation', () => {
-  let session = setupSessionAtMovement();
-  session = withUnitState(session, 'blocker', {
-    ...session.currentState.units.blocker,
-    position: { q: 5, r: 0 },
-  });
-  const grid = makeGrid();
-  grid.hexes.set('0,0', makeHex(0, 0, TerrainType.Water));
-  grid.hexes.set(
-    '1,0',
-    makeHex(
-      1,
-      0,
-      terrainStringFromFeatures([
-        { type: TerrainType.Water, level: 2 },
-        { type: TerrainType.Bridge, level: 1 },
-      ]),
-    ),
-  );
-  const movementByUnit = capability({
-    walkMP: 3,
-    runMP: 5,
-    movementMode: 'naval',
-    unitHeight: 1,
-  });
-
-  const preview = deriveReachableHexes(
-    session.currentState.units.m1,
-    MovementType.Walk,
-    grid,
-    movementByUnit.get('m1')!,
-  ).find((entry) => entry.hex.q === 1 && entry.hex.r === 0);
-
-  expect(preview).toMatchObject({
-    reachable: false,
-    movementMode: 'naval',
-    blockedReason: 'Naval movement lacks bridge clearance',
-    movementInvalidReason: 'TerrainBlocked',
-    movementInvalidDetails: 'Naval movement lacks bridge clearance',
-  });
-
-  const result = applyInteractiveSessionMovement({
-    session,
-    grid,
-    movementByUnit,
-    unitId: 'm1',
-    to: { q: 1, r: 0 },
-    facing: Facing.Southeast,
-    movementType: MovementType.Walk,
-    path: [
-      { q: 0, r: 0 },
-      { q: 1, r: 0 },
-    ],
-  });
-
-  expect(
-    result.events.some(
-      (event) => event.type === GameEventType.MovementDeclared,
-    ),
-  ).toBe(false);
-
-  const invalid = result.events.find(
-    (event) => event.type === GameEventType.MovementInvalid,
-  );
-  expect(invalid).toBeDefined();
-  expect(invalid!.payload as IMovementInvalidPayload).toMatchObject({
-    unitId: 'm1',
-    reason: 'TerrainBlocked',
-    details: 'Naval movement lacks bridge clearance',
-    heatGenerated: preview!.heatGenerated,
-  });
-});
+    const invalid = result.events.find(
+      (event) => event.type === GameEventType.MovementInvalid,
+    );
+    expect(invalid).toBeDefined();
+    expect(invalid!.payload as IMovementInvalidPayload).toMatchObject({
+      unitId: 'm1',
+      reason: 'TerrainBlocked',
+      details: 'Naval movement lacks bridge clearance',
+      heatGenerated: preview!.heatGenerated,
+    });
+  },
+);
 
 it('keeps runtime unit-height bridge clearance aligned between preview and commit validation', () => {
   let session = setupSessionAtMovement();
@@ -1378,75 +1248,83 @@ it('keeps runtime unit-height bridge clearance aligned between preview and commi
   });
 });
 
-it('keeps flotation-hull tracked water movement aligned between preview and commit validation', () => {
-  let session = setupSessionAtMovement({ facing: Facing.Southeast });
-  session = withUnitState(session, 'blocker', {
-    ...session.currentState.units.blocker,
-    position: { q: 5, r: 0 },
-  });
-  const grid = makeGrid();
-  grid.hexes.set(
-    '1,0',
-    makeHex(
-      1,
-      0,
-      terrainStringFromFeatures([{ type: TerrainType.Water, level: 2 }]),
-    ),
-  );
-  const movementByUnit = capability({
-    walkMP: 4,
-    runMP: 6,
-    movementMode: 'tracked',
-    waterCapability: { flotationHull: true },
-  });
+it.each([
+  ['water movement', MovementType.Walk],
+  ['first-step run into water', MovementType.Run],
+])(
+  'keeps flotation-hull tracked %s aligned between preview and commit validation',
+  (_name, movementType) => {
+    let session = setupSessionAtMovement({ facing: Facing.Southeast });
+    session = withUnitState(session, 'blocker', {
+      ...session.currentState.units.blocker,
+      position: { q: 5, r: 0 },
+    });
+    const grid = makeGrid();
+    grid.hexes.set(
+      '1,0',
+      makeHex(
+        1,
+        0,
+        terrainStringFromFeatures([{ type: TerrainType.Water, level: 2 }]),
+      ),
+    );
+    const movementByUnit = capability({
+      walkMP: 4,
+      runMP: 6,
+      movementMode: 'tracked',
+      waterCapability: { flotationHull: true },
+    });
 
-  const preview = deriveReachableHexes(
-    session.currentState.units.m1,
-    MovementType.Walk,
-    grid,
-    movementByUnit.get('m1')!,
-  ).find((entry) => entry.hex.q === 1 && entry.hex.r === 0);
+    const preview = deriveReachableHexes(
+      session.currentState.units.m1,
+      movementType,
+      grid,
+      movementByUnit.get('m1')!,
+    ).find((entry) => entry.hex.q === 1 && entry.hex.r === 0);
 
-  expect(preview).toMatchObject({
-    reachable: true,
-    movementMode: 'tracked',
-    mpCost: 4,
-    terrainCost: 3,
-    elevationCost: 0,
-    heatGenerated: 0,
-    movementType: MovementType.Walk,
-  });
+    expect(preview).toMatchObject({
+      reachable: true,
+      movementMode: 'tracked',
+      mpCost: 4,
+      terrainCost: 3,
+      elevationCost: 0,
+      heatGenerated: 0,
+      movementType,
+    });
 
-  const result = applyInteractiveSessionMovement({
-    session,
-    grid,
-    movementByUnit,
-    unitId: 'm1',
-    to: { q: 1, r: 0 },
-    facing: Facing.Southeast,
-    movementType: MovementType.Walk,
-    path: [
-      { q: 0, r: 0 },
-      { q: 1, r: 0 },
-    ],
-  });
+    const result = applyInteractiveSessionMovement({
+      session,
+      grid,
+      movementByUnit,
+      unitId: 'm1',
+      to: { q: 1, r: 0 },
+      facing: Facing.Southeast,
+      movementType,
+      path: [
+        { q: 0, r: 0 },
+        { q: 1, r: 0 },
+      ],
+    });
 
-  expect(
-    result.events.some((event) => event.type === GameEventType.MovementInvalid),
-  ).toBe(false);
+    expect(
+      result.events.some(
+        (event) => event.type === GameEventType.MovementInvalid,
+      ),
+    ).toBe(false);
 
-  const declared = result.events.find(
-    (event) => event.type === GameEventType.MovementDeclared,
-  );
-  expect(declared).toBeDefined();
-  expect(declared!.payload as IMovementDeclaredPayload).toMatchObject({
-    unitId: 'm1',
-    to: preview!.hex,
-    movementType: preview!.movementType,
-    mpUsed: preview!.mpCost,
-    heatGenerated: preview!.heatGenerated,
-  });
-});
+    const declared = result.events.find(
+      (event) => event.type === GameEventType.MovementDeclared,
+    );
+    expect(declared).toBeDefined();
+    expect(declared!.payload as IMovementDeclaredPayload).toMatchObject({
+      unitId: 'm1',
+      to: preview!.hex,
+      movementType: preview!.movementType,
+      mpUsed: preview!.mpCost,
+      heatGenerated: preview!.heatGenerated,
+    });
+  },
+);
 
 it('keeps Frogman deep-water movement cost aligned between preview and commit validation', () => {
   let session = setupSessionAtMovement({ facing: Facing.Southeast });
@@ -1518,76 +1396,6 @@ it('keeps Frogman deep-water movement cost aligned between preview and commit va
   });
 });
 
-it('keeps flotation-hull tracked first-step run into water aligned between preview and commit validation', () => {
-  let session = setupSessionAtMovement({ facing: Facing.Southeast });
-  session = withUnitState(session, 'blocker', {
-    ...session.currentState.units.blocker,
-    position: { q: 5, r: 0 },
-  });
-  const grid = makeGrid();
-  grid.hexes.set(
-    '1,0',
-    makeHex(
-      1,
-      0,
-      terrainStringFromFeatures([{ type: TerrainType.Water, level: 2 }]),
-    ),
-  );
-  const movementByUnit = capability({
-    walkMP: 4,
-    runMP: 6,
-    movementMode: 'tracked',
-    waterCapability: { flotationHull: true },
-  });
-
-  const preview = deriveReachableHexes(
-    session.currentState.units.m1,
-    MovementType.Run,
-    grid,
-    movementByUnit.get('m1')!,
-  ).find((entry) => entry.hex.q === 1 && entry.hex.r === 0);
-
-  expect(preview).toMatchObject({
-    reachable: true,
-    movementMode: 'tracked',
-    mpCost: 4,
-    terrainCost: 3,
-    elevationCost: 0,
-    heatGenerated: 0,
-    movementType: MovementType.Run,
-  });
-
-  const result = applyInteractiveSessionMovement({
-    session,
-    grid,
-    movementByUnit,
-    unitId: 'm1',
-    to: { q: 1, r: 0 },
-    facing: Facing.Southeast,
-    movementType: MovementType.Run,
-    path: [
-      { q: 0, r: 0 },
-      { q: 1, r: 0 },
-    ],
-  });
-
-  expect(
-    result.events.some((event) => event.type === GameEventType.MovementInvalid),
-  ).toBe(false);
-
-  const declared = result.events.find(
-    (event) => event.type === GameEventType.MovementDeclared,
-  );
-  expect(declared).toBeDefined();
-  expect(declared!.payload as IMovementDeclaredPayload).toMatchObject({
-    unitId: 'm1',
-    to: preview!.hex,
-    movementType: preview!.movementType,
-    mpUsed: preview!.mpCost,
-    heatGenerated: preview!.heatGenerated,
-  });
-});
-
 it('rejects flotation-hull tracked run into water after the first step in preview and commit validation', () => {
   let session = setupSessionAtMovement();
   session = withUnitState(session, 'blocker', {
@@ -1595,7 +1403,6 @@ it('rejects flotation-hull tracked run into water after the first step in previe
     position: { q: 5, r: 0 },
   });
   const grid = makeGrid();
-  grid.hexes.set('1,0', makeHex(1, 0, TerrainType.Clear));
   grid.hexes.set(
     '2,0',
     makeHex(
@@ -1810,7 +1617,6 @@ it('keeps naval preview and commit validation aligned when leaving water is bloc
   });
   const grid = makeGrid();
   grid.hexes.set('0,0', makeHex(0, 0, TerrainType.Water));
-  grid.hexes.set('1,0', makeHex(1, 0, TerrainType.Clear));
   const movementByUnit = capability({
     walkMP: 3,
     runMP: 5,
@@ -2141,7 +1947,6 @@ it('keeps downhill elevation costs aligned between preview and commit validation
   });
   const grid = makeGrid();
   grid.hexes.set('0,0', makeHex(0, 0, TerrainType.Clear, 2));
-  grid.hexes.set('1,0', makeHex(1, 0, TerrainType.Clear, 0));
   const movementByUnit = capability({ walkMP: 3, runMP: 5 });
 
   const preview = deriveReachableHexes(
@@ -2194,7 +1999,6 @@ it('keeps over-limit downhill elevation rejection aligned with commit validation
   });
   const grid = makeGrid();
   grid.hexes.set('0,0', makeHex(0, 0, TerrainType.Clear, 3));
-  grid.hexes.set('1,0', makeHex(1, 0, TerrainType.Clear, 0));
   const movementByUnit = capability({ walkMP: 5, runMP: 8 });
 
   const preview = deriveReachableHexes(
@@ -2382,7 +2186,6 @@ it('keeps jump preview and commit validation aligned for blocked jump clearance'
       terrainStringFromFeatures([{ type: TerrainType.Building, level: 4 }]),
     ),
   );
-  grid.hexes.set('3,0', makeHex(3, 0));
   const movementByUnit = capability({
     walkMP: 4,
     runMP: 6,
@@ -2821,17 +2624,7 @@ it('rejects HULL_DOWN entry with a destroyed gyro', () => {
     ...session.currentState.units.m1,
     hullDown: false,
     prone: false,
-    componentDamage: {
-      engineHits: 0,
-      gyroHits: 2,
-      sensorHits: 0,
-      lifeSupport: 0,
-      cockpitHit: false,
-      actuators: {},
-      weaponsDestroyed: [],
-      heatSinksDestroyed: 0,
-      jumpJetsDestroyed: 0,
-    },
+    componentDamage: makeComponentDamage({ gyroHits: 2 }),
   });
 
   const result = applyInteractiveSessionMovement({
@@ -3242,17 +3035,7 @@ it('keeps destroyed-gyro stand-up attempts at the origin as impossible', () => {
   session = withUnitState(session, 'm1', {
     ...session.currentState.units.m1,
     prone: true,
-    componentDamage: {
-      engineHits: 0,
-      gyroHits: 2,
-      sensorHits: 0,
-      lifeSupport: 0,
-      cockpitHit: false,
-      actuators: {},
-      weaponsDestroyed: [],
-      heatSinksDestroyed: 0,
-      jumpJetsDestroyed: 0,
-    },
+    componentDamage: makeComponentDamage({ gyroHits: 2 }),
   });
   session = withUnitState(session, 'blocker', {
     ...session.currentState.units.blocker,
@@ -3328,17 +3111,7 @@ it('rejects standing non-tracked movement when the gyro is destroyed', () => {
   let session = setupSessionAtMovement();
   session = withUnitState(session, 'm1', {
     ...session.currentState.units.m1,
-    componentDamage: {
-      engineHits: 0,
-      gyroHits: 2,
-      sensorHits: 0,
-      lifeSupport: 0,
-      cockpitHit: false,
-      actuators: {},
-      weaponsDestroyed: [],
-      heatSinksDestroyed: 0,
-      jumpJetsDestroyed: 0,
-    },
+    componentDamage: makeComponentDamage({ gyroHits: 2 }),
   });
   session = withUnitState(session, 'blocker', {
     ...session.currentState.units.blocker,
@@ -3378,17 +3151,7 @@ it('allows tracked movement with a destroyed gyro through preview and commit', (
   let session = setupSessionAtMovement({ facing: Facing.Southeast });
   session = withUnitState(session, 'm1', {
     ...session.currentState.units.m1,
-    componentDamage: {
-      engineHits: 0,
-      gyroHits: 2,
-      sensorHits: 0,
-      lifeSupport: 0,
-      cockpitHit: false,
-      actuators: {},
-      weaponsDestroyed: [],
-      heatSinksDestroyed: 0,
-      jumpJetsDestroyed: 0,
-    },
+    componentDamage: makeComponentDamage({ gyroHits: 2 }),
   });
   session = withUnitState(session, 'blocker', {
     ...session.currentState.units.blocker,
@@ -3450,17 +3213,7 @@ it('keeps two-hit heavy-duty gyro stand-up projection and commit rollable', () =
     ...session.currentState.units.m1,
     prone: true,
     gyroType: GyroType.HEAVY_DUTY,
-    componentDamage: {
-      engineHits: 0,
-      gyroHits: 2,
-      sensorHits: 0,
-      lifeSupport: 0,
-      cockpitHit: false,
-      actuators: {},
-      weaponsDestroyed: [],
-      heatSinksDestroyed: 0,
-      jumpJetsDestroyed: 0,
-    },
+    componentDamage: makeComponentDamage({ gyroHits: 2 }),
   });
   session = withUnitState(session, 'blocker', {
     ...session.currentState.units.blocker,
@@ -3544,17 +3297,7 @@ it('keeps Playtest3 three-hit heavy-duty gyro stand-up projection and commit rol
     ...session.currentState.units.m1,
     prone: true,
     gyroType: GyroType.HEAVY_DUTY,
-    componentDamage: {
-      engineHits: 0,
-      gyroHits: 3,
-      sensorHits: 0,
-      lifeSupport: 0,
-      cockpitHit: false,
-      actuators: {},
-      weaponsDestroyed: [],
-      heatSinksDestroyed: 0,
-      jumpJetsDestroyed: 0,
-    },
+    componentDamage: makeComponentDamage({ gyroHits: 3 }),
   });
   session = withUnitState(session, 'blocker', {
     ...session.currentState.units.blocker,

@@ -73,13 +73,9 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { list: jest.fn(async () => []), getById: jest.fn() },
 }));
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 jest.mock('@/stores/unitStoreRegistry', () => {
   const actual = jest.requireActual('@/stores/unitStoreRegistry');
@@ -423,7 +419,6 @@ it('rejects a vehicle saved without its family rather than treating it as a Batt
   jest
     .mocked(customUnitApiService.getById)
     .mockResolvedValue({ ...vehicle!, currentVersion: 1 });
-  // Custom library entries carry no family, so they are read as BattleMechs.
   const params = await open({ ...entry, id: 'saved-tank' }, 'custom');
   expect(showToast).toHaveBeenCalledWith({
     message:
@@ -546,15 +541,14 @@ describe('vehicle save and reopen', () => {
     } = state;
     return {
       ...configuration,
-      equipment: state.equipment.map((mount, index) => ({
-        ...mount,
-        id: `mount-${index}`,
-        linkedAmmoId: state.equipment.some(
-          (item) => item.id === mount.linkedAmmoId,
-        )
-          ? `mount-${state.equipment.findIndex((item) => item.id === mount.linkedAmmoId)}`
-          : mount.linkedAmmoId,
-      })),
+      equipment: state.equipment.map((mount, index, all) => {
+        const linked = all.findIndex((item) => item.id === mount.linkedAmmoId);
+        return {
+          ...mount,
+          id: `mount-${index}`,
+          linkedAmmoId: linked < 0 ? mount.linkedAmmoId : `mount-${linked}`,
+        };
+      }),
     };
   }
 

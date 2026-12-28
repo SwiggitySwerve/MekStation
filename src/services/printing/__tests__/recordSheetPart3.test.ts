@@ -48,7 +48,6 @@ it('retains six side armor locations and the heavy rear-turret anchor for every 
     checked++;
     const state = mapToVehicleState(raw);
     const extracted = service.extractData(buildVehicleUnitObject(state));
-    expect(() => VehicleRecordSheetDataSchema.parse(extracted)).not.toThrow();
     const data = VehicleRecordSheetDataSchema.parse(extracted);
     const bindings = bindVehicle(data);
     const expected = [
@@ -215,12 +214,10 @@ if (recordSheetAssets)
         isSuperheavy: true,
         turretConfig: 'Dual',
         armorLocations: [
-          ...([
-            { location: 'Front Left', current: 7, maximum: 7 },
-            { location: 'Front Right', current: 11, maximum: 11 },
-            { location: 'Rear Left', current: 13, maximum: 13 },
-            { location: 'Rear Right', current: 17, maximum: 17 },
-          ] as IVehicleRecordSheetData['armorLocations']),
+          { location: 'Front Left', current: 7, maximum: 7 },
+          { location: 'Front Right', current: 11, maximum: 11 },
+          { location: 'Rear Left', current: 13, maximum: 13 },
+          { location: 'Rear Right', current: 17, maximum: 17 },
           { location: 'Turret', current: 19, maximum: 19 },
           { location: 'Turret 2', current: 23, maximum: 23 },
         ],

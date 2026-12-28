@@ -307,19 +307,6 @@ describe('MobileEquipmentRow', () => {
       expect(screen.getByText('Assign to Location')).toBeInTheDocument();
       expect(screen.getByText('Right Torso')).toBeInTheDocument();
       expect(screen.getByText('Left Torso')).toBeInTheDocument();
-    });
-
-    it('should show available slots in dropdown', () => {
-      render(
-        <MobileEquipmentRow
-          {...defaultProps}
-          onQuickAssign={jest.fn()}
-          availableLocations={availableLocations}
-          isLocationMenuOpen={true}
-          onToggleLocationMenu={jest.fn()}
-        />,
-      );
-
       expect(screen.getByText('5 free')).toBeInTheDocument();
       expect(screen.getByText('3 free')).toBeInTheDocument();
     });

@@ -1,6 +1,5 @@
 /**
  * Keep the raised legs of a wide, rigid quadruped outside its side torso.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 

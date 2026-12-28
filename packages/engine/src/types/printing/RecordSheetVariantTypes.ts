@@ -75,9 +75,6 @@ export interface IVehicleRecordSheetData {
 }
 
 /**
- * Aerospace armor per standard 4-arc layout.
- */
-/**
  * Armor arc labels. Fighters print wings; small craft print sides, per
  * SmallCraft.java LOCATION_NAMES. Derived from the shared label owner, so the
  * strings live in one place.
@@ -194,7 +191,10 @@ export interface IInfantryFieldGunSheet {
   readonly shortRange?: number;
   readonly mediumRange?: number;
   readonly longRange?: number;
+  /** Rounds the platoon carries for this kind of gun. */
   readonly ammoRounds?: number;
+  /** Troopers who work one gun. */
+  readonly crew?: number;
 }
 
 export type InfantryRecordSheetMotiveType =
@@ -258,8 +258,8 @@ export interface IInfantryRecordSheetData {
   readonly primaryWeapon: IInfantryWeaponSheet;
   /** Secondary weapons with anti-personnel ratio. */
   readonly secondaryWeapons: readonly IInfantrySecondaryWeaponSheet[];
-  /** Field gun block — present when the platoon fields crew-served weapons. */
-  readonly fieldGun?: IInfantryFieldGunSheet;
+  /** Crew-served weapons, one entry per kind of gun; empty without any. */
+  readonly fieldGuns: readonly IInfantryFieldGunSheet[];
   /** Specialization badge (anti-mech, marine, scuba, mountain, XCT). */
   readonly specialization?: string;
   readonly antiMechTraining: boolean;

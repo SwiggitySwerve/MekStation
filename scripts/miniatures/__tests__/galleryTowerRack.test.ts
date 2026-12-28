@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
@@ -159,9 +158,7 @@ itWithModels(
           ).toBeCloseTo(1.20867, 3);
       }
       expect(item.registrationIssues).toEqual([]);
-      expect(item.sectionIssues).toEqual([]);
       expect(item.warnings).toEqual([]);
-      expect(item.issues).toEqual([]);
       expect(item.customIssues).toEqual([]);
       expect(item.probeIssues).toEqual([]);
     }

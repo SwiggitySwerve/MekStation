@@ -9,7 +9,7 @@
  *   - Destroyed overlay renders
  */
 
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IAerospaceToken } from '@/types/gameplay';
@@ -18,14 +18,7 @@ import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import { AerospaceToken } from '../AerospaceToken';
 import { EMPTY_EVENT_STATE } from '../tokenTypes';
-
-// -----------------------------------------------------------------------------
-// Fixtures
-// -----------------------------------------------------------------------------
-
-function renderInSvg(ui: React.ReactElement) {
-  return render(<svg>{ui}</svg>);
-}
+import { renderInSvg } from './renderInSvg.test-helpers';
 
 function makeAerospaceToken(
   overrides: Partial<IAerospaceToken> = {},
@@ -46,10 +39,6 @@ function makeAerospaceToken(
     ...overrides,
   };
 }
-
-// -----------------------------------------------------------------------------
-// Altitude badge
-// -----------------------------------------------------------------------------
 
 describe('AerospaceToken altitude badge', () => {
   it('renders numeric altitude value when airborne', () => {
@@ -123,10 +112,6 @@ describe('AerospaceToken velocity vector', () => {
     expect(magnitude(fastLine)).toBeGreaterThan(magnitude(slowLine));
   });
 });
-
-// -----------------------------------------------------------------------------
-// Destroyed overlay
-// -----------------------------------------------------------------------------
 
 describe('AerospaceToken destroyed state', () => {
   it('renders destroyed overlay when isDestroyed is true', () => {

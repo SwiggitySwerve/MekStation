@@ -27,7 +27,7 @@ export {
   pageTitleClasses,
 } from './PageLayout';
 export { SearchField } from './SearchField';
-export { StatCard, StatGrid, StatList, StatRow } from './StatDisplay';
+export { StatGrid, StatList, StatRow } from './StatDisplay';
 export { StepIndicator } from './StepIndicator';
 export { Stepper } from './Stepper';
 export { Switch } from './Switch';

@@ -387,9 +387,7 @@ function calculateHeatDissipation(
       context.options?.environmentalConditions ?? battleConditions,
     ) +
     radicalHeatSinkCooling(context.unitState, workingSinks);
-  const waterDepth = isRepresentedAerospaceAirborne(context.unitState)
-    ? 0
-    : unitWaterDepth(context.options?.board, context.unitState);
+  const waterDepth = unitWaterDepth(context.options?.board, context.unitState);
   const waterBonus = getWaterCoolingBonus(
     waterDepth,
     sinkCapacity,

@@ -23,7 +23,6 @@
  * - `mm-data`: `50f7efef0c9f775b0258f8283525ed4f906e1985`
  */
 
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
 import { createMockBlkDocument as createSparseSupportDoc } from '../handlers/__tests__/SupportVehicleUnitHandler.test-helpers';
@@ -34,8 +33,8 @@ import { importBLKDefinition } from '../importBLKDefinition';
 import { BlkProjectionError } from '../importBLKDefinition.helpers';
 import { projectVehicleBlkDefinition } from '../importBLKDefinition.vehicles';
 import vehicleFixtures from '../unitLoaderService/__tests__/fixtures/vehicles.pinned.json';
+import { parseBlkOrThrow as parseBlkText } from './parseBlk.test-helpers';
 
-const blkParser = new BlkParserService();
 const vehicleHandler = createVehicleHandler();
 const vtolHandler = createVTOLHandler();
 const supportHandler = createSupportVehicleHandler();
@@ -45,14 +44,6 @@ function makeBlk(fields: Readonly<Record<string, string | undefined>>): string {
     .filter((entry): entry is [string, string] => entry[1] !== undefined)
     .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
     .join('\n\n');
-}
-
-function parseBlkText(blkText: string) {
-  const parsed = blkParser.parse(blkText);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
 }
 
 function findVehicleFixture(suffix: string): string {
@@ -683,3 +674,56 @@ describe('importBLKDefinition vehicle support and patchwork authority', () => {
     });
   });
 });
+
+it.each(['WiGE', 'Glider', 'gLiDeR'])(
+  'rates the engine of a %s tank as a WiGE (EntityMovementMode.java:285-286)',
+  async (motionType) => {
+    const blocks = {
+      UnitType: 'Tank',
+      Name: 'Probe',
+      Model: '1',
+      year: 3100,
+      type: 'IS Level 3',
+      motion_type: motionType,
+      cruiseMP: 5,
+      engine_type: 1,
+      armor_type: 0,
+      armor_tech_rating: 0,
+      armor_tech_level: 1,
+      armor: '20\n15\n15\n10\n15',
+      tonnage: '40.0',
+    };
+    const source = Object.entries(blocks)
+      .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
+      .join('\n');
+
+    await expect(importBLKDefinition(source)).resolves.toMatchObject({
+      success: true,
+      data: {
+        definition: { motionType: 'WiGE', engine: { rating: 85 } },
+        warnings: [],
+      },
+    });
+  },
+);
+
+it.each(['bogus', 'cargobay:x:1'])(
+  'loads a support vehicle with the damaged transporter %s as invalid',
+  async (transporter) => {
+    const source = vehicleFixtures.rows
+      .find((row) => row.kind === 'SupportTank')!
+      .content.replace(
+        /<transporters>[^<]*<\/transporters>/,
+        `<transporters>\n${transporter}\n</transporters>`,
+      );
+    await expect(importBLKDefinition(source)).resolves.toMatchObject({
+      success: true,
+      data: {
+        definition: {
+          isValid: false,
+          validationErrors: [`Construction weight unavailable: ${transporter}`],
+        },
+      },
+    });
+  },
+);

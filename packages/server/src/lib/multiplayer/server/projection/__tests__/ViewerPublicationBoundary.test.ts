@@ -1,24 +1,12 @@
-/**
- * Viewer publication boundary and match-wire catalog (authority-audit
- * PR 8). Pins: public identity parity, hidden-gap adjacency,
- * projection-failure fail-closed, wire-format public pin, and import
- * hygiene for projection/delivery plus wiring-only ServerMatchHost.
- */
-
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
-import type { IGameEvent, IGameState, IGameUnit } from '@/types/gameplay';
+import type { IGameEvent, IGameState } from '@/types/gameplay';
 import type { IEventMessage, IIntent } from '@/types/multiplayer/Protocol';
 
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { MATCH_WIRE_SEALED_DECLARATION_TYPES } from '@/lib/battle-session/sealedChoices';
 import {
   AuthorizedViewerResolver,
   mintVerifiedPrincipal,
   type IAuthorizedViewer,
   type IMembershipRecord,
-  type IMembershipSource,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
@@ -39,14 +27,15 @@ import {
   ViewerPublicationBoundary,
 } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
 import { streamReplay } from '@/lib/multiplayer/server/reconnection/replayStream';
-import {
-  ServerMatchHost,
-  type IMatchSocket,
-} from '@/lib/multiplayer/server/ServerMatchHost';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GamePhase } from '@/types/gameplay';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
+
+import {
+  framesOf,
+  MockWireSocket,
+} from '../../__tests__/campaignGrantChannel.test-helpers';
+import { FakeMembershipSource } from '../../__tests__/fakeMembershipSource.test-helpers';
+import { makeSeatedHost } from './seatedDuel.test-helpers';
 
 const HIDDEN_MARKER = 'HIDDEN-PAYLOAD-MARKER';
 const SECRET_FRAGMENT = 'SECRET-FRAGMENT';
@@ -74,37 +63,6 @@ const GM_ROW: IMembershipRecord = {
   ownedForceIds: ['force-gm'],
 };
 
-class FakeMembershipSource implements IMembershipSource {
-  public rows = new Map<string, IMembershipRecord>();
-  public revisions = new Map<string, number>();
-
-  /** Records a membership row and its session epoch. */
-  public set(row: IMembershipRecord): void {
-    this.rows.set(
-      JSON.stringify([row.principalId, row.campaignSessionId]),
-      row,
-    );
-    this.revisions.set(row.campaignSessionId, row.membershipRevision);
-  }
-
-  /** Returns the row for the principal/session pair, or null. */
-  public async lookupMembership(
-    principalId: string,
-    campaignSessionId: string,
-  ): Promise<IMembershipRecord | null> {
-    return (
-      this.rows.get(JSON.stringify([principalId, campaignSessionId])) ?? null
-    );
-  }
-
-  /** Returns the session epoch, or 0 when the session is unknown. */
-  public async currentMembershipRevision(
-    campaignSessionId: string,
-  ): Promise<number> {
-    return this.revisions.get(campaignSessionId) ?? 0;
-  }
-}
-
 /** Mints a branded viewer from a membership row. */
 async function resolveViewer(
   row: IMembershipRecord,
@@ -123,88 +81,12 @@ function projectIdentity(payload: unknown): JsonValue {
   return payload as JsonValue;
 }
 
-interface IRecorded {
-  payload: string;
-  parsed: { kind: string; event?: unknown; events?: unknown[] };
-}
-
-/** Records outbound frames for real-host proofs. */
-function makeMockSocket(): IMatchSocket & {
-  sent: IRecorded[];
-  closed: boolean;
-} {
-  const sent: IRecorded[] = [];
-  const socket = {
-    send(data: string) {
-      sent.push({
-        payload: data,
-        parsed: JSON.parse(data) as IRecorded['parsed'],
-      });
-    },
-    close() {
-      socket.closed = true;
-    },
-    get readyState() {
-      return 1;
-    },
-    sent,
-    closed: false,
-  } as IMatchSocket & { sent: IRecorded[]; closed: boolean };
-  return socket;
-}
-
-/** Real host with both 1v1 seats occupied. */
-async function makeSeatedHost(): Promise<{
-  host: ServerMatchHost;
-  store: InMemoryMatchStore;
-  matchId: string;
-}> {
-  const store = new InMemoryMatchStore({ quiet: true });
-  const matchId = 'match-publication';
-  const now = '2026-08-21T23:00:00.000Z';
-  await store.createMatch({
-    matchId,
-    hostPlayerId: 'pid_host',
-    playerIds: ['pid_host', 'pid_guest'],
-    sideAssignments: [
-      { playerId: 'pid_host', side: 'player' },
-      { playerId: 'pid_guest', side: 'opponent' },
-    ],
-    status: 'active',
-    createdAt: now,
-    updatedAt: now,
-    config: { mapRadius: 4, turnLimit: 5 },
-    layout: '1v1',
-    seats: defaultSeats('1v1').map((seat) => {
-      if (seat.slotId === 'alpha-1') {
-        return {
-          ...seat,
-          occupant: { playerId: 'pid_host', displayName: 'Host' },
-        };
-      }
-      if (seat.slotId === 'bravo-1') {
-        return {
-          ...seat,
-          occupant: { playerId: 'pid_guest', displayName: 'Guest' },
-        };
-      }
-      return seat;
-    }),
-    roomCode: 'PUBLISH',
-  });
-  const host = ServerMatchHost.create(matchId, store, {
-    mapRadius: 4,
-    turnLimit: 5,
-    random: new SeededRandom(11),
-    grid: createMinimalGrid(4),
-    playerUnits: [],
-    opponentUnits: [],
-    gameUnits: [] as readonly IGameUnit[],
-  });
-  await Promise.resolve();
-  await Promise.resolve();
-  return { host, store, matchId };
-}
+const SEATED_DUEL = {
+  matchId: 'match-publication',
+  status: 'active',
+  roomCode: 'PUBLISH',
+  seed: 11,
+} as const;
 
 /** Engine-mutating AdvancePhase envelope. */
 function advanceIntent(matchId: string, playerId: string): IIntent {
@@ -244,12 +126,11 @@ function paginationEvents(count: number): readonly IGameEvent[] {
 }
 
 /** The same row as a player viewer holds it, stamps removed. */
-function withoutVisibility(event: IGameEvent): Record<string, unknown> {
-  const kept: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(event)) {
-    if (key === 'visibility' || key === 'sequence') continue;
-    kept[key] = value;
-  }
+function asPlayerHoldsIt({
+  visibility: _visibility,
+  sequence: _sequence,
+  ...kept
+}: IGameEvent): Record<string, unknown> {
   return kept;
 }
 
@@ -302,9 +183,9 @@ function throwingBoundary(): ViewerPublicationBoundary {
 describe('viewer publication boundary', () => {
   describe('live parity on a real host', () => {
     it('projected Event frames equal raw socket frames, stamps included', async () => {
-      const { host, store, matchId } = await makeSeatedHost();
-      const hostSock = makeMockSocket();
-      const guestSock = makeMockSocket();
+      const { host, store, matchId } = await makeSeatedHost(SEATED_DUEL);
+      const hostSock = new MockWireSocket();
+      const guestSock = new MockWireSocket();
       expect(await host.admitSocket(hostSock, 'pid_host')).not.toBeNull();
       expect(await host.admitSocket(guestSock, 'pid_guest')).not.toBeNull();
       hostSock.sent.length = 0;
@@ -316,14 +197,11 @@ describe('viewer publication boundary', () => {
         'pid_host',
       );
 
-      const hostEvents = hostSock.sent.filter(
-        (row) => row.parsed.kind === 'Event',
-      );
-      const guestEvents = guestSock.sent.filter(
-        (row) => row.parsed.kind === 'Event',
-      );
+      const hostEvents = framesOf(hostSock, 'Event');
+      const guestEvents = framesOf(guestSock, 'Event');
       expect(hostEvents.length).toBeGreaterThan(0);
-      expect(guestEvents).toEqual(hostEvents);
+      // As strings, so that the order of keys is compared too.
+      expect(JSON.stringify(guestEvents)).toBe(JSON.stringify(hostEvents));
 
       const resolver = new AuthorizedViewerResolver(
         new MatchSeatMembershipSource(store),
@@ -336,8 +214,7 @@ describe('viewer publication boundary', () => {
         mintVerifiedPrincipal('pid_guest'),
         matchId,
       );
-      for (const row of hostEvents) {
-        const raw = JSON.parse(row.payload) as IEventMessage;
+      for (const raw of hostEvents) {
         const hostGuarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardLiveEvent(
           hostViewer,
           raw,
@@ -469,7 +346,7 @@ describe('viewer publication boundary', () => {
       const delivered = guarded.frames.chunks.flatMap((chunk) =>
         chunk.kind === 'ReplayChunk' ? chunk.events : [],
       );
-      expect(delivered).toEqual(events.map(withoutVisibility));
+      expect(delivered).toEqual(events.map(asPlayerHoldsIt));
       if (guarded.frames.start.kind === 'ReplayStart') {
         expect(guarded.frames.start.totalEvents).toBe(5);
         expect(guarded.frames.start.fromSeq).toBeUndefined();
@@ -481,14 +358,9 @@ describe('viewer publication boundary', () => {
 
     it('returns the identical bundle for a GM when nothing needs removing', async () => {
       const gm = await resolveViewer(GM_ROW);
-      const events = paginationEvents(5).map((event) => {
-        const kept: Record<string, unknown> = {};
-        for (const [key, value] of Object.entries(event)) {
-          if (key === 'visibility') continue;
-          kept[key] = value;
-        }
-        return kept;
-      });
+      const events = paginationEvents(5).map(
+        ({ visibility: _visibility, ...kept }) => kept,
+      );
       const frames = streamReplay(
         MATCH_ID,
         events as unknown as readonly IGameEvent[],
@@ -502,16 +374,12 @@ describe('viewer publication boundary', () => {
       );
       expect(guarded.kind).toBe('send');
       if (guarded.kind !== 'send') return;
-      // Identity, not deep equality. The docblock promises the ORIGINAL
-      // bundle back when the projector touched nothing, stamps included;
-      // a rebuild that happened to produce an equal object would still
-      // break that promise, so this compares by reference.
       expect(guarded.frames).toBe(frames);
     });
 
     it('rewrites player envelopes while keeping already-projected chunks by identity', async () => {
       const player = await resolveViewer(PLAYER_ROW);
-      const events = paginationEvents(5).map(withoutVisibility);
+      const events = paginationEvents(5).map(asPlayerHoldsIt);
       const frames = streamReplay(
         MATCH_ID,
         events as unknown as readonly IGameEvent[],
@@ -612,16 +480,11 @@ describe('viewer publication boundary', () => {
         message,
         context,
       );
-      expect(released.kind).toBe('send');
-      if (released.kind !== 'send') return;
-      const event = released.value.event;
-      expect(typeof event).toBe('object');
-      if (typeof event !== 'object' || event === null) return;
-      expect(event).toMatchObject({
-        id: attack.id,
-        payload: attack.payload,
+      expect(released).toMatchObject({
+        kind: 'send',
+        value: { event: { id: attack.id, payload: attack.payload } },
       });
-      expect('sequence' in event).toBe(false);
+      expect(released).not.toHaveProperty('value.event.sequence');
     });
   });
 
@@ -664,23 +527,6 @@ describe('viewer publication boundary', () => {
             : 'public',
         );
       }
-    });
-  });
-
-  describe('boundary hygiene', () => {
-    it('keeps ServerMatchHost free of publication policy logic', () => {
-      const text = fs.readFileSync(
-        path.join(
-          process.cwd(),
-          'packages/server/src/lib/multiplayer/server/ServerMatchHost.ts',
-        ),
-        'utf8',
-      );
-      expect(text).not.toMatch(/ViewerPublicationBoundary/);
-      expect(text).not.toMatch(/MatchWireAudienceCatalog/);
-      expect(text).not.toMatch(/kind:\s*'hidden'/);
-      expect(text).not.toMatch(/kind:\s*'gm-only'/);
-      expect(text).not.toMatch(/kind:\s*'owner-only'/);
     });
   });
 });

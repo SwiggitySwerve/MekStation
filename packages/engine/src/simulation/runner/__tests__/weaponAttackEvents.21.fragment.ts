@@ -15,7 +15,7 @@
  */
 
 import {
-  type IGameEvent,
+  type IDamageAppliedPayload,
   type ILocationDestroyedPayload,
   type ITransferDamagePayload,
   GameEventType,
@@ -24,14 +24,13 @@ import {
 import {
   createAC20,
   buildScenario,
-  runPhase,
+  runPhaseWithResult,
+  ScriptedAttackAI,
+  SequenceRandom,
 } from './weaponAttackEvents.test-helpers';
 
-it('emits with viaTransfer:false on direct destruction (armor + structure both zeroed)', () => {
-  // Because hit-location is random, use a target with zero armor and 1
-  // structure everywhere. The first successful hit directly destroys its
-  // location without transfer.
-  // First successful hit produces a LocationDestroyed event.
+it('chains one left arm hit through the left torso into the center torso', () => {
+  // No armor anywhere and 1 structure per location, so 20 damage cascades.
   const { state, weaponsByUnit } = buildScenario({
     attackerWeapons: [createAC20()],
     targetArmorOverride: {
@@ -58,126 +57,42 @@ it('emits with viaTransfer:false on direct destruction (armor + structure both z
       right_leg: 1,
     },
   });
-  const events = runPhase({ state, weaponsByUnit });
-
-  const destroyed = events.filter(
-    (e) => e.type === GameEventType.LocationDestroyed,
-  ) as Array<IGameEvent & { payload: ILocationDestroyedPayload }>;
-  // With a hit, at least one location is destroyed (every location
-  // has 1 structure and the AC/20 delivers 20 damage). If a miss
-  // occurs, this scenario produces zero LocationDestroyed events
-  // and the next assertion is skipped.
-  if (destroyed.length === 0) {
-    // Acceptable when the AC/20 missed; no further assertions.
-    return;
-  }
-
-  const direct = destroyed[0];
-  expect(direct.payload.unitId).toBe('opponent-1');
-  expect(typeof direct.payload.location).toBe('string');
-  // First entry in the chain is direct (i === 0 in the runner loop).
-  expect(direct.payload.viaTransfer).toBe(false);
-});
-
-it('emits viaTransfer:true on cascade destruction from transfer chain', () => {
-  // LA at 1/1 + LT at 1/1: 20 damage to LA → LA destroyed (used
-  // 2 dmg) → 18 damage transfers to LT → LT also zeroed →
-  // residual continues to CT. Two LocationDestroyed events fire:
-  // first viaTransfer:false (LA direct), second viaTransfer:true
-  // (LT received transfer).
-  //
-  // To force LA hit specifically, we'd need a deterministic
-  // hit-location seed — instead we set EVERY arm/leg/torso to 1/1
-  // so any hit on any limb cascades. The assertion focuses on
-  // the existence of a viaTransfer:true event when the chain
-  // reaches at least 2 locations.
-  const { state, weaponsByUnit } = buildScenario({
-    attackerWeapons: [createAC20()],
-    targetArmorOverride: {
-      head: 0,
-      center_torso: 0,
-      center_torso_rear: 0,
-      left_torso: 0,
-      left_torso_rear: 0,
-      right_torso: 0,
-      right_torso_rear: 0,
-      left_arm: 0,
-      right_arm: 0,
-      left_leg: 0,
-      right_leg: 0,
-    },
-    targetStructureOverride: {
-      head: 1,
-      center_torso: 1,
-      left_torso: 1,
-      right_torso: 1,
-      left_arm: 1,
-      right_arm: 1,
-      left_leg: 1,
-      right_leg: 1,
-    },
+  // To hit 6+6, then a location roll of 5+5: the left arm.
+  const { events } = runPhaseWithResult({
+    state,
+    weaponsByUnit,
+    botPlayer: new ScriptedAttackAI('ac-20-test'),
+    random: new SequenceRandom([6, 6, 5, 5]),
   });
-  const events = runPhase({ state, weaponsByUnit });
 
-  const destroyed = events.filter(
-    (e) => e.type === GameEventType.LocationDestroyed,
-  ) as Array<IGameEvent & { payload: ILocationDestroyedPayload }>;
-  const transfers = events.filter(
-    (e) => e.type === GameEventType.TransferDamage,
-  ) as Array<IGameEvent & { payload: ITransferDamagePayload }>;
-
-  // If we reached the limb path AND damage transferred, at least
-  // one destroyed event should have viaTransfer:true.
-  if (transfers.length > 0) {
-    const cascade = destroyed.find((e) => e.payload.viaTransfer === true);
-    expect(cascade).toBeDefined();
-    expect(cascade?.payload.unitId).toBe('opponent-1');
-  }
-});
-
-it('emits with unitId, fromLocation, toLocation, damage when residual flows', () => {
-  // Same low-armor target — at least one limb hit will cascade.
-  const { state, weaponsByUnit } = buildScenario({
-    attackerWeapons: [createAC20()],
-    targetArmorOverride: {
-      head: 0,
-      center_torso: 0,
-      center_torso_rear: 0,
-      left_torso: 0,
-      left_torso_rear: 0,
-      right_torso: 0,
-      right_torso_rear: 0,
-      left_arm: 0,
-      right_arm: 0,
-      left_leg: 0,
-      right_leg: 0,
-    },
-    targetStructureOverride: {
-      head: 1,
-      center_torso: 1,
-      left_torso: 1,
-      right_torso: 1,
-      left_arm: 1,
-      right_arm: 1,
-      left_leg: 1,
-      right_leg: 1,
-    },
+  const chain = events.flatMap((event) => {
+    if (event.type === GameEventType.DamageApplied) {
+      const { unitId, location } = event.payload as IDamageAppliedPayload;
+      return [`${unitId} damage ${location}`];
+    }
+    if (event.type === GameEventType.LocationDestroyed) {
+      const { unitId, location, viaTransfer } =
+        event.payload as ILocationDestroyedPayload;
+      return [`${unitId} destroyed ${location} viaTransfer:${viaTransfer}`];
+    }
+    if (event.type === GameEventType.TransferDamage) {
+      const { unitId, fromLocation, toLocation, damage } =
+        event.payload as ITransferDamagePayload;
+      return [`${unitId} ${fromLocation} -> ${toLocation} ${damage}`];
+    }
+    return [];
   });
-  const events = runPhase({ state, weaponsByUnit });
 
-  const transfers = events.filter(
-    (e) => e.type === GameEventType.TransferDamage,
-  ) as Array<IGameEvent & { payload: ITransferDamagePayload }>;
-
-  // A transfer event SHOULD fire (AC/20 = 20 damage; even if the
-  // hit lands on a torso, residual flows to CT or via cascade).
-  // When it fires, payload shape MUST match the contract.
-  if (transfers.length > 0) {
-    const t = transfers[0].payload;
-    expect(t.unitId).toBe('opponent-1');
-    expect(typeof t.fromLocation).toBe('string');
-    expect(typeof t.toLocation).toBe('string');
-    expect(t.damage).toBeGreaterThan(0);
-    expect(t.fromLocation).not.toBe(t.toLocation);
-  }
+  // The left arm is reported destroyed again when its side torso goes.
+  expect(chain).toEqual([
+    'opponent-1 damage left_arm',
+    'opponent-1 destroyed left_arm viaTransfer:false',
+    'opponent-1 left_arm -> left_torso 19',
+    'opponent-1 damage left_torso',
+    'opponent-1 destroyed left_torso viaTransfer:true',
+    'opponent-1 destroyed left_arm viaTransfer:false',
+    'opponent-1 left_torso -> center_torso 18',
+    'opponent-1 damage center_torso',
+    'opponent-1 destroyed center_torso viaTransfer:true',
+  ]);
 });

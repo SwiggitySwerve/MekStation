@@ -8,9 +8,8 @@
  * a typed refusal. Intents without an id offer no retry identity and
  * deliberately never dedupe.
  *
- * Free functions with an explicit deps object rather than host methods
- * so the host file keeps its modularity budget for orchestration; the
- * host passes its own campaignId and event store.
+ * Free functions rather than host methods so the host file keeps its
+ * modularity budget for orchestration.
  */
 
 import { sha256 } from 'js-sha256';
@@ -27,28 +26,15 @@ import {
   INVALID_CAMPAIGN_INTENT,
 } from '@/types/campaign/CampaignSync';
 
-/**
- * The deps bundle `replayCommittedIntent` consumes, with the typed
- * conflict answer owned here beside the identity that produces it.
- */
-export function campaignIntentIdentityDeps(
-  campaignId: string,
-  eventStore: ICampaignEventStore,
-): {
-  readonly campaignId: string;
-  readonly eventStore: ICampaignEventStore;
-  readonly conflict: () => Extract<CampaignIntentResult, { ok: false }>;
-} {
-  return {
-    campaignId,
-    eventStore,
-    conflict: () => ({
-      ok: false,
-      code: INVALID_CAMPAIGN_INTENT,
-      reason: INTENT_IDENTITY_CONFLICT_REASON,
-    }),
-  };
-}
+/** The answer to a reused intent identity that carries different work. */
+export const INTENT_IDENTITY_CONFLICT: Extract<
+  CampaignIntentResult,
+  { ok: false }
+> = {
+  ok: false,
+  code: INVALID_CAMPAIGN_INTENT,
+  reason: INTENT_IDENTITY_CONFLICT_REASON,
+};
 
 /** Thrown by a commit path when a reused command id carries different work. */
 export class CampaignIntentIdentityConflictError extends Error {
@@ -85,7 +71,7 @@ export function intentCommandIdentity(
   campaignId: string,
   intent: CampaignHostCommand,
 ): ICampaignIntentCommandIdentity | undefined {
-  if (typeof intent.intentId !== 'string' || intent.intentId.length === 0) {
+  if (!intent.intentId) {
     return undefined;
   }
   return {
@@ -108,28 +94,24 @@ export function intentCommandIdentity(
  * microtask timing is preserved; the durable journal answers async.
  */
 export async function replayCommittedIntent(
-  deps: {
-    readonly campaignId: string;
-    readonly eventStore: ICampaignEventStore;
-    readonly conflict: () => Extract<CampaignIntentResult, { ok: false }>;
-  },
+  campaignId: string,
+  eventStore: ICampaignEventStore,
   intent: CampaignHostCommand,
 ): Promise<CampaignIntentResult | null> {
-  const identity = intentCommandIdentity(deps.campaignId, intent);
+  const identity = intentCommandIdentity(campaignId, intent);
   if (!identity) return null;
-  if (deps.eventStore.getCommandReceiptNow) {
+  if (eventStore.getCommandReceiptNow) {
     return replayReceipt(
       identity,
-      deps.eventStore.getCommandReceiptNow(deps.campaignId, identity.commandId),
-      deps.conflict,
+      eventStore.getCommandReceiptNow(campaignId, identity.commandId),
     );
   }
-  if (!deps.eventStore.getCommandReceipt) return null;
-  const prior = await deps.eventStore.getCommandReceipt(
-    deps.campaignId,
+  if (!eventStore.getCommandReceipt) return null;
+  const prior = await eventStore.getCommandReceipt(
+    campaignId,
     identity.commandId,
   );
-  return replayReceipt(identity, prior, deps.conflict);
+  return replayReceipt(identity, prior);
 }
 
 function replayReceipt(
@@ -137,11 +119,10 @@ function replayReceipt(
   prior: Awaited<
     ReturnType<NonNullable<ICampaignEventStore['getCommandReceipt']>>
   >,
-  conflict: () => Extract<CampaignIntentResult, { ok: false }>,
 ): CampaignIntentResult | null {
   if (!prior) return null;
   if (prior.intentFingerprint !== identity.intentFingerprint) {
-    return conflict();
+    return INTENT_IDENTITY_CONFLICT;
   }
   return { ok: true, events: prior.events };
 }

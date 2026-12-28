@@ -1,9 +1,17 @@
-import { expect, test, type Page, type Locator } from '@playwright/test';
+import {
+  expect,
+  test,
+  type Page,
+  type Locator,
+  type TestInfo,
+} from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { activate, fill, tabTo } from './helpers/keyboardNavigation';
+import { libraryRow } from './helpers/libraryRow';
+import { noDocumentOverflow } from './helpers/noDocumentOverflow';
 import {
   installPrintHarness,
   printCaptures,
@@ -143,6 +151,7 @@ const OPEN_CASES: OpenCase[] = [
       'Platoon',
       'Primary Weapon',
       'Secondary Weapons',
+      'Field Guns',
       'Specialization',
       'Preview',
       'Fluff',
@@ -312,24 +321,6 @@ async function findRow(page: Page, unit: { chassis: string; model: string }) {
   const row = libraryRow(page, dialog, unit);
   await expect(row).toHaveCount(1);
   return { dialog, row };
-}
-
-/** Chassis/model are the first two cells at both responsive layouts. */
-function libraryRow(
-  page: Page,
-  dialog: Locator,
-  unit: { chassis: string; model: string },
-) {
-  const cell = (n: number, text: string) =>
-    page.locator(`td:nth-child(${n})`, {
-      hasText: new RegExp(
-        `^\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`,
-      ),
-    });
-  return dialog
-    .getByRole('row')
-    .filter({ has: cell(1, unit.chassis) })
-    .filter({ has: cell(2, unit.model || '—') });
 }
 
 function statusItem(shell: Page | Locator, label: string) {
@@ -989,6 +980,16 @@ async function section(page: Page, name: string, keyboard = false) {
   await page.keyboard.press('Enter');
 }
 
+async function attachFillEvents(page: Page, info: TestInfo) {
+  const events = await page.evaluate(
+    () => (window as typeof window & { fillEvents: unknown[] }).fillEvents,
+  );
+  await info.attach('initial-value-event-order', {
+    body: JSON.stringify(events, null, 2),
+    contentType: 'application/json',
+  });
+}
+
 test.describe('keyboard input helper', () => {
   test.setTimeout(20_000);
 
@@ -1100,13 +1101,7 @@ test.describe('keyboard input helper', () => {
         events.indexOf('select all'),
       );
     } finally {
-      const events = await page.evaluate(
-        () => (window as typeof window & { fillEvents: unknown[] }).fillEvents,
-      );
-      await info.attach('initial-value-event-order', {
-        body: JSON.stringify(events, null, 2),
-        contentType: 'application/json',
-      });
+      await attachFillEvents(page, info);
     }
   });
 
@@ -1153,13 +1148,7 @@ test.describe('keyboard input helper', () => {
         events.indexOf('pointer before input'),
       );
     } finally {
-      const events = await page.evaluate(
-        () => (window as typeof window & { fillEvents: unknown[] }).fillEvents,
-      );
-      await info.attach('initial-value-event-order', {
-        body: JSON.stringify(events, null, 2),
-        contentType: 'application/json',
-      });
+      await attachFillEvents(page, info);
     }
   });
 
@@ -1180,16 +1169,31 @@ test.describe('keyboard input helper', () => {
   });
 });
 
+/** Save the open draft under a new name and return the saved unit's id. */
+async function saveToLibrary(page: Page, chassis: string, model: string) {
+  await page
+    .getByRole('button', { name: 'Save active unit to library' })
+    .click();
+  const save = page.getByRole('dialog', { name: 'Save Unit', exact: true });
+  await save.getByLabel('Chassis Name').fill(chassis);
+  await save.getByLabel('Variant Designation').fill(model);
+  const posted = page.waitForResponse(
+    (r) =>
+      r.url().endsWith('/api/units/custom') && r.request().method() === 'POST',
+  );
+  await save.getByRole('button', { name: 'Save', exact: true }).click();
+  const response = await posted;
+  expect(response.ok()).toBe(true);
+  const savedId: string = (await response.json()).data.id;
+  expect(savedId).toBeTruthy();
+  return savedId;
+}
+
 test.describe('library persistence and printing', () => {
   // Real catalog, SQLite save API and sheet renderer throughout. The print
   // harness only records the real popup document instead of opening an OS dialog.
-  test.use({ serviceWorkers: 'block' });
-  test.setTimeout(120_000);
   test.describe.configure({ retries: 0 });
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() =>
-      Reflect.deleteProperty(Navigator.prototype, 'serviceWorker'),
-    );
     await installPrintHarness(page);
   });
 
@@ -1483,6 +1487,19 @@ test.describe('library persistence and printing', () => {
     });
   }
 
+  /** Close the draft so the library has to fetch the saved server copy. */
+  async function closeAndReopen(
+    page: Page,
+    chassis: string,
+    model: string,
+    savedId: string,
+  ) {
+    await page
+      .getByRole('button', { name: `Close ${chassis} ${model}`, exact: true })
+      .click();
+    await library(page, chassis, model, { savedId });
+  }
+
   function figure(page: Page, unit: FlowCase) {
     if (unit.family === 'mech') return page.getByTestId('unit-info-stat-armor');
     const label =
@@ -1521,14 +1538,6 @@ test.describe('library persistence and printing', () => {
     );
   }
 
-  async function noOverflow(page: Page) {
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
-  }
-
   /** The unit tab keeps a long name inside its box (or ellipsized) and its close button on screen. */
   async function longLabelFits(page: Page, name: string) {
     const label = page
@@ -1557,10 +1566,7 @@ test.describe('library persistence and printing', () => {
     expect(text!.x + text!.width).toBeLessThanOrEqual(button!.x + 0.5);
   }
 
-  const viewports = [
-    { width: 390, height: 844 },
-    { width: 1440, height: 900 },
-  ];
+  const viewports = VIEWPORTS.map(({ width, height }) => ({ width, height }));
   for (const viewport of viewports) {
     test.describe(`library flows ${viewport.width}`, () => {
       test.use({ viewport });
@@ -1599,7 +1605,7 @@ test.describe('library persistence and printing', () => {
             await expect(pane).not.toContainText(
               /coming soon|will populate|will be wired/i,
             );
-            await noOverflow(page);
+            await noDocumentOverflow(page);
             return pane;
           };
           const capture = async (label: string) => {
@@ -2017,7 +2023,6 @@ test.describe('library persistence and printing', () => {
             await page.reload();
             await expect(figure(page, unit)).toHaveText(figures);
             await expect.poll(() => keyFigures(page, unit)).toEqual(metrics);
-            // Close the draft so the library must fetch the saved server copy.
             await activate(
               page,
               page.getByRole('button', {
@@ -2045,7 +2050,7 @@ test.describe('library persistence and printing', () => {
               ).toHaveText(String(total));
             await expect(figure(page, unit)).toHaveText(figures);
             await expect.poll(() => keyFigures(page, unit)).toEqual(metrics);
-            await noOverflow(page);
+            await noDocumentOverflow(page);
             await longLabelFits(page, `${chassis} ${model}`);
             await page.screenshot({
               path: info.outputPath(
@@ -2136,14 +2141,13 @@ test.describe('library persistence and printing', () => {
             );
             expect(printed.type).toBe(`${chassis} ${model}`);
             if (phoneSheet) expect(printed).toEqual(phoneSheet);
-            await noOverflow(page);
+            await noDocumentOverflow(page);
             await page.screenshot({
               path: info.outputPath(
                 `print-${unit.family}-${viewport.width}.png`,
               ),
               animations: 'disabled',
             });
-            // The removed reference is the real saved resource just deleted above.
             if (unit.family === 'infantry') {
               expect(
                 (await request.delete(`/api/units/custom/${savedId}`)).ok(),
@@ -2247,7 +2251,6 @@ test.describe('library persistence and printing', () => {
       test('capital remains read-only and prints its record sheet @customizer', async ({
         page,
       }, info) => {
-        await installPrintHarness(page);
         await page.goto('/customizer');
         await library(page, 'Crucible Station', '');
         const shell = page.getByTestId('capital-ship-customizer');
@@ -2329,7 +2332,7 @@ test.describe('library persistence and printing', () => {
         const pdf = readFileSync(filename).toString('latin1');
         expect(pdf.startsWith('%PDF')).toBe(true);
         expect(pdf.match(/\/Type\s*\/Page(?!s)/g)).toHaveLength(count);
-        await noOverflow(page);
+        await noDocumentOverflow(page);
         await page.screenshot({
           path: info.outputPath(`capital-${viewport.width}.png`),
           animations: 'disabled',
@@ -2363,7 +2366,7 @@ test.describe('library persistence and printing', () => {
     await expect(page.getByLabel('Left Arm armor points')).toHaveValue('2');
     await expect(page.getByLabel('Legs armor points')).toHaveValue('6');
     await expect(page.getByLabel('Main Gun armor points')).toHaveValue('3');
-    await noOverflow(page);
+    await noDocumentOverflow(page);
   });
 
   // MegaMek 48fcb2f64 ArmorType.java:1375-1420. The armor tab
@@ -2392,44 +2395,20 @@ test.describe('library persistence and printing', () => {
         await expect(weight).toHaveText(variant.standardMass);
         await type.selectOption('18');
         await expect(weight).toHaveText(variant.mass);
-        await page
-          .getByRole('button', { name: 'Save active unit to library' })
-          .click();
-        const save = page.getByRole('dialog', {
-          name: 'Save Unit',
-          exact: true,
-        });
         const chassis = `Flow EDP ${variant.model || 'base'} ${uniqueTag(info)}`;
-        await save.getByLabel('Chassis Name').fill(chassis);
-        await save.getByLabel('Variant Designation').fill('Saved Armor');
-        const posted = page.waitForResponse(
-          (r) =>
-            r.url().endsWith('/api/units/custom') &&
-            r.request().method() === 'POST',
-        );
-        await save.getByRole('button', { name: 'Save', exact: true }).click();
-        const response = await posted;
-        expect(response.ok()).toBe(true);
-        savedId = (await response.json()).data.id;
-        expect(savedId).toBeTruthy();
+        savedId = await saveToLibrary(page, chassis, 'Saved Armor');
         await page.reload();
         await section(page, 'Armor');
         await expect(type).toHaveValue('18');
         await expect(weight).toHaveText(variant.mass);
-        await page
-          .getByRole('button', {
-            name: `Close ${chassis} Saved Armor`,
-            exact: true,
-          })
-          .click();
-        await library(page, chassis, 'Saved Armor', { savedId });
+        await closeAndReopen(page, chassis, 'Saved Armor', savedId);
         await section(page, 'Armor');
         await expect(type).toHaveValue('18');
         await expect(weight).toHaveText(variant.mass);
         await expect(page.getByTestId('protomech-armor-total-used')).toHaveText(
           String(variant.points),
         );
-        await noOverflow(page);
+        await noDocumentOverflow(page);
       } finally {
         if (savedId) await request.delete(`/api/units/custom/${savedId}`);
       }
@@ -2461,41 +2440,19 @@ test.describe('library persistence and printing', () => {
       await expect(slots).toHaveText('0 / 1');
       await expect(page.getByTestId('protomech-main-gun-empty')).toBeVisible();
 
-      await page
-        .getByRole('button', { name: 'Save active unit to library' })
-        .click();
-      const save = page.getByRole('dialog', { name: 'Save Unit', exact: true });
       const chassis = `Flow Centaur Main Gun ${uniqueTag(info)}`;
-      await save.getByLabel('Chassis Name').fill(chassis);
-      await save.getByLabel('Variant Designation').fill('Saved Gun');
-      const posted = page.waitForResponse(
-        (r) =>
-          r.url().endsWith('/api/units/custom') &&
-          r.request().method() === 'POST',
-      );
-      await save.getByRole('button', { name: 'Save', exact: true }).click();
-      const response = await posted;
-      expect(response.ok()).toBe(true);
-      savedId = (await response.json()).data.id;
-      expect(savedId).toBeTruthy();
+      savedId = await saveToLibrary(page, chassis, 'Saved Gun');
 
       await page.reload();
       await section(page, 'Main Gun');
       await expect(slots).toHaveText('0 / 1');
 
-      // Close the draft so the library must fetch the saved server copy.
-      await page
-        .getByRole('button', {
-          name: `Close ${chassis} Saved Gun`,
-          exact: true,
-        })
-        .click();
-      await library(page, chassis, 'Saved Gun', { savedId });
+      await closeAndReopen(page, chassis, 'Saved Gun', savedId);
       await section(page, 'Main Gun');
       await expect(page.getByLabel('Main Gun mount')).toBeChecked();
       await expect(slots).toHaveText('0 / 1');
       await expect(page.getByTestId('protomech-main-gun-empty')).toBeVisible();
-      await noOverflow(page);
+      await noDocumentOverflow(page);
     } finally {
       if (savedId) await request.delete(`/api/units/custom/${savedId}`);
     }
@@ -2533,23 +2490,8 @@ test.describe('library persistence and printing', () => {
         page.getByRole('button', { name: 'Add Bombast Laser', exact: true }),
       ).toHaveCount(0);
 
-      await page
-        .getByRole('button', { name: 'Save active unit to library' })
-        .click();
-      const save = page.getByRole('dialog', { name: 'Save Unit', exact: true });
       const chassis = `Flow Centaur Equipment ${uniqueTag(info)}`;
-      await save.getByLabel('Chassis Name').fill(chassis);
-      await save.getByLabel('Variant Designation').fill('Saved Arm');
-      const posted = page.waitForResponse(
-        (r) =>
-          r.url().endsWith('/api/units/custom') &&
-          r.request().method() === 'POST',
-      );
-      await save.getByRole('button', { name: 'Save', exact: true }).click();
-      const response = await posted;
-      expect(response.ok()).toBe(true);
-      savedId = (await response.json()).data.id;
-      expect(savedId).toBeTruthy();
+      savedId = await saveToLibrary(page, chassis, 'Saved Arm');
 
       await page.reload();
       await section(page, 'Equipment');
@@ -2559,21 +2501,14 @@ test.describe('library persistence and printing', () => {
           .getByLabel(/^Location of Heavy Flamer, /),
       ).toHaveValue('Right Arm');
 
-      // Close the draft so the library must fetch the saved server copy.
-      await page
-        .getByRole('button', {
-          name: `Close ${chassis} Saved Arm`,
-          exact: true,
-        })
-        .click();
-      await library(page, chassis, 'Saved Arm', { savedId });
+      await closeAndReopen(page, chassis, 'Saved Arm', savedId);
       await section(page, 'Equipment');
       await expect(
         page
           .getByTestId('protomech-equipment-mounted')
           .getByLabel(/^Location of Heavy Flamer, /),
       ).toHaveValue('Right Arm');
-      await noOverflow(page);
+      await noDocumentOverflow(page);
     } finally {
       if (savedId) await request.delete(`/api/units/custom/${savedId}`);
     }
@@ -2601,23 +2536,8 @@ test.describe('library persistence and printing', () => {
       await jump.fill('3');
       await expect(jump).toHaveValue('3');
 
-      await page
-        .getByRole('button', { name: 'Save active unit to library' })
-        .click();
-      const save = page.getByRole('dialog', { name: 'Save Unit', exact: true });
       const chassis = `Flow Sprite UH ${uniqueTag(info)}`;
-      await save.getByLabel('Chassis Name').fill(chassis);
-      await save.getByLabel('Variant Designation').fill('Saved Jump');
-      const posted = page.waitForResponse(
-        (r) =>
-          r.url().endsWith('/api/units/custom') &&
-          r.request().method() === 'POST',
-      );
-      await save.getByRole('button', { name: 'Save', exact: true }).click();
-      const response = await posted;
-      expect(response.ok()).toBe(true);
-      savedId = (await response.json()).data.id;
-      expect(savedId).toBeTruthy();
+      savedId = await saveToLibrary(page, chassis, 'Saved Jump');
 
       await page.reload();
       await section(page, 'Structure');
@@ -2625,19 +2545,12 @@ test.describe('library persistence and printing', () => {
         '3',
       );
 
-      // Close the draft so the library must fetch the saved server copy.
-      await page
-        .getByRole('button', {
-          name: `Close ${chassis} Saved Jump`,
-          exact: true,
-        })
-        .click();
-      await library(page, chassis, 'Saved Jump', { savedId });
+      await closeAndReopen(page, chassis, 'Saved Jump', savedId);
       await section(page, 'Structure');
       const reopened = page.getByLabel('Jump MP', { exact: true });
       await expect(reopened).toBeEnabled();
       await expect(reopened).toHaveValue('3');
-      await noOverflow(page);
+      await noDocumentOverflow(page);
     } finally {
       if (savedId) await request.delete(`/api/units/custom/${savedId}`);
     }
@@ -2672,41 +2585,19 @@ test.describe('library persistence and printing', () => {
       await tonnage(page).selectOption('12');
       await expect(tonnage(page)).toHaveValue('12');
 
-      await page
-        .getByRole('button', { name: 'Save active unit to library' })
-        .click();
-      const save = page.getByRole('dialog', { name: 'Save Unit', exact: true });
       const chassis = `Flow Boggart UH ${uniqueTag(info)}`;
-      await save.getByLabel('Chassis Name').fill(chassis);
-      await save.getByLabel('Variant Designation').fill('Saved Mass');
-      const posted = page.waitForResponse(
-        (r) =>
-          r.url().endsWith('/api/units/custom') &&
-          r.request().method() === 'POST',
-      );
-      await save.getByRole('button', { name: 'Save', exact: true }).click();
-      const response = await posted;
-      expect(response.ok()).toBe(true);
-      savedId = (await response.json()).data.id;
-      expect(savedId).toBeTruthy();
+      savedId = await saveToLibrary(page, chassis, 'Saved Mass');
 
       await page.reload();
       await section(page, 'Structure');
       await expect(page.getByRole('radio', { name: 'Quad' })).toBeChecked();
       await expect(tonnage(page)).toHaveValue('12');
 
-      // Close the draft so the library must fetch the saved server copy.
-      await page
-        .getByRole('button', {
-          name: `Close ${chassis} Saved Mass`,
-          exact: true,
-        })
-        .click();
-      await library(page, chassis, 'Saved Mass', { savedId });
+      await closeAndReopen(page, chassis, 'Saved Mass', savedId);
       await section(page, 'Structure');
       await expect(page.getByRole('radio', { name: 'Quad' })).toBeChecked();
       await expect(tonnage(page)).toHaveValue('12');
-      await noOverflow(page);
+      await noDocumentOverflow(page);
     } finally {
       if (savedId) await request.delete(`/api/units/custom/${savedId}`);
     }

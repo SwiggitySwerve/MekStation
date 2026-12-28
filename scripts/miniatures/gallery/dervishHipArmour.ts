@@ -22,7 +22,6 @@
  *
  * The two halves of each cut are kept a small slot apart. Faces that shared
  * their points would weld the armour straight back onto the hull.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

@@ -1,6 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
-
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
@@ -8,7 +5,6 @@ import {
   SectionId as S,
   sectionSubtree,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { readGalleryJobs } from '../gallery/inputs';
@@ -16,6 +12,7 @@ import { measureLevel } from '../gallery/measure';
 import { readGalleryRoster } from '../gallery/rosters';
 import { galleryPrints } from '../gallery/selection';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { upperVertices } from './bodyShapes.test-support';
 import { expectListedBuild } from './listedBuild.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -94,18 +91,6 @@ async function measure() {
   };
 }
 let source: ReturnType<typeof measure> | undefined;
-
-function upperVertices(
-  body: readonly IMiniatureSurface[],
-  include: (x: number, y: number, z: number) => boolean,
-) {
-  let n = 0;
-  for (const { group, positions: p } of body)
-    if (group === G.Upper)
-      for (let i = 0; i < p.length; i += 3)
-        if (include(p[i], p[i + 1], p[i + 2])) n++;
-  return n;
-}
 
 for (const level of ['studio', 'board'] as const)
   itWithModels(

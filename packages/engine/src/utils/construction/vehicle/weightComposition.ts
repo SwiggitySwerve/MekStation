@@ -38,10 +38,7 @@ import {
 import { ceilSupportWeight } from './supportRounding';
 import { computeSupportTransportWeights } from './supportTransport';
 import { computeSupportStructureWeight } from './supportWeight';
-export type {
-  EquipmentResolver,
-  TestTankMountedEquipmentTerms,
-} from './mountedWeight';
+export type { EquipmentResolver } from './mountedWeight';
 
 /**
  * Charge rule applied before comparing vehicle weight against chassis mass.
@@ -253,9 +250,7 @@ export function computeVehicleWeightFigures(
     : state.fuelTonnage === undefined
       ? 0
       : isValidWeight(state.fuelTonnage)
-        ? state.fuelTonnage === 0
-          ? 0
-          : state.fuelTonnage
+        ? state.fuelTonnage
         : null;
   if (fuel === null) issues.push('Fuel mass is unresolved or invalid');
 

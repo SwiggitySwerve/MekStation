@@ -289,22 +289,6 @@
 .row button > span {
   min-width: 0;
 }
-.row .tools {
-  gap: 0;
-  flex: none;
-}
-.tools button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border-radius: var(--control-radius);
-}
-.tools button + button {
-  border-left: 1px solid var(--tactical-border);
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
 /* Short displays keep a clear center for board rotation. On a narrow phone
    the thumb controls step up one row, and long groups get their own row. */
 .controls .row:first-child {
@@ -327,10 +311,6 @@
 .controls .row:first-child:not(.turnRow) > .phoneMenu {
   grid-column: 3;
   justify-self: end;
-}
-.tools button[aria-expanded='true'] {
-  color: var(--tactical-primary);
-  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 .battle [data-testid='hotkey-help-close'] {
   min-height: 44px;

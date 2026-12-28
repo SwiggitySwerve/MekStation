@@ -230,7 +230,6 @@ export function JsonlFileLoader({
         </div>
         <Button
           variant="ghost"
-          size="sm"
           onClick={handleClearClick}
           className="shrink-0 whitespace-nowrap"
           aria-label={clearAriaLabel}

@@ -19,10 +19,6 @@ interface SourceFiltersProps {
   onToggle: (source: SPASource) => void;
 }
 
-/**
- * Render the chip row plus a "Clear" affordance when at least one chip
- * is active.
- */
 export function SourceFilters({
   sources,
   active,

@@ -96,7 +96,7 @@ export function formatPathLabel(pathIndex: number | undefined): string | null {
 
 export function joinNonEmpty(
   values: readonly string[] | undefined,
-  separator: string,
+  separator = '|',
 ): string | undefined {
   return values && values.length > 0 ? values.join(separator) : undefined;
 }

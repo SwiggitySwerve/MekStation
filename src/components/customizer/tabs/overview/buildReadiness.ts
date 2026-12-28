@@ -74,7 +74,6 @@ export interface ReadinessRow {
 export interface ReadinessInput {
   readonly tonnage: number;
   readonly weightUsed: number;
-  readonly weightRemaining: number;
   /** Slots the build needs, including slots of items not placed yet. */
   readonly criticalSlotsUsed: number;
   readonly criticalSlotsTotal: number;
@@ -148,14 +147,9 @@ function issuesFor(
       worst(current, issue.severity === 'error' ? 'error' : 'warning'),
     'normal',
   );
-  const severity = issues.reduce<ReadinessSeverity>(
-    (current, issue) =>
-      worstSeverity(current, issue.severity === 'error' ? 'error' : 'warning'),
-    'ok',
-  );
   return {
     status,
-    severity,
+    severity: readoutSeverity(status),
     messages: issues.map((issue) =>
       formatValidationMessage(issue.error.message),
     ),
@@ -189,10 +183,9 @@ function issueTitle(
 function withRules(
   base: Omit<ReadinessRow, 'detail' | 'detailSeverity' | 'severity'>,
   issues: CategoryIssues,
-  baseSeverity: ReadinessSeverity = readoutSeverity(base.status),
 ): ReadinessRow {
   const status = worst(base.status, issues.status);
-  const severity = worstSeverity(baseSeverity, issues.severity);
+  const severity = worstSeverity(readoutSeverity(base.status), issues.severity);
   const [first, ...rest] = issues.messages;
   // A row titled by its one rule result shows only what the title leaves out.
   const titledByRule =

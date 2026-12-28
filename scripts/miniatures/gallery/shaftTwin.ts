@@ -2,7 +2,6 @@
  * Verify that a painted shaft repeats an independent unpainted insert.
  * This only checks shape. The caller must still prove the weapon, contacts,
  * section and exact faces that may be edited on both meshes.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

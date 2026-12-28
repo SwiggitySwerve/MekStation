@@ -5,7 +5,9 @@ import {
 } from '@/types/gameplay';
 
 import { heatWithMove } from '../movement/declaredHeat';
+import { unitsAfterDisplacements } from '../movement/occupancy';
 import { turretFacingAfterChassisTurn } from '../vehicleFiringArc';
+import { postureAfterInterruption } from './movementPosture';
 
 /**
  * Whether the unit may use the MP it has left; a skid ends the turn
@@ -34,11 +36,7 @@ export function applyMovementInterrupted(
   if (!unit) {
     return state;
   }
-  const units = { ...state.units };
-  for (const { unitId, to } of payload.displaced ?? []) {
-    const other = units[unitId];
-    if (other) units[unitId] = { ...other, position: to };
-  }
+  const units = unitsAfterDisplacements(state.units, payload.displaced ?? []);
   return {
     ...state,
     units: {
@@ -58,8 +56,7 @@ export function applyMovementInterrupted(
         heat: heatWithMove(state, unit, payload.heatChange ?? 0),
         ...(payload.cause === 'skid' ? { skiddedThisTurn: true } : {}),
         ...(payload.roadBonusLost ? { roadBonusLost: true } : {}),
-        // A screen told of the order after the fall would otherwise stand it up.
-        ...(payload.cause === 'fall' ? { prone: true } : {}),
+        ...postureAfterInterruption(unit, payload.cause),
         // A jump ends the turn where it lands (MovePathHandler.java:1882).
         ...(leavesMpToUse(payload.cause) &&
         payload.mpSpent !== undefined &&

@@ -34,7 +34,10 @@ import type {
   IAuthorizedViewer,
   IVerifiedPrincipal,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import type { IDeliveryCursor } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
+import type {
+  IDeliveryCursor,
+  IDeliveryEpochRequest,
+} from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
 import type { IDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
 import type {
   CampaignEventType,
@@ -175,7 +178,7 @@ function refusedResult(): ProjectCampaignStreamResult {
  * error so a driver failure cannot become an empty delivery.
  */
 export function loadGrant(
-  store: ICampaignGrantStore,
+  store: Pick<ICampaignGrantStore, 'getGrant'>,
   grantId: string,
 ): ICampaignGrant | null {
   try {
@@ -265,7 +268,7 @@ function toProjectedCampaignEvent(
 }
 
 /** Stream plus projector version for the privacy-owned epoch 8-tuple. */
-function epochRequest(campaignId: string) {
+export function epochRequest(campaignId: string): IDeliveryEpochRequest {
   return {
     streamType: CAMPAIGN_STREAM_TYPE,
     streamId: campaignId,

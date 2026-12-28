@@ -29,20 +29,18 @@ function statusBadgeVariant(
       return 'orange';
     case UnitFinalStatus.Destroyed:
       return 'red';
-    case UnitFinalStatus.Ejected:
-      return 'slate';
     default:
       return 'slate';
   }
 }
 
-const EXIT_LABEL = { ejected: 'Ejected', retreated: 'Retreated' } as const;
+const EXIT_LABEL = {
+  ejected: 'Ejected',
+  retreated: 'Retreated',
+  captured: 'Captured',
+} as const;
 
-/**
- * Find the human-readable designation for a unit by walking the
- * composed Phase 1 report. The delta only carries the unit id; the
- * report carries the designation that was on the record sheet.
- */
+/** The unit id is the fallback when the report lacks the unit. */
 export function designationFor(
   { units }: ICombatOutcome['report'],
   unitId: string,

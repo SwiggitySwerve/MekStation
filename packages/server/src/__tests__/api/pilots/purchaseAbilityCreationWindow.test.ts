@@ -9,16 +9,11 @@ import { createMocks } from 'node-mocks-http';
 
 import purchaseAbilityHandler from '@/pages/api/pilots/[id]/purchase-ability';
 import pilotsHandler from '@/pages/api/pilots/index';
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
-import {
-  getPilotRepository,
-  resetPilotRepository,
-  resetPilotService,
-} from '@/services/pilots';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { getPilotRepository } from '@/services/pilots';
 import { PilotType } from '@/types/pilot';
+
+import { useMemoryPilotStore } from './pilotStore.test-helpers';
 
 const FLAW = 'clan_pilot_training';
 const FLAW_XP = 15;
@@ -117,15 +112,9 @@ const PAST_CREATION: readonly (readonly [string, (id: string) => unknown])[] = [
   ['serves in a saved campaign', saveCampaignNaming],
 ];
 
-describe('pilot creation window', () => {
-  beforeEach(() => {
-    resetSQLiteService();
-    resetPilotRepository();
-    resetPilotService();
-    getSQLiteService({ path: ':memory:' }).initialize();
-  });
-  afterEach(() => resetSQLiteService());
+useMemoryPilotStore();
 
+describe('pilot creation window', () => {
   it.each(PAST_CREATION)(
     'refuses a flaw for a pilot who %s, whatever the browser says',
     async (_reason, age) => {
@@ -195,14 +184,6 @@ describe('pilot creation window', () => {
 });
 
 describe('abilities no battle can run yet', () => {
-  beforeEach(() => {
-    resetSQLiteService();
-    resetPilotRepository();
-    resetPilotService();
-    getSQLiteService({ path: ':memory:' }).initialize();
-  });
-  afterEach(() => resetSQLiteService());
-
   it('refuses the sale, names the missing system and takes no XP', async () => {
     const id = await createThroughWizardRoute();
     getPilotRepository().addXp(id, 100);
@@ -252,14 +233,6 @@ describe('abilities no battle can run yet', () => {
 });
 
 describe('what an ability costs', () => {
-  beforeEach(() => {
-    resetSQLiteService();
-    resetPilotRepository();
-    resetPilotService();
-    getSQLiteService({ path: ':memory:' }).initialize();
-  });
-  afterEach(() => resetSQLiteService());
-
   it('charges 10 experience for each Edge trigger and refuses with less', async () => {
     const id = await createThroughWizardRoute();
     saveCampaignNaming(id);

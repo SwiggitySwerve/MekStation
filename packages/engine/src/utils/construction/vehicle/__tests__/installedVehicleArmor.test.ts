@@ -128,35 +128,26 @@ const VTOL_PATCHWORK_153_BLK = makeBlk({
   armor: '10\n8\n8\n6\n2',
 });
 
-function parsedSupportPatchwork(): {
-  doc: ReturnType<typeof parseBlk>;
-  unit: ISupportVehicle;
-} {
-  const doc = parseBlk(SUPPORT_PATCHWORK_209_BLK);
-  const res = supportHandler.parse(doc);
-  if (!res.success) throw new Error('Expected support patchwork parse');
+function parsedPatchwork<TUnit>(
+  text: string,
+  handler: {
+    parse: (
+      doc: ReturnType<typeof parseBlk>,
+    ) => { success: true; data: { unit: TUnit } } | { success: false };
+  },
+): { doc: ReturnType<typeof parseBlk>; unit: TUnit } {
+  const doc = parseBlk(text);
+  const res = handler.parse(doc);
+  if (!res.success) throw new Error('Expected patchwork parse');
   return { doc, unit: res.data.unit };
 }
 
-function parsedTankPatchwork(): {
-  doc: ReturnType<typeof parseBlk>;
-  unit: IVehicle;
-} {
-  const doc = parseBlk(TANK_PATCHWORK_303_BLK);
-  const res = vehicleHandler.parse(doc);
-  if (!res.success) throw new Error('Expected tank patchwork parse');
-  return { doc, unit: res.data.unit };
-}
-
-function parsedVtolPatchwork(): {
-  doc: ReturnType<typeof parseBlk>;
-  unit: IVTOL;
-} {
-  const doc = parseBlk(VTOL_PATCHWORK_153_BLK);
-  const res = vtolHandler.parse(doc);
-  if (!res.success) throw new Error('Expected VTOL patchwork parse');
-  return { doc, unit: res.data.unit };
-}
+const parsedSupportPatchwork = () =>
+  parsedPatchwork<ISupportVehicle>(SUPPORT_PATCHWORK_209_BLK, supportHandler);
+const parsedTankPatchwork = () =>
+  parsedPatchwork<IVehicle>(TANK_PATCHWORK_303_BLK, vehicleHandler);
+const parsedVtolPatchwork = () =>
+  parsedPatchwork<IVTOL>(VTOL_PATCHWORK_153_BLK, vtolHandler);
 
 function withInheritedRear(
   base: Readonly<Record<string, number>>,
@@ -195,87 +186,14 @@ describe('installed vehicle armor validation across all three boundaries', () =>
       ).toThrow(/Vehicle BV unavailable:.*Rear/i);
     });
 
-    it('rejects fractional armor points on an installed location', () => {
+    it('rejects a missing armorByLocation', () => {
       const { unit } = parsedSupportPatchwork();
-      expect(() =>
-        calculateGroundVehicleHandlerBV({
-          ...unit,
-          armorByLocation: {
-            ...unit.armorByLocation,
-            Rear: 10.5,
-          },
-        }),
-      ).toThrow(
-        /Vehicle BV unavailable:.*invalid armor points at Rear: 10\.5/i,
-      );
-    });
-
-    it('rejects conflicting duplicate or case-variant installed locations and keys', () => {
-      const { unit } = parsedSupportPatchwork();
-
-      expect(() =>
-        calculateGroundVehicleHandlerBV({
-          ...unit,
-          structureLocations: ['Front', 'Front', 'Right', 'Left', 'Rear'],
-        }),
-      ).toThrow(/Vehicle BV unavailable:.*Front/i);
-
-      expect(() =>
-        calculateGroundVehicleHandlerBV({
-          ...unit,
-          structureLocations: ['Front', 'front', 'Right', 'Left', 'Rear'],
-          armorByLocation: {
-            ...unit.armorByLocation,
-            front: 8,
-          } as ISupportVehicle['armorByLocation'],
-        }),
-      ).toThrow(/Vehicle BV unavailable:.*front/i);
-
-      expect(() =>
-        calculateGroundVehicleHandlerBV({
-          ...unit,
-          armorByLocation: {
-            ...unit.armorByLocation,
-            front: 8,
-          } as ISupportVehicle['armorByLocation'],
-        }),
-      ).toThrow(/Vehicle BV unavailable:.*Front/i);
-    });
-
-    it('rejects empty structureLocations, non-object/array armorByLocation, and Body-only layouts', () => {
-      const { unit } = parsedSupportPatchwork();
-
-      expect(() =>
-        calculateGroundVehicleHandlerBV({
-          ...unit,
-          structureLocations: [],
-        }),
-      ).toThrow('Vehicle BV unavailable: no armored locations installed');
-
-      expect(() =>
-        calculateGroundVehicleHandlerBV({
-          ...unit,
-          structureLocations: ['Body'],
-          armorByLocation: {
-            Body: 0,
-          } as unknown as ISupportVehicle['armorByLocation'],
-        }),
-      ).toThrow('Vehicle BV unavailable: no armored locations installed');
 
       expect(() =>
         calculateGroundVehicleHandlerBV({
           ...unit,
           armorByLocation:
             undefined as unknown as ISupportVehicle['armorByLocation'],
-        }),
-      ).toThrow('Vehicle BV unavailable: missing armorByLocation');
-
-      expect(() =>
-        calculateGroundVehicleHandlerBV({
-          ...unit,
-          armorByLocation: [
-            16, 16, 16, 10,
-          ] as unknown as ISupportVehicle['armorByLocation'],
         }),
       ).toThrow('Vehicle BV unavailable: missing armorByLocation');
     });
@@ -354,23 +272,13 @@ describe('installed vehicle armor validation across all three boundaries', () =>
       });
     });
 
-    it('rejects duplicate structureLocations, conflicting keys, empty structureLocations, and array armorByLocation with BlkProjectionError', () => {
+    it('rejects duplicate or empty structureLocations, an array map and an inherited location with BlkProjectionError', () => {
       const { doc, unit } = parsedSupportPatchwork();
 
       expect(() =>
         projectVehicleBlkDefinition(doc, {
           ...unit,
           structureLocations: ['Front', 'Front', 'Right', 'Left', 'Rear'],
-        }),
-      ).toThrow(BlkProjectionError);
-
-      expect(() =>
-        projectVehicleBlkDefinition(doc, {
-          ...unit,
-          armorByLocation: {
-            ...unit.armorByLocation,
-            front: 8,
-          } as ISupportVehicle['armorByLocation'],
         }),
       ).toThrow(BlkProjectionError);
 
@@ -437,7 +345,7 @@ describe('installed vehicle armor validation across all three boundaries', () =>
       ).toThrow(/patchwork.*Turret/i);
     });
 
-    it('rejects inherited, fractional, negative, NaN, non-number, array, and conflicting armor evidence on native numeric patchwork', () => {
+    it('rejects inherited and array armor evidence on native numeric patchwork', () => {
       const { unit } = parsedSupportPatchwork();
 
       expect(() =>
@@ -446,25 +354,6 @@ describe('installed vehicle armor validation across all three boundaries', () =>
           armorByLocation: withInheritedRear(unit.armorByLocation),
         }),
       ).toThrow(/patchwork.*Rear/i);
-
-      for (const badPoints of [
-        10.5,
-        -1,
-        Number.NaN,
-        Number.POSITIVE_INFINITY,
-        '10',
-        undefined,
-      ]) {
-        expect(() =>
-          calculateVehicleBVFromUnit({
-            ...unit,
-            armorByLocation: {
-              ...unit.armorByLocation,
-              Rear: badPoints as unknown as number,
-            },
-          }),
-        ).toThrow(/patchwork.*Rear/i);
-      }
 
       expect(() =>
         calculateVehicleBVFromUnit({
@@ -475,31 +364,6 @@ describe('installed vehicle armor validation across all three boundaries', () =>
           >,
         }),
       ).toThrow(/patchwork.*armorByLocation/i);
-
-      expect(() =>
-        calculateVehicleBVFromUnit({
-          ...unit,
-          structureLocations: ['Front', 'Front', 'Right', 'Left', 'Rear'],
-        }),
-      ).toThrow(/patchwork.*Front/i);
-
-      expect(() =>
-        calculateVehicleBVFromUnit({
-          ...unit,
-          armorByLocation: {
-            ...unit.armorByLocation,
-            front: 8,
-          } as Record<string, number>,
-        }),
-      ).toThrow(/patchwork.*Front/i);
-
-      expect(() =>
-        calculateVehicleBVFromUnit({
-          ...unit,
-          structureLocations: ['Body'],
-          armorByLocation: { Body: 0 },
-        }),
-      ).toThrow(/patchwork.*no armored locations/i);
     });
 
     it('preserves armorSourceError and patchworkArmorError guards and zero-armor installed patchwork totals', () => {
@@ -591,6 +455,83 @@ describe('installed vehicle armor validation across all three boundaries', () =>
   });
 
   describe('resolveInstalledVehicleArmor pure owner edge cases', () => {
+    type Points = Record<string, unknown>;
+    const rear = (points: unknown) => (map: Points) => ({
+      armorByLocation: { ...map, Rear: points },
+    });
+
+    it.each<[string, (map: Points) => object, object]>([
+      [
+        'an inherited Rear',
+        (map) => ({
+          armorByLocation: withInheritedRear(map as Record<string, number>),
+        }),
+        { kind: 'missing-points', location: 'Rear' },
+      ],
+      ...[10.5, -1, Number.NaN, Number.POSITIVE_INFINITY, '10', undefined].map(
+        (points): [string, (map: Points) => object, object] => [
+          `Rear points ${String(points)}`,
+          rear(points),
+          {
+            kind: 'invalid-points',
+            location: 'Rear',
+            reason: `invalid armor points at Rear: ${String(points)}`,
+          },
+        ],
+      ),
+      [
+        'a duplicate installed location',
+        () => ({
+          structureLocations: ['Front', 'Front', 'Right', 'Left', 'Rear'],
+        }),
+        { kind: 'conflicting-location', location: 'Front' },
+      ],
+      [
+        'case-variant installed locations',
+        (map) => ({
+          structureLocations: ['Front', 'front', 'Right', 'Left', 'Rear'],
+          armorByLocation: { ...map, front: 8 },
+        }),
+        { kind: 'conflicting-location', location: 'front' },
+      ],
+      [
+        'case-variant armor keys',
+        (map) => ({ armorByLocation: { ...map, front: 8 } }),
+        { kind: 'conflicting-location', location: 'Front' },
+      ],
+      [
+        'empty structureLocations',
+        () => ({ structureLocations: [] }),
+        { kind: 'no-locations', reason: 'no armored locations installed' },
+      ],
+      [
+        'a Body-only layout',
+        () => ({
+          structureLocations: ['Body'],
+          armorByLocation: { Body: 0 },
+        }),
+        { kind: 'no-locations', reason: 'no armored locations installed' },
+      ],
+      [
+        'a missing map',
+        () => ({ armorByLocation: undefined }),
+        { kind: 'missing-map', reason: 'missing armorByLocation' },
+      ],
+      [
+        'an array map',
+        () => ({ armorByLocation: [16, 16, 16, 10] }),
+        { kind: 'missing-map', reason: 'missing armorByLocation' },
+      ],
+    ])('rejects %s', (_label, broken, failure) => {
+      const { unit } = parsedSupportPatchwork();
+      expect(
+        resolveInstalledVehicleArmor({
+          ...unit,
+          ...broken({ ...unit.armorByLocation }),
+        }),
+      ).toMatchObject({ ok: false, ...failure });
+    });
+
     it('accepts null-prototype maps, case-variant Body exclusion, and normalizes -0 to 0', () => {
       const nullProto = Object.assign(Object.create(null), {
         Front: -0,

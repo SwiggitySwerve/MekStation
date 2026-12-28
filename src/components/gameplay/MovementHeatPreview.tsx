@@ -28,9 +28,8 @@ export interface MovementHeatPreviewProps {
    */
   heatGenerated?: number;
   /**
-   * Number of hexes the unit will jump (only used when
-   * `movementType === MovementType.Jump`). Walk and Run heat are
-   * fixed at 1/2 regardless of distance per canonical rules.
+   * Hexes moved, for the fallback preview: jump heat depends on it, and so
+   * does AirMek walk and run heat (absent counts as 0).
    */
   jumpHexes?: number;
   /** Rules-level movement heat source for fallback previews. */

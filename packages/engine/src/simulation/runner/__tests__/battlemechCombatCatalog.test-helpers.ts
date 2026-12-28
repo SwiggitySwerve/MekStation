@@ -1,11 +1,4 @@
 import { readFileSync } from 'node:fs';
-/**
- * Catalog-driven BattleMech combat validation anchors.
- *
- * This is the first lane of the larger combat validation suite: every official
- * ranged weapon and ammo catalog entry must be visible to combat-facing tests,
- * while physical weapons and missing mechanics are tracked as explicit gaps.
- */
 import { join } from 'node:path';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
@@ -40,6 +33,7 @@ import {
   isUltraAutocannon,
 } from '@/utils/gameplay/autocannonModes';
 import { isStreakLauncher } from '@/utils/gameplay/clusterWeapons';
+import { missSpendsAmmoAndHeat } from '@/utils/gameplay/clusterWeapons';
 import { SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 import {
   isAMS,
@@ -50,10 +44,7 @@ import {
 
 import officialIndex from '../../../../../../public/data/equipment/official/index.json';
 import { selectWeaponMode } from '../../ai/AIWeaponModeSelector';
-import {
-  resolveSpecialProjectileHit,
-  shouldSpendAmmoAndHeatOnMiss,
-} from '../phases/weaponAttackFiringModes';
+import { resolveSpecialProjectileHit } from '../phases/weaponAttackFiringModes';
 import {
   createMinimalUnitState,
   toCatalogAIUnitState,
@@ -108,10 +99,6 @@ type AmmoCompatibilityGapClass =
   | 'unsupported-rotary-ac-10-20-ammo'
   | 'unofficial-empty-compatible-row';
 
-type AmmoCompatibilitySupportId =
-  | AmmoCompatibilityGapClass
-  | 'battlemech-compatible-ammo';
-
 type PinnedBattleMechAmmoGapClass =
   | 'battlemech-ammo-missing-compatible-weapon-refs'
   | 'duplicate-runtime-id'
@@ -124,12 +111,10 @@ type PinnedScopeSplitAmmoGapClass =
   | 'unsupported-aquatic-torpedo-ammo'
   | 'unsupported-artillery-ammo';
 
-/** Names a Rotary AC/10 or AC/20 would have; no such weapon is official. */
+/** Names a Rotary AC/10 or AC/20 would have that no catalog weapon carries. */
 const ABSENT_ROTARY_AC_10_20_WEAPON_IDS = [
   'rac-10',
   'rac-20',
-  'clan-rac-10',
-  'clan-rac-20',
   'rotary-ac-10',
   'rotary-ac-20',
   'clan-rotary-ac-10',
@@ -383,6 +368,14 @@ const EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS = [
 ] satisfies readonly string[];
 
 const EXPECTED_BATTLEMECH_COMPATIBLE_AMMO_IDS = [
+  // Precision rounds and the bins of the unofficial autocannons and Rail Gun.
+  'ac-10-precision-ammo',
+  'ac-20-precision-ammo',
+  'ac-5-precision-ammo',
+  'ammo-ac-10i',
+  'clan-rotaryac10',
+  'clan-rotaryac20',
+  'rail-gun-ammo',
   // Bins that took the launchers of their retired Java twins.
   'ammo-barracuda',
   'ammo-barracuda-t',
@@ -852,11 +845,21 @@ const EXPECTED_MULTI_MODE_SPECIAL_WEAPON_FAMILY_IDS = {
     'clan-lb-5-x-ac',
     'lb-10-x-ac',
     'lb-2-x-ac',
+    'lb-2-x-ac-thb',
     'lb-20-x-ac',
+    'lb-20-x-ac-thb',
     'lb-5-x-ac',
+    'lb-5-x-ac-thb',
   ],
   mml: ['mml-3', 'mml-5', 'mml-7', 'mml-9'],
-  'rotary-ac': ['clan-rac-2', 'clan-rac-5', 'rac-2', 'rac-5'],
+  'rotary-ac': [
+    'clan-rac-10',
+    'clan-rac-2',
+    'clan-rac-20',
+    'clan-rac-5',
+    'rac-2',
+    'rac-5',
+  ],
   'ultra-ac': [
     'clan-uac-10',
     'clan-uac-2',
@@ -866,6 +869,9 @@ const EXPECTED_MULTI_MODE_SPECIAL_WEAPON_FAMILY_IDS = {
     'uac-2',
     'uac-20',
     'uac-5',
+    'ultra-ac-10-thb',
+    'ultra-ac-2-thb',
+    'ultra-ac-20-thb',
   ],
 } satisfies Record<string, readonly string[]>;
 
@@ -1267,7 +1273,6 @@ function auditOfficialUnitArtemisLocation(
   criticalSlots: Record<string, readonly unknown[]>,
   location: string,
   nonTorpedoFailures: string[],
-  torpedoResiduals: string[],
 ): void {
   const slots = criticalSlotTextsForLocation(criticalSlots, location);
   const compatibleLauncherCount = countCompatibleArtemisLaunchersAtLocation(
@@ -1293,9 +1298,7 @@ function auditOfficialUnitArtemisLocation(
     }
 
     const label = `${fullUnit.id} ${location} ${kind}: fcs=${fcsCount} compatible=${compatibleLauncherCount}`;
-    if (compatibleLauncherCount === 0 && torpedoLauncherCount > 0) {
-      torpedoResiduals.push(label);
-    } else {
+    if (compatibleLauncherCount > 0 || torpedoLauncherCount === 0) {
       nonTorpedoFailures.push(label);
     }
   }
@@ -1303,11 +1306,9 @@ function auditOfficialUnitArtemisLocation(
 
 function officialUnitArtemisAllocationAudit(): {
   readonly nonTorpedoFailures: readonly string[];
-  readonly torpedoResiduals: readonly string[];
 } {
   const unitIndex = readOfficialBattleMechUnitIndex();
   const nonTorpedoFailures: string[] = [];
-  const torpedoResiduals: string[] = [];
 
   for (const indexEntry of unitIndex.units) {
     const fullUnit = readOfficialBattleMechUnit(indexEntry.path);
@@ -1324,12 +1325,11 @@ function officialUnitArtemisAllocationAudit(): {
         criticalSlots,
         location,
         nonTorpedoFailures,
-        torpedoResiduals,
       );
     }
   }
 
-  return { nonTorpedoFailures, torpedoResiduals };
+  return { nonTorpedoFailures };
 }
 
 function ammoCompatibilityGapClass(
@@ -1497,7 +1497,7 @@ export {
   resolveEquipmentBV,
   resolveSpecialProjectileHit,
   selectWeaponMode,
-  shouldSpendAmmoAndHeatOnMiss,
+  missSpendsAmmoAndHeat,
   toAIUnitState,
   toAIWeapon,
   toCatalogAIUnitState,
@@ -1505,9 +1505,4 @@ export {
   weaponLookup,
   zeroDamageClassification,
 };
-export type {
-  AmmoCompatibilityGapClass,
-  AmmoCompatibilitySupportId,
-  ICatalogWeaponStats,
-  IFullUnit,
-};
+export type { AmmoCompatibilityGapClass, ICatalogWeaponStats, IFullUnit };

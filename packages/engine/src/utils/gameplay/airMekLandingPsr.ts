@@ -1,13 +1,12 @@
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 import type { IGameSession } from '@/types/gameplay/GameSessionStateTypes';
 
-import type { D6Roller } from './diceTypes';
-
 import { buildDefaultComponentDamageState } from './componentDamage';
+import { type D6Roller, defaultD6Roller } from './diceTypes';
 import { createPSRResolvedEvent, createPSRTriggeredEvent } from './gameEvents';
-import { appendEvent } from './gameSessionCore';
-import { defaultD6Roller } from './hitLocation';
+import { appendEvent } from './gameSessionEvents';
 import { createAirMekLandingPSR, resolvePSR } from './pilotingSkillRolls';
+import { psrModifierTotal } from './pilotingSkillRolls/resolution';
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
 import { appendUnitFall } from './unitFall';
 
@@ -69,10 +68,7 @@ export function applyAirMekLandingControlPSR(
       unitId,
       targetNumber: result.targetNumber,
       roll: result.roll,
-      modifiers: result.modifiers.reduce(
-        (sum, modifier) => sum + modifier.value,
-        0,
-      ),
+      modifiers: psrModifierTotal(result),
       passed: result.passed,
       reason: result.psr.reason,
       reasonCode: result.psr.reasonCode,

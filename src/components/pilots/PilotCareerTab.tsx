@@ -13,17 +13,9 @@ import { usePilotTimeline } from '@/hooks/audit';
 import { getEventStore } from '@/lib/events/EventStoreService';
 import { IBaseEvent } from '@/types/events';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 export interface PilotCareerTabProps {
   pilotId: string;
 }
-
-// =============================================================================
-// Component
-// =============================================================================
 
 export function PilotCareerTab({
   pilotId,

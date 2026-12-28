@@ -1,7 +1,6 @@
 /**
  * A long weapon forearm can carry two short optical sleeves, staggered
  * in depth. The surrounding casting and both real contacts must remain.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

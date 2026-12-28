@@ -4,12 +4,9 @@
  * captures each unit's assigned construction) and a registered vessel.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
-import { createMocks } from 'node-mocks-http';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
@@ -17,7 +14,6 @@ import { z } from 'zod';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { IPilotSkills } from '@/types/pilot';
 
-import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import {
   appendCampaignGenesis,
   authoritativeStateFromSerializedCampaign,
@@ -31,13 +27,13 @@ import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnve
 import { toughnessScore } from '@/lib/campaign/personnel/toughness';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { _resetDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
-import handler from '@/pages/api/multiplayer/matches';
 import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+import { applyCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { resetNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import {
@@ -53,7 +49,6 @@ import {
   type IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
@@ -75,7 +70,11 @@ import {
   missionRequest,
   vesselRequest,
 } from './coopMissionCreate.fixture';
-import { countDurableRows } from './coopMissionCreate.harness';
+import { countDurableRows, post } from './coopMissionCreate.harness';
+import { libraryPayload } from './customAtlas.test-helpers';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
+
+export { libraryPayload, post };
 
 /** LEFT_ARM armor by library version: v1 30, v2 10, v3 (latest) 20. */
 export const ARMOR_BY_VERSION = [30, 10, 20] as const;
@@ -101,17 +100,6 @@ export interface IRosterSeed {
 }
 
 const crewId = (unitId: string, index: number) => `crew-${unitId}-${index}`;
-
-export function libraryPayload(leftArm: number): Record<string, unknown> {
-  return {
-    ...atlas,
-    id: 'forged-inner-id',
-    armor: {
-      ...atlas.armor,
-      allocation: { ...atlas.armor.allocation, LEFT_ARM: leftArm },
-    },
-  };
-}
 
 function createLibraryDesign(): string {
   const [first, ...later] = ARMOR_BY_VERSION;
@@ -262,23 +250,6 @@ async function seedCampaign(
   return authoritativeStateFromSerializedCampaign(envelope);
 }
 
-export async function post(
-  body: unknown,
-  identity: ReturnType<typeof fixtureIdentity>,
-): Promise<{ readonly status: number; readonly body: unknown }> {
-  _resetRateLimitBucketsForTests();
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: 'POST',
-    headers: {
-      host: '127.0.0.1:3639',
-      authorization: `Bearer ${identity.wireToken}`,
-    },
-  });
-  req.body = body;
-  await handler(req, res);
-  return { status: res.statusCode, body: res._getJSONData() as unknown };
-}
-
 /** Rewrites one catalog file the fetch catalog serves, by unit id. */
 export type CatalogRead = (data: unknown) => unknown;
 
@@ -329,27 +300,15 @@ export async function openRevisionFixture(
   const hooks: { onCatalogRead: CatalogRead } = {
     onCatalogRead: (data) => data,
   };
-  const originalFetch = globalThis.fetch;
+  const serve = strictCatalogFetch();
   const catalogFetch = jest
     .spyOn(globalThis, 'fetch')
-    .mockImplementation(async (input, init) => {
-      const url =
-        typeof input === 'string'
-          ? input
-          : input instanceof URL
-            ? input.href
-            : input.url;
-      const pathname = new URL(url, 'http://localhost').pathname;
+    .mockImplementation(async (input) => {
+      const { pathname } = new URL(String(input), 'http://localhost');
       assert.ok(pathname.startsWith('/data/'));
-      const data = hooks.onCatalogRead(
-        JSON.parse(
-          await readFile(
-            path.join(process.cwd(), 'public', decodeURIComponent(pathname)),
-            'utf8',
-          ),
-        ),
-      );
-      return { ...(await originalFetch(input, init)), json: async () => data };
+      const response = await serve(input);
+      const data = hooks.onCatalogRead(await response.json());
+      return { ...response, json: async () => data };
     });
   const close = async () => {
     for (const meta of await store.listMatches()) {
@@ -464,3 +423,27 @@ export function drawnBV(
 }
 
 export const CreatedSchema = z.object({ matchId: z.string() });
+
+/** Records the pilot of `unit-ace` with gunnery 1 and piloting 2. */
+export function recordAce(campaignId: string): void {
+  applyCampaignPilotRecords(getSQLiteService().getDatabase(), {
+    campaignId,
+    pilots: [
+      {
+        pilotId: 'pilot-unit-ace',
+        earned: 0,
+        unspent: 0,
+        recruit: { name: 'Ace', gunnery: 1, piloting: 2 },
+      },
+    ],
+  });
+}
+
+/** The host launches the fixture's mission; answers the new match's id. */
+export async function launch(
+  fixture: Pick<IRevisionFixture, 'request' | 'host'>,
+): Promise<string> {
+  const response = await post(fixture.request, fixture.host);
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  return CreatedSchema.parse(response.body).matchId;
+}

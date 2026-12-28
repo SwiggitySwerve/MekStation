@@ -18,9 +18,6 @@ export function weaponDataFromCatalog(stats: ICatalogWeaponStats): IWeaponData {
     shortRange: stats.ranges.short,
     mediumRange: stats.ranges.medium,
     longRange: stats.ranges.long,
-    ...(stats.ranges.extreme !== undefined
-      ? { extremeRange: stats.ranges.extreme }
-      : {}),
     damage: resolveCatalogDamage(stats.damage, stats.id),
     heat: stats.heat,
     minRange: stats.ranges.minimum,

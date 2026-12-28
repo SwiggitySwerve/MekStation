@@ -11,6 +11,7 @@ import type {
 } from '@/types/campaign/ContractBattle';
 import type { IContract, IMission } from '@/types/campaign/Mission';
 
+import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -28,9 +29,7 @@ export const campaignDay = (date: Date): string =>
   date.toISOString().slice(0, 10);
 
 export function lastBattleDay(offeredOn: Date): string {
-  const last = new Date(offeredOn);
-  last.setUTCDate(last.getUTCDate() + BATTLE_DAYS);
-  return campaignDay(last);
+  return campaignDay(addCampaignDays(offeredOn, BATTLE_DAYS));
 }
 
 const isOpen = (battle: IContractBattle): boolean =>

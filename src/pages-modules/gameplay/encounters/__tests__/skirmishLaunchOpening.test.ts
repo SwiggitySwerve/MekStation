@@ -223,22 +223,9 @@ async function attemptLaunch(options: {
   return { setInteractiveSession, showToast, push };
 }
 
-async function launch(options: {
-  readonly seedOverride?: number;
-  readonly minefields?: ISkirmishLaunchConfig['minefields'];
-  readonly optionalRules?: readonly string[];
-  readonly victoryConditions?: IEncounter['victoryConditions'];
-  readonly conditions?: IEncounter['mapConfig']['conditions'];
-  readonly minefieldSetting?: IEncounter['mapConfig']['minefields'];
-  readonly hiddenInformation?: IEncounter['mapConfig']['hiddenInformation'];
-  readonly board?: IEncounter['mapConfig']['board'];
-  readonly mapNumber?: number;
-  readonly map?: Pick<
-    IEncounter['mapConfig'],
-    'radius' | 'terrain' | 'mapNumber'
-  >;
-  readonly players?: ISkirmishLaunchConfig['player']['units'];
-}): Promise<{ live: IGameSession; scaffold: IGameSession }> {
+async function launch(
+  options: Parameters<typeof attemptLaunch>[0],
+): Promise<{ live: IGameSession; scaffold: IGameSession }> {
   const { setInteractiveSession, showToast } = await attemptLaunch(options);
   expect(showToast).not.toHaveBeenCalledWith(
     expect.objectContaining({ variant: 'error' }),
@@ -308,7 +295,6 @@ describe('skirmish launch opening', () => {
       minefieldSetting: { count: 8, density: 10 },
     });
     expect(Object.keys(live.currentState.minefields ?? {})).toHaveLength(8);
-    mockScaffolds.length = 0;
     const plain = await launch({ seedOverride: 5 });
     expect(plain.live.currentState.minefields).toBeUndefined();
   });
@@ -325,7 +311,6 @@ describe('skirmish launch opening', () => {
         // On so small a map one hex in would leave them in sensor range.
         deployRow: 5,
       });
-    mockScaffolds.length = 0;
     const plain = await launch({});
     expect(plain.live.config.fogOfWar).toBeUndefined();
     expect(plain.live.config.deployRow).toBeUndefined();

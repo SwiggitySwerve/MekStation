@@ -2,14 +2,13 @@ import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 
 import { MechLocation } from '@/types/construction';
 import { getLocationAbbreviation } from '@/types/construction/MechConfigurationSystem';
-import { darkenColor } from '@/utils/armor/armorColors';
+import { darkenColor, SELECTED_COLOR } from '@/utils/armor/armorColors';
 
 import type { ResolvedPosition } from '../shared/layout';
 
 import { getArmorFaceStatus } from '../shared/armorFaceStatus';
+import { getArmorValues } from '../shared/ArmorVariantRenderHelpers';
 import { hasTorsoRear } from '../shared/MechSilhouette';
-
-const SELECTED_ARMOR_COLOR = '#3b82f6';
 
 interface TacticalLocationViewModelArgs {
   location: MechLocation;
@@ -58,15 +57,14 @@ export function resolveTacticalLocationViewModel({
   const isHead = location === MechLocation.HEAD;
 
   const pos = position;
-  const center = {
-    x: pos.x + pos.width / 2,
-    y: pos.y + pos.height / 2,
-  };
+  const { center } = pos;
 
-  const front = data?.current ?? 0;
-  const frontMax = data?.maximum ?? 1;
-  const rear = data?.rear ?? 0;
-  const rearMax = data?.rearMaximum ?? 1;
+  const {
+    current: front,
+    maximum: frontMax,
+    rear,
+    rearMaximum: rearMax,
+  } = getArmorValues(data);
 
   const status = getArmorFaceStatus({
     current: front,
@@ -75,8 +73,8 @@ export function resolveTacticalLocationViewModel({
     showRear,
   });
   const { frontPercent, rearPercent } = status;
-  const frontColor = isSelected ? SELECTED_ARMOR_COLOR : status.frontColor;
-  const rearColor = isSelected ? SELECTED_ARMOR_COLOR : status.rearColor;
+  const frontColor = isSelected ? SELECTED_COLOR : status.frontColor;
+  const rearColor = isSelected ? SELECTED_COLOR : status.rearColor;
   const darkFrontFill = darkenColor(frontColor, 0.6);
   const darkRearFill = darkenColor(rearColor, 0.6);
 

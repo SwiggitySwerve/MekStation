@@ -3,6 +3,7 @@
  * fog-of-war credit redaction suites.
  */
 
+import { deepFreeze } from '@/lib/events/replay/eventValues';
 import {
   filterEventForPlayer,
   FogOfWarVisibilityCache,
@@ -90,14 +91,6 @@ export function makeEvent(
     ...(actorId !== undefined ? { actorId } : {}),
     payload,
   });
-}
-
-export function deepFreeze<T>(value: T): T {
-  if (value && typeof value === 'object') {
-    for (const child of Object.values(value)) deepFreeze(child);
-    Object.freeze(value);
-  }
-  return value;
 }
 
 export const sees =

@@ -2,7 +2,6 @@
  * The WTH-1 thighs lean inward and join a broad hip block well above the
  * flat root cut, so that cut leaves the top of each thigh plate hanging.
  * Remove each side whole up to the waist, beside the crotch between them.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

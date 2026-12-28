@@ -2,13 +2,10 @@ import {
   computeInfantryStateBV,
   createDefaultInfantryState,
 } from '@/unit-editor/infantryState';
-import {
-  FIELD_GUN_CATALOG,
-  buildFieldGun,
-} from '@/utils/construction/infantry/fieldGuns';
 
 import {
   type Mount,
+  added,
   catalog,
   rows,
   troopers,
@@ -30,12 +27,6 @@ const bin = (name: string): Mount => ({
   name,
   location: 'FIELD_GUNS',
 });
-
-function gun(id: string) {
-  const entry = FIELD_GUN_CATALOG.find((g) => g.id === id);
-  if (!entry) throw new Error(`no field gun ${id}`);
-  return buildFieldGun(entry);
-}
 
 it('prices the catalog AC/5 point with its three guns and bins', () => {
   const bv = computeInfantryStateBV(opened(catalog));
@@ -67,7 +58,7 @@ it('removes one gun type and keeps the other type with its bin untouched', () =>
 
 it('adds a gun and its bin as bare rows without inventing mount metadata', () => {
   const state = opened(catalog);
-  const edited = { ...state, fieldGuns: [...state.fieldGuns, gun('ac2')] };
+  const edited = { ...state, fieldGuns: [...state.fieldGuns, added('ac2')] };
   // A type the source never named takes the equipment catalog id.
   expectSavedAs(edited, [
     ...rows,
@@ -78,7 +69,7 @@ it('adds a gun and its bin as bare rows without inventing mount metadata', () =>
 
 it('adds another gun of an existing type and keeps the existing bins', () => {
   const state = opened(catalog);
-  const edited = { ...state, fieldGuns: [...state.fieldGuns, gun('ac5')] };
+  const edited = { ...state, fieldGuns: [...state.fieldGuns, added('ac5')] };
   expectSavedAs(edited, [
     ...rows,
     { id: 'autocannon-5', name: 'Autocannon/5', location: 'FIELD_GUNS' },
@@ -95,7 +86,7 @@ it('keeps the catalog installations on an unedited save', () => {
 });
 
 it('writes the installation on a new design without a library source', () => {
-  const state = { ...createDefaultInfantryState(), fieldGuns: [gun('ac2')] };
+  const state = { ...createDefaultInfantryState(), fieldGuns: [added('ac2')] };
   const { stored, reopened } = saveAndReopen(state);
   expect(stored.equipment).toEqual([
     expect.objectContaining({

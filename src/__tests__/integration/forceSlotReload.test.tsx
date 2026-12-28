@@ -18,14 +18,11 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import {
-  getPilotRepository,
-  resetPilotRepository,
-} from '@/services/pilots/PilotRepository';
+import { resetPilotRepository } from '@/services/pilots/PilotRepository';
 import { useForceStore } from '@/stores/useForceStore';
-import { ForcePosition, ForceType, type IForce } from '@/types/force';
-import { DEFAULT_PILOT_SKILLS, PilotType } from '@/types/pilot';
+import { ForceType, type IForce } from '@/types/force';
 
+import { newPilot } from './forcePilot.test-helpers';
 import { appFetch, cutNextChange, skipPauses } from './storeApi.test-helpers';
 
 const ATLAS = 'atlas-as7-d';
@@ -71,16 +68,6 @@ function newForce(name: string, parentId?: string): IForce {
     parentId,
   });
   return getForceService().getForce(id!)!;
-}
-
-function newPilot(name: string): string {
-  return getPilotRepository().create({
-    identity: { name },
-    type: PilotType.Persistent,
-    skills: DEFAULT_PILOT_SKILLS,
-    startingXp: 0,
-    rank: 'MechWarrior',
-  }).id!;
 }
 
 /** The store holds what a fresh load of the whole list would give. */
@@ -144,11 +131,6 @@ const CHANGES: readonly [string, () => Promise<boolean>][] = [
   [
     'swap between two forces',
     () => store().swapAssignments(slot(alpha, 0), slot(bravo, 1)),
-  ],
-  [
-    'set a position',
-    () =>
-      store().setAssignmentPosition(slot(alpha, 1), ForcePosition.Executive),
   ],
   ['make another slot lead', () => store().promoteToLead(slot(alpha, 1))],
   ['rename', () => store().updateForce(alpha.id, { name: 'Alpha Prime' })],

@@ -1,0 +1,4084 @@
+{
+  "events": [
+    {
+      "id": "a2949e6a-04d5-487e-aebf-79064da6fb2f",
+      "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+      "sequence": 0,
+      "timestamp": "2026-12-28T03:20:40.645Z",
+      "type": "game_created",
+      "turn": 0,
+      "phase": "initiative",
+      "visibility": "public",
+      "payload": {
+        "replayFidelityVersion": 3,
+        "meleeDamageOnce": true,
+        "config": {
+          "mapRadius": 6,
+          "turnLimit": 0,
+          "victoryConditions": ["elimination"],
+          "optionalRules": [],
+          "encounterId": null,
+          "campaignId": null,
+          "contractId": null,
+          "scenarioId": null,
+          "seed": 7,
+          "houseRules": {
+            "baseId": "mekstation",
+            "baseVersion": 1,
+            "sourceRevision": 0,
+            "values": { "rangedPenaltyPerWound": 1, "hullDownCover": "replace" }
+          }
+        },
+        "units": [
+          {
+            "id": "host",
+            "name": "host",
+            "side": "player",
+            "unitRef": "host",
+            "pilotRef": "host",
+            "gunnery": 4,
+            "piloting": 5,
+            "autoEject": true,
+            "criticalSlotManifest": {
+              "head": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "life_support",
+                  "componentName": "Life Support",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "sensor",
+                  "componentName": "Sensors",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "cockpit",
+                  "componentName": "Cockpit",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "sensor",
+                  "componentName": "Sensors",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "life_support",
+                  "componentName": "Life Support",
+                  "destroyed": false
+                }
+              ],
+              "center_torso": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "gyro",
+                  "componentName": "Gyro",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "gyro",
+                  "componentName": "Gyro",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "gyro",
+                  "componentName": "Gyro",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 6,
+                  "componentType": "gyro",
+                  "componentName": "Gyro",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 7,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 8,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 9,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 10,
+                  "componentType": "weapon",
+                  "componentName": "Medium Laser",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-medium-laser-3"
+                },
+                {
+                  "slotIndex": 11,
+                  "componentType": "weapon",
+                  "componentName": "Medium Laser",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-medium-laser-4"
+                }
+              ],
+              "left_torso": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 6,
+                  "componentType": "weapon",
+                  "componentName": "SRM 6",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-srm-6-1"
+                },
+                {
+                  "slotIndex": 7,
+                  "componentType": "weapon",
+                  "componentName": "SRM 6",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-srm-6-1"
+                },
+                {
+                  "slotIndex": 8,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo LRM-20",
+                  "destroyed": false,
+                  "ammoBinId": "left_torso-8-ammo-lrm-20"
+                },
+                {
+                  "slotIndex": 9,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo LRM-20",
+                  "destroyed": false,
+                  "ammoBinId": "left_torso-9-ammo-lrm-20"
+                },
+                {
+                  "slotIndex": 10,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo SRM-6",
+                  "destroyed": false,
+                  "ammoBinId": "left_torso-10-ammo-srm-6"
+                }
+              ],
+              "right_torso": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 6,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 7,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 8,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 9,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 10,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo AC/20",
+                  "destroyed": false,
+                  "ammoBinId": "right_torso-10-ac-20-ammo"
+                },
+                {
+                  "slotIndex": 11,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo AC/20",
+                  "destroyed": false,
+                  "ammoBinId": "right_torso-11-ac-20-ammo"
+                }
+              ],
+              "left_arm": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "actuator",
+                  "componentName": "Shoulder",
+                  "destroyed": false,
+                  "actuatorType": "Shoulder"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "actuator",
+                  "componentName": "Upper Arm Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Upper Arm Actuator"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "actuator",
+                  "componentName": "Lower Arm Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Lower Arm Actuator"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "actuator",
+                  "componentName": "Hand Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Hand Actuator"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "weapon",
+                  "componentName": "Medium Laser",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-medium-laser-1"
+                }
+              ],
+              "right_arm": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "actuator",
+                  "componentName": "Shoulder",
+                  "destroyed": false,
+                  "actuatorType": "Shoulder"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "actuator",
+                  "componentName": "Upper Arm Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Upper Arm Actuator"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "actuator",
+                  "componentName": "Lower Arm Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Lower Arm Actuator"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "actuator",
+                  "componentName": "Hand Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Hand Actuator"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "weapon",
+                  "componentName": "Medium Laser",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-medium-laser-2"
+                }
+              ],
+              "left_leg": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "actuator",
+                  "componentName": "Hip",
+                  "destroyed": false,
+                  "actuatorType": "Hip"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "actuator",
+                  "componentName": "Upper Leg Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Upper Leg Actuator"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "actuator",
+                  "componentName": "Lower Leg Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Lower Leg Actuator"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "actuator",
+                  "componentName": "Foot Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Foot Actuator"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                }
+              ],
+              "right_leg": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "actuator",
+                  "componentName": "Hip",
+                  "destroyed": false,
+                  "actuatorType": "Hip"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "actuator",
+                  "componentName": "Upper Leg Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Upper Leg Actuator"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "actuator",
+                  "componentName": "Lower Leg Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Lower Leg Actuator"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "actuator",
+                  "componentName": "Foot Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Foot Actuator"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                }
+              ]
+            },
+            "gyroType": "STANDARD",
+            "hasDNICockpitMod": false,
+            "heatSinks": 20,
+            "heatSinkType": "single",
+            "tonnage": 100,
+            "unitQuirks": [
+              "battle_fists_la",
+              "battle_fists_ra",
+              "distracting",
+              "command_mech",
+              "imp_com"
+            ],
+            "weaponFirepowerById": {
+              "atlas-as7-d-medium-laser-1": { "damage": 5, "longRange": 9 },
+              "atlas-as7-d-medium-laser-2": { "damage": 5, "longRange": 9 },
+              "atlas-as7-d-lrm-20-1": {
+                "damage": 20,
+                "longRange": 21,
+                "ammoType": "lrm-20"
+              },
+              "atlas-as7-d-srm-6-1": {
+                "damage": 12,
+                "longRange": 9,
+                "ammoType": "srm-6"
+              },
+              "atlas-as7-d-ac-20-1": {
+                "damage": 20,
+                "longRange": 9,
+                "ammoType": "ac-20"
+              },
+              "atlas-as7-d-medium-laser-3": { "damage": 5, "longRange": 9 },
+              "atlas-as7-d-medium-laser-4": { "damage": 5, "longRange": 9 }
+            },
+            "weaponLocationById": {
+              "atlas-as7-d-medium-laser-1": "LEFT_ARM",
+              "atlas-as7-d-medium-laser-2": "RIGHT_ARM",
+              "atlas-as7-d-lrm-20-1": "LEFT_TORSO",
+              "atlas-as7-d-srm-6-1": "LEFT_TORSO",
+              "atlas-as7-d-ac-20-1": "RIGHT_TORSO",
+              "atlas-as7-d-medium-laser-3": "CENTER_TORSO",
+              "atlas-as7-d-medium-laser-4": "CENTER_TORSO"
+            },
+            "unitType": "BattleMech",
+            "armorByLocation": {
+              "left_arm": 34,
+              "right_arm": 34,
+              "left_torso": 32,
+              "left_torso_rear": 10,
+              "right_torso": 32,
+              "right_torso_rear": 10,
+              "center_torso": 47,
+              "center_torso_rear": 14,
+              "head": 9,
+              "left_leg": 41,
+              "right_leg": 41
+            },
+            "structureByLocation": {
+              "head": 3,
+              "center_torso": 31,
+              "left_torso": 21,
+              "right_torso": 21,
+              "left_arm": 17,
+              "right_arm": 17,
+              "left_leg": 21,
+              "right_leg": 21
+            },
+            "ammoConstruction": [
+              {
+                "binId": "left_torso-8-ammo-lrm-20",
+                "weaponType": "lrm-20",
+                "location": "left_torso",
+                "maxRounds": 6,
+                "damagePerRound": 20,
+                "isExplosive": true
+              },
+              {
+                "binId": "left_torso-9-ammo-lrm-20",
+                "weaponType": "lrm-20",
+                "location": "left_torso",
+                "maxRounds": 6,
+                "damagePerRound": 20,
+                "isExplosive": true
+              },
+              {
+                "binId": "left_torso-10-ammo-srm-6",
+                "weaponType": "srm-6",
+                "location": "left_torso",
+                "maxRounds": 15,
+                "damagePerRound": 12,
+                "isExplosive": true
+              },
+              {
+                "binId": "right_torso-10-ac-20-ammo",
+                "weaponType": "ac-20",
+                "location": "right_torso",
+                "maxRounds": 5,
+                "damagePerRound": 20,
+                "isExplosive": true
+              },
+              {
+                "binId": "right_torso-11-ac-20-ammo",
+                "weaponType": "ac-20",
+                "location": "right_torso",
+                "maxRounds": 5,
+                "damagePerRound": 20,
+                "isExplosive": true
+              }
+            ]
+          },
+          {
+            "id": "friend",
+            "name": "friend",
+            "side": "player",
+            "unitRef": "friend",
+            "pilotRef": "friend",
+            "gunnery": 4,
+            "piloting": 5,
+            "autoEject": true,
+            "criticalSlotManifest": {
+              "head": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "life_support",
+                  "componentName": "Life Support",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "sensor",
+                  "componentName": "Sensors",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "cockpit",
+                  "componentName": "Cockpit",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "sensor",
+                  "componentName": "Sensors",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "life_support",
+                  "componentName": "Life Support",
+                  "destroyed": false
+                }
+              ],
+              "center_torso": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "gyro",
+                  "componentName": "Gyro",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "gyro",
+                  "componentName": "Gyro",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "gyro",
+                  "componentName": "Gyro",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 6,
+                  "componentType": "gyro",
+                  "componentName": "Gyro",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 7,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 8,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 9,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 10,
+                  "componentType": "weapon",
+                  "componentName": "Medium Laser",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-medium-laser-3"
+                },
+                {
+                  "slotIndex": 11,
+                  "componentType": "weapon",
+                  "componentName": "Medium Laser",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-medium-laser-4"
+                }
+              ],
+              "left_torso": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 6,
+                  "componentType": "weapon",
+                  "componentName": "SRM 6",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-srm-6-1"
+                },
+                {
+                  "slotIndex": 7,
+                  "componentType": "weapon",
+                  "componentName": "SRM 6",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-srm-6-1"
+                },
+                {
+                  "slotIndex": 8,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo LRM-20",
+                  "destroyed": false,
+                  "ammoBinId": "left_torso-8-ammo-lrm-20"
+                },
+                {
+                  "slotIndex": 9,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo LRM-20",
+                  "destroyed": false,
+                  "ammoBinId": "left_torso-9-ammo-lrm-20"
+                },
+                {
+                  "slotIndex": 10,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo SRM-6",
+                  "destroyed": false,
+                  "ammoBinId": "left_torso-10-ammo-srm-6"
+                }
+              ],
+              "right_torso": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 6,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 7,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 8,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 9,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 10,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo AC/20",
+                  "destroyed": false,
+                  "ammoBinId": "right_torso-10-ac-20-ammo"
+                },
+                {
+                  "slotIndex": 11,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo AC/20",
+                  "destroyed": false,
+                  "ammoBinId": "right_torso-11-ac-20-ammo"
+                }
+              ],
+              "left_arm": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "actuator",
+                  "componentName": "Shoulder",
+                  "destroyed": false,
+                  "actuatorType": "Shoulder"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "actuator",
+                  "componentName": "Upper Arm Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Upper Arm Actuator"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "actuator",
+                  "componentName": "Lower Arm Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Lower Arm Actuator"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "actuator",
+                  "componentName": "Hand Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Hand Actuator"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "weapon",
+                  "componentName": "Medium Laser",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-medium-laser-1"
+                }
+              ],
+              "right_arm": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "actuator",
+                  "componentName": "Shoulder",
+                  "destroyed": false,
+                  "actuatorType": "Shoulder"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "actuator",
+                  "componentName": "Upper Arm Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Upper Arm Actuator"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "actuator",
+                  "componentName": "Lower Arm Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Lower Arm Actuator"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "actuator",
+                  "componentName": "Hand Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Hand Actuator"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "weapon",
+                  "componentName": "Medium Laser",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-medium-laser-2"
+                }
+              ],
+              "left_leg": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "actuator",
+                  "componentName": "Hip",
+                  "destroyed": false,
+                  "actuatorType": "Hip"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "actuator",
+                  "componentName": "Upper Leg Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Upper Leg Actuator"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "actuator",
+                  "componentName": "Lower Leg Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Lower Leg Actuator"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "actuator",
+                  "componentName": "Foot Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Foot Actuator"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                }
+              ],
+              "right_leg": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "actuator",
+                  "componentName": "Hip",
+                  "destroyed": false,
+                  "actuatorType": "Hip"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "actuator",
+                  "componentName": "Upper Leg Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Upper Leg Actuator"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "actuator",
+                  "componentName": "Lower Leg Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Lower Leg Actuator"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "actuator",
+                  "componentName": "Foot Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Foot Actuator"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                }
+              ]
+            },
+            "gyroType": "STANDARD",
+            "hasDNICockpitMod": false,
+            "heatSinks": 20,
+            "heatSinkType": "single",
+            "tonnage": 100,
+            "unitQuirks": [
+              "battle_fists_la",
+              "battle_fists_ra",
+              "distracting",
+              "command_mech",
+              "imp_com"
+            ],
+            "weaponFirepowerById": {
+              "atlas-as7-d-medium-laser-1": { "damage": 5, "longRange": 9 },
+              "atlas-as7-d-medium-laser-2": { "damage": 5, "longRange": 9 },
+              "atlas-as7-d-lrm-20-1": {
+                "damage": 20,
+                "longRange": 21,
+                "ammoType": "lrm-20"
+              },
+              "atlas-as7-d-srm-6-1": {
+                "damage": 12,
+                "longRange": 9,
+                "ammoType": "srm-6"
+              },
+              "atlas-as7-d-ac-20-1": {
+                "damage": 20,
+                "longRange": 9,
+                "ammoType": "ac-20"
+              },
+              "atlas-as7-d-medium-laser-3": { "damage": 5, "longRange": 9 },
+              "atlas-as7-d-medium-laser-4": { "damage": 5, "longRange": 9 }
+            },
+            "weaponLocationById": {
+              "atlas-as7-d-medium-laser-1": "LEFT_ARM",
+              "atlas-as7-d-medium-laser-2": "RIGHT_ARM",
+              "atlas-as7-d-lrm-20-1": "LEFT_TORSO",
+              "atlas-as7-d-srm-6-1": "LEFT_TORSO",
+              "atlas-as7-d-ac-20-1": "RIGHT_TORSO",
+              "atlas-as7-d-medium-laser-3": "CENTER_TORSO",
+              "atlas-as7-d-medium-laser-4": "CENTER_TORSO"
+            },
+            "unitType": "BattleMech",
+            "armorByLocation": {
+              "left_arm": 34,
+              "right_arm": 34,
+              "left_torso": 32,
+              "left_torso_rear": 10,
+              "right_torso": 32,
+              "right_torso_rear": 10,
+              "center_torso": 47,
+              "center_torso_rear": 14,
+              "head": 9,
+              "left_leg": 41,
+              "right_leg": 41
+            },
+            "structureByLocation": {
+              "head": 3,
+              "center_torso": 31,
+              "left_torso": 21,
+              "right_torso": 21,
+              "left_arm": 17,
+              "right_arm": 17,
+              "left_leg": 21,
+              "right_leg": 21
+            },
+            "ammoConstruction": [
+              {
+                "binId": "left_torso-8-ammo-lrm-20",
+                "weaponType": "lrm-20",
+                "location": "left_torso",
+                "maxRounds": 6,
+                "damagePerRound": 20,
+                "isExplosive": true
+              },
+              {
+                "binId": "left_torso-9-ammo-lrm-20",
+                "weaponType": "lrm-20",
+                "location": "left_torso",
+                "maxRounds": 6,
+                "damagePerRound": 20,
+                "isExplosive": true
+              },
+              {
+                "binId": "left_torso-10-ammo-srm-6",
+                "weaponType": "srm-6",
+                "location": "left_torso",
+                "maxRounds": 15,
+                "damagePerRound": 12,
+                "isExplosive": true
+              },
+              {
+                "binId": "right_torso-10-ac-20-ammo",
+                "weaponType": "ac-20",
+                "location": "right_torso",
+                "maxRounds": 5,
+                "damagePerRound": 20,
+                "isExplosive": true
+              },
+              {
+                "binId": "right_torso-11-ac-20-ammo",
+                "weaponType": "ac-20",
+                "location": "right_torso",
+                "maxRounds": 5,
+                "damagePerRound": 20,
+                "isExplosive": true
+              }
+            ]
+          },
+          {
+            "id": "squad",
+            "name": "squad",
+            "side": "opponent",
+            "unitRef": "squad",
+            "pilotRef": "squad",
+            "gunnery": 4,
+            "piloting": 5,
+            "heatSinks": 0,
+            "smallUnitWeaponsById": {
+              "elemental-battle-armor-[laser]sqd5-clbasmall-laser-1": {
+                "carriedBy": "squad",
+                "isMissile": false,
+                "damagePerHit": 3
+              },
+              "elemental-battle-armor-[laser]sqd5-clbasrm2-1": {
+                "carriedBy": "squad",
+                "isMissile": true,
+                "rackSize": 2,
+                "damagePerHit": 2
+              },
+              "elemental-battle-armor-[laser]sqd5-infantryassaultrifle-registry-1": {
+                "damagePerTrooper": 0.52,
+                "carriedBy": "squad",
+                "burst": false
+              }
+            },
+            "transportMass": { "perTrooper": 0, "fixed": 5, "cubicle": 6 },
+            "weaponFirepowerById": {
+              "elemental-battle-armor-[laser]sqd5-clbasmall-laser-1": {
+                "damage": 3,
+                "longRange": 3
+              },
+              "elemental-battle-armor-[laser]sqd5-clbasrm2-1": {
+                "damage": 4,
+                "longRange": 9,
+                "ammoType": "SRM 2"
+              },
+              "elemental-battle-armor-[laser]sqd5-infantryassaultrifle-registry-1": {
+                "damage": 3,
+                "longRange": 3
+              }
+            },
+            "movementMode": "walk",
+            "unitType": "Battle Armor",
+            "battleArmorInit": {
+              "squadSize": 5,
+              "armorPointsPerTrooper": 10,
+              "stealthKind": "none",
+              "hasMagneticClamp": false,
+              "hasVibroClaws": false,
+              "vibroClawCount": 0,
+              "swarmDamage": { "perTrooper": 3, "flat": 0 },
+              "flies": true
+            },
+            "armorByLocation": {
+              "trooper_1": 10,
+              "trooper_2": 10,
+              "trooper_3": 10,
+              "trooper_4": 10,
+              "trooper_5": 10
+            },
+            "structureByLocation": {
+              "trooper_1": 1,
+              "trooper_2": 1,
+              "trooper_3": 1,
+              "trooper_4": 1,
+              "trooper_5": 1
+            },
+            "ammoConstruction": [
+              {
+                "binId": "squad-2-ba-srm2-ammo",
+                "weaponType": "SRM 2",
+                "location": "none",
+                "maxRounds": 2,
+                "damagePerRound": 4,
+                "isExplosive": false
+              }
+            ],
+            "startHex": { "q": 2, "r": -5 }
+          },
+          {
+            "id": "foe",
+            "name": "foe",
+            "side": "opponent",
+            "unitRef": "foe",
+            "pilotRef": "foe",
+            "gunnery": 4,
+            "piloting": 5,
+            "autoEject": true,
+            "criticalSlotManifest": {
+              "head": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "life_support",
+                  "componentName": "Life Support",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "sensor",
+                  "componentName": "Sensors",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "cockpit",
+                  "componentName": "Cockpit",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "sensor",
+                  "componentName": "Sensors",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "life_support",
+                  "componentName": "Life Support",
+                  "destroyed": false
+                }
+              ],
+              "center_torso": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "gyro",
+                  "componentName": "Gyro",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "gyro",
+                  "componentName": "Gyro",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "gyro",
+                  "componentName": "Gyro",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 6,
+                  "componentType": "gyro",
+                  "componentName": "Gyro",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 7,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 8,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 9,
+                  "componentType": "engine",
+                  "componentName": "Fusion Engine",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 10,
+                  "componentType": "weapon",
+                  "componentName": "Medium Laser",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-medium-laser-3"
+                },
+                {
+                  "slotIndex": 11,
+                  "componentType": "weapon",
+                  "componentName": "Medium Laser",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-medium-laser-4"
+                }
+              ],
+              "left_torso": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "weapon",
+                  "componentName": "LRM 20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-lrm-20-1"
+                },
+                {
+                  "slotIndex": 6,
+                  "componentType": "weapon",
+                  "componentName": "SRM 6",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-srm-6-1"
+                },
+                {
+                  "slotIndex": 7,
+                  "componentType": "weapon",
+                  "componentName": "SRM 6",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-srm-6-1"
+                },
+                {
+                  "slotIndex": 8,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo LRM-20",
+                  "destroyed": false,
+                  "ammoBinId": "left_torso-8-ammo-lrm-20"
+                },
+                {
+                  "slotIndex": 9,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo LRM-20",
+                  "destroyed": false,
+                  "ammoBinId": "left_torso-9-ammo-lrm-20"
+                },
+                {
+                  "slotIndex": 10,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo SRM-6",
+                  "destroyed": false,
+                  "ammoBinId": "left_torso-10-ammo-srm-6"
+                }
+              ],
+              "right_torso": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 6,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 7,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 8,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 9,
+                  "componentType": "weapon",
+                  "componentName": "Autocannon/20",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-ac-20-1"
+                },
+                {
+                  "slotIndex": 10,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo AC/20",
+                  "destroyed": false,
+                  "ammoBinId": "right_torso-10-ac-20-ammo"
+                },
+                {
+                  "slotIndex": 11,
+                  "componentType": "ammo",
+                  "componentName": "IS Ammo AC/20",
+                  "destroyed": false,
+                  "ammoBinId": "right_torso-11-ac-20-ammo"
+                }
+              ],
+              "left_arm": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "actuator",
+                  "componentName": "Shoulder",
+                  "destroyed": false,
+                  "actuatorType": "Shoulder"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "actuator",
+                  "componentName": "Upper Arm Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Upper Arm Actuator"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "actuator",
+                  "componentName": "Lower Arm Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Lower Arm Actuator"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "actuator",
+                  "componentName": "Hand Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Hand Actuator"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "weapon",
+                  "componentName": "Medium Laser",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-medium-laser-1"
+                }
+              ],
+              "right_arm": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "actuator",
+                  "componentName": "Shoulder",
+                  "destroyed": false,
+                  "actuatorType": "Shoulder"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "actuator",
+                  "componentName": "Upper Arm Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Upper Arm Actuator"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "actuator",
+                  "componentName": "Lower Arm Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Lower Arm Actuator"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "actuator",
+                  "componentName": "Hand Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Hand Actuator"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "weapon",
+                  "componentName": "Medium Laser",
+                  "destroyed": false,
+                  "weaponId": "atlas-as7-d-medium-laser-2"
+                }
+              ],
+              "left_leg": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "actuator",
+                  "componentName": "Hip",
+                  "destroyed": false,
+                  "actuatorType": "Hip"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "actuator",
+                  "componentName": "Upper Leg Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Upper Leg Actuator"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "actuator",
+                  "componentName": "Lower Leg Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Lower Leg Actuator"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "actuator",
+                  "componentName": "Foot Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Foot Actuator"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                }
+              ],
+              "right_leg": [
+                {
+                  "slotIndex": 0,
+                  "componentType": "actuator",
+                  "componentName": "Hip",
+                  "destroyed": false,
+                  "actuatorType": "Hip"
+                },
+                {
+                  "slotIndex": 1,
+                  "componentType": "actuator",
+                  "componentName": "Upper Leg Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Upper Leg Actuator"
+                },
+                {
+                  "slotIndex": 2,
+                  "componentType": "actuator",
+                  "componentName": "Lower Leg Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Lower Leg Actuator"
+                },
+                {
+                  "slotIndex": 3,
+                  "componentType": "actuator",
+                  "componentName": "Foot Actuator",
+                  "destroyed": false,
+                  "actuatorType": "Foot Actuator"
+                },
+                {
+                  "slotIndex": 4,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                },
+                {
+                  "slotIndex": 5,
+                  "componentType": "heat_sink",
+                  "componentName": "Heat Sink",
+                  "destroyed": false
+                }
+              ]
+            },
+            "gyroType": "STANDARD",
+            "hasDNICockpitMod": false,
+            "heatSinks": 20,
+            "heatSinkType": "single",
+            "tonnage": 100,
+            "unitQuirks": [
+              "battle_fists_la",
+              "battle_fists_ra",
+              "distracting",
+              "command_mech",
+              "imp_com"
+            ],
+            "weaponFirepowerById": {
+              "atlas-as7-d-medium-laser-1": { "damage": 5, "longRange": 9 },
+              "atlas-as7-d-medium-laser-2": { "damage": 5, "longRange": 9 },
+              "atlas-as7-d-lrm-20-1": {
+                "damage": 20,
+                "longRange": 21,
+                "ammoType": "lrm-20"
+              },
+              "atlas-as7-d-srm-6-1": {
+                "damage": 12,
+                "longRange": 9,
+                "ammoType": "srm-6"
+              },
+              "atlas-as7-d-ac-20-1": {
+                "damage": 20,
+                "longRange": 9,
+                "ammoType": "ac-20"
+              },
+              "atlas-as7-d-medium-laser-3": { "damage": 5, "longRange": 9 },
+              "atlas-as7-d-medium-laser-4": { "damage": 5, "longRange": 9 }
+            },
+            "weaponLocationById": {
+              "atlas-as7-d-medium-laser-1": "LEFT_ARM",
+              "atlas-as7-d-medium-laser-2": "RIGHT_ARM",
+              "atlas-as7-d-lrm-20-1": "LEFT_TORSO",
+              "atlas-as7-d-srm-6-1": "LEFT_TORSO",
+              "atlas-as7-d-ac-20-1": "RIGHT_TORSO",
+              "atlas-as7-d-medium-laser-3": "CENTER_TORSO",
+              "atlas-as7-d-medium-laser-4": "CENTER_TORSO"
+            },
+            "unitType": "BattleMech",
+            "armorByLocation": {
+              "left_arm": 34,
+              "right_arm": 34,
+              "left_torso": 32,
+              "left_torso_rear": 10,
+              "right_torso": 32,
+              "right_torso_rear": 10,
+              "center_torso": 47,
+              "center_torso_rear": 14,
+              "head": 9,
+              "left_leg": 41,
+              "right_leg": 41
+            },
+            "structureByLocation": {
+              "head": 3,
+              "center_torso": 31,
+              "left_torso": 21,
+              "right_torso": 21,
+              "left_arm": 17,
+              "right_arm": 17,
+              "left_leg": 21,
+              "right_leg": 21
+            },
+            "ammoConstruction": [
+              {
+                "binId": "left_torso-8-ammo-lrm-20",
+                "weaponType": "lrm-20",
+                "location": "left_torso",
+                "maxRounds": 6,
+                "damagePerRound": 20,
+                "isExplosive": true
+              },
+              {
+                "binId": "left_torso-9-ammo-lrm-20",
+                "weaponType": "lrm-20",
+                "location": "left_torso",
+                "maxRounds": 6,
+                "damagePerRound": 20,
+                "isExplosive": true
+              },
+              {
+                "binId": "left_torso-10-ammo-srm-6",
+                "weaponType": "srm-6",
+                "location": "left_torso",
+                "maxRounds": 15,
+                "damagePerRound": 12,
+                "isExplosive": true
+              },
+              {
+                "binId": "right_torso-10-ac-20-ammo",
+                "weaponType": "ac-20",
+                "location": "right_torso",
+                "maxRounds": 5,
+                "damagePerRound": 20,
+                "isExplosive": true
+              },
+              {
+                "binId": "right_torso-11-ac-20-ammo",
+                "weaponType": "ac-20",
+                "location": "right_torso",
+                "maxRounds": 5,
+                "damagePerRound": 20,
+                "isExplosive": true
+              }
+            ],
+            "startHex": { "q": 3, "r": -5 }
+          }
+        ],
+        "wholeTorsoLoss": true,
+        "minesMetOnTheWay": true,
+        "movementHeatWaits": true
+      }
+    },
+    {
+      "id": "b04a28ed-0a25-4d2f-aac3-730417ecefe8",
+      "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+      "sequence": 1,
+      "timestamp": "2026-12-28T03:20:40.672Z",
+      "type": "game_started",
+      "turn": 1,
+      "phase": "initiative",
+      "visibility": "public",
+      "payload": { "firstSide": "player" }
+    },
+    {
+      "id": "85aa491d-5878-4224-bcf0-6b6592ab8ebf",
+      "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+      "sequence": 2,
+      "timestamp": "2026-12-28T03:20:40.681Z",
+      "type": "initiative_rolled",
+      "turn": 1,
+      "phase": "initiative",
+      "visibility": "public",
+      "payload": {
+        "playerRoll": 6,
+        "opponentRoll": 6,
+        "winner": "player",
+        "movesFirst": "opponent",
+        "playerModifier": 1,
+        "opponentModifier": 1,
+        "playerTotal": 7,
+        "opponentTotal": 7
+      }
+    },
+    {
+      "id": "7ae28edc-be09-4b12-bd05-b2bc09520f24",
+      "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+      "sequence": 3,
+      "timestamp": "2026-12-28T03:20:40.681Z",
+      "type": "initiative_order_set",
+      "turn": 1,
+      "phase": "initiative",
+      "visibility": "public",
+      "payload": {
+        "winner": "player",
+        "firstMover": "opponent",
+        "secondMover": "player"
+      }
+    },
+    {
+      "id": "1e0243b4-4214-47ed-9d41-fdb0dcc423dc",
+      "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+      "sequence": 4,
+      "timestamp": "2026-12-28T03:20:40.683Z",
+      "type": "phase_changed",
+      "turn": 1,
+      "phase": "movement",
+      "visibility": "public",
+      "payload": { "fromPhase": "initiative", "toPhase": "movement" }
+    },
+    {
+      "id": "a6b62366-22d6-498d-b173-314501c0ac74",
+      "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+      "sequence": 5,
+      "timestamp": "2026-12-28T03:20:40.692Z",
+      "type": "swarm_attached",
+      "turn": 1,
+      "phase": "movement",
+      "actorId": "squad",
+      "visibility": "observer-visible",
+      "payload": {
+        "unitId": "squad",
+        "targetUnitId": "host",
+        "rollTotal": 9,
+        "targetNumber": 5
+      }
+    },
+    {
+      "id": "42d45997-9e0e-4522-9b02-413b1002735c",
+      "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+      "sequence": 6,
+      "timestamp": "2026-12-28T03:20:40.695Z",
+      "type": "withdrawal_declared",
+      "turn": 1,
+      "phase": "movement",
+      "actorId": "host",
+      "visibility": "observer-visible",
+      "payload": {
+        "unitId": "host",
+        "edge": "north",
+        "declaredBy": "player",
+        "turn": 1
+      }
+    },
+    {
+      "id": "0d2ccd63-9793-41a2-93ff-a8bcc33b3b5a",
+      "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+      "sequence": 7,
+      "timestamp": "2026-12-28T03:20:40.698Z",
+      "type": "movement_locked",
+      "turn": 1,
+      "phase": "movement",
+      "actorId": "host",
+      "visibility": "observer-visible",
+      "payload": { "unitId": "host" }
+    },
+    {
+      "id": "3ceffac0-1346-4957-879d-9d6b3ee8040e",
+      "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+      "sequence": 8,
+      "timestamp": "2026-12-28T03:20:40.698Z",
+      "type": "movement_locked",
+      "turn": 1,
+      "phase": "movement",
+      "actorId": "friend",
+      "visibility": "observer-visible",
+      "payload": { "unitId": "friend" }
+    },
+    {
+      "id": "53014718-e5b3-4a39-9079-510cd9b27bbd",
+      "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+      "sequence": 9,
+      "timestamp": "2026-12-28T03:20:40.698Z",
+      "type": "movement_locked",
+      "turn": 1,
+      "phase": "movement",
+      "actorId": "squad",
+      "visibility": "observer-visible",
+      "payload": { "unitId": "squad" }
+    },
+    {
+      "id": "8b7a81fc-1bff-4a80-84dd-2dbdcbf08a22",
+      "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+      "sequence": 10,
+      "timestamp": "2026-12-28T03:20:40.698Z",
+      "type": "movement_locked",
+      "turn": 1,
+      "phase": "movement",
+      "actorId": "foe",
+      "visibility": "observer-visible",
+      "payload": { "unitId": "foe" }
+    },
+    {
+      "id": "513049f9-3b9a-4f7a-9a47-e3df1ea877a2",
+      "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+      "sequence": 11,
+      "timestamp": "2026-12-28T03:20:40.714Z",
+      "type": "unit_retreated",
+      "turn": 1,
+      "phase": "movement",
+      "actorId": "host",
+      "visibility": "observer-visible",
+      "payload": { "unitId": "host", "retreatEdge": "north", "turn": 1 }
+    },
+    {
+      "id": "eff77b8f-da63-4b27-a0bb-77e1757cf59e",
+      "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+      "sequence": 12,
+      "timestamp": "2026-12-28T03:20:40.715Z",
+      "type": "phase_changed",
+      "turn": 1,
+      "phase": "weapon_attack",
+      "visibility": "public",
+      "payload": { "fromPhase": "movement", "toPhase": "weapon_attack" }
+    }
+  ],
+  "currentState": {
+    "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+    "status": "active",
+    "turn": 1,
+    "phase": "weapon_attack",
+    "activationIndex": 0,
+    "units": {
+      "host": {
+        "id": "host",
+        "unitType": "BattleMech",
+        "hasTSM": false,
+        "hasMASC": false,
+        "hasSupercharger": false,
+        "autoEject": true,
+        "criticalSlotManifest": {
+          "head": [
+            {
+              "slotIndex": 0,
+              "componentType": "life_support",
+              "componentName": "Life Support",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "sensor",
+              "componentName": "Sensors",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "cockpit",
+              "componentName": "Cockpit",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "sensor",
+              "componentName": "Sensors",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "life_support",
+              "componentName": "Life Support",
+              "destroyed": false
+            }
+          ],
+          "center_torso": [
+            {
+              "slotIndex": 0,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "gyro",
+              "componentName": "Gyro",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "gyro",
+              "componentName": "Gyro",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "gyro",
+              "componentName": "Gyro",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 6,
+              "componentType": "gyro",
+              "componentName": "Gyro",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 7,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 8,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 9,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 10,
+              "componentType": "weapon",
+              "componentName": "Medium Laser",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-medium-laser-3"
+            },
+            {
+              "slotIndex": 11,
+              "componentType": "weapon",
+              "componentName": "Medium Laser",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-medium-laser-4"
+            }
+          ],
+          "left_torso": [
+            {
+              "slotIndex": 0,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 6,
+              "componentType": "weapon",
+              "componentName": "SRM 6",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-srm-6-1"
+            },
+            {
+              "slotIndex": 7,
+              "componentType": "weapon",
+              "componentName": "SRM 6",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-srm-6-1"
+            },
+            {
+              "slotIndex": 8,
+              "componentType": "ammo",
+              "componentName": "IS Ammo LRM-20",
+              "destroyed": false,
+              "ammoBinId": "left_torso-8-ammo-lrm-20"
+            },
+            {
+              "slotIndex": 9,
+              "componentType": "ammo",
+              "componentName": "IS Ammo LRM-20",
+              "destroyed": false,
+              "ammoBinId": "left_torso-9-ammo-lrm-20"
+            },
+            {
+              "slotIndex": 10,
+              "componentType": "ammo",
+              "componentName": "IS Ammo SRM-6",
+              "destroyed": false,
+              "ammoBinId": "left_torso-10-ammo-srm-6"
+            }
+          ],
+          "right_torso": [
+            {
+              "slotIndex": 0,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 6,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 7,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 8,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 9,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 10,
+              "componentType": "ammo",
+              "componentName": "IS Ammo AC/20",
+              "destroyed": false,
+              "ammoBinId": "right_torso-10-ac-20-ammo"
+            },
+            {
+              "slotIndex": 11,
+              "componentType": "ammo",
+              "componentName": "IS Ammo AC/20",
+              "destroyed": false,
+              "ammoBinId": "right_torso-11-ac-20-ammo"
+            }
+          ],
+          "left_arm": [
+            {
+              "slotIndex": 0,
+              "componentType": "actuator",
+              "componentName": "Shoulder",
+              "destroyed": false,
+              "actuatorType": "Shoulder"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "actuator",
+              "componentName": "Upper Arm Actuator",
+              "destroyed": false,
+              "actuatorType": "Upper Arm Actuator"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "actuator",
+              "componentName": "Lower Arm Actuator",
+              "destroyed": false,
+              "actuatorType": "Lower Arm Actuator"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "actuator",
+              "componentName": "Hand Actuator",
+              "destroyed": false,
+              "actuatorType": "Hand Actuator"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "weapon",
+              "componentName": "Medium Laser",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-medium-laser-1"
+            }
+          ],
+          "right_arm": [
+            {
+              "slotIndex": 0,
+              "componentType": "actuator",
+              "componentName": "Shoulder",
+              "destroyed": false,
+              "actuatorType": "Shoulder"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "actuator",
+              "componentName": "Upper Arm Actuator",
+              "destroyed": false,
+              "actuatorType": "Upper Arm Actuator"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "actuator",
+              "componentName": "Lower Arm Actuator",
+              "destroyed": false,
+              "actuatorType": "Lower Arm Actuator"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "actuator",
+              "componentName": "Hand Actuator",
+              "destroyed": false,
+              "actuatorType": "Hand Actuator"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "weapon",
+              "componentName": "Medium Laser",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-medium-laser-2"
+            }
+          ],
+          "left_leg": [
+            {
+              "slotIndex": 0,
+              "componentType": "actuator",
+              "componentName": "Hip",
+              "destroyed": false,
+              "actuatorType": "Hip"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "actuator",
+              "componentName": "Upper Leg Actuator",
+              "destroyed": false,
+              "actuatorType": "Upper Leg Actuator"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "actuator",
+              "componentName": "Lower Leg Actuator",
+              "destroyed": false,
+              "actuatorType": "Lower Leg Actuator"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "actuator",
+              "componentName": "Foot Actuator",
+              "destroyed": false,
+              "actuatorType": "Foot Actuator"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            }
+          ],
+          "right_leg": [
+            {
+              "slotIndex": 0,
+              "componentType": "actuator",
+              "componentName": "Hip",
+              "destroyed": false,
+              "actuatorType": "Hip"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "actuator",
+              "componentName": "Upper Leg Actuator",
+              "destroyed": false,
+              "actuatorType": "Upper Leg Actuator"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "actuator",
+              "componentName": "Lower Leg Actuator",
+              "destroyed": false,
+              "actuatorType": "Lower Leg Actuator"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "actuator",
+              "componentName": "Foot Actuator",
+              "destroyed": false,
+              "actuatorType": "Foot Actuator"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            }
+          ]
+        },
+        "gyroType": "STANDARD",
+        "hasDNICockpitMod": false,
+        "heatSinks": 20,
+        "heatSinkType": "single",
+        "tonnage": 100,
+        "unitQuirks": [
+          "battle_fists_la",
+          "battle_fists_ra",
+          "distracting",
+          "command_mech",
+          "imp_com"
+        ],
+        "weaponFirepowerById": {
+          "atlas-as7-d-medium-laser-1": { "damage": 5, "longRange": 9 },
+          "atlas-as7-d-medium-laser-2": { "damage": 5, "longRange": 9 },
+          "atlas-as7-d-lrm-20-1": {
+            "damage": 20,
+            "longRange": 21,
+            "ammoType": "lrm-20"
+          },
+          "atlas-as7-d-srm-6-1": {
+            "damage": 12,
+            "longRange": 9,
+            "ammoType": "srm-6"
+          },
+          "atlas-as7-d-ac-20-1": {
+            "damage": 20,
+            "longRange": 9,
+            "ammoType": "ac-20"
+          },
+          "atlas-as7-d-medium-laser-3": { "damage": 5, "longRange": 9 },
+          "atlas-as7-d-medium-laser-4": { "damage": 5, "longRange": 9 }
+        },
+        "weaponLocationById": {
+          "atlas-as7-d-medium-laser-1": "LEFT_ARM",
+          "atlas-as7-d-medium-laser-2": "RIGHT_ARM",
+          "atlas-as7-d-lrm-20-1": "LEFT_TORSO",
+          "atlas-as7-d-srm-6-1": "LEFT_TORSO",
+          "atlas-as7-d-ac-20-1": "RIGHT_TORSO",
+          "atlas-as7-d-medium-laser-3": "CENTER_TORSO",
+          "atlas-as7-d-medium-laser-4": "CENTER_TORSO"
+        },
+        "isEvading": false,
+        "side": "player",
+        "position": { "q": -2, "r": 5 },
+        "facing": 0,
+        "secondaryFacing": 0,
+        "heat": 0,
+        "movementThisTurn": "stationary",
+        "hexesMovedThisTurn": 0,
+        "gunnery": 4,
+        "piloting": 5,
+        "hasDroneOS": false,
+        "activeMASC": false,
+        "activeSupercharger": false,
+        "armor": {
+          "left_arm": 34,
+          "right_arm": 34,
+          "left_torso": 32,
+          "left_torso_rear": 10,
+          "right_torso": 32,
+          "right_torso_rear": 10,
+          "center_torso": 47,
+          "center_torso_rear": 14,
+          "head": 9,
+          "left_leg": 41,
+          "right_leg": 41
+        },
+        "structure": {
+          "head": 3,
+          "center_torso": 31,
+          "left_torso": 21,
+          "right_torso": 21,
+          "left_arm": 17,
+          "right_arm": 17,
+          "left_leg": 21,
+          "right_leg": 21
+        },
+        "startingInternalStructure": {
+          "head": 3,
+          "center_torso": 31,
+          "left_torso": 21,
+          "right_torso": 21,
+          "left_arm": 17,
+          "right_arm": 17,
+          "left_leg": 21,
+          "right_leg": 21
+        },
+        "destroyedLocations": [],
+        "destroyedEquipment": [],
+        "ammo": {},
+        "pilotWounds": 0,
+        "pilotConscious": true,
+        "destroyed": false,
+        "lockState": "pending",
+        "componentDamage": {
+          "engineHits": 0,
+          "gyroHits": 0,
+          "sensorHits": 0,
+          "lifeSupport": 0,
+          "cockpitHit": false,
+          "actuators": {},
+          "weaponsDestroyed": [],
+          "heatSinksDestroyed": 0,
+          "jumpJetsDestroyed": 0,
+          "superCooledMyomerHits": 0,
+          "emergencyCoolantSystemDamaged": false,
+          "playtestAutocannonFirstCrits": [],
+          "breachedLocations": []
+        },
+        "prone": false,
+        "isStuck": false,
+        "shutdown": false,
+        "empInterferenceTurns": 0,
+        "empShutdownTurns": 0,
+        "ammoState": {
+          "left_torso-8-ammo-lrm-20": {
+            "binId": "left_torso-8-ammo-lrm-20",
+            "weaponType": "lrm-20",
+            "location": "left_torso",
+            "remainingRounds": 6,
+            "maxRounds": 6,
+            "damagePerRound": 20,
+            "isExplosive": true
+          },
+          "left_torso-9-ammo-lrm-20": {
+            "binId": "left_torso-9-ammo-lrm-20",
+            "weaponType": "lrm-20",
+            "location": "left_torso",
+            "remainingRounds": 6,
+            "maxRounds": 6,
+            "damagePerRound": 20,
+            "isExplosive": true
+          },
+          "left_torso-10-ammo-srm-6": {
+            "binId": "left_torso-10-ammo-srm-6",
+            "weaponType": "srm-6",
+            "location": "left_torso",
+            "remainingRounds": 15,
+            "maxRounds": 15,
+            "damagePerRound": 12,
+            "isExplosive": true
+          },
+          "right_torso-10-ac-20-ammo": {
+            "binId": "right_torso-10-ac-20-ammo",
+            "weaponType": "ac-20",
+            "location": "right_torso",
+            "remainingRounds": 5,
+            "maxRounds": 5,
+            "damagePerRound": 20,
+            "isExplosive": true
+          },
+          "right_torso-11-ac-20-ammo": {
+            "binId": "right_torso-11-ac-20-ammo",
+            "weaponType": "ac-20",
+            "location": "right_torso",
+            "remainingRounds": 5,
+            "maxRounds": 5,
+            "damagePerRound": 20,
+            "isExplosive": true
+          }
+        },
+        "pendingPSRs": [],
+        "weaponsFiredThisTurn": [],
+        "jammedWeapons": [],
+        "narcedBy": [],
+        "iNarcPods": [],
+        "tagDesignated": false,
+        "infernoBurning": false,
+        "isRetreating": false,
+        "retreatTargetEdge": "north",
+        "hasRetreated": true,
+        "hasEjected": false,
+        "damageThisPhase": 0,
+        "movedBackwardThisTurn": false,
+        "usedMechanicalJumpBoosterThisTurn": false,
+        "isSpotting": false,
+        "isWithdrawing": true
+      },
+      "friend": {
+        "id": "friend",
+        "unitType": "BattleMech",
+        "hasTSM": false,
+        "hasMASC": false,
+        "hasSupercharger": false,
+        "autoEject": true,
+        "criticalSlotManifest": {
+          "head": [
+            {
+              "slotIndex": 0,
+              "componentType": "life_support",
+              "componentName": "Life Support",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "sensor",
+              "componentName": "Sensors",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "cockpit",
+              "componentName": "Cockpit",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "sensor",
+              "componentName": "Sensors",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "life_support",
+              "componentName": "Life Support",
+              "destroyed": false
+            }
+          ],
+          "center_torso": [
+            {
+              "slotIndex": 0,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "gyro",
+              "componentName": "Gyro",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "gyro",
+              "componentName": "Gyro",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "gyro",
+              "componentName": "Gyro",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 6,
+              "componentType": "gyro",
+              "componentName": "Gyro",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 7,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 8,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 9,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 10,
+              "componentType": "weapon",
+              "componentName": "Medium Laser",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-medium-laser-3"
+            },
+            {
+              "slotIndex": 11,
+              "componentType": "weapon",
+              "componentName": "Medium Laser",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-medium-laser-4"
+            }
+          ],
+          "left_torso": [
+            {
+              "slotIndex": 0,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 6,
+              "componentType": "weapon",
+              "componentName": "SRM 6",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-srm-6-1"
+            },
+            {
+              "slotIndex": 7,
+              "componentType": "weapon",
+              "componentName": "SRM 6",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-srm-6-1"
+            },
+            {
+              "slotIndex": 8,
+              "componentType": "ammo",
+              "componentName": "IS Ammo LRM-20",
+              "destroyed": false,
+              "ammoBinId": "left_torso-8-ammo-lrm-20"
+            },
+            {
+              "slotIndex": 9,
+              "componentType": "ammo",
+              "componentName": "IS Ammo LRM-20",
+              "destroyed": false,
+              "ammoBinId": "left_torso-9-ammo-lrm-20"
+            },
+            {
+              "slotIndex": 10,
+              "componentType": "ammo",
+              "componentName": "IS Ammo SRM-6",
+              "destroyed": false,
+              "ammoBinId": "left_torso-10-ammo-srm-6"
+            }
+          ],
+          "right_torso": [
+            {
+              "slotIndex": 0,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 6,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 7,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 8,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 9,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 10,
+              "componentType": "ammo",
+              "componentName": "IS Ammo AC/20",
+              "destroyed": false,
+              "ammoBinId": "right_torso-10-ac-20-ammo"
+            },
+            {
+              "slotIndex": 11,
+              "componentType": "ammo",
+              "componentName": "IS Ammo AC/20",
+              "destroyed": false,
+              "ammoBinId": "right_torso-11-ac-20-ammo"
+            }
+          ],
+          "left_arm": [
+            {
+              "slotIndex": 0,
+              "componentType": "actuator",
+              "componentName": "Shoulder",
+              "destroyed": false,
+              "actuatorType": "Shoulder"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "actuator",
+              "componentName": "Upper Arm Actuator",
+              "destroyed": false,
+              "actuatorType": "Upper Arm Actuator"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "actuator",
+              "componentName": "Lower Arm Actuator",
+              "destroyed": false,
+              "actuatorType": "Lower Arm Actuator"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "actuator",
+              "componentName": "Hand Actuator",
+              "destroyed": false,
+              "actuatorType": "Hand Actuator"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "weapon",
+              "componentName": "Medium Laser",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-medium-laser-1"
+            }
+          ],
+          "right_arm": [
+            {
+              "slotIndex": 0,
+              "componentType": "actuator",
+              "componentName": "Shoulder",
+              "destroyed": false,
+              "actuatorType": "Shoulder"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "actuator",
+              "componentName": "Upper Arm Actuator",
+              "destroyed": false,
+              "actuatorType": "Upper Arm Actuator"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "actuator",
+              "componentName": "Lower Arm Actuator",
+              "destroyed": false,
+              "actuatorType": "Lower Arm Actuator"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "actuator",
+              "componentName": "Hand Actuator",
+              "destroyed": false,
+              "actuatorType": "Hand Actuator"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "weapon",
+              "componentName": "Medium Laser",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-medium-laser-2"
+            }
+          ],
+          "left_leg": [
+            {
+              "slotIndex": 0,
+              "componentType": "actuator",
+              "componentName": "Hip",
+              "destroyed": false,
+              "actuatorType": "Hip"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "actuator",
+              "componentName": "Upper Leg Actuator",
+              "destroyed": false,
+              "actuatorType": "Upper Leg Actuator"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "actuator",
+              "componentName": "Lower Leg Actuator",
+              "destroyed": false,
+              "actuatorType": "Lower Leg Actuator"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "actuator",
+              "componentName": "Foot Actuator",
+              "destroyed": false,
+              "actuatorType": "Foot Actuator"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            }
+          ],
+          "right_leg": [
+            {
+              "slotIndex": 0,
+              "componentType": "actuator",
+              "componentName": "Hip",
+              "destroyed": false,
+              "actuatorType": "Hip"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "actuator",
+              "componentName": "Upper Leg Actuator",
+              "destroyed": false,
+              "actuatorType": "Upper Leg Actuator"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "actuator",
+              "componentName": "Lower Leg Actuator",
+              "destroyed": false,
+              "actuatorType": "Lower Leg Actuator"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "actuator",
+              "componentName": "Foot Actuator",
+              "destroyed": false,
+              "actuatorType": "Foot Actuator"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            }
+          ]
+        },
+        "gyroType": "STANDARD",
+        "hasDNICockpitMod": false,
+        "heatSinks": 20,
+        "heatSinkType": "single",
+        "tonnage": 100,
+        "unitQuirks": [
+          "battle_fists_la",
+          "battle_fists_ra",
+          "distracting",
+          "command_mech",
+          "imp_com"
+        ],
+        "weaponFirepowerById": {
+          "atlas-as7-d-medium-laser-1": { "damage": 5, "longRange": 9 },
+          "atlas-as7-d-medium-laser-2": { "damage": 5, "longRange": 9 },
+          "atlas-as7-d-lrm-20-1": {
+            "damage": 20,
+            "longRange": 21,
+            "ammoType": "lrm-20"
+          },
+          "atlas-as7-d-srm-6-1": {
+            "damage": 12,
+            "longRange": 9,
+            "ammoType": "srm-6"
+          },
+          "atlas-as7-d-ac-20-1": {
+            "damage": 20,
+            "longRange": 9,
+            "ammoType": "ac-20"
+          },
+          "atlas-as7-d-medium-laser-3": { "damage": 5, "longRange": 9 },
+          "atlas-as7-d-medium-laser-4": { "damage": 5, "longRange": 9 }
+        },
+        "weaponLocationById": {
+          "atlas-as7-d-medium-laser-1": "LEFT_ARM",
+          "atlas-as7-d-medium-laser-2": "RIGHT_ARM",
+          "atlas-as7-d-lrm-20-1": "LEFT_TORSO",
+          "atlas-as7-d-srm-6-1": "LEFT_TORSO",
+          "atlas-as7-d-ac-20-1": "RIGHT_TORSO",
+          "atlas-as7-d-medium-laser-3": "CENTER_TORSO",
+          "atlas-as7-d-medium-laser-4": "CENTER_TORSO"
+        },
+        "isEvading": false,
+        "side": "player",
+        "position": { "q": -1, "r": 5 },
+        "facing": 0,
+        "secondaryFacing": 0,
+        "heat": 0,
+        "movementThisTurn": "stationary",
+        "hexesMovedThisTurn": 0,
+        "gunnery": 4,
+        "piloting": 5,
+        "hasDroneOS": false,
+        "activeMASC": false,
+        "activeSupercharger": false,
+        "armor": {
+          "left_arm": 34,
+          "right_arm": 34,
+          "left_torso": 32,
+          "left_torso_rear": 10,
+          "right_torso": 32,
+          "right_torso_rear": 10,
+          "center_torso": 47,
+          "center_torso_rear": 14,
+          "head": 9,
+          "left_leg": 41,
+          "right_leg": 41
+        },
+        "structure": {
+          "head": 3,
+          "center_torso": 31,
+          "left_torso": 21,
+          "right_torso": 21,
+          "left_arm": 17,
+          "right_arm": 17,
+          "left_leg": 21,
+          "right_leg": 21
+        },
+        "startingInternalStructure": {
+          "head": 3,
+          "center_torso": 31,
+          "left_torso": 21,
+          "right_torso": 21,
+          "left_arm": 17,
+          "right_arm": 17,
+          "left_leg": 21,
+          "right_leg": 21
+        },
+        "destroyedLocations": [],
+        "destroyedEquipment": [],
+        "ammo": {},
+        "pilotWounds": 0,
+        "pilotConscious": true,
+        "destroyed": false,
+        "lockState": "pending",
+        "componentDamage": {
+          "engineHits": 0,
+          "gyroHits": 0,
+          "sensorHits": 0,
+          "lifeSupport": 0,
+          "cockpitHit": false,
+          "actuators": {},
+          "weaponsDestroyed": [],
+          "heatSinksDestroyed": 0,
+          "jumpJetsDestroyed": 0,
+          "superCooledMyomerHits": 0,
+          "emergencyCoolantSystemDamaged": false,
+          "playtestAutocannonFirstCrits": [],
+          "breachedLocations": []
+        },
+        "prone": false,
+        "isStuck": false,
+        "shutdown": false,
+        "empInterferenceTurns": 0,
+        "empShutdownTurns": 0,
+        "ammoState": {
+          "left_torso-8-ammo-lrm-20": {
+            "binId": "left_torso-8-ammo-lrm-20",
+            "weaponType": "lrm-20",
+            "location": "left_torso",
+            "remainingRounds": 6,
+            "maxRounds": 6,
+            "damagePerRound": 20,
+            "isExplosive": true
+          },
+          "left_torso-9-ammo-lrm-20": {
+            "binId": "left_torso-9-ammo-lrm-20",
+            "weaponType": "lrm-20",
+            "location": "left_torso",
+            "remainingRounds": 6,
+            "maxRounds": 6,
+            "damagePerRound": 20,
+            "isExplosive": true
+          },
+          "left_torso-10-ammo-srm-6": {
+            "binId": "left_torso-10-ammo-srm-6",
+            "weaponType": "srm-6",
+            "location": "left_torso",
+            "remainingRounds": 15,
+            "maxRounds": 15,
+            "damagePerRound": 12,
+            "isExplosive": true
+          },
+          "right_torso-10-ac-20-ammo": {
+            "binId": "right_torso-10-ac-20-ammo",
+            "weaponType": "ac-20",
+            "location": "right_torso",
+            "remainingRounds": 5,
+            "maxRounds": 5,
+            "damagePerRound": 20,
+            "isExplosive": true
+          },
+          "right_torso-11-ac-20-ammo": {
+            "binId": "right_torso-11-ac-20-ammo",
+            "weaponType": "ac-20",
+            "location": "right_torso",
+            "remainingRounds": 5,
+            "maxRounds": 5,
+            "damagePerRound": 20,
+            "isExplosive": true
+          }
+        },
+        "pendingPSRs": [],
+        "weaponsFiredThisTurn": [],
+        "jammedWeapons": [],
+        "narcedBy": [],
+        "iNarcPods": [],
+        "tagDesignated": false,
+        "infernoBurning": false,
+        "isRetreating": false,
+        "hasRetreated": false,
+        "hasEjected": false,
+        "damageThisPhase": 0,
+        "movedBackwardThisTurn": false,
+        "usedMechanicalJumpBoosterThisTurn": false,
+        "isSpotting": false
+      },
+      "squad": {
+        "id": "squad",
+        "unitType": "Battle Armor",
+        "hasTSM": false,
+        "hasMASC": false,
+        "hasSupercharger": false,
+        "heatSinks": 0,
+        "smallUnitWeaponsById": {
+          "elemental-battle-armor-[laser]sqd5-clbasmall-laser-1": {
+            "carriedBy": "squad",
+            "isMissile": false,
+            "damagePerHit": 3
+          },
+          "elemental-battle-armor-[laser]sqd5-clbasrm2-1": {
+            "carriedBy": "squad",
+            "isMissile": true,
+            "rackSize": 2,
+            "damagePerHit": 2
+          },
+          "elemental-battle-armor-[laser]sqd5-infantryassaultrifle-registry-1": {
+            "damagePerTrooper": 0.52,
+            "carriedBy": "squad",
+            "burst": false
+          }
+        },
+        "transportMass": { "perTrooper": 0, "fixed": 5, "cubicle": 6 },
+        "weaponFirepowerById": {
+          "elemental-battle-armor-[laser]sqd5-clbasmall-laser-1": {
+            "damage": 3,
+            "longRange": 3
+          },
+          "elemental-battle-armor-[laser]sqd5-clbasrm2-1": {
+            "damage": 4,
+            "longRange": 9,
+            "ammoType": "SRM 2"
+          },
+          "elemental-battle-armor-[laser]sqd5-infantryassaultrifle-registry-1": {
+            "damage": 3,
+            "longRange": 3
+          }
+        },
+        "isSwarming": false,
+        "isEvading": false,
+        "side": "opponent",
+        "position": { "q": -2, "r": 5 },
+        "facing": 3,
+        "secondaryFacing": 3,
+        "heat": 0,
+        "movementThisTurn": "stationary",
+        "hexesMovedThisTurn": 0,
+        "gunnery": 4,
+        "piloting": 5,
+        "hasDroneOS": false,
+        "activeMASC": false,
+        "activeSupercharger": false,
+        "armor": {
+          "trooper_1": 10,
+          "trooper_2": 10,
+          "trooper_3": 10,
+          "trooper_4": 10,
+          "trooper_5": 10
+        },
+        "structure": {
+          "trooper_1": 1,
+          "trooper_2": 1,
+          "trooper_3": 1,
+          "trooper_4": 1,
+          "trooper_5": 1
+        },
+        "startingInternalStructure": {
+          "trooper_1": 1,
+          "trooper_2": 1,
+          "trooper_3": 1,
+          "trooper_4": 1,
+          "trooper_5": 1
+        },
+        "destroyedLocations": [],
+        "destroyedEquipment": [],
+        "ammo": {},
+        "pilotWounds": 0,
+        "pilotConscious": true,
+        "destroyed": false,
+        "lockState": "pending",
+        "componentDamage": {
+          "engineHits": 0,
+          "gyroHits": 0,
+          "sensorHits": 0,
+          "lifeSupport": 0,
+          "cockpitHit": false,
+          "actuators": {},
+          "weaponsDestroyed": [],
+          "heatSinksDestroyed": 0,
+          "jumpJetsDestroyed": 0,
+          "superCooledMyomerHits": 0,
+          "emergencyCoolantSystemDamaged": false,
+          "playtestAutocannonFirstCrits": [],
+          "breachedLocations": []
+        },
+        "prone": false,
+        "isStuck": false,
+        "shutdown": false,
+        "empInterferenceTurns": 0,
+        "empShutdownTurns": 0,
+        "ammoState": {
+          "squad-2-ba-srm2-ammo": {
+            "binId": "squad-2-ba-srm2-ammo",
+            "weaponType": "SRM 2",
+            "location": "none",
+            "remainingRounds": 2,
+            "maxRounds": 2,
+            "damagePerRound": 4,
+            "isExplosive": false
+          }
+        },
+        "pendingPSRs": [],
+        "weaponsFiredThisTurn": [],
+        "jammedWeapons": [],
+        "narcedBy": [],
+        "iNarcPods": [],
+        "tagDesignated": false,
+        "infernoBurning": false,
+        "isRetreating": false,
+        "hasRetreated": false,
+        "hasEjected": false,
+        "combatState": {
+          "kind": "squad",
+          "state": {
+            "unitId": "squad",
+            "squadSize": 5,
+            "troopers": [
+              { "alive": true, "armorRemaining": 10, "equipmentDestroyed": [] },
+              { "alive": true, "armorRemaining": 10, "equipmentDestroyed": [] },
+              { "alive": true, "armorRemaining": 10, "equipmentDestroyed": [] },
+              { "alive": true, "armorRemaining": 10, "equipmentDestroyed": [] },
+              { "alive": true, "armorRemaining": 10, "equipmentDestroyed": [] }
+            ],
+            "legAttackCommitted": false,
+            "mimeticActiveThisTurn": false,
+            "stealthKind": "none",
+            "hasMagneticClamp": false,
+            "hasVibroClaws": false,
+            "vibroClawCount": 0,
+            "swarmDamage": { "perTrooper": 3, "flat": 0 },
+            "destroyed": false
+          }
+        },
+        "damageThisPhase": 0,
+        "movedBackwardThisTurn": false,
+        "usedMechanicalJumpBoosterThisTurn": false,
+        "isSpotting": false
+      },
+      "foe": {
+        "id": "foe",
+        "unitType": "BattleMech",
+        "hasTSM": false,
+        "hasMASC": false,
+        "hasSupercharger": false,
+        "autoEject": true,
+        "criticalSlotManifest": {
+          "head": [
+            {
+              "slotIndex": 0,
+              "componentType": "life_support",
+              "componentName": "Life Support",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "sensor",
+              "componentName": "Sensors",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "cockpit",
+              "componentName": "Cockpit",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "sensor",
+              "componentName": "Sensors",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "life_support",
+              "componentName": "Life Support",
+              "destroyed": false
+            }
+          ],
+          "center_torso": [
+            {
+              "slotIndex": 0,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "gyro",
+              "componentName": "Gyro",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "gyro",
+              "componentName": "Gyro",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "gyro",
+              "componentName": "Gyro",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 6,
+              "componentType": "gyro",
+              "componentName": "Gyro",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 7,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 8,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 9,
+              "componentType": "engine",
+              "componentName": "Fusion Engine",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 10,
+              "componentType": "weapon",
+              "componentName": "Medium Laser",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-medium-laser-3"
+            },
+            {
+              "slotIndex": 11,
+              "componentType": "weapon",
+              "componentName": "Medium Laser",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-medium-laser-4"
+            }
+          ],
+          "left_torso": [
+            {
+              "slotIndex": 0,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "weapon",
+              "componentName": "LRM 20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-lrm-20-1"
+            },
+            {
+              "slotIndex": 6,
+              "componentType": "weapon",
+              "componentName": "SRM 6",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-srm-6-1"
+            },
+            {
+              "slotIndex": 7,
+              "componentType": "weapon",
+              "componentName": "SRM 6",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-srm-6-1"
+            },
+            {
+              "slotIndex": 8,
+              "componentType": "ammo",
+              "componentName": "IS Ammo LRM-20",
+              "destroyed": false,
+              "ammoBinId": "left_torso-8-ammo-lrm-20"
+            },
+            {
+              "slotIndex": 9,
+              "componentType": "ammo",
+              "componentName": "IS Ammo LRM-20",
+              "destroyed": false,
+              "ammoBinId": "left_torso-9-ammo-lrm-20"
+            },
+            {
+              "slotIndex": 10,
+              "componentType": "ammo",
+              "componentName": "IS Ammo SRM-6",
+              "destroyed": false,
+              "ammoBinId": "left_torso-10-ammo-srm-6"
+            }
+          ],
+          "right_torso": [
+            {
+              "slotIndex": 0,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 6,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 7,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 8,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 9,
+              "componentType": "weapon",
+              "componentName": "Autocannon/20",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-ac-20-1"
+            },
+            {
+              "slotIndex": 10,
+              "componentType": "ammo",
+              "componentName": "IS Ammo AC/20",
+              "destroyed": false,
+              "ammoBinId": "right_torso-10-ac-20-ammo"
+            },
+            {
+              "slotIndex": 11,
+              "componentType": "ammo",
+              "componentName": "IS Ammo AC/20",
+              "destroyed": false,
+              "ammoBinId": "right_torso-11-ac-20-ammo"
+            }
+          ],
+          "left_arm": [
+            {
+              "slotIndex": 0,
+              "componentType": "actuator",
+              "componentName": "Shoulder",
+              "destroyed": false,
+              "actuatorType": "Shoulder"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "actuator",
+              "componentName": "Upper Arm Actuator",
+              "destroyed": false,
+              "actuatorType": "Upper Arm Actuator"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "actuator",
+              "componentName": "Lower Arm Actuator",
+              "destroyed": false,
+              "actuatorType": "Lower Arm Actuator"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "actuator",
+              "componentName": "Hand Actuator",
+              "destroyed": false,
+              "actuatorType": "Hand Actuator"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "weapon",
+              "componentName": "Medium Laser",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-medium-laser-1"
+            }
+          ],
+          "right_arm": [
+            {
+              "slotIndex": 0,
+              "componentType": "actuator",
+              "componentName": "Shoulder",
+              "destroyed": false,
+              "actuatorType": "Shoulder"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "actuator",
+              "componentName": "Upper Arm Actuator",
+              "destroyed": false,
+              "actuatorType": "Upper Arm Actuator"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "actuator",
+              "componentName": "Lower Arm Actuator",
+              "destroyed": false,
+              "actuatorType": "Lower Arm Actuator"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "actuator",
+              "componentName": "Hand Actuator",
+              "destroyed": false,
+              "actuatorType": "Hand Actuator"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "weapon",
+              "componentName": "Medium Laser",
+              "destroyed": false,
+              "weaponId": "atlas-as7-d-medium-laser-2"
+            }
+          ],
+          "left_leg": [
+            {
+              "slotIndex": 0,
+              "componentType": "actuator",
+              "componentName": "Hip",
+              "destroyed": false,
+              "actuatorType": "Hip"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "actuator",
+              "componentName": "Upper Leg Actuator",
+              "destroyed": false,
+              "actuatorType": "Upper Leg Actuator"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "actuator",
+              "componentName": "Lower Leg Actuator",
+              "destroyed": false,
+              "actuatorType": "Lower Leg Actuator"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "actuator",
+              "componentName": "Foot Actuator",
+              "destroyed": false,
+              "actuatorType": "Foot Actuator"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            }
+          ],
+          "right_leg": [
+            {
+              "slotIndex": 0,
+              "componentType": "actuator",
+              "componentName": "Hip",
+              "destroyed": false,
+              "actuatorType": "Hip"
+            },
+            {
+              "slotIndex": 1,
+              "componentType": "actuator",
+              "componentName": "Upper Leg Actuator",
+              "destroyed": false,
+              "actuatorType": "Upper Leg Actuator"
+            },
+            {
+              "slotIndex": 2,
+              "componentType": "actuator",
+              "componentName": "Lower Leg Actuator",
+              "destroyed": false,
+              "actuatorType": "Lower Leg Actuator"
+            },
+            {
+              "slotIndex": 3,
+              "componentType": "actuator",
+              "componentName": "Foot Actuator",
+              "destroyed": false,
+              "actuatorType": "Foot Actuator"
+            },
+            {
+              "slotIndex": 4,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            },
+            {
+              "slotIndex": 5,
+              "componentType": "heat_sink",
+              "componentName": "Heat Sink",
+              "destroyed": false
+            }
+          ]
+        },
+        "gyroType": "STANDARD",
+        "hasDNICockpitMod": false,
+        "heatSinks": 20,
+        "heatSinkType": "single",
+        "tonnage": 100,
+        "unitQuirks": [
+          "battle_fists_la",
+          "battle_fists_ra",
+          "distracting",
+          "command_mech",
+          "imp_com"
+        ],
+        "weaponFirepowerById": {
+          "atlas-as7-d-medium-laser-1": { "damage": 5, "longRange": 9 },
+          "atlas-as7-d-medium-laser-2": { "damage": 5, "longRange": 9 },
+          "atlas-as7-d-lrm-20-1": {
+            "damage": 20,
+            "longRange": 21,
+            "ammoType": "lrm-20"
+          },
+          "atlas-as7-d-srm-6-1": {
+            "damage": 12,
+            "longRange": 9,
+            "ammoType": "srm-6"
+          },
+          "atlas-as7-d-ac-20-1": {
+            "damage": 20,
+            "longRange": 9,
+            "ammoType": "ac-20"
+          },
+          "atlas-as7-d-medium-laser-3": { "damage": 5, "longRange": 9 },
+          "atlas-as7-d-medium-laser-4": { "damage": 5, "longRange": 9 }
+        },
+        "weaponLocationById": {
+          "atlas-as7-d-medium-laser-1": "LEFT_ARM",
+          "atlas-as7-d-medium-laser-2": "RIGHT_ARM",
+          "atlas-as7-d-lrm-20-1": "LEFT_TORSO",
+          "atlas-as7-d-srm-6-1": "LEFT_TORSO",
+          "atlas-as7-d-ac-20-1": "RIGHT_TORSO",
+          "atlas-as7-d-medium-laser-3": "CENTER_TORSO",
+          "atlas-as7-d-medium-laser-4": "CENTER_TORSO"
+        },
+        "isEvading": false,
+        "side": "opponent",
+        "position": { "q": 3, "r": -5 },
+        "facing": 3,
+        "secondaryFacing": 3,
+        "heat": 0,
+        "movementThisTurn": "stationary",
+        "hexesMovedThisTurn": 0,
+        "gunnery": 4,
+        "piloting": 5,
+        "hasDroneOS": false,
+        "activeMASC": false,
+        "activeSupercharger": false,
+        "armor": {
+          "left_arm": 34,
+          "right_arm": 34,
+          "left_torso": 32,
+          "left_torso_rear": 10,
+          "right_torso": 32,
+          "right_torso_rear": 10,
+          "center_torso": 47,
+          "center_torso_rear": 14,
+          "head": 9,
+          "left_leg": 41,
+          "right_leg": 41
+        },
+        "structure": {
+          "head": 3,
+          "center_torso": 31,
+          "left_torso": 21,
+          "right_torso": 21,
+          "left_arm": 17,
+          "right_arm": 17,
+          "left_leg": 21,
+          "right_leg": 21
+        },
+        "startingInternalStructure": {
+          "head": 3,
+          "center_torso": 31,
+          "left_torso": 21,
+          "right_torso": 21,
+          "left_arm": 17,
+          "right_arm": 17,
+          "left_leg": 21,
+          "right_leg": 21
+        },
+        "destroyedLocations": [],
+        "destroyedEquipment": [],
+        "ammo": {},
+        "pilotWounds": 0,
+        "pilotConscious": true,
+        "destroyed": false,
+        "lockState": "pending",
+        "componentDamage": {
+          "engineHits": 0,
+          "gyroHits": 0,
+          "sensorHits": 0,
+          "lifeSupport": 0,
+          "cockpitHit": false,
+          "actuators": {},
+          "weaponsDestroyed": [],
+          "heatSinksDestroyed": 0,
+          "jumpJetsDestroyed": 0,
+          "superCooledMyomerHits": 0,
+          "emergencyCoolantSystemDamaged": false,
+          "playtestAutocannonFirstCrits": [],
+          "breachedLocations": []
+        },
+        "prone": false,
+        "isStuck": false,
+        "shutdown": false,
+        "empInterferenceTurns": 0,
+        "empShutdownTurns": 0,
+        "ammoState": {
+          "left_torso-8-ammo-lrm-20": {
+            "binId": "left_torso-8-ammo-lrm-20",
+            "weaponType": "lrm-20",
+            "location": "left_torso",
+            "remainingRounds": 6,
+            "maxRounds": 6,
+            "damagePerRound": 20,
+            "isExplosive": true
+          },
+          "left_torso-9-ammo-lrm-20": {
+            "binId": "left_torso-9-ammo-lrm-20",
+            "weaponType": "lrm-20",
+            "location": "left_torso",
+            "remainingRounds": 6,
+            "maxRounds": 6,
+            "damagePerRound": 20,
+            "isExplosive": true
+          },
+          "left_torso-10-ammo-srm-6": {
+            "binId": "left_torso-10-ammo-srm-6",
+            "weaponType": "srm-6",
+            "location": "left_torso",
+            "remainingRounds": 15,
+            "maxRounds": 15,
+            "damagePerRound": 12,
+            "isExplosive": true
+          },
+          "right_torso-10-ac-20-ammo": {
+            "binId": "right_torso-10-ac-20-ammo",
+            "weaponType": "ac-20",
+            "location": "right_torso",
+            "remainingRounds": 5,
+            "maxRounds": 5,
+            "damagePerRound": 20,
+            "isExplosive": true
+          },
+          "right_torso-11-ac-20-ammo": {
+            "binId": "right_torso-11-ac-20-ammo",
+            "weaponType": "ac-20",
+            "location": "right_torso",
+            "remainingRounds": 5,
+            "maxRounds": 5,
+            "damagePerRound": 20,
+            "isExplosive": true
+          }
+        },
+        "pendingPSRs": [],
+        "weaponsFiredThisTurn": [],
+        "jammedWeapons": [],
+        "narcedBy": [],
+        "iNarcPods": [],
+        "tagDesignated": false,
+        "infernoBurning": false,
+        "isRetreating": false,
+        "hasRetreated": false,
+        "hasEjected": false,
+        "damageThisPhase": 0,
+        "movedBackwardThisTurn": false,
+        "usedMechanicalJumpBoosterThisTurn": false,
+        "isSpotting": false
+      }
+    },
+    "turnEvents": [
+      {
+        "id": "1e0243b4-4214-47ed-9d41-fdb0dcc423dc",
+        "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+        "sequence": 4,
+        "timestamp": "2026-12-28T03:20:40.683Z",
+        "type": "phase_changed",
+        "turn": 1,
+        "phase": "movement",
+        "visibility": "public",
+        "payload": { "fromPhase": "initiative", "toPhase": "movement" }
+      },
+      {
+        "id": "eff77b8f-da63-4b27-a0bb-77e1757cf59e",
+        "gameId": "e5e5b786-75e0-4c1a-85c2-b6f634f202d2",
+        "sequence": 12,
+        "timestamp": "2026-12-28T03:20:40.715Z",
+        "type": "phase_changed",
+        "turn": 1,
+        "phase": "weapon_attack",
+        "visibility": "public",
+        "payload": { "fromPhase": "movement", "toPhase": "weapon_attack" }
+      }
+    ],
+    "battleMorale": { "player": "STEADY", "opponent": "STEADY" },
+    "wholeTorsoLoss": true,
+    "meleeDamageOnce": true,
+    "minesMetOnTheWay": true,
+    "movementHeatWaits": true,
+    "rangedRules": { "rangedPenaltyPerWound": 1, "hullDownCover": "replace" },
+    "firstMover": "opponent",
+    "initiativeWinner": "player"
+  }
+}

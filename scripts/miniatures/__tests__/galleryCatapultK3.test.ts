@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -23,7 +22,7 @@ import {
   HIP_DRUMS,
   expectTorsoShells,
   expectWholeHipTops,
-  printedHipTops,
+  gunShellIds,
   vertices,
 } from './catapult.test-support';
 
@@ -81,19 +80,10 @@ describeWithModels('K3 artist carrier', () => {
         section: p.seat.section,
         shells: stripMesh(p.surfaces, G.Upper).shells.map(shellWitness),
       }));
-      // The artist's gun shells: what the print has and the bare body lacks,
-      // apart from the hip tops.
-      const tops = printedHipTops(original).map((t) => t.id);
-      const detached = print.shells.filter(
-        (s) => !tops.includes(s.id) && !witnessedShell(bare, shellWitness(s)),
-      );
+      // The artist's gun shells.
+      const detached = gunShellIds(level);
       expect(detached).toHaveLength(10);
-      expectTorsoShells(
-        level,
-        detail,
-        detached.map((shell) => shell.id),
-        TONNAGE,
-      );
+      expectTorsoShells(level, detail, detached, TONNAGE);
       const headless = vertices(
         stripMesh(assemble([S.HEAD]).surfaces, G.Upper),
       );

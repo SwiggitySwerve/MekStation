@@ -48,7 +48,6 @@ const GAP_INVALIDATED_TERMS: Readonly<
 };
 
 const HARD_BLOCKING_GAP_CODES = new Set<AerospaceEditorMassGapCode>([
-  'unknown-mixed-chassis-tech-base',
   'missing-fws-structural-tech-rating',
   'missing-fws-engine-tech-rating',
   'missing-fws-bar-rating',

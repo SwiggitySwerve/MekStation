@@ -174,7 +174,7 @@ export function computePushDisplacement(
   return translateHex(targetPosition, attackerFacing);
 }
 
-export function computePushDisplacementOutcome(options: {
+interface IShoveOptions {
   readonly grid: IHexGrid;
   readonly attackerId: string;
   readonly attackerPosition: IHexCoordinate;
@@ -182,7 +182,12 @@ export function computePushDisplacementOutcome(options: {
   readonly targetId: string;
   readonly targetPosition: IHexCoordinate;
   readonly blockerStepOutDecision?: IDisplacementBlockerStepOutDecision;
-}): IDisplacementOutcome {
+}
+
+function shoveOutcome(
+  options: IShoveOptions,
+  reason: 'push' | 'charge',
+): IDisplacementOutcome {
   const {
     attackerFacing,
     attackerId,
@@ -212,7 +217,7 @@ export function computePushDisplacementOutcome(options: {
     unitId: targetId,
     from: targetPosition,
     to: targetDestination,
-    reason: 'push',
+    reason,
     blockerStepOutDecision: options.blockerStepOutDecision,
   });
   if (targetDisplacements === null) return { displacements: [] };
@@ -223,9 +228,15 @@ export function computePushDisplacementOutcome(options: {
       attackerId,
       attackerPosition,
       targetPosition,
-      'push',
+      reason,
     ),
   };
+}
+
+export function computePushDisplacementOutcome(
+  options: IShoveOptions,
+): IDisplacementOutcome {
+  return shoveOutcome(options, 'push');
 }
 
 /**
@@ -237,58 +248,10 @@ export function computePushDisplacementOutcome(options: {
  * Source: MegaMek `TWGameManager.resolveChargeDamage`
  * (`TWGameManager.java:14884-14892`).
  */
-export function computeChargeDisplacementOutcome(options: {
-  readonly grid: IHexGrid;
-  readonly attackerId: string;
-  readonly attackerPosition: IHexCoordinate;
-  readonly attackerFacing: Facing;
-  readonly targetId: string;
-  readonly targetPosition: IHexCoordinate;
-  readonly blockerStepOutDecision?: IDisplacementBlockerStepOutDecision;
-}): IDisplacementOutcome {
-  const {
-    attackerFacing,
-    attackerId,
-    attackerPosition,
-    grid,
-    targetId,
-    targetPosition,
-  } = options;
-  const targetDestination = computePushDisplacement(
-    targetPosition,
-    attackerFacing,
-  );
-
-  if (
-    !isLegalBattleMechDisplacement(
-      grid,
-      targetId,
-      targetPosition,
-      targetDestination,
-    )
-  ) {
-    return { displacements: [] };
-  }
-
-  const targetDisplacements = computeDisplacementWithDominoChain({
-    grid,
-    unitId: targetId,
-    from: targetPosition,
-    to: targetDestination,
-    reason: 'charge',
-    blockerStepOutDecision: options.blockerStepOutDecision,
-  });
-  if (targetDisplacements === null) return { displacements: [] };
-
-  return {
-    displacements: appendAttackerFollowThrough(
-      targetDisplacements,
-      attackerId,
-      attackerPosition,
-      targetPosition,
-      'charge',
-    ),
-  };
+export function computeChargeDisplacementOutcome(
+  options: IShoveOptions,
+): IDisplacementOutcome {
+  return shoveOutcome(options, 'charge');
 }
 
 /**
@@ -547,10 +510,4 @@ export function computeDfaDisplacementOutcome(options: {
       reason,
     ),
   };
-}
-
-export function computeDfaDisplacements(
-  options: Parameters<typeof computeDfaDisplacementOutcome>[0],
-): readonly IPhysicalDisplacement[] {
-  return computeDfaDisplacementOutcome(options).displacements;
 }

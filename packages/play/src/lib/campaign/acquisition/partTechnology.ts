@@ -8,6 +8,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { systemTechnologyOf } from '@/lib/unit-cost/systemTechnology';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { UNOFFICIAL_LEVEL_ORDER } from '@/types/enums/RulesLevel';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 import {
   ammunitionTechnology,
@@ -36,18 +37,12 @@ interface ISideYears {
 }
 
 function sideYears(row: PartTechnology, clan: boolean): ISideYears {
-  const [prototype, production, common] = (
-    clan ? row.slice(6, 9) : row.slice(3, 6)
-  ) as number[];
-  const [extinct, reintroduced] = (
-    clan ? row.slice(11, 13) : row.slice(9, 11)
-  ) as number[];
   return {
-    prototype: prototype!,
-    production: production!,
-    common: common!,
-    extinct: extinct!,
-    reintroduced: reintroduced!,
+    prototype: row[clan ? 6 : 3],
+    production: row[clan ? 7 : 4],
+    common: row[clan ? 8 : 5],
+    extinct: row[clan ? 11 : 9],
+    reintroduced: row[clan ? 12 : 10],
   };
 }
 
@@ -157,16 +152,15 @@ export function isOutOfUse(
   );
 }
 
-/** SimpleTechLevel's order, and our setting's up to Experimental. */
-const [INTRO, STANDARD, ADVANCED, EXPERIMENTAL, UNOFFICIAL] = [0, 1, 2, 3, 4];
+/** SimpleTechLevel's order, which the campaign's setting counts in too. */
+const [INTRO, STANDARD, ADVANCED, EXPERIMENTAL] = [0, 1, 2, 3];
 
 /**
  * The rules level MegaMek gives the part; undefined when the table has no such
  * part. Given a `year`, the level of that year: by the side further along, and
- * unofficial, which no setting allows, before either side has a prototype. A
- * part MegaMek always calls unofficial counts as Experimental, the highest a
- * campaign can set. MegaMek 48fcb2f64 interfaces/ITechnology.java:133-165;
- * MekHQ e7adc2c6f parts/Part.java:666-672.
+ * unofficial before either side has a prototype. A part MegaMek always calls
+ * unofficial is so in every year. MegaMek 48fcb2f64
+ * interfaces/ITechnology.java:133-165; MekHQ e7adc2c6f parts/Part.java:666-672.
  */
 export function partRulesLevel(
   partId: string,
@@ -176,13 +170,12 @@ export function partRulesLevel(
   if (!row) return undefined;
   const [, , level, proto, built, common, clanProto, clanBuilt, clanCommon] =
     row;
-  if (level === UNOFFICIAL) return EXPERIMENTAL;
-  if (year === undefined) return level;
+  if (year === undefined || level === UNOFFICIAL_LEVEL_ORDER) return level;
   const reached = (...years: number[]) =>
     years.some((one) => one > 0 && one <= year);
   if (reached(common, clanCommon)) return level === INTRO ? INTRO : STANDARD;
   if (reached(built, clanBuilt)) return ADVANCED;
-  return reached(proto, clanProto) ? EXPERIMENTAL : UNOFFICIAL;
+  return reached(proto, clanProto) ? EXPERIMENTAL : UNOFFICIAL_LEVEL_ORDER;
 }
 
 /** ITechnology.getTechEra: Star League, Succession Wars, Clan, Dark Age. */

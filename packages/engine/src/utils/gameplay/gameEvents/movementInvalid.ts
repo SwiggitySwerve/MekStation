@@ -1,29 +1,16 @@
 import {
-  type Facing,
   GameEventType,
   GamePhase,
   type IGameEvent,
-  type IHexCoordinate,
   type IMovementInvalidPayload,
-  type MovementType,
 } from '@/types/gameplay';
 
 import type { IGameplayEventContext } from './eventContext';
 
 import { createEventBase } from './base';
 
-type MovementEventContext = Omit<IGameplayEventContext, 'phase'>;
-
-interface ICreateMovementInvalidEventInput extends MovementEventContext {
-  readonly from: IHexCoordinate;
-  readonly to: IHexCoordinate;
-  readonly facing: Facing;
-  readonly movementType: MovementType;
-  readonly reason: IMovementInvalidPayload['reason'];
-  readonly details?: string;
-  readonly mpCost?: number;
-  readonly heatGenerated?: number;
-}
+type ICreateMovementInvalidEventInput = Omit<IGameplayEventContext, 'phase'> &
+  IMovementInvalidPayload;
 
 export function createMovementInvalidEvent(
   input: ICreateMovementInvalidEventInput,

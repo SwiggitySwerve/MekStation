@@ -9,8 +9,6 @@
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import fs from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
 import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
@@ -22,20 +20,9 @@ import { Era } from '@/types/temporal/Era';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer.smallUnits';
 
 import { ProtoMechStructureTab } from '../ProtoMechStructureTab';
+import { open as unit, readProtoState } from './protoMechStore.test-helpers';
 
 type Store = ReturnType<typeof createProtoMechStore>;
-
-function unit(file: string): Store {
-  const definition = JSON.parse(
-    fs
-      .readFileSync(
-        path.join(process.cwd(), 'public/data/units/protomechs', file),
-        'utf8',
-      )
-      .replace(/^﻿/, ''),
-  );
-  return createProtoMechStore(mapProtoMechDefinitionToState(definition));
-}
 
 function renderTab(store: Store, readOnly = false): void {
   render(
@@ -60,20 +47,8 @@ describe('glider jump (no bonus of its own)', () => {
   });
 
   it('does not add 2 to a glider that stores jump MP (a loaded unit; the control is locked)', () => {
-    const definition = JSON.parse(
-      fs
-        .readFileSync(
-          path.join(
-            process.cwd(),
-            'public/data/units/protomechs',
-            'Svartalfa.json',
-          ),
-          'utf8',
-        )
-        .replace(/^﻿/, ''),
-    );
     const store = createProtoMechStore({
-      ...mapProtoMechDefinitionToState(definition),
+      ...readProtoState('Svartalfa.json'),
       jumpMP: 4,
     });
     renderTab(store);

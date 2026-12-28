@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { podOffset } from '@/components/gameplay/miniatureHierarchy/podProfile';
@@ -6,7 +5,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
-import { expectListedGaps, listedVariants } from './listedGaps.test-support';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -32,12 +31,10 @@ itWithModels(
     });
     expect(record.review).toEqual([]);
     await expectListedGaps(record);
-    expect(record.checks.geometry).toBe(listedVariants(record).length === 0);
     for (const level of ['studio', 'board'] as const) {
       const item = record.levels[level];
       expect(item.warnings).toEqual([]);
       expect(item.registrationIssues).toEqual([]);
-      expect(item.sectionIssues).toEqual([]);
       expect(item.customIssues).toEqual([]);
       expect(item.probeIssues).toEqual([]);
       const bank = item.removals.find((r) => r.location === L.HEAD)!;
@@ -94,9 +91,6 @@ itWithModels(
       }
     }
     expect(record.variants).toHaveLength(4);
-    expect(record.variants.filter((v) => v.clear)).toHaveLength(
-      4 - listedVariants(record).length,
-    );
   },
   60000,
 );

@@ -47,12 +47,7 @@ class AccessIssues {
   /** Records an issue against one row, addressed by a hash of its key. */
   row(code: AccessIssueCode, row: ISqliteLinkRow): void {
     const { store, table, key } = row.ref;
-    this.add({
-      code,
-      store,
-      table,
-      ref: sha256Hex(`${store}\0${table}\0${key}`),
-    });
+    this.named(code, store, table, key);
   }
 
   /** Records an issue against a named object or group, hashed. */

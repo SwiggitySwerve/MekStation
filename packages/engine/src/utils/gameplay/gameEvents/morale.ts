@@ -1,34 +1,18 @@
-/**
- * Combat morale and withdrawal event creators.
- *
- * Factory functions for the three event types added by
- * `MoraleShifted`,
- * `WithdrawalDeclared`, and `ForcedWithdrawalTriggered`.
- */
-
 import {
   GameEventType,
   type GamePhase,
-  type GameSide,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
   type IMoraleShiftedPayload,
   type IWithdrawalDeclaredPayload,
-  type MoraleLevel,
 } from '@/types/gameplay';
+
+import type { IGameplayEventContext } from './eventContext';
 
 import { createEventBase } from './base';
 
-interface ICreateMoraleShiftedEventInput {
-  readonly gameId: string;
-  readonly sequence: number;
-  readonly turn: number;
-  readonly phase: GamePhase;
-  readonly side: GameSide;
-  readonly from: MoraleLevel;
-  readonly to: MoraleLevel;
-  readonly cause: string;
-}
+type ICreateMoraleShiftedEventInput = Omit<IGameplayEventContext, 'unitId'> &
+  IMoraleShiftedPayload;
 
 /**
  * Emitted when a
@@ -91,12 +75,6 @@ export function createWithdrawalDeclaredEvent(
   };
 }
 
-/**
- * Emitted by the
- * end-of-phase Forced Withdrawal check for each unit it compels to
- * withdraw. Always paired with a `WithdrawalDeclared` event
- * (`declaredBy: 'forced'`) for the same unit.
- */
 export function createForcedWithdrawalTriggeredEvent(
   gameId: string,
   sequence: number,

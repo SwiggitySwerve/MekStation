@@ -2,7 +2,6 @@
  * On a turned torso the rear of a long cassette can cross the body
  * centerline. Find the two faces, then measure all six lower guns looking
  * down that common direction. Keep the artist's triangle indices intact.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

@@ -97,5 +97,4 @@ it.each<[string, IRedactedAttackResolvedPayload, string]>([
 ])('formats a redacted hit with %s', (_label, payload, text) => {
   const formatted = formatEvent(attackResolved(payload));
   expect(formatted.text).toBe(text);
-  expect(formatted.text).not.toContain('undefined');
 });

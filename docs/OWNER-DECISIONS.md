@@ -91,7 +91,7 @@ Answers from an interview on the evening of 25 December 2026. They replace the o
 - **Old matches** (24 December 2026). Finished battles and their replays stay until the player deletes them. Lobbies that never started are removed after a week.
 - **The warning about uneven sides stays at 20% Battle Value** (24 December 2026).
 - **A friend at home may join a battle** (24 December 2026), with the known limits: the host turns it on and the connection is not encrypted. The code that was needed is replaced for computers by [Allow](#joining-and-returning).
-- **A match server says when it refuses a sign-in** (25 December 2026), so the page stops trying and asks to sign in again. Nobody gets more or fewer rights. Built.
+- **The match server may answer "sign-in refused"** (25 December 2026), so the page stops trying and asks to sign in again. Nobody gets more or fewer rights. Built.
 - **An imported export file takes control of its solo campaigns** (24 December 2026), in the desktop app only. The old computer keeps its own copy.
 - **Lost troopers are replaced by unnamed replacements** (24 December 2026), bought between battles. A trooper has no name or record.
 - **Units per hex follow MegaMek** (24 December 2026): two per side and four in all, with its exceptions. Two 'Mechs never share a hex unless grappled. When a hex gets too full, the unit that came last leaves, where MegaMek rolls a die (chosen by an agent).
@@ -119,7 +119,6 @@ Answers from an interview on the evening of 25 December 2026. They replace the o
 - **The host alone may settle a co-op battle without playing it** (25 December 2026). Guests see the result.
 - **An old campaign without a shared log gets one when it is next opened** (25 December 2026), after a backup of the save. Built.
 - **While nobody hosts a shared campaign, another profile on the host's own computer may still change it** (25 December 2026). To be looked at again before play with strangers.
-- **The match server may answer "sign-in refused"** (25 December 2026), so the page stops trying and asks the player to sign in again.
 - **A home battle can be opened again while it runs** (25 December 2026). On the host's own computer the present or the first host may open it to the home network again. The first host may take the lead back after 60 seconds, only while the present host is away. Built, with a new code and only for its players. The later answers on [joining and returning](#joining-and-returning) replace the parts that kept out a friend whose browser lost its sign-in and every newcomer, and that made players type a new code.
 - **Six more aircraft loads are sold to campaigns** (25 December 2026), with MegaMek's values: the small and the large fuel-air bomb, the rocket launcher pod, the TAG pod, the air-to-air Arrow and the Light Air-to-Air Missile.
 - **"(AI)" marks the player's side's units that the computer plays on the battle map's name plates** (25 December 2026).
@@ -186,6 +185,7 @@ Answers of 22 December 2026. The result is described in [Packages](../packages/R
 - **Beast-mounted infantry has no Mount or Dismount.** 24 December 2026.
 - **Piloting checks are rolled after every phase, as in MegaMek.** 25 December 2026. Finished replays stay as they were.
 - **Laying charges and detonating stay hidden from the other side until they happen.** 24 December 2026.
+- **A carried-off squad is captured.** 27 December 2026, "Captured, as MegaMek". A squad swarming a unit that flees leaves the map with it, captured (`TWGameManager.java:6411-6432`). In a campaign the owner of a captured squad has it back only by holding the field, and the side that captured it gets what captured units already give (MekHQ `ResolveScenarioTracker.java:610-680`). A squad on a unit that a skid or sideslip pushes off the map leaves with it too, but is not captured (`:4765-4775`): its owner always has it back, field or no field. Built.
 - **A dropped player's units go to the host.** In co-op the host takes over the units of a player who leaves; the side does not concede. 22 December 2026, answered "also yes". The later answer on [a player who steps away](#joining-and-returning) also applies.
 - **Replays and online matches draw mechs at their real size.** 22 December 2026, "yes".
 
@@ -204,9 +204,17 @@ Answers of 23 December 2026.
   - The last lines without an answer (5, 6, 17, 18, 22, 27, 45, 46, 49, 59, 76, 81, 85, 89 and 94), 25 December 2026: Total Warfare stays the standard, and each Core rule is offered as a house rule that is off by default. Line 76 needs no switch, because a charge is ordered after all moves.
   - A leg breached under water (line 105), 25 December 2026: Total Warfare stays the standard; Core's rule, that the leg counts as destroyed, is offered as a house rule that is off by default.
 - **Wrong equipment catalog values are corrected to match MegaMek as they are found.** First a named list, then: "Yeah fix the catalog errors as you find them". Every old and new value is reported.
+- **Three unit entries corrected, 27 December 2026,** approved for these three only. The Hatamoto-Kaeru HTM-35X and the Spindrift SDT-1A go from 4 jump MP to 0, as MegaMek counts their jets and they have none. The Uni ATAE-70 ArtilleryMech goes from two Thumpers to one, which is what its 15 critical slots hold; MegaMek 0.51.01.17 still loads two from the source file and gives BV 865, so MekStation's BV (822) differs from it.
 - **Quirks always apply, and can be turned off.** "Usually quirks are just a thing that will always happen all the time. [...] go ahead and build in the ability for them to be disabled if somebody really wants to".
 - **A shared game needs a game master.** "game master should probably be required, handing off combat to some kind of AI is not the best option right now but probably explore the possibilities". Replaced on 25 December 2026: with [nobody free to lead](#leading-and-going-back), the app referees. The design is in [Shared games](SHARED-GAMES-DESIGN.md).
 - **Node 26.** "switch to 26", for the project and, next to Node 24, on the development machine.
+
+Answers of 27 December 2026.
+
+- **Seventeen unofficial field guns are added to the catalog,** with the ammunition they lacked and MegaMek's values: "Add all 17". No other records.
+- **Precision rounds for AC/5, AC/10 and AC/20 are added:** "Add all three".
+- **A 'Mech with a Partial Wing shows its jets and its total jump:** "Show jets and total". The printed sheet follows MegaMekLab; atmosphere and damage stay out of the editor.
+- **Armor-piercing autocannon rounds come as many to the ton as in MegaMek:** 36 for the AC/2 and 16 for the AC/5, not 22 and 10. Their Battle Value is MegaMek's too, 5 and 9 a ton.
 
 ## Building MekStation
 

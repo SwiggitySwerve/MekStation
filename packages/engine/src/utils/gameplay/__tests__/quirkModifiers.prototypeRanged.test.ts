@@ -1,10 +1,11 @@
+import type { IGameSession } from '@/types/gameplay';
+
 import { buildDefaultComponentDamageState } from '../componentDamage';
 import {
   resolveCriticalHits,
   rollCriticalHits,
 } from '../criticalHitResolution';
 import { hydrateGameSessionFromEvents } from '../gameSessionCore';
-import { replayToSequence } from '../gameSessionReplay';
 import {
   getCriticalRollQuirkModifier,
   hasQuirk,
@@ -19,6 +20,17 @@ import {
   sessionPrototypeHit,
   sourcePrototypeQuirks,
 } from './quirkModifiers.prototypeRanged.fixtures';
+import { replayForms } from './replayForms.test-helpers';
+
+// Public torso ladder with Prototype: roll, criticals.
+const PROTOTYPE_LADDER = [
+  [5, 0],
+  [6, 1],
+  [7, 1],
+  [8, 2],
+  [9, 2],
+  [10, 3],
+];
 
 // MegaMek48fcb2f64 TWGameManager.java:23257-23258,23290-23308.
 describe('Prototype and Poor Workmanship on ranged critical rolls', () => {
@@ -56,15 +68,7 @@ describe('Prototype and Poor Workmanship on ranged critical rolls', () => {
       expect(criticalEvents(events)).toHaveLength(count);
   });
 
-  it.each([
-    [5, 0],
-    [6, 1],
-    [7, 1],
-    [8, 2],
-    [9, 2],
-    [10, 3],
-    [12, 3],
-  ])(
+  it.each([...PROTOTYPE_LADDER, [12, 3]])(
     'adds +2 before the public torso ladder: %i -> %i criticals',
     (roll, count) => {
       let index = 0;
@@ -96,36 +100,22 @@ describe('Prototype and Poor Workmanship on ranged critical rolls', () => {
     }
   });
 
-  it.each([
-    [5, 0],
-    [6, 1],
-    [7, 1],
-    [8, 2],
-    [9, 2],
-    [10, 3],
-  ])('session and runner apply the native ladder at %i', (roll, count) => {
-    const session = prototypeSession(['prototype']);
-    expect(
-      criticalEvents(sessionPrototypeHit(session, roll).events),
-    ).toHaveLength(count);
-    expect(
-      criticalEvents(runnerPrototypeHit(session, roll).events),
-    ).toHaveLength(count);
-  });
+  it.each(PROTOTYPE_LADDER)(
+    'session and runner apply the native ladder at %i',
+    (roll, count) => {
+      const session = prototypeSession(['prototype']);
+      expect(
+        criticalEvents(sessionPrototypeHit(session, roll).events),
+      ).toHaveLength(count);
+      expect(
+        criticalEvents(runnerPrototypeHit(session, roll).events),
+      ).toHaveLength(count);
+    },
+  );
 
   it('retains the source quirk and actual critical events through serialized hydration and replayToSequence', () => {
     const session = prototypeSession(sourcePrototypeQuirks);
-    const last = session.events.at(-1);
-    if (!last) throw new Error('Expected session events');
-    const hydrated = hydrateGameSessionFromEvents(
-      session.id,
-      JSON.parse(JSON.stringify(session.events)),
-    );
-    for (const candidate of [
-      session,
-      hydrated,
-      { ...session, currentState: replayToSequence(session, last.sequence) },
-    ]) {
+    for (const candidate of replayForms(session, 'Expected session events')) {
       expect(candidate.currentState.units.target.unitQuirks).toContain(
         'prototype',
       );
@@ -182,24 +172,11 @@ describe('Prototype and Poor Workmanship on ranged critical rolls', () => {
     (roll) => {
       const baseline = prototypeSession([]);
       const unrelated = prototypeSession([], { attackerQuirks: ['prototype'] });
-      expect(
-        criticalEvents(sessionPrototypeHit(baseline, roll).events).map(
-          (event) => event.payload,
-        ),
-      ).toEqual(
-        criticalEvents(sessionPrototypeHit(unrelated, roll).events).map(
-          (event) => event.payload,
-        ),
-      );
-      expect(
-        criticalEvents(runnerPrototypeHit(baseline, roll).events).map(
-          (event) => event.payload,
-        ),
-      ).toEqual(
-        criticalEvents(runnerPrototypeHit(unrelated, roll).events).map(
-          (event) => event.payload,
-        ),
-      );
+      for (const hit of [sessionPrototypeHit, runnerPrototypeHit]) {
+        const payloads = (session: IGameSession) =>
+          criticalEvents(hit(session, roll).events).map((e) => e.payload);
+        expect(payloads(baseline)).toEqual(payloads(unrelated));
+      }
     },
   );
 });

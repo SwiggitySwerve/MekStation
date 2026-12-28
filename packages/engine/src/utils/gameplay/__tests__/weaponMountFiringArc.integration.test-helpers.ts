@@ -5,24 +5,18 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import {
-  Facing,
-  FiringArc,
-  GameSide,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { FiringArc, GameSide, LockState } from '@/types/gameplay';
+
+import { createHex } from '../hexGrid';
+import { coordToKey } from '../hexMath';
+import { unitWith } from './unitFlagDomain.test-helpers';
 
 export function makeGrid(): IHexGrid {
   const hexes = new Map<string, IHex>();
   for (let q = -4; q <= 4; q++) {
     for (let r = -4; r <= 4; r++) {
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: 'clear',
-        elevation: 0,
-      });
+      const coord = { q, r };
+      hexes.set(coordToKey(coord), createHex(coord));
     }
   }
   return { config: { radius: 4 }, hexes };
@@ -32,27 +26,12 @@ export function makeUnitState(
   id: string,
   overrides: Partial<IUnitGameState> = {},
 ): IUnitGameState {
-  return {
-    id,
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
+  return unitWith(id, GameSide.Player, {
     prone: false,
     gunnery: 4,
     lockState: LockState.Planning,
     ...overrides,
-  };
+  });
 }
 
 export function makeWeapon(
@@ -82,9 +61,7 @@ export function makeWeapon(
 // - (-2,2) is 240°: Left relative to legs (North), Rear relative to torso (Northeast).
 // - (1,1) is 150°: Rear relative to legs (North), Right relative to torso (Northeast),
 //   but WOULD be Front if a +1 twist were erroneously applied twice (to Southeast 120°).
-export const torsoFront = makeWeapon('ct-ml', 'center_torso', {
-  mountingArc: FiringArc.Front,
-});
+export const torsoFront = makeWeapon('ct-ml', 'center_torso');
 export const torsoRear = makeWeapon('ct-rear-ml', 'center_torso', {
   mountingArc: FiringArc.Rear,
 });
@@ -96,9 +73,5 @@ export const leftArm = makeWeapon('la-ml', 'left_arm', {
   mountingArc: undefined,
   mountingArcs: [FiringArc.Front, FiringArc.Left],
 });
-export const leftLeg = makeWeapon('ll-ml', 'left_leg', {
-  mountingArc: FiringArc.Front,
-});
-export const rightLeg = makeWeapon('rl-ml', 'RL', {
-  mountingArc: FiringArc.Front,
-});
+export const leftLeg = makeWeapon('ll-ml', 'left_leg');
+export const rightLeg = makeWeapon('rl-ml', 'RL');

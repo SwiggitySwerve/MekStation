@@ -984,7 +984,6 @@ jobs:
           HOSTNAME: '127.0.0.1'
           # The library-smoke step writes its own report folder.
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-gates
-          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/gates.json
         run: node scripts/playwright/run-ci-e2e.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts e2e/customizer-mech-crew-roster.spec.ts e2e/gm-campaign-ledger-control-plane.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=1 --shard=${{ matrix.shard }}/2 --output=test-results/gates
 
       # Each library test saves under a unique per-worker/UUID chassis/model
@@ -997,8 +996,6 @@ jobs:
           CI_E2E_DATA_SPECS: ${{ steps.changes.outputs.data-specs || '[]' }}
           MEKSTATION_E2E_SERVER_COMMAND: 'node .next/standalone/server.js'
           HOSTNAME: '127.0.0.1'
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-library-smoke
-          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/library-smoke.json
         run: node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts e2e/tactical-map-visual-smoke.spec.ts --project=chromium --workers=4 --shard=${{ matrix.shard }}/2 --output=test-results/library-smoke
 
       - name: Run data- and flow-keyed regression specs
@@ -1007,8 +1004,6 @@ jobs:
           CI_E2E_DATA_SPECS: ${{ steps.changes.outputs.data-specs || '[]' }}
           MEKSTATION_E2E_SERVER_COMMAND: 'node .next/standalone/server.js'
           HOSTNAME: '127.0.0.1'
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-data
-          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/data.json
         run: node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/2 --output=test-results/data
 
       # Each test that passed only on retry becomes a warning annotation at

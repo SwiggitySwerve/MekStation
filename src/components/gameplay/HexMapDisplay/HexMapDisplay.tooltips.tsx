@@ -11,17 +11,8 @@ import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProj
 import type { IMovementUsed } from '../overlays/waypointBadge';
 import type { IsometricTerrainOccluderInfo } from './projection';
 
-import { CombatC3ContextRows } from './HexMapDisplay.combatC3Context';
-import { CombatCoverContextRows } from './HexMapDisplay.combatCoverContext';
-import { CombatEnvironmentContextRows } from './HexMapDisplay.combatEnvironmentContext';
-import { CombatIndirectFireContextRows } from './HexMapDisplay.combatIndirectFireContext';
-import { CombatLosContextRows } from './HexMapDisplay.combatLosContext';
-import { CombatMinimumRangeContextRows } from './HexMapDisplay.combatMinimumRangeContext';
-import { CombatReasonContextRows } from './HexMapDisplay.combatReasonContext';
+import { CombatDetailRows } from './HexMapDisplay.combatDetailRows';
 import { CombatTargetingContextRows } from './HexMapDisplay.combatTargetingContext';
-import { CombatVisibilityContextRows } from './HexMapDisplay.combatVisibilityContext';
-import { CombatWeaponImpactRows } from './HexMapDisplay.combatWeaponImpacts';
-import { CombatWeaponOptionRows } from './HexMapDisplay.combatWeaponOptions';
 import { CombinedTacticalHoverTooltip } from './HexMapDisplay.combinedTooltip';
 import { CompactTabletopHoverTooltip } from './HexMapDisplay.compactTooltip';
 import { MovementCostContextRows } from './HexMapDisplay.movementCostContext';
@@ -34,20 +25,15 @@ import {
   TerrainContextRows,
   TerrainHoverTooltip,
 } from './HexMapDisplay.terrainTooltip';
-import { CombatToHitModifierRows } from './HexMapDisplay.toHitModifierRows';
 import {
   formatCombatHoverStatusLabel,
   formatCombatHoverTargetLabel,
-  formatCombatWeaponImpactLabel,
-  formatCombatWeaponLabel,
   formatMovementHoverCost,
   formatMovementHoverModeSuffix,
-  formatToHitModifierLabel,
 } from './HexMapDisplay.tooltipFormatters';
 
 interface MapHtmlOverlaysProps {
   readonly hoverUnreachable: boolean;
-  readonly hoverUnreachableReason?: string;
   readonly hoverMovementInfo?: IMovementRangeHex;
   readonly hoverCombatInfo?: ICombatRangeHex;
   readonly hoverTerrainInfo?: IHexTerrain;
@@ -66,7 +52,6 @@ interface MapHtmlOverlaysProps {
 
 function renderMapHoverTooltip({
   hoverUnreachable,
-  hoverUnreachableReason,
   hoverMovementInfo,
   hoverCombatInfo,
   hoverTerrainInfo,
@@ -80,7 +65,6 @@ function renderMapHoverTooltip({
     return (
       <CompactTabletopHoverTooltip
         hoverUnreachable={hoverUnreachable}
-        hoverUnreachableReason={hoverUnreachableReason}
         hoverMovementInfo={hoverMovementInfo}
         hoverCombatInfo={hoverCombatInfo}
         hoverTerrainInfo={hoverTerrainInfo}
@@ -114,7 +98,6 @@ function renderMapHoverTooltip({
   if (hoverUnreachable) {
     return (
       <UnreachableHoverTooltip
-        reason={hoverUnreachableReason}
         terrain={hoverTerrainInfo}
         projection={hoverProjectionInfo}
         isometricOccluderInfo={hoverIsometricOccluderInfo}
@@ -144,43 +127,50 @@ function renderMapHoverTooltip({
   );
 }
 
-export function MapHtmlOverlays({
-  hoverUnreachable,
-  hoverUnreachableReason,
-  hoverMovementInfo,
-  hoverCombatInfo,
-  hoverTerrainInfo,
-  hoverProjectionInfo,
-  hoverIsometricOccluderInfo,
-  compactTabletop = false,
-  tokens,
-  movementUsed,
-}: MapHtmlOverlaysProps): React.ReactElement {
+export function MapHtmlOverlays(
+  props: MapHtmlOverlaysProps,
+): React.ReactElement {
+  return <>{renderMapHoverTooltip(props)}</>;
+}
+
+/** The hex's terrain, occluder and projection rows under one tooltip. */
+function HoverContextRows({
+  terrain,
+  projection,
+  isometricOccluderInfo,
+  testIdPrefix,
+}: {
+  readonly terrain?: IHexTerrain;
+  readonly projection?: ITacticalMapHexProjection;
+  readonly isometricOccluderInfo?: IsometricTerrainOccluderInfo;
+  readonly testIdPrefix: string;
+}): React.ReactElement {
   return (
     <>
-      {renderMapHoverTooltip({
-        hoverUnreachable,
-        hoverUnreachableReason,
-        hoverMovementInfo,
-        hoverCombatInfo,
-        hoverTerrainInfo,
-        hoverProjectionInfo,
-        hoverIsometricOccluderInfo,
-        compactTabletop,
-        tokens,
-        movementUsed,
-      })}
+      {terrain && (
+        <TerrainContextRows
+          terrain={terrain}
+          projection={projection}
+          testIdPrefix={testIdPrefix}
+        />
+      )}
+      <IsometricOccluderContextRows
+        info={isometricOccluderInfo}
+        testIdPrefix={testIdPrefix}
+      />
+      <ProjectionContextRows
+        projection={projection}
+        testIdPrefix={testIdPrefix}
+      />
     </>
   );
 }
 
 function UnreachableHoverTooltip({
-  reason,
   terrain,
   projection,
   isometricOccluderInfo,
 }: {
-  readonly reason?: string;
   readonly terrain?: IHexTerrain;
   readonly projection?: ITacticalMapHexProjection;
   readonly isometricOccluderInfo?: IsometricTerrainOccluderInfo;
@@ -192,27 +182,10 @@ function UnreachableHoverTooltip({
       role="tooltip"
     >
       <div>Unreachable</div>
-      {reason && (
-        <div
-          className="text-text-theme-primary mt-0.5 text-[11px] font-normal"
-          data-testid="hex-unreachable-tooltip-reason"
-        >
-          {reason}
-        </div>
-      )}
-      {terrain && (
-        <TerrainContextRows
-          terrain={terrain}
-          projection={projection}
-          testIdPrefix="hex-unreachable-tooltip"
-        />
-      )}
-      <IsometricOccluderContextRows
-        info={isometricOccluderInfo}
-        testIdPrefix="hex-unreachable-tooltip"
-      />
-      <ProjectionContextRows
+      <HoverContextRows
+        terrain={terrain}
         projection={projection}
+        isometricOccluderInfo={isometricOccluderInfo}
         testIdPrefix="hex-unreachable-tooltip"
       />
     </div>
@@ -246,19 +219,10 @@ function MovementHoverTooltip({
       <div data-testid="hex-movement-tooltip-cost">
         MP: {formatMovementHoverCost(movementInfo.mpCost)}
       </div>
-      {terrain && (
-        <TerrainContextRows
-          terrain={terrain}
-          projection={projection}
-          testIdPrefix="hex-movement-tooltip"
-        />
-      )}
-      <IsometricOccluderContextRows
-        info={isometricOccluderInfo}
-        testIdPrefix="hex-movement-tooltip"
-      />
-      <ProjectionContextRows
+      <HoverContextRows
+        terrain={terrain}
         projection={projection}
+        isometricOccluderInfo={isometricOccluderInfo}
         testIdPrefix="hex-movement-tooltip"
       />
       <MovementModeOptionRows
@@ -297,9 +261,6 @@ function CombatHoverTooltip({
   readonly isometricOccluderInfo?: IsometricTerrainOccluderInfo;
 }): React.ReactElement {
   const targetLabel = formatCombatHoverTargetLabel(combatInfo);
-  const weaponLabel = formatCombatWeaponLabel(combatInfo);
-  const modifierLabel = formatToHitModifierLabel(combatInfo);
-  const weaponImpactLabel = formatCombatWeaponImpactLabel(combatInfo);
 
   return (
     <div
@@ -316,86 +277,16 @@ function CombatHoverTooltip({
         projection={projection}
         testIdPrefix="hex-combat-tooltip"
       />
-      {terrain && (
-        <TerrainContextRows
-          terrain={terrain}
-          projection={projection}
-          testIdPrefix="hex-combat-tooltip"
-        />
-      )}
-      <IsometricOccluderContextRows
-        info={isometricOccluderInfo}
+      <HoverContextRows
+        terrain={terrain}
+        projection={projection}
+        isometricOccluderInfo={isometricOccluderInfo}
         testIdPrefix="hex-combat-tooltip"
       />
-      <ProjectionContextRows
+      <CombatDetailRows
+        combatInfo={combatInfo}
         projection={projection}
         testIdPrefix="hex-combat-tooltip"
-      />
-      {weaponLabel && (
-        <div data-testid="hex-combat-tooltip-weapons">{weaponLabel}</div>
-      )}
-      <CombatWeaponOptionRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-combat-tooltip-weapon-options"
-      />
-      <CombatEnvironmentContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-combat-tooltip-environment-context"
-      />
-      {weaponImpactLabel && (
-        <div data-testid="hex-combat-tooltip-weapon-impact">
-          {weaponImpactLabel}
-        </div>
-      )}
-      <CombatWeaponImpactRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-combat-tooltip-weapon-impact-detail"
-      />
-      <CombatVisibilityContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-combat-tooltip-visibility"
-      />
-      <CombatCoverContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-combat-tooltip-cover"
-      />
-      <CombatMinimumRangeContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-combat-tooltip-minimum-range"
-      />
-      <CombatIndirectFireContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-combat-tooltip-indirect-fire"
-      />
-      <CombatC3ContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-combat-tooltip-c3-context"
-      />
-      <CombatLosContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-combat-tooltip-los-context"
-      />
-      {modifierLabel && (
-        <div data-testid="hex-combat-tooltip-modifiers">{modifierLabel}</div>
-      )}
-      <CombatToHitModifierRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-combat-tooltip-to-hit-modifiers"
-      />
-      <CombatReasonContextRows
-        combatInfo={combatInfo}
-        projection={projection}
-        testId="hex-combat-tooltip-reason"
       />
     </div>
   );

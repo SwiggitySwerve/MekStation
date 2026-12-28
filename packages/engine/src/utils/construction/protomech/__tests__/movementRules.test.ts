@@ -1,10 +1,7 @@
 /**
- * ProtoMech movement construction rules against the pinned Java verifier.
- *
- * `fixtures/movement-java-verdicts.json` is the output of the original
- * `TestProtoMek.correctMovement` (MegaMek 48fcb2f64, TestProtoMek.java:443-470) run by
- * `fixtures/ProtoMekMovementProbe.java` over synthetic variants text-edited from the
- * pinned Hydra 2. Every variant must get Java's verdict and Java's message.
+ * `protoMaxJumpMP` against `TestProtoMek.maxJumpMP` (MegaMek 48fcb2f64) over the
+ * variants in `fixtures/movement-java-verdicts.json`. The verdicts and messages of
+ * those variants are checked in `movementRules.pinnedParity.test.ts`.
  */
 
 import {
@@ -17,23 +14,9 @@ import {
 } from '../movementRules';
 import fixture from './fixtures/movement-java-verdicts.json';
 
-interface Variant {
-  name: string;
-  motion: string;
-  walk: number;
-  jump: number;
-  umu: number;
-  improvedJets: boolean;
-  javaMaxJumpMP: number;
-  correctMovement: boolean;
-  message: string;
-}
-
-const VARIANTS = fixture.variants as Variant[];
-
-describe('getProtoMovementErrors agrees with TestProtoMek.correctMovement', () => {
+describe('protoMaxJumpMP agrees with the pinned Java variants', () => {
   it('computes the same maximum jump as TestProtoMek.maxJumpMP', () => {
-    for (const v of VARIANTS) {
+    for (const v of fixture.variants) {
       expect(protoMaxJumpMP(v.walk, v.improvedJets)).toBe(v.javaMaxJumpMP);
     }
   });
