@@ -15,9 +15,9 @@ const forearm =
   hand +
   ')';
 const foot =
-  '(ankle-bearing|anklet|bridge|collar|frame-hinge|heel|outer-lug|rear-collar|saddle|source-sole|stirrup|toe)';
+  '(ankle-bearing|anklet|bridge|collar|frame-hinge|heel|outer-lug|rear-collar|saddle|sole|stirrup|toe)';
 const shin =
-  '(achilles|bearing-step|cheek|counterweight|frame-(knuckle|rear-return)|joint-frame-pad|knee-link|kneecap|pastern|pod|rear-crown|rear-pad|rear-step|shield-lip|source-calf|tibia|upright|' +
+  '(achilles|bearing-step|cheek|counterweight|frame-(knuckle|rear-return)|joint-frame-pad|knee-link|kneecap|pastern|pod|rear-crown|rear-pad|rear-step|shield-lip|calf|tibia|upright|' +
   foot +
   ')';
 

@@ -1,4 +1,541 @@
 {
+  "awesome-original": [
+    {
+      "section": "head",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [0, 0, 39],
+        "normal": [0, 0, 1]
+      },
+      "bounds": {
+        "lo": [-3.38, -3.12, 39],
+        "hi": [3.38, 12.778319358825684, 52]
+      }
+    },
+    {
+      "section": "left-torso",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-4.68, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-19.255840301513672, -52, -0.52],
+        "hi": [19.110000610351562, 52, 52.52]
+      }
+    },
+    {
+      "section": "left-torso",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-3.64, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-19.255840301513672, -52, 37.44],
+        "hi": [19.110000610351562, 52, 52.52]
+      }
+    },
+    {
+      "section": "right-torso",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [4.68, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-19.255840301513672, -52, -0.52],
+        "hi": [19.110000610351562, 52, 52.52]
+      }
+    },
+    {
+      "section": "right-torso",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [3.64, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-19.255840301513672, -52, 37.44],
+        "hi": [19.110000610351562, 52, 52.52]
+      }
+    },
+    {
+      "section": "left-upper-arm",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-12.687999999999999, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-19.255840301513672, -52, -0.52],
+        "hi": [19.110000610351562, 52, 52.52]
+      }
+    },
+    {
+      "section": "right-upper-arm",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [12.687999999999999, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-19.255840301513672, -52, -0.52],
+        "hi": [19.110000610351562, 52, 52.52]
+      }
+    },
+    {
+      "section": "left-forearm",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-12.687999999999999, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-19.255840301513672, -52, 0],
+        "hi": [19.110000610351562, 52, 33.852]
+      }
+    },
+    {
+      "section": "right-forearm",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [12.687999999999999, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-19.255840301513672, -52, 0],
+        "hi": [19.110000610351562, 52, 32.76]
+      }
+    },
+    {
+      "section": "left-hand",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-13, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-19.255840301513672, 8.06, -0.52],
+        "hi": [19.110000610351562, 52, 52.52]
+      }
+    },
+    {
+      "section": "left-hand",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-16.302, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-19.255840301513672, 5.72, -0.52],
+        "hi": [19.110000610351562, 52, 52.52]
+      }
+    },
+    {
+      "section": "left-thigh",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-2.6, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.6292667388916, -52, -0.52],
+        "hi": [16.492876052856445, 52, 22.36]
+      }
+    },
+    {
+      "section": "right-thigh",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [2.6, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.6292667388916, -52, -0.52],
+        "hi": [16.492876052856445, 52, 22.36]
+      }
+    },
+    {
+      "section": "left-shin",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-2.6, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.6292667388916, -52, -0.52],
+        "hi": [16.492876052856445, 52, 14.248]
+      }
+    },
+    {
+      "section": "left-shin",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-2.6, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.6292667388916, 3.1719999999999997, -0.52],
+        "hi": [16.492876052856445, 52, 17.16]
+      }
+    },
+    {
+      "section": "left-shin",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-10.92, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.6292667388916, -52, -0.52],
+        "hi": [16.492876052856445, 52, 17.68]
+      }
+    },
+    {
+      "section": "left-shin",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-2.6, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.6292667388916, 0.78, 16.224],
+        "hi": [16.492876052856445, 2.6, 17.16]
+      }
+    },
+    {
+      "section": "right-shin",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [2.6, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.6292667388916, -52, -0.52],
+        "hi": [16.492876052856445, 52, 15.08]
+      }
+    },
+    {
+      "section": "right-shin",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [2.6, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.6292667388916, 2.6, -0.52],
+        "hi": [16.492876052856445, 52, 20.54]
+      }
+    },
+    {
+      "section": "right-shin",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [11.44, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.6292667388916, -52, -0.52],
+        "hi": [16.492876052856445, 52, 17.68]
+      }
+    },
+    {
+      "section": "right-shin",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [0, 0, 17.524],
+        "normal": [0, 0, -1]
+      },
+      "bounds": {
+        "lo": [6.76, 0, 16.12],
+        "hi": [9.36, 2.08, 17.68]
+      }
+    },
+    {
+      "section": "left-foot",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-2.6, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.6292667388916, -52, -0.52],
+        "hi": [16.492876052856445, 52, 7.54]
+      }
+    },
+    {
+      "section": "right-foot",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [2.6, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.6292667388916, -52, -0.52],
+        "hi": [16.492876052856445, 52, 7.54]
+      }
+    }
+  ],
+  "banshee-original": [
+    {
+      "section": "head",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [0, 0, 47.722],
+        "normal": [0, 0, 1]
+      },
+      "bounds": {
+        "lo": [-4.28, -3.21, 47.722],
+        "hi": [4.28, 11.28849983215332, 53.5]
+      }
+    },
+    {
+      "section": "left-torso",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-4.28, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.798999786376953, -53.5, -0.535],
+        "hi": [17.342512130737305, 53.5, 54.035]
+      }
+    },
+    {
+      "section": "right-torso",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [4.28, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.798999786376953, -53.5, -0.535],
+        "hi": [17.342512130737305, 53.5, 54.035]
+      }
+    },
+    {
+      "section": "left-upper-arm",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-7.49, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.798999786376953, -53.5, -0.535],
+        "hi": [17.342512130737305, 53.5, 54.035]
+      }
+    },
+    {
+      "section": "right-upper-arm",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [7.49, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.798999786376953, -53.5, -0.535],
+        "hi": [17.342512130737305, 53.5, 54.035]
+      }
+    },
+    {
+      "section": "left-forearm",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-9.63, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.798999786376953, -53.5, 0],
+        "hi": [17.342512130737305, 53.5, 36.38]
+      }
+    },
+    {
+      "section": "left-forearm",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-9.63, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.798999786376953, -2.14, 0],
+        "hi": [17.342512130737305, 53.5, 39.59]
+      }
+    },
+    {
+      "section": "right-forearm",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [9.63, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.798999786376953, -53.5, 0],
+        "hi": [17.342512130737305, 53.5, 36.38]
+      }
+    },
+    {
+      "section": "left-hand",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-9.63, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.798999786376953, 6.1525, -0.535],
+        "hi": [17.342512130737305, 53.5, 54.035]
+      }
+    },
+    {
+      "section": "right-hand",
+      "group": "upper",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [9.63, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-16.798999786376953, 3.5577500000000004, -0.535],
+        "hi": [17.342512130737305, 53.5, 54.035]
+      }
+    },
+    {
+      "section": "left-thigh",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-3.21, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-13.992903709411621, -53.5, -0.535],
+        "hi": [15.113680839538574, 53.5, 54.035]
+      }
+    },
+    {
+      "section": "right-thigh",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [3.21, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-13.992903709411621, -53.5, -0.535],
+        "hi": [15.113680839538574, 53.5, 54.035]
+      }
+    },
+    {
+      "section": "left-shin",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-3.21, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-13.992903709411621, -53.5, -0.535],
+        "hi": [15.113680839538574, 53.5, 18.19]
+      }
+    },
+    {
+      "section": "left-shin",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-3.21, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-13.992903709411621, 3.21, -0.535],
+        "hi": [15.113680839538574, 53.5, 21.935]
+      }
+    },
+    {
+      "section": "right-shin",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [3.21, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-13.992903709411621, -53.5, -0.535],
+        "hi": [15.113680839538574, 53.5, 18.618]
+      }
+    },
+    {
+      "section": "right-shin",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [3.21, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-13.992903709411621, 2.14, -0.535],
+        "hi": [15.113680839538574, 53.5, 21.4]
+      }
+    },
+    {
+      "section": "left-foot",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [-3.21, 0, 0],
+        "normal": [-1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-13.992903709411621, -53.5, -0.535],
+        "hi": [15.113680839538574, 53.5, 8.025]
+      }
+    },
+    {
+      "section": "right-foot",
+      "group": "lower",
+      "mode": "remove-shells",
+      "plane": {
+        "point": [3.21, 0, 0],
+        "normal": [1, 0, 0]
+      },
+      "bounds": {
+        "lo": [-13.992903709411621, -53.5, -0.535],
+        "hi": [15.113680839538574, 53.5, 8.025]
+      }
+    }
+  ],
   "battlemaster-original": [
     {
       "section": "head",

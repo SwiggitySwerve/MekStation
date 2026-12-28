@@ -10493,13 +10493,66 @@
     "default": "hornet-hnt-171"
   },
   {
+    "referenceId": "awesome-aws-8q",
+    "source": {
+      "title": "Awesome AWS-8Q (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54.95,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0, 10, 81.6, 5.1, -2.2]
+    },
+    "models": [
+      {
+        "id": "awesome-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "awesome.stl",
+        "sha256": "f3cf48ef27884162a7a52c24ac24b1cef20d23a54c5a6a5959113276c07577fe"
+      }
+    ],
+    "default": "awesome-original"
+  },
+  {
+    "referenceId": "banshee-bnc-3e",
+    "source": {
+      "title": "Banshee BNC-3E (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 65,
+      "forward": "+y",
+      "pivot": [0, 0],
+      "cockpit": [0, 8, 86, 4, -3],
+      "useSourceOrigin": true
+    },
+    "models": [
+      {
+        "id": "banshee-original",
+        "name": "Unarmed body",
+        "original": "banshee.stl",
+        "sha256": "3da2c7e6184c903bdad5f5666e928704e1192526a51d2a49797b88ff8e7f4ebf",
+        "bare": true
+      }
+    ],
+    "default": "banshee-original"
+  },
+  {
     "referenceId": "battlemaster-blr-1g",
     "source": {
       "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
       "title": "BattleMaster (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "This is an original MekStation design. No outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "waist": 55.15,
@@ -10526,7 +10579,7 @@
       "author": "MekStation",
       "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "waist": 61,
@@ -10582,7 +10635,7 @@
       "title": "Commando (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "waist": 51,
@@ -10609,7 +10662,7 @@
       "author": "MekStation",
       "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "waist": 62,
@@ -10636,7 +10689,7 @@
       "title": "Dragon (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "waist": 58,
@@ -10663,7 +10716,7 @@
       "title": "Enforcer (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "waist": 60.5,
@@ -10690,7 +10743,7 @@
       "title": "Grasshopper (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "forward": "+y",
@@ -10716,7 +10769,7 @@
       "title": "Griffin (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation. No outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "waist": 54,
@@ -10743,7 +10796,7 @@
       "title": "Hatchetman (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used. It holds a hatchet, which HCT-3FX and HCT-5K do not carry."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only. It holds a hatchet, which HCT-3FX and HCT-5K do not carry."
     },
     "treatment": {
       "waist": 62,
@@ -10769,7 +10822,7 @@
       "title": "Hunchback (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model built in code for MekStation."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "waist": 56.13,
@@ -10796,7 +10849,7 @@
       "title": "Phoenix Hawk (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "waist": 62,
@@ -10822,7 +10875,7 @@
       "title": "Quickdraw (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "forward": "+y",
@@ -10849,7 +10902,7 @@
       "title": "Rifleman (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model built in code for MekStation."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "waist": 61.85,
@@ -10875,7 +10928,7 @@
       "title": "Spider (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model built in code for MekStation."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "waist": 55.12,
@@ -10902,7 +10955,7 @@
       "title": "Stalker (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "forward": "+y",
@@ -10929,7 +10982,7 @@
       "title": "Valkyrie (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "waist": 63.2,
@@ -10955,7 +11008,7 @@
       "title": "Vindicator (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "waist": 57.98,
@@ -10982,7 +11035,7 @@
       "title": "Zeus (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original 3D model by MekStation. No outside model was used. The licence covers this model only."
     },
     "treatment": {
       "forward": "+y",

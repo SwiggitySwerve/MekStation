@@ -422,18 +422,18 @@ describe('command line', () => {
 });
 
 describe('committed manifests', () => {
-  it('plan 191 gallery bundles, 3 mount bundles and the thumbnails for all 2,013 files', () => {
+  it('plan 193 gallery bundles, 3 mount bundles and the thumbnails for all 2,019 files', () => {
     const manifests = manifestsAt('public');
     const plan = planFetch(manifests, { bodies: null, thumbnails: false });
     const names = plan.bundles.map((b) => b.name);
-    expect(names.filter((n) => n.startsWith('gallery.'))).toHaveLength(191);
+    expect(names.filter((n) => n.startsWith('gallery.'))).toHaveLength(193);
     expect(names.filter((n) => n.startsWith('mounts.'))).toEqual([
       'mounts.panther-alley-cat-1.bin.br',
       'mounts.wasp-wsp-1l.bin.br',
       'mounts.catapult-cplt-c1.bin.br',
     ]);
     expect(names[names.length - 1]).toBe('thumbnails.bin.br');
-    expect(names).toHaveLength(195);
+    expect(names).toHaveLength(197);
 
     const gallery = readJson('public/miniatures/manifest.json') as {
       bodies: {
@@ -456,7 +456,7 @@ describe('committed manifests', () => {
       for (const m of body.models) add('miniatures', m);
     for (const m of mounts.models) add('miniature-mounts', m);
     const members = plan.bundles.flatMap((b) => b.files.map((f) => f.path));
-    expect(described).toHaveLength(2013);
+    expect(described).toHaveLength(2019);
     expect(new Set(members).size).toBe(members.length);
     expect([...members].sort()).toEqual([...described].sort());
   });

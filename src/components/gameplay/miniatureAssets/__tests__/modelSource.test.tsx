@@ -65,6 +65,18 @@ describe('ModelSource', () => {
     ).toHaveTextContent('CC BY-NC-SA 4.0 for MekStation’s changes');
   });
 
+  it.each(['awesome-aws-8q', 'banshee-bnc-3e'])(
+    'credits the body of %s to MekStation alone',
+    (designId) => {
+      render(<ModelSource asset={stockModel(designId)!} designId={designId} />);
+      expect(screen.getByRole('link', { name: 'MekStation' })).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
+      ).toHaveTextContent(/^CC BY-NC-SA 4\.0$/);
+      expect(document.body.textContent).not.toMatch(/BroncoEndoSteed|adapt/i);
+    },
+  );
+
   it('keeps a long note closed on a phone and leaves the licence line in view', () => {
     const stub = window.matchMedia;
     window.matchMedia = (media) =>

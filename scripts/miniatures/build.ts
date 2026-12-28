@@ -66,6 +66,9 @@ function fileCredit(
   originals: readonly string[],
 ): string {
   const { title, author, originalAuthor, listing, license } = source;
+  // MekStation's own work is no adaptation: its note says whose it is.
+  const last = author === 'MekStation' ? source.note : changes;
+  if (!last) throw Error('MekStation’s own work needs a note: ' + title);
   return [
     title,
     author,
@@ -75,7 +78,7 @@ function fileCredit(
     source.licenseCovers === 'changes'
       ? license + ' for MekStation’s changes only'
       : license,
-    changes,
+    last,
   ].join(' | ');
 }
 

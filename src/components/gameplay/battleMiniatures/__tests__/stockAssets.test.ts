@@ -267,6 +267,8 @@ function faces(
 
 // One version of each 'Mech with a body modelled for MekStation.
 itWithModels.each([
+  ['awesome-aws-8q', 'awesome-original', 80],
+  ['banshee-bnc-3e', 'banshee-original', 95],
   ['battlemaster-blr-1g', 'battlemaster-original', 85],
   ['centurion-cn9-a', 'centurion-original', 50],
   ['cicada-cda-2a', 'cicada-original', 40],

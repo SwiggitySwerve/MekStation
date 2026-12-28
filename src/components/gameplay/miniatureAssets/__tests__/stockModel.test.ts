@@ -17,6 +17,8 @@ const atlas = 'atlas-as7-d';
 /** The 'Mechs with an unarmed body modelled for MekStation: the chassis, its
  * weight, the body and the number of versions of that weight. */
 const UNARMED_BODIES = [
+  ['Awesome', 80, 'awesome-original', 17],
+  ['Banshee', 95, 'banshee-original', 20],
   ['BattleMaster', 85, 'battlemaster-original', 32],
   ['Centurion', 50, 'centurion-original', 25],
   ['Cicada', 40, 'cicada-original', 10],

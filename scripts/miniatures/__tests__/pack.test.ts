@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, readSync } from 'node:fs';
 
 import type { IMiniaturePack } from '@/components/gameplay/miniatureAssets/pack';
 
@@ -204,6 +204,46 @@ itWithModels.each(['board', 'studio'] as const)(
   },
 );
 
+/** The copyright line of a GLB, read without its mesh. */
+function headerCopyright(path: string): string {
+  const file = openSync(path, 'r');
+  try {
+    const head = Buffer.alloc(20);
+    readSync(file, head, 0, 20, 0);
+    const json = Buffer.alloc(head.readUInt32LE(12));
+    readSync(file, json, 0, json.length, 20);
+    return JSON.parse(json.toString('utf8')).asset.copyright;
+  } finally {
+    closeSync(file);
+  }
+}
+
+itWithModels(
+  'ends each model file’s credit with the adaptation sentence, or with the note for MekStation’s own work',
+  () => {
+    const pack = readPack();
+    const wrong: string[] = [];
+    for (const model of pack.bodies.flatMap((body) => body.models)) {
+      const source = pack.sources[model.source];
+      for (const level of ['board', 'studio']) {
+        const credit = headerCopyright(
+          'public/miniatures/' + model.id + '.' + level + '.glb',
+        );
+        const adapted = credit.includes(
+          'Each adaptation retains the source terms.',
+        );
+        const right =
+          source.author === 'MekStation'
+            ? !adapted && !!source.note && credit.endsWith(source.note)
+            : adapted;
+        if (!right) wrong.push(model.id + '.' + level);
+      }
+    }
+    expect(wrong).toEqual([]);
+  },
+  60000,
+);
+
 describe('a partial build', () => {
   const committed = readFileSync('public/miniatures/manifest.json', 'utf8');
   const nothing = new Set<string>();
@@ -260,6 +300,15 @@ describe('a partial build', () => {
       ).rejects.toThrow(/zeus-original/);
     },
   );
+
+  // The files of MekStation's own 3D work end their credit with its note.
+  it('refuses a kept model of own work whose note says something else', async () => {
+    await expect(
+      keeping((pack) =>
+        set(pack.sources['awesome-original'], 'note', 'Another note.'),
+      ),
+    ).rejects.toThrow(/awesome-original/);
+  });
 
   it('refuses a kept model built with another second part', async () => {
     const id = readPack()
