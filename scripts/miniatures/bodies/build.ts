@@ -18,12 +18,13 @@ import { commando } from './commando';
 import { cyclops, CYCLOPS_PRINT } from './cyclops';
 import { firestarter, FIRESTARTER_PRINT } from './firestarter';
 import { goliath, GOLIATH_PRINT } from './goliath';
+import { hunchback } from './hunchback';
 import { javelin, JAVELIN_PRINT } from './javelin';
 import { bounds, isSolid, shells } from './measure';
 import { weldKey, type IPart, type Mesh } from './mesh';
 import { rifleman } from './rifleman';
 import { splitParts } from './sculpted';
-import { SCULPTED } from './sculptedBodies';
+import { FILE_SCULPTURES } from './sculptedBodies';
 import { shadowHawk } from './shadowhawk';
 import { spider } from './spider';
 import { stinger, STINGER_PRINT } from './stinger';
@@ -68,7 +69,7 @@ function blackjackKit(kit: Kit): IBodyEntry {
 
 export const BODIES: Readonly<Record<string, IBodyEntry>> = {
   ...Object.fromEntries(
-    Object.entries(SCULPTED).map(([name, body]) => [
+    Object.entries(FILE_SCULPTURES).map(([name, body]) => [
       name,
       {
         inputs: [body],
@@ -84,6 +85,7 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
     ]),
   ),
   goliath: fromPrint(GOLIATH_PRINT, goliath),
+  hunchback: { make: hunchback },
   javelin: fromPrint(JAVELIN_PRINT, javelin),
   firestarter: fromPrint(FIRESTARTER_PRINT, firestarter),
   charger: fromPrint(CHARGER_PRINT, charger),
