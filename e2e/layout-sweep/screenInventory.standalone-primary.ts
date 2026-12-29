@@ -384,6 +384,10 @@ export const standalonePrimaryEntries: readonly SweptScreenEntry[] = [
     label: 'games',
     manifestPaths: ['/gameplay/games'],
     goto: '/gameplay/games',
+    disclosure: affordance({
+      label: 'network lobby',
+      selector: 'summary:text("Networked 1v1")',
+    }),
     primaryAffordances: [
       affordance({ label: 'demo game CTA', testId: 'new-game-btn' }),
     ],
