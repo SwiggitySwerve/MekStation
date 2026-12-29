@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { useId, useState, type ReactElement } from 'react';
+import { useId, useRef, useState, type ReactElement } from 'react';
 
 import type { IReplayBattleRules } from '@/components/audit/replay/replayBattleRules';
 
@@ -40,6 +40,7 @@ export function CoopMissionDetails({
   readonly rules?: IReplayBattleRules;
 }): ReactElement {
   const warningId = useId();
+  const warning = useRef<HTMLParagraphElement>(null);
   const notice = getModeNotice('coop');
   const home = encounterHome(campaignId);
   const name = encounterName ?? 'Co-op Mission';
@@ -91,7 +92,20 @@ export function CoopMissionDetails({
       {(campaignId || notice) && (
         <BattleRow>
           {notice && (
-            <details className="group min-w-0 flex-1">
+            <details
+              className="group min-w-0 flex-1"
+              onToggle={(event) => {
+                const text = warning.current;
+                const body = text?.closest('[data-battle-scroll]');
+                if (!event.currentTarget.open || !text || !body) return;
+                const view = body.getBoundingClientRect();
+                const box = text.getBoundingClientRect();
+                if (box.bottom > view.bottom)
+                  body.scrollTop += box.bottom - view.bottom;
+                else if (box.top < view.top)
+                  body.scrollTop += box.top - view.top;
+              }}
+            >
               <summary aria-describedby={warningId} className={styles.preview}>
                 <span className="flex-1 font-semibold">Co-op</span>
                 <span className="text-text-theme-secondary text-xs">
@@ -104,7 +118,7 @@ export function CoopMissionDetails({
                   />
                 </span>
               </summary>
-              <p id={warningId} className="text-sm">
+              <p ref={warning} id={warningId} className={styles.warning}>
                 {notice.sentence}
               </p>
             </details>

@@ -100,10 +100,10 @@
   scrollbar-width: none;
   padding-right: 8px;
   scroll-padding: 0;
-  scroll-snap-type: y proximity;
 }
-.panel[data-battle-panel='details'] > .body:focus-within {
-  scroll-snap-type: none;
+.panel[data-battle-panel='details']
+  > .body:not(:focus-within, :has(details[open])) {
+  scroll-snap-type: y proximity;
 }
 .panel[data-battle-panel='details']
   :is([data-battle-row], [role='group'], summary) {

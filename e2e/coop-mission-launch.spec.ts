@@ -32,6 +32,7 @@ async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
   await expect(page.getByTestId('match-pause-overlay')).toBeHidden();
   for (const [width, height] of [
     [320, 568],
+    [568, 320],
     [390, 844],
     [1440, 900],
   ]) {
@@ -88,12 +89,16 @@ async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
     await togglePreview();
     await expect(mission).toHaveCSS('white-space', 'normal');
     await expect(details.getByText(fullName, { exact: true })).toHaveCount(1);
+    const warning = details.getByText(/Co-op missions may fail/);
+    await expect(warning).toBeInViewport({ ratio: 1 });
+    if (width < 1440) await expectClearBoard(page, 'Co-op preview ' + role);
+    await page.screenshot({ path: path('preview') });
     await mission.scrollIntoViewIfNeeded();
     await expect(mission).toBeInViewport({ ratio: 1 });
     const expanded = await measureName();
     expect(expanded).toMatchObject({ clipped: false, overflows: false });
     if (folded.clipped) expect(expanded.height).toBeGreaterThan(folded.height);
-    await page.screenshot({ path: path('preview') });
+    await page.screenshot({ path: path('full-name') });
     await togglePreview();
     await expect(mission).toHaveCSS('white-space', 'nowrap');
     expect(await measureName()).toEqual(folded);
@@ -110,7 +115,8 @@ async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
     const status = page.getByTestId('tactical-lifecycle-state');
     await status.scrollIntoViewIfNeeded();
     await expect(status).toBeInViewport({ ratio: 1 });
-    if (width >= 390) {
+    // The short landscape and portrait views have room for two rows.
+    if (Math.min(width, height) >= 390) {
       await expect(
         details.getByRole('link', { name: 'Open campaign' }),
       ).toBeInViewport({ ratio: 1 });
