@@ -110,7 +110,77 @@
     visibility: hidden;
   }
 }
-@container battle (450px <= width < 664px) {
+/* A wreck has the same room for rows as a live unit. Show the loss beside
+   the unit and each destroyed location. Details keeps the full loss report. */
+@container battle (height < 720px) {
+  .battle[data-finished][data-phone-battle]
+    .panel[data-battle-panel='unit']:has(
+      [role='tabpanel']
+        :is([data-armor-table], [data-testid='weapons-section']):not([hidden])
+        [role='table']
+    ) {
+    [data-testid='record-sheet'] > header,
+    [data-testid^='location-destroyed-'] > :first-child {
+      display: none;
+    }
+    [data-sheet-loss] {
+      display: block;
+    }
+    [data-sheet-loss],
+    [data-ammo-low] svg {
+      max-width: 12px;
+      max-height: 12px;
+    }
+    [data-testid^='location-destroyed-'] {
+      border: 0;
+      background: transparent;
+      padding: 0;
+    }
+    .header [data-testid='record-sheet-side-badge'] bdi {
+      position: static;
+      width: auto;
+      height: auto;
+      margin: 0;
+      clip-path: none;
+    }
+    [data-testid='record-sheet'] {
+      padding-block: 0;
+    }
+    [role='tabpanel'] [role='table'],
+    [role='tabpanel'] [role='row'] {
+      padding-block: 0;
+      border-block: 0;
+    }
+    [role='tabpanel'] [role='row']:has([role='rowheader']) {
+      scroll-margin-top: var(--sheet-heading, 0px);
+    }
+    [role='tabpanel']
+      [data-armor-table]
+      :is([role='rowheader'], [role='cell'], [role='columnheader']) {
+      /* Plex Sans and the tabular figures can differ by two pixels at the baseline. */
+      line-height: 14px;
+      font-size: 12px;
+    }
+    [role='tabpanel'] [data-armor-table] [role='rowheader'] {
+      align-items: center;
+    }
+    [role='tabpanel'] [data-armor-table] :global(.grid):has(> :nth-child(4)) {
+      grid-template-columns: minmax(0, 1fr) 38px 36px 58px;
+    }
+    [role='tabpanel']
+      [data-testid='weapons-section']
+      :is([role='row'], [role='rowheader'], [data-ammo-low]) {
+      line-height: 14px;
+      font-size: 12px;
+    }
+    [role='tabpanel'] [data-testid='weapons-section'] [data-weapon-headings] {
+      line-height: 13px;
+    }
+  }
+}
+
+/* Taller records can use the roomier row height. */
+@container battle (450px <= width < 664px) and (height >= 720px) {
   .battle[data-finished] .panel [data-armor-table] [role='row'] {
     padding-block: 0;
     min-height: 20px;

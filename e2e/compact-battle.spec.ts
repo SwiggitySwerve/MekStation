@@ -2243,6 +2243,119 @@ test('small phones leave 70% of the field clear while deciding initiative and re
   }
 });
 
+test('phone panels keep a drafted move ready to undo or lock in @game', async ({
+  page,
+}, info) => {
+  test.setTimeout(60_000);
+  await startMobile(page);
+  await plotGroundRoute(page, 'touch');
+  await orders(page).tap();
+  await page.getByTestId('budget-option-run').tap();
+  await closeBattlePanel(page);
+  const staged = await draft(page);
+  const pad = page.getByTestId('facing-picker-trigger');
+  const undo = page.getByTestId('undo-step');
+  const lock = page.getByTestId('movement-lock-in-btn');
+  const focus = page.getByTestId('compact-focus');
+  const record = page.getByTestId('compact-unit');
+  const camera = page.getByTestId('map-viewport-sizer');
+  const mover = page.getByTestId('unit-token-' + staged.actor);
+  const waypoint = page.getByTestId(/^waypoint-marker-/).first();
+
+  for (const size of [
+    viewport(320, 568),
+    viewport(390, 844),
+    viewport(568, 320),
+  ]) {
+    await page.setViewportSize(size);
+    await expect(page.getByTestId('hex-map-container')).toHaveCSS(
+      'width',
+      size.width + 'px',
+    );
+    const check = async (topic: string, active?: Locator) => {
+      await expect(panel(page)).toHaveAttribute('data-battle-panel', topic);
+      // A light rim marks the open tool. Gold still means Lock In.
+      if (active) {
+        await expect(active).toHaveAttribute('aria-expanded', 'true');
+        const inBar = topic === 'menu' || topic === 'roster';
+        await expectTouchSquare(active);
+        await expect
+          .poll(() =>
+            active.evaluate((button, inBar) => {
+              const face = getComputedStyle(button, inBar ? '::after' : null);
+              return {
+                height: button.getBoundingClientRect().height,
+                rimHeight: face.height,
+                light: face.boxShadow.includes(getComputedStyle(button).color),
+                inset: face.boxShadow.includes('inset'),
+              };
+            }, inBar),
+          )
+          .toEqual({
+            height: 44,
+            rimHeight: inBar ? '28px' : '44px',
+            light: true,
+            inset: true,
+          });
+      }
+      await expect(pad).toBeHidden();
+      await expect(lock).toBeVisible();
+      await expect(lock).toBeEnabled();
+      await expect(undo).toBeVisible();
+      await expectTouchSquare(undo, lock);
+      await expectClearBoard(page, 'Draft with ' + topic);
+    };
+    await page.getByTestId('compact-menu').tap();
+    await check('menu', page.getByTestId('compact-menu'));
+    await closeBattlePanel(page);
+    await openBattleObjective(page);
+    await check('goal');
+    await page.getByTestId('compact-status').tap();
+    await check('roster', page.getByTestId('compact-status'));
+    await closeBattlePanel(page);
+    const view = await camera.getAttribute('viewBox');
+    for (const topic of ['team', 'unit'] as const) {
+      await (topic === 'team' ? focus : record).tap();
+      await check(topic, topic === 'team' ? focus : undefined);
+      await expect(camera).toHaveAttribute('viewBox', view!);
+      await expectNoOverlap(
+        [
+          { label: topic, locator: panel(page) },
+          { label: 'Mover', locator: mover },
+          { label: 'Waypoint', locator: waypoint },
+        ],
+        `Draft with ${topic} at ${size.width}`,
+        { allowedOverlaps: [['Mover', 'Waypoint']] },
+      );
+      await page.screenshot({
+        path: info.outputPath(
+          `draft-${topic}-${size.width}x${size.height}.png`,
+        ),
+      });
+    }
+    const tab = panel(page).getByRole('tab', { selected: true });
+    await expect(tab).toHaveCSS('border-bottom-width', '2px');
+    await expect(tab).toHaveCSS(
+      'border-bottom-color',
+      await tab.evaluate((el) => getComputedStyle(el).color),
+    );
+    await closeBattlePanel(page);
+    await expect(pad).toBeVisible();
+    await expect(pad).toHaveAttribute('aria-expanded', 'true');
+    await expect(camera).toHaveAttribute('viewBox', view!);
+    expect(await draft(page)).toEqual(staged);
+  }
+
+  await focus.tap();
+  await record.tap();
+  await lock.tap();
+  await expect(
+    page.locator(
+      '[data-testid="movement-arrow"][data-mode="run"][data-state="locked"][data-side="ally"]',
+    ),
+  ).toHaveCount(1);
+});
+
 test('a phone on its side shows the movement tools whole beside Hold Position @game', async ({
   page,
 }) => {
@@ -3365,8 +3478,13 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   await expect(advance(page)).toContainText('Lock Shooting');
   await advance(page).tap();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const review = page.getByRole('button', { name: /Review \d+ shots?/i });
+  const review = page.getByRole('button', {
+    name: /^(Review \d+ shots?|Close Shots)$/,
+  });
+  await expect(review).toHaveAccessibleName(/^Review \d+ shots?$/);
   await review.tap();
+  await expect(review).toHaveAccessibleName('Close Shots');
+  await expect(review).toHaveText('');
   const outcome = page.getByTestId('shot-outcome');
   await expect(panel(page)).toBeHidden();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -4433,30 +4551,100 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
   page,
 }, info) => {
   await startMobile(page);
-  await page.setViewportSize(viewport(568, 320));
   const menu = page.getByTestId('compact-menu');
-  await menu.tap();
-  await page.getByTestId('withdraw-disclosure-toggle').tap();
-  for (const edge of ['north', 'south', 'west', 'east']) {
-    const option = page.getByTestId('withdraw-edge-' + edge);
-    await option.scrollIntoViewIfNeeded();
-    await expect(option).toBeInViewport({ ratio: 1 });
-    const bounds = await option.boundingBox();
-    expect(bounds!.height).toBeGreaterThanOrEqual(44);
-    expect(
-      await option.evaluate((el) => {
-        const b = el.getBoundingClientRect();
-        return el.contains(
-          document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2),
-        );
-      }),
-    ).toBe(true);
-    await option.tap();
-    await expect(option).toHaveAttribute('aria-checked', 'true');
-  }
-  await page.screenshot({ path: info.outputPath('withdrawal.png') });
+  const toggle = page.getByTestId('withdraw-disclosure-toggle');
+  const confirm = page.getByTestId('withdraw-declare-button');
+  const cancel = page.getByTestId('withdraw-cancel');
   const before = await draft(page);
-  await page.getByTestId('withdraw-declare-button').tap();
+  // Both layouts open the same menu. Only the final size commits the order.
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [1440, 900],
+    [568, 320],
+  ]) {
+    await page.setViewportSize(viewport(width, height));
+    await expectMapFillsViewport(page);
+    await menu.tap();
+    await expectMenuRow(toggle);
+    const opener = await toggle.boundingBox();
+    await toggle.tap();
+    await expect(cancel).toBeFocused();
+    await expect(page.getByTestId('concede-button')).toBeHidden();
+    // Check the complete decision before a tap or test helper can scroll
+    // a clipped control into view.
+    for (const part of [
+      page.getByTestId('withdraw-edge-picker'),
+      page.getByTestId('withdraw-irreversible-note'),
+      page.getByText('Withdraw north?', { exact: true }),
+      cancel,
+      confirm,
+    ]) {
+      await expect(part, `Open withdrawal at ${width}`).toBeInViewport({
+        ratio: 1,
+      });
+    }
+    // A second tap in the same spot must never commit a withdrawal.
+    const answer = await confirm.boundingBox();
+    expect(
+      Math.abs(opener!.x + opener!.width / 2 - answer!.x - answer!.width / 2) >=
+        answer!.width / 2 ||
+        Math.abs(
+          opener!.y + opener!.height / 2 - answer!.y - answer!.height / 2,
+        ) >=
+          answer!.height / 2,
+      `Withdraw opens over the final check at ${width}`,
+    ).toBe(true);
+    await expectMenuRow(cancel);
+    if (width === 1440) await page.keyboard.press('Escape');
+    else await cancel.tap();
+    await expect(toggle).toBeFocused();
+    await expect(confirm).toBeHidden();
+    await toggle.tap();
+    for (const edge of ['north', 'south', 'west', 'east']) {
+      const option = page.getByTestId('withdraw-edge-' + edge);
+      await expectMenuRow(option);
+      await expect(option).toBeInViewport({ ratio: 1 });
+      await expect(option).toHaveAccessibleName(edge);
+      await option.tap();
+      await expect(option).toHaveAttribute('aria-checked', 'true');
+      await expect(confirm).toHaveAccessibleName(
+        `Withdraw unit toward ${edge} edge`,
+      );
+    }
+    // Keep the original landscape view for the owner guide.
+    if (width === 568)
+      await page.screenshot({ path: info.outputPath('withdrawal.png') });
+    await expectMenuRow(confirm);
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+    await confirm.tap({ trial: true });
+    const question = page.getByText('Withdraw east?', { exact: true });
+    await expect(question).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('withdraw-irreversible-note')).toBeInViewport(
+      { ratio: 1 },
+    );
+    await expect(confirm).toHaveAttribute('data-danger-confirm', 'true');
+    // Resolve the actual fill, including OKLCH themes, to an opaque red pixel.
+    const [red, green, blue, alpha] = await confirm.evaluate((button) => {
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.fillStyle = getComputedStyle(button).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      return [...ctx.getImageData(0, 0, 1, 1).data];
+    });
+    expect(alpha).toBe(255);
+    expect(red).toBeGreaterThan(2 * Math.max(green, blue));
+    expect
+      .soft(await controlOverlaps(page), `Withdrawal at ${width}`)
+      .toEqual([]);
+    if (width !== 1440) await expectClearBoard(page, 'Confirm withdrawal');
+    await page.screenshot({ path: info.outputPath(`withdrawal-${width}.png`) });
+    if (width !== 568) {
+      await menu.tap();
+      await expect(toggle).toBeHidden();
+    }
+  }
+  expect((await draft(page)).events).toBe(before.events);
+  await confirm.tap();
   await expect(page.getByTestId('withdraw-status')).toBeVisible();
   await expect(page.getByTestId('withdraw-disclosure-toggle')).toBeHidden();
   const after = await draft(page);

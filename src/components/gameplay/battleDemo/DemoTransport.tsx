@@ -24,7 +24,7 @@ export interface IDemoTransportProps {
 const SLIDER_MAX = 1000;
 
 const BUTTON_CLASS =
-  'inline-flex size-[44px] [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:size-9 shrink-0 p-0! items-center justify-center rounded-control text-text-theme-secondary transition-colors hover:bg-tactical-text/10 hover:text-text-theme-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent';
+  'inline-flex size-[44px] [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:size-9 shrink-0 p-0! items-center justify-center rounded-control text-text-theme-secondary transition-colors hover:bg-tactical-text/10 hover:text-text-theme-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-text-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent';
 
 function isUnclaimedKeyTarget(target: EventTarget | null): boolean {
   return (
@@ -118,7 +118,7 @@ function StepProgressSlider({
       onChange={(event) =>
         playback.seek(Number(event.currentTarget.value) / SLIDER_MAX)
       }
-      className="accent-accent focus-visible:ring-accent h-[44px] min-w-[64px] flex-1 cursor-pointer focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:h-9"
+      className="accent-accent focus-visible:ring-tactical-text-strong h-[44px] min-w-[64px] flex-1 cursor-pointer focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:h-9"
     />
   );
 }
@@ -139,7 +139,7 @@ function extraControls(playback: IDemoPlayback) {
       onClick={activate}
       className={
         BUTTON_CLASS +
-        ' aria-pressed:bg-tactical-primary/15 aria-pressed:text-tactical-primary'
+        ' aria-pressed:text-tactical-text-strong aria-pressed:ring-tactical-text-strong aria-pressed:ring-[1.5px] aria-pressed:ring-inset'
       }
     >
       <AppIcon name={icon} size="toolbar" />
@@ -170,7 +170,7 @@ function extraControls(playback: IDemoPlayback) {
         onChange={(event) =>
           playback.setSpeed(Number(event.currentTarget.value))
         }
-        className="border-edge-box text-text-theme-primary focus-visible:ring-accent rounded-control h-[44px] w-[calc(3.75em+32px)] border bg-transparent bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-[4px]! text-sm leading-tight tabular-nums focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:h-9"
+        className="border-edge-box text-text-theme-primary focus-visible:ring-tactical-text-strong rounded-control h-[44px] w-[calc(3.75em+32px)] border bg-transparent bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-[4px]! text-sm leading-tight tabular-nums focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:h-9"
       >
         {DEMO_SPEEDS.map((speed) => (
           <option key={speed} value={String(speed)}>

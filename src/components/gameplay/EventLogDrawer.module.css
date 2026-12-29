@@ -95,6 +95,10 @@
   padding-inline: 0.75rem;
   overflow-wrap: anywhere;
 }
+/* BattleLayer already outlines the focused row. Drop LogRow's app accent. */
+.drawer button[data-testid='event-row']:focus-visible {
+  box-shadow: none;
+}
 
 .drawer [data-testid='event-log-search-count'] {
   font-size: 0.875rem;

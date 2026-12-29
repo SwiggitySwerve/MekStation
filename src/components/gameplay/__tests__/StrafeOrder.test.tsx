@@ -81,14 +81,17 @@ it('keeps the weapon count, heat and odds beside Strafe when a weapon is removed
   const first = screen.getByLabelText('First Hex');
   expect(first).toHaveDisplayValue(/^0,-?\d+$/);
   const help =
-    'Each weapon fires at every unit in these hexes, friends too, at their woods and buildings, and at nothing else this turn.';
+    'Each weapon fires at every unit in these hexes, friends too, at their woods and buildings, and at nothing else this round.';
   expect(first).toHaveAccessibleDescription(help);
   expect(screen.getByRole('heading', { name: 'Strafe' })).toHaveAttribute(
     'title',
     help,
   );
   expect(screen.getByText(help)).toHaveClass('sr-only');
-  const heading = first.closest('[data-battle-heading]')!;
+  const heading = screen
+    .getByRole('heading', { name: 'Strafe' })
+    .closest('[data-battle-heading]')!;
+  expect(heading).not.toContainElement(first);
   expect(heading).toContainElement(
     screen.getByRole('button', { name: 'Cancel' }),
   );
@@ -117,7 +120,10 @@ it('keeps the weapon count, heat and odds beside Strafe when a weapon is removed
   const forecast = screen.getByRole('status');
   expect(fire.parentElement).toContainElement(forecast);
   expect(forecast).toHaveTextContent('5 weapons · Heat 35');
-  expect(scroll).not.toContainElement(first);
+  expect(scroll).toContainElement(first);
+  expect(first.closest('[data-strafe-start]')).toContainElement(
+    screen.getByTitle('foe'),
+  );
   expect(scroll).toContainElement(screen.getByTitle('foe'));
   expect(fire).toHaveAccessibleDescription(/Heat 35.*foe.*To hit 8\+ 42%/);
   fireEvent.click(less);
@@ -206,7 +212,7 @@ it('keeps refused mounts and different heat or damage separate even with the sam
   }
 });
 
-it('shows both signed parts of the starting hex in the fixed heading', () => {
+it('shows both signed parts of the starting hex beside the unit on it', () => {
   const live = overflown(3);
   const start = { q: -12, r: -13 };
   changeUnit(live, 'foe', () => ({ position: start }));
@@ -236,6 +242,10 @@ it('offers the run over a foe and spares the friend', () => {
   expect(screen.getByText('To hit 8+')).toBeInTheDocument();
   expect(screen.getByText('42%')).toBeInTheDocument();
   expect(screen.queryByText('Friendly fire')).not.toBeInTheDocument();
+  expect(screen.getByTestId('strafe-fire')).toHaveAttribute(
+    'data-battle-action',
+    'primary',
+  );
   fireEvent.click(screen.getByTestId('strafe-fire'));
   expect(targets(live)).toHaveLength(1);
   expect(['foe', 'far']).toContain(targets(live)[0]);
@@ -260,6 +270,14 @@ it.each([
   const fire = screen.getByTestId('strafe-fire');
   expect(fire).toBeEnabled();
   const target = screen.getByRole('button', { name });
+  expect(fire).toHaveAttribute('data-battle-action', 'danger');
+  expect(fire).toHaveAttribute('data-danger-confirm');
+  expect(target.closest('[data-strafe-start]')).toContainElement(
+    screen.getByLabelText('First Hex'),
+  );
+  expect(
+    target.closest('li')?.querySelector('[data-icon-name="warning"]'),
+  ).toBeVisible();
   expect(
     screen.getByRole('list', { name: 'Targets in the Run' }),
   ).toContainElement(target);
@@ -325,6 +343,71 @@ it('retains the visible map number when the other Wasp is outside the run', () =
   expect(screen.getByTestId('strafe-fire')).toHaveAccessibleDescription(
     /Wasp WSP-1A/,
   );
+});
+
+it('names only visible starting hexes and tracks just the current targets until Cancel', () => {
+  const markStrafeTargets = jest.fn();
+  const surface: IBattleSurface = {
+    ...DESKTOP_SURFACE,
+    systems: document.body,
+    markStrafeTargets,
+    mapLabels: new Map([
+      [
+        'friend',
+        {
+          base: 'Wasp',
+          full: 'Wasp 2',
+          short: 'Wasp 2',
+          accessible: 'Wasp WSP-1A',
+          ordinal: 2,
+        },
+      ],
+    ]),
+  };
+  show(
+    3,
+    overflown(3),
+    { friend: 'Wasp WSP-1A', far: 'Concealed Locust' },
+    surface,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
+  const first = screen.getByLabelText('First Hex');
+  fireEvent.change(first, { target: { value: '0,0' } });
+  expect(screen.getByTestId('strafe-fire')).not.toHaveAttribute(
+    'data-danger-confirm',
+  );
+  expect(first).toHaveTextContent('Wasp 2');
+  expect(first).not.toHaveTextContent('Concealed Locust');
+  expect(markStrafeTargets).toHaveBeenLastCalledWith(new Set(['foe']));
+  fireEvent.change(first, { target: { value: '0,-2' } });
+  expect(markStrafeTargets).toHaveBeenLastCalledWith(new Set(['friend']));
+  expect(screen.getByTestId('strafe-fire')).toHaveAttribute(
+    'data-battle-action',
+    'danger',
+  );
+  fireEvent.change(first, { target: { value: '0,0' } });
+  expect(screen.getByTestId('strafe-fire')).toHaveAttribute(
+    'data-battle-action',
+    'primary',
+  );
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Hexes' }), {
+    target: { value: '3' },
+  });
+  expect(markStrafeTargets).toHaveBeenLastCalledWith(
+    new Set(['foe', 'friend']),
+  );
+  expect(screen.getByTestId('strafe-fire')).toHaveAttribute(
+    'data-battle-action',
+    'danger',
+  );
+  for (const name of ['Large Laser', 'Medium Laser']) {
+    fireEvent.change(screen.getByRole('spinbutton', { name }), {
+      target: { value: '0' },
+    });
+  }
+  expect(markStrafeTargets).toHaveBeenLastCalledWith(new Set());
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(markStrafeTargets).toHaveBeenLastCalledWith(undefined);
 });
 
 it.each([
@@ -396,7 +479,7 @@ it('sends nothing without a weapon and leaves the missiles out', () => {
   expect(screen.getByTestId('strafe-fire')).toHaveAccessibleDescription(
     /0 weapons.*Heat 0.*No weapon chosen/,
   );
-  const first = screen.getByRole('combobox', { name: 'First Hex' });
+  const first = screen.getByRole('button', { name: 'Cancel' });
   const reasons = screen.getByText('Unavailable · 4');
   first.focus();
   fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });

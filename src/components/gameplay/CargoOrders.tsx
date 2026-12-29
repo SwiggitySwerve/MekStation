@@ -14,6 +14,7 @@ import {
 } from '@/utils/gameplay/transport/cargoOrder';
 import { passengersOf } from '@/utils/gameplay/transport/passengers';
 
+import { roundWording } from './battleLog/roundLabel';
 import { BattleOutlet, useBattleSurface } from './compactBattle/BattleSurface';
 import { BattleRow } from './compactBattle/BattleWindow';
 import { MapMenuOrders } from './compactBattle/MapMenu';
@@ -114,7 +115,7 @@ function Offers({
           {offers.map(({ order, refusal }) =>
             refusal ? (
               <p key={order.unitIds.join()}>
-                {`${order.unitIds.map(name).join(', ')}: ${refusal}.`}
+                {`${order.unitIds.map(name).join(', ')}: ${roundWording(refusal)}.`}
               </p>
             ) : null,
           )}

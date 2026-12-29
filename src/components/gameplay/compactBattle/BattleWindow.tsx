@@ -16,6 +16,7 @@ import { useCommandFeedback } from './useCommandFeedback';
 
 // For native elements and map controls that keep their own tag and ref.
 export const battleWindowClass = styles.window;
+export const battleActionClass = styles.action;
 
 type Place = 'round' | 'orders' | 'unit' | 'hex' | 'tools' | 'playback';
 

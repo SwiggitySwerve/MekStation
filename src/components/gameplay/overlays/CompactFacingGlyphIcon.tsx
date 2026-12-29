@@ -48,7 +48,7 @@ export function CompactFacingGlyphIcon({
         y1={g.tail.y}
         x2={g.tip.x}
         y2={g.tip.y}
-        className="stroke-tactical-primary"
+        className="stroke-current"
         strokeWidth={2}
         strokeLinecap="round"
       />
@@ -56,7 +56,7 @@ export function CompactFacingGlyphIcon({
         data-part="head"
         points={g.head}
         fill="none"
-        className="stroke-tactical-primary"
+        className="stroke-current"
         strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"

@@ -28,6 +28,7 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 import type { IMovementSteps } from './battleMovement/useIntentComposerMap';
+import type { BoardResult } from './post-battle/battleResultBanner';
 import type { LobbySideNames } from './sideLook';
 
 /**
@@ -91,6 +92,8 @@ export interface IServerBattleControls {
   readonly opponentName?: string | undefined;
   /** The lobby's names for the sides, to say who won. */
   readonly sideNames?: LobbySideNames;
+  /** The round bar and its reason must describe the same viewer. */
+  readonly result?: BoardResult;
   readonly paused?: boolean;
   /** The player is asked whether they are there. That comes before orders. */
   readonly answering?: boolean;

@@ -60,20 +60,11 @@
 }
 
 .stop:focus-visible::before {
-  outline: 2px solid var(--tactical-primary);
+  outline: 2px solid var(--tactical-text-strong);
   outline-offset: 1px;
 }
 
-.stop[aria-pressed='true'],
-.stop[data-effort-preview='true'] {
-  color: var(--tactical-primary);
-}
-
 /* While dragging, only the previewed stop wears the selection ring. */
-.track[data-effort-preview]
-  .stop[aria-pressed='true']:not([data-effort-preview]) {
-  color: var(--tactical-text-strong);
-}
 .track[data-effort-preview]
   .stop[aria-pressed='true']:not([data-effort-preview])::before {
   box-shadow: var(--button-rim);

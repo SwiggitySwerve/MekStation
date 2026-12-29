@@ -11,6 +11,8 @@ import {
   getPrevSpeed,
 } from '@/hooks/replay';
 
+import { REPLAY_TOOL_SELECTED } from './replayToolClass';
+
 export interface ReplaySpeedSelectorProps {
   /** Current playback speed */
   speed: PlaybackSpeed;
@@ -71,7 +73,7 @@ export function ReplaySpeedSelector({
         ref={buttonRef}
         onClick={handleToggle}
         onKeyDown={handleKeyDown}
-        className={`touch-target rounded-control flex items-center justify-center gap-1 px-2 py-2 transition-all duration-150 sm:gap-2 sm:px-3 ${isOpen ? 'ring-accent/30 border-edge-press ring-2' : ''} `}
+        className={`touch-target rounded-control flex items-center justify-center gap-1 px-2 py-2 transition-all duration-150 sm:gap-2 sm:px-3 ${isOpen ? REPLAY_TOOL_SELECTED : ''}`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={`Playback Speed: ${formatSpeed(speed)}`}
@@ -107,7 +109,7 @@ export function ReplaySpeedSelector({
                 onClick={() => handleSelectSpeed(speedOption)}
                 className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 font-mono text-sm transition-colors duration-100 ${
                   isSelected
-                    ? 'bg-accent/20 text-text-theme-primary'
+                    ? REPLAY_TOOL_SELECTED
                     : 'text-text-theme-secondary hover:text-text-theme-primary'
                 } `}
                 role="option"
@@ -116,11 +118,7 @@ export function ReplaySpeedSelector({
                 <span className={SPEED_COLORS[speedOption]}>
                   {formatSpeed(speedOption)}
                 </span>
-                {isSelected && (
-                  <span className="text-accent">
-                    <AppIcon name="check" size="inline" />
-                  </span>
-                )}
+                {isSelected && <AppIcon name="check" size="inline" />}
               </button>
             );
           })}

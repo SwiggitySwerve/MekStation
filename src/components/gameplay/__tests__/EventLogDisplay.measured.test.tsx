@@ -154,7 +154,7 @@ describe('short logs (every row mounted) whose rows wrap', () => {
     const events = makeLog(80);
     wrapEvery(events, 2);
     renderLog(events);
-    search('Turn 1 ATL-7K Walked');
+    search('Round 1 ATL-7K Walked');
     expect(inView('ev-1')).toBe(true);
   });
 });
@@ -164,7 +164,7 @@ describe('jumps land in view once the target rows are measured', () => {
     const events = makeLog(ROWS);
     wrapEvery(events, 1);
     renderLog(events);
-    search('Turn 1 ATL-7K Walked');
+    search('Round 1 ATL-7K Walked');
     expect(inView('ev-1')).toBe(true);
   });
 
@@ -180,7 +180,7 @@ describe('jumps land in view once the target rows are measured', () => {
       />
     );
     const { rerender } = render(display(ROWS));
-    search('Turn 1 ATL-7K Walked');
+    search('Round 1 ATL-7K Walked');
     expect(inView('ev-1')).toBe(true);
     rerender(display(ROWS + 20));
     expect(inView('ev-1')).toBe(true);
@@ -229,7 +229,7 @@ describe('reading search results in context', () => {
     const { rerender } = render(display(60));
     expect(inView('ev-55')).toBe(true);
     expect(inView('ev-54')).toBe(false);
-    search('Turn 10 ATL-7K Walked');
+    search('Round 10 ATL-7K Walked');
     const center = () =>
       rowTop('ev-55') + heightOf('ev-55') / 2 - scroller().scrollTop;
     expect(center()).toBeCloseTo(MAX_HEIGHT / 2);
@@ -263,7 +263,7 @@ describe('reading search results in context', () => {
         />
       </React.StrictMode>,
     );
-    search('Turn 13 ATL-7K Walked');
+    search('Round 13 ATL-7K Walked');
     const id = 'ev-73';
     const expectContext = () => {
       expect(inView(id)).toBe(true);
@@ -275,7 +275,7 @@ describe('reading search results in context', () => {
     fireEvent.click(screen.getByTestId('event-log-close'));
     fireEvent.click(screen.getByTestId('event-log-toggle'));
     expect(screen.getByLabelText('Search Event Log')).toHaveValue(
-      'Turn 13 ATL-7K Walked',
+      'Round 13 ATL-7K Walked',
     );
     expectContext();
   });
@@ -578,7 +578,7 @@ describe('search count and announcements', () => {
   it('a match arriving after "No Matches" is counted, not shown as 0 of 1', () => {
     const events = makeLog(ROWS);
     const { rerender } = renderLog(events);
-    search('Turn 999');
+    search('Round 999');
     const count = () =>
       screen.getByTestId('event-log-search-count').textContent;
     expect(count()).toBe('No Matches');

@@ -3,20 +3,21 @@ import { useLayoutEffect, type RefObject } from 'react';
 import { rectsOverlap } from '../tabletop/labelReserve';
 import { observeMapDock } from './observeMapDock';
 
-/** A record can move between the grid's rails. The plotted route cannot.
- * Measure the actual miniature (including raised art) and first marker in
- * screen coordinates, so the same rule holds after a camera turn or zoom. */
+/** Move the record or phone team list between rails to clear the route.
+ * Measure the miniature, including raised art, and first marker in screen
+ * coordinates so the same rule holds after a camera turn or zoom. */
 export function useMovementSheetDock(
   root: RefObject<HTMLDivElement | null>,
+  panel: 'unit' | 'team' | null,
   actor: string | null,
   inspected: string | null,
   steps: number,
 ): void {
   useLayoutEffect(() => {
     const board = root.current;
-    if (!actor || !board) return;
+    if (!panel || !actor || !board) return;
     const sheet = board.querySelector<HTMLElement>(
-      ':scope > [data-battle-panel="unit"]',
+      `:scope > [data-battle-panel="${panel}"]`,
     );
     if (!sheet) return;
     const waypoint = board.querySelector('[data-testid^="waypoint-marker-"]');
@@ -54,5 +55,5 @@ export function useMovementSheetDock(
       sheet.style.placeSelf = '';
       sheet.style.maxHeight = '';
     };
-  }, [root, actor, inspected, steps]);
+  }, [root, panel, actor, inspected, steps]);
 }

@@ -48,8 +48,8 @@ export function ArrivalHexLayer({
               icon="location"
               paint={MAP_ARRIVAL_PAINT}
               rise={0}
-              text={`T${turn}`}
-              label={`${name} arrives at hex ${hex.q}, ${hex.r} in turn ${turn}`}
+              text={`R${turn}`}
+              label={`${name} arrives at hex ${hex.q}, ${hex.r} in round ${turn}`}
               mapKey="arrival"
               testId={`arrival-order-${unitId}`}
             />

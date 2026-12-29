@@ -150,7 +150,7 @@ function VolleyBreakdown({
             type="button"
             disabled={review < 0}
             onClick={() => onReview(review)}
-            className={`hover:text-tactical-primary border-tactical-border block min-h-11 w-full border-t px-3! py-1! text-left text-xs! ${FOCUS_RING}`}
+            className={`hover:text-tactical-text-strong border-tactical-border block min-h-11 w-full border-t px-3! py-1! text-left text-xs! ${FOCUS_RING}`}
           >
             <span className="text-tactical-text-strong block font-semibold">
               {demoUnitName(lock, attackerId)} → {demoUnitName(lock, targetId)}
@@ -249,8 +249,8 @@ function UnitCard({
       onClick={() => onSelect(selected ? null : token.unitId)}
       className={`flex min-h-11 w-full flex-col gap-0.5 px-3! py-1! text-left transition-colors ${FOCUS_RING} ${
         selected
-          ? 'bg-tactical-primary/15 border-l-tactical-primary border-l-4'
-          : 'hover:text-tactical-primary'
+          ? 'border-l-tactical-text-strong border-l-4'
+          : 'hover:text-tactical-text-strong'
       }`}
     >
       <span className="flex w-full flex-wrap items-baseline gap-x-2">

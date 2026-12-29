@@ -184,6 +184,7 @@ export function AttackEntry({
 }): React.ReactElement | null {
   const choices = useMemo(() => attackChoices(session), [session]);
   const [chosen, setChosen] = useState(choices[0]?.value);
+  const picker = useState(false);
   const [edited, setEdited] = useState<{
     readonly hit: boolean;
     readonly rows: readonly IRow[];
@@ -230,6 +231,7 @@ export function AttackEntry({
     ).damage ?? 0;
   const remaining = (attack.damage ?? 0) - placed;
   const changes = edited ? rule(edited).changes : [];
+  const showFields = !stays && !picker[0];
 
   return (
     <>
@@ -238,6 +240,8 @@ export function AttackEntry({
           <ChoiceField
             name="attack"
             label="Attack"
+            disclosure={picker}
+            openLabel={`${choices.indexOf(choice) + 1} of ${choices.length}`}
             hideLabel
             wide
             value={choice.value}
@@ -251,7 +255,7 @@ export function AttackEntry({
           />
         </div>
       </GmWhatStays>
-      {!stays && (
+      {showFields && (
         <ChoiceField
           name="result"
           label="Result"
@@ -260,7 +264,7 @@ export function AttackEntry({
           onEdit={(value) => edit({ hit: value === 'hit' })}
         />
       )}
-      {!stays && fields.hit && (
+      {showFields && fields.hit && (
         <HitRows
           kind={kind}
           locations={locations}

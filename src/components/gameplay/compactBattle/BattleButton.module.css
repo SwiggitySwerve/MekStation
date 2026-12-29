@@ -19,6 +19,7 @@
   --button-rim:
     inset 0 0 0 1px color-mix(in srgb, var(--tactical-text) 22%, transparent),
     0 1px 4px #10202944;
+  --selected-rim: inset 0 0 0 1.5px var(--tactical-text-strong);
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .frame {
@@ -102,25 +103,27 @@
   min-width: 44px;
   min-height: 44px;
 }
+.moveOrders [data-posture-action][aria-pressed='true'],
 .frame
   .button:is(
     [aria-expanded='true'],
     [aria-pressed='true'],
+    [aria-checked='true'],
     [data-camera-focused='true']
   ) {
-  color: var(--tactical-primary);
-  box-shadow: inset 0 0 0 1.5px currentColor;
+  color: var(--tactical-text-strong);
+  box-shadow: var(--selected-rim);
 }
 /* The picture on it has colours of its own: only the line shows it is open. */
-.marksOpen button[aria-expanded='true'] {
-  box-shadow: inset 0 0 0 1.5px var(--tactical-primary);
+.marksOpen button:is([aria-expanded='true'], [aria-pressed='true']) {
+  box-shadow: var(--selected-rim);
 }
 .button:disabled,
 .dims button:disabled {
   opacity: 0.55;
 }
 .focus button:not([data-budget-mode]):focus-visible {
-  outline: 2px solid var(--tactical-primary);
+  outline: 2px solid var(--tactical-text-strong);
   outline-offset: -2px;
 }
 
@@ -150,6 +153,17 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+/* On short records the gold rim shows the visible range. Keep the row
+   numbers available to readers and leave the unit's side in the heading. */
+@container battle (height < 720px) {
+  .frame[data-finished] [data-sheet-progress='range'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 @container battle (orientation: portrait) {
   .frame [data-folded] [data-words] {
     position: absolute;
@@ -173,5 +187,5 @@
 }
 .effort[aria-pressed='true']::before,
 .effort[data-effort-preview='true']::before {
-  box-shadow: inset 0 0 0 1.5px currentColor;
+  box-shadow: var(--selected-rim);
 }

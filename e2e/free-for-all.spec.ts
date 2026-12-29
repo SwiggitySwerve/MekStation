@@ -47,10 +47,20 @@ async function bothSizes(
   }
 }
 
-async function concede(page: Page): Promise<void> {
+async function concede(page: Page) {
   await openBattleDetails(page, 'Match Details');
   await page.getByTestId('concede-button').click();
-  await page.getByTestId('concede-button-confirm').click();
+  const confirm = page.getByTestId('concede-button-confirm');
+  const label = await confirm.getAttribute('aria-label');
+  await confirm.click();
+  return label;
+}
+
+async function expectStillPlaying(page: Page) {
+  await expect(page.getByTestId('match-result')).toHaveCount(0);
+  await expect(battlePhase(page)).not.toContainText(
+    /wins|You won|You lost|Draw/,
+  );
 }
 
 test('three people fight until one side is left', async ({
@@ -139,14 +149,22 @@ test('three people fight until one side is left', async ({
     await expect(cal.getByTestId('unit-token-bea-atlas')).toHaveCount(0, {
       timeout: 20_000,
     });
-    await expect(battlePhase(dana)).not.toContainText('wins');
+    await expectStillPlaying(dana);
     await dana.screenshot({ path: info.outputPath('two-left.png') });
 
     await concede(dana);
-    for (const page of people)
-      await expect(battlePhase(page)).toContainText('Charlie wins', {
-        timeout: 20_000,
-      });
+    for (const page of people) {
+      const status = battlePhase(page);
+      await expect(status.getByTestId('phase-name')).toHaveText(
+        page === cal ? 'You won' : 'You lost',
+        { timeout: 20_000 },
+      );
+      await expect(status).toHaveAttribute('title', 'Charlie wins');
+      if (page !== cal)
+        await expect(page.getByTestId('match-result')).toContainText(
+          'Charlie wins',
+        );
+    }
     await cal.screenshot({ path: info.outputPath('winner.png') });
     await bea.screenshot({ path: info.outputPath('first-out.png') });
   } finally {
@@ -239,13 +257,23 @@ test('three friends at one computer fight until one side is left', async ({
     });
 
     // Two concede, each for the side whose board it is.
-    await concede(page);
+    const first = await concede(page);
     await expect(page.locator('[data-testid^="unit-token-"]')).toHaveCount(2, {
       timeout: 20_000,
     });
-    await expect(battlePhase(page)).not.toContainText('wins');
-    await concede(page);
-    await expect(battlePhase(page)).toContainText('wins', { timeout: 20_000 });
+    await expectStillPlaying(page);
+    const second = await concede(page);
+    const standing = ['Alpha', 'Bravo', 'Charlie'].filter(
+      (side) => ![first, second].includes(`Concede for ${side}`),
+    );
+    expect(standing).toHaveLength(1);
+    await expect(battlePhase(page).getByTestId('phase-name')).toHaveText(
+      `${standing[0]} wins`,
+      { timeout: 20_000 },
+    );
+    await expect(
+      battlePhase(page).locator('[data-icon-name="trophy"]'),
+    ).toHaveCount(0);
     await picture('winner');
   } finally {
     await page.context().close();
@@ -289,9 +317,15 @@ test('one person fights three computers without waiting for anybody', async ({
 
     // Out of the battle, the person has nothing more to press.
     await concede(page);
-    await expect(battlePhase(page)).toContainText(/wins|draw/i, {
+    const outcome = battlePhase(page).getByTestId('phase-name');
+    await expect(outcome).toHaveText(/^(You lost|Draw)$/, {
       timeout: 60_000,
     });
+    if ((await outcome.textContent()) === 'You lost') {
+      const winner = await battlePhase(page).getAttribute('title');
+      expect(winner).toMatch(/^(Bravo|Charlie|Delta) wins$/);
+      await expect(page.getByTestId('match-result')).toContainText(winner!);
+    }
     await picture('over');
   } finally {
     await page.context().close();

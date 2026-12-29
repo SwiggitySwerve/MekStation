@@ -424,7 +424,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     });
     expect(value.status).toBe('ready');
     expect(value.publicEffect?.summary).toBe(
-      'Objective: Opponent holds it, 2 turns held',
+      'Objective: Opponent holds it, 2 rounds held',
     );
     expect(approve(value)).toMatchObject({
       family: 'objective',

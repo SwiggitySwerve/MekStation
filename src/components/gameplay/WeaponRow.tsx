@@ -116,7 +116,12 @@ export function WeaponRow({
   names,
 }: WeaponRowProps): React.ReactElement {
   const name =
-    names === 'compact' ? weaponDisplayName(weapon.name) : weapon.name;
+    names === 'compact'
+      ? weaponDisplayName(
+          weapon.name,
+          weapon.ammoRemaining === undefined ? undefined : 'with-ammo',
+        )
+      : weapon.name;
   const rowClasses = weapon.destroyed
     ? 'opacity-50'
     : weapon.jammed

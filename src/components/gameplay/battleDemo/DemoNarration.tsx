@@ -71,7 +71,7 @@ export function DemoNarration({
       aria-label="Action Details"
       title="Action Details"
       onClick={onDetails}
-      className="text-tactical-text-secondary hover:text-tactical-primary grid size-[44px] shrink-0 place-items-center p-0! @max-[310px]:self-center"
+      className="text-tactical-text-secondary hover:text-tactical-text-strong grid size-[44px] shrink-0 place-items-center p-0! @max-[310px]:self-center"
     >
       <AppIcon name="info" size="toolbar" />
     </button>
@@ -81,7 +81,7 @@ export function DemoNarration({
       ref={caption}
       tabIndex={-1}
       aria-label="Current Action"
-      className="focus-visible:ring-tactical-primary flex min-w-0 items-center gap-[4px] overflow-y-auto overscroll-contain px-[8px] py-[4px] focus-visible:ring-2 focus-visible:ring-inset @max-[310px]:flex-col @max-[310px]:items-stretch @max-[310px]:pt-3"
+      className="focus-visible:ring-tactical-text-strong flex min-w-0 items-center gap-[4px] overflow-y-auto overscroll-contain px-[8px] py-[4px] focus-visible:ring-2 focus-visible:ring-inset @max-[310px]:flex-col @max-[310px]:items-stretch @max-[310px]:pt-3"
     >
       {!compact && (
         <span className="text-tactical-primary mr-2 text-xs tracking-wider uppercase">

@@ -363,10 +363,7 @@ export function WeaponWheel(props: IWheelProps): React.ReactElement {
                       )}
                     </span>
                   </EnemyReading>
-                  <AppIcon
-                    name="chevron-right"
-                    className="text-tactical-primary size-4 shrink-0"
-                  />
+                  <AppIcon name="chevron-right" className="size-4 shrink-0" />
                 </button>
               ))}
               {menu.excluded.length > 0 && (

@@ -281,9 +281,14 @@ export async function openMovementKey(page: Page): Promise<Locator> {
 }
 
 export async function reviewShots(page: Page): Promise<Locator> {
-  const open = page.getByRole('button', { name: /^Review \d+ shots?$/ });
-  await expect(open).toBeVisible();
-  if ((await open.getAttribute('aria-expanded')) !== 'true') await open.click();
+  const toggle = page.getByRole('button', {
+    name: /^(Review \d+ shots?|Close Shots)$/,
+  });
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true')
+    await toggle.click();
+  await expect(toggle).toHaveAccessibleName('Close Shots');
+  await expect(toggle).toHaveText('');
   const review = page.getByRole('region', {
     name: 'Shooting Results',
     exact: true,

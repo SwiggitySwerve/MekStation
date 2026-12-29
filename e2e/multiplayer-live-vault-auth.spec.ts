@@ -1231,21 +1231,22 @@ test.describe('multiplayer live vault-auth flow', () => {
       for (const page of [hostPage, guestPage]) {
         await expect(await reviewShots(page)).toContainText('1 of');
         await expect(page.getByTestId('phase-name')).toHaveText(
-          /^(Melee|Alpha wins|Bravo wins|Draw)$/,
+          /^(Melee|You won|You lost|Draw)$/,
         );
       }
       await checkPlayerBoard(first);
       await first.screenshot({ path: info.outputPath('hosted-result.png') });
       const outcome = await first.getByTestId('phase-name').innerText();
-      // A lethal volley opens the finished board immediately. Its expanded
-      // review button is now the Close Shots action.
+      // A lethal volley opens the finished board immediately. The same
+      // close control owns the count in either case.
       const shotToggle = first.getByRole('button', {
-        name:
-          outcome === 'Melee'
-            ? `Review ${weaponIds.length} shots`
-            : 'Close Shots',
+        name: 'Close Shots',
         exact: true,
       });
+      await expect(shotToggle).toHaveAttribute(
+        'aria-description',
+        `${weaponIds.length} shots`,
+      );
       for (const size of [
         { width: 375, height: 560 },
         { width: 740, height: 360 },
@@ -1319,8 +1320,29 @@ test.describe('multiplayer live vault-auth flow', () => {
       await expect(previous).toBeDisabled();
       await expect(next).toBeFocused();
       await reviewHostedHistory(first, info);
-      await expect(spectatorPage.getByTestId('phase-name')).toHaveText(outcome);
-      await expect(winner.getByTestId('phase-name')).toHaveText(outcome);
+      // Only the first player fired. A survivor keeps playing until the
+      // guest concedes below. A spectator never sees a personal result.
+      const victor =
+        outcome === 'Melee'
+          ? hostPage
+          : outcome === 'Draw'
+            ? null
+            : outcome === 'You won'
+              ? first
+              : winner;
+      const resultFor = (page: Page) =>
+        !victor ? 'Draw' : page === victor ? 'You won' : 'You lost';
+      const namedWinner = !victor
+        ? 'Draw'
+        : victor === hostPage
+          ? 'Alpha wins'
+          : 'Bravo wins';
+      await expect(spectatorPage.getByTestId('phase-name')).toHaveText(
+        outcome === 'Melee' ? outcome : namedWinner,
+      );
+      await expect(winner.getByTestId('phase-name')).toHaveText(
+        outcome === 'Melee' ? outcome : resultFor(winner),
+      );
       if (outcome !== 'Melee') {
         // No player has the next activation once the match is over.
         await expect(battlePhase(spectatorPage)).toHaveAccessibleDescription(
@@ -1330,8 +1352,36 @@ test.describe('multiplayer live vault-auth flow', () => {
         await expect(battlePhase(spectatorPage)).not.toContainText('left');
       }
       await expectWatcherBoard(spectatorPage);
-      await reviewShots(spectatorPage);
+      const watcherReview = await reviewShots(spectatorPage);
       await expectResultTitle(spectatorPage, 1);
+      const camera = spectatorPage.getByTestId('map-viewport-sizer');
+      const initialView = await camera.getAttribute('viewBox');
+      const expectLiveShotClear = async () => {
+        await expect(camera).toHaveAttribute('viewBox', initialView!);
+        await expect(watcherReview).toBeInViewport({ ratio: 1 });
+        await expect(spectatorPage.getByTestId('shot-summary')).toHaveCSS(
+          'height',
+          '44px',
+        );
+        await expect(async () => {
+          for (const id of [
+            'unit-token-player-1-warhammer-whm-6r',
+            'unit-token-opponent-1-battlemaster-blr-1g',
+            'reviewed-shot-marker',
+            'compact-status',
+            'isometric-rotation-controls',
+          ]) {
+            await expectNoOverlap(
+              [
+                { label: 'Live shots', locator: watcherReview },
+                { label: id, locator: spectatorPage.getByTestId(id) },
+              ],
+              'Spectator at 320px',
+            );
+          }
+        }).toPass({ timeout: 2000 });
+      };
+      if (outcome === 'Melee') await expectLiveShotClear();
       await spectatorPage.getByRole('button', { name: 'Next Shot' }).click();
       await expectResultTitle(spectatorPage, 2);
       const observerShot = spectatorPage
@@ -1346,10 +1396,13 @@ test.describe('multiplayer live vault-auth flow', () => {
         /\d+ \/ \d+\+/,
       );
       if (outcome === 'Melee') {
+        await expectLiveShotClear();
         await shotButton.click();
         await expectScrollableShot(spectatorPage);
+        await expectLiveShotClear();
         await expectClearBoard(spectatorPage, 'Expanded spectator report');
         await shotButton.click();
+        await expectLiveShotClear();
       }
       await expectClearBoard(spectatorPage, 'Spectator shooting results');
       await spectatorPage.screenshot({
@@ -1373,8 +1426,9 @@ test.describe('multiplayer live vault-auth flow', () => {
       }
       for (const page of [hostPage, guestPage]) {
         await expect(page.getByTestId('phase-name')).toHaveText(
-          outcome === 'Melee' ? 'Alpha wins' : outcome,
+          resultFor(page),
         );
+        await expect(battlePhase(page)).toHaveAttribute('title', namedWinner);
         await expect(battlePhase(page)).toHaveAccessibleDescription(
           'Battle complete.',
         );
@@ -1398,7 +1452,6 @@ test.describe('multiplayer live vault-auth flow', () => {
       });
       // The server hangs up on the finished battle. Both players keep its
       // board, result, replay and shots, with no order left to give.
-      const winnerName = await hostPage.getByTestId('phase-name').innerText();
       const hangUp = await request.delete(
         `/api/multiplayer/matches/${encodeURIComponent(matchId ?? '')}`,
         {
@@ -1433,7 +1486,8 @@ test.describe('multiplayer live vault-auth flow', () => {
           await expect(page.getByTestId('match-closed-panel')).toHaveCount(0);
           await checkPlayerBoard(page);
           const phase = page.getByTestId('phase-name');
-          await expect(phase).toHaveText(winnerName);
+          await expect(phase).toHaveText(resultFor(page));
+          await expect(battlePhase(page)).toHaveAttribute('title', namedWinner);
           await expect
             .poll(() => phase.evaluate((el) => el.scrollWidth - el.clientWidth))
             .toBeLessThanOrEqual(1);

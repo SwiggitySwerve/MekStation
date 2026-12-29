@@ -34,6 +34,7 @@ import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { KeptLogContext } from '@/components/gameplay/effects/pastEvents';
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
+import { boardResult } from '@/components/gameplay/post-battle/battleResultBanner';
 import { soleOpponentName } from '@/components/gameplay/serverBattle/opponentName';
 import { ServerBattle } from '@/components/gameplay/serverBattle/ServerBattle';
 import { useFreeOrder } from '@/components/gameplay/serverBattle/useFreeOrder';
@@ -708,6 +709,9 @@ function NetworkedBattle({
 
   // A campaign mission has no result card and keeps the plain side names.
   const wonBy = unitOwners ? undefined : sideNames;
+  const result = completed
+    ? boardResult(mirrorSession, shared ? null : localSide, wonBy)
+    : undefined;
   // Viewers without orders need the way out before the match readouts.
   const watchingOnly = spectator && !runsBattle && !crew.leadsMission;
   const roomNavigation = !paused && roomHeader;
@@ -897,6 +901,7 @@ function NetworkedBattle({
           gate={gate}
           commandedBy={crew.commandedBy}
           sideNames={wonBy}
+          result={result}
           opponentName={soleOpponentName({
             seats,
             session: mirrorSession,
@@ -979,11 +984,11 @@ function NetworkedBattle({
           notice={
             <>
               {/* A campaign mission shows its own result. */}
-              {completed && (!unitOwners || ended) && (
+              {result && (!unitOwners || ended) && (
                 <MatchResult
                   homeGuest={homeGuest}
-                  session={mirrorSession}
-                  side={spectator ? null : localSide}
+                  sessionId={mirrorSession.id}
+                  result={result}
                 />
               )}
               {shared?.turnOf && !completed && (

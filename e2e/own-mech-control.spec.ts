@@ -37,6 +37,7 @@ import { expectClearBoard } from './helpers/mobileBattle';
 import {
   battleAdvance,
   battlePanel,
+  battlePhase,
   closeBattlePanel,
   expectQuestionInset,
   openBattleDetails,
@@ -352,9 +353,18 @@ test('unanimous team concession ends the match only after the last vote is confi
     await agree.click();
     await confirm.click();
     for (const page of seats) {
-      await expect(page.getByTestId('phase-name')).toHaveText('Bravo wins', {
-        timeout: 20_000,
-      });
+      const status = battlePhase(page);
+      await expect(status.getByTestId('phase-name')).toHaveText(
+        page === cal ? 'You won' : 'You lost',
+        { timeout: 20_000 },
+      );
+      await expect(status).toHaveAttribute('title', 'Bravo wins');
+      await expect(status.locator('[data-icon-name="trophy"]')).toHaveCount(
+        page === cal ? 1 : 0,
+      );
+      await expect(status.locator('[data-icon-name="defeat"]')).toHaveCount(
+        page === cal ? 0 : 1,
+      );
       const result = page.getByTestId('match-result');
       await expect(result).toBeVisible();
       await expect(result).toContainText(
@@ -909,15 +919,26 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
     await attacks.click();
     const choices = fix.getByRole('group', { name: 'Attack choices' });
     await expect(choices.getByRole('button')).toHaveText([
-      /Kick · (?:hit|miss)/,
+      /Kick · (?:Hit|Miss)/,
       /Medium Laser/,
     ]);
+    await expect(attacks).toHaveText('1 of 2');
+    await expect(fix.getByLabel('Result', { exact: true })).toBeHidden();
+    const choice = choices.locator('button[aria-pressed="true"]');
+    const inset = await choice.evaluate((button) => {
+      const check = button.querySelector('svg')!.getBoundingClientRect();
+      const start = button.getBoundingClientRect().left;
+      return (
+        start + parseFloat(getComputedStyle(button).paddingLeft) - check.right
+      );
+    });
+    expect(inset, 'Clear space after the check').toBeGreaterThanOrEqual(4);
     await attacks.click();
     for (const made of ['Medium Laser', 'kick']) {
       await attacks.click();
       await choices.getByRole('button').filter({ hasText: made }).click();
       if (made === 'kick')
-        await expect(attacks).toContainText(/Kick · (?:hit|miss)/);
+        await expect(attacks).toContainText(/Kick · (?:Hit|Miss)/);
       const result = fix.getByLabel('Result', { exact: true });
       const hit = (await result.getAttribute('value')) === 'hit';
       await chooseBattleValue(result, hit ? 'miss' : 'hit');

@@ -73,7 +73,7 @@
   opacity: 0.55;
 }
 .action:focus-visible {
-  outline: 2px solid var(--tactical-primary);
+  outline: 2px solid var(--tactical-text-strong);
   outline-offset: -2px;
 }
 .messages {
@@ -117,7 +117,9 @@
   }
 }
 
-[data-pointer] .window :is(button, [data-battle-scroll]):focus {
+[data-pointer]
+  .window
+  :is(button, [data-battle-scroll]):focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -134,8 +136,10 @@
   color: inherit;
   text-shadow: inherit;
 }
-.number input:focus {
-  outline: 2px solid var(--tactical-primary);
+.window :is(input, select, textarea):focus {
+  box-shadow: none;
+  border-color: var(--tactical-text-strong);
+  outline: 2px solid var(--tactical-text-strong);
   outline-offset: -2px;
 }
 .number input {
@@ -370,10 +374,14 @@
     font-size: 12px;
   }
 }
-/* On a short phone a run has just one scrolling row. Keep the first
-   hex beside the totals and the warning beside the chance to hit. */
-.dialog [data-battle-heading]:has(> [data-strafe-heading]) {
-  gap: 0;
+/* Keep the title and totals above the scrolling run. A short phone fits
+   a single row, so the start and the unit standing on it share that row. */
+.dialog [data-strafe-heading] {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
 }
 .dialog [data-battle-heading] [data-strafe-heading] h3 {
   font-size: 16px;
@@ -383,23 +391,29 @@
 .dialog [data-strafe-totals] {
   display: flex;
   align-items: center;
-  gap: 2px;
-  font-size: 12px;
+  gap: 4px;
+  font-size: 14px;
   line-height: 16px;
   font-weight: 600;
 }
-.dialog [data-strafe-totals] svg,
-.dialog [data-strafe-forecast] svg {
-  width: 14px !important;
-  height: 14px !important;
+.dialog [data-strafe-totals] svg + svg {
+  margin-left: 4px;
 }
-.dialog [data-strafe-heading] + label {
-  position: relative;
+.dialog [data-strafe-start] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  scroll-snap-align: start;
+}
+.dialog [data-strafe-start] ul {
+  min-width: 0;
   flex: 1;
-  margin-left: 8px;
-  border-left: 1px solid var(--edge-box);
 }
-.dialog [data-strafe-heading] + label span {
+.dialog [data-strafe-start] ul + label {
+  position: relative;
+  flex: 0 0 76px;
+}
+.dialog [data-strafe-start] ul + label span {
   position: absolute;
   top: 4px;
   left: 4px;
@@ -407,14 +421,14 @@
   line-height: 14px;
   pointer-events: none;
 }
-.dialog [data-strafe-heading] + label select {
+.dialog [data-strafe-start] ul + label select {
   border: 0;
   border-radius: 0;
   padding: 16px 16px 0 4px;
   background-position: right bottom 4px;
   background-size: 16px;
   text-align: left;
-  font-size: 14px;
+  font-size: 12px;
   line-height: 18px;
   font-weight: 600;
 }
@@ -446,10 +460,6 @@
   text-align: right;
   max-width: 45%;
 }
-.dialog [data-strafe-roll] svg {
-  grid-row: 1 / 3;
-  align-self: center;
-}
 .dialog [data-strafe-forecast] {
   display: flex;
   align-items: center;
@@ -470,8 +480,8 @@
   line-height: 18px;
   font-weight: 600;
 }
-.dialog [data-strafe-forecast] svg,
-.dialog [data-strafe-roll] svg {
+.dialog [data-strafe-forecast] strong,
+.dialog [data-strafe-targets] li > svg {
   color: var(--tactical-danger);
 }
 .dialog [data-strafe-forecast] b {
@@ -485,6 +495,17 @@
 }
 .dialog [data-strafe-forecast]:has(b[data-wide]) strong {
   font-size: 12px;
+}
+/* On tall phones show the target, length and two gun rows together.
+   Trade a little width for height to keep the clear area on the board. */
+@media (min-width: 390px) and (max-width: 600px) and (min-height: 820px) {
+  .dialog[open]:has([data-strafe-start]) {
+    width: 17rem;
+    max-height: 266px;
+  }
+  .dialog:has([data-strafe-start]) > [data-air-order] {
+    max-height: 178px;
+  }
 }
 .window [data-order-confirmation] {
   display: flex;
@@ -501,7 +522,7 @@
   overflow-wrap: anywhere;
 }
 .window
-  [data-order-confirmation]
+  :is([data-order-confirmation], [data-air-order] + [data-battle-row])
   [data-battle-action='danger']:not([data-danger-confirm]) {
   outline: 2px solid var(--tactical-danger);
   outline-offset: -4px;
@@ -513,7 +534,7 @@
 .window [data-order-confirmation] > div:last-child {
   margin-left: auto;
 }
-.window [data-battle-action]:hover:enabled {
+.window [data-battle-action='quiet']:hover:enabled {
   color: var(--tactical-text-strong);
 }
 .window [data-battle-action='danger']:hover:enabled {
@@ -584,11 +605,15 @@
     [data-battle-panel='menu'],
     [data-battle-panel='team'],
     [data-battle-panel='map']
-  )
-  :is(button, a):is([aria-pressed='true'], :focus-visible) {
-  outline: 1px solid var(--tactical-primary);
-  outline-offset: -1px;
+  )[data-battle-window]
+  :is(button, a):is(
+    [aria-expanded='true'],
+    [aria-pressed='true'],
+    [aria-checked='true']
+  ) {
+  box-shadow: var(--selected-rim);
 }
+.window .action[data-battle-action='primary']:focus-visible,
 .window .action[data-danger-confirm]:focus-visible {
   outline: 2px solid var(--tactical-surface);
   outline-offset: -4px;
@@ -598,7 +623,7 @@
    let a long damage location wrap beside it within the same 44px heading. */
 .line[data-battle-heading]:has([data-place-choice]) [data-heading-action],
 [data-gm-preview-status]
-  .line[data-battle-heading]:has(+ [data-battle-scroll] .numberChoice)
+  .line[data-battle-heading]:has(+ [data-gm-fields] .numberChoice)
   [data-heading-action] {
   display: none;
 }
@@ -719,7 +744,7 @@
   border-left: 1px solid var(--edge-box);
 }
 .window .number[data-gm-number] > button[aria-expanded='true'] {
-  color: var(--tactical-primary);
+  box-shadow: var(--selected-rim);
 }
 [data-gm-preview-status] .number[data-gm-number] {
   padding-inline: 0 8px;

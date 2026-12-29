@@ -143,6 +143,7 @@ const SEATS: readonly IMatchSeat[] = [
 ];
 
 interface IRenderOptions {
+  readonly seats?: readonly IMatchSeat[];
   readonly fitViewport?: boolean;
   readonly session?: IGameSession | null;
   readonly events?: readonly IGameEvent[];
@@ -229,7 +230,7 @@ function renderSurface(opts: IRenderOptions = {}) {
       fitViewport={opts.fitViewport}
       mirrorSession={next.session === undefined ? session : next.session}
       mirrorEvents={next.events ?? opts.events ?? authoritative.events}
-      seats={SEATS}
+      seats={opts.seats ?? SEATS}
       playerId={opts.playerId ?? 'pid_host'}
       hostPlayerId={opts.hostPlayerId ?? 'pid_host'}
       status={next.status ?? 'ready'}
@@ -449,8 +450,12 @@ describe('NetworkedGameSurface — rejected intent', () => {
         intentError: { kind, order: 'Move (1 of 2)' },
       });
       expect(screen.getByTestId('match-result')).toHaveTextContent(
-        'Turn limit reached',
+        'Round limit reached',
       );
+      const status = screen.getByTestId('compact-status');
+      expect(status).toHaveTextContent('Draw');
+      expect(status.querySelector('[data-icon-name="draw"]')).toBeVisible();
+      expect(status.querySelector('[data-icon-name="trophy"]')).toBeNull();
       const notice = screen.getByTestId('intent-notice-toast');
       if (kind === IntentNoticeKind.LastOrderAccepted) {
         fireEvent.click(
@@ -692,7 +697,9 @@ describe('NetworkedGameSurface — lifecycle', () => {
       });
       expect(authority).toHaveTextContent(role);
       expect(authority).toHaveTextContent(access);
-      expect(screen.getByTestId('phase-name')).toHaveTextContent(/wins/i);
+      expect(screen.getByTestId('phase-name')).toHaveTextContent(
+        playerId === 'pid_host' ? 'You won' : 'You lost',
+      );
       expect(authority).not.toHaveTextContent('Battle complete');
       expect(authority).not.toHaveTextContent(/orders|validated intent/i);
       expect(details.queryByTestId('tactical-lifecycle-state')).toBeNull();
@@ -756,7 +763,7 @@ describe('NetworkedGameSurface — lifecycle', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next Shot' }));
     const board = screen.getByTestId('hex-map-container');
     update(HUNG_UP);
-    expectFinishedBoard('Alpha wins');
+    expectFinishedBoard('You won');
     // The same board, not a new one: the camera and the review stay put.
     expect(screen.getByTestId('hex-map-container')).toBe(board);
     expect(
@@ -791,17 +798,16 @@ describe('NetworkedGameSurface — lifecycle', () => {
       const banner = screen.getByTestId('compact-status');
       expect(banner).toHaveTextContent(/Round 1/);
       expect(banner).not.toHaveTextContent(/Shooting|Melee|left/i);
-      // The phase names the winner. The card gives this seat's outcome and why.
+      // The bar leads with the viewer's outcome. The reason appears once.
       const result = screen.getByTestId('match-result');
       expect(result).toHaveTextContent(/VICTORY.*Last side standing/);
       expect(result).not.toHaveTextContent(/Alpha wins/i);
       expect(
         within(result).getByRole('link', { name: 'Watch Replay' }),
       ).toBeVisible();
-      expect(screen.getByTestId('phase-name')).toHaveTextContent(
-        /^Alpha wins$/,
-      );
-      if (status === 'closed') expectFinishedBoard('Alpha wins');
+      expect(screen.getByTestId('phase-name')).toHaveTextContent(/^You won$/);
+      expect(banner.title).toContain('Alpha wins');
+      if (status === 'closed') expectFinishedBoard('You won');
       for (const id of [
         'compact-orders',
         'compact-pass',
@@ -876,14 +882,63 @@ describe('NetworkedGameSurface — lifecycle', () => {
         events,
         ...HUNG_UP,
       });
-      expectFinishedBoard('Bravo wins');
+      const won = playerId === 'pid_guest';
+      expectFinishedBoard(won ? 'You won' : 'You lost');
+      const status = screen.getByTestId('compact-status');
+      expect(status.title).toContain('Bravo wins');
+      expect(status.querySelector('[data-icon-name="trophy"]') !== null).toBe(
+        won,
+      );
+      expect(status.querySelector('[data-icon-name="defeat"]') !== null).toBe(
+        !won,
+      );
       const card = screen.getByTestId('match-result');
       expect(within(card).getByRole('heading')).toHaveTextContent(result);
       expect(card).toHaveTextContent(reason);
+      expect(screen.getAllByText(reason)).toHaveLength(1);
+      const replay = within(card).getByRole('link', { name: 'Watch Replay' });
+      expect(replay.querySelector('[data-icon-name="replay"]')).toBeVisible();
+      expect(replay).toHaveAttribute('data-battle-action', 'primary');
       expect(card).not.toHaveTextContent('Match closed');
       expect(
         within(card).getByRole('link', { name: 'Watch Replay' }),
       ).toHaveAttribute('href', `/replay-library?replay=${game.id}`);
+    },
+  );
+
+  it.each(['watcher', 'shared'] as const)(
+    'names both sides without claiming a personal win on a %s screen',
+    (mode) => {
+      const game = buildServerPhaseSession(true);
+      const events = [
+        ...game.events,
+        createGameEndedEvent(
+          game.id,
+          game.events.at(-1)!.sequence + 1,
+          5,
+          GamePhase.Movement,
+          GameSide.Opponent,
+          'concede',
+        ),
+      ];
+      renderSurface({
+        fitViewport: true,
+        playerId: mode === 'watcher' ? 'observer' : 'pid_host',
+        seats:
+          mode === 'shared'
+            ? SEATS.map((seat) => ({ ...seat, occupant: SEATS[0].occupant }))
+            : SEATS,
+        session: buildMirrorSession(events),
+        events,
+        ...HUNG_UP,
+      });
+      expectFinishedBoard('Bravo wins');
+      const status = screen.getByTestId('compact-status');
+      expect(status.querySelector('[data-icon-name="trophy"]')).toBeNull();
+      expect(status.querySelector('[data-icon-name="defeat"]')).toBeNull();
+      const reason = screen.getByTestId('match-result');
+      expect(reason).toHaveTextContent('Alpha conceded');
+      expect(reason).not.toHaveTextContent(/you|opponent|victory|defeat/i);
     },
   );
 

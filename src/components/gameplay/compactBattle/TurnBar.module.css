@@ -206,15 +206,9 @@
   flex: 1;
   min-width: 0;
 }
-.roundBody [data-battle-result] a {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  color: var(--tactical-primary);
-}
+.roundBody [data-battle-result] p svg,
 .outcome {
-  color: var(--tactical-primary);
+  color: var(--tactical-text-strong);
 }
 .controls .row.turnRow {
   display: grid;
@@ -251,6 +245,23 @@
 }
 .turnRow > .menuTrigger {
   grid-area: 1 / 5;
+}
+/* Line up the round and reason at the left edge and the menu and replay at
+   the right edge. An inspection or shot review can share one row instead. */
+.battle[data-finished]
+  .controls
+  .roundWindow:not(
+    [data-inspecting],
+    [data-reviewing]:has([data-message-toggle])
+  ):has(.roundBody > [data-battle-result])
+  .row.turnRow {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) 0 0 max-content max-content;
+  .status {
+    width: 100%;
+    padding-inline: 8px 0;
+    justify-content: start;
+  }
 }
 
 /* The resting bar stays 28px high with 44px hit areas. An open row
@@ -448,7 +459,20 @@
   pointer-events: auto;
 }
 .controls .row.turnRow button:is([aria-expanded='true'], :active) {
-  color: var(--tactical-primary);
+  color: var(--tactical-text-strong);
+  position: relative;
+  box-shadow: none;
+}
+/* The hit area reaches above and below the bar. The rim stays on the glass. */
+.controls .row.turnRow button:is([aria-expanded='true'], :active)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin-block: auto;
+  height: var(--round-face, 28px);
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: var(--selected-rim);
 }
 /* Returning focus to the menu must not mark it as the next order. */
 .controls .row.turnRow .menuTrigger button:focus-visible {
@@ -565,6 +589,7 @@
   width: min(var(--inspection-bar, calc(240px + var(--inbox-slot, 0px))), 100%);
   min-width: 0;
   .turnRow {
+    --round-face: 44px;
     position: relative;
     z-index: 1;
     pointer-events: none;
@@ -679,7 +704,7 @@
   .battle[data-finished][data-panel='unit']
     .controls
     .roundWindow[data-inspecting]:not([data-expanded]) {
-    --inspection-bar: calc(176px + var(--inbox-slot, 0px));
+    --inspection-bar: calc(156px + var(--inbox-slot, 0px));
     --round-inset: 8px;
     .status > svg {
       display: none;

@@ -336,7 +336,7 @@ export function BudgetResolver({
             }
             // Override the global button fade. A newly enabled commit must
             // show its actionable state on the same frame as the chosen mode.
-            className={`focus-visible:ring-tactical-primary focus-visible:ring-offset-tactical-surface rounded-control ml-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-2 border px-4 text-sm !font-semibold !transition-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:min-h-10 ${
+            className={`focus-visible:ring-tactical-text-strong focus-visible:ring-offset-tactical-surface rounded-control ml-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-2 border px-4 text-sm !font-semibold !transition-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:min-h-10 ${
               lockInDisabled
                 ? 'border-tactical-border text-tactical-text-muted cursor-not-allowed bg-transparent'
                 : stationaryLockIn

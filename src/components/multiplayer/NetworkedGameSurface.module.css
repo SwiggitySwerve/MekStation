@@ -19,7 +19,7 @@
   display: none !important;
 }
 .room :is(button, select, summary, a):focus-visible {
-  outline: 2px solid var(--tactical-primary);
+  outline: 2px solid var(--tactical-text-strong);
   outline-offset: -3px;
 }
 .matchDetails {
@@ -126,15 +126,10 @@
   max-height: var(--correction-height, 24rem);
   outline: none;
 }
-.correction > [data-battle-scroll] {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
 /* At 177px the heading and footer leave exactly two 44px field rows.
    Keep all three pickers' lists in the scrolling body. */
 .correction > [data-battle-heading],
-.correction > [data-battle-scroll] [data-battle-row]:has(> input) {
+.correction [data-battle-scroll] [data-battle-row]:has(> input) {
   padding-block: 0;
 }
 .correction[data-correction-form] > [data-battle-row][data-battle-heading] {
@@ -200,7 +195,6 @@
   .correction [data-battle-section][role='group'] > button {
     font-size: 12px;
     line-height: 16px;
-    padding-left: 24px;
   }
   .correction .verdict [role='status']:not([data-recorded]) {
     font-size: 12px;

@@ -220,7 +220,7 @@ test('a hosted hull-down unit turns in its hex and stays down @game', async ({
       'Shooting',
       'Melee',
       'Heat',
-      'End of Turn',
+      'End of Round',
       'Initiative',
     ]) {
       await expect(host.getByTestId('phase-name')).toHaveText(phase);

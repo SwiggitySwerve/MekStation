@@ -104,10 +104,10 @@ export function DemoInspector({
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setTab(id)}
                 onKeyDown={onTabKeyDown}
-                className={`focus-visible:ring-tactical-primary rounded-control inline-flex min-h-8 min-w-[44px] items-center justify-center gap-1 px-[8px]! py-0! text-sm! leading-tight! font-normal transition-colors focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-[44px] ${
+                className={`focus-visible:ring-tactical-text-strong rounded-control inline-flex min-h-8 min-w-[44px] items-center justify-center gap-1 px-[8px]! py-0! text-sm! leading-tight! font-normal transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset pointer-coarse:min-h-[44px] ${
                   selected
-                    ? 'text-tactical-primary'
-                    : 'text-tactical-text-muted hover:text-tactical-primary'
+                    ? 'text-tactical-text-strong border-b-2 border-current'
+                    : 'text-tactical-text-muted hover:text-tactical-text-strong'
                 }`}
               >
                 <AppIcon name={icon} size="control" />

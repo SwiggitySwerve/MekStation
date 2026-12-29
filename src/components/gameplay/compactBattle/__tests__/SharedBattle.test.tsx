@@ -1449,5 +1449,5 @@ it('says in the log of the shared battle where the game master went back to', ()
   );
   fireEvent.click(screen.getByTestId('compact-menu'));
   fireEvent.click(screen.getByTestId('event-log-toggle'));
-  expect(screen.getByText('Back to Turn 1, Movement (GM)')).toBeVisible();
+  expect(screen.getByText('Back to Round 1, Movement (GM)')).toBeVisible();
 });

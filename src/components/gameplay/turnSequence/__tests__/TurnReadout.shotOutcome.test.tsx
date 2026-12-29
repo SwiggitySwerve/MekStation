@@ -425,6 +425,10 @@ it('keeps details open as the compact board advances its shared shot by keyboard
   ).toHaveFocus();
   expect(toggle).toHaveAccessibleName(/2 of 2.*Stopped by cover/);
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(within(toggle).getByTitle('Stopped by cover')).toBeVisible();
+  expect(within(review).getByTestId('shot-description')).toHaveTextContent(
+    'Stopped by cover',
+  );
   expect(within(review).getByText('Building 40 → 35')).toBeVisible();
 });
 
@@ -488,8 +492,26 @@ it('opens a finished shot from its one-line weapon, chassis, location and roll',
   expect(toggle).toHaveAccessibleDescription(/PPC hit Warhammer WHM-6R/);
   expect(within(report).getByText('BattleMaster BLR-1G')).toBeVisible();
   expect(report).not.toHaveTextContent('damage');
+  const rim = report.previousElementSibling;
+  expect(rim).toHaveAttribute('data-wheel-rim');
+  expect(rim).not.toHaveAttribute('data-scrolling');
+  Object.defineProperties(report, {
+    clientHeight: { value: 32 },
+    scrollHeight: { value: 64 },
+  });
+  fireEvent.scroll(report, { target: { scrollTop: 32 } });
+  expect(rim).toHaveAttribute('data-scrolling');
+  expect(rim).toHaveAttribute('data-scrolled');
   fireEvent.click(within(pager).getByRole('button', { name: 'Next Shot' }));
   expect(screen.getByTestId('shot-description')).toBeVisible();
+  const newReport = screen.getByTestId('shot-description');
+  expect(newReport.previousElementSibling).not.toHaveAttribute('data-scrolled');
+  Object.defineProperties(newReport, {
+    clientHeight: { value: 32 },
+    scrollHeight: { value: 48 },
+  });
+  fireEvent.scroll(newReport, { target: { scrollTop: 16 } });
+  expect(newReport.previousElementSibling).toHaveAttribute('data-scrolled');
   expect(screen.getByTestId('shot-description')).not.toHaveTextContent('Front');
   fireEvent.click(within(pager).getByTitle('Hide Shot Details'));
   expect(screen.getByTestId('shot-description')).not.toBeVisible();
@@ -791,6 +813,10 @@ it('keeps the finished shot count with both arrows and separates the loss from t
     'AC/20 hit Marauder MAD-3R (rolled 10, needed 6+): 20 damage to Head From Atlas AS7-D',
   );
   expect(within(pager).getByText('Target destroyed')).toBeVisible();
+  expect(within(pager).getByTitle('Target destroyed')).toBeVisible();
+  expect(within(pager).getByTestId('shot-description')).toHaveTextContent(
+    'Destroyed',
+  );
   expect(within(pager).getByTestId('shot-description')).toBeVisible();
   expect(within(review).getByTestId('shot-description')).not.toBe(attack);
 });

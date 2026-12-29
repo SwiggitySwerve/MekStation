@@ -3,13 +3,15 @@
  * section heading, the armor/structure location table (with an aircraft's
  * Structural Integrity below it), the weapon table and pilot abilities.
  */
-import React from 'react';
+import React, { useContext } from 'react';
 
 import type { IPilotSpaSummary, IWeaponStatus } from '@/types/gameplay';
 
 import type { RecordSheetLocationProjection } from './recordSheetLiveFacts';
 import type { WeaponNameMode } from './weaponDisplayName';
 
+import { SheetHosts } from './compactBattle/SheetNavigation';
+import { damagedLocation } from './recordSheet.helpers';
 import { LocationStatusRow } from './RecordSheetPanels.locations';
 import {
   LOCATION_ROW,
@@ -60,6 +62,7 @@ export function LocationRows({
   readonly locations: RecordSheetLocationProjection;
   readonly damageHitsByLocation: Record<string, number>;
 }): React.ReactElement {
+  const pinned = useContext(SheetHosts);
   if (locations.status === 'unavailable') {
     return (
       <p
@@ -82,6 +85,13 @@ export function LocationRows({
     (row) => row.structure !== undefined,
   );
   const integrity = locations.structuralIntegrity;
+  // Keep the standalone sheet in construction order. Stable sorting preserves
+  // that order within each group without changing the shared projection.
+  const rows = pinned
+    ? [...locations.rows].sort(
+        (a, b) => Number(damagedLocation(b)) - Number(damagedLocation(a)),
+      )
+    : locations.rows;
   const table = (
     <div
       role="table"
@@ -114,7 +124,7 @@ export function LocationRows({
         </div>
       </div>
       <div role="rowgroup" className={`divide-y ${SHEET_TONE.rowDivider}`}>
-        {locations.rows.map((loc) => (
+        {rows.map((loc) => (
           <LocationStatusRow
             key={loc.location}
             {...loc}

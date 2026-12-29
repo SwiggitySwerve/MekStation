@@ -144,11 +144,12 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const [stepsFolded, setStepsFolded] = useState(false);
   const [correcting, setCorrecting] = useState(false);
   const [airOrderOpen, setAirOrderOpen] = useState(false);
+  const [strafeTargets, markStrafeTargets] = useState<ReadonlySet<string>>();
   const { surface, show } = panels;
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
   const finished = currentState.status === GameStatus.Completed;
-  const needsMapNames = airOrderOpen || (finished && panel === 'log');
+  const needsMapNames = airOrderOpen || panel === 'log';
   const mapLabels = React.useMemo(
     () =>
       needsMapNames
@@ -173,11 +174,12 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           refusal,
         )
       : null;
-  const sheetActor =
-    decision && panel === 'unit' && !surface.phone
-      ? surface.movementActor
+  const movementPanel =
+    decision && (panel === 'unit' || (surface.phone && panel === 'team'))
+      ? panel
       : null;
-  useMovementSheetDock(root, sheetActor, panels.selected, items);
+  const sheetActor = movementPanel ? surface.movementActor : null;
+  useMovementSheetDock(root, movementPanel, sheetActor, panels.selected, items);
   // An affordable choice keeps one forecast and commit on the board while
   // the player edits the order, checks a warning or adjusts map layers.
   const direct =
@@ -223,7 +225,10 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           pending,
           dismissPanel: dismiss,
           setCorrecting,
+          airOrderOpen,
           setAirOrderOpen,
+          strafeTargets,
+          markStrafeTargets,
           dismissDetails: panel === 'details' ? dismiss : undefined,
           ...shots,
           hud,
@@ -266,7 +271,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           data-focus-unit={focusedId ?? undefined}
           data-map-focus-inset={
             (!finished &&
-              !sheetActor &&
+              (surface.phone || !sheetActor) &&
               panel === 'unit' &&
               focusedId &&
               focusedId === panels.selected) ||

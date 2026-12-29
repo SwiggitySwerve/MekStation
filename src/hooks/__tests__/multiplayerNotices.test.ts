@@ -28,7 +28,7 @@ function noticeFor(payload: object): unknown {
 it('tells everybody where the game master went back to', () => {
   expect(noticeFor({ clearedPendingIntentCount: 0, wentBackTo })).toEqual({
     kind: IntentNoticeKind.WentBack,
-    reason: 'The game master went back to Turn 2, Movement.',
+    reason: 'The game master went back to Round 2, Movement.',
   });
 });
 
@@ -36,7 +36,7 @@ it('waits for the receipts before judging unanswered orders', () => {
   expect(PENDING_ORDERS_CLEARED_NOTICE).not.toMatch(/dropped|give them again/i);
   expect(noticeFor({ clearedPendingIntentCount: 2, wentBackTo })).toEqual({
     kind: IntentNoticeKind.WentBack,
-    reason: `The game master went back to Turn 2, Movement. ${PENDING_ORDERS_CLEARED_NOTICE}`,
+    reason: `The game master went back to Round 2, Movement. ${PENDING_ORDERS_CLEARED_NOTICE}`,
   });
 });
 

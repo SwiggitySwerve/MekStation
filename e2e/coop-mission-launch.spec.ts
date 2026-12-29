@@ -25,7 +25,17 @@ import {
 } from './helpers/coopMission';
 import { ALLY, offerBattleBesideAlly } from './helpers/employerBattle';
 import { expectClearBoard } from './helpers/mobileBattle';
-import { closeBattlePanel, openBattleDetails } from './helpers/sharedBattle';
+import {
+  battlePhase,
+  closeBattlePanel,
+  openBattleDetails,
+} from './helpers/sharedBattle';
+
+async function expectGuestLoss(guest: Page) {
+  const status = battlePhase(guest);
+  await expect(status.getByText('You lost', { exact: true })).toBeVisible();
+  await expect(status).toHaveAttribute('title', 'Opponent wins');
+}
 
 async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
   const initial = page.viewportSize()!;
@@ -342,7 +352,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
 
     await expectOnlyHostCanConcede(guest);
     await concede(host);
-    await expect(guest.getByText('Opponent wins')).toBeVisible();
+    await expectGuestLoss(guest);
 
     await Promise.all(
       [host, guest].map((page) =>
@@ -390,7 +400,9 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
       config: { mapRadius: 8, board: { name: 'Long Pond' } },
     });
     await concede(host);
-    await expect(host.getByText('Opponent wins')).toBeVisible();
+    await expect(
+      battlePhase(host).getByText('Opponent wins', { exact: true }),
+    ).toBeVisible();
 
     // The guest stays on the dashboard while the host corrects the first.
     const ledger = `/gameplay/campaigns/${campaignId}/gm-ledger`;
@@ -424,7 +436,9 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
 
     // Last: a month of maintenance can break a 'Mech, which then stays home.
     await concede(host);
-    await expect(host.getByText('Opponent wins')).toBeVisible();
+    await expect(
+      battlePhase(host).getByText('Opponent wins', { exact: true }),
+    ).toBeVisible();
     // A correction made while the battle is still being counted is refused.
     await guest.goto(`/gameplay/campaigns/${campaignId}`);
     await expect(guest.getByText(/^2 \/ \d+ battles fought/)).toBeVisible();
@@ -603,7 +617,7 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     for (const each of enemies)
       await expect(token(host, each.unitId)).toBeVisible({ timeout: 30_000 });
     await concede(host);
-    await expect(guest.getByText('Opponent wins')).toBeVisible();
+    await expectGuestLoss(guest);
     await host.goto(missionsPath);
     await expect(host.getByText('0 / 1')).toBeVisible({ timeout: 30_000 });
   } finally {

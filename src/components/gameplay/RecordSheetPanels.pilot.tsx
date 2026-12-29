@@ -99,7 +99,7 @@ export function PilotStatus({
         >
           <AppIcon name="warning" size="inline" aria-hidden="true" />
           <span>
-            {several ? 'Crew' : 'Pilot'} unconscious — cannot act this turn
+            {several ? 'Crew' : 'Pilot'} unconscious — cannot act this round
           </span>
         </div>
       )}

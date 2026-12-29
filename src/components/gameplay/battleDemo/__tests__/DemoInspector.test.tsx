@@ -150,6 +150,13 @@ describe('DemoInspector', () => {
       'aria-selected',
       'true',
     );
+    expect(screen.getByRole('tab', { selected: true })).toHaveClass(
+      'text-tactical-text-strong',
+      'border-b-2',
+    );
+    expect(screen.getByRole('tab', { selected: false })).not.toHaveClass(
+      'border-b-2',
+    );
     expect(
       screen
         .getByRole('tabpanel', { name: 'Units' })
@@ -176,6 +183,8 @@ describe('DemoInspector', () => {
 
     const active = screen.getByRole('button', { name: /Pulse Lance armor/ });
     expect(active).toHaveAttribute('aria-current', 'step');
+    expect(active).toHaveClass('border-l-tactical-text-strong');
+    expect(active).not.toHaveClass('bg-tactical-primary/15');
 
     fireEvent.click(screen.getByRole('button', { name: /Arc Rack miss/ }));
     expect(play.playStep).toHaveBeenCalledTimes(1);

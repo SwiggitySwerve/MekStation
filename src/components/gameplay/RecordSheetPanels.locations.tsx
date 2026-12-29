@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import {
   LOCATION_ROW,
@@ -74,7 +76,16 @@ export function LocationStatusRow({
               className={SHEET_DAMAGE_CHIP}
               data-testid={`location-destroyed-${location}`}
             >
-              DESTROYED
+              <span>DESTROYED</span>
+              {finished && (
+                <AppIcon
+                  name="destroyed"
+                  size="inline"
+                  label="Location destroyed"
+                  className="hidden"
+                  data-sheet-loss=""
+                />
+              )}
             </span>
           )}
         </span>

@@ -6,6 +6,7 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import { createDemoSession } from '@/__fixtures__/gameplay';
 import {
   Facing,
   GamePhase,
@@ -21,7 +22,7 @@ import type { IBattlePanels } from '../useBattlePanels';
 
 import { movementDecision } from '../../MovementIntentComposer/movementDecision';
 import { visibleVolley } from '../../turnSequence/TurnReadout';
-import { BattleControls } from '../BattleControls';
+import { BattleControls, RoundRoster } from '../BattleControls';
 import { BattleSurface } from '../BattleSurface';
 import { BattleTopControls } from '../BattleTopControls';
 import { BattleUnitChip } from '../BattleUnitChip';
@@ -142,7 +143,7 @@ it.each([false])(
     expect(status).not.toHaveTextContent('Cripple');
     expect(screen.queryByTestId('battle-goal')).toBeNull();
     expect(status.title).toMatch(
-      /^Round 2\nMove your unit\nGoal: Cripple 50%\s·\s15\sTurns$/,
+      /^Round 2\nMove your unit\nGoal: Cripple 50%\s·\s15\sRounds$/,
     );
     for (const id of [
       'compact-menu',
@@ -200,6 +201,34 @@ it.each([false, true])(
     expect(menu()).toBe('menu');
   },
 );
+
+it('folds the phone menu for an aircraft order and restores the same equipment controls', () => {
+  const tools = render(<div />).container;
+  const show = jest.fn();
+  const bar = (airOrderOpen: boolean) => (
+    <BattleSurface.Provider
+      value={{ ...surface(false), phone: true, tools, airOrderOpen }}
+    >
+      <BattleTopControls view={view(true)} panel="equipment" show={show} />
+    </BattleSurface.Provider>
+  );
+  const { rerender } = render(bar(false));
+  const menu = screen.getByTestId('compact-menu');
+  const equipment = screen.getByTestId('battle-equipment');
+  for (const button of [menu, equipment])
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  rerender(bar(true));
+  for (const button of [menu, equipment])
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  rerender(bar(false));
+  for (const button of [menu, equipment]) {
+    expect(button).toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  }
+  expect(show).not.toHaveBeenCalled();
+  fireEvent.click(menu);
+  expect(show).toHaveBeenCalledWith('equipment', menu, undefined);
+});
 
 it('expands phase instructions without repeating pending units in the objective', () => {
   const base = view();
@@ -490,6 +519,32 @@ it.each([
   },
 );
 
+it('names the scheduled round in the computer battle roster', () => {
+  const base = view();
+  const state = base.session.currentState;
+  const arriving = createDemoSession().currentState.units['unit-player-1'];
+  within(
+    true,
+    <RoundRoster
+      view={{
+        ...base,
+        shellMode: 'spectator',
+        session: {
+          ...base.session,
+          currentState: {
+            ...state,
+            reinforcements: { a: { turn: 4, unit: { ...arriving, id: 'a' } } },
+          },
+        },
+      }}
+      panel="roster"
+      dismiss={jest.fn()}
+      roster={null}
+    />,
+  );
+  expect(screen.getByText('Arrives Round 4')).toHaveTextContent('Atlas AS7-D');
+});
+
 it.each([false, true])(
   'names the shot review by count and keeps focus when opened (finished=%s)',
   (finished) => {
@@ -536,6 +591,7 @@ it.each([false, true])(
     const { rerender } = render(board(2));
     const button = screen.getByRole('button', { name: 'Review 2 shots' });
     expect(button).toHaveAttribute('title', 'Review 2 shots');
+    expect(button).toHaveTextContent(/^2$/);
     rerender(board(1));
     expect(button).toHaveAccessibleName('Review 1 shot');
     expect(button).toHaveAttribute('title', 'Review 1 shot');
@@ -543,10 +599,20 @@ it.each([false, true])(
     fireEvent.click(button);
     expect(controls.show).toHaveBeenCalledWith('log', button);
     rerender(board(1, true));
-    const label = finished ? 'Close Shots' : 'Review 1 shot';
-    expect(button).toHaveAccessibleName(label);
-    expect(button).toHaveAttribute('title', label);
+    expect(button).toHaveAccessibleName('Close Shots');
+    expect(button).toHaveAttribute('title', 'Close Shots');
+    expect(button).toHaveAttribute('aria-description', '1 shot');
+    expect(button.querySelector('[data-icon-name="close"]')).toBeVisible();
+    expect(button.textContent).toBe('');
     expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveFocus();
+    rerender(board(2, true));
+    expect(button).toHaveAttribute('aria-description', '2 shots');
+    expect(button.textContent).toBe('');
+    rerender(board(2));
+    expect(button).toHaveAccessibleName('Review 2 shots');
+    expect(button).not.toHaveAttribute('aria-description');
+    expect(button).toHaveTextContent(/^2$/);
     expect(button).toHaveFocus();
   },
 );

@@ -23,11 +23,8 @@
   text-align: left;
   padding: 2px 4px;
 }
-.unitFocus[aria-pressed='true'] strong {
-  color: var(--tactical-primary);
-}
 .row .unit:has([aria-pressed='true']) {
-  border-color: var(--tactical-primary);
+  border-color: var(--tactical-text-strong);
 }
 .unitSheet {
   display: grid;

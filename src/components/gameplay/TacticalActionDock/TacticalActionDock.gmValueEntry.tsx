@@ -287,7 +287,7 @@ function InitiativeEntry({
   );
 }
 
-/** Controller and turns held of one marker; nothing without objectives. */
+/** Controller and rounds held of one marker; nothing without objectives. */
 function ObjectiveEntry({
   session,
   onChange,
@@ -341,7 +341,7 @@ function ObjectiveEntry({
       />
       <NumberField
         name="held"
-        label="Turns Held"
+        label="Rounds Held"
         min={0}
         max={fields.most}
         before={at(fields.objectiveId).held}

@@ -43,7 +43,9 @@
 .corner > :is(section, [data-pad]) {
   pointer-events: none;
 }
-.corner[data-away] {
+/* A phone panel replaces the pad, but a drafted move can still be
+   undone or locked in from its usual buttons on the bottom row. */
+.corner[data-away] > :not(.takeBack, .commitSlot) {
   visibility: hidden;
 }
 .review {

@@ -82,8 +82,12 @@ export interface IBattleSurface extends IBattleShots {
   readonly systems?: HTMLElement | null;
   /** An order's question stands there; the panel it came from makes room. */
   readonly setAsking?: (asking: boolean) => void;
-  /** Native aircraft orders temporarily own the camera taps on small phones. */
+  /** An aircraft order covers the equipment panel without closing it. */
+  readonly airOrderOpen?: boolean;
   readonly setAirOrderOpen?: (open: boolean) => void;
+  /** Undefined when Strafe is closed. An empty plan still owns the sights. */
+  readonly strafeTargets?: ReadonlySet<string>;
+  readonly markStrafeTargets?: (ids: ReadonlySet<string> | undefined) => void;
   /** The panel the player opened. */
   readonly panel: BattlePanel | null;
   /** The speeds and postures stand beside the pad for the whole move. */

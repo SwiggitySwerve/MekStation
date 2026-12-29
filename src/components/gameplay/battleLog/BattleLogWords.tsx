@@ -154,7 +154,7 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   'Opponent wins': { icon: 'trophy', className: 'text-tactical-opposing' },
   Draw: LOG_KINDS.draw,
   destruction: LOG_KINDS.destroyed,
-  'turn limit': LOG_KINDS.timeUp,
+  'round limit': LOG_KINDS.timeUp,
   objective: LOG_KINDS.objective,
   concede: LOG_KINDS.concede,
   aborted: LOG_KINDS.aborted,
@@ -235,10 +235,10 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   'Shut down': { icon: 'power', className: WARNING },
   'shut down': { icon: 'power', className: WARNING },
   shutdown: { icon: 'power', className: WARNING },
-  // A taser's effects, each before the turns it lasts.
-  'shut down, turns:': { icon: 'power', className: WARNING },
-  'systems disrupted, turns:': { icon: 'shock', className: WARNING },
-  'feedback, turns:': { icon: 'shock', className: WARNING },
+  // A taser's effects, each before the rounds it lasts.
+  'shut down, rounds:': { icon: 'power', className: WARNING },
+  'systems disrupted, rounds:': { icon: 'shock', className: WARNING },
+  'feedback, rounds:': { icon: 'shock', className: WARNING },
   'came to': { icon: 'check', className: GOOD, when: 'came to(?= \\(|$)' },
   'Pilot ejected': LOG_KINDS.ejected,
 
@@ -251,9 +251,9 @@ const SIGNS: Readonly<Record<string, ISign>> = {
     icon: 'unavailable',
     when: '(?<=(?:[Ss]earchlight|[Vv]ibroblade|Blue Shield|[Ss]tealth armor|[Gg]host [Tt]argets|[Hh]eat sinks|ECM|ECM suite) )off(?=$| from )',
   },
-  'next turn': { icon: 'skip-forward' },
-  'end of turn': { icon: 'clock' },
-  'end of the turn': { icon: 'clock' },
+  'next round': { icon: 'skip-forward' },
+  'end of round': { icon: 'clock' },
+  'end of the round': { icon: 'clock' },
   range: { icon: 'range', when: '(?<=(?:long|short) )range(?= from )' },
   jam: {
     icon: 'jam',
@@ -264,8 +264,8 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   locked: { icon: 'lock' },
 
   // Moves, swarms, the map and the objectives.
-  Lands: { icon: 'landed', when: 'Lands(?= Turn)' },
-  lands: { icon: 'landed', when: 'lands(?= in turn)' },
+  Lands: { icon: 'landed', when: 'Lands(?= Round)' },
+  lands: { icon: 'landed', when: 'lands(?= in round)' },
   Landed: { icon: 'landed', when: 'Landed(?= \\d| in )' },
   landed: { icon: 'landed', when: 'landed(?= at| off)' },
   Swarmed: { icon: 'swarm', className: WARNING },

@@ -63,7 +63,7 @@ const PHASES = [
   'Shooting',
   'Melee',
   'Heat',
-  'End of Turn',
+  'End of Round',
   'Finished',
 ] as const;
 export type BattleStage = (typeof PHASES)[number];
@@ -111,7 +111,7 @@ const PLAYING = PHASES.filter((phase) => phase !== 'Finished');
 /** A unit of the player has the turn. */
 const ACTING = ['Movement', 'Drafted', 'Shooting', 'Melee'] as const;
 /** From the first move on somebody is in view, until the turn ends. */
-const ROUND = [...ACTING, 'Heat', 'End of Turn'] as const;
+const ROUND = [...ACTING, 'Heat', 'End of Round'] as const;
 const MOVING = ['Movement', 'Drafted'] as const;
 const CAMERA = { phone: 'map' } as const;
 const TOOLS = { phone: 'menu' } as const;
@@ -125,15 +125,15 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     name: 'Round {round} {phase}, Turn Order',
     icon: '',
     reads:
-      /^R(?: ?ound)? \d+ (Initiative|Movement|Shooting|Melee|Heat|End of Turn)$/,
+      /^R(?: ?ound)? \d+ (Initiative|Movement|Shooting|Melee|Heat|End of Round)$/,
     phases: PLAYING,
   },
   {
     control: 'Result',
     find: id('compact-status'),
-    name: /^Round 1 (· )?Bravo wins Inspect Units Turn Order$/,
+    name: 'Round 1 You won Inspect Units Turn Order',
     icon: 'trophy,chevron-down',
-    reads: /^R(?: ?ound)? 1 (· )?Bravo wins$/,
+    reads: /^R(?: ?ound)? 1 (· )?You won$/,
     phases: ['Finished'],
   },
   {
@@ -475,7 +475,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     [
       ['Initiative', 'Roll Initiative', 'roll'],
       ['Heat', 'Resolve Heat', 'flame'],
-      ['End of Turn', 'End Turn', 'end-turn'],
+      ['End of Round', 'End Round', 'end-turn'],
     ] as const
   ).map(([phase, name, icon]) => ({
     control: name,
@@ -789,7 +789,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Watch Replay',
     find: id('match-result') + ' a',
     name: 'Watch Replay',
-    icon: 'play',
+    icon: 'replay',
     phases: ['Finished'] as const,
     fold,
   })),

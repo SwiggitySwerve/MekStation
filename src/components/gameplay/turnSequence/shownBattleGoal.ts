@@ -4,6 +4,8 @@ import { GameSide } from '@/types/gameplay';
 import { missionStanding } from '@/utils/gameplay/objectives/battleMissionStanding';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
+import { roundWording } from '../battleLog/roundLabel';
+
 /** Who is still coming, and when. */
 function reinforcementNotice(
   { reinforcements }: IGameState,
@@ -18,8 +20,8 @@ function reinforcementNotice(
         : side === viewer
           ? 'Allied'
           : 'Enemy';
-      // The turn comes first: a narrow pill cuts the end off.
-      return `Turn ${turn}: ${whose} Reinforcements`;
+      // The round comes first: a narrow pill cuts the end off.
+      return `Round ${turn}: ${whose} Reinforcements`;
     }),
   );
   return Array.from(due).join(' · ');
@@ -41,8 +43,22 @@ export function shownBattleGoal(
     missionStanding(state, viewer),
     reinforcementNotice(state, viewer),
   ].filter(Boolean);
+  const goal = battleGoal(state, turnLimit, viewer ?? undefined);
+  // Only generated text uses the battle's vocabulary. A scenario author
+  // may use "turn" for anything, including a change of direction.
+  const authored = state.mission
+    ? ''
+    : (state.customVictory?.description ?? '');
+  const detail = goal.detail
+    .slice(authored.length)
+    .replace(/\b1 turns in a row\b/, '1 round');
   return {
-    ...battleGoal(state, turnLimit, viewer ?? undefined),
+    ...goal,
+    label: goal.label.replace(
+      /\u00a0Turns$/,
+      turnLimit === 1 ? '\u00a0Round' : '\u00a0Rounds',
+    ),
+    detail: authored + roundWording(detail),
     ...(standing.length > 0 ? { standing: standing.join(' · ') } : {}),
   };
 }

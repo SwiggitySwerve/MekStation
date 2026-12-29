@@ -14,6 +14,7 @@ import type {
   ITwistOption,
 } from './AttackIntentComposer.model';
 
+import { battleRadioKey } from '../compactBattle/battleRadioKey';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { useTabletopProjection } from '../HexMapDisplay/TabletopContext';
 import { CompactFacingGlyphIcon } from '../overlays/CompactFacingGlyphIcon';
@@ -50,35 +51,9 @@ export function TorsoControl({
   )
     return null;
   const testId = turret?.testId ?? 'twist';
-  const count = options.length;
   function choose(i: number) {
     onSetTwist(options[i].facing);
     refs.current[i]?.focus({ preventScroll: true });
-  }
-  function key(event: React.KeyboardEvent, index: number) {
-    if (event.altKey || event.metaKey || event.ctrlKey) return;
-    let next: number;
-    switch (event.key) {
-      case 'ArrowLeft':
-      case 'ArrowUp':
-        next = (index + count - 1) % count;
-        break;
-      case 'ArrowRight':
-      case 'ArrowDown':
-        next = (index + 1) % count;
-        break;
-      case 'Home':
-        next = 0;
-        break;
-      case 'End':
-        next = count - 1;
-        break;
-      default:
-        return;
-    }
-    event.stopPropagation();
-    event.preventDefault();
-    choose(next);
   }
   return (
     <div
@@ -108,7 +83,7 @@ export function TorsoControl({
             data-testid={testId + '-option-' + direction}
             data-twist-active={active || undefined}
             onClick={() => choose(i)}
-            onKeyDown={(e) => key(e, i)}
+            onKeyDown={(e) => battleRadioKey(e, i, options.length, choose)}
           >
             <CompactFacingGlyphIcon
               testId={'torso-glyph-' + direction}

@@ -60,6 +60,7 @@ export interface IServerBattleProps {
   readonly gate: CommandAvailability;
   readonly commandedBy?: IServerBattleControls['commandedBy'];
   readonly sideNames?: IServerBattleControls['sideNames'];
+  readonly result?: IServerBattleControls['result'];
   readonly opponentName?: IServerBattleControls['opponentName'];
   /**
    * The player picks the unit, in a hosted match from before units took turns.
@@ -204,6 +205,7 @@ function ProjectedBattle({
   waitingFor,
   commandedBy,
   sideNames,
+  result,
   opponentName,
   viewerId,
   mode,
@@ -349,6 +351,7 @@ function ProjectedBattle({
         viewerId,
         commandedBy,
         sideNames,
+        result,
         opponentName,
         paused,
         answering,

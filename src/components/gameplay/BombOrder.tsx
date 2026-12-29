@@ -218,14 +218,14 @@ function BombDialog({
         {plan.ok && (
           <p className="text-tactical-text-strong text-sm">
             {chosen.includes('laserGuided') &&
-              `Laser-guided ${chance(bombNeeds('laserGuided', plan.toHitNumber, true))} when TAG marks an enemy there this turn. `}
+              `Laser-guided ${chance(bombNeeds('laserGuided', plan.toHitNumber, true))} when TAG marks an enemy there this round. `}
             {bombing === 'dive-bomb' && 'The dive costs 2 altitude. '}A bomb
             that misses drifts to another hex.
           </p>
         )}
         <p className="text-tactical-text-strong text-xs">
           {chosen.map((type) => `${BOMB_EFFECTS[type]} `)}Friends are harmed
-          too. The aircraft fires at nothing else this turn.
+          too. The aircraft fires at nothing else this round.
         </p>
       </div>
     </BattleOrderDialog>

@@ -25,7 +25,11 @@ import {
   launchOneVersusOne,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { completePhase } from './helpers/interactiveQuickSkirmish';
-import { openBattleDetails } from './helpers/sharedBattle';
+import {
+  battlePhase,
+  expectLongWinner,
+  openBattleDetails,
+} from './helpers/sharedBattle';
 
 const FINISHED_AT = { width: 1440, height: 900 };
 
@@ -146,12 +150,14 @@ async function withFinishedBattle(
     await host.getByTestId('concede-button-confirm').click();
     await expect(guest.getByTestId('match-result')).toBeVisible();
     await guest.setViewportSize({ width: size.width, height: size.height });
-    // A readable accessible name can still be painted as “Bravo wi…”.
+    // Check the painted result as well as the accessible name and tooltip.
     const winner = guest.getByTestId('phase-name');
-    await expect(winner).toHaveText('Bravo wins');
+    await expect(winner).toHaveText('You won');
+    await expect(battlePhase(guest)).toHaveAttribute('title', 'Bravo wins');
     await expect
       .poll(() => winner.evaluate((el) => el.scrollWidth - el.clientWidth))
       .toBeLessThanOrEqual(1);
+    await expectLongWinner(guest, 'Bravo wins');
     await check(guest);
   } finally {
     await Promise.all([host.close(), guest.close()]);
@@ -236,7 +242,7 @@ for (const size of BATTLE_SIZES)
       for (const [phase, unit] of [
         ['Melee', 'Atlas AS7-D'],
         ['Heat', 'Atlas AS7-D'],
-        ['End of Turn', 'Atlas AS7-D'],
+        ['End of Round', 'Atlas AS7-D'],
       ] as const) {
         await page.evaluate(makeAdvanceFixturePhase(), undefined);
         await expect(page.getByTestId('phase-name')).toHaveText(phase);

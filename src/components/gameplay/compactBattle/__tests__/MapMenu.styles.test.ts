@@ -44,6 +44,57 @@ it('keeps keyboard focus on the battle menu distinct from a gold order', () => {
   expect(focus).toContain('color: var(--tactical-text-strong)');
 });
 
+it('draws the open rim inside the round bar while the tap is still 44px', () => {
+  const css = read('src/components/gameplay/compactBattle/TurnBar.module.css');
+  const rim = css.match(
+    /\.turnRow button:is\([^)]*aria-expanded[^)]*\)::after\s*\{([^}]+)\}/,
+  )?.[1];
+  expect(rim).toContain('height: var(--round-face, 28px)');
+  expect(rim).toContain('box-shadow: var(--selected-rim)');
+  expect(rim).toContain('pointer-events: none');
+  expect(css).toMatch(/\.turnRow\s*\{[^}]*--round-face: 44px;/);
+});
+
+it('uses the shared open rim on both map rails and the standalone strip', () => {
+  const tools = read(
+    'src/components/gameplay/compactBattle/MapTools.module.css',
+  );
+  const desktop = read(
+    'src/components/gameplay/HexMapDisplay/HexMapDisplay.desktopControls.module.css',
+  );
+  // Replay can render the strip without an enclosing battle. The strip
+  // itself must compose the frame that provides the rim.
+  expect(desktop).toMatch(/\.strip\s*\{[^}]*composes: window from/);
+  expect(
+    read('src/components/gameplay/compactBattle/BattleWindow.module.css'),
+  ).toMatch(/\.window\s*\{[^}]*composes: frame\b/);
+  expect(sharedLook('.frame')).toContain('--selected-rim:');
+  for (const [css, selector] of [
+    [tools, '.parents'],
+    [tools, '.lens'],
+    [desktop, '.strip'],
+  ]) {
+    const composed: string[] = [];
+    postcss.parse(css).walkRules((rule) => {
+      if (rule.selector === selector)
+        rule.walkDecls('composes', (decl) => void composed.push(decl.value));
+    });
+    expect(composed.join(' ')).toMatch(
+      /\bmarksOpen\b.*BattleButton\.module\.css/,
+    );
+  }
+  for (const css of [tools, desktop]) {
+    postcss.parse(css).walkRules((rule) => {
+      if (
+        /aria-pressed|aria-expanded|data-control-tone|:active|:focus-visible/.test(
+          rule.selector,
+        )
+      )
+        expect(rule.toString()).not.toContain('--tactical-primary');
+    });
+  }
+});
+
 it('paints the full map targets and allows eight pixels between them on tall phones', () => {
   const tools = read(
     'src/components/gameplay/compactBattle/MapTools.module.css',

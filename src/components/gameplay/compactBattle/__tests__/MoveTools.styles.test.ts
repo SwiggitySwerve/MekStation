@@ -136,6 +136,35 @@ it('leaves the last row and wide speed line in place before a draft', () => {
   ).toBe('calc(44px + var(--tool-step))');
 });
 
+it('keeps Undo and Lock In available when a phone panel replaces the pad', () => {
+  const style = document.createElement('style');
+  corner.walkRules((rule) => {
+    if (rule.selector.includes('[data-away]')) style.append(rule.toString());
+  });
+  const frame = document.createElement('div');
+  frame.className = 'corner';
+  frame.innerHTML = `
+    <button class="takeBack"></button>
+    <div class="commitSlot"><button></button></div>
+    <div class="facing"><button></button></div>
+    <button class="opener"></button>`;
+  document.body.append(style, frame);
+  try {
+    const visibility = () =>
+      Array.from(
+        frame.querySelectorAll('button'),
+        (button) => getComputedStyle(button).visibility,
+      );
+    frame.dataset.away = 'true';
+    expect(visibility()).toEqual(['visible', 'visible', 'hidden', 'hidden']);
+    delete frame.dataset.away;
+    expect(visibility()).toEqual(Array(4).fill('visible'));
+  } finally {
+    frame.remove();
+    style.remove();
+  }
+});
+
 it('gives each order a whole 44px square to touch', () => {
   for (const button of [
     '.corner > :is(.opener, .takeBack)',

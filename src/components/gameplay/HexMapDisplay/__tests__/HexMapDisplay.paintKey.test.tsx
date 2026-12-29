@@ -20,6 +20,7 @@ import {
 import { MovementBands } from '../../turnSequence/MovementBandsLayer';
 import { HexMapDisplay } from '../HexMapDisplay';
 import { MapMarkKey } from '../HexMapDisplay.markKey';
+import { mapKeyEntries } from '../mapPaintEntries';
 
 const actor: IUnitToken = {
   unitId: 'actor',
@@ -64,6 +65,18 @@ const keyLabels = () =>
 afterEach(() => useAccessibilityStore.setState({ highContrast: false }));
 
 describe('map key', () => {
+  it('explains the round numbers on the artillery and reinforcement marks', () => {
+    const labels = mapKeyEntries(MAP_FILL_STRENGTHS.standard).map(
+      ({ label }) => label,
+    );
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        'Your Artillery, Round It Lands',
+        'Your Reinforcement, Round It Arrives',
+      ]),
+    );
+  });
+
   it('lists the arcs only while the arc layer paints them', async () => {
     mount();
     await flush();

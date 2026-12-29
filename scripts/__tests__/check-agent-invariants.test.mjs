@@ -453,6 +453,29 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         )
         .sort();
 
+    it('only takes the open and resting rims from the shared battle button', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/components/gameplay/compactBattle/PlayableBattle.tsx':
+            "import './window.css';",
+          'src/components/gameplay/compactBattle/window.css': [
+            '.open { box-shadow: var(--selected-rim); }',
+            '.closed { box-shadow: var(--button-rim); }',
+            '.override { --selected-rim: 0 0 0 20px black; }',
+            '.extra { box-shadow: var(--selected-rim), 0 0 3px black; }',
+            '.custom { box-shadow: var(--local-rim); }',
+            '.hover:hover { background: var(--tactical-surface-raised); }',
+          ].join('\n'),
+        }),
+        [
+          'window.css:3 Independent window style',
+          'window.css:4 Independent window style',
+          'window.css:5 Independent window style',
+          'window.css:6 Window background',
+        ],
+      );
+    });
+
     it('follows the home network, devices and address selector passed by the room', () => {
       assert.deepEqual(
         faultsIn({

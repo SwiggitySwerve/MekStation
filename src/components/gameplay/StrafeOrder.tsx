@@ -68,7 +68,7 @@ const roll = (needed: number) =>
   needed > 12 ? 'Cannot be hit' : `To hit ${Math.max(2, needed)}+`;
 
 const STRAFE_HELP =
-  'Each weapon fires at every unit in these hexes, friends too, at their woods and buildings, and at nothing else this turn.';
+  'Each weapon fires at every unit in these hexes, friends too, at their woods and buildings, and at nothing else this round.';
 
 type GameplayState = ReturnType<typeof useGameplayStore.getState>;
 
@@ -169,6 +169,7 @@ function StrafeDialog({
   readonly onClose: () => void;
 }): React.ReactElement {
   const { session, attackerId } = battle;
+  const surface = useBattleSurface();
   const weaponsOf = useGameplaySelector((state) => state.hexAttackWeapons);
   const commit = useGameplaySelector((state) => state.commitStrafe);
   const forecast = React.useId();
@@ -193,6 +194,23 @@ function StrafeDialog({
   );
   const weaponIds = chosen.map(({ weapon }) => weapon.id);
   const planned = plan(weaponIds);
+  const mark = surface?.markStrafeTargets;
+  const marked = surface?.strafeTargets;
+  // The forecast is rebuilt on every render. Only change the map when the
+  // affected units change, even if the player adds another identical gun.
+  React.useLayoutEffect(() => {
+    if (!mark) return;
+    const ids = new Set(
+      planned.ok ? planned.shots.map(({ targetId }) => targetId) : [],
+    );
+    if (
+      marked?.size === ids.size &&
+      Array.from(ids).every((id) => marked.has(id))
+    )
+      return;
+    mark(ids);
+  }, [mark, marked, planned]);
+  React.useLayoutEffect(() => () => mark?.(undefined), [mark]);
   const heat = chosen.reduce((sum, { weapon }) => sum + weapon.heat, 0);
   const totals = `${plural(chosen.length, 'weapon')} · Heat ${heat}`;
 
@@ -215,7 +233,7 @@ function StrafeDialog({
   // Reuse the visible map's ordinals. Off the map only disclosed shots
   // may contribute a name or ordinal.
   const labels =
-    useBattleSurface()?.mapLabels ??
+    surface?.mapLabels ??
     deriveLabelNames(
       planned.ok
         ? planned.shots.flatMap(({ targetId }) => {
@@ -253,16 +271,54 @@ function StrafeDialog({
   const high = Math.max(...chances);
   const single = targets.length === 1 ? targets[0] : undefined;
   const friendly = targets.some(({ friend }) => friend);
+  const start = first ? coordToKey(first) : '';
+  const onFirst =
+    single &&
+    units[single.key] &&
+    coordToKey(units[single.key].position) === start;
+  // A visible unit is a landmark, even before the player selects the run.
+  // Use only the map's disclosed labels, never the unfiltered roster.
+  const landmarks = new Map<string, string[]>();
+  for (const [id, label] of surface?.mapLabels ?? []) {
+    const unit = units[id];
+    if (id === attackerId || !unit || unit.destroyed) continue;
+    const hex = coordToKey(unit.position);
+    if (starts.has(hex))
+      landmarks.set(hex, [...(landmarks.get(hex) ?? []), label.full]);
+  }
+  const firstHex = (
+    <BattleSelect
+      label="First Hex"
+      aria-describedby={help}
+      value={start}
+      options={Array.from(starts, (value) => {
+        // The selected unit already stands beside this reading. Keep both
+        // signed coordinates visible, including on a one-row phone.
+        const names =
+          value === start && onFirst ? undefined : landmarks.get(value);
+        return {
+          value,
+          label: names ? names.join(', ') + ' · ' + value : value,
+        };
+      })}
+      onChange={({ target }) => {
+        const next = runs.find(
+          ([hex]) => hex && coordToKey(hex) === target.value,
+        );
+        if (next) setHexes(next);
+      }}
+    />
+  );
   const targetList = (
     <ul aria-label="Targets in the Run" data-strafe-targets="">
       {targets.map(({ key, name, label, friend, toHitNumber }, index) => (
         <li key={key}>
+          {friend && (
+            <AppIcon name="warning" label="Friendly fire" size="inline" />
+          )}
           <TargetName name={name} label={label ?? name} />
           {!single && (
             <span data-strafe-roll="">
-              {friend && (
-                <AppIcon name="warning" label="Friendly fire" size="inline" />
-              )}
               <span>{roll(toHitNumber)}</span>
               {toHitNumber <= 12 && <span>{chances[index]}%</span>}
             </span>
@@ -298,18 +354,6 @@ function StrafeDialog({
               {heat}
             </div>
           </div>
-          <BattleSelect
-            label="First Hex"
-            aria-describedby={help}
-            value={first ? coordToKey(first) : ''}
-            options={Array.from(starts, (value) => ({ value, label: value }))}
-            onChange={({ target }) => {
-              const next = runs.find(
-                ([hex]) => hex && coordToKey(hex) === target.value,
-              );
-              if (next) setHexes(next);
-            }}
-          />
         </>
       }
       footer={
@@ -349,7 +393,8 @@ function StrafeDialog({
             )}
           </div>
           <BattleAction
-            tone="primary"
+            tone={friendly ? 'danger' : 'primary'}
+            data-danger-confirm={friendly || undefined}
             icon="cannon"
             label="Fire Strafe"
             aria-describedby={forecast}
@@ -364,7 +409,10 @@ function StrafeDialog({
       }
     >
       <div>
-        {targets.length > 0 && targetList}
+        <div data-strafe-start="">
+          {onFirst && targetList}
+          {firstHex}
+        </div>
         <BattleCount
           label="Hexes"
           value={hexes.length}
@@ -375,6 +423,7 @@ function StrafeDialog({
             if (next) setHexes(next);
           }}
         />
+        {!onFirst && targets.length > 0 && targetList}
         {available.map((group) => (
           <StrafeWeapons
             key={group[0].weapon.id}

@@ -1,9 +1,8 @@
 import React from 'react';
 
-import {
-  type IReplayLogRow,
-  turnLabel,
-} from '@/components/gameplay/battleLog/replayLogRows';
+import type { IReplayLogRow } from '@/components/gameplay/battleLog/replayLogRows';
+
+import { roundLabel } from '@/components/gameplay/battleLog/roundLabel';
 import {
   GameEventType,
   GameSide,
@@ -70,10 +69,10 @@ export function drawerRow(
   return { ...row, text, result };
 }
 
-/** What a search reads: the turn, the line as shown, then the full sentence. */
+/** What a search reads: the round, the line as shown, then the full sentence. */
 export function eventRowSearchText(row: IReplayLogRow): string {
   return [
-    turnLabel(row.turn),
+    roundLabel(row.turn),
     row.actor?.name,
     row.text,
     row.spotted && 'spotted by',

@@ -1096,14 +1096,46 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
       await checkFlightActions();
       await expect(summary).toBeInViewport({ ratio: 1 });
     }
-    if (size === DESKTOP || size === PHONE || size.width === 320) {
-      // Check the lowest load choices without losing the forecast or actions.
+    if (
+      size === DESKTOP ||
+      size === PHONE ||
+      size.width === 320 ||
+      size.width === 568
+    ) {
+      // Loading replaces steering. Keep capacity and the way back in view.
       const loads = flight.getByRole('button', { name: /^Ordnance/ });
       await loads.click();
+      const done = flight.getByRole('button', { name: 'Finish Loading' });
+      const total = flight.getByRole('heading', { name: 'Ordnance 0 / 20' });
+      await expect(done).toBeFocused();
+      await expect(fly).toBeHidden();
+      await expect(summary).toBeHidden();
       await expect(rim).toBeVisible();
+      // Only the ordnance list scrolls. A second scroll range can drag the
+      // fixed heading offscreen as the pilot reaches a later load.
       await expect
-        .poll(() => options.evaluate((list) => list.clientHeight % 44))
+        .poll(() =>
+          panel
+            .locator(':scope > [data-battle-scroll]')
+            .evaluate((body) => body.scrollHeight - body.clientHeight),
+        )
         .toBe(0);
+      await expect
+        .poll(() =>
+          options.evaluate((list) => ({
+            whole: list.clientHeight >= 44 && list.clientHeight % 44 === 0,
+            fits: list.scrollWidth <= list.clientWidth,
+            costs: new Set(
+              [...list.querySelectorAll('[data-flight-cost]')].map(
+                (cost) => cost.getBoundingClientRect().right,
+              ),
+            ).size,
+            rows: [...list.querySelectorAll('[data-flight-field]')].every(
+              (row) => row.getBoundingClientRect().height === 44,
+            ),
+          })),
+        )
+        .toEqual({ whole: true, fits: true, costs: 1, rows: true });
       for (const name of [
         'Increase Thunder Bombs',
         'Increase Light Air-to-Air Missiles',
@@ -1111,6 +1143,8 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
         const load = flight.getByRole('button', { name });
         await load.scrollIntoViewIfNeeded();
         await expect(load).toBeInViewport({ ratio: 1 });
+        await expect(total).toBeInViewport({ ratio: 1 });
+        await expect(done).toBeInViewport({ ratio: 1 });
       }
       await expect
         .poll(() =>
@@ -1126,11 +1160,13 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
           }),
         )
         .toEqual([]);
-      await expect(summary).toContainText('Alt 5');
+      if (size !== DESKTOP) await expectClearBoard(page, 'Loading ordnance');
+      await done.press('Enter');
+      await expect(loads).toBeFocused();
+      if (size !== DESKTOP) await expect(summary).toContainText('Alt 5');
       await expect(summary).toBeInViewport({ ratio: 1 });
       if (size !== DESKTOP) await expectClearBoard(page, 'Flight forecast');
       await checkFlightActions();
-      await loads.click();
       await flight
         .getByRole('button', { name: 'Increase Velocity' })
         .scrollIntoViewIfNeeded();
@@ -1196,6 +1232,13 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
     await expect(
       flight.getByRole('list', { name: 'Ordered Turns' }),
     ).toBeVisible();
+    await expect
+      .poll(() =>
+        flight
+          .locator('[data-flight-outcome]')
+          .evaluate((box) => box.scrollHeight <= box.clientHeight),
+      )
+      .toBe(true);
     await expect(fly).toBeEnabled();
   });
   const before = await playerUnit(page);
@@ -1289,8 +1332,9 @@ test('a Stuka strafes the enemy under its path @game', async ({
   await page.keyboard.press('Tab');
   await expect(unavailable).toBeFocused();
   await unavailable.press('Tab');
-  await expect(first).toBeFocused();
-  await first.press('Shift+Tab');
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  await expect(cancel).toBeFocused();
+  await cancel.press('Shift+Tab');
   await expect(unavailable).toBeFocused();
   await unavailable.press('Enter');
   await expect(dialog.getByRole('checkbox', { name: 'LRM 20' })).toBeDisabled();
@@ -1421,8 +1465,27 @@ test('a Stuka shows the friendly fire warning and odds before firing @game', asy
   const target = dialog.getByRole('button', { name: friend });
   await expect(target).toHaveText('Long Tom Loader');
   await expect(forecast).toContainText('Friendly fire');
+  const ring = page.locator('[data-strafe-target-id]');
+  await expect(ring).toHaveCount(1);
+  await expect(ring.locator('circle')).toHaveAttribute(
+    'stroke',
+    'var(--tactical-danger)',
+  );
+  await expect(dialog.getByTestId('strafe-fire')).toHaveAttribute(
+    'data-battle-action',
+    'danger',
+  );
+  await expect(dialog.getByTestId('strafe-fire')).toHaveAttribute(
+    'data-danger-confirm',
+    'true',
+  );
+  const start = dialog.locator('[data-strafe-start]');
+  await expect(start.getByRole('button', { name: friend })).toBeVisible();
+  await expect(start.locator('[data-icon-name="warning"]')).toBeVisible();
   for (const size of [...SMALL_PHONES, PHONE, DESKTOP]) {
     await page.setViewportSize(size);
+    await expect(ring).toBeInViewport({ ratio: 1 });
+    await expect(start.getByLabel('First Hex')).toBeInViewport({ ratio: 1 });
     await expect(dialog.getByTestId('strafe-fire')).toBeEnabled();
     const overflow = await forecast.evaluate((el) =>
       Math.max(
@@ -1477,6 +1540,7 @@ test('a Stuka shows the friendly fire warning and odds before firing @game', asy
   const camera = page.getByTestId('isometric-rotation-controls');
   await expect(camera).toBeHidden();
   await dialog.getByRole('button', { name: 'Cancel' }).tap();
+  await expect(ring).toHaveCount(0);
   await expect(camera).toBeVisible();
 });
 
@@ -1494,14 +1558,28 @@ test('a Stuka takes bombs aboard and drops them out of a dive @game', async ({
       .getByRole('button', { name: `Increase ${type} Bombs` })
       .click();
   const fly = flight.getByRole('button', { name: 'Fly', exact: true });
+  const done = flight.getByRole('button', { name: 'Finish Loading' });
   await onBothScreens(page, info, 'bombs-loaded', async () => {
     await openOrders(page);
-    await fly.scrollIntoViewIfNeeded();
-    await expect(fly).toBeInViewport({ ratio: 1 });
-    await expect(flight.getByText(/5 of \d+ bomb points used/)).toBeVisible();
+    if (!(await done.count()))
+      await flight.getByRole('button', { name: /^Ordnance 5 \/ 20/ }).click();
+    await expect(done).toBeInViewport({ ratio: 1 });
+    await expect(
+      flight.getByRole('heading', { name: 'Ordnance 5 / 20' }),
+    ).toBeInViewport({ ratio: 1 });
+    await expect(flight.getByText(/Safe thrust 4/)).toBeInViewport({
+      ratio: 1,
+    });
     if (page.viewportSize()?.width === PHONE.width)
       await expectClearBoard(page, 'Loaded aircraft');
   });
+  await done.click();
+  await expect(fly).toBeInViewport({ ratio: 1 });
+  await flight.getByRole('button', { name: /^Ordnance 5 \/ 20/ }).click();
+  await expect(
+    flight.getByRole('spinbutton', { name: 'HE Bombs' }),
+  ).toHaveValue('1');
+  await done.click();
   await fly.click();
   await expect
     .poll(async () => (await playerUnit(page)).lockState)
@@ -1555,6 +1633,7 @@ test('a Stuka can fire the rocket pod it took aboard @game', async ({
   await flight
     .getByRole('button', { name: 'Increase Rocket Launcher Pods' })
     .click();
+  await flight.getByRole('button', { name: 'Finish Loading' }).click();
   await flight.getByRole('button', { name: 'Fly', exact: true }).click();
   await expect
     .poll(async () => (await playerUnit(page)).lockState)

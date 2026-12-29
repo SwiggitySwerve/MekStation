@@ -93,6 +93,7 @@ export function PhysicalAttackINarcPodSelect({
     <ChoiceField
       name="pod"
       label="Brush-Off pod"
+      editOnReselect
       value={selectedINarcPodKey}
       onEdit={onSelectINarcPod}
       testId="physical-attack-inarc-pod-select"

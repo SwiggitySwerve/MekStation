@@ -266,11 +266,11 @@
     min-width: revert-layer;
   }
 }
-/* Steering and optional ordnance scroll independently of the forecast
-   and actions, which stay visible while the pilot edits the draft. */
+/* Each step scrolls its own rows. Loading pins capacity and the way back
+   to steering. Steering pins the forecast and flight actions. */
 .battle
   .panel[data-battle-panel='orders']:has(
-    :where(.orderBody:not([hidden])) [data-flight-actions]
+    :where(.orderBody:not([hidden])) [data-flight-list]
   ) {
   .body,
   .orderBody,
@@ -309,6 +309,9 @@
     scrollbar-width: thin;
   }
   [data-flight-options] {
+    /* Keep absolutely positioned cost descriptions inside the scrolling list
+       so they cannot give the outer drawer a second scroll range. */
+    position: relative;
     scrollbar-width: none;
     scroll-snap-type: y mandatory;
   }
@@ -330,9 +333,32 @@
     ) {
     scroll-snap-align: start;
   }
+  [data-flight-loading] {
+    flex: none;
+    justify-content: space-between;
+    line-height: 16px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--tactical-border);
+  }
+  [data-flight-loading] h3 {
+    font-size: 14px;
+    font-weight: 600;
+  }
   [data-flight-load] [data-flight-field] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 28px 132px;
     min-height: 44px;
     line-height: 1.1;
+    padding-right: 0;
+    overflow-wrap: anywhere;
+  }
+  [data-flight-load] [data-battle-row] {
+    padding: 0;
+  }
+  [data-flight-field] > [data-flight-cost] {
+    text-align: right;
+    font-size: 12px;
+    white-space: nowrap;
   }
   /* A wrapped note at the end must not push the first visible stepper
      partway past the upper edge at the last scroll stop. */
@@ -344,9 +370,9 @@
   }
   [data-flight-outcome] {
     flex: none;
-    max-height: var(--flight-forecast, 52px);
+    max-height: var(--flight-forecast, 51px);
     font-size: 12px;
-    line-height: 16px;
+    line-height: 14px;
     padding: 4px;
     border-top: 1px solid var(--tactical-border);
   }
@@ -463,6 +489,11 @@
   max-width: 100%;
 }
 @container battle (orientation: landscape) and (height < 400px) {
+  /* Keep both draft actions and two armor rows in view on a short phone. */
+  .battle[data-phone-battle]:not([data-finished])
+    > .panel[data-battle-panel='unit'] {
+    max-width: min(100%, 90cqh);
+  }
   .battle[data-finished][data-phone-battle] > .panel[data-battle-panel='unit'] {
     max-height: min(100%, 112px);
   }
@@ -477,33 +508,6 @@
     order: 1;
   }
 }
-.menu {
-  padding: 8px;
-}
-.menu > div {
-  width: 100%;
-  max-width: 100%;
-  overflow: visible;
-}
-.menu > div > div {
-  flex-wrap: wrap;
-}
-/* Keep the withdrawal confirmation inside the open edge group. */
-.menu [data-testid='withdraw-disclosure'] {
-  position: static;
-  margin-top: 4px;
-  width: 100%;
-  max-width: 100%;
-  padding: 8px;
-}
-.menu div:has(> [data-testid='withdraw-disclosure']:not([hidden])) {
-  width: 100%;
-  min-width: 0;
-}
-.menu [data-testid='withdraw-edge-picker'] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 
 /* Melee and flight use the same scrollable order drawer. Leave room for
    two complete rows, including the target and the first available attack. */
@@ -516,7 +520,7 @@
   .panel[data-battle-panel='orders']:not([data-gm-tools]) {
   max-height: min(100%, 24cqmax, 55cqmin);
   --flight-height: 88px;
-  --flight-forecast: 36px;
+  --flight-forecast: 29px;
   [data-flight-load] [data-flight-field] > span {
     font-size: 12px;
     line-height: 14px;
@@ -637,19 +641,22 @@
     [data-flight-settings] [data-flight-field] input {
       padding-top: 12px;
     }
-    [data-flight-load] > button {
+    [data-flight-load][data-battle-row] {
       font-size: 12px;
       line-height: 1.2;
     }
-    [data-flight-load] [data-flight-field] {
-      flex-direction: column;
-      min-height: 88px;
-      justify-content: center;
-      text-align: center;
-      gap: 0;
-      padding: 0;
-    }
   }
+}
+/* In the loading step the heading and divider take the place of the
+   forecast and actions. Reserve the rest for one to four whole rows. */
+.battle[data-phone-battle]
+  .panel[data-battle-panel='orders']:has([data-flight-loading]) {
+  --flight-height: clamp(
+    44px,
+    round(down, min(27cqmax, 57cqmin) - 45px, 44px),
+    176px
+  );
+  max-height: min(100%, calc(45px + var(--flight-height)));
 }
 
 .panel[data-gm-tools] {
@@ -696,7 +703,7 @@
   color: var(--tactical-text-strong);
 }
 .panel[data-gm-tools] [data-command-category='gm'] button:hover:enabled {
-  color: var(--tactical-primary);
+  box-shadow: var(--selected-rim);
 }
 .panel[data-gm-tools]
   [data-command-category='gm']
@@ -744,11 +751,6 @@
   flex-direction: column;
   max-height: var(--gm-editor-height, 21rem);
 }
-.panel[data-gm-tools] [data-gm-preview-status] > [data-battle-scroll] {
-  overflow: auto;
-  min-height: 0;
-  overscroll-behavior: contain;
-}
 @container battle (width < 600px) or (height < 540px) {
   .panel[data-gm-tools] {
     --gm-editor-height: var(--gm-allowance);
@@ -776,7 +778,7 @@
   opacity: 0.8;
 }
 .orderBody [data-selected] > [data-eligible] {
-  border-inline-start: 4px solid var(--tactical-primary);
+  border-inline-start: 4px solid var(--tactical-text-strong);
 }
 .orderBody [data-testid='physical-attack-preview'] {
   scroll-snap-align: start;
@@ -784,7 +786,7 @@
 }
 /* Round the scrolling choices down to complete touch rows below the heading. */
 .panel[data-gm-tools]:has([data-place-choice] [aria-expanded='true'])
-  [data-gm-preview-status]
+  [data-gm-fields]
   > [data-battle-scroll] {
   max-height: round(down, var(--gm-editor-height, 21rem) - 45px, 44px);
   scroll-snap-type: y mandatory;
@@ -803,7 +805,7 @@
     min-height: 44px;
   }
   .panel[data-gm-tools]
-    [data-gm-preview-status]
+    [data-gm-fields]
     > [data-battle-scroll]:has([data-testid='gm-value-first-mover']) {
     max-height: 88px;
     scroll-snap-type: y mandatory;
@@ -867,7 +869,7 @@
   .battle[data-phone-battle]
     .panel[data-battle-panel='orders']:has([data-flight-actions]) {
     --flight-height: 132px;
-    --flight-forecast: 44px;
+    --flight-forecast: 43px;
   }
 }
 .orderBody [data-eligible] > button > span:first-child {
@@ -949,9 +951,7 @@
 }
 
 /* Only the body unfolds. Keep the row's glass and touch targets in place. */
-.battle[data-panel='menu'] .roundWindow,
-.battle[data-phone-battle]:is([data-panel='map'], [data-panel='equipment'])
-  .roundWindow {
+.roundWindow:has(.menuTrigger button[aria-expanded='true']) {
   padding-bottom: 8px;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;

@@ -23,6 +23,7 @@ import {
   ACTORS,
   makeLog,
   renderFloating,
+  scrollLog,
 } from './EventLogDisplay.windowing.test-helpers';
 
 function Controlled({ count }: { count: number }): React.ReactElement {
@@ -78,6 +79,28 @@ function visibleText(row: HTMLElement) {
 }
 
 describe('EventLogDisplay floating drawer', () => {
+  it('uses battle focus for the drawer actions and search controls', () => {
+    renderFloating(2000);
+    fireEvent.click(trigger());
+    scrollLog(28 * 500);
+    const close = screen.getByTestId('event-log-close');
+    const latest = screen.getByTestId('event-log-jump-latest');
+    const controls = [
+      close,
+      latest,
+      search(),
+      screen.getByTestId('event-log-search-prev'),
+      screen.getByTestId('event-log-search-next'),
+    ];
+    expect(
+      controls
+        .filter((control) => control.className.includes('ring-accent'))
+        .map((control) => control.dataset.testid),
+    ).toEqual([]);
+    expect(screen.getByRole('dialog')).toHaveClass('window');
+    expect(close).toHaveAttribute('title', 'Close event log (Esc)');
+  });
+
   it('keeps the phone history readable before search and preserves the active result across visits', () => {
     render(
       <BattleSurface.Provider

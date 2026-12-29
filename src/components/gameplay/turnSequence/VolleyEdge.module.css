@@ -16,7 +16,7 @@
 }
 .edge [data-testid='shooting-review-position'],
 .finished [data-testid='shooting-review-position'] {
-  color: var(--tactical-allied);
+  color: var(--tactical-text-strong);
   font-variant-numeric: tabular-nums;
 }
 .edge [data-outcome-label],
@@ -113,7 +113,17 @@
   white-space: nowrap;
 }
 .heading {
-  gap: 8px;
+  width: 100%;
+}
+.shooter {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-inline-end: auto;
+  gap: 4px;
+}
+.heading:has(.ordinal) {
+  gap: 2px;
 }
 /* Keep the two shot lines and both arrows together. Facts use the full
    width below them, even when the weapon or the model name is long. */
@@ -127,18 +137,19 @@
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
   gap: 4px;
+  scroll-snap-align: start;
 }
 .reportSlot dt {
   color: var(--tactical-text-secondary);
 }
 .weapon,
-.target,
+.unitName,
 .location {
   text-overflow: ellipsis;
   overflow: hidden;
 }
 .weapon {
-  max-width: 42%;
+  max-width: 46%;
 }
 /* The map number distinguishes identical chassis even on a short strip. */
 .ordinal {
@@ -182,12 +193,12 @@
 }
 /* Only the facts scroll. Keep both navigation buttons in the same place. */
 .description {
-  container: shot / scroll-state;
   min-height: 0;
   overflow-y: auto;
+  scroll-snap-type: y proximity;
   overscroll-behavior: contain;
   pointer-events: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   max-height: 6lh;
   line-height: 16px;
   padding-inline: 8px 16px;
@@ -202,7 +213,8 @@
     max-height: 2lh;
   }
 }
-@container battle (orientation: portrait) and (height < 520px) {
+/* Two full rows above the bottom tools leave 70% of a 320 × 568 map clear. */
+@container battle (orientation: portrait) and (height < 620px) {
   .description {
     line-height: 14px;
   }
@@ -219,21 +231,5 @@
 @container battle (orientation: portrait) and (width < 360px) {
   .edge .description {
     max-height: 3lh;
-  }
-}
-
-@container shot scroll-state(scrollable: top) or scroll-state(scrollable: bottom) {
-  .description::after {
-    content: '↑';
-    position: absolute;
-    right: 4px;
-    bottom: 4px;
-    pointer-events: none;
-    color: var(--tactical-text-strong);
-  }
-}
-@container shot scroll-state(scrollable: bottom) {
-  .description::after {
-    content: '↓';
   }
 }

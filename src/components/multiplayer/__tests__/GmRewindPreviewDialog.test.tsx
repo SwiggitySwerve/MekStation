@@ -127,16 +127,16 @@ describe('GmRewindPreviewDialog — the point to go back to', () => {
     expect(select).toHaveValue('6');
     expect(
       Array.from(select.querySelectorAll('optgroup')).map(({ label }) => label),
-    ).toEqual(['Turn 2', 'Turn 1']);
+    ).toEqual(['Round 2', 'Round 1']);
   });
 
   it('says the chosen point in full on the picker', () => {
     render(<Harness outcome={null} />);
     const select = screen.getByRole('combobox', { name: 'Go Back To' });
-    expect(select).toHaveAccessibleDescription(/^Turn 2, /);
+    expect(select).toHaveAccessibleDescription(/^Round 2, /);
     fireEvent.change(select, { target: { value: '3' } });
-    expect(select).toHaveAccessibleDescription('Turn 1, Movement');
-    expect(select.closest('label')).toHaveTextContent('Turn 1, Movement');
+    expect(select).toHaveAccessibleDescription('Round 1, Movement');
+    expect(select.closest('label')).toHaveTextContent('Round 1, Movement');
     expect(select).not.toHaveClass('truncate');
   });
 
@@ -207,7 +207,7 @@ describe('GmRewindPreviewDialog — the point to go back to', () => {
     render(<Harness outcome={PREVIEW} />);
     const select = screen.getByTestId('gm-rewind-point');
     expect(select).toHaveValue('3');
-    expect(select).toHaveAccessibleDescription('Turn 1, Movement');
+    expect(select).toHaveAccessibleDescription('Round 1, Movement');
   });
 });
 
@@ -227,7 +227,7 @@ describe('GmRewindPreviewDialog — the preview body', () => {
     render(<Harness outcome={PREVIEW} />);
     const body = screen.getByTestId('gm-rewind-preview-blast-radius');
     expect(body).toHaveTextContent(/later orders/i);
-    expect(body).not.toHaveTextContent('Turn 1, Movement');
+    expect(body).not.toHaveTextContent('Round 1, Movement');
     expect(body).toHaveTextContent('1 saved record');
     expect(body).toHaveTextContent('Players may see a change.');
   });

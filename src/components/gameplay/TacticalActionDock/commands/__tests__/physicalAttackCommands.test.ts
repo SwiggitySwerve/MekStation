@@ -103,7 +103,7 @@ describe('physicalAttackCommands', () => {
 
     expect(result).toEqual({
       available: false,
-      reason: 'Arm fired a weapon this turn',
+      reason: 'Arm fired a weapon this round',
     });
   });
 

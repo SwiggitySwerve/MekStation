@@ -49,10 +49,9 @@ export function BattleControls({
   const orderClearance = useOrderClearance();
   const shooting = surface?.shooting;
   const shots = surface?.volley?.shots.length ?? 0;
-  const closingShots = !!surface?.finished && panel === 'log';
-  const reviewLabel = closingShots
-    ? 'Close Shots'
-    : `Review ${plural(shots, 'shot')}`;
+  const closingShots = panel === 'log';
+  const shotCount = plural(shots, 'shot');
+  const reviewLabel = closingShots ? 'Close Shots' : `Review ${shotCount}`;
   const local = commandsActiveUnit(view);
   const trigger = battlePanelTrigger(panel, show);
   const moving = !!decision && !passOnly;
@@ -104,10 +103,11 @@ export function BattleControls({
       {...trigger('log')}
       aria-controls="compact-shot-results"
       aria-label={reviewLabel}
+      aria-description={closingShots ? shotCount : undefined}
       title={reviewLabel}
     >
-      <AppIcon name={panel === 'log' ? 'close' : 'list'} size="inline" />
-      {shots}
+      <AppIcon name={closingShots ? 'close' : 'list'} size="inline" />
+      {!closingShots && shots}
     </button>
   );
   return (
@@ -157,6 +157,7 @@ export function BattleControls({
               state={state}
               events={view.visibleEvents}
               names={view.eventActorLookup}
+              isHiddenFromViewer={view.isHiddenFromViewer}
               weaponNames={view.eventWeaponLookup}
               compact
             />
@@ -220,7 +221,7 @@ export function RoundRoster({
           return due ? (
             <BattleRow key={unit.id}>
               <AppIcon name="clock" size="inline" />
-              <span>{unit.name}</span>Arrives Turn {due.turn}
+              <span>{unit.name}</span>Arrives Round {due.turn}
             </BattleRow>
           ) : null;
         })}

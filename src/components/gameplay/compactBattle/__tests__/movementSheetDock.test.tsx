@@ -15,6 +15,51 @@ afterEach(() => {
   size(original.width, original.height);
 });
 
+function placeWaypoint(actor: Element, box: DOMRect) {
+  const marker = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  marker.dataset.testid = 'waypoint-marker-1-0';
+  actor.after(marker);
+  jest.spyOn(marker, 'getBoundingClientRect').mockReturnValue(box);
+  return marker;
+}
+
+it('keeps the phone team list off the waypoint and the record off the mover without moving the map', () => {
+  size(320, 568);
+  render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+  const actor = screen.getByTestId('unit-token-' + playerId);
+  const camera = screen.getByTestId('map-viewport-sizer');
+  const view = camera.getAttribute('viewBox');
+  expect(view).toBeTruthy();
+  jest
+    .spyOn(actor, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(164, 434, 40, 48));
+  const marker = placeWaypoint(actor, new DOMRect(58, 430, 28, 28));
+  const panel = screen.getByTestId('compact-panel');
+  jest.spyOn(panel, 'getBoundingClientRect').mockImplementation(() => {
+    const team = panel.dataset.battlePanel === 'team';
+    const height = team ? 89 : 113;
+    const top = panel.style.placeSelf === 'start' ? 58 : 510 - height;
+    return new DOMRect(4, top, team ? 148 : 312, height);
+  });
+  fireEvent.click(screen.getByTestId('compact-focus'));
+  expect(panel).toHaveAttribute('data-battle-panel', 'team');
+  expect(panel.style.placeSelf).toBe('start');
+  expect(camera.getAttribute('viewBox')).toBe(view);
+  // Only the wider record would cover the mover once the waypoint is gone.
+  fireEvent.click(screen.getByTestId('compact-focus'));
+  marker.remove();
+  fireEvent.click(screen.getByTestId('compact-focus'));
+  expect(panel).toHaveAttribute('data-battle-panel', 'team');
+  expect(panel.style.placeSelf).toBe('');
+  fireEvent.click(screen.getByTestId('compact-unit'));
+  expect(panel).toHaveAttribute('data-battle-panel', 'unit');
+  expect(panel.style.placeSelf).toBe('start');
+  expect(camera.getAttribute('viewBox')).toBe(view);
+  fireEvent.click(screen.getByTestId('compact-panel-close'));
+  expect(panel.style.placeSelf).toBe('');
+  expect(camera.getAttribute('viewBox')).toBe(view);
+});
+
 it.each([
   ['keeps a clear lower left', 550, 580, 610, 318, '', ''],
   ['leaves the active miniature clear', 338, 580, 610, 318, 'start', ''],
@@ -46,12 +91,7 @@ it.each([
     jest
       .spyOn(actor, 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(actorX - 32, actorY - 47, 64, 80));
-    const marker = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    marker.dataset.testid = 'waypoint-marker-1-0';
-    actor.after(marker);
-    jest
-      .spyOn(marker, 'getBoundingClientRect')
-      .mockReturnValue(new DOMRect(stepX - 14, 531, 28, 28));
+    placeWaypoint(actor, new DOMRect(stepX - 14, 531, 28, 28));
     jest
       .spyOn(screen.getByTestId('order-corner'), 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(1150, 708, 282, 184));

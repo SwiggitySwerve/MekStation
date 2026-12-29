@@ -26,7 +26,7 @@ export function BattleMenu({
         icon="quick"
         label="Finish with AI"
         title="Finish with AI?"
-        body="AI plays all remaining turns for both sides. You cannot take control back."
+        body="AI plays all remaining rounds for both sides. You cannot take control back."
         confirmLabel="Confirm Finish with AI"
         endsBattle
         enabled={!busy}

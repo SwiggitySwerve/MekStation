@@ -558,7 +558,13 @@ async function run() {
     );
   }
   const results = await Promise.all(
-    players.map(async (p) => (await battlePhase(p).innerText()).split('\n')[0]),
+    players.map(async (page) => {
+      const status = battlePhase(page);
+      return {
+        round: await status.getByTestId('turn-number').locator('b').innerText(),
+        phase: await status.getByTestId('phase-name').innerText(),
+      };
+    }),
   );
   checkResult(rows.at(-1)!, results, noAttacks);
   console.log('Matched', rows.length, 'events', results);

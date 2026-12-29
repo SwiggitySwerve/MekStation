@@ -99,9 +99,9 @@ export function attackChoices(session: IGameSession) {
     // Two lines and no sentence: who at whom, then by what and what it did.
     const made = `${nameOf(attackerId)} → ${nameOf(targetId)}\n${by}`;
     const did = !attack.hit
-      ? 'miss'
+      ? 'Miss'
       : [
-          'hit',
+          'Hit',
           attack.groups
             ? 'several locations'
             : attack.location && unitLocationDisplayLabel(attack.location),

@@ -150,9 +150,15 @@ describe('FacingPickerOverlay compact bubble', () => {
     expect(Number(glyph.getAttribute('data-heading'))).toBe(
       Math.round(tabletopHeadingDegrees(Facing.Northeast, 2)) % 360,
     );
-    expect(glyph.querySelector('[data-part="north"]')).not.toBeNull();
+    expect(glyph.querySelector('[data-part="north"]')).toHaveClass(
+      'stroke-tactical-allied',
+    );
     expect(glyph.querySelector('[data-part="hex"]')).not.toBeNull();
-    expect(glyph.querySelector('[data-part="shaft"]')).not.toBeNull();
+    for (const part of ['shaft', 'head']) {
+      expect(glyph.querySelector(`[data-part="${part}"]`)).toHaveClass(
+        'stroke-current',
+      );
+    }
     expect(glyph.querySelector('[data-part="head"]')).toHaveAttribute(
       'fill',
       'none',
@@ -395,9 +401,11 @@ it('names a turn while prone and its next step, and takes it back', () => {
   rerender(show(picker(1, true)));
   expect(note).toHaveTextContent(/1 MP$/);
 
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Cancel Turn While Prone' }),
-  );
+  const cancel = screen.getByRole('button', {
+    name: 'Cancel Turn While Prone',
+  });
+  expect(cancel).toHaveClass('focus-visible:ring-tactical-text-strong');
+  fireEvent.click(cancel);
   expect(onCancel).toHaveBeenCalledTimes(1);
   expect(toggleTurning).toHaveBeenCalledTimes(1);
 });

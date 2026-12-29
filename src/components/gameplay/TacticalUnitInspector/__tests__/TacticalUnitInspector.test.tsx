@@ -596,6 +596,7 @@ describe('TacticalUnitInspector', () => {
         designation={null}
         contact={{
           ...FOG_CONTACT,
+          seenOnTurn: 3,
           inSight: {
             identified: false,
             armorPercent: null,
@@ -605,6 +606,9 @@ describe('TacticalUnitInspector', () => {
       />
     );
     const { rerender } = render(card(5));
+    expect(screen.getByTestId('fogged-contact-turn').textContent).toBe(
+      'Round 3',
+    );
     expect(screen.getByTestId('fogged-contact-altitude').textContent).toBe('5');
     expect(screen.getByTestId('fogged-contact-velocity').textContent).toBe('3');
     rerender(card(0));

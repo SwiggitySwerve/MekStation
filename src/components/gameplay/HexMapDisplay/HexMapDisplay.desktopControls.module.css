@@ -28,6 +28,7 @@
 
 .strip {
   composes: window from '../compactBattle/BattleWindow.module.css';
+  composes: marksOpen from '../compactBattle/BattleButton.module.css';
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -59,16 +60,9 @@
   background: transparent;
 }
 
-/*
- * Resting buttons stay clear. The transparent rest is unlayered, so it also
- * beats the shared tone utilities; hover and an open toggle restate theirs.
- */
 .strip button:hover {
   background: color-mix(in srgb, var(--tactical-text) 12%, transparent);
   color: var(--tactical-text-strong);
-}
-.strip button[data-control-tone='layer-active'] {
-  background: color-mix(in srgb, var(--tactical-primary) 15%, transparent);
 }
 
 /* Short maps: one top-right row of the same four buttons. */
@@ -290,12 +284,9 @@
   border-radius: inherit;
   border: 1px solid transparent;
 }
-.layers button[aria-pressed='true'] {
-  color: var(--tactical-primary);
-}
 .layers button[aria-pressed='true']::before {
-  border-color: var(--tactical-primary);
-  background: color-mix(in srgb, var(--tactical-primary) 13%, transparent);
+  border-color: currentColor;
+  background: color-mix(in srgb, var(--tactical-text) 13%, transparent);
 }
 .layers button[aria-pressed='true']::after {
   content: '';
@@ -322,7 +313,7 @@
 .layers[data-layer-layout='rail'] button[aria-pressed='true']::before {
   border-left: 3px solid currentColor;
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--tactical-primary) 19%, transparent);
+  background: color-mix(in srgb, var(--tactical-text) 19%, transparent);
 }
 .layers[data-layer-layout='rail'] button[aria-pressed='true']::after {
   display: none;
@@ -332,11 +323,11 @@
   border-color: currentColor;
 }
 .layers button[aria-pressed='true']:is(:hover, :focus-visible)::before {
-  background: color-mix(in srgb, var(--tactical-primary) 24%, transparent);
+  background: color-mix(in srgb, var(--tactical-text) 24%, transparent);
   border-color: currentColor;
 }
 .layers button:focus-visible {
-  outline: 2px solid var(--tactical-primary);
+  outline: 2px solid currentColor;
   outline-offset: -1px;
 }
 /* Keep the sides clear for unit names and destinations on a phone. At

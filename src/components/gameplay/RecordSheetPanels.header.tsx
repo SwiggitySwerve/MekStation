@@ -5,6 +5,7 @@
 import React, { useContext } from 'react';
 import { createPortal } from 'react-dom';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { GameSide } from '@/types/gameplay';
 
 import type { RecordSheetLocationProjection } from './recordSheetLiveFacts';
@@ -18,6 +19,7 @@ import {
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
 import { EXTRA_SIDE_LOOKS, isExtraSide, lobbySideName } from './sideLook';
+import { shortDisplayName } from './tabletop/labelNames';
 
 // Kebab-slug form used to detect when the designation is just
 // the unit name again in slug or verbatim form (re-audit VD-08: the rail
@@ -60,6 +62,9 @@ export function RecordSheetHeader({
   const designationDuplicatesName =
     toIdentitySlug(designation) === toIdentitySlug(unitName);
   const pinned = sheetProgress !== undefined;
+  const counted = !!sheetProgress && sheetProgress.length > 1;
+  const chassis = pinned ? shortDisplayName(unitName, designation) : unitName;
+  const splitName = pinned && unitName.startsWith(chassis + ' ');
   const heading = useContext(SheetHosts)?.heading;
   const Header = pinned ? 'div' : 'header';
   const identity = (
@@ -81,22 +86,35 @@ export function RecordSheetHeader({
           className={`text-card min-w-0 flex-1 leading-tight font-semibold tracking-tight break-words ${SHEET_TONE.textStrong}`}
           data-testid="record-sheet-unit-name"
           title={unitName}
+          aria-label={splitName ? unitName : undefined}
         >
-          {unitName}
+          {splitName ? (
+            <>
+              {chassis}
+              <span data-sheet-model="">{unitName.slice(chassis.length)}</span>
+            </>
+          ) : (
+            unitName
+          )}
         </h2>
         {(side || destroyed || sheetProgress) && (
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 pt-0.5">
             {side && (
-              <SideBadge
-                side={side}
-                pinned={pinned}
-                counted={!!sheetProgress && sheetProgress.length > 1}
+              <SideBadge side={side} pinned={pinned} counted={counted} />
+            )}
+            {pinned && loss && (
+              <AppIcon
+                name="destroyed"
+                size="inline"
+                label="Unit destroyed"
+                className="text-tactical-danger hidden"
+                data-sheet-loss=""
               />
             )}
             {sheetProgress && (
               <small
                 className="text-xs tabular-nums"
-                data-sheet-progress=""
+                data-sheet-progress={counted ? 'range' : 'direction'}
                 title={
                   sheetProgress === '↓'
                     ? 'More below'

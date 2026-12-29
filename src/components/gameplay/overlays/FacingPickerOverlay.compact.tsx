@@ -170,7 +170,7 @@ export function CompactFacingBubble({
     >
       {note && (
         <span
-          className={`${battleWindowClass} text-tactical-text-strong-strong pointer-events-auto absolute right-0 bottom-full mb-1 flex items-center pl-2 leading-4 whitespace-nowrap [@container_battle_(orientation:portrait)]:right-full [@container_battle_(orientation:portrait)]:bottom-0 [@container_battle_(orientation:portrait)]:mr-1 [@container_battle_(orientation:portrait)]:mb-0`}
+          className={`${battleWindowClass} text-tactical-text-strong pointer-events-auto absolute right-0 bottom-full mb-1 flex items-center pl-2 leading-4 whitespace-nowrap [@container_battle_(orientation:portrait)]:right-full [@container_battle_(orientation:portrait)]:bottom-0 [@container_battle_(orientation:portrait)]:mr-1 [@container_battle_(orientation:portrait)]:mb-0`}
           data-testid="prone-turn-note"
         >
           <span role="status">
@@ -181,7 +181,7 @@ export function CompactFacingBubble({
           </span>
           <button
             type="button"
-            className="focus-visible:ring-tactical-primary/80 grid size-11 shrink-0 place-items-center focus-visible:ring-2 focus-visible:outline-none"
+            className="focus-visible:ring-tactical-text-strong grid size-11 shrink-0 place-items-center focus-visible:ring-2 focus-visible:outline-none"
             aria-label={`Cancel ${label}`}
             title={`Cancel ${label}`}
             onClick={onCancel}

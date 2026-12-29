@@ -24,6 +24,7 @@ import { shownHits } from '@/utils/gameplay/crewSeats';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
+import { roundWording } from './battleLog/roundLabel';
 import { SheetNavigation } from './compactBattle/SheetNavigation';
 import { PendingPilotingChecks } from './PendingPilotingChecks';
 import {
@@ -176,7 +177,7 @@ export function RecordSheetDisplay({
 
   const systems = [
     ...(state.shutdown ? ['Shut down'] : []),
-    ...unitSystemStatus(state),
+    ...unitSystemStatus(state).map(roundWording),
     ...statusLines,
   ];
 
@@ -329,7 +330,7 @@ export function RecordSheetDisplay({
                 className={`mt-3 border-t pt-2 text-xs ${SHEET_TONE.border} ${SHEET_TONE.muted}`}
                 data-testid="movement-info"
               >
-                <span>Movement this turn: </span>
+                <span>Movement this round: </span>
                 <strong
                   className={`font-semibold ${SHEET_TONE.textStrong}`}
                   data-testid="movement-type"

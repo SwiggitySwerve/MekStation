@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-import { getStatusColor } from './recordSheet.helpers';
+import { getStatusColor, pointsLost } from './recordSheet.helpers';
 import { SHEET_NUMBER, SHEET_TONE } from './RecordSheetPanels.styles';
 
 const FLASH_MS = 400;
@@ -40,7 +40,7 @@ export function RemainingPoints({
     };
   }, [flashCount, flashDelayMs]);
 
-  const damaged = current < max;
+  const damaged = pointsLost(current, max);
   return (
     <span
       className={`relative ${SHEET_NUMBER} ${damaged ? getStatusColor(current, max) : SHEET_TONE.text}`}

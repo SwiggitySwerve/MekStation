@@ -121,14 +121,14 @@ test('E2E-40 combat rewind creates replacement branch @rewind-pack @E2E-40', asy
     const { guestPage } = match;
     const notice = guestPage.getByTestId('intent-notice-toast');
     await expect(notice).toHaveText(
-      'The game master went back to Turn 1, Movement.',
+      'The game master went back to Round 1, Movement.',
     );
     await guestPage.reload();
     await (await showEventLogToggle(guestPage)).click();
     await expect(
       guestPage
         .getByTestId('event-log-content')
-        .getByText('Back to Turn 1, Movement (GM)', { exact: true }),
+        .getByText('Back to Round 1, Movement (GM)', { exact: true }),
     ).toBeVisible();
     // The log retains the rewind without announcing it again. The guest's
     // earlier order survived the rewind and earns its own reload receipt.

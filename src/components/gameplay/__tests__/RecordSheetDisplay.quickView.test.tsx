@@ -8,18 +8,22 @@ import {
   createDemoSession,
   createDemoWeapons,
 } from '@/__fixtures__/gameplay';
-import { GameSide } from '@/types/gameplay';
+import { GameSide, type IUnitGameState } from '@/types/gameplay';
 
+import { BattleSurface } from '../compactBattle/BattleSurface';
 import { SheetHosts } from '../compactBattle/SheetNavigation';
+import { DESKTOP_SURFACE } from '../HexMapDisplay/__tests__/mapViewport.test-helpers';
 import { RecordSheetDisplay } from '../RecordSheetDisplay';
 import { OWN, platoonState } from './smallUnits.fixtures';
 
 function QuickView({
   infantry = false,
   mounts = 1,
+  state,
 }: {
   readonly infantry?: boolean;
   readonly mounts?: number;
+  readonly state?: IUnitGameState;
 }) {
   const [heading, setHeading] = useState<HTMLDivElement | null>(null);
   const scrollBody = useRef<HTMLDivElement>(null);
@@ -35,7 +39,7 @@ function QuickView({
             state={
               infantry
                 ? platoonState(22)
-                : createDemoSession().currentState.units[OWN]
+                : (state ?? createDemoSession().currentState.units[OWN])
             }
             maxArmor={createDemoMaxArmor()[OWN]}
             maxStructure={createDemoMaxStructure()[OWN]}
@@ -62,6 +66,66 @@ function QuickView({
 }
 
 const tab = (name: string) => screen.getByRole('tab', { name });
+
+it('reads lost and damaged places first, keeping sheet order within each group', () => {
+  const state = {
+    ...createDemoSession().currentState.units[OWN],
+    armor: { ...createDemoMaxArmor()[OWN], left_torso_rear: 9, right_arm: 33 },
+    structure: { ...createDemoMaxStructure()[OWN], left_arm: 16 },
+    destroyedLocations: ['right_leg'],
+  };
+  render(<QuickView state={state} />);
+  expect(
+    screen
+      .getAllByRole('rowheader')
+      .map((cell) => cell.closest('[role="row"]')?.getAttribute('data-testid')),
+  ).toEqual([
+    'location-row-left_torso',
+    'location-row-left_arm',
+    'location-row-right_arm',
+    'location-row-right_leg',
+    'location-row-head',
+    'location-row-center_torso',
+    'location-row-right_torso',
+    'location-row-left_leg',
+  ]);
+  expect(
+    screen.getByTestId('location-armor-left_torso_rear'),
+  ).toHaveTextContent('9/10');
+  expect(screen.getByTestId('location-structure-left_arm')).toHaveTextContent(
+    '16/17',
+  );
+  expect(screen.getByTestId('location-armor-right_arm')).toHaveTextContent(
+    '33/34',
+  );
+});
+
+it('keeps the full identity and distinguishes a destroyed unit from the lost location', () => {
+  const state = {
+    ...createDemoSession().currentState.units[OWN],
+    destroyed: true,
+    destroyedLocations: ['right_leg'],
+  };
+  render(
+    <BattleSurface.Provider value={{ ...DESKTOP_SURFACE, finished: {} }}>
+      <QuickView state={state} />
+    </BattleSurface.Provider>,
+  );
+  const heading = within(screen.getByTestId('heading'));
+  const name = heading.getByRole('heading', { name: 'Atlas AS7-D' });
+  expect(name.firstChild).toHaveTextContent(/^Atlas$/);
+  expect(name).toHaveAttribute('title', 'Atlas AS7-D');
+  expect(heading.getByLabelText('Unit destroyed')).toHaveAttribute(
+    'data-icon-name',
+    'destroyed',
+  );
+  expect(
+    within(screen.getByTestId('location-row-right_leg')).getByLabelText(
+      'Location destroyed',
+    ),
+  ).toHaveAttribute('data-icon-name', 'destroyed');
+  expect(screen.getByText('Right Leg Lost')).toBeInTheDocument();
+});
 
 it('counts whole rows in the current table and keeps the scroll cue on Details', () => {
   render(<QuickView mounts={7} />);

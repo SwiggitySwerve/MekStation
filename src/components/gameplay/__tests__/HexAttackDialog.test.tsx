@@ -288,7 +288,7 @@ it('fires homing rounds when the player picks them', () => {
   expect(filled('Homing')).toBe(false);
   expect(filled('Fire at Hex')).toBe(true);
   expect(screen.getByText(/To hit 4\+/)).toBeInTheDocument();
-  expect(screen.getByText(/marked by TAG this turn/)).toBeInTheDocument();
+  expect(screen.getByText(/marked by TAG this round/)).toBeInTheDocument();
   expect(screen.queryByTestId('artillery-blast')).toBeNull();
   fireEvent.click(screen.getByTestId('hex-attack-fire'));
   expect(declared(live)[0]?.payload).toMatchObject({
@@ -298,7 +298,7 @@ it('fires homing rounds when the player picks them', () => {
 
 it.each([
   ['fascam', 'FASCAM Mines', /lays mines in the hex/, 0],
-  ['smoke', 'Smoke', /six around it in heavy smoke/, 0],
+  ['smoke', 'Smoke', /six around it in heavy smoke for three more rounds/, 0],
   ['flechette', 'Flechette', /hurts infantry/, 2],
 ] as const)(
   'fires %s rounds without showing a blast',

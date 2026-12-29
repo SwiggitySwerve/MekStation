@@ -79,7 +79,6 @@
 @container battle (orientation: landscape) and (width < 460px) and (height < 400px) {
   [data-finished][data-panel='unit']
     > [data-battle-panel='unit']:has(header .identity .names) {
-    --armed-sheet-height: 92px;
     min-width: min(100cqmin - 8px, 296px);
     max-height: 108px;
   }
@@ -88,10 +87,13 @@
   display: flex;
   flex: none;
 }
-.identity .tabs > button[aria-selected='true'],
+.identity .tabs > button[aria-selected='true'] {
+  color: var(--tactical-text-strong);
+  border-bottom: 2px solid currentColor;
+}
+/* Full Names is a separate toggle, never a second selected tab. */
 .identity button.names[aria-pressed='true'] {
-  color: var(--tactical-primary);
-  border-bottom: 2px solid var(--tactical-primary);
+  box-shadow: var(--selected-rim);
 }
 /* The pinned tabs are outside the sheet's one scrolling area. */
 [data-battle-panel='unit']:has(.identity) > [data-wheel-rim] {
@@ -144,6 +146,27 @@
 @container battle (height < 620px) or (width < 360px) {
   .content [data-testid='weapons-section'] [role='row'] {
     padding-block: 2px;
+  }
+}
+
+/* Leave room for the chassis beside all five taps at 390 × 320. Keep
+   the column labels and three readings below the tabs. Details still
+   gives the full name. */
+@container battle (orientation: landscape) and (width < 450px) and (height < 360px) {
+  [data-finished][data-panel='unit']
+    > [data-battle-panel='unit']:has(header .identity .names) {
+    min-width: 284px;
+    --armed-sheet-height: 100px;
+  }
+  [data-finished]
+    [data-battle-panel='unit']:has(
+      .content
+        :is([data-armor-table], [data-testid='weapons-section']):not([hidden])
+        [role='table']
+    )
+    .identity
+    [data-sheet-model] {
+    display: none;
   }
 }
 

@@ -95,6 +95,25 @@ it.each([
   },
 );
 
+it('keeps the machine gun and its ammunition together with the full name available', () => {
+  const gun = {
+    ...weapon('left_arm'),
+    name: 'Machine Gun',
+    ammoRemaining: 200,
+    ammoMax: 200,
+  };
+  const { rerender } = render(<WeaponRow weapon={gun} names="compact" />);
+  const label = screen.getByTestId('weapon-name-w');
+  expect(label).toHaveTextContent(/^MG$/);
+  expect(label).toHaveAttribute('title', 'Machine Gun');
+  expect(screen.getByRole('rowheader')).toHaveAccessibleName(
+    'Machine Gun Ammo 200/200',
+  );
+  rerender(<WeaponRow weapon={gun} names="full" />);
+  expect(label).toHaveTextContent(/^Machine Gun$/);
+  expect(screen.getByTestId('weapon-ammo-w')).toHaveTextContent('Ammo 200/200');
+});
+
 describe('WeaponRow location cell', () => {
   it('shares one code and full accessible name across both layouts', () => {
     render(<WeaponRow weapon={weapon('right_arm')} />);

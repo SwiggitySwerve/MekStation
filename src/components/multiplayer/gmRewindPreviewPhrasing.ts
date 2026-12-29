@@ -74,7 +74,7 @@ const GM_REWIND_REFUSAL_PHRASING: Readonly<
   // the route and the compiler refused this map until each had its sentence,
   // which is exactly the tripwire the total record exists to be.
   'no-authoritative-history':
-    'This match has no authoritative history to rewind yet. Play a turn first, then ask again.',
+    'There is no battle history to rewind yet. Try again after the first order.',
   'fog-preview-unsupported':
     'This battle has hidden information. Only a game master who holds no side can take it back, because the preview shows what the sides hide from each other.',
   // Commit-only: preview cannot produce these because it writes nothing.
@@ -132,7 +132,7 @@ export function describeRewindCommitted(result: CommitOk): string {
  */
 export function describeRewindBlastRadius(
   preview: PreviewOk,
-  /** The turn and phase the battle goes back to, for example "Turn 2, Movement". */
+  /** The turn and phase the battle goes back to, for example "Round 2, Movement". */
   place?: string,
 ): string {
   const artifactCount = preview.entries.length;

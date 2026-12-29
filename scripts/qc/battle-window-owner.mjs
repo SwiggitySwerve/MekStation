@@ -320,9 +320,12 @@ export function openBattleWindowOwner(root, report) {
         )
       );
     });
+    // Referencing the shared selection line is fine. Repainting it here or
+    // appending another shadow would let a panel invent its own frame.
+    check(/(?<![-\w])--selected-rim['"]?\s*:/g, 'Independent window style');
     check(STYLE, 'Independent window style', ([, value]) =>
-      /^(?:none\b|var\(--button-rim\)|inset 0 0 0 1(?:\.5)?px (?:currentColor|var\(--tactical-(?:primary|border-strong)\)))/.test(
-        value,
+      /^(?:none|var\(--(?:button|selected)-rim\)|inset 0 0 0 1(?:\.5)?px (?:currentColor|var\(--tactical-(?:primary|border-strong)\)))$/.test(
+        value.trim(),
       ),
     );
   }

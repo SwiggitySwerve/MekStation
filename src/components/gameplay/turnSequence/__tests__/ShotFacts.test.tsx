@@ -36,7 +36,7 @@ function facts() {
     .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
 }
 
-it('shows the full name of an abbreviated weapon alongside the units and grouped impact', () => {
+it('leads with impact and arc before the full weapon and unit names', () => {
   render(
     <ShotFacts
       result={result}
@@ -46,11 +46,11 @@ it('shows the full name of an abbreviated weapon alongside the units and grouped
     />,
   );
   expect(facts()).toEqual([
-    ['Attacker', 'BattleMaster BLR-1G'],
-    ['Target', 'Atlas AS7-D'],
-    ['Weapon', 'Improved LRM 15'],
     ['Impact', '5 to Left Arm, 2 to Head, +2 heat'],
     ['Arc', 'Rear'],
+    ['Weapon', 'Improved LRM 15'],
+    ['Attacker', 'BattleMaster BLR-1G'],
+    ['Target', 'Atlas AS7-D'],
   ]);
 });
 
@@ -85,20 +85,24 @@ it('omits withheld names, arc and impact and never falls back to identifiers', (
 });
 
 it('keeps cover strength changes but leaves an ordinary miss margin in the heading', () => {
-  const show = (kind: ShotOutcomeKind, detail: string) => (
+  const show = (kind: ShotOutcomeKind, label: string, detail: string) => (
     <ShotFacts
       result={{
         ...result,
         shot: { ...result.shot, hit: false, attackerArc: undefined },
-        outcome: { kind, detail, label: 'Miss', cover: [] },
+        outcome: { kind, detail, label, cover: [] },
       }}
       summary={{ ...summary, impact: undefined }}
     />
   );
   const { rerender } = render(
-    show(ShotOutcomeKind.CoverAbsorbed, 'Building 40 → 35'),
+    show(ShotOutcomeKind.CoverAbsorbed, 'Stopped by cover', 'Building 40 → 35'),
   );
-  expect(facts()).toContainEqual(['Result', 'Building 40 → 35']);
-  rerender(show(ShotOutcomeKind.Miss, 'Short by 2'));
+  expect(facts()).toEqual([
+    ['Outcome', 'Stopped by cover'],
+    ['Result', 'Building 40 → 35'],
+    ['Weapon', 'Improved LRM 15'],
+  ]);
+  rerender(show(ShotOutcomeKind.Miss, 'Miss', 'Short by 2'));
   expect(facts()).toEqual([['Weapon', 'Improved LRM 15']]);
 });

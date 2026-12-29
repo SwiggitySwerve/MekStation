@@ -28,7 +28,7 @@ import { StepIcon } from './DemoStepIcon';
 import { hexCount, initiativeLabels } from './scenario.script';
 
 export const FOCUS_RING =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-primary focus-visible:ring-inset';
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-text-strong focus-visible:ring-inset';
 
 export function DemoEffectPicker({
   scenario,
@@ -53,7 +53,7 @@ export function DemoEffectPicker({
           const cue = cues.find((c) => c.stepId === event.target.value);
           if (cue) playback.playStep(cue.index);
         }}
-        className={`border-tactical-border text-tactical-text hover:text-tactical-primary rounded-control h-8 w-full min-w-0 cursor-pointer border bg-transparent bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-2! text-sm! leading-tight disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-[44px] ${FOCUS_RING}`}
+        className={`border-tactical-border text-tactical-text hover:text-tactical-text-strong rounded-control h-8 w-full min-w-0 cursor-pointer border bg-transparent bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-2! text-sm! leading-tight disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-[44px] ${FOCUS_RING}`}
       >
         <option value="" disabled>
           Jump to…
@@ -176,8 +176,8 @@ function TurnGroup({
                 onClick={() => onPlay(index)}
                 className={`block! w-full scroll-mt-[var(--demo-line)] rounded-none! p-0! text-left transition-colors ${FOCUS_RING} ${
                   active
-                    ? 'bg-tactical-primary/15 border-l-tactical-primary border-l-4 font-semibold'
-                    : 'hover:text-tactical-primary border-l-4 border-l-transparent'
+                    ? 'border-l-tactical-text-strong border-l-4 font-semibold'
+                    : 'hover:text-tactical-text-strong border-l-4 border-l-transparent'
                 }`}
               >
                 {lines.map((weapon, n) => (
@@ -190,7 +190,7 @@ function TurnGroup({
                       aria-hidden="true"
                       className={`text-right tabular-nums ${
                         active
-                          ? 'text-tactical-primary'
+                          ? 'text-tactical-text-strong'
                           : 'text-tactical-text-muted'
                       }`}
                     >
