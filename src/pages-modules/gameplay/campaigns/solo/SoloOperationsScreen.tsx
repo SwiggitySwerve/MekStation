@@ -104,6 +104,8 @@ function BattleScreen({
     <BattleRulesSummary
       heading="h2"
       title="Rules Frozen for This Battle"
+      compactTitle="Rules"
+      compactDetail="changes"
       rules={session.config.houseRules}
       chosen={session.config.optionalRules}
     />

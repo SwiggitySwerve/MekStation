@@ -4,6 +4,18 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { confirmFacing, compareTargets } from './mobileBattle';
 
+export async function expectQuestionInset(question: Locator) {
+  const inset = await question.evaluate((group) => {
+    const title = document.getElementById(
+      group.getAttribute('aria-labelledby')!,
+    )!;
+    return (
+      title.getBoundingClientRect().top - group.getBoundingClientRect().top
+    );
+  });
+  expect(inset).toBeGreaterThanOrEqual(4);
+}
+
 export const battlePanel = (page: Page): Locator =>
   page.getByTestId('compact-panel');
 export const battleMenu = (page: Page): Locator =>

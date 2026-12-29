@@ -756,6 +756,7 @@ body {
   --tactical-allied: #6fd6ea;
   --tactical-opposing: #ff8f7d;
   --tactical-danger: var(--danger);
+  --tactical-danger-confirm: var(--color-red-600);
   --tactical-success: #6ee7b7;
 }
 

@@ -475,6 +475,7 @@
 }
 .window [data-order-confirmation] > div:first-child {
   flex: 1 1 10rem;
+  padding-block: 4px;
   overflow-wrap: anywhere;
 }
 .window
@@ -498,8 +499,9 @@
 }
 .action[data-danger-confirm],
 .window .action[data-danger-confirm]:hover:enabled {
-  color: var(--tactical-surface);
-  background: var(--tactical-danger);
+  /* Same fill as Button's danger-confirm. Tactical danger is for text. */
+  color: var(--color-white);
+  background: var(--tactical-danger-confirm);
 }
 
 .line[data-battle-heading] h3 svg {

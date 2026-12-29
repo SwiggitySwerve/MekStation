@@ -38,6 +38,7 @@ import {
   battleAdvance,
   battlePanel,
   closeBattlePanel,
+  expectQuestionInset,
   openBattleDetails,
 } from './helpers/sharedBattle';
 
@@ -188,7 +189,7 @@ test('unanimous team concession ends the match only after the last vote is confi
     [0, 1, 2].map(() => openContextPage(browser)),
   );
   const [dana, bea, cal] = seats;
-  const phones = smallPhones;
+  const phones = pausePhones;
   try {
     await launchTeamMatch(request, ids, dana, bea, cal);
     for (const page of seats) {
@@ -234,6 +235,7 @@ test('unanimous team concession ends the match only after the last vote is confi
       'team-vote-confirm',
       async () => {
         await expect(review).toBeInViewport({ ratio: 1 });
+        await expectQuestionInset(review);
         await expect(cancel).toBeInViewport({ ratio: 1 });
         await expect(confirm).toBeInViewport({ ratio: 1 });
       },

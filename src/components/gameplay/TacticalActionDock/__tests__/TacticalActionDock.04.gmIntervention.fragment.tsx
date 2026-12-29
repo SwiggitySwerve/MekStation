@@ -294,7 +294,8 @@ describe('TacticalActionDock GM intervention surface', () => {
     ).toEqual(['AC/20 · Left Torso', 'AC/20 · Left Torso (2)']);
     choose('bin', 'left_torso-1-ac-20-ammo');
     expect(picker).toHaveFocus();
-    expect(picker).toHaveTextContent('AC/20 · Left Torso (2)');
+    expect(picker).toHaveTextContent('AC/20 · LT (2)');
+    expect(picker).toHaveAttribute('title', 'AC/20 · Left Torso (2)');
     expect(screen.getByLabelText('Rounds')).toHaveValue(5);
     expect(screen.getByTestId('gm-value-rounds')).not.toHaveAttribute(
       'data-changed',

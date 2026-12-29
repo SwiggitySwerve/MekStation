@@ -237,12 +237,17 @@ it('opens the campaign roster and history, proposes a subset, then launches the 
     await screen.findByRole('button', { name: 'Propose action' }),
   ).toBeEnabled();
   expect(request).toHaveBeenCalledTimes(3);
+  const frozen = screen.getByRole('region', {
+    name: 'Rules Frozen for This Battle',
+  });
+  expect(frozen).toHaveTextContent('Default');
+  await userEvent.click(
+    within(frozen).getByRole('button', { name: 'Show All Rules' }),
+  );
+  expect(frozen).toHaveTextContent('Using defaults');
   expect(
-    screen.getByRole('region', { name: 'Rules Frozen for This Battle' }),
-  ).toHaveTextContent('Using defaults');
-  expect(
-    screen.getByRole('heading', {
-      name: 'Rules Frozen for This Battle',
+    within(frozen).getByRole('heading', {
+      name: 'Rules',
       level: 2,
     }),
   ).toBeVisible();
