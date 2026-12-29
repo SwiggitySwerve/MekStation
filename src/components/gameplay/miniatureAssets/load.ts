@@ -2,9 +2,13 @@
  * Shared on-demand loads for the boards and workshop. An individual
  * subscription may be cancelled without invalidating another visible copy.
  */
-import { sha256 } from 'js-sha256';
+import { sha256 } from '@/utils/events/hashUtils';
 
-import type { IMiniatureSurface, MiniatureLevel } from './format';
+import type {
+  IMiniatureIdentity,
+  IMiniatureSurface,
+  MiniatureLevel,
+} from './format';
 import type { IAssetDigest, IMiniatureAsset, IMountBodyFiles } from './pack';
 import type { IPieceLibrary } from './pieceLibrary';
 
@@ -14,11 +18,11 @@ import {
   type IMountAssemblyInput,
 } from './assembleMount';
 import { mountBody } from './catalog';
-import { decodeBody, decodeSurfaces, partsFromSurfaces } from './decode';
+import { decodeBody, decodeMiniature, decodeSurfaces } from './decode';
 import { assetIdentity, assetUrl, mountPartPath } from './pack';
 import { decodePieceLibrary } from './pieceLibrary';
 
-type Model = Readonly<ReturnType<typeof partsFromSurfaces>>;
+type Model = Readonly<ReturnType<typeof decodeMiniature>>;
 type FetchAsset = (
   path: string,
   init: { signal: AbortSignal; mode: 'same-origin'; redirect: 'error' },
@@ -69,10 +73,12 @@ async function fetchVerifiedBytes(
   if (!response.ok) throw Error('Unavailable ' + label);
   const bytes = await response.arrayBuffer();
   signal.throwIfAborted();
-  if (
-    bytes.byteLength !== expected.bytes ||
-    sha256(new Uint8Array(bytes)) !== expected.sha256
-  ) {
+  if (bytes.byteLength !== expected.bytes) {
+    throw Error('Miniature integrity mismatch for ' + label);
+  }
+  const actual = await sha256(bytes);
+  signal.throwIfAborted();
+  if (actual !== expected.sha256) {
     throw Error('Miniature integrity mismatch for ' + label);
   }
   return bytes;
@@ -271,11 +277,12 @@ export function createModelLoader(
     };
   }
 
-  async function readCompleteSurfaces(
+  async function readCompleteModel<T>(
     asset: IMiniatureAsset,
     level: MiniatureLevel,
     signal: AbortSignal,
-  ): Promise<readonly IMiniatureSurface[]> {
+    decode: (bytes: ArrayBuffer, identity: IMiniatureIdentity) => T,
+  ): Promise<T> {
     const bytes = await fetchVerifiedBytes(
       get,
       assetUrl(asset, level),
@@ -283,7 +290,7 @@ export function createModelLoader(
       'miniature ' + asset.id,
       signal,
     );
-    return decodeSurfaces(bytes, assetIdentity(asset, level));
+    return decode(bytes, assetIdentity(asset, level));
   }
 
   function loadAssetSurfacesImpl(
@@ -298,7 +305,7 @@ export function createModelLoader(
             await resolveAssembledPartsInputs(asset, level, innerSignal),
           )
       : (innerSignal: AbortSignal) =>
-          readCompleteSurfaces(asset, level, innerSignal);
+          readCompleteModel(asset, level, innerSignal, decodeSurfaces);
     return assetSurfaceCache(key, level, read, signal);
   }
 
@@ -313,11 +320,8 @@ export function createModelLoader(
           assembleMount(
             await resolveAssembledPartsInputs(asset, level, innerSignal),
           )
-      : async (innerSignal: AbortSignal) =>
-          partsFromSurfaces(
-            asset.id,
-            await readCompleteSurfaces(asset, level, innerSignal),
-          );
+      : (innerSignal: AbortSignal) =>
+          readCompleteModel(asset, level, innerSignal, decodeMiniature);
     return models(key, level, read, signal);
   } as IModelLoader;
 
