@@ -29,9 +29,9 @@ import {
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
 import {
+  answerTo,
   joined,
   type RowSocket,
-  until,
 } from '@/__tests__/api/campaigns/campaignRowSocketFixture';
 import { buildPersistedCampaignEventRows } from '@/components/campaign/gm/GmCampaignInterventionControlPlane.helpers';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
@@ -130,15 +130,17 @@ describe('U97 a co-op GM funds correction reaches the record intervention histor
     const recordBefore = await recordHistory(id);
 
     const g0 = guest.sent.length;
+    const h0 = host.sent.length;
+    const u97a = 'gm-intervention-gm-ledger-merchant-reversal-u97a';
     host.inbound(gmIntervention(id, 'gm-ledger-merchant-reversal-u97a', 2500));
-    await until(() => eventsFrom(guest, g0).length >= 1);
+    // Answered before the resend, so this ack cannot pass for the resend's.
+    const commitAnswer = await answerTo(host, h0, u97a);
     const committed = eventsFrom(guest, g0)[0];
     const afterCommit = await recordHistory(id);
 
     const h1 = host.sent.length;
     host.inbound(gmIntervention(id, 'gm-ledger-merchant-reversal-u97a', 2500));
-    // A deduped resend answers nothing, so there is no frame to wait for.
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    const resendAnswer = await answerTo(host, h1, u97a);
     const afterResend = await recordHistory(id);
 
     const h2 = host.sent.length;
@@ -150,7 +152,11 @@ describe('U97 a co-op GM funds correction reaches the record intervention histor
         'Overdraw.',
       ),
     );
-    await until(() => host.sent.length > h2);
+    const refusal = await answerTo(
+      host,
+      h2,
+      'gm-intervention-gm-debit-u97-over',
+    );
     const afterRefusal = await recordHistory(id);
 
     const history = (afterRefusal.gmInterventionEvents ?? []) as readonly {
@@ -179,6 +185,11 @@ describe('U97 a co-op GM funds correction reaches the record intervention histor
       types: eventTypes(id),
     };
 
+    expect([commitAnswer.kind, resendAnswer.kind, refusal.kind]).toEqual([
+      'IntentAck',
+      'IntentAck',
+      'Error',
+    ]);
     expect(committed?.type).toBe('FundsChanged');
     expect(afterCommit.gmInterventionEvents).toEqual([
       {
@@ -224,9 +235,14 @@ describe('U97 a co-op GM funds correction reaches the record intervention histor
     const { host, guest, before } = await liveSession(id);
 
     const g0 = guest.sent.length;
+    const h0 = host.sent.length;
     host.inbound(gmIntervention(id, 'gm-ledger-merchant-reversal-u97g', 2500));
-    await until(() => eventsFrom(guest, g0).length >= 1);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // The host is answered after the commit's last guest frame has gone out.
+    const answer = await answerTo(
+      host,
+      h0,
+      'gm-intervention-gm-ledger-merchant-reversal-u97g',
+    );
     const guestFrames = guest.sent.slice(g0);
     const allGuestFrames = JSON.stringify(guest.sent);
 
@@ -256,6 +272,7 @@ describe('U97 a co-op GM funds correction reaches the record intervention histor
       mirrorBalance: mirror.finances.balance.amount,
     };
 
+    expect(answer.kind).toBe('IntentAck');
     expect(guestFrames).toHaveLength(1);
     const funds = eventsFrom(guest, g0)[0];
     expect(funds?.type).toBe('FundsChanged');

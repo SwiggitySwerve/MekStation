@@ -36,7 +36,12 @@ import {
   storedRow,
   useTempCampaignDatabase,
 } from './campaignJournalEffectsFixture';
-import { joined, type RowSocket, until } from './campaignRowSocketFixture';
+import {
+  answerTo,
+  joined,
+  type RowSocket,
+  until,
+} from './campaignRowSocketFixture';
 
 const MATCH_ID = 'match-u92';
 const HOST = 'pid_host';
@@ -115,6 +120,21 @@ function fundsFrames(socket: RowSocket, from: number): number {
     ).length;
 }
 
+/**
+ * Has the host send a debit it cannot afford and waits for that refusal. The
+ * campaign host runs one command at a time, so every command queued before
+ * this one has finished. The refusal is the last frame `host` holds.
+ */
+async function commandsFinished(host: RowSocket, id: string): Promise<void> {
+  const from = host.sent.length;
+  host.inbound(gmIntervention(id, HOST, 'gm-last', -1e12, 'Overdraw.'));
+  const refusal = await answerTo(host, from, 'gm-intervention-gm-last');
+  expect(refusal).toMatchObject({
+    kind: 'Error',
+    reason: 'insufficient-funds',
+  });
+}
+
 describe('U92 ApplyGmIntervention through the live co-op host', () => {
   useTempCampaignDatabase('u92-gm-intervention-');
 
@@ -146,10 +166,13 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
     };
 
     const g1 = guest.sent.length;
+    const h1 = host.sent.length;
+    const a2 = 'gm-intervention-gm-ledger-merchant-reversal-a2';
     host.inbound(
       gmIntervention(id, HOST, 'gm-ledger-merchant-reversal-a2', 2500),
     );
-    await until(() => fundsFrames(guest, g1) >= 1);
+    // Answered before the resend, so this ack cannot pass for the resend's.
+    const secondAnswer = await answerTo(host, h1, a2);
     const second = {
       guestFrames: framesFrom(guest, g1),
       hostLiveBalance: entry.host.getState().balance,
@@ -162,11 +185,11 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
     host.inbound(
       gmIntervention(id, HOST, 'gm-ledger-merchant-reversal-a2', 2500),
     );
-    // A deduped resend answers nothing, so there is no frame to wait for.
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    const resendAnswer = await answerTo(host, h2, a2);
+    await commandsFinished(host, id);
     const resend = {
       guestFrames: framesFrom(guest, g2),
-      hostFrames: framesFrom(host, h2),
+      hostFrames: framesFrom(host, h2).slice(0, -1),
       hostLiveBalance: entry.host.getState().balance,
       types: eventTypes(id),
     };
@@ -188,6 +211,7 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
     expect(first.record.balance).toBe(before + 2500);
     expect(first.types[first.types.length - 1]).toBe('FundsChanged');
 
+    expect(secondAnswer.kind).toBe('IntentAck');
     expect(second.guestFrames).toEqual([
       {
         kind: 'CampaignEvent',
@@ -200,6 +224,7 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
     expect(second.journalBalance).toBe(before + 5000);
     expect(second.record.balance).toBe(before + 5000);
 
+    expect(resendAnswer.kind).toBe('IntentAck');
     expect(resend.guestFrames).toEqual([]);
     // Only the sender hears back: the ack its first reply may have lost.
     expect(resend.hostFrames).toEqual([
@@ -363,11 +388,21 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
         ).intent,
       },
     });
-    await until(() => guest.sent.length > g1);
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    // The decision goes to the sender and then to everyone, the host's copy
+    // being the last thing a proposal does.
+    const decisions = () =>
+      host.sent
+        .slice(h1)
+        .filter(
+          (f) =>
+            f.kind === 'CampaignDecision' &&
+            f.proposalId === 'proposal-guest-forged-2',
+        );
+    await until(() => decisions().length > 0);
+    await commandsFinished(host, id);
     const proposal = {
       guestFrames: framesFrom(guest, g1),
-      hostFrames: framesFrom(host, h1),
+      hostFrames: framesFrom(host, h1).slice(0, -1),
       hostLiveBalance: entry.host.getState().balance,
       types: eventTypes(id),
     };
@@ -386,6 +421,16 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
     expect(hostIntent.types).toEqual(typesBefore);
     expect(fundsFrames(host, h0)).toBe(0);
 
+    expect(decisions()).toEqual([
+      expect.objectContaining({
+        result: {
+          status: 'mechanically-rejected',
+          proposalId: 'proposal-guest-forged-2',
+          code: 'INVALID_CAMPAIGN_INTENT',
+          reason: 'malformed-intent',
+        },
+      }),
+    ]);
     expect(proposal.hostLiveBalance).toBe(before);
     expect(proposal.types).toEqual(typesBefore);
     expect(fundsFrames(guest, g1)).toBe(0);
