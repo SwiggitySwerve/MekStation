@@ -113,7 +113,7 @@ describe('NetworkedGameSurface — spectator mode', () => {
       pendingExpiresAtMs: null,
     });
     expect(screen.getByTestId('match-pause-reason')).toHaveTextContent(
-      'The server opponent hit an error; rejoining the match retries it.',
+      'Computer opponent error. Rejoin to retry.',
     );
     expect(
       screen.queryByTestId('match-pause-countdown'),

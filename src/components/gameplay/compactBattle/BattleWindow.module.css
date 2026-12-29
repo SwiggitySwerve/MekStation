@@ -422,7 +422,7 @@
 .window[data-pause-window]
   [data-wheel-rim][data-scrolling]:not([data-scrolled])
   + [data-battle-scroll]
-  > [data-pause-overview]
+  > [data-pause-overview]:has(p, strong)
   + [data-pause-options] {
   contain: size;
 }

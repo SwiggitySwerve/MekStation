@@ -31,6 +31,11 @@ import {
   BattleMessage,
   BattleWindow,
 } from '../gameplay/compactBattle/BattleWindow';
+import {
+  AwaitedPlayers,
+  isMarked,
+  type IAwayProps,
+} from './NetworkedGameSurface.away';
 import { PauseDecisionHost, PauseRecoveryHost } from './NetworkedMenuOutlet';
 
 // =============================================================================
@@ -166,10 +171,10 @@ function awaitedNames(
 
 export interface IMatchPauseOverlayProps {
   readonly info: IMatchPausedInfo;
-  /** Names the awaited players; a co-op mission has no seats. */
-  readonly seats?: readonly IMatchSeat[];
-  /** The reader, when they are marked as away themselves. */
-  readonly markedPlayerId?: string | undefined;
+  /** A sealed handoff names the missing players but offers no decisions. */
+  readonly seats?: readonly IMatchSeat[] | undefined;
+  /** Hosted decisions replace the generic wait for each named player. */
+  readonly players?: IAwayProps | undefined;
   readonly matchOptions?: React.ReactNode;
   readonly rejoin?: React.ReactNode;
   readonly footer?: React.ReactNode;
@@ -184,8 +189,8 @@ export interface IMatchPauseOverlayProps {
  */
 export function MatchPauseOverlay({
   info,
-  seats = [],
-  markedPlayerId,
+  players,
+  seats = players?.seats ?? [],
   matchOptions,
   rejoin,
   footer,
@@ -200,25 +205,27 @@ export function MatchPauseOverlay({
     notice.current?.focus({ preventScroll: true });
   }, []);
   const seatsPending = info.pendingSlots.length > 0;
-  const others = info.pendingSlots.filter(
-    (slot) =>
-      markedPlayerId === undefined ||
-      !seats.some(
-        ({ occupant, slotId }) =>
-          slotId === slot && occupant?.playerId === markedPlayerId,
-      ),
-  );
+  // The pinned decision already names its player. Keep the generic wait
+  // for the game master, missing seat data and a sealed handoff.
+  const returning = players && isMarked(players);
+  const others = info.pendingSlots.filter((slot) => {
+    const seat = seats.find(({ slotId }) => slotId === slot);
+    if (!players || !seat?.occupant) return true;
+    return returning
+      ? seat.occupant.playerId !== players.playerId
+      : seat.kind !== 'human';
+  });
   // A mission has no seats; its slot ids are raw player ids, not names.
   const teammates = info.pendingSlots.filter((slot) =>
     slot.startsWith('coop:'),
   ).length;
-  const slotLabel = !seatsPending
-    ? 'an opponent'
+  const waiting = !seatsPending
+    ? 'Waiting for an opponent'
     : teammates === 0
-      ? awaitedNames(seats, others).join(', ')
+      ? 'Waiting for ' + awaitedNames(seats, others).join(', ')
       : teammates === 1
-        ? 'a teammate'
-        : `${teammates} teammates`;
+        ? 'A teammate is away'
+        : `${teammates} teammates are away`;
   const hosted = seatsPending && teammates === 0;
   const counting = seatsPending && info.graceRemainingMs > 0;
   return (
@@ -255,38 +262,21 @@ export function MatchPauseOverlay({
                 {MATCH_PAUSE_MESSAGES[info.reason]}
               </p>
             )}
-            {markedPlayerId !== undefined && (
-              <p className="text-text-theme-primary max-w-sm text-sm">
-                You are marked as away.
-              </p>
-            )}
             {(others.length > 0 ||
               (!seatsPending && info.reason === 'peer-pending')) && (
-              <p className="text-text-theme-primary max-w-sm text-sm font-normal [overflow-wrap:anywhere]">
-                Waiting for{' '}
-                <span className="text-tactical-text-strong font-semibold">
-                  {slotLabel}
-                </span>{' '}
-                to
-                {hosted ? ' come back' : ' reconnect'}.
-              </p>
+              <p className="font-semibold">{waiting}</p>
             )}
             {counting && teammates > 0 && (
-              <p className="text-tactical-text-strong max-w-sm text-sm">
-                If they are not back by then, a connected teammate commands
-                their units until they return.
-              </p>
+              <p>A teammate takes over until they return</p>
             )}
             <PauseDecisionHost.Provider value={decision}>
               {children}
+              {players && (
+                <AwaitedPlayers {...players} pendingSlots={info.pendingSlots} />
+              )}
             </PauseDecisionHost.Provider>
             {hosted && (
-              <p className="text-tactical-text-strong max-w-sm text-sm text-balance">
-                No time limit
-                <span className="sr-only">
-                  , and nobody loses for being away.
-                </span>
-              </p>
+              <span className="sr-only">Nobody loses for being away.</span>
             )}
           </BattleSection>
           <div data-pause-options="">
@@ -355,7 +345,7 @@ export function MissionTakeOver({
         </BattleRow>
       ))}
       <p className="text-tactical-text-strong text-xs">
-        Take over, and they get their unit back when they return.
+        Take over until they return
       </p>
     </BattleSection>
   );

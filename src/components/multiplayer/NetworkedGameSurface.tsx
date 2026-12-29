@@ -91,7 +91,6 @@ import {
   networkedOrderAvailability,
 } from './NetworkedGameSurface.actionContext';
 import {
-  AwaitedPlayers,
   AwayNotices,
   MarkAwayList,
   useBackByAnyAction,
@@ -682,28 +681,20 @@ function NetworkedBattle({
         )
       }
       footer={roomHeader}
-      seats={seats}
-      markedPlayerId={away?.marked.includes(playerId) ? playerId : undefined}
+      seats={handoff ? seats : undefined}
+      players={handoff || unitOwners ? undefined : awayProps}
     >
       {deviceNews}
       {hostNews && <BattleMessage>{hostNews}</BattleMessage>}
       {handoff ??
-        (unitOwners ? (
-          onAway &&
-          hostPlayerId === playerId && (
-            <MissionTakeOver
-              pendingSlots={pauseNotice.pendingSlots}
-              hostPlayerId={playerId}
-              onTakeOver={(slotId) => onAway({ kind: 'TakeOver', slotId })}
-              owners={unitOwners}
-              units={state.units}
-              unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
-            />
-          )
-        ) : (
-          <AwaitedPlayers
-            {...awayProps}
+        (unitOwners && onAway && hostPlayerId === playerId && (
+          <MissionTakeOver
             pendingSlots={pauseNotice.pendingSlots}
+            hostPlayerId={playerId}
+            onTakeOver={(slotId) => onAway({ kind: 'TakeOver', slotId })}
+            owners={unitOwners}
+            units={state.units}
+            unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
           />
         ))}
     </MatchPauseOverlay>

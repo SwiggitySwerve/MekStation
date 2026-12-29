@@ -285,9 +285,8 @@ async function run() {
             'PROOF host noticed after ms',
             Math.round(noticed - started),
           );
-          await expect(pause).toContainText(
-            'Robin lost the connection. After 20 seconds, you can pick a substitute or wait.',
-          );
+          await expect(pause).toContainText('Robin is away');
+          await expect(pause).toContainText('Choose a substitute after 20 s');
           await expect(choices).toHaveCount(0);
           await expect(opponentPause).toBeVisible();
           await expect(

@@ -207,7 +207,7 @@ it('explains waiting before optional concession and rejoin help', () => {
   const list = dialog.querySelector('[data-battle-scroll]');
   expect(list?.previousElementSibling).toHaveAttribute('data-wheel-rim');
   expect(list).toContainElement(screen.getByText('Rejoin help'));
-  const reassurance = within(dialog).getByText(/nobody loses/);
+  const reassurance = within(dialog).getByText(/nobody loses/i);
   expect(screen.getByText('Choose substitute')).toAppearBefore(reassurance);
   expect(reassurance).toAppearBefore(screen.getByText('Concede'));
   const help = screen.getByText('Rejoin help');

@@ -437,7 +437,7 @@ test('each player commands their own unit and the host can take over', async ({
     // Bea drops out while their 'Mech is up. Only the teammate may take over.
     await bea.goto('about:blank');
     const takeOver = dana.getByRole('button', { name: 'Take Over For Bea' });
-    await expect(dana.getByText('Bea lost the connection.')).toBeVisible({
+    await expect(dana.getByText('Bea is away')).toBeVisible({
       timeout: 20_000,
     });
     await expect(takeOver).toHaveCount(0);
@@ -448,7 +448,7 @@ test('each player commands their own unit and the host can take over', async ({
       async (page) => {
         await checkPausedBoard(page);
         await expect(
-          page.getByText('Bea resumes next phase after returning.'),
+          page.getByText('Choose a substitute after 20 s'),
         ).toBeInViewport({ ratio: 1 });
       },
       pausePhones,
@@ -470,7 +470,8 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(withdraw).toHaveCount(0);
     await expect(cal.getByTestId('match-pause-overlay')).toBeVisible();
     await expect(cal.getByRole('button', { name: /For Bea/ })).toHaveCount(0);
-    await picture(dana, info, 'take-over');
+    await expect(paused).not.toContainText(/No time limit|resumes next phase/);
+    await picture(dana, info, 'take-over', checkPausedBoard, pausePhones);
     await picture(cal, info, 'waiting-for-player');
     await takeOver.click();
     await expect(dana.getByTestId('unit-control-notice')).toContainText(
@@ -519,7 +520,7 @@ test('each player commands their own unit and the host can take over', async ({
     await cal.goto('about:blank');
     const left = Date.now();
     const wait = dana.getByTestId('match-pause-overlay');
-    await expect(wait).toContainText('Waiting for Cal to come back.', {
+    await expect(wait).toContainText('Cal is away', {
       timeout: 20_000,
     });
     await picture(dana, info, 'nobody-loses');
@@ -623,7 +624,9 @@ test('each player commands their own unit and the host can take over', async ({
       timeout: 20_000,
     });
     await expect(
-      dana.getByText('Waiting for Bea to respond.').first(),
+      dana
+        .getByText('Bea will be marked away after 30 s without a reply.')
+        .first(),
     ).toBeVisible();
     await picture(bea, info, 'are-you-there');
     await expect(wait).toHaveCount(0);

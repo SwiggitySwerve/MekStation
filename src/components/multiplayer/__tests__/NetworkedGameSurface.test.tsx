@@ -564,11 +564,8 @@ describe('NetworkedGameSurface — fog rendering', () => {
 
 describe('NetworkedGameSurface — lifecycle', () => {
   it.each([
-    ['gm-absent', 'Waiting for the GM to return.'],
-    [
-      'opponent-fault',
-      'The server opponent hit an error; rejoining the match retries it.',
-    ],
+    ['gm-absent', 'Waiting for the GM'],
+    ['opponent-fault', 'Computer opponent error. Rejoin to retry.'],
   ] as const)(
     'names the %s pause in one sentence without a countdown',
     (reason, message) => {
@@ -605,8 +602,8 @@ describe('NetworkedGameSurface — lifecycle', () => {
       },
     });
     const overlay = screen.getByTestId('match-pause-overlay');
-    expect(overlay).toHaveTextContent('Waiting for the GM to return.');
-    expect(overlay).toHaveTextContent('Waiting for Guest to come back.');
+    expect(overlay).toHaveTextContent('Waiting for the GM');
+    expect(overlay).toHaveTextContent('Guest is away');
     expect(screen.getByTestId('match-pause-countdown')).toHaveTextContent(
       '30s',
     );

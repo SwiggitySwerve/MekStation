@@ -92,28 +92,22 @@ it('shows the grace period, then who can decide as a second player disconnects',
   const pause = screen.getByRole('alertdialog', { name: 'Match Paused' });
   expect(pause).toHaveFocus();
   const guest = within(pause).getByRole('region', { name: 'Guest' });
-  expect(guest).toHaveTextContent(
-    'Guest lost the connection. After 20 seconds, Rival can pick a substitute or wait.',
-  );
+  expect(guest).toHaveTextContent('Rival can choose a substitute after 20 s');
 
   mockSession = watch(['bravo-1']);
   rerender(<SpectatePage />);
-  expect(guest).toHaveTextContent('Rival decides who plays for Guest.');
-  expect(guest).not.toHaveTextContent('20 seconds');
+  expect(guest).toHaveTextContent('Rival chooses the substitute');
+  expect(guest).not.toHaveTextContent('20 s');
 
   mockSession = watch(['bravo-1', 'bravo-2'], {
     marked: [],
     votes: [{ by: 'pid_host', slotId: 'bravo-1', standIn: 'computer' }],
   });
   rerender(<SpectatePage />);
-  expect(guest).toHaveTextContent(
-    'Host and Ally must agree on who plays for Guest.',
-  );
+  expect(guest).toHaveTextContent('Host and Ally must agree');
   expect(guest).toHaveTextContent('Host chose the computer.');
   const rival = within(pause).getByRole('region', { name: 'Rival' });
-  expect(rival).toHaveTextContent(
-    'Host and Ally must agree on who plays for Rival.',
-  );
+  expect(rival).toHaveTextContent('Host and Ally must agree');
   expect(rival).not.toHaveTextContent('chose');
   expect(within(pause).queryByRole('button')).toBeNull();
   expect(pause).not.toHaveTextContent(/concede|give up|proposal/i);
