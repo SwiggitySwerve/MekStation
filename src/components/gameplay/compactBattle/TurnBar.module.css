@@ -648,7 +648,6 @@
   .roundBody > [data-battle-result] p svg {
     max-width: 12px;
     max-height: 12px;
-    vertical-align: var(--reason-align, middle);
   }
 }
 /* The open rim encloses the round and up to two lines of result. Keep
@@ -656,9 +655,12 @@
    so it cannot push the last line through the bottom of the rim. */
 .roundWindow[data-inspecting][data-expanded] {
   --reason-space: 22px;
-  --reason-align: -1px;
   .roundBody > [data-battle-result] p {
     padding-bottom: 2px;
+    svg {
+      /* AppIcon centres its 16px inline size with an inline style. */
+      vertical-align: -1px !important;
+    }
   }
 }
 /* Keep the side selectors and a whole unit row above a clear map. */
