@@ -64,9 +64,21 @@ it('keeps campaign actions on one icon row and restores the triggering action on
     expect(action.textContent).toBe('');
     expect(action.querySelector('svg')).toHaveAttribute('data-icon-name', icon);
   }
+  const rules = screen.getByRole('region', {
+    name: 'Rules Frozen for This Battle',
+  });
+  const summary = within(rules)
+    .getByRole('heading', { name: 'Rules' })
+    .closest('[data-battle-row]');
+  expect(summary).toContainElement(button('Show All Rules'));
+  expect(summary).toHaveTextContent(/\d+ changed/);
+  expect(within(rules).getByText(/Ranged penalty/)).not.toBeVisible();
+  expect(rules).not.toHaveTextContent('MekStation v');
+  fireEvent.click(button('Show All Rules'));
   expect(
-    screen.getByRole('region', { name: 'Rules Frozen for This Battle' }),
+    within(rules).getByRole('list', { name: 'Changed Rules' }),
   ).toHaveTextContent('Ranged penalty');
+  expect(rules).toHaveTextContent('MekStation v');
   fireEvent.click(launch);
   expect(button('Cancel')).toHaveFocus();
   expect(

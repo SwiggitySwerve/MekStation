@@ -144,6 +144,25 @@ test.describe('Solo campaign operations @campaign', () => {
         expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
       }
       await picture('actions', width);
+      const rules = summary(page, 'Rules Frozen for This Battle');
+      await expect(rules.getByRole('heading')).toHaveText('Rules');
+      await expect(rules).toContainText('2 changed');
+      const toggle = rules.getByRole('button', { name: 'Show All Rules' });
+      await toggle.scrollIntoViewIfNeeded();
+      await expect(rules).toBeInViewport({ ratio: 1 });
+      const lines = await rules
+        .getByRole('heading')
+        .evaluate(
+          (el) =>
+            el.getBoundingClientRect().height /
+            parseFloat(getComputedStyle(el).lineHeight),
+        );
+      expect(lines).toBeLessThanOrEqual(1.01);
+      expect(
+        await rules.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+      await expect(toggle).toBeInViewport({ ratio: 1 });
+      await picture('rules', width);
       for (const [name, kind, confirm] of [
         ['Finish with AI', 'simulate', 'Confirm Finish with AI'],
         ['Concede Battle', 'concede', 'Confirm Concede'],
@@ -250,9 +269,11 @@ async function checkSoloHistory(page: Page, layout: 'desktop' | 'phone') {
 
 async function checkFrozenRules(page: Page, expected: string) {
   await openBattleDetails(page, 'Campaign');
-  await expect(summary(page, 'Rules Frozen for This Battle')).toContainText(
-    expected,
-  );
+  const frozen = summary(page, 'Rules Frozen for This Battle');
+  const toggle = frozen.getByRole('button', { name: 'Show All Rules' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(frozen).toContainText(expected);
   await expect(button(page, 'Return to Campaign')).toBeEnabled();
   await expect(button(page, 'Finish with AI')).toBeEnabled();
   await closeBattlePanel(page);
