@@ -172,9 +172,16 @@ export function BattleHomeDoorPanel(
       {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
     </span>
   );
+  const requestOnly = pending && recovery?.attention != null;
   const devices = open && (
     <HomeDoorDeviceRows
-      status={completed ? { ...open, requests: [] } : open}
+      status={
+        completed
+          ? { ...open, requests: [] }
+          : requestOnly
+            ? { ...open, devices: [] }
+            : open
+      }
       completed={completed}
       onDecide={post}
     />
@@ -190,7 +197,9 @@ export function BattleHomeDoorPanel(
     >
       {recovery && (
         <MenuOutlet host={recovery.attention}>
-          {pending && !completed && <span>Seat Request</span>}
+          {pending && !completed && (
+            <span className="sr-only">Seat Request</span>
+          )}
           {error && <span>Network error</span>}
         </MenuOutlet>
       )}
@@ -221,40 +230,44 @@ export function BattleHomeDoorPanel(
         ) : (
           <>
             {devices}
-            <BattleRow className="flex-wrap">
-              <div id={connectionId} className="flex items-baseline gap-2">
-                <h2 className="font-semibold">{title}</h2>
-                <span className="text-emerald-300">Open</span>
-              </div>
-              {guests}
-            </BattleRow>
-            {friendAway && advice && <BattleRow>{advice}</BattleRow>}
-            <DoorDetails
-              title="Invitation for Other Devices"
-              reveal={invitationBlock}
-            >
-              {!friendAway && advice}
-              <p>
-                {pending
-                  ? 'A code opens a lobby. Only the host can move a seat.'
-                  : 'Share the address and code only if asked.'}
-              </p>
-              {/* Leave room for all 28 URL characters and a 4px bottom inset. */}
-              <div
-                ref={invitationBlock}
-                data-home-invitation=""
-                className="-mx-2 grid min-h-16 content-center pl-1"
-              >
-                {invitation}
-              </div>
-            </DoorDetails>
-            <BattleRow>
-              <span>
-                <span id={reasonId}>Disconnects home network guests.</span>{' '}
-                {designWarning}
-              </span>
-              {stop}
-            </BattleRow>
+            {!requestOnly && (
+              <>
+                <BattleRow className="flex-wrap">
+                  <div id={connectionId} className="flex items-baseline gap-2">
+                    <h2 className="font-semibold">{title}</h2>
+                    <span className="text-emerald-300">Open</span>
+                  </div>
+                  {guests}
+                </BattleRow>
+                {friendAway && advice && <BattleRow>{advice}</BattleRow>}
+                <DoorDetails
+                  title="Invitation for Other Devices"
+                  reveal={invitationBlock}
+                >
+                  {!friendAway && advice}
+                  <p>
+                    {pending
+                      ? 'A code opens a lobby. Only the host can move a seat.'
+                      : 'Share the address and code only if asked.'}
+                  </p>
+                  {/* Leave room for all 28 URL characters and a 4px bottom inset. */}
+                  <div
+                    ref={invitationBlock}
+                    data-home-invitation=""
+                    className="-mx-2 grid min-h-16 content-center pl-1"
+                  >
+                    {invitation}
+                  </div>
+                </DoorDetails>
+                <BattleRow>
+                  <span>
+                    <span id={reasonId}>Disconnects home network guests.</span>{' '}
+                    {designWarning}
+                  </span>
+                  {stop}
+                </BattleRow>
+              </>
+            )}
           </>
         )
       ) : waiting ? (
@@ -289,7 +302,13 @@ export function BattleHomeDoorPanel(
   if (waiting || (!friendAway && !completed))
     return (
       <MenuOutlet
-        host={waiting && (!open || pending) ? recovery?.tools : undefined}
+        host={
+          waiting && pending
+            ? recovery?.request
+            : waiting && !open
+              ? recovery?.tools
+              : undefined
+        }
       >
         {content}
       </MenuOutlet>

@@ -33,6 +33,7 @@ export const RevealPauseQuestion = React.createContext<
 export const PauseRecoveryHost = React.createContext<
   | {
       readonly tools: HTMLElement | null;
+      readonly request: HTMLElement | null;
       readonly status: HTMLElement | null | undefined;
       readonly attention: HTMLElement | null;
     }

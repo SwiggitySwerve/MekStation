@@ -270,19 +270,43 @@ test('Allow moves an away player to a new browser and records the switch for bot
     // The name on the new browser does not decide which seat it gets.
     const word = await askToJoin(replacement, door.url, 'Sky');
     expect((await replacement.request.post(identity)).status()).toBe(403);
-    await expect(cue).toBeVisible();
-    await expect(cue).toBeInViewport({ ratio: 1 });
+    // The announcement describes the toggle. The actual request is in view.
+    await expect(cue).toBeAttached();
     await expect(options).toHaveAccessibleDescription(/Seat Request/);
     await expect(options).toHaveAttribute('aria-expanded', 'false');
-    await picture(host, info, 'browser-seat-request');
+    const move = await matchingRequest(host, 'Sky', word);
+    const checkRequest = async (selected: boolean) => {
+      const name = selected ? 'browser-transfer' : 'browser-seat-request';
+      for (const size of [
+        { width: 320, height: 568 },
+        { width: 390, height: 844 },
+        { width: 568, height: 320 },
+        { width: 1440, height: 900 },
+      ]) {
+        await host.setViewportSize(size);
+        const allow = move.getByRole('button', { name: 'Allow Seat Move' });
+        await expect(move).toBeInViewport({ ratio: 1 });
+        await expect(move.getByTestId('home-door-check-word')).toBeInViewport({
+          ratio: 1,
+        });
+        await expect(
+          move.getByRole('button', { name: 'Decline' }),
+        ).toBeInViewport({ ratio: 1 });
+        await expect(allow).toBeInViewport({ ratio: 1 });
+        await expect(allow).toBeEnabled({ enabled: selected });
+        await host.screenshot({
+          path: info.outputPath(`${name}-${size.width}.png`),
+        });
+      }
+    };
+    await checkRequest(false);
     await options.click();
     await expect(options).toHaveAttribute('aria-expanded', 'true');
     await expect(cue).toBeHidden();
-    const move = await matchingRequest(host, 'Sky', word);
     await move
       .getByRole('combobox', { name: 'Away Player' })
       .selectOption({ label: 'Robin' });
-    await picture(host, info, 'browser-transfer', move);
+    await checkRequest(true);
     await move.getByRole('button', { name: 'Allow Seat Move' }).click();
     for (const page of [host, replacement]) {
       const unread = page.getByRole('button', {

@@ -205,6 +205,7 @@ export function MatchPauseOverlay({
 }: IMatchPauseOverlayProps): React.ReactElement {
   const seconds = useGraceCountdown(info);
   const [decision, setDecision] = useState<HTMLDivElement | null>(null);
+  const [request, setRequest] = useState<HTMLDivElement | null>(null);
   const [recovery, setRecovery] = useState<HTMLDivElement | null>(null);
   const [status, setStatus] = useState<HTMLDivElement | null>(null);
   const [attention, setAttention] = useState<HTMLDivElement | null>(null);
@@ -295,14 +296,16 @@ export function MatchPauseOverlay({
           </>
         )}
       </BattleHeading>
-      <div
-        hidden={expanded}
-        className="shrink-0 empty:hidden"
-        ref={setDecision}
-      />
       <div className="@container/pause relative flex min-h-0 flex-col">
-        {expanded && <BattleScrollRim className={scrollStyles.rim} />}
+        <BattleScrollRim className={scrollStyles.rim} />
         <div ref={body} data-battle-scroll="" className={scrollStyles.recovery}>
+          {rejoin && <div ref={setRequest} className="empty:hidden" />}
+          <div
+            hidden={expanded}
+            className="shrink-0 empty:hidden"
+            data-pause-decision=""
+            ref={setDecision}
+          />
           <BattleSection
             hidden={expanded}
             data-pause-overview={hosted || undefined}
@@ -353,6 +356,7 @@ export function MatchPauseOverlay({
             <PauseRecoveryHost.Provider
               value={{
                 tools: recovery,
+                request,
                 status: expanded ? undefined : status,
                 attention: expanded ? null : attention,
               }}

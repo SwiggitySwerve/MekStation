@@ -44,22 +44,6 @@
   padding-right: 12px;
   scrollbar-width: none;
 }
-/* At most one complete seat decision: the check, picker, access warning,
-   transfer warning and 44px answers. Optional device tools scroll below. */
-.rim[data-scrolled] + .recovery:has([data-seat-confirmation]) {
-  max-height: 12rem;
-}
-@container pause (width < 320px) {
-  .rim[data-scrolled] + .recovery:has([data-network-recovery]) {
-    max-height: 7.5rem;
-  }
-
-  /* A two-line warning and the actions fill the narrow decision without
-     exposing the next disclosure's touch area below the divider. */
-  .recovery [data-network-recovery] [data-seat-confirmation] {
-    row-gap: 12px;
-  }
-}
 .recovery
   :is(
     [data-battle-row],

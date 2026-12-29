@@ -124,26 +124,49 @@ function DeviceRequest({
     inBattle && !blocked
       ? `${check} ${reason} ${transfer}`
       : `${check} ${reason}`;
-  useLayoutEffect(() => {
-    const decision = confirmation.current;
-    const body = decision?.closest<HTMLElement>('[data-battle-scroll]');
-    if (!picked || !decision || !body) return;
-    // Only scroll the list. Scrolling the page can push the pause heading off
-    // screen. Include the verification and seat picker when both answers fit.
-    const view = body.getBoundingClientRect();
-    const { top, bottom } = decision.getBoundingClientRect();
-    const rows = decision.parentElement!.querySelectorAll(
-      '[data-seat-check], label',
+  const wordRef = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(false);
+  const wordVisible = () => {
+    const node = wordRef.current;
+    if (!node || node.checkVisibility?.({ visibilityProperty: true }) === false)
+      return false;
+    const rect = node.getBoundingClientRect();
+    const view = node.closest('[data-battle-scroll]')?.getBoundingClientRect();
+    return (
+      rect.top >= Math.max(view?.top ?? 0, 0) &&
+      rect.bottom <= Math.min(view?.bottom ?? innerHeight, innerHeight) &&
+      rect.left >= Math.max(view?.left ?? 0, 0) &&
+      rect.right <= Math.min(view?.right ?? innerWidth, innerWidth)
     );
-    const first = Array.from(
-      rows,
-      (row) => row.getBoundingClientRect().top,
-    ).find((y) => bottom - y <= view.height + 1);
-    body.scrollTop += (first ?? top) - view.top;
-  }, [picked]);
+  };
+  useLayoutEffect(() => {
+    const row = confirmation.current;
+    if (!row || !picked) return;
+    const body = row.closest('[data-battle-scroll]');
+    if (body) {
+      const view = body.getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      if (box.top < view.top || box.bottom > view.bottom)
+        body.scrollTop += box.top - view.top;
+    }
+    const update = () => setVisible(wordVisible());
+    update();
+    document.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    const observer =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver(update, { threshold: 1 });
+    if (wordRef.current) observer?.observe(wordRef.current);
+    return () => {
+      document.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+      observer?.disconnect();
+    };
+  }, [picked, word]);
   const decline = () => decide({ action: 'decline', requestId });
   const allow = () => {
-    if (inBattle && !player) return;
+    if (inBattle && (!player || !wordVisible())) return;
     decide({
       action: 'allow',
       requestId,
@@ -156,122 +179,131 @@ function DeviceRequest({
       {request.kind === 'browser' ? 'browser' : 'MekStation'}
     </>
   );
-  return (
-    <div
-      data-testid="home-door-request"
-      role="group"
-      aria-label={`Request from ${request.displayName}`}
-      className={`min-w-0 [overflow-wrap:anywhere] ${inBattle ? 'flex flex-wrap items-center gap-x-2 px-2 py-1' : 'grid grid-cols-1 gap-x-3 gap-y-1 pb-2 @lg:grid-cols-[19rem_auto] @lg:justify-start'}`}
-    >
+  const identity = (
+    <>
+      <DeviceName {...request} />{' '}
+      <strong
+        ref={wordRef}
+        data-testid="home-door-check-word"
+        className="text-accent font-mono"
+      >
+        {word}
+      </strong>
+    </>
+  );
+  const group = {
+    'data-testid': 'home-door-request',
+    role: 'group',
+    'aria-label': `Request from ${request.displayName}`,
+  };
+  if (lobby)
+    return (
       <div
-        className={
-          inBattle ? 'max-w-sm min-w-0 flex-1 basis-80 space-y-1' : 'contents'
-        }
+        {...group}
+        className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 pb-2 [overflow-wrap:anywhere] @lg:grid-cols-[19rem_auto] @lg:justify-start"
       >
         <div id={check} className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <div className="min-w-0">
             <h3 className="text-text-theme-primary font-semibold">
-              {inBattle ? 'Move Seat' : 'Join Request'}
+              Join Request
             </h3>
             <DeviceName {...request} />
           </div>
           <strong
             data-testid="home-door-check-word"
-            className={`text-accent text-section font-mono ${inBattle ? '' : '@lg:ml-auto'}`}
+            className="text-accent text-section font-mono @lg:ml-auto"
           >
             {word}
           </strong>
-          {!blocked && (
-            <p
-              data-seat-check={inBattle ? '' : undefined}
-              className="basis-full"
-            >
-              Check both screens. Decline if the words differ.
-            </p>
-          )}
-        </div>
-        {options.length > 0 && (
-          <BattleSelect
-            label="Away Player"
-            value={picked}
-            onChange={(event) => setPicked(event.target.value)}
-            options={[{ value: '', label: 'Choose Away Player' }, ...options]}
-          />
-        )}
-        <div id={reason} className="col-span-full text-pretty">
-          <p>
-            {blocked
-              ? 'No guest is away. Decline or wait.'
-              : inBattle
-                ? 'This device can join future lobbies without a code.'
-                : 'This device can join this game and future lobbies without a code.'}
+          <p className="basis-full">
+            Check both screens. Decline if the words differ.
           </p>
         </div>
+        <div id={reason} className="col-span-full text-pretty">
+          <p>
+            This device can join this game and future lobbies without a code.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 @lg:col-start-2 @lg:row-start-1 @lg:mt-1 @lg:self-start">
+          <lobby.Button
+            variant="ghost"
+            aria-describedby={check}
+            onClick={decline}
+          >
+            Decline
+          </lobby.Button>
+          <lobby.Button
+            variant={primary ? 'primary' : 'secondary'}
+            className="min-w-24 max-sm:grow"
+            aria-describedby={description}
+            onClick={allow}
+          >
+            Allow
+          </lobby.Button>
+        </div>
       </div>
-      <div
-        ref={confirmation}
-        data-seat-confirmation={inBattle ? '' : undefined}
-        className={
-          inBattle
-            ? 'flex w-full flex-col gap-1 pt-1 pb-2'
-            : 'flex items-center gap-2 @lg:col-start-2 @lg:row-start-1 @lg:mt-1 @lg:self-start'
-        }
-      >
-        {lobby ? (
-          <>
-            <lobby.Button
-              variant="ghost"
-              aria-describedby={check}
-              onClick={decline}
-            >
-              Decline
-            </lobby.Button>
-            <lobby.Button
-              variant={primary ? 'primary' : 'secondary'}
-              className="min-w-24 max-sm:grow"
-              aria-describedby={description}
-              onClick={allow}
-            >
-              Allow
-            </lobby.Button>
-          </>
-        ) : (
-          <>
-            {!blocked && (
-              <p id={transfer} className="text-text-theme-primary text-pretty">
-                {player ? (
-                  <>
-                    Allow moves{' '}
-                    <bdi className="font-semibold">{player.label}’s</bdi> seat
-                    to {destination}.{' '}
-                    <strong className="block text-amber-200">
-                      The old device disconnects.
-                    </strong>
-                  </>
-                ) : (
-                  <>Choose an away player for {destination}.</>
-                )}
-              </p>
+    );
+  return (
+    <div
+      {...group}
+      ref={confirmation}
+      data-seat-confirmation=""
+      className="min-w-0 px-2 text-sm leading-4 [overflow-wrap:anywhere]"
+    >
+      <h3 className="sr-only">Move Seat</h3>
+      <div className="flex items-center gap-1">
+        <div id={check} className="min-w-0 flex-1">
+          {identity}
+          {!blocked && <span className="block">Match both screens</span>}
+        </div>
+        <BattleAction
+          icon="unavailable"
+          label="Decline"
+          tone="danger"
+          aria-describedby={check}
+          onClick={decline}
+        />
+        <BattleAction
+          icon="check"
+          label="Allow Seat Move"
+          tone={primary ? 'primary' : undefined}
+          disabled={!player || !visible}
+          aria-describedby={description}
+          onClick={allow}
+        />
+      </div>
+      {options.length > 0 && (
+        <BattleSelect
+          label="Away Player"
+          value={picked}
+          onChange={(event) => setPicked(event.target.value)}
+          options={[{ value: '', label: 'Choose Away Player' }, ...options]}
+        />
+      )}
+      <p id={reason}>
+        {blocked
+          ? 'No guest is away. Decline or wait.'
+          : 'Joins future lobbies without a code.'}
+      </p>
+      {!blocked && (
+        <p id={transfer}>
+          <span className="sr-only">
+            {player ? (
+              <>
+                Allow moves <bdi>{player.label}’s</bdi> seat to {destination}
+                .{' '}
+              </>
+            ) : (
+              <>Choose an away player for {destination}.</>
             )}
-            <div className="ml-auto flex items-center gap-2">
-              <BattleAction
-                icon="close"
-                label="Decline"
-                aria-describedby={check}
-                onClick={decline}
-              />
-              <BattleAction
-                icon="check"
-                label="Allow Seat Move"
-                tone={primary ? 'primary' : undefined}
-                disabled={!player}
-                aria-describedby={description}
-                onClick={allow}
-              />
-            </div>
-          </>
-        )}
-      </div>
+          </span>
+          {player && (
+            <strong className="text-amber-200">
+              The old device disconnects.
+            </strong>
+          )}
+        </p>
+      )}
     </div>
   );
 }
@@ -305,7 +337,7 @@ export function HomeDoorDeviceRows({
   return (
     <fieldset
       disabled={busy}
-      className={`${inBattle ? 'mb-1' : 'my-2 last:mb-0'} min-w-0 space-y-2`}
+      className={`${inBattle ? '' : 'my-2 last:mb-0'} min-w-0 space-y-2`}
     >
       {requests.length > 0 && (
         <Group className="border-edge-box divide-edge-box @container divide-y border-b">

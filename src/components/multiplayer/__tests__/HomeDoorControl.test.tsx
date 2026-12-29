@@ -833,7 +833,8 @@ describe('allowing a device at home', () => {
     expect(cue).toBeVisible();
     expect(cue.closest('[role=status]')).toBeInTheDocument();
     expect(toggle).toHaveAccessibleDescription('Seat Request');
-    expect(screen.getByTestId('home-door-request')).not.toBeVisible();
+    expect(screen.getByTestId('home-door-request')).toBeVisible();
+    expect(screen.getByTestId('home-door-check-word')).toBeVisible();
     fireEvent.click(toggle);
     const concede = screen.getByRole('button', { name: 'Concede' });
     const request = await screen.findByTestId('home-door-request');
