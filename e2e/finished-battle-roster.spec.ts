@@ -894,10 +894,14 @@ for (const [ending, hostOutcome, guestOutcome] of [
 
 async function expectClearDetails(page: Page) {
   await expectClearBoard(page, battlePanel(page));
+  const { width, height } = page.viewportSize()!;
+  const foldsTools = width > height && width < 480 && height < 360;
+  const focus = page.getByTestId('compact-focus');
+  await expect(focus).toBeVisible({ visible: !foldsTools });
   await expectNoOverlap(
     [
       { label: 'Details', locator: battlePanel(page) },
-      { label: 'Forces', locator: page.getByTestId('compact-focus') },
+      ...(foldsTools ? [] : [{ label: 'Forces', locator: focus }]),
       // A phone has the camera tools in its menu, at every stage.
       (await page.locator('[data-phone-battle]').isVisible())
         ? { label: 'Menu', locator: page.getByTestId('compact-menu') }
@@ -911,6 +915,10 @@ async function expectClearDetails(page: Page) {
   const rotations = page.getByRole('button', {
     name: /^Rotate tabletop camera/,
   });
+  if (foldsTools) {
+    await expect(rotations).toHaveCount(0);
+    return;
+  }
   await expect(rotations).toHaveCount(2);
   const names = await fullUnitNames(page);
   for (const items of [names, page.getByTestId(/^unit-token-/)]) {
@@ -990,16 +998,29 @@ for (const device of ['phone', 'desktop'])
         if (device === 'phone') {
           for (const [width, height] of [
             [320, 568],
+            [449, 360],
             [568, 320],
             [375, 667],
             [480, 844],
             [540, 844],
             [844, 390],
             [390, 844],
+            [400, 320],
           ]) {
             await player.setViewportSize({ width, height });
             await expectClearDetails(player);
             await expectClearMap(player, 'Finished Match Details');
+            await expectFullResultName(player);
+            await expect(player.getByTestId('compact-round-bar')).toHaveCSS(
+              'height',
+              '44px',
+            );
+            if (width === 400 || width === 449) {
+              const role = player === host ? 'host' : 'guest';
+              await player.screenshot({
+                path: test.info().outputPath(`winner-${role}-${width}.png`),
+              });
+            }
             // The first action row must fit without scrolling. A panel can
             // leave the map clear while clipping the bottom of its buttons.
             const panel = battlePanel(player);
@@ -1019,6 +1040,10 @@ for (const device of ['phone', 'desktop'])
           }
         }
         await closeBattlePanel(player);
+        await expect(player.getByTestId('compact-focus')).toBeVisible();
+        await expect(
+          player.getByRole('button', { name: /^Rotate tabletop camera/ }),
+        ).toHaveCount(2);
         await expectClearUnitNames(player);
       }
     } finally {

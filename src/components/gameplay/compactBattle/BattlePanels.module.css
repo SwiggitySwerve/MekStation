@@ -71,6 +71,14 @@
   width: min(17rem, 100%);
   max-height: min(100%, 20cqmax, 48cqmin);
 }
+/* Co-op ends with the rules toggle and a connection line. Keep both whole
+   at the end of the scroll, with another row for Preview when it fits. */
+.battle[data-phone-battle]:not([data-finished])
+  > .panel[data-battle-panel='details']:has(
+    [data-testid='coop-mission-details']
+  ):not(:has([data-correction-form], [data-order-confirmation])) {
+  max-height: min(100%, clamp(126px, 21cqmax, 171px), 48cqmin);
+}
 /* In the live action list, keep the inset, authority line and first row
    together. Below the 45px heading, show only whole 44px rows and dividers.
    The correction form and order confirmation replace this list. */
@@ -78,7 +86,13 @@
   > .panel[data-battle-panel='details']
   > .body:has([data-testid='concede-button']):has(
     [data-testid='networked-gm-correction']
-  ):not(:has([data-correction-form], [data-order-confirmation])) {
+  ):not(
+    :has(
+      [data-correction-form],
+      [data-order-confirmation],
+      [data-testid='coop-mission-details']
+    )
+  ) {
   --first-actions: calc(8px + 16px + 44px);
   --action-room: calc(min(20cqmax, 48cqmin) - 45px - var(--first-actions));
   max-height: calc(

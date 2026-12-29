@@ -11,6 +11,7 @@ import {
   BattleRow,
   BattleSection,
 } from '@/components/gameplay/compactBattle/BattleWindow';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import {
   recordedHouseRulesSchema,
@@ -36,8 +37,10 @@ export interface IBattleRulesSummaryProps {
   /** The battle's own optional and Core rules, by stored id. */
   readonly chosen?: readonly string[];
   readonly title?: string;
-  /** A short heading folds the full summary into the version row on the map. */
+  /** A short heading folds the full summary into one row on the map. */
   readonly compactTitle?: string;
+  /** Co-op shows the change count first and keeps the version in the disclosure. */
+  readonly compactDetail?: 'version' | 'changes';
   readonly heading?: 'h2' | 'h3';
   /** What belongs to these rules: their scope and how to change them. */
   readonly children?: ReactNode;
@@ -48,6 +51,7 @@ export function BattleRulesSummary({
   chosen,
   title = 'Battle Rules',
   compactTitle,
+  compactDetail = 'version',
   heading = 'h3',
   children,
 }: IBattleRulesSummaryProps): ReactElement {
@@ -63,16 +67,23 @@ export function BattleRulesSummary({
     : undefined;
 
   const Heading = heading;
+  const showChanges = compactTitle && compactDetail === 'changes';
+  const version = record && (
+    <span className="text-xs">
+      {formatBaseName(record.baseId, record.baseVersion)}
+    </span>
+  );
   const headingContent = (
     <>
+      {showChanges && (
+        <div className="grid size-[44px] shrink-0 place-items-center">
+          <AppIcon name="book" />
+        </div>
+      )}
       <Heading className="flex-1 font-semibold">
         {compactTitle ?? title}
       </Heading>
-      {record && (
-        <span className="text-xs">
-          {formatBaseName(record.baseId, record.baseVersion)}
-        </span>
-      )}
+      {(!showChanges || !review?.ok) && version}
     </>
   );
   return (
@@ -95,6 +106,7 @@ export function BattleRulesSummary({
         <RecordedRules
           record={record}
           inlineHeading={compactTitle && headingContent}
+          expandedVersion={showChanges && version}
           changes={review.review.changes}
           chosen={changedRuleLabels(chosen)}
         />
@@ -106,11 +118,13 @@ export function BattleRulesSummary({
 
 function RecordedRules({
   inlineHeading,
+  expandedVersion,
   record,
   changes,
   chosen,
 }: {
   readonly inlineHeading?: ReactNode;
+  readonly expandedVersion?: ReactNode;
   readonly record: RecordedHouseRules;
   readonly changes: IHouseRuleReview['changes'];
   /** The names of the other rules this battle changes. */
@@ -134,11 +148,17 @@ function RecordedRules({
       {inlineHeading && (
         <BattleRow>
           {inlineHeading}
+          {expandedVersion && (
+            <div className="text-text-theme-secondary text-xs whitespace-nowrap">
+              {count === 0 ? 'Default' : `${count} changed`}
+            </div>
+          )}
           {toggle}
         </BattleRow>
       )}
       {(!inlineHeading || expanded) && (
         <>
+          {expandedVersion}
           <p className="text-text-theme-secondary text-sm font-normal">
             {chosen.length === 0
               ? formatChangeCount(changes.length)

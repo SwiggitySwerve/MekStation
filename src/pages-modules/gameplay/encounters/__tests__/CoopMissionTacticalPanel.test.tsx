@@ -423,11 +423,11 @@ describe('CoopMissionTacticalPanel', () => {
     );
     expect(screen.queryByTestId('compact-orders')).toBeNull();
     expect(screen.queryByTestId('coop-mission-details')).toBeNull();
-    expect(
-      within(openMatchDetails()).getByText(
-        'You are watching this battle as game master.',
-      ),
-    ).toBeVisible();
+    const access = within(openMatchDetails()).getByRole('group', {
+      name: 'Mission access',
+    });
+    expect(within(access).getByText('Game Master')).toBeVisible();
+    expect(within(access).getByText('Watching')).toBeVisible();
     expect(screen.queryByTestId('coop-mission-command-hq')).toBeNull();
     const props = surfaceProps[surfaceProps.length - 1];
     expect(sessionCalls.at(-1)?.[3]).toEqual({ verifiedMissionHostId: HOST });

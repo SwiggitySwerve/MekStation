@@ -1076,8 +1076,13 @@ it.each([
       /your|enemy/i,
     );
 
-    // Either side can be followed and read.
+    // Either side can be followed and read. The rim tracks this list's own scroll body.
     fireEvent.click(screen.getByTestId('compact-focus'));
+    expect(
+      screen
+        .getByTestId('compact-panel')
+        .querySelector('[data-wheel-rim] + [data-battle-scroll]'),
+    ).toBeInTheDocument();
     const team = within(screen.getByTestId('compact-panel'));
     for (const id of [playerId, opponentId])
       expect(

@@ -12,6 +12,8 @@ import { test, expect, type Page } from '@playwright/test';
 
 import { playStep, readHiddenBattle } from './helpers/hiddenBattle';
 import { startInteractiveQuickSkirmish } from './helpers/interactiveQuickSkirmish';
+import { expectClearBoard } from './helpers/mobileBattle';
+import { fixQuickSkirmishOpponent } from './helpers/quickSkirmishOpponents';
 
 interface QuickPlayRecoverySnapshot {
   readonly sessionId: string | undefined;
@@ -112,15 +114,21 @@ async function startQuickGameSetup(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
-async function addDemoUnits(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^Atlas AS7-D \d/i }).click();
+async function addDemoUnits(
+  page: Page,
+  first = /^Atlas AS7-D \d/i,
+): Promise<void> {
+  await page.getByRole('button', { name: first }).click();
   await page.getByRole('button', { name: /^Marauder MAD-3R \d/i }).click();
   await expect(page.getByTestId('next-step-btn')).toBeEnabled();
 }
 
-async function prepareQuickGameReview(page: Page): Promise<void> {
+async function prepareQuickGameReview(
+  page: Page,
+  first?: RegExp,
+): Promise<void> {
   await startQuickGameSetup(page);
-  await addDemoUnits(page);
+  await addDemoUnits(page, first);
   await page.getByTestId('next-step-btn').click();
 
   await expect(
@@ -353,8 +361,96 @@ test.describe('Quick Play Interactive Recovery', () => {
 });
 
 // =============================================================================
-// Quick Play - Auto-Resolve Battle
+// Quick Play - Spectator
 // =============================================================================
+
+test.describe('Quick Play spectator', () => {
+  test.use({ hasTouch: true, reducedMotion: 'reduce' });
+
+  test('spectator reaches the last team row by keyboard and touch @game', async ({
+    page,
+  }, info) => {
+    // Two allies and three opponents overflow the list even on the taller phone.
+    await prepareQuickGameReview(page, /^Wolverine WVR-6R \d/i);
+    await fixQuickSkirmishOpponent(page, true);
+    await page.getByTestId('watch-ai-battle-btn').click();
+    const playback = page.getByTestId('spectator-play-pause');
+    await expect(playback).toHaveAccessibleName('Pause', { timeout: 20_000 });
+    await playback.tap();
+    await expect(playback).toHaveAccessibleName('Play');
+
+    const trigger = page.getByTestId('compact-focus');
+    const team = page.getByRole('region', { name: 'Team units' });
+    const rows = team.getByRole('listitem');
+    const units = team.locator('button[data-unit-id]');
+    const rim = team.locator('[data-wheel-rim][data-scrolling]');
+    const input = await page.context().newCDPSession(page);
+    try {
+      for (const [width, height] of [
+        [320, 568],
+        [390, 844],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await expect(page.locator('[data-phone-battle]')).toBeVisible();
+        await trigger.tap();
+        await expect(units).toHaveCount(5);
+        await team.locator('button[data-unit-id][tabindex="0"]').press('Home');
+        await expect(units.first()).toBeFocused();
+        await expect(rows.first()).toBeInViewport({ ratio: 1 });
+        await expect(rows.last()).not.toBeInViewport({ ratio: 1 });
+        await expect(rim).toBeVisible();
+        await expect(rim).not.toHaveAttribute('data-scrolled');
+        await page.screenshot({
+          path: info.outputPath('team-top-' + width + '.png'),
+        });
+        await expectClearBoard(page, 'Spectator team at top');
+
+        await page.keyboard.press('End');
+        await expect(units.last()).toBeFocused();
+        await expect(rows.last()).toBeInViewport({ ratio: 1 });
+        await expect(rim).toHaveAttribute('data-scrolled');
+        await page.keyboard.press('Home');
+        await expect(rows.first()).toBeInViewport({ ratio: 1 });
+        await expect(rim).not.toHaveAttribute('data-scrolled');
+
+        // Swipe the list itself. Tapping a row would scroll it into view first.
+        const box = (await team.locator('[data-battle-scroll]').boundingBox())!;
+        const finger = (
+          type: 'touchStart' | 'touchMove' | 'touchEnd',
+          fraction = 0,
+        ) =>
+          input.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints:
+              type === 'touchEnd'
+                ? []
+                : [
+                    {
+                      x: box.x + box.width / 2,
+                      y: box.y + box.height * fraction,
+                    },
+                  ],
+          });
+        await expect(async () => {
+          await finger('touchStart', 0.9);
+          await finger('touchMove', 0.5);
+          await finger('touchMove', 0.1);
+          await finger('touchEnd');
+          await expect(rows.last()).toBeInViewport({ ratio: 1, timeout: 500 });
+        }).toPass({ timeout: 5000 });
+        await expect(rim).toHaveAttribute('data-scrolled');
+        await page.screenshot({
+          path: info.outputPath('team-end-' + width + '.png'),
+        });
+        await expectClearBoard(page, 'Spectator team at end');
+        await trigger.tap();
+        await expect(team).toBeHidden();
+      }
+    } finally {
+      await input.detach();
+    }
+  });
+});
 
 test.describe('Quick Play On A Slow Link', () => {
   test.use({ serviceWorkers: 'block' });

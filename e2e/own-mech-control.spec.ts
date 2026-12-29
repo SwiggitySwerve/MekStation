@@ -818,13 +818,15 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
     await attacks.click();
     const choices = fix.getByRole('group', { name: 'Attack choices' });
     await expect(choices.getByRole('button')).toHaveText([
-      /kick/i,
+      /Kick · (?:hit|miss)/,
       /Medium Laser/,
     ]);
     await attacks.click();
     for (const made of ['Medium Laser', 'kick']) {
       await attacks.click();
       await choices.getByRole('button').filter({ hasText: made }).click();
+      if (made === 'kick')
+        await expect(attacks).toContainText(/Kick · (?:hit|miss)/);
       const result = fix.getByLabel('Result', { exact: true });
       const hit = (await result.getAttribute('value')) === 'hit';
       await chooseBattleValue(result, hit ? 'miss' : 'hit');

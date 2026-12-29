@@ -79,10 +79,11 @@ export function DoorDetails({
         const body = group.closest<HTMLElement>(
           '[data-battle-panel="details"] [data-battle-scroll]',
         );
-        if (body)
-          body.scrollTop +=
-            group.getBoundingClientRect().top -
-            body.getBoundingClientRect().top;
+        if (!body) return;
+        const view = body.getBoundingClientRect();
+        const invitation = group.getBoundingClientRect();
+        if (invitation.bottom > view.bottom)
+          body.scrollTop += invitation.top - view.top;
       }}
     >
       <summary className="min-h-11 cursor-pointer px-2 py-3 text-sm font-semibold">

@@ -32,6 +32,7 @@ async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
   await expect(page.getByTestId('match-pause-overlay')).toBeHidden();
   for (const [width, height] of [
     [320, 568],
+    [390, 844],
     [1440, 900],
   ]) {
     await page.setViewportSize({ width, height });
@@ -41,7 +42,7 @@ async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
     await expect(page.getByTestId('encounter-detail-page')).toHaveCount(0);
     const details = page.getByTestId('coop-mission-details');
     await expect(details).toBeHidden();
-    if (width === 320) await expectClearBoard(page, 'Co-op ' + role);
+    if (width < 1440) await expectClearBoard(page, 'Co-op ' + role);
     const path = (kind: string) =>
       test.info().outputPath(`coop-${role}-${width}-${kind}.png`);
     await page.screenshot({ path: path('map') });
@@ -49,14 +50,51 @@ async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
     else await openBattleDetails(page, 'Match Details');
     await expect(details).toBeVisible();
     await expect(details.getByText('Preview', { exact: true })).toHaveCount(1);
-    await expect(
-      details.getByText(/watching this battle as game master/),
-    ).toHaveCount(role === 'host' ? 1 : 0);
+    const access = details.getByRole('group', { name: 'Mission access' });
+    if (role === 'host') {
+      await expect(access.getByText('Game Master')).toBeVisible();
+      await expect(access.getByText('Watching')).toBeVisible();
+    } else {
+      await expect(access).toHaveCount(0);
+      await expect(
+        page.getByTestId('network-command-authority-role'),
+      ).toHaveText('Guest player');
+    }
+    const mission = details.getByRole('heading').first();
+    const fullName = await mission.innerText();
+    await expect(mission).toHaveAccessibleName(fullName);
+    await expect(mission).toHaveAttribute('title', fullName);
+    expect(
+      await mission.evaluate(
+        (el) =>
+          el.scrollHeight <= el.clientHeight &&
+          getComputedStyle(el).whiteSpace === 'nowrap',
+      ),
+    ).toBe(true);
+    const rules = details.getByRole('region', {
+      name: 'Rules Used in This Battle',
+    });
+    const title = rules.getByRole('heading', { name: 'Rules' });
+    const toggle = rules.getByRole('button', { name: 'Show All Rules' });
+    await expect(rules.getByText('Default', { exact: true })).toBeVisible();
+    const box = await title.boundingBox();
+    const button = await toggle.boundingBox();
+    expect(
+      Math.abs(box!.y + box!.height / 2 - button!.y - button!.height / 2),
+    ).toBeLessThan(2);
     await expect(
       details.getByRole('link', { name: 'Open campaign' }),
     ).toHaveCount(1);
-    await details.locator('summary').scrollIntoViewIfNeeded();
-    if (width === 320) await expectClearBoard(page, 'Co-op details ' + role);
+    const status = page.getByTestId('tactical-lifecycle-state');
+    await status.scrollIntoViewIfNeeded();
+    await expect(status).toBeInViewport({ ratio: 1 });
+    if (width >= 390) {
+      await expect(
+        details.getByRole('link', { name: 'Open campaign' }),
+      ).toBeInViewport({ ratio: 1 });
+    }
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+    if (width < 1440) await expectClearBoard(page, 'Co-op details ' + role);
     await page.screenshot({ path: path('details') });
     await closeBattlePanel(page);
   }

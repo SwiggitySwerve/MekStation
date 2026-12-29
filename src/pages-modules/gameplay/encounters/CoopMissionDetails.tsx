@@ -13,6 +13,9 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { encounterHome } from '@/lib/encounters/encounterRouteIdentity';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 
+import { COOP_MISSION_PLACEHOLDER } from '../coopMissionDescription';
+import styles from './CoopMissionDetails.module.css';
+
 export interface ICoopMissionContext {
   readonly encounterName?: string;
   readonly description?: string;
@@ -39,21 +42,31 @@ export function CoopMissionDetails({
   const warningId = useId();
   const notice = getModeNotice('coop');
   const home = encounterHome(campaignId);
+  const name = encounterName ?? 'Co-op Mission';
   const [copy, setCopy] = useState<'ready' | 'busy' | 'failed'>('ready');
   return (
-    <BattleSection data-testid="coop-mission-details">
+    <BattleSection
+      data-testid="coop-mission-details"
+      className={styles.mission}
+    >
+      {watching && (
+        <BattleRow role="group" aria-label="Mission access">
+          <span>Game Master</span>
+          <span className="text-text-theme-secondary">Watching</span>
+        </BattleRow>
+      )}
       <BattleRow>
         <Link
           href={home.backLink}
           aria-label={home.backLabel}
           title={home.backLabel}
-          className="grid size-11 shrink-0 place-items-center"
+          className={styles.icon}
         >
           <AppIcon name="arrow-left" size="control" />
         </Link>
-        <span className="min-w-0 flex-1 wrap-anywhere">
-          {encounterName ?? 'Co-op Mission'}
-        </span>
+        <h3 className="min-w-0 flex-1 truncate" title={name}>
+          {name}
+        </h3>
         {onCopy && (
           <BattleAction
             icon="copy"
@@ -71,35 +84,39 @@ export function CoopMissionDetails({
         )}
       </BattleRow>
       {copy === 'failed' && (
-        <BattleRow role="alert">Failed to copy encounter</BattleRow>
-      )}
-      {watching && (
-        <BattleRow>You are watching this battle as game master.</BattleRow>
+        <BattleRow role="alert" className={styles.briefing}>
+          Failed to copy encounter
+        </BattleRow>
       )}
       {(campaignId || notice) && (
         <BattleRow>
-          {campaignId && (
+          {campaignId ? (
             <Link
               href={campaignHref(campaignId)}
               aria-label="Open campaign"
               title="Open campaign"
-              className="grid size-11 shrink-0 place-items-center self-start"
+              className={styles.icon}
             >
-              <AppIcon name="campaign" size="control" />
+              <AppIcon name="players" size="control" />
             </Link>
+          ) : (
+            <div className={styles.icon}>
+              <AppIcon name="players" />
+            </div>
           )}
           {notice && (
             <details className="group min-w-0 flex-1">
-              <summary
-                aria-describedby={warningId}
-                className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm"
-              >
-                Co-op <span>{notice.label}</span>
-                <AppIcon
-                  name="chevron-down"
-                  size="inline"
-                  className="group-open:rotate-180"
-                />
+              <summary aria-describedby={warningId} className={styles.preview}>
+                <span className="flex-1">Co-op</span>
+                <span className="text-text-theme-secondary text-xs">
+                  {notice.label}
+                </span>
+                <span className={styles.icon}>
+                  <AppIcon
+                    name="chevron-down"
+                    className="group-open:rotate-180"
+                  />
+                </span>
               </summary>
               <p id={warningId} className="text-sm">
                 {notice.sentence}
@@ -108,10 +125,14 @@ export function CoopMissionDetails({
           )}
         </BattleRow>
       )}
-      {description && <BattleRow>{description}</BattleRow>}
+      {description && description !== COOP_MISSION_PLACEHOLDER && (
+        <BattleRow className={styles.briefing}>{description}</BattleRow>
+      )}
       {rules && rules.kind !== 'unreadable' && (
         <BattleRulesSummary
           title="Rules Used in This Battle"
+          compactTitle="Rules"
+          compactDetail="changes"
           chosen={rules.kind === 'recorded' ? rules.chosen : undefined}
           rules={rules.kind === 'recorded' ? rules.rules : undefined}
         />

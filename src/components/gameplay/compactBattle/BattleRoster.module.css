@@ -32,9 +32,17 @@
 }
 .battle[data-phone-battle] .panel[data-battle-panel='team'] {
   width: 148px;
-  max-height: min(100%, 24cqmax);
+  /* A row has one 44px tap and a divider before the next unit. */
+  max-height: min(100%, round(down, 24cqmax + 1px, 45px) - 1px);
+}
+.panel[data-battle-panel='team'] > [data-wheel-rim][data-scrolling] + .body {
+  scrollbar-width: none;
+  padding-right: 12px;
+  scroll-padding: 0;
+  scroll-snap-type: y proximity;
 }
 .teamList li {
+  scroll-snap-align: start;
   display: flex;
   align-items: center;
 }
@@ -224,7 +232,7 @@
 /* A phone's lists end early to leave the board clear; what is below scrolls. */
 @container battle (width < 560px) and (height < 560px) {
   .battle[data-phone-battle] .panel[data-battle-panel='team'] {
-    max-height: min(100%, 176px);
+    max-height: min(100%, 134px);
   }
 }
 

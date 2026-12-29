@@ -13,7 +13,9 @@ import {
   type IGmAttack,
   type IGmAttackRuling,
 } from '@/utils/gameplay/gmAttackCorrection';
-import { physicalAttackTypeLabel } from '@/utils/gameplay/physicalAttacks/types';
+import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
+
+import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
 
 export const NO_ATTACK = 'No attack to correct';
 
@@ -90,7 +92,9 @@ export function attackChoices(session: IGameSession) {
   const labelled = correctableAttacks(session).map((attack) => {
     const { attackerId, targetId, weaponId, attackType } = attack;
     const by = attackType
-      ? physicalAttackTypeLabel(attackType).replace(/[-_]/g, ' ')
+      ? isSupportedPhysicalAttackType(attackType)
+        ? attackTypeLabel(attackType)
+        : attackType.replace(/[-_]/g, ' ')
       : ((weaponId && weapons[mountKey(attackerId, weaponId)]) ?? 'Shot');
     // Two lines and no sentence: who at whom, then by what and what it did.
     const made = `${nameOf(attackerId)} → ${nameOf(targetId)}\n${by}`;

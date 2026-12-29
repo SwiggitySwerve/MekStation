@@ -1,0 +1,30 @@
+.mission {
+  --mission-icon-size: 44px;
+}
+
+/* The panel already supplies the inset. Start every icon at its edge. */
+.mission [data-battle-row] {
+  padding-inline: 0;
+  gap: 0;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  flex: none;
+  width: var(--mission-icon-size);
+  height: var(--mission-icon-size);
+}
+
+.mission .preview {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.mission .briefing {
+  padding-inline-start: var(--mission-icon-size);
+}

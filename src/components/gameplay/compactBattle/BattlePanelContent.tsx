@@ -199,6 +199,7 @@ export function BattlePanelContent({
       )}
       {((surface.melee && hasOrders && !gmTools) ||
         panel === 'unit' ||
+        panel === 'team' ||
         (panel === 'map' && surface.mapSection === 'View')) && (
         <BattleScrollRim key={panel} className={scrollStyles.rim} />
       )}
