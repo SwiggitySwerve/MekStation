@@ -982,6 +982,9 @@
   padding: 0;
 }
 .panel[data-battle-panel='details'] [data-order-confirmation] {
+  /* The question's own bottom inset already separates a wrapped answer row. */
+  row-gap: 0;
   padding-inline: 8px 0;
   font-size: 12px;
+  line-height: 16px;
 }

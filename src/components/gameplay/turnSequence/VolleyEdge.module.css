@@ -254,6 +254,12 @@
     line-height: 18px;
   }
 }
+/* Keep 70% of the narrow board clear. Extra locations scroll in the report. */
+@container battle (width < 360px) {
+  .edge .description {
+    max-height: 3lh;
+  }
+}
 
 @container shot scroll-state(scrollable: top) or scroll-state(scrollable: bottom) {
   .description::after {

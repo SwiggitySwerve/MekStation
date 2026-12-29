@@ -28,6 +28,7 @@ import {
   expectBattleRoot,
   expectCompactShot,
   expectLongWinner,
+  expectQuestionInset,
   openBattleDetails,
   showEventLogToggle,
 } from './helpers/sharedBattle';
@@ -927,9 +928,23 @@ for (const [ending, hostOutcome, guestOutcome] of [
         }
       } else {
         const conceding = ending === 'host concedes' ? host : guest;
+        if (ending === 'guest concedes')
+          await guest.setViewportSize({ width: 320, height: 568 });
         await openBattleDetails(conceding, 'Match Details');
         await conceding.getByTestId('concede-button').click();
+        if (ending === 'guest concedes') {
+          const question = guest.getByRole('group', { name: 'Concede Match?' });
+          await expect(question).toBeInViewport({ ratio: 1 });
+          await expectQuestionInset(question);
+          // Three 16px lines, two 4px insets, one 4px title gap and a
+          // 44px answer row leave room for a rewind notice above the map.
+          expect((await question.boundingBox())!.height).toBeLessThanOrEqual(
+            104,
+          );
+          await expectClearMap(guest, 'Guest concession');
+        }
         await conceding.getByTestId('concede-button-confirm').click();
+        if (ending === 'guest concedes') await guest.setViewportSize(DESKTOP);
       }
       if (ending === 'finished volley')
         return await checkFinishedVolley(host, guest, info);

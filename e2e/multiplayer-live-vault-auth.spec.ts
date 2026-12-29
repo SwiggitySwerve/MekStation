@@ -240,6 +240,35 @@ async function proveHostedFacingDraft(
   await expect(page.getByTestId('movement-lock-in-btn')).toBeEnabled();
 }
 
+/** A short random volley must also exercise the long-report scroll limit. */
+async function expectScrollableShot(page: Page) {
+  const metrics = await page.getByTestId('shot-description').evaluate((el) => {
+    const extra = document.createTextNode(
+      ' 5 to Right Arm, 5 to Left Torso, 5 to Right Leg, 5 stopped by cover.'.repeat(
+        3,
+      ),
+    );
+    const start = el.scrollTop;
+    try {
+      el.append(extra);
+      el.scrollTop = el.scrollHeight;
+      return {
+        lines: el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+        scrolled: el.scrollTop,
+        remaining: el.scrollHeight - el.clientHeight - el.scrollTop,
+        overflow: getComputedStyle(el).overflowY,
+      };
+    } finally {
+      extra.remove();
+      el.scrollTop = start;
+    }
+  });
+  expect(metrics.lines).toBe(3);
+  expect(metrics.overflow).toBe('auto');
+  expect(metrics.scrolled).toBeGreaterThan(0);
+  expect(Math.abs(metrics.remaining)).toBeLessThanOrEqual(1);
+}
+
 /** A watcher has the map controls of a player and nothing to order. */
 async function expectWatcherBoard(page: Page) {
   await checkPlayerBoard(page);
@@ -1305,6 +1334,8 @@ test.describe('multiplayer live vault-auth flow', () => {
       const rolled = results[1].text!.match(/rolled \d+, needed \d+\+/)![0];
       await expect(observerShot).toContainText(rolled);
       await expectResultTitle(winner, 1);
+      if (outcome === 'Melee') await expectScrollableShot(spectatorPage);
+      await expectClearBoard(spectatorPage, 'Spectator shooting results');
       await spectatorPage.screenshot({
         path: info.outputPath('spectator-results-320.png'),
       });
