@@ -3,6 +3,8 @@
  * through the shared ground pass, batched into a constant set of buffers.
  */
 
+import * as THREE from 'three';
+
 import type { IToken3D } from '../battleView3d.model';
 
 import {
@@ -26,6 +28,10 @@ import {
   sculptLocalMesh,
   type ISculptLocalMesh,
 } from '../BattleView3D.sculptGeometry';
+import {
+  SCULPT_BASE_HEIGHT,
+  sculptPicker,
+} from '../BattleView3D.sculptPicking';
 
 const STANDING: IMechPose = {
   headingSteps: 0,
@@ -488,5 +494,95 @@ describe('Orbit sculpt selection', () => {
       expect(sameSculptedTokens(before, changed)).toBe(false);
     }
     expect(sameSculptedTokens(before, new Map())).toBe(false);
+  });
+
+  // @spec docs/miniature-weapon-mounts.md
+  describe('shared Orbit pointer target', () => {
+    function scene(markerX: number, reverse = false, withBody = true) {
+      const rear = { ...token('rear', 'mech'), baseY: 0.4 };
+      const front = {
+        ...token('front', 'contact', true),
+        baseY: 0.4,
+        world: { x: markerX, z: 1 },
+      };
+      const tokens = withBody ? [rear, front] : [front];
+      if (reverse) tokens.reverse();
+      const sculpted = selectSculptedTokens(
+        tokens,
+        new Map([
+          [
+            rear.unitId,
+            {
+              parts: [
+                part({ id: 'plate', center: [0, 0, 20], size: [14, 12, 40] }),
+              ],
+              palette: MATERIAL_HEX,
+              pose: STANDING,
+            },
+          ],
+        ]),
+      );
+      const obj = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.8, 0.8, 1, 12),
+        new THREE.MeshBasicMaterial(),
+        tokens.length,
+      );
+      tokens.forEach((t, i) => {
+        const height = sculpted.has(t.unitId) ? SCULPT_BASE_HEIGHT : 1.6;
+        obj.setMatrixAt(
+          i,
+          new THREE.Matrix4()
+            .makeScale(1, height, 1)
+            .setPosition(t.world.x, t.baseY + height / 2, t.world.z),
+        );
+      });
+      const matrix = new THREE.Matrix4()
+        .makeScale(0.2, 1, 0.2)
+        .setPosition(markerX, 0.9, 1);
+      const markers = [{ owners: [front.unitId], matrices: [matrix] }];
+      obj.raycast = sculptPicker(
+        tokens,
+        sculpted,
+        markers,
+        new THREE.BoxGeometry(),
+      );
+      obj.visible = false;
+      obj.position.set(2, 0.25, 0);
+      obj.updateMatrixWorld();
+      function hit(x: number, height: number) {
+        const ray = new THREE.Raycaster(
+          new THREE.Vector3(2 + x, height + 0.65, 4),
+          new THREE.Vector3(0, 0, -1),
+        );
+        const first = ray.intersectObject(obj, false)[0];
+        if (first?.instanceId === undefined) return;
+        expect(first.object).toBe(obj);
+        return { unit: tokens[first.instanceId]!.unitId, z: first.point.z };
+      }
+      return { hit, obj };
+    }
+
+    it.each([false, true])(
+      'air around a marker cannot steal a visible sculpt, reversed %s',
+      (reverse) => {
+        const { hit } = scene(0.45, reverse);
+        expect(hit(0, 0.5)?.unit).toBe('rear');
+        expect(hit(0.45, 0.5)?.unit).toBe('front');
+        expect(hit(-0.63, 0.05)?.unit).toBe('rear');
+        expect(hit(-0.63, 0.5)).toBeUndefined();
+      },
+    );
+
+    it('preserves the actual front surface and depth of a foreground marker', () => {
+      const first = scene(0).hit(0, 0.5);
+      expect(first?.unit).toBe('front');
+      expect(first?.z).toBeCloseTo(1.1, 5);
+    });
+
+    it('keeps the normal forgiving target when there are only markers', () => {
+      const { hit, obj } = scene(0.45, false, false);
+      expect(obj.raycast).toBe(THREE.InstancedMesh.prototype.raycast);
+      expect(hit(0, 0.5)?.unit).toBe('front');
+    });
   });
 });

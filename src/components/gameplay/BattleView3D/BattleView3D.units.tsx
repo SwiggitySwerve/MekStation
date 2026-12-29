@@ -5,8 +5,8 @@
  * contacts, and dimmed fog markers, renders as its clean instanced tactical
  * marker (`BattleView3D.parts`). Every part of every marker token shares one
  * box geometry; one instanced mesh per tone, so draw calls do not grow with
- * units. Pointer events go to an invisible pick cylinder per unit, wider than
- * the model, so a click near a unit selects it as on the SVG board. Rings live
+ * units. Pointer events use the visible sculpt or marker geometry.
+ * Empty space falls back to generous touch targets. Rings live
  * in `BattleView3D.rings`.
  */
 
@@ -26,7 +26,7 @@ import { CLICK_DRAG_TOLERANCE_PX } from './BattleView3D.hover';
 import { partsFor } from './BattleView3D.parts';
 import { Rings } from './BattleView3D.rings';
 import { selectSculptedTokens } from './BattleView3D.sculptBatch';
-import { sculptLocalMesh } from './BattleView3D.sculptGeometry';
+import { SCULPT_BASE_HEIGHT, sculptPicker } from './BattleView3D.sculptPicking';
 import { SculptLayer, type SculptedTokens } from './BattleView3D.sculpts';
 
 const DARK_TONE = 0.45;
@@ -37,8 +37,6 @@ const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
 export const PICK_RADIUS = 0.8;
 /** Pick volume height per unit of token scale (models top out near 1.25). */
 const PICK_HEIGHT = 1.6;
-/** Headroom above a sculpt's highest point, so its crown stays clickable. */
-const SCULPT_PICK_HEADROOM = 0.15;
 const pickGeometry = new THREE.CylinderGeometry(
   PICK_RADIUS,
   PICK_RADIUS,
@@ -48,6 +46,7 @@ const pickGeometry = new THREE.CylinderGeometry(
 
 interface IPartInstances {
   readonly matrices: THREE.Matrix4[];
+  readonly owners: string[];
   readonly colours: THREE.Color[];
 }
 
@@ -64,8 +63,8 @@ function buildPartInstances(
   tokens: readonly IToken3D[],
 ): Record<PartTone, IPartInstances> {
   const result: Record<PartTone, IPartInstances> = {
-    body: { matrices: [], colours: [] },
-    dark: { matrices: [], colours: [] },
+    body: { matrices: [], colours: [], owners: [] },
+    dark: { matrices: [], colours: [], owners: [] },
   };
   const unitMatrix = new THREE.Matrix4();
   const partMatrix = new THREE.Matrix4();
@@ -88,6 +87,7 @@ function buildPartInstances(
       bucket.matrices.push(
         new THREE.Matrix4().multiplyMatrices(unitMatrix, partMatrix),
       );
+      bucket.owners.push(token.unitId);
       bucket.colours.push(partColour(token, part.tone));
     }
   });
@@ -122,6 +122,10 @@ export function Units({
     {},
   );
   const pick = useRef<THREE.InstancedMesh>(null);
+  const pickRaycast = useMemo(
+    () => sculptPicker(tokens, sculpted, Object.values(parts), boxGeometry),
+    [tokens, sculpted, parts],
+  );
 
   useLayoutEffect(() => {
     for (const tone of TONES) {
@@ -139,12 +143,9 @@ export function Units({
       const matrix = new THREE.Matrix4();
       const still = new THREE.Quaternion();
       tokens.forEach((token, i) => {
-        const miniature = sculpted.get(token.unitId)?.miniature;
-        const sculptTop = miniature
-          ? sculptLocalMesh(miniature.parts, miniature.pose).top +
-            SCULPT_PICK_HEADROOM
-          : 0;
-        const height = Math.max(PICK_HEIGHT * token.scale, sculptTop);
+        const height = sculpted.has(token.unitId)
+          ? SCULPT_BASE_HEIGHT
+          : PICK_HEIGHT * token.scale;
         matrix.compose(
           new THREE.Vector3(
             token.world.x,
@@ -191,6 +192,7 @@ export function Units({
         <instancedMesh
           key={`pick-${tokens.length}`}
           ref={pick}
+          raycast={pickRaycast}
           args={[pickGeometry, undefined, tokens.length]}
           // Never drawn; three's raycaster does not skip invisible objects.
           visible={false}
