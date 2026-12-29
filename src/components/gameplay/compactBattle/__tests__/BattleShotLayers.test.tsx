@@ -1,10 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { GameSide } from '@/types/gameplay';
 
 import { makeToken } from '../../effects/__tests__/effectsToken.test-helpers';
 import { DESKTOP_SURFACE } from '../../HexMapDisplay/__tests__/mapViewport.test-helpers';
+import { MapHeadingPlates } from '../../HexMapDisplay/HexMapDisplay.tabletop';
 import { TabletopProjectionContext } from '../../HexMapDisplay/TabletopContext';
 import { createTabletopProjection } from '../../HexMapDisplay/tabletopProjection';
 import { BattleAimLine, BattleShotMarkers } from '../BattleShotLayers';
@@ -25,6 +26,80 @@ const projection = createTabletopProjection(
   new Map(),
   2,
 );
+
+it('paints the allied heading above adjacent sights and keeps the name tappable while aiming', () => {
+  const atlas = makeToken('Atlas', { q: 0, r: 1 });
+  const target = makeToken('Hunchback', { q: 0, r: 0 }, GameSide.Opponent);
+  const pair = [atlas, target];
+  const upright = createTabletopProjection(
+    pair.map((t) => t.position),
+    new Map(),
+    0,
+  );
+  const focusUnit = jest.fn();
+  const combat = {
+    hex: target.position,
+    attackable: true,
+    hasTarget: true,
+    visibleTargetUnitIds: [target.unitId],
+    weaponRangeOptions: [],
+    toHitNumber: 6,
+    toHitModifiers: [],
+  };
+  const surface = {
+    ...DESKTOP_SURFACE,
+    activeId: atlas.unitId,
+    canFocus: (id: string) => id === atlas.unitId,
+    focusUnit,
+    shooting: {
+      choices: new Map([[target.unitId, { combat }]]),
+      reach: new Map([['laser', new Map([[target.unitId, { chance: 72 }]])]]),
+    },
+    aim: { intent: { focusedTargetId: target.unitId } },
+  } as unknown as IBattleSurface;
+  const show = (state: IBattleSurface) => (
+    <BattleSurface.Provider value={state}>
+      <TabletopProjectionContext.Provider value={upright}>
+        <svg>
+          <MapHeadingPlates tokens={pair} moving={new Map()}>
+            <BattleShotMarkers tokens={pair} mapId="board" />
+          </MapHeadingPlates>
+        </svg>
+      </TabletopProjectionContext.Provider>
+    </BattleSurface.Provider>
+  );
+  const { rerender } = render(show(surface));
+  const reticle = screen.getByTestId('compact-target-reticle');
+  expect(reticle).toHaveAttribute('pointer-events', 'none');
+  expect(reticle).toHaveAttribute('data-hex', '0,0');
+  expect(screen.getByTestId('cover-shot-preview-need')).toHaveAttribute(
+    'data-target-number',
+    '6',
+  );
+  expect(screen.getByTestId('tabletop-label')).toHaveAttribute(
+    'data-unit-id',
+    atlas.unitId,
+  );
+  const heading = () =>
+    screen
+      .getByTestId('unit-focus-label-Atlas')
+      .closest('[data-unit-id]')!
+      .querySelector('[data-testid="tabletop-heading-arrow"]')!;
+  expect(reticle.compareDocumentPosition(heading())).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  const button = screen.getByTestId('unit-focus-label-Atlas');
+  fireEvent.click(button);
+  expect(focusUnit).toHaveBeenCalledWith(atlas.unitId);
+  rerender(show({ ...surface, aim: undefined }));
+  expect(screen.queryByTestId('compact-target-reticle')).toBeNull();
+  expect(
+    screen
+      .getByTestId('eligible-target-Hunchback')
+      .compareDocumentPosition(heading()),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(screen.getByTestId('unit-focus-label-Atlas')).toBe(button);
+});
 
 function board(surface: IBattleSurface) {
   return (

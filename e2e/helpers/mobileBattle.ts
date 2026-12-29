@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** The real map clipped to the device, less the union of visible controls.
  * Include the transparent margin of a tap target and the entire open panel.
@@ -16,6 +16,7 @@ export function clearBoardPercent(root: Element): number {
     '[data-map-fit-inset]',
     '[data-map-label-inset]',
     '[data-battle-panel]',
+    '[data-battle-window]:popover-open',
     '[data-testid="compact-round-bar"]',
     '[data-phone-menu]',
     '[data-testid="compact-panel"] > div',
@@ -58,6 +59,8 @@ export function clearBoardPercent(root: Element): number {
         )
       )
         return false;
+      // The adjustment bubble paints above its parent's scrolling panel.
+      if (el.matches(':popover-open')) return true;
       // Scrollable panel contents are clipped by their owner. The movement
       // drawer can extend outside the tab rail in portrait.
       const panel = el.closest<HTMLElement>(
@@ -77,6 +80,7 @@ export function clearBoardPercent(root: Element): number {
         right: Math.min(right, r.right),
         bottom: Math.min(bottom, r.bottom),
       };
+      if (el.matches(':popover-open')) return box;
       // A row that is scrolled out of its list covers nothing.
       for (
         let up = el.parentElement;
@@ -160,7 +164,7 @@ export async function expectClearBoard(
 }
 
 /** The compositor opens at aiming for units with a fixed firing direction. */
-export async function confirmFacing(page: Page) {
+export async function confirmFacing(page: Page): Promise<void> {
   const lock = page.getByTestId('lock-facing');
   const wheel = page.getByTestId('attack-weapon-palette');
   await expect(lock.or(wheel)).toBeVisible();
@@ -168,7 +172,7 @@ export async function confirmFacing(page: Page) {
   await expect(wheel).toBeVisible();
 }
 
-export async function compareTargets(page: Page) {
+export async function compareTargets(page: Page): Promise<Locator> {
   const rows = page.getByTestId('compact-targets');
   const target = page.getByTestId('attack-focused-target');
   const line = page.getByTestId('target-list-toggle');
@@ -177,7 +181,7 @@ export async function compareTargets(page: Page) {
   return rows;
 }
 
-export async function showUnitActions(page: Page) {
+export async function showUnitActions(page: Page): Promise<Locator> {
   if (await page.locator('[data-phone-battle]').isVisible()) {
     if (!(await page.locator('[data-battle-panel="equipment"]').isVisible())) {
       const menu = page.getByTestId('compact-menu');
@@ -260,7 +264,10 @@ export const controlOverlaps = (page: Page): Promise<string[]> =>
 
 /** Undo stands in the bottom row while something is drafted, never on the pad
  * it would be mistaken for. On an upright phone it is left of the speeds. */
-export async function expectUndoClear(page: Page, state: string) {
+export async function expectUndoClear(
+  page: Page,
+  state: string,
+): Promise<void> {
   const { width, height } = page.viewportSize()!;
   const at = `${state} at ${width} x ${height}`;
   const undo = page.getByRole('button', { name: 'Undo last step' });

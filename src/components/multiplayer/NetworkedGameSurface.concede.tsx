@@ -174,6 +174,7 @@ export function ConcessionNotice({
   if (concession.kind !== 'open') return null;
   const { agreed, answers, by, open, reconnecting = [] } = concession;
   const complete = agreed && open.length === 0;
+  const showVoters = !complete || by.length > 0;
   const names = list.format(agreed ? ['You', ...by] : by);
   const decline = (
     <BattleAction
@@ -186,8 +187,12 @@ export function ConcessionNotice({
   const summary = (
     <div className="min-w-0 flex-1">
       <strong>Team Only</strong>
-      {complete && <p>All required votes in.</p>}
-      {(!complete || by.length > 0) && (
+      {complete && (
+        <span className={showVoters ? 'block' : undefined}>
+          {!showVoters && ' · '}All required votes in.{' '}
+        </span>
+      )}
+      {showVoters && (
         <p>
           {names} {agreed || by.length > 1 ? 'want' : 'wants'} to concede.
           {open.length === 1
@@ -206,7 +211,7 @@ export function ConcessionNotice({
         </p>
       )}
       {complete && (
-        <p className="font-normal">Your side loses if you confirm.</p>
+        <span className="font-normal">Your side loses if you confirm.</span>
       )}
     </div>
   );

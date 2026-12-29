@@ -405,6 +405,9 @@ describe('TacticalActionDock GM intervention surface', () => {
         },
       }),
     );
+    const previews = previewFor.mock.calls.length;
+    choose('first-mover', 'opponent');
+    expect(previewFor).toHaveBeenCalledTimes(previews);
   });
 
   it('asks for the controller and rounds held of a named marker', () => {

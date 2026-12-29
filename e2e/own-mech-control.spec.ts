@@ -33,7 +33,7 @@ import {
   enabledOnce,
 } from './helpers/gmTwoPlayerTurns';
 import { expectNoOverlap } from './helpers/layout';
-import { expectClearBoard } from './helpers/mobileBattle';
+import { clearBoardPercent, expectClearBoard } from './helpers/mobileBattle';
 import {
   battleAdvance,
   battlePanel,
@@ -223,6 +223,7 @@ async function pausePicture(
         await expect(pause.getByText('Bea is away')).toBeInViewport({
           ratio: 1,
         });
+        await expect(reopen.locator('..')).toBeInViewport({ ratio: 1 });
       } else if (await reopen.isVisible())
         await expect(reopen).toBeInViewport({ ratio: 1 });
       await page.screenshot({
@@ -513,6 +514,52 @@ test('each player commands their own unit and the host can take over', async ({
     await dana.screenshot({
       path: info.outputPath('correct-a-value-opened-390.png'),
     });
+    // The adjustment is in the browser's top layer. Both the preceding
+    // field and Back must still take their own tap while it is open.
+    const backToDetails = fix.getByRole('button', {
+      name: 'Back to Match Details',
+    });
+    const phone = dana.locator('[data-phone-battle]');
+    for (const [width, height] of [
+      [390, 844],
+      [320, 568],
+      [568, 320],
+      [320, 480],
+      [480, 320],
+      [360, 640],
+      [640, 360],
+      [844, 390],
+    ]) {
+      await dana.setViewportSize({ width, height });
+      const armor = fix.getByTestId('gm-adjust-armor');
+      const structure = fix.getByTestId('gm-adjust-structure');
+      await expect(armor).toBeInViewport({ ratio: 1 });
+      await expect(structure).toBeInViewport({ ratio: 1 });
+      const before = await phone.evaluate(clearBoardPercent);
+      await armor.click();
+      const stepper = fix.getByRole('group', { name: 'Adjust Armor' });
+      await expect(stepper).toBeInViewport({ ratio: 1 });
+      await expectNoOverlap(
+        [
+          { label: 'Back', locator: backToDetails },
+          { label: 'Armor', locator: armor },
+          { label: 'Adjust Armor', locator: stepper },
+        ],
+        'Correct a Value at ' + width,
+      );
+      await expectClearBoard(dana, 'Adjust Armor');
+      expect(await phone.evaluate(clearBoardPercent)).toBeLessThan(before);
+      await backToDetails.click({ trial: true });
+      await structure.click();
+      await expect(stepper).toBeHidden();
+      await expect(
+        fix.getByRole('group', { name: 'Adjust Structure' }),
+      ).toBeInViewport({ ratio: 1 });
+      await expectClearBoard(dana, 'Adjust Structure');
+      await armor.click({ trial: true });
+      await structure.click();
+    }
+    await dana.setViewportSize({ width: 390, height: 844 });
     await chooseBattleValue(
       fix.getByLabel('Unit', { exact: true }),
       'bea-locust',

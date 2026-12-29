@@ -3,11 +3,12 @@
 .timeline {
   container-type: size;
   height: 100%;
-  --demo-line: 28px;
+  --demo-line: 44px;
 }
-@media (pointer: coarse) {
+/* Match controlSize.ts. The scroller needs the same length as each action. */
+@media (width >= 48rem) and (pointer: fine) {
   .timeline {
-    --demo-line: 44px;
+    --demo-line: 32px;
   }
 }
 .steps {

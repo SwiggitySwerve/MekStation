@@ -364,8 +364,7 @@ test.describe('Guided battle @game', () => {
     await frame(page, info, 'damage-wide');
     await closeTool(page);
     await expect(details).toBeFocused();
-    // Measure real, unobscured actions in the 4 vs 4 log. The former two-line
-    // rows left room for only 13 full actions at this exact viewport.
+    // The opening group fills the 4 vs 4 log, with one line for its heading.
     const log = page.getByRole('tabpanel', { name: 'Timeline' });
     const rows = await log.locator('[data-log-line]').all();
     await expectActionColumn(log);
@@ -381,13 +380,15 @@ test.describe('Guided battle @game', () => {
       body: JSON.stringify({ visible: visible.length, tallest }),
       contentType: 'application/json',
     });
+    const mouseLine = 32;
+    expect(new Set(sizes.map(({ height }) => height))).toEqual(
+      new Set([mouseLine]),
+    );
+    const capacity = Math.floor((await log.boundingBox())!.height / mouseLine);
     expect(
       visible.length,
-      'whole actions visible under the sticky turn heading',
-    ).toBeGreaterThanOrEqual(27);
-    expect(sizes.every(({ height }) => height >= 24 && height <= 30)).toBe(
-      true,
-    );
+      'whole actions below the heading',
+    ).toBeGreaterThanOrEqual(capacity - 1);
     expect(
       (await shownInList(log.locator('[aria-current="step"]'))).fully,
     ).toBe(true);
@@ -524,6 +525,7 @@ test.describe('Guided battle @game', () => {
       currentTitle.trim(),
     );
     const active = await shownInList(activeRow);
+    expect(active.height, 'phone-sized action with a keyboard').toBe(44);
     expect(active.fully, 'active step row clear of the sticky heading').toBe(
       true,
     );

@@ -167,7 +167,7 @@ it('floats Match Details over the same map for every hosted role', () => {
       });
   });
   expect(limits).toContain(
-    'min(100%,clamp(90px,round(down,var(--details-height,22cqmax),45px),225px))',
+    'calc(min(100%,clamp(90px,round(down,var(--details-height,22cqmax),45px),225px))-var(--row-trim,0px))',
   );
 });
 

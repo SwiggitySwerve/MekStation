@@ -196,6 +196,7 @@ export function BattleHomeDoorPanel(
       role="region"
       ref={pending ? recovery?.setRequestPanel : undefined}
       data-testid="home-door-control"
+      data-whole-actions={open && (!waiting || pending) ? '' : undefined}
       data-network-recovery={waiting && (!open || pending) ? '' : undefined}
       data-match-actions=""
       aria-label={title}

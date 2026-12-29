@@ -569,7 +569,7 @@
 /* A seat check needs both 44px controls and both access warnings in view. */
 .window[data-pause-window]:has([data-seat-confirmation]) {
   width: min(22rem, 90svmin);
-  max-height: min(33svmax, calc(100% - 16px));
+  max-height: calc(min(33svmax, 100% - 16px) - var(--row-trim, 0px));
   [data-pause-overview] {
     /* Include the final screen-reader line in the scroll area. */
     padding-block: 0 2px;

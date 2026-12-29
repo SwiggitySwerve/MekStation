@@ -384,8 +384,11 @@ export function TabletopLabels({
   );
   return (
     <TabletopFootprintsContext.Provider value={footprints}>
-      {labels}
+      {/* A neighbour's heading can share a corner with the sights. Shot
+          numbers already use the plate footprints to find a clear spot. */}
+      {!shooting && labels}
       {children}
+      {shooting && labels}
     </TabletopFootprintsContext.Provider>
   );
 }

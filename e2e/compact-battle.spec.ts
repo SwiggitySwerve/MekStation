@@ -4615,11 +4615,13 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
     await expect(toggle).toBeFocused();
     await expect(confirm).toBeHidden();
     await toggle.tap();
-    for (const edge of ['north', 'south', 'west', 'east']) {
+    for (const name of ['North', 'South', 'West', 'East']) {
+      const edge = name.toLowerCase();
       const option = page.getByTestId('withdraw-edge-' + edge);
       await expectMenuRow(option);
       await expect(option).toBeInViewport({ ratio: 1 });
-      await expect(option).toHaveAccessibleName(edge);
+      await expect(option).toHaveAccessibleName(name);
+      await expect(option).toHaveAttribute('title', name);
       await option.tap();
       await expect(option).toHaveAttribute('aria-checked', 'true');
       await expect(confirm).toHaveAccessibleName(

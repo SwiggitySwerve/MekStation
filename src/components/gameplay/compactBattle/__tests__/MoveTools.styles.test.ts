@@ -187,6 +187,15 @@ it('gives the words of a wait their own width, on a wide board as well', () => {
   expect(value(wait, 'opacity', '', bar)).toBe('1');
 });
 
+it('centers the shared turn marker without drawing a second one on the button', () => {
+  const bar = read('TurnBar.module.css');
+  expect(value('.waiting button::after', 'content', '', bar)).toBeUndefined();
+  expect(value('.waiting[data-side]', 'align-items', '', bar)).toBe('center');
+  expect(value('.waiting[data-side]', 'grid-template-columns', '', bar)).toBe(
+    'auto minmax(0, 1fr)',
+  );
+});
+
 it('stands each posture order on the map as its own square of glass', () => {
   expect(value('.strip', 'composes')).toBe(
     "moveOrders from './BattleButton.module.css'",

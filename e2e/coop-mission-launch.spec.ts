@@ -106,6 +106,12 @@ async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
     if (Math.max(width, height) < 640) {
       const summary = details.locator('summary').filter({ hasText: 'Preview' });
       const copy = details.getByRole('button', { name: 'Copy Encounter' });
+      // Reserve three lines for names like Diversionary Raid for the
+      // Tortuga Dominions, even when this mission has a shorter name.
+      const line = await mission.evaluate((el) =>
+        parseFloat(getComputedStyle(el).lineHeight),
+      );
+      expect(3 * line).toBeLessThanOrEqual((await copy.boundingBox())!.height);
       await expect(summary).toBeFocused();
       await page.keyboard.press('Space');
       await expect(warning).toBeHidden();

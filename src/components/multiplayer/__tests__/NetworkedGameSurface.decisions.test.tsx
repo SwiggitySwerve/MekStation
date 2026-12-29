@@ -387,7 +387,7 @@ describe('private concession decisions', () => {
   it('states the remaining team’s agreement once when the last unanswered teammate leaves', () => {
     render(vote({ ...proposal, open: [] }));
     expect(screen.getByTestId('concession-notice')).toHaveTextContent(
-      'All required votes in.Your side loses if you confirm.',
+      'Team Only · All required votes in. Your side loses if you confirm.',
     );
     expect(screen.queryByText(/No more votes/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Take Back' })).toBeEnabled();

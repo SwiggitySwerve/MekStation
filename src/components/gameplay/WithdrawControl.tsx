@@ -97,7 +97,7 @@ export function WithdrawControl({
               edges.current[index] = element;
             }}
             icon={icon}
-            label={edge}
+            label={edge.charAt(0).toUpperCase() + edge.slice(1)}
             role="radio"
             aria-checked={selectedEdge === edge}
             tabIndex={selectedEdge === edge ? 0 : -1}

@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { SideMark } from '@/components/multiplayer/SideMark';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { GameStatus } from '@/types/gameplay';
 
@@ -208,23 +209,18 @@ export function BattleTopControls({
   const state = session.currentState;
   const descriptionId = React.useId();
   const finished = state.status === GameStatus.Completed;
-  const instruction = turnInstruction(state, viewerSideOf(view));
+  const viewer = viewerSideOf(view);
+  const sideNames = view.serverBattle?.sideNames;
+  const instruction = turnInstruction(state, viewer);
   const result = finished
     ? (view.serverBattle?.result ??
-      boardResult(
-        session,
-        view.shellMode === 'gm' ? null : viewerSideOf(view),
-        view.serverBattle?.sideNames,
-      ))
+      boardResult(session, view.shellMode === 'gm' ? null : viewer, sideNames))
     : undefined;
-  const stage = result?.stage ?? turnStage(state, view.serverBattle?.sideNames);
-  const goal = shownBattleGoal(
-    state,
-    session.config.turnLimit,
-    viewerSideOf(view),
-  );
+  const stage = result?.stage ?? turnStage(state, sideNames);
+  const goal = shownBattleGoal(state, session.config.turnLimit, viewer);
   const trigger = battlePanelTrigger(panel, show);
   const advance = view.phaseAdvanceControl;
+  const { activeSide } = view.phaseQueueProjection;
   const waiting = !finished && !view.serverBattle?.watching && advance?.waiting;
   const ownTurn =
     !finished &&
@@ -334,15 +330,16 @@ export function BattleTopControls({
           {!finished && <PendingUnits view={view} />}
           {ownTurn && (
             <span className={styles.waiting} data-map-fit-inset role="status">
-              Your turn
+              Your Turn
             </span>
           )}
           {waiting && (
             <div
               className={styles.waiting}
               data-map-fit-inset
-              data-side={view.phaseQueueProjection.activeSide}
+              data-side={activeSide}
             >
+              <SideMark side={activeSide} />
               <PhaseAdvanceControl
                 control={advance}
                 waitingText={

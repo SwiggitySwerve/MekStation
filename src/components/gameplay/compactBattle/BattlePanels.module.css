@@ -58,7 +58,7 @@
 .battle > .panel[data-battle-panel='details'] {
   grid-column: between-start / between-end;
   margin-inline-start: 4px;
-  max-height: min(100%, 28rem);
+  max-height: calc(min(100%, 28rem) - var(--row-trim, 0px));
 }
 /* The viewer's side sits above the unit name. Keep it visible when the
    player inspects a finished unit, which may belong to the other side. */
@@ -72,9 +72,12 @@
   margin-inline-start: 0;
   width: min(100%, 22rem);
   /* 45px heading, then whole rows with their dividers. */
-  max-height: min(
-    100%,
-    clamp(90px, round(down, var(--details-height, 22cqmax), 45px), 225px)
+  max-height: calc(
+    min(
+        100%,
+        clamp(90px, round(down, var(--details-height, 22cqmax), 45px), 225px)
+      ) -
+      var(--row-trim, 0px)
   );
 }
 /* A finished volley keeps the result, replay, inbox and shot count. Give
@@ -196,6 +199,14 @@
   .battle[data-phone-battle][data-correcting] .controls :is(.crew, .corner) {
     visibility: hidden;
   }
+}
+/* Two complete value rows between the heading and verdict. Limit the form
+   by the long edge in either orientation and reserve two 44px steps plus
+   the 8px pointer beside the pencil, so the bubble never covers Back. */
+.battle[data-phone-battle]
+  > .panel[data-battle-panel='details']:has([data-gm-number]) {
+  max-width: min(32cqmax, 100% - 96px);
+  --correction-height: clamp(177px, 27cqmax, 221px);
 }
 .panel[data-battle-panel='details'] > .body:has([data-correction-form]) > div {
   padding: 0;

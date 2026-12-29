@@ -10,6 +10,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import Link from 'next/link';
 
 import type { IMatchPausedInfo } from '@/hooks/useMultiplayerSession';
 import type {
@@ -382,11 +383,12 @@ describe('co-op unit control on the battle screen', () => {
 
   it('names the local turn, including the computer standing in for this player', () => {
     renderFor('pid_guest', battle);
-    expect(
-      screen
-        .getByTestId('compact-status')
-        .closest('[data-battle-window="round"]'),
-    ).toHaveTextContent('Your turn');
+    const ownTurn = screen.getByText('Your Turn', {
+      selector: '[role="status"]',
+    });
+    expect(ownTurn.closest('[data-battle-window="round"]')).not.toBeNull();
+    expect(ownTurn).not.toHaveAttribute('data-side');
+    expect(ownTurn.children).toHaveLength(0);
     cleanup();
     renderFor('pid_guest', control(battle, 'computer', 'owner-disconnected'));
     const bar = screen
@@ -548,7 +550,9 @@ describe('two players on one side of a hosted match', () => {
       <NetworkedGameSurface
         spectator={spectator}
         roomHeader={
-          withExit ? <a href="/multiplayer">Back to Multiplayer</a> : undefined
+          withExit ? (
+            <Link href="/multiplayer">Back to Multiplayer</Link>
+          ) : undefined
         }
         fitViewport
         mirrorSession={buildMirrorSession(session.events)}

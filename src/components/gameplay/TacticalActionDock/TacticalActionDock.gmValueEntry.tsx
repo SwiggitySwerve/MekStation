@@ -20,6 +20,7 @@ import {
   tracksHeat,
 } from '@/utils/gameplay/gmCorrectionRules';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IGmTacticalCommandPreviewRequest } from './TacticalActionDock.gmIntervention';
 
@@ -184,6 +185,7 @@ function readHex(text: string) {
 
 function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
   const surface = useBattleSurface();
+  const currentHex = React.useId();
   const [fields, setFields] = useState(() => ({
     hex: '',
     facing: unit.facing,
@@ -225,10 +227,13 @@ function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
     <>
       <BattleRow>
         <span>Tap a hex</span>
+        <span id={currentHex} hidden>
+          Current hex {coordToKey(unit.position)}
+        </span>
         <input
           className="min-h-11 w-24 bg-transparent text-right"
           aria-label="Hex"
-          aria-description={`Current hex ${coordToKey(unit.position)}`}
+          aria-describedby={currentHex}
           value={fields.hex}
           autoComplete="off"
           onChange={(event) => edit({ hex: event.target.value })}
@@ -254,12 +259,12 @@ function InitiativeEntry({
   onChange,
 }: BattleEntryProps): React.ReactElement {
   const state = session.currentState;
-  const [fields, setFields] = useState(() => {
-    const winner = state.initiativeWinner ?? GameSide.Player;
-    return { winner, firstMover: state.firstMover ?? winner };
-  });
+  const winner = state.initiativeWinner ?? GameSide.Player;
+  const current = { winner, firstMover: state.firstMover ?? winner };
+  const [draft, setDraft] = useState<typeof current>();
+  const fields = draft ?? current;
   const edit = (next: typeof fields): void => {
-    setFields(next);
+    setDraft(next);
     onChange({
       family: 'turn-order',
       initiativeWinner: next.winner,
@@ -279,6 +284,7 @@ function InitiativeEntry({
       <ChoiceField
         name="first-mover"
         label="Moves First"
+        editOnReselect={!draft && pendingInitiativeWinner(session) !== null}
         value={fields.firstMover}
         options={sideOptions(session)}
         onEdit={(value) => edit({ ...fields, firstMover: value as GameSide })}

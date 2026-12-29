@@ -67,23 +67,23 @@ describe('WithdrawControl', () => {
     const edge = (name: string) => screen.getByRole('radio', { name });
     expect(
       screen.getAllByRole('radio').filter((node) => node.tabIndex === 0),
-    ).toEqual([edge('north')]);
-    edge('north').focus();
+    ).toEqual([edge('North')]);
+    edge('North').focus();
     for (const [key, name] of [
-      ['End', 'east'],
-      ['ArrowRight', 'west'],
-      ['ArrowDown', 'north'],
-      ['ArrowLeft', 'west'],
-      ['ArrowUp', 'east'],
-      ['Home', 'west'],
+      ['End', 'East'],
+      ['ArrowRight', 'West'],
+      ['ArrowDown', 'North'],
+      ['ArrowLeft', 'West'],
+      ['ArrowUp', 'East'],
+      ['Home', 'West'],
     ]) {
       fireEvent.keyDown(document.activeElement!, { key });
       expect(edge(name)).toHaveFocus();
       expect(edge(name)).toBeChecked();
       expect(edge(name)).toHaveAttribute('tabindex', '0');
     }
-    fireEvent.keyDown(edge('west'), { key: 'ArrowRight', altKey: true });
-    expect(edge('west')).toBeChecked();
+    fireEvent.keyDown(edge('West'), { key: 'ArrowRight', altKey: true });
+    expect(edge('West')).toBeChecked();
     expect(onDeclare).not.toHaveBeenCalled();
   });
 
@@ -170,13 +170,13 @@ describe('WithdrawControl', () => {
     expect(isAnyDialogOpen()).toBe(true);
     const cancel = screen.getByRole('button', { name: 'Cancel withdrawal' });
     expect(cancel).toHaveFocus();
-    fireEvent.click(screen.getByRole('radio', { name: 'east' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'East' }));
     fireEvent.click(cancel);
     expect(toggle).toHaveFocus();
     expect(isAnyDialogOpen()).toBe(false);
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     fireEvent.click(toggle);
-    expect(screen.getByRole('radio', { name: 'north' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'North' })).toBeChecked();
     expect(onDeclare).not.toHaveBeenCalled();
   });
 
@@ -240,10 +240,10 @@ describe('WithdrawControl', () => {
     expect(panel).toHaveAttribute('data-battle-section');
     expect(panel).not.toHaveClass(battleWindowClass);
     for (const [edge, arrow] of Object.entries({
-      north: 'up',
-      south: 'down',
-      west: 'left',
-      east: 'right',
+      North: 'up',
+      South: 'down',
+      West: 'left',
+      East: 'right',
     })) {
       const choice = screen.getByRole('radio', { name: edge });
       expect(choice).toHaveAttribute('title', edge);

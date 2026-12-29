@@ -285,6 +285,17 @@
   white-space: nowrap;
   min-width: 0;
 }
+.waiting[data-side] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+.waiting > span[aria-hidden] {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--tactical-surface);
+}
 @container battle (width < 760px) {
   .turnSuffix {
     display: none;
@@ -321,21 +332,6 @@
 }
 .waiting button > svg {
   display: none;
-}
-.waiting button::after {
-  content: '';
-  order: -1;
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 1px solid var(--tactical-surface);
-  background: var(--tactical-allied);
-}
-.waiting[data-side='opponent'] button::after {
-  background: var(--tactical-opposing);
-  border-radius: 0;
-  transform: rotate(45deg);
 }
 .controls .row .status,
 .controls .row .pending {

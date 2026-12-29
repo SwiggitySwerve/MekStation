@@ -54,6 +54,14 @@
 .mission .briefing {
   padding-inline-start: 0;
 }
+/* In the two-row panel a long mission name can use three lines beside
+   Back and Copy without pushing the Preview controls below the fold. */
+@container battle (width < 640px) and (height < 640px) {
+  .name {
+    font-size: 12px;
+    line-height: 14px;
+  }
+}
 @container battle (width < 768px) or (height < 600px) {
   .mission [data-battle-row] {
     min-height: 45px;

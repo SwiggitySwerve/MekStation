@@ -42,8 +42,8 @@ const unit = (id: string, name: string, side: GameSide) => ({
   piloting: 5,
 });
 
-function battle(held: object = {}) {
-  const started = startGame(
+function startBattle(held: object, sequencedTurns = false) {
+  return startGame(
     createGameSession(
       {
         mapRadius: 6,
@@ -55,11 +55,18 @@ function battle(held: object = {}) {
         { ...unit('player-1', 'Atlas', GameSide.Player), ...held },
         { ...unit('opponent-1', 'Marauder', GameSide.Opponent), ...held },
       ],
-      { id: 'match-correction', createdAt: '2026-09-02T00:00:00.000Z' },
+      {
+        id: 'match-correction',
+        createdAt: '2026-09-02T00:00:00.000Z',
+        sequencedTurns,
+      },
     ),
     GameSide.Player,
   );
-  return advancePhase(rollInitiative(started, GameSide.Player));
+}
+
+function battle(held: object = {}) {
+  return advancePhase(rollInitiative(startBattle(held), GameSide.Player));
 }
 
 /** The recorded value; the server marks an order's first one with its id. */
@@ -170,6 +177,57 @@ it('brings the form into view and focuses it when the host opens it', async () =
   await choose(user, what, 'Initiative');
   expect(what).toHaveFocus();
   expect(scroll).not.toHaveBeenCalled();
+});
+
+it('lets the host confirm the displayed initiative winner as first mover', async () => {
+  const user = userEvent.setup();
+  const dice = [1, 1, 6, 6];
+  const session = rollInitiative(
+    startBattle({}, true),
+    undefined,
+    () => dice.shift()!,
+  );
+  expect(session.currentState.initiativeWinner).toBe(GameSide.Opponent);
+  expect(session.currentState.firstMover).toBeUndefined();
+  show(surface(session.events));
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(user, screen.getByLabelText('Correction'), 'Initiative');
+  const first = screen.getByLabelText('Moves First');
+  const apply = screen.getByRole('button', { name: 'Correct' });
+  expect(first).toHaveAttribute('value', GameSide.Opponent);
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Choose who moves first',
+  );
+  expect(apply).toBeDisabled();
+  await choose(
+    user,
+    screen.getByLabelText('Initiative Winner'),
+    GameSide.Opponent,
+  );
+  expect(apply).toBeDisabled();
+  await choose(user, first, GameSide.Opponent);
+  expect(first).toHaveFocus();
+  expect(apply).toBeEnabled();
+  await user.click(apply);
+  expect(toServerIntent(onSendGameIntent.mock.calls.flat()[0])).toEqual({
+    kind: 'GmCorrection',
+    correction: {
+      family: 'initiative',
+      winner: GameSide.Opponent,
+      firstMover: GameSide.Opponent,
+    },
+  });
+});
+
+it('keeps the missing roll warning before either side wins initiative', async () => {
+  const user = userEvent.setup();
+  show(surface(startBattle({}, true).events));
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(user, screen.getByLabelText('Correction'), 'Initiative');
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Initiative has not been rolled',
+  );
+  expect(screen.getByRole('button', { name: 'Correct' })).toBeDisabled();
 });
 
 it('sets the ordinary orders aside only while the host is editing', async () => {
@@ -759,6 +817,8 @@ it('says why the battle does not take a value', async () => {
   );
   const column = screen.getByLabelText('Hex');
   expect(column).toHaveValue('');
+  expect(column).toHaveAccessibleDescription(/^Current hex -?\d+,-?\d+$/);
+  expect(column).toHaveAttribute('aria-describedby');
   await user.type(column, '40,0');
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
     'is not on the map',

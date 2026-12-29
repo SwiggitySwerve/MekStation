@@ -7,6 +7,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { createDemoSession } from '@/__fixtures__/gameplay';
+import { SideMark } from '@/components/multiplayer/SideMark';
 import {
   Facing,
   GamePhase,
@@ -14,6 +15,7 @@ import {
   GameStatus,
   TokenUnitType,
 } from '@/types/gameplay';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { createAttackResolvedEvent } from '@/utils/gameplay/gameEvents';
 
 import type { IGameplayLayoutViewProps } from '../../GameplayLayout.render';
@@ -199,6 +201,46 @@ it.each([false, true])(
     expect(menu()).toBe('menu');
     rerender(bar('menu'));
     expect(menu()).toBe('menu');
+  },
+);
+
+it.each(ALL_GAME_SIDES)(
+  'shows one map marker for the active %s turn on a hosted phone',
+  (activeSide) => {
+    const base = view(true, true);
+    const teammate = activeSide === base.playerSide;
+    const game = {
+      ...base,
+      phaseQueueProjection: {
+        ...base.phaseQueueProjection,
+        activeSide,
+        // A hidden opponent's side is public even when the unit is not.
+        activeUnitId: teammate ? 'a' : null,
+      },
+      commandedBy: () => (teammate ? 'Dana' : undefined),
+      phaseAdvanceControl: {
+        label: teammate ? 'Waiting for Dana' : 'Waiting for opponent',
+        waiting: true,
+        disabled: true,
+        onAdvance: jest.fn(),
+      },
+    };
+    render(
+      <BattleSurface.Provider value={{ ...surface(false), phone: true }}>
+        <BattleTopControls view={game} panel={null} show={jest.fn()} />
+      </BattleSurface.Provider>,
+    );
+    const waiting = screen.getByTestId('sp-advance-phase-button');
+    expect(waiting).toHaveTextContent(
+      teammate ? 'Dana’s Turn' : 'Opponent’s Turn',
+    );
+    expect(waiting).toBeDisabled();
+    const slot = waiting.closest('[data-side]')!;
+    expect(slot).toHaveAttribute('data-side', activeSide);
+    const markers = slot.querySelectorAll(':scope > span[aria-hidden="true"]');
+    expect(markers).toHaveLength(1);
+    const shared = render(<SideMark side={activeSide} />).container;
+    expect(markers[0]).toEqual(shared.firstElementChild);
   },
 );
 
