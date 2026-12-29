@@ -4864,54 +4864,69 @@ test('empty hex taps and rotation preserve the melee target and a single confirm
   expect(declarations).toEqual([enemy]);
 });
 
-test('desktop movement records leave the actor and first waypoint on the same map @game', async ({
-  page,
-}, info) => {
-  await page.setViewportSize(viewport(1440, 900));
-  await page.goto('/gameplay/games/demo');
-  await beginPlayerMovement(page);
-  const actor = page.getByTestId('unit-token-unit-player-1');
-  const marker = page.getByTestId(/^waypoint-marker-/).first();
-  const camera = page.getByTestId('map-viewport-sizer');
-  const sheet = panel(page);
-  await expect(actor).toBeInViewport({ ratio: 1 });
-  await page.evaluate(() => document.fonts.ready);
+for (const [device, width, height] of [
+  ['desktop', 1440, 900],
+  ['phone', 390, 844],
+] as const) {
+  test(`${device} movement records leave the actor and first waypoint on the same map @game`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize(viewport(width, height));
+    await page.goto('/gameplay/games/demo');
+    await beginPlayerMovement(page);
+    const actor = page.getByTestId('unit-token-unit-player-1');
+    const enemy = page.getByTestId('unit-token-unit-opponent-1');
+    const enemyName = page.locator(
+      '[data-testid="tabletop-label"][data-unit-id="unit-opponent-1"] text',
+    );
+    const marker = page.getByTestId(/^waypoint-marker-/).first();
+    const camera = page.getByTestId('map-viewport-sizer');
+    const sheet = panel(page);
+    await expect(actor).toBeInViewport({ ratio: 1 });
+    await page.evaluate(() => document.fonts.ready);
 
-  for (const plotted of [false, true]) {
-    if (plotted) {
-      await page.getByTestId('step-forward').click();
-      await page.getByTestId('budget-option-walk').click();
-      await expect(marker).toBeInViewport({ ratio: 1 });
-    }
-    const before = await draft(page);
-    const view = await camera.getAttribute('viewBox');
-    await page.getByTestId('compact-unit').click();
-    await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
-    for (const name of ['Armor', 'Weapons', 'Details']) {
-      const tab = sheet.getByRole('tab', { name });
-      await tab.click();
-      await expect(tab).toHaveAttribute('aria-selected', 'true');
-      await expect(sheet).toBeInViewport({ ratio: 1 });
-      // The Atlas selection ring can reach into the first step's hex.
-      // Both map objects must stay clear of the record on every tab.
-      for (const target of [
-        { label: 'Atlas', locator: actor },
-        ...(plotted ? [{ label: 'First step', locator: marker }] : []),
-      ]) {
-        await expectNoOverlap(
-          [{ label: name, locator: sheet }, target],
-          'Desktop movement record',
-        );
+    for (const plotted of [false, true]) {
+      if (plotted) {
+        await page.getByTestId('step-forward').click();
+        if (device === 'phone') await orders(page).tap();
+        await page.getByTestId('budget-option-walk').click();
+        if (device === 'phone') await closeBattlePanel(page);
+        await expect(marker).toBeInViewport({ ratio: 1 });
       }
+      const before = await draft(page);
+      const view = await camera.getAttribute('viewBox');
+      if (device === 'phone') await page.getByTestId('compact-focus').tap();
+      await page.getByTestId('compact-unit').click();
+      await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+      for (const name of ['Armor', 'Weapons', 'Details']) {
+        const tab = sheet.getByRole('tab', { name });
+        await tab.click();
+        await expect(tab).toHaveAttribute('aria-selected', 'true');
+        await expect(sheet).toBeInViewport({ ratio: 1 });
+        // The Atlas selection ring can reach into the first step's hex.
+        // Covering the Hunchback used to suppress its name altogether.
+        await expect(enemyName).toHaveText('Hunchback');
+        for (const target of [
+          { label: 'Atlas', locator: actor },
+          { label: 'Hunchback', locator: enemy },
+          { label: 'Enemy name', locator: enemyName },
+          ...(plotted ? [{ label: 'First step', locator: marker }] : []),
+        ]) {
+          await expectNoOverlap(
+            [{ label: name, locator: sheet }, target],
+            device + ' movement record',
+          );
+        }
+        await expect(camera).toHaveAttribute('viewBox', view!);
+        await page.screenshot({
+          path: info.outputPath(
+            `movement-${plotted ? 'step' : 'rest'}-${name}.png`,
+          ),
+        });
+      }
+      await closeBattlePanel(page);
       await expect(camera).toHaveAttribute('viewBox', view!);
-      await page.screenshot({
-        path: info.outputPath(
-          `movement-${plotted ? 'step' : 'rest'}-${name}.png`,
-        ),
-      });
+      expect(await draft(page)).toEqual(before);
     }
-    await closeBattlePanel(page);
-    await expect(camera).toHaveAttribute('viewBox', view!);
-    expect(await draft(page)).toEqual(before);
-  }
-});
+  });
+}

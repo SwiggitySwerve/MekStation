@@ -648,7 +648,17 @@
   .roundBody > [data-battle-result] p svg {
     max-width: 12px;
     max-height: 12px;
-    vertical-align: middle;
+    vertical-align: var(--reason-align, middle);
+  }
+}
+/* The open rim encloses the round and up to two lines of result. Keep
+   the 14px title centred in the top half and the icon on the baseline
+   so it cannot push the last line through the bottom of the rim. */
+.roundWindow[data-inspecting][data-expanded] {
+  --reason-space: 22px;
+  --reason-align: -1px;
+  .roundBody > [data-battle-result] p {
+    padding-bottom: 2px;
   }
 }
 /* Keep the side selectors and a whole unit row above a clear map. */

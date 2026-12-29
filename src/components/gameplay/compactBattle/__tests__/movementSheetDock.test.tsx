@@ -2,7 +2,10 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
-import { playerId } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
+import {
+  opponentId,
+  playerId,
+} from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { GamePhase } from '@/types/gameplay';
 
 import { hosted, reach, size } from './sharedBattle.test-helpers';
@@ -15,13 +18,61 @@ afterEach(() => {
   size(original.width, original.height);
 });
 
-function placeWaypoint(actor: Element, box: DOMRect) {
+function placeMark(actor: Element, id: string, box: DOMRect) {
   const marker = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-  marker.dataset.testid = 'waypoint-marker-1-0';
+  marker.dataset.testid = id;
   actor.after(marker);
   jest.spyOn(marker, 'getBoundingClientRect').mockReturnValue(box);
   return marker;
 }
+
+it.each([
+  ['ignores the hidden pad below a free mover', 480, 160, '', ''],
+  ['leaves the bottom edge to the mover', 670, 370, 'start', ''],
+  ['clears a name below the enemy base', 380, 535, 'start', '', true],
+  ['fits between the enemy above and the mover below', 560, 160, '', '168px'],
+  ['protects the mover if neither edge can clear both', 670, 90, 'start', ''],
+] as const)(
+  'a phone record %s',
+  (_, moverY, enemyY, expected, limit, name?: boolean) => {
+    size(390, 844);
+    render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+    jest
+      .spyOn(
+        screen.getByTestId('unit-token-' + playerId),
+        'getBoundingClientRect',
+      )
+      .mockReturnValue(new DOMRect(165, moverY, 60, 50));
+    const enemy = screen.getByTestId('unit-token-' + opponentId);
+    jest
+      .spyOn(enemy, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(165, enemyY, 60, 50));
+    if (name)
+      placeMark(enemy, 'tabletop-label', new DOMRect(130, enemyY + 54, 85, 20));
+    // The phone hides the pad but keeps its grid and the bottom-row actions.
+    jest
+      .spyOn(screen.getByTestId('order-corner'), 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(286, 688, 96, 148));
+    const sheet = screen.getByTestId('compact-panel');
+    jest
+      .spyOn(sheet, 'getBoundingClientRect')
+      .mockImplementation(
+        () =>
+          new DOMRect(
+            8,
+            sheet.style.placeSelf.startsWith('start') ? 62 : 594,
+            374,
+            188,
+          ),
+      );
+    fireEvent.click(screen.getByTestId('compact-focus'));
+    fireEvent.click(screen.getByTestId('compact-unit'));
+    expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+    expect(screen.getByTestId('order-corner')).toHaveAttribute('data-away');
+    expect(sheet.style.placeSelf).toBe(expected);
+    expect(sheet.style.maxHeight).toBe(limit);
+  },
+);
 
 it('keeps the phone team list off the waypoint and the record off the mover without moving the map', () => {
   size(320, 568);
@@ -33,7 +84,11 @@ it('keeps the phone team list off the waypoint and the record off the mover with
   jest
     .spyOn(actor, 'getBoundingClientRect')
     .mockReturnValue(new DOMRect(164, 434, 40, 48));
-  const marker = placeWaypoint(actor, new DOMRect(58, 430, 28, 28));
+  const marker = placeMark(
+    actor,
+    'waypoint-marker-1-0',
+    new DOMRect(58, 430, 28, 28),
+  );
   const panel = screen.getByTestId('compact-panel');
   jest.spyOn(panel, 'getBoundingClientRect').mockImplementation(() => {
     const team = panel.dataset.battlePanel === 'team';
@@ -82,16 +137,38 @@ it.each([
     'start end',
     '642px',
   ],
+  [
+    'stays below the first step when the other rail has a unit',
+    338,
+    372,
+    418,
+    318,
+    '',
+    '275px',
+    true,
+  ],
 ] as const)(
   'a movement sheet %s',
-  (_, actorX, actorY, stepX, height, expected, limit) => {
+  (_, actorX, actorY, stepX, height, expected, limit, enemy?: boolean) => {
     size(1440, 900);
     render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
     const actor = screen.getByTestId('unit-token-' + playerId);
     jest
       .spyOn(actor, 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(actorX - 32, actorY - 47, 64, 80));
-    placeWaypoint(actor, new DOMRect(stepX - 14, 531, 28, 28));
+    placeMark(
+      actor,
+      'waypoint-marker-1-0',
+      new DOMRect(stepX - 14, 531, 28, 28),
+    );
+    if (enemy) {
+      jest
+        .spyOn(
+          screen.getByTestId('unit-token-' + opponentId),
+          'getBoundingClientRect',
+        )
+        .mockReturnValue(new DOMRect(930, 140, 105, 80));
+    }
     jest
       .spyOn(screen.getByTestId('order-corner'), 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(1150, 708, 282, 184));
@@ -102,8 +179,8 @@ it.each([
         if (this.dataset.battlePanel !== 'unit') return bounds.call(this);
         const dock = this.style.placeSelf;
         return new DOMRect(
-          dock === 'start end' ? 966 : 58,
-          dock ? 62 : 838 - height,
+          dock.endsWith('end') ? 966 : 58,
+          dock.startsWith('start') ? 62 : 838 - height,
           416,
           height,
         );

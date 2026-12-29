@@ -226,7 +226,11 @@
 /* Replace the camera rows with the arc swatches. Keeping the toggle on
    its own row lets a second tap return to the same camera controls. */
 .flyout[data-camera-view]:has([data-key-body]:not([hidden]))
-  > :not([data-paint-key], [data-testid='tabletop-details-toggle']) {
+  > :is(
+    button:not([data-testid='tabletop-details-toggle']),
+    .zoomRow,
+    [data-camera-rotation-view]
+  ) {
   display: none;
 }
 .flyout[data-camera-view] [data-key-body] {

@@ -19,6 +19,7 @@ import {
   pass,
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { expectClearBoard } from './helpers/mobileBattle';
 import {
   aimWheelIfTarget,
   battleAdvance,
@@ -167,6 +168,54 @@ test('three people fight until one side is left', async ({
     }
     await cal.screenshot({ path: info.outputPath('winner.png') });
     await bea.screenshot({ path: info.outputPath('first-out.png') });
+    // The winner gets just the reason. The other seats also see who won.
+    for (const [player, seat] of [
+      [bea, 'loser'],
+      [cal, 'winner'],
+    ] as const) {
+      await player.setViewportSize({ width: 320, height: 568 });
+      const status = battlePhase(player);
+      await status.click();
+      await expect(status).toHaveAttribute('aria-expanded', 'true');
+      const reason = player.getByTestId('match-result').locator('p');
+      await expect(reason).toHaveText(
+        player === cal
+          ? 'Last side standing'
+          : 'Charlie wins · Last side standing',
+      );
+      for (const [width, height] of [
+        [320, 568],
+        [390, 844],
+      ]) {
+        await player.setViewportSize({ width, height });
+        await expectClearBoard(player, 'Finished three-side roster');
+        await player.screenshot({
+          path: info.outputPath(`result-${seat}-${width}.png`),
+        });
+        const frame = (await status.boundingBox())!;
+        const title = (await status.getByTestId('phase-name').boundingBox())!;
+        const lines = await reason.evaluate((row) => {
+          const text = document.createRange();
+          text.selectNodeContents(row.lastChild!);
+          return Array.from(text.getClientRects(), (r) => r.y + r.height / 2);
+        });
+        // Check ink by line centres: the font's ascenders and descenders
+        // extend outside its 12px line boxes even when the ink does not.
+        const first = title.y + title.height / 2;
+        expect
+          .soft(title.y - frame.y, 'Inset above the round')
+          .toBeGreaterThanOrEqual(4);
+        expect
+          .soft(lines[0] - first, 'Separate title and reason')
+          .toBeGreaterThanOrEqual(12);
+        expect
+          .soft(
+            frame.y + frame.height - lines.at(-1)!,
+            'Inset below the reason',
+          )
+          .toBeGreaterThanOrEqual(9);
+      }
+    }
   } finally {
     await Promise.all(people.map((page) => page.context().close()));
     await deleteIdentities(request, ids);
