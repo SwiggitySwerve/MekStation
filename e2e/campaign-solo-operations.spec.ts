@@ -33,6 +33,7 @@ import {
   designs,
   recordedCondition,
 } from './helpers/soloCampaignSettlement';
+import { seatOf, seatReserve } from './helpers/soloCustomJourney';
 
 // The lost-reply check must intercept the Apply request. WebKit can send
 // requests from a controlled page past Playwright's route handler.
@@ -388,15 +389,19 @@ async function journey(page: Page, desk: IDesk) {
     await expect(summary(next, 'Saved Rules for Future Battles')).toContainText(
       'Using defaults',
     );
-    const assignment = summary(next, 'Pilot Assignment');
-    await assignment
-      .getByRole('combobox', { name: 'Unit', exact: true })
-      .selectOption(unitId);
-    await assignment
-      .getByRole('combobox', { name: 'Available Pilot' })
-      .selectOption(desk.pilots[2].pilotId);
-    updated = (await command(next, 'AssignPilot', 'Assign Pilot')).desk;
-    expect(updated.units[0].unit.pilotId).toBe(desk.pilots[2].pilotId);
+    // A destroyed Atlas stays in the roster but cannot take a new pilot.
+    const deployed = seatOf(settled, unitId);
+    let assignmentId = unitId;
+    if (deployed.readiness === 'Destroyed') {
+      expect(deployed.status).toBe('blocked');
+      const units = summary(next, 'Pilot Assignment').getByRole('combobox', {
+        name: 'Unit',
+        exact: true,
+      });
+      await expect(units.locator(`option[value="${unitId}"]`)).toHaveCount(0);
+      assignmentId = desk.units[1].unit.unitId;
+    }
+    updated = await seatReserve(next, assignmentId, desk.pilots[2].pilotId);
   }
   const recordedMission = summary(next, 'Mission History')
     .getByRole('listitem')
