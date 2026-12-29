@@ -190,7 +190,7 @@ function MarkAwayButton({
         ) : (
           <span id={checkId} className="leading-4">
             <strong className="block font-semibold">Check on {name}?</strong>{' '}
-            Marked away after {AWAY_QUESTION_MS / 1000} s without a reply.
+            Away if no reply in {AWAY_QUESTION_MS / 1000} s.
           </span>
         )}
         {action}

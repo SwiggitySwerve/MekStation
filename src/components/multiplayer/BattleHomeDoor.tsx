@@ -97,6 +97,14 @@ export function BattleHomeDoorPanel(
   const advice = (!friendAway || waiting) && (
     <p>Friends rejoin in the same browser.</p>
   );
+  const closedStatus = (
+    <span className="font-normal text-amber-200">
+      {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
+    </span>
+  );
+  const statusLine = (
+    <MenuOutlet host={recovery?.status}>{closedStatus}</MenuOutlet>
+  );
   const reopen = (
     <>
       {elsewhere && (
@@ -108,9 +116,7 @@ export function BattleHomeDoorPanel(
         </BattleRow>
       )}
       {waiting && addresses.length > 0 && (
-        <BattleRow>
-          <span>Reopen the network for other devices.</span>
-        </BattleRow>
+        <span className="sr-only">Reopen the network for other devices.</span>
       )}
       <BattleRow>
         {addresses.length === 0 ? (
@@ -127,8 +133,11 @@ export function BattleHomeDoorPanel(
             ]}
           />
         ) : waiting ? (
-          <span>
-            Network Address <strong className="font-mono">{address}</strong>
+          <span className="leading-4">
+            {statusLine}
+            <span className="block">
+              Network Address <strong>{address}</strong>
+            </span>
           </span>
         ) : (
           <span>{address}</span>
@@ -167,11 +176,6 @@ export function BattleHomeDoorPanel(
       )}
     </>
   );
-  const closedStatus = (
-    <span className="font-normal text-amber-200">
-      {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
-    </span>
-  );
   const requestOnly = pending && recovery?.attention != null;
   const devices = open && (
     <HomeDoorDeviceRows
@@ -189,6 +193,7 @@ export function BattleHomeDoorPanel(
   const content = (
     <BattleSection
       role="region"
+      ref={pending ? recovery?.setRequestPanel : undefined}
       data-testid="home-door-control"
       data-network-recovery={waiting && (!open || pending) ? '' : undefined}
       data-match-actions=""
@@ -272,12 +277,8 @@ export function BattleHomeDoorPanel(
         )
       ) : waiting ? (
         <>
-          <BattleRow>
-            <div className="flex flex-wrap items-baseline gap-x-2 leading-4">
-              <h2 className="font-semibold">{title}</h2>
-              <MenuOutlet host={recovery?.status}>{closedStatus}</MenuOutlet>
-            </div>
-          </BattleRow>
+          <h2 className="sr-only">{title}</h2>
+          {addresses.length !== 1 && <BattleRow>{statusLine}</BattleRow>}
           {reopen}
         </>
       ) : (

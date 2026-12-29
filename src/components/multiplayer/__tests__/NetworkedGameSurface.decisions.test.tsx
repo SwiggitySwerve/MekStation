@@ -295,7 +295,9 @@ describe('decisions while a player is away', () => {
     expect(check.closest('[data-battle-row]')).toHaveTextContent(
       'Check on Bea?',
     );
-    expect(check).toHaveAccessibleDescription(/Check on Bea.*away after 30 s/i);
+    expect(check).toHaveAccessibleDescription(
+      'Check on Bea? Away if no reply in 30 s.',
+    );
     expect(screen.getByText('Waiting for Bea to agree.')).toAppearBefore(
       screen.getByText('You chose the computer.'),
     );
@@ -385,7 +387,7 @@ describe('private concession decisions', () => {
   it('states the remaining team’s agreement once when the last unanswered teammate leaves', () => {
     render(vote({ ...proposal, open: [] }));
     expect(screen.getByTestId('concession-notice')).toHaveTextContent(
-      'All teammates still here and fighting have agreed.Your side loses if you confirm.',
+      'All required votes in.Your side loses if you confirm.',
     );
     expect(screen.queryByText(/No more votes/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Take Back' })).toBeEnabled();
@@ -411,9 +413,7 @@ describe('private concession decisions', () => {
   it('leads with why voting is complete and still requires an explicit confirmation', () => {
     render(vote({ ...proposal, open: [], by: ['Dana'] }));
     const notice = screen.getByTestId('concession-notice');
-    expect(notice).toHaveTextContent(
-      /Team Only\s*No more votes are needed\. Everyone still here and fighting has agreed\./,
-    );
+    expect(notice).toHaveTextContent(/Team Only\s*All required votes in\./);
     expect(notice).toHaveTextContent('Dana');
     expect(notice).toHaveTextContent(/your side loses/i);
     fireEvent.click(screen.getByRole('button', { name: 'Concede' }));

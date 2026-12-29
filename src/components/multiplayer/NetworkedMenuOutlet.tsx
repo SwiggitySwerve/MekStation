@@ -34,6 +34,7 @@ export const PauseRecoveryHost = React.createContext<
   | {
       readonly tools: HTMLElement | null;
       readonly request: HTMLElement | null;
+      readonly setRequestPanel: React.RefCallback<HTMLDivElement>;
       readonly status: HTMLElement | null | undefined;
       readonly attention: HTMLElement | null;
     }

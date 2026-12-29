@@ -1012,7 +1012,7 @@ describe('two players on one side of a hosted match', () => {
       expect(button('Take Back')).toBeVisible();
       expect(button('Concede')).toBeVisible();
       expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
-        'No more votes are needed. Everyone still here and fighting has agreed.',
+        'All required votes in.',
       );
       expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
         /your side loses/i,

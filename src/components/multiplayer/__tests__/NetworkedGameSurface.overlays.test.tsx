@@ -221,6 +221,8 @@ it('explains waiting before optional concession and rejoin help', () => {
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect(panel).toBeVisible();
+  expect(screen.getByText('Choose substitute')).toBeVisible();
+  expect(screen.getByText(/Waiting for/)).toBeVisible();
   const list = dialog.querySelector('[data-battle-scroll]');
   expect(list?.previousElementSibling).toHaveAttribute('data-wheel-rim');
   expect(list).toContainElement(screen.getByText('Rejoin help'));
