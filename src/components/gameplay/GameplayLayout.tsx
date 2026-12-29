@@ -76,9 +76,8 @@ import {
   recordSheetHeatDissipation,
 } from './recordSheetLiveFacts';
 import {
-  advanceIcon,
-  advanceLabel,
   attackPassReason,
+  playerPhaseAction,
 } from './turnSequence/turnPresentation';
 import { useNamedBattle } from './unitDesignNames';
 
@@ -574,10 +573,7 @@ export function GameplayLayout({
     if (!control) return undefined;
     return {
       ...control,
-      label: currentState.sequencedTurns
-        ? advanceLabel(currentState)
-        : control.label,
-      icon: advanceIcon(currentState),
+      ...playerPhaseAction(currentState, control.label),
     };
   }, [
     currentState,

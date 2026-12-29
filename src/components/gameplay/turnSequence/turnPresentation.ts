@@ -278,6 +278,15 @@ export function turnInstruction(
   }
 }
 
+/** In older games a player rolls and begins the round in one action, even
+ * when a first mover is present. The GM can still advance directly. */
+export function playerPhaseAction(state: IGameState, legacyLabel?: string) {
+  const original = state.sequencedTurns ? undefined : legacyLabel;
+  if (!state.sequencedTurns && state.phase === GamePhase.Initiative)
+    return { label: original ?? 'Roll Initiative', icon: 'roll' as const };
+  return { label: original ?? advanceLabel(state), icon: advanceIcon(state) };
+}
+
 /** The picture for what `advanceLabel` says. */
 export function advanceIcon(state: IGameState): AppIconName {
   switch (state.phase) {

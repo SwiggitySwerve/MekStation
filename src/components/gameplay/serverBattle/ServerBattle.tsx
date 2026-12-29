@@ -46,7 +46,7 @@ import type { IFreeOrder } from './useFreeOrder';
 import { useGameMovementPlanning } from '../battleMovement/useGameMovementPlanning';
 import { GameplayLayout } from '../GameplayLayout';
 import { lobbyPilotNames } from '../pilotDisplayName';
-import { advanceIcon, advanceLabel } from '../turnSequence/turnPresentation';
+import { playerPhaseAction } from '../turnSequence/turnPresentation';
 import { useServerMelee } from './useServerMelee';
 import { serverOrderKey, useServerOrders } from './useServerOrders';
 
@@ -297,12 +297,7 @@ function ProjectedBattle({
   const active = state.status === GameStatus.Active;
   const allowed = active && gate.available && inSync;
   const waiting = opponent && !onOpponent;
-  // Rolling initiative also opens the movement phase in an old battle.
-  const rolls = !state.sequencedTurns && state.phase === GamePhase.Initiative;
-  const phaseEnd = {
-    label: rolls ? 'Roll Initiative' : advanceLabel(state),
-    icon: rolls ? ('roll' as const) : advanceIcon(state),
-  };
+  const phaseEnd = playerPhaseAction(state);
   const advance =
     !active || actor || winner || watching
       ? undefined

@@ -618,7 +618,7 @@ describe('A save from before the sequenced turns', () => {
     const { sequencedTurns: _omitted, ...oldState } = base.currentState;
     const session = {
       ...base,
-      currentState: { ...oldState, phase },
+      currentState: { ...oldState, phase, firstMover: GameSide.Player },
     };
     useGameplayStore.setState({ session });
     render(
@@ -633,14 +633,20 @@ describe('A save from before the sequenced turns', () => {
     );
   }
 
-  it('keeps the original phase action accessible behind an icon', () => {
-    openSave(GamePhase.Heat);
-    const button = screen.getByTestId('sp-advance-phase-button');
-    expect(button).toBeVisible();
-    expect(button).toHaveAccessibleName('Continue');
-    expect(button.querySelector('[data-icon-name="flame"]')).toBeVisible();
-    expect(button.querySelector('.sr-only')).toHaveTextContent('Continue');
-  });
+  it.each([
+    [GamePhase.Heat, 'Continue', 'flame'],
+    [GamePhase.Initiative, 'Roll Initiative & Begin', 'roll'],
+  ] as const)(
+    'keeps the original phase action accessible behind an icon in %s',
+    (phase, name, icon) => {
+      openSave(phase);
+      const button = screen.getByTestId('sp-advance-phase-button');
+      expect(button).toBeVisible();
+      expect(button).toHaveAccessibleName(name);
+      expect(button.querySelector(`[data-icon-name="${icon}"]`)).toBeVisible();
+      expect(button.querySelector('.sr-only')).toHaveTextContent(name);
+    },
+  );
 
   it('opens in the same screen, with its turn order behind the status', () => {
     openSave(GamePhase.Movement);
