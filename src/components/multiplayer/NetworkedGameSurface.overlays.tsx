@@ -348,6 +348,7 @@ export function MatchPauseOverlay({
           {/* Keep the host listening for device requests while the menu is folded. */}
           <div
             id={optionsId}
+            data-whole-actions={expanded ? '' : undefined}
             data-pause-options=""
             hidden={!expanded}
             className="snap-start"

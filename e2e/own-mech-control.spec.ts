@@ -226,6 +226,35 @@ async function pausePicture(
         await expect(reopen.locator('..')).toBeInViewport({ ratio: 1 });
       } else if (await reopen.isVisible())
         await expect(reopen).toBeInViewport({ ratio: 1 });
+      // The shared rim trims the opening view after ResizeObserver runs.
+      const clipped = () =>
+        pause.locator('[data-battle-scroll]').evaluate((body) => {
+          const view = body.getBoundingClientRect();
+          return Array.from(body.querySelectorAll('button, a, summary, select'))
+            .filter((item) => {
+              const box = item.getBoundingClientRect();
+              return (
+                box.height > 0 &&
+                box.top < view.bottom - 0.5 &&
+                box.bottom > view.bottom + 0.5
+              );
+            })
+            .map((item) => item.getAttribute('aria-label') ?? item.textContent);
+        });
+      await expect
+        .poll(clipped, { message: name + ' at ' + width })
+        .toEqual([]);
+      const pinnedGap = await pause.evaluate((window) => {
+        const decision = window.querySelector('[data-pause-decision] button');
+        const toggle = window.querySelector('button[data-pause-options]')!;
+        return (
+          decision &&
+          decision.getBoundingClientRect().top -
+            toggle.getBoundingClientRect().bottom
+        );
+      });
+      if (pinnedGap !== null)
+        expect.soft(pinnedGap, name + ' at ' + width).toBeGreaterThanOrEqual(4);
       await page.screenshot({
         animations: 'disabled',
         path: info.outputPath(name + '-options-' + width + '.png'),
@@ -726,7 +755,28 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(news).toContainText('The computer commands', {
       timeout: 30_000,
     });
-    await picture(cal, info, 'computer-stands-in');
+    await picture(
+      cal,
+      info,
+      'computer-stands-in',
+      async () => {
+        const layout = await news.evaluate((row) => {
+          const icon = row.querySelector('svg')!.getBoundingClientRect();
+          const text = document.createRange();
+          text.selectNodeContents(row.querySelector('span')!.lastChild!);
+          const lines = Array.from(text.getClientRects());
+          const bar = row
+            .closest('[data-battle-window="round"]')!
+            .getBoundingClientRect();
+          return {
+            inset: icon.left - bar.left,
+            starts: [...new Set(lines.map((r) => r.left - icon.right))],
+          };
+        });
+        expect.soft(layout).toEqual({ inset: 8, starts: [8] });
+      },
+      pausePhones,
+    );
     const passes = [pass(dana), pass(bea), battleAdvance(dana)];
     await expect
       .poll(
