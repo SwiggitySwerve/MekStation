@@ -13,12 +13,14 @@ import {
   GameStatus,
   TokenUnitType,
 } from '@/types/gameplay';
+import { createAttackResolvedEvent } from '@/utils/gameplay/gameEvents';
 
 import type { IGameplayLayoutViewProps } from '../../GameplayLayout.render';
 import type { IBattleSurface } from '../BattleSurface';
 import type { IBattlePanels } from '../useBattlePanels';
 
 import { movementDecision } from '../../MovementIntentComposer/movementDecision';
+import { visibleVolley } from '../../turnSequence/TurnReadout';
 import { BattleControls } from '../BattleControls';
 import { BattleSurface } from '../BattleSurface';
 import { BattleTopControls } from '../BattleTopControls';
@@ -485,6 +487,67 @@ it.each([
       expect(onPass).toHaveBeenCalledTimes(1);
     }
     expect(screen.getByTestId('compact-orders')).toBeInTheDocument();
+  },
+);
+
+it.each([false, true])(
+  'names the shot review by count and keeps focus when opened (finished=%s)',
+  (finished) => {
+    const base = view();
+    const state = {
+      ...base.session.currentState,
+      sequencedTurns: true as const,
+      phase: GamePhase.PhysicalAttack,
+      status: finished ? GameStatus.Completed : GameStatus.Active,
+    };
+    const controls = panels();
+    function board(count: number, open = false) {
+      const events = [
+        createAttackResolvedEvent('g', 1, 2, 'a', 'e', 'ppc', 4, 7, false),
+        createAttackResolvedEvent('g', 2, 2, 'a', 'e', 'ppc', 5, 7, false),
+      ].slice(0, count);
+      const shots = visibleVolley(state, events);
+      const boardSurface: IBattleSurface = {
+        ...surface(true),
+        finished: finished ? {} : undefined,
+        panel: open ? 'log' : null,
+        volley: { shots, current: shots[0], select: jest.fn() },
+      };
+      return (
+        <BattleSurface.Provider value={boardSurface}>
+          <BattleControls
+            view={{
+              ...base,
+              session: { ...base.session, currentState: state },
+              visibleEvents: events,
+            }}
+            choosing={false}
+            panels={{ ...controls, surface: boardSurface }}
+            dock={null}
+            direct={false}
+            passOnly={undefined}
+            decision={null}
+            setSystems={jest.fn()}
+            stepsFolded={false}
+          />
+        </BattleSurface.Provider>
+      );
+    }
+    const { rerender } = render(board(2));
+    const button = screen.getByRole('button', { name: 'Review 2 shots' });
+    expect(button).toHaveAttribute('title', 'Review 2 shots');
+    rerender(board(1));
+    expect(button).toHaveAccessibleName('Review 1 shot');
+    expect(button).toHaveAttribute('title', 'Review 1 shot');
+    button.focus();
+    fireEvent.click(button);
+    expect(controls.show).toHaveBeenCalledWith('log', button);
+    rerender(board(1, true));
+    const label = finished ? 'Close Shots' : 'Review 1 shot';
+    expect(button).toHaveAccessibleName(label);
+    expect(button).toHaveAttribute('title', label);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveFocus();
   },
 );
 

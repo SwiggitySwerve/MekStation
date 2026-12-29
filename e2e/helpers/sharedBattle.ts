@@ -281,7 +281,7 @@ export async function openMovementKey(page: Page): Promise<Locator> {
 }
 
 export async function reviewShots(page: Page): Promise<Locator> {
-  const open = page.getByRole('button', { name: /Review \d+ shots/ });
+  const open = page.getByRole('button', { name: /^Review \d+ shots?$/ });
   await expect(open).toBeVisible();
   if ((await open.getAttribute('aria-expanded')) !== 'true') await open.click();
   const review = page.getByRole('region', {

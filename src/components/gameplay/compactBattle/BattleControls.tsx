@@ -2,6 +2,7 @@ import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { GameStatus } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 
 import type { BattlePanelHost } from './useBattlePanels';
 
@@ -49,8 +50,9 @@ export function BattleControls({
   const shooting = surface?.shooting;
   const shots = surface?.volley?.shots.length ?? 0;
   const closingShots = !!surface?.finished && panel === 'log';
-  const reviewLabel =
-    surface?.finished && shots === 1 ? '1 Shot' : `${shots} Shots`;
+  const reviewLabel = closingShots
+    ? 'Close Shots'
+    : `Review ${plural(shots, 'shot')}`;
   const local = commandsActiveUnit(view);
   const trigger = battlePanelTrigger(panel, show);
   const moving = !!decision && !passOnly;
@@ -101,12 +103,8 @@ export function BattleControls({
       className={styles.review}
       {...trigger('log')}
       aria-controls="compact-shot-results"
-      aria-label={
-        closingShots ? 'Close Shots' : 'Review ' + reviewLabel.toLowerCase()
-      }
-      title={
-        closingShots ? 'Close Shots' : 'Review ' + reviewLabel.toLowerCase()
-      }
+      aria-label={reviewLabel}
+      title={reviewLabel}
     >
       <AppIcon name={panel === 'log' ? 'close' : 'list'} size="inline" />
       {shots}

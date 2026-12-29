@@ -6,7 +6,7 @@
 import React, { useMemo, useState } from 'react';
 
 import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
-import type { IWeapon } from '@/simulation/ai/types';
+import type { useGameplayStore } from '@/stores/useGameplayStore';
 import type { IHexCoordinate } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -70,8 +70,10 @@ const roll = (needed: number) =>
 const STRAFE_HELP =
   'Each weapon fires at every unit in these hexes, friends too, at their woods and buildings, and at nothing else this turn.';
 
+type GameplayState = ReturnType<typeof useGameplayStore.getState>;
+
 interface IStrafeMount {
-  readonly weapon: IWeapon;
+  readonly weapon: ReturnType<GameplayState['hexAttackWeapons']>[number];
   readonly alone: ReturnType<typeof planStrafe>;
 }
 

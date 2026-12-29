@@ -1240,7 +1240,11 @@ test.describe('multiplayer live vault-auth flow', () => {
       // A lethal volley opens the finished board immediately. Its expanded
       // review button is now the Close Shots action.
       const shotToggle = first.getByRole('button', {
-        name: outcome === 'Melee' ? /^Review \d+ shots$/i : 'Close Shots',
+        name:
+          outcome === 'Melee'
+            ? `Review ${weaponIds.length} shots`
+            : 'Close Shots',
+        exact: true,
       });
       for (const size of [
         { width: 375, height: 560 },
