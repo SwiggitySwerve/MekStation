@@ -567,6 +567,7 @@ describe('keys the log leaves alone', () => {
 describe('resizes', () => {
   type ResizeCallback = () => void;
   let resize: ResizeCallback | undefined;
+  let rimWidth = 0;
   let size = { width: 300, height: MAX_HEIGHT };
   const descriptors = {
     clientWidth: Object.getOwnPropertyDescriptor(
@@ -581,12 +582,16 @@ describe('resizes', () => {
 
   beforeEach(() => {
     resize = undefined;
+    rimWidth = 0;
     size = { width: 300, height: MAX_HEIGHT };
     const isScroller = (el: Element): boolean =>
       el.getAttribute('data-testid') === 'event-log-content';
     Object.defineProperty(Element.prototype, 'clientWidth', {
       configurable: true,
       get(this: Element) {
+        if (this.getAttribute('data-testid') === 'event-log-list') {
+          return size.width - rimWidth;
+        }
         return isScroller(this) ? size.width : 0;
       },
     });
@@ -637,6 +642,41 @@ describe('resizes', () => {
     size = { ...size, height: 2 * MAX_HEIGHT };
     act(() => resize?.());
     expect(mountedRowIds().length).toBeGreaterThan(before);
+  });
+
+  it('remeasures a reopened search result when the scroll rim narrows only the list', () => {
+    size = { width: 304, height: 91 };
+    jest
+      .mocked(HTMLElement.prototype.getBoundingClientRect)
+      .mockImplementation(function (this: HTMLElement) {
+        const id = this.dataset.rowId;
+        const wrapped = id === 'ev-6' || (id === 'ev-7' && rimWidth > 0);
+        return new DOMRect(0, 0, size.width - rimWidth, wrapped ? 52 : 44);
+      });
+    renderLog(makeLog(18), { floating: true });
+    search('Walked');
+    fireEvent.click(screen.getByTestId('event-log-search-next'));
+    fireEvent.click(screen.getByTestId('event-log-close'));
+    fireEvent.click(screen.getByTestId('event-log-toggle'));
+    const match = list().querySelector<HTMLElement>('[aria-current="true"]')!;
+    expect(match.dataset.rowId).toBe('ev-7');
+    const top = () =>
+      Number(match.dataset.rowIndex) * 44 - scroller().scrollTop;
+    expect(top()).toBe(44);
+    // The rim reserves 12px of padding after the native dialog opens.
+    rimWidth = 12;
+    act(() => resize?.());
+    expect(scroller().clientWidth).toBe(304);
+    expect(list().clientWidth).toBe(292);
+    expect(top()).toBeGreaterThanOrEqual(0);
+    expect(top() + match.getBoundingClientRect().height).toBeLessThanOrEqual(
+      size.height,
+    );
+
+    scrollLog(50);
+    rimWidth = 0;
+    act(() => resize?.());
+    expect(scroller().scrollTop).toBe(50);
   });
 });
 

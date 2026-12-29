@@ -144,6 +144,7 @@ export function useEventLogWindow(
   const previousRows = useRef<{
     ids: readonly string[];
     tops: readonly number[];
+    width: number | undefined;
   } | null>(null);
   const pendingRange = useRef<((rows: EventLogRowRange) => void) | null>(null);
   const scrollRef = useCallback((element: HTMLDivElement | null) => {
@@ -248,7 +249,8 @@ export function useEventLogWindow(
     if (!previousRows.current && activeMatchId) {
       setAnchor({ kind: 'center', id: activeMatchId });
     }
-    previousRows.current = { ids, tops };
+    const list = listRef.current;
+    previousRows.current = { ids, tops, width: list?.clientWidth };
     const resized =
       scroller.clientHeight > 0 && scroller.clientHeight !== viewport;
     if (resized) {
@@ -258,7 +260,6 @@ export function useEventLogWindow(
       scroller.scrollTop = scrollTop;
     }
     appliedTop.current = scroller.scrollTop;
-    const list = listRef.current;
     if (!list) return;
     let next: Map<string, number> | undefined;
     for (const child of Array.from(list.children) as HTMLElement[]) {
@@ -299,15 +300,18 @@ export function useEventLogWindow(
   // feed slot resized) changes how many rows are in view.
   useEffect(() => {
     if (!scroller || typeof ResizeObserver === 'undefined') return;
-    let width = scroller.clientWidth;
+    let width = previousRows.current?.width;
     let height = scroller.clientHeight;
     const observer = new ResizeObserver(() => {
       if (scroller.clientHeight !== height) {
         height = scroller.clientHeight;
         if (height > 0) setViewport(height);
       }
-      if (scroller.clientWidth === width) return;
-      width = scroller.clientWidth;
+      // The scroll rim adds padding after the dialog opens. That narrows
+      // the list without changing the scroller's padding-inclusive width.
+      const nextWidth = listRef.current?.clientWidth;
+      if (nextWidth === width) return;
+      width = nextWidth;
       setHeights(new Map());
     });
     observer.observe(scroller);
