@@ -528,7 +528,9 @@
 .window[data-pause-window] {
   /* Keep the 44px heading and 44px answer fixed. As with rewind, cap the
      height on short, nearly square boards to leave 70% of the map clear. */
-  max-height: min(33svmax, calc(100% - 16px), max(184px, 28svh));
+  max-height: calc(
+    min(33svmax, 100% - 16px, max(184px, 28svh)) - var(--row-trim, 0px)
+  );
   /* Use the portrait line lengths on a short phone, too. */
   width: min(22rem, calc(100% - 16px), max(288px, 52svh));
 }

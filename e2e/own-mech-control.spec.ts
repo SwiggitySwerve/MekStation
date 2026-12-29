@@ -224,6 +224,22 @@ async function pausePicture(
         });
       } else if (await reopen.isVisible())
         await expect(reopen).toBeInViewport({ ratio: 1 });
+      const clipped = await pause
+        .locator('[data-battle-scroll]')
+        .evaluate((body) => {
+          const view = body.getBoundingClientRect();
+          return Array.from(body.querySelectorAll('button, a, summary, select'))
+            .filter((item) => {
+              const box = item.getBoundingClientRect();
+              return (
+                box.height > 0 &&
+                box.top < view.bottom - 0.5 &&
+                box.bottom > view.bottom + 0.5
+              );
+            })
+            .map((item) => item.getAttribute('aria-label') ?? item.textContent);
+        });
+      expect.soft(clipped, name + ' at ' + width).toEqual([]);
       await page.screenshot({
         animations: 'disabled',
         path: info.outputPath(name + '-options-' + width + '.png'),
