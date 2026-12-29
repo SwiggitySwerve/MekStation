@@ -65,6 +65,7 @@ describe('shot summary roll words', () => {
       action: 'Medium Laser hit Atlas',
       roll: ' (rolled 10, needed 4+)',
       damage: 0,
+      impact: '5 stopped by cover, +2 heat',
       detail: ': 5 stopped by cover, +2 heat',
     });
     expect(attackSentence(covered, names, weaponNames)).toBe(

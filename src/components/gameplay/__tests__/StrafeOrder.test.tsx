@@ -112,6 +112,73 @@ it('keeps the weapon count, heat and odds beside Strafe when a weapon is removed
   );
 });
 
+it('counts matching wing lasers in one row and fires the selected mounts in order', () => {
+  const live = show(3);
+  fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
+  const count = screen.getByRole('spinbutton', { name: 'Large Laser' });
+  const less = screen.getByRole('button', { name: 'Decrease Large Laser' });
+  const more = screen.getByRole('button', { name: 'Increase Large Laser' });
+  expect(screen.getAllByText('Large Laser')).toHaveLength(1);
+  expect(count).toHaveValue(4);
+  expect(count).toHaveAccessibleDescription('Heat 8 each');
+  expect(more).toBeDisabled();
+  fireEvent.click(less);
+  expect(count).toHaveValue(3);
+  expect(screen.getByRole('status')).toHaveTextContent('4 weapons · Heat 27');
+  fireEvent.change(count, { target: { value: '1' } });
+  fireEvent.click(more);
+  expect(count).toHaveValue(2);
+  expect(screen.getByTestId('strafe-fire')).toHaveAccessibleDescription(
+    '3 weapons · Heat 19 foe To hit 8+ 42%',
+  );
+  const mounts = live.getUnitWeapons(STRAFER);
+  const nose = mounts.find(
+    ({ name, location }) => name === 'Medium Laser' && location === 'NOSE',
+  )!;
+  const wings = mounts.filter(({ name }) => name === 'Large Laser');
+  fireEvent.click(screen.getByTestId('strafe-fire'));
+  const shot = live
+    .getSession()
+    .events.find(({ type }) => type === GameEventType.AttackDeclared);
+  expect((shot?.payload as IAttackDeclaredPayload).weapons).toEqual([
+    nose.id,
+    wings[0]!.id,
+    wings[1]!.id,
+  ]);
+});
+
+it('keeps refused mounts and different heat or damage separate even with the same name', () => {
+  const live = overflown(3);
+  const mounts = live.getUnitWeapons(STRAFER);
+  const wings = mounts.filter(({ name }) => name === 'Large Laser');
+  jest.spyOn(live, 'getUnitWeapons').mockReturnValue(
+    mounts.map((weapon) => {
+      if (weapon === wings[0]) return { ...weapon, heat: weapon.heat + 1 };
+      if (weapon === wings[1]) return { ...weapon, damage: weapon.damage + 1 };
+      return weapon;
+    }),
+  );
+  show(3, live);
+  fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
+  expect(screen.getByRole('spinbutton', { name: 'Large Laser' })).toHaveValue(
+    2,
+  );
+  const singles = screen.getAllByRole('checkbox', { name: 'Large Laser' });
+  expect(singles).toHaveLength(2);
+  expect(singles[0]).toHaveAccessibleDescription('Heat 9');
+  expect(singles[1]).toHaveAccessibleDescription('Heat 8');
+  const medium = screen.getAllByRole('checkbox', { name: 'Medium Laser' });
+  expect(medium).toHaveLength(3);
+  expect(medium[0]).toBeChecked();
+  for (const rear of medium.slice(1)) {
+    expect(rear).toBeDisabled();
+    expect(rear).not.toBeChecked();
+    expect(rear).toHaveAccessibleDescription(
+      'No selected weapons can fire into the front arc',
+    );
+  }
+});
+
 it('shows both signed parts of the starting hex in the fixed heading', () => {
   const live = overflown(3);
   const start = { q: -12, r: -13 };
@@ -290,6 +357,12 @@ it('sends nothing without a weapon and leaves the missiles out', () => {
   boxes
     .filter((box) => (box as HTMLInputElement).checked)
     .forEach((box) => fireEvent.click(box));
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Large Laser' }), {
+    target: { value: '0' },
+  });
+  expect(
+    screen.getByRole('button', { name: 'Decrease Large Laser' }),
+  ).toBeDisabled();
   expect(screen.getByTestId('strafe-fire')).toBeDisabled();
   expect(screen.getByTestId('strafe-fire')).toHaveAccessibleDescription(
     /0 weapons.*Heat 0.*No weapon chosen/,

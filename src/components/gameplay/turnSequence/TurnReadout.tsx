@@ -18,6 +18,7 @@ import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { BattleAction, BattleWindow } from '../compactBattle/BattleWindow';
 import { RollText } from '../RollText';
+import { ShotFacts } from './ShotFacts';
 import { shotOutcome, ShotOutcomeKind, type IShotOutcome } from './shotOutcome';
 import { attackSummary } from './shotSummary';
 import { ShotSummaryButton } from './ShotSummaryButton';
@@ -225,9 +226,10 @@ export function VolleyReview({
   const { shot, destroyed, outcome } = shots[index];
   const weapons = { ...revealedWeaponNames(events), ...weaponNames };
   const target = names[shot.targetId];
-  const attacker = shot.attackerId && (
-    <strong>{names[shot.attackerId] ?? 'Attacker'}</strong>
-  );
+  const attackerName = shot.attackerId
+    ? (names[shot.attackerId] ?? 'Attacker')
+    : undefined;
+  const attacker = attackerName && <strong>{attackerName}</strong>;
   // Keep the damage with the count unless that space announces a loss.
   const summary = attackSummary(
     finished && !shot.attackerId ? { ...shot, weaponId: '' } : shot,
@@ -288,7 +290,11 @@ export function VolleyReview({
     </span>
   );
   const sentence = (
-    <p {...(!finished && !ownLine && outcomeMark)}>
+    <p
+      {...(!finished && !ownLine && outcomeMark)}
+      hidden={finished}
+      id={finished ? `${reportId}-sentence` : undefined}
+    >
       {!finished && attacker && <>{attacker} </>}
       {summary.action}
       {roll && <> {roll}</>}
@@ -310,10 +316,7 @@ export function VolleyReview({
   const report = (
     <>
       {sentence}
-      {finished ? (
-        !briefMiss &&
-        outcome.detail && <p className="text-xs">{outcome.detail}</p>
-      ) : ownLine ? (
+      {ownLine ? (
         <p className="text-xs" {...outcomeMark}>
           {!hit && (
             <span
@@ -337,7 +340,16 @@ export function VolleyReview({
       className={styles.description}
       data-testid="shot-description"
     >
-      {report}
+      {finished ? (
+        <ShotFacts
+          result={shots[index]}
+          summary={summary}
+          attacker={attackerName}
+          target={target}
+        />
+      ) : (
+        report
+      )}
     </div>
   ) : (
     report
@@ -370,7 +382,6 @@ export function VolleyReview({
                   summary={summary}
                   target={target}
                   position={position}
-                  roll={roll}
                   reportId={reportId}
                   verdict={
                     <span data-outcome-label {...(!hit && outcomeMark)}>
@@ -380,6 +391,7 @@ export function VolleyReview({
                     </span>
                   }
                 >
+                  {sentence}
                   {description}
                 </ShotSummaryButton>
               ) : (

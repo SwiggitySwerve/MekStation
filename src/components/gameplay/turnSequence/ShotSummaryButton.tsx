@@ -6,6 +6,7 @@ import { LogSign } from '@/components/ui/Log';
 import type { IShotResult } from './TurnReadout';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { shotRoll } from '../rollReadout';
 import { shortDisplayName } from '../tabletop/labelNames';
 import { weaponDisplayName } from '../weaponDisplayName';
 import { shotLocationCodes, type IAttackSummary } from './shotSummary';
@@ -16,7 +17,6 @@ interface IShotSummaryButtonProps {
   readonly summary: IAttackSummary;
   readonly target?: string;
   readonly position: React.ReactNode;
-  readonly roll: React.ReactNode;
   readonly verdict: React.ReactNode;
   readonly reportId: string;
   readonly children: React.ReactNode;
@@ -29,7 +29,6 @@ export function ShotSummaryButton({
   summary,
   target,
   position,
-  roll,
   verdict,
   reportId,
   children,
@@ -50,7 +49,7 @@ export function ShotSummaryButton({
         data-testid="shot-summary"
         title={detailsLabel}
         aria-controls={reportId}
-        aria-describedby={reportId}
+        aria-describedby={`${reportId}-sentence`}
         aria-expanded={open}
         onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
@@ -68,23 +67,30 @@ export function ShotSummaryButton({
           )}
           <AppIcon name={open ? 'chevron-up' : 'chevron-down'} size="inline" />
         </span>
-        {!open && (
-          <span className={styles.reading} data-testid="shot-reading">
-            <span className={styles.weapon}>
-              {weaponDisplayName(summary.weapon)}
-            </span>
-            {' → '}
-            <span className={styles.target}>{name}</span>
-            {tag?.ordinal != null && (
-              <span className={styles.ordinal} data-testid="shot-target-number">
-                {' '}
-                {tag.ordinal}
-              </span>
-            )}
-            {location && <span className={styles.location}> {location}</span>}
-            {roll && <> {roll}</>}
+        <span className={styles.reading} data-testid="shot-reading">
+          <span className={styles.weapon}>
+            {weaponDisplayName(summary.weapon)}
           </span>
-        )}
+          {' → '}
+          <span className={styles.target}>{name}</span>
+          {tag?.ordinal != null && (
+            <span className={styles.ordinal} data-testid="shot-target-number">
+              {' '}
+              {tag.ordinal}
+            </span>
+          )}
+          {location && <span className={styles.location}> {location}</span>}
+          {summary.roll && (
+            <strong
+              className={styles.comparison}
+              role="img"
+              aria-label={summary.roll.trim()}
+            >
+              {' '}
+              {shotRoll(result.shot.roll, result.shot.toHitNumber)}
+            </strong>
+          )}
+        </span>
       </button>
       <div className={styles.reportSlot} hidden={!open}>
         {children}

@@ -681,6 +681,16 @@ async function expectReadableShot(
   await summary.tap();
   const description = shots.getByTestId('shot-description');
   await expect(description).toBeInViewport({ ratio: 1 });
+  const reading = shots.getByTestId('shot-reading');
+  await expect(reading).toBeVisible();
+  await expect(reading).toContainText(/\d+ \/ \d+\+/);
+  await expect(description.getByRole('term').first()).toBeInViewport({
+    ratio: 1,
+  });
+  expect((await description.boundingBox())!.width).toBeGreaterThanOrEqual(
+    (await pager.boundingBox())!.width - 1,
+  );
+  await expectClearMap(shots.page(), 'Expanded shot facts');
   // Allow a short report to fit on one line. When the text scrolls, show
   // at least two full lines, allowing for integer clientHeight rounding.
   const { visible, required } = await description.evaluate((element) => {

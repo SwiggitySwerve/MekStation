@@ -6,6 +6,7 @@
 import React, { useMemo, useState } from 'react';
 
 import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
+import type { IWeapon } from '@/simulation/ai/types';
 import type { IHexCoordinate } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -30,7 +31,7 @@ import {
 } from './compactBattle/BattleFields';
 import { BattleOrderDialog } from './compactBattle/BattleOrderDialog';
 import { useBattleSurface } from './compactBattle/BattleSurface';
-import { BattleAction } from './compactBattle/BattleWindow';
+import { BattleAction, BattleRow } from './compactBattle/BattleWindow';
 import { sideName } from './sideLook';
 import { deriveLabelNames } from './tabletop/labelNames';
 
@@ -65,6 +66,90 @@ function TargetName({
 
 const roll = (needed: number) =>
   needed > 12 ? 'Cannot be hit' : `To hit ${Math.max(2, needed)}+`;
+
+interface IStrafeMount {
+  readonly weapon: IWeapon;
+  readonly alone: ReturnType<typeof planStrafe>;
+}
+
+/** Opposite wings can make the same shot. Compare the guns and their
+ * forecasts for this run, keeping every refused mount beside its reason. */
+function strafeGroups(rows: readonly IStrafeMount[]) {
+  const groups = new Map<string, IStrafeMount[]>();
+  for (const row of rows) {
+    const { weapon, alone } = row;
+    const key = alone.ok
+      ? JSON.stringify([
+          { ...weapon, id: undefined, location: undefined },
+          alone.shots.map(
+            ({ toHitNumber, weaponAttacks }) =>
+              weaponAttacks?.[0]?.toHitNumber ?? toHitNumber,
+          ),
+          alone.terrain.map(
+            ({ weaponAttacks }) => weaponAttacks[0]?.toHitNumber,
+          ),
+        ])
+      : weapon.id;
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+  }
+  return Array.from(groups.values());
+}
+
+function StrafeWeapons({
+  group,
+  left,
+  setLeft,
+}: {
+  readonly group: readonly IStrafeMount[];
+  readonly left: ReadonlySet<string>;
+  readonly setLeft: (next: ReadonlySet<string>) => void;
+}) {
+  const heat = React.useId();
+  const { weapon, alone } = group[0];
+  const ids = group.map(({ weapon }) => weapon.id);
+  const selected = ids.filter((id) => !left.has(id));
+  const choose = (count: number) => {
+    const next = new Set(left);
+    // Keep the selected mounts. Remove from the end or add the first free one.
+    for (const id of selected.slice(count)) next.add(id);
+    if (count > selected.length) {
+      const free = ids.filter((id) => left.has(id));
+      for (const id of free.slice(0, count - selected.length)) next.delete(id);
+    }
+    setLeft(next);
+  };
+  if (group.length === 1)
+    return (
+      <BattleCheck
+        label={weapon.name}
+        disabled={!alone.ok}
+        checked={alone.ok && selected.length === 1}
+        onChange={(checked) => choose(Number(checked))}
+        description={alone.ok ? `Heat ${weapon.heat}` : alone.reason}
+      />
+    );
+  return (
+    <BattleRow>
+      <span>
+        {weapon.name}
+        <small id={heat} className="block text-xs">
+          Heat {weapon.heat} each
+        </small>
+      </span>
+      <BattleCount
+        hideLabel
+        label={weapon.name}
+        describedBy={heat}
+        value={selected.length}
+        min={0}
+        max={ids.length}
+        onChange={choose}
+      />
+    </BattleRow>
+  );
+}
 
 function StrafeDialog({
   battle,
@@ -276,19 +361,12 @@ function StrafeDialog({
             if (next) setHexes(next);
           }}
         />
-        {rows.map(({ weapon, alone }) => (
-          <BattleCheck
-            key={weapon.id}
-            label={weapon.name}
-            disabled={!alone.ok}
-            checked={weaponIds.includes(weapon.id)}
-            onChange={(checked) => {
-              const next = new Set(left);
-              if (checked) next.delete(weapon.id);
-              else next.add(weapon.id);
-              setLeft(next);
-            }}
-            description={alone.ok ? `Heat ${weapon.heat}` : alone.reason}
+        {strafeGroups(rows).map((group) => (
+          <StrafeWeapons
+            key={group[0].weapon.id}
+            group={group}
+            left={left}
+            setLeft={setLeft}
           />
         ))}
         <p className="text-tactical-text-strong text-xs">

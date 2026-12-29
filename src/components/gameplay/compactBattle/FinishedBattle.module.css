@@ -13,6 +13,16 @@
    the bottom row. Its close button restores the camera, team and shots.
    Keep the same fit insets so that closing the sheet never moves the map. */
 @container battle (orientation: landscape) and (height < 400px) and (width < 600px) {
+  /* The expanded shot uses the bottom row. Closing it restores the tools. */
+  .battle[data-finished][data-phone-battle]:has(
+      [data-testid='shot-summary'][aria-expanded='true']
+    ) {
+    .controls .bottom,
+    [data-map-toolbar]:has([data-testid='isometric-rotation-controls']),
+    [data-testid='battle-view-3d-heading-controls'] {
+      visibility: hidden;
+    }
+  }
   .battle[data-finished][data-phone-battle][data-panel='unit'] {
     .controls .bottom,
     .controls .corner,

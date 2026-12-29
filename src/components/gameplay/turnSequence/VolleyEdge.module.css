@@ -69,28 +69,9 @@
   gap: 4px;
 }
 .edge p,
-.finished p {
-  hyphens: none;
-}
-.edge p {
-  text-wrap: pretty;
-}
-.finished p {
-  text-wrap: balance;
-}
-/* Keep the two readings together. Align the 16px dice inside the line so
-   they do not push the bottom of the second line below the scrollport. */
-.finished .comparison {
-  white-space: nowrap;
-}
-.reading .comparison,
-.finished .comparison > [title] {
-  display: inline-flex;
-  align-items: center;
-  vertical-align: top;
-}
-.finished .description .comparison > [title] {
-  margin: 0 2px 0 0;
+.reading .comparison {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 .damage {
   display: inline-flex;
@@ -111,6 +92,7 @@
   font-size: 12px;
 }
 .finished .pager {
+  flex-wrap: wrap;
   gap: 0;
 }
 .finished .pager [data-battle-action] svg {
@@ -138,34 +120,21 @@
 .heading {
   gap: 8px;
 }
-/* Keep the count and outcome on the same tap when the full report takes
-   the reading's place. A two-line verdict still fits beside three lines. */
-.pager .summary[aria-expanded='true'] {
-  flex: none;
-  min-width: 70px;
-  max-width: 86px;
-  align-self: stretch;
-  justify-content: center;
-}
-.summary[aria-expanded='true'] .heading {
-  display: grid;
-  grid-template-columns: auto 16px;
-  height: auto;
-  gap: 2px 4px;
-  white-space: normal;
-  overflow-wrap: normal;
-}
-.summary[aria-expanded='true']
-  .heading
-  > :is(.loss, .damage, [data-outcome-label]) {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  justify-self: start;
-}
+/* Keep the two shot lines and both arrows together. Facts use the full
+   width below them, even when the weapon or the model name is long. */
 .reportSlot {
   position: relative;
-  flex: 1;
+  order: 1;
+  flex-basis: 100%;
   min-width: 0;
+}
+.reportSlot [data-shot-facts] > div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 4px;
+}
+.reportSlot dt {
+  color: var(--tactical-text-secondary);
 }
 .weapon,
 .target,
@@ -186,21 +155,9 @@
 .summary:has(.ordinal) {
   padding-inline: 4px 0;
 }
-.reading:has(.ordinal) .comparison svg {
-  width: 14px !important;
-  height: 14px !important;
-  margin-right: 0;
-}
 .location {
   flex: none;
   max-width: 22%;
-}
-.reading .comparison {
-  flex: none;
-  column-gap: 2px;
-}
-.reading .comparison > [title] {
-  margin: 0;
 }
 .pager button:first-of-type {
   margin-left: auto;
@@ -243,9 +200,32 @@
   scrollbar-width: thin;
 }
 .finished .description {
-  max-height: 3lh;
+  max-height: 6lh;
   line-height: 16px;
-  padding-inline: 4px 12px;
+  padding-inline: 8px 16px;
+}
+@container battle (height < 720px) {
+  .finished .description {
+    max-height: 3lh;
+  }
+}
+@container battle (height < 620px) {
+  .finished .description {
+    max-height: 2lh;
+  }
+}
+@container battle (orientation: portrait) and (height < 520px) {
+  .finished .description {
+    line-height: 14px;
+  }
+}
+/* On a short landscape board expand down into the tool row. Leave the
+   close button in the corner and keep the map roll above the strip. */
+@container battle (orientation: landscape) and (height < 400px) and (width < 600px) {
+  .finished:has(.summary[aria-expanded='true']) {
+    bottom: 8px;
+    width: min(304px, 100% - 64px);
+  }
 }
 @container battle (width < 600px) {
   .edge .description {

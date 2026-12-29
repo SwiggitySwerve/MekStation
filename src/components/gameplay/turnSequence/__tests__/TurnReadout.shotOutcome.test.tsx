@@ -382,11 +382,8 @@ it('opens a finished shot from its one-line weapon, chassis, location and roll',
   expect(toggle).toHaveAccessibleName(/1 of 2.*10 damage.*PPC → Warhammer RL/);
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
   const reading = within(toggle).getByTestId('shot-reading');
-  expect(reading).toHaveTextContent(
-    /^PPC → Warhammer RL \(rolled 5, needed 4\+\)$/,
-  );
-  expect(within(reading).getByTitle('Rolled')).toBeVisible();
-  expect(within(reading).getByTitle('Roll Needed')).toBeVisible();
+  expect(reading).toHaveTextContent(/^PPC → Warhammer RL 5 \/ 4\+$/);
+  expect(toggle).toHaveAccessibleName(/rolled 5, needed 4\+/);
   expect(pager).toHaveTextContent('10 damage');
   expect(pager.querySelector('[data-icon-name="impact"]')).toBeVisible();
   const report = screen.getByTestId('shot-description');
@@ -398,19 +395,18 @@ it('opens a finished shot from its one-line weapon, chassis, location and roll',
   expect(toggle).not.toHaveAccessibleDescription(/10 damage/);
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  expect(within(toggle).queryByTestId('shot-reading')).toBeNull();
+  expect(reading).toBeVisible();
   expect(toggle).toHaveTextContent('1 of 2 10 damage');
   expect(pager).toContainElement(report);
   expect(report).toBeVisible();
-  expect(report).toHaveTextContent(
-    /^PPC hit Warhammer WHM-6R \(rolled 5, needed 4\+\).*Right Leg, \+2 heat, front arc.*BattleMaster BLR-1G$/,
-  );
+  expect(within(report).getByText('Warhammer WHM-6R')).toBeVisible();
+  expect(within(report).getByText('Right Leg, +2 heat')).toBeVisible();
+  expect(within(report).getByText('front')).toBeVisible();
+  expect(within(report).getByText('BattleMaster BLR-1G')).toBeVisible();
   expect(report).not.toHaveTextContent('damage');
   fireEvent.click(within(pager).getByRole('button', { name: 'Next Shot' }));
   expect(screen.getByTestId('shot-description')).toBeVisible();
-  expect(screen.getByTestId('shot-description')).not.toHaveTextContent(
-    'front arc',
-  );
+  expect(screen.getByTestId('shot-description')).not.toHaveTextContent('front');
   fireEvent.click(within(pager).getByTitle('Hide Shot Details'));
   expect(screen.getByTestId('shot-description')).not.toBeVisible();
   expect(within(toggle).getByTestId('shot-reading')).toBeVisible();
@@ -488,9 +484,7 @@ it('announces the next folded shot and keeps the map number separate from the sh
     /2 of 2.*5 damage.*M Laser → BattleMaster 2 LT.*rolled 10.*needed 8\+/,
   );
   const reading = within(toggle).getByTestId('shot-reading');
-  expect(reading).toHaveTextContent(
-    /^M Laser → BattleMaster 2 LT \(rolled 10, needed 8\+\)$/,
-  );
+  expect(reading).toHaveTextContent(/^M Laser → BattleMaster 2 LT 10 \/ 8\+$/);
   const number = within(reading).getByTestId('shot-target-number');
   expect(number).toHaveTextContent(/^2$/);
   expect(number.previousElementSibling).toHaveTextContent(/^BattleMaster$/);
@@ -570,7 +564,10 @@ it('keeps hidden mounts and withheld readings out of both finished views', () =>
   );
   fireEvent.click(toggle);
   expect(screen.getByTestId('shot-description')).toHaveTextContent(
-    /^Unidentified shot hit Marauder MAD-3R$/,
+    'Marauder MAD-3R',
+  );
+  expect(toggle).toHaveAccessibleDescription(
+    'Unidentified shot hit Marauder MAD-3R',
   );
   expect(screen.getByRole('region')).not.toHaveTextContent(
     /Hidden weapon|secret|rolled|damage/i,
@@ -646,7 +643,7 @@ it('keeps the finished shot count with both arrows and separates the loss from t
   expect(pager).toHaveTextContent('Short by 3');
   expect(review.textContent!.match(/miss/gi)).toHaveLength(1);
   const attack = within(review).getByTestId('shot-description');
-  expect(attack).toHaveTextContent('PPC missed');
+  expect(attack).toHaveTextContent('Atlas AS7-D');
   fireEvent.click(within(pager).getByTestId('shot-summary'));
   expect(attack).toBeVisible();
   next.focus();

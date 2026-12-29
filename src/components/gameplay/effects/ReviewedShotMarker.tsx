@@ -19,6 +19,7 @@ import {
   TabletopFootprintsContext,
   useTabletopScale,
 } from '../HexMapDisplay/TabletopContext';
+import { shotRoll } from '../rollReadout';
 import { rectsOverlap } from '../tabletop/labelReserve';
 import {
   leaderFor,
@@ -68,7 +69,7 @@ export function ReviewedShotMarker({
       ? 'var(--tactical-text-strong)'
       : 'var(--tactical-primary)';
   const roll =
-    outcome.margin === undefined ? null : `${shot.roll} / ${shot.toHitNumber}+`;
+    outcome.margin === undefined ? null : shotRoll(shot.roll, shot.toHitNumber);
   const width = roll ? 78 : 20;
   const height = 20;
   // The badge stays screen-sized, but the base and facing arrow grow with

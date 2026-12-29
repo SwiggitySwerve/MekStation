@@ -1237,7 +1237,15 @@ test('a Stuka strafes the enemy under its path @game', async ({
   const dialog = page.getByTestId('strafe-dialog');
   await onBothScreens(page, info, 'strafe', async () => {
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('checkbox').first()).toBeInViewport({
+    await expect(page.locator('[data-command-id="strafe"]')).toBeHidden();
+    await expect(
+      dialog
+        .getByText('Large Laser', { exact: true })
+        .filter({ visible: true }),
+    ).toHaveCount(1);
+    await expect(
+      dialog.getByRole('button', { name: 'Decrease Large Laser' }),
+    ).toBeInViewport({
       ratio: 1,
     });
     await expect(dialog.getByTestId('strafe-fire')).toHaveAccessibleDescription(
@@ -1250,6 +1258,14 @@ test('a Stuka strafes the enemy under its path @game', async ({
       ratio: 1,
     });
   });
+  await dialog.getByRole('button', { name: 'Decrease Large Laser' }).click();
+  await expect(dialog.getByTestId('strafe-fire')).toHaveAccessibleDescription(
+    /4 weapons.*Heat 27/,
+  );
+  await dialog.getByRole('button', { name: 'Increase Large Laser' }).click();
+  await expect(dialog.getByTestId('strafe-fire')).toHaveAccessibleDescription(
+    /5 weapons.*Heat 35/,
+  );
   await dialog.getByTestId('strafe-fire').click();
   await expect
     .poll(() =>
