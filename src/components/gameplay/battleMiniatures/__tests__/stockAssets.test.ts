@@ -182,7 +182,8 @@ itWithModels(
     expect(get.mock.calls[1][0]).toBe(assetUrl(model, 'board'));
     expect(
       parts.every(
-        (p) => p.skin && p.id.startsWith('model/atlas-r3/') && !('mount' in p),
+        (p) =>
+          p.skin && p.id.startsWith('model/atlas-original/') && !('mount' in p),
       ),
     ).toBe(true);
     expect(loadStockMounts).not.toHaveBeenCalled();

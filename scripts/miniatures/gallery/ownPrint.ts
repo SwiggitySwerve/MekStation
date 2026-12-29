@@ -88,7 +88,7 @@ export function ownPrintTreatment(
     asset.designId !== id ||
     asset.board.sha256 !== reviewed.board ||
     asset.studio.sha256 !== reviewed.studio ||
-    !isDeepStrictEqual(stockModel(id), asset)
+    !isDeepStrictEqual(stockModel(id, id), asset)
   )
     throw Error(family + ' print or stock identity mismatch ' + stockId);
   const recipe = readRecipes().find((r) => r.models.some((m) => m.id === id));

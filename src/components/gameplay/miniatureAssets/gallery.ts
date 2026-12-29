@@ -38,6 +38,18 @@ export function modelBody(
     return;
   return body;
 }
+/** @spec docs/miniature-weapon-mounts.md
+ * Reviewed stock armor covers the entire profile, including designs with a
+ * legacy print. Other profiles keep their design-specific defaults. */
+export function automaticModel(
+  body: IMiniatureBody,
+  designId: string,
+): IMiniatureAsset | undefined {
+  const preferred = body.models.find((m) => m.id === body.defaultModel);
+  if (preferred?.armorHash) return preferred;
+  return body.models.find((m) => m.designId === designId) ?? preferred;
+}
+
 /** The id of every gallery print, whatever body it belongs to. */
 export function galleryPrintIds(): readonly string[] {
   return pack.bodies.flatMap((body) => body.models.map((model) => model.id));

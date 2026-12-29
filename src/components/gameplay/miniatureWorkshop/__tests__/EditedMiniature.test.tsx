@@ -182,7 +182,7 @@ it('live-assembles custom weapons on a v2 bare body via assembleCustomMount when
   );
 });
 
-it('shows the artist print when the bare body cannot be loaded', async () => {
+it('shows the unarmed default when the prepared body cannot be loaded', async () => {
   const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
   jest.mocked(mountBodyForBase).mockReturnValue(bareBody);
   jest.mocked(loadBodySurfaces).mockRejectedValue(Error('Unavailable body'));
@@ -203,9 +203,7 @@ it('shows the artist print when the bare body cannot be loaded', async () => {
   );
   await waitFor(() =>
     expect(
-      container.querySelector(
-        'svg[data-miniature-asset="panther-alley-cat-1"]',
-      ),
+      container.querySelector('svg[data-miniature-asset="panther-original"]'),
     ).toBeTruthy(),
   );
   expect(loadBodySurfaces).toHaveBeenCalled();

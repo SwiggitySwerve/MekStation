@@ -151,12 +151,12 @@ describeWithModels('Catapult gun positions', () => {
   it('fits the C3 and K3 stock rosters on their own prints', async () => {
     const k3 = 'catapult-cplt-k3';
     const c3 = 'catapult-cplt-c3';
-    const carrier = await prepareCatapultK3(stockModel(k3)!, k3);
+    const carrier = await prepareCatapultK3(stockModel(k3, k3)!, k3);
     for (const level of LEVELS) {
       // These draft bodies have no installed bare GLB. Take just the four
       // laser lenses and the Arrow IV face off the C3 gallery print. The
       // K3 carrier already detaches the two PPCs and four torso guns.
-      const print = readGalleryLevel(stockModel(c3)!, level, galleryDir);
+      const print = readGalleryLevel(stockModel(c3, c3)!, level, galleryDir);
       const mesh = stripMesh(print, G.Upper);
       const edits = new StripEdits(mesh);
       expect(

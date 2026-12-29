@@ -4,7 +4,7 @@ import type { IMiniatureAsset, IMountBodyFiles } from './pack';
 
 import trials from '../../../../public/miniature-mounts/manifest.json';
 import { isDepictedList } from './depicted';
-import { galleryPrintIds, modelBody } from './gallery';
+import { automaticModel, galleryPrintIds, modelBody } from './gallery';
 import { assetFile, mountPartsErrors, MountPartsErrorReason } from './pack';
 
 export { modelBody, modelCredit } from './gallery';
@@ -305,8 +305,6 @@ export function stockModel(
   const trial = armMountTrial(designId);
   if (trial && choice === trial.id) return trial;
   return (
-    body.models.find((m) => m.id === choice) ??
-    body.models.find((m) => m.designId === designId) ??
-    body.models.find((m) => m.id === body.defaultModel)
+    body.models.find((m) => m.id === choice) ?? automaticModel(body, designId)
   );
 }

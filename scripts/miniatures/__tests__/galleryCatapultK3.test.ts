@@ -31,7 +31,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 );
 
 const id = 'catapult-cplt-k3';
-const art = stockModel(id)!;
+const art = stockModel(id, id)!;
 /** The mech's tonnage sets every gun's size. */
 const { tonnage: TONNAGE } = checkedGalleryUnit(id, C.BIPED);
 

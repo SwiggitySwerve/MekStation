@@ -8,6 +8,7 @@ import {
 import { existsSync } from 'node:fs';
 
 import { watchApiWrites as observeApiWrites } from './fixtures/game';
+import { DUEL_MODELS, LANCE_MODELS } from './fixtures/guidedBattleModels';
 import {
   expectContentFits,
   expectNoAxeViolations,
@@ -27,17 +28,6 @@ import {
 
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(180_000);
-
-const CAST_PRINTS = [
-  'beowulf-beo-12',
-  'bishamon-bsn-3k',
-  'catapult-cplt-c1',
-  'cyllaros-walker-configuration',
-  'scorpion-scp-1n',
-  'urbanmech-metro-1',
-  'uziel-uzl-2s',
-  'victor-vtr-9b',
-];
 
 async function checkFigures(board: Locator, ids: readonly string[]) {
   for (const id of ids) {
@@ -160,7 +150,7 @@ test.describe('Guided battle @game', () => {
     await page.getByRole('button', { name: 'Pause', exact: true }).click();
     await expect(page).toHaveTitle(/Guided Battle/);
     await expect(board.getByTestId('tabletop-mech')).toHaveCount(2);
-    await checkFigures(board, ['uziel-uzl-2s', 'urbanmech-metro-1']);
+    await checkFigures(board, DUEL_MODELS);
     await frame(page, info, 'opening');
     const progress = page.getByRole('slider', { name: 'Step Progress' });
     const seek = async (value: number) =>
@@ -356,7 +346,7 @@ test.describe('Guided battle @game', () => {
     await page.getByRole('combobox', { name: 'Team size' }).selectOption('4');
     await page.getByRole('button', { name: 'Pause', exact: true }).click();
     await expect(board.getByTestId('tabletop-mech')).toHaveCount(8);
-    await checkFigures(board, CAST_PRINTS);
+    await checkFigures(board, LANCE_MODELS);
     await frame(page, info, 'lances');
     const dfa = page
       .getByLabel('Jump to Effect')
@@ -772,7 +762,9 @@ test.describe('Guided battle @game', () => {
     // readable markers and never cause a lookup of the player's Atlas.
     await expect
       .poll(() => [...new Set(miniatureRequests)].sort())
-      .toEqual(CAST_PRINTS.map((id) => 'GET /miniatures/' + id + '.board.glb'));
+      .toEqual(
+        LANCE_MODELS.map((id) => 'GET /miniatures/' + id + '.board.glb'),
+      );
     await expect(
       page.getByTestId('demo-board').locator('[data-tactical-marker]'),
     ).toHaveCount(8);
@@ -1009,7 +1001,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
     await expectLandingPair(
       page.getByRole('region', { name: 'Current Action' }),
     );
-    await checkFigures(page.getByTestId('demo-board'), CAST_PRINTS);
+    await checkFigures(page.getByTestId('demo-board'), LANCE_MODELS);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(logButton(page)).toHaveAccessibleName(
       'Battle Log, step 15/68',

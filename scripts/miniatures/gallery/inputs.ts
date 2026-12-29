@@ -56,11 +56,17 @@ interface IGalleryInventory {
 
 type Print = Pick<
   IMiniatureAsset,
-  'id' | 'original' | 'source' | 'sourceHash' | 'attachment' | 'designId'
+  | 'id'
+  | 'original'
+  | 'source'
+  | 'sourceHash'
+  | 'attachment'
+  | 'designId'
+  | 'armorHash'
 >;
 type Entry = Pick<
   IRecipe['models'][number],
-  'id' | 'original' | 'sha256' | 'designId'
+  'id' | 'original' | 'sha256' | 'designId' | 'stockArmor'
 > &
   Pick<Print, 'attachment'>;
 
@@ -74,6 +80,7 @@ export function inspectPrint(
     asset.source !== sourceId ||
     asset.original !== entry.original ||
     asset.sourceHash !== entry.sha256 ||
+    asset.armorHash !== entry.stockArmor ||
     asset.designId !== entry.designId ||
     asset.attachment?.original !== entry.attachment?.original ||
     asset.attachment?.sha256 !== entry.attachment?.sha256
@@ -184,6 +191,37 @@ export function checkedGalleryJobs(
   );
 }
 
+/** The offline print tools need a donor that actually carries the original
+ * equipment. Prefer the reference design, then the first listed print. Keep
+ * armor-only groups intact and never change the validated game inventory. */
+function preparationPrints(checked: IGalleryJob[], recipes: IRecipe[]) {
+  const defaults = new Map<string, string>();
+  const jobs = checked.map((job) => {
+    if (!job.asset.armorHash) return job;
+    const { body } = job;
+    const models = body.models.filter((m) => !m.armorHash);
+    if (!models.length) return job;
+    const asset =
+      models.find((m) => m.designId === body.referenceId) ?? models[0];
+    defaults.set(body.referenceId, asset.id);
+    return { body: { ...body, models, defaultModel: asset.id }, asset };
+  });
+  const prints = recipes.flatMap((row): IRecipe[] => {
+    const id = defaults.get(row.referenceId);
+    if (!id) return [row];
+    const models = row.models.filter((m) => !m.stockArmor);
+    if (!models.length) return [];
+    return [
+      {
+        ...row,
+        models,
+        default: models.some((m) => m.id === id) ? id : undefined,
+      },
+    ];
+  });
+  return { jobs, recipes: prints };
+}
+
 export function readGalleryJobs(
   requested: readonly string[],
   variants?: readonly string[],
@@ -195,7 +233,7 @@ export function readGalleryJobs(
   const read = (dir: string): unknown =>
     JSON.parse(readFileSync(join(publicDir, dir, MANIFEST_NAME), 'utf8'));
   const recipes = readRecipes();
-  const jobs = checkedGalleryJobs(
+  const checked = checkedGalleryJobs(
     {
       gallery: read(GALLERY_FOLDER) as IMiniaturePack,
       mounts: read(MOUNTS_FOLDER),
@@ -205,13 +243,14 @@ export function readGalleryJobs(
     },
     requested,
   );
-  if (!jobs.length) throw Error('No unprepared gallery bodies');
+  if (!checked.length) throw Error('No unprepared gallery bodies');
+  const { jobs, recipes: prints } = preparationPrints(checked, recipes);
   return {
     jobs:
       variants === undefined
         ? jobs
         : scopeGalleryVariants(jobs, requested, variants),
-    recipes,
+    recipes: prints,
     directory: galleryDir,
   };
 }

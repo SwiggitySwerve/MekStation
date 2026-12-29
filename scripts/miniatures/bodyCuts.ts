@@ -15,8 +15,9 @@ import { parseArgs } from 'node:util';
 import type { IMiniaturePack } from '@/components/gameplay/miniatureAssets/pack';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { decodeSurfaces } from '@/components/gameplay/miniatureAssets/decode';
+import { decodeBody } from '@/components/gameplay/miniatureAssets/decode';
 
+import { armorDamage } from './bodies/stockArmor';
 import { measureBodyCuts } from './gallery/measureBodyCuts';
 import { readVerifiedAsset } from './readAsset';
 import { readRecipes } from './recipes';
@@ -43,12 +44,14 @@ export function bodyCutsText(): string {
     const asset = installed.get(id);
     if (!asset) throw Error('Missing installed model ' + id);
     const data = readVerifiedAsset(PACK, asset, 'board');
-    const surfaces = decodeSurfaces(new Uint8Array(data).buffer, {
+    const { surfaces, points } = decodeBody(new Uint8Array(data).buffer, {
       id,
       sourceHash: asset.sourceHash,
       level: 'board',
     });
-    cuts[id] = measureBodyCuts(surfaces, id).sectionCuts!;
+    cuts[id] = asset.armorHash
+      ? armorDamage(points, id).sectionCuts!
+      : measureBodyCuts(surfaces, id).sectionCuts!;
   }
   return JSON.stringify(cuts, null, 2) + '\n';
 }

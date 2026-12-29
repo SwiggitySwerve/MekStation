@@ -19,7 +19,7 @@ import MiniatureWorkshopPage, {
 const MOCK_ARTIST_PARTS: readonly IMechPart[] = [
   {
     id: 'artist-body',
-    assetId: 'atlas-r3',
+    assetId: 'atlas-original',
     material: MechPartMaterial.Armor,
     group: MechPartGroup.Upper,
     center: [0, 0, 22],

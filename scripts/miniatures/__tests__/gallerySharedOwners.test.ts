@@ -332,7 +332,7 @@ describe('recorded surface hashes', () => {
 
 describe('own-print identity', () => {
   const id = 'scorpion-scp-10m';
-  const asset = stockModel(id)!;
+  const asset = stockModel(id, id)!;
   const spec = {
     id,
     reviewed: { board: asset.board.sha256, studio: asset.studio.sha256 },
