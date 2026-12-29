@@ -61,11 +61,6 @@
 /* An unbroken tint covers adjacent losses. The boundary belongs to the
    torso, independent of any loss or breach underneath it. */
 .matrix :is(th, td):is([data-breached], [data-lost]) {
-  background: color-mix(
-    in srgb,
-    var(--tactical-danger-confirm) 32%,
-    transparent
-  );
   color: var(--tactical-danger);
   box-shadow: none;
 }

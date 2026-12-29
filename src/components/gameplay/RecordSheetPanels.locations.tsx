@@ -80,7 +80,7 @@ export function ArmorReadingRow({
   return (
     <div
       role="row"
-      className={`${locationGrid(false, false)} ${LOCATION_ROW} text-sm ${lost ? 'bg-tactical-danger/10 text-tactical-danger' : ''}`}
+      className={`${locationGrid(false, false)} ${LOCATION_ROW} text-sm ${lost ? 'text-tactical-danger' : ''} ${lost && !compact ? 'bg-tactical-danger/10' : ''}`}
       data-testid={testId}
       data-lost={lost || undefined}
     >
@@ -154,8 +154,9 @@ export function LocationStatusRow({
   return (
     <div
       role="row"
-      className={`${LOCATION_ROW} ${destroyed ? 'bg-tactical-danger/[0.06]' : ''}`}
+      className={`${LOCATION_ROW} ${destroyed && !compact ? 'bg-tactical-danger/[0.06]' : ''}`}
       data-testid={`location-row-${location}`}
+      data-lost={destroyed || undefined}
     >
       <div
         className={`${locationGrid(!noRearColumn, hasStructure)} ${strike ? 'opacity-60 [&>[role=cell]]:line-through' : ''}`}

@@ -288,6 +288,10 @@ it('keeps full loss readings legible beside one compact loss sign on the list', 
   expect(
     within(row).getByRole('img', { name: 'Location destroyed' }),
   ).toBeVisible();
+  expect(row).toHaveAttribute('data-lost');
+  expect(screen.getByTestId('location-row-right_arm')).not.toHaveAttribute(
+    'data-lost',
+  );
   expect(row.querySelector('.line-through, .opacity-60')).toBeNull();
   expect(within(row).getByText('0/34')).toBeVisible();
   expect(within(row).getByText('0/17')).toBeVisible();

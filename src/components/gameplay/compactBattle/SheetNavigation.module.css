@@ -139,6 +139,14 @@
 .content [data-testid='armor-structure-section'] {
   margin-block: 0;
 }
+/* One tint for the armor grid, location list and lost troopers. */
+.content [data-armor-table] :is([data-breached], [data-lost]) {
+  background: color-mix(
+    in srgb,
+    var(--tactical-danger-confirm) 32%,
+    transparent
+  );
+}
 .content [data-armor-table]:not([data-armor-overview]) [role='row'] {
   padding-block: 4px;
 }

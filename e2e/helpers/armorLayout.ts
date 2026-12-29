@@ -107,8 +107,27 @@ export async function openArmorList(
 ): Promise<void> {
   const toggle = armorList(panel);
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  const losses = await panel
+    .locator(
+      '[data-armor-overview] [data-lost][data-testid^=location-structure-]',
+    )
+    .evaluateAll((cells) =>
+      cells.map((cell) => ({
+        location: cell
+          .getAttribute('data-testid')!
+          .slice('location-structure-'.length),
+        tint: getComputedStyle(cell).backgroundColor,
+      })),
+    );
   await toggle[action]();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.locator('[data-armor-overview]')).toBeHidden();
   await expect(panel.getByTestId(/^location-row-/)).toHaveCount(8);
+  for (const { location, tint } of losses) {
+    expect(tint).not.toBe('rgba(0, 0, 0, 0)');
+    await expect(panel.getByTestId('location-row-' + location)).toHaveCSS(
+      'background-color',
+      tint,
+    );
+  }
 }
