@@ -1,9 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 import { getStatusColor, pointsLost } from './recordSheet.helpers';
-import { SHEET_NUMBER, SHEET_TONE } from './RecordSheetPanels.styles';
+import { SHEET_NUMBER } from './RecordSheetPanels.styles';
+import styles from './RemainingPoints.module.css';
 
 const FLASH_MS = 400;
+
+export function remainingPointsLabel(current: number, max: number): string {
+  return pointsLost(current, max) ? `${current}/${max}` : String(current);
+}
 
 interface RemainingPointsProps {
   readonly current: number;
@@ -12,8 +17,8 @@ interface RemainingPointsProps {
   readonly flashCount?: number;
   /** Wait before a flash, so structure can flash after armor. */
   readonly flashDelayMs?: number;
-  /** The battle matrix can move a maximum below the reading or offscreen. */
-  readonly overview?: boolean;
+  /** The overview keeps fractions in the cell's spoken name and tooltip. */
+  readonly overview?: 'reading' | 'lost';
 }
 
 /**
@@ -26,7 +31,7 @@ export function RemainingPoints({
   max,
   flashCount = 0,
   flashDelayMs = 0,
-  overview = false,
+  overview,
 }: RemainingPointsProps): React.ReactElement {
   const lastSeenCount = useRef(flashCount);
   const [isFlashing, setIsFlashing] = useState(false);
@@ -46,23 +51,20 @@ export function RemainingPoints({
   const damaged = pointsLost(current, max);
   return (
     <span
-      className={`relative ${overview ? 'tabular-nums' : SHEET_NUMBER} ${damaged ? getStatusColor(current, max) : SHEET_TONE.text}`}
+      className={`relative ${overview ? 'tabular-nums' : SHEET_NUMBER} ${getStatusColor(current, max)}`}
       data-flashing={isFlashing || undefined}
     >
       {overview && damaged ? (
         <>
           {current}
-          <span data-point-maximum="">/{max}</span>
-          {max > 0 && (
-            <span aria-hidden="true" data-points-left="">
+          {overview === 'reading' && current > 0 && (
+            <span className={styles.bar} aria-hidden="true" data-points-left="">
               <span style={{ width: `${(100 * current) / max}%` }} />
             </span>
           )}
         </>
-      ) : damaged ? (
-        `${current}/${max}`
       ) : (
-        current
+        remainingPointsLabel(current, max)
       )}
       {isFlashing && (
         <span

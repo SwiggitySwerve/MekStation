@@ -1,6 +1,6 @@
 /** What a player sees of a platoon and a squad while the battle runs. */
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { IUnitGameState } from '@/types/gameplay';
 
@@ -15,6 +15,7 @@ import { buildCommandRegistry } from '@/components/gameplay/TacticalActionDock/u
 import { TacticalUnitInspector } from '@/components/gameplay/TacticalUnitInspector';
 import { GamePhase, GameSide } from '@/types/gameplay';
 
+import { QuickView } from './RecordSheetDisplay.quickView.test-helpers';
 import {
   OWN,
   platoonState,
@@ -54,11 +55,72 @@ describe('record sheet', () => {
 
   it('shows one row per trooper with armor left and a dead mark', () => {
     renderSheet(squadState());
+    expect(screen.getByText(/^Gunnery \d+$/)).toBeVisible();
     expect(screen.getByTestId('trooper-row-2')).toHaveTextContent('2/6');
     expect(screen.getByTestId('trooper-row-3')).toHaveTextContent('Dead');
     expect(screen.getByTestId('trooper-row-1')).not.toHaveTextContent('Dead');
     expect(screen.getByTestId('small-unit-count')).toHaveTextContent('3/4');
     expect(screen.queryByText('Heat', { selector: 'h3' })).toBeNull();
+  });
+
+  it('shows squad armor in complete rows and moves Gunnery to Details', () => {
+    render(<QuickView state={squadState()} maxArmor={SQUAD_MAX_ARMOR} />);
+    const table = screen.getByRole('table', { name: 'Armor by trooper' });
+    expect(table.closest('[data-armor-table]')).toBeVisible();
+    expect(within(table).getByTestId('small-unit-count')).toHaveTextContent(
+      '3/4',
+    );
+    expect(
+      within(table).getByRole('columnheader', { name: 'Armor' }),
+    ).toBeVisible();
+    expect(within(table).getAllByRole('rowheader')).toHaveLength(4);
+    expect(screen.getByText('Gunnery 4')).not.toBeVisible();
+    const intact = within(table).getByTestId('trooper-row-1');
+    expect(within(intact).getByRole('cell')).toHaveTextContent(/^6$/);
+    expect(intact.querySelector('[data-points-left]')).toBeNull();
+    const damaged = within(table).getByTestId('trooper-row-2');
+    const points = within(damaged).getByRole('cell', { name: '2/6' });
+    expect(points).toHaveAttribute('title', '2/6');
+    expect(points).toHaveTextContent(/^2$/);
+    expect(points.querySelector('[data-points-left]')).toBeInTheDocument();
+    const lost = within(table).getByTestId('trooper-row-3');
+    expect(lost).toHaveAttribute('data-lost');
+    expect(lost).toHaveTextContent(/^Trooper 30$/);
+    expect(within(lost).getByRole('rowheader')).toHaveAccessibleDescription(
+      'Trooper lost',
+    );
+    expect(within(lost).getByRole('cell', { name: '0/6' })).toHaveAttribute(
+      'title',
+      '0/6',
+    );
+    expect(lost.querySelector('svg, [data-points-left]')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.getByText('Gunnery 4')).toBeVisible();
+    expect(table).not.toBeVisible();
+  });
+
+  it('distinguishes a living trooper with stripped armor from a loss', () => {
+    const state = squadState();
+    const combat = state.combatState;
+    if (combat?.kind !== 'squad') throw new Error('Expected squad fixture');
+    const troopers = combat.state.troopers.map((trooper, index) =>
+      index === 0 ? { ...trooper, armorRemaining: 0 } : trooper,
+    );
+    render(
+      <QuickView
+        state={{
+          ...state,
+          combatState: { ...combat, state: { ...combat.state, troopers } },
+        }}
+        maxArmor={SQUAD_MAX_ARMOR}
+      />,
+    );
+    const row = screen.getByTestId('trooper-row-1');
+    expect(row).not.toHaveAttribute('data-lost');
+    expect(within(row).getByRole('cell', { name: '0/6' })).toHaveTextContent(
+      /^0$/,
+    );
+    expect(row.querySelector('[data-points-left]')).toBeNull();
   });
 });
 

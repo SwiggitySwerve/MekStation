@@ -6,12 +6,109 @@ import { useBattleSurface } from './compactBattle/BattleSurface';
 import {
   LOCATION_ROW,
   locationGrid,
+  SHEET_COLUMN_LABEL,
   SHEET_DAMAGE_CHIP,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
-import { RemainingPoints } from './RemainingPoints';
+import { RemainingPoints, remainingPointsLabel } from './RemainingPoints';
+
+/** The pinned heading and row groups are shared by location and squad lists. */
+export function ArmorTable({
+  label,
+  heading,
+  hasRear = false,
+  hasStructure = false,
+  children,
+}: {
+  readonly label: string;
+  readonly heading: React.ReactNode;
+  readonly hasRear?: boolean;
+  readonly hasStructure?: boolean;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <div
+      role="table"
+      aria-label={label}
+      className={`@container/armor overflow-hidden border-t ${SHEET_TONE.border}`}
+    >
+      <div role="rowgroup">
+        <div
+          role="row"
+          className={`${locationGrid(hasRear, hasStructure)} ${LOCATION_ROW} border-b ${SHEET_TONE.border} ${SHEET_COLUMN_LABEL}`}
+        >
+          <span role="columnheader">{heading}</span>
+          <span role="columnheader" className="text-right">
+            Armor
+          </span>
+          {hasRear && (
+            <span role="columnheader" className="text-right">
+              Rear
+            </span>
+          )}
+          {hasStructure && (
+            <span role="columnheader" className="text-right">
+              Structure
+            </span>
+          )}
+        </div>
+      </div>
+      <div role="rowgroup" className={`divide-y ${SHEET_TONE.rowDivider}`}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** A trooper's armor or an aircraft's single structural integrity reading. */
+export function ArmorReadingRow({
+  label,
+  testId,
+  current,
+  max,
+  lost,
+  compact,
+}: {
+  readonly label: string;
+  readonly testId: string;
+  readonly current: number;
+  readonly max: number;
+  readonly lost?: boolean;
+  readonly compact: boolean;
+}): React.ReactElement {
+  const value = compact ? remainingPointsLabel(current, max) : undefined;
+  return (
+    <div
+      role="row"
+      className={`${locationGrid(false, false)} ${LOCATION_ROW} text-sm ${lost ? 'bg-tactical-danger/10 text-tactical-danger' : ''}`}
+      data-testid={testId}
+      data-lost={lost || undefined}
+    >
+      <span role="rowheader" title={lost ? 'Trooper lost' : undefined}>
+        {label}
+      </span>
+      <span
+        role="cell"
+        className="text-right [&>span]:inline-block [&>span]:min-w-8"
+        aria-label={value}
+        title={value}
+      >
+        {lost && !compact ? (
+          'Dead'
+        ) : (
+          <RemainingPoints
+            current={current}
+            max={max}
+            overview={compact ? 'reading' : undefined}
+          />
+        )}
+      </span>
+    </div>
+  );
+}
 
 interface LocationStatusRowProps {
+  compact?: boolean;
   location: string;
   /** Display label for `location`. */
   label: string;
@@ -37,6 +134,7 @@ interface LocationStatusRowProps {
 }
 
 export function LocationStatusRow({
+  compact = false,
   location,
   label,
   armor,
@@ -50,7 +148,7 @@ export function LocationStatusRow({
   damageHitCount = 0,
 }: LocationStatusRowProps): React.ReactElement {
   const finished = useBattleSurface()?.finished;
-  const strike = destroyed && !finished;
+  const strike = destroyed && !finished && !compact;
   const hasStructure = structure !== undefined && maxStructure !== undefined;
 
   return (
@@ -71,23 +169,23 @@ export function LocationStatusRow({
           >
             {label}
           </span>
-          {destroyed && (
-            <span
-              className={SHEET_DAMAGE_CHIP}
-              data-testid={`location-destroyed-${location}`}
-            >
-              <span>DESTROYED</span>
-              {finished && (
-                <AppIcon
-                  name="destroyed"
-                  size="inline"
-                  label="Location destroyed"
-                  className="hidden"
-                  data-sheet-loss=""
-                />
-              )}
-            </span>
-          )}
+          {destroyed &&
+            (compact ? (
+              <AppIcon
+                name="destroyed"
+                size="inline"
+                label="Location destroyed"
+                className="text-tactical-danger self-center"
+                data-testid={`location-destroyed-${location}`}
+              />
+            ) : (
+              <span
+                className={SHEET_DAMAGE_CHIP}
+                data-testid={`location-destroyed-${location}`}
+              >
+                DESTROYED
+              </span>
+            ))}
         </span>
         <span
           role="cell"

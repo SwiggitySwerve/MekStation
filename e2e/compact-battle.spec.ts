@@ -135,6 +135,19 @@ async function expectTouchSquare(...controls: Locator[]) {
   expectSquares(await measure(all), all.toString());
 }
 
+/** Keep the same tap target through section changes and scrolling. */
+async function trackRecordClose(sheet: Locator) {
+  await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+  await expect(sheet).toHaveAttribute('data-unit-record', 'read-only');
+  const close = sheet.getByTestId('compact-panel-close');
+  await expect(close).toBeInViewport({ ratio: 1 });
+  const initial = await close.boundingBox();
+  return async () => {
+    await expectTouchSquare(close);
+    expect(await close.boundingBox(), 'Pinned record Close').toEqual(initial);
+  };
+}
+
 /** A row of the shooting menu: no part is smaller than a thumb, cut off or
  * under another control. */
 async function expectMenuRow(...buttons: Locator[]) {
@@ -912,19 +925,18 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   const armor = tabs.getByRole('tab', { name: 'Armor' });
   const jump = tabs.getByRole('tab', { name: 'Weapons' });
   const details = tabs.getByRole('tab', { name: 'Details' });
+  const close = sheet.getByTestId('compact-panel-close');
   const name = sheet.getByTestId('record-sheet-unit-name');
   await expect(armor).toHaveAttribute('aria-selected', 'true');
   await expectArmorOverview(sheet);
+  const expectPinnedClose = await trackRecordClose(sheet);
   const list = armorList(sheet);
-  const silhouette = sheet.locator('svg[data-armor-silhouette]');
-  await expect(silhouette).toHaveAttribute('aria-hidden', 'true');
-  await expect(silhouette).toBeInViewport({ ratio: 1 });
   await expect(sheet.getByTestId('location-armor-head')).toBeInViewport({
     ratio: 1,
   });
   await expect(sheet.getByTestId('pilot-name')).toBeHidden();
   await expect(weapons).toBeHidden();
-  await expectTouchSquare(list, armor, jump, details);
+  await expectTouchSquare(list, armor, jump, details, close);
   for (const tab of [armor, jump, details]) {
     await expect(tab.locator('svg')).toBeVisible();
     await expect(tab).toHaveText('');
@@ -942,31 +954,35 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
       { label: 'Armor', locator: armor },
       { label: 'Weapons', locator: jump },
       { label: 'Details', locator: details },
-      { label: 'Close', locator: sheet.getByTestId('compact-panel-close') },
+      { label: 'Close', locator: close },
     ],
     'Pinned unit navigation',
   );
   await page.screenshot({ path: info.outputPath('phone-armor-320.png') });
   await openArmorList(sheet, 'tap');
   await expectClearBoard(page, 'Armor list');
+  await expectPinnedClose();
   await expect(sheet.getByTestId('location-row-head')).toBeInViewport({
     ratio: 1,
   });
   await list.tap();
   await expectArmorOverview(sheet);
+  await expectPinnedClose();
   await jump.tap();
   await expect(list).toBeHidden();
   await expect(jump).toHaveAttribute('aria-selected', 'true');
   await expect(sheet.getByRole('tabpanel', { name: 'Weapons' })).toBeVisible();
-  await expect(sheet.getByTestId('compact-panel-close')).toBeInViewport({
-    ratio: 1,
-  });
-  await expectReadableWeapons(sheet, 'summary');
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await expectReadableWeapons(sheet);
+  await expectPinnedClose();
   await expect(page.getByTestId('compact-focus')).toBeHidden();
   await page.screenshot({ path: info.outputPath('phone-unit-320.png') });
   const rows = weapons.getByTestId(/^weapon-row-/);
   await expect(rows).toHaveCount(7);
   const cannon = rows.filter({ hasText: 'AC/20' });
+  const location = cannon.getByTestId(/^weapon-location-/);
+  await expect(location).toHaveAttribute('title', 'Right Torso');
+  await expect(location.locator('[aria-hidden="true"]')).toHaveText('RT');
   await expect(
     cannon.getByRole('cell', { name: '7', exact: true }),
   ).toHaveCount(1);
@@ -981,7 +997,7 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   for (const row of await rows.all())
     await expect(row).toBeInViewport({ ratio: 1 });
   await page.setViewportSize(viewport(390, 844));
-  await expectReadableWeapons(sheet, 'stats');
+  await expectReadableWeapons(sheet);
   await expect(weapons.locator('[data-weapon-headings]')).toBeInViewport({
     ratio: 1,
   });
@@ -989,7 +1005,7 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
     await expect(row).toBeInViewport({ ratio: 1 });
   await expectClearBoard(page, 'All seven mounts with stats');
   await page.setViewportSize(viewport(320, 568));
-  await expectReadableWeapons(sheet, 'summary');
+  await expectReadableWeapons(sheet);
   await rows.last().scrollIntoViewIfNeeded();
   await expect(rows.last()).toBeInViewport({
     ratio: 1,
@@ -997,7 +1013,10 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   const fullNames = sheet.getByRole('button', { name: /^full names$/i });
   await fullNames.tap();
   await expect(fullNames).toHaveAttribute('aria-pressed', 'true');
-  await expectReadableWeapons(sheet, 'stats');
+  await expect(weapons).toHaveAttribute('data-full-names', 'true');
+  await expect(location).toHaveText('Right Torso');
+  await expectReadableWeapons(sheet);
+  await expectPinnedClose();
   await cannon.scrollIntoViewIfNeeded();
   for (const [field, value] of [
     ['heat', '7'],
@@ -1011,10 +1030,12 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   }
   await rows.last().scrollIntoViewIfNeeded();
   await expect(rows.last()).toBeInViewport({ ratio: 1, timeout: 1600 });
+  await expectPinnedClose();
   await page.screenshot({ path: info.outputPath('phone-unit-full-320.png') });
   await expect(name).toBeInViewport({ ratio: 1 });
   await details.tap();
   await expectClearBoard(page, 'Pilot record');
+  await expectPinnedClose();
   await expect(sheet.getByTestId('pilot-name')).toBeInViewport({ ratio: 1 });
   const quirks = sheet.locator('details').filter({ hasText: 'Quirks' });
   await expect(quirks).toHaveCount(1);
@@ -1023,6 +1044,7 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   await expect(quirks).toHaveAttribute('open', '');
   await expect(quirks.getByText('Battle Fists (LA)')).toBeVisible();
   await armor.tap();
+  await expectPinnedClose();
   await expect(sheet.getByTestId('location-armor-head')).toBeInViewport({
     ratio: 1,
   });
@@ -1074,7 +1096,7 @@ test('an open record leaves the focused unit and camera controls clear @game', a
       await expectNoOverlap(
         [
           { label: 'Unit details', locator: panel(page) },
-          { label: 'Atlas', locator: active },
+          { label: 'Round', locator: page.getByTestId('compact-status') },
           {
             label: 'Camera',
             locator: page.getByTestId(
@@ -1090,6 +1112,7 @@ test('an open record leaves the focused unit and camera controls clear @game', a
   }
   // A manual zoom belongs to the player even when the drawer reopens.
   await page.getByTestId('compact-panel-close').tap();
+  await expect(active).toBeInViewport({ ratio: 1 });
   await page.getByTestId('zoom-out-btn').tap();
   const map = page.getByTestId('map-viewport-sizer');
   const manual = await map.getAttribute('viewBox');
@@ -2325,6 +2348,12 @@ test('phone panels keep a drafted move ready to undo or lock in @game', async ({
     );
     const check = async (topic: string, active?: Locator) => {
       await expect(panel(page)).toHaveAttribute('data-battle-panel', topic);
+      if (topic === 'unit')
+        await expect(panel(page)).toHaveAttribute(
+          'data-unit-record',
+          'read-only',
+        );
+      else await expect(panel(page)).not.toHaveAttribute('data-unit-record');
       // A light rim marks the open tool. Gold still means Lock In.
       if (active) {
         await expect(active).toHaveAttribute('aria-expanded', 'true');
@@ -2369,15 +2398,16 @@ test('phone panels keep a drafted move ready to undo or lock in @game', async ({
       await (topic === 'team' ? focus : record).tap();
       await check(topic, topic === 'team' ? focus : undefined);
       await expect(camera).toHaveAttribute('viewBox', view!);
-      await expectNoOverlap(
-        [
-          { label: topic, locator: panel(page) },
-          { label: 'Mover', locator: mover },
-          { label: 'Waypoint', locator: waypoint },
-        ],
-        `Draft with ${topic} at ${size.width}`,
-        { allowedOverlaps: [['Mover', 'Waypoint']] },
-      );
+      if (topic === 'team')
+        await expectNoOverlap(
+          [
+            { label: topic, locator: panel(page) },
+            { label: 'Mover', locator: mover },
+            { label: 'Waypoint', locator: waypoint },
+          ],
+          `Draft with ${topic} at ${size.width}`,
+          { allowedOverlaps: [['Mover', 'Waypoint']] },
+        );
       await page.screenshot({
         path: info.outputPath(
           `draft-${topic}-${size.width}x${size.height}.png`,
@@ -3538,6 +3568,23 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
     name: /^(Review \d+ shots?|Close Shots)$/,
   });
   await expect(review).toHaveAccessibleName(/^Review \d+ shots?$/);
+  // The live shot count must still open review over the shooter's record.
+  const focus = page.getByTestId('compact-focus');
+  await focus.tap();
+  await panel(page)
+    .getByRole('button', { name: /^Focus on Marauder/i })
+    .tap();
+  await focus.tap();
+  await panel(page)
+    .getByRole('button', { name: /^Inspect Marauder/i })
+    .tap();
+  await panel(page).getByRole('tab', { name: 'Weapons' }).tap();
+  for (const size of [viewport(320, 568), viewport(390, 844)]) {
+    await page.setViewportSize(size);
+    await expect(panel(page).getByTestId('weapons-section')).toBeVisible();
+    await expect(review).toHaveText(/^[1-9]\d*$/);
+    await expectTouchSquare(review);
+  }
   await review.tap();
   await expect(review).toHaveAccessibleName('Close Shots');
   await expect(review).toHaveText('');
@@ -4752,6 +4799,7 @@ test('a tablet inspection stays open across the breakpoint without changing the 
   const sheet = panel(page);
   await expect(page.getByTestId('desktop-battle')).toBeVisible();
   await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+  await expect(sheet).not.toHaveAttribute('data-unit-record');
   await expect(inspection).toContainText(enemy.name.split(' ')[0]);
   expect(await draft(page)).toEqual(staged);
   await sheet.getByTestId('compact-panel-close').tap();
@@ -4766,6 +4814,7 @@ test('a tablet inspection stays open across the breakpoint without changing the 
   await page.screenshot({ path: info.outputPath('tablet-desktop.png') });
   await record.tap();
   await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+  await expect(sheet).toHaveAttribute('data-unit-record', 'read-only');
   const playerSheet = sheet.getByTestId('record-sheet');
   await expect(sheet.getByTestId('record-sheet-unit-name')).toContainText(
     'Atlas',
@@ -4945,28 +4994,26 @@ for (const [device, width, height] of [
         await expect(marker).toBeInViewport({ ratio: 1 });
       }
       const before = await draft(page);
+      expect(before.actor).toBe('unit-player-1');
+      if (plotted) expect(before.items.length).toBeGreaterThan(0);
       const view = await camera.getAttribute('viewBox');
       if (device === 'phone') await page.getByTestId('compact-focus').tap();
       await page.getByTestId('compact-unit').click();
-      await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+      const expectPinnedClose = await trackRecordClose(sheet);
       for (const name of ['Armor', 'Weapons', 'Details']) {
         const tab = sheet.getByRole('tab', { name });
         await tab.click();
         await expect(tab).toHaveAttribute('aria-selected', 'true');
         await expect(sheet).toBeInViewport({ ratio: 1 });
-        // The Atlas selection ring can reach into the first step's hex.
-        // Covering the Hunchback used to suppress its name altogether.
-        await expect(enemyName).toHaveText('Hunchback');
-        for (const target of [
-          { label: 'Atlas', locator: actor },
-          { label: 'Hunchback', locator: enemy },
-          { label: 'Enemy name', locator: enemyName },
-          ...(plotted ? [{ label: 'First step', locator: marker }] : []),
-        ]) {
-          await expectNoOverlap(
-            [{ label: name, locator: sheet }, target],
-            device + ' movement record',
-          );
+        await expectPinnedClose();
+        if (name !== 'Details') {
+          const body = sheet.locator(':scope > [data-battle-scroll]');
+          await expect
+            .poll(
+              () => body.evaluate((el) => el.scrollHeight - el.clientHeight),
+              { message: `${device} ${name} fits without scrolling` },
+            )
+            .toBeLessThanOrEqual(1);
         }
         await expect(camera).toHaveAttribute('viewBox', view!);
         await page.screenshot({
@@ -4975,9 +5022,14 @@ for (const [device, width, height] of [
           ),
         });
       }
-      await closeBattlePanel(page);
+      await sheet.getByTestId('compact-panel-close').click();
+      await expectPanelClosed(page);
       await expect(camera).toHaveAttribute('viewBox', view!);
       expect(await draft(page)).toEqual(before);
+      await expect(actor).toBeInViewport({ ratio: 1 });
+      await expect(enemy).toBeVisible();
+      await expect(enemyName).toHaveText('Hunchback');
+      if (plotted) await expect(marker).toBeInViewport({ ratio: 1 });
     }
   });
 }

@@ -16,6 +16,7 @@ import { WeaponRow } from '@/components/gameplay/WeaponRow';
 
 import type { WeaponNameMode } from '../weaponDisplayName';
 
+import { damageLocationShortLabel } from '../effects/damageEffectHelpers';
 import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
 import { WeaponTable } from '../RecordSheetPanels.sections';
 import { renderSheet } from './recordSheetBody.test-helpers';
@@ -38,6 +39,7 @@ describe('recordSheetWeaponLocationLabels', () => {
     ['right_arm', false, 'RA', 'Right Arm'],
     ['left_torso', false, 'LT', 'Left Torso'],
     ['head', false, 'HD', 'Head'],
+    ['center_leg', false, 'CL', 'Center Leg'],
     ['center_torso_rear', false, 'CTR', 'Center Torso (Rear)'],
     ['left_arm', true, 'FLL', 'Front Left Leg'],
     ['right_leg', true, 'RRL', 'Rear Right Leg'],
@@ -46,13 +48,6 @@ describe('recordSheetWeaponLocationLabels', () => {
     expect(recordSheetWeaponLocationLabels(location, isQuad)).toEqual({
       short,
       full,
-    });
-  });
-
-  it('keeps a mech location without a sheet code readable', () => {
-    expect(recordSheetWeaponLocationLabels('center_leg', false)).toEqual({
-      short: 'Center Leg',
-      full: 'Center Leg',
     });
   });
 
@@ -117,7 +112,71 @@ it('keeps the machine gun and its ammunition together with the full name availab
   expect(screen.getByTestId('weapon-ammo-w')).toHaveTextContent('Ammo 200/200');
 });
 
-it('keeps a single complete reading when a short sheet shows only the low count', () => {
+it.each(['compact', 'full'] as const)(
+  'keeps all 13 mounts readable with %s names, including disabled weapons',
+  (names) => {
+    const mounts = Array.from({ length: 13 }, (_, index) => ({
+      ...weapon('Rear Left Sponson Turret'),
+      id: String(index),
+      name: 'UncataloguedLongBarrelWeapon',
+      jammed: index === 0,
+      destroyed: index === 1,
+      ammoRemaining: 1200 - index,
+      ammoMax: 1200,
+    }));
+    render(<WeaponTable weapons={mounts} names={names} hidden={false} />);
+    const rows = screen.getAllByRole('row');
+    expect(rows).toHaveLength(14);
+    expect(within(rows[0]).getAllByRole('columnheader')).toHaveLength(5);
+    for (const [index, row] of rows.slice(1).entries()) {
+      expect(row.className).not.toMatch(/\bopacity-/);
+      const reading = within(row);
+      expect(reading.getByRole('rowheader')).toHaveAccessibleName(
+        /UncataloguedLongBarrelWeapon/,
+      );
+      expect(reading.getByRole('img')).toHaveAccessibleName(
+        `Ammo ${1200 - index}/1200`,
+      );
+      expect(
+        reading.getAllByRole('cell').map((cell) => cell.textContent),
+      ).toEqual(['Rear Left Sponson Turret', '3', '5', '3/6/9']);
+    }
+    expect(within(rows[1]).getByText('Jammed')).toBeVisible();
+    expect(within(rows[2]).getByText('Destroyed')).toBeVisible();
+  },
+);
+
+it('keeps the warning with the full name and the ammo in the same row header', () => {
+  const cannon = {
+    ...weapon('center_torso_rear'),
+    name: 'Rotary Autocannon With Extended Barrel',
+    jammed: true,
+    ammoRemaining: 2,
+    ammoMax: 20,
+  };
+  const view = (names: WeaponNameMode) => (
+    <WeaponRow weapon={cannon} names={names} />
+  );
+  const { rerender } = render(view('full'));
+  const header = screen.getByRole('rowheader');
+  const title = within(header).getByText(cannon.name).parentElement!;
+  expect(within(title).getByText('Jammed')).toBeVisible();
+  expect(within(title).queryByRole('img')).toBeNull();
+  expect(within(header).getByRole('img')).toHaveAccessibleName('Ammo 2/20');
+  const location = screen.getByTestId('weapon-location-w');
+  expect(location).toHaveTextContent(/^Center Torso \(Rear\)$/);
+  rerender(view('compact'));
+  const code = damageLocationShortLabel(cannon.location);
+  expect(code).toBeTruthy();
+  expect(within(location).getByText(code!)).toHaveAttribute(
+    'aria-hidden',
+    'true',
+  );
+  expect(location).toHaveAttribute('title', 'Center Torso (Rear)');
+  expect(location).toHaveAccessibleName('Center Torso (Rear)');
+});
+
+it('keeps a single complete reading when a jammed mount is low on ammunition', () => {
   const cannon = {
     ...weapon('right_arm'),
     name: 'Rotary AC/5',
@@ -186,6 +245,17 @@ it('keeps the map-sheet range, loss and empty counter together on a wide reading
 });
 
 describe('WeaponRow location cell', () => {
+  it('expands the tripod code without losing the full spoken name or tooltip', () => {
+    const mount = weapon('center_leg');
+    const { rerender } = render(<WeaponRow weapon={mount} names="compact" />);
+    const cell = screen.getByTestId('weapon-location-w');
+    expect(within(cell).getByText('CL')).toHaveAttribute('aria-hidden', 'true');
+    expect(cell).toHaveAttribute('title', 'Center Leg');
+    expect(cell).toHaveAccessibleName('Center Leg');
+    rerender(<WeaponRow weapon={mount} names="full" />);
+    expect(cell).toHaveTextContent(/^Center Leg$/);
+  });
+
   it('shares one code and full accessible name across both layouts', () => {
     render(<WeaponRow weapon={weapon('right_arm')} />);
     const cell = screen.getByTestId(/^weapon-location-/);

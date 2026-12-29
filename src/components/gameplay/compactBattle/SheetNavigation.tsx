@@ -36,11 +36,7 @@ function visibleRows(table: HTMLElement, scroller: HTMLElement): string {
     ?.getBoundingClientRect();
   if (!grid || !heading) return '';
   const frame = scroller.getBoundingClientRect();
-  // Short records read across two weapons. Their column headings are
-  // spoken only, so the first visible line starts at the scroll edge.
-  const paired =
-    getComputedStyle(grid).getPropertyValue('--weapon-columns').trim() === '2';
-  const top = paired ? frame.top : heading.bottom;
+  const top = heading.bottom;
   const bottom = frame.bottom;
   const rows = Array.from(
     table.querySelectorAll<HTMLElement>('[role="row"]:has([role="rowheader"])'),
@@ -49,10 +45,7 @@ function visibleRows(table: HTMLElement, scroller: HTMLElement): string {
   const shown = bounds.flatMap((box, index) =>
     box.top >= top - 0.5 && box.bottom <= bottom + 0.5 ? [index + 1] : [],
   );
-  table.style.setProperty(
-    '--sheet-heading',
-    (paired ? 0 : heading.height) + 'px',
-  );
+  table.style.setProperty('--sheet-heading', heading.height + 'px');
   rows.forEach((row, index) => {
     const box = bounds[index];
     // Leave unusually tall wrapped rows scrollable even on a short screen.
@@ -84,8 +77,11 @@ function useSheetProgress(
     const scroller = scrollBody?.current;
     const panel = content.current;
     if (!scroller || !panel) return;
+    // Reset after the new readings mount. A snap point on the previous
+    // list can otherwise undo a scroll issued before the tab change.
+    scroller.scrollTop = 0;
     const measure = () => {
-      // Details and small-unit status have no rows to count. Still indicate
+      // Details and platoon status have no rows to count. Still indicate
       // when the pilot, heat or abilities continue beyond the visible area.
       const below =
         scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > 1;
@@ -109,6 +105,63 @@ function useSheetProgress(
     };
   }, [scrollBody, hosts?.heading, active, expanded, content]);
   return range;
+}
+
+/** A contact or a C3 order can occupy the same frame. Only a tabbed
+ * record with no order may cover the map. Avoid invalidating the camera's
+ * measurements on every progress update. */
+function useRecordWindow(
+  content: React.RefObject<HTMLDivElement | null>,
+  scrollBody: ISheetHosts['scrollBody'] | undefined,
+) {
+  useLayoutEffect(() => {
+    const panel = content.current?.closest<HTMLElement>(
+      '[data-battle-panel="unit"]',
+    );
+    if (!panel) return;
+    if (panel.querySelector('[data-unit-order]'))
+      delete panel.dataset.unitRecord;
+    else if (!panel.hasAttribute('data-unit-record'))
+      panel.dataset.unitRecord = 'read-only';
+  });
+  useLayoutEffect(() => {
+    const panel = content.current?.closest<HTMLElement>(
+      '[data-battle-panel="unit"]',
+    );
+    if (!panel) return;
+    const board = panel.closest<HTMLElement>('[data-battle-root]');
+    const round = board?.querySelector<HTMLElement>(
+      '[data-battle-window="round"]',
+    );
+    // The round bar is right-aligned on short landscape boards. Its width
+    // changes with the phase, acting side and inbox. Use the space to its
+    // left only when the entire heading and five taps fit there.
+    const measure = () => {
+      if (!board || !round) return;
+      const room =
+        Math.floor(
+          round.getBoundingClientRect().left -
+            panel.getBoundingClientRect().left,
+        ) - 4;
+      panel.toggleAttribute('data-beside-round', room >= 292);
+      panel.style.setProperty('--beside-round', room + 'px');
+    };
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(measure);
+    if (board && round) {
+      measure();
+      observer?.observe(board);
+      observer?.observe(round);
+    }
+    return () => {
+      observer?.disconnect();
+      delete panel.dataset.unitRecord;
+      delete panel.dataset.besideRound;
+      panel.style.removeProperty('--beside-round');
+    };
+  }, [content, scrollBody]);
 }
 
 interface ISheetNavigationProps {
@@ -151,10 +204,13 @@ export function SheetNavigation({
     document.getElementById(idBase + '-' + id)?.focus({ preventScroll: true });
   });
   function change(section: Section) {
-    if (hosts?.scrollBody.current) hosts.scrollBody.current.scrollTop = 0;
+    if (active === section && hosts?.scrollBody.current) {
+      hosts.scrollBody.current.scrollTop = 0;
+    }
     setActive(section);
   }
   const content = useRef<HTMLDivElement>(null);
+  useRecordWindow(content, hosts?.scrollBody);
   const range = useSheetProgress(hosts, active, expanded, content);
   if (!hosts)
     return (
@@ -179,10 +235,9 @@ export function SheetNavigation({
                 title={
                   onArmor
                     ? 'Full location names and values, damaged first'
-                    : 'Full weapon and location names and all values'
+                    : 'Full weapon and location names'
                 }
                 onClick={() => {
-                  change(active);
                   if (onArmor) setArmorList(!armorList);
                   else setFull(!full);
                 }}

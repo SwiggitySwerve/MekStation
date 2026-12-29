@@ -174,6 +174,9 @@ export function RecordSheetDisplay({
 
   // A platoon or squad has no heat, pilot wounds, piloting checks or locations.
   const small = smallUnitKind(state);
+  const smallUnitGunnery = small && (
+    <p className="mb-2 text-xs">Gunnery {gunnery}</p>
+  );
   const crew = vehicleCrewState(state);
   const overview = !small
     ? armorOverviewRows(locations, state, maxArmor, maxStructure)
@@ -218,14 +221,18 @@ export function RecordSheetDisplay({
       >
         {(active, names, showOverview) => (
           <>
-            <div hidden={active !== null && active !== 'armor'}>
-              {!showOverview && alerts}
+            <div
+              hidden={active !== null && active !== 'armor'}
+              data-armor-table={(active && small === 'squad') || undefined}
+            >
+              {(!active || small) && alerts}
 
               {small && (
-                <div className="mt-3">
-                  <p className="mb-2 text-xs">Gunnery {gunnery}</p>
+                <div className={active ? undefined : 'mt-3'}>
+                  {!active && smallUnitGunnery}
                   <SmallUnitStatus
                     state={state}
+                    compact={!!active}
                     maxArmor={maxArmor}
                     armorPerTrooper={armorPerTrooper}
                   />
@@ -233,6 +240,7 @@ export function RecordSheetDisplay({
               )}
             </div>
             <div hidden={active !== null && active !== 'details'}>
+              {active && smallUnitGunnery}
               {!small && (
                 <>
                   {/* The pilot and heat share one card when the unit tracks heat. */}
@@ -303,21 +311,19 @@ export function RecordSheetDisplay({
                   </SheetHeading>
                 )}
                 {showOverview && overview ? (
-                  <>
-                    <ArmorOverview
-                      rows={overview}
-                      hits={unitEvents.damageHitsByLocation}
-                      isQuad={state.isQuad}
-                      isTripod={state.isTripod}
-                    />
-                    {alerts}
-                  </>
+                  <ArmorOverview
+                    rows={overview}
+                    hits={unitEvents.damageHitsByLocation}
+                    isQuad={state.isQuad}
+                    isTripod={state.isTripod}
+                  />
                 ) : (
                   <LocationRows
                     locations={locations}
                     damageHitsByLocation={unitEvents.damageHitsByLocation}
                   />
                 )}
+                {active && alerts}
               </div>
             )}
 

@@ -13,6 +13,7 @@ import { BattlePlayback } from './compactBattle/BattlePlayback';
 import { BattleWindow } from './compactBattle/BattleWindow';
 import { ComputerDamageContext } from './DamageFloater';
 import { GameplayLayout } from './GameplayLayout';
+import styles from './SpectatorView.module.css';
 import { useSpectatorPlayback } from './useSpectatorPlayback';
 
 const observe = () => {};
@@ -48,11 +49,11 @@ export function SpectatorView({
     return <LoadingState fullPage message="Preparing spectator mode..." />;
   const finished = gameOver || completed;
   return (
-    <main className="flex h-dvh min-h-0 flex-col" data-testid="spectator-view">
+    <main className={styles.viewer} data-testid="spectator-view">
       <Head>
         <title>Spectator Mode - MekStation</title>
       </Head>
-      <div className="min-h-0 flex-1" data-testid="spectator-map">
+      <div className="min-h-0 min-w-0 flex-1" data-testid="spectator-map">
         <ComputerDamageContext.Provider value>
           <GameplayLayout
             session={session}
@@ -76,7 +77,7 @@ export function SpectatorView({
         data-testid="spectator-controls"
         role="group"
         aria-label="AI vs AI playback"
-        className="flex shrink-0 items-center justify-center gap-2 pb-[env(safe-area-inset-bottom)]"
+        className={styles.playback}
       >
         <Link
           href="/gameplay/games"

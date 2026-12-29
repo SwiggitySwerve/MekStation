@@ -8,7 +8,7 @@ One sentence before any change: who opens it, what they want, and the one next s
 
 ## Battle screens
 
-- The map comes first. At least 70% stays clear on phones, counting open controls and their full touch areas.
+- The map comes first. At least 70% stays clear on phones, counting open controls and their full touch areas. The only exception is the tabbed unit record opened for reading. It may cover units and move costs until closed. Exclude just that window and its contents while it holds no order. Count everything else, including team lists, contact inspectors, Game Master tools, C3 orders, the firing wheel, shot review and results. Check that Close stays put across tabs and restores the selection, planned move and camera.
 - Use icons without words on buttons, including menu buttons. Give each a tooltip and an accessible name. For an unclear icon, name the other meaning a player could mistake it for. A missing visible word alone is no deduction.
 - Keep hints and prompts off the map until needed. Open small, translucent, condensed windows on request. Show the result in the round bar without a large title.
 - Keep the weapons wheel on the right, with every visible row whole. Game Master corrections use one button on a row to open a small bubble with minus and plus.

@@ -16,6 +16,10 @@ export interface ViewportFrame {
 const FIT_INSET_SELECTOR = '[data-map-fit-inset]';
 const LABEL_INSET_SELECTOR = '[data-map-label-inset], [data-battle-panel]';
 const MELEE_FRAME_SELECTOR = ':scope > [data-melee-frame]';
+/** Only the tabbed reading view may cover pieces without moving either
+ * the panel or the camera. Contacts and order controls share its window. */
+export const READ_ONLY_UNIT_RECORD =
+  '[data-battle-panel="unit"][data-unit-record="read-only"]';
 
 function intersectsViewport(box: ViewportFrame, width: number, height: number) {
   return (
@@ -142,12 +146,14 @@ function finishedDetails(root: Element) {
     ?.querySelector(':scope > [data-battle-panel="details"]');
 }
 
-/** Only an explicitly focused unit's own record may move the default view.
- * Ordinary flyouts stay over the existing map and a manual camera stays put. */
-function focusedRecord(root: Element) {
-  return root
-    .closest('[data-battle-root][data-map-focus-inset]')
+/** Keep the focused and finished camera clear of other unit inspectors. */
+function unitInspector(root: Element) {
+  const panel = root
+    .closest(
+      '[data-battle-root]:is([data-map-focus-inset], [data-finished][data-panel="unit"])',
+    )
     ?.querySelector(':scope > [data-battle-panel="unit"]');
+  return panel?.matches(READ_ONLY_UNIT_RECORD) ? null : panel;
 }
 
 /** Game Master, melee and flight orders must leave the units visible on every screen.
@@ -162,10 +168,6 @@ function mapOrderPanel(root: Element) {
     if (strafe) return strafe;
   }
   switch (battle?.getAttribute('data-panel')) {
-    case 'unit':
-      return battle.hasAttribute('data-finished')
-        ? battle.querySelector(':scope > [data-battle-panel="unit"]')
-        : null;
     case 'log':
       return battle.hasAttribute('data-finished')
         ? battle.querySelector('[data-layout="edge"][data-map-label-inset]')
@@ -219,17 +221,22 @@ export function measureFitFrame(
 } {
   const { width = 0, height = 0 } = viewport;
   const details = root instanceof Element && playerDetails(root);
-  const reviewing =
-    root instanceof Element &&
-    !!root.closest('[data-battle-root][data-finished][data-panel="log"]');
-  const record =
-    root instanceof Element &&
-    !!root.closest('[data-battle-root][data-finished][data-panel="unit"]');
+  const finished =
+    root instanceof Element
+      ? root.closest('[data-battle-root][data-finished]')
+      : null;
+  const open = finished?.getAttribute('data-panel');
+  const inspector = root instanceof Element && unitInspector(root);
+  // A read-only overlay keeps the same result and roster space as the
+  // closed board, including on a phone rotated while reading the record.
+  const reading = open === 'unit' && !inspector;
   const includeResult =
-    height > width ||
-    (details && details.parentElement?.dataset.battleRoot === 'compact');
+    finished &&
+    (!open || open === 'details' || reading) &&
+    (height > width ||
+      (details && details.parentElement?.dataset.battleRoot === 'compact'));
   const selector = includeResult
-    ? `${FIT_INSET_SELECTOR}, [data-battle-root][data-finished]:is(:not([data-panel]), [data-panel="details"]) [data-battle-result]`
+    ? `${FIT_INSET_SELECTOR}, [data-battle-result]`
     : FIT_INSET_SELECTOR;
   const insets = Array.from(root.querySelectorAll(selector))
     .flatMap((el) => insetElements(el, 'fit'))
@@ -239,8 +246,8 @@ export function measureFitFrame(
       // the result. Frame the models clear of both touch rows from the start
       // so opening Turn Order cannot move the map or cover a wreck.
       return !details &&
-        !reviewing &&
-        !record &&
+        open !== 'log' &&
+        !(open === 'unit' && inspector) &&
         height > 0 &&
         ((height < 400 && width > height) ||
           (width <= 480 && height > width)) &&
@@ -254,8 +261,7 @@ export function measureFitFrame(
     root instanceof Element &&
     battleOverlayScope(root).querySelector(MELEE_FRAME_SELECTOR);
   const panel =
-    details ||
-    (root instanceof Element && (focusedRecord(root) ?? mapOrderPanel(root)));
+    details || inspector || (root instanceof Element && mapOrderPanel(root));
   let controls: ViewportFrame[] | undefined;
   if (!panel && melee) {
     const frame = relativeFrame(melee, viewport);
@@ -378,7 +384,7 @@ export function observeFitInsets(
       if (melee) sizes?.observe(melee);
     }
     const details =
-      finishedDetails(root) ?? focusedRecord(root) ?? mapOrderPanel(root);
+      finishedDetails(root) ?? unitInspector(root) ?? mapOrderPanel(root);
     if (details) sizes?.observe(details);
     for (const overlay of labelOverlays(root)) {
       const group = overlay.getAttribute('data-map-label-inset') === 'group';
@@ -387,7 +393,7 @@ export function observeFitInsets(
       // A notice can be replaced, or the minimap moved at the same size.
       children?.observe(overlay, {
         childList: group,
-        attributeFilter: ['aria-hidden', 'style'],
+        attributeFilter: ['aria-hidden', 'style', 'data-unit-record'],
       });
     }
     for (const element of root.querySelectorAll(FIT_INSET_SELECTOR)) {

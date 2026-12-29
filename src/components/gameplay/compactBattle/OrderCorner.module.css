@@ -246,6 +246,17 @@
   .corner:not([data-moving]) > .passTurn {
     grid-area: undo;
   }
+  /* A live record spans the phone above the bottom row. Its identity
+     replaces the unit chip, freeing that corner for the shot count. */
+  .battle[data-phone-battle][data-panel='unit']:not([data-finished])
+    .corner
+    > .review {
+    position: absolute;
+    grid-area: auto;
+    right: calc(100cqw - var(--panel-left) - var(--panel-right) - 44px);
+    bottom: 0;
+    margin: 0;
+  }
   .review {
     width: 44px;
     padding: 0;

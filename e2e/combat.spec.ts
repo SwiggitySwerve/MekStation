@@ -460,7 +460,7 @@ test.describe('Weapons Display @combat', () => {
       header.getByRole('button', { name: 'Close panel' }),
     ).toBeInViewport({ ratio: 1 });
     await expect(header).toContainText(DEMO_UNITS.PLAYER.name);
-    await expectReadableWeapons(sheet, 'stats');
+    await expectReadableWeapons(sheet);
     const full = header.getByRole('button', { name: /^full names$/i });
     const laser = sheet
       .getByTestId(/^weapon-name-/)
@@ -475,7 +475,7 @@ test.describe('Weapons Display @combat', () => {
         .filter({ hasText: /^Medium Laser$/ })
         .first(),
     ).toBeVisible();
-    await expectReadableWeapons(sheet, 'stats');
+    await expectReadableWeapons(sheet);
     await full.click();
     await expect(laser).toBeVisible();
     // Exercise the same sheet in a narrower rail on a wide screen. Only
@@ -493,11 +493,11 @@ test.describe('Weapons Display @combat', () => {
       for (const ammo of el.querySelectorAll('[data-testid^="weapon-ammo-"]'))
         ammo.textContent = 'Ammo 1200/1200';
     });
-    await expectReadableWeapons(sheet, 'stats');
+    await expectReadableWeapons(sheet);
     await section.evaluate((el) => {
       el.style.width = '17rem';
     });
-    await expectReadableWeapons(sheet, 'stats');
+    await expectReadableWeapons(sheet);
   });
 
   test('displays correct number of weapons for player unit', async () => {

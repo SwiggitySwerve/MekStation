@@ -1,149 +1,18 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import React, { useRef, useState } from 'react';
+import React from 'react';
 
-import {
-  createDemoMaxArmor,
-  createDemoMaxStructure,
-  createDemoSession,
-  createDemoWeapons,
-} from '@/__fixtures__/gameplay';
-import { GameSide, type IUnitGameState } from '@/types/gameplay';
+import { createDemoSession } from '@/__fixtures__/gameplay';
 
 import { BattleSurface } from '../compactBattle/BattleSurface';
-import { SheetHosts } from '../compactBattle/SheetNavigation';
 import { DESKTOP_SURFACE } from '../HexMapDisplay/__tests__/mapViewport.test-helpers';
-import { RecordSheetDisplay } from '../RecordSheetDisplay';
-import { OWN, platoonState } from './smallUnits.fixtures';
-
-function QuickView({
-  infantry = false,
-  mounts = 1,
-  state,
-  maxArmor = createDemoMaxArmor()[OWN],
-  maxStructure = createDemoMaxStructure()[OWN],
-}: {
-  readonly infantry?: boolean;
-  readonly mounts?: number;
-  readonly state?: IUnitGameState;
-  readonly maxArmor?: Record<string, number>;
-  readonly maxStructure?: Record<string, number>;
-}) {
-  const [heading, setHeading] = useState<HTMLDivElement | null>(null);
-  const scrollBody = useRef<HTMLDivElement>(null);
-  return (
-    <section>
-      <div ref={setHeading} data-testid="heading" />
-      <div ref={scrollBody} data-testid="scroller">
-        <SheetHosts.Provider value={{ heading, scrollBody }}>
-          <RecordSheetDisplay
-            unitName={infantry ? 'Foot Platoon' : 'Atlas AS7-D'}
-            designation={infantry ? 'Foot Platoon' : 'Atlas AS7-D'}
-            side={GameSide.Player}
-            state={
-              infantry
-                ? platoonState(22)
-                : (state ?? createDemoSession().currentState.units[OWN])
-            }
-            maxArmor={maxArmor}
-            maxStructure={maxStructure}
-            weapons={
-              infantry
-                ? []
-                : Array.from({ length: mounts }, (_, index) => ({
-                    ...createDemoWeapons()[OWN][0],
-                    id: index ? 'pulse-' + index : 'pulse',
-                    name: 'ER Medium Pulse Laser',
-                    location: 'right_arm',
-                    ammoRemaining: undefined,
-                  }))
-            }
-            pilotName="Regular"
-            gunnery={4}
-            piloting={5}
-            heatSinks={20}
-          />
-        </SheetHosts.Provider>
-      </div>
-    </section>
-  );
-}
+import {
+  armorList,
+  QuickView,
+} from './RecordSheetDisplay.quickView.test-helpers';
+import { OWN } from './smallUnits.fixtures';
 
 const tab = (name: string) => screen.getByRole('tab', { name });
-const armorList = () => screen.getByRole('button', { name: 'Armor List' });
-
-it('opens on all locations, keeping a rear breach distinct from intact front armor and damaged structure', () => {
-  const state = {
-    ...createDemoSession().currentState.units[OWN],
-    armor: {
-      ...createDemoMaxArmor()[OWN],
-      left_arm: 0,
-      center_torso_rear: 0,
-      right_leg: 12,
-    },
-    structure: {
-      ...createDemoMaxStructure()[OWN],
-      left_arm: 0,
-      center_torso: 23,
-    },
-    destroyedLocations: ['left_arm'],
-    shutdown: true,
-  };
-  render(<QuickView state={state} />);
-  const section = screen.getByTestId('armor-structure-section');
-  expect(section).toHaveAttribute('data-armor-overview');
-  const table = within(section).getByRole('table', {
-    name: 'Armor and structure by location',
-  });
-  expect(section.querySelector('[data-armor-silhouette]')).toHaveAttribute(
-    'aria-hidden',
-    'true',
-  );
-  expect(
-    within(table)
-      .getAllByRole('columnheader')
-      .map((node) => node.getAttribute('aria-label')),
-  ).toEqual([
-    'Head',
-    'Left Arm',
-    'Left Torso',
-    'Center Torso',
-    'Right Torso',
-    'Right Arm',
-    'Left Leg',
-    'Right Leg',
-  ]);
-  expect(
-    within(table).getByRole('columnheader', { name: 'Left Arm' }),
-  ).toHaveAccessibleDescription('Location destroyed');
-  for (const label of ['Front', 'Rear', 'Structure']) {
-    expect(within(table).getByRole('rowheader', { name: label })).toBeVisible();
-  }
-  expect(within(table).getAllByLabelText('No rear armor')).toHaveLength(5);
-  expect(
-    within(table).getByTestId('location-armor-center_torso'),
-  ).toHaveTextContent(/^47$/);
-  expect(
-    within(table).getByTestId('location-armor-center_torso_rear'),
-  ).toHaveTextContent(/^0\/14$/);
-  expect(
-    within(table).getByTestId('location-structure-center_torso'),
-  ).toHaveTextContent(/^23\/31$/);
-  expect(
-    within(table).getByTestId('location-armor-right_leg'),
-  ).toHaveTextContent(/^12\/41$/);
-  expect(within(table).getAllByTestId(/^location-armor-/)).toHaveLength(11);
-  expect(within(table).getAllByTestId(/^location-structure-/)).toHaveLength(8);
-  expect(screen.getByTestId('unit-systems')).toHaveTextContent('Shut down');
-  expect(
-    table.compareDocumentPosition(screen.getByTestId('unit-systems')) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(armorList()).toHaveAttribute('aria-pressed', 'false');
-  expect(armorList()).toHaveAccessibleDescription(
-    /full location names and values/i,
-  );
-});
 
 it('toggles only the active list, starting each reading at the top', () => {
   render(<QuickView />);
@@ -171,94 +40,6 @@ it('toggles only the active list, starting each reading at the top', () => {
   expect(screen.getByRole('button', { name: 'Full Names' })).toHaveAttribute(
     'aria-pressed',
     'true',
-  );
-});
-
-it('keeps quad leg labels and the tripod center leg with their actual points', () => {
-  const base = createDemoSession().currentState.units[OWN];
-  const { rerender } = render(<QuickView state={{ ...base, isQuad: true }} />);
-  for (const code of ['FLL', 'FRL', 'RLL', 'RRL']) {
-    expect(
-      within(screen.getByTestId('armor-structure-section')).getByText(code),
-    ).toBeVisible();
-  }
-  const maxArmor = { ...createDemoMaxArmor()[OWN], center_leg: 57 };
-  const maxStructure = { ...createDemoMaxStructure()[OWN], center_leg: 29 };
-  rerender(
-    <QuickView
-      state={{
-        ...base,
-        isTripod: true,
-        armor: { ...base.armor, center_leg: 50 },
-        structure: { ...base.structure, center_leg: 27 },
-      }}
-      maxArmor={maxArmor}
-      maxStructure={maxStructure}
-    />,
-  );
-  expect(screen.getAllByRole('columnheader')).toHaveLength(9);
-  expect(
-    screen.getByRole('columnheader', { name: 'Center Leg' }),
-  ).toBeVisible();
-  expect(screen.getByTestId('location-armor-center_leg')).toHaveTextContent(
-    '50/57',
-  );
-  expect(screen.getByTestId('location-structure-center_leg')).toHaveTextContent(
-    '27/29',
-  );
-});
-
-it('does not invent a silhouette from missing live readings, missing maxima or troop status', () => {
-  const state = createDemoSession().currentState.units[OWN];
-  const partial = { ...createDemoMaxArmor()[OWN] };
-  delete partial.center_torso_rear;
-  const { rerender } = render(<QuickView maxArmor={partial} />);
-  const noFigure = () => {
-    expect(document.querySelector('[data-armor-silhouette]')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Armor List' })).toBeNull();
-  };
-  noFigure();
-  expect(screen.getByTestId('location-row-head')).toBeVisible();
-  rerender(<QuickView state={{ ...state, structure: { head: 3 } }} />);
-  noFigure();
-  rerender(<QuickView maxStructure={{}} />);
-  noFigure();
-  expect(screen.getByTestId('armor-structure-unavailable')).toBeVisible();
-  rerender(<QuickView infantry />);
-  noFigure();
-});
-
-it('reads lost and damaged places first, keeping sheet order within each group', () => {
-  const state = {
-    ...createDemoSession().currentState.units[OWN],
-    armor: { ...createDemoMaxArmor()[OWN], left_torso_rear: 9, right_arm: 33 },
-    structure: { ...createDemoMaxStructure()[OWN], left_arm: 16 },
-    destroyedLocations: ['right_leg'],
-  };
-  render(<QuickView state={state} />);
-  fireEvent.click(armorList());
-  expect(
-    screen
-      .getAllByRole('rowheader')
-      .map((cell) => cell.closest('[role="row"]')?.getAttribute('data-testid')),
-  ).toEqual([
-    'location-row-left_torso',
-    'location-row-left_arm',
-    'location-row-right_arm',
-    'location-row-right_leg',
-    'location-row-head',
-    'location-row-center_torso',
-    'location-row-right_torso',
-    'location-row-left_leg',
-  ]);
-  expect(
-    screen.getByTestId('location-armor-left_torso_rear'),
-  ).toHaveTextContent('9/10');
-  expect(screen.getByTestId('location-structure-left_arm')).toHaveTextContent(
-    '16/17',
-  );
-  expect(screen.getByTestId('location-armor-right_arm')).toHaveTextContent(
-    '33/34',
   );
 });
 
@@ -419,4 +200,42 @@ it('uses the existing trooper status for a platoon and explains its empty weapon
   fireEvent.click(tab('Weapons'));
   expect(screen.getByText('No weapons')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Full Names' })).toBeNull();
+});
+
+it('marks the tabbed reading window only while no unit order shares it', () => {
+  const { rerender } = render(<QuickView />);
+  const win = screen.getByTestId('scroller').parentElement!;
+  expect(win).toHaveAttribute('data-unit-record', 'read-only');
+  fireEvent.click(tab('Details'));
+  expect(win).toHaveAttribute('data-unit-record', 'read-only');
+  rerender(<QuickView order />);
+  expect(win).not.toHaveAttribute('data-unit-record');
+  rerender(<QuickView />);
+  expect(win).toHaveAttribute('data-unit-record', 'read-only');
+});
+
+it('resets after switching the visible tab, and leaves a reading in place on re-render', () => {
+  const { rerender } = render(<QuickView />);
+  const body = screen.getByTestId('scroller');
+  const panel = body.parentElement!;
+  const observer = new MutationObserver(() => {});
+  observer.observe(panel, {
+    attributes: true,
+    attributeFilter: ['data-unit-record'],
+  });
+  let offset = 49;
+  Object.defineProperty(body, 'scrollTop', {
+    get: () => offset,
+    set: (next: number) => {
+      if (tab('Details').getAttribute('aria-selected') === 'true')
+        offset = next;
+    },
+  });
+  fireEvent.click(tab('Details'));
+  expect(offset).toBe(0);
+  offset = 21;
+  rerender(<QuickView />);
+  expect(offset).toBe(21);
+  expect(observer.takeRecords()).toHaveLength(0);
+  observer.disconnect();
 });

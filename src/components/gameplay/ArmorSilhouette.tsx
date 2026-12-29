@@ -7,20 +7,6 @@ import { CATALOG_TO_RUNNER_LOC } from '@/types/gameplay/CatalogCombatLocations';
 import type { IRecordSheetLocationRow } from './recordSheetLiveFacts';
 
 import { getStatusColor, pointsLost } from './recordSheet.helpers';
-import { SHEET_TONE } from './RecordSheetPanels.styles';
-
-function damageTone(current?: number, max?: number) {
-  if (
-    current === undefined ||
-    max === undefined ||
-    max <= 0 ||
-    !pointsLost(current, max)
-  )
-    return undefined;
-  // Even a light hit must stand out from an intact plate.
-  const tone = getStatusColor(current, max);
-  return tone === SHEET_TONE.text ? SHEET_TONE.amber : tone;
-}
 
 /** The adjacent matrix supplies the accessible readings for this figure. */
 export function ArmorSilhouette({
@@ -47,12 +33,17 @@ export function ArmorSilhouette({
       <defs>
         <pattern
           id={hatch}
-          width="5"
-          height="5"
+          width="4"
+          height="4"
           patternUnits="userSpaceOnUse"
           patternTransform={`scale(${unit}) rotate(45)`}
         >
-          <path d="M2 0v5" stroke="var(--tactical-surface)" strokeWidth="2" />
+          <path
+            d="M2 0v4"
+            stroke="var(--tactical-surface)"
+            strokeOpacity="0.32"
+            strokeWidth="1.2"
+          />
         </pattern>
       </defs>
       {Object.entries(locations).map(([name, position]) => {
@@ -61,22 +52,35 @@ export function ArmorSilhouette({
         const row = rows.find((entry) => entry.location === location);
         const { path } = position;
         if (!row || !path) return null;
+        if (row.destroyed) {
+          return (
+            <g key={location} data-armor-part={location}>
+              <path
+                d={path}
+                fill="none"
+                stroke="var(--tactical-danger)"
+                strokeWidth={2 * unit}
+              />
+            </g>
+          );
+        }
         const { x, y } = getLocationCenter(position);
-        const rear = damageTone(row.rearArmor, row.maxRearArmor);
-        const front = damageTone(row.armor, row.maxArmor);
+        const rear =
+          row.rearArmor !== undefined &&
+          row.maxRearArmor !== undefined &&
+          pointsLost(row.rearArmor, row.maxRearArmor)
+            ? getStatusColor(row.rearArmor, row.maxRearArmor)
+            : undefined;
         return (
           <g key={location} data-armor-part={location}>
             <path
               d={path}
-              className={
-                row.destroyed ? SHEET_TONE.coral : (front ?? SHEET_TONE.text)
-              }
+              className={getStatusColor(row.armor, row.maxArmor)}
               fill="currentColor"
-              fillOpacity={row.destroyed ? 0.2 : 1}
               stroke="var(--tactical-surface)"
               strokeWidth={1.2 * unit}
             />
-            {location === 'head' && !row.destroyed && !front && (
+            {location === 'head' && !pointsLost(row.armor, row.maxArmor) && (
               <path
                 d="M-5 0h10v2H-5z"
                 transform={`translate(${x} ${y}) scale(${unit})`}
@@ -86,32 +90,7 @@ export function ArmorSilhouette({
             {pointsLost(row.structure, row.maxStructure) && (
               <path d={path} fill={`url(#${hatch})`} />
             )}
-            {front && !row.destroyed && (
-              <circle
-                cx={x}
-                cy={y}
-                r={1.8 * unit}
-                fill="var(--tactical-surface)"
-                stroke="var(--tactical-text)"
-                strokeWidth={0.6 * unit}
-              />
-            )}
-            {row.destroyed ? (
-              <g
-                fill="none"
-                stroke="var(--tactical-danger)"
-                strokeWidth={2 * unit}
-              >
-                <path d={path} strokeDasharray={`${2 * unit} ${2 * unit}`} />
-                <path
-                  d="M-4-4 4 4M4-4-4 4"
-                  transform={`translate(${x} ${y}) scale(${unit})`}
-                  stroke="var(--tactical-text-strong)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </g>
-            ) : rear ? (
+            {rear ? (
               <path
                 d={path}
                 fill="none"

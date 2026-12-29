@@ -22,9 +22,9 @@ export function damagedLocation(row: IRecordSheetLocationRow): boolean {
  * coral as the location is stripped.
  */
 export function getStatusColor(remaining: number, max: number): string {
-  const percent = max > 0 ? (remaining / max) * 100 : 0;
+  if (max <= 0 || !pointsLost(remaining, max)) return SHEET_TONE.text;
+  const percent = (remaining / max) * 100;
   if (percent <= 25) return SHEET_TONE.coral;
   if (percent <= 50) return SHEET_TONE.orange;
-  if (percent <= 75) return SHEET_TONE.amber;
-  return SHEET_TONE.text;
+  return SHEET_TONE.amber;
 }

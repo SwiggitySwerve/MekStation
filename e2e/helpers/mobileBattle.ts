@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 /** The real map clipped to the device, less the union of visible controls.
- * Include the transparent margin of a tap target and the entire open panel.
+ * Include full tap targets and open panels except the read-only unit record.
  * Exclude map content (units, labels, lines of sight and hex markings). */
 export function clearBoardPercent(root: Element): number {
   const map = root
@@ -50,6 +50,12 @@ export function clearBoardPercent(root: Element): number {
       el.getAttribute('data-map-label-inset') === 'group' ? parts(el) : [el],
     )
     .filter((el) => {
+      // Exempt only the record itself and its contents. Other controls count
+      // even where the record covers them.
+      if (
+        el.closest('[data-battle-panel="unit"][data-unit-record="read-only"]')
+      )
+        return false;
       if (
         !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
       )

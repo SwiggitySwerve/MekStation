@@ -1,6 +1,9 @@
 import { useLayoutEffect, type RefObject } from 'react';
 
-import { sameFitInsets } from '../HexMapDisplay/useMapInteraction.fitInsets';
+import {
+  READ_ONLY_UNIT_RECORD,
+  sameFitInsets,
+} from '../HexMapDisplay/useMapInteraction.fitInsets';
 import { rectsOverlap } from '../tabletop/labelReserve';
 import { observeMapDock, visibleMapRects } from './observeMapDock';
 
@@ -51,7 +54,7 @@ function betweenUnits(
   return best;
 }
 
-/** Move the record or phone team list without moving the camera. */
+/** Move an inspector or phone team list without moving the camera. */
 export function useMovementSheetDock(
   root: RefObject<HTMLDivElement | null>,
   panel: 'unit' | 'team' | null,
@@ -65,7 +68,7 @@ export function useMovementSheetDock(
     const sheet = board.querySelector<HTMLElement>(
       `:scope > [data-battle-panel="${panel}"]`,
     );
-    if (!sheet) return;
+    if (!sheet || sheet.matches(READ_ONLY_UNIT_RECORD)) return;
     const armor = sheet.querySelector<HTMLElement>('[data-armor-table]');
     const weapons = sheet.querySelector<HTMLElement>(
       '[data-testid="weapons-section"]',

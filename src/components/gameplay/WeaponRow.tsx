@@ -125,13 +125,14 @@ export function WeaponRow({
           weapon.ammoRemaining === undefined ? undefined : 'with-ammo',
         )
       : weapon.name;
-  const rowClasses = weapon.destroyed
-    ? 'opacity-50'
-    : weapon.jammed
-      ? 'opacity-70'
-      : weapon.firedThisTurn
-        ? 'bg-tactical-primary/[0.08]'
-        : '';
+  const rowClasses =
+    !names && weapon.destroyed
+      ? 'opacity-50'
+      : !names && weapon.jammed
+        ? 'opacity-70'
+        : weapon.firedThisTurn && !weapon.destroyed && !weapon.jammed
+          ? 'bg-tactical-primary/[0.08]'
+          : '';
   const strike = weapon.destroyed ? 'line-through' : '';
   const sheets = mapSheetRangeText(weapon.id, weapon.name);
 
@@ -145,16 +146,20 @@ export function WeaponRow({
       data-map-sheets={sheets ? true : undefined}
     >
       <div role="rowheader" className={styles.identity}>
-        <span
-          className={`font-semibold ${strike}`}
-          data-testid={`weapon-name-${weapon.id}`}
-          title={name === weapon.name ? undefined : weapon.name}
-          aria-hidden={name !== weapon.name || undefined}
-        >
-          {name}
+        <span className={styles.designation}>
+          <span
+            className={`font-semibold ${strike}`}
+            data-testid={`weapon-name-${weapon.id}`}
+            title={name === weapon.name ? undefined : weapon.name}
+            aria-hidden={name !== weapon.name || undefined}
+          >
+            {name}
+          </span>
+          {name !== weapon.name && (
+            <span className="sr-only">{weapon.name}</span>
+          )}
+          <WeaponStatusBadges weapon={weapon} />
         </span>
-        {name !== weapon.name && <span className="sr-only">{weapon.name}</span>}
-        <WeaponStatusBadges weapon={weapon} />
         <InlineAmmoCounter weapon={weapon} />
       </div>
       <WeaponLocation
@@ -162,18 +167,10 @@ export function WeaponRow({
         isQuad={isQuad}
         expanded={names === 'full'}
       />
-      <span
-        className={styles.stat}
-        role="cell"
-        data-testid={`weapon-heat-${weapon.id}`}
-      >
+      <span role="cell" data-testid={`weapon-heat-${weapon.id}`}>
         {weapon.heat}
       </span>
-      <span
-        className={styles.stat}
-        role="cell"
-        data-testid={`weapon-damage-${weapon.id}`}
-      >
+      <span role="cell" data-testid={`weapon-damage-${weapon.id}`}>
         {weapon.damage}
       </span>
       <span role="cell" data-testid={`weapon-range-${weapon.id}`}>

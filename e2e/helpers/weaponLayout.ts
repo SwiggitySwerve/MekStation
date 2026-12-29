@@ -1,21 +1,22 @@
 import { expect, type Locator } from '@playwright/test';
 
 /** Check the ink, since a weapon name can paint outside its own flex box. */
-export async function expectReadableWeapons(
-  panel: Locator,
-  layout?: 'summary' | 'stats',
-) {
+export async function expectReadableWeapons(panel: Locator): Promise<void> {
   const section = panel.getByTestId('weapons-section');
   await expect(section.getByTestId(/^weapon-row-/).first()).toBeVisible();
   await expect(section.getByRole('columnheader')).toHaveCount(5);
-  const { problems, summary } = await section.evaluate(async (root) => {
+  const problems = await section.evaluate(async (root) => {
     await document.fonts.ready;
     const errors: string[] = [];
     const table = root.querySelector('[role="table"]')!;
-    const summary =
-      getComputedStyle(table).getPropertyValue('--weapon-columns').trim() ===
-      '2';
     const hiddenInk = (node: Element) => {
+      if (
+        !node.checkVisibility({
+          visibilityProperty: true,
+          opacityProperty: true,
+        })
+      )
+        return true;
       for (
         let el: Element | null = node;
         el && el !== table;
@@ -30,49 +31,59 @@ export async function expectReadableWeapons(
       return false;
     };
     const columns = new Set<number>();
+    let bottom = -Infinity;
+    const stacked = root.hasAttribute('data-full-names') && innerWidth === 320;
     for (const row of root.querySelectorAll<HTMLElement>(
       '[data-weapon-headings], [data-testid^="weapon-row-"]',
     )) {
-      if (!row.getClientRects().length) continue;
       const label = row.dataset.testid ?? 'Headings';
+      const bounds = row.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) errors.push(`${label}: missing row`);
+      if (stacked) {
+        const name = row.querySelector(
+          '[data-testid^="weapon-name-"], [role="columnheader"]:first-child',
+        );
+        const readings = row.querySelectorAll(
+          '[role="cell"], [data-ammo-low], [role="columnheader"]:not(:first-child)',
+        );
+        if (
+          !name ||
+          [...readings].some(
+            (el) =>
+              el.getBoundingClientRect().top <
+              name.getBoundingClientRect().bottom - 0.5,
+          )
+        )
+          errors.push(
+            `${label}: full name must be above location, ammo and stats`,
+          );
+      }
       if (row.dataset.testid) {
-        columns.add(Math.round(row.getBoundingClientRect().left));
+        columns.add(Math.round(bounds.left));
+        if (bounds.top < bottom) errors.push(`${label}: overlapping mounts`);
+        bottom = bounds.bottom;
         for (const field of ['name', 'location', 'heat', 'damage', 'range']) {
           const cells = row.querySelectorAll(
             `[data-testid^="weapon-${field}-"]`,
           );
-          if (
-            cells.length !== 1 ||
-            !cells[0].textContent?.trim() ||
-            !cells[0].checkVisibility()
-          ) {
+          if (cells.length !== 1 || !cells[0].textContent?.trim()) {
             errors.push(`${label}: missing or duplicate ${field}`);
-          } else if (
-            hiddenInk(cells[0]) !==
-            (summary && ['heat', 'damage'].includes(field))
-          ) {
+          } else if (hiddenInk(cells[0])) {
             errors.push(`${label}: unexpected ${field} visibility`);
           }
         }
         const ammo = row.querySelector('[data-ammo-low]');
-        if (
-          ammo &&
-          (!ammo.checkVisibility() ||
-            hiddenInk(ammo) !==
-              (summary && ammo.getAttribute('data-ammo-low') === 'false'))
-        ) {
+        if (ammo && hiddenInk(ammo)) {
           errors.push(`${label}: unexpected ammunition visibility`);
         }
         for (const warning of row.querySelectorAll(
           '[data-testid^="weapon-jammed-"], [data-testid^="weapon-destroyed-"]',
         )) {
-          if (!warning.checkVisibility() || hiddenInk(warning))
-            errors.push(`${label}: missing warning`);
+          if (hiddenInk(warning)) errors.push(`${label}: missing warning`);
         }
-      } else if (hiddenInk(row) !== summary) {
+      } else if (hiddenInk(row) || [...row.children].some(hiddenInk)) {
         errors.push('Unexpected weapon heading visibility');
       }
-      const bounds = row.getBoundingClientRect();
       const fragments: { parent: Element; rect: DOMRect }[] = [];
       const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -100,13 +111,11 @@ export async function expectReadableWeapons(
         }
       }
     }
-    if (columns.size !== (summary ? 2 : 1))
+    if (columns.size !== 1)
       errors.push(`Unexpected mount columns: ${columns.size}`);
-    return { problems: errors, summary };
+    return errors;
   });
-  if (layout) expect(summary).toBe(layout === 'summary');
   expect
     .soft(problems, 'Weapon names, locations, stats and headings')
     .toEqual([]);
-  return summary;
 }

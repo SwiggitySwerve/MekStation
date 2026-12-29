@@ -50,11 +50,17 @@ it('keeps eight sections in body order even when damage reorders the matrix', ()
   expect(svg).toHaveAttribute('pointer-events', 'none');
   expect(svg.querySelectorAll('[data-armor-part]')).toHaveLength(8);
   const lost = part(svg, 'left_arm');
-  expect(lost.querySelector('[stroke-dasharray]')).toHaveAttribute(
+  expect(lost.children).toHaveLength(1);
+  expect(lost.firstElementChild).toHaveAttribute('fill', 'none');
+  expect(lost.firstElementChild).toHaveAttribute(
+    'stroke',
+    'var(--tactical-danger)',
+  );
+  expect(lost.firstElementChild).toHaveAttribute(
     'd',
     COMPACT_BIPED_SILHOUETTE.locations[MechLocation.LEFT_ARM]!.path,
   );
-  expect(lost.querySelector('[stroke-linecap="round"]')).toBeInTheDocument();
+  expect(lost.querySelector('[stroke-dasharray]')).toBeNull();
   expect(part(svg, 'right_arm').querySelector('[stroke-dasharray]')).toBeNull();
   expect(part(svg, 'right_leg').firstElementChild).toHaveClass(
     getStatusColor(7, 20),
@@ -85,9 +91,10 @@ it('projects a quad’s arm and leg slots onto its front and rear legs', () => {
       QUAD_SILHOUETTE.locations[location]!.path,
     );
   }
-  expect(
-    part(container, 'left_arm').querySelector('[stroke-dasharray]'),
-  ).toBeInTheDocument();
+  expect(part(container, 'left_arm').firstElementChild).toHaveAttribute(
+    'fill',
+    'none',
+  );
 });
 
 it('uses the shared tripod outline and its separate center leg', () => {
@@ -106,7 +113,7 @@ it('uses the shared tripod outline and its separate center leg', () => {
   );
 });
 
-it('marks even one point of front damage by both shape and tone', () => {
+it('uses amber for light hits without drawing dots on the silhouette', () => {
   const { container } = render(
     <ArmorSilhouette
       rows={[
@@ -118,7 +125,7 @@ it('marks even one point of front damage by both shape and tone', () => {
   );
   const hit = part(container, 'left_arm');
   expect(hit.firstElementChild).toHaveClass(SHEET_TONE.amber);
-  expect(hit.querySelector('circle')).toBeInTheDocument();
+  expect(hit.querySelector('circle')).toBeNull();
   expect(part(container, 'right_arm').querySelector('circle')).toBeNull();
   expect(part(container, 'center_torso').querySelector('circle')).toBeNull();
 });

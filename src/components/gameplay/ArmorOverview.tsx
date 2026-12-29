@@ -11,7 +11,7 @@ import styles from './ArmorOverview.module.css';
 import { ArmorSilhouette } from './ArmorSilhouette';
 import { pointsLost } from './recordSheet.helpers';
 import { recordSheetWeaponLocationLabels } from './recordSheetLiveFacts';
-import { RemainingPoints } from './RemainingPoints';
+import { RemainingPoints, remainingPointsLabel } from './RemainingPoints';
 
 // Read across the shoulders in the same order as the figure. The detailed
 // list keeps its separate damage-first ordering.
@@ -26,6 +26,12 @@ const COLUMNS = [
   'center_leg',
   'right_leg',
 ] as const;
+
+function torsoEdge(location: string) {
+  if (location === 'left_torso') return 'left';
+  if (location === 'right_torso') return 'right';
+  return undefined;
+}
 
 /** A partial record can still supply rows. It cannot supply a damage map:
  * the row adapter also uses zero for a missing individual reading. */
@@ -84,73 +90,85 @@ export function ArmorOverview({
       <div className={styles.figure}>
         <ArmorSilhouette rows={rows} isQuad={isQuad} isTripod={isTripod} />
       </div>
-      <div
+      <table
         role="table"
         aria-label="Armor and structure by location"
         className={styles.matrix}
       >
-        <div role="row">
-          <span role="cell" />
-          {rows.map(({ location, label, destroyed }) => (
-            <span
-              role="columnheader"
-              key={location}
-              aria-label={label}
-              title={destroyed ? label + ' destroyed' : label}
-              aria-describedby={destroyed ? loss : undefined}
-              data-lost={destroyed || undefined}
-            >
-              <span className={styles.code}>
-                {location === 'center_leg'
-                  ? 'CL'
-                  : recordSheetWeaponLocationLabels(location, isQuad).short}
-              </span>
-              <span className={styles.name}>{label}</span>
-            </span>
-          ))}
-        </div>
-        {readings.map(([label, field, capacity]) => (
-          <div role="row" key={field}>
-            <span role="rowheader" aria-label={label}>
-              {label === 'Structure' ? 'Struct.' : label}
-            </span>
-            {rows.map((row) => {
-              const current = row[field];
-              const max = row[capacity];
-              if (current === undefined || max === undefined)
+        <colgroup>
+          <col className={styles.axis} />
+          <col span={rows.length} />
+        </colgroup>
+        <thead>
+          <tr role="row">
+            <td role="cell" />
+            {rows.map(({ location, label, destroyed }) => (
+              <th
+                scope="col"
+                key={location}
+                aria-label={label}
+                title={destroyed ? label + ' destroyed' : label}
+                aria-describedby={destroyed ? loss : undefined}
+                data-lost={destroyed || undefined}
+                data-torso-edge={torsoEdge(location)}
+              >
+                {recordSheetWeaponLocationLabels(location, isQuad).short}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {readings.map(([label, field, capacity]) => (
+            <tr role="row" key={field}>
+              <th scope="row" role="rowheader" aria-label={label}>
+                {label === 'Structure' ? 'Struct.' : label}
+              </th>
+              {rows.map((row) => {
+                const current = row[field];
+                const max = row[capacity];
+                const lost = row.destroyed || undefined;
+                if (current === undefined || max === undefined)
+                  return (
+                    <td
+                      role="cell"
+                      aria-label="No rear armor"
+                      key={row.location}
+                      data-torso-edge={torsoEdge(row.location)}
+                      data-lost={lost}
+                    />
+                  );
+                const type = field === 'structure' ? 'structure' : 'armor';
+                const location =
+                  row.location + (field === 'rearArmor' ? '_rear' : '');
+                const value = remainingPointsLabel(current, max);
                 return (
-                  <span
+                  <td
+                    key={location}
                     role="cell"
-                    aria-label="No rear armor"
-                    key={row.location}
-                  />
+                    aria-label={value}
+                    title={value}
+                    data-testid={`location-${type}-${location}`}
+                    data-torso-edge={torsoEdge(row.location)}
+                    data-lost={lost}
+                    data-breached={
+                      (current === 0 && pointsLost(current, max) && !lost) ||
+                      undefined
+                    }
+                  >
+                    <RemainingPoints
+                      current={current}
+                      max={max}
+                      flashCount={hits[row.location]}
+                      flashDelayMs={field === 'structure' ? 400 : 0}
+                      overview={lost ? 'lost' : 'reading'}
+                    />
+                  </td>
                 );
-              const type = field === 'structure' ? 'structure' : 'armor';
-              const location =
-                row.location + (field === 'rearArmor' ? '_rear' : '');
-              const damaged = pointsLost(current, max);
-              return (
-                <span
-                  key={location}
-                  role="cell"
-                  data-testid={`location-${type}-${location}`}
-                  data-breached={
-                    (damaged && current === 0 && !row.destroyed) || undefined
-                  }
-                >
-                  <RemainingPoints
-                    current={current}
-                    max={max}
-                    flashCount={hits[row.location]}
-                    flashDelayMs={field === 'structure' ? 400 : 0}
-                    overview
-                  />
-                </span>
-              );
-            })}
-          </div>
-        ))}
-      </div>
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

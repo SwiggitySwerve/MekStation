@@ -295,6 +295,54 @@ it('reserves an inspected unit sheet only while it belongs to the focused camera
   expect(measureFitInsets(map, viewport)).toEqual([]);
 });
 
+it.each(['focused', 'finished', 'finished with roster'])(
+  'holds the %s camera while a read-only unit record covers the board',
+  (mode) => {
+    const battle = document.createElement('div');
+    battle.dataset.battleRoot = 'compact';
+    if (mode === 'focused') battle.dataset.mapFocusInset = 'true';
+    else battle.dataset.finished = '';
+    battle.innerHTML = '<main><aside data-battle-result></aside></main>';
+    const map = battle.querySelector('main')!;
+    const viewport = { left: 0, top: 0, width: 320, height: 568 };
+    const result = map.querySelector('aside')!;
+    const roster = mode === 'finished with roster';
+    if (roster) result.dataset.mapFitInset = '';
+    result.getBoundingClientRect = () => new DOMRect(70, 48, 180, 92);
+    const before = measureFitFrame(map, viewport);
+    expect(before.refitDetails).toBe(false);
+    expect(before.insets).toEqual(
+      mode === 'focused'
+        ? []
+        : [{ x: 70, y: 48, width: 180, height: roster ? 182 : 92 }],
+    );
+    const sheet = battle.appendChild(document.createElement('section'));
+    battle.dataset.panel = 'unit';
+    sheet.dataset.battlePanel = 'unit';
+    sheet.dataset.unitRecord = 'read-only';
+    for (const height of [160, 284]) {
+      sheet.getBoundingClientRect = () =>
+        new DOMRect(4, 510 - height, 312, height);
+      expect(measureFitFrame(map, viewport)).toEqual(before);
+      expect(measureLabelInsets(map, viewport, [])).toContainEqual({
+        x: 4,
+        y: 510 - height,
+        width: 312,
+        height,
+        window: true,
+      });
+    }
+    delete sheet.dataset.unitRecord;
+    expect(measureFitFrame(map, viewport)).toEqual({
+      insets: [
+        ...(roster ? [{ x: 70, y: 48, width: 180, height: 92 }] : []),
+        { x: 4, y: 226, width: 312, height: 284 },
+      ],
+      refitDetails: true,
+    });
+  },
+);
+
 it('reserves a finished phone Details sheet only where it covers the field', () => {
   const battle = document.createElement('div');
   battle.dataset.battleRoot = '';

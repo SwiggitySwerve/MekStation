@@ -23,12 +23,14 @@
 /* Keep the chassis readable beside five taps. The full model remains
    available in the title, spoken name and the roomier Details header. */
 @container sheet-identity (width < 112px) {
-  .identity:has(.names) [data-sheet-model] {
+  [data-battle-root] .identity:has(.names) [data-sheet-model] {
     display: none;
   }
 }
-.identity button {
-  border-radius: 0;
+@container battle (orientation: portrait) and (width < 360px) {
+  [data-finished] .identity:has(.names) [data-sheet-model] {
+    display: none;
+  }
 }
 /* A wrapping count shrinks the scroller and changes its own value. */
 .identity div:has(> [data-testid='record-sheet-side-badge']) {
@@ -50,44 +52,34 @@
 }
 /* The name can take two lines above the side and count. All three lines
    fit in the tabs' 44px row so a change of section never hides a location. */
-[data-finished] .identity > div:first-child {
+.identity > div:first-child {
   padding-block: 0;
 }
 @container sheet-identity (width < 144px) {
-  [data-finished] .identity div:has(> [data-testid='record-sheet-unit-name']) {
+  .identity div:has(> [data-testid='record-sheet-unit-name']) {
     gap: 0;
   }
-  [data-finished]
-    [data-battle-panel='unit']
-    .identity
-    [data-testid='record-sheet-unit-name'] {
+  [data-battle-panel='unit'] .identity [data-testid='record-sheet-unit-name'] {
     font-size: 12px;
     letter-spacing: -0.025em;
     line-height: 14px;
     white-space: normal;
     text-wrap: balance;
   }
-  [data-finished] .identity div:has(> [data-testid='record-sheet-side-badge']) {
+  .identity div:has(> [data-testid='record-sheet-side-badge']) {
     padding-top: 0;
   }
-  [data-finished]
-    .identity
+  .identity
     :is([data-testid='record-sheet-side-badge'], [data-sheet-progress]) {
+    letter-spacing: -0.025em;
     line-height: 14px;
   }
 }
 /* Full Names adds a fifth tap. Leave a whole chassis name beside it,
-   taking the extra width from the inset and a little height on short boards. */
-@container battle (orientation: landscape) and (width < 480px) and (height < 400px) {
-  [data-finished] [data-battle-panel='unit'] header:has(.identity .names) {
+   taking the extra width from the inset on the shortest boards. */
+@container battle (height < 400px) or (width < 350px) {
+  [data-battle-panel='unit'] header:has(.identity .names) {
     padding-inline-start: 4px;
-  }
-}
-@container battle (orientation: landscape) and (width < 460px) and (height < 400px) {
-  [data-finished][data-panel='unit']
-    > [data-battle-panel='unit']:has(header .identity .names) {
-    min-width: min(100cqmin - 8px, 296px);
-    max-height: 108px;
   }
 }
 .tabs {
@@ -118,6 +110,12 @@
   > [data-wheel-rim][data-scrolling]
   + [data-battle-scroll] {
   padding-inline-end: 12px;
+}
+/* Details starts with the pilot. A stop at the beginning keeps later
+   groups from snapping the pilot behind the pinned heading. */
+.content {
+  scroll-snap-align: start;
+  scroll-margin-top: 4px;
 }
 /* A wreck opens with the loss report above the armor table. Without its
    own stop the first location pulls that report behind the pinned tabs. */
@@ -153,32 +151,6 @@
     [data-armor-table]:not([data-armor-overview])
     :is([role='rowheader'], [role='cell'], [role='columnheader']) {
     line-height: 16px;
-  }
-}
-@container battle (height < 620px) or (width < 360px) {
-  .content [data-full-names] [role='row'] {
-    padding-block: 2px;
-  }
-}
-
-/* Leave room for the chassis beside all five taps at 390 × 320. Keep
-   the column labels and three readings below the tabs. Details still
-   gives the full name. */
-@container battle (orientation: landscape) and (width < 450px) and (height < 360px) {
-  [data-finished][data-panel='unit']
-    > [data-battle-panel='unit']:has(header .identity .names) {
-    min-width: 284px;
-    --armed-sheet-height: 100px;
-  }
-  [data-finished]
-    [data-battle-panel='unit']:has(
-      .content
-        :is([data-armor-table], [data-testid='weapons-section']):not([hidden])
-        [role='table']
-    )
-    .identity
-    [data-sheet-model] {
-    display: none;
   }
 }
 

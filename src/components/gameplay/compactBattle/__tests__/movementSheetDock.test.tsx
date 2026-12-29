@@ -35,8 +35,7 @@ function placeMark(actor: Element, id: string, box: DOMRect) {
   return marker;
 }
 
-/** Both corners cut the 188px record. The lower edge has 118px to spare. */
-function summaryRecord(nameY: number, waypoint = false) {
+function inspectorBoard(readOnly = false) {
   const root = React.createRef<HTMLDivElement>();
   render(
     <div ref={root}>
@@ -47,13 +46,28 @@ function summaryRecord(nameY: number, waypoint = false) {
           data-testid={'unit-token-' + opponentId}
         />
       </svg>
-      <div data-battle-panel="unit" data-testid="compact-panel">
+      <div data-testid="order-corner" />
+      <div
+        data-battle-panel="unit"
+        data-testid="compact-panel"
+        data-unit-record={readOnly ? 'read-only' : undefined}
+      >
+        {!readOnly && <div data-unit-order="" data-testid="c3-network-order" />}
         <div data-armor-table="" data-armor-overview="" />
         <div data-testid="weapons-section" hidden />
       </div>
     </div>,
   );
-  const actor = screen.getByTestId('unit-token-' + playerId);
+  return {
+    root,
+    actor: screen.getByTestId('unit-token-' + playerId),
+    sheet: screen.getByTestId('compact-panel'),
+  };
+}
+
+/** Both corners cut the 188px record. The lower edge has 118px to spare. */
+function summaryRecord(nameY: number, waypoint = false, readOnly = false) {
+  const { root, actor, sheet } = inspectorBoard(readOnly);
   jest
     .spyOn(actor, 'getBoundingClientRect')
     .mockReturnValue(new DOMRect(160, 610, 60, 50));
@@ -66,7 +80,6 @@ function summaryRecord(nameY: number, waypoint = false) {
   placeMark(actor, 'tabletop-label', new DOMRect(160, nameY, 60, 24));
   if (waypoint)
     placeMark(actor, 'waypoint-marker-1-0', new DOMRect(160, 275, 60, 78));
-  const sheet = screen.getByTestId('compact-panel');
   jest.spyOn(sheet, 'getBoundingClientRect').mockImplementation(() => {
     const height = parseFloat(sheet.style.maxHeight) || 188;
     const bottom = 782 - (parseFloat(sheet.style.bottom) || 0);
@@ -155,82 +168,106 @@ it('does not remeasure the record for a hidden or detached section', async () =>
   expect(measure).not.toHaveBeenCalled();
 });
 
-it.each([
-  ['ignores the hidden pad below a free mover', 480, 160, '', '', false, ''],
-  ['leaves the bottom edge to the mover', 670, 370, 'start', '', false, ''],
-  ['clears a name below the enemy base', 380, 535, 'start', '', true, ''],
-  [
-    'lifts the weapon summary but keeps the scrolling details below the mover',
-    560,
-    160,
-    '',
-    '168px',
-    false,
-    '',
-  ],
-  [
-    'fits just above the mover when the enemy occupies the top edge',
-    670,
-    90,
-    '',
-    '',
-    false,
-    '116px',
-  ],
-] as const)(
-  'a phone record %s',
-  async (_, moverY, enemyY, expected, limit, name, lift) => {
-    size(390, 844);
-    render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+it('never docks a read-only record on open, tab changes or camera movement', async () => {
+  const sheet = summaryRecord(418, true, true);
+  const measure = jest.mocked(sheet.getBoundingClientRect);
+  expect(measure).not.toHaveBeenCalled();
+  await act(async () => {
+    sheet.querySelector<HTMLElement>('[data-armor-table]')!.hidden = true;
+    screen.getByTestId('weapons-section').hidden = false;
+    screen
+      .getByTestId('unit-token-' + playerId)
+      .closest('svg')!
+      .setAttribute('viewBox', '0 0 640 480');
+  });
+  expect(measure).not.toHaveBeenCalled();
+});
+
+it.each([320, 390, 1440])(
+  'keeps the read-only record, plotted move and camera stable at %i px',
+  async (width) => {
+    const height = width === 320 ? 568 : 844;
+    size(width, height);
+    const peer = hosted(reach(GamePhase.Movement));
+    render(<NetworkedGameSurface {...peer} />);
+    const camera = screen.getByTestId('map-viewport-sizer');
     jest
-      .spyOn(
-        screen.getByTestId('unit-token-' + playerId),
-        'getBoundingClientRect',
-      )
-      .mockReturnValue(new DOMRect(165, moverY, 60, 50));
-    const enemy = screen.getByTestId('unit-token-' + opponentId);
+      .spyOn(camera, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, width, height));
+    const click = async (button: Element) => {
+      await act(async () => {
+        fireEvent.click(button);
+      });
+    };
+    const { q, r } = peer.mirrorSession.currentState.units[playerId].position;
+    await click(screen.getByTestId(`hex-${q}-${r - 1}`));
+    await click(screen.getByTestId('unit-focus-label-' + playerId));
+    const waypoint = screen.getByTestId(/^waypoint-marker-/);
+    const view = camera.getAttribute('viewBox');
+    expect(view).toBeTruthy();
+    const focus = screen.getByTestId('compact-focus');
+    expect(focus).toHaveAttribute('data-camera-focused', 'true');
+    const name = focus.getAttribute('aria-label');
+    expect(name).toBeTruthy();
+    const actor = screen.getByTestId('unit-token-' + playerId);
+    const overlap = new DOMRect(112, 430, 60, 50);
+    jest.spyOn(actor, 'getBoundingClientRect').mockReturnValue(overlap);
+    jest.spyOn(waypoint, 'getBoundingClientRect').mockReturnValue(overlap);
+    placeMark(actor, 'tabletop-label', new DOMRect(112, 482, 66, 24));
+    const bounds = HTMLDivElement.prototype.getBoundingClientRect;
     jest
-      .spyOn(enemy, 'getBoundingClientRect')
-      .mockReturnValue(new DOMRect(165, enemyY, 60, 50));
-    if (name)
-      placeMark(enemy, 'tabletop-label', new DOMRect(130, enemyY + 54, 85, 20));
-    // The phone hides the pad but keeps its grid and the bottom-row actions.
-    jest
-      .spyOn(screen.getByTestId('order-corner'), 'getBoundingClientRect')
-      .mockReturnValue(new DOMRect(286, 688, 96, 148));
-    const sheet = screen.getByTestId('compact-panel');
-    jest
-      .spyOn(sheet, 'getBoundingClientRect')
-      .mockImplementation(
-        () =>
-          new DOMRect(
-            8,
-            sheet.style.placeSelf.startsWith('start') ? 62 : 594,
-            374,
-            188,
-          ),
-      );
-    fireEvent.click(screen.getByTestId('compact-focus'));
-    fireEvent.click(screen.getByTestId('compact-unit'));
-    expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
-    expect(screen.getByTestId('order-corner')).toHaveAttribute('data-away');
-    if (limit) {
-      fireEvent.click(screen.getByRole('tab', { name: 'Weapons' }));
-      await waitFor(() => expect(sheet.style.bottom).toBe('226px'));
-      expect(sheet.style.maxHeight).toBe('');
-      fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
-      await waitFor(() => expect(sheet.style.maxHeight).toBe(limit));
+      .spyOn(HTMLDivElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLDivElement) {
+        if (this.dataset.testid !== 'compact-panel') return bounds.call(this);
+        return new DOMRect(
+          4,
+          this.style.placeSelf.startsWith('start') ? 58 : 397,
+          312,
+          113,
+        );
+      });
+    if (width < 480) {
+      await click(focus);
+      expect(camera.getAttribute('viewBox')).toBe(view);
+      expect(screen.getByTestId('compact-panel').style.placeSelf).toBe('start');
     }
-    expect(sheet.style.placeSelf).toBe(expected);
-    expect(sheet.style.maxHeight).toBe(limit);
-    expect(sheet.style.bottom).toBe(lift);
+    await click(screen.getByTestId('compact-unit'));
+    const sheet = screen.getByTestId('compact-panel');
+    expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+    const expectStable = () => {
+      expect(sheet.style.placeSelf).toBe('');
+      expect(sheet.style.maxHeight).toBe('');
+      expect(sheet.style.bottom).toBe('');
+      expect(camera.getAttribute('viewBox')).toBe(view);
+      expect(screen.getByTestId(/^waypoint-marker-/)).toBe(waypoint);
+      expect(screen.getByTestId('compact-focus')).toHaveAttribute(
+        'aria-label',
+        name,
+      );
+      expect(screen.getByTestId('compact-focus')).toHaveAttribute(
+        'data-camera-focused',
+        'true',
+      );
+      expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+    };
+    expectStable();
+    expect(sheet).toHaveAttribute('data-unit-record', 'read-only');
+    for (const tab of ['Weapons', 'Details', 'Armor']) {
+      const button = screen.getByRole('tab', { name: tab });
+      await click(button);
+      expect(button).toHaveAttribute('aria-selected', 'true');
+      expectStable();
+    }
+    await click(screen.getByTestId('compact-panel-close'));
+    expect(sheet).not.toHaveAttribute('data-unit-record');
+    expectStable();
   },
 );
 
 it.each([
   ['uses the gap for exactly a heading and one row', 370, '', '144px', '88px'],
   ['protects the mover when the gap is a pixel short', 369, 'start', '', ''],
-] as const)('a short record %s', (_, y, dock, lift, limit) => {
+] as const)('a short team list %s', (_, y, dock, lift, limit) => {
   size(320, 568);
   render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
   const mover = screen.getByTestId('unit-token-' + playerId);
@@ -255,11 +292,11 @@ it.each([
         ),
     );
   fireEvent.click(screen.getByTestId('compact-focus'));
-  fireEvent.click(screen.getByTestId('compact-unit'));
+  expect(sheet).toHaveAttribute('data-battle-panel', 'team');
   expect(sheet.style.placeSelf).toBe(dock);
   expect(sheet.style.bottom).toBe(lift);
   expect(sheet.style.maxHeight).toBe(limit);
-  fireEvent.click(screen.getByTestId('compact-panel-close'));
+  fireEvent.click(screen.getByTestId('compact-focus'));
   expect(sheet.style.bottom).toBe('');
   expect(sheet.style.maxHeight).toBe('');
 });
@@ -300,7 +337,7 @@ it('ignores hidden map pieces and follows the visible Orbit name as the camera t
         new DOMRect(8, sheet.style.placeSelf === 'start' ? 62 : 594, 374, 188),
     );
   fireEvent.click(screen.getByTestId('compact-focus'));
-  fireEvent.click(screen.getByTestId('compact-unit'));
+  expect(sheet).toHaveAttribute('data-battle-panel', 'team');
   expect(sheet.style.placeSelf).toBe('');
   tag.mockReturnValue(new DOMRect(160, 681, 60, 20));
   orbit.dataset.frameCount = '2';
@@ -329,7 +366,7 @@ it('keeps the projected first waypoint clear without resizing the sheet for ever
     );
   orbitMapBounds.set(canvas, { x: 250, y: 700, width: 44, height: 44 });
   fireEvent.click(screen.getByTestId('compact-focus'));
-  fireEvent.click(screen.getByTestId('compact-unit'));
+  expect(sheet).toHaveAttribute('data-battle-panel', 'team');
   expect(sheet.style.placeSelf).toBe('start');
   measure.mockClear();
   await act(async () => {
@@ -349,7 +386,7 @@ it('keeps the projected first waypoint clear without resizing the sheet for ever
   expect(measure).toHaveBeenCalled();
 });
 
-it('keeps the phone team list off the waypoint and the record off the mover without moving the map', () => {
+it('keeps only the phone team list off the waypoint without moving the map', () => {
   size(320, 568);
   render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
   const actor = screen.getByTestId('unit-token-' + playerId);
@@ -383,7 +420,7 @@ it('keeps the phone team list off the waypoint and the record off the mover with
   expect(panel.style.placeSelf).toBe('');
   fireEvent.click(screen.getByTestId('compact-unit'));
   expect(panel).toHaveAttribute('data-battle-panel', 'unit');
-  expect(panel.style.placeSelf).toBe('start');
+  expect(panel.style.placeSelf).toBe('');
   expect(camera.getAttribute('viewBox')).toBe(view);
   fireEvent.click(screen.getByTestId('compact-panel-close'));
   expect(panel.style.placeSelf).toBe('');
@@ -425,11 +462,10 @@ it.each([
     true,
   ],
 ] as const)(
-  'a movement sheet %s',
+  'an actionable movement sheet %s',
   async (_, actorX, actorY, stepX, height, expected, limit, enemy) => {
-    size(1440, 900);
-    render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
-    const actor = screen.getByTestId('unit-token-' + playerId);
+    const { root, actor, sheet } = inspectorBoard();
+    sheet.querySelector<HTMLElement>('[data-armor-table]')!.hidden = true;
     jest
       .spyOn(actor, 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(actorX - 32, actorY - 47, 64, 80));
@@ -449,33 +485,29 @@ it.each([
     jest
       .spyOn(screen.getByTestId('order-corner'), 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(1150, 708, 282, 184));
-    const bounds = HTMLDivElement.prototype.getBoundingClientRect;
-    jest
-      .spyOn(HTMLDivElement.prototype, 'getBoundingClientRect')
-      .mockImplementation(function (this: HTMLDivElement) {
-        if (this.dataset.battlePanel !== 'unit') return bounds.call(this);
-        const dock = this.style.placeSelf;
-        return new DOMRect(
-          dock.endsWith('end') ? 966 : 58,
-          dock.startsWith('start') ? 62 : 838 - height,
-          416,
-          height,
-        );
-      });
-    fireEvent.click(screen.getByTestId('compact-unit'));
-    const sheet = screen.getByTestId('compact-panel');
-    expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+    jest.spyOn(sheet, 'getBoundingClientRect').mockImplementation(() => {
+      const dock = sheet.style.placeSelf;
+      return new DOMRect(
+        dock.endsWith('end') ? 966 : 58,
+        dock.startsWith('start') ? 62 : 838 - height,
+        416,
+        height,
+      );
+    });
+    const { unmount } = renderHook(() =>
+      useMovementSheetDock(root, 'unit', playerId, playerId, 1),
+    );
     if (enemy) {
-      fireEvent.click(screen.getByRole('tab', { name: 'Weapons' }));
+      screen.getByTestId('weapons-section').hidden = false;
       await waitFor(() => expect(sheet.style.bottom).toBe('134px'));
       expect(sheet.style.placeSelf).toBe('end');
       expect(sheet.style.maxHeight).toBe('');
-      fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+      screen.getByTestId('weapons-section').hidden = true;
       await waitFor(() => expect(sheet.style.bottom).toBe(''));
     }
     expect(sheet.style.placeSelf).toBe(expected);
     expect(sheet.style.maxHeight).toBe(limit);
-    fireEvent.click(screen.getByTestId('compact-panel-close'));
+    unmount();
     expect(sheet.style.placeSelf).toBe('');
     expect(sheet.style.maxHeight).toBe('');
   },

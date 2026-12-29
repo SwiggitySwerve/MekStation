@@ -1,7 +1,7 @@
 /**
  * Section pieces of the friendly gameplay record sheet: the accent
  * section heading, the armor/structure location table (with an aircraft's
- * Structural Integrity below it), the weapon table and pilot abilities.
+ * Structural Integrity as its final row), the weapon table and pilot abilities.
  */
 import React, { useContext } from 'react';
 
@@ -12,16 +12,17 @@ import type { WeaponNameMode } from './weaponDisplayName';
 
 import { SheetHosts } from './compactBattle/SheetNavigation';
 import { damagedLocation } from './recordSheet.helpers';
-import { LocationStatusRow } from './RecordSheetPanels.locations';
 import {
-  LOCATION_ROW,
-  locationGrid,
+  ArmorReadingRow,
+  ArmorTable,
+  LocationStatusRow,
+} from './RecordSheetPanels.locations';
+import {
   SHEET_COLUMN_LABEL,
   SHEET_LABEL,
   SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
-import { RemainingPoints } from './RemainingPoints';
 import { WeaponRow } from './WeaponRow';
 import weaponStyles from './WeaponRow.module.css';
 
@@ -92,61 +93,38 @@ export function LocationRows({
         (a, b) => Number(damagedLocation(b)) - Number(damagedLocation(a)),
       )
     : locations.rows;
-  const table = (
-    <div
-      role="table"
-      aria-label={
+  return (
+    <ArmorTable
+      label={
         hasStructure ? 'Armor and structure by location' : 'Armor by location'
       }
-      className={`@container/armor overflow-hidden border-t ${SHEET_TONE.border}`}
+      heading={
+        <>
+          Loc<span className="@max-[14rem]/armor:sr-only">ation</span>
+        </>
+      }
+      hasRear={hasRear}
+      hasStructure={hasStructure}
     >
-      <div role="rowgroup">
-        <div
-          role="row"
-          className={`${locationGrid(hasRear, hasStructure)} ${LOCATION_ROW} border-b ${SHEET_TONE.border} ${SHEET_COLUMN_LABEL}`}
-        >
-          <span role="columnheader">
-            Loc<span className="@max-[14rem]/armor:sr-only">ation</span>
-          </span>
-          <span role="columnheader" className="text-right">
-            Armor
-          </span>
-          {hasRear && (
-            <span role="columnheader" className="text-right">
-              Rear
-            </span>
-          )}
-          {hasStructure && (
-            <span role="columnheader" className="text-right">
-              Structure
-            </span>
-          )}
-        </div>
-      </div>
-      <div role="rowgroup" className={`divide-y ${SHEET_TONE.rowDivider}`}>
-        {rows.map((loc) => (
-          <LocationStatusRow
-            key={loc.location}
-            {...loc}
-            noRearColumn={!hasRear}
-            damageHitCount={damageHitsByLocation[loc.location] ?? 0}
-          />
-        ))}
-      </div>
-    </div>
-  );
-  if (!integrity) return table;
-  return (
-    <>
-      {table}
-      <p
-        className={`rounded-control mt-1 flex justify-between border px-2 py-2 text-sm font-normal ${SHEET_TONE.border}`}
-        data-testid="structural-integrity"
-      >
-        <span>Structural Integrity</span>
-        <RemainingPoints current={integrity.current} max={integrity.max} />
-      </p>
-    </>
+      {rows.map((loc) => (
+        <LocationStatusRow
+          key={loc.location}
+          {...loc}
+          compact={!!pinned}
+          noRearColumn={!hasRear}
+          damageHitCount={damageHitsByLocation[loc.location] ?? 0}
+        />
+      ))}
+      {integrity && (
+        <ArmorReadingRow
+          label="Structural Integrity"
+          testId="structural-integrity"
+          current={integrity.current}
+          max={integrity.max}
+          compact={!!pinned}
+        />
+      )}
+    </ArmorTable>
   );
 }
 

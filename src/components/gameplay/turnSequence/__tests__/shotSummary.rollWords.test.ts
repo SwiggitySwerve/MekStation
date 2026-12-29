@@ -106,6 +106,10 @@ describe('shot summary roll words', () => {
       ': 11 damage (6 to Left Torso, 5 to Right Arm, 5 stopped by cover)',
     );
   });
+
+  it('marks tripod center leg hits with the record-sheet code', () => {
+    expect(shotLocationCodes({ ...shot, location: 'center_leg' })).toBe('CL');
+  });
 });
 
 describe('event log roll words', () => {

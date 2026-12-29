@@ -936,8 +936,8 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       await waitForNextFrame(page, 0);
       await closeBattlePanel(page);
       const host = page.getByTestId('battle-view-3d');
-      // At opposite headings the same edge is occupied by different units.
-      // A draft can put a waypoint even closer to that edge than the mover.
+      // Covering a unit or waypoint while reading must leave the player's
+      // projection, selected actor and destination intact on return.
       for (const state of ['initial', 'draft', 'opposite']) {
         const heading = state === 'opposite' ? 3 : 0;
         for (let step = 0; step < heading; step++) {
@@ -964,36 +964,33 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
           await settle(page);
         }
         const units = [player, enemy];
-        const before = await Promise.all(
-          units.map((id) => projectUnit(page, id)),
-        );
+        const projections = () =>
+          Promise.all(units.map((id) => projectUnit(page, id)));
+        const before = await projections();
+        expect(before).not.toContain(null);
+        const selected = await selectedUnitId(page);
+        const destination = await composedWaypoint(page);
         await page.getByTestId('compact-focus').click();
         await page.getByTestId('compact-unit').click();
         const sheet = battlePanel(page);
         await expect(sheet.getByTestId('record-sheet')).toBeVisible();
+        await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+        await expect(sheet).toHaveAttribute('data-unit-record', 'read-only');
         await settle(page);
         await expectClearBoard(page, 'Orbit movement record');
-        expect((await sheet.boundingBox())?.height).toBeGreaterThanOrEqual(88);
-        const covered = (point: Point) =>
-          sheet.evaluate(
-            (el, p) => el.contains(document.elementFromPoint(p.x, p.y)),
-            point,
-          );
-        for (const [i, id] of units.entries()) {
-          const point = await projectUnit(page, id);
-          if (!point) throw new Error('Orbit lost ' + id);
-          expect(point).toEqual(before[i]);
-          expect(
-            await covered(point),
-            `record covers ${id} at heading ${heading}`,
-          ).toBe(false);
-        }
-        if (waypoint)
-          expect(
-            await covered(waypoint),
-            'record covers the first waypoint',
-          ).toBe(false);
-        await closeBattlePanel(page);
+        await expect(sheet).toBeInViewport({ ratio: 1 });
+        expect(await projections()).toEqual(before);
+        await sheet.getByTestId('compact-panel-close').click();
+        await expect(sheet).toBeHidden();
+        await settle(page);
+        await expect(host).toHaveAttribute(
+          'data-heading-step',
+          String(heading),
+        );
+        expect(await projections()).toEqual(before);
+        expect(await selectedUnitId(page)).toBe(selected);
+        expect(await composedWaypoint(page)).toEqual(destination);
+        await expectClearBoard(page, 'Return to Orbit movement');
         if (waypoint) {
           await page.getByTestId('undo-step').click();
           await expect.poll(() => composedWaypoint(page)).toBeNull();

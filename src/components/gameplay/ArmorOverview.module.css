@@ -1,141 +1,109 @@
-/* The figure and numbers share the same space at every size. Only the
-   amount of room for full labels and the second line of a value changes. */
+/* Keep all location codes and their numbers on a common center line. */
 .overview {
   display: flex;
   align-items: stretch;
-  gap: 8px;
+  gap: 4px;
+  padding-block: 8px;
   container: armor-strip / inline-size;
 }
 .figure {
   position: relative;
   flex: none;
-  width: 64px;
+  width: clamp(52px, 18cqw, 76px);
 }
 .figure svg {
   position: absolute;
   inset: 0;
 }
 .matrix {
-  --locations: 8;
   flex: 1;
   min-width: 0;
-  display: grid;
-  grid-template-columns: 40px repeat(var(--locations), minmax(min-content, 1fr));
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: center;
   font-size: 14px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 20px;
 }
-.matrix:has([role='columnheader']:nth-child(10)) {
-  --locations: 9;
+.axis {
+  width: 40px;
 }
-.matrix > [role='row'] {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: start;
-}
-.matrix [role='columnheader'],
-.matrix [role='rowheader'] {
+.matrix th {
+  padding: 0;
   color: var(--tactical-text-strong);
   font-size: 12px;
+  font-weight: 600;
   line-height: 16px;
+  text-align: center;
 }
-.matrix [role='rowheader'] {
+.matrix th[scope='row'] {
   font-weight: 400;
   text-align: left;
 }
-.matrix [role='columnheader'] {
-  align-self: end;
+.matrix thead tr {
+  height: 20px;
 }
-.matrix [data-lost] {
-  color: var(--tactical-danger);
-  text-decoration: line-through;
+.matrix tbody tr {
+  height: 24px;
 }
-.matrix [role='row'] + [role='row'] {
-  min-height: 30px;
+.matrix tbody :is(td, th) {
   box-shadow: inset 0 1px var(--tactical-border);
 }
-.matrix [role='cell'] > span {
+.matrix td {
+  padding: 0;
+}
+.matrix td > span {
   display: block;
   white-space: nowrap;
 }
+/* An unbroken tint covers adjacent losses. The boundary belongs to the
+   torso, independent of any loss or breach underneath it. */
+.matrix :is(th, td):is([data-breached], [data-lost]) {
+  background: color-mix(
+    in srgb,
+    var(--tactical-danger-confirm) 32%,
+    transparent
+  );
+  color: var(--tactical-danger);
+  box-shadow: none;
+}
 .matrix [data-breached] {
-  box-shadow: inset 0 0 0 1px var(--tactical-danger);
+  border-radius: var(--radius-tag);
 }
-.matrix [data-point-maximum] {
-  display: block;
-  font-size: 12px;
-  line-height: 14px;
-  font-weight: 400;
+.matrix [data-torso-edge] {
+  position: relative;
 }
-.matrix [data-points-left] {
+.matrix [data-torso-edge]::after {
+  content: '';
   position: absolute;
-  inset: auto 2px 0;
-  box-shadow: inset 0 -2px var(--tactical-border);
+  inset-block: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--tactical-text) 70%, transparent);
+  pointer-events: none;
 }
-.matrix [data-points-left] > span {
-  display: block;
-  border-bottom: 2px solid currentColor;
+.matrix [data-torso-edge='left']::after {
+  left: 0;
 }
-.name {
-  display: none;
+.matrix [data-torso-edge='right']::after {
+  right: 0;
 }
-@container armor-strip (width >= 390px) {
-  .name {
-    display: block;
-    text-wrap: balance;
-  }
-  .code {
-    display: none;
-  }
-}
-@container battle (height < 780px) {
-  .overview {
-    gap: 4px;
-  }
+@container armor-strip (width < 300px) {
   .figure {
-    width: 48px;
-  }
-  .matrix {
-    font-size: 12px;
-  }
-  .matrix [role='row'] + [role='row'] {
-    min-height: 0;
-  }
-  .matrix [data-point-maximum] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .matrix .name {
-    display: none;
-  }
-  .matrix .code {
-    display: inline;
-  }
-}
-@container battle (height < 400px) {
-  .figure {
-    width: 40px;
-  }
-  .matrix,
-  .matrix [role='columnheader'],
-  .matrix [role='rowheader'] {
-    line-height: 14px;
-  }
-}
-@container battle (height < 360px) and (width < 450px) {
-  .matrix,
-  .matrix [role='columnheader'],
-  .matrix [role='rowheader'] {
-    line-height: 13px;
+    width: 44px;
   }
 }
 @container armor-strip (width < 264px) {
-  .figure {
+  .overview > .figure {
     display: none;
+  }
+}
+@container battle (height < 400px) {
+  .overview {
+    padding-block: 4px;
+  }
+  .matrix tbody tr {
+    height: 20px;
   }
 }
