@@ -70,14 +70,16 @@ export function clearBoardPercent(root: Element): number {
         return false;
       // A modal or adjustment bubble paints above its parent's scrolling panel.
       if (el.matches(':popover-open, :modal')) return true;
-      // Scrollable panel contents are clipped by their owner. The movement
-      // drawer can extend outside the tab rail in portrait.
+      // A group has no covering panel box. Keep its parts and tap targets
+      // even when display: contents puts them several levels below it.
+      // Ordinary orders can extend a drawer outside the tab rail in portrait.
       const panel = el.closest<HTMLElement>(
         '[data-battle-panel], [data-phone-menu]',
       );
       return (
         !panel ||
         el === panel ||
+        panel.dataset.mapLabelInset === 'group' ||
         (el.parentElement === panel && panel.dataset.battlePanel === 'orders')
       );
     })
@@ -96,7 +98,12 @@ export function clearBoardPercent(root: Element): number {
         up && up !== root;
         up = up.parentElement
       ) {
-        if (!/auto|scroll/.test(getComputedStyle(up).overflowY)) continue;
+        const style = getComputedStyle(up);
+        if (
+          style.display === 'contents' ||
+          !/auto|scroll/.test(style.overflowY)
+        )
+          continue;
         const list = up.getBoundingClientRect();
         box.x = Math.max(box.x, list.left);
         box.y = Math.max(box.y, list.top);

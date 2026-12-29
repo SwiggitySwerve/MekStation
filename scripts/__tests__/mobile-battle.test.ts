@@ -44,6 +44,45 @@ test('overlapping controls still cover their union under an open record', () => 
   ).toBe(62.5);
 });
 
+test('counts the two movement groups through nested boxless wrappers and leaves the gap clear', () => {
+  const orders = `
+    <section data-battle-panel="orders" data-map-label-inset="group" data-testid="compact-panel" data-width="100">
+      <div style="display: contents" data-width="0">
+        <div style="display: contents" data-width="0">
+          <div data-width="12.5"><button data-width="25">Walk</button></div>
+          <div data-left="62.5" data-width="25">
+            <span>2 MP</span><button data-left="75" data-width="12.5">Hull Down</button>
+          </div>
+        </div>
+      </div>
+    </section>`;
+  // Count the full Walk target and the whole posture reading, including its cost.
+  expect(measure(orders)).toBe(50);
+  expect(measure(record + orders)).toBe(50);
+});
+
+test('only a real scroll box clips grouped movement controls', () => {
+  expect(
+    measure(`
+      <section data-battle-panel="orders" data-map-label-inset="group" data-testid="compact-panel">
+        <div style="display: contents; overflow-y: auto" data-width="0">
+          <div style="overflow-y: scroll" data-left="25" data-width="25">
+            <button data-width="100">Evade</button>
+          </div>
+        </div>
+      </section>`),
+  ).toBe(75);
+});
+
+test('ordinary orders still count the drawer but not rows extending past it', () => {
+  expect(
+    measure(`
+      <section data-battle-panel="orders" data-testid="compact-panel" data-width="25">
+        <div data-width="37.5"><button data-width="100">Kick</button></div>
+      </section>`),
+  ).toBe(62.5);
+});
+
 test.each([
   ['unmarked inspector', '<section data-battle-panel="unit"></section>'],
   [
