@@ -154,6 +154,7 @@ export function BattleUnitChip({
             ) : (
               <strong
                 data-side={markedSide}
+                className={look?.varClass}
                 data-tone={markedSide && look?.tone}
               >
                 {suffix ? <span>{stem}</span> : stem}

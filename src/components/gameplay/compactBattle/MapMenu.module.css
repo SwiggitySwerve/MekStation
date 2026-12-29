@@ -31,7 +31,7 @@
 .menu[data-side='own'] p::before {
   border-radius: 50%;
 }
-.menu[data-side='enemy'] p::before {
+.menu[data-tone='opposing'] p::before {
   transform: rotate(45deg);
 }
 .menu p {

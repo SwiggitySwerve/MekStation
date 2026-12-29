@@ -119,7 +119,7 @@ export function TabletopTag({
               strokeWidth={found ? 3 : moving ? 2 : 1.25}
               opacity={token.isDestroyed ? 0.75 : 1}
             />
-            <SideGlyph look={look} plate={plate} />
+            <SideGlyph side={token.side} look={look} plate={plate} />
             <text
               x={plate.textLeft}
               y={plate.height / 2}

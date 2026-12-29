@@ -3,6 +3,7 @@ import React from 'react';
 
 import { SideMark } from '@/components/multiplayer/SideMark';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 
 import { BattleLogWords } from '../battleLog/BattleLogWords';
 import { BattleSidesProvider } from '../battleSidesContext';
@@ -63,17 +64,44 @@ it('shows the same units to host, guest and spectator without changing their sid
   }
 });
 
-it('keeps the named spectator colours and gives a third seat the same blue as any ally', () => {
-  expect(sideLook(GameSide.Third, null)).toMatchObject({
-    ink: '#a855f7',
-    tone: 'side',
-  });
-  expect(sideLook(GameSide.Third, GameSide.Third)).toEqual(
-    sideLook(GameSide.Player, null),
+it.each([3, 8])(
+  'swaps only Alpha and the viewer across all %i seats',
+  (count) => {
+    const sides = ALL_GAME_SIDES.slice(0, count);
+    const spectator = sides.map((side) => sideLook(side, null));
+    expect(spectator[2]).toMatchObject({ ink: '#a855f7', tone: 'side' });
+    for (const [seat, viewer] of sides.entries()) {
+      const looks = sides.map((side) => sideLook(side, viewer));
+      const expected = [...spectator];
+      [expected[0], expected[seat]] = [expected[seat], expected[0]];
+      expect(looks).toEqual(expected);
+      expect(new Set(looks.map(({ ink }) => ink)).size).toBe(count);
+      expect(looks[seat].markClass).toContain('rounded-full');
+    }
+  },
+);
+
+it('inherits a seat through nested battle sides and honours an explicit spectator', () => {
+  const { getByTestId } = render(
+    <BattleSidesProvider units={units} viewer={GameSide.Opponent}>
+      <BattleSidesProvider units={units}>
+        <div data-testid="inherited">
+          <SideMark side={GameSide.Opponent} />
+        </div>
+        <BattleSidesProvider units={units} viewer={null}>
+          <div data-testid="spectator">
+            <SideMark side={GameSide.Opponent} />
+          </div>
+        </BattleSidesProvider>
+      </BattleSidesProvider>
+    </BattleSidesProvider>,
   );
-  for (const enemy of [GameSide.Player, GameSide.Opponent, GameSide.Fourth]) {
-    expect(sideLook(enemy, GameSide.Third)).toEqual(
-      sideLook(GameSide.Opponent, null),
-    );
-  }
+  expect(getByTestId('inherited').firstChild).toHaveClass(
+    'bg-tactical-allied',
+    'rounded-full',
+  );
+  expect(getByTestId('spectator').firstChild).toHaveClass(
+    'bg-tactical-opposing',
+    'rotate-45',
+  );
 });

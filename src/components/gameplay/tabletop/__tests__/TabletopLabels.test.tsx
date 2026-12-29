@@ -373,6 +373,14 @@ describe('TabletopLabels', () => {
       </svg>,
     );
 
+  it('gives Alpha the third seat square but keeps the Alpha initial', () => {
+    renderFromSeat(GameSide.Third);
+    const glyph = screen.getByTestId('tabletop-label-side-other');
+    expect(glyph).toHaveTextContent(/^A$/);
+    expect(glyph).toHaveAttribute('data-side', GameSide.Player);
+    expect(glyph.querySelector('rect')).toHaveAttribute('fill', '#a855f7');
+  });
+
   it('names both sides neutrally for a spectator', () => {
     renderFromSeat(null);
     expect(

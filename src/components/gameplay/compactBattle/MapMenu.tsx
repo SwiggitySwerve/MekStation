@@ -409,6 +409,7 @@ export function MapMenuProvider({
           className={`${styles.menu} ${menuSide?.varClass ?? ''}`}
           data-testid="map-menu"
           data-map-menu=""
+          data-tone={menuSide?.tone}
           data-side={menuSide && (menuSide.tone === 'allied' ? 'own' : 'enemy')}
           onContextMenu={(event) => event.preventDefault()}
         >

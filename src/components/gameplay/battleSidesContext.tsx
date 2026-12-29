@@ -24,17 +24,20 @@ const BattleSidesContext = createContext<readonly GameSide[]>([]);
 
 export function BattleSidesProvider({
   units,
-  viewer = null,
+  viewer,
   children,
 }: {
   readonly viewer?: GameSide | null;
   readonly units: readonly { readonly side?: GameSide }[];
   readonly children: React.ReactNode;
 }): React.ReactElement {
+  const inherited = useBattleViewer();
   const sides = useMemo(() => battleSides(units), [units]);
   return (
     <BattleSidesContext.Provider value={sides}>
-      <BattleViewer.Provider value={viewer}>{children}</BattleViewer.Provider>
+      <BattleViewer.Provider value={viewer === undefined ? inherited : viewer}>
+        {children}
+      </BattleViewer.Provider>
     </BattleSidesContext.Provider>
   );
 }

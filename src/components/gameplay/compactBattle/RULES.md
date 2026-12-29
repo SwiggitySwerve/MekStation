@@ -2,7 +2,7 @@
 
 A player needs to see the board, know whose turn it is and give the current unit one order.
 
-- Resolve colours and shapes together with `sideLook(side, viewer)`. A seated viewer sees their whole side in blue with a circle and enemies in red with a diamond. Without a seat, keep Alpha blue, Bravo red and the other named sides in their own colours. A replay opened from the result can carry the seat for that navigation. A file or independent library visit has no seat. Keep the real side for names, visibility, commands, records and events.
+- Resolve colours and shapes together with `sideLook(side, viewer)`. A seated viewer sees their whole side in blue with a circle. Swap only their paint and shape with Alpha's. In two-sided battles the enemy is red with a diamond. In a free-for-all every side keeps a distinct colour. A square carries the actual side's initial. Without a seat, keep Alpha blue, Bravo red and the other named sides in their own colours. A replay opened from the result can carry the seat for that navigation. A file or independent library visit has no seat. Keep the real side for names, visibility, commands, records and events.
 
 - Show the trophy once beside the winner. The Objective menu uses the dartboard, and the Game Master's rescue action uses a life ring. A read-only result is a line of text. A replay link keeps its full touch area.
 - Use the battle surface's phone layout for every phase. The round bar gives the phase and the count still to act. Its menu holds the camera tools, layers, equipment, history and navigation. Tapping the unit opens the roster. Swiping cycles allies without changing the acting unit. Keep map rotation in the center with accessible names for both arrows.

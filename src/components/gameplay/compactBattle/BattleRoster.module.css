@@ -151,6 +151,7 @@
   border-radius: 0;
   transform: rotate(45deg);
 }
+.unitFocus strong[data-tone='side']::before,
 .roster [data-force-tone='side']::before,
 .roster [data-force-heading][data-tone='side'] button::before {
   border-radius: 0;

@@ -307,6 +307,10 @@
   border: 1px solid var(--tactical-surface);
   background: var(--tactical-allied);
 }
+.waiting[data-tone='side'] button::after {
+  background: var(--side-color);
+  border-radius: 0;
+}
 .waiting[data-tone='opposing'] button::after {
   background: var(--tactical-opposing);
   border-radius: 0;

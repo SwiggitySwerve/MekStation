@@ -2,7 +2,7 @@ import React from 'react';
 
 import { GameSide } from '@/types/gameplay';
 
-import { freeForAllName, isExtraSide, type ISideLook } from '../sideLook';
+import { freeForAllName, type ISideLook } from '../sideLook';
 import { SideSymbol } from '../SideSymbol';
 import {
   LABEL_TARGET_MARKER,
@@ -64,28 +64,24 @@ export function LabelLeader({
 }
 
 export function SideGlyph({
+  side,
   look,
   plate,
 }: {
+  readonly side: GameSide;
   readonly look: ISideLook;
   readonly plate: ILabelPlateMetrics;
 }): React.ReactElement {
-  const { paint: side, tone } = look;
-  const fill = tabletopSideColor(side);
+  const { paint, tone } = look;
+  const fill = tabletopSideColor(paint);
   const cx = plate.glyphCx;
   const cy = plate.height / 2;
   const half = plate.glyphHalf;
-  // A third side or later: a square carrying its letter.
-  if (isExtraSide(side))
+  // Alpha can inherit a square but must keep its own initial.
+  if (tone === 'side')
     return (
       <g data-testid="tabletop-label-side-other" data-side={side}>
-        <rect
-          x={cx - half}
-          y={cy - half}
-          width={half * 2}
-          height={half * 2}
-          fill={fill}
-        />
+        <SideSymbol tone={tone} cx={cx} cy={cy} r={half} fill={fill} />
         <text
           x={cx}
           y={cy}

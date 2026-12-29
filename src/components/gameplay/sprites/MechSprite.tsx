@@ -30,12 +30,7 @@ import { GameSide } from '@/types/gameplay';
 import { selectSprite } from '@/utils/sprites/spriteSelector';
 
 import { useSideLook } from '../battleSidesContext';
-import {
-  freeForAllName,
-  isExtraSide,
-  sideColor,
-  type ISideLook,
-} from '../sideLook';
+import { freeForAllName, sideColor, type ISideLook } from '../sideLook';
 import { SideSymbol } from '../SideSymbol';
 import { MechMiniature, miniatureLayout } from './MechMiniature';
 import {
@@ -74,12 +69,13 @@ function sideTint(side: GameSide): string {
 // =============================================================================
 
 interface SideShapeProps {
+  readonly side: GameSide;
   readonly look: ISideLook;
   readonly tint: string;
 }
 
-function SideShape({ look, tint }: SideShapeProps): React.ReactElement {
-  const { paint: side, tone } = look;
+function SideShape({ side, look, tint }: SideShapeProps): React.ReactElement {
+  const { tone } = look;
   const cy = -MECH_SPRITE_DIAMETER * 0.46;
   const commonProps = {
     fill: tint,
@@ -95,10 +91,10 @@ function SideShape({ look, tint }: SideShapeProps): React.ReactElement {
         tone={tone}
         cx={0}
         cy={cy}
-        r={SHAPE_OVERLAY_SIZE * (isExtraSide(side) ? 0.65 : 0.5)}
+        r={SHAPE_OVERLAY_SIZE * (tone === 'side' ? 0.65 : 0.5)}
         {...commonProps}
       />
-      {isExtraSide(side) && (
+      {tone === 'side' && (
         <text
           x={0}
           y={cy}
@@ -241,7 +237,7 @@ export const MechSprite = React.memo(function MechSprite({
 
       {/* Colorblind-safe shape overlay. Lives ABOVE the rotator so it does
           NOT rotate with the sprite — it is a side cue, not a facing cue. */}
-      <SideShape look={look} tint={tint} />
+      <SideShape side={token.side} look={look} tint={tint} />
     </g>
   );
 });

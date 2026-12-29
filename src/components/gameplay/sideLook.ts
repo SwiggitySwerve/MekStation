@@ -71,16 +71,18 @@ export interface ISideLook {
   readonly badgeClass: string;
 }
 
-/** Teams share a GameSide. Only viewers without a seat keep the distinct
- * free-for-all colours. The palette key is for drawing, never for lookup of
- * units, commands, events, or the names of the sides. */
+/**
+ * Teams share a GameSide. Swap only the viewer's paint and Alpha's. The
+ * same swap works for two sides and a free-for-all, even when a renderer
+ * sees only one token. Names and letters always use the actual side.
+ */
 export function sideLook(side: GameSide, viewer: GameSide | null): ISideLook {
   const paint =
-    viewer === null
-      ? side
-      : side === viewer
-        ? GameSide.Player
-        : GameSide.Opponent;
+    side === viewer
+      ? GameSide.Player
+      : side === GameSide.Player
+        ? (viewer ?? side)
+        : side;
   if (isExtraSide(paint)) {
     const extra = EXTRA_SIDE_LOOKS[paint];
     return {

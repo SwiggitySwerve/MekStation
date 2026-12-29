@@ -221,6 +221,7 @@ export function BattleTopControls({
   const trigger = battlePanelTrigger(panel, show);
   const advance = view.phaseAdvanceControl;
   const activeSide = view.phaseQueueProjection.activeSide;
+  const activeLook = activeSide && sideLook(activeSide, viewerSideOf(view));
   const waiting = !finished && !view.serverBattle?.watching && advance?.waiting;
   const expanded =
     panel === 'roster' || panel === 'messages' || panel === 'goal';
@@ -321,11 +322,9 @@ export function BattleTopControls({
           {!finished && <PendingUnits view={view} />}
           {waiting && (
             <div
-              className={styles.waiting}
+              className={`${styles.waiting} ${activeLook?.varClass ?? ''}`}
               data-map-fit-inset
-              data-tone={
-                activeSide && sideLook(activeSide, viewerSideOf(view)).tone
-              }
+              data-tone={activeLook?.tone}
             >
               <PhaseAdvanceControl
                 control={advance}

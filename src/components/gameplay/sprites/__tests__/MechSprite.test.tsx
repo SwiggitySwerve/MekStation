@@ -131,6 +131,18 @@ describe('MechSprite — side tint', () => {
 // =============================================================================
 
 describe('MechSprite — colorblind shape overlay', () => {
+  it('keeps Alpha identifiable in the eighth seat colour', () => {
+    const { svg } = renderInSvg(
+      <BattleViewer.Provider value={GameSide.Eighth}>
+        <MechSprite token={makeToken({ side: GameSide.Player })} />
+      </BattleViewer.Provider>,
+    );
+    const mark = svg.querySelector('[data-testid="sprite-side-shape-player"]');
+    expect(mark?.tagName).toBe('rect');
+    expect(mark?.getAttribute('fill')).toBe('#e2e8f0');
+    expect(svg.querySelector('text')?.textContent).toBe('A');
+  });
+
   it('gives the second seat a blue circle and its enemy a red diamond', () => {
     const { svg } = renderInSvg(
       <BattleViewer.Provider value={GameSide.Opponent}>

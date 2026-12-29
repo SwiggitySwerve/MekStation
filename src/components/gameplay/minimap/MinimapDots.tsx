@@ -127,7 +127,7 @@ export function MinimapDots({ dots }: MinimapDotsProps): React.ReactElement {
         return (
           <SideSymbol
             key={dot.unitId}
-            tone={hollow ? 'side' : tone}
+            tone={hollow ? 'contact' : tone}
             cx={dot.cx}
             cy={dot.cy}
             r={dot.r}
