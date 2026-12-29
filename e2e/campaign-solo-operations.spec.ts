@@ -156,6 +156,21 @@ test.describe('Solo campaign operations @campaign', () => {
         await expect(button(page, 'Cancel')).toBeFocused();
         await expect(button(page, confirm)).toBeInViewport({ ratio: 1 });
         await expect(button(page, 'Return to Campaign')).toBeHidden();
+        const answer = button(page, confirm);
+        const red = await answer.evaluate((el) => {
+          // Read the computed colour, since a token may use percentages in Lab.
+          const sample = document.createElement('span');
+          sample.style.color = 'var(--color-red-600)';
+          el.append(sample);
+          const color = getComputedStyle(sample).color;
+          sample.remove();
+          return color;
+        });
+        await expect(answer).toHaveCSS('background-color', red);
+        await expect(answer.locator('svg')).toHaveCSS(
+          'color',
+          'rgb(255, 255, 255)',
+        );
         await picture(kind, width);
         await button(page, 'Cancel').click();
         await expect(opener).toBeFocused();

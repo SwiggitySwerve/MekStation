@@ -382,8 +382,9 @@
 }
 .action[data-danger-confirm],
 .window .action[data-danger-confirm]:hover:enabled {
-  color: var(--tactical-surface);
-  background: var(--tactical-danger);
+  /* Same fill as Button's danger-confirm. Tactical danger is for text. */
+  color: var(--color-white);
+  background: var(--tactical-danger-confirm);
 }
 
 .line[data-battle-heading] h3 svg {
