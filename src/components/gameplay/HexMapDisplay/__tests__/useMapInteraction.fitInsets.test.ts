@@ -470,6 +470,25 @@ it.each(['roster', 'goal', 'menu'])(
   },
 );
 
+it.each(['enemies', 'weapons'])(
+  'keeps the space above the %s wheel for aiming on a small phone',
+  (side) => {
+    const battle = document.createElement('div');
+    battle.dataset.battleRoot = 'compact';
+    battle.dataset.shooting = 'true';
+    battle.dataset.longTurnList = 'true';
+    const map = battle.appendChild(document.createElement('main'));
+    const wheel = map.appendChild(document.createElement('section'));
+    wheel.dataset.wheelSide = side;
+    wheel.dataset.mapFitInset = 'wheel';
+    wheel.getBoundingClientRect = () => new DOMRect(124, 344, 192, 142);
+    const viewport = { width: 320, height: 568, left: 0, top: 0 };
+    expect(measureFitFrame(map, viewport).insets).toEqual([
+      { x: 124, y: 344, width: 192, height: 142 },
+    ]);
+  },
+);
+
 it('frames a narrow shooting board below the pending list before it opens', () => {
   const battle = document.createElement('div');
   battle.dataset.battleRoot = 'compact';
