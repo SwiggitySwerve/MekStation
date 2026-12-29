@@ -215,6 +215,72 @@ describe('jumps land in view once the target rows are measured', () => {
 });
 
 describe('reading search results in context', () => {
+  it('keeps a whole neighbor beside a match on a two-row phone, including after Enter and reopen', () => {
+    // Both 320×568 and 568×320 leave 91px under the search controls.
+    const viewport = 91;
+    const height = 44;
+    jest
+      .mocked(HTMLElement.prototype.getBoundingClientRect)
+      .mockImplementation(function (this: HTMLElement) {
+        return new DOMRect(0, 0, 292, this.dataset.rowId ? height : 0);
+      });
+    renderLog(makeLog(60), { floating: true, maxHeight: viewport });
+    const input = () => screen.getByLabelText('Search Event Log');
+    const expectPair = (id: string) => {
+      const match = list().querySelector<HTMLElement>('[aria-current="true"]')!;
+      expect(match.dataset.rowId).toBe(id);
+      const top =
+        Number(match.dataset.rowIndex) * height - scroller().scrollTop;
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top + height).toBeLessThanOrEqual(viewport);
+      expect(top >= height || top + 2 * height <= viewport).toBe(true);
+    };
+    search('Walked');
+    expectPair('ev-55');
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    expectPair('ev-49');
+    expect(input()).toHaveFocus();
+    fireEvent.click(screen.getByTestId('event-log-close'));
+    fireEvent.click(screen.getByTestId('event-log-toggle'));
+    expectPair('ev-49');
+    fireEvent.keyDown(input(), { key: 'Enter', shiftKey: true });
+    expectPair('ev-55');
+    search('Round 10');
+    expectPair('ev-59');
+    expect(scroller().scrollTop).toBe(0);
+    fireEvent.keyDown(input(), { key: 'Enter', shiftKey: true });
+    expectPair('ev-54');
+    search('Round 1');
+    fireEvent.keyDown(input(), { key: 'Enter', shiftKey: true });
+    expectPair('ev-0');
+    expect(scroller().scrollTop).toBe(60 * height - viewport);
+  });
+
+  it('uses the preceding entry when the following one wraps beyond the available space', () => {
+    wrapped.add('ev-54');
+    renderLog(makeLog(60), { floating: true, maxHeight: 60 });
+    search('Walked');
+    expect(scroller().scrollTop).toBe(rowTop('ev-56'));
+    expect(
+      rowTop('ev-55') + heightOf('ev-55') - scroller().scrollTop,
+    ).toBeLessThanOrEqual(60);
+  });
+
+  it('steps the focused list to measured row boundaries, including after a partial scroll', () => {
+    wrapped.add('ev-59');
+    renderLog(makeLog(60), { floating: true });
+    act(() => list().focus());
+    const arrow = (key: string) => fireEvent.keyDown(list(), { key });
+    arrow('ArrowDown');
+    expect(scroller().scrollTop).toBe(rowTop('ev-58'));
+    scrollLog(rowTop('ev-58') + 10);
+    arrow('ArrowUp');
+    expect(scroller().scrollTop).toBe(rowTop('ev-58'));
+    arrow('ArrowUp');
+    expect(scroller().scrollTop).toBe(0);
+    expect(list()).toHaveFocus();
+  });
+
   it('brings a last-line match toward the middle and lets the reader take over', () => {
     // The first turn-ten move is fully visible at the very bottom.
     const events = makeLog(62);

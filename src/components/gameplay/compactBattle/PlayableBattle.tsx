@@ -285,6 +285,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           data-correcting={(panel === 'details' && correcting) || undefined}
           data-fullscreen-available={game.fullscreen.supported || undefined}
           data-shooting={shots.shooting ? true : undefined}
+          data-has-shots={!!loggedShot || undefined}
           data-orbit={controls.view3d.active || undefined}
         >
           <MapMenuProvider view={view} show={show}>

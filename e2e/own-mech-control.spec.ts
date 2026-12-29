@@ -961,6 +961,26 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
     };
     const asRolled = await tank();
 
+    const checkReview = async (page: Page) => {
+      const review = page.getByRole('button', { name: /^Review \d+ shots?$/ });
+      const action = page.getByTestId(
+        page === dana ? 'gm-correction-apply' : 'concede-button-confirm',
+      );
+      for (const control of [review, action]) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+        const box = (await control.boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+        await control.click({ trial: true });
+      }
+      await expectNoOverlap(
+        [
+          { label: 'Review', locator: review },
+          { label: 'Match Details', locator: battlePanel(page) },
+        ],
+        'Live shot review',
+      );
+    };
+
     // The host turns each of the two around.
     await openBattleDetails(dana, 'Match Details');
     const fix = dana.getByTestId('networked-gm-correction');
@@ -1007,7 +1027,13 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
       const changes = fix.getByTestId('gm-attack-changes');
       await expect(changes).toContainText(/(?:armor|structure) \d+/);
       await expect(changes).not.toContainText('→');
-      await picture(dana, info, 'correct-' + made.replace(' ', '-'));
+      await picture(
+        dana,
+        info,
+        'correct-' + made.replace(' ', '-'),
+        checkReview,
+        pausePhones,
+      );
       await fix.getByTestId('gm-correction-apply').click();
       await expect(fix.getByTestId('gm-correction-status')).toHaveText(
         'Corrected. Every player sees the new value.',
@@ -1029,6 +1055,10 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
     const told = await rulings();
     await expect.poll(tank).not.toBe(asRolled);
     const corrected = await tank();
+    await openBattleDetails(cal, 'Match Details');
+    await cal.getByTestId('concede-button').click();
+    await picture(cal, info, 'guest-concede', checkReview, pausePhones);
+    await cal.getByTestId('concede-button-cancel').click();
     await cal.reload();
     await expect(cal.locator('[data-battle-root]')).toBeVisible({
       timeout: 30_000,

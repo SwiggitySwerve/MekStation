@@ -75,10 +75,26 @@ type ScrollAnchor =
   | { readonly kind: 'end' }
   /** The viewport's top edge is `offset` px below the top of row `id`. */
   | { readonly kind: 'row'; readonly id: string; readonly offset: number }
-  /** Keep a search match centred or a newly focused row at the lower edge. */
+  /** Keep context around a search match or a newly focused row at the lower edge. */
   | { readonly kind: 'center' | 'bottom'; readonly id: string };
 
 const TOP: ScrollAnchor = { kind: 'top' };
+
+/** Centre the match unless that splits both neighbors and one would fit whole.
+ * Prefer the following entry. The scroll bounds handle the ends of the log. */
+function spaceAboveMatch(
+  tops: readonly number[],
+  index: number,
+  spare: number,
+): number {
+  const half = spare / 2;
+  if (index === 0 || index === tops.length - 2) return half;
+  const before = tops[index] - tops[index - 1];
+  const after = tops[index + 2] - tops[index + 1];
+  if (Math.min(before, after) <= half) return half;
+  if (after <= spare) return 0;
+  return before <= spare ? before : half;
+}
 
 function firstRowEndingAfter(tops: readonly number[], y: number): number {
   // tops has rowCount + 1 entries; row i spans [tops[i], tops[i + 1]).
@@ -175,8 +191,11 @@ export function useEventLogWindow(
   } else if (anchorIndex >= 0) {
     const rowHeight = tops[anchorIndex + 1] - tops[anchorIndex];
     const space = Math.max(0, viewport - rowHeight);
-    anchoredTop =
-      tops[anchorIndex] - (anchor.kind === 'center' ? space / 2 : space);
+    const above =
+      anchor.kind === 'center'
+        ? spaceAboveMatch(tops, anchorIndex, space)
+        : space;
+    anchoredTop = tops[anchorIndex] - above;
   }
   const scrollTop = Math.max(0, Math.min(anchoredTop, maxScroll));
 
@@ -331,12 +350,16 @@ export function useEventLogWindow(
         ESTIMATED_ROW_HEIGHT,
         viewport - ESTIMATED_ROW_HEIGHT,
       );
-      const amount =
-        target === 'pageUp' || target === 'pageDown'
-          ? page
-          : ESTIMATED_ROW_HEIGHT;
-      const y =
-        live + (target === 'pageUp' || target === 'rowUp' ? -amount : amount);
+      let y = live + (target === 'pageUp' ? -page : page);
+      if (target === 'rowUp' || target === 'rowDown') {
+        // Look just across a rounded scroll position for the adjacent edge.
+        // A row taller than the viewport must still be readable in steps.
+        const down = target === 'rowDown';
+        const row = firstRowEndingAfter(tops, live + (down ? 1 : -1));
+        y = down
+          ? Math.min(tops[row + 1], live + viewport)
+          : Math.max(tops[row], live - viewport);
+      }
       setAnchor({
         ...anchorAt(ids, tops, Math.max(0, Math.min(y, maxScroll))),
       });

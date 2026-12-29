@@ -80,6 +80,15 @@
       var(--row-trim, 0px)
   );
 }
+@container battle (orientation: portrait) {
+  /* Review stands above Advance. Leave its column clear without moving
+     either target. Numeric corrections already reserve a wider gap. */
+  .battle[data-phone-battle][data-has-shots]:not([data-finished])
+    > .panel[data-battle-panel='details']:not(:has([data-gm-number])) {
+    grid-column-end: between-end;
+    max-width: calc(100% - var(--edge));
+  }
+}
 /* A finished volley keeps the result, replay, inbox and shot count. Give
    Details at most half the long edge, with room for two 44px actions. */
 .battle[data-finished][data-phone-battle]
@@ -196,7 +205,11 @@
   }
   /* The correction has its own unit and action. Keep the player's draft
      and camera in place while freeing the board for selecting a hex. */
-  .battle[data-phone-battle][data-correcting] .controls :is(.crew, .corner) {
+  .battle[data-phone-battle][data-correcting] .controls .crew,
+  .battle[data-phone-battle][data-correcting]
+    .controls
+    .corner
+    > :not(.review) {
     visibility: hidden;
   }
 }

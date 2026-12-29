@@ -159,6 +159,55 @@ it('counts the height of the rails once', () => {
   expect(counted).toEqual(['CompactBattle.module.css --rail-height']);
 });
 
+it('keeps live shot review beside phone Details, including a small correction', () => {
+  const frame = document.createElement('div');
+  frame.className = 'battle';
+  frame.dataset.phoneBattle = 'true';
+  frame.dataset.correcting = 'true';
+  frame.innerHTML = `
+    <div class="controls">
+      <div class="corner"><button class="review"></button><div class="advance"></div></div>
+    </div>
+    <div class="panel" data-battle-panel="details"></div>`;
+  const panel = frame.querySelector('.panel')!;
+  const reservesRail = () =>
+    ofPanel.some(
+      ({ rule }) =>
+        rule.parent?.type === 'atrule' &&
+        rule.parent.params.includes('orientation: portrait') &&
+        rule.selectors.some((selector) => panel.matches(selector)) &&
+        rule.nodes.some(
+          (node) =>
+            node.type === 'decl' &&
+            node.prop === 'grid-column-end' &&
+            node.value === 'between-end',
+        ),
+    );
+  expect(reservesRail()).toBe(false);
+  frame.dataset.hasShots = 'true';
+  expect(reservesRail()).toBe(true);
+  panel.innerHTML = '<div data-gm-number></div>';
+  expect(reservesRail()).toBe(false);
+  panel.replaceChildren();
+  const hidden = rules.flatMap(({ rule }) =>
+    rule.selector.includes('[data-correcting]') &&
+    rule.nodes.some(
+      (node) =>
+        node.type === 'decl' &&
+        node.prop === 'visibility' &&
+        node.value === 'hidden',
+    )
+      ? rule.selectors
+      : [],
+  );
+  expect(frame.querySelector('.review')!.closest(hidden.join(','))).toBeNull();
+  expect(
+    frame.querySelector('.advance')!.closest(hidden.join(',')),
+  ).not.toBeNull();
+  frame.dataset.finished = 'true';
+  expect(reservesRail()).toBe(false);
+});
+
 it('folds the equipment menu and weapon controls during an aircraft order', () => {
   const frame = document.createElement('div');
   frame.className = 'battle';

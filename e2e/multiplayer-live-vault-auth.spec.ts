@@ -503,20 +503,33 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
         const scroller = row.closest('[data-testid="event-log-content"]')!;
         const view = scroller.getBoundingClientRect();
         const match = row.getBoundingClientRect();
+        const whole = (rect: DOMRect) =>
+          rect.top >= view.top && rect.bottom <= view.bottom;
+        if (!whole(match)) return false;
+        const neighbors = [
+          row.previousElementSibling,
+          row.nextElementSibling,
+        ].flatMap((item) => (item ? [item.getBoundingClientRect()] : []));
+        const smaller = Math.min(...neighbors.map((rect) => rect.height));
+        const spare = scroller.clientHeight - match.height;
+        // When only two entries fit, centering cuts through both neighbors.
+        if (smaller > spare / 2 && smaller <= spare) {
+          return neighbors.some(whole);
+        }
         const midpoint =
           (match.top + match.bottom - view.top - view.bottom) / 2;
         // The first and last results can be clamped at the ends of the log.
-        if (midpoint < 0 && scroller.scrollTop < 1) return 0;
+        if (midpoint < 0 && scroller.scrollTop < 1) return true;
         if (
           midpoint > 0 &&
           scroller.scrollTop + scroller.clientHeight >=
             scroller.scrollHeight - 1
         )
-          return 0;
-        return Math.abs(midpoint);
+          return true;
+        return Math.abs(midpoint) < 3;
       }),
     )
-    .toBeLessThan(3);
+    .toBe(true);
   await expect(current).toBeInViewport({ ratio: 1 });
   await page.screenshot({
     animations: 'disabled',
