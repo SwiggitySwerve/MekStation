@@ -203,7 +203,7 @@ describe('EventLogDisplay floating drawer', () => {
     ]);
   });
 
-  it('shows a held position beside the pause icon and keeps the full movement sentence searchable', () => {
+  it('shows a held position beside the checked hex and keeps the full movement sentence searchable', () => {
     const hold = createMovementDeclaredEvent({
       gameId: 'evwin',
       sequence: 1,
@@ -219,7 +219,9 @@ describe('EventLogDisplay floating drawer', () => {
     renderFloating(0, { events: [hold] });
     fireEvent.click(trigger());
     const row = screen.getByTestId('event-row');
-    expect(row.querySelector('[data-icon-name="pause"]')).toBeInTheDocument();
+    expect(
+      row.querySelector('[data-icon-name="hold-position"]'),
+    ).toBeInTheDocument();
     expect(visibleText(row)).toBe('ATL-7K held position');
     expect(row).toHaveAttribute('title', 'ATL-7K Stood still (0 MP)');
     for (const value of ['stood still', 'held position']) {

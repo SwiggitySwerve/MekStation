@@ -289,7 +289,8 @@ function TimelineAction({
     );
     if (!actorId) right = readOnly('None');
     else if (melee.window !== 'early') right = readOnly('Pass');
-    else right = <LogSign icon="pause" word="Hold" title="Hold" />;
+    else
+      right = <LogSign icon="no-melee" word="Pass" title="Pass Early Melee" />;
   } else if (step.heat) {
     right = readOnly(demoStage(step));
   }
