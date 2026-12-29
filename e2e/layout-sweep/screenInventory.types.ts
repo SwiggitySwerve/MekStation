@@ -115,6 +115,8 @@ interface BaseEntry {
 export interface SweptScreenEntry extends BaseEntry {
   readonly class: 'standalone' | 'recovery' | 'static-catalog';
   readonly goto: string;
+  /** Open collapsed controls for the checks, then close them before resizing. */
+  readonly disclosure?: CheckTarget;
   readonly primaryAffordances: readonly CheckTarget[];
   readonly overlapTargets: readonly CheckTarget[];
   readonly canvasLocator?: CheckTarget;
