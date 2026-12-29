@@ -237,12 +237,13 @@ describe('U97 a co-op GM funds correction reaches the record intervention histor
     const g0 = guest.sent.length;
     const h0 = host.sent.length;
     host.inbound(gmIntervention(id, 'gm-ledger-merchant-reversal-u97g', 2500));
-    // The host is answered after the commit's last guest frame has gone out.
     const answer = await answerTo(
       host,
       h0,
       'gm-intervention-gm-ledger-merchant-reversal-u97g',
     );
+    // A delayed frame could disclose the intent id after the host's reply.
+    await new Promise((resolve) => setTimeout(resolve, 100));
     const guestFrames = guest.sent.slice(g0);
     const allGuestFrames = JSON.stringify(guest.sent);
 

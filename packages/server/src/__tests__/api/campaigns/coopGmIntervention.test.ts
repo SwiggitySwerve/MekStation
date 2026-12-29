@@ -187,6 +187,8 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
     );
     const resendAnswer = await answerTo(host, h2, a2);
     await commandsFinished(host, id);
+    // The queue can drain before a delayed broadcast reaches the guest.
+    await new Promise((resolve) => setTimeout(resolve, 300));
     const resend = {
       guestFrames: framesFrom(guest, g2),
       hostFrames: framesFrom(host, h2).slice(0, -1),
