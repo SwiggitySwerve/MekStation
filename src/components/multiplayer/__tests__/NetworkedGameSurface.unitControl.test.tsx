@@ -380,6 +380,23 @@ describe('co-op unit control on the battle screen', () => {
     expect(notice().children).toHaveLength(1);
   });
 
+  it('names the local turn, including the computer standing in for this player', () => {
+    renderFor('pid_guest', battle);
+    expect(
+      screen
+        .getByTestId('compact-status')
+        .closest('[data-battle-window="round"]'),
+    ).toHaveTextContent('Your turn');
+    cleanup();
+    renderFor('pid_guest', control(battle, 'computer', 'owner-disconnected'));
+    const bar = screen
+      .getByTestId('compact-status')
+      .closest('[data-battle-window="round"]');
+    expect(bar).toHaveTextContent('Computer');
+    expect(bar).not.toHaveTextContent('Opponent’s Turn');
+    expect(screen.getByTestId('sp-advance-phase-button')).toBeDisabled();
+  });
+
   it('tells the owner once that their unit is not theirs yet', () => {
     renderFor('pid_guest', taken);
     expect(notice()).toHaveTextContent('The host commands Atlas and Locust');
