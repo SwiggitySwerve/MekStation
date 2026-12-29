@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
@@ -299,4 +301,80 @@ test('jest.config.js refuses the bare run', () => {
   );
   assert.equal(result.status, 1);
   assert.match(String(result.stderr), /npm run test:changed/);
+});
+
+// Says how it was started, then ends as FAKE_JEST_END asks.
+const FAKE_JEST = `
+  const { argv, env, execPath } = process;
+  console.log(JSON.stringify({
+    args: argv.slice(2), cwd: process.cwd(), execPath,
+    checked: env.${CHECKED_ENV}, heap: env.NODE_OPTIONS, lane: env.TEST_PACKAGE,
+  }));
+  const end = env.FAKE_JEST_END ?? '0';
+  if (end.startsWith('SIG')) process.kill(process.pid, end);
+  else process.exitCode = Number(end);
+`;
+
+/**
+ * Runs a lane in a copy of the scripts, in a folder with a space in its name.
+ * `PATH` is empty: no npx can start, and the run takes no slot of this machine.
+ */
+function runLane(t, args, { env = {}, installed = true } = {}) {
+  const dir = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'mek lane ')),
+  );
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const part of ['scripts/jest', 'config/jest'])
+    fs.cpSync(part, path.join(dir, part), { recursive: true });
+  if (installed) {
+    const bin = path.join(dir, 'node_modules/jest/bin');
+    fs.mkdirSync(bin, { recursive: true });
+    fs.writeFileSync(path.join(bin, 'jest.js'), FAKE_JEST);
+  }
+  const result = spawnSync(
+    process.execPath,
+    [path.join(dir, 'scripts/jest/run-jest-lane.mjs'), ...args],
+    { cwd: dir, env: { PATH: '', ...env }, encoding: 'utf8' },
+  );
+  return { ...result, dir };
+}
+
+test('a lane starts the installed Jest itself, with every argument unchanged', (t) => {
+  const odd = [
+    'src/a b.test.ts',
+    '-t',
+    `it's "$HOME" & * | done`,
+    '',
+    '--',
+    'é',
+  ];
+  const run = runLane(t, ['engine', ...odd]);
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(JSON.parse(run.stdout), {
+    args: ['--watchAll=false', ...odd, '--maxWorkers=3'],
+    cwd: run.dir,
+    execPath: process.execPath,
+    checked: '1',
+    heap: '--max-old-space-size=1500',
+    lane: 'engine',
+  });
+});
+
+test('a lane fails when Jest fails or is killed', (t) => {
+  for (const [end, status] of [
+    ['7', 7],
+    ['SIGKILL', 1],
+  ])
+    assert.equal(
+      runLane(t, ['corpus'], { env: { FAKE_JEST_END: end } }).status,
+      status,
+      end,
+    );
+});
+
+test('without an installed Jest a lane fails and names it', (t) => {
+  const run = runLane(t, ['corpus'], { installed: false });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /Cannot find module 'jest\/bin\/jest'/);
+  assert.equal(run.stdout, '');
 });
