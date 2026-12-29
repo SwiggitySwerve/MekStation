@@ -82,14 +82,20 @@ it('lists a version as unarmed exactly when the game finds no weapon on it', () 
     const listed = 'emptyRosterIds' in body ? body.emptyRosterIds! : [];
     expect([body.referenceId, listed]).toEqual([body.referenceId, none]);
   }
-  expect(unarmed).toBe(10);
+  expect(unarmed).toBe(12);
 });
 
-it('shows the unarmed body unless a version has a print to itself', () => {
+it('keeps the unarmed default within the correct weight profile', () => {
   expect(stockModel('phoenix-hawk-pxh-1')?.id).toBe('phoenix-hawk-original');
   expect(stockModel('rifleman-rfl-3n')?.id).toBe('rifleman-original');
-  // The 50 ton Rifleman keeps the print it had.
-  expect(stockModel('rifleman-rfl-1n')?.id).not.toBe('rifleman-original');
+  expect(stockModel('rifleman-rfl-1n')?.id).toBe('rifleman-50t-original');
+  expect(stockModel('griffin-grf-1a', undefined, 60)?.id).toBe(
+    'griffin-60t-original',
+  );
+  expect(stockModel('griffin-grf-1n', undefined, 55)?.id).toBe(
+    'griffin-original',
+  );
+  expect(stockModel('griffin-grf-1a', undefined, 55)).toBeUndefined();
 });
 
 /** The versions of the 50 ton Centurion which have a print to themselves. */
@@ -97,7 +103,7 @@ const CENTURION_PRINTS = ['o', 'oa', 'ob', 'oc', 'od', 'oe'].map(
   (code) => 'centurion-cn11-' + code,
 );
 
-it('shows the unarmed Centurion on every version without a print of its own', async () => {
+it('defaults every 50 ton Centurion to its body and honors explicit prints', async () => {
   const units = await getNodeCanonicalUnitService().getIndex({
     family: 'battlemechs',
     strict: true,
@@ -108,7 +114,8 @@ it('shows the unarmed Centurion on every version without a print of its own', as
   const others = versions.filter((id) => !CENTURION_PRINTS.includes(id));
   expect([versions.length, others.length]).toEqual([25, 19]);
   for (const id of CENTURION_PRINTS) {
-    expect(stockModel(id)?.id).toBe(id);
+    expect(stockModel(id)?.id).toBe('centurion-original');
+    expect(stockModel(id, id)?.id).toBe(id);
     expect(stockModel(id, 'centurion-original')?.id).toBe('centurion-original');
   }
   for (const id of others) {
@@ -121,9 +128,31 @@ it('shows the unarmed Centurion on every version without a print of its own', as
     expect(availableModels(id).map((m) => m.id)).toContain('centurion-cn11-o');
   }
 });
-it('uses stock armor or an exact print and restricts choices to this body', () => {
-  const argus = stockModel('argus-ags-6f')!;
-  expect(argus.designId).toBe('argus-ags-6f');
+// @spec docs/miniature-weapon-mounts.md
+it('defaults to the unarmed body without losing saved gallery choices', () => {
+  let covered = 0;
+  for (const body of manifest.bodies) {
+    const base = body.models.find((model) => model.id === body.defaultModel);
+    if (!base || !('unarmed' in base) || !base.unarmed) continue;
+    for (const id of body.variantIds) {
+      covered++;
+      expect(
+        stockModel(id, undefined, body.tonnage, body.referenceId)?.id,
+      ).toBe(base.id);
+      for (const model of body.models)
+        expect(
+          stockModel(id, model.id, body.tonnage, body.referenceId)?.id,
+        ).toBe(model.id);
+    }
+  }
+  expect(covered).toBe(3316);
+});
+it('uses the unarmed default or an exact print and restricts choices to this body', () => {
+  expect(stockModel('argus-ags-6f')?.id).toBe('argus-original');
+  expect(stockModel('argus-ags-6f', 'argus-ags-6f')?.designId).toBe(
+    'argus-ags-6f',
+  );
+  expect(stockModel('anzu-zu-j70')?.designId).toBe('anzu-zu-j70');
   expect(stockModel('atlas-as7-k')?.id).toBe('atlas-original');
   expect(stockModel('marauder-mad-3d', 'marauder-leaning')?.id).toBe(
     'marauder-leaning',
@@ -187,7 +216,10 @@ it.each([
   },
 );
 it('keeps artist interpretations and modular weapon options distinct from a maker code match', () => {
-  expect(stockModel('anubis-abs-3t')?.original).toBe('anubis_3t.stl');
+  expect(stockModel('anubis-abs-3t')?.id).toBe('anubis-original');
+  expect(stockModel('anubis-abs-3t', 'anubis-abs-3t')?.original).toBe(
+    'anubis_3t.stl',
+  );
   expect(
     stockModel('anubis-abs-3t', 'anubis-abs-3t-unrestedguy')?.original,
   ).toBe('B-Anubis3T.stl');
@@ -214,7 +246,10 @@ it('keeps artist interpretations and modular weapon options distinct from a make
   });
   expect(new Set(choices).size).toBe(4);
   const automatic = stockModel('blackjack-bj2-ob')!;
-  expect(automatic.designId).toBe('blackjack-bj2-ob');
+  expect(automatic.id).toBe('blackjack-50t-original');
+  expect(stockModel('blackjack-bj2-ob', 'blackjack-bj2-ob')?.designId).toBe(
+    'blackjack-bj2-ob',
+  );
   const alternate = stockModel('blackjack-bj2-ob', 'blackjack-omni-kit-b')!;
   expect(alternate?.original).toBe('Blackjack-Omni-B.stl');
   expect(alternate.designId).toBeUndefined();
