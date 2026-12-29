@@ -27,25 +27,37 @@
   flex-direction: column;
   gap: 4px;
 }
-.matchDetails [data-testid='network-command-authority-projection'] {
-  justify-content: space-between;
-  gap: 2px 8px;
-  border-bottom: 1px solid var(--tactical-border);
-  padding-bottom: 8px;
-  font-size: 14px;
-  line-height: 1.4;
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
 }
-/* Leave a whole action row below the authority line on a narrow or short board. */
+.actions:not(:has(button, summary, a)),
+.actions:has([data-order-confirmation]) > strong {
+  display: none;
+}
+.matchDetails [data-testid='network-command-authority-projection'] {
+  line-height: 18px;
+  font-size: 14px;
+  gap: 0 12px;
+  padding-block: 4px;
+}
+.matchDetails [data-testid='network-command-authority-role'] {
+  font-weight: 600;
+}
+.matchDetails [data-battle-row]:not([data-correction-form] *) {
+  padding-inline: 0;
+}
 @container battle (width < 768px) or (height < 600px) {
   .matchDetails {
     gap: 0;
   }
-  .matchDetails [data-testid='network-command-authority-projection'] {
-    font-size: 12px;
-    line-height: 16px;
-    gap: 0 4px;
-    padding-bottom: 0;
-    border-bottom: 0;
+  .actions,
+  .matchDetails [data-testid='network-command-authority-projection'],
+  .quietStatus > [data-battle-row] {
+    min-height: 45px;
   }
 }
 .matchDetails
@@ -90,6 +102,7 @@
   min-width: 44px;
 }
 .gmTools > strong {
+  margin-right: auto;
   align-self: flex-start;
   line-height: 44px;
 }

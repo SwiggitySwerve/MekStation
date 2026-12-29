@@ -361,7 +361,7 @@ describe('NetworkedGameSurface — command authority projection', () => {
     ).toHaveTextContent('Host tactical authority');
     expect(
       screen.getByTestId('network-command-authority-private'),
-    ).toHaveTextContent('GM only');
+    ).toHaveTextContent('You see private details');
     expect(
       screen.getByTestId('networked-gm-rewind-controls'),
     ).toBeInTheDocument();
@@ -379,7 +379,7 @@ describe('NetworkedGameSurface — command authority projection', () => {
     ).toHaveTextContent('Guest public mirror');
     expect(
       screen.getByTestId('network-command-authority-public-only'),
-    ).toHaveTextContent('Shared results only');
+    ).toHaveTextContent('You see public results');
     expect(
       screen.queryByTestId('networked-gm-rewind-controls'),
     ).not.toBeInTheDocument();
@@ -660,15 +660,15 @@ describe('NetworkedGameSurface — lifecycle', () => {
     );
     expect(screen.queryByTestId('networked-surface-side')).toBeNull();
     const finalDetails = openMatchDetails();
-    expect(finalDetails).toHaveTextContent('Shared results only');
+    expect(finalDetails).toHaveTextContent('You see public results');
     expect(finalDetails).not.toHaveTextContent('Battle complete');
     update(finished);
     expect(finalDetails).toBeVisible();
   });
 
   it.each([
-    ['pid_host', 'Host', 'GM only'],
-    ['pid_guest', 'Guest player', 'Shared results only'],
+    ['pid_host', 'Host', 'You see private details'],
+    ['pid_guest', 'Guest player', 'You see public results'],
   ])(
     'shows %s their final access without live order instructions',
     (playerId, role, access) => {

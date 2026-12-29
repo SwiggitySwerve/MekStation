@@ -105,43 +105,53 @@ it('keeps the seat label and ties the transfer warning to the selected player an
   );
 });
 
-it.each([
-  [192, 40],
-  [115, 132],
-])(
-  'keeps the answers and warning together inside a %ipx pause body',
-  (height, expected) => {
-    render(
-      <div data-battle-scroll="">
-        <HomeDoorDevices
-          status={{
-            ...status,
-            awayPlayers: [{ playerId: 'cal', displayName: 'Cal' }],
-          }}
-          inBattle
-          onDecide={decide}
-        />
-      </div>,
-    );
-    const picker = screen.getByRole('combobox', { name: 'Away Player' });
-    const body = picker.closest<HTMLElement>('[data-battle-scroll]')!;
-    const decision = screen
-      .getByRole('button', { name: 'Allow Seat Move' })
-      .closest<HTMLElement>('[data-seat-confirmation]')!;
-    const bounds = (node: Element, top: number, size: number) =>
-      jest.spyOn(node, 'getBoundingClientRect').mockReturnValue({
-        top,
-        bottom: top + size,
-        height: size,
-      } as DOMRect);
-    bounds(body, 50, height);
-    bounds(screen.getByText(/Check both screens/), 90, 20);
-    bounds(picker.closest('label')!, 114, 44);
-    bounds(decision, 182, 100);
-    fireEvent.change(picker, { target: { value: 'cal' } });
-    expect(body.scrollTop).toBe(expected);
-  },
-);
+it('keeps the word beside the answers and refuses a click if the word scrolls out before dispatch', () => {
+  const onDecide = jest.fn(async () => undefined);
+  render(
+    <div data-battle-scroll="">
+      <HomeDoorDevices
+        status={{
+          ...status,
+          awayPlayers: [{ playerId: 'cal', displayName: 'Cal' }],
+        }}
+        inBattle
+        onDecide={onDecide}
+      />
+    </div>,
+  );
+  const allow = screen.getByRole('button', { name: 'Allow Seat Move' });
+  const word = screen.getByTestId('home-door-check-word');
+  expect(allow.closest('[data-seat-confirmation]')).toContainElement(word);
+  expect(
+    screen
+      .getByRole('button', { name: 'Decline' })
+      .querySelector('[data-icon-name="unavailable"]'),
+  ).toBeInTheDocument();
+  const body = allow.closest<HTMLElement>('[data-battle-scroll]')!;
+  const bounds = (top: number) =>
+    ({
+      top,
+      bottom: top + 44,
+      left: 0,
+      right: 120,
+      height: 44,
+      width: 120,
+    }) as DOMRect;
+  jest.spyOn(body, 'getBoundingClientRect').mockReturnValue(bounds(50));
+  const box = jest
+    .spyOn(word, 'getBoundingClientRect')
+    .mockReturnValue(bounds(50));
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'cal' } });
+  expect(allow).toBeEnabled();
+  box.mockReturnValue(bounds(49));
+  fireEvent.click(allow);
+  expect(onDecide).not.toHaveBeenCalled();
+  fireEvent.scroll(body);
+  expect(allow).toBeDisabled();
+  box.mockReturnValue(bounds(50));
+  fireEvent.scroll(body);
+  expect(allow).toBeEnabled();
+});
 
 it('explains a blocked transfer without suggesting approval', () => {
   render(<HomeDoorDevices status={status} inBattle onDecide={decide} />);

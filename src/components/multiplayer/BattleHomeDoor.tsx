@@ -12,6 +12,7 @@ import {
   BattleSection,
   BattleWindow,
 } from '../gameplay/compactBattle/BattleWindow';
+import { BattleCopy } from './BattleCopy';
 import { DoorDetails, HomeDoorDeviceRows } from './HomeDoorDeviceRows';
 import { homeNetworkChoices } from './homeNetworkChoices';
 import { MenuOutlet, PauseRecoveryHost } from './NetworkedMenuOutlet';
@@ -97,6 +98,14 @@ export function BattleHomeDoorPanel(
   const advice = (!friendAway || waiting) && (
     <p>Friends rejoin in the same browser.</p>
   );
+  const closedStatus = (
+    <span className="font-normal text-amber-200">
+      {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
+    </span>
+  );
+  const statusLine = (
+    <MenuOutlet host={recovery?.status}>{closedStatus}</MenuOutlet>
+  );
   const reopen = (
     <>
       {elsewhere && (
@@ -108,9 +117,7 @@ export function BattleHomeDoorPanel(
         </BattleRow>
       )}
       {waiting && addresses.length > 0 && (
-        <BattleRow>
-          <span>Reopen the network for other devices.</span>
-        </BattleRow>
+        <span className="sr-only">Reopen the network for other devices.</span>
       )}
       <BattleRow>
         {addresses.length === 0 ? (
@@ -127,8 +134,11 @@ export function BattleHomeDoorPanel(
             ]}
           />
         ) : waiting ? (
-          <span>
-            Network Address <strong className="font-mono">{address}</strong>
+          <span className="leading-4">
+            {statusLine}
+            <span className="block">
+              Network Address <strong>{address}</strong>
+            </span>
           </span>
         ) : (
           <span>{address}</span>
@@ -167,14 +177,16 @@ export function BattleHomeDoorPanel(
       )}
     </>
   );
-  const closedStatus = (
-    <span className="font-normal text-amber-200">
-      {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
-    </span>
-  );
+  const requestOnly = pending && recovery?.attention != null;
   const devices = open && (
     <HomeDoorDeviceRows
-      status={completed ? { ...open, requests: [] } : open}
+      status={
+        completed
+          ? { ...open, requests: [] }
+          : requestOnly
+            ? { ...open, devices: [] }
+            : open
+      }
       completed={completed}
       onDecide={post}
     />
@@ -182,6 +194,7 @@ export function BattleHomeDoorPanel(
   const content = (
     <BattleSection
       role="region"
+      ref={pending ? recovery?.setRequestPanel : undefined}
       data-testid="home-door-control"
       data-network-recovery={waiting && (!open || pending) ? '' : undefined}
       data-match-actions=""
@@ -190,7 +203,9 @@ export function BattleHomeDoorPanel(
     >
       {recovery && (
         <MenuOutlet host={recovery.attention}>
-          {pending && !completed && <span>Seat Request</span>}
+          {pending && !completed && (
+            <span className="sr-only">Seat Request</span>
+          )}
           {error && <span>Network error</span>}
         </MenuOutlet>
       )}
@@ -220,51 +235,56 @@ export function BattleHomeDoorPanel(
           </>
         ) : (
           <>
-            {devices}
-            <BattleRow className="flex-wrap">
-              <div id={connectionId} className="flex items-baseline gap-2">
-                <h2 className="font-semibold">{title}</h2>
-                <span className="text-emerald-300">Open</span>
-              </div>
-              {guests}
-            </BattleRow>
-            {friendAway && advice && <BattleRow>{advice}</BattleRow>}
-            <DoorDetails
-              title="Invitation for Other Devices"
-              reveal={invitationBlock}
-            >
-              {!friendAway && advice}
-              <p>
-                {pending
-                  ? 'A code opens a lobby. Only the host can move a seat.'
-                  : 'Share the address and code only if asked.'}
-              </p>
-              {/* Leave room for all 28 URL characters and a 4px bottom inset. */}
-              <div
-                ref={invitationBlock}
-                data-home-invitation=""
-                className="-mx-2 grid min-h-16 content-center pl-1"
-              >
-                {invitation}
-              </div>
-            </DoorDetails>
-            <BattleRow>
-              <span>
-                <span id={reasonId}>Disconnects home network guests.</span>{' '}
-                {designWarning}
-              </span>
-              {stop}
-            </BattleRow>
+            {pending && devices}
+            {!requestOnly && (
+              <>
+                <BattleRow className="flex-wrap">
+                  <div id={connectionId} className="flex items-baseline gap-2">
+                    <h2 className="font-semibold">{title}</h2>
+                    <span className="text-emerald-300">Open</span>
+                  </div>
+                  {guests}
+                </BattleRow>
+                {friendAway && advice && <BattleRow>{advice}</BattleRow>}
+                <DoorDetails
+                  title="Invitation for Other Devices"
+                  reveal={invitationBlock}
+                >
+                  <div
+                    ref={invitationBlock}
+                    data-home-invitation=""
+                    className="flex flex-wrap items-center"
+                  >
+                    <BattleCopy
+                      label="Copy Invitation"
+                      value={open.url + '\n' + open.code}
+                    >
+                      {invitation}
+                    </BattleCopy>
+                  </div>
+                  {!friendAway && advice}
+                  <p>
+                    {pending
+                      ? 'A code opens a lobby. Only the host can move a seat.'
+                      : 'Share the address and code only if asked.'}
+                  </p>
+                </DoorDetails>
+                {!pending && devices}
+                <BattleRow>
+                  <span>
+                    <span id={reasonId}>Disconnects home network guests.</span>{' '}
+                    {designWarning}
+                  </span>
+                  {stop}
+                </BattleRow>
+              </>
+            )}
           </>
         )
       ) : waiting ? (
         <>
-          <BattleRow>
-            <div className="flex flex-wrap items-baseline gap-x-2 leading-4">
-              <h2 className="font-semibold">{title}</h2>
-              <MenuOutlet host={recovery?.status}>{closedStatus}</MenuOutlet>
-            </div>
-          </BattleRow>
+          <h2 className="sr-only">{title}</h2>
+          {addresses.length !== 1 && <BattleRow>{statusLine}</BattleRow>}
           {reopen}
         </>
       ) : (
@@ -289,7 +309,13 @@ export function BattleHomeDoorPanel(
   if (waiting || (!friendAway && !completed))
     return (
       <MenuOutlet
-        host={waiting && (!open || pending) ? recovery?.tools : undefined}
+        host={
+          waiting && pending
+            ? recovery?.request
+            : waiting && !open
+              ? recovery?.tools
+              : undefined
+        }
       >
         {content}
       </MenuOutlet>

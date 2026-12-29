@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { useId } from 'react';
 
+import { BattleCopy } from '@/components/multiplayer/BattleCopy';
 import { GUEST_EXIT } from '@/components/multiplayer/MatchResult';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
@@ -33,25 +34,15 @@ export function LobbyMatchHeader({
       className="relative flex shrink-0 flex-wrap items-center justify-between gap-x-1 gap-y-1 text-sm"
     >
       {finishedGuest === 'header' && <span>{GUEST_EXIT}</span>}
-      {!finishedGuest && (
-        <Link
-          href="/multiplayer"
-          title="Back to Multiplayer"
-          aria-label="Back to Multiplayer"
-          className="grid size-11 shrink-0 place-items-center"
-        >
-          <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
-        </Link>
-      )}
       {notice && (
         <details className="group min-w-0 flex-1">
           <summary
             aria-describedby={warningId}
             title={warningLabel ?? undefined}
-            className="flex size-11 cursor-pointer list-none items-center justify-center gap-1 p-0! [&::-webkit-details-marker]:hidden"
+            className="flex min-h-11 cursor-pointer list-none items-center gap-2 p-0! [&::-webkit-details-marker]:hidden"
           >
-            <span className="sr-only">{warningLabel}</span>
             <AppIcon name="warning" size="control" className="text-amber-300" />
+            <span className="flex-1">{warningLabel}</span>
             <AppIcon
               name="chevron-down"
               size="inline"
@@ -59,26 +50,36 @@ export function LobbyMatchHeader({
               aria-hidden="true"
             />
           </summary>
-          <p
-            id={warningId}
-            className="border-edge-box border-t px-2 py-1 text-sm"
-          >
+          <p id={warningId} className="border-edge-box border-t py-1 text-sm">
             {notice.sentence}
           </p>
         </details>
+      )}
+      {!finishedGuest && (
+        <Link
+          href="/multiplayer"
+          title="Back to Multiplayer"
+          aria-label="Back to Multiplayer"
+          className="grid size-11 shrink-0 place-items-center"
+        >
+          <AppIcon name="sign-out" size="control" aria-hidden="true" />
+        </Link>
       )}
       {roomCode && (
         <span
           role="group"
           aria-label={`Local room code ${roomCode}`}
           aria-describedby={localOnlyId}
-          className="flex basis-full flex-wrap items-baseline gap-x-2 px-2 in-[[role=alertdialog]]:px-0"
+          className="flex basis-full flex-wrap items-center gap-x-2"
         >
-          <span>
-            Local Room Code{' '}
-            <span className="font-mono select-all">{roomCode}</span>
-          </span>
-          <span id={localOnlyId}>This computer only</span>
+          <BattleCopy value={roomCode} label="Copy Room Code">
+            <span className="block">
+              Local Room Code <strong className="select-all">{roomCode}</strong>
+            </span>
+            <span className="text-text-theme-secondary" id={localOnlyId}>
+              Join on this computer
+            </span>
+          </BattleCopy>
         </span>
       )}
     </header>

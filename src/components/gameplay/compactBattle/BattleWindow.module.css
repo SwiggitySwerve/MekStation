@@ -562,9 +562,23 @@
 .window[data-pause-window] {
   /* Keep the 44px heading and 44px answer fixed. As with rewind, cap the
      height on short, nearly square boards to leave 70% of the map clear. */
-  max-height: min(33svmax, calc(100% - 16px), max(164px, 28svh));
+  max-height: min(33svmax, calc(100% - 16px), max(184px, 28svh));
   /* Use the portrait line lengths on a short phone, too. */
   width: min(22rem, calc(100% - 16px), max(288px, 52svh));
+}
+/* A seat check needs both 44px controls and both access warnings in view. */
+.window[data-pause-window]:has([data-seat-confirmation]) {
+  width: min(22rem, 90svmin);
+  max-height: min(33svmax, calc(100% - 16px));
+  [data-pause-overview] {
+    /* Include the final screen-reader line in the scroll area. */
+    padding-block: 0 2px;
+  }
+}
+
+.window[data-pause-window] [data-testid='concession-notice'] {
+  line-height: 16px;
+  padding: 0;
 }
 .window [data-pause-overview] p {
   line-height: 16px;

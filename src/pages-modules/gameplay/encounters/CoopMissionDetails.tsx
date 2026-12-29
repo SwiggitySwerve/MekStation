@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { useId, useState, type ReactElement } from 'react';
+import { useId, useRef, useState, type ReactElement } from 'react';
 
 import type { IReplayBattleRules } from '@/components/audit/replay/replayBattleRules';
 
@@ -40,6 +40,7 @@ export function CoopMissionDetails({
   readonly rules?: IReplayBattleRules;
 }): ReactElement {
   const warningId = useId();
+  const warning = useRef<HTMLParagraphElement>(null);
   const notice = getModeNotice('coop');
   const home = encounterHome(campaignId);
   const name = encounterName ?? 'Co-op Mission';
@@ -56,17 +57,17 @@ export function CoopMissionDetails({
         </BattleRow>
       )}
       <BattleRow>
+        <h3 className={styles.name} title={name}>
+          {name}
+        </h3>
         <Link
           href={home.backLink}
           aria-label={home.backLabel}
           title={home.backLabel}
           className={styles.icon}
         >
-          <AppIcon name="arrow-left" size="control" />
+          <AppIcon name="sign-out" size="control" />
         </Link>
-        <h3 className={styles.name} title={name}>
-          {name}
-        </h3>
         {onCopy && (
           <BattleAction
             icon="copy"
@@ -90,6 +91,38 @@ export function CoopMissionDetails({
       )}
       {(campaignId || notice) && (
         <BattleRow>
+          {notice && (
+            <details
+              className="group min-w-0 flex-1"
+              onToggle={(event) => {
+                const text = warning.current;
+                const body = text?.closest('[data-battle-scroll]');
+                if (!event.currentTarget.open || !text || !body) return;
+                const view = body.getBoundingClientRect();
+                const box = text.getBoundingClientRect();
+                if (box.bottom > view.bottom)
+                  body.scrollTop += box.bottom - view.bottom;
+                else if (box.top < view.top)
+                  body.scrollTop += box.top - view.top;
+              }}
+            >
+              <summary aria-describedby={warningId} className={styles.preview}>
+                <span className="flex-1 font-semibold">Co-op</span>
+                <span className="text-text-theme-secondary text-xs">
+                  {notice.label}
+                </span>
+                <span className={styles.icon}>
+                  <AppIcon
+                    name="chevron-down"
+                    className="group-open:rotate-180"
+                  />
+                </span>
+              </summary>
+              <p ref={warning} id={warningId} className={styles.warning}>
+                {notice.sentence}
+              </p>
+            </details>
+          )}
           {campaignId ? (
             <Link
               href={campaignHref(campaignId)}
@@ -103,25 +136,6 @@ export function CoopMissionDetails({
             <div className={styles.icon}>
               <AppIcon name="players" />
             </div>
-          )}
-          {notice && (
-            <details className="group min-w-0 flex-1">
-              <summary aria-describedby={warningId} className={styles.preview}>
-                <span className="flex-1 font-semibold">Co-op</span>
-                <span className="text-text-theme-secondary text-xs">
-                  {notice.label}
-                </span>
-                <span className={styles.icon}>
-                  <AppIcon
-                    name="chevron-down"
-                    className="group-open:rotate-180"
-                  />
-                </span>
-              </summary>
-              <p id={warningId} className="text-sm">
-                {notice.sentence}
-              </p>
-            </details>
           )}
         </BattleRow>
       )}

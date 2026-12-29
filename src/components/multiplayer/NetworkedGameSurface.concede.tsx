@@ -123,7 +123,7 @@ export function ConcedeControl({
               : CONCEDE_SIDE_WARNING
       }
       harmless={proposal}
-      endsBattle={!proposal}
+      dangerConfirm
       confirmLabel={
         proposal
           ? 'Send Proposal'
@@ -186,13 +186,7 @@ export function ConcessionNotice({
   const summary = (
     <div className="min-w-0 flex-1">
       <strong>Team Only</strong>
-      {complete && (
-        <p>
-          {by.length === 0
-            ? 'All teammates still here and fighting have agreed.'
-            : 'No more votes are needed. Everyone still here and fighting has agreed.'}
-        </p>
-      )}
+      {complete && <p>All required votes in.</p>}
       {(!complete || by.length > 0) && (
         <p>
           {names} {agreed || by.length > 1 ? 'want' : 'wants'} to concede.

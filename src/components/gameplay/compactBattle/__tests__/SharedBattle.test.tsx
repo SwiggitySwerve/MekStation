@@ -582,13 +582,13 @@ it('names the one player it waits for, and follows a seat move', () => {
     return copy.textContent;
   };
   rerender(board('Alexandria Featherstonehaugh'));
-  expect(without('.wideName')).toBe('Alexandri…’s Turn');
+  expect(without('.wideName')).toBe('Alexandria’s Turn');
   expect(without('.narrowCut')).toBe('Alexandria Featherstonehaugh’s Turn');
   expect(waiting()).toHaveAccessibleName(
     'Waiting for Alexandria Featherstonehaugh',
   );
   rerender(board(''));
-  expect(waiting()).toHaveTextContent('Opponent’s Turn');
+  expect(waiting()).toHaveTextContent('Bravo’s Turn');
   expect(waiting()).toHaveAccessibleName('Waiting for opponent');
 });
 

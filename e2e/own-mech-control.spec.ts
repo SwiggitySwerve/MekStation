@@ -217,7 +217,13 @@ async function pausePicture(
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       await expect(leave).toBeVisible();
       const reopen = pause.getByRole('button', { name: 'Let Friends Back In' });
-      if (await reopen.isVisible())
+      const vote = pause.getByTestId('concession-notice');
+      if (name === 'proposal-after-grace') {
+        await expect(vote).toBeInViewport({ ratio: 1 });
+        await expect(pause.getByText('Bea is away')).toBeInViewport({
+          ratio: 1,
+        });
+      } else if (await reopen.isVisible())
         await expect(reopen).toBeInViewport({ ratio: 1 });
       await page.screenshot({
         animations: 'disabled',
@@ -231,6 +237,8 @@ async function pausePicture(
       for (let tab = 0; tab < 10; tab++) {
         await page.keyboard.press('Tab');
         const focused = pause.locator(':focus');
+        if (await reopen.and(focused).count())
+          await expect(reopen).toBeInViewport({ ratio: 1 });
         if (await leave.and(focused).count()) break;
         if (await concede.and(focused).count()) {
           reached = true;

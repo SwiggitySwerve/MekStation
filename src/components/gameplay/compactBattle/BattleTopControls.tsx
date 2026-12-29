@@ -28,6 +28,7 @@ import {
   MessageToggle,
 } from './BattleWindow';
 import mapStyles from './MapTools.module.css';
+import { commandsActiveUnit } from './OrderCorner';
 import { battlePanelTrigger } from './useBattlePanels';
 
 const toolIcons = {
@@ -225,6 +226,12 @@ export function BattleTopControls({
   const trigger = battlePanelTrigger(panel, show);
   const advance = view.phaseAdvanceControl;
   const waiting = !finished && !view.serverBattle?.watching && advance?.waiting;
+  const ownTurn =
+    !finished &&
+    !waiting &&
+    view.serverBattle?.mode === 'hosted' &&
+    view.isPlayerTurn &&
+    commandsActiveUnit(view);
   const expanded =
     panel === 'roster' || panel === 'messages' || panel === 'goal';
   // The aircraft dialog hides the equipment panel until it returns focus.
@@ -325,15 +332,16 @@ export function BattleTopControls({
               )}
           </h1>
           {!finished && <PendingUnits view={view} />}
+          {ownTurn && (
+            <span className={styles.waiting} data-map-fit-inset role="status">
+              Your turn
+            </span>
+          )}
           {waiting && (
             <div
               className={styles.waiting}
               data-map-fit-inset
-              data-side={
-                view.phaseQueueProjection.activeSide === view.playerSide
-                  ? 'player'
-                  : 'opponent'
-              }
+              data-side={view.phaseQueueProjection.activeSide}
             >
               <PhaseAdvanceControl
                 control={advance}

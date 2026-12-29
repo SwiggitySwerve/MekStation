@@ -380,6 +380,23 @@ describe('co-op unit control on the battle screen', () => {
     expect(notice().children).toHaveLength(1);
   });
 
+  it('names the local turn, including the computer standing in for this player', () => {
+    renderFor('pid_guest', battle);
+    expect(
+      screen
+        .getByTestId('compact-status')
+        .closest('[data-battle-window="round"]'),
+    ).toHaveTextContent('Your turn');
+    cleanup();
+    renderFor('pid_guest', control(battle, 'computer', 'owner-disconnected'));
+    const bar = screen
+      .getByTestId('compact-status')
+      .closest('[data-battle-window="round"]');
+    expect(bar).toHaveTextContent('Computer');
+    expect(bar).not.toHaveTextContent('Opponent’s Turn');
+    expect(screen.getByTestId('sp-advance-phase-button')).toBeDisabled();
+  });
+
   it('tells the owner once that their unit is not theirs yet', () => {
     renderFor('pid_guest', taken);
     expect(notice()).toHaveTextContent('The host commands Atlas and Locust');
@@ -729,10 +746,10 @@ describe('two players on one side of a hosted match', () => {
   });
 
   it.each([
-    ['pid_dana', 'Host', 'You resolve orders', 'GM only'],
-    ['pid_cal', 'Guest player', 'Host checks orders', 'Shared results only'],
+    ['pid_dana', 'Host', 'You resolve orders', 'You see private details'],
+    ['pid_cal', 'Guest player', 'Host checks orders', 'You see public results'],
   ])(
-    'shows %s their authority before result choices',
+    'shows %s their actions before their permissions',
     (player, role, path, access) => {
       show(player, crewBattle('custom:Hold the bridge.'));
       openDetails();
@@ -743,10 +760,13 @@ describe('two players on one side of a hosted match', () => {
       for (const fact of [role, path, access]) {
         expect(within(authority).getByText(fact)).toBeVisible();
       }
-      expect(authority).toAppearBefore(details.getByTestId('declare-result'));
+      expect(details.getByRole('group', { name: 'Actions' })).toContainElement(
+        details.getByTestId('declare-result'),
+      );
+      expect(details.getByTestId('declare-result')).toAppearBefore(authority);
       if (player === 'pid_cal') {
         expect(details.queryByText('GM-private')).toBeNull();
-        expect(details.queryByText('GM only')).toBeNull();
+        expect(details.queryByText('You see private details')).toBeNull();
         expect(details.queryByText('GM Tools')).toBeNull();
         expect(details.queryByTestId('networked-gm-correction')).toBeNull();
         expect(
@@ -1012,7 +1032,7 @@ describe('two players on one side of a hosted match', () => {
       expect(button('Take Back')).toBeVisible();
       expect(button('Concede')).toBeVisible();
       expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
-        'No more votes are needed. Everyone still here and fighting has agreed.',
+        'All required votes in.',
       );
       expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
         /your side loses/i,
@@ -1051,8 +1071,7 @@ describe('two players on one side of a hosted match', () => {
       const propose = button('Propose to Concede')!;
       fireEvent.click(propose);
       expect(screen.getByTestId('concede-button-confirm')).toHaveAttribute(
-        'data-battle-action',
-        'primary',
+        'data-danger-confirm',
       );
       expect(screen.getByTestId('concede-button-cancel')).toHaveAttribute(
         'data-battle-action',
@@ -1138,8 +1157,7 @@ describe('two players on one side of a hosted match', () => {
       expect(button('Propose to Concede')).toBeNull();
       expect(button('Send Proposal')).toBeVisible();
       expect(screen.getByTestId('concede-button-confirm')).toHaveAttribute(
-        'data-battle-action',
-        'primary',
+        'data-danger-confirm',
       );
       expect(
         screen.getByText(/^Only your side sees this proposal\./),
@@ -1411,7 +1429,7 @@ describe('two players on one side of a hosted match', () => {
     const marked = { marked: ['pid_bea'], votes: [] };
     const asked = { marked: [], votes: [], asked: ['pid_bea'] };
 
-    it('puts the presence check ahead of concessions and host tools in Match Details', () => {
+    it('keeps the presence check after player actions and host tools in Match Details', () => {
       show(
         'pid_dana',
         lockMovement(lockMovement(battle, 'player-1'), 'opponent-1'),
@@ -1421,10 +1439,10 @@ describe('two players on one side of a hosted match', () => {
       expect(
         screen.getByRole('heading', { name: 'If a Player Stops Responding' }),
       ).toAppearBefore(mark);
-      expect(mark).toAppearBefore(screen.getByTestId('concede-button'));
-      expect(mark).toAppearBefore(
+      expect(screen.getByTestId('concede-button')).toAppearBefore(mark);
+      expect(
         screen.getByTestId('networked-gm-rewind-preview-btn'),
-      );
+      ).toAppearBefore(mark);
       expect(mark).toHaveAccessibleDescription(/30 seconds/i);
     });
 
