@@ -346,11 +346,16 @@ describe('battle status — warnings stay on the board', () => {
     expect(screen.getByRole('dialog', { name: 'Event Log' })).toBeVisible();
     rerender(hud(serverPause, session));
     expect(screen.getByTestId('match-pause-overlay')).toBeVisible();
+    const viewport = screen.getByTestId('networked-map-viewport');
+    expect(viewport).toHaveAttribute('data-battle-covered');
+    expect(viewport).toHaveAttribute('inert');
     expect(screen.queryByTestId('event-log-drawer')).toBeNull();
     expect(
       screen.getByRole('alertdialog', { name: 'Match Paused' }),
     ).toHaveFocus();
     rerender(hud({}, session));
+    expect(viewport).not.toHaveAttribute('data-battle-covered');
+    expect(viewport).not.toHaveAttribute('inert');
     expect(screen.getByTestId('compact-menu')).toHaveFocus();
     expect(screen.getByTestId('event-log-toggle')).toHaveAttribute(
       'aria-expanded',

@@ -7,6 +7,11 @@ import type {
   IPlayerCommandResult,
 } from '@/types/command-screen/CommandScreenTypes';
 
+import {
+  BattleAction,
+  BattleRow,
+  BattleSection,
+} from '@/components/gameplay/compactBattle/BattleWindow';
 import { LogRow } from '@/components/ui/Log';
 import { KindSign, type LogKind } from '@/components/ui/LogKind';
 import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
@@ -104,7 +109,7 @@ export function NetworkedAuthorityStrip({
       data-command-path={projection.commandPath}
       role="group"
       aria-label="Command authority"
-      className="text-text-theme-secondary flex flex-wrap items-center gap-x-3 gap-y-1 text-xs max-sm:!border-b-0 max-sm:!pb-0"
+      className="text-text-theme-secondary flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
     >
       <span
         data-testid="network-command-authority-role"
@@ -151,17 +156,56 @@ export function NetworkedAuthorityStrip({
   );
 }
 
+/** The phase hint shares the action row until someone asks to read it. */
+export function MatchActions({
+  guidance,
+  children,
+}: React.PropsWithChildren<{
+  readonly guidance: string | undefined;
+}>): React.ReactElement {
+  const [expanded, setExpanded] = React.useState(false);
+  const instructions = React.useId();
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 empty:hidden">
+      {children}
+      {guidance && (
+        <>
+          <BattleAction
+            icon={expanded ? 'chevron-up' : 'info'}
+            label="Phase instructions"
+            aria-expanded={expanded}
+            aria-controls={instructions}
+            onClick={() => setExpanded(!expanded)}
+          />
+          <BattleSection
+            id={instructions}
+            hidden={!expanded}
+            className="w-full"
+          >
+            <BattleRow>{guidance}</BattleRow>
+          </BattleSection>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Rewind opens a preview and correction has its own disclosure. Keep both
  * entry points available without opening a second menu. */
 export function MatchGmTools({
   children,
 }: React.PropsWithChildren): React.ReactElement {
+  const heading = React.useId();
   return (
-    <fieldset className={styles.gmTools}>
-      <legend className="pr-2 text-sm font-normal text-violet-200 max-sm:leading-4">
+    <BattleRow
+      role="group"
+      aria-labelledby={heading}
+      className={styles.gmTools}
+    >
+      <strong id={heading} className="font-normal text-violet-200">
         GM Tools
-      </legend>
+      </strong>
       {children}
-    </fieldset>
+    </BattleRow>
   );
 }

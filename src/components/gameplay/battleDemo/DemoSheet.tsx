@@ -36,6 +36,7 @@ export function DemoSheet({
   const ref = useRef<HTMLDialogElement>(null);
   const headingId = React.useId();
   const inline = tool === DemoTool.Details;
+  const options = tool === DemoTool.Options;
   const inspector = tool === DemoTool.Log || tool === DemoTool.Roster;
   const title = heading ?? (inspector ? 'Battle Log' : tool);
   useLayoutEffect(() => {
@@ -57,7 +58,9 @@ export function DemoSheet({
       ref={ref}
       aria-labelledby={headingId}
       aria-live={inline ? 'polite' : undefined}
-      className={`${inline ? styles.details : styles.sheet}`}
+      className={
+        inline ? styles.details : options ? styles.options : styles.sheet
+      }
       onKeyDown={(event) => {
         if (inline && event.key === 'Escape') {
           event.preventDefault();
@@ -80,8 +83,14 @@ export function DemoSheet({
           onClose();
       }}
     >
-      <div className="border-tactical-border flex shrink-0 items-center justify-between gap-[4px] border-b px-[8px]">
-        <div className={styles.title}>
+      <div
+        className={
+          options
+            ? styles.closeOptions
+            : 'border-tactical-border flex shrink-0 items-center justify-between gap-[4px] border-b px-[8px]'
+        }
+      >
+        <div className={options ? 'sr-only' : styles.title}>
           <h2
             id={headingId}
             className="text-tactical-text-strong leading-tight font-semibold"
@@ -97,6 +106,7 @@ export function DemoSheet({
         <button
           type="button"
           aria-label="Close"
+          title="Close"
           className="grid size-[44px] shrink-0 place-items-center p-0!"
           onClick={onClose}
         >

@@ -328,6 +328,15 @@ export function fitCameraToHexes({
   const tokenCapZoom = layers.tabletop
     ? 112 / (HEX_WIDTH * k)
     : FIT_MAX_TOKEN_PX / (MECH_SPRITE_DIAMETER * k);
+  const reachableView = (limit = maxZoom) =>
+    nearestClearView({
+      points,
+      insets,
+      viewport,
+      viewBox,
+      k,
+      maxZoom: Math.min(limit, maxZoom, tokenCapZoom),
+    });
   if (fitZoom <= 1) {
     // A landscape dock can hide a reachable cell even at whole-board zoom.
     // Keep the scale and slide into free space between the actual controls.
@@ -355,18 +364,8 @@ export function fitCameraToHexes({
     const slid = pan ? { zoom: 1, pan } : whole;
     // The pan limit can push a piece back under the control it slid out from.
     const kept = pan && pan.x === slide.x && pan.y === slide.y;
-    if (kept || slides || framed.some(isDestination)) return slid;
-    const cap = Math.min(maxZoom, tokenCapZoom);
-    return (
-      nearestClearView({
-        points,
-        insets,
-        viewport,
-        viewBox,
-        k,
-        maxZoom: cap,
-      }) ?? slid
-    );
+    if (kept || (slides && !aiming) || framed.some(isDestination)) return slid;
+    return reachableView() ?? slid;
   }
   let zoom = clamp(
     Math.min(fitZoom, tokenCapZoom, maxZoom),
@@ -378,6 +377,7 @@ export function fitCameraToHexes({
     // Preserve the full centre of the screen. A destination or an adjacent
     // teammate under a measured corner control first slides the view within
     // the room the destinations leave; only then does the view shrink.
+    const destinations = framed.some(isDestination);
     const placement = (candidate: number, reserveBadges = aiming) =>
       focusPlacement({
         points,
@@ -387,13 +387,13 @@ export function fitCameraToHexes({
         scale: candidate * k,
         edge: Math.max(reserveBadges ? 34 : 0, padding * candidate * k),
         minimumClearance: reserveBadges ? 28 : 0,
+        alignBelowControls: destinations,
       });
     let placed = placement(zoom);
     if (!placed) {
       // A dock can leave less than a board between the controls. Only
       // destinations and firing lines may need a wider view.
-      const pullBack =
-        framed.some(isDestination) || (aiming && !placement(1, false));
+      const pullBack = destinations || (aiming && !placement(1, false));
       let lo = pullBack ? ZOOM_MIN : 1,
         hi = zoom;
       for (let n = 0; n < 12; n++) {
@@ -411,18 +411,21 @@ export function fitCameraToHexes({
   }
   // Centre the units on the clear frame: its offset from the viewport's
   // centre, in screen px, is offset / k in pan units.
-  const pan = clampPanToViewBox(
-    {
-      x:
-        (viewBox.x + viewBox.width / 2 - (minX + maxX) / 2) * zoom +
-        (frame.x + frame.width / 2 - viewport.width / 2 + offset.x) / k,
-      y:
-        (viewBox.y + viewBox.height / 2 - (minY + maxY) / 2) * zoom +
-        (frame.y + frame.height / 2 - viewport.height / 2 + offset.y) / k,
-    },
-    zoom,
-    viewBox,
-  );
+  const requested = {
+    x:
+      (viewBox.x + viewBox.width / 2 - (minX + maxX) / 2) * zoom +
+      (frame.x + frame.width / 2 - viewport.width / 2 + offset.x) / k,
+    y:
+      (viewBox.y + viewBox.height / 2 - (minY + maxY) / 2) * zoom +
+      (frame.y + frame.height / 2 - viewport.height / 2 + offset.y) / k,
+  };
+  const pan = clampPanToViewBox(requested, zoom, viewBox);
+  if (aiming && (pan.x !== requested.x || pan.y !== requested.y)) {
+    // A clear slide outside the pan limit may put a target under the wheel
+    // when clamped. Check reachable gaps before shrinking the board further.
+    const reachable = reachableView(Math.max(1, zoom));
+    if (reachable) return reachable;
+  }
   return { pan, zoom };
 }
 

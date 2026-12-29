@@ -17,6 +17,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.identity [data-sheet-progress] {
+  flex: none;
+}
 .identity button {
   border-radius: 0;
 }
@@ -27,11 +30,58 @@
   white-space: nowrap;
 }
 .identity [data-testid='record-sheet-side-badge'] {
-  min-width: 0;
+  min-width: 6px;
+}
+/* The opponent diamond extends beyond its unrotated box. Only the
+   side's text needs clipping when the count takes the remaining space. */
+.identity [data-testid='record-sheet-side-badge'] bdi {
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 .identity [data-testid='record-sheet-side-badge'] > span {
   flex: none;
+}
+/* The name can take two lines above the side and count. All three lines
+   fit in the tabs' 44px row so a change of section never hides a location. */
+[data-finished] .identity > div:first-child {
+  padding-block: 0;
+}
+@container sheet-identity (width < 144px) {
+  [data-finished] .identity div:has(> [data-testid='record-sheet-unit-name']) {
+    gap: 0;
+  }
+  [data-finished]
+    [data-battle-panel='unit']
+    .identity
+    [data-testid='record-sheet-unit-name'] {
+    font-size: 12px;
+    letter-spacing: -0.025em;
+    line-height: 14px;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  [data-finished] .identity div:has(> [data-testid='record-sheet-side-badge']) {
+    padding-top: 0;
+  }
+  [data-finished]
+    .identity
+    :is([data-testid='record-sheet-side-badge'], [data-sheet-progress]) {
+    line-height: 14px;
+  }
+}
+/* Full Names adds a fifth tap. Leave a whole chassis name beside it,
+   taking the extra width from the inset and a little height on short boards. */
+@container battle (orientation: landscape) and (width < 480px) and (height < 400px) {
+  [data-finished] [data-battle-panel='unit'] header:has(.identity .names) {
+    padding-inline-start: 4px;
+  }
+}
+@container battle (orientation: landscape) and (width < 460px) and (height < 400px) {
+  [data-finished][data-panel='unit']
+    > [data-battle-panel='unit']:has(header .identity .names) {
+    min-width: min(100cqmin - 8px, 296px);
+    max-height: 108px;
+  }
 }
 .tabs {
   display: flex;
@@ -42,6 +92,36 @@
   color: var(--tactical-primary);
   border-bottom: 2px solid var(--tactical-primary);
 }
+/* The pinned tabs are outside the sheet's one scrolling area. */
+[data-battle-panel='unit']:has(.identity) > [data-wheel-rim] {
+  top: 44px;
+  height: calc(100% - 44px);
+}
+[data-battle-panel='unit']:has(.identity)
+  > [data-wheel-rim]
+  + [data-battle-scroll] {
+  scrollbar-width: none;
+  scroll-padding: 0;
+  scroll-snap-type: y proximity;
+}
+[data-battle-panel='unit']:has(.identity)
+  > [data-wheel-rim][data-scrolling]
+  + [data-battle-scroll] {
+  padding-inline-end: 12px;
+}
+/* A wreck opens with the loss report above the armor table. Without its
+   own stop the first location pulls that report behind the pinned tabs. */
+[data-testid='record-sheet'] > header:has(~ .content) {
+  scroll-snap-align: start;
+  scroll-margin-top: 4px;
+}
+.content [role='row']:has([role='rowheader']) {
+  scroll-snap-align: start;
+  scroll-margin-top: calc(var(--sheet-heading, 0px) + 4px);
+}
+.content [data-sheet-cut] {
+  clip-path: inset(100% 0 0);
+}
 .content [data-testid='weapons-section'],
 .content [data-testid='armor-structure-section'] {
   margin-block: 0;
@@ -49,7 +129,7 @@
 .content [data-armor-table] [role='row'] {
   padding-block: 4px;
 }
-@container battle (height < 620px) or (width < 360px) {
+@container battle (height < 620px) or (width < 600px) {
   .content [data-armor-table] [role='row'] {
     padding-block: 2px;
     line-height: 1.2;
@@ -59,15 +139,38 @@
     :is([role='rowheader'], [role='cell'], [role='columnheader']) {
     line-height: 16px;
   }
+}
+@container battle (height < 620px) or (width < 360px) {
   .content [data-testid='weapons-section'] [role='row'] {
     padding-block: 2px;
   }
 }
 
-/* Keep the first pilot reading visible on very short phones. */
-@container battle (height < 620px) {
-  .content [data-testid='pilot-status'] {
-    padding: 0 4px 4px;
+/* Use the sheet's existing inset for every section marker and reading. */
+.content div:has(+ [data-testid='pilot-status']),
+.content div:has(+ [data-testid='heat-display']),
+.content [data-testid='pilot-status'],
+.content [data-testid='heat-display'],
+.content details > summary {
+  padding-inline: 0;
+}
+/* The standalone wound track extends into the pilot inset. The pinned
+   sheet has no such inset and the pilot group clips the overhang. */
+.content [data-testid='pilot-wounds'] {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.content [data-testid='spa-section'],
+.content [data-testid='movement-info'],
+.content details,
+.content div:has(> [data-testid='heat-display']) {
+  scroll-snap-align: start;
+}
+/* Leave space for the heat meter below the pilot on a phone. */
+@container battle (height < 620px) or (width < 600px) {
+  .content [data-testid='pilot-status'],
+  .content [data-testid='heat-display'] {
+    padding-block: 0 4px;
   }
   .content [data-testid='pilot-wounds'] {
     margin-top: 0;
@@ -80,9 +183,10 @@
   .content [data-testid='pilot-name'] {
     flex-basis: auto;
   }
+  .content div:has(+ [data-testid='heat-display']),
   .content div:has(+ [data-testid='pilot-status']) {
     margin-bottom: 0;
-    padding-top: 0;
+    padding-top: 4px;
   }
 }
 

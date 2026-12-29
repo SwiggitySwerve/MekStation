@@ -9,10 +9,6 @@ import {
 } from '@/types/gameplay/CombatLocationHelpers';
 import { nameEchoesUnitIdentity } from '@/utils/gameplay/unitIdentityName';
 
-export const panelClass =
-  'border-edge-box bg-surface-base rounded-box border p-4 shadow-sm';
-export const cellClass = 'px-3 py-2';
-
 export type SoloUnitIdentity = Pick<IGameUnit, 'id' | 'name' | 'unitRef'> &
   Partial<Pick<IGameUnit, 'tonnage' | 'customUnitDefinition'>>;
 

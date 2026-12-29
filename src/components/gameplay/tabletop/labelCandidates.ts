@@ -38,6 +38,10 @@ const TOUCH_PLATE = {
   wellInset: (LABEL_PLATE_NORMAL.height - LABEL_PLATE_COMPACT.wellPx) / 2,
 };
 
+export function isSecondaryLabel(item: ILabelLayoutItem): boolean {
+  return item.priority > 2 && !item.focused && !item.marked;
+}
+
 export function candidatesFor(
   item: ILabelLayoutItem,
   chip: number,
@@ -61,7 +65,11 @@ export function candidatesFor(
   if (item.namesAllowed && item.fullText.length > 0) {
     candidates.push(named(LabelDetail.Full, item.fullText, LABEL_PLATE_NORMAL));
     candidates.push(named(LabelDetail.Full, item.fullText, compact));
-    if (item.shortText.length > 0 && item.shortText !== item.fullText) {
+    if (
+      !isSecondaryLabel(item) &&
+      item.shortText.length > 0 &&
+      item.shortText !== item.fullText
+    ) {
       candidates.push(named(LabelDetail.Short, item.shortText, compact));
     }
   }

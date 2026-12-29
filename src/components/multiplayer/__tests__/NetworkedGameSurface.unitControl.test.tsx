@@ -19,6 +19,7 @@ import type {
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IAwayState } from '@/types/multiplayer/Protocol';
 
+import { size } from '@/components/gameplay/compactBattle/__tests__/sharedBattle.test-helpers';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import {
   COMMAND_RETURNS_REASON,
@@ -252,7 +253,10 @@ describe('co-op unit control on the battle screen', () => {
     expect(battle.currentState.phase).toBe(GamePhase.Movement);
     expect(getActivePhaseUnitId(battle)).toBe('player-1');
     renderFor('pid_guest', battle);
-    expect(notice()).toBeEmptyDOMElement();
+    expect(
+      screen.getByTestId('unit-control-announcement'),
+    ).toBeEmptyDOMElement();
+    expect(screen.queryByTestId('unit-control-notice')).toBeNull();
     expect(screen.queryByText(TEAMMATE_ACTIVE_REASON)).toBeNull();
   });
 
@@ -288,9 +292,14 @@ describe('co-op unit control on the battle screen', () => {
   it('lets the host take over a missing player at once', () => {
     const onAway = jest.fn();
     renderFor('pid_ally', battle, 'pid_ally', 'coop:pid_guest', onAway);
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Take Over .*Atlas.*Locust/ }),
+    const takeover = screen.getByRole('button', {
+      name: /^Take Over .*Atlas.*Locust/,
+    });
+    expect(takeover.textContent).toBe('');
+    expect(takeover.closest('[data-battle-row]')).toHaveTextContent(
+      /Atlas.*Locust/,
     );
+    fireEvent.click(takeover);
     expect(onAway).toHaveBeenCalledWith({
       kind: 'TakeOver',
       slotId: 'coop:pid_guest',
@@ -321,6 +330,18 @@ describe('co-op unit control on the battle screen', () => {
   ])('tells %s when the units go back', (playerId, sentence) => {
     renderFor(playerId, control(taken, 'pid_guest', 'owner-returned'));
     expect(notice()).toHaveTextContent(sentence);
+    expect(notice()).not.toBeVisible();
+    const announcement = screen.getByTestId('unit-control-announcement');
+    expect(announcement).toHaveRole('status');
+    expect(announcement.textContent).toBe(sentence);
+    expect(
+      announcement.closest('[hidden], [inert], [aria-hidden="true"]'),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Show .* unread message/ }),
+    );
+    expect(notice()).toBeVisible();
+    expect(screen.getByTestId('unit-control-announcement')).toBe(announcement);
   });
 
   it('keeps a teammate’s return in the log while I wait for the next phase', () => {
@@ -528,10 +549,12 @@ describe('two players on one side of a hosted match', () => {
       expect(screen.queryByText('You · ' + other)).toBeNull();
       expect(roster).not.toHaveTextContent(other);
       expect(roster).not.toHaveTextContent(/pid_|Dana|Bea|Cal/);
+      const side = screen.getByText('You · ' + own);
       openDetails();
-      const details = within(screen.getByTestId('networked-surface-side'));
-      expect(details.getByText('You · ' + own)).toBeVisible();
-      expect(details.queryByText('You · ' + other)).toBeNull();
+      expect(screen.getByTestId('networked-surface-side')).toBeVisible();
+      expect(screen.getByText('You · ' + own)).toBe(side);
+      expectViewerSide(roster, own);
+      expect(screen.queryByText('You · ' + other)).toBeNull();
     },
   );
 
@@ -622,6 +645,46 @@ describe('two players on one side of a hosted match', () => {
   };
 
   it.each([
+    [390, 844],
+    [844, 390],
+  ])(
+    'keeps the side on the roster alone in %d by %d Match Details',
+    (width, height) => {
+      const { innerWidth, innerHeight } = window;
+      try {
+        size(width, height);
+        show('pid_dana');
+        openDetails();
+        expectViewerSide(screen.getByTestId('compact-focus'), 'Alpha');
+        expect(
+          screen.getByTestId('networked-surface-side'),
+        ).not.toHaveTextContent('You · Alpha');
+      } finally {
+        size(innerWidth, innerHeight);
+      }
+    },
+  );
+
+  it('shows phase instructions only on request beside the match actions', () => {
+    show('pid_dana');
+    openDetails();
+    const details = within(screen.getByTestId('networked-surface-side'));
+    const hint = details.getByText(
+      /Routes stay on the map until movement locks/,
+    );
+    expect(hint).not.toBeVisible();
+    const toggle = details.getByRole('button', { name: 'Phase instructions' });
+    expect(toggle.querySelector('[data-icon-name="info"]')).not.toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(hint).toBeVisible();
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(toggle);
+    expect(hint).not.toBeVisible();
+    expect(onSendGameIntent).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ['pid_dana', 'Host', 'You resolve orders', 'GM-private'],
     ['pid_cal', 'Guest player', 'Host validates your orders', 'Public results'],
   ])(
@@ -652,6 +715,10 @@ describe('two players on one side of a hosted match', () => {
     show('pid_dana');
     openDetails();
     const tools = screen.getByRole('group', { name: 'GM Tools' });
+    expect(tools).toHaveAttribute('data-battle-row');
+    expect(
+      within(tools).getByText('GM Tools').closest('[data-battle-row]'),
+    ).toBe(tools);
     expect(screen.getByTestId('concede-button')).toAppearBefore(tools);
     expect(
       within(tools).getByRole('button', { name: 'Rewind Battle…' }),
@@ -886,6 +953,7 @@ describe('two players on one side of a hosted match', () => {
       expect(agree).toHaveAttribute('data-battle-action', 'danger');
       fireEvent.click(agree);
       expect(agree).not.toBeVisible();
+      expect(notice).not.toHaveTextContent('Dana wants to concede.');
       expect(
         screen.getByText(teammateActiveReason('Dana'), {
           selector: '[role="status"]',
@@ -902,6 +970,7 @@ describe('two players on one side of a hosted match', () => {
         key: 'Escape',
       });
       expect(agree).toHaveFocus();
+      expect(notice).toHaveTextContent('Dana wants to concede.');
       expect(button('Decline')).toBeVisible();
       expect(onSendGameIntent).not.toHaveBeenCalled();
       expect(onAway).not.toHaveBeenCalled();
@@ -987,7 +1056,7 @@ describe('two players on one side of a hosted match', () => {
           name: 'Agree to Concede?',
         }),
       ).toHaveAccessibleDescription(
-        /last vote needed, your side loses immediately.*otherwise.*proposal stays open/i,
+        'When all teammates agree, your side loses immediately.',
       );
       expect(onSendGameIntent).not.toHaveBeenCalled();
       fireEvent.click(screen.getByTestId('concede-button-confirm'));
@@ -1025,6 +1094,15 @@ describe('two players on one side of a hosted match', () => {
         'You can wait or choose who plays for Dana.',
       );
       expect(text()).not.toHaveTextContent('Controls are disabled');
+      for (const name of [
+        'Take Over For Dana',
+        'Let The Computer Play For Dana',
+      ]) {
+        const action = overlay().getByRole('button', { name });
+        expect(action.closest('[data-battle-scroll]')).toBeNull();
+        expect(action).toHaveAttribute('title', name);
+        expect(action.textContent).toBe('');
+      }
       press('Take Over For Dana');
       expect(onAway).toHaveBeenLastCalledWith({
         kind: 'TakeOver',
@@ -1053,7 +1131,7 @@ describe('two players on one side of a hosted match', () => {
         overlay().getByRole('button', {
           name: 'Agree to Computer Control for Cal',
         }),
-      ).toHaveClass('min-h-11');
+      ).toHaveAttribute('data-battle-action', 'primary');
       press('Agree to Computer Control for Cal');
       expect(onAway).toHaveBeenCalledTimes(1);
     });
@@ -1081,10 +1159,18 @@ describe('two players on one side of a hosted match', () => {
       ];
       show('pid_dana', battle, pausedFor('bravo-1', 'alpha-1'));
       expect(text()).toHaveTextContent('Waiting for Cal to come back.');
+      for (const side of ['Alpha', 'Bravo']) {
+        const seat = overlay().getByRole('region', { name: `Cal (${side})` });
+        expect(seat).toContainElement(
+          overlay().getByRole('button', {
+            name: `Let The Computer Play For Cal (${side})`,
+          }),
+        );
+      }
       expect(
         overlay()
           .getAllByRole('button', { name: /For Cal/ })
-          .map(({ textContent }) => textContent),
+          .map((button) => button.getAttribute('aria-label')),
       ).toEqual([
         'Take Over For Cal (Alpha)',
         'Let The Computer Play For Cal (Alpha)',
@@ -1125,7 +1211,7 @@ describe('two players on one side of a hosted match', () => {
       expect(overlay().queryByRole('button', { name: 'Concede' })).toBeNull();
       expect(overlay().queryByRole('button', { name: /For Bea/ })).toBeNull();
       expect(text()).toHaveTextContent(
-        'Bea lost the connection. After 20 seconds, you can choose a substitute or keep waiting.',
+        'Bea lost the connection. After 20 seconds, you can pick a substitute or wait.',
       );
     });
 
@@ -1161,6 +1247,11 @@ describe('two players on one side of a hosted match', () => {
 
       it('lets them alone name a teammate or the computer', () => {
         show('pid_dana', battle, pausedFor('alpha-2'));
+        const eve = overlay().getByRole('button', {
+          name: 'Let Eve Play For Bea',
+        });
+        expect(eve.textContent).toBe('');
+        expect(eve.closest('[data-battle-row]')).toHaveTextContent('Eve');
         press('Let Eve Play For Bea');
         expect(onAway).toHaveBeenCalledWith({
           kind: 'TakeOver',

@@ -19,7 +19,12 @@ export function MenuOutlet({
   return createPortal(children, host);
 }
 
-/** The pause places a prerequisite before decisions, but keeps optional help below. */
+/** One missing seat has room for the two immediate decisions in the pause heading. */
+export const PauseDecisionHost = React.createContext<
+  HTMLElement | null | undefined
+>(undefined);
+
+/** The pause puts recovery after the missing player and before optional match controls. */
 export const PauseRecoveryHost = React.createContext<
   HTMLElement | null | undefined
 >(undefined);

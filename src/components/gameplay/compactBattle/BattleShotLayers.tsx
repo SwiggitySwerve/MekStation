@@ -2,12 +2,12 @@ import React from 'react';
 
 import type { IUnitToken } from '@/types/gameplay';
 
-import { HEX_SIZE } from '@/constants/hexMap';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { ReviewedShotMarker } from '../effects/ReviewedShotMarker';
 import { isTokenVisibleToViewer } from '../fogVisibility';
 import { CoverShotPreview } from '../HexMapDisplay/CoverShotPreview';
+import { shotReticleRadius } from '../HexMapDisplay/CoverShotPreview.layout';
 import { LOSLine } from '../HexMapDisplay/Overlays';
 import {
   overlayHexCenter,
@@ -72,16 +72,24 @@ export function BattleShotMarkers({
     (t) => isTokenVisibleToViewer(t) && !t.isDestroyed,
   );
   const focused = surface.aim?.intent.focusedTargetId;
+  const splitTargets = visible.flatMap(({ unitId: id, position }) => {
+    const number = surface.shooting?.targetNumbers?.get(id);
+    return number === undefined ? [] : [{ id, position, number }];
+  });
+  const preview = (focused || splitTargets.length > 0) && (
+    <CoverShotPreview
+      combat={focused ? aimCombat(surface) : undefined}
+      occupied={visible.map((t) => t.position)}
+      splitTargets={splitTargets}
+    />
+  );
   if (focused) {
     const token = visible.find((t) => t.unitId === focused);
     if (!token) return null;
     return (
       <>
         <TargetReticle token={token} />
-        <CoverShotPreview
-          combat={aimCombat(surface)}
-          occupied={visible.map((t) => t.position)}
-        />
+        {preview}
       </>
     );
   }
@@ -101,6 +109,7 @@ export function BattleShotMarkers({
             highlighted={surface.shooting?.browsedTarget === token.unitId}
           />
         ))}
+      {preview}
     </>
   );
 }
@@ -118,7 +127,7 @@ function TargetReticle({
   const projection = useOverlayTabletopProjection();
   const scale = useTabletopScale();
   const offset = (useTabletopSpacing().get(token.unitId) ?? 0) * scale;
-  const radius = Math.max(12, Math.min(40, HEX_SIZE * scale));
+  const radius = shotReticleRadius(scale);
   const reach = Math.round(radius * 0.46);
   return (
     <g

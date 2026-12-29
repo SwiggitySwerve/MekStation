@@ -192,7 +192,7 @@ describe('a changed attribute of the battle frame', () => {
     ).toEqual([]);
   });
 
-  // The rules for the small card name these three instead of `> *`.
+  // The rules for the result line name these three instead of `> *`.
   it.each([
     [GameSide.Player, GameSide.Player, 'destruction'],
     [GameSide.Opponent, GameSide.Player, 'objective'],
@@ -200,7 +200,7 @@ describe('a changed attribute of the battle frame', () => {
     [GameSide.Player, GameSide.Player, 'concede'],
     [GameSide.Opponent, null, 'destruction'],
   ] as const)(
-    'finds only headings, lines and links in the result card: %s won, seen by %s, %s',
+    'keeps the result on the board when %s wins, seen by %s, %s',
     (winner, side, reason) => {
       const demo = createDemoSession();
       const session = {
@@ -209,13 +209,7 @@ describe('a changed attribute of the battle frame', () => {
       };
       for (const homeGuest of [false, true]) {
         const { container, unmount } = render(
-          <MatchResult
-            session={session}
-            side={side}
-            sideNames={{}}
-            homeGuest={homeGuest}
-            overBoard
-          />,
+          <MatchResult session={session} side={side} homeGuest={homeGuest} />,
         );
         const card = container.querySelector('[data-battle-result]');
         expect(card?.children.length).toBe(3);

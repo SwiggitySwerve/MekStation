@@ -67,7 +67,13 @@ describe('ReplayHeader battle rules', () => {
     });
     const region = rulesRegion()!;
     expect(region).toHaveTextContent('MekStation v1');
-    expect(region).toHaveTextContent('1 house rule');
+    const row = within(region).getByRole('heading', {
+      name: 'Rules',
+    }).parentElement!;
+    expect(row).toHaveTextContent('MekStation v1');
+    expect(
+      within(row).getByRole('button', { name: 'Show All Rules' }),
+    ).toBeVisible();
     expect(
       within(region).queryByRole('textbox') ??
         within(region).queryByRole('combobox') ??
@@ -79,6 +85,7 @@ describe('ReplayHeader battle rules', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(region).toHaveTextContent('1 house rule');
   });
 
   it('announces an opening it could not read and assumes nothing', () => {

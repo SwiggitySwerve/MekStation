@@ -9,8 +9,6 @@
 import Link from 'next/link';
 import { useId, useState } from 'react';
 
-import type { IUseMultiplayerSessionResult } from '@/hooks/useMultiplayerSession';
-
 import { useBattleViewport } from '@/components/common/BattleViewport';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button, Input, Notice } from '@/components/ui';
@@ -157,29 +155,11 @@ export function signInEndedText(code: string | undefined): string | undefined {
   return undefined;
 }
 
-export function sessionErrorNotice(
-  session: Pick<
-    IUseMultiplayerSessionResult,
-    'error' | 'status' | 'mirrorSession'
-  >,
-): React.ReactElement | null {
-  // The board says itself that it is paused, and for whom.
-  const shownOnBoard = session.status === 'paused' && session.mirrorSession;
-  return session.error && session.status !== 'ready' && !shownOnBoard ? (
-    <Notice className="mb-1 shrink-0">
-      {session.error.code}: {session.error.reason}
-    </Notice>
-  ) : null;
-}
-
 export { LobbyMatchHeader } from './LobbyMatchHeader';
 
 export function LobbyMatchFrame({
-  notice,
   children,
 }: {
-  /** A session failure stays visible above the board. */
-  readonly notice?: React.ReactNode;
   readonly children: React.ReactNode;
 }): React.ReactElement {
   useBattleViewport();
@@ -189,7 +169,6 @@ export function LobbyMatchFrame({
       data-layout="match"
       className="text-text-theme-primary flex h-dvh min-h-0 w-full flex-col overflow-hidden"
     >
-      {notice}
       <div
         data-testid="lobby-match-surface"
         className="flex min-h-0 flex-1 flex-col overflow-y-auto"

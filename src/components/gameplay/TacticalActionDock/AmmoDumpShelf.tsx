@@ -41,9 +41,6 @@ export function AmmoDumpShelf({
         className="text-tactical-text-strong rounded-control grid size-11 cursor-pointer list-none place-items-center"
       >
         <AppIcon name="ammo" className="size-5" />
-        <span className="hidden" data-ammo-label>
-          {label}
-        </span>
       </summary>
       {/* Five rows of 44px and a part of the sixth, which says that more follow. */}
       <div className="mt-1 flex max-h-64 max-w-64 flex-col items-start gap-1 overflow-y-auto [&_button]:max-w-full [&_button]:!whitespace-nowrap">

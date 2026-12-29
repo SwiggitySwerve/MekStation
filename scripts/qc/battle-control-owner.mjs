@@ -198,8 +198,6 @@ const SIZE_SWITCHES = {
     'Stays: hands the measured size to `useBattlePanels`, which gives the one answer.',
   [`${GAMEPLAY}GameplayLayout.mapPanel.tsx`]:
     'Stays: finds the battle around the map, not its size.',
-  [`${GAMEPLAY}HexMapDisplay/HexMapDisplay.markKey.tsx`]:
-    'Stays: finds the battle around the map key, not its size.',
   [`${GAMEPLAY}HexMapDisplay/HexMapDisplay.controls.tsx`]:
     'Stays: the camera tools fold into the menu where a rail has no room.',
   [`${GAMEPLAY}HexMapDisplay/HexMapDisplay.state.tsx`]:
@@ -214,8 +212,6 @@ const SIZE_SWITCHES = {
     'Stays: the help says where the speeds are, and that place differs.',
   [`${SHOOTING}ShootingControls.tsx`]:
     'Stays: Edit Facing moves into the tools menu when the rail folds.',
-  'src/components/shared/Toast.tsx':
-    'Stays: a message moves clear of the turn bar of a battle.',
 };
 
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

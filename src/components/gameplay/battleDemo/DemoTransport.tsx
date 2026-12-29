@@ -123,8 +123,8 @@ function StepProgressSlider({
   );
 }
 
-/** The same commands are inline on a wide display and named in the phone sheet. */
-function extraControls(playback: IDemoPlayback, labelled: boolean) {
+/** The same named icons appear inline or in the compact playback strip. */
+function extraControls(playback: IDemoPlayback) {
   const button = (
     icon: AppIconName,
     label: string,
@@ -138,26 +138,11 @@ function extraControls(playback: IDemoPlayback, labelled: boolean) {
       aria-pressed={pressed}
       onClick={activate}
       className={
-        labelled
-          ? 'text-tactical-text hover:bg-tactical-text/10 aria-pressed:bg-tactical-primary/15 aria-pressed:text-tactical-primary flex min-h-[44px] w-full items-center gap-2 px-2! py-1! text-left leading-tight!'
-          : BUTTON_CLASS +
-            ' aria-pressed:bg-accent-muted aria-pressed:text-text-theme-primary'
+        BUTTON_CLASS +
+        ' aria-pressed:bg-tactical-primary/15 aria-pressed:text-tactical-primary'
       }
     >
       <AppIcon name={icon} size="toolbar" />
-      {labelled && (
-        <>
-          {label}
-          {pressed !== undefined && (
-            <span
-              aria-hidden="true"
-              className="rounded-tag ml-auto grid size-[20px] shrink-0 place-items-center border border-current"
-            >
-              {pressed && <AppIcon name="check" size="inline" />}
-            </span>
-          )}
-        </>
-      )}
     </button>
   );
   return {
@@ -201,20 +186,20 @@ export function DemoPlaybackOptions({
   steps,
   playback,
 }: IDemoTransportProps): React.ReactElement {
-  const controls = extraControls(playback, true);
+  const controls = extraControls(playback);
   return (
-    <div className="divide-tactical-border divide-y px-2">
-      <div className="flex items-center gap-2 px-2">
-        <span className="text-tactical-text-secondary text-sm">This Step</span>
+    <div className="px-[8px]">
+      <div className="flex w-[calc(100%-44px)] items-center gap-[8px]">
+        <span className="text-tactical-text-secondary text-xs">This Step</span>
         <StepProgressSlider playback={playback} total={steps.length} />
       </div>
-      <label className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 text-sm">
-        Speed {controls.speed}
-      </label>
-      {controls.replay}
-      {controls.loop}
-      {controls.hold}
-      {controls.restart}
+      <div className="border-tactical-border flex flex-wrap items-center justify-between border-t">
+        {controls.replay}
+        {controls.loop}
+        {controls.hold}
+        {controls.restart}
+        {controls.speed}
+      </div>
     </div>
   );
 }
@@ -302,7 +287,7 @@ export function DemoTransport({
       </div>
     );
 
-  const controls = extraControls(playback, false);
+  const controls = extraControls(playback);
   return (
     <div
       role="group"

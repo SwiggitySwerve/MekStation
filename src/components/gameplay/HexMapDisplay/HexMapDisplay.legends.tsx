@@ -46,12 +46,11 @@ export function MapLegends({
       inMovementLegend={Boolean(mpLegend) && !compact}
       movementKey={
         compact && mpLegend ? (
-          <>
+          boardOverridden ? (
             <MapMovementPointLegend {...mpLegend} keyOnly inMapKey />
-            {!compact.marks && !boardOverridden && (
-              <MapMarkKey svgRef={svgRef} />
-            )}
-          </>
+          ) : (
+            <MapMarkKey svgRef={svgRef} legend={mpLegend} />
+          )
         ) : undefined
       }
       // In a battle the open key lies on units; one press opens it.
@@ -68,17 +67,9 @@ export function MapLegends({
     ) : (
       <>{paintKey}</>
     );
-  // In a battle the key is with the map's tools, whatever the phase or screen.
   return (
-    <>
-      <BattleOutlet into="map">
-        {compact.mapSection === 'View' && paintKey}
-      </BattleOutlet>
-      {mpLegend && compact.marks && !boardOverridden && (
-        <BattleOutlet into="marks">
-          <MapMarkKey svgRef={svgRef} />
-        </BattleOutlet>
-      )}
-    </>
+    <BattleOutlet into="map">
+      {compact.mapSection === 'View' && paintKey}
+    </BattleOutlet>
   );
 }

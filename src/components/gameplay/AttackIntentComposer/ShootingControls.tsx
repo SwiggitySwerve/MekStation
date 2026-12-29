@@ -228,7 +228,7 @@ export function ShootingControls({
         step.edit();
       }}
     >
-      <AppIcon name="lock" className="size-5" />
+      <AppIcon name="unlock" />
     </button>
   );
 

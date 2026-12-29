@@ -20,6 +20,7 @@ import {
   buildPhysicalAttackIntent,
   forecastTargetName,
   showZweihanderToggleFor,
+  soleMeleeTarget,
 } from '../PhysicalAttackPanel.model';
 import {
   PHYSICAL_ATTACK_PREVIEW_ID,
@@ -100,6 +101,9 @@ export function useServerMelee({
       ? targets.find((t) => t.id === draft.targetId)
       : undefined;
   const targetId = target?.id;
+  // A lone target's attacks show at once. `targetId`, which the board marks,
+  // stays the player's own choice.
+  const shownId = targetId ?? soleMeleeTarget(selected, targets)?.id;
   const intent =
     targetId && draft?.hover
       ? buildPhysicalAttackIntent(
@@ -172,7 +176,7 @@ export function useServerMelee({
     render: (
       byTarget: Readonly<Record<string, readonly IPhysicalAttackOption[]>>,
     ) => {
-      const options = targetId ? (byTarget[targetId] ?? []) : [];
+      const options = shownId ? (byTarget[shownId] ?? []) : [];
       const current = draft?.key === key ? draft : undefined;
       const previewed = options.find((o) => rowKey(o) === current?.preview);
       return (
@@ -180,12 +184,12 @@ export function useServerMelee({
           <PhysicalAttackPlanView
             pilotAbilities={selected.state.abilities}
             meleeTargets={targets}
-            selectedTargetId={targetId}
+            selectedTargetId={shownId}
             onSelectTarget={(t) => setDraft({ key, targetId: t.id })}
-            hasTarget={!!targetId}
+            hasTarget={!!shownId}
             options={options}
             onRowHover={(hover) =>
-              targetId && setDraft({ ...current, key, targetId, hover })
+              shownId && setDraft({ ...current, key, targetId: shownId, hover })
             }
             onRowLeave={() =>
               targetId &&
@@ -194,12 +198,12 @@ export function useServerMelee({
             onPreview={(option) => {
               if (
                 available &&
-                targetId &&
+                shownId &&
                 legalPhysicalOptions(options).includes(option)
               )
                 setDraft({
                   key,
-                  targetId,
+                  targetId: shownId,
                   preview: previewed === option ? undefined : rowKey(option),
                 });
             }}
@@ -207,10 +211,10 @@ export function useServerMelee({
             previewId={PHYSICAL_ATTACK_PREVIEW_ID}
             preview={
               previewed &&
-              targetId &&
+              shownId &&
               renderPreview(
                 previewed,
-                targetId,
+                shownId,
                 legalPhysicalOptions(options).includes(previewed),
               )
             }

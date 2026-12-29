@@ -308,7 +308,9 @@ describe('the marks of the battle map', () => {
     jest.restoreAllMocks();
   });
   const board = (movementRange: readonly IMovementRangeHex[]) => (
-    <BattleSurface.Provider value={{ marks } as unknown as IBattleSurface}>
+    <BattleSurface.Provider
+      value={{ map: marks, mapSection: 'View' } as unknown as IBattleSurface}
+    >
       <HexMapDisplay
         radius={2}
         tokens={[actor]}
@@ -319,25 +321,31 @@ describe('the marks of the battle map', () => {
     </BattleSurface.Provider>
   );
   const words = () =>
-    within(marks)
+    within(screen.getByRole('list', { name: 'Map Marks' }))
       .queryAllByRole('listitem')
       .map((item) => item.textContent?.trim());
+  const line = (kind: string) => screen.getByTestId(`mp-legend-${kind}`);
 
   it('names every movement letter that stands there now', async () => {
     const { rerender } = render(board([walk]));
+    fireEvent.click(screen.getByRole('button', { name: 'Map Key' }));
     await flush();
-    expect(words()).toEqual(['W Walk']);
+    expect(line('walk')).toHaveTextContent(/^W Walk$/);
+    expect(line('jump')).toHaveTextContent(/^Jump$/);
+    expect(screen.queryByRole('list', { name: 'Map Marks' })).toBeNull();
     rerender(board([walk, at(0, 1, MovementType.Jump)]));
     await flush();
-    expect(words()).toEqual(['W Walk', 'J Jump']);
+    expect(line('walk')).toHaveTextContent(/^W Walk$/);
+    expect(line('jump')).toHaveTextContent(/^J Jump$/);
     rerender(
       board([at(0, 1, MovementType.Sprint), at(1, 1, MovementType.Evade)]),
     );
     await flush();
     expect(words()).toEqual(['SPR Sprint', 'EVD Evade']);
+    expect(line('walk')).toHaveTextContent(/^Walk$/);
     rerender(board([]));
     await flush();
-    expect(within(marks).queryByRole('list')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Map Marks' })).toBeNull();
   });
 
   it('shows the line of each zone and the lowest of several + marks', async () => {
@@ -353,7 +361,10 @@ describe('the marks of the battle map', () => {
               cells={buildMovementBands(range, { q: 0, r: 0 }).toReversed()}
             />
           </svg>
-          <MapMarkKey svgRef={svg} />
+          <MapMarkKey
+            svgRef={svg}
+            legend={{ active: 'walk', jumpAvailable: true }}
+          />
         </>
       );
     };
@@ -364,63 +375,14 @@ describe('the marks of the battle map', () => {
       .map((mark) => Number(mark.dataset.evasion));
     expect(new Set(evasions).size).toBeGreaterThan(1);
     expect(words()).toEqual([
-      'Walk',
-      'Run',
       `+${Math.min(...evasions)} You Are Harder to Hit`,
     ]);
     for (const zone of ['walk', 'run'])
       expect(
-        marks.querySelector(`[data-zone="${zone}"] path:last-child`),
+        line(zone).querySelector(`[data-zone="${zone}"] [data-band]`),
       ).toHaveAttribute(
         'stroke',
         screen.getByTestId(`movement-band-${zone}`).getAttribute('stroke'),
       );
-  });
-
-  it('gives way where it would cover a unit, and comes back', async () => {
-    jest.useFakeTimers();
-    marks.dataset.battleRoot = 'compact';
-    const box = (left: number) => new DOMRect(left, 0, 50, 50);
-    let unitAt = 0;
-    jest
-      .spyOn(Element.prototype, 'getBoundingClientRect')
-      .mockImplementation(function (this: Element) {
-        if (this.getAttribute('data-testid') === 'map-mark-key') return box(0);
-        if (this.getAttribute('data-testid') === 'unit-token-actor')
-          return box(unitAt);
-        if (this.getAttribute('data-testid') === 'panel-button') return box(0);
-        return new DOMRect(0, 0, 0, 0);
-      });
-    render(board([walk]));
-    await flush();
-    const key = screen.getByTestId('map-mark-key');
-    expect(key).not.toBeVisible();
-    unitAt = 200;
-    const svg = screen.getByTestId('unit-token-actor').closest('svg')!;
-    svg.setAttribute('viewBox', '0 0 10 10');
-    await flush();
-    act(() => jest.advanceTimersByTime(200));
-    expect(key).toBeVisible();
-    // An opened panel can bring something under it, with the camera at rest.
-    unitAt = 0;
-    marks.dataset.panel = 'orders';
-    await flush();
-    act(() => jest.advanceTimersByTime(200));
-    expect(key).not.toBeVisible();
-    // Neither does it lie under a button of the panel itself.
-    unitAt = 200;
-    const more = document.createElement('button');
-    more.dataset.testid = 'panel-button';
-    marks.append(more);
-    marks.dataset.panel = 'details';
-    await flush();
-    act(() => jest.advanceTimersByTime(200));
-    expect(key).not.toBeVisible();
-    more.remove();
-    delete marks.dataset.panel;
-    await flush();
-    act(() => jest.advanceTimersByTime(200));
-    expect(key).toBeVisible();
-    jest.useRealTimers();
   });
 });

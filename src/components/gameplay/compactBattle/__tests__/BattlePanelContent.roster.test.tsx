@@ -86,6 +86,9 @@ describe.each([
   it('names the record sheet the same way', () => {
     const panel = open('unit', compact);
 
-    expect(panel.getByTestId('record-sheet-panel')).toHaveTextContent('Sheet');
+    const sheet = panel.getByTestId('record-sheet-panel');
+    expect(sheet).toHaveTextContent('Sheet');
+    const scroller = sheet.closest('[data-battle-scroll]')!;
+    expect(scroller.previousElementSibling).toHaveAttribute('data-wheel-rim');
   });
 });

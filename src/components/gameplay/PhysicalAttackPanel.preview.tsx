@@ -296,11 +296,6 @@ export function PhysicalAttackPreview({
             <div data-testid="physical-forecast-damage-section">
               <div className="flex items-center justify-between">
                 <span className="font-normal">Damage on hit</span>
-                {warning && (
-                  <span className="text-warning text-xs font-semibold">
-                    {warning}
-                  </span>
-                )}
                 <span
                   className="text-tactical-text-strong font-semibold"
                   data-testid="physical-forecast-damage"
@@ -308,7 +303,9 @@ export function PhysicalAttackPreview({
                   {blows.map((each) => each.damage.targetDamage).join(' + ')}
                 </span>
               </div>
-
+              {warning && (
+                <p className="text-warning text-xs font-semibold">{warning}</p>
+              )}
               {damage.damageOnSpikes !== undefined && (
                 <p className="text-xs" data-testid="physical-forecast-spikes">
                   On a location with spikes: {spikeDamageText(damage)} damage

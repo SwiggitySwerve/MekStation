@@ -54,9 +54,14 @@ const SYMBOL_SPACE = ICON_SIZES.inline + 1;
 const BLOCKED_RADIUS = 9;
 
 export interface CoverShotPreviewProps {
-  /** Projection of the matched visible target hex; nothing renders without it. */
+  /** Roll and cover require a focused target. Split orders persist while browsing. */
   readonly combat?: ICombatRangeHex;
   readonly occupied?: readonly IHexCoordinate[];
+  readonly splitTargets?: readonly {
+    readonly id: string;
+    readonly position: IHexCoordinate;
+    readonly number: number;
+  }[];
 }
 
 interface IChip {
@@ -299,19 +304,20 @@ function BlockedMark({
 export function CoverShotPreview({
   combat,
   occupied,
+  splitTargets,
 }: CoverShotPreviewProps): React.ReactElement | null {
-  const { projection, place } = useShotPlacement(occupied);
+  const { projection, place, placeNumber } = useShotPlacement(occupied);
   const model = buildCoverShotPreviewModel(combat);
-  if (!model) return null;
+  if (!model && !splitTargets?.length) return null;
   const blocker =
-    model.kind === 'shot' && model.cover?.at === 'blocker'
+    model?.kind === 'shot' && model.cover?.at === 'blocker'
       ? model.cover
       : undefined;
   const cover = blocker ? [coverChip(blocker)] : [];
   // Give the wider roll first choice of a gap before placing the blocker.
-  const rows = model.kind === 'shot' ? targetRows(model, place) : [];
+  const rows = model?.kind === 'shot' ? targetRows(model, place) : [];
 
-  return (
+  const preview = model && (
     <g
       data-testid="cover-shot-preview"
       data-preview-kind={model.kind}
@@ -347,5 +353,47 @@ export function CoverShotPreview({
         </>
       )}
     </g>
+  );
+  if (!splitTargets?.length) return preview;
+  return (
+    <>
+      {preview}
+      <g pointerEvents="none" aria-hidden="true">
+        {splitTargets.map(({ id, position, number }) => {
+          const offset = placeNumber(
+            position,
+            id,
+            String(number).length * CHIP_CHAR_WIDTH + 4,
+          );
+          if (!offset) return null;
+          return (
+            <ScreenSizedOverlay
+              key={id}
+              projection={projection}
+              anchor={overlayHexCenter(projection, position)}
+            >
+              {({ x, y }) => (
+                <text
+                  data-split-target={id}
+                  x={x + offset.x}
+                  y={y + offset.y}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize={CHIP_FONT}
+                  fontWeight={700}
+                  fill="var(--tactical-opposing)"
+                  stroke={PANEL}
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                >
+                  {number}
+                </text>
+              )}
+            </ScreenSizedOverlay>
+          );
+        })}
+      </g>
+    </>
   );
 }

@@ -204,6 +204,7 @@ export function WeaponWheel(props: IWheelProps): React.ReactElement {
             className={styles.enemy}
             data-testid="attack-focused-target"
             data-target-id={chosen.id}
+            data-target-number={numbers?.get(chosen.id)}
             data-volley-primary={chosen.id === primary || undefined}
             title={`${label(chosen.id)}. Back to the targets; the orders stay.`}
             aria-label={`${label(chosen.id)}, back to the targets`}
@@ -509,11 +510,23 @@ function TypeRow({
           </span>
         )}
         <span className={styles.figures}>
-          {elsewhere.map(({ targetId, count }) => (
-            <small key={targetId} data-elsewhere={targetId}>
-              #{numbers?.get(targetId) ?? '?'}×{count}
-            </small>
-          ))}
+          {elsewhere.map(({ targetId, count }) => {
+            const number = numbers?.get(targetId);
+            return (
+              <small
+                key={targetId}
+                data-elsewhere={names.has(targetId) ? targetId : ''}
+                title={`${count} aimed at ${names.get(targetId) ?? 'a hidden target'}`}
+              >
+                {number !== undefined ? (
+                  `#${number}`
+                ) : (
+                  <AppIcon name="aim" size="inline" />
+                )}
+                ×{count}
+              </small>
+            );
+          })}
           {reason && (
             <AppIcon
               name="warning"

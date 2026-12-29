@@ -114,6 +114,90 @@ test.describe('Solo campaign operations @campaign', () => {
     await editor.close();
     expect(await openCompany(page, initial.campaignId)).toEqual(desk);
   });
+
+  test('campaign decisions and recovery stay on the live board', async ({
+    page,
+  }) => {
+    const desk = await createCompany(page);
+    await stage(page, desk, desk.units[0].unit.unitId);
+    const opening = await launch(page);
+    const picture = (name: string, width: number) =>
+      page.screenshot({
+        path: test.info().outputPath(`solo-${name}-${width}.png`),
+        animations: 'disabled',
+      });
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+      [320, 568],
+      [568, 320],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await openBattleDetails(page, 'Campaign');
+      const row = page.getByRole('group', { name: 'Campaign actions' });
+      const actions = row.getByRole('button');
+      await expect(actions).toHaveCount(3);
+      for (const action of await actions.all()) {
+        await expect(action).toHaveText('');
+        await expect(action).toBeInViewport({ ratio: 1 });
+        const box = await action.boundingBox();
+        expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+      }
+      await picture('actions', width);
+      for (const [name, kind, confirm] of [
+        ['Finish with AI', 'simulate', 'Confirm Finish with AI'],
+        ['Concede Battle', 'concede', 'Confirm Concede'],
+      ]) {
+        const opener = button(page, name);
+        await opener.click();
+        await expect(
+          page.getByRole('group', { name: name + '?' }),
+        ).toBeInViewport({ ratio: 1 });
+        await expect(button(page, 'Cancel')).toBeFocused();
+        await expect(button(page, confirm)).toBeInViewport({ ratio: 1 });
+        await expect(button(page, 'Return to Campaign')).toBeHidden();
+        await picture(kind, width);
+        await button(page, 'Cancel').click();
+        await expect(opener).toBeFocused();
+      }
+      await closeBattlePanel(page);
+    }
+
+    // Lose the request before it reaches the server, then read the saved
+    // opening. Reload must never resubmit the simulation.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openBattleDetails(page, 'Campaign');
+    await button(page, 'Finish with AI').click();
+    await page.route(
+      '**/api/campaigns/*/solo',
+      async (route) => {
+        expect(route.request().postDataJSON().kind).toBe('Simulate');
+        await route.abort('connectionreset');
+      },
+      { times: 1 },
+    );
+    await button(page, 'Confirm Finish with AI').click();
+    const feed = page.getByRole('list', { name: 'Battle messages' });
+    await expect(feed.getByRole('alert')).toContainText(
+      'No reply from the campaign server',
+    );
+    await expect(page.getByTestId('hex-grid')).toBeVisible();
+    await closeBattlePanel(page);
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(button(page, 'Reload Saved State')).toBeInViewport({
+        ratio: 1,
+      });
+      await picture('reload', width);
+    }
+    const restored = await command(page, 'Battle', 'Reload Saved State');
+    expect(restored.battle).toEqual(opening);
+    await expect(page.getByTestId('hex-grid')).toBeVisible();
+    await expect(button(page, 'Reload Saved State')).toHaveCount(0);
+  });
 });
 
 async function checkSoloHistory(page: Page, layout: 'desktop' | 'phone') {
@@ -124,6 +208,10 @@ async function checkSoloHistory(page: Page, layout: 'desktop' | 'phone') {
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.press('Enter');
   const search = drawer.getByRole('searchbox');
+  if (layout === 'phone') {
+    await expect(search).toHaveCount(0);
+    await drawer.getByTestId('event-log-search-open').press('Enter');
+  }
   await expect(search).toBeFocused();
   await search.fill('Forces deployed');
   await expect(drawer.getByTestId('event-log-search-count')).toHaveText(

@@ -32,6 +32,8 @@ import {
   completePhase,
   enabledOnce,
 } from './helpers/gmTwoPlayerTurns';
+import { expectNoOverlap } from './helpers/layout';
+import { expectClearBoard } from './helpers/mobileBattle';
 import {
   battleAdvance,
   battlePanel,
@@ -50,12 +52,16 @@ const DUEL = [
   ['dana-atlas', 'atlas-as7-d', 'player', { q: 0, r: 1 }],
   ['cal-tank', 'vehicles:demolisher-ii-heavy-tank', 'opponent', { q: 0, r: 0 }],
 ] as const;
+const RESTORE = [
+  ['dana-piranha', 'piranha-2', 'player', { q: 0, r: 1 }],
+  ['cal-annihilator', 'annihilator-anh-1e', 'opponent', { q: 0, r: 0 }],
+] as const;
 
 /** Dana hosts, with Bea on the same side and the computer beside Cal, or
  * plays Cal alone. */
 async function createMatch(
   request: APIRequestContext,
-  units: typeof UNITS | typeof DUEL = UNITS,
+  units: typeof UNITS | typeof DUEL | typeof RESTORE = UNITS,
 ): Promise<string> {
   const auth = await request.post('/api/multiplayer/auth/token', {
     data: { password: PASSWORD },
@@ -76,8 +82,8 @@ async function createMatch(
         side,
         startHex,
         pilotRef: `${unitId}-pilot`,
-        gunnery: 4,
-        piloting: 5,
+        gunnery: units === RESTORE ? 1 : 4,
+        piloting: units === RESTORE ? 1 : 5,
       })),
     },
   });
@@ -85,9 +91,26 @@ async function createMatch(
   return ((await created.json()) as { roomCode: string }).roomCode;
 }
 
-async function checkInitiativeCover(page: Page) {
+const smallPhones = [
+  { width: 320, height: 568 },
+  { width: 568, height: 320 },
+] as const;
+const pausePhones = [...smallPhones, { width: 390, height: 844 }];
+
+async function checkPausedBoard(page: Page) {
   const board = page.getByTestId('networked-map-viewport');
   await expect(board).toHaveAttribute('inert', '');
+  await expect(board.getByTestId('compact-controls')).toBeHidden();
+  await expect(board.locator('[data-map-toolbar]:visible')).toHaveCount(0);
+  await expect(page.getByTestId('match-pause-overlay')).toBeInViewport({
+    ratio: 1,
+  });
+}
+
+async function checkInitiativeCover(page: Page) {
+  await checkPausedBoard(page);
+  const board = page.getByTestId('networked-map-viewport');
+  await expect(board.locator('[aria-label="Initiative order"]')).toBeHidden();
   const covered = await board.evaluate((map: HTMLElement) => {
     const card = map.querySelector('[aria-label="Initiative order"]')!;
     const { x, y, width, height } = card.getBoundingClientRect();
@@ -113,11 +136,11 @@ async function picture(
   info: TestInfo,
   name: string,
   check?: (page: Page) => Promise<void>,
+  checkPhones?: readonly { width: number; height: number }[],
 ) {
-  for (const size of [
-    { width: 390, height: 844 },
-    { width: 1440, height: 900 },
-  ]) {
+  const desktop = { width: 1440, height: 900 };
+  const phones = checkPhones ?? [{ width: 390, height: 844 }];
+  for (const size of [...phones, desktop]) {
     await page.setViewportSize(size);
     await expect(page.locator('[data-battle-root]')).toBeVisible();
     await page.screenshot({
@@ -125,8 +148,129 @@ async function picture(
       path: info.outputPath(`${name}-${size.width}.png`),
     });
     await check?.(page);
+    if (checkPhones && size !== desktop) await expectClearBoard(page, name);
   }
 }
+
+async function launchTeamMatch(
+  request: APIRequestContext,
+  ids: string[],
+  dana: Page,
+  bea: Page,
+  cal: Page,
+): Promise<string> {
+  let room = '';
+  // The newest identity is the active one, so each player connects before
+  // the next is made. The lobby seats them in this order.
+  for (const [page, name, slotId] of [
+    [dana, 'Dana', 'alpha-1'],
+    [bea, 'Bea', 'alpha-2'],
+    [cal, 'Cal', 'bravo-1'],
+  ] as const) {
+    ids.push((await seedIdentity(request, name, PASSWORD)).id);
+    room ||= await createMatch(request);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/multiplayer/lobby/${room}`);
+    await connectLobby(page, PASSWORD);
+    await markReady(page, slotId);
+  }
+  await dana.getByRole('button', { name: /^launch match$/i }).click();
+  return room;
+}
+
+test('unanimous team concession ends the match only after the last vote is confirmed', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(120_000);
+  const ids: string[] = [];
+  const seats = await Promise.all(
+    [0, 1, 2].map(() => openContextPage(browser)),
+  );
+  const [dana, bea, cal] = seats;
+  const phones = smallPhones;
+  try {
+    await launchTeamMatch(request, ids, dana, bea, cal);
+    for (const page of seats) {
+      await expect(page.getByTestId('networked-game-surface')).toBeVisible({
+        timeout: 30_000,
+      });
+    }
+    await openBattleDetails(dana, 'Match Details');
+    await dana.getByRole('button', { name: 'Propose to Concede' }).click();
+    await dana.getByRole('button', { name: 'Send Proposal' }).click();
+    const pending = dana.getByTestId('concession-notice');
+    await expect(pending).toContainText('Waiting for Bea’s vote.', {
+      timeout: 20_000,
+    });
+
+    // Bea answers from the round bar without opening Match Details.
+    const vote = bea.getByTestId('concession-notice');
+    await expect(vote).toContainText('Dana wants to concede.');
+    const agree = vote.getByRole('button', { name: 'Agree to Concede' });
+    await picture(
+      bea,
+      info,
+      'team-vote',
+      async () => {
+        await expect(agree).toBeInViewport({ ratio: 1 });
+        await expect(
+          vote.getByRole('button', { name: 'Decline' }),
+        ).toBeInViewport({ ratio: 1 });
+      },
+      phones,
+    );
+    await agree.click();
+    const review = vote.getByRole('group', { name: 'Agree to Concede?' });
+    const cancel = review.getByRole('button', { name: 'Cancel' });
+    const confirm = review.getByRole('button', { name: 'Confirm Vote' });
+    await expect(review).toHaveAccessibleDescription(
+      'When all teammates agree, your side loses immediately.',
+    );
+    await expect(cancel).toBeFocused();
+    await picture(
+      bea,
+      info,
+      'team-vote-confirm',
+      async () => {
+        await expect(review).toBeInViewport({ ratio: 1 });
+        await expect(cancel).toBeInViewport({ ratio: 1 });
+        await expect(confirm).toBeInViewport({ ratio: 1 });
+      },
+      phones,
+    );
+    await cancel.click();
+    await expect(agree).toBeFocused();
+    await expect(pending).toBeVisible();
+    await expect(cal.getByTestId('concession-notice')).toHaveCount(0);
+    await expect(cal.getByText(/wants? to concede/)).toHaveCount(0);
+    for (const page of seats) {
+      await expect(page.getByTestId('match-result')).toHaveCount(0);
+    }
+
+    await bea.setViewportSize(phones[0]);
+    await agree.click();
+    await confirm.click();
+    for (const page of seats) {
+      await expect(page.getByTestId('phase-name')).toHaveText('Bravo wins', {
+        timeout: 20_000,
+      });
+      const result = page.getByTestId('match-result');
+      await expect(result).toBeVisible();
+      await expect(result).toContainText(
+        page === cal ? 'Opponent conceded' : 'You conceded',
+      );
+      await expect(page.getByTestId('concession-notice')).toHaveCount(0);
+      await expect(battleAdvance(page)).toHaveCount(0);
+      await expect(pass(page)).toHaveCount(0);
+      await expect(page.getByTestId('compact-orders')).toHaveCount(0);
+    }
+    await picture(bea, info, 'team-conceded', undefined, phones);
+  } finally {
+    await Promise.all(seats.map((page) => page.context().close()));
+    await deleteIdentities(request, ids);
+  }
+});
 
 test('each player commands their own unit and the host can take over', async ({
   browser,
@@ -140,22 +284,7 @@ test('each player commands their own unit and the host can take over', async ({
   const beaSocket = tapErrorFrames(bea);
   await beaSocket.install();
   try {
-    let room = '';
-    // The newest identity is the active one, so each player connects before
-    // the next is made. The lobby seats them in this order.
-    for (const [page, name, slotId] of [
-      [dana, 'Dana', 'alpha-1'],
-      [bea, 'Bea', 'alpha-2'],
-      [cal, 'Cal', 'bravo-1'],
-    ] as const) {
-      ids.push((await seedIdentity(request, name, PASSWORD)).id);
-      room ||= await createMatch(request);
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(`/multiplayer/lobby/${room}`);
-      await connectLobby(page, PASSWORD);
-      await markReady(page, slotId);
-    }
-    await dana.getByRole('button', { name: /^launch match$/i }).click();
+    const room = await launchTeamMatch(request, ids, dana, bea, cal);
     await battleAdvance(dana).click({ timeout: 30_000 });
 
     // The winner's side chooses; the players' side goes first either way.
@@ -171,7 +300,13 @@ test('each player commands their own unit and the host can take over', async ({
     await bea.goto('about:blank');
     const pause = winner.getByTestId('match-pause-overlay');
     await expect(pause).toBeVisible();
-    await picture(winner, info, 'paused-initiative', checkInitiativeCover);
+    await picture(
+      winner,
+      info,
+      'paused-initiative',
+      checkInitiativeCover,
+      pausePhones,
+    );
     await bea.goto(`/multiplayer/lobby/${room}`);
     await expect(pause).toHaveCount(0, { timeout: 20_000 });
     await expect(goFirst(winner)).toBeEnabled();
@@ -261,9 +396,8 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(fix.getByTestId('gm-correction-apply')).toBeInViewport({
       ratio: 1,
     });
-    await expect(fix.getByTestId('gm-correction-status')).toBeInViewport({
-      ratio: 1,
-    });
+    // Nothing is to be said yet: the line takes no room until it has words.
+    await expect(fix.getByTestId('gm-correction-status')).toBeEmpty();
     await dana.screenshot({
       path: info.outputPath('correct-a-value-opened-390.png'),
     });
@@ -281,6 +415,9 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(fix.getByTestId('gm-correction-status')).toHaveText(
       'Corrected. Every player sees the new value.',
     );
+    await expect(fix.getByTestId('gm-correction-status')).toBeInViewport({
+      ratio: 1,
+    });
     await cal.getByTestId('compact-menu').click();
     await cal.getByTestId('event-log-toggle').click();
     await expect(cal.getByTestId('event-log-content')).toContainText(
@@ -302,7 +439,18 @@ test('each player commands their own unit and the host can take over', async ({
       timeout: 20_000,
     });
     await expect(takeOver).toHaveCount(0);
-    await picture(dana, info, 'lost-connection');
+    await picture(
+      dana,
+      info,
+      'lost-connection',
+      async (page) => {
+        await checkPausedBoard(page);
+        await expect(
+          page.getByText('Bea resumes next phase after returning.'),
+        ).toBeInViewport({ ratio: 1 });
+      },
+      pausePhones,
+    );
     // A proposal made during grace stays open until someone acts, even
     // after Bea no longer has to agree. Dana can still withdraw it.
     const paused = dana.getByTestId('match-pause-overlay');
@@ -328,7 +476,16 @@ test('each player commands their own unit and the host can take over', async ({
     );
     await expect(pass(dana)).toBeEnabled();
     await expect(dana.getByText('Your command is awaiting')).toHaveCount(0);
-    await picture(dana, info, 'taken-over');
+    await picture(
+      dana,
+      info,
+      'taken-over',
+      async (page) => {
+        await expect(page.getByTestId('home-door-control')).toBeHidden();
+        await expect(page.getByTestId('unit-control-notice')).toBeVisible();
+      },
+      pausePhones,
+    );
 
     // Bea is back at once, but commands again from the next phase.
     await bea.goto(`/multiplayer/lobby/${room}`);
@@ -374,7 +531,23 @@ test('each player commands their own unit and the host can take over', async ({
     const asked = bea.getByTestId('match-pause-overlay');
     await expect(asked).toContainText('Dana chose the computer.');
     await picture(dana, info, 'waiting-for-answer');
-    await picture(bea, info, 'asked-to-agree');
+    await picture(
+      bea,
+      info,
+      'asked-to-agree',
+      async (page) => {
+        await checkPausedBoard(page);
+        await expect(
+          asked.getByText('Dana chose the computer.'),
+        ).toBeInViewport({ ratio: 1 });
+        await expect(
+          asked.getByRole('button', {
+            name: 'Agree to Computer Control for Cal',
+          }),
+        ).toBeInViewport({ ratio: 1 });
+      },
+      pausePhones,
+    );
     await asked
       .getByRole('button', { name: 'Agree to Computer Control for Cal' })
       .click();
@@ -463,11 +636,12 @@ test('each player commands their own unit and the host can take over', async ({
   }
 });
 
-/** One laser and one kick at a tank, or nothing when they end the battle. */
-async function tankDuel(
+/** Set up adjacent opponents and resolve their attacks with the server's dice. */
+async function playDuel(
   browser: Browser,
   request: APIRequestContext,
   ids: string[],
+  units: typeof DUEL | typeof RESTORE,
 ) {
   const [dana, cal] = await Promise.all(
     [0, 1].map(() => openContextPage(browser)),
@@ -483,7 +657,7 @@ async function tankDuel(
       [cal, 'Cal', 'bravo-1'],
     ] as const) {
       ids.push((await seedIdentity(request, name, PASSWORD)).id);
-      room ||= await createMatch(request, DUEL);
+      room ||= await createMatch(request, units);
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(`/multiplayer/lobby/${room}`);
       await connectLobby(page, PASSWORD);
@@ -496,23 +670,47 @@ async function tankDuel(
       matchId: string;
       playerId: string;
     };
-    // The host puts the tank in front of the Atlas, in the next hex.
-    for (const [unitId, , , position] of DUEL) {
-      const facing = unitId === 'dana-atlas' ? 0 : 3;
+    const correct = async (correction: Record<string, unknown>) => {
       const seen = socket.received.length;
       sendOrder({ tap: socket, ...joined }, crypto.randomUUID(), {
         kind: 'GmCorrection',
-        correction: {
-          family: 'position-facing',
-          unitId,
-          position,
-          facing,
-          secondaryFacing: facing,
-        },
+        correction,
       });
       await expect
         .poll(() => socket.received.slice(seen).join(''))
         .toContain('gm_correction_applied');
+    };
+    for (const [unitId, , side, position] of units) {
+      const facing = side === 'player' ? 0 : 3;
+      await correct({
+        family: 'position-facing',
+        unitId,
+        position,
+        facing,
+        secondaryFacing: facing,
+      });
+    }
+    const attackerId = units[0][0];
+    const targetId = units[1][0];
+    if (units === RESTORE) {
+      // Expose the limbs and side torsos. Small hits can break a part
+      // while leaving the location intact. No critical is manufactured.
+      for (const location of [
+        'left_torso',
+        'right_torso',
+        'left_arm',
+        'right_arm',
+        'left_leg',
+        'right_leg',
+      ]) {
+        await correct({
+          family: 'damage',
+          unitId: targetId,
+          location,
+          armor: 0,
+          structure: 16,
+        });
+      }
     }
     await completePhase(dana, cal);
     const order = async (intent: Record<string, unknown>) => {
@@ -520,31 +718,65 @@ async function tankDuel(
       const seen = socket.received.length;
       sendOrder({ tap: socket, ...joined }, crypto.randomUUID(), {
         ...intent,
-        attackerId: 'dana-atlas',
-        targetId: 'cal-tank',
+        attackerId,
+        targetId,
       });
       await expect
         .poll(() => socket.received.slice(seen).join(''))
         .toContain('attack_declared');
     };
-    // One laser and one kick. The dice fall as they may.
     await order({
       kind: 'Attack',
-      weaponIds: ['atlas-as7-d-medium-laser-1'],
+      weaponIds:
+        units === DUEL
+          ? ['atlas-as7-d-medium-laser-1']
+          : Array.from(
+              { length: 12 },
+              (_, index) => 'piranha-2-er-micro-laser-' + (index + 1),
+            ),
     });
     await completePhase(dana, cal);
-    await order({
-      kind: 'Physical',
-      attackType: 'kick',
-      limb: 'leftLeg',
-    });
-    await completePhase(dana, cal);
+    if (units === DUEL) {
+      // The hosted board uses counters. Keep the front arc under the
+      // adjacent tank, and its remaining text clear of the Atlas name.
+      const arcs = dana.getByTestId('firing-arc-overlay');
+      await expect(arcs.getByTestId('firing-arc-fill-0,0')).toBeVisible();
+      await expect(arcs.getByTestId('firing-arc-label-0,0')).toHaveCount(0);
+      const front = arcs.locator('[data-arc-label="FRONT"] rect');
+      await expect(front.first()).toBeVisible();
+      await expectNoOverlap(
+        [
+          {
+            label: 'Atlas',
+            locator: dana
+              .locator(
+                '[data-testid="tabletop-label"][data-unit-id="dana-atlas"] rect',
+              )
+              .first(),
+          },
+          ...(await front.all()).map((locator, i) => ({
+            label: 'Front ' + i,
+            locator,
+          })),
+        ],
+        'Melee counter labels',
+      );
+      await order({
+        kind: 'Physical',
+        attackType: 'kick',
+        limb: 'leftLeg',
+      });
+      await completePhase(dana, cal);
+    }
     if (!ended()) {
       expect(socket.frames).toEqual([]);
       return { dana, cal, socket };
     }
   } catch (error) {
-    if (!ended()) throw error;
+    if (!ended()) {
+      await Promise.all([dana, cal].map((page) => page.context().close()));
+      throw error;
+    }
   }
   await Promise.all([dana, cal].map((page) => page.context().close()));
   return undefined;
@@ -558,10 +790,10 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
   const ids: string[] = [];
   // The dice can kill the tank's crew, which ends the battle before the kick.
   // Then the two start another match.
-  let match: Awaited<ReturnType<typeof tankDuel>>;
+  let match: Awaited<ReturnType<typeof playDuel>>;
   try {
     for (let tries = 0; !match && tries < 3; tries++)
-      match = await tankDuel(browser, request, ids);
+      match = await playDuel(browser, request, ids, DUEL);
     if (!match) throw new Error('The tank was lost in three matches running.');
     const { dana, cal, socket } = match;
     const tank = async () => {
@@ -633,6 +865,139 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
     expect(await rulings()).toEqual(told);
     await expect.poll(tank).toBe(corrected);
     await picture(cal, info, 'guest-reloaded');
+    expect(socket.frames).toEqual([]);
+  } finally {
+    if (match)
+      await Promise.all(
+        [match.dana, match.cal].map((page) => page.context().close()),
+      );
+    await deleteIdentities(request, ids);
+  }
+});
+
+/** Choose a real break in a surviving location. A fall can make a leg or
+ * gyro hit irreversible, so look for a gun, heat sink or arm actuator. */
+function destroyedPart(socket: ReturnType<typeof tapErrorFrames>) {
+  const events = socket.received.flatMap((raw) => {
+    const { event } = JSON.parse(raw) as {
+      event?: {
+        type: string;
+        payload: {
+          unitId: string;
+          location: string;
+          componentName: string;
+          componentType: string;
+          destroyed: boolean;
+        };
+      };
+    };
+    return event?.payload?.unitId === RESTORE[1][0] ? [event] : [];
+  });
+  const lost = new Set(
+    events
+      .filter(({ type }) => type === 'location_destroyed')
+      .map(({ payload }) => payload.location),
+  );
+  return events.find(
+    ({ type, payload }) =>
+      type === 'critical_hit_resolved' &&
+      payload.destroyed &&
+      !lost.has(payload.location) &&
+      (payload.componentType === 'weapon' ||
+        payload.componentType === 'heat_sink' ||
+        payload.location.endsWith('_arm')),
+  )?.payload.componentName;
+}
+
+test('the host restores a destroyed component and the guest sees the repair', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(240_000);
+  const ids: string[] = [];
+  let match: Awaited<ReturnType<typeof playDuel>>;
+  let part: string | undefined;
+  try {
+    // Only the setup depends on the dice. Never retry a missing UI control,
+    // a refused correction or an absent broadcast.
+    for (let tries = 0; tries < 4; tries++) {
+      match = await playDuel(browser, request, ids, RESTORE);
+      if (!match) continue;
+      part = destroyedPart(match.socket);
+      if (part) break;
+      await Promise.all(
+        [match.dana, match.cal].map((page) => page.context().close()),
+      );
+      match = undefined;
+    }
+    if (!match || !part)
+      throw new Error('No repairable component in four volleys.');
+    const { dana, cal, socket } = match;
+    await openBattleDetails(dana, 'Match Details');
+    const fix = dana.getByTestId('networked-gm-correction');
+    await fix
+      .getByRole('button', { name: 'Correct a Value', exact: true })
+      .click();
+    await chooseBattleValue(fix.getByLabel('Correction', { exact: true }), {
+      label: 'Critical Hit',
+    });
+    const field = fix.getByTestId('gm-value-equipment');
+    const apply = fix.getByTestId('gm-correction-apply');
+    await expect(apply).toBeDisabled();
+    await field.click();
+    const choice = fix
+      .getByRole('group', { name: 'Critical Hit choices' })
+      .getByRole('button')
+      .filter({ hasText: part })
+      .first();
+    const hitSequence = Number(await choice.getAttribute('value'));
+    expect(hitSequence).toBeGreaterThan(0);
+    await choice.click();
+    await expect(field).toContainText(part);
+    await expect(apply).toBeEnabled();
+    for (const size of [
+      { width: 1440, height: 900 },
+      { width: 568, height: 320 },
+      { width: 320, height: 568 },
+    ]) {
+      await dana.setViewportSize(size);
+      await field.scrollIntoViewIfNeeded();
+      await expect(field).toBeInViewport({ ratio: 1 });
+      await expect(apply).toBeInViewport({ ratio: 1 });
+      if (size.width <= 568) {
+        await expectClearBoard(dana, 'Correct a critical hit');
+      }
+      await dana.screenshot({
+        animations: 'disabled',
+        path: info.outputPath(`restore-component-${size.width}.png`),
+      });
+    }
+    const seen = socket.received.length;
+    await apply.click();
+    await expect(fix.getByTestId('gm-correction-status')).toHaveText(
+      'Corrected. Every player sees the new value.',
+    );
+    const repairs = socket.received.slice(seen).flatMap((raw) => {
+      const { event } = JSON.parse(raw);
+      return event?.type === 'gm_correction_applied' ? [event.payload] : [];
+    });
+    expect(repairs).toEqual([
+      expect.objectContaining({
+        family: 'equipment',
+        unitId: RESTORE[1][0],
+        componentName: part,
+        hitSequence,
+        slots: expect.arrayContaining([
+          expect.objectContaining({ slotIndex: expect.any(Number) }),
+        ]),
+      }),
+    ]);
+    await cal.getByTestId('compact-menu').click();
+    await cal.getByTestId('event-log-toggle').click();
+    await expect(cal.getByTestId('event-log-content')).toContainText(
+      part + ': hit taken back (GM)',
+      { timeout: 20_000 },
+    );
     expect(socket.frames).toEqual([]);
   } finally {
     if (match)

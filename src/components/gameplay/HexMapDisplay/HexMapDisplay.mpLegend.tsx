@@ -17,6 +17,7 @@ import {
   INK,
   RouteKeyItem,
   TileGlyph,
+  ZoneSwatch,
   type ILegendTile,
 } from './HexMapDisplay.mpLegendGlyphs';
 
@@ -26,6 +27,17 @@ interface MapMovementPointLegendProps extends MapMovementPointLegendState {
   readonly paintKey?: React.ReactNode;
   /** Shown inside the map key, which has the panel and the button. */
   readonly inMapKey?: boolean;
+  /** What the board paints now, so each gait's one line shows its mark. */
+  readonly mapMarks?: IMapMovementMarks;
+}
+
+export interface IMapMovementMarks {
+  /** The letters of the prices standing in hexes, such as W or R. */
+  readonly prices: Partial<Record<MapMovementKind, string>>;
+  /** The gaits whose zone is painted. */
+  readonly zones: readonly ('walk' | 'run')[];
+  /** A +N mark stands on the map, and the key lists it. */
+  readonly threshold: boolean;
 }
 
 interface MovementLegendKindConfig extends ILegendTile {
@@ -170,11 +182,12 @@ function MovementLegendButton({
 function MapMovementKey({
   inMapKey,
   jumpAvailable,
+  mapMarks,
   movementMode,
   movementModeLabel,
   mpByKind,
   paintKey,
-}: Pick<MapMovementPointLegendProps, 'inMapKey' | 'paintKey'> & {
+}: Pick<MapMovementPointLegendProps, 'inMapKey' | 'mapMarks' | 'paintKey'> & {
   readonly jumpAvailable: boolean;
   readonly movementMode?: string;
   readonly movementModeLabel?: string;
@@ -204,6 +217,8 @@ function MapMovementKey({
           kind,
           jumpAvailable,
         );
+        const price = mapMarks?.prices[kind];
+        const zone = mapMarks?.zones.find((painted) => painted === kind);
         return (
           <span
             key={kind}
@@ -222,8 +237,14 @@ function MapMovementKey({
             })}
             title={disabledReason}
           >
-            <TileGlyph tile={config} />
-            <span aria-hidden="true">
+            {zone ? (
+              <ZoneSwatch zone={zone} chevrons={config.chevrons} />
+            ) : (
+              <TileGlyph tile={config} />
+            )}
+            {price && <b data-price="">{price}</b>}{' '}
+            {/* Read out beside its letter; alone, the label above says it. */}
+            <span aria-hidden={price ? undefined : true}>
               {mp === undefined ? label : `${label} ${mp}`}
             </span>
           </span>
@@ -238,8 +259,8 @@ function MapMovementKey({
         <TileGlyph tile={BLOCKED_TILE} />
         <span aria-hidden="true">Blocked</span>
       </span>
-      <EvasionKeyItem />
-      <RouteKeyItem />
+      <EvasionKeyItem inMapKey={inMapKey} markListed={mapMarks?.threshold} />
+      <RouteKeyItem inMapKey={inMapKey} />
       {paintKey}
     </div>
   );
@@ -250,6 +271,7 @@ export function MapMovementPointLegend({
   inMapKey,
   jumpAvailable,
   keyOnly = false,
+  mapMarks,
   movementMode,
   walkMP,
   runMP,
@@ -271,6 +293,7 @@ export function MapMovementPointLegend({
       <MapMovementKey
         inMapKey={inMapKey}
         jumpAvailable={jumpAvailable}
+        mapMarks={mapMarks}
         movementMode={movementMode}
         movementModeLabel={movementModeLabel}
         mpByKind={mpByKind}

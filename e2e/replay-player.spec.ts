@@ -420,9 +420,11 @@ test.describe('Game Replay Page', () => {
     await expect(page.getByTestId('replay-loaded-source')).toContainText(
       'Loaded from match log',
     );
+    await page.getByTestId('replay-details-toggle').click();
     await expect(page.getByTestId('jsonl-loader-status')).toContainText(
       `match-log:${matchId}`,
     );
+    await page.getByRole('button', { name: 'Close Replay Details' }).click();
     await expect(page.getByTestId('replay-event-count')).toContainText(
       '3 events',
     );
@@ -654,9 +656,14 @@ async function openUploadedReplay(
     buffer: Buffer.from(buildReplayUploadFixture(events), 'utf8'),
   });
 
+  await expect(page.getByTestId('replay-loaded-source')).toContainText(
+    'Loaded from file',
+  );
+  await page.getByTestId('replay-details-toggle').click();
   await expect(page.getByTestId('jsonl-loader-status')).toContainText(
     'upload-e2e.jsonl',
   );
+  await page.getByRole('button', { name: 'Close Replay Details' }).click();
   await expect(page.getByTestId('replay-event-count')).toContainText(
     '3 events',
   );
@@ -817,6 +824,7 @@ test.describe('Replay Keyboard Shortcuts', () => {
     const hit = page.getByTestId('key-moment-marker-visible-pilot-hit');
     await hit.click();
     await expectCursor(page, slider, 8, 50);
+    await page.getByTestId('replay-details-toggle').click();
     await expect(details).toContainText('2 / 3');
     await expect(details.getByText('#8', { exact: true })).toHaveCount(0);
     await slider.press('ArrowRight');
@@ -835,6 +843,7 @@ test.describe('Replay Keyboard Shortcuts', () => {
       asCampaignBattle(buildReplayFixtureEvents('upload-e2e')),
     );
     const replay = page.getByTestId('replay-page');
+    await page.getByTestId('replay-details-toggle').click();
     await page.getByRole('button', { name: 'Battle Log' }).click();
     await expect(
       replay.getByRole('button', { name: /^Atlas Walked/ }),
@@ -849,21 +858,25 @@ test.describe('Replay Keyboard Shortcuts', () => {
     page,
   }) => {
     await openUploadedReplay(page);
+    const slider = page.getByRole('slider', { name: 'Timeline Scrubber' });
+    const details = page.getByTestId('replay-details-toggle');
 
+    // Closing Details restores focus to its button, which owns its keys.
+    await expect(details).toBeFocused();
     await page.keyboard.press('ArrowRight');
-    await expect(
-      page.locator('[role="slider"][aria-valuetext^="Event 1,"]'),
-    ).toBeVisible();
+    await expectCursor(page, slider, 0, 0);
+
+    // Exercise page shortcuts independently of any control's key bindings.
+    await details.blur();
+    await expect(details).not.toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expectCursor(page, slider, 1, 50);
 
     await page.keyboard.press('End');
-    await expect(
-      page.locator('[role="slider"][aria-valuetext^="Event 2,"]'),
-    ).toBeVisible();
+    await expectCursor(page, slider, 2, 100);
 
     await page.keyboard.press('Home');
-    await expect(
-      page.locator('[role="slider"][aria-valuetext^="Event 0,"]'),
-    ).toBeVisible();
+    await expectCursor(page, slider, 0, 0);
 
     await page.keyboard.press('=');
     await expect(
@@ -900,8 +913,7 @@ test.describe('Replay Keyboard Shortcuts', () => {
 // =============================================================================
 
 /**
- * Compact replay keeps the map dominant and moves the event sidebar into a
- * dismissible details surface; desktop keeps the inline sidebar.
+ * Replay opens Details on demand as a phone dialog or a desktop panel.
  */
 test.describe('Replay Responsive Layout', () => {
   const MIN_MAP_SHARE = 0.75;
@@ -1429,11 +1441,12 @@ test.describe('Replay Responsive Layout', () => {
 
     // --- Desktop (rotated while details were open) --------------------------
     await page.setViewportSize({ width: 1440, height: 900 });
-    // The compact dialog gives way to the inline sidebar; no toggle remains.
+    // The selected tab stays open, with the same toggle on the wide board.
     await expect(
       page.getByRole('dialog', { name: /replay details/i }),
     ).toHaveCount(0);
-    await expect(detailsToggle).toBeHidden();
+    await expect(detailsToggle).toBeVisible();
+    await expect(detailsToggle).toHaveAttribute('aria-expanded', 'true');
     await expectSequence(page, 2);
     await expect(
       page.getByRole('slider', { name: 'Timeline Scrubber' }),
@@ -1466,6 +1479,10 @@ test.describe('Replay Responsive Layout', () => {
     const movement = page.getByRole('button', { name: /walked 1 MP/i });
     const heat = page.getByRole('button', { name: /heat \+3/i });
     await inlineLogTab.focus();
+    await page.keyboard.press('Tab');
+    await expect(
+      page.getByRole('button', { name: 'Close Replay Details' }),
+    ).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(opening).toBeFocused();
     await page.keyboard.press('Space');

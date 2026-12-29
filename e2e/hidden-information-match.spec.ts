@@ -930,10 +930,11 @@ test('a host who only watches goes back, and each side sees what it had seen the
     await expect(confirm).toBeInViewport({ ratio: 1 });
     await master.page.setViewportSize({ width: 1440, height: 900 });
     await confirm.click();
-    await expect(dialog).toContainText('The battle was taken back.', {
+    const receipt = master.page.getByRole('dialog', { name: 'Battle Rewound' });
+    await expect(receipt).toContainText('The battle was taken back.', {
       timeout: 30_000,
     });
-    await dialog.getByRole('button', { name: 'Close' }).click();
+    await receipt.getByRole('button', { name: 'Close' }).click();
 
     for (const { page } of [alpha, bravo])
       await expect(
@@ -1018,10 +1019,11 @@ test('a host who only watches an open battle goes back, and everybody is told', 
     await expect(dialog.getByTestId('gm-rewind-learned')).toHaveCount(0);
     await pictures(info, master.page, 'open-rewind-dialog');
     await confirm.click();
-    await expect(dialog).toContainText('The battle was taken back.', {
+    const receipt = master.page.getByRole('dialog', { name: 'Battle Rewound' });
+    await expect(receipt).toContainText('The battle was taken back.', {
       timeout: 30_000,
     });
-    await dialog.getByRole('button', { name: 'Close' }).click();
+    await receipt.getByRole('button', { name: 'Close' }).click();
 
     for (const { page } of [alpha, bravo])
       await expect(

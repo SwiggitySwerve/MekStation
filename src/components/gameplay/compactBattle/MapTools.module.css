@@ -437,20 +437,70 @@
   display: contents;
 }
 .tools [data-key-body] {
+  /* After every tool, so the last one is not left alone under the key. */
+  order: 1;
   flex: 1 0 100%;
   width: 0;
   min-width: 100%;
-  margin-top: 4px;
-  border-radius: var(--control-radius);
-
+  gap: 0;
   color: var(--tactical-text);
-  padding: 4px 8px;
+  padding-inline: 8px;
   font-size: 12px;
-  line-height: 18px;
+  line-height: 16px;
   pointer-events: auto;
+}
+/* Two key lines fit one tool row. The rim uses the spare 12px on the
+   right, so opening the key never moves a tool. */
+.flyout[data-map-section='View'] > [data-battle-scroll] {
+  scrollbar-width: none;
+  scroll-padding: 4px;
+  scroll-snap-type: y mandatory;
+}
+.flyout[data-map-section='View']
+  > [data-wheel-rim][data-scrolling]
+  + [data-battle-scroll] {
+  padding-right: 12px;
+  padding-block: 4px;
+}
+.flyout[data-map-section='View'] .tools button {
+  scroll-snap-align: start;
+}
+.tools [data-key-body] :is(ul, [data-legend-presentation]) {
+  row-gap: 0;
+}
+.tools
+  [data-key-body]
+  :is(li, [data-legend-presentation] > span, [data-state]) {
+  min-height: 22px;
+  scroll-snap-align: start;
+}
+/* Six rows, or ten on a taller phone, with 4px at each end. */
+[data-phone-battle]
+  [data-battle-window].flyout[data-map-section='View']:has(
+    [data-key-body]:not([hidden])
+  ) {
+  max-height: min(140px, 100cqh - 112px);
+}
+@container battle (width >= 360px) and (height >= 700px) {
+  [data-phone-battle]
+    [data-battle-window].flyout[data-map-section='View']:has(
+      [data-key-body]:not([hidden])
+    ) {
+    max-height: 228px;
+  }
 }
 .tools [data-key-body][hidden] {
   display: none;
+}
+.tools [data-key-body] b {
+  color: var(--tactical-text-strong);
+  font-weight: 600;
+}
+/* Drawn as the price on the map. */
+.tools [data-key-body] [data-price] {
+  padding-inline: 4px;
+  border-radius: 4px;
+  border: 1px solid var(--edge-box);
 }
 
 [data-battle-root] [data-battle-window].flyout[data-battle-panel='menu'],
@@ -501,4 +551,13 @@
   ) {
   width: max-content;
   max-width: min(100%, 236px);
+}
+
+/* The concede question and both its answers show whole: the phone menu's
+   height cap would cut them off, so the menu takes its grid area meanwhile. */
+[data-phone-battle]
+  [data-battle-window].flyout[data-phone-menu]:has(
+    [data-testid='concede-confirm-text']
+  ) {
+  max-height: 100%;
 }

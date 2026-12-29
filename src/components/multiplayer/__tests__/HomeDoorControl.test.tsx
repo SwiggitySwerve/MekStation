@@ -258,9 +258,11 @@ it('gives the invitation a separate row above the disconnect control', async () 
   const share = await screen.findByText('Invitation for Other Devices');
   const details = share.closest('details')!;
   const stop = screen.getByRole('button', { name: 'Turn Off Network' });
-  expect(details.parentElement).toHaveClass('grid');
-  expect(stop.parentElement).toBe(details.parentElement);
-  expect(details).toHaveClass('col-span-full', 'border-b');
+  expect(details).toAppearBefore(stop);
+  expect(details).not.toContainElement(stop);
+  expect(stop.closest('[data-battle-row]')).toHaveTextContent(
+    'Disconnects home network guests.',
+  );
   fireEvent.click(share);
   rerender(control({ status: 'active' }));
   expect(details).toHaveAttribute('open');
@@ -295,7 +297,7 @@ it.each([true, false])(
     if (waiting) expect(panel).not.toHaveTextContent('Nobody has joined yet.');
     else expect(screen.getByText('Robin (connected)')).toBeVisible();
     const stop = screen.getByRole('button', { name: 'Turn Off Network' });
-    expect(stop).toHaveClass('text-danger', 'bg-transparent');
+    expect(stop).toHaveAttribute('data-battle-action', 'danger');
     expect(stop).toHaveAccessibleDescription(
       /disconnects home network guests/i,
     );
@@ -395,7 +397,7 @@ it('during the battle lets friends back in only while a player is away', async (
   rerender(control({ status: 'active', friendAway: true }));
   const toggle = screen.getByText('Help Friends Rejoin');
   expect(toggle.tagName).toBe('SUMMARY');
-  expect(screen.getByText('Let Friends Back In')).not.toBeVisible();
+  expect(screen.getByTitle('Let Friends Back In')).not.toBeVisible();
   fireEvent.click(toggle);
   expect(screen.getByText(/still open for another game/)).toBeVisible();
   const start = screen.getByRole('button', { name: 'Let Friends Back In' });
@@ -422,7 +424,7 @@ describe('while the board waits for a friend', () => {
   const waiting = () =>
     control({ status: 'active', friendAway: true, waiting: true });
 
-  it('offers closed network recovery first and keeps open network help below the wait', async () => {
+  it('names the missing player before recovery and keeps recovery before concession', async () => {
     current = { addresses: [addresses[0]], status: { open: false } };
     render(
       <MatchPauseOverlay
@@ -433,17 +435,16 @@ describe('while the board waits for a friend', () => {
           pendingExpiresAtMs: null,
         }}
         rejoin={waiting()}
-      >
-        <button>Concede</button>
-      </MatchPauseOverlay>,
+        matchOptions={<button>Concede</button>}
+      />,
     );
     const start = await screen.findByRole('button', {
       name: 'Let Friends Back In',
     });
     const wait = screen.getByText(/Waiting for/);
-    expect(start).toHaveClass('bg-accent');
+    expect(start).toHaveAttribute('data-battle-action', 'primary');
     expect(start).toAppearBefore(screen.getByText('Network Help'));
-    expect(start).toAppearBefore(wait);
+    expect(wait).toAppearBefore(start);
     expect(start).toAppearBefore(
       screen.getByRole('button', { name: 'Concede' }),
     );
@@ -454,6 +455,33 @@ describe('while the board waits for a friend', () => {
       screen.getByRole('button', { name: 'Turn Off Network' }),
     ).not.toHaveClass('bg-accent');
     expect(screen.getAllByTestId('home-door-control')).toHaveLength(1);
+  });
+
+  it('only switches the pause to compact recovery rows after scrolling down', async () => {
+    render(
+      <MatchPauseOverlay
+        info={{
+          pendingSlots: ['Bravo'],
+          reason: 'peer-pending',
+          graceRemainingMs: 0,
+          pendingExpiresAtMs: null,
+        }}
+        rejoin={waiting()}
+      />,
+    );
+    const door = await screen.findByTestId('home-door-control');
+    const body = door.closest('[data-battle-scroll]')!;
+    const rim = body.previousElementSibling!;
+    Object.defineProperties(body, {
+      clientHeight: { value: 131 },
+      scrollHeight: { value: 360 },
+    });
+    expect(rim).not.toHaveAttribute('data-scrolled');
+    fireEvent.scroll(body, { target: { scrollTop: 90 } });
+    expect(rim).toHaveAttribute('data-scrolled');
+    expect(door).toHaveAttribute('data-network-recovery');
+    fireEvent.scroll(body, { target: { scrollTop: 0 } });
+    expect(rim).not.toHaveAttribute('data-scrolled');
   });
 
   it('keeps the shared network and new code instructions with the selected address', async () => {
@@ -473,7 +501,7 @@ describe('while the board waits for a friend', () => {
       target: { value: addresses[1]!.address },
     });
     expect(start).toBeEnabled();
-    expect(start).toHaveClass('bg-accent');
+    expect(start).toHaveAttribute('data-battle-action', 'primary');
     expect(start).toHaveAccessibleDescription(/friends.*network.*new code/i);
     const help = screen.getByText('Network Help');
     const instructions = screen.getByText(
@@ -502,7 +530,7 @@ describe('while the board waits for a friend', () => {
         }),
       ],
     ]);
-    expect(screen.queryByText('Let Friends Back In')).toBeNull();
+    expect(screen.queryByTitle('Let Friends Back In')).toBeNull();
     expect(screen.queryByText('Home Network Closed')).toBeNull();
     expect(screen.getByText(/share.*only if.*asked/i)).toBeVisible();
     expect(
@@ -628,7 +656,7 @@ it('tells the host when the connection closes with Close Guest Access beside it'
     name: 'Close Guest Access',
   });
   expect(screen.getByText('Guest access open.')).toBeVisible();
-  expect(stop).toHaveClass('text-danger', 'bg-transparent');
+  expect(stop).toHaveAttribute('data-battle-action', 'danger');
   expect(stop).toHaveAccessibleDescription(
     `Guest access is open. Closes automatically about ${HOME_DOOR_LINGER_MINUTES} minutes after battle.`,
   );

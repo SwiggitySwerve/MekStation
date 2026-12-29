@@ -68,6 +68,7 @@ test.describe('Networked command browser proof', () => {
 
     await page.getByTestId('gm-rewind-confirm').click();
     await page.getByTestId('gm-rewind-cancel').click();
+    await openBattleDetails(page, 'Match Details');
     await expect(page.getByTestId('network-command-result-feed')).toContainText(
       'Atlas armor corrected by the host GM.',
     );

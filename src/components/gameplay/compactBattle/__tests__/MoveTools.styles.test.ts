@@ -91,12 +91,29 @@ it('sets Pass apart from Hold in the row and in the column', () => {
   expect(value('.passTurn', 'margin-inline-end', '', corner)).toBe('8px');
   expect(
     value(
-      '.corner[data-moving] > :is(.passTurn, .commitSlot:not([data-round-commit]))',
+      '.corner[data-moving] > .passTurn',
       'margin-block-start',
       portrait,
       corner,
     ),
   ).toBe('8px');
+});
+
+it('leaves the last row and wide speed line in place before a draft', () => {
+  const reserved = '.corner[data-settled]:not([data-wide])';
+  expect(value(reserved, '--commit-row', '', corner)).toBe(
+    'minmax(var(--tool-step), auto)',
+  );
+  expect(value('.corner', 'grid-template', portrait, corner)).toContain(
+    "'undo main' var(--commit-row, auto)",
+  );
+  expect(
+    value(
+      '[data-wide] > .strip',
+      'min-height',
+      'battle (orientation: landscape)',
+    ),
+  ).toBe('calc(44px + var(--tool-step))');
 });
 
 it('gives each order a whole 44px square to touch', () => {

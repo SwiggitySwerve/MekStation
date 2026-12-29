@@ -175,7 +175,8 @@ test('artillery shows its range in map sheets in the weapon list and the shot de
   await page.getByTestId('target-list-toggle').click();
   await page
     .getByTestId('compact-targets')
-    .getByRole('button', { name: /Target 1,/ })
+    .locator('[data-target-unit]')
+    .first()
     .click();
   await page
     .getByTestId('attack-weapon-palette')

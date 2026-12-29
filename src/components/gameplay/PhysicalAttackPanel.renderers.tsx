@@ -179,21 +179,6 @@ function optionAriaLabel(
   }`;
 }
 
-/** The roll, then what a hit does; an attack without damage has only its roll. */
-function optionDamageSummary(option: IPhysicalAttackOption): string {
-  if (needsNoRoll(option.attackType, option.toHit.finalToHit)) return '';
-  if (dealsNoDamage(option.attackType)) return '';
-  const selfDamage =
-    option.selfRisk.damageToAttacker > 0
-      ? ` · self ${option.selfRisk.damageToAttacker}`
-      : '';
-  const { targetDamage } = option.damage;
-  const onSpikes = spikeDamageText(option.damage);
-  const spikes = onSpikes === undefined ? '' : ` (${onSpikes} on spikes)`;
-  const damage = targetDamage > 0 ? ` — ${targetDamage} dmg${spikes}` : '';
-  return damage + selfDamage;
-}
-
 interface OptionRowProps {
   readonly pilotAbilities?: readonly string[];
   option: IPhysicalAttackOption;
@@ -222,12 +207,18 @@ function PhysicalAttackOptionRow({
     !needsNoRoll(option.attackType, option.toHit.finalToHit) &&
     (Number.isFinite(option.toHit.finalToHit) || !reasonTooltip);
   const warning = !previewOpen && missWarning(option.selfRisk.onMiss);
-  const roll = (attack: IPhysicalAttackOption) => (
-    <>
-      <span className="whitespace-nowrap">
-        <RollText text={optionTargetNumberLabel(attack)} />
-        {isEligible &&
-          !needsNoRoll(attack.attackType, attack.toHit.finalToHit) && (
+  const roll = (attack: IPhysicalAttackOption) => {
+    const needsRoll = !needsNoRoll(attack.attackType, attack.toHit.finalToHit);
+    const damage = needsRoll && !dealsNoDamage(attack.attackType);
+    const { targetDamage } = attack.damage;
+    const spikes = spikeDamageText(attack.damage);
+    return (
+      <span>
+        <span data-melee-roll="">
+          <span className="whitespace-nowrap">
+            <RollText text={optionTargetNumberLabel(attack)} />
+          </span>
+          {isEligible && needsRoll && (
             <b>
               {' '}
               {physicalHitChance(
@@ -238,10 +229,28 @@ function PhysicalAttackOptionRow({
               %
             </b>
           )}
+          <span>
+            {damage && targetDamage > 0 && (
+              <RollText text={` — ${targetDamage} dmg`} />
+            )}
+            <PhysicalAttackEffect
+              attackType={attack.attackType}
+              separator=" — "
+            />
+          </span>
+        </span>
+        {damage && targetDamage > 0 && spikes !== undefined && (
+          <span className="block"> ({spikes} on spikes)</span>
+        )}
+        {damage && attack.selfRisk.damageToAttacker > 0 && (
+          <span className="block">
+            {' '}
+            · self {attack.selfRisk.damageToAttacker}
+          </span>
+        )}
       </span>
-      <RollText text={optionDamageSummary(attack)} />
-    </>
-  );
+    );
+  };
   const rowText = (
     <>
       <span
@@ -262,10 +271,6 @@ function PhysicalAttackOptionRow({
           <span className="text-xs" data-roll-figures="">
             {roll(option)}
             {warning && <span className="block">{warning}</span>}
-            <PhysicalAttackEffect
-              attackType={option.attackType}
-              separator={' — '}
-            />
           </span>
         ))}
       {!isEligible && reasonTooltip && (

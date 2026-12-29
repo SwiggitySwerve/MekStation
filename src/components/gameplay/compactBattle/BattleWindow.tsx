@@ -1,6 +1,11 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 
+import {
+  type INotification,
+  useBattleNotifications,
+  useNotificationTimeout,
+} from '@/components/common/BattleNotifications';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { GameSide } from '@/types/gameplay';
 import { trapFocus } from '@/utils/accessibility';
@@ -69,7 +74,7 @@ export function BattleHeading({
   id,
   title = label,
 }: React.PropsWithChildren<{
-  readonly icon: AppIconName;
+  readonly icon: AppIconName | React.ReactElement;
   readonly label: string;
   readonly title?: string;
   readonly unit?: string;
@@ -79,7 +84,7 @@ export function BattleHeading({
 }>): React.ReactElement {
   return (
     <BattleRow data-battle-heading="">
-      <AppIcon name={icon} size="inline" />
+      {typeof icon === 'string' ? <AppIcon name={icon} size="inline" /> : icon}
       <h3
         id={id}
         className="min-w-0 truncate font-semibold"
@@ -325,6 +330,7 @@ export function BattleMessageProvider({
   return (
     <Feed.Provider value={feed}>
       <CommandFeedback />
+      <BattleNotifications />
       {children}
     </Feed.Provider>
   );
@@ -412,18 +418,26 @@ export function BattleMessages({
 }): React.ReactElement | null {
   const entries = useBattleMessages();
   if (!entries.length) return null;
-  const folded = !expanded && foldedCount(entries) === 0;
+  return (
+    <MessageList folded={!expanded && foldedCount(entries) === 0}>
+      {entries.map(({ id, mount }, index) => (
+        <li key={id} id={id} hidden={!expanded && index > 0} ref={mount} />
+      ))}
+    </MessageList>
+  );
+}
+
+function MessageList({
+  folded = false,
+  children,
+}: React.PropsWithChildren<{ readonly folded?: boolean }>): React.ReactElement {
   return (
     <div
       className={styles.messages}
       hidden={folded}
       data-map-label-inset={!folded || undefined}
     >
-      <ol aria-label="Battle messages">
-        {entries.map(({ id, mount }, index) => (
-          <li key={id} id={id} hidden={!expanded && index > 0} ref={mount} />
-        ))}
-      </ol>
+      <ol aria-label="Battle messages">{children}</ol>
     </div>
   );
 }
@@ -561,6 +575,75 @@ export function BattleRefusals({
       <ol aria-label="Order feedback">
         <li key={refusal.id} ref={refusal.mount} />
       </ol>
+    </BattleWindow>
+  );
+}
+
+function NotificationRow({
+  notice,
+  dismiss,
+}: {
+  readonly notice: INotification;
+  readonly dismiss: (id: string) => void;
+}): React.ReactElement {
+  const close = React.useCallback(
+    () => dismiss(notice.id),
+    [dismiss, notice.id],
+  );
+  useNotificationTimeout(notice, close);
+  const { variant, action } = notice;
+  const warning = variant === 'error' || variant === 'warning';
+  return (
+    <BattleMessage
+      priority={warning ? 'recovery' : 'waiting'}
+      onDismiss={close}
+      dismissLabel="Dismiss notification"
+    >
+      <AppIcon
+        name={warning ? 'warning' : variant === 'success' ? 'check' : 'info'}
+        size="inline"
+      />
+      <span>{notice.message}</span>
+      {action && (
+        <BattleAction
+          icon="arrow-right"
+          label={action.label}
+          onClick={() => {
+            action.onClick();
+            close();
+          }}
+        />
+      )}
+    </BattleMessage>
+  );
+}
+
+/** Guided and replay viewers have a header in place of a round bar. */
+export function BattleNotifications({
+  viewer = false,
+}: {
+  readonly viewer?: boolean;
+}): React.ReactElement | null {
+  const notices = useBattleNotifications();
+  if (!notices?.pending.length) return null;
+  const rows = notices.pending.map((notice) => {
+    const row = (
+      <NotificationRow
+        key={notice.id}
+        notice={notice}
+        dismiss={notices.dismiss}
+      />
+    );
+    return viewer ? <li key={notice.id}>{row}</li> : row;
+  });
+  if (!viewer) return <>{rows}</>;
+  return (
+    <BattleWindow
+      at="round"
+      data-map-fit-inset
+      className="pointer-events-auto mx-auto max-h-24 w-fit max-w-full overflow-y-auto"
+    >
+      <MessageList>{rows}</MessageList>
     </BattleWindow>
   );
 }

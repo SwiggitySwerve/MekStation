@@ -50,6 +50,11 @@
   --step-text: 14px;
 }
 
+/* Options replace the inactive caption and transport without moving the map. */
+.viewer[data-options] :is(.caption, .playback) {
+  opacity: 0;
+}
+
 .playback {
   grid-area: playback;
 }
@@ -80,7 +85,11 @@
     'caption inspector'
     'playback inspector';
   grid-template-columns: minmax(0, 1fr) var(--map-controls-right);
-  grid-template-rows: auto auto minmax(0, 1fr) 5.625rem auto;
+  grid-template-rows: auto auto minmax(0, 1fr) 4.25rem auto;
+}
+
+.viewer[data-wide='true'] .caption > section {
+  height: 100%;
 }
 
 .viewer[data-wide='true']:has(.caption > dialog[open]) {

@@ -687,7 +687,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         fireEvent.click(screen.getByTestId('target-list-toggle'));
         fireEvent.click(
           within(screen.getByTestId('compact-targets')).getByRole('button', {
-            name: /Target 1,/,
+            name: /^Marauder,/,
           }),
         );
         const ordered = useGameplayStore.getState().attackIntent.assignments;
@@ -857,7 +857,11 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     renderAdoptedSession(interactiveSession, 'gm');
 
     expect(interactiveSession.getState().phase).toBe(GamePhase.Initiative);
-    fireEvent.click(screen.getByTestId('command-btn-gm.advance-phase'));
+    const advance = screen.getByTestId('command-btn-gm.advance-phase');
+    // The first mover is already known, so this starts movement.
+    expect(interactiveSession.getState().firstMover).toBeDefined();
+    expect(advance.querySelector('[data-icon-name="movement"]')).toBeVisible();
+    fireEvent.click(advance);
 
     expect(screen.getByTestId('gm-intervention-confirmation')).toBeVisible();
     fireEvent.click(screen.getByTestId('gm-intervention-approve'));

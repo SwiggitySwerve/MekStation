@@ -5,7 +5,7 @@ import { guidedBattleCatalog } from '@/pages-modules/gameplay/guidedBattleCatalo
 
 import type { IDemoPlayback } from '../types';
 
-import { DemoTransport } from '../DemoTransport';
+import { DemoPlaybackOptions, DemoTransport } from '../DemoTransport';
 import { createDemoScenario } from '../scenario';
 import { DemoImpact } from '../types';
 import { demoPlayback, testClock } from './demoBoard.fixture';
@@ -229,6 +229,31 @@ describe('DemoTransport', () => {
       key: 'ArrowLeft',
     });
     expect(value.playStep).toHaveBeenCalledWith(0);
+  });
+
+  it('uses the named playback icons in one phone strip with a speed and a scrubber', () => {
+    const playback = demoPlayback({ loop: true });
+    render(<DemoPlaybackOptions steps={THREE_STEPS} playback={playback} />);
+    const icons = [
+      'Replay Step',
+      'Loop Step',
+      'Pause at Step End',
+      'Restart Demo',
+    ];
+    for (const name of icons) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toHaveAttribute('title', name);
+      expect(button.querySelector('svg')).not.toBeNull();
+      expect(button.textContent).toBe('');
+    }
+    const loop = screen.getByRole('button', { name: 'Loop Step' });
+    expect(loop).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(loop);
+    expect(playback.setLoop).toHaveBeenCalledWith(false);
+    expect(screen.getByRole('slider', { name: 'Step Progress' })).toBeVisible();
+    expect(
+      screen.getByRole('combobox', { name: 'Playback Speed' }),
+    ).toBeVisible();
   });
 
   it('stops listening for keys after unmount', () => {

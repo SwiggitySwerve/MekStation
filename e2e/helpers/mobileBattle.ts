@@ -35,7 +35,13 @@ export function clearBoardPercent(root: Element): number {
     [...el.children].flatMap((child) =>
       getComputedStyle(child).display === 'contents' ? parts(child) : [child],
     );
-  const boxes = [...root.querySelectorAll(selectors.join(','))]
+  const boxes = [
+    ...root.querySelectorAll(selectors.join(',')),
+    // History, pause and rewind sit outside the map root.
+    ...root.ownerDocument.querySelectorAll(
+      'dialog[open][data-phone-log], [data-pause-window], [data-rewind-window]',
+    ),
+  ]
     .flatMap((el) =>
       el.getAttribute('data-map-label-inset') === 'group' ? parts(el) : [el],
     )
@@ -194,7 +200,7 @@ export async function showUnitActions(page: Page) {
 /** Each pair of controls, or of the map key and a control, that share a spot. */
 export const controlOverlaps = (page: Page): Promise<string[]> =>
   page.evaluate(async () => {
-    // The key looks again a tenth of a second after the board rests.
+    // Measure the settled controls after the board and any panel have moved.
     await new Promise((resolve) => setTimeout(resolve, 300));
     const root = document.querySelector('[data-battle-root]')!;
     // A tap in Match Details never reaches the map underneath.

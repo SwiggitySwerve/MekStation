@@ -101,13 +101,21 @@ export function useBattleShots(
     key: string;
     numbers: ReadonlyMap<string, number>;
   } | null>(null);
-  const targetNumbers = numberVisibleTargets(
+  const contacts = numberVisibleTargets(
     shooter?.targets ?? [],
     numbering.current?.key === key ? numbering.current.numbers : undefined,
   );
   useLayoutEffect(() => {
-    numbering.current = { key, numbers: targetNumbers };
-  }, [key, targetNumbers]);
+    numbering.current = { key, numbers: contacts };
+  }, [key, contacts]);
+  // Keep contact numbers stable while browsing, but only expose them for
+  // shots actually divided between visible enemies. Undo and fog can end a split.
+  const targetNumbers = new Map<string, number>();
+  for (const { targetId } of intent.assignments) {
+    const number = contacts.get(targetId);
+    if (number !== undefined) targetNumbers.set(targetId, number);
+  }
+  if (targetNumbers.size < 2) targetNumbers.clear();
   const [picked, pick] = useState<{ key: string; weaponId: string } | null>(
     null,
   );

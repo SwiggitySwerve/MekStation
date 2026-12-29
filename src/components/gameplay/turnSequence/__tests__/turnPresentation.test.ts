@@ -91,7 +91,7 @@ describe('turnInstruction', () => {
   it.each([
     [
       GamePhase.Initiative,
-      'Waiting for initiative. The winner may go first or defer.',
+      'Waiting for initiative. Winner moves first or defers.',
     ],
     [GamePhase.Heat, 'Surviving units gain heat and cool down.'],
     [GamePhase.End, 'The turn ends. Both sides roll initiative again.'],

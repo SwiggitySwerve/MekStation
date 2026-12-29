@@ -286,7 +286,7 @@ async function run() {
             Math.round(noticed - started),
           );
           await expect(pause).toContainText(
-            'Robin lost the connection. After 20 seconds, you can choose a substitute or keep waiting.',
+            'Robin lost the connection. After 20 seconds, you can pick a substitute or wait.',
           );
           await expect(choices).toHaveCount(0);
           await expect(opponentPause).toBeVisible();

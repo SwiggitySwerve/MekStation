@@ -82,6 +82,10 @@ it('keeps the seat label and ties the transfer warning to the selected player an
   );
   const allow = screen.getByRole('button', { name: 'Allow Seat Move' });
   const picker = screen.getByLabelText('Away Player', { selector: 'select' });
+  expect(allow).toHaveAttribute('data-battle-action', 'primary');
+  expect(allow.textContent).toBe('');
+  expect(picker).toHaveClass('min-h-11', 'min-w-0', 'bg-transparent');
+  expect(picker.closest('label')).toHaveClass('min-w-0');
   expect(allow).toBeDisabled();
   expect(allow).toHaveAccessibleDescription(
     /Choose an away player.*Sky’s browser/,
@@ -93,10 +97,51 @@ it('keeps the seat label and ties the transfer warning to the selected player an
     /Bravo 1 · Robin’s seat to Sky’s browser.*old device disconnects/,
   );
   expect(screen.getByText('The old device disconnects.')).toBeVisible();
+  expect(allow.closest('[data-seat-confirmation]')).toContainElement(
+    screen.getByText('The old device disconnects.'),
+  );
   expect(allow).not.toHaveAccessibleDescription(
     /private|Alpha|Choose an away player/,
   );
 });
+
+it.each([
+  [192, 40],
+  [115, 132],
+])(
+  'keeps the answers and warning together inside a %ipx pause body',
+  (height, expected) => {
+    render(
+      <div data-battle-scroll="">
+        <HomeDoorDevices
+          status={{
+            ...status,
+            awayPlayers: [{ playerId: 'cal', displayName: 'Cal' }],
+          }}
+          inBattle
+          onDecide={decide}
+        />
+      </div>,
+    );
+    const picker = screen.getByRole('combobox', { name: 'Away Player' });
+    const body = picker.closest<HTMLElement>('[data-battle-scroll]')!;
+    const decision = screen
+      .getByRole('button', { name: 'Allow Seat Move' })
+      .closest<HTMLElement>('[data-seat-confirmation]')!;
+    const bounds = (node: Element, top: number, size: number) =>
+      jest.spyOn(node, 'getBoundingClientRect').mockReturnValue({
+        top,
+        bottom: top + size,
+        height: size,
+      } as DOMRect);
+    bounds(body, 50, height);
+    bounds(screen.getByText(/Check both screens/), 90, 20);
+    bounds(picker.closest('label')!, 114, 44);
+    bounds(decision, 182, 100);
+    fireEvent.change(picker, { target: { value: 'cal' } });
+    expect(body.scrollTop).toBe(expected);
+  },
+);
 
 it('explains a blocked transfer without suggesting approval', () => {
   render(<HomeDoorDevices status={status} inBattle onDecide={decide} />);

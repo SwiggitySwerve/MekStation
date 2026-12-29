@@ -5,6 +5,7 @@ import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
 import { ChoiceField } from '../compactBattle/BattleFields';
 import { equipmentChoices, noHitChosen, takenBack } from './gmEquipmentChoices';
+import { GmWhatStays } from './GmWhatStays';
 
 /** One critical hit to take back. The preview says why another one stays. */
 export function EquipmentEntry({
@@ -32,10 +33,11 @@ export function EquipmentEntry({
           onChange(noHitChosen(value));
         }}
       />
-      <div className="w-full">
+      <GmWhatStays facts="A hit stays when a fall, a shutdown, an explosion or a wound has followed from it. A piece that two hits destroyed needs both taken back. Heat stays as it is, and the battle statistics count the original hit. A piloting roll that still waits because of the hit is dropped.">
         <ChoiceField
           name="equipment"
           label="Critical Hit"
+          hideLabel
           wide
           value={hit?.value ?? ''}
           options={[
@@ -47,18 +49,10 @@ export function EquipmentEntry({
             onChange(takenBack(session, unit.value, Number(value)));
           }}
         />
-      </div>
-      {!hit?.stays && <p className="w-full">What it destroyed works again.</p>}
-      <details className="w-full">
-        <summary>What Stays?</summary>
-        <p className="px-2">
-          A hit stays when a fall, a shutdown, an explosion or a wound has
-          followed from it. A piece that two hits destroyed needs both taken
-          back. Heat stays as it is, and the battle statistics count the
-          original hit. A piloting roll that still waits because of the hit is
-          dropped.
-        </p>
-      </details>
+      </GmWhatStays>
+      {!hit?.stays && (
+        <p className="w-full px-2">What it destroyed works again.</p>
+      )}
     </>
   );
 }

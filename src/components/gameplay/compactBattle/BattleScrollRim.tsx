@@ -6,7 +6,8 @@ export function BattleScrollRim({
   count,
   className,
 }: {
-  readonly count: number;
+  /** Lists with a variable-height body can observe its contents instead. */
+  readonly count?: number;
   readonly className: string;
 }): React.ReactElement {
   const indicator = useRef<SVGPathElement>(null);
@@ -27,6 +28,7 @@ export function BattleScrollRim({
       const scrolling = clientHeight < scrollHeight;
       marker.style.opacity = scrolling ? '1' : '0';
       marker.ownerSVGElement!.toggleAttribute('data-scrolling', scrolling);
+      marker.ownerSVGElement!.toggleAttribute('data-scrolled', top > 0);
     };
     track();
     const observer =
@@ -34,6 +36,9 @@ export function BattleScrollRim({
         ? undefined
         : new ResizeObserver(track);
     observer?.observe(rows);
+    if (count === undefined) {
+      for (const child of rows.children) observer?.observe(child);
+    }
     rows.addEventListener('scroll', track);
     return () => {
       observer?.disconnect();

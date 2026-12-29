@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import React, { useMemo, useRef } from 'react';
 
 import type {
@@ -41,9 +42,10 @@ import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import { turnInstruction } from '@/components/gameplay/turnSequence/turnPresentation';
 import { VolleyReview } from '@/components/gameplay/turnSequence/TurnReadout';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
+import { IntentNoticeKind } from '@/hooks/multiplayerNotices';
 import { useHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
-import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import {
   buildNetworkedTacticalAuthorityProjection,
   extractPlayerSafeCommandResults,
@@ -76,7 +78,10 @@ import { isTokenVisibleToViewer } from '@/utils/gameplay/viewerTokenVisibility';
 import type { ConfirmGmRewind } from './GmRewindPreviewDialog';
 import type { GmRewindPreviewOutcome } from './gmRewindPreviewPhrasing';
 
-import { BattleMessage } from '../gameplay/compactBattle/BattleWindow';
+import {
+  BattleMessage,
+  BattleRow,
+} from '../gameplay/compactBattle/BattleWindow';
 import { GameMasterReveal } from './GameMasterReveal';
 import { knownBoard } from './knownBoard';
 import { MatchResult } from './MatchResult';
@@ -114,6 +119,7 @@ import {
   SpectatorIndicator,
 } from './NetworkedGameSurface.overlays';
 import {
+  MatchActions,
   MatchGmTools,
   NetworkedAuthorityStrip,
   NetworkedCommandResultFeed,
@@ -129,7 +135,6 @@ import {
   useSharedScreen,
   type ISharedScreen,
 } from './sharedScreen';
-import { ViewerSideLabel } from './SideMark';
 import {
   quietBattleStatus,
   TacticalLifecycleStateBanner,
@@ -172,6 +177,8 @@ export interface INetworkedGameSurfaceProps {
   readonly closedInfo: IMatchClosedInfo | null;
   /** Tries to reconnect now; null unless the quick tries have failed. */
   readonly onReconnect?: (() => void) | null;
+  /** Any connection failure belongs to the same row as Reconnect. */
+  readonly sessionError?: IMultiplayerError | null;
   /** Most recent non-fatal server `Error` envelope (D3). */
   readonly intentError: IMultiplayerError | null;
   /** Where the game master last went back to, for the battle log. */
@@ -249,7 +256,8 @@ export interface INetworkedGameSurfaceProps {
 /**
  * The networked game surface. Composition:
  *   - `MatchLoadingState` until the mirror is built (replay drained).
- *   - `MatchClosedPanel` once the server sends `Close`.
+ *   - `MatchClosedPanel` once the server sends `Close`, unless the battle had
+ *     ended: then the finished board stays, without orders.
  *   - otherwise the shared battle screen (`ServerBattle`), with the
  *     `MatchPauseOverlay` layered on top while paused.
  *
@@ -334,6 +342,7 @@ function NetworkedBattle({
   pausedInfo,
   closedInfo,
   onReconnect,
+  sessionError,
   intentError: notice,
   wentBackTo,
   onClearIntentError,
@@ -450,6 +459,12 @@ function NetworkedBattle({
     disconnectedSlots,
   });
   const freeOrder = useFreeOrder(mirrorSession, localSide, crew.commands);
+  // A completed game stays on the board until the server closes it, and after.
+  const completed = mirrorSession?.currentState.status === GameStatus.Completed;
+  // The server hung up on a finished battle. Its board stays for a look back;
+  // nothing about the lost connection or the match is left to act on.
+  const ended =
+    status === 'closed' && completed && !!mirrorSession.currentState.result;
   // `status === 'paused'` is kept as its own arm rather than folded into
   // the gate. It is a MATCH fact (a peer dropped, the server paused the
   // match) and it drives the pause OVERLAY as well as the controls; the
@@ -458,7 +473,7 @@ function NetworkedBattle({
   // sides because the gate refuses it too, and the overlay-side arm is
   // what keeps the map covered.
   const interactionPaused =
-    status === 'paused' || tacticalLifecycle.state === 'blocked';
+    !ended && (status === 'paused' || tacticalLifecycle.state === 'blocked');
   const awaited = interactionPaused
     ? []
     : awaitedCommanders(crew.owners, mirrorSession, seats);
@@ -519,9 +534,6 @@ function NetworkedBattle({
     () => extractPlayerSafeCommandResults(mirrorEvents),
     [mirrorEvents],
   );
-  // A completed game stays on the board until the server closes it.
-  const completed = mirrorSession?.currentState.status === GameStatus.Completed;
-
   // ---------------------------------------------------------------------------
   // Terminal + loading branches
   // ---------------------------------------------------------------------------
@@ -548,25 +560,23 @@ function NetworkedBattle({
   const watchTitle = spectator && fitViewport && (
     <h1 className="sr-only">Watch Match</h1>
   );
-  if (status === 'closed' && closedInfo) {
+  // A paused board already names the absent player and how to return.
+  const failure =
+    status === 'ready' || (status === 'paused' && mirrorSession)
+      ? undefined
+      : sessionError?.reason || sessionError?.code;
+  const beforeBoard = failure && (
+    <BattleMessage priority="recovery">
+      <span>{failure}</span>
+    </BattleMessage>
+  );
+  if (status === 'closed' && closedInfo && !ended) {
     return (
       <>
         {watchTitle}
         {roomHeader}
-        <MatchClosedPanel
-          info={closedInfo}
-          showHubLink={!roomHeader}
-          result={
-            mirrorSession?.currentState.result && (
-              <MatchResult
-                homeGuest={homeGuest}
-                session={mirrorSession}
-                side={localSide}
-                sideNames={sideNames}
-              />
-            )
-          }
-        />
+        {beforeBoard}
+        <MatchClosedPanel info={closedInfo} showHubLink={!roomHeader} />
         {review}
       </>
     );
@@ -581,6 +591,7 @@ function NetworkedBattle({
       <>
         {watchTitle}
         {roomHeader}
+        {beforeBoard}
         <MatchLoadingState
           loadFailed={clientLifecycle.loadFailed}
           onReconnect={onReconnect}
@@ -603,6 +614,7 @@ function NetworkedBattle({
       ? notice
       : null;
   const pauseNotice = paused ? pausedInfo : null;
+  const covered = Boolean(pauseNotice || rewind.dialog);
   // During a pause the overlay says who hosts, not the notice over the board.
   const hostNews =
     pauseNotice && intentError?.kind === IntentNoticeKind.HostChanged
@@ -725,7 +737,8 @@ function NetworkedBattle({
   );
   const openVote = crew.owners.size > 0 && !paused && concession;
   // A fog watcher learns who stands in even when no units are visible.
-  const showCrew = crew.owners.size > 0 || (spectator && !!state.fogView);
+  const showCrew =
+    !ended && (crew.owners.size > 0 || (spectator && !!state.fogView));
   const crewNotice = showCrew && (
     <>
       {!paused && <AwayNotices {...awayProps} awaited={awaited} />}
@@ -770,8 +783,9 @@ function NetworkedBattle({
   // information a host who plays would read the other side's orders in the
   // list of points, so they may not. The server refuses them too.
   const canRewind =
-    (runsBattle && !completed && rewind.ask !== undefined) ||
-    (playsAsHost && receivedSession?.config.fogOfWar !== true);
+    !ended &&
+    ((runsBattle && !completed && rewind.ask !== undefined) ||
+      (playsAsHost && receivedSession?.config.fogOfWar !== true));
   const correctionLabel = canRewind ? 'Correct or Rewind' : 'Correct a Value';
   const presenceCheck = !completed && !paused && (
     <MarkAwayList {...awayProps} awaited={awaited} />
@@ -783,7 +797,7 @@ function NetworkedBattle({
     />
   );
   // Keep the same projected permissions in the shared and standalone panels.
-  const canCorrect = playsAsHost || (runsBattle && !completed);
+  const canCorrect = !ended && (playsAsHost || (runsBattle && !completed));
   const gmTools = (
     <>
       <div className={styles.otherTopics}>
@@ -823,11 +837,13 @@ function NetworkedBattle({
     );
   const boardSide = localSide ?? GameSide.Player;
   const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
-  const quiet = quietBattleStatus(feedback);
-  const showStatus = !completed || feedback.state !== 'live';
+  const quiet = !failure && quietBattleStatus(feedback);
+  const showStatus =
+    !ended && (!!failure || !completed || feedback.state !== 'live');
   const lifecycle = (
     <TacticalLifecycleStateBanner
       posture={feedback}
+      failure={failure}
       onReconnect={onReconnect}
     />
   );
@@ -835,6 +851,7 @@ function NetworkedBattle({
     <section
       data-testid="networked-game-surface"
       data-fit-viewport={fitViewport || undefined}
+      data-match-closed={ended || undefined}
       className={fitViewport ? styles.room : 'relative h-[80dvh] min-h-80'}
     >
       <div
@@ -842,7 +859,8 @@ function NetworkedBattle({
         data-presence-response={
           (showCrew && !paused && presenceResponse) || undefined
         }
-        inert={Boolean(pauseNotice ?? shared?.onTakeOver)}
+        data-battle-covered={covered || undefined}
+        inert={covered || Boolean(shared?.onTakeOver)}
         // Nothing of the board may lie above the cover.
         className={`grid h-full grid-cols-1 grid-rows-[minmax(0,1fr)] ${pauseNotice || handoff ? 'isolate' : ''} ${handoff ? 'invisible' : ''}`}
       >
@@ -896,23 +914,24 @@ function NetworkedBattle({
                 {presenceCheck}
                 {watchingOnly && roomNavigation}
                 {authority}
-                {!shared && localSide && wonBy?.[localSide] && (
-                  <ViewerSideLabel side={localSide} name={wonBy[localSide]} />
-                )}
-                {!completed && !spectator && (
-                  <NetworkedActionBar
-                    pickedUnitId={freeOrder?.unitId}
-                    session={mirrorSession}
-                    ownership={ownership}
-                    paused={paused}
-                    commandGate={crew.gate}
-                    crew={crew}
-                    resultClaim={results.claim}
-                    sideName={shared ? freeForAllName(shared.side) : undefined}
-                    onSendIntent={onSendGameIntent}
-                  />
-                )}
-                {missionHostControls}
+                <MatchActions guidance={guidance}>
+                  {!completed && !spectator && (
+                    <NetworkedActionBar
+                      pickedUnitId={freeOrder?.unitId}
+                      session={mirrorSession}
+                      ownership={ownership}
+                      paused={paused}
+                      commandGate={crew.gate}
+                      crew={crew}
+                      resultClaim={results.claim}
+                      sideName={
+                        shared ? freeForAllName(shared.side) : undefined
+                      }
+                      onSendIntent={onSendGameIntent}
+                    />
+                  )}
+                  {missionHostControls}
+                </MatchActions>
                 {revealPanel}
                 {!roomHeader && (
                   <ModeAvailabilityNotice
@@ -927,10 +946,23 @@ function NetworkedBattle({
               <div className={styles.otherTopics}>
                 <NetworkedCommandResultFeed results={commandResults} />
 
-                {guidance && <p>{guidance}</p>}
                 {!watchingOnly && roomNavigation}
+                {/* Without a room header the closed match needs its own exit. */}
+                {ended && !roomHeader && (
+                  <Link
+                    href="/multiplayer"
+                    data-testid="match-closed-hub-link"
+                    className="flex size-11 items-center justify-center"
+                    aria-label="Back to Multiplayer"
+                    title="Back to Multiplayer"
+                  >
+                    <AppIcon name="players" size="control" />
+                  </Link>
+                )}
                 {quiet && showStatus && (
-                  <div className={styles.quietStatus}>{lifecycle}</div>
+                  <div className={styles.quietStatus}>
+                    <BattleRow>{lifecycle}</BattleRow>
+                  </div>
                 )}
               </div>
             </aside>
@@ -938,13 +970,11 @@ function NetworkedBattle({
           notice={
             <>
               {/* A campaign mission shows its own result. */}
-              {completed && !unitOwners && (
+              {completed && (!unitOwners || ended) && (
                 <MatchResult
                   homeGuest={homeGuest}
-                  overBoard
                   session={mirrorSession}
                   side={spectator ? null : localSide}
-                  sideNames={sideNames}
                 />
               )}
               {shared?.turnOf && !completed && (
@@ -963,7 +993,7 @@ function NetworkedBattle({
               {/* The board and Match Details share a single description.
                     The live banner announces stream interruptions and the
                     waiting control already names the active teammate. */}
-              {!gate.available && !spectator && (
+              {!ended && !gate.available && !spectator && (
                 <p
                   id={NETWORKED_ACTION_REFUSAL_ID}
                   role={gateFeedback.commandsEnabled ? 'status' : undefined}

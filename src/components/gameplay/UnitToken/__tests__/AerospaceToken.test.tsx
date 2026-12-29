@@ -14,6 +14,11 @@ import React from 'react';
 
 import type { IAerospaceToken } from '@/types/gameplay';
 
+import {
+  TabletopProjectionContext,
+  TabletopScaleContext,
+} from '@/components/gameplay/HexMapDisplay/TabletopContext';
+import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import { AerospaceToken } from '../AerospaceToken';
@@ -41,6 +46,45 @@ function makeAerospaceToken(
 }
 
 describe('AerospaceToken altitude badge', () => {
+  it.each([null, 0, 1, 2, 3, 4, 5] as const)(
+    'keeps altitude upright on the side clear of the front marker at camera step %s',
+    (step) => {
+      const projection =
+        step === null ? null : createTabletopProjection([], new Map(), step);
+      const token = makeAerospaceToken({
+        facing: Facing.Northeast,
+        altitude: 5,
+      });
+      renderInSvg(
+        <TabletopProjectionContext.Provider value={projection}>
+          <TabletopScaleContext.Provider value={0.5}>
+            <AerospaceToken token={token} eventState={EMPTY_EVENT_STATE} />
+          </TabletopScaleContext.Provider>
+        </TabletopProjectionContext.Provider>,
+      );
+      const number = screen.getByTestId('altitude-badge');
+      const badge = number.parentElement!;
+      const upright = badge.parentElement!;
+      if (projection)
+        expect(upright).toHaveAttribute('transform', projection.upright);
+      expect(upright).toContainElement(screen.getByText(token.designation));
+      const move = /^translate\(([^ ]+) 0\) scale\(([^)]+)\)$/.exec(
+        badge.getAttribute('transform')!,
+      );
+      expect(move).not.toBeNull();
+      const x = Number(move![1]);
+      const scale = Number(move![2]);
+      const width =
+        Number(badge.querySelector('rect')!.getAttribute('width')) * scale;
+      const heading = (token.facing + (step ?? 0)) % 6;
+      const side = heading === 1 || heading === 2 ? -1 : 1;
+      // For a vertical dart the outer halo extends 13.5 units from centre.
+      expect(side * x - width / 2).toBeGreaterThan(14);
+      expect(
+        Number(number.getAttribute('font-size')) * scale * 0.5,
+      ).toBeGreaterThanOrEqual(10);
+    },
+  );
   it('renders numeric altitude value when airborne', () => {
     const token = makeAerospaceToken({ altitude: 7 });
     renderInSvg(

@@ -51,6 +51,15 @@ function rows() {
 }
 
 describe('location damage in action details', () => {
+  it('shows the dice, first mover and initiative lesson together on request', () => {
+    const step = createDemoScenario(1, guidedBattleCatalog()).steps[0];
+    inspect(step);
+    expect(screen.getByText('Allies 4 + 5')).toBeVisible();
+    expect(screen.getByText('Enemy 2 + 4')).toBeVisible();
+    expect(screen.getByText('Opponents move first')).toBeVisible();
+    expect(screen.getByText(step.description)).toBeVisible();
+  });
+
   it('explains the exception for an early punch on demand', () => {
     inspect(steps.find((s) => s.melee?.attack === 'punch')!);
     expect(screen.getByText(/Street Fighter/)).toHaveTextContent(

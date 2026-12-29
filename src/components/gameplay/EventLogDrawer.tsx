@@ -5,17 +5,25 @@
  * native cancel request and a click on the backdrop all close it, and a
  * close from inside returns focus to the trigger.
  */
-import React, { useId, useLayoutEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { FOCUS_RING_INSET_CLASSES } from '@/utils/accessibility';
+import {
+  FOCUS_RING_INSET_CLASSES,
+  SR_ONLY_CLASSES,
+} from '@/utils/accessibility';
 import { plural } from '@/utils/formatting/plural';
 
-import { BattleLayer } from './compactBattle/BattleWindow';
+import scrollStyles from './compactBattle/BattleScroll.module.css';
+import { BattleScrollRim } from './compactBattle/BattleScrollRim';
+import { useBattleSurface } from './compactBattle/BattleSurface';
+import { BattleAction, BattleLayer } from './compactBattle/BattleWindow';
 import styles from './EventLogDrawer.module.css';
 
 export interface EventLogDrawerProps {
+  readonly searchBar: React.ReactNode;
+  readonly turn: React.ReactNode;
   readonly eventCount: number;
   readonly entryCount: number;
   readonly onClose: () => void;
@@ -27,6 +35,8 @@ export interface EventLogDrawerProps {
 }
 
 export function EventLogDrawer({
+  searchBar,
+  turn,
   eventCount,
   entryCount,
   onClose,
@@ -37,12 +47,18 @@ export function EventLogDrawer({
 }: EventLogDrawerProps): React.ReactElement {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingId = useId();
-  const dismiss = () => {
-    if (!onClearSearch) return onClose();
-    onClearSearch();
+  const corner = useBattleSurface()?.historyOpen === 'corner';
+  const [searchRequested, setSearchRequested] = useState(!!onClearSearch);
+  const showSearch = !corner || searchRequested || !!onClearSearch;
+  const focusSearch = () =>
     dialogRef.current
       ?.querySelector<HTMLInputElement>('input[type=search]')
       ?.focus();
+  const dismiss = () => {
+    if (!onClearSearch) return onClose();
+    setSearchRequested(true);
+    onClearSearch();
+    focusSearch();
   };
 
   useLayoutEffect(() => {
@@ -58,7 +74,9 @@ export function EventLogDrawer({
     const touch = window.matchMedia?.('(pointer: coarse)').matches;
     dialog
       .querySelector<HTMLElement>(
-        touch ? '[data-testid="event-log-close"]' : 'input[type=search]',
+        touch || dialog.hasAttribute('data-phone-log')
+          ? '[data-testid="event-log-close"]'
+          : 'input[type=search]',
       )
       ?.focus();
     return () => {
@@ -82,6 +100,7 @@ export function EventLogDrawer({
       aria-describedby={headingId}
       className={`${styles.drawer}`}
       data-testid="event-log-drawer"
+      data-phone-log={corner || undefined}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         // An input that already handled Escape has prevented the default.
@@ -116,26 +135,45 @@ export function EventLogDrawer({
       <div
         className={`border-edge-box flex min-h-14 shrink-0 items-center gap-2 border-b px-3 ${styles.heading}`}
       >
-        <AppIcon name="list" size="inline" aria-hidden="true" />
+        {!corner && <AppIcon name="list" size="inline" aria-hidden="true" />}
         <div
           id={headingId}
-          className={`min-w-0 flex-1 tabular-nums ${styles.counts}`}
+          className={
+            corner && showSearch
+              ? SR_ONLY_CLASSES
+              : `min-w-0 flex-1 tabular-nums ${styles.counts}`
+          }
         >
           <h2 className="text-card font-semibold" data-testid="event-log-count">
             Event Log ({eventCount})
           </h2>
-          <p className="text-text-theme-secondary text-sm">
-            {entryCount !== eventCount && (
-              <>
-                {entryCount < eventCount && 'Grouped into '}
-                {plural(entryCount, 'entry', 'entries')}
-              </>
-            )}
-            <span className={styles.order}>
-              {entryCount === eventCount ? 'Newest first' : ' · newest first'}
-            </span>
-          </p>
+          <div className="flex items-center gap-1">
+            {corner && turn}
+            <p className="text-text-theme-secondary text-sm">
+              {entryCount !== eventCount && (
+                <>
+                  {corner && turn && '· '}
+                  {!corner && entryCount < eventCount && 'Grouped into '}
+                  {plural(entryCount, 'entry', 'entries')}
+                </>
+              )}
+              <span className={corner ? SR_ONLY_CLASSES : undefined}>
+                {entryCount === eventCount ? 'Newest first' : ' · newest first'}
+              </span>
+            </p>
+          </div>
         </div>
+        {!showSearch && (
+          <BattleAction
+            icon="search"
+            label="Search event log"
+            data-testid="event-log-search-open"
+            onClick={() => {
+              flushSync(() => setSearchRequested(true));
+              focusSearch();
+            }}
+          />
+        )}
         {onJumpToLatest && (
           <button
             type="button"
@@ -159,7 +197,14 @@ export function EventLogDrawer({
           <AppIcon name="close" size="inline" aria-hidden="true" />
         </button>
       </div>
-      <div className={styles.body}>{children}</div>
+      <div className={styles.body}>
+        {showSearch && searchBar}
+        {!corner && turn}
+        <div className={styles.rows}>
+          {corner && <BattleScrollRim className={scrollStyles.rim} />}
+          {children}
+        </div>
+      </div>
     </BattleLayer>,
     document.body,
   );

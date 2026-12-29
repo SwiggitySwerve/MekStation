@@ -86,8 +86,6 @@ export function HexCellOverlayLayer({
 
 export function HexCellMovementEncodingLayers({
   hex,
-  x,
-  y,
   pathD,
   isJumpTile,
   isRunTile,
@@ -95,8 +93,6 @@ export function HexCellMovementEncodingLayers({
   isInPath,
 }: {
   readonly hex: IHexCoordinate;
-  readonly x: number;
-  readonly y: number;
   readonly pathD: string;
   readonly isJumpTile: boolean;
   readonly isRunTile: boolean;
@@ -116,42 +112,13 @@ export function HexCellMovementEncodingLayers({
         />
       )}
       {isBlockedTile && (
-        <>
-          <path
-            d={pathD}
-            fill={BLOCKED_MOVEMENT_PATTERN_URL}
-            opacity={0.72}
-            pointerEvents="none"
-            data-testid={`blocked-movement-pattern-${hex.q}-${hex.r}`}
-          />
-          <g
-            pointerEvents="none"
-            data-testid={`blocked-movement-glyph-${hex.q}-${hex.r}`}
-            aria-label={`Blocked movement marker for hex ${hex.q},${hex.r}`}
-          >
-            <rect
-              x={x - 28}
-              y={y + 11}
-              width={16}
-              height={14}
-              rx={3}
-              fill="#0f172a"
-              fillOpacity={0.88}
-              stroke="#f8fafc"
-              strokeWidth={0.75}
-            />
-            <text
-              x={x - 20}
-              y={y + 21}
-              textAnchor="middle"
-              fontSize={10}
-              fontWeight="bold"
-              fill="#f8fafc"
-            >
-              !
-            </text>
-          </g>
-        </>
+        <path
+          d={pathD}
+          fill={BLOCKED_MOVEMENT_PATTERN_URL}
+          opacity={0.72}
+          pointerEvents="none"
+          data-testid={`blocked-movement-pattern-${hex.q}-${hex.r}`}
+        />
       )}
       {isRunTile && (
         <path

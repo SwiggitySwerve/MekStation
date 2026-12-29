@@ -15,6 +15,7 @@ export interface ViewportFrame {
  */
 const FIT_INSET_SELECTOR = '[data-map-fit-inset]';
 const LABEL_INSET_SELECTOR = '[data-map-label-inset], [data-battle-panel]';
+const MELEE_FRAME_SELECTOR = ':scope > [data-melee-frame]';
 
 function intersectsViewport(box: ViewportFrame, width: number, height: number) {
   return (
@@ -99,7 +100,7 @@ function relativeFrame(
 
 /** The round menu and unit panels are siblings of the map at every size.
  * Displace labels around them without moving the player's camera. */
-export function battleOverlayScope(root: Element) {
+export function battleOverlayScope(root: Element): Element {
   return root.closest('[data-battle-root]') ?? root;
 }
 
@@ -173,6 +174,8 @@ function mapOrderPanel(root: Element) {
         ? battle.querySelector(':scope > [data-battle-panel="volley"]')
         : null;
     case 'orders':
+      // The melee frame is already reserved even when the list is closed.
+      if (battle.querySelector(MELEE_FRAME_SELECTOR)) return null;
       return battle.querySelector(
         ':scope > [data-battle-panel="orders"]:is([data-gm-tools],:has([data-testid="physical-attack-panel"], [data-testid="flight-orders"]))',
       );
@@ -240,10 +243,17 @@ export function measureFitFrame(
         ? { ...frame, height: frame.height + 2 * (44 + 1) }
         : frame;
     });
+  const melee =
+    root instanceof Element &&
+    battleOverlayScope(root).querySelector(MELEE_FRAME_SELECTOR);
   const panel =
     details ||
     (root instanceof Element && (focusedRecord(root) ?? mapOrderPanel(root)));
   let controls: ViewportFrame[] | undefined;
+  if (!panel && melee) {
+    const frame = relativeFrame(melee, viewport);
+    if (intersectsViewport(frame, width, height)) insets.push(frame);
+  }
   if (panel) {
     const reserved = panel.querySelector('[data-gm-frame]');
     if (reserved) controls = [...insets, relativeFrame(panel, viewport)];
@@ -276,6 +286,15 @@ export function measureFitFrame(
   ) {
     const listWidth = narrow ? 192 : 272;
     const listHeight = narrow ? 164 : Math.min(height * 0.29, 208);
+    const bar =
+      narrow &&
+      longList &&
+      battle.querySelector('[data-battle-window="round"]');
+    const moveHeight =
+      bar &&
+      parseFloat(
+        getComputedStyle(bar).getPropertyValue('--move-roster-height'),
+      );
     return {
       insets: [
         ...insets,
@@ -283,7 +302,11 @@ export function measureFitFrame(
           x: (width - listWidth) / 2,
           y: narrow ? 48 : 52,
           width: listWidth,
-          height: listHeight + (longList ? 24 : 0),
+          // The fit already clears a hex radius. A small movement board
+          // needs eight more pixels for the model above the base.
+          height: moveHeight
+            ? moveHeight + 8
+            : listHeight + (longList ? 24 : 0),
         },
       ],
       controls: controls ?? insets,
@@ -325,6 +348,7 @@ export function observeFitInsets(
     const battle = root.closest('[data-battle-root]');
     if (battle) {
       children?.observe(battle, {
+        childList: true,
         attributeFilter: [
           'data-battle-root',
           'data-finished',
@@ -334,6 +358,8 @@ export function observeFitInsets(
           'data-panel',
         ],
       });
+      const melee = battle.querySelector(MELEE_FRAME_SELECTOR);
+      if (melee) sizes?.observe(melee);
     }
     const details =
       finishedDetails(root) ?? focusedRecord(root) ?? mapOrderPanel(root);

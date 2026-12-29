@@ -288,6 +288,70 @@ describe('TacticalUnitInspector', () => {
     );
   });
 
+  it('keeps the withdrawal sign on a friendly unit', () => {
+    render(
+      <TacticalUnitInspector
+        inspectedUnitId={FRIENDLY_ID}
+        session={makeSession(
+          [friendlyUnit],
+          [{ ...friendlyState, isWithdrawing: true }],
+        )}
+        viewerSide={GameSide.Player}
+        fogContact={null}
+        opponentVisibilityScopes={{}}
+      />,
+    );
+    const flags = screen.getByTestId('inspector-status-flags');
+    expect(flags.textContent).toBe('Withdrawing');
+    expect(flags.querySelector('[data-icon-name="sign-out"]')).toBeTruthy();
+  });
+
+  it.each([
+    ['exact', ['destroyed', 'power', 'go-prone']],
+    ['rough', ['destroyed', 'go-prone']],
+    ['hidden', []],
+  ] as const)(
+    'shows only the condition signs available at %s',
+    (tier, icons) => {
+      const damaged = makeSession(
+        [friendlyUnit, opponentUnit],
+        [
+          friendlyState,
+          { ...opponentState, destroyed: true, shutdown: true, prone: true },
+        ],
+        {
+          [GameSide.Player]: VIEWER_PLAYER_ID,
+          [GameSide.Opponent]: OPPONENT_PLAYER_ID,
+        },
+      );
+      render(
+        <TacticalUnitInspector
+          inspectedUnitId={OPPONENT_ID}
+          session={damaged}
+          viewerSide={GameSide.Player}
+          fogContact={null}
+          opponentVisibilityScopes={{ [OPPONENT_PLAYER_ID]: tier }}
+        />,
+      );
+      const flags = screen.queryByTestId('inspector-status-flags');
+      if (tier === 'hidden') {
+        expect(flags).toBeNull();
+        return;
+      }
+      expect(
+        Array.from(flags!.querySelectorAll('[data-icon-name]'), (sign) =>
+          sign.getAttribute('data-icon-name'),
+        ),
+      ).toEqual(icons);
+      expect(flags!.textContent).toBe(
+        tier === 'exact' ? 'DestroyedShutdownProne' : 'DestroyedProne',
+      );
+      expect(
+        flags!.firstElementChild!.classList.contains('text-tactical-danger'),
+      ).toBe(true);
+    },
+  );
+
   it('renders target view at exact tier with numeric heat and armor', () => {
     render(
       <TacticalUnitInspector

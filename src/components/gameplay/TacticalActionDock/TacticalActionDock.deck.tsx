@@ -211,7 +211,7 @@ export function CommandDeck({
                 aria-label={scope === 'unit' ? 'Unit orders' : 'Battle orders'}
               >
                 {!needsUnit && (
-                  <div className="grid grid-cols-2">
+                  <div className="flex flex-wrap justify-evenly">
                     {entries.map(({ command, availability }) => (
                       <CommandButton
                         key={command.id}

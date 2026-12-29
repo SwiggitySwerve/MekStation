@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 
@@ -13,11 +13,17 @@ it('labels the room code in view and keeps the preview warning available', () =>
   expect(
     screen.getByRole('link', { name: 'Back to Multiplayer' }),
   ).toHaveAttribute('href', '/multiplayer');
-  const summary = screen.getByText('Preview').closest('summary');
-  expect(summary).toHaveTextContent('Preview · May Stop Early');
+  const summary = screen.getByTitle('Preview · May Stop Early');
+  expect(summary).toHaveAccessibleName('Preview · May Stop Early');
+  expect(summary.querySelector('[data-icon-name="warning"]')).not.toBeNull();
+  expect(screen.getByText('Preview · May Stop Early')).toHaveClass('sr-only');
   expect(summary).toHaveAccessibleDescription(
     getModeNotice('hosted')!.sentence,
   );
+  const warning = screen.getByText(getModeNotice('hosted')!.sentence);
+  expect(warning).not.toBeVisible();
+  fireEvent.click(summary);
+  expect(warning).toBeVisible();
 });
 
 it('does not warn that a finished battle may stop early', () => {

@@ -223,7 +223,7 @@ export function BattleMenuPanel({
       {/* Filled where the map tools fold into this menu; empty otherwise. */}
       <div ref={panels.setTools} className={mapStyles.phoneTools} />
       <BattleAction
-        icon="trophy"
+        icon="objective"
         label="Objective"
         onClick={(event) => panels.show('goal', event.currentTarget)}
       />

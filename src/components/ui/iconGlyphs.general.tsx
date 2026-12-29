@@ -2,6 +2,12 @@ import React from 'react';
 
 /** Drawings any screen can use: actions, navigation, state, views and playback. */
 export const generalGlyphs = {
+  computer: (
+    <>
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <path d="M12 17v4M7 21h10" />
+    </>
+  ),
   folder: <path d="M2 6V3h7l3 3h10v15H2V6Z" />,
   document: (
     <>
@@ -88,6 +94,7 @@ export const generalGlyphs = {
       <circle cx="15" cy="12" r="2" fill="var(--surface-base)" />
     </>
   ),
+  'media-eject': <path d="M3 15h18L12 4 3 15ZM3 20h18" />,
   download: (
     <>
       <path d="M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5" />
@@ -189,6 +196,12 @@ export const generalGlyphs = {
     <>
       <rect x="4" y="10" width="16" height="12" rx="2" />
       <path d="M8 10V6a4 4 0 0 1 8 0v4" />
+    </>
+  ),
+  unlock: (
+    <>
+      <rect x="4" y="10" width="16" height="12" rx="2" />
+      <path d="M8 10V6a4 4 0 0 1 8 0" />
     </>
   ),
   home: <path d="M2 12 12 2l10 10M5 9v12h5v-6h4v6h5V9" />,

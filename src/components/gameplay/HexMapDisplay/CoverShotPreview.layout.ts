@@ -6,6 +6,8 @@ import { useContext } from 'react';
 
 import type { IHexCoordinate } from '@/types/gameplay';
 
+import { HEX_SIZE } from '@/constants/hexMap';
+
 import type { ILabelRect } from '../tabletop/labelTypes';
 import type {
   IOverlayPoint,
@@ -16,12 +18,20 @@ import { liftClear, rectsOverlap } from '../tabletop/labelReserve';
 import { rectInside } from '../tabletop/labelSlots';
 import { useOverlayTabletopProjection } from './Overlays.tabletopAnchor';
 import { hexToPixel } from './renderHelpers';
-import { TabletopFootprintsContext, useTabletopScale } from './TabletopContext';
+import {
+  TabletopFootprintsContext,
+  useTabletopScale,
+  useTabletopSpacing,
+} from './TabletopContext';
 
 export const CHIP_HEIGHT = 18;
 export const CHIP_GAP = 3;
 const BELOW = 22;
 const ABOVE = -38;
+
+export function shotReticleRadius(scale: number): number {
+  return Math.max(12, Math.min(40, HEX_SIZE * scale));
+}
 
 type BadgeKind = 'cover' | 'roll';
 
@@ -53,9 +63,13 @@ function nearbyGap(
   width: number,
   obstacles: readonly ILabelRect[],
   viewport?: ILabelRect | null,
+  hexRadius = 0,
 ): ILabelRect | undefined {
   const cx = width / 2,
     cy = CHIP_HEIGHT / 2;
+  // At high zoom a heading can extend beyond the fixed sight radius.
+  // A split number may use the whole hex to clear it.
+  const maxX = cx + Math.max(44, hexRadius);
   const xs = new Set([0]),
     ys = new Set([0]);
   for (const r of obstacles) {
@@ -63,8 +77,8 @@ function nearbyGap(
     const right = r.x + r.width - anchor.x + cx + CHIP_GAP;
     const above = r.y - anchor.y - cy - CHIP_GAP;
     const below = r.y + r.height - anchor.y + cy + CHIP_GAP;
-    if (Math.abs(left) <= cx + 44) xs.add(left);
-    if (Math.abs(right) <= cx + 44) xs.add(right);
+    if (Math.abs(left) <= maxX) xs.add(left);
+    if (Math.abs(right) <= maxX) xs.add(right);
     if (Math.abs(above) <= 65) ys.add(above);
     if (Math.abs(below) <= 65) ys.add(below);
   }
@@ -96,9 +110,15 @@ export function useShotPlacement(occupied: readonly IHexCoordinate[] = []): {
     width: number,
     kind: BadgeKind,
   ) => IOverlayPoint | undefined;
+  readonly placeNumber: (
+    hex: IHexCoordinate,
+    id: string,
+    width: number,
+  ) => IOverlayPoint | undefined;
 } {
   const projection = useOverlayTabletopProjection();
   const scale = useTabletopScale();
+  const spacing = useTabletopSpacing();
   const scene = useContext(TabletopFootprintsContext);
   const screen = projection?.screen ?? hexToPixel;
   // In the flat view there are no tabletop plates or measured silhouettes.
@@ -161,5 +181,41 @@ export function useShotPlacement(occupied: readonly IHexCoordinate[] = []): {
       y: rect.y + CHIP_HEIGHT / 2 - anchor.y,
     };
   }
-  return { projection, place };
+  // The roll and cover have first choice. Keep each number tangent to its
+  // own sights, clear of heading arrows, other numbers and the preview.
+  function placeNumber(hex: IHexCoordinate, id: string, width: number) {
+    const p = screen(hex);
+    const shift = (spacing.get(id) ?? 0) * scale;
+    const radius = shotReticleRadius(scale);
+    const side = radius + width / 2 + 1;
+    const avoid = [...obstacles, ...placed];
+    for (const y of [-radius / 4, 0, -radius, radius / 2]) {
+      for (const x of [shift - side, shift + side]) {
+        const rect = {
+          x: p.x * scale + x - width / 2,
+          y: p.y * scale + y - 7,
+          width,
+          height: 14,
+        };
+        if (scene?.viewport && !rectInside(rect, scene.viewport)) continue;
+        if (avoid.some((r) => rectsOverlap(rect, r))) continue;
+        placed.push(rect);
+        return { x, y };
+      }
+    }
+    const gap = nearbyGap(
+      { x: p.x * scale + shift, y: p.y * scale },
+      width,
+      avoid,
+      scene?.viewport,
+      HEX_SIZE * scale,
+    );
+    if (!gap) return undefined;
+    placed.push(gap);
+    return {
+      x: gap.x + width / 2 - p.x * scale,
+      y: gap.y + gap.height / 2 - p.y * scale,
+    };
+  }
+  return { projection, place, placeNumber };
 }

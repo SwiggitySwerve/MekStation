@@ -64,9 +64,9 @@ const standingSpeeds = (page: Page): Locator =>
   page.getByTestId('movement-step');
 
 /**
- * The orders of the acting unit. A wide board shows them for the whole move,
- * unless another panel stands in their place. Everywhere else a button opens
- * them.
+ * A wide board shows the orders of the acting unit for the whole move.
+ * Closing any other panel gives the scroll target back to those orders.
+ * Everywhere else a button opens them.
  */
 export async function openOrders(page: Page): Promise<Locator> {
   const panel = battlePanel(page);
@@ -180,7 +180,7 @@ export async function openBattleDetails(
 
 /**
  * Nothing the player opened covers the board. During a move on a wide board
- * the speeds come back in the place of the panel that closed.
+ * the speeds are the only remaining panel.
  */
 export async function expectPanelClosed(page: Page): Promise<void> {
   const panel = battlePanel(page);

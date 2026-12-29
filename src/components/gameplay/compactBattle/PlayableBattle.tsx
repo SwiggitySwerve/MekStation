@@ -22,6 +22,7 @@ import {
 } from '../MovementIntentComposer/movementDecision';
 import { pendingUnitIds } from '../TacticalTurnRail/TacticalTurnRail.status';
 import {
+  advanceIcon,
   attackPassLabel,
   attackPassReason,
 } from '../turnSequence/turnPresentation';
@@ -34,6 +35,7 @@ import { BattleMessageProvider, BattleRefusals } from './BattleWindow';
 import { MapMenuProvider } from './MapMenu';
 import { useBattlePanels, type IBattlePanels } from './useBattlePanels';
 import { useBattleShots } from './useBattleShots';
+import { useMovementSheetDock } from './useMovementSheetDock';
 
 export interface IPlayableBattleProps {
   readonly fullscreen: IBattleFullscreen;
@@ -43,6 +45,7 @@ export interface IPlayableBattleProps {
   readonly inspectSheet: (id: string | null) => React.ReactNode;
   readonly turnBar: React.ReactNode;
   readonly choosing: boolean;
+  readonly showsFlightOrders?: boolean;
   readonly passControl: TacticalTurnRailProps['passControl'];
   readonly history: React.ReactNode;
 }
@@ -137,6 +140,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   }, [centerOnActive, centerOnUnit, activation, located, queue.activeUnitId]);
   const [systems, setSystems] = useState<HTMLDivElement | null>(null);
   const [stepsFolded, setStepsFolded] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
   const { surface, show } = panels;
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
@@ -158,6 +162,11 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           refusal,
         )
       : null;
+  const sheetActor =
+    decision && panel === 'unit' && !surface.phone
+      ? surface.movementActor
+      : null;
+  useMovementSheetDock(root, sheetActor, panels.selected, items);
   // An affordable choice keeps one forecast and commit on the board while
   // the player edits the order, checks a warning or adjusts map layers.
   const direct =
@@ -201,11 +210,16 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           ...surface,
           pending,
           dismissPanel: dismiss,
+          setCorrecting,
           dismissDetails: panel === 'details' ? dismiss : undefined,
           ...shots,
           hud,
           desktop: !compact,
           gmTools: view.shellMode === 'gm',
+          gmAdvanceIcon:
+            view.shellMode === 'gm'
+              ? advanceIcon(session.currentState)
+              : undefined,
           spectating:
             view.shellMode === 'spectator' && !view.serverBattle?.detailsAction,
           serverMode: view.serverBattle?.mode,
@@ -233,11 +247,13 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           data-long-turn-list={pending.length > 2 || undefined}
           data-battle-root={compact ? 'compact' : 'desktop'}
           data-phone-battle={surface.phone || undefined}
+          data-reading-history={surface.historyOpen === 'corner' || undefined}
           data-finished={finished || undefined}
           data-testid={compact ? 'compact-battle' : 'desktop-battle'}
           data-focus-unit={focusedId ?? undefined}
           data-map-focus-inset={
             (!finished &&
+              !sheetActor &&
               panel === 'unit' &&
               focusedId &&
               focusedId === panels.selected) ||
@@ -246,11 +262,19 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           data-panel={panel ?? undefined}
           data-turning={surface.turning || undefined}
           data-asking={panels.asking || undefined}
+          data-correcting={(panel === 'details' && correcting) || undefined}
           data-fullscreen-available={game.fullscreen.supported || undefined}
           data-shooting={shots.shooting ? true : undefined}
           data-orbit={controls.view3d.active || undefined}
         >
           <MapMenuProvider view={view} show={show}>
+            {surface.melee && !finished && (
+              <span
+                className={styles.panel}
+                data-melee-frame=""
+                aria-hidden="true"
+              />
+            )}
             <div className={styles.field}>
               {board}
               <div className={styles.automaticSteps}>

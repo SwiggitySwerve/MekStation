@@ -5,7 +5,7 @@
  * panel so the backdrop covers the whole battlefield.
  */
 
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import type {
@@ -14,7 +14,6 @@ import type {
 } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { GameSide, IGameEvent } from '@/types/gameplay';
 
-import { battlePlace } from '@/components/gameplay/battleLog/rewindLogRow';
 import { GmCombatRewindNotSentError } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { trapFocus } from '@/utils/accessibility';
 
@@ -29,11 +28,14 @@ import {
   BattleHeading,
   BattleSection,
 } from '../gameplay/compactBattle/BattleWindow';
-import { rewindPointTurns } from './gmRewindPointLabels';
-import { RewindPreviewBody } from './GmRewindPreviewDialog.body';
+import {
+  RewindPointPicker,
+  RewindPreviewBody,
+} from './GmRewindPreviewDialog.body';
 import {
   COMMIT_UNKNOWN_PHRASING,
   PREVIEW_UNAVAILABLE_PHRASING,
+  describeRewindBlastRadius,
   describeRewindCommitted,
   describeRewindRefusal,
   rewindConfirmArm,
@@ -142,27 +144,17 @@ export function GmRewindPreviewDialog({
   const privateReasonRef = useRef('');
 
   const [chosen, setChosen] = useState<number | null>(null);
+  const preview =
+    outcome?.kind === 'preview' && !commitResult && !commitUnavailable
+      ? outcome
+      : undefined;
+  const selected = chosen ?? preview?.targetRevision;
   const target =
-    points.find(({ revision }) => revision === chosen) ?? points.at(-1);
+    points.find(({ revision }) => revision === selected) ?? points.at(-1);
   const choosePoint = (revision: number): void => {
     setChosen(revision);
     onChoosePoint(revision);
   };
-  const previewed =
-    outcome?.kind === 'preview'
-      ? points.find(({ revision }) => revision === outcome.targetRevision)
-      : undefined;
-  const place = previewed ? battlePlace(previewed) : 'an earlier point';
-  const turns = useMemo(
-    () => rewindPointTurns(points, events),
-    [points, events],
-  );
-  // The closed list names no turn, and a phone cuts its text off.
-  const inFull = turns
-    .flatMap(({ label, points: listed }) =>
-      listed.map((point) => ({ ...point, label: `${label}, ${point.label}` })),
-    )
-    .find(({ revision }) => revision === target?.revision)?.label;
 
   const confirmArm: IGmRewindArm = rewindConfirmArm(
     outcome,
@@ -214,7 +206,11 @@ export function GmRewindPreviewDialog({
     return () => {
       release?.();
       document.removeEventListener('keydown', handleKey);
-      if (opener instanceof HTMLElement && document.contains(opener)) {
+      if (
+        opener instanceof HTMLElement &&
+        opener !== document.body &&
+        document.contains(opener)
+      ) {
         opener.focus();
         return;
       }
@@ -269,9 +265,7 @@ export function GmRewindPreviewDialog({
       };
 
   const overlay = (
-    // The backdrop covers the viewport and scrolls when the dialog is taller
-    // than it, so every answer stays reachable. `m-auto` centres the dialog
-    // without clipping its top the way `items-center` would on overflow.
+    // Keep the rewind above the orders bar and block input to the map.
     <div
       data-testid="gm-rewind-preview-overlay"
       className="fixed inset-0 z-[100] flex items-end justify-end overflow-auto overscroll-contain p-2"
@@ -300,45 +294,33 @@ export function GmRewindPreviewDialog({
         at="orders"
         ref={dialogRef}
         data-testid="gm-rewind-preview-dialog"
+        data-rewind-window=""
         aria-labelledby={titleId}
-        aria-describedby={descriptionId}
-        className="relative bottom-12 flex max-h-[min(65svh,26rem)] w-full max-w-sm flex-col focus:outline-none"
+        aria-describedby={
+          preview && target
+            ? titleId + '-point ' + descriptionId
+            : descriptionId
+        }
+        className="relative bottom-12 flex flex-col focus:outline-none"
       >
         <BattleHeading
           icon="restart"
           id={titleId}
-          label="Rewind This Battle?"
+          label={committed ? 'Battle Rewound' : 'Rewind This Battle?'}
         />
         <div
           data-battle-scroll=""
           className="min-h-0 overflow-auto px-2 text-sm"
         >
           {target !== undefined && !committed && (
-            <>
-              <label className="block">
-                Go Back To
-                <select
-                  className="min-h-11 w-full truncate"
-                  aria-label="Go Back To"
-                  aria-describedby={titleId + '-point'}
-                  data-testid="gm-rewind-point"
-                  value={target.revision}
-                  disabled={committing}
-                  onChange={(event) => choosePoint(Number(event.target.value))}
-                >
-                  {turns.map((turn) => (
-                    <optgroup key={turn.label} label={turn.label}>
-                      {turn.points.map((point) => (
-                        <option key={point.revision} value={point.revision}>
-                          {point.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </label>
-              <p id={titleId + '-point'}>{inFull}</p>
-            </>
+            <RewindPointPicker
+              id={titleId + '-point'}
+              target={target}
+              points={points}
+              events={events}
+              disabled={committing}
+              onChoosePoint={choosePoint}
+            />
           )}
 
           {outcome === null && commitResult === null && !commitUnavailable && (
@@ -351,20 +333,15 @@ export function GmRewindPreviewDialog({
             </p>
           )}
 
-          {outcome !== null &&
-            outcome.kind === 'preview' &&
-            commitResult === null &&
-            !commitUnavailable && (
-              <RewindPreviewBody
-                descriptionId={descriptionId}
-                outcome={outcome}
-                place={place}
-                points={points}
-                events={events}
-                sideNames={sideNames}
-                onChoosePoint={choosePoint}
-              />
-            )}
+          {preview && (
+            <RewindPreviewBody
+              outcome={preview}
+              points={points}
+              events={events}
+              sideNames={sideNames}
+              onChoosePoint={choosePoint}
+            />
+          )}
 
           {commitResult?.kind === 'committed' && (
             <p
@@ -403,26 +380,38 @@ export function GmRewindPreviewDialog({
               {armedForClick.disabledReason}
             </p>
           )}
-
-          {target !== undefined && !committed && (
-            <label className="block">
-              Private Reason (GM Only)
-              <input
-                className="block min-h-11 w-full border-b"
-                data-testid="gm-rewind-private-reason"
-                maxLength={PRIVATE_REASON_MAX_LENGTH}
-                disabled={committing}
-                onChange={(event) => {
-                  privateReasonRef.current = event.target.value;
-                }}
-              />
-            </label>
-          )}
         </div>
+        {preview && (
+          <BattleSection
+            data-testid="gm-rewind-preview-blast-radius"
+            id={descriptionId}
+            className="px-2 py-1 text-xs"
+          >
+            {describeRewindBlastRadius(
+              preview,
+              target ? undefined : 'an earlier point',
+            )}
+            {!!preview.learned?.length &&
+              ' Players may remember hidden information.'}
+          </BattleSection>
+        )}
         <BattleSection
           data-testid="gm-rewind-preview-actions"
-          className="flex flex-wrap justify-between gap-2"
+          className="flex flex-wrap items-center justify-between gap-2"
         >
+          {target !== undefined && !committed && (
+            <input
+              aria-label="Private Reason (GM Only)"
+              placeholder="Private reason (GM only)"
+              className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-xs"
+              data-testid="gm-rewind-private-reason"
+              maxLength={PRIVATE_REASON_MAX_LENGTH}
+              disabled={committing}
+              onChange={(event) => {
+                privateReasonRef.current = event.target.value;
+              }}
+            />
+          )}
           <BattleAction
             icon="close"
             label={refused || committed ? 'Close' : 'Cancel'}

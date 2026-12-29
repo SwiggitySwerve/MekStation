@@ -24,6 +24,18 @@ const order = (id: string, label: string) => (
   />
 );
 
+it.each([
+  ['Dump Ammunition', 'Dump Ammunition (AC/20)'],
+  ['Ammunition dump ordered', 'Keep Ammunition (AC/20)'],
+])('shows just the ammo icon for %s in the unit menu', (label, action) => {
+  const bin = order('a', action);
+  render(<AmmoDumpShelf commands={[bin.props.command]}>{bin}</AmmoDumpShelf>);
+  const trigger = screen.getByTitle(label);
+  expect(trigger).toHaveAccessibleName(label);
+  expect(trigger.querySelector('[data-icon-name="ammo"]')).not.toBeNull();
+  expect(trigger.textContent).toBe('');
+});
+
 it('shows only the bin in a row and says the whole order aloud', () => {
   const dump = 'Dump Ammunition (LRM 20, Left Torso, 6 rounds)';
   const keep = 'Keep Ammunition (AC/20, Right Torso, 5 rounds)';

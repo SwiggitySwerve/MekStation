@@ -53,7 +53,7 @@ export function DemoEffectPicker({
           const cue = cues.find((c) => c.stepId === event.target.value);
           if (cue) playback.playStep(cue.index);
         }}
-        className={`border-tactical-border text-tactical-text hover:text-tactical-primary rounded-control h-8 w-full min-w-0 cursor-pointer border bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-2! text-sm! leading-tight disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-[44px] ${FOCUS_RING}`}
+        className={`border-tactical-border text-tactical-text hover:text-tactical-primary rounded-control h-8 w-full min-w-0 cursor-pointer border bg-transparent bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-2! text-sm! leading-tight disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-[44px] ${FOCUS_RING}`}
       >
         <option value="" disabled>
           Jump to…
@@ -103,11 +103,8 @@ export function DemoTimelinePanel({
   }, [activeIndex, visible]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div
-        ref={listRef}
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
-      >
+    <div className={styles.timeline}>
+      <div ref={listRef} className={styles.steps}>
         {groups.length === 0 ? (
           <p className="text-tactical-text-muted px-3 py-6 text-center text-sm">
             No steps in this battle.
@@ -141,7 +138,7 @@ function TurnGroup({
     <div role="group" aria-labelledby={headingId}>
       <h3
         id={headingId}
-        className="border-tactical-border text-tactical-text-muted flex h-[clamp(22px,1.375rem,30px)] items-center border-b px-2 text-sm font-semibold tracking-wider uppercase"
+        className="border-tactical-border text-tactical-text-muted flex h-[var(--demo-line)] snap-start items-center border-b px-2 text-sm font-semibold tracking-wider uppercase"
       >
         Turn {group.turn}
       </h3>
@@ -177,7 +174,7 @@ function TurnGroup({
                 aria-label={label}
                 aria-current={active ? 'step' : undefined}
                 onClick={() => onPlay(index)}
-                className={`block! w-full scroll-mt-[clamp(22px,1.375rem,30px)] rounded-none! p-0! text-left transition-colors ${FOCUS_RING} ${
+                className={`block! w-full scroll-mt-[var(--demo-line)] rounded-none! p-0! text-left transition-colors ${FOCUS_RING} ${
                   active
                     ? 'bg-tactical-primary/15 border-l-tactical-primary border-l-4 font-semibold'
                     : 'hover:text-tactical-primary border-l-4 border-l-transparent'
@@ -187,7 +184,7 @@ function TurnGroup({
                   <span
                     key={`${step.id}-${n}`}
                     data-log-line=""
-                    className={`${styles.row} border-tactical-border/60 min-h-[28px] border-b px-[8px] pointer-coarse:min-h-[44px]`}
+                    className={`${styles.row} border-tactical-border/60 min-h-[var(--demo-line)] snap-start border-b px-[8px]`}
                   >
                     <span
                       aria-hidden="true"

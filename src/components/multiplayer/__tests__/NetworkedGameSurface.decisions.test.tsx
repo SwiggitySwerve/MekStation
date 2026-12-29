@@ -29,6 +29,44 @@ const paused = {
 } as const;
 
 describe('decisions while a player is away', () => {
+  it('pins the approval icon and leads with the proposal before secondary instructions', () => {
+    const onAway = jest.fn();
+    render(
+      <MatchPauseOverlay info={paused} seats={seats}>
+        <AwaitedPlayers
+          seats={seats}
+          pendingSlots={paused.pendingSlots}
+          disconnectedSlots={paused.pendingSlots}
+          playerId="bea"
+          hostPlayerId="dana"
+          onAway={onAway}
+          away={{
+            marked: [],
+            votes: [{ by: 'dana', slotId: 'Cal', standIn: 'computer' }],
+          }}
+        />
+      </MatchPauseOverlay>,
+    );
+    const approve = screen.getByRole('button', {
+      name: 'Agree to Computer Control for Cal',
+    });
+    expect(approve.closest('[data-battle-scroll]')).toBeNull();
+    expect(approve).toHaveAttribute(
+      'title',
+      'Agree to Computer Control for Cal',
+    );
+    expect(approve.textContent).toBe('');
+    expect(approve).toHaveAttribute('data-battle-action', 'primary');
+    expect(approve).toHaveAccessibleDescription('Dana chose the computer.');
+    expect(screen.getByText('Dana chose the computer.')).toAppearBefore(
+      screen.getByText(/must agree on who plays for Cal/),
+    );
+    fireEvent.click(approve);
+    expect(onAway.mock.calls).toEqual([
+      [{ kind: 'MarkSeatAi', slotId: 'Cal' }],
+    ]);
+  });
+
   it('keeps the decision and the unlimited wait ahead of network help and navigation', () => {
     render(
       <MatchPauseOverlay
@@ -51,7 +89,12 @@ describe('decisions while a player is away', () => {
     const pause = screen.getByRole('alertdialog', { name: 'Match Paused' });
     expect(pause).toHaveFocus();
     expect(pause).not.toHaveTextContent('Battle controls are paused.');
-    const choice = screen.getByText(/After 20 seconds, you and Bea/);
+    const choice = screen.getByText(
+      /After 20 seconds, you and Bea can pick a substitute or wait/,
+    );
+    expect(
+      screen.getByText(/Cal resumes next phase after returning/),
+    ).toBeVisible();
     const wait = screen.getByText(/No time limit/);
     const help = screen.getByRole('button', { name: 'Help Friends Rejoin' });
     expect(choice).toAppearBefore(wait);
@@ -187,6 +230,22 @@ describe('private concession decisions', () => {
       /your side loses immediately/,
     );
     expect(onConcede).not.toHaveBeenCalled();
+  });
+
+  it('keeps a missing teammate’s deadline visible during the vote', () => {
+    render(
+      vote({
+        ...proposal,
+        agreed: false,
+        by: ['Dana'],
+        reconnecting: ['Bea'],
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Agree to Concede' }));
+    expect(screen.getByRole('button', { name: 'Confirm Vote' })).toBeVisible();
+    expect(
+      screen.getByText(/If Bea stays offline for 20 seconds/),
+    ).toBeVisible();
   });
 
   it('states the remaining team’s agreement once when the last unanswered teammate leaves', () => {

@@ -147,7 +147,11 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(openPanel()).toBe('roster');
     expect(screen.queryByTestId('battle-goal-full')).toBeNull();
     fireEvent.click(screen.getByTestId('compact-menu'));
-    fireEvent.click(screen.getByRole('button', { name: 'Objective' }));
+    const objective = screen.getByRole('button', { name: 'Objective' });
+    expect(
+      objective.querySelector('[data-icon-name="objective"]'),
+    ).toBeTruthy();
+    fireEvent.click(objective);
     expect(within(panel()).getByTestId('battle-goal-full')).toHaveTextContent(
       goal,
     );
@@ -232,18 +236,20 @@ describe('Wide battle uses the shared edge controls', () => {
     const menu = screen.getByTestId('compact-menu');
     fireEvent.click(menu);
     expect(openPanel()).toBe('menu');
-    expect(posture).not.toBeVisible();
+    expect(posture).toBeVisible();
     expect(screen.getByRole('button', { name: /Concede/i })).toBeVisible();
     fireEvent.click(screen.getByTestId('compact-map'));
     expect(openPanel()).toBe('map');
+    expect(posture).toBeVisible();
     expect(screen.queryByRole('button', { name: /Concede/i })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show minimap' }));
     expect(screen.getByTestId('minimap')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Hide minimap' }));
     expect(screen.queryByTestId('minimap')).not.toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
-    // Closing the last panel brings the movement tools back.
+    // The same controls stay mounted while panels open and close.
     expect(openPanel()).toBe('orders');
+    expect(screen.getByTestId('movement-posture-palette')).toBe(posture);
     expect(posture).toBeVisible();
     expect(screen.getByTestId('map-panel')).toBe(map);
     expect(screen.getByTestId('compact-hold')).toContainElement(onlyLockIn());

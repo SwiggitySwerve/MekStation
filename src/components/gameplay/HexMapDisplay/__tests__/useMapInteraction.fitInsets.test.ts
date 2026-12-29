@@ -1,4 +1,8 @@
-﻿import { createTabletopProjection } from '../tabletopProjection';
+﻿import { MovementType } from '@/types/gameplay';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+
+import { compactMovementChip } from '../HexCell.compactMovementChip';
+import { createTabletopProjection } from '../tabletopProjection';
 import {
   buildMapViewBox,
   fitBoardCamera,
@@ -10,6 +14,7 @@ import {
   measureFitInsets,
   measureLabelInsets,
 } from '../useMapInteraction.fitInsets';
+import { CameraFitRole } from '../useMapInteraction.focusPlacement';
 
 // The 375 px layout's map panel: the shortcut hint sits top-left and the
 // control row spans the bottom.
@@ -338,7 +343,7 @@ it.each([
   [390, 599],
   [480, 775],
   [540, 775],
-])('fits a floating host sheet inside a %i Ã— %i field', (width, height) => {
+])('fits a floating host sheet inside a %i × %i field', (width, height) => {
   const battle = document.createElement('div');
   battle.dataset.battleRoot = 'compact';
   battle.dataset.finished = 'true';
@@ -536,6 +541,81 @@ it.each([
     ).toEqual([]);
   },
 );
+
+it('keeps the Atlas prices readable below the folded or open movement list at 320 by 568', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'compact';
+  battle.dataset.longTurnList = 'true';
+  battle.innerHTML =
+    '<main></main><section data-battle-window="round" style="--move-roster-height: 135px"></section>';
+  const map = battle.querySelector('main')!;
+  const viewport = { width: 320, height: 568, left: 0, top: 0 };
+  const closed = measureFitInsets(map, viewport);
+  battle.dataset.panel = 'roster';
+  expect(measureFitInsets(map, viewport)).toEqual(closed);
+  const insets = [
+    ...closed,
+    { x: 71, y: 4, width: 180, height: 44 },
+    { x: 180, y: 384, width: 136, height: 136 },
+    { x: 4, y: 520, width: 200, height: 44 },
+    { x: 272, y: 520, width: 44, height: 44 },
+  ];
+  // The four units and the outermost reachable hexes of the opening move.
+  const units = [
+    { q: -2, r: -5 },
+    { q: -1, r: -5 },
+    { q: -2, r: 5 },
+    { q: -1, r: 5 },
+  ];
+  const destinations = [
+    [-2, 2],
+    [-5, 6],
+    [0, 4],
+    [-2, 7],
+  ].map(([q, r]) => ({ q, r, fitRole: CameraFitRole.Destination }));
+  const hexes = [...units, ...destinations];
+  const terrain = new Map(
+    hexes.map((coordinate) => [
+      coordToKey(coordinate),
+      { coordinate, elevation: coordinate.r < 0 ? 2 : 1, features: [] },
+    ]),
+  );
+  const viewBox = buildMapViewBox(10);
+  const layers = {
+    projectionMode: 'tabletop',
+    isometricRotationStep: 0,
+    tabletop: createTabletopProjection(hexes, terrain, 0),
+  } as const;
+  const { target, rotation } = fitBoardCamera(
+    { hexes, viewBox, layers, viewport, insets, phone: true, around: true },
+    'adaptive',
+  )!;
+  const k = viewport.width / viewBox.width;
+  const scale = target.zoom * k;
+  for (const hex of destinations) {
+    expect(
+      compactMovementChip(
+        { hex, movementType: MovementType.Walk, mpCost: 2 },
+        0,
+        0,
+        { scale },
+      ),
+    ).not.toBeNull();
+  }
+  for (const hex of hexes) {
+    const point = cameraHexCenter(hex, {
+      ...layers,
+      isometricRotationStep: rotation,
+    });
+    const x = viewport.width / 2 + point.x * scale + target.pan.x * k;
+    const y = viewport.height / 2 + point.y * scale + target.pan.y * k;
+    expect(x).toBeGreaterThan(0);
+    expect(x).toBeLessThan(viewport.width);
+    expect(y).toBeGreaterThan(48 + 135 + 28);
+    expect(y).toBeLessThan(520);
+    expect(x < 180 || y < 384).toBe(true);
+  }
+});
 
 it('slides the firing line into the gap between a long roster and the torso controls', () => {
   const viewport = { width: 320, height: 568 };

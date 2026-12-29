@@ -29,7 +29,11 @@ export function BattleGoal({
       <BattleRow>
         <span>
           <strong>{goal.label}</strong>
-          {live && <span>{goal.detail}</span>}
+          {live && (
+            <span title={goal.summary ? goal.detail : undefined}>
+              {goal.summary ?? goal.detail}
+            </span>
+          )}
           {goal.standing && <span>{goal.standing}</span>}
         </span>
         {live && (
@@ -45,7 +49,12 @@ export function BattleGoal({
       {live && (
         <BattleSection id={instructions} hidden={!expanded}>
           <BattleRow>
-            <span>{turnInstruction(currentState, viewerSideOf(view))}</span>
+            <span className="whitespace-pre-line">
+              {turnInstruction(currentState, viewerSideOf(view)).replaceAll(
+                '. ',
+                '.\n',
+              )}
+            </span>
           </BattleRow>
         </BattleSection>
       )}

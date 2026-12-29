@@ -29,7 +29,7 @@ export function SideMark({
   );
 }
 
-/** Identify the viewer even when Match Details covers the team roster. */
+/** The roster identifies the viewer even when an enemy unit has focus. */
 export function ViewerSideLabel({
   side,
   name,

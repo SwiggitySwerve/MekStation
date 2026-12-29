@@ -5,7 +5,6 @@ import { JsonlFileLoader } from '@/components/audit/replay';
 import {
   BattleAction,
   BattleDialog,
-  BattleRow,
   BattleSection,
   BattleWindow,
 } from '@/components/gameplay/compactBattle/BattleWindow';
@@ -37,7 +36,6 @@ interface ReplaySidebarProps {
   readonly source: 'upload' | 'demo' | 'match' | null;
   readonly replay: ReplayProjection;
   readonly uploadSummary: {
-    readonly count: number;
     readonly minTurn: number | undefined;
     readonly maxTurn: number | undefined;
   };
@@ -50,6 +48,11 @@ interface ReplaySidebarProps {
   readonly onTabChange: (tab: ReplayViewTab) => void;
 }
 
+// The floating desktop panel precedes its trigger in the tab order.
+function focusDetails(panel: HTMLDivElement | null): void {
+  panel?.focus({ preventScroll: true });
+}
+
 export function ReplaySidebar({
   compact,
   onMap,
@@ -58,11 +61,29 @@ export function ReplaySidebar({
   battleRules,
   ...sidebar
 }: ReplaySidebarProps & IReplayDetailsProps): React.ReactElement | null {
-  const content = <ReplayDetails {...sidebar} battleRules={battleRules} />;
+  const dismissible = compact || sidebar.source !== null;
+  if (dismissible && !detailsOpen) return null;
+  const content = (
+    <ReplayDetails
+      {...sidebar}
+      battleRules={battleRules}
+      onClose={dismissible ? onCloseDetails : undefined}
+    />
+  );
   if (!compact)
     return (
       <BattleWindow
         at="playback"
+        role="region"
+        ref={dismissible ? focusDetails : undefined}
+        tabIndex={dismissible ? -1 : undefined}
+        aria-label="Replay Details"
+        onKeyDown={(event) => {
+          if (dismissible && event.key === 'Escape') {
+            event.stopPropagation();
+            onCloseDetails();
+          }
+        }}
         className={
           onMap
             ? 'absolute top-14 bottom-auto left-2 z-30 flex max-h-[calc(100%-9rem)] w-72 flex-col'
@@ -72,27 +93,19 @@ export function ReplaySidebar({
         {content}
       </BattleWindow>
     );
-  if (!detailsOpen) return null;
   return (
     <BattleDialog
       label="Replay Details"
       at="playback"
       onCancel={onCloseDetails}
     >
-      <BattleRow>
-        <h2 className="flex-1 font-semibold">Replay Details</h2>
-        <BattleAction
-          icon="close"
-          label="Close Replay Details"
-          onClick={onCloseDetails}
-        />
-      </BattleRow>
       {content}
     </BattleDialog>
   );
 }
 
 function ReplayDetails({
+  onClose,
   gameId,
   battleRules,
   activeTab,
@@ -107,10 +120,16 @@ function ReplayDetails({
   onEventsLoaded,
   onTabChange,
 }: ReplaySidebarProps &
-  Pick<IReplayDetailsProps, 'battleRules'>): React.ReactElement {
+  Pick<IReplayDetailsProps, 'battleRules'> & {
+    readonly onClose?: () => void;
+  }): React.ReactElement {
   return (
     <div className="flex min-h-0 flex-col">
-      <ReplayTabs activeTab={activeTab} onTabChange={onTabChange} />
+      <ReplayTabs
+        activeTab={activeTab}
+        onTabChange={onTabChange}
+        onClose={onClose}
+      />
       <div
         data-battle-scroll=""
         className="min-h-0 overflow-y-auto overscroll-contain"
@@ -158,7 +177,6 @@ function ReplayDetails({
                     ? 'Clear Demo Replay'
                     : 'Clear Match-Log Replay'
               }
-              eventCount={uploadSummary.count}
               minTurn={uploadSummary.minTurn}
               maxTurn={uploadSummary.maxTurn}
             />
@@ -176,7 +194,9 @@ function ReplayDetails({
 function ReplayTabs({
   activeTab,
   onTabChange,
+  onClose,
 }: {
+  readonly onClose?: () => void;
   readonly activeTab: ReplayViewTab;
   readonly onTabChange: (tab: ReplayViewTab) => void;
 }): React.ReactElement {
@@ -194,6 +214,13 @@ function ReplayTabs({
       >
         Battle Log
       </ReplayTabButton>
+      {onClose && (
+        <BattleAction
+          icon="close"
+          label="Close Replay Details"
+          onClick={onClose}
+        />
+      )}
     </div>
   );
 }

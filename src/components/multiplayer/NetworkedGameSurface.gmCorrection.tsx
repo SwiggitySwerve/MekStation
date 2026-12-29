@@ -16,6 +16,7 @@ import {
   plannedCorrection,
   useFormInView,
 } from '@/components/gameplay/TacticalActionDock';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { matchesCanonicalImage } from '@/lib/events/replay/eventValues';
 import { type GmTacticalCommandId } from '@/lib/interventions';
 import {
@@ -33,6 +34,7 @@ import { UNCHANGED } from '@/utils/gameplay/gmDamageRules';
 import { NOT_UNDONE } from '@/utils/gameplay/gmEquipmentCorrection';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
+import { useBattleSurface } from '../gameplay/compactBattle/BattleSurface';
 import {
   BattleSection,
   BattleAction,
@@ -40,7 +42,9 @@ import {
 } from '../gameplay/compactBattle/BattleWindow';
 import { GM_COMMAND_DISPLAY } from '../gameplay/TacticalActionDock/commands/gmReferralCommands';
 import { GmCorrectionEditor } from '../gameplay/TacticalActionDock/GmCorrectionEditor';
+import { GmFactsHost } from '../gameplay/TacticalActionDock/GmWhatStays';
 import styles from './NetworkedGameSurface.module.css';
+import { SideMark } from './SideMark';
 
 const CORRECTIONS: ReadonlyArray<{
   readonly value: GmTacticalCommandId;
@@ -159,6 +163,9 @@ function CorrectionForm({
   const [chosenUnit, setChosenUnit] = useState<string | null>(null);
   const [entered, setEntered] = useState<GmCombatInterventionCorrection>();
   const [sent, setSent] = useState<ISentOrder>();
+  const [picker, setPicker] = useState<HTMLDivElement | null>(null);
+  const [unitPicker, setUnitPicker] = useState<HTMLDivElement | null>(null);
+  const [facts, setFacts] = useState<HTMLDivElement | null>(null);
   const back = (
     <BattleAction
       icon="arrow-left"
@@ -167,6 +174,11 @@ function CorrectionForm({
     />
   );
   const form = useFormInView<HTMLDivElement>('correct-a-value');
+  const setCorrecting = useBattleSurface()?.setCorrecting;
+  React.useLayoutEffect(() => {
+    setCorrecting?.(true);
+    return () => setCorrecting?.(false);
+  }, [setCorrecting]);
   const grid = useMemo(
     () => createRecoveredGridFromSession(session),
     [session],
@@ -190,6 +202,12 @@ function CorrectionForm({
   );
   const toldToAll =
     commandId === 'gm.set-initiative' || commandId === 'gm.set-objective';
+  const saved =
+    !paused && refusal && sent && isRecorded(session, sent)
+      ? hidden && !toldToAll
+        ? 'Corrected. Each side is told only what it may know.'
+        : 'Corrected. Every player sees the new value.'
+      : undefined;
   const choose = (change: () => void): void => {
     setEntered(undefined);
     setSent(undefined);
@@ -215,26 +233,59 @@ function CorrectionForm({
           <GmCorrectionEditor
             commandId={commandId}
             heading={{
-              icon: display.icon,
+              icon: <div className={styles.correctionPicker} ref={setPicker} />,
               label: display.title,
-              unit:
+              // Named as the other GM host names it, so that the heading
+              // and a field never share a name.
+              title: display.label,
+              fullUnit:
                 aboutUnit && unitId ? unitNames.get(unitId)?.full : undefined,
-              side:
-                aboutUnit && unitId
-                  ? session.currentState.units[unitId]?.side
-                  : undefined,
             }}
-            actions={back}
+            actions={
+              <>
+                {commandId === 'gm.correct-attack' && <div ref={setFacts} />}
+                {back}
+              </>
+            }
+            before={
+              <>
+                <ChoiceField
+                  hideLabel
+                  name="correction"
+                  triggerHost={picker}
+                  triggerIcon={display.icon}
+                  label="Correction"
+                  value={commandId}
+                  options={CORRECTIONS}
+                  onEdit={(value) =>
+                    choose(() => setCommandId(value as GmTacticalCommandId))
+                  }
+                />
+                {aboutUnit && unitId && (
+                  <ChoiceField
+                    hideLabel
+                    name="unit"
+                    triggerHost={unitPicker}
+                    label="Unit"
+                    value={unitId}
+                    options={units}
+                    onEdit={(value) => choose(() => setChosenUnit(value))}
+                  />
+                )}
+              </>
+            }
           >
-            <GmValueEntry
-              key={`${commandId}:${unitId}`}
-              request={{ commandId, ctx }}
-              session={session}
-              onChange={(value) => {
-                setSent(undefined);
-                setEntered(value);
-              }}
-            />
+            <GmFactsHost.Provider value={facts}>
+              <GmValueEntry
+                key={`${commandId}:${unitId}`}
+                request={{ commandId, ctx }}
+                session={session}
+                onChange={(value) => {
+                  setSent(undefined);
+                  setEntered(value);
+                }}
+              />
+            </GmFactsHost.Provider>
             {hidden && toldToAll && (
               <p className="px-2 text-sm">Every side is told this at once.</p>
             )}
@@ -246,51 +297,39 @@ function CorrectionForm({
             )}
           </GmCorrectionEditor>
           <BattleRow className={styles.verdict}>
-            <div className={styles.selectors}>
-              <ChoiceField
-                hideLabel
-                name="correction"
-                label="Correction"
-                value={commandId}
-                options={CORRECTIONS}
-                onEdit={(value) =>
-                  choose(() => setCommandId(value as GmTacticalCommandId))
-                }
-              />
-              {aboutUnit && unitId && (
-                <ChoiceField
-                  hideLabel
-                  name="unit"
-                  label="Unit"
-                  value={unitId}
-                  options={units}
-                  onEdit={(value) => choose(() => setChosenUnit(value))}
-                />
-              )}
-            </div>
+            {aboutUnit && unitId && (
+              <div className={styles.selectors}>
+                <SideMark side={session.currentState.units[unitId].side} />
+                <div ref={setUnitPicker} className="min-w-0 flex-1" />
+              </div>
+            )}
             <p
               role="status"
-              className="min-w-0 text-sm empty:h-0"
+              className="min-w-0 px-2 text-sm empty:h-0"
               data-testid="gm-correction-status"
+              data-recorded={saved ? '' : undefined}
+              title={saved}
             >
-              {paused
-                ? 'The battle is paused.'
-                : refusal && sent && isRecorded(session, sent)
-                  ? hidden && !toldToAll
-                    ? 'Corrected. Each side is told only what it may know.'
-                    : 'Corrected. Every player sees the new value.'
-                  : refusal === UNCHANGED
-                    ? null
-                    : refusal && sent && refusal !== UNCHANGED
-                      ? `Not corrected. ${refusal}`
-                      : canRewind && refusal?.endsWith(NOT_UNDONE)
-                        ? `${refusal} Use Rewind Battle to go back to before the hit.`
-                        : refusal}
+              {saved ? (
+                <>
+                  <AppIcon name="check-circle" size="control" />
+                  <span className="sr-only">{saved}</span>
+                </>
+              ) : paused ? (
+                'The battle is paused.'
+              ) : refusal === UNCHANGED ? null : refusal && sent ? (
+                `Not corrected. ${refusal}`
+              ) : canRewind && refusal?.endsWith(NOT_UNDONE) ? (
+                `${refusal} Use Rewind Battle to go back to before the hit.`
+              ) : (
+                refusal
+              )}
             </p>
             <BattleAction
               icon="check"
               label="Correct"
               tone="primary"
+              hidden={!!saved}
               disabled={paused || payloads.length === 0}
               onClick={() => {
                 setSent({

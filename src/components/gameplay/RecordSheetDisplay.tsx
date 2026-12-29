@@ -191,7 +191,7 @@ export function RecordSheetDisplay({
         armed={weapons.length > 0}
         identity={(range) => (
           <RecordSheetHeader
-            armorRange={range}
+            sheetProgress={range}
             unitName={unitName}
             designation={designation}
             destroyed={state.destroyed}

@@ -19,6 +19,7 @@ import {
 } from './helpers/gmTwoPlayerMatchFlow';
 import { holdPosition } from './helpers/gmTwoPlayerTurns';
 import { expectNoOverlap } from './helpers/layout';
+import { expectClearBoard as expectClearMap } from './helpers/mobileBattle';
 import { openBattleObjective } from './helpers/sharedBattle';
 import {
   battlePanel,
@@ -31,6 +32,42 @@ import {
 import { expectReadableWeapons } from './helpers/weaponLayout';
 
 const DESKTOP = { width: 1440, height: 900 };
+
+/** The full chassis and model must fit beside the tabs, including Full Names. */
+async function expectSheetIdentity(panel: Locator, unit: string) {
+  const name = panel.getByTestId('record-sheet-unit-name');
+  await expect(name).toHaveText(unit);
+  await expect(name).toBeInViewport({ ratio: 1 });
+  const clipped = await name.evaluate((label) =>
+    Math.max(
+      label.scrollWidth - label.clientWidth,
+      label.scrollHeight - label.clientHeight,
+    ),
+  );
+  expect(clipped, `${unit} in the sheet heading`).toBeLessThanOrEqual(1);
+  await expect(
+    panel.getByTestId('record-sheet-side-badge').locator('> span'),
+  ).toBeInViewport({ ratio: 1 });
+}
+
+/** The winner can sit below the trophy but must stay inside the button. */
+async function expectFullResultName(page: Page) {
+  const winner = battlePhase(page).getByTestId('phase-name');
+  await expect(winner).toBeVisible();
+  const overflow = await winner.evaluate((el) => {
+    const bar = el.closest('button')!.getBoundingClientRect();
+    const name = el.getBoundingClientRect();
+    return Math.max(
+      el.scrollWidth - el.clientWidth,
+      bar.top - name.top,
+      name.bottom - bar.bottom,
+    );
+  });
+  expect(
+    overflow,
+    'Winner at ' + page.viewportSize()!.width,
+  ).toBeLessThanOrEqual(1);
+}
 
 async function fullUnitNames(page: Page) {
   const labels = page.getByTestId('tabletop-label');
@@ -161,6 +198,7 @@ async function checkRoster(
   await expect(ally).toHaveAccessibleName(new RegExp(unit));
   await expectReadableRoster(page);
   await expectClearRoster(page, panel);
+  if (phoneViewport) await expectClearMap(page, 'Finished roster');
   await expect(panel).not.toContainText('Steady');
   await expect(panel).not.toContainText('Battle complete.');
   const unitId = (await ally.getAttribute('data-testid'))!.slice(
@@ -202,12 +240,13 @@ async function checkRoster(
   const inspect = page.getByTestId('compact-unit');
   await expect(inspect).toHaveAccessibleName(new RegExp('^Inspect ' + unit));
   await inspect[activate]();
-  await expect(name).toHaveText(unit);
+  await expectSheetIdentity(panel, unit);
   const tabs = panel.getByRole('tablist', { name: 'Unit sections' });
   const armorTab = tabs.getByRole('tab', { name: 'Armor' });
   const detailsTab = tabs.getByRole('tab', { name: 'Details' });
   await expect(armorTab).toHaveAttribute('aria-selected', 'true');
   await detailsTab[activate]();
+  await expectSheetIdentity(panel, unit);
   await expect(
     panel.getByTestId('pilot-wounds'),
     'Wounds at ' + width,
@@ -216,11 +255,14 @@ async function checkRoster(
     panel.getByTestId('pilot-name'),
     'Pilot label at ' + width,
   ).toBeInViewport({ ratio: 1, timeout: 1000 });
+  if (phoneViewport) await expectClearMap(page, 'Finished pilot');
   await page.screenshot({
     path: info.outputPath(`sheet-${unit}-${width}.png`),
   });
   await tabs.getByRole('tab', { name: 'Weapons' })[activate]();
+  await expectSheetIdentity(panel, unit);
   await expectReadableWeapons(panel);
+  if (phoneViewport) await expectClearMap(page, 'Finished weapons');
   if (unit === 'BattleMaster BLR-1G') {
     // Both Machine Guns used to paint over LA on the finished sheet.
     const guns = panel
@@ -252,6 +294,7 @@ async function checkRoster(
   await expect(replay).toBeInViewport({ ratio: 1 });
   if (phoneViewport) {
     await armorTab[activate]();
+    await expectClearMap(page, 'Finished armor');
     await expect(panel.getByTestId('location-armor-head')).toBeInViewport({
       ratio: 1,
     });
@@ -493,6 +536,8 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
     await expect(unit.locator('[data-icon-name="notebook"]')).toBeVisible();
     await expectClearRoster(page, panel);
     await showForce(panel, side);
+    if (width !== DESKTOP.width)
+      await expectClearMap(page, 'Eliminated unit roster');
     if (width >= 450 && page.viewportSize()!.height < 400) {
       await panel.evaluate((node) => node.scrollTo(0, 0));
       await result
@@ -508,10 +553,10 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
       else await unit.tap();
     }
     await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
+    if (width !== DESKTOP.width)
+      await expectClearMap(page, 'Eliminated unit sheet');
     if (friendly) {
-      await expect(panel.getByTestId('record-sheet-unit-name')).toHaveText(
-        'Marauder MAD-3R',
-      );
+      await expectSheetIdentity(panel, 'Marauder MAD-3R');
       if (width >= 460 && width <= 568 && !keyboard)
         await expectClearUnitNames(page, panel);
       await expect(panel.getByTestId('record-sheet-destroyed')).toBeInViewport({
@@ -576,11 +621,65 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
   }
 }
 
+async function expectReadableShot(
+  shots: Locator,
+  width: number,
+  first: boolean,
+) {
+  const pager = shots.getByRole('group', { name: 'Shot navigation' });
+  const outcome = first
+    ? pager.getByTestId('shot-outcome')
+    : pager.getByText('Target destroyed');
+  await expect(outcome).toBeInViewport({ ratio: 1 });
+  const description = shots.getByTestId('shot-description');
+  // Allow a short report to fit on one line. When the text scrolls, show
+  // at least two full lines, allowing for integer clientHeight rounding.
+  const { visible, required } = await description.evaluate((element) => {
+    const line = parseFloat(getComputedStyle(element).lineHeight);
+    return {
+      visible: element.clientHeight,
+      required: Math.min(element.scrollHeight, Math.round(2 * line)),
+    };
+  });
+  expect(visible, 'Attack height at ' + width).toBeGreaterThanOrEqual(required);
+  const brokenWords = await outcome.evaluate((element) => {
+    const words: string[] = [];
+    const range = document.createRange();
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      for (const match of (node.textContent ?? '').matchAll(/\S+/g)) {
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        if (range.getClientRects().length > 1) words.push(match[0]);
+      }
+    }
+    return words;
+  });
+  expect(brokenWords, 'Broken outcome words at ' + width).toEqual([]);
+  await expectNoOverlap(
+    [
+      { label: 'Result', locator: outcome },
+      { label: 'Attack', locator: description },
+      {
+        label: 'Next',
+        locator: pager.getByRole('button', { name: 'Next Shot' }),
+      },
+    ],
+    'Full shot outcome at ' + width,
+  );
+}
+
 async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   await checkLoss(host, false, info);
+  await host.setViewportSize({ width: 320, height: 568 });
+  await checkLoss(host, false, info);
   await checkLoss(guest, true, info);
-  for (const width of [460, 568, 520, 390]) {
-    await guest.setViewportSize({ width, height: width === 390 ? 844 : 320 });
+  for (const width of [460, 450, 568, 520, 390, 320]) {
+    await guest.setViewportSize({
+      width,
+      height: width === 390 ? 844 : width === 320 ? 568 : 320,
+    });
     const review = guest.getByRole('button', { name: 'Review 2 shots' });
     await expect(review.locator('[data-icon-name=list]')).toBeVisible();
     await review.tap();
@@ -590,12 +689,14 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
         .locator('[data-icon-name="close"]'),
     ).toBeVisible();
     const shots = guest.getByRole('region', { name: 'Shooting Results' });
+    await expectFullResultName(guest);
     for (const first of [true, false]) {
       await expect(shots).toContainText(
         first ? /1 of 2.*missed/i : /2 of 2.*destroyed/i,
       );
       const result = guest.getByTestId('match-result');
       await expectClearUnitNames(guest, shots);
+      await expectReadableShot(shots, width, first);
       const marker = guest.getByTestId('reviewed-shot-marker').locator('rect');
       await expect(marker).toBeInViewport({ ratio: 1 });
       await expect(async () => {
@@ -614,9 +715,26 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
       await result
         .getByRole('link', { name: 'Watch Replay' })
         .tap({ trial: true });
+      const description = shots.getByTestId('shot-description');
+      if (
+        await description.evaluate(
+          (el) =>
+            el.scrollHeight > el.clientHeight + 1 &&
+            CSS.supports('container-type: scroll-state'),
+        )
+      ) {
+        const cue = () =>
+          description.evaluate((el) => getComputedStyle(el, '::after').content);
+        await expect.poll(cue).toContain('↓');
+        await description.evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+        });
+        await expect.poll(cue).toContain('↑');
+      }
       await shots
         .getByRole('button', { name: first ? 'Next Shot' : 'Previous Shot' })
         .tap({ timeout: 3500 });
+      await expect(description).toHaveJSProperty('scrollTop', 0);
     }
     await expect(shots).toContainText(/1 of 2/);
     await guest.getByRole('button', { name: 'Close Shots' }).tap();
@@ -639,6 +757,7 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
     timeout: 1000,
   });
   await expectClearRoster(guest, panel, false);
+  await expectClearMap(guest, 'Narrow roster');
   await guest.screenshot({ path: info.outputPath('narrow-roster.png') });
   await battlePhase(guest).tap();
   await replay.tap({ trial: true });
@@ -646,6 +765,8 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   await panel.getByRole('button', { name: /Marauder.*Eliminated/ }).tap();
   await panel.getByRole('tab', { name: 'Armor' }).tap();
   await expect(result).toBeHidden();
+  await expectSheetIdentity(panel, 'Marauder MAD-3R');
+  await expectClearMap(guest, 'Narrow armor');
   await expect(panel.getByTestId('location-armor-head')).toBeInViewport({
     ratio: 1,
   });
@@ -655,7 +776,11 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   const review = guest.getByRole('button', { name: 'Review 2 shots' });
   await review.tap();
   await expect(result).toBeHidden();
+  const receipt = guest.getByRole('region', { name: 'Shooting Results' });
+  await expectFullResultName(guest);
+  await expectReadableShot(receipt, 400, true);
   await guest.getByRole('button', { name: 'Next Shot' }).tap();
+  await expectReadableShot(receipt, 400, false);
   await expect(
     guest.getByRole('region', { name: 'Shooting Results' }),
   ).toContainText('2 of 2');
@@ -700,7 +825,10 @@ for (const [ending, hostOutcome, guestOutcome] of [
     request,
   }, info) => {
     test.setTimeout(180_000);
-    const host = await browser.newPage({ viewport: DESKTOP });
+    const host = await browser.newPage({
+      viewport: DESKTOP,
+      hasTouch: ending === 'finished volley',
+    });
     const guest = await browser.newPage({ viewport: DESKTOP, hasTouch: true });
     let ids: readonly string[] = [];
     try {
@@ -842,16 +970,20 @@ for (const device of ['phone', 'desktop'])
       await guest.getByTestId('concede-button').click();
       await guest.getByTestId('concede-button-confirm').click();
       await expect(guest.getByTestId('match-result')).toContainText('DEFEAT');
-      const panel = battlePanel(guest);
-      await expect(panel).toHaveAttribute('data-battle-panel', 'details');
-      await expectClearDetails(guest);
-      await closeBattlePanel(guest);
+      await expect(battlePanel(guest)).toBeHidden();
+      if (device === 'phone') {
+        for (const [width, height] of [
+          [320, 568],
+          [568, 320],
+          [390, 844],
+        ]) {
+          await guest.setViewportSize({ width, height });
+          await expect(guest.getByTestId('match-result')).toBeVisible();
+          await expectClearMap(guest, 'Guest after concession');
+        }
+      }
       await expectClearUnitNames(guest);
-      expect(
-        await guest
-          .getByTestId('phase-name')
-          .evaluate((el) => el.scrollWidth - el.clientWidth),
-      ).toBeLessThanOrEqual(1);
+      await expectFullResultName(guest);
       for (const player of [guest, host]) {
         await openBattleDetails(player, 'Match Details');
         await expectClearDetails(player);

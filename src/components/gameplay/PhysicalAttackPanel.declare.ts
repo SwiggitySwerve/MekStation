@@ -102,6 +102,9 @@ export function usePhysicalAttackDeclaration({
   meleeTargets,
   onResult,
 }: IPhysicalAttackDeclarationArgs): IPhysicalAttackDeclaration {
+  const setPhysicalAttackTarget = usePhysicalAttackPlanStore(
+    (s) => s.setPhysicalAttackTarget,
+  );
   const setPhysicalAttackType = usePhysicalAttackPlanStore(
     (s) => s.setPhysicalAttackType,
   );
@@ -127,6 +130,11 @@ export function usePhysicalAttackDeclaration({
 
   const stageOption = useCallback(
     (option: IPhysicalAttackOption) => {
+      // A lone target was listed without a tap, so the draft has none yet.
+      const draft = usePhysicalAttackPlanStore.getState().physicalAttackPlan;
+      if (draft.targetUnitId === null) {
+        setPhysicalAttackTarget(physicalAttackPlan.targetUnitId);
+      }
       stagePhysicalAttackOption({
         option,
         selectedINarcPod: physicalAttackPlan.selectedINarcPod,
@@ -138,6 +146,8 @@ export function usePhysicalAttackDeclaration({
     },
     [
       physicalAttackPlan.selectedINarcPod,
+      physicalAttackPlan.targetUnitId,
+      setPhysicalAttackTarget,
       setPhysicalAttackType,
       setPhysicalAttackTwoHandedZweihander,
       setPhysicalAttackINarcPod,

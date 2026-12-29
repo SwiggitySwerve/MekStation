@@ -93,6 +93,11 @@ describe('TacticalActionDock GM intervention surface', () => {
         gmIntervention={{ preview: previewFor }}
       />,
     );
+    expect(
+      screen
+        .getByTestId('command-btn-gm.set-lifecycle')
+        .querySelector('[data-icon-name="rescued"]'),
+    ).toBeTruthy();
     await user.click(screen.getByTestId('command-btn-gm.set-heat-ammo'));
     const heat = screen.getByTestId('gm-value-heat');
     expect(heat).toHaveValue(3);
@@ -362,9 +367,7 @@ describe('TacticalActionDock GM intervention surface', () => {
   it('says what a rescue does and asks for nothing', () => {
     openGmCommand('gm.set-lifecycle');
     const entry = screen.getByTestId('gm-value-entry');
-    expect(entry).toHaveTextContent(
-      'The unit leaves the battle alive and counts as recovered.',
-    );
+    expect(entry).toHaveTextContent('Leaves alive · counts as recovered');
     expect(entry.querySelector('input, select')).toBeNull();
     useGameplayStore.setState({ session: null });
   });
@@ -513,6 +516,55 @@ describe('TacticalActionDock GM intervention surface', () => {
       expect(cancel).toHaveBeenCalledTimes(action === 'cancel' ? 1 : 0);
     },
   );
+
+  it('shortens the initiative preview without editing the approved effect', () => {
+    const publicEffect = {
+      summary:
+        'Initiative is rolled. The winning side then chooses who acts first.',
+      changedStateRefs: [],
+    };
+    const approve = jest.fn();
+    render(
+      <TacticalActionDock
+        ctx={makeCtx({ phase: GamePhase.Initiative })}
+        shellMode="gm"
+        onAction={jest.fn()}
+        gmIntervention={{
+          preview: () => makePreview({ publicEffect }),
+          approve,
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('command-btn-gm.advance-phase'));
+    expect(
+      screen.getByTestId('gm-intervention-public-effect'),
+    ).toHaveTextContent('Roll initiative · winner picks first side');
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(approve).toHaveBeenCalledWith(
+      expect.objectContaining({ publicEffect }),
+    );
+  });
+
+  it('keeps the unrolled initiative warning short', () => {
+    const preview = makePreview({
+      status: 'rejected',
+      publicEffect: undefined,
+      reason: 'Initiative has not been rolled for this turn.',
+    });
+    render(
+      <TacticalActionDock
+        ctx={makeCtx({ phase: GamePhase.Initiative })}
+        shellMode="gm"
+        onAction={jest.fn()}
+        gmIntervention={{ preview: () => preview }}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('command-btn-gm.set-initiative'));
+    expect(screen.getByTestId('gm-intervention-refusal')).toHaveTextContent(
+      /^Initiative not rolled$/,
+    );
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+  });
 
   it('opens an accessible GM confirmation from the preview service', () => {
     const onAction = jest.fn();

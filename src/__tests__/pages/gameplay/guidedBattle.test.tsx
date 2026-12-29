@@ -88,8 +88,11 @@ describe('Guided Battle integration on a wide display', () => {
       );
     }
     seek(0.97);
-    expect(action).toHaveTextContent('4 + 5');
-    expect(action).toHaveTextContent('2 + 4');
+    expect(action).toHaveTextContent(steps[0].title);
+    expect(action).not.toHaveTextContent('4 + 5');
+    expect(
+      within(action).getByRole('button', { name: 'Action Details' }),
+    ).toBeVisible();
     go((s) => !!s.move && s.actorId === 'demo-lantern');
     seek(1);
     expect(within(board).getAllByTestId('movement-arrow')).toHaveLength(2);

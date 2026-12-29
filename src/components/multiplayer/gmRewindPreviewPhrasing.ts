@@ -133,7 +133,7 @@ export function describeRewindCommitted(result: CommitOk): string {
 export function describeRewindBlastRadius(
   preview: PreviewOk,
   /** The turn and phase the battle goes back to, for example "Turn 2, Movement". */
-  place: string,
+  place?: string,
 ): string {
   const artifactCount = preview.entries.length;
   const viewerCount = preview.changedViewerIds.length;
@@ -149,10 +149,8 @@ export function describeRewindBlastRadius(
         ? '1 person will see the battle change.'
         : `${viewerCount} people will see the battle change.`;
 
-  return (
-    `The battle goes back to ${place}, and every later order is taken ` +
-    `back. ${viewerClause} ${artifactClause}`
-  );
+  const backTo = place ? `Return to ${place}. ` : '';
+  return `${backTo}Undo all later orders. ${viewerClause} ${artifactClause}`;
 }
 
 export interface IGmRewindArm {

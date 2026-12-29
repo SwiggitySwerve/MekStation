@@ -165,7 +165,7 @@ export function BattleView3D({
           <AppIcon name="rotate-right" />
         </button>
         <div
-          className={`${battleWindowClass} text-tactical-text-strong pointer-events-none px-2 py-1 text-xs font-semibold`}
+          className={`${battleWindowClass} text-tactical-text-strong pointer-events-none absolute right-[calc(100%+4px)] w-max px-2 py-1 text-xs font-semibold tabular-nums`}
           data-testid="battle-view-3d-heading"
           data-heading-degrees={degrees}
         >

@@ -92,7 +92,8 @@ export function attackChoices(session: IGameSession) {
     const by = attackType
       ? physicalAttackTypeLabel(attackType).replace(/[-_]/g, ' ')
       : ((weaponId && weapons[mountKey(attackerId, weaponId)]) ?? 'Shot');
-    const made = `${nameOf(attackerId)}, ${by} at ${nameOf(targetId)}`;
+    // Two lines and no sentence: who at whom, then by what and what it did.
+    const made = `${nameOf(attackerId)} → ${nameOf(targetId)}\n${by}`;
     const did = !attack.hit
       ? 'miss'
       : [
@@ -107,7 +108,7 @@ export function attackChoices(session: IGameSession) {
     return {
       attack,
       value: String(attack.attackSequence),
-      label: label(made, `: ${did}`),
+      label: label(made, ` · ${did}`),
     };
   });
   return labelled.reverse();

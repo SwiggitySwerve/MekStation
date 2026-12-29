@@ -35,6 +35,7 @@ export function shownBattleGoal(
   readonly label: string;
   readonly detail: string;
   readonly standing?: string;
+  readonly summary?: string;
 } {
   const standing = [
     missionStanding(state, viewer),

@@ -90,7 +90,9 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Show battle orders' }));
-    fireEvent.click(screen.getByTestId('command-btn-gm.advance-phase'));
+    const advance = screen.getByTestId('command-btn-gm.advance-phase');
+    expect(advance.querySelector('[data-icon-name="lock"]')).toBeVisible();
+    fireEvent.click(advance);
 
     expect(preview).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -107,6 +109,7 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       name: 'Advance Phase (GM)',
     });
     expect(dialog).toHaveAttribute('data-gm-preview-status', 'ready');
+    expect(dialog.querySelector('[data-icon-name="lock"]')).toBeVisible();
     expect(
       within(dialog).getByTestId('gm-intervention-private-detail'),
     ).toHaveTextContent('Hidden GM-only table note.');
@@ -222,7 +225,11 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       const base = H.createDemoSession();
       const session = {
         ...base,
-        currentState: { ...base.currentState, phase: GamePhase.Initiative },
+        currentState: {
+          ...base.currentState,
+          phase: GamePhase.Initiative,
+          firstMover: undefined,
+        },
       };
       useGameplayStore.setState({ session });
       renderLayout({
@@ -237,8 +244,31 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       });
       if (battle === 'compact-battle')
         fireEvent.click(screen.getByTestId('compact-orders'));
+      const iconRow = (label: string, count: number) => {
+        const actions = within(
+          screen.getByRole('group', { name: label }),
+        ).getAllByRole('button');
+        expect(actions).toHaveLength(count);
+        for (const action of actions) {
+          expect(action.textContent).toBe('');
+          expect(action).toHaveAttribute('data-battle-action', 'quiet');
+          expect(action.title).toMatch(/\(GM\)$/);
+          expect(action).toHaveAccessibleName(action.title);
+          expect(action.querySelector('[data-icon-name]')).toBeVisible();
+        }
+      };
+      iconRow('Battle orders', 5);
       expect(screen.queryByRole('group', { name: 'Unit orders' })).toBeNull();
-      expect(screen.getByTestId('command-btn-gm.set-initiative')).toBeVisible();
+      expect(
+        screen
+          .getByTestId('command-btn-gm.advance-phase')
+          .querySelector('[data-icon-name="roll"]'),
+      ).toBeVisible();
+      expect(
+        screen
+          .getByTestId('command-btn-gm.set-initiative')
+          .querySelector('[data-icon-name="first"]'),
+      ).toBeVisible();
       for (const id of [
         'correct-attack',
         'restore-equipment',
@@ -249,6 +279,7 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
         expect(empty).toBeEnabled();
       }
       fireEvent.click(screen.getByTestId('unit-token-unit-player-1'));
+      iconRow('Unit orders', 4);
       const unit = screen.getByRole('group', { name: 'Unit orders' });
       expect(
         within(unit).getByTestId('command-btn-gm.set-damage'),
@@ -259,7 +290,9 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       );
       expect(screen.queryByTestId('command-btn-gm.set-damage')).toBeNull();
       expect(screen.getByTestId('command-btn-gm.set-initiative')).toBeVisible();
-      fireEvent.click(screen.getByRole('button', { name: 'Show unit orders' }));
+      const showUnit = screen.getByRole('button', { name: 'Show unit orders' });
+      expect(showUnit.querySelector('[data-icon-name="mech"]')).toBeVisible();
+      fireEvent.click(showUnit);
       expect(screen.getByTestId('command-btn-gm.set-damage')).toBeVisible();
       expect(screen.queryByTestId('command-btn-gm.set-initiative')).toBeNull();
     });
@@ -317,7 +350,8 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
         );
         // The title says whose tools they are, so no button repeats it.
         const damage = screen.getByTestId('command-btn-gm.set-damage');
-        expect(damage).toHaveTextContent(/^Damage$/);
+        expect(damage.textContent).toBe('');
+        expect(damage).toHaveAttribute('title', 'Set Damage (GM)');
         expect(damage).toHaveAccessibleName('Set Damage (GM)');
         // A tap picks the unit to correct and leaves the player's selection.
         fireEvent.click(screen.getByTestId('unit-token-unit-opponent-1'));

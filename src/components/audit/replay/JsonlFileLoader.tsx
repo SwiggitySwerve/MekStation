@@ -232,14 +232,14 @@ export function JsonlFileLoader({
             </span>
           </div>
           <span className="text-text-theme-muted block text-xs">
-            {plural(eventCount ?? 0, 'event')}
+            {eventCount !== undefined && plural(eventCount, 'event')}
             {typeof minTurn === 'number' && typeof maxTurn === 'number'
-              ? `, turns ${minTurn}–${maxTurn}`
+              ? `${eventCount === undefined ? 'Turns' : ', turns'} ${minTurn}–${maxTurn}`
               : ''}
           </span>
         </div>
         <BattleAction
-          icon="close"
+          icon="media-eject"
           label={clearAriaLabel}
           title={clearLabel}
           onClick={handleClearClick}

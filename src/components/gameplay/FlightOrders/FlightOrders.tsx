@@ -24,6 +24,8 @@ import {
   BattleCheck,
   BattleCount,
 } from '../compactBattle/BattleFields';
+import scrollStyles from '../compactBattle/BattleScroll.module.css';
+import { BattleScrollRim } from '../compactBattle/BattleScrollRim';
 import { FACING_LABELS } from '../FacingPicker.model';
 import { BombLoads } from './BombLoads';
 import { Field } from './Field';
@@ -55,13 +57,26 @@ export interface IFlightOrdersProps {
   readonly onCommit?: (orders: IAircraftOrders | null) => void;
 }
 
+function FlightOptions({ children }: React.PropsWithChildren) {
+  return (
+    <div data-flight-list="">
+      <BattleScrollRim className={scrollStyles.rim} />
+      <div data-flight-options="">
+        <div>{children}</div>
+      </div>
+    </div>
+  );
+}
+
 /** Thrust, end altitude, the way off the map and whom the path flies over. */
 function Summary({
   summary,
   leavesForGood,
+  showAltitude,
 }: {
   readonly summary: IFlightSummary;
   readonly leavesForGood: boolean;
+  readonly showAltitude: boolean;
 }): React.ReactElement {
   const { thrust, safeThrust, maxThrust, strikes, passed } = summary;
   const { controlRolls, strainRolls } = summary;
@@ -69,8 +84,13 @@ function Summary({
   return (
     <>
       <p data-testid="flight-summary">
-        Thrust {thrust}/{safeThrust} safe · {maxThrust} max ·{' '}
-        <abbr title="Altitude">Alt</abbr> {summary.altitude}
+        Thrust {thrust}/{safeThrust} safe · {maxThrust} max
+        {showAltitude && (
+          <>
+            {' · '}
+            <abbr title="Altitude">Alt</abbr> {summary.altitude}
+          </>
+        )}
         {summary.leftMap &&
           (leavesForGood ? ' · Exit' : ' · Back T' + summary.returnTurn)}
       </p>
@@ -116,6 +136,16 @@ export function FlightOrders({
   const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
   const commitFlight = useGameplaySelector((state) => state.commitFlight);
   const [turnAt, setTurnAt] = useState(0);
+  const [altitudeVisible, setAltitudeVisible] = useState(false);
+  const trackAltitude = React.useCallback((field: HTMLDivElement | null) => {
+    if (!field || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setAltitudeVisible(entry.intersectionRatio === 1),
+      { root: field.closest('[data-flight-options]'), threshold: 1 },
+    );
+    observer.observe(field);
+    return () => observer.disconnect();
+  }, []);
   if (!unit) return null;
   const setDraft = (orders: IAircraftOrders | null) =>
     setFlightOrders(orders && { unitId, orders });
@@ -185,7 +215,7 @@ export function FlightOrders({
 
   return frame(
     <>
-      <div className="contents" data-flight-options>
+      <FlightOptions>
         <div
           className="flex flex-wrap items-end gap-x-4 gap-y-2"
           data-flight-settings
@@ -215,7 +245,7 @@ export function FlightOrders({
               />
             </Field>
           )}
-          <Field caption="Altitude">
+          <Field caption="Altitude" ref={trackAltitude}>
             <BattleCount
               hideLabel
               label="Altitude"
@@ -250,7 +280,7 @@ export function FlightOrders({
                 {(['left', 'right'] as const).map((direction) => (
                   <BattleAction
                     label={direction === 'left' ? 'Turn Left' : 'Turn Right'}
-                    icon={direction === 'left' ? 'rotate-left' : 'rotate-right'}
+                    icon={direction === 'left' ? 'flight-left' : 'flight-right'}
                     key={direction}
                     type="button"
                     disabled={disabled}
@@ -267,7 +297,7 @@ export function FlightOrders({
         </div>
 
         {orders.turns.length > 0 && (
-          <ul aria-label="Ordered Turns" className="flex flex-wrap gap-2">
+          <ul aria-label="Ordered Turns">
             {orders.turns.map((turn, index) => (
               <li key={index} className="flex items-center gap-1 pl-2">
                 {turn.direction === 'left' ? 'Left' : 'Right'} after{' '}
@@ -288,7 +318,7 @@ export function FlightOrders({
         )}
 
         {orders.entry && (
-          <div className="flex flex-wrap gap-2">
+          <div>
             <BattleSelect
               label="Entry Hex"
               disabled={disabled}
@@ -344,11 +374,17 @@ export function FlightOrders({
           disabled={disabled}
           onChange={change}
         />
-      </div>
+      </FlightOptions>
 
       <div data-flight-outcome="">
         {plan.ok ? (
-          <Summary summary={plan.summary} leavesForGood={leavesForGood} />
+          <Summary
+            summary={plan.summary}
+            leavesForGood={leavesForGood}
+            showAltitude={
+              !altitudeVisible || plan.summary.altitude !== orders.altitude
+            }
+          />
         ) : (
           <BattleRow role="alert">{plan.reason}.</BattleRow>
         )}

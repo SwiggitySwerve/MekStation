@@ -24,7 +24,7 @@ import type { BattleView3DSceneProps } from './BattleView3D.types';
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { CLICK_DRAG_TOLERANCE_PX } from './BattleView3D.hover';
 import { partsFor } from './BattleView3D.parts';
-import { Rings } from './BattleView3D.rings';
+import { Rings, unitMask } from './BattleView3D.rings';
 import { selectSculptedTokens } from './BattleView3D.sculptBatch';
 import { sculptLocalMesh } from './BattleView3D.sculptGeometry';
 import { SculptLayer, type SculptedTokens } from './BattleView3D.sculpts';
@@ -180,6 +180,7 @@ export function Units({
             raycast={() => null}
           >
             <meshStandardMaterial
+              {...unitMask}
               roughness={tone === 'body' ? 0.55 : 0.7}
               metalness={0.3}
               flatShading

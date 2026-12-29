@@ -19,6 +19,7 @@ import {
   type ILabelPlateMetrics,
   type ILabelRect,
 } from '../labelLayout';
+import { verticalLeader } from '../labelSlots';
 
 const layoutTabletopLabels = (
   items: readonly ILabelLayoutItem[],
@@ -129,6 +130,72 @@ describe('measured plate widths', () => {
 });
 
 describe('layoutTabletopLabels', () => {
+  it('uses a direction marker when only a fragment of a secondary name fits', () => {
+    const hunchback = item('hunchback', 43, 85, {
+      fullText: 'Hunchback',
+      shortText: 'Hunc…',
+      model: SCOUT,
+    });
+    const scene = {
+      scale: 1,
+      controls: [],
+      viewport: { x: 0, y: 0, width: 86, height: 150 },
+    };
+    expect(layoutTabletopLabels([hunchback], scene)[0].detail).toBe(
+      LabelDetail.Arrow,
+    );
+    // The acting unit keeps its name even in the same narrow gap.
+    expect(
+      layoutTabletopLabels([{ ...hunchback, priority: 1 }], scene)[0].detail,
+    ).toBe(LabelDetail.Short);
+  });
+
+  it('ends a leader from below at the base rim instead of the head', () => {
+    const unit = item('catapult', 56, 53, {
+      model: SCOUT,
+      fullText: 'Catapult',
+    });
+    const [tag] = layoutTabletopLabels([unit], {
+      scale: 1,
+      controls: [],
+      viewport: { x: 0, y: 0, width: 112, height: 200 },
+    });
+    expect(tag.slot).toBe(LabelSlot.Below);
+    expect(tag.leader?.to).toEqual({
+      x: unit.anchor.x,
+      y: unit.anchor.y + SCOUT.bottom,
+    });
+  });
+
+  it('stops an outlined movement connector before its bend can cross the base', () => {
+    const anchor = { x: 75, y: 60 };
+    const leader = verticalLeader(
+      { x: 65, y: 120, width: 98, height: 20 },
+      anchor,
+      SCOUT,
+      [],
+    )!;
+    expect(leader.to.y).toEqual(anchor.y + SCOUT.bottom);
+    expect(leader.bends?.every((p) => p.y >= leader.to.y)).toBe(true);
+  });
+
+  it('drops a line when another token stands between the plate and the rim', () => {
+    const units = [
+      item('actor', 56, 53, { model: SCOUT, priority: 0 }),
+      item('nearby', 56, 60, { model: { halfWidth: 6, top: -8, bottom: 8 } }),
+    ];
+    const tags = layoutTabletopLabels(units, {
+      scale: 1,
+      controls: [],
+      viewport: { x: 0, y: 0, width: 112, height: 200 },
+    });
+    expect(byId(tags, 'actor')).toMatchObject({
+      slot: LabelSlot.Below,
+      detail: LabelDetail.Full,
+      leader: null,
+    });
+  });
+
   it('keeps both names for two diagonally adjacent scouts without overlap', () => {
     // Flat-top neighbours: 60 apart in x, half the 52.65 row spacing in y.
     const items = [
@@ -796,3 +863,46 @@ it('slides the acting name under the miniature beside Shot Details', () => {
   expect(tag.rect.x + tag.rect.width).toBeLessThan(154);
   expect(tag.rect.x + tag.rect.width).toBeGreaterThan(126);
 });
+
+it.each(['left', 'right'])(
+  'keeps the whole Marauder name above its crowded firing line on the %s edge',
+  (edge) => {
+    const scale = 0.296;
+    const viewport = { x: 0, y: 0, width: 320, height: 568 };
+    const x = (px: number) => (edge === 'left' ? px : viewport.width - px);
+    const model = { top: -22, bottom: 22, halfWidth: 32 };
+    const actor = item('marauder', x(42.65), 418, {
+      model,
+      priority: 0,
+      protectCosts: true,
+      fullText: 'Marauder',
+      shortText: 'Mara…',
+    });
+    const allies = [1, 2, 3].map((i) =>
+      item(String(i), x(42.65 + i * 18), 418 + i * 8, {
+        model,
+        namesAllowed: false,
+      }),
+    );
+    const controls = [
+      { x: edge === 'left' ? 124 : 4, y: 344, width: 192, height: 142 },
+      { x: 4, y: 518, width: 312, height: 46 },
+    ];
+    const units = [actor, ...allies];
+    const tags = layoutTabletopLabels(units, {
+      scale,
+      viewport,
+      controls,
+      keepouts: controls,
+      requireClearNames: true,
+    });
+    const tag = byId(tags, actor.id);
+    expect(tag.detail).toBe(LabelDetail.Full);
+    expect(headroom(tag, actor, scale)).toBeGreaterThan(0);
+    expect(headroom(tag, actor, scale)).toBeLessThan(24);
+    expect(tag.rect.x).toBeGreaterThanOrEqual(2);
+    expect(tag.rect.x + tag.rect.width).toBeLessThanOrEqual(318);
+    expect(controls.some((r) => rectsOverlap(r, tag.rect))).toBe(false);
+    expectNoClashes(tags, units, scale);
+  },
+);

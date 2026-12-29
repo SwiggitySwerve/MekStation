@@ -137,6 +137,10 @@ describe('PhysicalAttackPanel inline preview', () => {
     const damage = screen.getByTestId('physical-forecast-damage-section');
     expect(damage).toHaveTextContent('Fall on miss');
     expect(damage).toHaveTextContent('Damage on hit');
+    const hit = screen.getByTestId('physical-forecast-damage').parentElement!;
+    expect(hit).toHaveTextContent('Damage on hit');
+    expect(hit).not.toHaveTextContent('Fall on miss');
+    expect(hit.nextElementSibling).toHaveTextContent('Fall on miss');
   });
 
   it('keeps the miss warning for a kick shortcut without a specified leg', () => {

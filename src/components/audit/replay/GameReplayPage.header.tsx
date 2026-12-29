@@ -18,7 +18,10 @@ interface ReplayHeaderProps {
   readonly replay: ReplayProjection;
   readonly showKeyboardHelp: boolean;
   readonly onToggleKeyboardHelp: () => void;
-  /** Opens the compact details surface. The button renders only when supplied. */
+  /** Map details open on request. An empty desktop keeps its file picker. */
+  readonly compact?: boolean;
+  readonly detailsRef?: React.Ref<HTMLButtonElement>;
+  readonly showingEvent?: boolean;
   readonly onOpenDetails?: () => void;
   /** Whether the details surface is open; drives aria-expanded. */
   readonly detailsOpen?: boolean;
@@ -33,7 +36,7 @@ export function ReplayBattleRules({
 }): React.ReactElement {
   return (
     <div
-      className="border-edge-box border-t p-2"
+      className="border-edge-box border-t px-2"
       data-testid="replay-battle-rules"
     >
       {battleRules.kind === 'unreadable' ? (
@@ -44,6 +47,7 @@ export function ReplayBattleRules({
       ) : (
         <BattleRulesSummary
           title={BATTLE_RULES_TITLE}
+          compactTitle="Rules"
           chosen={
             battleRules.kind === 'recorded' ? battleRules.chosen : undefined
           }
@@ -63,6 +67,9 @@ export function ReplayHeader({
   showKeyboardHelp,
   onToggleKeyboardHelp,
   onOpenDetails,
+  compact,
+  detailsRef,
+  showingEvent,
   detailsOpen = false,
 }: ReplayHeaderProps): React.ReactElement {
   return (
@@ -94,12 +101,14 @@ export function ReplayHeader({
               {replaySourceLabel}
             </span>
           )}
-          <span
-            className="text-text-theme-muted truncate text-xs whitespace-nowrap sm:text-sm"
-            data-testid="replay-event-count"
-          >
-            {plural(replay.totalEvents, 'event')}
-          </span>
+          {!showingEvent && (
+            <span
+              className="text-text-theme-muted truncate text-xs whitespace-nowrap sm:text-sm"
+              data-testid="replay-event-count"
+            >
+              {plural(replay.totalEvents, 'event')}
+            </span>
+          )}
         </div>
       </div>
 
@@ -125,6 +134,7 @@ export function ReplayHeader({
         {onOpenDetails && (
           <button
             type="button"
+            ref={detailsRef}
             onClick={onOpenDetails}
             className={`touch-target rounded-control flex items-center justify-center transition-colors ${
               detailsOpen
@@ -133,7 +143,7 @@ export function ReplayHeader({
             }`}
             title="Replay Details"
             aria-label="Replay Details"
-            aria-haspopup="dialog"
+            aria-haspopup={compact ? 'dialog' : undefined}
             aria-expanded={detailsOpen}
             data-testid="replay-details-toggle"
           >

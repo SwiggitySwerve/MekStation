@@ -5,13 +5,21 @@
  * cannot verify ends in a refusal that names the way back in.
  */
 import '@testing-library/jest-dom';
-import { render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 
 import type { ICoopCampaignStoredToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import type { MatchLoadFailure } from '@/lib/multiplayer/client';
 import type { ICoopMissionEntryPorts } from '@/pages-modules/gameplay/encounters/useCoopMissionEntry';
 
+import { createDemoSession } from '@/__fixtures__/gameplay';
+import { openMatchDetails } from '@/components/multiplayer/__tests__/matchDetails.test-support';
 import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
 import { useEncounterStore } from '@/stores/useEncounterStore';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
@@ -20,6 +28,7 @@ import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 const sessionCalls: unknown[][] = [];
 const sendIntent = jest.fn();
 const surfaceProps: Record<string, unknown>[] = [];
+let mockRealSurface = false;
 let sessionStatus = 'ready';
 let sessionClosedInfo: { code?: string; reason?: string } | null = null;
 let sessionMirror: unknown = null;
@@ -71,7 +80,17 @@ jest.mock('@/hooks/useMultiplayerSession', () => ({
 jest.mock('@/components/multiplayer/NetworkedGameSurface', () => ({
   NetworkedGameSurface: (props: Record<string, unknown>) => {
     surfaceProps.push(props);
-    return <div data-testid="networked-game-surface" />;
+    if (mockRealSurface) {
+      const { NetworkedGameSurface } = jest.requireActual(
+        '@/components/multiplayer/NetworkedGameSurface',
+      );
+      return <NetworkedGameSurface {...props} />;
+    }
+    return (
+      <div data-testid="networked-game-surface">
+        {props.roomHeader as React.ReactNode}
+      </div>
+    );
   },
 }));
 
@@ -182,6 +201,7 @@ beforeEach(() => {
   useEncounterStore.setState({ loadEncounters: async () => undefined });
   sessionCalls.length = 0;
   surfaceProps.length = 0;
+  mockRealSurface = false;
   sessionStatus = 'ready';
   sessionClosedInfo = null;
   sessionMirror = null;
@@ -194,6 +214,38 @@ beforeEach(() => {
 });
 
 describe('CoopMissionTacticalPanel', () => {
+  it('fills the match viewport and keeps a single co-op warning inside Match Details', async () => {
+    sessionMirror = createDemoSession();
+    mockRealSurface = true;
+    const onCopy = jest.fn(async () => false);
+    renderPanel({
+      details: {
+        encounterName: 'Long Pond',
+        description: 'Protect the convoy.',
+        onCopy,
+      },
+    });
+    const board = await screen.findByTestId('networked-game-surface');
+    expect(board).toHaveAttribute('data-fit-viewport', 'true');
+    expect(board.closest('[data-layout="match"]')).not.toBeNull();
+    expect(screen.queryByText(/Co-op missions may fail/)).toBeNull();
+    const details = within(openMatchDetails());
+    expect(details.getByText(/Co-op missions may fail/)).toBeInTheDocument();
+    expect(details.getAllByText('Preview')).toHaveLength(1);
+    expect(details.queryByText(/Hosted matches may stop/)).toBeNull();
+    expect(details.getByText('Long Pond')).toBeVisible();
+    expect(details.getByText('Protect the convoy.')).toBeVisible();
+    expect(
+      details.getByRole('link', { name: 'Back to Missions' }),
+    ).toHaveAttribute('href', '/gameplay/campaigns/campaign-1/missions');
+    expect(
+      details.getByRole('link', { name: 'Open campaign' }),
+    ).toHaveAttribute('href', '/gameplay/campaigns/campaign-1');
+    fireEvent.click(details.getByRole('button', { name: 'Copy Encounter' }));
+    expect(await details.findByText('Failed to copy encounter')).toBeVisible();
+    expect(onCopy).toHaveBeenCalledTimes(1);
+  });
+
   it('renders nothing for an encounter that is not a hosted co-op mission', () => {
     const p = ports();
     const { container } = renderPanel({
@@ -267,8 +319,17 @@ describe('CoopMissionTacticalPanel', () => {
 
   it('refuses an expired bearer before any request and names the rejoin path', async () => {
     const p = ports({ readCredential: jest.fn(() => storedToken(PAST)) });
-    renderPanel({ ports: p });
+    renderPanel({
+      ports: p,
+      renderPage: (body) => (
+        <section data-testid="encounter-detail-page">{body}</section>
+      ),
+    });
     const refusal = await screen.findByTestId('coop-mission-refusal');
+    expect(screen.getByTestId('encounter-detail-page')).toContainElement(
+      refusal,
+    );
+    expect(screen.queryByTestId('lobby-match-surface')).toBeNull();
     expect(refusal).toHaveTextContent(/expired/i);
     expect(
       screen.getByRole('link', { name: /rejoin this mission/i }),
@@ -333,6 +394,8 @@ describe('CoopMissionTacticalPanel', () => {
   });
 
   it('shows the game master in command HQ the live battle with no orders', async () => {
+    sessionMirror = createDemoSession();
+    mockRealSurface = true;
     const meta = matchMeta() as { coopMission: Record<string, unknown> };
     const p = ports({
       readCredential: jest.fn(() => ({
@@ -352,8 +415,16 @@ describe('CoopMissionTacticalPanel', () => {
     renderPanel({ ports: p });
     await screen.findByTestId('networked-game-surface');
 
+    expect(screen.getByTestId('compact-details-action')).toHaveAttribute(
+      'title',
+      'Game Master Tools',
+    );
+    expect(screen.queryByTestId('compact-orders')).toBeNull();
+    expect(screen.queryByTestId('coop-mission-details')).toBeNull();
     expect(
-      screen.getByText('You are watching this battle as game master.'),
+      within(openMatchDetails()).getByText(
+        'You are watching this battle as game master.',
+      ),
     ).toBeVisible();
     expect(screen.queryByTestId('coop-mission-command-hq')).toBeNull();
     const props = surfaceProps[surfaceProps.length - 1];

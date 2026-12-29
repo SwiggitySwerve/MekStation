@@ -7,6 +7,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React, { useState } from 'react';
 
+import {
+  BattleSurface,
+  type IBattleSurface,
+} from '@/components/gameplay/compactBattle/BattleSurface';
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 import { Facing, GameSide, MovementType } from '@/types/gameplay';
 import {
@@ -74,6 +78,46 @@ function visibleText(row: HTMLElement) {
 }
 
 describe('EventLogDisplay floating drawer', () => {
+  it('keeps the phone history readable before search and preserves the active result across visits', () => {
+    render(
+      <BattleSurface.Provider
+        value={{ historyOpen: 'corner' } as IBattleSurface}
+      >
+        <Controlled count={120} />
+      </BattleSurface.Provider>,
+    );
+    fireEvent.click(trigger());
+    const drawer = screen.getByRole('dialog');
+    expect(drawer).toHaveAttribute('data-phone-log');
+    expect(screen.getByTestId('event-log-close')).toHaveFocus();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    const list = screen.getByRole('list');
+    expect(list).toBeVisible();
+    expect(drawer.querySelector('[data-wheel-rim]')).toBeInTheDocument();
+    const expand = screen.getByRole('button', { name: 'Search event log' });
+    expect(expand).toHaveTextContent(/^$/);
+    fireEvent.click(expand);
+    expect(search()).toHaveFocus();
+    expect(screen.getByRole('list')).toBe(list);
+    fireEvent.change(search(), { target: { value: 'HBK' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Next Match' }));
+    expect(screen.getByTestId('event-log-search-count')).toHaveTextContent(
+      /^2 of /,
+    );
+    fireEvent.click(screen.getByTestId('event-log-close'));
+    fireEvent.click(trigger());
+    expect(screen.getByTestId('event-log-close')).toHaveFocus();
+    expect(search()).toHaveValue('HBK');
+    expect(screen.getByTestId('event-log-search-count')).toHaveTextContent(
+      /^2 of /,
+    );
+    fireEvent.keyDown(screen.getByTestId('event-log-close'), { key: 'Escape' });
+    expect(search()).toHaveValue('');
+    expect(search()).toHaveFocus();
+    fireEvent.keyDown(search(), { key: 'Escape' });
+    expect(trigger()).toHaveFocus();
+  });
+
   it('shows an icon-only trigger whose count lives only in its title', () => {
     renderFloating(12);
     const button = trigger();

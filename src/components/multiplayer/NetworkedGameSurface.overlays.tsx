@@ -20,15 +20,18 @@ import {
   type UnitOwners,
 } from '@/lib/multiplayer/unitCommand';
 
+import scrollStyles from '../gameplay/compactBattle/BattleScroll.module.css';
+import { BattleScrollRim } from '../gameplay/compactBattle/BattleScrollRim';
 import {
   BattleAction,
   BattleBlocker,
   BattleHeading,
+  BattleRow,
   BattleSection,
   BattleMessage,
   BattleWindow,
 } from '../gameplay/compactBattle/BattleWindow';
-import { PauseRecoveryHost } from './NetworkedMenuOutlet';
+import { PauseDecisionHost, PauseRecoveryHost } from './NetworkedMenuOutlet';
 
 // =============================================================================
 // Loading state
@@ -184,6 +187,7 @@ export function MatchPauseOverlay({
   children,
 }: IMatchPauseOverlayProps): React.ReactElement {
   const seconds = useGraceCountdown(info);
+  const [decision, setDecision] = useState<HTMLDivElement | null>(null);
   const [recovery, setRecovery] = useState<HTMLDivElement | null>(null);
   const notice = useRef<HTMLDivElement>(null);
   // The viewport and all its previous focus targets are inert during a pause.
@@ -225,64 +229,70 @@ export function MatchPauseOverlay({
         {counting && (
           <span data-testid="match-pause-countdown">{seconds}s</span>
         )}
+        <div data-pause-actions="" className="empty:hidden" ref={setDecision} />
       </BattleHeading>
-      <div
-        data-battle-scroll=""
-        className="min-h-0 overflow-auto overscroll-contain"
-      >
-        <BattleSection className="px-2 py-1">
-          {rejoin && <div className="contents" ref={setRecovery} />}
-          {info.reason !== 'peer-pending' && (
-            <p
-              data-testid="match-pause-reason"
-              className="text-tactical-text-strong max-w-sm text-sm"
-            >
-              {MATCH_PAUSE_MESSAGES[info.reason]}
-            </p>
-          )}
-          {markedPlayerId !== undefined && (
-            <p className="text-text-theme-primary max-w-sm text-sm">
-              You are marked as away.
-            </p>
-          )}
-          {(others.length > 0 ||
-            (!seatsPending && info.reason === 'peer-pending')) && (
-            <p className="text-text-theme-primary max-w-sm text-sm font-normal [overflow-wrap:anywhere]">
-              Waiting for{' '}
-              <span className="text-tactical-text-strong font-semibold">
-                {slotLabel}
-              </span>{' '}
-              to
-              {hosted ? ' come back' : ' reconnect'}.
-            </p>
-          )}
-          {counting && teammates > 0 && (
-            <p className="text-tactical-text-strong max-w-sm text-sm">
-              If they are not back by then, a connected teammate commands their
-              units until they return.
-            </p>
-          )}
-        </BattleSection>
-        <BattleSection className="px-2 py-1">
-          {children}
-          {hosted && (
-            <p className="text-tactical-text-strong max-w-sm text-sm text-balance">
-              No time limit
-              <span className="sr-only">
-                , and nobody loses for being away.
-              </span>
-            </p>
-          )}
-        </BattleSection>
-        <BattleSection className="px-2">{matchOptions}</BattleSection>
-        <PauseRecoveryHost.Provider value={recovery}>
-          {rejoin}
-        </PauseRecoveryHost.Provider>
-        {footer && (
-          <BattleSection className="w-full max-w-sm px-2">
-            {footer}
+      <div className="@container/pause relative flex min-h-0 flex-col">
+        <BattleScrollRim className={scrollStyles.rim} />
+        <div data-battle-scroll="" className={scrollStyles.recovery}>
+          <BattleSection
+            data-pause-overview={hosted || undefined}
+            className="px-2 py-1"
+          >
+            {info.reason !== 'peer-pending' && (
+              <p
+                data-testid="match-pause-reason"
+                className="text-tactical-text-strong max-w-sm text-sm"
+              >
+                {MATCH_PAUSE_MESSAGES[info.reason]}
+              </p>
+            )}
+            {markedPlayerId !== undefined && (
+              <p className="text-text-theme-primary max-w-sm text-sm">
+                You are marked as away.
+              </p>
+            )}
+            {(others.length > 0 ||
+              (!seatsPending && info.reason === 'peer-pending')) && (
+              <p className="text-text-theme-primary max-w-sm text-sm font-normal [overflow-wrap:anywhere]">
+                Waiting for{' '}
+                <span className="text-tactical-text-strong font-semibold">
+                  {slotLabel}
+                </span>{' '}
+                to
+                {hosted ? ' come back' : ' reconnect'}.
+              </p>
+            )}
+            {counting && teammates > 0 && (
+              <p className="text-tactical-text-strong max-w-sm text-sm">
+                If they are not back by then, a connected teammate commands
+                their units until they return.
+              </p>
+            )}
+            <PauseDecisionHost.Provider value={decision}>
+              {children}
+            </PauseDecisionHost.Provider>
+            {hosted && (
+              <p className="text-tactical-text-strong max-w-sm text-sm text-balance">
+                No time limit
+                <span className="sr-only">
+                  , and nobody loses for being away.
+                </span>
+              </p>
+            )}
           </BattleSection>
-        )}
+          <div data-pause-options="">
+            {rejoin && <div className="contents" ref={setRecovery} />}
+            <BattleSection className="px-2">{matchOptions}</BattleSection>
+            <PauseRecoveryHost.Provider value={recovery}>
+              {rejoin}
+            </PauseRecoveryHost.Provider>
+            {footer && (
+              <BattleSection className="w-full max-w-sm px-2">
+                {footer}
+              </BattleSection>
+            )}
+          </div>
+        </div>
       </div>
     </BattleBlocker>
   );
@@ -320,26 +330,25 @@ export function MissionTakeOver({
     const names = fieldCommands(owners, units)
       .filter(({ commander }) => commander === player)
       .map(({ unitId }) => unitName(unitId));
-    return [{ slotId, label: `Take Over ${names.join(', ')}` }];
+    return [{ slotId, units: names.join(', ') }];
   });
   if (awaited.length === 0) return null;
   return (
-    <div className="my-3 flex max-w-sm flex-col items-center gap-2">
-      {awaited.map(({ slotId, label }) => (
-        <button
-          key={slotId}
-          type="button"
-          className="flex min-h-11 w-full items-center gap-2 text-left"
-          onClick={() => onTakeOver(slotId)}
-        >
-          <AppIcon name="players" size="inline" />
-          {label}
-        </button>
+    <BattleSection>
+      {awaited.map(({ slotId, units }) => (
+        <BattleRow key={slotId}>
+          <span>{units}</span>
+          <BattleAction
+            icon="pilot"
+            label={`Take Over ${units}`}
+            onClick={() => onTakeOver(slotId)}
+          />
+        </BattleRow>
       ))}
       <p className="text-tactical-text-strong text-xs">
         Take over, and they get their unit back when they return.
       </p>
-    </div>
+    </BattleSection>
   );
 }
 
@@ -351,8 +360,6 @@ export interface IMatchClosedPanelProps {
   readonly info: IMatchClosedInfo;
   /** A room header already provides the appropriate exit for this device. */
   readonly showHubLink?: boolean;
-  /** How the battle ended, in place of the server's plain word. */
-  readonly result?: React.ReactNode;
 }
 
 /** The end of a connection in the player's words, by the code it ended with. */
@@ -399,7 +406,6 @@ function closedText(info: IMatchClosedInfo): {
 export function MatchClosedPanel({
   info,
   showHubLink = true,
-  result,
 }: IMatchClosedPanelProps): React.ReactElement {
   const { title, text } = closedText(info);
   return (
@@ -408,14 +414,10 @@ export function MatchClosedPanel({
       data-testid="match-closed-panel"
       className="mx-auto flex max-w-sm flex-col items-center p-4 text-center"
     >
-      {result ?? (
-        <>
-          <h2 className="text-text-theme-primary text-section font-semibold">
-            {title}
-          </h2>
-          <p className="text-tactical-text-strong max-w-sm text-sm">{text}</p>
-        </>
-      )}
+      <h2 className="text-text-theme-primary text-section font-semibold">
+        {title}
+      </h2>
+      <p className="text-tactical-text-strong max-w-sm text-sm">{text}</p>
       {showHubLink && (
         <Link
           href="/multiplayer"
@@ -521,6 +523,26 @@ export function IntentErrorToast({
   gmTools = false,
   onDismiss,
 }: IIntentErrorToastProps): React.ReactElement {
+  // A missing delivery triggers automatic catch-up. The connection row
+  // shows its progress, and this record can outlive a successful catch-up.
+  // A sequence collision still requires the visible reload warning.
+  if (
+    kind === undefined &&
+    !order &&
+    code === 'PROTOCOL_VIOLATION' &&
+    reason === 'delivery-gap'
+  ) {
+    return (
+      <BattleMessage
+        priority="news"
+        onDismiss={onDismiss}
+        dismissLabel="Dismiss notice"
+      >
+        <AppIcon name="warning" size="inline" />
+        <span data-code={code}>A battle update was missed.</span>
+      </BattleMessage>
+    );
+  }
   const informational =
     kind !== undefined && kind !== IntentNoticeKind.Rejection;
   return (
@@ -529,7 +551,8 @@ export function IntentErrorToast({
       priority={
         !informational
           ? 'refusal'
-          : kind === IntentNoticeKind.LastOrderAccepted
+          : kind === IntentNoticeKind.LastOrderAccepted ||
+              kind === IntentNoticeKind.HostChanged
             ? 'news'
             : kind === IntentNoticeKind.LastOrderMissed ||
                 kind === IntentNoticeKind.LastOrderUnconfirmed

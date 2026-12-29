@@ -17,12 +17,13 @@ import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { BattleAction } from '../compactBattle/BattleWindow';
 import {
   isAmmoDumpCommand,
   SWITCH_EQUIPMENT_COMMAND,
   UNIT_ORDER_COMMAND,
 } from './commands/facingCommands';
-import { GM_COMMAND_DISPLAY } from './commands/gmReferralCommands';
+import { gmCommandDisplay } from './commands/gmReferralCommands';
 import { CommandTooltip } from './CommandTooltip';
 import {
   ADVANCE_BUTTON,
@@ -143,7 +144,7 @@ export function CommandButton({
   // Off the battle surface the words stay beside the picture.
   const words = picture !== undefined && surface === null;
   const gm = isGmTacticalCommandId(command.id)
-    ? GM_COMMAND_DISPLAY[command.id]
+    ? gmCommandDisplay(command.id, surface?.gmAdvanceIcon)
     : undefined;
   const dump = dumpRow(command);
   const tone = danger ? 'risky' : variant;
@@ -154,6 +155,20 @@ export function CommandButton({
       : tone === 'advance'
         ? ADVANCE_BUTTON
         : ORDER_BUTTON;
+  const control = {
+    disabled,
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) =>
+      onActivate(event.currentTarget),
+    'data-testid': 'command-btn-' + command.id,
+    'data-command-id': command.id,
+    'data-command-category': command.category,
+    'data-command-danger': danger ? 'true' : 'false',
+    'data-command-tone': tone,
+    'aria-disabled': disabled,
+    'aria-describedby': disabled
+      ? 'command-disabled-reason-' + command.id
+      : command.note && 'command-note-' + command.id,
+  };
 
   return (
     <div
@@ -164,71 +179,63 @@ export function CommandButton({
       onFocus={() => setHover(true)}
       onBlur={() => setHover(false)}
     >
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={(event) => onActivate(event.currentTarget)}
-        className={
-          gm || (surface && command.category === 'physical')
-            ? 'flex min-h-11 w-full items-center gap-2 px-2 text-sm'
-            : className
-        }
-        data-testid={`command-btn-${command.id}`}
-        data-empty-correction={emptyCorrection || undefined}
-        data-command-id={command.id}
-        data-command-category={command.category}
-        data-command-danger={danger ? 'true' : 'false'}
-        data-command-tone={tone}
-        aria-disabled={disabled}
-        aria-describedby={
-          disabled
-            ? `command-disabled-reason-${command.id}`
-            : command.note && `command-note-${command.id}`
-        }
-        aria-label={
-          danger ? `${command.label} (requires confirmation)` : command.label
-        }
-        title={
-          gm && !availability.available
-            ? command.label + ' — ' + availability.reason
-            : command.label
-        }
-      >
-        {picture && (
-          <AppIcon
-            name={picture.icon}
-            size={words ? 'inline' : 'control'}
-            style={
-              picture.turn
-                ? { transform: `rotate(${picture.turn}deg)` }
-                : undefined
-            }
-          />
-        )}
-        {!words && picture?.reading}
-        {icon ? (
-          <AppIcon name={icon} className="size-5" />
-        ) : picture ? (
-          words && <span data-order-words>{command.label}</span>
-        ) : dump ? (
-          <>
-            {dump.keep && <AppIcon name="undo" size="inline" />}
-            <span className="min-w-0 truncate">{dump.bin}</span>
-          </>
-        ) : gm ? (
-          <>
-            <AppIcon name={gm.icon} size="inline" />
-            <span>{gm.title}</span>
-          </>
-        ) : (
-          command.label
-        )}
-        {!icon && command.hotkey && (
-          <kbd className={HOTKEY_CHIP} aria-hidden="true">
-            ({command.hotkey})
-          </kbd>
-        )}
-      </button>
+      {gm ? (
+        <BattleAction
+          {...control}
+          icon={gm.icon}
+          label={command.label}
+          title={
+            availability.available
+              ? command.label
+              : command.label + ' — ' + availability.reason
+          }
+          data-empty-correction={emptyCorrection || undefined}
+        />
+      ) : (
+        <button
+          {...control}
+          type="button"
+          className={
+            surface && command.category === 'physical'
+              ? 'flex min-h-11 w-full items-center gap-2 px-2 text-sm'
+              : className
+          }
+          aria-label={
+            danger ? `${command.label} (requires confirmation)` : command.label
+          }
+          title={command.label}
+        >
+          {picture && (
+            <AppIcon
+              name={picture.icon}
+              size={words ? 'inline' : 'control'}
+              style={
+                picture.turn
+                  ? { transform: `rotate(${picture.turn}deg)` }
+                  : undefined
+              }
+            />
+          )}
+          {!words && picture?.reading}
+          {icon ? (
+            <AppIcon name={icon} className="size-5" />
+          ) : picture ? (
+            words && <span data-order-words>{command.label}</span>
+          ) : dump ? (
+            <>
+              {dump.keep && <AppIcon name="undo" size="inline" />}
+              <span className="min-w-0 truncate">{dump.bin}</span>
+            </>
+          ) : (
+            command.label
+          )}
+          {!icon && command.hotkey && (
+            <kbd className={HOTKEY_CHIP} aria-hidden="true">
+              ({command.hotkey})
+            </kbd>
+          )}
+        </button>
+      )}
       {/*
         The disabled reason, always in the DOM (umbrella 19.2).
 

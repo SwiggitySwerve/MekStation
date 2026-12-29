@@ -432,8 +432,9 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
   await expect
     .soft(drawer.getByTestId('event-log-turn'))
     .toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  // On short screens the title and search share a row.
-  expect.soft((await list.boundingBox())!.height).toBeGreaterThanOrEqual(286);
+  await expect(search).toHaveCount(0);
+  await expectClearBoard(page, 'Hosted history in landscape');
+  expect((await list.boundingBox())!.height).toBeGreaterThanOrEqual(88);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(drawer).toBeInViewport({ ratio: 1 });
   const desktop = (await drawer.boundingBox())!;
@@ -446,6 +447,7 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
   });
   await page.setViewportSize({ width: 320, height: 568 });
   await expect(drawer).toBeInViewport({ ratio: 1 });
+  await expectClearBoard(page, 'Hosted history in portrait');
   await expect
     .poll(() => drawer.evaluate((el) => el.scrollWidth - el.clientWidth))
     .toBe(0);
@@ -456,7 +458,10 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
       nodes.every((el) => el.scrollWidth <= el.clientWidth),
     ),
   ).toBe(true);
+  await drawer.getByTestId('event-log-search-open').tap();
+  await expect(search).toBeFocused();
   await search.fill(weapon);
+  await expectClearBoard(page, 'Hosted history search');
   const current = list.locator('[aria-current="true"]');
   await expect(current).toContainText(weapon);
   await expect(current.locator('mark').first()).toHaveText(weapon);
@@ -503,8 +508,8 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
   await expect(list.locator('mark')).toHaveCount(0);
-  // Two shots, both holds, initiative, deployment and one check fit at
-  // 320 × 568. A fall or injury can add more entries to this live match.
+  // The phone keeps the map in sight and scrolls through every entry.
+  // A fall or injury can add more entries to this live match.
   const history = list.getByTestId('event-log-list');
   const entries = history.getByRole('listitem');
   const total = Number(await entries.first().getAttribute('aria-setsize'));
@@ -514,13 +519,16 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
     ratio: 1,
   });
   await expect(
-    history.locator(`[aria-posinset="${Math.min(total, 7)}"]`),
-  ).toBeInViewport({ ratio: 1 });
-  if (total <= 7) {
-    expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(
-      0,
-    );
+    drawer.locator('[data-wheel-rim][data-scrolling]'),
+  ).toBeVisible();
+  for (let index = 1; index <= total; index++) {
+    const row = history
+      .locator(`[aria-posinset="${index}"]`)
+      .getByTestId('event-row');
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeInViewport({ ratio: 1 });
   }
+  await history.press('Home');
   await page.screenshot({
     animations: 'disabled',
     path: info.outputPath('hosted-history-320.png'),
@@ -546,6 +554,12 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
       list.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
     )
     .toBe(0);
+  await expectClearBoard(
+    page,
+    'Oldest hosted entry with search and jump to latest',
+  );
+  const rotation = page.getByTestId('isometric-rotation-controls');
+  await expect(rotation).toBeHidden();
   await page.screenshot({
     animations: 'disabled',
     path: info.outputPath('hosted-history-end.png'),
@@ -562,6 +576,7 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
   await expect(battleMenu(page)).toBeFocused();
+  await expect(rotation).toBeVisible();
   await reviewShots(page);
   await expect(
     page.getByLabel('Shooting Results', { exact: true }),
@@ -818,7 +833,14 @@ test.describe('multiplayer live vault-auth flow', () => {
             .getBoundingClientRect().width,
         ]);
       const during = await widths();
+      // The first mover borrows the whole line, including the other
+      // player's side marker and name. The waiting button keeps its space.
+      const actorLabel = round.locator('[data-side]').filter({
+        has: winner.getByTestId('sp-advance-phase-button'),
+      });
+      await expect(actorLabel).toHaveCSS('opacity', '0');
       await expect(notice).toBeHidden();
+      await expect(actorLabel).toHaveCSS('opacity', '1');
       expect(await widths()).toEqual(during);
 
       await expect(hostPage.getByTestId('phase-name')).toContainText(
@@ -1324,6 +1346,82 @@ test.describe('multiplayer live vault-auth flow', () => {
       await first.screenshot({
         path: info.outputPath('hosted-final-volley.png'),
       });
+      // The server hangs up on the finished battle. Both players keep its
+      // board, result, replay and shots, with no order left to give.
+      const winnerName = await hostPage.getByTestId('phase-name').innerText();
+      const hangUp = await request.delete(
+        `/api/multiplayer/matches/${encodeURIComponent(matchId ?? '')}`,
+        {
+          headers: { Authorization: `Bearer ${hostWireToken}` },
+          timeout: 60_000,
+        },
+      );
+      expect(hangUp.status(), await hangUp.text()).toBe(200);
+      for (const [name, page] of [
+        ['host', hostPage],
+        ['guest', guestPage],
+      ] as const) {
+        await expect(
+          page.getByTestId('networked-game-surface'),
+        ).toHaveAttribute('data-match-closed', 'true');
+        const shots = page.getByRole('region', {
+          name: 'Shooting Results',
+          exact: true,
+        });
+        await expect(shots).toBeVisible();
+        for (const size of [
+          { width: 320, height: 568 },
+          { width: 568, height: 320 },
+          { width: 1440, height: 900 },
+        ]) {
+          await page.setViewportSize(size);
+          await expect(page.getByTestId('match-closed-panel')).toHaveCount(0);
+          await checkPlayerBoard(page);
+          const phase = page.getByTestId('phase-name');
+          await expect(phase).toHaveText(winnerName);
+          await expect
+            .poll(() => phase.evaluate((el) => el.scrollWidth - el.clientWidth))
+            .toBeLessThanOrEqual(1);
+          await expect(battlePhase(page)).toHaveAccessibleDescription(
+            'Battle complete.',
+          );
+          const result = page.getByTestId('match-result');
+          await expect(result).toContainText(/VICTORY|DEFEAT|DRAW/);
+          await expect(
+            result.getByRole('link', { name: 'Watch Replay' }),
+          ).toHaveAttribute('href', /\/replay-library\?replay=/);
+          await expect(battleAdvance(page)).toHaveCount(0);
+          await expect(pass(page)).toHaveCount(0);
+          await expect(page.getByTestId('compact-orders')).toHaveCount(0);
+          await expect(moveStep(page)).toHaveCount(0);
+          await expect(shots).toContainText(`1 of ${weaponIds.length}`);
+          const description = shots.getByTestId('shot-description');
+          const pager = shots.getByRole('group', { name: 'Shot navigation' });
+          await expect(pager).toBeInViewport({ ratio: 1 });
+          await expect(description).toBeInViewport({ ratio: 1 });
+          const nav = (await pager.boundingBox())!;
+          expect(nav.y + nav.height).toBeLessThanOrEqual(
+            (await description.boundingBox())!.y,
+          );
+          await page.screenshot({
+            path: info.outputPath(`${name}-closed-shots-${size.width}.png`),
+          });
+          await page.getByRole('button', { name: 'Close Shots' }).click();
+          await expect(shots).toBeHidden();
+          if (size.width < 850) await expectClearBoard(page, 'Finished board');
+          await page.screenshot({
+            path: info.outputPath(`${name}-closed-${size.width}.png`),
+          });
+          await reviewShots(page);
+        }
+        await openBattleDetails(page, 'Match Details');
+        await expect(page.getByTestId('concede-button')).toHaveCount(0);
+        await expect(page.getByTestId('eject-button')).toHaveCount(0);
+        await expect(
+          page.getByRole('link', { name: 'Back to Multiplayer' }),
+        ).toBeVisible();
+        await closeBattlePanel(page);
+      }
       for (const page of viewers)
         await expect(page.locator('[data-miniature-asset]')).toHaveCount(0);
       expect(requestedModels).toEqual([]);

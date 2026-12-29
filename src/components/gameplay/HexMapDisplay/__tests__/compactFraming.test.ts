@@ -11,6 +11,40 @@ import {
 } from '../useMapInteraction.camera';
 import { CameraFitRole } from '../useMapInteraction.focusPlacement';
 
+function expectClearHexes(
+  input: Parameters<typeof fitBoardCamera>[0],
+  fit: NonNullable<ReturnType<typeof fitBoardCamera>>,
+) {
+  const { viewport, viewBox, hexes, insets = [] } = input;
+  const { pan, zoom } = fit.target;
+  const k = Math.min(
+    viewport.width / viewBox.width,
+    viewport.height / viewBox.height,
+  );
+  const pad = (HEX_WIDTH * k * zoom) / 2;
+  for (const hex of hexes) {
+    const p = projectMapPoint(
+      hexToPixel(hex.q, hex.r),
+      'tabletop',
+      fit.rotation,
+    );
+    const x = viewport.width / 2 + (p.x * zoom + pan.x) * k;
+    const y = viewport.height / 2 + (p.y * zoom + pan.y) * k;
+    expect(
+      Math.min(x, viewport.width - x, y, viewport.height - y),
+    ).toBeGreaterThanOrEqual(pad - 1e-6);
+    expect(
+      insets.filter(
+        (r) =>
+          x + pad >= r.x &&
+          x - pad <= r.x + r.width &&
+          y + pad >= r.y &&
+          y - pad <= r.y + r.height,
+      ),
+    ).toEqual([]);
+  }
+}
+
 const hexes = [
   { q: 0, r: -5 },
   { q: -1, r: -4 },
@@ -195,8 +229,8 @@ it.each([
     expect(new Set(headings).size).toBe(1);
   },
 );
-it('goes back to north on a phone too small to fit the units at any heading', () => {
-  // A 320 by 568 phone with a shot aimed; its controls leave no clear place.
+it('keeps every hex clear when aiming at the pan limit and prefers north when free to turn', () => {
+  // The first slide at heading 5 would push the camera beyond its pan limit.
   const input = {
     hexes: [
       { q: -2, r: 5 },
@@ -221,11 +255,23 @@ it('goes back to north on a phone too small to fit the units at any heading', ()
     ],
     aiming: true,
   } as const;
-  expect(fitBoardCamera(input, 'fixed')?.target.zoom).toBe(1);
-  expect(fitBoardCamera(input, 'adaptive')).toMatchObject({
+  const fixed = fitBoardCamera(input, 'fixed')!;
+  expect(fixed.rotation).toBe(5);
+  // There is a reachable gap at 88% of the board scale. Keeping the grid's
+  // first match would shrink to 66% and still leave four pieces covered.
+  expect(fixed.target.zoom).toBeGreaterThanOrEqual(0.88);
+  expect(fixed.target.zoom).toBeLessThanOrEqual(1);
+  expectClearHexes(input, fixed);
+  const adaptive = fitBoardCamera(input, 'adaptive')!;
+  expect(adaptive).toMatchObject({
     rotation: 0,
     target: { zoom: 1 },
   });
+  expectClearHexes(input, adaptive);
+  // On a smaller board the whole-board fallback must respect the same limit.
+  const small = { ...input, viewBox: buildMapViewBox(6) };
+  const overview = fitBoardCamera(small, 'fixed')!;
+  expectClearHexes(small, overview);
 });
 it('does not change ordinary map sizing or fit a withheld roster', () => {
   expect(fitBoardCamera(landscape, 'standard')).toEqual({
@@ -407,35 +453,10 @@ it.each([
     const viewport = { width: 390, height };
     const viewBox = buildMapViewBox(radius);
     const insets = height > 600 ? guestInsets : hostInsets(height);
-    const fit = fitBoardCamera(
-      { hexes, viewBox, viewport, layers, insets },
-      'fixed',
-    )!;
+    const input = { hexes, viewBox, viewport, layers, insets };
+    const fit = fitBoardCamera(input, 'fixed')!;
     expect(fit.rotation).toBe(0);
-    const k = Math.min(viewport.width / viewBox.width, height / viewBox.height);
-    const { pan, zoom } = fit.target;
-    const pad = (HEX_WIDTH * k * zoom) / 2;
-    for (const hex of hexes) {
-      const p = projectMapPoint(
-        hexToPixel(hex.q, hex.r),
-        'tabletop',
-        fit.rotation,
-      );
-      const x = viewport.width / 2 + (p.x * zoom + pan.x) * k;
-      const y = height / 2 + (p.y * zoom + pan.y) * k;
-      expect(
-        Math.min(x, viewport.width - x, y, height - y),
-      ).toBeGreaterThanOrEqual(pad - 1e-6);
-      expect(
-        insets.filter(
-          (r) =>
-            x + pad >= r.x &&
-            x - pad <= r.x + r.width &&
-            y + pad >= r.y &&
-            y - pad <= r.y + r.height,
-        ),
-      ).toEqual([]);
-    }
+    expectClearHexes(input, fit);
   },
 );
 

@@ -57,7 +57,6 @@ import {
 import { leaderSpans, rectsIntersect, rectInside } from '../labelSlots';
 import { TabletopLabels } from '../TabletopLabels';
 import { tabletopLabelModelBounds } from '../TabletopLabels.modelBounds';
-import { tabletopSpacing } from '../tabletopSpacing';
 
 // Advances of the rendered 11px and 13px names.
 const widths: Record<string, number[]> = {
@@ -477,18 +476,24 @@ describe('tabletop tags keep off compact movement cost chips', () => {
   });
 });
 
-it.each([GameSide.Player, GameSide.Opponent])(
-  'uses the direction mark when every plate would be under a firing rail for %s',
-  (side) => {
-    const unit = mech({ side, name: 'Hunchback HBK-4G' });
+it.each([
+  [GameSide.Player, 'Hunchback HBK-4G', false, 25],
+  [GameSide.Opponent, 'Hunchback HBK-4G', false, 25],
+  // A wider lane fits a fragment of the shooter's name but not the full name.
+  [GameSide.Player, 'Marauder MAD-3R', true, 43],
+] as const)(
+  'uses the direction mark when a firing rail blocks the full name of %s %s',
+  (side, name, isSelected, halfGap) => {
+    const unit = mech({ side, name, isSelected });
     const surface = {
-      shooting: { id: 'actor' },
+      shooting: { id: isSelected ? unit.unitId : 'actor' },
+      activeId: isSelected ? unit.unitId : undefined,
       focusedId: null,
       canFocus: () => side === GameSide.Player,
     } as unknown as IBattleSurface;
     const rails = [
-      { x: -150, y: -150, width: 125, height: 300 },
-      { x: 25, y: -150, width: 125, height: 300 },
+      { x: -150, y: -150, width: 150 - halfGap, height: 300 },
+      { x: halfGap, y: -150, width: 150 - halfGap, height: 300 },
     ];
     const { container, getByTestId } = render(
       <BattleSurface.Provider value={surface}>
@@ -504,7 +509,7 @@ it.each([GameSide.Player, GameSide.Opponent])(
       </BattleSurface.Provider>,
     );
     const tag = getByTestId('tabletop-label');
-    expect(tag).toHaveAccessibleName(/Hunchback/i);
+    expect(tag).toHaveAccessibleName(expect.stringContaining(name));
     expect(tag).toHaveAttribute('data-detail', 'arrow');
     const rect = tagRect(container, unit, 1);
     expect(rails.some((rail) => rectsOverlap(rect, rail))).toBe(false);
@@ -895,13 +900,12 @@ describe.each([390, 1440])('full Locust range at %i px', (width) => {
         { rotationStep, occupied, protectTaps: true },
       );
       expect(costs).toHaveLength(174);
-      const spacing = tabletopSpacing(units, map, new Map());
       const items: ILabelLayoutItem[] = units.map((u, i) => {
         const at = map.screen(u.position);
         return {
           id: u.unitId,
           anchor: {
-            x: (at.x + (spacing.get(u.unitId) ?? 0)) * scale,
+            x: at.x * scale,
             y: at.y * scale,
           },
           model: tabletopLabelModelBounds(u, rotationStep),
@@ -1322,11 +1326,9 @@ describe('hosted planner geometry', () => {
           height: h,
         });
       }
-      const spacing = tabletopSpacing(units, map, new Map());
       for (const token of units) {
         const at = map.screen(token.position);
-        const shift = spacing.get(token.unitId) ?? 0;
-        const ax = (at.x + shift) * scale,
+        const ax = at.x * scale,
           ay = at.y * scale;
         if (ax < x || ax > x + width || ay < y || ay > y + height) continue;
         const group = container.querySelector(
@@ -1338,8 +1340,7 @@ describe('hosted planner geometry', () => {
             `[data-testid="unit-focus-label-${token.unitId}"]`,
           ),
         ).toBe(token.side === GameSide.Player);
-        const rect = tagRect(container, token, scale, map);
-        const plate = { ...rect, x: rect.x + shift * scale };
+        const plate = tagRect(container, token, scale, map);
         expect(obstacles.filter((o) => rectsIntersect(plate, o))).toEqual([]);
         const line = group.querySelector(
           '[data-testid="tabletop-label-leader"]',

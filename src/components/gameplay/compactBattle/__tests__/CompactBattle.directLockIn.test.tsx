@@ -261,6 +261,24 @@ describe('Phone movement draft: direct Lock In', () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
+  it('keeps the wide speed choices and postures beside the piloting rolls', async () => {
+    resizeBattle(1440, 900);
+    const { commit } = play(true);
+    const run = screen.getByTestId('budget-option-run');
+    const posture = screen.getByTestId('posture-action-HULL_DOWN');
+    await userEvent.click(run);
+    const risk = screen.getByRole('button', { name: /Review 1 piloting roll/ });
+    await userEvent.click(risk);
+    expect(panel()).toHaveAttribute('data-battle-panel', 'checks');
+    expect(within(panel()).getByTestId('budget-check-run-0')).toBeVisible();
+    expect(run).toBeVisible();
+    expect(posture).toBeVisible();
+    expect(panel()).not.toContainElement(run);
+    await userEvent.click(risk);
+    expect(panel()).toContainElement(run);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
   it('moves focus into the visible list when opening the menu during a draft', async () => {
     const user = userEvent.setup();
     const { commit } = play(true);

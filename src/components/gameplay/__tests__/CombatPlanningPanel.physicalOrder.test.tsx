@@ -145,11 +145,12 @@ describe('PhysicalAttackPlanningSection layout', () => {
     expect(screen.queryByText(/Tap a target below/)).not.toBeInTheDocument();
   });
 
-  it('keeps the pick-a-target direction and target list when an enemy is adjacent', () => {
+  it('shows the lone adjacent enemy as picked, without a direction', () => {
     seed({ q: 1, r: 0 });
     renderSection();
 
-    expect(screen.getByText(/Tap a target below/)).toBeInTheDocument();
+    expect(screen.queryByText(/Tap a target below/)).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Enemy/ })).toBeChecked();
     expect(screen.getByTestId('physical-attack-target-list')).toBeVisible();
     expect(screen.queryByTestId('weapon-list-locked')).toBeNull();
     expect(

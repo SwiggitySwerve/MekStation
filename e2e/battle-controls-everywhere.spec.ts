@@ -101,6 +101,37 @@ async function withFinishedBattle(
     }));
     await host.setViewportSize({ width: size.width, height: size.height });
     await openBattleDetails(host, 'Match Details');
+    if (size.layout === 'phone') {
+      const sheet = host.getByTestId('compact-panel');
+      const warning = sheet.getByTitle('Preview · May Stop Early');
+      await expect(warning).toBeAttached();
+      await expect(sheet.getByTestId('concede-button')).toBeInViewport({
+        ratio: 1,
+      });
+      // The next action may be below the fold, but never leave a sliver
+      // of its icon or touch target on the first page of the list.
+      const body = sheet.locator(':scope > [data-battle-scroll]');
+      await expect
+        .poll(() =>
+          body.evaluate((list) => {
+            const edge = list.getBoundingClientRect().bottom;
+            return [...list.querySelectorAll('button,summary,a')].flatMap(
+              (action) => {
+                const box = action.getBoundingClientRect();
+                return box.top < edge - 1 && box.bottom > edge + 1
+                  ? [
+                      action.getAttribute('title') ??
+                        action.outerHTML.slice(0, 100),
+                    ]
+                  : [];
+              },
+            );
+          }),
+        )
+        .toEqual([]);
+      await warning.scrollIntoViewIfNeeded();
+      await expect(warning).toBeInViewport({ ratio: 1 });
+    }
     await host.getByTestId('concede-button').click();
     const question = host.getByTestId('compact-panel');
     await expect(question).not.toContainText(
@@ -115,6 +146,12 @@ async function withFinishedBattle(
     await host.getByTestId('concede-button-confirm').click();
     await expect(guest.getByTestId('match-result')).toBeVisible();
     await guest.setViewportSize({ width: size.width, height: size.height });
+    // A readable accessible name can still be painted as “Bravo wi…”.
+    const winner = guest.getByTestId('phase-name');
+    await expect(winner).toHaveText('Bravo wins');
+    await expect
+      .poll(() => winner.evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBeLessThanOrEqual(1);
     await check(guest);
   } finally {
     await Promise.all([host.close(), guest.close()]);
@@ -169,10 +206,31 @@ for (const size of BATTLE_SIZES)
       problems.push(
         ...(await checkBattleControls(page, facing, met, 'facing')),
       );
+      const hold = page.getByTestId('volley-hold-fire-button');
+      await expect(hold).toBeVisible();
+      const holdBeforeLock = await hold.boundingBox();
       await lock.click();
       const line = page.getByTestId('target-list-toggle');
       await expect(line).toHaveText(/Hunchback\d+\+ \d+%/);
+      await expect(hold).toBeVisible();
+      expect(await hold.boundingBox(), 'Hold Fire after locking').toEqual(
+        holdBeforeLock,
+      );
       await line.click();
+      const targetName = page
+        .getByTestId('compact-targets')
+        .getByText('Hunchback', { exact: true });
+      await expect(targetName).toBeInViewport({ ratio: 1 });
+      expect(
+        await targetName.evaluate(
+          (node) => node.scrollWidth - node.clientWidth,
+        ),
+        'The target list must fit the full Hunchback name',
+      ).toBeLessThanOrEqual(0);
+      expect(
+        await hold.boundingBox(),
+        'Hold Fire beside the target list',
+      ).toEqual(holdBeforeLock);
       await check('Shooting');
 
       for (const [phase, unit] of [

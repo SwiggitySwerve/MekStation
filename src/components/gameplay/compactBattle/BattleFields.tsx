@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 
 import {
   BattleAction,
@@ -291,7 +291,12 @@ export function ChoiceField({
   hideLabel,
   onEdit,
   testId,
+  triggerHost,
+  triggerIcon,
 }: IField & {
+  /** A pinned control opens its list among the scrolling fields. */
+  readonly triggerHost?: HTMLDivElement | null;
+  readonly triggerIcon?: AppIconName;
   readonly options: ReadonlyArray<{
     value: string;
     label: string;
@@ -334,7 +339,7 @@ export function ChoiceField({
       value={value}
       onClick={() => {
         setOpen(!open);
-        if (inHeading)
+        if (inHeading || triggerHost)
           trigger.current
             ?.closest('[data-battle-question], [data-correction-form]')
             ?.querySelector('[data-battle-scroll]')
@@ -342,7 +347,11 @@ export function ChoiceField({
       }}
     >
       {!hideLabel && !inHeading && <span>{label}</span>}
-      <strong>{render(chosen)}</strong>
+      {triggerIcon ? (
+        <AppIcon name={triggerIcon} size="control" />
+      ) : (
+        <strong>{render(chosen)}</strong>
+      )}
       <AppIcon name={open ? 'chevron-up' : 'chevron-down'} size="inline" />
     </button>
   );
@@ -357,7 +366,14 @@ export function ChoiceField({
         }
       }}
     >
-      {inHeading ? createPortal(button, inHeading) : button}
+      {triggerHost
+        ? createPortal(
+            <div className={styles.choice}>{button}</div>,
+            triggerHost,
+          )
+        : inHeading
+          ? createPortal(button, inHeading)
+          : button}
       {open && (
         <BattleSection
           id={choicesId}
@@ -423,18 +439,20 @@ export function BattleCheck({
 
 export function BattleSelect({
   label,
+  hideLabel = false,
   options,
   ...props
 }: React.ComponentPropsWithoutRef<'select'> & {
   readonly label: string;
+  readonly hideLabel?: boolean;
   readonly options: readonly { value: string; label: string }[];
 }): React.ReactElement {
   return (
-    <label className="flex min-h-11 w-full items-center gap-2 text-sm">
-      <span className="shrink-0">{label}</span>
+    <label className="flex min-h-11 w-full min-w-0 items-center gap-2 text-sm">
+      {!hideLabel && <span className="shrink-0">{label}</span>}
       <select
         aria-label={label}
-        className="min-h-11 flex-1 truncate text-right"
+        className="min-h-11 min-w-0 flex-1 truncate bg-transparent text-right"
         {...props}
       >
         {options.map((option) => (

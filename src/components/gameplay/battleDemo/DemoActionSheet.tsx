@@ -14,6 +14,7 @@ import {
   isDemoUnitDestroyed,
 } from './demoInspectorModel';
 import { DemoSheet, DemoTool } from './DemoSheet';
+import { demoSideName } from './scenario.script';
 import { DemoImpact } from './types';
 import { useDemoResult } from './useDemoPlayback';
 
@@ -61,7 +62,10 @@ function details(step: IDemoStep, resolved: boolean) {
     };
   }
   if (volley && resolved)
-    return { heading: 'Volley · ' + demoVolleyResult(volley) };
+    return {
+      heading: 'Volley · ' + demoVolleyResult(volley),
+      note: step.description,
+    };
   const heading = demoActionHeading(step, resolved);
   if (step.heat && resolved) return { heading };
   return { heading, note: step.description };
@@ -105,6 +109,7 @@ export function DemoActionSheet({
         {initiative && (
           <div className="flex flex-wrap gap-x-3 text-sm tabular-nums">
             {initiativeDice(initiative)}
+            <span>{demoSideName(initiative.firstMover)} move first</span>
           </div>
         )}
         {resolved && <DemoDamageTable step={step} />}

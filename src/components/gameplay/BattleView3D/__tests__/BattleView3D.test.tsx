@@ -166,6 +166,10 @@ describe('BattleView3D', () => {
     await screen.findByTestId('scene-stub');
     const host = screen.getByTestId('battle-view-3d');
     expect(sceneProps.current?.headingStep).toBe(0);
+    // Only the two arrows determine the width of the centred camera controls.
+    expect(screen.getByTestId('battle-view-3d-heading')).toHaveClass(
+      'absolute',
+    );
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Rotate Orbit Camera Right' }),

@@ -11,6 +11,25 @@
   border-width: 1px 0 0;
   border-radius: 12px 12px 0 0;
 }
+/* Keep the scrubber and settings on two lines in both orientations. */
+.options {
+  position: fixed;
+  inset: auto 0 max(4px, env(safe-area-inset-bottom, 0px));
+  margin: 0 auto;
+  padding: 0;
+  width: min(284px, 100%);
+  max-width: 100%;
+}
+.closeOptions {
+  position: absolute;
+  top: 0;
+  right: 4px;
+}
+@media (orientation: landscape) {
+  .options {
+    margin-right: max(4px, env(safe-area-inset-right, 0px));
+  }
+}
 .title {
   min-width: 0;
   font-size: 16px;

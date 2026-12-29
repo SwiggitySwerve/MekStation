@@ -172,6 +172,23 @@ it('brings the form into view and focuses it when the host opens it', async () =
   expect(scroll).not.toHaveBeenCalled();
 });
 
+it('sets the ordinary orders aside only while the host is editing', async () => {
+  const user = userEvent.setup();
+  show(surface(battle().events));
+  const board = document.querySelector('[data-battle-root]')!;
+  const open = screen.getByRole('button', { name: 'Correct a Value' });
+  const corner = screen.getByTestId('order-corner');
+  expect(board).not.toHaveAttribute('data-correcting');
+  await user.click(open);
+  expect(board).toHaveAttribute('data-correcting');
+  expect(screen.getByTestId('order-corner')).toBe(corner);
+  await user.click(
+    screen.getByRole('button', { name: 'Back to Match Details' }),
+  );
+  expect(board).not.toHaveAttribute('data-correcting');
+  expect(screen.getByTestId('order-corner')).toBe(corner);
+});
+
 it('shows only why a battle with hidden information takes no corrections', async () => {
   const [created, ...rest] = battle().events;
   const payload = created.payload as { config: object };
@@ -262,10 +279,27 @@ it('sends the heat and the rounds of a bin in one order', async () => {
       appendEvent(log, recorded(log, value, log === session ? 'order-1' : '')),
     session,
   );
+  const rounds = screen.getByLabelText('Rounds');
+  const editor = rounds.closest('[data-battle-scroll]')!;
+  editor.scrollTop = 44;
   rerender(surface(corrected.events));
-  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+  const status = screen.getByTestId('gm-correction-status');
+  expect(status).toHaveTextContent(
     'Corrected. Every player sees the new value.',
   );
+  expect(status).toHaveAttribute('title', status.textContent);
+  expect(
+    status.querySelector('[data-icon-name="check-circle"]'),
+  ).toBeInTheDocument();
+  expect(screen.getByTestId('gm-correction-apply')).not.toBeVisible();
+  expect(screen.getByLabelText('Rounds')).toBe(rounds);
+  expect(rounds).toHaveValue(2);
+  expect(editor.scrollTop).toBe(44);
+  await user.click(screen.getByLabelText('Adjust Rounds'));
+  fireEvent.click(screen.getByLabelText('Increase Rounds'));
+  expect(rounds).toHaveValue(3);
+  expect(status).toBeEmptyDOMElement();
+  expect(screen.getByTestId('gm-correction-apply')).toBeEnabled();
 });
 
 it.each([
@@ -344,6 +378,7 @@ it('offers the critical hits, says why one stays, and sends the one chosen', asy
   const unit = screen.getByLabelText('Unit');
   expect(await choices(user, unit)).toEqual(['Marauder', 'Atlas']);
   const list = screen.getByLabelText('Critical Hit');
+  expect(list).toHaveTextContent(/^Choose Critical Hit$/);
   expect(await choices(user, list)).toEqual([
     'Choose Critical Hit',
     'Medium Laser, Left Arm (2), turn 1',
@@ -382,6 +417,8 @@ it('offers the critical hits, says why one stays, and sends the one chosen', asy
   expect(screen.queryByText('What it destroyed works again.')).toBeNull();
   expect(apply).toBeDisabled();
   await choose(user, list, 'Medium Laser, Left Arm, turn 1');
+  expect(list).toHaveTextContent(/^Medium Laser, Left Arm, turn 1$/);
+  expect(list).toHaveAccessibleName('Critical Hit');
   await user.click(apply);
   const correction = {
     family: 'equipment',
@@ -534,9 +571,26 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
   await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
   await choose(user, screen.getByLabelText('Correction'), 'Attack');
   expect(screen.queryByLabelText('Unit')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Attack' })).toHaveTextContent(
-    'Atlas, Shot at Marauder: hit Left Arm for 5',
+  // One thing is called Attack: the chooser, not the heading over it.
+  const attack = screen.getByRole('button', { name: 'Attack' });
+  expect(screen.getByLabelText('Attack')).toBe(attack);
+  const facts = screen.getByRole('button', { name: 'What Stays?' });
+  expect(facts.closest('[data-battle-heading]')).not.toBeNull();
+  const rows = attack.closest('[data-battle-scroll]')!;
+  await user.click(facts);
+  expect(rows).toContainElement(
+    document.getElementById(facts.getAttribute('aria-controls')!),
   );
+  await user.click(facts);
+  // Who at whom, then what it did; no sentence and no label to squeeze.
+  expect(attack).toHaveTextContent(
+    /^Atlas → Marauder Shot · hit Left Arm for 5$/,
+  );
+  // The status keeps clear of the border of the window.
+  expect(screen.getByTestId('gm-correction-status')).toHaveClass('px-2');
+  expect(
+    screen.getAllByRole('button', { name: 'Adjust Points Lost' }),
+  ).toHaveLength(1);
   await choose(user, screen.getByLabelText('Location'), 'Right Arm');
   const changes = screen.getByTestId('gm-attack-changes');
   expect(changes).toHaveTextContent('Left Arm: armor 5 → 10');
@@ -578,7 +632,7 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
     'Corrected. Every player sees the new value.',
   );
   expect(screen.getByRole('button', { name: 'Attack' })).toHaveTextContent(
-    'Atlas, Shot at Marauder: miss',
+    'Atlas → Marauder Shot · miss',
   );
 });
 
@@ -604,6 +658,31 @@ it('leaves the check dim without a repeated message until a value changes', asyn
   await choose(user, screen.getByLabelText('Correction'), 'Heat or Ammo');
   expect(screen.getByTestId('gm-correction-status')).toBeEmptyDOMElement();
   expect(screen.getByRole('button', { name: 'Correct' })).toBeDisabled();
+});
+
+it('uses the heading icon to switch corrections without repeating Position or the unit', async () => {
+  const user = userEvent.setup();
+  show(surface(battle().events));
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  const picker = screen.getByLabelText('Correction');
+  await choose(user, picker, 'Position and Facing');
+  const form = screen.getByRole('group', { name: 'Correct a Value' });
+  const heading = form.querySelector('[data-battle-heading]')!;
+  expect(heading).toContainElement(picker);
+  expect(picker).toHaveAttribute('title', 'Position and Facing');
+  expect(picker).toHaveTextContent(/^$/);
+  expect(
+    picker.querySelector('[data-icon-name="location"]'),
+  ).toBeInTheDocument();
+  expect(heading).toHaveTextContent(/^Position$/);
+  expect(within(form).getByText('Atlas')).toBeVisible();
+  const body = form.querySelector('[data-battle-scroll]')!;
+  expect(body).toContainElement(screen.getByLabelText('Hex'));
+  expect(body).toContainElement(screen.getByLabelText('Facing'));
+  await user.click(picker);
+  expect(body).toContainElement(
+    screen.getByRole('group', { name: 'Correction choices' }),
+  );
 });
 
 it('says why the battle does not take a value', async () => {

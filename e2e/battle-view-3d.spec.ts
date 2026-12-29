@@ -840,6 +840,10 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       const logToggle = await showEventLogToggle(page);
       await logToggle.click();
       await expect(logToggle).toHaveAttribute('aria-expanded', 'true');
+      if (viewport.width === 390) {
+        await expect(page.getByTestId('event-log-close')).toBeFocused();
+        await page.getByTestId('event-log-search-open').click();
+      }
       await expect(page.getByTestId('event-log-search')).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(battleMenu(page)).toBeFocused();

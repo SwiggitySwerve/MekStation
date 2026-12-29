@@ -30,6 +30,12 @@
   --undo-room: minmax(var(--tool-step), auto);
   --main-room: minmax(calc(2 * var(--tool-step)), auto);
 }
+/* A phone shows Hold only inside Orders. Leave its place for Lock In from
+   the outset so neither the arrows nor the speed button moves on a step. */
+.corner[data-settled]:not([data-wide]) {
+  --main-room: minmax(44px, auto);
+  --commit-row: minmax(var(--tool-step), auto);
+}
 .corner > * {
   margin-inline-start: var(--step-gap);
   pointer-events: auto;
@@ -212,7 +218,7 @@
       'risk risk'
       'facing facing'
       'opener opener'
-      'undo main' / 1fr var(--main-room, auto);
+      'undo main' var(--commit-row, auto) / 1fr var(--main-room, auto);
   }
   .corner > * {
     margin-block-start: var(--step-gap);
@@ -221,7 +227,7 @@
   .corner > :is(.takeBack, .passTurn) {
     margin-inline-end: var(--step-gap);
   }
-  .corner[data-moving] > :is(.passTurn, .commitSlot:not([data-round-commit])) {
+  .corner[data-moving] > .passTurn {
     margin-block-start: 8px;
     margin-inline-end: 0;
   }

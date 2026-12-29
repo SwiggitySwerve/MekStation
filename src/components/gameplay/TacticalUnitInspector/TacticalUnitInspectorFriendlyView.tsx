@@ -9,7 +9,6 @@ import {
   ExactStatRows,
   InfoRow,
   StatusFlags,
-  conditionBadges,
 } from './TacticalUnitInspectorViewPrimitives';
 
 function pilotStatusColor(projection: FriendlyProjection): string {
@@ -102,25 +101,6 @@ function PilotRows({
   );
 }
 
-function FriendlyStatusFlags({
-  projection,
-}: {
-  readonly projection: FriendlyProjection;
-}): React.ReactElement {
-  return (
-    <StatusFlags
-      badges={[
-        ...conditionBadges(projection),
-        {
-          show: projection.isWithdrawing,
-          label: 'Withdrawing',
-          variant: 'orange',
-        },
-      ]}
-    />
-  );
-}
-
 function CriticalEffects({
   effects,
 }: {
@@ -206,7 +186,7 @@ export function FriendlyView({
       <FriendlyHeader projection={projection} />
       <PilotRows projection={projection} />
       {smallUnit || <ExactStatRows projection={projection} />}
-      <FriendlyStatusFlags projection={projection} />
+      <StatusFlags projection={projection} />
       <CriticalEffects effects={projection.criticalEffects} />
       <MovementRow projection={projection} />
       <WeaponList weapons={projection.weapons} />

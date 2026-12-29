@@ -38,6 +38,17 @@
   font-size: 12px;
   gap: 4px;
 }
+/* Keep a decision and its two taps in one message row on a short phone. */
+.roundBody [data-battle-message='blocked'] [data-order-confirmation] {
+  font: inherit;
+  padding-inline: 0;
+}
+.roundBody
+  [data-battle-message='blocked']
+  [data-order-confirmation]
+  > div:first-child {
+  flex-basis: 7rem;
+}
 .roundBody [data-testid='phase-change-announcer'] {
   font-size: 12px;
   justify-content: center;
@@ -51,6 +62,7 @@
 .roundWindow:has(li:not([hidden]) [data-testid='phase-change-announcer']) {
   position: relative;
   .turnRow :is(.status, .pending) > *,
+  .turnRow > .waiting,
   .turnRow > .pendingSlot::before {
     opacity: 0;
   }
@@ -133,11 +145,37 @@
     max-height: 134px;
   }
 }
+/* The two sides and two complete unit rows fit above a narrow movement
+   board. The camera reads the same height before the list opens. */
+@container battle (width < 360px) and (540px <= height < 640px) {
+  .roundWindow[data-movement-list] {
+    --move-roster-height: 135px;
+  }
+  .battle[data-panel='roster']
+    .roundWindow[data-movement-list][data-expanded]
+    .roundBody {
+    max-height: var(--move-roster-height);
+  }
+}
 .roundWindow[data-expanded] .roundBody:has([data-floating-roster]) {
   max-height: min(100cqh - 116px, 22rem);
 }
 .roundWindow:not([data-expanded]):has(.roundBody > [data-battle-result]) {
   width: min(15rem, 100%);
+}
+/* Let the winner and turn widen the bar up to the board's existing limit.
+   The reason and roster below still wrap and short landscape keeps its room. */
+@container battle (height >= 540px) {
+  .battle[data-finished] .roundWindow:has(.roundBody > [data-battle-result]) {
+    width: max-content;
+    min-width: min(15rem, 100%);
+    &[data-expanded] {
+      min-width: min(var(--round-width, 17rem), 100%);
+    }
+    .roundBody {
+      contain: inline-size;
+    }
+  }
 }
 @container battle (orientation: landscape) and (width < 575px) {
   .battle:is([data-panel='log'], [data-panel='unit'])
@@ -160,7 +198,9 @@
   font-size: 12px;
   gap: 4px;
   padding-left: 8px;
-  min-height: 44px;
+  /* Read-only results use the normal line. The replay link below still
+     reserves a complete tap when present. */
+  min-height: 28px;
 }
 .roundBody [data-battle-result] p {
   flex: 1;
@@ -248,6 +288,9 @@
   white-space: nowrap;
 }
 .waiting button > span {
+  /* A teammate and their unit share the 28px bar, including on phones. */
+  font-size: 12px;
+  line-height: 1;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -298,12 +341,10 @@
   font-size: 12px;
   line-height: 14px;
 }
-/* The result of a finished battle is a heading, not a line of the bar. */
 .battle[data-finished] .controls .status strong {
   font-size: 14px;
   line-height: 1.15;
 }
-/* Keep the result of a finished battle together on one line. */
 .controls .status :is(.roundNumber, strong) {
   display: inline;
 }
@@ -312,6 +353,21 @@
   min-width: 0;
   align-items: center;
   gap: 4px;
+}
+/* The inbox and menu can leave only 105px for the result beside a shot.
+   Wrap the whole winner below the round and trophy within the same button. */
+@container battle (height < 540px) and (orientation: landscape) {
+  .battle[data-finished] .controls .row.turnRow .status {
+    padding-inline: 0;
+  }
+  .battle[data-finished] .controls .status .livePhase {
+    flex-wrap: wrap;
+    row-gap: 0;
+    justify-content: center;
+  }
+  .battle[data-finished] .controls .status strong {
+    font-size: 12px;
+  }
 }
 .phaseInfo {
   min-width: 0;
@@ -481,8 +537,90 @@
   .battle:not([data-finished]) .controls .roundNumber > span > span {
     display: none;
   }
+  .turnRow:has([data-message-toggle]) .roundNumber > span::before,
+  .battle:not([data-finished]) .controls .roundNumber > span::before {
+    content: 'R';
+  }
   .turnRow:has([data-message-toggle]) .roundNumber,
   .battle:not([data-finished]) .controls .roundNumber {
     gap: 0;
+  }
+}
+
+/* When a phone shows a finished unit or roster, keep the winner and reason
+   together in the 44px row. The yellow replay action gets its own square
+   before the menu. Only the roster scrolls under this heading. */
+@container battle (orientation: portrait) or (width >= 450px) {
+  .battle[data-finished]
+    .controls
+    .roundWindow[data-inspecting]:has(
+      .roundBody > [data-battle-result] > a
+    ):not(:has([data-message-toggle])) {
+    /* The menu owns one tap and its divider in both layers. */
+    --menu-slot: calc(44px + 1px);
+    position: relative;
+    width: min(240px, 100%);
+    min-width: 0;
+    .turnRow {
+      position: relative;
+      z-index: 1;
+      pointer-events: none;
+      grid-template-columns: minmax(0, 1fr) 0 0 44px var(--menu-slot);
+      grid-template-rows: 44px;
+      width: 100%;
+      margin: 0;
+    }
+    .status {
+      width: 100%;
+      padding: 0 0 24px;
+    }
+    .roundNumber > span > span {
+      display: none;
+    }
+    .roundNumber > span::before {
+      content: 'R';
+    }
+    .roundNumber {
+      gap: 0;
+    }
+    .roundBody {
+      max-height: clamp(90px, 23cqh, 224px);
+      contain: none;
+    }
+    .roundBody > [data-battle-result] {
+      position: absolute;
+      inset: 0 0 auto;
+      border-top: 0;
+      padding: 0 var(--menu-slot) 0 0;
+      gap: 0;
+    }
+    .roundBody > [data-battle-result] p {
+      padding-top: 16px;
+      text-align: center;
+      text-wrap: balance;
+      line-height: 12px;
+    }
+    .roundBody > [data-battle-result] p svg {
+      width: 12px;
+      height: 12px;
+      vertical-align: middle;
+    }
+  }
+}
+/* Below 450px the result already gives way to the list. Keep the two
+   side selectors on one line and the winner whole beside the menu. */
+@container battle (orientation: landscape) and (width < 450px) {
+  .battle[data-finished]
+    .controls
+    .roundWindow[data-inspecting][data-expanded] {
+    width: 200px;
+    .roundBody {
+      max-height: 90px;
+    }
+  }
+  .battle[data-finished]
+    .controls
+    .roundWindow[data-inspecting]:not([data-expanded]) {
+    width: 144px;
   }
 }

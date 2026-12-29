@@ -207,26 +207,32 @@ export function UnitControlNotice({
   });
   return (
     <>
-      {notices.length === 0 ? (
-        <span role="status" data-testid="unit-control-notice" />
-      ) : (
-        notices.map(({ text, restored }) => (
-          <BattleMessage
-            priority={restored ? 'news' : 'waiting'}
-            key={text}
-            data-testid="unit-control-notice"
-          >
-            <span>
-              <AppIcon
-                name={restored ? 'check-circle' : 'players'}
-                size="inline"
-                className={restored ? 'text-emerald-300' : 'text-amber-300'}
-              />
-              {text}
-            </span>
-          </BattleMessage>
-        ))
-      )}
+      {/* Keep the live region mounted before a handover and outside the
+          folded list. Only this region announces changes to the crew. */}
+      <span
+        role="status"
+        className="sr-only"
+        data-testid="unit-control-announcement"
+      >
+        {notices.map(({ text }) => text).join(' ')}
+      </span>
+      {notices.map(({ text, restored }) => (
+        <BattleMessage
+          priority={restored ? 'news' : 'waiting'}
+          key={text}
+          aria-live="off"
+          data-testid="unit-control-notice"
+        >
+          <span>
+            <AppIcon
+              name={restored ? 'check-circle' : 'players'}
+              size="inline"
+              className={restored ? 'text-emerald-300' : 'text-amber-300'}
+            />
+            {text}
+          </span>
+        </BattleMessage>
+      ))}
     </>
   );
 }

@@ -6,6 +6,7 @@ import {
   expectReadableRoster,
   openBattleRoster,
 } from './helpers/battleRail';
+import { expectContentFits } from './helpers/compactLayout';
 import { expectClearBoard } from './helpers/mobileBattle';
 import {
   battleAdvance,
@@ -702,6 +703,78 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await expectMobileCommandFraming(page);
   });
 });
+
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 1440, height: 900 },
+]) {
+  test(`opponent inspector signs respect intel at ${viewport.width}px @game`, async ({
+    page,
+  }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize(viewport);
+    await waitForGame(page);
+
+    // Simulate only the two conditions in the live demo. Use its normal
+    // roster and inspector, which grant rough intel on the other side.
+    await page.evaluate((id) => {
+      const gameplay = window.__ZUSTAND_STORES__!.gameplay;
+      const session = gameplay.getState().session!;
+      const state = session.currentState;
+      const unit = state.units[id];
+      if (unit?.side !== 'opponent') throw new Error('Missing demo opponent');
+      gameplay.setState({
+        session: {
+          ...session,
+          currentState: {
+            ...state,
+            units: {
+              ...state.units,
+              [id]: { ...unit, prone: true, shutdown: true },
+            },
+          },
+        },
+      });
+    }, DEMO_OPPONENT_UNIT);
+    const { panel, rail } = await openBattleRoster(page);
+    const opponents = await showForce(rail, 'opposing');
+    await opponents.getByTestId(`rail-unit-${DEMO_OPPONENT_UNIT}`).click();
+    await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
+    const target = page.getByTestId('inspector-target');
+    const signs = target.getByTestId('inspector-status-flags');
+    await expect(target.getByText('Rough intel')).toBeVisible();
+    await expect(signs).toHaveText('Prone');
+    await expect(signs.locator('[data-icon-name="go-prone"]')).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(target.getByText('Shutdown')).toHaveCount(0);
+    await expect(target.locator('[data-icon-name="power"]')).toHaveCount(0);
+    await expectContentFits(target);
+    if (viewport.width === 320)
+      await expectClearBoard(page, 'Opponent inspector');
+    await page.screenshot({
+      path: info.outputPath(`opponent-simulated-rough-${viewport.width}.png`),
+      animations: 'disabled',
+    });
+
+    // Exact intel is only available in the synthetic inspector harness.
+    // Never widen what a player on the live board can see.
+    await page.goto(
+      '/e2e/intel-tier-projection?tier=exact&status=prone-shutdown',
+    );
+    await expect(page.getByTestId('intel-simulated-opponent')).toBeVisible();
+    await expect(page.getByTestId('hex-grid')).toBeVisible();
+    await expect(signs.getByText('Prone')).toBeInViewport({ ratio: 1 });
+    await expect(signs.getByText('Shutdown')).toBeInViewport({ ratio: 1 });
+    await expect(signs.locator('[data-icon-name="go-prone"]')).toBeVisible();
+    await expect(signs.locator('[data-icon-name="power"]')).toBeVisible();
+    await expectContentFits(target);
+    await page.screenshot({
+      path: info.outputPath(`opponent-simulated-exact-${viewport.width}.png`),
+      animations: 'disabled',
+    });
+  });
+}
 
 test('turn order and wordmark stay on screen at every width @game', async ({
   page,

@@ -46,10 +46,10 @@
  * flag written in one place and cleared in none. Both faults are duplicates
  * or omissions of frames the server really sent.
  *
- * THREE NON-CLAIMS. `reconnecting`: shown from a lost connection until the
- * next socket opens, then `behind` until `ReplayEnd`. That wait is under a
- * second here, too short to hold for `capturePosture`; client.test.ts and
- * NetworkedGameSurface.status.test.tsx cover it.
+ * THREE NON-CLAIMS. `reconnecting`: row A checks the guest's recovery
+ * controls on a lost connection, then `behind` until `ReplayEnd`. A reopen
+ * can briefly interrupt `reconnecting`, so its full `capturePosture` checks
+ * stay in client.test.ts and NetworkedGameSurface.status.test.tsx.
  * `rewound`:
  * PROJECTION_REWOUND is in no server vocabulary (Protocol.ts:741-787).
  * `rebuilding`: a pure function of a correction lease no in-paths lever
@@ -184,8 +184,8 @@ interface ILifecycleHarness {
   holdReplayEnd(): void;
   /** Deliver every withheld `ReplayEnd`, oldest first. */
   releaseReplayEnd(): void;
-  /** Kill the server side now, and refuse the next `count` reopens. */
-  closeAndRefuse(count: number): void;
+  /** Disconnect the guest until the returned release is called. */
+  holdDisconnected(): () => void;
 }
 
 test('E2E-75 lifecycle postures are distinct, announced and correctly gated @lifecycle-pack @E2E-75', async ({
@@ -301,10 +301,48 @@ test('E2E-75 lifecycle postures are distinct, announced and correctly gated @lif
       { timeout: 30_000 },
     );
 
-    // behind: socket death plus one refused reopen, ReplayEnd held again. The
-    // next reopen succeeds, and only ReplayEnd makes the client ready.
+    // The gap remains in history after catch-up. It must not ask the guest
+    // to reload while the connection row offers Reconnect.
+    const missed = guestPage.locator(
+      '[data-battle-message="news"] [data-code="PROTOCOL_VIOLATION"]',
+    );
+    await expect(missed).toHaveCount(1);
+    await expect(missed).toBeHidden();
+
+    // Lose the guest's real connection until the quick retries run out.
+    // The recovery line and its action must stay together on the map.
     harness.holdReplayEnd();
-    harness.closeAndRefuse(1);
+    const allowRejoin = harness.holdDisconnected();
+    const recovery = guestPage
+      .getByTestId('networked-map-viewport')
+      .locator('[data-battle-message="recovery"]')
+      .filter({ has: guestPage.getByTestId('tactical-lifecycle-state') });
+    const reconnect = recovery.getByRole('button', { name: 'Reconnect' });
+    await expect(reconnect).toBeVisible({ timeout: 30_000 });
+    for (const viewport of [
+      { width: 320, height: 568 },
+      { width: 1440, height: 900 },
+    ]) {
+      await guestPage.setViewportSize(viewport);
+      await expect(guestPage.getByTestId('hex-map-container')).toBeVisible();
+      await expect(
+        recovery.getByTestId('tactical-lifecycle-state'),
+      ).toHaveAttribute('data-state', 'reconnecting');
+      await expect(reconnect).toBeInViewport({ ratio: 1 });
+      await expect(missed).toHaveCount(1);
+      await expect(missed).toBeHidden();
+      await expect(guestPage.getByText(/Reload the page\./i)).toHaveCount(0);
+      await expect(guestPage.getByTestId('toast-container')).toHaveCount(0);
+      await guestPage.screenshot({
+        path: test
+          .info()
+          .outputPath(`guest-connection-lost-${viewport.width}.png`),
+        animations: 'disabled',
+      });
+    }
+    // The next reopen succeeds, and only ReplayEnd makes the client ready.
+    allowRejoin();
+    await reconnect.click();
     await capturePosture(guestPage, 'behind', seenText, evidence, 30_000);
     harness.releaseReplayEnd();
     // syncing and behind are the gated pair here; each names its own posture.
@@ -594,7 +632,7 @@ async function installLifecycleHarness(page: Page): Promise<ILifecycleHarness> {
   let dropIntent = false;
   let collide = false;
   let holdingReplayEnd = false;
-  let refuseReopens = 0;
+  let refuseReopens = false;
   const withheld: string[] = [];
   let release: (() => void) | null = null;
   // Counted only for frames actually forwarded to the page, so a dropped
@@ -671,10 +709,7 @@ async function installLifecycleHarness(page: Page): Promise<ILifecycleHarness> {
       };
       // Refuse only after both directions are wired, so the close reaches the
       // page as an ordinary socket death.
-      if (refuseReopens > 0) {
-        refuseReopens -= 1;
-        void server.close();
-      }
+      if (refuseReopens) void server.close();
     },
   );
 
@@ -696,9 +731,12 @@ async function installLifecycleHarness(page: Page): Promise<ILifecycleHarness> {
       holdingReplayEnd = false;
       release?.();
     },
-    closeAndRefuse: (count) => {
-      refuseReopens = count;
+    holdDisconnected: () => {
+      refuseReopens = true;
       closeServer?.();
+      return () => {
+        refuseReopens = false;
+      };
     },
   };
 }

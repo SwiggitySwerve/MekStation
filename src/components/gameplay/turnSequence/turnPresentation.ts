@@ -232,8 +232,8 @@ export function turnInstruction(
           : `${viewer ? 'Roll' : 'Waiting for'} initiative. The lowest total acts first.`;
       if (!state.initiativeWinner)
         return viewer === null
-          ? 'Waiting for initiative. The winner may go first or defer.'
-          : 'Roll initiative. The winner may go first or defer.';
+          ? 'Waiting for initiative. Winner moves first or defers.'
+          : 'Roll initiative. Winner moves first or defers.';
       return state.initiativeWinner === viewer
         ? 'You won initiative. Choose which side acts first.'
         : `${viewedSide(state.initiativeWinner, viewer, sides)} won initiative and chooses which side acts first.`;

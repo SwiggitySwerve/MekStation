@@ -20,14 +20,14 @@ import { type IGameSession } from '@/types/gameplay';
 import { UNCHANGED } from '@/utils/gameplay/gmDamageRules';
 
 import { BattleLogWords, openingSign } from '../battleLog/BattleLogWords';
-import { BattleOutlet } from '../compactBattle/BattleSurface';
+import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import {
   BattleQuestion,
   BattleAction,
   BattleRow,
   BattleSection,
 } from '../compactBattle/BattleWindow';
-import { GM_COMMAND_DISPLAY } from './commands/gmReferralCommands';
+import { gmCommandDisplay } from './commands/gmReferralCommands';
 import { battleUnitNames } from './gmAttackChoices';
 import { GmCorrectionEditor } from './GmCorrectionEditor';
 import { useFormInView } from './useFormInView';
@@ -84,7 +84,8 @@ export function GmInterventionConfirmationPanel({
 }: GmInterventionConfirmationPanelProps): React.ReactElement {
   const { commandLabel, preview } = previewState;
   const request = previewState.request;
-  const display = request && GM_COMMAND_DISPLAY[request.commandId];
+  const phaseIcon = useBattleSurface()?.gmAdvanceIcon;
+  const display = request && gmCommandDisplay(request.commandId, phaseIcon);
   const selected = request?.ctx.selectedUnitId ?? request?.ctx.activeUnitId;
   const unit =
     display?.needsUnit && selected && session?.currentState.units[selected];
@@ -107,6 +108,18 @@ export function GmInterventionConfirmationPanel({
   const conflicts = preview.conflicts.filter(
     ({ message }) => message !== preview.reason,
   );
+  // Shorten only these two stock messages on the board. Approval and the
+  // player log retain the exact wording supplied by the preview service.
+  const reason =
+    preview.reason === 'Initiative has not been rolled for this turn.'
+      ? 'Initiative not rolled'
+      : preview.reason;
+  const effect = preview.publicEffect?.summary;
+  const summary =
+    effect ===
+    'Initiative is rolled. The winning side then chooses who acts first.'
+      ? 'Roll initiative · winner picks first side'
+      : effect;
   const ready = preview.status === 'ready';
   const approveDisabled = !ready || !onApprove;
   const approvalIssueId = previewState.approvalIssue
@@ -157,13 +170,13 @@ export function GmInterventionConfirmationPanel({
             <AppIcon name={ready ? 'arrow-right' : 'warning'} size="inline" />
             <span>
               {ready ? (
-                preview.publicEffect ? (
-                  <CorrectionWords summary={preview.publicEffect.summary} />
+                summary ? (
+                  <CorrectionWords summary={summary} />
                 ) : (
                   'Players see no change.'
                 )
               ) : (
-                (preview.reason ?? 'This cannot be approved.')
+                (reason ?? 'This cannot be approved.')
               )}
             </span>
           </BattleRow>

@@ -299,22 +299,10 @@
 .facingStep .locked {
   display: none;
 }
-.facingTitle {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  text-shadow: 0 1px 2px #000a;
-}
 .question {
   composes: glass from '../compactBattle/BattleButton.module.css';
   max-width: 190px;
   padding: 8px;
-}
-/* `composes` does not carry on through a second class of this sheet. */
-.lock {
-  composes: button;
-  composes: button from '../compactBattle/BattleButton.module.css';
-  width: 100%;
 }
 
 /* ---- The total ---- */
@@ -341,21 +329,20 @@
   color: var(--tactical-warning);
   font-weight: 600;
 }
-.fire {
+/* Facing and firing share the same bottom row. Hold Fire stays under the thumb. */
+.primaryAction {
   composes: button;
   composes: button from '../compactBattle/BattleButton.module.css';
   min-width: 56px;
   font-size: 16px;
   font-weight: 600;
 }
-.fire:enabled,
-.lock:enabled {
+.primaryAction:enabled {
   color: var(--tactical-surface);
   background: var(--tactical-primary);
   text-shadow: none;
 }
-.fire:focus-visible,
-.lock:focus-visible {
+.primaryAction:focus-visible {
   outline-color: currentColor;
 }
 
@@ -385,9 +372,6 @@
     --row: 176px;
     --reach: 16px;
     --wheel-rise: clamp(0px, 20cqh - 44px, 96px);
-  }
-  .facingStep .lock {
-    max-width: calc(50cqw - 50px - var(--edge));
   }
 }
 @container battle (width < 640px) and (orientation: portrait) {
@@ -423,8 +407,7 @@
   .button:enabled:hover {
     color: var(--tactical-primary);
   }
-  .fire:enabled:hover,
-  .lock:enabled:hover {
+  .primaryAction:enabled:hover {
     color: var(--tactical-surface);
     filter: brightness(1.1);
   }

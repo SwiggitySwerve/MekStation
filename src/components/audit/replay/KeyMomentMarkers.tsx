@@ -39,6 +39,7 @@ export interface KeyMomentMarkersProps extends IReplayMarkerScale {
 interface IKeyMoment {
   readonly id: string;
   readonly position: number;
+  readonly eventNumber: number;
   readonly type: GameEventType;
   readonly color: string;
   readonly label: string;
@@ -100,11 +101,12 @@ export function KeyMomentMarkers({
     if (events.length === 0) return [];
     const scale = { minSequence, maxSequence, positions };
     const out: IKeyMoment[] = [];
-    for (const event of events) {
+    for (const [index, event] of events.entries()) {
       const marker = MARKERS[event.type];
       if (!marker) continue;
       out.push({
         id: event.id,
+        eventNumber: index + 1,
         position: replayMarkerPosition(event.sequence, scale),
         type: event.type,
         color: marker.color,
@@ -227,7 +229,7 @@ function MomentTrack({
                           aria-hidden="true"
                           className={`size-2 shrink-0 rounded-full bg-current ${moment.color}`}
                         />
-                        {moment.label}
+                        {moment.label} · Event {moment.eventNumber}
                       </button>
                     </BattleSection>
                   ))}

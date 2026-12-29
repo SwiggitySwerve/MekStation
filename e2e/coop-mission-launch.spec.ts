@@ -24,6 +24,44 @@ import {
   takeFirstTurn,
 } from './helpers/coopMission';
 import { ALLY, offerBattleBesideAlly } from './helpers/employerBattle';
+import { expectClearBoard } from './helpers/mobileBattle';
+import { closeBattlePanel, openBattleDetails } from './helpers/sharedBattle';
+
+async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
+  const initial = page.viewportSize()!;
+  await expect(page.getByTestId('match-pause-overlay')).toBeHidden();
+  for (const [width, height] of [
+    [320, 568],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() => page.getByTestId('hex-map-container').boundingBox())
+      .toEqual({ x: 0, y: 0, width, height });
+    await expect(page.getByTestId('encounter-detail-page')).toHaveCount(0);
+    const details = page.getByTestId('coop-mission-details');
+    await expect(details).toBeHidden();
+    if (width === 320) await expectClearBoard(page, 'Co-op ' + role);
+    const path = (kind: string) =>
+      test.info().outputPath(`coop-${role}-${width}-${kind}.png`);
+    await page.screenshot({ path: path('map') });
+    if (role === 'host') await openGameMasterTools(page);
+    else await openBattleDetails(page, 'Match Details');
+    await expect(details).toBeVisible();
+    await expect(details.getByText('Preview', { exact: true })).toHaveCount(1);
+    await expect(
+      details.getByText(/watching this battle as game master/),
+    ).toHaveCount(role === 'host' ? 1 : 0);
+    await expect(
+      details.getByRole('link', { name: 'Open campaign' }),
+    ).toHaveCount(1);
+    await details.locator('summary').scrollIntoViewIfNeeded();
+    if (width === 320) await expectClearBoard(page, 'Co-op details ' + role);
+    await page.screenshot({ path: path('details') });
+    await closeBattlePanel(page);
+  }
+  await page.setViewportSize(initial);
+}
 
 /**
  * Renames a force as the host; no screen does it yet. Maintenance goes off as
@@ -235,6 +273,8 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     await cutLaunchShort(host, guest, missionsPath);
     await launchAndWatch(host);
     await takeFirstTurn(guest);
+    await checkMissionBoard(host, 'host');
+    await checkMissionBoard(guest, 'guest');
     // The host leads without units. The guest's crew fights with the skills of
     // the trade a 'Mech asks for, on both screens.
     for (const units of told)

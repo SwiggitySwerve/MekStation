@@ -74,11 +74,18 @@ describe('ConcedeButton', () => {
     expect(concede).not.toHaveBeenCalled();
   });
 
-  it('states the whole-force scope before the commit button', () => {
+  it('states the whole-side loss once, before the commit button', () => {
     renderConcede();
     fireEvent.click(screen.getByTestId('concede-button'));
     const scope = screen.getByTestId('concede-confirm-scope');
-    expect(scope).toHaveTextContent(/every unit on your side/i);
+    expect(scope).toHaveTextContent(
+      'Your side loses and all its units withdraw. This cannot be undone.',
+    );
+    const review = screen.getByRole('group', { name: 'Concede Match?' });
+    expect(review.textContent?.match(/los(es|s)\b|withdraw/gi)).toEqual([
+      'loses',
+      'withdraw',
+    ]);
     expect(scope.className).toContain('text-tactical-danger');
   });
 });

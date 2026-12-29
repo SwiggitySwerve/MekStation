@@ -4,10 +4,9 @@
  * Every tag is screen-upright and counter-scaled, so its size is fixed in
  * CSS pixels while the board zooms. Items are placed in priority order
  * (selected, active, target, then stable order). Each tries its full name
- * on a normal plate (head slots only), then on a compact plate, then an
- * abbreviation, then a bare direction chip, at each anchor slot around its
- * model, and takes the
- * first slot that covers no placed tag, no other unit's model and no other
+ * on a normal plate (head slots only), then on a compact plate. Only priority
+ * units try an abbreviation before falling back to a direction chip.
+ * Take the first slot that covers no placed tag, no other unit's model and no other
  * unit's still-unplaced direction chip. Head slots sit `LABEL_HEADROOM_PX`
  * above the unit's own silhouette box (`model`), so no plate touches a head.
  * Names go before arrows: a live unit always gets its direction chip, even
@@ -40,6 +39,7 @@ import { HEX_SIZE } from '@/constants/hexMap';
 
 import {
   candidatesFor,
+  isSecondaryLabel,
   preferredNamedPlacement,
   type ICandidate,
 } from './labelCandidates';
@@ -52,7 +52,9 @@ import {
 import { labelRoutes, leaderLanes, type ILabelRoutes } from './labelRoute';
 import {
   verticalLeader,
+  fitHeadSlot,
   leaderFor,
+  leaderLength,
   leaderMeets,
   leaderSpans,
   modelBox,
@@ -122,25 +124,6 @@ export function tabletopLabelPriority(
   return 4;
 }
 
-function secondary(item: ILabelLayoutItem) {
-  return item.priority > 2 && !item.focused && !item.marked;
-}
-
-/** Include bends. A short straight distance can hide a detour around another unit. */
-function leaderLength({
-  from,
-  bends,
-  to,
-}: NonNullable<ILabelPlacement['leader']>): number {
-  let last = from;
-  let length = 0;
-  for (const point of [...(bends ?? []), to]) {
-    length += Math.hypot(point.x - last.x, point.y - last.y);
-    last = point;
-  }
-  return length;
-}
-
 /**
  * Place every item's tag. Placements come back in paint order: lowest priority
  * first so selected, active and target tags paint on top. Foreground
@@ -192,7 +175,7 @@ export function layoutTabletopScene(
     if (viewport !== null && !rectsIntersect(box, viewport)) continue;
     // A name without its miniature looks like a different unit.
     if (
-      secondary(item) &&
+      isSecondaryLabel(item) &&
       metrics.windows?.some((window) =>
         rectInside(
           {
@@ -237,9 +220,7 @@ export function layoutTabletopScene(
     };
     const fits = (rect: ILabelRect, detail: LabelDetail): boolean =>
       shows(footprint(rect)) && !blocked(rect, detail);
-    const leaderObstacles = metrics.nearbyNames
-      ? [...keepouts, ...occupied, ...otherModels]
-      : keepouts;
+    const leaderObstacles = [...keepouts, ...occupied, ...otherModels];
     const lanes = leaderLanes(item.anchor, model, leaderObstacles);
     const leaderTo = (slot: LabelSlot, rect: ILabelRect, refine = false) => {
       if (
@@ -365,7 +346,7 @@ export function layoutTabletopScene(
       // In a focused view the player needs the centre of every reachable
       // hex for movement. Keep the placement that respected those taps.
       !item.focused &&
-      !secondary(item) &&
+      !isSecondaryLabel(item) &&
       item.namesAllowed &&
       (!placement || placement.detail !== LabelDetail.Full || tooFar(placement))
     ) {
@@ -383,6 +364,22 @@ export function layoutTabletopScene(
           break;
         }
         if (!candidate.slots.includes(LabelSlot.Below)) continue;
+        if (viewport) {
+          const head = rectFor(candidate, LabelSlot.Above);
+          const fit = fitHeadSlot(
+            head,
+            footprint(head),
+            viewport,
+            reservedChips,
+          );
+          if (fit && clear(fit.rect)) {
+            const tag = place(candidate, fit.slot, fit.rect);
+            if (!tooFar(tag)) {
+              placement = tag;
+              break;
+            }
+          }
+        }
         // A target above the actor and the shot panel beside it can leave
         // just one opening. Keep the plate under the actor, with one end
         // aligned to the miniature as in the head slots.
@@ -436,7 +433,7 @@ export function layoutTabletopScene(
     if (
       (metrics.controls || (metrics.nearbyNames && metrics.windows?.length)) &&
       tooFar(placement) &&
-      secondary(item)
+      isSecondaryLabel(item)
     ) {
       const arrow = candidates.find((c) => c.detail === LabelDetail.Arrow)!;
       placement = null;

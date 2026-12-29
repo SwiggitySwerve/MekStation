@@ -36,15 +36,15 @@ export function RecordSheetHeader({
   destroyed,
   locations,
   side,
-  armorRange,
+  sheetProgress,
 }: {
   readonly unitName: string;
   readonly designation: string;
   readonly destroyed: boolean;
   readonly locations: RecordSheetLocationProjection;
   readonly side: GameSide | undefined;
-  /** Set for the pinned sheet, empty when all location rows fit. */
-  readonly armorRange?: string;
+  /** Set for the pinned sheet, empty when the active section fits. */
+  readonly sheetProgress?: string;
 }): React.ReactElement {
   const loss = !!useBattleSurface()?.finished && destroyed;
   // List known losses without inferring which one destroyed the unit.
@@ -59,13 +59,15 @@ export function RecordSheetHeader({
   );
   const designationDuplicatesName =
     toIdentitySlug(designation) === toIdentitySlug(unitName);
-  const pinned = armorRange !== undefined;
+  const pinned = sheetProgress !== undefined;
   const heading = useContext(SheetHosts)?.heading;
   const Header = pinned ? 'div' : 'header';
   const identity = (
     <Header
       className={
-        pinned ? 'min-w-0 flex-1 py-1' : `border-b pb-2 ${SHEET_TONE.border}`
+        pinned
+          ? '@container/sheet-identity min-w-0 flex-1 py-1'
+          : `border-b pb-2 ${SHEET_TONE.border}`
       }
     >
       <div
@@ -82,12 +84,28 @@ export function RecordSheetHeader({
         >
           {unitName}
         </h2>
-        {(side || destroyed) && (
+        {(side || destroyed || sheetProgress) && (
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 pt-0.5">
-            {side && <SideBadge side={side} pinned={pinned} />}
-            {armorRange && (
-              <small className="text-xs tabular-nums" title="Armor locations">
-                {armorRange}
+            {side && (
+              <SideBadge
+                side={side}
+                pinned={pinned}
+                counted={!!sheetProgress && sheetProgress.length > 1}
+              />
+            )}
+            {sheetProgress && (
+              <small
+                className="text-xs tabular-nums"
+                data-sheet-progress=""
+                title={
+                  sheetProgress === '↓'
+                    ? 'More below'
+                    : sheetProgress === '↑'
+                      ? 'More above'
+                      : 'Visible rows'
+                }
+              >
+                {sheetProgress}
               </small>
             )}
             {!loss && status}
@@ -139,9 +157,11 @@ function sideBadgeClasses(side: GameSide): readonly [string, string] {
 function SideBadge({
   side,
   pinned,
+  counted,
 }: {
   readonly side: GameSide;
   readonly pinned: boolean;
+  readonly counted: boolean;
 }): React.ReactElement {
   const sides = useBattleSides();
   const names = useBattleSurface()?.finished?.sideNames;
@@ -154,7 +174,13 @@ function SideBadge({
       data-side={side}
     >
       <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-      {lobbySideName(side, sides, names)}
+      {/* At narrow widths leave the side mark beside the row count.
+          Keep the full name available to assistive technology and on hover. */}
+      <bdi
+        className={counted ? '@max-[132px]/sheet-identity:sr-only' : undefined}
+      >
+        {lobbySideName(side, sides, names)}
+      </bdi>
     </span>
   );
 }

@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { buildCommandRegistry } from '@/components/gameplay/TacticalActionDock/useCommandRegistry';
@@ -28,6 +28,61 @@ const press = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole('button', { name }));
 
 describe('FlightOrders', () => {
+  it('tracks the options separately from the fixed actions and uses bank controls', () => {
+    open();
+    const options = screen
+      .getByRole('spinbutton', { name: 'Altitude' })
+      .closest('[data-flight-options]')!;
+    expect(options.previousElementSibling).toHaveAttribute('data-wheel-rim');
+    expect(options).not.toContainElement(screen.getByTestId('flight-summary'));
+    expect(options).not.toContainElement(
+      screen.getByRole('button', { name: 'Fly' }),
+    );
+    for (const side of ['Left', 'Right']) {
+      const turn = screen.getByRole('button', { name: 'Turn ' + side });
+      expect(turn.querySelector('svg')).toHaveAttribute(
+        'data-icon-name',
+        'flight-' + side.toLowerCase(),
+      );
+    }
+  });
+
+  it('keeps the predicted altitude available after the altitude field scrolls away', () => {
+    const original = window.IntersectionObserver;
+    const observe = jest.fn();
+    let report!: (ratio: number) => void;
+    const observer = jest.fn((callback) => {
+      report = (ratio) => act(() => callback([{ intersectionRatio: ratio }]));
+      return { observe, disconnect: jest.fn() };
+    });
+    window.IntersectionObserver =
+      observer as unknown as typeof IntersectionObserver;
+    try {
+      open();
+      const altitude = screen.getByRole('spinbutton', { name: 'Altitude' });
+      expect(observe).toHaveBeenCalledWith(
+        altitude.closest('[data-flight-field]'),
+      );
+      expect(observer).toHaveBeenCalledWith(expect.any(Function), {
+        root: altitude.closest('[data-flight-options]'),
+        threshold: 1,
+      });
+      report(1);
+      expect(screen.getByTestId('flight-summary')).not.toHaveTextContent(
+        'Alt 5',
+      );
+      press('Decrease Altitude');
+      report(0);
+      expect(screen.getByTestId('flight-summary')).toHaveTextContent('Alt 4');
+      report(1);
+      expect(screen.getByTestId('flight-summary')).not.toHaveTextContent(
+        'Alt 4',
+      );
+    } finally {
+      window.IntersectionObserver = original;
+    }
+  });
+
   it('flies the velocity, altitude and turns that were ordered', () => {
     const { fly } = open();
     press('Increase Velocity');

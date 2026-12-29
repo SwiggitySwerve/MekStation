@@ -40,70 +40,31 @@
 .unit small {
   white-space: nowrap;
 }
-/* The words for the marks on the map stand beside the player's own side, over
-   the unit bar, where the map frames no unit. */
 .controls .captions {
   position: relative;
   width: max-content;
   pointer-events: none;
 }
-.controls .captions:not(:has(> .viewerSide, > .marks > *)) {
+.controls .captions:empty {
   display: none;
 }
-.controls .marks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 2px 4px;
-  margin-bottom: 2px;
-}
-/* A second line grows beside the unit's own orders and never lifts them. */
-.controls .viewerSide + .marks {
-  position: absolute;
-  bottom: 0;
-  left: calc(100% + 5px);
-  width: max-content;
-  max-width: calc(100cqw - 2 * var(--edge) - 60px - var(--unit-name-width));
-}
-@container battle (orientation: portrait) {
-  .controls .marks .markKey {
-    max-width: 11.75rem;
-  }
-}
-@container battle (orientation: landscape) and (height < 500px) {
-  /* On a phone's side the key stacks in the free corner, clear of the map. */
-  .controls .marks {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .controls .marks .markKey {
-    max-width: 11.75rem;
-  }
-}
-:is(.controls, [data-key-body]) .markKey {
+[data-key-body] .markKey {
   display: flex;
   flex-wrap: wrap;
   gap: 0 8px;
-  padding: 4px 8px;
-  border-radius: var(--control-radius);
-
   color: var(--tactical-text);
   font-size: 12px;
   font-weight: 400;
   line-height: 16px;
 }
-:is(.controls, [data-key-body]) .markKey li {
+[data-key-body] .markKey li {
   display: flex;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
 }
-:is(.controls, [data-key-body]) .markKey b {
-  color: var(--tactical-text-strong);
-  font-weight: 600;
-}
 /* Drawn as the mark on the map: dark on a pale tab. */
-:is(.controls, [data-key-body]) .markKey [data-threshold] {
+[data-key-body] .markKey [data-threshold] {
   display: inline-block;
   padding-inline: 4px;
   border: 1px solid currentColor;
@@ -111,24 +72,11 @@
   color: var(--tactical-text-strong);
   line-height: 14px;
 }
-/* Drawn as the price on the map. */
-:is(.controls, [data-key-body]) .markKey [data-price] {
-  padding-inline: 4px;
-  border-radius: 4px;
-  border: 1px solid var(--edge-box);
-}
 @container battle (width < 960px) {
   /* An open sheet names the side itself and would cut these words in two. */
-  .battle:is([data-panel='details'], [data-panel='unit']):not(
-      [data-phone-battle]
-    )
-    .controls
-    .captions {
+  .battle[data-panel='unit']:not([data-phone-battle]) .controls .captions {
     visibility: hidden;
   }
-}
-.battle[data-panel='details']:not([data-phone-battle]) .controls .viewerSide {
-  visibility: hidden;
 }
 .battle:not([data-phone-battle]) .controls .row .unit:has(.unitSheet) {
   gap: 0;
@@ -251,7 +199,7 @@
   }
   /* The open sheet occupies the name row. */
   .battle[data-panel='unit'] .controls .captions,
-  .battle[data-panel='unit'] .controls .unit :is(.unitFocus, .unitSheet) {
+  .battle[data-panel='unit'] .controls .unit {
     visibility: hidden;
   }
   .controls .row .unit .unitFocus {
@@ -406,8 +354,4 @@
 }
 .controls .unitFocus[data-force-icon]::after {
   display: none;
-}
-
-.markKey {
-  composes: readout from './BattleButton.module.css';
 }

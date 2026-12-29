@@ -49,9 +49,8 @@ export interface IOrderCornerProps {
 }
 
 /**
- * Where Pass, Hold and Lock In stand now. A wide board shows Pass and Hold for
- * the whole choice. A small one has no room beside the map for them until the
- * player opens the orders.
+ * A phone folds movement choices into Orders. The melee pass always fits
+ * beside the swords, even before the attack list opens.
  */
 function endingOrders({
   view,
@@ -76,6 +75,7 @@ function endingOrders({
   const seen = wide || open;
   const holds = !choosing && staying && seen && stay !== 'pass';
   const firing = view.session.currentState.phase === GamePhase.WeaponAttack;
+  const melee = view.session.currentState.phase === GamePhase.PhysicalAttack;
   // The firing wheel owns Hold Fire. Pass stands in for it when the unit
   // cannot shoot at all.
   const passes =
@@ -86,12 +86,14 @@ function endingOrders({
       ? seen && stay !== 'hold' && (staying || (wide && stay === 'pass'))
       : wide ||
         open ||
+        (melee && !passControl.endsPhase) ||
         (commandsActiveUnit(view) &&
           (!!passOnly || (firing && !!view.serverBattle?.missingProfile))));
   const both = stay === 'both' && staying;
   return {
     commit: direct ? 'lock' : holds ? 'hold' : null,
     passes,
+    melee,
     holdNote: both ? 'Lands' : undefined,
     passNote:
       passOnly ??
@@ -127,7 +129,7 @@ export function OrderCorner({
   const shooting = !!surface?.shooting;
   const move = passOnly ? null : decision;
   const orders = !!move && local && !choosing;
-  const { commit, passes, holdNote, passNote } = endingOrders({
+  const { commit, passes, melee, holdNote, passNote } = endingOrders({
     view,
     decision,
     direct,
@@ -140,7 +142,7 @@ export function OrderCorner({
   });
   // A wide board has Hold where Lock In comes, so that nothing moves.
   const settles = commit === 'lock' || (commit === 'hold' && wide);
-  const turning = !!surface?.turning;
+  const padInPlace = !!move && !choosing && surface?.padInPlace;
   const advances =
     !watching &&
     state.status !== GameStatus.Completed &&
@@ -161,9 +163,9 @@ export function OrderCorner({
       data-testid="order-corner"
       data-wide={wide || undefined}
       data-steady={(wide && orders) || undefined}
-      data-settled={settles || undefined}
+      data-settled={orders || settles || undefined}
       data-moving={!!move || undefined}
-      data-pad={(!!move && !choosing && turning) || undefined}
+      data-pad={padInPlace || undefined}
       // The draft stays while another panel has a phone's attention.
       data-away={
         (surface?.phone &&
@@ -181,7 +183,7 @@ export function OrderCorner({
         ref={setFacing}
         hidden={!move || choosing}
         className={styles.facing}
-        data-pad={turning || undefined}
+        data-pad={padInPlace || undefined}
         data-map-fit-inset
       />
       {orders && takeBack && (
@@ -203,7 +205,7 @@ export function OrderCorner({
           className={styles.passTurn}
         >
           {passNote && <small className={styles.orderNote}>{passNote}</small>}
-          <PassActivation control={passControl} />
+          <PassActivation control={passControl} melee={melee} />
         </div>
       )}
       {watching && serverBattle?.detailsAction && (
@@ -252,7 +254,6 @@ export function OrderCorner({
           hidden={!commit}
           data-map-fit-inset={settles || undefined}
           data-testid={commit === 'hold' ? 'compact-hold' : undefined}
-          data-round-commit={commit === 'lock' || undefined}
           className={`${styles.commitSlot} ${commit === 'hold' ? styles.holdSlot : ''}`}
         >
           {commit === 'hold' && holdNote && (

@@ -9,6 +9,24 @@
   font-size: 14px;
   font-weight: 600;
 }
+/* While reading a record on a short phone, the sheet takes the place of
+   the bottom row. Its close button restores the camera, team and shots.
+   Keep the same fit insets so that closing the sheet never moves the map. */
+@container battle (orientation: landscape) and (height < 400px) and (width < 600px) {
+  .battle[data-finished][data-phone-battle][data-panel='unit'] {
+    .controls .bottom,
+    .controls .corner,
+    .roundTools[data-map-toolbar]:has(
+        [data-testid='isometric-rotation-controls']
+      ) {
+      visibility: hidden;
+    }
+    > .panel[data-battle-panel='unit'] {
+      grid-row-end: rail-end;
+      width: min(100cqmin - 8px, max(280px, 64cqw));
+    }
+  }
+}
 @container battle (orientation:portrait) {
   /* Floating Details must clear the team roster and the bottom controls. */
   .battle[data-finished]
@@ -29,22 +47,8 @@
     );
   }
 }
-/* Short landscape boards share the top edge with both unit labels.
-   Keep the full pilot track in the first screenful below the identity. */
+/* Keep the full pilot track in the first screenful below the identity. */
 @container battle (height < 400px) and (orientation: landscape) {
-  .battle[data-finished] .controls .row .status {
-    padding-inline: 8px;
-    gap: 2px;
-  }
-  .battle[data-finished] .controls .status strong {
-    font-size: 12px;
-  }
-  @container battle (450px <= width < 500px) {
-    .battle[data-finished] .controls .row .status {
-      transform: translateX(-7px);
-      gap: 0;
-    }
-  }
   .battle[data-finished] .panel [data-testid='pilot-status'] {
     padding: 0 4px 4px;
   }
@@ -87,7 +91,6 @@
 .panel [data-loss] [data-testid='inspector-unit-name'] {
   font-size: 16px;
 }
-.panel [data-loss] [data-testid='inspector-status-flags'] > :first-child,
 .battle[data-finished] .panel [data-testid='record-sheet-destroyed'] {
   color: var(--tactical-danger);
   background: color-mix(in srgb, var(--tactical-danger) 12%, transparent);
@@ -125,17 +128,14 @@
   }
 }
 @container battle (orientation: landscape) and (width >= 48rem) and (height < 540px) {
-  /* Fit finished Details beside the centred result. */
-  .battle[data-finished]
-    > .panel[data-battle-panel='details']:has(
+  /* Fit finished Details beside the result. The roster below the sheet
+     still identifies the player on a short landscape phone. */
+  .battle[data-finished][data-panel='details']
+    > .panel:has(
       [data-viewer-role='guest-player'],
       [data-viewer-role='host-gm']
     ) {
     width: min(21rem, 50cqw - var(--panel-left) - 6.25rem);
-  }
-  /* The sheet names the side itself and would cut this line in two. */
-  .battle[data-finished][data-panel='details'] .controls .viewerSide {
-    visibility: hidden;
   }
 }
 @container battle (orientation: landscape) and (width < 48rem) and (height < 540px) {
@@ -167,11 +167,6 @@
     grid-template-columns: minmax(0, 1fr) 38px 28px 56px;
   }
   .panel [data-armor-table] [role='rowheader'] {
-    font-size: 12px;
-  }
-  .battle[data-finished] .controls .status .phaseInfo {
-    white-space: normal;
-    line-height: 14px;
     font-size: 12px;
   }
 }

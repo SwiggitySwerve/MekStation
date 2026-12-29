@@ -7,6 +7,10 @@ import {
   BattleAction,
   BattleMessage,
 } from '../gameplay/compactBattle/BattleWindow';
+import {
+  CONCEDE_SIDE_WARNING,
+  CONCEDE_VOTE_WARNING,
+} from '../gameplay/concessionCopy';
 import { ConfirmedOrder } from './NetworkedConfirmedOrder';
 
 /**
@@ -112,10 +116,10 @@ export function ConcedeControl({
         step === 'propose'
           ? 'Only your side sees this proposal. If all teammates agree, your side loses.'
           : step === 'agree'
-            ? 'If yours is the last vote needed, your side loses immediately. Otherwise, the proposal stays open.'
+            ? CONCEDE_VOTE_WARNING
             : sideName
               ? `${sideName} loses and its units leave the battle. Your other sides are not affected. This cannot be undone.`
-              : 'Your side loses and all its units withdraw. This cannot be undone.'
+              : CONCEDE_SIDE_WARNING
       }
       harmless={step === 'propose'}
       confirmLabel={
@@ -177,58 +181,66 @@ export function ConcessionNotice({
       onClick={onDecline}
     />
   );
+  const summary = (
+    <div className="min-w-0 flex-1">
+      <strong>Team Only</strong>
+      {complete && (
+        <p>
+          {by.length === 0
+            ? 'All teammates still here and fighting have agreed.'
+            : 'No more votes are needed. Everyone still here and fighting has agreed.'}
+        </p>
+      )}
+      {(!complete || by.length > 0) && (
+        <p>
+          {names} {agreed || by.length > 1 ? 'want' : 'wants'} to concede.
+          {open.length === 1
+            ? ` Waiting for ${open[0]}’s vote.`
+            : open.length > 1 &&
+              ` Waiting for votes from ${list.format(open)}.`}
+        </p>
+      )}
+      {open.length > 0 && reconnecting.length > 0 && (
+        <p>
+          If {list.format(reconnecting)}{' '}
+          {reconnecting.length === 1 ? 'stays' : 'stay'} offline for{' '}
+          {RECONNECTING_MS / 1000} seconds,{' '}
+          {reconnecting.length === 1 ? 'their vote is' : 'their votes are'} no
+          longer needed.
+        </p>
+      )}
+      {complete && (
+        <p className="font-normal">Your side loses if you confirm.</p>
+      )}
+    </div>
+  );
+  // The question replaces the invitation. Keep any reconnection deadline
+  // in view since it can change whose votes are still needed.
+  const replaceInvitation = answers && !agreed && !reconnecting.length;
   return (
     <BattleMessage
       priority="blocked"
       data-testid="concession-notice"
       className="flex-wrap"
     >
-      <div className="w-full">
-        <strong>Team Only</strong>
-        {complete && (
-          <p>
-            {by.length === 0
-              ? 'All teammates still here and fighting have agreed.'
-              : 'No more votes are needed. Everyone still here and fighting has agreed.'}
-          </p>
-        )}
-        {(!complete || by.length > 0) && (
-          <p>
-            {names} {agreed || by.length > 1 ? 'want' : 'wants'} to concede.
-            {open.length === 1
-              ? ` Waiting for ${open[0]}’s vote.`
-              : open.length > 1 &&
-                ` Waiting for votes from ${list.format(open)}.`}
-          </p>
-        )}
-        {open.length > 0 && reconnecting.length > 0 && (
-          <p>
-            If {list.format(reconnecting)}{' '}
-            {reconnecting.length === 1 ? 'stays' : 'stay'} offline for{' '}
-            {RECONNECTING_MS / 1000} seconds,{' '}
-            {reconnecting.length === 1 ? 'their vote is' : 'their votes are'} no
-            longer needed.
-          </p>
-        )}
-        {complete && (
-          <p className="font-normal">Your side loses if you confirm.</p>
-        )}
-      </div>
-      {answers && (
-        <div className="ml-auto flex min-w-0 flex-wrap justify-end gap-1">
-          {agreed && open.length > 0 ? (
-            decline
-          ) : (
-            <ConcedeControl
-              alternative={decline}
-              step={agreed ? undefined : 'agree'}
-              enabled={enabled}
-              authorityKey={authorityKey}
-              onConcede={onConcede}
-            />
-          )}
-        </div>
-      )}
+      {!replaceInvitation && summary}
+      {answers &&
+        (agreed && open.length > 0 ? (
+          decline
+        ) : (
+          <ConcedeControl
+            alternative={
+              <>
+                {replaceInvitation && summary}
+                {decline}
+              </>
+            }
+            step={agreed ? undefined : 'agree'}
+            enabled={enabled}
+            authorityKey={authorityKey}
+            onConcede={onConcede}
+          />
+        ))}
     </BattleMessage>
   );
 }

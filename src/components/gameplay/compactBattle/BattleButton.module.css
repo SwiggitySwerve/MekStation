@@ -28,16 +28,12 @@
 
 /* The glass has no border: it fills the whole touch target, and the rim is
    drawn inside it. */
-.frame [data-weapon-headings],
-.frame [data-armor-table] [role='rowgroup']:first-child,
 .glass:where(:not([data-split-glass])),
 .glass[data-split-glass]::before,
 .readout,
 .effort::before,
 .moveOrders [role='status']:not(:empty),
 .moveOrders [data-testid='movement-budget-resolver-none'],
-.volley [aria-live] > *,
-.volley button,
 .receipt [aria-live],
 .button,
 .buttons button,

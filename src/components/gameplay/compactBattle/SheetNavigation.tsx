@@ -3,6 +3,7 @@ import React, {
   useContext,
   useId,
   useLayoutEffect,
+  useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -25,16 +26,37 @@ export const SheetHosts = createContext<ISheetHosts | null>(null);
 
 type Section = 'armor' | 'weapons' | 'details';
 
-/** Only count rows that clear the sticky headings and the bottom edge. */
-function visibleLocations(armor: HTMLElement, bottom: number): string {
-  const top = armor
+/** The name can fit when an ammo count or a second line of the location
+ * does not. Count the whole row and keep it below the transparent heading. */
+function visibleRows(table: HTMLElement, scroller: HTMLElement): string {
+  const heading = table
     .querySelector('[role="columnheader"]')
-    ?.getBoundingClientRect().bottom;
-  if (top === undefined) return '';
-  const rows = Array.from(armor.querySelectorAll('[role="rowheader"]'));
-  const shown = rows.flatMap((row, index) => {
-    const box = row.getBoundingClientRect();
-    return box.top >= top && box.bottom <= bottom ? [index + 1] : [];
+    ?.closest('[role="row"]')
+    ?.getBoundingClientRect();
+  if (!heading) return '';
+  const top = heading.bottom;
+  const frame = scroller.getBoundingClientRect();
+  const bottom = frame.bottom;
+  const rows = Array.from(
+    table.querySelectorAll<HTMLElement>('[role="row"]:has([role="rowheader"])'),
+  );
+  const bounds = rows.map((row) => row.getBoundingClientRect());
+  const shown = bounds.flatMap((box, index) =>
+    box.top >= top - 0.5 && box.bottom <= bottom + 0.5 ? [index + 1] : [],
+  );
+  table.style.setProperty('--sheet-heading', heading.height + 'px');
+  rows.forEach((row, index) => {
+    const box = bounds[index];
+    // Leave unusually tall wrapped rows scrollable even on a short screen.
+    const cut =
+      shown.length > 0 &&
+      box.height <= bottom - top &&
+      box.top < bottom &&
+      box.bottom > top &&
+      !shown.includes(index + 1);
+    row.toggleAttribute('data-sheet-cut', cut);
+    const under = box.top < top && box.bottom > frame.top;
+    row.style.clipPath = under && !cut ? `inset(${top - box.top}px 0 0)` : '';
   });
   if (!shown.length || shown.length === rows.length) return '';
   const first = shown[0];
@@ -42,32 +64,42 @@ function visibleLocations(armor: HTMLElement, bottom: number): string {
   return `${first === last ? last : first + '–' + last} of ${rows.length}${last < rows.length ? ' ↓' : ''}`;
 }
 
-function useArmorRange(hosts: ISheetHosts | null, active: Section): string {
+function useSheetProgress(
+  hosts: ISheetHosts | null,
+  active: Section,
+  content: React.RefObject<HTMLDivElement | null>,
+): string {
   const [range, setRange] = useState('');
   const scrollBody = hosts?.scrollBody;
   useLayoutEffect(() => {
     const scroller = scrollBody?.current;
-    if (!scroller || active !== 'armor') return;
-    const table = scroller.querySelector<HTMLElement>('[data-armor-table]');
-    if (!table) return;
-    const measure = () =>
-      setRange(
-        visibleLocations(table, scroller.getBoundingClientRect().bottom),
+    const panel = content.current;
+    if (!scroller || !panel) return;
+    const measure = () => {
+      // Details and small-unit status have no rows to count. Still indicate
+      // when the pilot, heat or abilities continue beyond the visible area.
+      const below =
+        scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > 1;
+      const cue = below ? '↓' : scroller.scrollTop > 1 ? '↑' : '';
+      const table = panel.querySelector<HTMLElement>(
+        '[data-armor-table]:not([hidden]), [data-testid="weapons-section"]:not([hidden])',
       );
+      setRange((table && visibleRows(table, scroller)) || cue);
+    };
     measure();
     const resize =
       typeof ResizeObserver === 'undefined'
         ? null
         : new ResizeObserver(measure);
     resize?.observe(scroller);
-    resize?.observe(table);
+    resize?.observe(panel);
     scroller.addEventListener('scroll', measure);
     return () => {
       resize?.disconnect();
       scroller.removeEventListener('scroll', measure);
     };
-  }, [scrollBody, active]);
-  return active === 'armor' ? range : '';
+  }, [scrollBody, hosts?.heading, active, content]);
+  return range;
 }
 
 interface ISheetNavigationProps {
@@ -107,7 +139,8 @@ export function SheetNavigation({
     if (hosts?.scrollBody.current) hosts.scrollBody.current.scrollTop = 0;
     setActive(section);
   }
-  const range = useArmorRange(hosts, active);
+  const content = useRef<HTMLDivElement>(null);
+  const range = useSheetProgress(hosts, active, content);
   if (!hosts)
     return (
       <>
@@ -156,6 +189,7 @@ export function SheetNavigation({
           heading,
         )}
       <div
+        ref={content}
         role="tabpanel"
         id={idBase}
         aria-labelledby={idBase + '-' + active}

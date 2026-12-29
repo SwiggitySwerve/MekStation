@@ -1,3 +1,23 @@
+/* Headings and action lines use the same pitch. Leave any spare pixels
+   below the scroller so neither end of the visible list cuts a line. */
+.timeline {
+  container-type: size;
+  height: 100%;
+  --demo-line: 28px;
+}
+@media (pointer: coarse) {
+  .timeline {
+    --demo-line: 44px;
+  }
+}
+.steps {
+  height: 100%;
+  height: round(down, 100cqh, var(--demo-line));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+}
+
 /* One track for the action, shared by every row irrespective of label length.
    Only the step number and the short trailing detail sit outside this trio. */
 .row,

@@ -12,6 +12,7 @@ import React, { useCallback, useId, useRef, useState } from 'react';
 import type { IGmRewindPoint } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { GameSide, IGameEvent } from '@/types/gameplay';
 
+import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { BattleAction } from '@/components/gameplay/compactBattle/BattleWindow';
 
 import type { GmRewindPreviewOutcome } from './gmRewindPreviewPhrasing';
@@ -48,7 +49,7 @@ export interface IGmRewindFlow {
   /** Opens the dialog on a new question; absent without a producer. */
   readonly ask?: () => void;
   /** Where focus lands when the button the dialog was opened from is gone. */
-  readonly controlsRef: React.RefObject<HTMLDivElement | null>;
+  readonly fallbackFocusRef: React.RefObject<HTMLElement | null>;
   /** The open dialog, or null. */
   readonly dialog: React.ReactElement | null;
 }
@@ -69,7 +70,7 @@ export function useGmRewindFlow({
 }: IGmRewindProducers & {
   readonly sideNames: Readonly<Partial<Record<GameSide, string>>>;
 }): IGmRewindFlow {
-  const controlsRef = useRef<HTMLDivElement | null>(null);
+  const fallbackFocusRef = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState<GmRewindPreviewOutcome | null>(null);
 
@@ -104,7 +105,7 @@ export function useGmRewindFlow({
       (() => {
         void askForPreview();
       }),
-    controlsRef,
+    fallbackFocusRef,
     dialog: open ? (
       <GmRewindPreviewDialog
         outcome={outcome}
@@ -114,7 +115,7 @@ export function useGmRewindFlow({
         onChoosePoint={(revision) => {
           void askForPreview(revision);
         }}
-        fallbackFocusRef={controlsRef}
+        fallbackFocusRef={fallbackFocusRef}
         onRetryPreview={() => {
           void askForPreview();
         }}
@@ -129,18 +130,15 @@ export function useGmRewindFlow({
 }
 
 export function NetworkedGmRewindControls({
-  rewind: { ask, controlsRef },
+  rewind: { ask, fallbackFocusRef },
   paused,
 }: INetworkedGmRewindControlsProps): React.ReactElement {
+  const surface = useBattleSurface();
   const previewReasonId = useId();
   const previewArm = rewindPreviewArm(ask !== undefined, paused);
   return (
     <div
-      ref={controlsRef}
       data-testid="networked-gm-rewind-controls"
-      // Programmatically focusable so focus has somewhere to land when the
-      // control the dialog was opened from is gone. Never in the tab order.
-      tabIndex={-1}
       className="border-edge-box flex flex-wrap gap-2 border-t p-2"
     >
       <BattleAction
@@ -153,7 +151,12 @@ export function NetworkedGmRewindControls({
         aria-describedby={
           previewArm.disabledReason !== null ? previewReasonId : undefined
         }
-        onClick={() => {
+        onClick={(event) => {
+          // Closing Match Details removes this button. Return to its persistent
+          // opener on the same board without reopening the sheet.
+          fallbackFocusRef.current =
+            surface?.panelOpener?.current ?? event.currentTarget;
+          surface?.dismissPanel?.();
           ask?.();
         }}
       />

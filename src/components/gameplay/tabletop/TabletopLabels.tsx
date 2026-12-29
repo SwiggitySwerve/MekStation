@@ -213,7 +213,9 @@ export function TabletopLabels({
         anchor,
         priority,
         fullText: name ? name.full + posture : '',
-        shortText: name ? name.short + posture : '',
+        // In firing, the controls already identify the shooter and target.
+        // Keep their map names whole or use the local heading arrow.
+        shortText: name && !shooting ? name.short + posture : '',
         namesAllowed:
           scale >= LABEL_NAME_MIN_SCALE ||
           priority <= 3 ||
@@ -238,6 +240,11 @@ export function TabletopLabels({
       width: visibleRect.width * scale,
       height: visibleRect.height * scale,
     };
+    const overlays = overlayKeepouts ?? [];
+    const obstacles = keepouts?.length ? [...overlays, ...keepouts] : overlays;
+    // In the movement overview the destinations are controls too.
+    // Keep them clear even when moving the acting name closer to its unit.
+    const controls = movementOverview ? obstacles : overlays;
     const { placements, modelRects } = layoutTabletopScene(items, {
       scale,
       viewport,
@@ -245,10 +252,8 @@ export function TabletopLabels({
       requireClearNames: shooting || nearbyNames || roster,
       nearbyNames,
       windows,
-      controls: liveTurn ? (overlayKeepouts ?? []) : undefined,
-      keepouts: overlayKeepouts?.length
-        ? [...overlayKeepouts, ...(keepouts ?? [])]
-        : keepouts,
+      controls: liveTurn ? controls : undefined,
+      keepouts: obstacles,
     });
     return { byId, names, anchors, placements, viewport, modelRects };
   }, [
@@ -268,6 +273,7 @@ export function TabletopLabels({
     nearbyNames,
     showPlayerNames,
     liveTurn,
+    movementOverview,
     active,
     roster,
     shooting,

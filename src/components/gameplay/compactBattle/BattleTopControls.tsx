@@ -227,6 +227,11 @@ export function BattleTopControls({
       <BattleWindow
         at="round"
         className={styles.roundWindow}
+        data-inspecting={
+          (phone && finished && (panel === 'unit' || panel === 'roster')) ||
+          undefined
+        }
+        data-movement-list={!!surface?.movementActor || undefined}
         data-expanded={expanded || undefined}
         data-split-glass={(expanded && !finished) || undefined}
       >
@@ -276,11 +281,13 @@ export function BattleTopControls({
             >
               <span className={styles.livePhase}>
                 <small data-testid="turn-number" className={styles.roundNumber}>
+                  {/* A narrow bar draws "R" in place of the word: WCAG 2.5.3
+                      reads shown text against the button's name. */}
                   <span>
-                    R<span>ound</span>
+                    <span>Round</span>
                   </span>{' '}
                   <b>{state.turn}</b>
-                </small>
+                </small>{' '}
                 {finished && (
                   <AppIcon
                     name={state.result?.winner === 'draw' ? 'draw' : 'trophy'}
@@ -363,7 +370,6 @@ export function BattleTopControls({
           {view.serverBattle?.notice}
           {finished && isComputerBattle(view) && (
             <BattleRow data-battle-result="" data-testid="spectator-results">
-              <AppIcon name="trophy" size="inline" />
               <span>
                 {!state.result
                   ? 'Battle complete'

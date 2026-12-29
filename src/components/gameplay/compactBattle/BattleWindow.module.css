@@ -45,7 +45,7 @@
   font-weight: 400;
   line-height: 1.3;
 }
-.line:has(> button, > a) {
+.line:has(> button, > a, > [data-pause-actions] button) {
   padding-block: 0;
   padding-right: 0;
 }
@@ -229,6 +229,7 @@
     padding-inline: 4px;
     gap: 0;
     font-size: 12px;
+    line-height: 16px;
   }
   .line[data-battle-heading] [data-place-choice] {
     flex: 0 0 auto;
@@ -317,9 +318,30 @@
   height: 8px !important;
 }
 
+/* Rewind replaces the inert controls. In either orientation the window
+   covers at most 90% of the short edge by 33% of the long edge (29.7%). */
+.window[data-rewind-window] {
+  width: min(90svmin, 24rem);
+  max-height: min(33svmax, 100svh - 7rem, 24rem);
+}
 .window[data-pause-window] {
-  max-height: min(calc(100% - 16px), max(144px, 28svh));
-  width: min(22rem, calc(100% - 16px), 52svh);
+  /* 28 or 44px heading, 8px inset and whole 16px lines on short phones. */
+  max-height: min(calc(100% - 16px), max(164px, 28svh));
+  /* Use the portrait line lengths on a short phone, too. */
+  width: min(22rem, calc(100% - 16px), max(288px, 52svh));
+}
+.window [data-pause-overview] p {
+  line-height: 16px;
+}
+/* At the top, size the pane to the missing player and the decision. The
+   next topic remains in the same scroll flow, without a slice of its first
+   button just below the decision. Give it the full height when scrolling. */
+.window[data-pause-window]
+  [data-wheel-rim][data-scrolling]:not([data-scrolled])
+  + [data-battle-scroll]
+  > [data-pause-overview]
+  + [data-pause-options] {
+  contain: size;
 }
 /* A pause intercepts taps across the inert board. Only the question
    paints glass, so the player can still see the map. */
@@ -469,8 +491,9 @@
 [data-gm-preview-status] .number[data-gm-number] > button {
   order: -1;
 }
+/* Leave one full tap each for changing the correction and going back. */
 [data-correction-form] .line[data-battle-heading] [data-place-choice] {
-  max-width: calc(100% - 72px);
+  max-width: calc(100% - 88px);
 }
 .number[data-gm-number] input[data-changed] {
   color: var(--tactical-primary);

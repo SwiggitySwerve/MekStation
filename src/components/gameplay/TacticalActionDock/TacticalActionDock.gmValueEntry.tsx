@@ -362,11 +362,7 @@ function entryFor({
     case 'gm.set-damage':
       return <DamageEntry unit={unit} onChange={onChange} />;
     case 'gm.set-lifecycle':
-      return (
-        <BattleRow>
-          The unit leaves the battle alive and counts as recovered.
-        </BattleRow>
-      );
+      return <BattleRow>Leaves alive · counts as recovered</BattleRow>;
     default:
       return null;
   }

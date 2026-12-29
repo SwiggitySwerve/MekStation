@@ -29,6 +29,7 @@ import {
 } from '@/components/gameplay/battleDemo/DemoTransport';
 import { createDemoScenario } from '@/components/gameplay/battleDemo/scenario';
 import { useDemoPlayback } from '@/components/gameplay/battleDemo/useDemoPlayback';
+import { BattleNotifications } from '@/components/gameplay/compactBattle/BattleWindow';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useMediaQuery } from '@/utils/responsive';
 
@@ -94,7 +95,11 @@ export default function GuidedBattleViewer({
   };
   const steps = scenario.steps;
   const overlay = (
-    <div className={styles.viewer} data-wide={wide}>
+    <div
+      className={styles.viewer}
+      data-wide={wide}
+      data-options={tool === DemoTool.Options || undefined}
+    >
       <div
         className={styles.headerSpace}
         data-map-fit-inset
@@ -105,7 +110,9 @@ export default function GuidedBattleViewer({
           <DemoPhaseRail steps={steps} playback={playback} />
         </div>
       )}
-      <div className={styles.clear} data-testid="demo-clear-map" />
+      <div className={styles.clear} data-testid="demo-clear-map">
+        <BattleNotifications viewer />
+      </div>
       <div className={styles.caption} data-map-fit-inset>
         {!wide && (
           <>

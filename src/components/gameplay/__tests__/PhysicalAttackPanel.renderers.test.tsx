@@ -65,6 +65,34 @@ function renderList(options: readonly IPhysicalAttackOption[]): void {
 }
 
 describe('Compact melee choices', () => {
+  it('keeps roll, chance and effect in the same three columns even for a push', () => {
+    renderList([
+      makeOption({ finalToHit: 6 }),
+      makeOption({
+        attackType: 'push',
+        limb: undefined,
+        finalToHit: 6,
+        damage: NO_DAMAGE,
+      }),
+    ]);
+    for (const [name, result] of [
+      ['Punch', 'Damage'],
+      ['Push', 'moves the target 1 hex'],
+    ]) {
+      const button = screen.getByRole('button', { name: new RegExp(name) });
+      const figures = button.querySelector('[data-melee-roll]')!;
+      expect(figures).toBeInTheDocument();
+      expect(figures.children).toHaveLength(3);
+      expect(figures.children[0]).toContainElement(
+        within(button).getByTitle('Roll Needed'),
+      );
+      expect(figures.children[1]).toHaveTextContent('72%');
+      expect(figures.children[2]).toContainElement(
+        within(button).getByTitle(result),
+      );
+    }
+  });
+
   it('keeps only the selected target until the player asks to switch', () => {
     const targets = ['Atlas', 'Locust', 'Raven'].map((name) => ({
       id: name,

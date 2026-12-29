@@ -14,7 +14,13 @@ import { SheetHosts } from '../compactBattle/SheetNavigation';
 import { RecordSheetDisplay } from '../RecordSheetDisplay';
 import { OWN, platoonState } from './smallUnits.fixtures';
 
-function QuickView({ infantry = false }: { readonly infantry?: boolean }) {
+function QuickView({
+  infantry = false,
+  mounts = 1,
+}: {
+  readonly infantry?: boolean;
+  readonly mounts?: number;
+}) {
   const [heading, setHeading] = useState<HTMLDivElement | null>(null);
   const scrollBody = useRef<HTMLDivElement>(null);
   return (
@@ -36,15 +42,13 @@ function QuickView({ infantry = false }: { readonly infantry?: boolean }) {
             weapons={
               infantry
                 ? []
-                : [
-                    {
-                      ...createDemoWeapons()[OWN][0],
-                      id: 'pulse',
-                      name: 'ER Medium Pulse Laser',
-                      location: 'right_arm',
-                      ammoRemaining: undefined,
-                    },
-                  ]
+                : Array.from({ length: mounts }, (_, index) => ({
+                    ...createDemoWeapons()[OWN][0],
+                    id: index ? 'pulse-' + index : 'pulse',
+                    name: 'ER Medium Pulse Laser',
+                    location: 'right_arm',
+                    ammoRemaining: undefined,
+                  }))
             }
             pilotName="Regular"
             gunnery={4}
@@ -58,6 +62,52 @@ function QuickView({ infantry = false }: { readonly infantry?: boolean }) {
 }
 
 const tab = (name: string) => screen.getByRole('tab', { name });
+
+it('counts whole rows in the current table and keeps the scroll cue on Details', () => {
+  render(<QuickView mounts={7} />);
+  const scroller = screen.getByTestId('scroller');
+  const heading = screen.getByTestId('heading');
+  const range = () => heading.querySelector('[data-sheet-progress]');
+  Object.defineProperties(scroller, {
+    clientHeight: { value: 110 },
+    scrollHeight: { value: 240 },
+  });
+  const place = (node: Element, top: number, height: number) => {
+    jest.spyOn(node, 'getBoundingClientRect').mockReturnValue({
+      top,
+      bottom: top + height,
+      height,
+    } as DOMRect);
+  };
+  place(scroller, 0, 110);
+  for (const [name, total] of [
+    ['Armor', 8],
+    ['Weapons', 7],
+  ] as const) {
+    fireEvent.click(tab(name));
+    const [labels, ...rows] = screen.getAllByRole('row');
+    expect(rows).toHaveLength(total);
+    place(labels, 0, 20);
+    rows.forEach((row, i) => {
+      place(row, 20 + i * 25, 25);
+      // The fourth name alone would fit. Its row and values do not.
+      place(within(row).getByRole('rowheader'), 20 + i * 25, 14);
+    });
+    fireEvent.scroll(scroller);
+    expect(range()).toHaveTextContent('1–3 of ' + total + ' ↓');
+    expect(rows[2]).not.toHaveAttribute('data-sheet-cut');
+    expect(rows[3]).toHaveAttribute('data-sheet-cut');
+    rows.forEach((row, i) => place(row, 20 + (i - total + 3) * 25, 25));
+    fireEvent.scroll(scroller, { target: { scrollTop: 130 } });
+    expect(range()).toHaveTextContent(`${total - 2}–${total} of ${total}`);
+    expect(rows[total - 3]).not.toHaveAttribute('data-sheet-cut');
+    expect(rows[total - 4].style.clipPath).toBe('inset(25px 0 0)');
+  }
+  fireEvent.click(tab('Details'));
+  expect(range()).toHaveTextContent('↓');
+  fireEvent.scroll(scroller, { target: { scrollTop: 130 } });
+  expect(range()).toHaveTextContent('↑');
+});
 
 it('keeps identity and the three tabs outside the scroller and switches by keyboard', () => {
   render(<QuickView />);

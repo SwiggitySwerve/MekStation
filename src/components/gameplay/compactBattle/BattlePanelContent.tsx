@@ -1,7 +1,6 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { GameStatus } from '@/types/gameplay';
 import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
 
 import type { IBattleControlsProps } from './PlayableBattle';
@@ -12,6 +11,8 @@ import {
   turnStage,
 } from '../turnSequence/turnPresentation';
 import { BattleMenuPanel } from './BattleMenu';
+import scrollStyles from './BattleScroll.module.css';
+import { BattleScrollRim } from './BattleScrollRim';
 import { battleStyles as styles } from './battleStyles';
 import {
   COMPACT_MAP_GROUPS,
@@ -48,7 +49,6 @@ export function BattlePanelContent({
     ? 'Hide minimap'
     : 'Show minimap';
   const { currentState } = session;
-  const finished = currentState.status === GameStatus.Completed;
   const { surface, closeButton, scrollBody, selected, allies, dismiss } =
     panels;
   const { activeId: active, focusedId, focusUnit, inspect } = surface;
@@ -56,13 +56,14 @@ export function BattlePanelContent({
     moving && (surface.panel === 'orders' || surface.panel === 'checks');
   const elsewhere =
     inCorner ||
-    surface.standing ||
+    (surface.standing && !surface.panel) ||
     surface.panel === 'roster' ||
     surface.panel === 'messages' ||
     surface.panel === 'goal';
   const panel = elsewhere ? null : surface.panel;
   const hasOrders = panel === 'orders';
   const gmTools = view.shellMode === 'gm';
+  const flight = game.showsFlightOrders && !gmTools;
   const named = gmTools ? (view.selectedUnitId ?? active) : active;
   const [battleFor, setBattleFor] = React.useState<string | null>(null);
   const gmScope = gmTools
@@ -96,7 +97,9 @@ export function BattlePanelContent({
       : hasOrders
         ? gmTools
           ? 'Game Master Tools'
-          : turnStage(currentState)
+          : flight
+            ? 'Flight'
+            : turnStage(currentState)
         : panel
           ? PANEL_TITLES[panel]
           : undefined;
@@ -148,7 +151,7 @@ export function BattlePanelContent({
             >
               {named && gmScope && (
                 <BattleAction
-                  icon={gmScope === 'unit' ? 'battle-orders' : 'force'}
+                  icon={gmScope === 'unit' ? 'battle-orders' : 'mech'}
                   label={
                     gmScope === 'unit'
                       ? 'Show battle orders'
@@ -171,7 +174,7 @@ export function BattlePanelContent({
               ) : (
                 <>
                   <h2>{title}</h2>
-                  {hasOrders && named && (
+                  {hasOrders && !flight && named && (
                     <span title={view.eventActorLookup[named]}>
                       {view.eventActorLookup[named]}
                     </span>
@@ -193,6 +196,11 @@ export function BattlePanelContent({
       )}
       {(surface.phone || surface.melee) && hasOrders && !gmTools && (
         <div ref={setForecastHeading} className={styles.forecastHeading} />
+      )}
+      {((surface.melee && hasOrders && !gmTools) ||
+        panel === 'unit' ||
+        (panel === 'map' && surface.mapSection === 'View')) && (
+        <BattleScrollRim key={panel} className={scrollStyles.rim} />
       )}
       <div
         data-battle-scroll

@@ -13,12 +13,7 @@ import { SoloOperationsScreen } from '../SoloOperationsScreen';
 import { respond } from './jsonReply.test-support';
 
 jest.mock('@/components/gameplay/soloBattle/SoloBattleBoard', () => ({
-  SoloBattleBoard: ({
-    onAction,
-    busy,
-    campaignControls,
-    notice,
-  }: ISoloBattleBoardProps) => (
+  SoloBattleBoard: ({ onAction, busy, frozenRules }: ISoloBattleBoardProps) => (
     <>
       <button
         disabled={busy}
@@ -26,8 +21,7 @@ jest.mock('@/components/gameplay/soloBattle/SoloBattleBoard', () => ({
       >
         Propose action
       </button>
-      {notice}
-      {campaignControls}
+      {frozenRules}
     </>
   ),
 }));

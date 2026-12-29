@@ -35,6 +35,19 @@
   font-size: 14px;
   line-height: 1.4;
 }
+/* Leave a whole action row below the authority line on a narrow or short board. */
+@container battle (width < 768px) or (height < 600px) {
+  .matchDetails {
+    gap: 0;
+  }
+  .matchDetails [data-testid='network-command-authority-projection'] {
+    font-size: 12px;
+    line-height: 16px;
+    gap: 0 4px;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
 .matchDetails
   :is(
     [data-testid='network-command-authority-private'],
@@ -58,19 +71,27 @@
     margin-bottom: 4px;
   }
 }
-.gmTools {
-  display: flex;
+.matchDetails .gmTools {
   flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
   border-top: 1px solid var(--tactical-border);
-  padding-top: 8px;
+  padding: 0;
 }
 .gmTools [data-testid='networked-gm-rewind-controls'] {
   flex: 0 1 auto;
   background: transparent;
   border: 0;
   padding: 0;
+}
+.gmTools
+  [data-testid='networked-gm-rewind-controls']:has(
+    [data-testid='networked-gm-rewind-unavailable']
+  ) {
+  flex: 1 1 44px;
+  min-width: 44px;
+}
+.gmTools > strong {
+  align-self: flex-start;
+  line-height: 44px;
 }
 .gmTools [data-testid='networked-gm-rewind-preview-btn'] {
   width: 100%;
@@ -88,7 +109,7 @@
   display: contents;
 }
 .matchDetails:has([data-correction-form]) .otherTopics,
-.gmTools:has([data-correction-form]) > legend {
+.gmTools:has([data-correction-form]) > strong {
   display: none;
 }
 .gmTools:has([data-correction-form]) {
@@ -110,28 +131,90 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* At 177px the heading and footer leave exactly two 44px field rows.
+   Keep all three pickers' lists in the scrolling body. */
+.correction > [data-battle-heading],
+.correction > [data-battle-scroll] [data-battle-row]:has(> input) {
+  padding-block: 0;
+}
+.correction[data-correction-form] > [data-battle-row][data-battle-heading] {
+  padding-left: 0;
+  gap: 0;
+}
+.correctionPicker {
+  flex: none;
+  width: 44px;
+}
+.correction .correctionPicker button {
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
 .selectors {
   display: flex;
+  align-items: center;
   flex: 1;
   min-width: 0;
+  padding-inline-start: 8px;
   font-size: 14px;
 }
-.selectors:has([aria-expanded='true']) > div:not(:has([aria-expanded='true'])) {
-  display: none;
+.correction .selectors strong {
+  display: block;
+  margin-left: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .correction .verdict {
-  padding-left: 0;
+  justify-content: flex-end;
+  padding: 0;
+  gap: 0;
   flex-wrap: wrap;
   border-top: 1px solid var(--tactical-border);
 }
 .verdict [role='status']:empty {
   display: none;
 }
-.verdict [role='status'] {
-  order: -1;
-  flex-basis: 100%;
+.verdict [data-recorded] {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--tactical-success);
+}
+.verdict [role='status']:not([data-recorded]) {
+  flex: 1;
   max-height: 4lh;
   overflow-y: auto;
+}
+.verdict .selectors + [role='status']:not([data-recorded]) {
+  order: -1;
+  flex-basis: 100%;
+}
+/* Keep short-board choices and three lines of guidance inside their
+   44px rows. A longer message can still scroll. */
+@container battle (width < 600px) or (height < 540px) {
+  .correction:has([data-testid='gm-value-attack']) {
+    max-height: min(221px, var(--correction-height, 24rem));
+  }
+  .correction [data-battle-section][role='group'] > button {
+    font-size: 12px;
+    line-height: 16px;
+    padding-left: 24px;
+  }
+  .correction .verdict [role='status']:not([data-recorded]) {
+    font-size: 12px;
+    line-height: 14px;
+    max-height: 44px;
+  }
+  .correction
+    :is(
+      [role='status']:not([data-recorded]),
+      .selectors,
+      [data-battle-row]:has(> input)
+    ) {
+    padding-inline-start: 4px;
+  }
 }
 .quietStatus > div,
 .quietStatus [data-testid='tactical-lifecycle-state'] {
@@ -150,15 +233,4 @@
   vertical-align: middle;
   border-radius: 50%;
   background: var(--tactical-success);
-}
-
-/* Keep the opener mounted for focus restoration and the authority guard.
-   While deciding, only the question and its actions occupy Match Details. */
-.matchDetails:has([data-order-confirmation])
-  :is(div, section, fieldset, aside, p, button, details, span):not(
-    :has([data-order-confirmation]),
-    [data-order-confirmation],
-    [data-order-confirmation] *
-  ) {
-  display: none;
 }

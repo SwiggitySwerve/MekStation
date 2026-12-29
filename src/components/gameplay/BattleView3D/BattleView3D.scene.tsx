@@ -35,12 +35,16 @@ import React, {
 } from 'react';
 import * as THREE from 'three';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
 import type { IBoard3D, IToken3D } from './battleView3d.model';
 import type { BattleView3DSceneProps } from './BattleView3D.types';
 
 import { battleWindowClass } from '../compactBattle/BattleWindow';
+import { BOARD_SURROUND_BACKDROP } from '../HexMapDisplay/HexMapDisplay.boardSurroundLayer';
+import { mixTabletopColor } from '../tabletop/tabletopColor';
 import { CameraRig } from './BattleView3D.camera';
 import { useHoverDispatch } from './BattleView3D.hover';
 import {
@@ -57,7 +61,13 @@ import { GROUND_MESH_NAME, Terrain } from './BattleView3D.terrain';
 import { ToldContactLayer3D } from './BattleView3D.told';
 import { Units } from './BattleView3D.units';
 
-const BACKGROUND = '#0f172a';
+// The middle shade of the Tabletop surround, beyond the playable hexes.
+const BACKGROUND = mixTabletopColor(
+  TERRAIN_ART_BASE_FILLS.clear,
+  BOARD_SURROUND_BACKDROP,
+  0.5,
+);
+const NAME_INSET = 8;
 /**
  * Lights for an untone-mapped scene. three's Lambert term divides both lights
  * by PI, so a hex top (hemisphere sky 1.5 plus the sun at 0.81 of 1.8) comes
@@ -104,14 +114,34 @@ function TrackUnitName({
     const x = ((point.x + 1) * size.width) / 2;
     const y = ((1 - point.y) * size.height) / 2;
     const left = Math.max(
-      0,
-      Math.min(x - el.offsetWidth / 2, size.width - el.offsetWidth),
+      NAME_INSET,
+      Math.min(
+        x - el.offsetWidth / 2,
+        size.width - el.offsetWidth - NAME_INSET,
+      ),
     );
+    if (token.isActive) {
+      // Project both ends so perspective, tilt and free orbit all turn the
+      // arrow the same way as the unit, including during a camera drag.
+      point
+        .set(
+          world.x - Math.sin(token.rotationY),
+          baseY + 0.8 * scale,
+          world.z - Math.cos(token.rotationY),
+        )
+        .project(camera);
+      const dx = ((point.x + 1) * size.width) / 2 - x;
+      const dy = ((1 - point.y) * size.height) / 2 - y;
+      el.style.setProperty('--orbit-facing', `${Math.atan2(dx, -dy)}rad`);
+    }
     // Project the actual model height so zoom cannot pull it under the name.
     point.set(world.x, baseY + 2 * scale, world.z).project(camera);
     const above =
       Math.min(y - 12, ((1 - point.y) * size.height) / 2 - 4) - el.offsetHeight;
-    const top = above >= 0 ? above : y + 16;
+    const top =
+      above >= NAME_INSET
+        ? above
+        : Math.min(y + 16, size.height - el.offsetHeight - NAME_INSET);
     el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   });
   return null;
@@ -293,7 +323,11 @@ export default function BattleView3DScene({
         frameloop="demand"
         dpr={[1, 1.5]}
         camera={{ fov: ORBIT_FOV, near: 0.5, far: 600 }}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        gl={{
+          stencil: true,
+          antialias: true,
+          powerPreference: 'high-performance',
+        }}
         onCreated={handleCreated}
         onPointerMissed={() => hover(null)}
         data-testid="battle-view-3d-canvas"
@@ -345,6 +379,14 @@ export default function BattleView3DScene({
           data-unit-id={focus.unitId}
           className={`${battleWindowClass} pointer-events-none absolute top-0 left-0 max-w-[50%] truncate px-1`}
         >
+          {focus.isActive && (
+            <AppIcon
+              name="arrow-up"
+              size="inline"
+              className="mr-1 inline-block"
+              style={{ transform: 'rotate(var(--orbit-facing))' }}
+            />
+          )}
           {focus.name}
         </span>
       )}

@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react';
 
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, GameStatus } from '@/types/gameplay';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { BattlePanel, IBattleSurface, MapSection } from './BattleSurface';
@@ -110,7 +110,6 @@ export function useBattlePanels(
   const [facing, setFacing] = useState<HTMLDivElement | null>(null);
   const [commit, setCommit] = useState<HTMLDivElement | null>(null);
   const [posture, setPosture] = useState<HTMLDivElement | null>(null);
-  const [marks, setMarks] = useState<HTMLDivElement | null>(null);
   const [checks, setChecks] = useState<HTMLDivElement | null>(null);
 
   const close = useCallback((restoreFocus: boolean) => {
@@ -145,10 +144,9 @@ export function useBattlePanels(
   const movementActor = view.composerDockContext?.active
     ? (view.composerDockContext.unit?.id ?? null)
     : null;
-  // A wide board has room for the speeds and postures beside the pad: they
-  // stand there for the whole move, and make room for a panel.
+  // On a wide board the speeds and postures stay beside the pad even while
+  // another panel is open.
   const standing =
-    !panel &&
     !view.compact &&
     !gmTools &&
     !choosing &&
@@ -221,7 +219,8 @@ export function useBattlePanels(
   const identity = isComputerBattle(view)
     ? session.id
     : [session.id, turn, phase, active].join('/');
-  const previous = useRef(identity);
+  const finished = session.currentState.status === GameStatus.Completed;
+  const previous = useRef({ identity, finished });
   const [focus, setFocus] = useState<{ id: string; turn: string } | null>(null);
   const allies = useMemo(
     () =>
@@ -243,11 +242,12 @@ export function useBattlePanels(
     setFocus(focusedId === id ? null : { id, turn: identity });
     if (panel === 'roster' || panel === 'team') dismiss();
   };
-  // A small screen has no room for the pad beside a panel or a question.
-  const turning =
+  // Folding the arrows keeps the centre and its camera clearance in place.
+  // Only a phone panel or question takes that space.
+  const padInPlace =
     movementActor !== null &&
-    !padFolded &&
     !(phone && (panel !== null || !!view.serverBattle?.answering));
+  const turning = padInPlace && !padFolded;
   // Movement selection belongs to GameSessionPage. Choose the local shooter
   // or melee actor once per activation so the compact roster can inspect freely.
   const prepared = useRef<string | null>(null);
@@ -272,26 +272,28 @@ export function useBattlePanels(
     if (view.selectedUnitId !== active) view.onUnitSelect(active);
   }, [active, identity, phase, queue.activeSide, playerSide, view]);
   useLayoutEffect(() => {
-    if (identity === previous.current) return;
-    previous.current = identity;
-    setFocus(null);
-    // A unit sheet opened for the previous activation is stale. Focus returns
-    // to the opener only while it is still inside the closing panel.
-    if (
-      (panel !== 'orders' || gmTools) &&
-      panel !== 'menu' &&
-      panel !== 'equipment' &&
-      panel !== 'volley' &&
-      panel !== 'unit' &&
-      panel !== 'checks'
-    )
-      return;
+    // A concession can end the match without changing the actor or phase.
+    // Close live details once on that transition. Final details can reopen.
+    const ended = finished && !previous.current.finished;
+    const changed = identity !== previous.current.identity;
+    previous.current = { identity, finished };
+    if (changed) setFocus(null);
+    const stale =
+      changed &&
+      ((panel === 'orders' && !gmTools) ||
+        panel === 'menu' ||
+        panel === 'equipment' ||
+        panel === 'volley' ||
+        panel === 'unit' ||
+        panel === 'checks');
+    if (!stale && !(ended && panel === 'details')) return;
+    // Return focus only if it still belongs to the closing panel.
     const owner = (scrollBody.current ?? closeButton.current)?.closest(
       '[data-battle-panel]',
     );
     const held = document.activeElement;
     close(!held || held === document.body || owner?.contains(held) === true);
-  }, [identity, panel, close, gmTools]);
+  }, [identity, finished, panel, close, gmTools]);
   useLayoutEffect(() => {
     if (!phone && panel === 'equipment') close(true);
     // A resize can replace the tool that opened the map. Leave focus on
@@ -355,7 +357,7 @@ export function useBattlePanels(
 
   return {
     surface: {
-      historyOpen,
+      historyOpen: historyOpen ? (phone ? 'corner' : 'drawer') : undefined,
       melee:
         phase === GamePhase.PhysicalAttack &&
         !!view.planningPanel &&
@@ -368,12 +370,14 @@ export function useBattlePanels(
       equipment,
       shotDetails,
       showPanel: show,
+      panelOpener: opener,
       panel,
       standing,
       map,
       mapSection,
       menu,
       facing,
+      padInPlace,
       turning,
       toggleTurning: () => {
         // On a phone the pad and an open panel take turns.
@@ -382,8 +386,6 @@ export function useBattlePanels(
       },
       commit,
       posture,
-      marks,
-      setMarks,
       checks,
       setAsking,
       inspect,

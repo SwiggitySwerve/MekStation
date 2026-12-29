@@ -250,24 +250,18 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
     </div>
   );
 
-  // One search bar and one windowed list, inline or inside the drawer.
-  const searchAndList = (
-    <>
-      <EventLogSearchBar
-        query={search.query}
-        onQueryChange={onQueryChange}
-        matchCount={search.matches.length}
-        activePosition={search.activePosition}
-        onStep={onSearchStep}
-        large={floating}
-      />
-      {topTurn !== undefined && (
-        <LogHeading data-testid="event-log-turn">
-          {turnLabel(topTurn)}
-        </LogHeading>
-      )}
-      {scrollerAndRows}
-    </>
+  const searchBar = (
+    <EventLogSearchBar
+      query={search.query}
+      onQueryChange={onQueryChange}
+      matchCount={search.matches.length}
+      activePosition={search.activePosition}
+      onStep={onSearchStep}
+      large={floating}
+    />
+  );
+  const turn = topTurn !== undefined && (
+    <LogHeading data-testid="event-log-turn">{turnLabel(topTurn)}</LogHeading>
   );
 
   const announcer = !isCollapsed && (
@@ -298,6 +292,8 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
         </button>
         {!isCollapsed && (
           <EventLogDrawer
+            searchBar={searchBar}
+            turn={turn}
             eventCount={events.length}
             entryCount={rowCount}
             onClose={closeDrawer}
@@ -305,7 +301,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
             onJumpToLatest={awayFromLatest ? jumpToLatest : undefined}
             onClearSearch={search.query ? () => onQueryChange('') : undefined}
           >
-            {searchAndList}
+            {scrollerAndRows}
             {announcer}
           </EventLogDrawer>
         )}
@@ -339,7 +335,13 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
         />
       </button>
 
-      {!isCollapsed && <div>{searchAndList}</div>}
+      {!isCollapsed && (
+        <div>
+          {searchBar}
+          {turn}
+          {scrollerAndRows}
+        </div>
+      )}
       {announcer}
     </div>
   );

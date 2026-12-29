@@ -19,6 +19,7 @@ import {
 } from '@/stores/useGameplayStore';
 import {
   GameEventType,
+  GamePhase,
   Facing,
   FiringArc,
   GameSide,
@@ -35,10 +36,14 @@ import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { determineArc } from '@/utils/gameplay/firingArcs';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
+import type { IGameplayLayoutViewProps } from '../../GameplayLayout.render';
+
+import { BattleShotMarkers } from '../../compactBattle/BattleShotLayers';
 import {
   BattleSurface,
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
+import { useBattleShots } from '../../compactBattle/useBattleShots';
 import { TabletopProjectionContext } from '../../HexMapDisplay/TabletopContext';
 import { createTabletopProjection } from '../../HexMapDisplay/tabletopProjection';
 import { AttackIntentComposer } from '../AttackIntentComposer';
@@ -605,6 +610,104 @@ describe('choosing the weapons', () => {
   );
 });
 
+it('numbers only a real split volley, through browsing, undo and fog', () => {
+  const session = makeSession();
+  session.currentState.units.t3 = enemyState(0, -4);
+  const ctx = seen(
+    context({
+      session: {
+        ...session,
+        units: [
+          ...session.units,
+          { ...session.units[1], id: 't3', name: 'Enemy Three' },
+        ],
+      },
+    }),
+  );
+  function Battle({ tokens }: { tokens: readonly IUnitToken[] }) {
+    const source = { ...ctx, viewerTokens: tokens };
+    const shots = useBattleShots({
+      session: {
+        ...ctx.session,
+        currentState: {
+          ...ctx.session!.currentState,
+          phase: GamePhase.WeaponAttack,
+        },
+      },
+      attackComposerContext: source,
+      phaseQueueProjection: { activeSide: GameSide.Player, activeUnitId: 'a1' },
+      playerSide: GameSide.Player,
+      selectedUnitId: 'a1',
+      isPlayerTurn: true,
+      visibleEvents: [],
+      controls: { handleTokenClick: choose },
+    } as unknown as IGameplayLayoutViewProps);
+    return (
+      <BattleSurface.Provider
+        value={{ ...shots, panel: null } as IBattleSurface}
+      >
+        <AttackIntentComposer context={source} compact />
+        <svg>
+          <BattleShotMarkers tokens={tokens} mapId="board" />
+        </svg>
+      </BattleSurface.Provider>
+    );
+  }
+  const tokens = ctx.viewerTokens!;
+  const { rerender } = render(<Battle tokens={tokens} />);
+  const wheel = () => by('attack-weapon-palette');
+  const number = (id: string) =>
+    document.querySelector(`[data-split-target="${id}"]`);
+  const noNumbers = () => {
+    expect(wheel().querySelector('[data-target-number]')).toBeNull();
+    expect(wheel()).not.toHaveTextContent('#?');
+    expect(document.querySelector('[data-split-target]')).toBeNull();
+  };
+  press('lock-facing');
+  expect(enemies()).toEqual(['t1', 't2', 't3']);
+  noNumbers();
+  choose('t1');
+  expect(orders()).toEqual(['laser-1 > t1', 'laser-2 > t1']);
+  expect(by('attack-focused-target')).toHaveAccessibleName(/^Enemy One,/);
+  noNumbers();
+  choose('t2');
+  expect(by('attack-focused-target')).toHaveAccessibleName(/^Enemy Two,/);
+  noNumbers();
+  rerender(<Battle tokens={[...tokens].reverse()} />);
+  press('weapon-more-laser-1');
+  expect(by('attack-focused-target')).toHaveAccessibleName(
+    /^Target 2, Enemy Two,/,
+  );
+  expect(by('attack-focused-target')).toHaveAttribute(
+    'data-target-number',
+    '2',
+  );
+  expect(by('weapon-type-laser-2')).toHaveTextContent('#1×1');
+  expect(number('t1')).toHaveTextContent('1');
+  expect(number('t2')).toHaveTextContent('2');
+  expect(number('t3')).toBeNull();
+  press('volley-undo-button');
+  noNumbers();
+  press('weapon-more-laser-1');
+  press('attack-focused-target');
+  expect(
+    within(by('compact-targets')).getByRole('button', {
+      name: /^Target 1, Enemy One,/,
+    }),
+  ).toHaveAttribute('data-target-number', '1');
+  expect(
+    within(by('compact-targets')).getByRole('button', {
+      name: /^Enemy Three,/,
+    }),
+  ).not.toHaveAttribute('data-target-number');
+  expect(number('t1')).toHaveTextContent('1');
+  expect(number('t2')).toHaveTextContent('2');
+  rerender(<Battle tokens={tokens.filter((t) => t.unitId !== 't2')} />);
+  expect(orders()).toHaveLength(2);
+  expect(fire()).toBeDisabled();
+  noNumbers();
+});
+
 it('says nothing about an aimed enemy that has gone out of sight', () => {
   const { ctx, rerender } = board();
   choose('t2');
@@ -621,7 +724,7 @@ it('says nothing about an aimed enemy that has gone out of sight', () => {
   expect(enemies()).toEqual(['t1']);
   choose('t1');
   const row = by('weapon-type-laser-1');
-  expect(row.querySelector('[data-elsewhere]')).toHaveTextContent('#?×1');
+  expect(row.querySelector('[data-elsewhere]')).toHaveTextContent(/^×1$/);
   expect(by('weapon-pick-laser-1')).toHaveAccessibleName(/→ hidden target/);
   expect(document.body.innerHTML).not.toContain('Enemy Two');
   // The order stands until it is taken back, but it cannot be fired blindly.

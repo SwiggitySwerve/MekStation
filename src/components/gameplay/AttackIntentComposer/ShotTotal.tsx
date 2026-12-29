@@ -163,7 +163,7 @@ export function ShotTotal({
         {!count && <HoldFire disabled={holdDisabled} onHold={onHold} />}
         <button
           type="button"
-          className={styles.fire}
+          className={styles.primaryAction}
           data-testid="volley-fire-button"
           data-primary-action="true"
           aria-label={count ? `Fire ${plural(count, 'weapon')}` : 'Fire'}

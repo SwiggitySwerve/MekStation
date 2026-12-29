@@ -22,14 +22,17 @@ import {
   useRaisedArtCover,
 } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.raisedArtHitPriority';
 import {
-  useHexPlaces,
-  useTabletopSpacing,
+  useTabletopOccupied,
   useTabletopScale,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
-import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import {
+  projectTabletopVertex,
+  tabletopFrontNeighbour,
+} from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { isExtraSide } from '@/components/gameplay/sideLook';
 import { miniaturePalette } from '@/components/gameplay/sprites/mechMiniatureProfiles';
-import { GameSide } from '@/types/gameplay';
+import { Facing, GameSide } from '@/types/gameplay';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { miniaturePose } from '../battleMiniatures/pose';
@@ -49,7 +52,6 @@ import {
   MINIATURE_KEYLINE,
   tabletopMiniature,
 } from './tabletopMiniature';
-import { miniatureTransform } from './tabletopSpacing';
 
 export interface ITabletopMechProps {
   readonly token: IMechToken;
@@ -145,15 +147,18 @@ function VisibleMiniature({
   const yields = covers.length > 0;
   const paintedHits = yields ? 'none' : undefined;
 
-  const spacing = useTabletopSpacing().get(token.unitId) ?? 0;
-  // The whole token already stands at its place in a shared hex.
-  const shift = useHexPlaces().has(token.unitId) ? 0 : spacing;
   const { profile, kit, posture, radius } = tabletopMiniature(token, destroyed);
   const { headingSteps: facing, twistSteps: twist } = miniaturePose(
     token,
     posture,
   );
   const headingSteps = cameraSteps + facing;
+  const occupied = useTabletopOccupied();
+  const facesForegroundUnit =
+    headingSteps % 6 === Facing.South &&
+    occupied.has(
+      coordToKey(tabletopFrontNeighbour(token.position, cameraSteps)),
+    );
   const fitted = useBattleMiniatures().get(token.unitId);
   const zoom = useTabletopScale();
   const team = miniaturePalette({
@@ -180,7 +185,7 @@ function VisibleMiniature({
       data-kit={kit}
       data-posture={posture}
       data-heading-steps={headingSteps}
-      transform={miniatureTransform(projection, shift)}
+      transform={projection.upright}
     >
       <TabletopMechBase
         clipId={clipId}
@@ -232,7 +237,12 @@ function VisibleMiniature({
       {!destroyed && (
         <FrontMarker
           testId="tabletop-mech-wedge"
-          points={tabletopWedge(radius, headingSteps, { clearance, shift })
+          points={tabletopWedge(
+            radius,
+            headingSteps,
+            clearance,
+            facesForegroundUnit,
+          )
             .map(({ x, y }) => `${x},${y}`)
             .join(' ')}
           fill={team.accent}

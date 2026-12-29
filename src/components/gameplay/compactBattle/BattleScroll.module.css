@@ -27,6 +27,48 @@
 .rim[data-scrolling] + [role='list'] {
   padding-right: 12px;
 }
+/* One scroll surface for the pause, including the recovery rows that the
+   host adds. Keep the rim off the rightmost action and snap by topic. */
+.recovery {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+}
+.rim[data-scrolling] + .recovery {
+  padding-right: 12px;
+  scrollbar-width: none;
+}
+/* At most one complete seat decision: the check, picker, access warning,
+   transfer warning and 44px answers. Optional device tools scroll below. */
+.rim[data-scrolled] + .recovery:has([data-seat-confirmation]) {
+  max-height: 12rem;
+}
+/* Keep a 40px heading, 28px explanation, 44px action and the 8px gap
+   before Network Help. Shrinking past 120px would clip a focused exit
+   when keyboard navigation scrolls away from a seven-line decision. */
+@container pause (width < 320px) {
+  .rim[data-scrolled] + .recovery:has([data-network-recovery]) {
+    max-height: 7.5rem;
+  }
+
+  /* A two-line warning and the actions fill the narrow decision without
+     exposing the next disclosure's touch area below the divider. */
+  .recovery [data-network-recovery] [data-seat-confirmation] {
+    row-gap: 12px;
+  }
+}
+.recovery
+  :is(
+    [data-battle-row],
+    [data-seat-check],
+    [data-seat-confirmation],
+    summary,
+    label
+  ),
+.recovery > [data-battle-section] {
+  scroll-snap-align: start;
+}
 @container battle (width < 768px) or (height < 840px) {
   .turns {
     --rows: 3;

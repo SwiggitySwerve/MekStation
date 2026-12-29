@@ -70,57 +70,50 @@ export function FacingStep({
     >
       {reserve}
       {confirming ? (
-        <>
-          <strong role="alert" className={styles.question}>
-            Changing facing clears {count === 1 ? '1 shot' : count + ' shots'}.
-          </strong>
-          <button
-            type="button"
-            className={styles.button}
-            aria-label="Back"
-            title="Back"
-            onClick={() => setConfirming(false)}
-          >
-            <AppIcon name="close" size="inline" />
-          </button>
-        </>
+        <strong role="alert" className={styles.question}>
+          Changing facing clears {count === 1 ? '1 shot' : count + ' shots'}.
+        </strong>
       ) : (
         <>
-          <div className={styles.facingTitle}>
-            <strong className={styles.facingLabel}>
-              {torso ? 'Torso Facing' : 'Facing'}
-            </strong>
-            {step.beforeEdit ? (
-              <button
-                type="button"
-                className={styles.button}
-                aria-label="Cancel facing change"
-                title="Cancel facing change"
-                onClick={() => {
-                  apply(initial);
-                  step.lock();
-                }}
-              >
-                <AppIcon name="close" size="inline" />
-              </button>
-            ) : (
-              <HoldFire disabled={disabled} onHold={onHold} />
-            )}
-          </div>
+          <strong className={styles.facingLabel}>
+            {torso ? 'Torso Facing' : 'Facing'}
+          </strong>
           {children}
         </>
       )}
-      <button
-        type="button"
-        className={styles.lock}
-        disabled={disabled}
-        onClick={lock}
-        data-testid="lock-facing"
-        aria-label={confirming ? 'Clear and Lock' : 'Lock Facing'}
-        title={confirming ? 'Clear and Lock' : 'Lock Facing'}
-      >
-        <AppIcon name="lock" />
-      </button>
+      <div className={styles.actions}>
+        {confirming || step.beforeEdit ? (
+          <button
+            type="button"
+            className={styles.button}
+            aria-label={confirming ? 'Back' : 'Cancel facing change'}
+            title={confirming ? 'Back' : 'Cancel facing change'}
+            onClick={() => {
+              if (confirming) {
+                setConfirming(false);
+                return;
+              }
+              apply(initial);
+              step.lock();
+            }}
+          >
+            <AppIcon name="close" size="inline" />
+          </button>
+        ) : (
+          <HoldFire disabled={disabled} onHold={onHold} />
+        )}
+        <button
+          type="button"
+          className={styles.primaryAction}
+          disabled={disabled}
+          onClick={lock}
+          data-testid="lock-facing"
+          aria-label={confirming ? 'Clear and Lock' : 'Lock Facing'}
+          title={confirming ? 'Clear and Lock' : 'Lock Facing'}
+        >
+          <AppIcon name="lock" />
+        </button>
+      </div>
     </div>
   );
 }

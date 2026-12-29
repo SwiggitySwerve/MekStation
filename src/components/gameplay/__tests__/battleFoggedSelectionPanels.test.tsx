@@ -426,6 +426,15 @@ describe('turn rail with a fogged enemy', () => {
       fogSession({ fogOfWar: false, enemyState: { destroyed: true } }),
     );
 
+    // A destroyed unit owes no turn, so only its side's list shows it.
+    expect(screen.queryByTestId(`rail-unit-${ENEMY}`)).toBeNull();
+    fireEvent.click(
+      screen
+        .getByTestId('rail-token-strip')
+        .querySelector(
+          `[data-force-heading][data-side="${GameSide.Opponent}"] button`,
+        )!,
+    );
     expect(railToken(ENEMY)).toHaveAttribute('data-status', 'destroyed');
   });
 });
@@ -433,6 +442,26 @@ describe('turn rail with a fogged enemy', () => {
 describe.each(BATTLE_KINDS)(
   'controls: full panels where the viewer may see the unit, in %s',
   (_name, kind) => {
+    it('keeps the visible enemy posture with its name, without revealing its shutdown', () => {
+      const session = kind(
+        fogSession({
+          enemyInView: true,
+          enemyState: { prone: true, shutdown: true, manualShutdown: true },
+        }),
+      );
+      const sheet = openSheet(session, ENEMY, ENEMY);
+      const target = within(sheet).getByTestId('inspector-target');
+      const flags = within(target).getByTestId('inspector-status-flags');
+      expect(flags).toHaveTextContent(/^Prone$/);
+      expect(target.innerHTML).not.toMatch(/shutdown|data-icon-name="power"/i);
+      expect(flags.innerHTML).not.toMatch(/rounded-tag|bg-/);
+      expect(flags.querySelector('[data-icon-name="go-prone"]')).toBeVisible();
+      expect(flags.closest('[data-battle-row]')).toContainElement(
+        within(target).getByTestId('inspector-unit-name'),
+      );
+      expect(within(target).queryByTestId('inspector-heat')).toBeNull();
+    });
+
     it('keeps the full record sheet and commands for an own unit under fog', () => {
       const sheet = openSheet(kind(fogSession()), OWN);
 

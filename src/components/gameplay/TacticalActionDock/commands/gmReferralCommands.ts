@@ -20,22 +20,21 @@ import {
 import { ALL_GAME_PHASES, alwaysAvailable } from './commandDescriptorHelpers';
 
 /** What differs between the commands; `needsUnit` ones correct one unit. */
+interface IGmCommandDisplay {
+  readonly label: string;
+  readonly title: string;
+  readonly icon: AppIconName;
+  readonly needsUnit?: true;
+  readonly scope: 'unit' | 'battle';
+}
+
 export const GM_COMMAND_DISPLAY: Readonly<
-  Record<
-    GmTacticalCommandId,
-    {
-      readonly label: string;
-      readonly title: string;
-      readonly icon: AppIconName;
-      readonly needsUnit?: true;
-      readonly scope: 'unit' | 'battle';
-    }
-  >
+  Record<GmTacticalCommandId, IGmCommandDisplay>
 > = {
   'gm.advance-phase': {
     label: 'Advance Phase (GM)',
     title: 'Advance',
-    icon: 'end-turn',
+    icon: 'step-forward',
     scope: 'battle',
   },
   'gm.set-position-facing': {
@@ -62,13 +61,13 @@ export const GM_COMMAND_DISPLAY: Readonly<
   'gm.set-initiative': {
     label: 'Set Initiative (GM)',
     title: 'Initiative',
-    icon: 'roll',
+    icon: 'first',
     scope: 'battle',
   },
   'gm.set-lifecycle': {
     label: 'Mark Rescued (GM)',
     title: 'Rescue',
-    icon: 'repair',
+    icon: 'rescued',
     scope: 'unit',
     needsUnit: true,
   },
@@ -91,6 +90,17 @@ export const GM_COMMAND_DISPLAY: Readonly<
     scope: 'battle',
   },
 };
+
+/** The button and its confirmation describe the same phase of the live board. */
+export function gmCommandDisplay(
+  id: GmTacticalCommandId,
+  phaseIcon?: AppIconName,
+): IGmCommandDisplay {
+  const display = GM_COMMAND_DISPLAY[id];
+  return id === 'gm.advance-phase' && phaseIcon
+    ? { ...display, icon: phaseIcon }
+    : display;
+}
 
 const GM_COMMANDS: readonly ITacticalCommand[] = GM_TACTICAL_COMMAND_IDS.map(
   (id) => ({

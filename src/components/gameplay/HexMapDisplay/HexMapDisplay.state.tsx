@@ -148,7 +148,7 @@ export function useHexMapDisplayState({
           ? boardFrame
           : 'standard',
       phone: compact?.phone,
-      around: compact?.phone && compact.turning,
+      around: compact?.phone && compact.padInPlace,
       focusId: focusHexes.length ? focusId : null,
       defaultFrameKey: defaultFrameKey ?? overviewId,
       trackControls: Boolean(edgeControls || compact),

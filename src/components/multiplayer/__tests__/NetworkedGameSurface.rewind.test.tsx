@@ -184,7 +184,7 @@ describe('NetworkedGameSurface — the preview flow', () => {
     expect(onPreviewRewind).toHaveBeenCalledTimes(1);
   });
 
-  it('covers the screen from <body>, puts focus on Confirm and returns it on Escape', async () => {
+  it('replaces Match Details, focuses Confirm and returns to the menu on Escape', async () => {
     const onPreviewRewind = jest.fn().mockResolvedValue(PREVIEW_ANSWER);
     const onConfirmRewind = jest.fn().mockResolvedValue(COMMITTED_ANSWER);
     renderSurface({ onPreviewRewind, onConfirmRewind });
@@ -198,12 +198,15 @@ describe('NetworkedGameSurface — the preview flow', () => {
     // inside it would cover only that panel and leave the board live.
     const overlay = screen.getByTestId('gm-rewind-preview-overlay');
     expect(overlay.parentElement).toBe(document.body);
-    expect(
-      screen.getByTestId('networked-gm-rewind-controls'),
-    ).not.toContainElement(overlay);
+    const viewport = screen.getByTestId('networked-map-viewport');
+    expect(viewport).toHaveAttribute('inert');
+    expect(viewport).toHaveAttribute('data-battle-covered');
+    expect(screen.queryByTestId('networked-surface-side')).toBeNull();
     await userEvent.keyboard('{Escape}');
+    expect(viewport).not.toHaveAttribute('inert');
+    expect(viewport).not.toHaveAttribute('data-battle-covered');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(opener).toHaveFocus();
+    expect(screen.getByTestId('compact-menu')).toHaveFocus();
     expect(onConfirmRewind).not.toHaveBeenCalled();
   });
 
@@ -269,6 +272,7 @@ describe('NetworkedGameSurface — the preview flow', () => {
       ),
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByTestId('networked-surface-side')).toBeNull();
   });
 
   it('keeps the answer on screen while the page catches up after the rewind', async () => {

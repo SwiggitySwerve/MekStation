@@ -233,6 +233,20 @@
   font-weight: 600;
   line-height: 1.16;
 }
+/* Native questions and the corner log own every tap, including camera
+   turns. Keep the controls measured and the draft mounted for the return. */
+.battle:is([data-battle-covered] *, [data-reading-history])
+  :is(
+    .controls,
+    .choice,
+    .automaticSteps,
+    .panel,
+    [data-map-toolbar],
+    [data-testid='minimap'],
+    [data-testid='battle-view-3d-heading-controls']
+  ) {
+  visibility: hidden;
+}
 /* Fit the camera and tap areas to their final bounds when a panel closes
    or a phone turns. The default button transition also animates geometry. */
 :where(.controls) button {

@@ -21,6 +21,8 @@ import {
   ruledAttack,
   uncorrectedAttack,
 } from './gmAttackChoices';
+import styles from './GmAttackEntry.module.css';
+import { GmWhatStays } from './GmWhatStays';
 
 type Kind = NonNullable<IUnitGameState['combatState']>['kind'] | undefined;
 
@@ -71,11 +73,14 @@ function HitRows({
   kind,
   locations,
   rows,
+  total,
   onEdit,
 }: {
   readonly kind: Kind;
   readonly locations: readonly string[];
   readonly rows: readonly IRow[];
+  /** How the rows' points compare with the attack's own. */
+  readonly total: string;
   readonly onEdit: (rows: readonly IRow[]) => void;
 }): React.ReactElement {
   const place = kind === 'squad' ? 'Trooper' : 'Location';
@@ -92,74 +97,71 @@ function HitRows({
     index > 0 ? `${label} ${index + 1}` : label;
   if (kind === 'platoon')
     return (
-      <NumberField
-        name="damage"
-        label="Troopers Lost"
-        min={1}
-        value={rows[0]?.damage ?? ''}
-        onEdit={(damage) => set(0, { damage })}
-      />
+      <>
+        <NumberField
+          name="damage"
+          label="Troopers Lost"
+          min={1}
+          value={rows[0]?.damage ?? ''}
+          onEdit={(damage) => set(0, { damage })}
+        />
+        <BattleRow>{total}</BattleRow>
+      </>
     );
   return (
     <>
-      {/* Once above the rows; each field has its own name for screen readers. */}
-      <div className="-mb-1 flex w-full gap-2 text-sm" aria-hidden="true">
-        <span className="flex-1">{place}</span>
-        <span className="w-24">Points Lost</span>
-        {several && <span className="w-[44px]" />}
-      </div>
-      <ul className="flex w-full flex-col gap-1" data-testid="gm-attack-hits">
+      <ul className="w-full" data-testid="gm-attack-hits">
         {rows.map((row, index) => (
-          <li key={index} className="flex flex-wrap items-center justify-end">
-            <div className="min-w-24 flex-1">
-              <ChoiceField
-                name="location"
-                label={name(place, index)}
-                hideLabel
-                wide
-                value={row.location}
-                options={locations
-                  .filter(
-                    (location) =>
-                      location === row.location || free.includes(location),
-                  )
-                  .map((location) => ({
-                    value: location,
-                    label: unitLocationDisplayLabel(location),
-                  }))}
-                onEdit={(location) => set(index, { location })}
-              />
+          <li key={index}>
+            <div className="flex items-start">
+              <div className={`min-w-0 flex-1 ${styles.place}`}>
+                <ChoiceField
+                  name="location"
+                  label={name(place, index)}
+                  wide
+                  value={row.location}
+                  options={locations
+                    .filter(
+                      (location) =>
+                        location === row.location || free.includes(location),
+                    )
+                    .map((location) => ({
+                      value: location,
+                      label: unitLocationDisplayLabel(location),
+                    }))}
+                  onEdit={(location) => set(index, { location })}
+                />
+              </div>
+              {several && (
+                <BattleAction
+                  icon="close"
+                  label={`Remove ${unitLocationDisplayLabel(row.location)}`}
+                  onClick={() =>
+                    onEdit(rows.filter((_row, other) => other !== index))
+                  }
+                />
+              )}
             </div>
             <NumberField
               name="damage"
               label={name('Points Lost', index)}
-              hideLabel
               min={1}
               value={row.damage}
               onEdit={(damage) => set(index, { damage })}
             />
-            {several && (
-              <BattleAction
-                icon="close"
-                label={`Remove ${unitLocationDisplayLabel(row.location)}`}
-                onClick={() =>
-                  onEdit(rows.filter((_row, other) => other !== index))
-                }
-              />
-            )}
           </li>
         ))}
       </ul>
-      {next !== undefined && (
-        <BattleRow>
-          <span />
+      <BattleRow>
+        <span>{total}</span>
+        {next !== undefined && (
           <BattleAction
             icon="add"
             label={kind === 'squad' ? 'Add a Trooper' : 'Add a Location'}
             onClick={() => onEdit([...rows, { location: next, damage: '' }])}
           />
-        </BattleRow>
-      )}
+        )}
+      </BattleRow>
     </>
   );
 }
@@ -232,21 +234,24 @@ export function AttackEntry({
 
   return (
     <>
-      <div className="w-full">
-        <ChoiceField
-          name="attack"
-          label="Attack"
-          wide
-          value={choice.value}
-          options={choices.map(({ value, label }) => ({ value, label }))}
-          onEdit={(value) => {
-            setChosen(value);
-            setEdited(undefined);
-            const next = choices.find((entry) => entry.value === value);
-            if (next) onChange(uncorrectedAttack(next.attack));
-          }}
-        />
-      </div>
+      <GmWhatStays facts="Critical hits, falls, wounds, heat and spent ammunition stay as they are, and the battle statistics count the original roll. Attacks of earlier turns, artillery and bombs, and attacks on units that left the battle cannot be corrected here.">
+        <div className={styles.attack}>
+          <ChoiceField
+            name="attack"
+            label="Attack"
+            hideLabel
+            wide
+            value={choice.value}
+            options={choices.map(({ value, label }) => ({ value, label }))}
+            onEdit={(value) => {
+              setChosen(value);
+              setEdited(undefined);
+              const next = choices.find((entry) => entry.value === value);
+              if (next) onChange(uncorrectedAttack(next.attack));
+            }}
+          />
+        </div>
+      </GmWhatStays>
       {!stays && (
         <ChoiceField
           name="result"
@@ -257,21 +262,19 @@ export function AttackEntry({
         />
       )}
       {!stays && fields.hit && (
-        <>
-          <HitRows
-            kind={kind}
-            locations={locations}
-            rows={fields.rows}
-            onEdit={(rows) => edit({ rows })}
-          />
-          <BattleRow>
-            {attack.damage
+        <HitRows
+          kind={kind}
+          locations={locations}
+          rows={fields.rows}
+          total={
+            attack.damage
               ? remaining >= 0
                 ? remaining + ' points left of ' + attack.damage
                 : -remaining + ' above the original ' + attack.damage
-              : placed + ' points placed'}
-          </BattleRow>
-        </>
+              : placed + ' points placed'
+          }
+          onEdit={(rows) => edit({ rows })}
+        />
       )}
       {changes.length > 0 && (
         <ul className="w-full px-2" data-testid="gm-attack-changes">
@@ -280,15 +283,6 @@ export function AttackEntry({
           ))}
         </ul>
       )}
-      <details className="w-full">
-        <summary>What Stays?</summary>
-        <p className="px-2">
-          Critical hits, falls, wounds, heat and spent ammunition stay as they
-          are, and the battle statistics count the original roll. Attacks of
-          earlier turns, artillery and bombs, and attacks on units that left the
-          battle cannot be corrected here.
-        </p>
-      </details>
     </>
   );
 }

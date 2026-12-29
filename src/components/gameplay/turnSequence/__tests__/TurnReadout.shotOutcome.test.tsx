@@ -217,6 +217,98 @@ it('leaves the playing attack effect unobstructed', () => {
     act(() => queue.complete('effect'));
   }
 });
+it.each([
+  ['host', 132, 196, 125, 158, '0px'],
+  ['guest', 225, 289, 125, 158, ''],
+  ['target on the left', 225, 132, 152, 158, '0px'],
+  ['roll on the left', 260, 212, 125, 180, '0px'],
+  ['both edges occupied', 132, 456, 152, 158, ''],
+] as const)(
+  'keeps the live shot off the two units when an edge is free (%s)',
+  (_, attacker, target, targetY, rollY, right) => {
+    const size = jest
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.dataset.testid === 'unit-token-atlas')
+          return new DOMRect(attacker - 30, 152, 60, 44);
+        if (this.dataset.testid === 'unit-token-mad')
+          return new DOMRect(target - 30, targetY, 60, 44);
+        if (this.dataset.testid === 'reviewed-shot-marker')
+          return new DOMRect(target - 39, rollY, 78, 20);
+        if (this.dataset.layout === 'edge')
+          return new DOMRect(this.style.right ? 390 : 8, 184, 170, 80);
+        return new DOMRect(8, 8, 552, 304);
+      });
+    try {
+      const renderShot = (status: GameStatus) => (
+        <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
+          <div data-battle-root="compact">
+            <svg>
+              <g data-token-map-position="0,0" data-testid="unit-token-atlas" />
+              <g data-token-map-position="1,0" data-testid="unit-token-mad" />
+              <g data-testid="reviewed-shot-marker" />
+            </svg>
+            <div>
+              <VolleyReview
+                state={{ ...state, status }}
+                events={events}
+                names={{ atlas: 'Atlas', mad: 'Marauder' }}
+              />
+            </div>
+          </div>
+        </BattleSurface.Provider>
+      );
+      const { rerender } = render(renderShot(GameStatus.Active));
+      const review = screen.getByRole('region', { name: 'Shooting Results' });
+      expect(review.style.right).toBe(right);
+      expect(review.style.left).toBe(right ? 'auto' : '');
+      rerender(renderShot(GameStatus.Completed));
+      expect(review.style.right).toBe('');
+      expect(review.style.left).toBe('');
+    } finally {
+      size.mockRestore();
+    }
+  },
+);
+
+it('puts the margin on the live miss and leaves a lone count to screen readers', () => {
+  render(
+    <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
+      <VolleyReview
+        state={state}
+        events={[
+          createAttackResolvedEvent(
+            'g',
+            1,
+            2,
+            'atlas',
+            'tank',
+            'ml',
+            2,
+            4,
+            false,
+          ),
+        ]}
+        names={{ atlas: 'Atlas AS7-D', tank: 'Demolisher II Heavy Tank' }}
+        weaponNames={{ ml: 'Medium Laser' }}
+      />
+    </BattleSurface.Provider>,
+  );
+  const review = screen.getByRole('region', { name: 'Shooting Results' });
+  expect(review.textContent!.match(/miss/gi)).toHaveLength(1);
+  const result = within(review).getByTestId('shot-outcome');
+  expect(result).toHaveTextContent(
+    'Atlas AS7-D Medium Laser missed Demolisher II Heavy Tank (rolled 2, needed 4+) · Short by 2',
+  );
+  expect(result).toHaveAttribute('data-shot-outcome', 'miss');
+  const count = within(review).getByTestId('shooting-review-position');
+  expect(count).toHaveClass('sr-only');
+  expect(count).toHaveTextContent('1 of 1');
+  expect(count.closest('[aria-live="polite"]')).toContainElement(result);
+  expect(review).toHaveAttribute('data-map-label-inset');
+  expect(within(review).queryByRole('button')).toBeNull();
+});
+
 it('uses the compact board’s shared shot and adjacent pager without a results window', () => {
   const shots = visibleVolley(state, events);
   const select = jest.fn();
@@ -244,6 +336,9 @@ it('uses the compact board’s shared shot and adjacent pager without a results 
   ).toHaveTextContent('1 of 2');
   expect(screen.queryByRole('dialog')).toBeNull();
   const next = within(review).getByRole('button', { name: 'Next Shot' });
+  expect(next.parentElement).toContainElement(
+    within(review).getByTestId('shooting-review-position'),
+  );
   expect(next.parentElement).toBe(
     within(review).getByRole('button', { name: 'Previous Shot' }).parentElement,
   );
@@ -297,7 +392,9 @@ it('keeps the finished shot count with both arrows and separates the loss from t
   expect(review).toHaveTextContent(
     'Marauder MAD-3R PPC missed Atlas AS7-D (rolled 4, needed 7+)',
   );
-  expect(review).toHaveTextContent('Short by 3');
+  expect(pager).toHaveTextContent('Miss · Short by 3');
+  const attack = within(review).getByTestId('shot-description');
+  expect(attack).toHaveTextContent('PPC missed');
   next.focus();
   fireEvent.click(next);
   expect(pager).toHaveTextContent('2 of 2');
@@ -306,5 +403,6 @@ it('keeps the finished shot count with both arrows and separates the loss from t
   expect(review).toHaveTextContent(
     'Atlas AS7-D AC/20 hit Marauder MAD-3R (rolled 10, needed 6+): 20 damage to Head',
   );
-  expect(within(review).getByText('Target destroyed')).toBeVisible();
+  expect(within(pager).getByText('Target destroyed')).toBeVisible();
+  expect(within(review).getByTestId('shot-description')).not.toBe(attack);
 });

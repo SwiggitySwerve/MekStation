@@ -55,6 +55,7 @@ import {
   concede,
   cutLaunchShort,
   expectOnlyHostCanConcede,
+  expectWatchingMission,
   joinSession,
   launchAndWatch,
   pickForces,
@@ -563,11 +564,7 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       const matchId = await launch();
       const [mover] = await fight();
       await host.reload();
-      await expect(
-        host.getByText('You are watching this battle as game master', {
-          exact: false,
-        }),
-      ).toBeVisible();
+      await expectWatchingMission(host);
       // The reloaded page shows Concede enabled for a moment before a pause
       // reaches it, so the proof is a guest order that the server takes.
       await expect(

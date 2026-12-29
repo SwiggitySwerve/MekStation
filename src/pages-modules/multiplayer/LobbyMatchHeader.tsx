@@ -25,6 +25,8 @@ export function LobbyMatchHeader({
   const warningId = useId();
   const localOnlyId = useId();
   const notice = getModeNotice('hosted');
+  const warningLabel =
+    notice && (finished ? notice.label : notice.label + ' · May Stop Early');
   return (
     <header
       data-testid="lobby-match-header"
@@ -45,12 +47,11 @@ export function LobbyMatchHeader({
         <details className="group min-w-0 flex-1">
           <summary
             aria-describedby={warningId}
-            className="flex min-h-11 cursor-pointer list-none items-center gap-1 px-1! py-0! [&::-webkit-details-marker]:hidden"
+            title={warningLabel ?? undefined}
+            className="flex size-11 cursor-pointer list-none items-center justify-center gap-1 p-0! [&::-webkit-details-marker]:hidden"
           >
-            <span>
-              <span>{notice.label}</span>
-              {!finished && ' · May Stop Early'}
-            </span>
+            <span className="sr-only">{warningLabel}</span>
+            <AppIcon name="warning" size="control" className="text-amber-300" />
             <AppIcon
               name="chevron-down"
               size="inline"

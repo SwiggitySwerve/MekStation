@@ -120,6 +120,27 @@ it('corrects a hit on several locations, each with its own loss', async () => {
   expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
 });
 
+it('keeps each value in a named row, with icons for the rest', async () => {
+  const user = userEvent.setup();
+  form(ATLAS);
+  const row = (node: HTMLElement) => node.closest('[data-battle-row]');
+  expect(screen.getByLabelText('Location')).toHaveTextContent(/^Location/);
+  expect(row(screen.getByLabelText('Points Lost'))).toHaveTextContent(
+    'Points Lost',
+  );
+  // Adding a location shares the row that counts the points.
+  const add = screen.getByRole('button', { name: 'Add a Location' });
+  expect(row(add)).toHaveTextContent('0 points left of 5');
+  // What a correction leaves alone waits behind an icon.
+  const stays = screen.getByRole('button', { name: 'What Stays?' });
+  expect(stays).toHaveTextContent(/^$/);
+  expect(stays).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByText(/stay as they are/)).not.toBeInTheDocument();
+  await user.click(stays);
+  expect(stays).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByText(/stay as they are/)).toBeInTheDocument();
+});
+
 it('asks a platoon only for its troopers', async () => {
   const user = userEvent.setup();
   form('infantry/foot-platoon-rifle');

@@ -413,6 +413,7 @@ export function GameplayLayoutView(
             inspectSheet={inspectSheet}
             turnBar={turnBar}
             choosing={choosing}
+            showsFlightOrders={showsFlightOrders}
             passControl={passControl}
             history={eventLog}
           />

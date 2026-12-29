@@ -1756,7 +1756,19 @@ test('opening the other battle overlays leaves the same playable field and stage
   expect(await draft(page)).toEqual(staged);
 });
 
-test('empty Game Master tools show battle orders and a clear continuation on short screens @game', async ({
+async function expectGmIconRow(page: Page, count: number) {
+  const actions = page.getByTestId('command-group-gm').getByRole('button');
+  await expect(actions).toHaveCount(count);
+  const row = await measure(actions);
+  expect(new Set(row.map(({ y }) => y)).size).toBe(1);
+  for (const button of row) {
+    expect(button.iconOnly && button.inView).toBe(true);
+    expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(44);
+  }
+  expectSquares(row, 'Game Master menu');
+}
+
+test('empty Game Master tools show one row of battle orders on short screens @game', async ({
   page,
 }) => {
   await page.setViewportSize(viewport(320, 568));
@@ -1774,17 +1786,11 @@ test('empty Game Master tools show battle orders and a clear continuation on sho
     [390, 844],
   ]) {
     await page.setViewportSize(viewport(width, height));
-    await expect(
-      orders.getByTestId('command-btn-gm.correct-attack'),
-    ).toBeInViewport({ ratio: 0.4 });
-    if (width === 390)
-      await expect(
-        orders.getByTestId('command-btn-gm.set-objective'),
-      ).toBeInViewport({ ratio: 1 });
+    await expectGmIconRow(page, 5);
     await expectClearBoard(page, 'Game Master without a unit');
   }
   await page.getByTestId('unit-token-unit-player-1').click();
-  await expect(orders.getByRole('button')).toHaveCount(4);
+  await expectGmIconRow(page, 4);
   await expect(orders.getByTestId('command-btn-gm.set-objective')).toHaveCount(
     0,
   );
@@ -2009,6 +2015,7 @@ test('widening the window under the game master tools loses neither the selectio
     ratio: 1,
   });
   await expect(page.getByTestId('movement-lock-in-btn')).toHaveCount(0);
+  await expectGmIconRow(page, 4);
   await page.screenshot({ path: info.outputPath('tools-wide.png') });
   await leaveGmTools(page);
   await expect.poll(selected).toBe(active);
@@ -3000,7 +3007,9 @@ test('phone battle keeps a one-line bar and clear corners, then locks facing bef
   await page.setViewportSize(viewport(480, 320));
   await record('targets-compact');
   const targets = page.getByTestId('compact-targets');
-  const candidates = targets.getByRole('button', { name: /^Target \d+/ });
+  const candidates = targets.getByRole('button', {
+    name: /, \d+ weapons? can reach/,
+  });
   const excluded = targets.getByRole('button', { name: '1 without a shot' });
   await expect(candidates).toHaveCount(3);
   await expect(excluded).toHaveAttribute('aria-expanded', 'false');
@@ -3180,8 +3189,8 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
     /, 8 hexes, \d+ weapons can reach/,
   );
   const target = (await covered.getAttribute('data-target-unit'))!;
-  const contact = await covered.getAttribute('data-target-number');
-  expect(contact).toMatch(/^\d+$/);
+  await expect(covered).not.toHaveAttribute('data-target-number');
+  await expect(page.locator('[data-split-target]')).toHaveCount(0);
   await expect(page.getByTestId('eligible-target-' + target)).toBeVisible();
   await expect(page.getByTestId('compact-target-odds-' + target)).toHaveCount(
     0,
@@ -3602,6 +3611,9 @@ test('orders weapons from the enemy list, locks the torso and edits split fire o
   await expect(fire).toHaveText(String(shots));
   await expect(choices).toBeHidden();
   await expect(undo).toBeEnabled();
+  const numbered = page.locator('[data-split-target]');
+  await expect(numbered).toHaveCount(0);
+  await expect(aim).not.toHaveAttribute('data-target-number');
   await capture('pair-320');
   await page.setViewportSize(viewport(390, 844));
   await capture('pair-390');
@@ -3624,11 +3636,21 @@ test('orders weapons from the enemy list, locks the torso and edits split fire o
   expect((await draft(page)).attack.assignments).toEqual(
     pair.attack.assignments,
   );
+  await expect(numbered).toHaveCount(0);
+  await expect(aim).not.toHaveAttribute('data-target-number');
   // + takes a PPC from the first enemy: nothing else is free.
   await expect(ppc).toHaveText('0/2');
   await more.tap();
   await expect(ppc).toHaveText('1/2');
   const split = await draft(page);
+  await expect(numbered).toHaveCount(2);
+  const badge = (id: string) =>
+    page.locator('[data-split-target="' + id + '"]');
+  const ordinal = await aim.getAttribute('data-target-number');
+  expect(ordinal).toMatch(/^\d+$/);
+  await expect(badge(second!)).toHaveText(ordinal!);
+  await expect(badge(primary!)).toHaveText(/^\d+$/);
+  await expect(badge(primary!)).not.toHaveText(ordinal!);
   const moved = split.attack.assignments.find((a) => a.targetId === second)!;
   const kept = pair.attack.assignments.filter(
     (a) => a.weaponId !== moved.weaponId,
@@ -3677,7 +3699,10 @@ test('orders weapons from the enemy list, locks the torso and edits split fire o
     pair.attack.assignments,
   );
   await expect(aim).toHaveAttribute('data-target-id', second!);
+  await expect(aim).not.toHaveAttribute('data-target-number');
+  await expect(numbered).toHaveCount(0);
   await more.tap();
+  await expect(aim).toHaveAttribute('data-target-number', ordinal!);
   expect((await draft(page)).attack.assignments).toEqual(
     split.attack.assignments,
   );
@@ -3818,7 +3843,7 @@ test('orders weapons on the map without moving the camera or changing an earlier
   const before = await draft(page);
   const primary = (await enemy(/Awesome/).getAttribute('data-target-unit'))!;
   const second = (await enemy(/Thunderbolt/).getAttribute('data-target-unit'))!;
-  const number = await enemy(/Thunderbolt/).getAttribute('data-target-number');
+  await expect(enemy(/Thunderbolt/)).not.toHaveAttribute('data-target-number');
   const aimAt = (id: string) =>
     page
       .getByTestId('unit-token-' + id)
@@ -3898,7 +3923,7 @@ test('orders weapons on the map without moving the camera or changing an earlier
   // A second enemy on the map keeps the orders of the first.
   await aimAt(second);
   await expect(aim).toHaveAttribute('data-target-id', second);
-  await expect(aim).toContainText(number!);
+  await expect(aim).not.toHaveAttribute('data-target-number');
   expect((await draft(page)).attack.assignments).toEqual(first);
   await capture('second-390');
   await types.getByTestId('weapon-more-medium-laser').tap();
@@ -3915,10 +3940,24 @@ test('orders weapons on the map without moving the camera or changing an earlier
   await expect(fire).toHaveText(String(first.length));
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await capture('split-390');
+  const number = await aim.getAttribute('data-target-number');
+  expect(number).toMatch(/^\d+$/);
   const laser = types.getByTestId('weapon-pick-medium-laser');
   for (const width of [320, 360, 380, 390]) {
     await page.setViewportSize(viewport(width, width === 320 ? 568 : 844));
-    await expect(aim).toContainText(number!);
+    await expect(aim).toHaveAttribute('data-target-number', number!);
+    await expect(aim.getByText(number!, { exact: true })).toBeVisible();
+    const countBox = (await types
+      .getByTestId('weapon-count-medium-laser')
+      .boundingBox())!;
+    const chanceBox = (await types
+      .getByTestId('weapon-chance-medium-laser')
+      .boundingBox())!;
+    expect(
+      countBox.x + countBox.width + 4 <= chanceBox.x ||
+        countBox.y + countBox.height <= chanceBox.y,
+      'Split count and hit chance read separately at ' + width,
+    ).toBe(true);
     for (const label of [
       laser.getByText('M Laser', { exact: true }),
       aim.getByText('Thunderbolt'),
@@ -4215,9 +4254,12 @@ test('a pending choice replaces Map and the minimap shortcut matches its button 
   await expect(panel(page)).toBeHidden();
   await expect(log).toHaveAttribute('aria-expanded', 'true');
   const search = page.getByTestId('event-log-search');
+  const openSearch = page.getByTestId('event-log-search-open');
   // The keyboard would cover the log somebody opened to read.
   await expect(page.getByTestId('event-log-close')).toBeFocused();
-  await expect(search).not.toBeFocused();
+  await expect(search).toHaveCount(0);
+  await expect(openSearch).toBeInViewport({ ratio: 1 });
+  await expectClearBoard(page, 'Landscape history');
   await page.screenshot({ path: info.outputPath('phone-log-wide.png') });
   await page.getByTestId('event-log-close').tap();
   await expect(log).toHaveAttribute('aria-expanded', 'false');
@@ -4227,8 +4269,14 @@ test('a pending choice replaces Map and the minimap shortcut matches its button 
   await log.tap();
   await expect(page.getByTestId('event-log-close')).toBeFocused();
   await expect(page.getByTestId('event-log-list')).toBeVisible();
-  expect((await search.boundingBox())!.width).toBeGreaterThan(240);
+  await expectClearBoard(page, 'Portrait history');
+  await expect(openSearch).toBeInViewport({ ratio: 1 });
+  const trigger = (await openSearch.boundingBox())!;
+  expect(Math.min(trigger.width, trigger.height)).toBeGreaterThanOrEqual(44);
   await page.screenshot({ path: info.outputPath('phone-log.png') });
+  await openSearch.tap();
+  await expect(search).toBeFocused();
+  expect((await search.boundingBox())!.width).toBeGreaterThan(240);
   await search.fill('initiative');
   await expect(page.getByTestId('event-log-search-count')).toHaveText(
     /1 of [1-9]/,
@@ -4236,6 +4284,7 @@ test('a pending choice replaces Map and the minimap shortcut matches its button 
   await expect(page.getByTestId('event-log-search-next')).toBeInViewport({
     ratio: 1,
   });
+  await expectClearBoard(page, 'Portrait history search');
   await page.screenshot({ path: info.outputPath('phone-log-search.png') });
   await search.fill('impossible query');
   await page.keyboard.press('Escape');
@@ -4425,13 +4474,12 @@ test('empty hex taps and rotation preserve the melee target and a single confirm
   page,
 }, info) => {
   await page.setViewportSize(viewport(720, 320));
-  await preparePhysicalLayout(page);
+  const { enemy } = await preparePhysicalLayout(page);
   await orders(page).tap();
-  const target = page
-    .getByTestId('physical-attack-target-list')
-    .getByRole('radio')
-    .first();
-  await target.tap();
+  // The only enemy's attacks open without first tapping its name.
+  const targets = page.getByTestId('physical-attack-target-list');
+  await expect(targets.getByRole('radio')).toHaveCount(1);
+  const target = targets.getByTestId('physical-attack-target-' + enemy);
   await expect(target).toBeChecked();
   const option = panel(page)
     .locator(
@@ -4511,8 +4559,61 @@ test('empty hex taps and rotation preserve the melee target and a single confirm
             e.type === 'physical_attack_declared' &&
             'attackerId' in e.payload &&
             e.payload.attackerId === actor,
-        ).length,
+        )
+        .map((e) => 'targetId' in e.payload && e.payload.targetId),
     staged.actor,
   );
-  expect(declarations).toBe(1);
+  expect(declarations).toEqual([enemy]);
+});
+
+test('desktop movement records leave the actor and first waypoint on the same map @game', async ({
+  page,
+}, info) => {
+  await page.setViewportSize(viewport(1440, 900));
+  await page.goto('/gameplay/games/demo');
+  await beginPlayerMovement(page);
+  const actor = page.getByTestId('unit-token-unit-player-1');
+  const marker = page.getByTestId(/^waypoint-marker-/).first();
+  const camera = page.getByTestId('map-viewport-sizer');
+  const sheet = panel(page);
+  await expect(actor).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => document.fonts.ready);
+
+  for (const plotted of [false, true]) {
+    if (plotted) {
+      await page.getByTestId('step-forward').click();
+      await page.getByTestId('budget-option-walk').click();
+      await expect(marker).toBeInViewport({ ratio: 1 });
+    }
+    const before = await draft(page);
+    const view = await camera.getAttribute('viewBox');
+    await page.getByTestId('compact-unit').click();
+    await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+    for (const name of ['Armor', 'Weapons', 'Details']) {
+      const tab = sheet.getByRole('tab', { name });
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await expect(sheet).toBeInViewport({ ratio: 1 });
+      // The Atlas selection ring can reach into the first step's hex.
+      // Both map objects must stay clear of the record on every tab.
+      for (const target of [
+        { label: 'Atlas', locator: actor },
+        ...(plotted ? [{ label: 'First step', locator: marker }] : []),
+      ]) {
+        await expectNoOverlap(
+          [{ label: name, locator: sheet }, target],
+          'Desktop movement record',
+        );
+      }
+      await expect(camera).toHaveAttribute('viewBox', view!);
+      await page.screenshot({
+        path: info.outputPath(
+          `movement-${plotted ? 'step' : 'rest'}-${name}.png`,
+        ),
+      });
+    }
+    await closeBattlePanel(page);
+    await expect(camera).toHaveAttribute('viewBox', view!);
+    expect(await draft(page)).toEqual(before);
+  }
 });

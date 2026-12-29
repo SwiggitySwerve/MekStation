@@ -99,13 +99,6 @@ export function BattleUnitChip({
             </BattleWindow>
           </div>
         )}
-        {!surface?.phone && (
-          <div
-            ref={surface?.setMarks}
-            className={styles.marks}
-            data-map-label-inset={ownSide ? 'group' : undefined}
-          />
-        )}
       </div>
       <div
         data-map-fit-inset="group"

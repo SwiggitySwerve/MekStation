@@ -433,7 +433,6 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     find: '[aria-label="Dump Ammunition"]',
     name: 'Dump Ammunition',
     icon: 'ammo',
-    reads: /^Dump Ammunition$/,
     fold: { phone: 'equipment' },
     phases: ACTING,
   },
@@ -613,19 +612,53 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Pass',
     find: '[aria-label="Pass Activation"]',
     name: 'Pass Activation',
-    icon: 'skip-forward',
-    fold: ORDERS,
+    icon: 'no-melee',
     phases: ['Melee'],
   },
   {
     control: 'Melee target',
     find: '[data-testid^="physical-attack-target-unit-"]',
     name: /^Hunchback HBK-4G/,
-    icon: '',
-    reads: /^Hunchback HBK-4G$/,
+    icon: 'check',
+    reads: /^Hunchback HBK-4G 6 attacks$/,
     fold: 'orders',
     phases: ['Melee'],
-    rows: true,
+  },
+  // The sole adjacent Hunchback opens all six legal attacks immediately.
+  ...(
+    [
+      ['kick-leftLeg', 'Kick (L Leg)'],
+      ['kick-rightLeg', 'Kick (R Leg)'],
+      ['punch-leftArm', 'Punch (L Arm)'],
+      ['punch-rightArm', 'Punch (R Arm)'],
+      ['punch-bothArms', 'Punch (Both Arms)'],
+      ['push-body', 'Push'],
+    ] as const
+  ).map(([key, label]) => ({
+    control: label,
+    find: id('physical-attack-preview-toggle-' + key),
+    name: 'Show ' + label + ' preview',
+    icon:
+      key === 'push-body'
+        ? 'to-hit,movement'
+        : key === 'punch-bothArms'
+          ? 'to-hit,impact,to-hit,impact'
+          : 'to-hit,impact',
+    reads:
+      key === 'punch-bothArms'
+        ? /^Punch \(Both Arms\) L \d+\+ \d+ ?% — \d+ R \d+\+ \d+ ?% — \d+$/
+        : /^(Kick \([LR] Leg\)|Punch \([LR] Arm\)|Push) \d+\+ \d+ ?% — \d+( Fall on miss)?$/,
+    fold: 'orders' as const,
+    phases: ['Melee'] as const,
+  })),
+  {
+    control: 'Blocked melee attacks',
+    find: id('physical-attack-option-list') + ' > li > button',
+    name: '1 not possible',
+    icon: 'chevron-down',
+    reads: /^1 not possible$/,
+    fold: 'orders',
+    phases: ['Melee'],
   },
   // Shooting: the torso, then the enemies, then the weapons for one of them.
   ...(['Left', 'Right'] as const).map((side) => ({
@@ -664,7 +697,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Edit facing',
     find: '[aria-label="Edit facing"]',
     name: 'Edit facing',
-    icon: 'lock',
+    icon: 'unlock',
     fold: { phone: 'menu' },
     phases: ['Shooting'],
   },
@@ -672,7 +705,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Edit facing',
     find: '[aria-label="Edit facing"]',
     name: 'Edit facing',
-    icon: 'lock',
+    icon: 'unlock',
     fold: 'weapons',
     phases: ['Shooting'],
     only: {
@@ -683,9 +716,9 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
   {
     control: 'Target',
     find: id('compact-targets') + ' button',
-    name: /^Target \d+, Hunchback, \d+ hex(es)?, \d+ weapons? can reach \d+\+ \d+%$/,
+    name: /^Hunchback, \d+ hex(es)?, \d+ weapons? can reach \d+\+ \d+%$/,
     icon: 'range,weapon,chevron-right',
-    reads: /^\d+ Hunchback \d+ \d+\+ \d+% \d+$/,
+    reads: /^Hunchback \d+ \d+\+ \d+% \d+$/,
     phases: ['Shooting'],
     rows: true,
   },
@@ -701,9 +734,9 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
   {
     control: 'Chosen target',
     find: id('attack-focused-target'),
-    name: /^Target \d+, Hunchback, back to the targets$/,
+    name: /^Hunchback, back to the targets$/,
     icon: 'chevron-left,range',
-    reads: /^\d+ Hunchback \d+$/,
+    reads: /^Hunchback \d+$/,
     fold: 'weapons',
     phases: ['Shooting'],
   },
@@ -847,6 +880,15 @@ const readButtons = (page: Page, scope: string): Promise<IShown[]> =>
       /** Text a player can see, not what is kept for a screen reader. */
       const wordsOn = (button: Element) => {
         const words: string[] = [];
+        const round = button.querySelector(
+          '[data-testid="turn-number"] > span',
+        );
+        if (
+          round &&
+          seen(round) &&
+          getComputedStyle(round, '::before').content === '"R"'
+        )
+          words.push('R');
         const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
           const holder = node.parentElement!;
@@ -943,10 +985,10 @@ const SCOPES: Readonly<Partial<Record<Fold, string>>> = {
   facing: id('attack-intent-composer'),
   weapons: id('attack-intent-composer'),
 };
-/** Hold and Pass open with the orders, in their own place of the corner. Where
- * the orders do not fold, they stand there already. */
-const scopeOf = (fold: Fold, layout: BattleLayout): string =>
-  fold === 'orders' && layout in ORDERS
+/** Movement folds Hold and Pass into Orders. The melee pass already stands
+ * beside the swords and is checked on the resting board. */
+const scopeOf = (fold: Fold, { size, phase }: IBattleState): string =>
+  fold === 'orders' && size.layout in ORDERS && phase !== 'Melee'
     ? [PANEL, id('compact-hold'), id('compact-pass')].join(', ')
     : (SCOPES[fold] ?? PANEL);
 
@@ -1019,7 +1061,7 @@ async function look(
   const say = (text: string) => problems.push(`${at}: ${text}`);
   const shown = await readButtons(
     page,
-    open ? scopeOf(open, size.layout) : '[data-battle-root]',
+    open ? scopeOf(open, state) : '[data-battle-root]',
   );
   const here = BATTLE_CONTROLS.map((control) => {
     const difference = differenceOf(control, state);
@@ -1185,7 +1227,7 @@ export async function checkFoldedControls(
     if (!(await trigger.isVisible()))
       await page.getByTestId('compact-menu').click();
     await trigger.click();
-    await expect(page.locator(scopeOf(fold, layout)).first()).toBeVisible();
+    await expect(page.locator(scopeOf(fold, state)).first()).toBeVisible();
     problems.push(...(await checkBattleControls(page, state, met, fold)));
     await page.keyboard.press('Escape');
     await expectPanelClosed(page);

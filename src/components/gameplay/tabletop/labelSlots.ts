@@ -7,7 +7,7 @@ import {
   LABEL_HEADROOM_PX,
   LABEL_VIEWPORT_INSET_PX,
 } from './labelMetrics';
-import { rectsOverlap } from './labelReserve';
+import { liftClear, rectsOverlap } from './labelReserve';
 import {
   LabelSlot,
   type ILabelModelBounds,
@@ -91,6 +91,31 @@ export function offsetRect(rect: ILabelRect, by: ILabelPoint): ILabelRect {
   return { ...rect, x: rect.x + by.x, y: rect.y + by.y };
 }
 
+/** A centred plate can clip while the next head slot touches the firing
+ * rail. Slide it just inside the viewport and clear nearby facing arrows. */
+export function fitHeadSlot(
+  head: ILabelRect,
+  cover: ILabelRect,
+  viewport: ILabelRect,
+  reserved: ReadonlyMap<string, ILabelRect>,
+): { slot: LabelSlot; rect: ILabelRect } | null {
+  const left = viewport.x + LABEL_VIEWPORT_INSET_PX;
+  const right = viewport.x + viewport.width - LABEL_VIEWPORT_INSET_PX;
+  const dx = Math.max(
+    left - cover.x,
+    Math.min(0, right - cover.x - cover.width),
+  );
+  const rect = liftClear(
+    { ...head, x: head.x + dx },
+    Array.from(reserved.values()),
+  );
+  if (!rect) return null;
+  return {
+    rect,
+    slot: rect.y === head.y ? LabelSlot.Above : LabelSlot.AboveHigh,
+  };
+}
+
 /** Supply a converted inset if both rectangles are in map coordinates. */
 export function rectInside(
   rect: ILabelRect,
@@ -116,21 +141,22 @@ export function leaderFor(
   model: IModelBox,
 ): ILabelPlacement['leader'] {
   if (isHeadSlot(slot)) return null;
-  // A compact side tag points to the near shoulder. A full line to the
-  // centre of the head can cross the neighbouring miniature's feet.
+  // End at the near edge of the silhouette. A label below a unit must
+  // never draw a line through the base to reach its head.
   if (slot === LabelSlot.Left || slot === LabelSlot.Right) {
     const side = slot === LabelSlot.Right ? 1 : -1;
     const y = rect.y + rect.height / 2;
     const x = side > 0 ? rect.x : rect.x + rect.width;
-    const reach = Math.min(model.halfWidth / 2, 10) + SIDE_GAP;
-    const shoulder = anchor.x + side * (model.halfWidth + SIDE_GAP - reach);
-    return { from: { x, y }, to: { x: shoulder, y } };
+    return { from: { x, y }, to: { x: anchor.x + side * model.halfWidth, y } };
   }
-  const head = { x: anchor.x, y: anchor.y + model.top };
-  const cx = Math.min(Math.max(head.x, rect.x), rect.x + rect.width);
-  const cy = Math.min(Math.max(head.y, rect.y), rect.y + rect.height);
-  if (Math.hypot(cx - head.x, cy - head.y) < 2) return null;
-  return { from: { x: cx, y: cy }, to: head };
+  const to = {
+    x: anchor.x,
+    y: anchor.y + (slot === LabelSlot.Below ? model.bottom : model.top),
+  };
+  const x = Math.min(Math.max(to.x, rect.x), rect.x + rect.width);
+  const y = Math.min(Math.max(to.y, rect.y), rect.y + rect.height);
+  if (Math.hypot(x - to.x, y - to.y) < 2) return null;
+  return { from: { x, y }, to };
 }
 
 /** Run the connector between columns of movement prices. For distant
@@ -160,25 +186,35 @@ export function verticalLeader(
       if (!mayReach(x, edge, below)) continue;
       const from = { x, y: edge };
       const dx = x - anchor.x;
-      const to =
-        Math.abs(dx) < 1
-          ? { x, y: anchor.y + (below ? model.bottom : model.top) * 0.7 }
-          : {
-              x:
-                anchor.x +
-                Math.sign(dx) * Math.min(Math.abs(dx), model.halfWidth * 0.8),
-              y: anchor.y,
-            };
-      const leader = { from, bends: [{ x, y: to.y }], to };
+      const y = anchor.y + (below ? model.bottom : model.top);
+      const straight = Math.abs(dx) <= model.halfWidth;
+      const to = straight
+        ? { x, y }
+        : { x: anchor.x + Math.sign(dx) * model.halfWidth, y: anchor.y };
+      const leader = { from, bends: straight ? [] : [{ x, y: to.y }], to };
       if (!leaderMeets(leader, obstacles)) return leader;
-      if (!refine) continue;
+      if (!refine || straight) continue;
       // When a control covers the centre, connect at the visible rim.
-      const y = anchor.y + (below ? model.bottom - 1 : model.top + 1);
       const rim = { from, bends: [{ x, y }], to: { x: to.x, y } };
       if (!leaderMeets(rim, obstacles)) return rim;
     }
   }
   return null;
+}
+
+/** Include bends. A short straight distance can hide a detour around another unit. */
+export function leaderLength({
+  from,
+  bends,
+  to,
+}: NonNullable<ILabelPlacement['leader']>): number {
+  let last = from;
+  let length = 0;
+  for (const point of [...(bends ?? []), to]) {
+    length += Math.hypot(point.x - last.x, point.y - last.y);
+    last = point;
+  }
+  return length;
 }
 
 /** Reserve each leg separately so the empty inside of a bend stays free. */

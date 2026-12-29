@@ -65,6 +65,7 @@ import {
   selectPhysicalAttackINarcPod,
   selectPhysicalAttackTarget,
   showZweihanderToggleFor,
+  soleMeleeTarget,
 } from './PhysicalAttackPanel.model';
 import {
   PHYSICAL_ATTACK_PREVIEW_ID,
@@ -113,9 +114,7 @@ export function PhysicalAttackPanel({
   const unitWeapons = useGameplaySelector((s) => s.unitWeapons);
   const selected = useSelectedUnit();
 
-  const physicalAttackPlan = usePhysicalAttackPlanStore(
-    (s) => s.physicalAttackPlan,
-  );
+  const draftPlan = usePhysicalAttackPlanStore((s) => s.physicalAttackPlan);
   const setPhysicalAttackTarget = usePhysicalAttackPlanStore(
     (s) => s.setPhysicalAttackTarget,
   );
@@ -172,6 +171,16 @@ export function PhysicalAttackPanel({
   const meleeTargets = useMemo<MeleeTarget[]>(
     () => buildMeleeTargets({ selected, session, isHidden }),
     [isHidden, selected, session],
+  );
+
+  // The draft takes a lone target only once an attack is staged on it.
+  const loneTargetId = soleMeleeTarget(selected, meleeTargets)?.id;
+  const physicalAttackPlan = useMemo(
+    () =>
+      draftPlan.targetUnitId === null && loneTargetId
+        ? { ...draftPlan, targetUnitId: loneTargetId }
+        : draftPlan,
+    [draftPlan, loneTargetId],
   );
 
   const selectedMeleeTarget = useMemo(

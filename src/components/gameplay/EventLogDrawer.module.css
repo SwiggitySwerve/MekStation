@@ -24,7 +24,11 @@
 }
 
 /* The rows scroll; the heading and search above them stay put. */
-.body {
+.rows {
+  position: relative;
+}
+.body,
+.rows {
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
@@ -39,28 +43,6 @@
 
 .drawer:has([data-testid='event-log-jump-latest']) .scroller {
   border-top-color: var(--tactical-border);
-}
-
-@media (max-width: 599.98px) {
-  .drawer {
-    width: 100vw;
-    padding-left: env(safe-area-inset-left);
-  }
-  /* Beside the Latest button the counts would wrap and move the list. */
-  .drawer:has([data-testid='event-log-jump-latest']) .order {
-    display: none;
-  }
-}
-
-/* Keep Close within reach on tall phones. Short screens need the full list. */
-@media (max-width: 599.98px) and (min-height: 600px) {
-  .drawer {
-    top: auto;
-    height: min(42dvh, 20rem);
-    padding-top: 0;
-    border-width: 1px 0 0;
-    border-radius: 12px 12px 0 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -137,8 +119,8 @@
   width: 1.5rem !important;
   height: 1.5rem !important;
 }
-@media (pointer: coarse), (max-width: 599.98px) {
-  .drawer [data-testid='event-row'] {
+@media (pointer: coarse) {
+  .drawer button[data-testid='event-row'] {
     min-height: 2.75rem;
   }
 }
@@ -147,72 +129,90 @@
   padding: 0;
   border: 0;
 }
-@media (max-width: 470px) {
-  .drawer [data-testid='event-log-search-bar'] {
-    display: grid;
-    grid-template-columns: 1fr 44px 44px;
-  }
-  .drawer [data-testid='event-log-search'] {
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-  .drawer [data-testid='event-log-search-count'] {
-    text-align: right;
-    padding-inline-end: 0.5rem;
-  }
-}
+/* The phone uses its menu corner. One 44px line names the log and
+   current turn, or searches it. The list keeps its height in either case.
+   Limit the area in both orientations, including a short landscape board. */
+.drawer[open][data-phone-log] {
+  --edge-start: max(8px, env(safe-area-inset-left));
+  --edge-end: max(8px, env(safe-area-inset-right));
 
-/* A short landscape screen has room across the top for all the controls.
-   Keep the list as the only scroll area and leave full-size touch targets. */
-@media (min-width: 640px) and (max-height: 460px) {
-  .drawer[open] {
-    display: grid;
-    width: min(100vw, 52rem);
-    padding-left: env(safe-area-inset-left);
-    grid-template-columns: max-content minmax(0, 1fr) auto auto;
-    grid-template-rows: auto auto minmax(0, 1fr);
-    align-items: center;
-  }
-  .heading,
-  .body {
-    display: contents;
-  }
-  .heading > svg {
-    display: none;
-  }
-  .counts {
-    grid-area: 1 / 1;
-    padding-left: 0.75rem;
-  }
-  .counts h2 {
-    font-size: 0.875rem;
-  }
-  /* Beside the Latest button the search box needs this width more. */
-  .drawer:has([data-testid='event-log-jump-latest']) .order {
-    display: none;
-  }
-  .drawer [data-testid='event-log-search-bar'] {
-    grid-area: 1 / 2;
-    padding: 4px 8px;
-  }
-  .drawer [data-testid='event-log-jump-latest'] {
-    grid-area: 1 / 3;
-  }
-  .drawer [data-testid='event-log-close'] {
-    grid-area: 1 / 4;
-    margin-right: 8px;
-  }
-  /* Every turn's heading is as low as the one that stands over the list. */
-  .drawer h3 {
-    padding-block: 0;
-    font-size: 12px;
-    line-height: 16px;
-  }
-  .drawer [data-testid='event-log-turn'] {
-    grid-area: 2 / 1 / 3 / -1;
-  }
-  .scroller {
-    grid-area: 3 / 1 / 4 / -1;
-    align-self: stretch;
-  }
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: center;
+  inset: max(8px, env(safe-area-inset-top)) var(--edge-end) auto auto;
+  /* Leave room for the map's rotation controls even at 568 × 320. */
+  width: min(344px, 100dvw - var(--edge-start) - var(--edge-end));
+  height: clamp(108px, 24dvmax, 224px);
+  padding: 0;
+  animation: none;
+}
+.drawer[data-phone-log] :is(.heading, .body) {
+  display: contents;
+}
+.drawer[data-phone-log] .counts {
+  grid-area: 1 / 1;
+  padding-left: 8px;
+}
+.drawer[data-phone-log] .counts h2 {
+  font-size: 14px;
+  line-height: 20px;
+}
+.drawer[data-phone-log] h3,
+.drawer[data-phone-log] .counts p {
+  padding-block: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+.drawer[data-phone-log] .counts h3 {
+  padding-inline: 0;
+}
+.drawer[data-phone-log] [data-testid='event-log-search-open'] {
+  grid-area: 1 / 2;
+}
+.drawer[data-phone-log] [data-testid='event-log-jump-latest'] {
+  grid-area: 1 / 3;
+}
+.drawer[data-phone-log] [data-testid='event-log-close'] {
+  grid-area: 1 / 4;
+}
+.drawer[data-phone-log] [data-testid='event-log-search-bar'] {
+  grid-area: 1 / 1 / 2 / 3;
+  min-width: 0;
+  padding: 0;
+  gap: 0;
+}
+.drawer[data-phone-log] [data-testid='event-log-search'] {
+  padding-inline: 8px;
+}
+.drawer[data-phone-log] [data-testid='event-log-search-count'] {
+  font-size: 12px;
+  min-width: 0;
+  max-width: 72px;
+  padding-left: 4px;
+}
+.drawer[data-phone-log] [data-testid='event-log-search-bar'] button {
+  flex: none;
+}
+.drawer[data-phone-log] .rows {
+  grid-area: 2 / 1 / 3 / -1;
+  align-self: stretch;
+  min-width: 0;
+}
+.drawer[data-phone-log] .scroller {
+  scrollbar-width: none;
+}
+.drawer[data-phone-log] [data-scrolling] + .scroller {
+  padding-right: 12px;
+}
+.drawer[data-phone-log] [data-testid='event-row'] {
+  padding-inline: 8px;
+  line-height: 16px;
+}
+.drawer[data-phone-log] button[data-testid='event-row'] {
+  min-height: 44px;
+}
+.drawer[data-phone-log] [data-initiative-order] {
+  row-gap: 0;
+  padding-block: 4px;
 }

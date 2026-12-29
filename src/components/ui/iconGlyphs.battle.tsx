@@ -2,6 +2,18 @@ import React from 'react';
 
 import { crossedSwords } from './crossedSwords';
 
+const bankLeft = (
+  <>
+    <path d="M21 9Q16 2 4 5m3-3L3 5l4 4" />
+    <path
+      transform="translate(13 15) rotate(-35)"
+      fill="currentColor"
+      stroke="none"
+      d="M0-8Q1.5-7 1.5-3L8 1v2L1.5 1v4L4 7v1L0 7l-4 1V7l2.5-2V1L-8 3V1l6.5-4Q-1.5-7 0-8Z"
+    />
+  </>
+);
+
 /** Drawings of a battle: attacks, damage, movement, unit parts and the ground. */
 export const battleGlyphs = {
   'opposing-mark': <path d="M12 1 23 12 12 23 1 12Z" fill="currentColor" />,
@@ -211,6 +223,8 @@ export const battleGlyphs = {
   aircraft: (
     <path d="M12 2c1.5 1.5 2 3.5 2 6l8 6v2l-8-2.5V18l3 2v1.5l-5-1-5 1V20l3-2v-4.5L2 16v-2l8-6c0-2.5.5-4.5 2-6Z" />
   ),
+  'flight-left': bankLeft,
+  'flight-right': <g transform="translate(24 0) scale(-1 1)">{bankLeft}</g>,
   crash: <path d="M2 21h20M3 3l9 9m0-6 1 7-7-1M12 17l-2-2m6 2 1-4m2 4 3-2" />,
   landed: <path d="M2 21h20M3 6l14 9 4 1-2-4-9-3-3-5M3 6l1 5 5 3" />,
   skid: <path d="M2 13c5 0 4-7 9-7h10m-4-4 4 4-4 4M2 21c5 0 4-7 9-7h7" />,

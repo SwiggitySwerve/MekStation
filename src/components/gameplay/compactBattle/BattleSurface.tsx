@@ -1,6 +1,7 @@
 import React, { createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 
+import type { AppIconName } from '@/components/ui/AppIcon';
 import type {
   CommandAvailability,
   IBudgetOption,
@@ -38,12 +39,18 @@ export interface IBattleSurface extends IBattleShots {
   readonly equipment?: HTMLElement | null;
   readonly shotDetails?: HTMLElement | null;
   readonly dismissPanel?: () => void;
+  /** A dialog replacing the panel returns focus to the original trigger. */
+  readonly panelOpener?: React.RefObject<HTMLButtonElement | null>;
   readonly showPanel?: (panel: BattlePanel, opener: HTMLButtonElement) => void;
-  readonly historyOpen?: boolean;
+  /** The native log owns focus while open. Only its corner view folds the HUD. */
+  readonly historyOpen?: 'corner' | 'drawer';
   /** The game master corrects units here instead of playing them. */
   readonly gmTools?: boolean;
+  readonly gmAdvanceIcon?: AppIconName;
   /** A playable attack list owns melee choices and forecasts on the board. */
   readonly melee?: boolean;
+  /** A hosted correction temporarily replaces the player's order controls. */
+  readonly setCorrecting?: (editing: boolean) => void;
   /** Only while the position editor is visible. */
   readonly correctionHex?: IHexCoordinate | null;
   readonly markCorrectionHex?: (hex: IHexCoordinate | null) => void;
@@ -55,6 +62,8 @@ export interface IBattleSurface extends IBattleShots {
   };
   readonly commandGate?: CommandAvailability;
   readonly fullscreen?: IBattleFullscreen;
+  /** The directional pad has its place on the map, even when folded. */
+  readonly padInPlace?: boolean;
   /** The directional pad is open. */
   readonly turning?: boolean;
   readonly toggleTurning?: () => void;
@@ -70,12 +79,9 @@ export interface IBattleSurface extends IBattleShots {
   readonly systems?: HTMLElement | null;
   /** An order's question stands there; the panel it came from makes room. */
   readonly setAsking?: (asking: boolean) => void;
-  /** Beside the player's own side: what the marks on the hexes stand for. */
-  readonly marks?: HTMLElement | null;
-  readonly setMarks?: (host: HTMLDivElement | null) => void;
   /** The panel the player opened. */
   readonly panel: BattlePanel | null;
-  /** The speeds and postures stand beside the pad; no panel is open. */
+  /** The speeds and postures stand beside the pad for the whole move. */
   readonly standing?: boolean;
   /** A team request sent from Match Details continues on the board. */
   readonly dismissDetails?: (() => void) | undefined;
@@ -119,8 +125,7 @@ export function BattleOutlet({
     | 'commit'
     | 'checks'
     | 'posture'
-    | 'systems'
-    | 'marks';
+    | 'systems';
   readonly children: React.ReactNode;
 }): React.ReactNode {
   const surface = useBattleSurface();

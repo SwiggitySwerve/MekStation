@@ -33,6 +33,8 @@ export interface CompactFacingBubbleProps {
   readonly selected: Facing;
   readonly onSelect: (facing: Facing) => void;
   readonly steps?: IMovementSteps;
+  /** Keep the middle in place when the player folds the outer buttons. */
+  readonly padInPlace?: boolean;
   /** Host-owned open state; a bare fixture may omit both. */
   readonly turning?: boolean;
   readonly toggleTurning?: () => void;
@@ -42,7 +44,8 @@ const ROOT_CLASS =
   'relative w-max text-xs font-semibold [&>button]:pointer-events-auto';
 
 /** A cross of 44px squares. The board shows, and takes taps, in the corners. */
-const PAD_CLASS = 'pointer-events-none grid grid-cols-[repeat(3,44px)] gap-0.5';
+const PAD_CLASS =
+  'pointer-events-none grid grid-cols-[repeat(3,44px)] grid-rows-[repeat(3,44px)] gap-0.5';
 
 const BUBBLE_CLASS =
   'grid size-11 shrink-0 touch-manipulation place-items-center p-0! text-tactical-text-strong';
@@ -91,6 +94,7 @@ export function CompactFacingBubble({
   selected,
   onSelect,
   steps,
+  padInPlace,
   turning: hostTurning,
   toggleTurning: hostToggle,
 }: CompactFacingBubbleProps): React.ReactElement {
@@ -98,6 +102,7 @@ export function CompactFacingBubble({
   const [localTurning, setLocalTurning] = useState(false);
   const hosted = hostToggle !== undefined;
   const turning = hosted ? hostTurning === true : localTurning;
+  const grid = turning || padInPlace;
   const toggle = hosted ? hostToggle : () => setLocalTurning((open) => !open);
 
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -150,7 +155,8 @@ export function CompactFacingBubble({
 
   return (
     <div
-      className={`${ROOT_CLASS} ${turning ? PAD_CLASS : 'flex'}`}
+      className={`${ROOT_CLASS} ${grid ? PAD_CLASS : 'flex'}`}
+      data-pad={grid || undefined}
       role="group"
       aria-label={label}
       data-testid="facing-picker-overlay"
@@ -190,7 +196,7 @@ export function CompactFacingBubble({
       <button
         ref={triggerRef}
         type="button"
-        className={`${BUBBLE_CLASS} ${turning ? 'col-start-2 row-start-2' : ''}`}
+        className={`${BUBBLE_CLASS} ${grid ? 'col-start-2 row-start-2' : ''}`}
         aria-label={name}
         title={`${name}. ${turning ? 'Click to fold the pad' : 'Click to open the pad'}`}
         aria-expanded={turning}

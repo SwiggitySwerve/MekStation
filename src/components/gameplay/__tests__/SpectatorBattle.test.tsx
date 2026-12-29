@@ -85,6 +85,9 @@ it('never advances a completed battle, even if auto-play was saved on', () => {
     expect(screen.getByTestId('spectator-results')).toHaveTextContent(
       'Last side standing',
     );
+    expect(
+      view.container.querySelectorAll('[data-icon-name="trophy"]'),
+    ).toHaveLength(1);
     expect(screen.getByTestId('spectator-replay-btn')).toHaveAttribute(
       'href',
       '/gameplay/games/' + session.id + '/replay',

@@ -51,6 +51,7 @@ describe('IntentErrorToast notice kinds', () => {
 
     expect(screen.queryByRole('alert')).toBeNull();
     const notice = screen.getByRole('status');
+    expect(notice).toHaveAttribute('data-battle-message', 'news');
     expect(notice).toHaveTextContent('Theo is now the host.');
     expect(notice.querySelector('svg')).toHaveClass('text-sky-200');
   });
@@ -72,6 +73,20 @@ describe('IntentErrorToast notice kinds', () => {
       expect(
         within(toast).getByRole('button', { name: 'Dismiss rejected action' }),
       ).toBeTruthy();
+    },
+  );
+
+  it.each(['sequence-collision', 'delivery-apply-failed'])(
+    'keeps the reload warning visible for %s',
+    (reason) => {
+      render(
+        <IntentErrorToast
+          code="PROTOCOL_VIOLATION"
+          reason={reason}
+          onDismiss={jest.fn()}
+        />,
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent('Reload the page.');
     },
   );
 
@@ -189,6 +204,9 @@ it('explains waiting before optional concession and rejoin help', () => {
   );
   const dialog = screen.getByRole('alertdialog', { name: 'Match Paused' });
   expect(dialog).toHaveFocus();
+  const list = dialog.querySelector('[data-battle-scroll]');
+  expect(list?.previousElementSibling).toHaveAttribute('data-wheel-rim');
+  expect(list).toContainElement(screen.getByText('Rejoin help'));
   const reassurance = within(dialog).getByText(/nobody loses/);
   expect(screen.getByText('Choose substitute')).toAppearBefore(reassurance);
   expect(reassurance).toAppearBefore(screen.getByText('Concede'));

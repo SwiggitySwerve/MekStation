@@ -52,19 +52,15 @@ export function PhysicalAttackPlanView({
       aria-label="Physical attack planning"
       data-testid="physical-attack-panel"
     >
-      <header
-        data-attack-chosen={(!isSquad && !!selectedTargetId) || undefined}
-      >
+      <header>
         <h3 className="sr-only">Physical Attacks</h3>
-        {meleeTargets.length > 0 &&
-          !(isSquad && sharesHex) &&
-          (isSquad || !selectedTargetId) && (
-            <p className="px-2 py-1 text-xs">
-              {isSquad
-                ? "A leg attack needs a 'Mech in this squad's own hex. Move into its hex first."
-                : 'Tap a target below, then an attack.'}
-            </p>
-          )}
+        {isSquad && meleeTargets.length > 0 && !sharesHex && (
+          <p className="px-2 py-1 text-xs">
+            {
+              "A leg attack needs a 'Mech in this squad's own hex. Move into its hex first."
+            }
+          </p>
+        )}
       </header>
       <p
         role="status"

@@ -154,6 +154,66 @@ interface IRenderOptions {
   readonly onSendGameIntent?: jest.Mock;
   readonly hostPlayerId?: string | null;
   readonly clientLifecycle?: IClientLifecycleState;
+  readonly roomHeader?: React.ReactNode;
+  readonly unitOwners?: ReadonlyMap<string, string>;
+}
+
+/** A sequenced battle that ended after a volley of one miss and one hit. */
+function buildFinishedVolley() {
+  const game = buildServerPhaseSession(true);
+  let sequence = game.events.at(-1)!.sequence + 1;
+  const turn = game.currentState.turn;
+  const events = [
+    ...game.events,
+    createPhaseChangedEvent(
+      game.id,
+      sequence++,
+      turn,
+      GamePhase.Initiative,
+      GamePhase.Movement,
+    ),
+    createPhaseChangedEvent(
+      game.id,
+      sequence++,
+      turn,
+      GamePhase.Movement,
+      GamePhase.WeaponAttack,
+    ),
+    createAttackResolvedEvent(
+      game.id,
+      sequence++,
+      turn,
+      'opponent-1',
+      'player-1',
+      'PPC',
+      4,
+      7,
+      false,
+    ),
+    createAttackResolvedEvent(
+      game.id,
+      sequence++,
+      turn,
+      'player-1',
+      'opponent-1',
+      'AC/20',
+      10,
+      6,
+      true,
+      'center_torso',
+      20,
+    ),
+    createGameEndedEvent(
+      game.id,
+      sequence++,
+      turn,
+      GamePhase.WeaponAttack,
+      GameSide.Player,
+      'destruction',
+    ),
+  ];
+  const session = buildMirrorSession(events);
+  return { game, events, session };
 }
 
 function renderSurface(opts: IRenderOptions = {}) {
@@ -167,18 +227,20 @@ function renderSurface(opts: IRenderOptions = {}) {
   const surface = (next: IRenderOptions) => (
     <NetworkedGameSurface
       fitViewport={opts.fitViewport}
-      mirrorSession={session}
-      mirrorEvents={opts.events ?? authoritative.events}
+      mirrorSession={next.session === undefined ? session : next.session}
+      mirrorEvents={next.events ?? opts.events ?? authoritative.events}
       seats={SEATS}
       playerId={opts.playerId ?? 'pid_host'}
       hostPlayerId={opts.hostPlayerId ?? 'pid_host'}
       status={next.status ?? 'ready'}
       pausedInfo={next.pausedInfo ?? null}
-      closedInfo={opts.closedInfo ?? null}
+      closedInfo={next.closedInfo ?? opts.closedInfo ?? null}
       intentError={opts.intentError ?? null}
       onClearIntentError={onClearIntentError}
       onSendGameIntent={onSendGameIntent}
-      clientLifecycle={opts.clientLifecycle}
+      clientLifecycle={next.clientLifecycle ?? opts.clientLifecycle}
+      roomHeader={opts.roomHeader}
+      unitOwners={opts.unitOwners}
     />
   );
   const view = render(surface(opts));
@@ -402,6 +464,27 @@ describe('NetworkedGameSurface — rejected intent', () => {
     },
   );
 
+  it('keeps a routine host change in the inbox until opened', () => {
+    const { onClearIntentError } = renderSurface({
+      fitViewport: true,
+      intentError: {
+        kind: IntentNoticeKind.HostChanged,
+        reason: 'Theo is back as host.',
+      },
+    });
+    const notice = screen.getByTestId('intent-notice-toast');
+    expect(notice).not.toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Show \d+ unread message/ }),
+    );
+    expect(notice).toBeVisible();
+    expect(notice).toHaveTextContent('Theo is back as host.');
+    fireEvent.click(
+      within(notice).getByRole('button', { name: 'Dismiss notice' }),
+    );
+    expect(onClearIntentError).toHaveBeenCalledTimes(1);
+  });
+
   it('announces orders cleared by a rewind as a notice on the board', () => {
     renderSurface({
       intentError: {
@@ -502,6 +585,42 @@ describe('NetworkedGameSurface — lifecycle', () => {
     expect(screen.queryByTestId('match-pause-overlay')).not.toBeInTheDocument();
   });
 
+  it('closes live Match Details only when the concession arrives and lets the guest reopen them', () => {
+    const game = buildAuthoritativeSession();
+    const { update, onSendGameIntent } = renderSurface({
+      fitViewport: true,
+      playerId: 'pid_guest',
+      session: game,
+      events: game.events,
+    });
+    const details = openMatchDetails();
+    fireEvent.click(within(details).getByTestId('concede-button'));
+    fireEvent.click(within(details).getByTestId('concede-button-confirm'));
+    expect(onSendGameIntent).toHaveBeenCalledTimes(1);
+    expect(details).toBeVisible();
+    const events = [
+      ...game.events,
+      createGameEndedEvent(
+        game.id,
+        game.events.at(-1)!.sequence + 1,
+        game.currentState.turn,
+        game.currentState.phase,
+        GameSide.Player,
+        'concede',
+      ),
+    ];
+    const finished = { session: buildMirrorSession(events), events };
+    update(finished);
+    expect(screen.getByTestId('match-result')).toHaveTextContent(
+      'You conceded',
+    );
+    expect(screen.queryByTestId('networked-surface-side')).toBeNull();
+    const finalDetails = openMatchDetails();
+    expect(finalDetails).toHaveTextContent('Battle complete');
+    update(finished);
+    expect(finalDetails).toBeVisible();
+  });
+
   it.each([
     ['pid_host', 'Host', 'GM-private'],
     ['pid_guest', 'Guest player', 'Public results'],
@@ -539,99 +658,126 @@ describe('NetworkedGameSurface — lifecycle', () => {
     },
   );
 
+  /** What the client reports once the server has hung up. */
+  const HUNG_UP: IRenderOptions = {
+    status: 'closed',
+    closedInfo: { reason: 'Match closed' },
+    clientLifecycle: {
+      blockedBySequenceCollision: false,
+      pendingIntentCount: 0,
+      ready: false,
+      reconnectScheduled: false,
+      recoveringFromGap: false,
+    },
+  };
+
+  const expectFinishedBoard = (winner: string) => {
+    expect(screen.queryByTestId('match-closed-panel')).toBeNull();
+    expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument();
+    expect(screen.getByTestId('hex-map-container')).toBeInTheDocument();
+    expect(screen.getByTestId('phase-name')).toHaveTextContent(winner);
+    expect(screen.getByTestId('compact-status')).toHaveAccessibleDescription(
+      'Battle complete.',
+    );
+    expect(screen.queryByTestId('tactical-lifecycle-state')).toBeNull();
+    expect(document.body).not.toHaveTextContent(
+      /Reconnect|Catching up|Orders are paused|connection is unavailable/i,
+    );
+    for (const id of [
+      'compact-orders',
+      'compact-pass',
+      'sp-advance-phase-button',
+      'attack-intent-composer',
+    ])
+      expect(screen.queryByTestId(id)).toBeNull();
+  };
+
+  const expectNoMatchControls = () => {
+    for (const id of [
+      'concede-button',
+      'eject-button',
+      'networked-gm-correction',
+      'networked-gm-rewind-controls',
+    ])
+      expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.queryByRole('group', { name: 'GM Tools' })).toBeNull();
+  };
+
+  it('keeps the board and the shot under review when the server hangs up', () => {
+    const { events, session } = buildFinishedVolley();
+    const { onSendGameIntent, update } = renderSurface({
+      fitViewport: true,
+      session,
+      events,
+      roomHeader: <a href="/multiplayer">Leave Room</a>,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Review 2 shots' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next Shot' }));
+    const board = screen.getByTestId('hex-map-container');
+    update(HUNG_UP);
+    expectFinishedBoard('Alpha wins');
+    // The same board, not a new one: the camera and the review stay put.
+    expect(screen.getByTestId('hex-map-container')).toBe(board);
+    expect(
+      screen.getByRole('region', { name: 'Shooting Results' }),
+    ).toHaveTextContent(/2 of 2.*AC\/20 hit/i);
+    const result = screen.getByTestId('match-result');
+    expect(result).toHaveTextContent(/VICTORY.*Last side standing/);
+    expect(
+      within(result).getByRole('link', { name: 'Watch Replay' }),
+    ).toBeVisible();
+    openMatchDetails();
+    expectNoMatchControls();
+    expect(document.body).not.toHaveTextContent(
+      /Reconnect|connection is unavailable/i,
+    );
+    expect(screen.getByRole('link', { name: 'Leave Room' })).toBeVisible();
+    expect(screen.queryByTestId('match-closed-hub-link')).toBeNull();
+    expect(onSendGameIntent).not.toHaveBeenCalled();
+  });
+
   it.each(['ready', 'closed'] as const)(
     'keeps the last delivered volley readable on a completed %s match',
     (status) => {
-      const game = buildServerPhaseSession(true);
-      let sequence = game.events.at(-1)!.sequence + 1;
-      const turn = game.currentState.turn;
-      const events = [
-        ...game.events,
-        createPhaseChangedEvent(
-          game.id,
-          sequence++,
-          turn,
-          GamePhase.Initiative,
-          GamePhase.Movement,
-        ),
-        createPhaseChangedEvent(
-          game.id,
-          sequence++,
-          turn,
-          GamePhase.Movement,
-          GamePhase.WeaponAttack,
-        ),
-        createAttackResolvedEvent(
-          game.id,
-          sequence++,
-          turn,
-          'opponent-1',
-          'player-1',
-          'PPC',
-          4,
-          7,
-          false,
-        ),
-        createAttackResolvedEvent(
-          game.id,
-          sequence++,
-          turn,
-          'player-1',
-          'opponent-1',
-          'AC/20',
-          10,
-          6,
-          true,
-          'center_torso',
-          20,
-        ),
-        createGameEndedEvent(
-          game.id,
-          sequence++,
-          turn,
-          GamePhase.WeaponAttack,
-          GameSide.Player,
-          'destruction',
-        ),
-      ];
-      const session = buildMirrorSession(events);
+      const { events, session } = buildFinishedVolley();
       expect(session?.currentState.status).toBe(GameStatus.Completed);
       const { onSendGameIntent } = renderSurface({
         fitViewport: true,
         session,
         events,
-        status,
-        closedInfo: status === 'closed' ? { reason: 'Match closed' } : null,
+        ...(status === 'closed' ? HUNG_UP : { status }),
       });
-      if (status !== 'closed') {
-        const banner = screen.getByTestId('compact-status');
-        expect(banner).toHaveAccessibleDescription('Battle complete.');
-        expect(banner).toHaveTextContent(/Round 1/);
-        // The phase names the winner. The card gives this seat's outcome and why.
-        const result = screen.getByTestId('match-result');
-        expect(result).toHaveTextContent(/VICTORY.*Last side standing/);
-        expect(result).not.toHaveTextContent(/Alpha wins/i);
-        expect(
-          within(result).getByRole('link', { name: 'Watch Replay' }),
-        ).toBeVisible();
-        expect(screen.getByTestId('phase-name')).toHaveTextContent(
-          /^Alpha wins$/,
-        );
-        expect(banner).not.toHaveTextContent(/Shooting|Melee|left/i);
-        for (const id of [
-          'compact-orders',
-          'compact-pass',
-          'sp-advance-phase-button',
-          'attack-intent-composer',
-        ])
-          expect(screen.queryByTestId(id)).toBeNull();
-        openMatchDetails();
-        expect(screen.getByTestId('networked-surface-side')).toBeVisible();
-        expect(screen.queryByTestId('concede-button')).toBeNull();
-        expect(screen.queryByTestId('eject-button')).toBeNull();
-        fireEvent.click(screen.getByTestId('compact-panel-close'));
-        fireEvent.click(screen.getByRole('button', { name: 'Review 2 shots' }));
-      }
+      const banner = screen.getByTestId('compact-status');
+      expect(banner).toHaveTextContent(/Round 1/);
+      expect(banner).not.toHaveTextContent(/Shooting|Melee|left/i);
+      // The phase names the winner. The card gives this seat's outcome and why.
+      const result = screen.getByTestId('match-result');
+      expect(result).toHaveTextContent(/VICTORY.*Last side standing/);
+      expect(result).not.toHaveTextContent(/Alpha wins/i);
+      expect(
+        within(result).getByRole('link', { name: 'Watch Replay' }),
+      ).toBeVisible();
+      expect(screen.getByTestId('phase-name')).toHaveTextContent(
+        /^Alpha wins$/,
+      );
+      if (status === 'closed') expectFinishedBoard('Alpha wins');
+      for (const id of [
+        'compact-orders',
+        'compact-pass',
+        'sp-advance-phase-button',
+        'attack-intent-composer',
+      ])
+        expect(screen.queryByTestId(id)).toBeNull();
+      openMatchDetails();
+      expect(screen.getByTestId('networked-surface-side')).toBeVisible();
+      expect(screen.queryByTestId('concede-button')).toBeNull();
+      expect(screen.queryByTestId('eject-button')).toBeNull();
+      // Embedded without a room header, a closed match still has a way out.
+      expect(screen.queryByTestId('match-closed-hub-link') !== null).toBe(
+        status === 'closed',
+      );
+      fireEvent.click(screen.getByTestId('compact-panel-close'));
+      fireEvent.click(screen.getByRole('button', { name: 'Review 2 shots' }));
       const review = screen.getByRole('region', { name: 'Shooting Results' });
       expect(review).toHaveTextContent(
         /1 of 2.*PPC missed.*rolled 4, needed 7\+/i,
@@ -644,6 +790,22 @@ describe('NetworkedGameSurface — lifecycle', () => {
       expect(onSendGameIntent).not.toHaveBeenCalled();
     },
   );
+
+  it('keeps the result and replay of a mission the server has closed', () => {
+    const { game, events, session } = buildFinishedVolley();
+    renderSurface({
+      fitViewport: true,
+      session,
+      events,
+      unitOwners: new Map([['player-1', 'pid_host']]),
+      ...HUNG_UP,
+    });
+    expect(
+      within(screen.getByTestId('match-result')).getByRole('link', {
+        name: 'Watch Replay',
+      }),
+    ).toHaveAttribute('href', `/replay-library?replay=${game.id}`);
+  });
 
   it.each([
     ['pid_host', 'DEFEAT', 'You conceded'],
@@ -668,17 +830,15 @@ describe('NetworkedGameSurface — lifecycle', () => {
         playerId,
         session: buildMirrorSession(events),
         events,
-        status: 'closed',
-        closedInfo: { reason: 'Match closed' },
+        ...HUNG_UP,
       });
-      const panel = screen.getByTestId('match-closed-panel');
-      expect(within(panel).getByRole('heading')).toHaveTextContent(result);
-      expect(panel).toHaveTextContent('Bravo Wins');
-      expect(within(panel).getByText(/Turn \d+/)).toBeVisible();
-      expect(panel).toHaveTextContent(reason);
-      expect(panel).not.toHaveTextContent('Match closed');
+      expectFinishedBoard('Bravo wins');
+      const card = screen.getByTestId('match-result');
+      expect(within(card).getByRole('heading')).toHaveTextContent(result);
+      expect(card).toHaveTextContent(reason);
+      expect(card).not.toHaveTextContent('Match closed');
       expect(
-        within(panel).getByRole('link', { name: 'Watch Replay' }),
+        within(card).getByRole('link', { name: 'Watch Replay' }),
       ).toHaveAttribute('href', `/replay-library?replay=${game.id}`);
     },
   );

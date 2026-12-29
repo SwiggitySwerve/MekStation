@@ -2,6 +2,68 @@ import { renderHook } from '@testing-library/react';
 
 import { useMapControlInsets } from '../useMapInteraction.controlInsets';
 
+it.each([
+  [1440, 900, 1096, 154, 336, 684],
+  [390, 844, 101, 558, 281, 224],
+  [320, 568, 84, 376, 232, 134],
+  [568, 320, 328, 124, 232, 134],
+])(
+  'reserves the melee drawer before opening and holds the camera through the preview at %i by %i',
+  (width, height, x, y, w, h) => {
+    const battle = document.createElement('div');
+    battle.dataset.battleRoot = width > 600 ? 'desktop' : 'compact';
+    battle.innerHTML =
+      '<main><div></div><button data-map-fit-inset></button></main><span data-melee-frame aria-hidden="true"></span>';
+    const cameraLayerRef = { current: battle.querySelector('div')! };
+    const button = battle.querySelector('button')!;
+    let buttons = 44;
+    button.getBoundingClientRect = () =>
+      new DOMRect(width - buttons - 8, height - 52, buttons, 44);
+    const reserve = battle.querySelector('span')!;
+    reserve.getBoundingClientRect = () => new DOMRect(x, y, w, h);
+    const viewport = { width, height, left: 0, top: 0 };
+    const { result, rerender } = renderHook(() =>
+      useMapControlInsets(
+        {
+          cameraLayerRef,
+          viewportRect: () => viewport,
+          viewportSize: viewport,
+        },
+        true,
+        { trackControls: true, holdFitInsets: !!battle.dataset.panel },
+      ),
+    );
+    const initial = result.current.fitInsets();
+    expect(initial).toContainEqual({ x, y, width: w, height: h });
+    battle.dataset.panel = 'orders';
+    const sheet = battle.appendChild(document.createElement('section'));
+    sheet.dataset.battlePanel = 'orders';
+    sheet.innerHTML = '<div data-testid="physical-attack-panel"></div>';
+    for (const extent of [44, h, 110, h]) {
+      buttons = extent === 110 ? 90 : 44;
+      sheet.getBoundingClientRect = () =>
+        new DOMRect(x, y + h - extent, w, extent);
+      rerender();
+      expect(result.current.fitInsets()).toBe(initial);
+      expect(result.current.insetsForFit(viewport)).toBe(initial);
+      expect(result.current.controlInsets).toContainEqual({
+        x,
+        y: y + h - extent,
+        width: w,
+        height: extent,
+        window: true,
+      });
+    }
+    sheet.remove();
+    delete battle.dataset.panel;
+    rerender();
+    expect(result.current.fitInsets()).toBe(initial);
+    reserve.remove();
+    rerender();
+    expect(result.current.fitInsets()).toHaveLength(1);
+  },
+);
+
 it('holds framing as target and price widths change but keeps labels clear of the current tools', () => {
   const root = document.createElement('div');
   const cameraLayerRef = { current: document.createElement('div') };

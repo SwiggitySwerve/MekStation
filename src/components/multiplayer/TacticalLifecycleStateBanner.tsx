@@ -5,13 +5,11 @@ import type { ITacticalLifecyclePosture } from '@/lib/multiplayer/tacticalLifecy
 
 import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';
 
-import {
-  BattleAction,
-  BattleRow,
-} from '../gameplay/compactBattle/BattleWindow';
+import { BattleAction } from '../gameplay/compactBattle/BattleWindow';
 
 export interface TacticalLifecycleStateBannerProps {
   readonly posture: ITacticalLifecyclePosture;
+  readonly failure?: string;
   /** Offers a button to reconnect now, beside the message. */
   readonly onReconnect?: (() => void) | null;
 }
@@ -34,8 +32,11 @@ export const COMMANDS_PAUSED_HINT = 'Orders are paused until this clears.';
  */
 export function TacticalLifecycleStateBanner({
   posture,
+  failure,
   onReconnect,
 }: TacticalLifecycleStateBannerProps): React.ReactElement {
+  const description =
+    failure && quietBattleStatus(posture) ? failure : posture.message;
   const message = (
     <p
       data-testid="tactical-lifecycle-state"
@@ -50,7 +51,8 @@ export function TacticalLifecycleStateBanner({
       aria-atomic="true"
       className="min-w-0 flex-1 text-xs"
     >
-      <span data-testid="tactical-lifecycle-message">{posture.message}</span>
+      <span data-testid="tactical-lifecycle-message">{description}</span>
+      {failure && failure !== description && <span> {failure}</span>}
       {!tacticalCommandAvailability(posture).available && (
         <span
           data-testid="tactical-lifecycle-commands-paused"
@@ -62,11 +64,11 @@ export function TacticalLifecycleStateBanner({
     </p>
   );
   return (
-    <BattleRow>
+    <>
       {message}
       {onReconnect && (
         <BattleAction icon="refresh" label="Reconnect" onClick={onReconnect} />
       )}
-    </BattleRow>
+    </>
   );
 }

@@ -17,6 +17,20 @@ const base = {
 } as unknown as IGameState;
 
 describe('shownBattleGoal', () => {
+  it('gives the ordinary elimination deadline once without changing scored goals', () => {
+    const elimination = { units: {} } as IGameState;
+    expect(shownBattleGoal(elimination, 4, null).summary).toBe(
+      'Last side standing or draw at timeout.',
+    );
+    expect(
+      shownBattleGoal(
+        { ...elimination, pointsAtOpening: {} } as IGameState,
+        4,
+        null,
+      ).summary,
+    ).toBeUndefined();
+    expect(shownBattleGoal(base, 4, GameSide.Player).summary).toBeUndefined();
+  });
   it.each([
     [GameSide.Player, 'Take the Base', 'You Hold It 1/2'],
     [GameSide.Opponent, 'Hold the Base', 'Enemy Holds It 1/2'],

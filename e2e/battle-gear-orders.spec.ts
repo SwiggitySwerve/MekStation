@@ -173,6 +173,14 @@ async function openAmmoDumps(page: Page) {
     await shelf.click();
 }
 
+/** Each gear trial has one adjacent Awesome. Its attacks open with Orders. */
+async function openMeleeOrders(page: Page) {
+  const panel = await openOrders(page);
+  const target = panel.getByRole('radio', { name: /Awesome/ });
+  await expect(target).toBeChecked();
+  return { panel, target };
+}
+
 /** The map key takes no room on the board on any screen, in any phase. */
 const expectKeyOffBoard = (page: Page) =>
   expect(page.getByTestId('map-paint-key')).toBeHidden();
@@ -221,9 +229,7 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
   // One target and the first attack should fit together without scrolling.
   for (const size of [...SMALL_PHONES, PHONE]) {
     await page.setViewportSize(size);
-    const panel = await openOrders(page);
-    const target = panel.getByRole('radio', { name: /Awesome/ });
-    await target.click();
+    const { panel, target } = await openMeleeOrders(page);
     await expectClearBoard(page, 'Melee target and attack');
     await expect(target).toBeInViewport({ ratio: 1 });
     const punches = panel
@@ -299,9 +305,7 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
     .locator('[data-testid^="physical-attack-preview-toggle-hatchet-"]')
     .first();
   await onBothScreens(page, info, 'hatchet', async () => {
-    const panel = await openOrders(page);
-    const target = panel.getByRole('radio', { name: /Awesome/ });
-    if (await target.isVisible()) await target.click();
+    await openMeleeOrders(page);
     await hatchet.scrollIntoViewIfNeeded();
     await expect(hatchet).toBeInViewport({ ratio: 1 });
     await expect(hatchet).toBeEnabled();
@@ -850,9 +854,7 @@ test('a Hachiwara switches its vibroblade on and swings it @game', async ({
     .locator('[data-testid^="physical-attack-preview-toggle-vibroblade-"]')
     .first();
   await onBothScreens(page, info, 'vibroblade', async () => {
-    const panel = await openOrders(page);
-    const target = panel.getByRole('radio', { name: /Awesome/ });
-    if (await target.isVisible()) await target.click();
+    await openMeleeOrders(page);
     await blade.scrollIntoViewIfNeeded();
     await expect(blade).toBeInViewport({ ratio: 1 });
     await expect(blade).toBeEnabled();
@@ -872,9 +874,7 @@ test('a Kiso is offered the tools in its torsos @game', async ({
     '[data-testid^="physical-attack-preview-toggle-backhoe-"], [data-testid^="physical-attack-preview-toggle-dual-saw-"]',
   );
   await onBothScreens(page, info, 'tools', async () => {
-    const panel = await openOrders(page);
-    const target = panel.getByRole('radio', { name: /Awesome/ });
-    if (await target.isVisible()) await target.click();
+    await openMeleeOrders(page);
     await expect(tools).toHaveCount(2);
     await tools.last().scrollIntoViewIfNeeded();
     await expect(tools.last()).toBeInViewport({ ratio: 1 });
@@ -1055,29 +1055,74 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
   for (const size of [DESKTOP, ...SMALL_PHONES, PHONE]) {
     await page.setViewportSize(size);
     const panel = await openOrders(page);
+    const options = flight.locator('[data-flight-options]');
+    const rim = flight.locator('[data-wheel-rim][data-scrolling]');
+    const summary = flight.getByTestId('flight-summary');
+    await expect
+      .poll(() =>
+        options.evaluate((list) => {
+          const box = (name: string) =>
+            list
+              .querySelector(`button[aria-label="${name}"]`)!
+              .getBoundingClientRect();
+          return {
+            completeRows:
+              list.clientHeight >= 88 && list.clientHeight % 44 === 0,
+            fits: list.scrollWidth <= list.clientWidth,
+            left: box('Turn Left').x === box('Decrease Turn After').x,
+            right: box('Turn Right').x === box('Increase Turn After').x,
+          };
+        }),
+      )
+      .toEqual({ completeRows: true, fits: true, left: true, right: true });
+    await expect(summary).not.toContainText('Alt 5');
     if (size === DESKTOP) {
       await checkFlightActions();
-      // Scroll through all the load choices without losing the summary
-      // or either landing action, then return to the steering controls.
-      await flight.getByRole('button', { name: /^Ordnance/ }).click();
-      const lastLoad = flight.getByRole('button', {
-        name: 'Increase Light Air-to-Air Missiles',
-      });
-      await lastLoad.scrollIntoViewIfNeeded();
-      await expect(lastLoad).toBeInViewport({ ratio: 1 });
-      await expect(flight.getByTestId('flight-summary')).toBeInViewport({
-        ratio: 1,
-      });
+      await expect(rim).toHaveCount(0);
+    } else {
+      await expect(rim).toBeVisible();
+      await expectClearBoard(page, 'Flight settings');
       await checkFlightActions();
+      await expect(summary).toBeInViewport({ ratio: 1 });
+    }
+    if (size === DESKTOP || size === PHONE || size.width === 320) {
+      // Check the lowest load choices without losing the forecast or actions.
+      const loads = flight.getByRole('button', { name: /^Ordnance/ });
+      await loads.click();
+      await expect(rim).toBeVisible();
+      await expect
+        .poll(() => options.evaluate((list) => list.clientHeight % 44))
+        .toBe(0);
+      for (const name of [
+        'Increase Thunder Bombs',
+        'Increase Light Air-to-Air Missiles',
+      ]) {
+        const load = flight.getByRole('button', { name });
+        await load.scrollIntoViewIfNeeded();
+        await expect(load).toBeInViewport({ ratio: 1 });
+      }
+      await expect
+        .poll(() =>
+          options.evaluate((list) => {
+            const { top, bottom } = list.getBoundingClientRect();
+            return [...list.querySelectorAll('button')].flatMap((button) => {
+              const box = button.getBoundingClientRect();
+              if (box.bottom <= top || box.top >= bottom) return [];
+              return box.top < top || box.bottom > bottom
+                ? [button.ariaLabel ?? button.textContent]
+                : [];
+            });
+          }),
+        )
+        .toEqual([]);
+      await expect(summary).toContainText('Alt 5');
+      await expect(summary).toBeInViewport({ ratio: 1 });
+      await checkFlightActions();
+      await loads.click();
       await flight
         .getByRole('button', { name: 'Increase Velocity' })
         .scrollIntoViewIfNeeded();
-    } else {
-      await expectClearBoard(page, 'Flight settings');
-      await checkFlightActions();
-      await expect(flight.getByTestId('flight-summary')).toBeInViewport({
-        ratio: 1,
-      });
+      await expect(summary).not.toContainText('Alt 5');
     }
     const stuka = page.locator(
       '[data-testid^="unit-token-"][aria-label*="Stuka"]',
@@ -1158,8 +1203,11 @@ test('a Stuka strafes the enemy under its path @game', async ({
   const lower = flight.getByRole('button', { name: 'Decrease Altitude' });
   for (const altitude of [4, 3]) {
     await lower.click();
-    await expect(flight.getByTestId('flight-summary')).toContainText(
-      `Alt ${altitude}`,
+    await expect(
+      flight.getByRole('spinbutton', { name: 'Altitude' }),
+    ).toHaveValue(String(altitude));
+    await expect(flight.getByTestId('flight-summary')).not.toContainText(
+      'Alt ',
     );
   }
   await flight.getByRole('button', { name: 'Fly', exact: true }).click();

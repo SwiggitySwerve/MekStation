@@ -153,7 +153,7 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
     const ranked = (await compareTargets(page)).locator('[data-target-unit]');
     for (const row of [ranked.nth(0), ranked.nth(1)])
       await expect(row).toHaveAccessibleName(
-        /^Target \d+, .+, \d+ hex(es)?, \d+ weapons? can reach \d+\+ \d+%$/,
+        /^(?!Target \d+, ).+, \d+ hex(es)?, \d+ weapons? can reach \d+\+ \d+%$/,
       );
     const [enemyId, secondEnemyId] = await ranked.evaluateAll((rows) =>
       rows.map((row) => row.getAttribute('data-target-unit') ?? ''),

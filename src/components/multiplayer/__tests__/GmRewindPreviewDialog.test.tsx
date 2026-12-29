@@ -130,12 +130,14 @@ describe('GmRewindPreviewDialog — the point to go back to', () => {
     ).toEqual(['Turn 2', 'Turn 1']);
   });
 
-  it('says the chosen point in full under the list', () => {
+  it('says the chosen point in full on the picker', () => {
     render(<Harness outcome={null} />);
     const select = screen.getByRole('combobox', { name: 'Go Back To' });
     expect(select).toHaveAccessibleDescription(/^Turn 2, /);
     fireEvent.change(select, { target: { value: '3' } });
     expect(select).toHaveAccessibleDescription('Turn 1, Movement');
+    expect(select.closest('label')).toHaveTextContent('Turn 1, Movement');
+    expect(select).not.toHaveClass('truncate');
   });
 
   it('asks for the effect of another point, and Try Again asks for it again', () => {
@@ -203,9 +205,9 @@ describe('GmRewindPreviewDialog — the point to go back to', () => {
 
   it('describes the point the server answered for', () => {
     render(<Harness outcome={PREVIEW} />);
-    expect(
-      screen.getByTestId('gm-rewind-preview-blast-radius'),
-    ).toHaveTextContent('goes back to Turn 1, Movement');
+    const select = screen.getByTestId('gm-rewind-point');
+    expect(select).toHaveValue('3');
+    expect(select).toHaveAccessibleDescription('Turn 1, Movement');
   });
 });
 
@@ -224,7 +226,8 @@ describe('GmRewindPreviewDialog — the preview body', () => {
   it('states the blast radius from the preview rows', () => {
     render(<Harness outcome={PREVIEW} />);
     const body = screen.getByTestId('gm-rewind-preview-blast-radius');
-    expect(body).toHaveTextContent('Turn 1, Movement');
+    expect(body).toHaveTextContent(/later orders/i);
+    expect(body).not.toHaveTextContent('Turn 1, Movement');
     expect(body).toHaveTextContent('1 saved record');
     expect(body).toHaveTextContent('2 people will see');
   });
@@ -444,6 +447,12 @@ describe('GmRewindPreviewDialog — the overlay', () => {
     expect(list).toHaveClass('overflow-auto');
     expect(list).not.toContainElement(
       screen.getByTestId('gm-rewind-preview-actions'),
+    );
+    expect(list).not.toContainElement(
+      screen.getByTestId('gm-rewind-preview-blast-radius'),
+    );
+    expect(list).not.toContainElement(
+      screen.getByTestId('gm-rewind-private-reason'),
     );
   });
 

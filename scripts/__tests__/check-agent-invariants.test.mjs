@@ -444,6 +444,158 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
   });
 
   describe('battle-window-owner', () => {
+    const faultsIn = (files) =>
+      auditAgentInvariants({ root: createTempRepo(files) })
+        .violations.filter((v) => v.rule === 'battle-window-owner')
+        .map(
+          (v) =>
+            `${path.posix.basename(v.file)}:${v.line} ${v.message.split('.')[0]}`,
+        )
+        .sort();
+
+    it('follows the home network, devices and address selector passed by the room', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/pages/multiplayer/lobby/[roomCode].tsx': [
+            "import { NetworkedGameSurface as Surface } from '@/components/multiplayer/NetworkedGameSurfaceLoader';",
+            "import { Door } from '@/components/multiplayer/HomeDoorControl';",
+            "import { Button } from '@/components/ui';",
+            'function Room() {',
+            '  if (!launched) return <Button />;',
+            '  const homeDoor = <Door />;',
+            '  return <Surface fitViewport roomHeader={open && homeDoor} />;',
+            '}',
+          ].join('\n'),
+          'src/components/multiplayer/HomeDoorControl.tsx': [
+            "import { Devices } from './HomeDoorDevices';",
+            "import { Address } from './HomeNetworkSelect';",
+            'export const Door = () => <aside className="bg-surface-deep"><Devices /><Address /></aside>;',
+          ].join('\n'),
+          'src/components/multiplayer/HomeDoorDevices.tsx':
+            "import { Disclosure } from '@/components/ui'; export const Devices = () => <Disclosure />;",
+          'src/components/multiplayer/HomeNetworkSelect.tsx':
+            "import { Select } from '@/components/ui'; export const Address = () => <Select />;",
+        }),
+        [
+          'HomeDoorControl.tsx:3 Window background',
+          'HomeDoorDevices.tsx:1 App window',
+          'HomeNetworkSelect.tsx:1 App window',
+        ],
+      );
+    });
+
+    it('checks a solo menu and local notice supplied to a lazy board, but not the report', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/pages-modules/gameplay/campaigns/solo/SoloOperationsScreen.tsx':
+            [
+              "import { Notice as Failure, Button } from '@/components/ui';",
+              "const SoloBattleBoard = dynamic(() => import('@/components/gameplay/soloBattle/SoloBattleBoard'));",
+              'function Problem() { return <Failure />; }',
+              'function Screen() {',
+              '  if (complete) return <div className="bg-surface-deep"><Button /></div>;',
+              '  return <SoloBattleBoard notice={error && <Problem />} />;',
+              '}',
+            ].join('\n'),
+          'src/components/gameplay/soloBattle/SoloBattleBoard.tsx':
+            "import { Menu } from './SoloBattlePanels'; export const SoloBattleBoard = () => <Menu />;",
+          'src/components/gameplay/soloBattle/SoloBattlePanels.tsx':
+            "import { Button } from '@/components/ui'; export const Menu = () => <Button />;",
+        }),
+        [
+          'SoloBattlePanels.tsx:1 App window',
+          'SoloOperationsScreen.tsx:3 App window',
+        ],
+      );
+    });
+
+    it('checks a live connection helper and frame without bringing in its sign-in view', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/pages/multiplayer/spectate/[matchId].tsx': [
+            "import { LobbyMatchFrame, sessionErrorNotice } from '@/pages-modules/multiplayer/LobbyMatchFrame';",
+            'const error = sessionErrorNotice(session);',
+            'export const Watch = () => <LobbyMatchFrame notice={error}><NetworkedGameSurface fitViewport /></LobbyMatchFrame>;',
+          ].join('\n'),
+          'src/pages-modules/multiplayer/LobbyMatchFrame.tsx': [
+            "import { Notice, Button } from '@/components/ui';",
+            'export function SignIn() { return <Button />; }',
+            'export function sessionErrorNotice() { return <Notice />; }',
+            'export function LobbyMatchFrame({children}) { return <main className="shadow-md">{children}</main>; }',
+          ].join('\n'),
+        }),
+        [
+          'LobbyMatchFrame.tsx:3 App window',
+          'LobbyMatchFrame.tsx:4 Independent window style',
+        ],
+      );
+    });
+
+    it('follows re-exported headers, delayed slots and their CSS without auditing lobby siblings', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/pages/Room.tsx': [
+            "import { Header, Frame } from './Frame';",
+            "const Window = dynamic(() => import('./Window'));",
+            'export const Room = () => playing ? <Frame><NetworkedGameSurface fitViewport roomHeader={<Header />} rejoin={<Window />} /></Frame> : <dialog />;',
+          ].join('\n'),
+          'src/pages/Frame.tsx': [
+            "import { Notice } from '@/components/ui';",
+            "export { RoomHeader as Header } from './RoomHeader';",
+            'export function Form() { return <Notice />; }',
+            'export function Frame({children}) { return <main>{children}</main>; }',
+          ].join('\n'),
+          'src/pages/RoomHeader.tsx':
+            'export const RoomHeader = () => <div className="bg-red-900" />;',
+          'src/pages/Window.tsx':
+            "import styles from './window.module.css'; export default () => <section className={styles.window} />;",
+          'src/pages/window.module.css': '.window { background: black; }',
+        }),
+        [
+          'RoomHeader.tsx:1 Window background',
+          'window.module.css:1 Window background',
+        ],
+      );
+    });
+
+    it('keeps the live co-op board out of the encounter frame and at viewport size', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/pages/gameplay/encounters/[id].tsx': [
+            "import { PageLayout } from '@/components/ui';",
+            'const Encounter = () => <PageLayout>{active ? <CoopMissionTacticalPanel /> : <dialog />}<aside className="bg-red-950" /></PageLayout>;',
+          ].join('\n'),
+          'src/pages-modules/gameplay/encounters/CoopMissionTacticalPanel.tsx':
+            [
+              "import { Notice } from '@/components/ui';",
+              'function Coop() {',
+              '  if (!started) return <Notice />;',
+              '  return <><dialog /><NetworkedGameSurface fitViewport={false} /></>;',
+              '}',
+            ].join('\n'),
+        }),
+        [
+          'CoopMissionTacticalPanel.tsx:4 Independent dialog',
+          'CoopMissionTacticalPanel.tsx:4 Inset battle map',
+          '[id].tsx:2 App window',
+          '[id].tsx:2 Window background',
+        ],
+      );
+    });
+
+    it('allows the same focus helper in a slot as on the board itself', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/pages/gameplay/Room.tsx': [
+            "import { trapFocus } from '@/components/ui/ModalOverlay';",
+            "import { AppIcon } from '@/components/ui';",
+            'export const Room = () => <SoloBattleBoard details={<section onKeyDown={trapFocus}><AppIcon name="map" /></section>} />;',
+          ].join('\n'),
+        }),
+        [],
+      );
+    });
+
     it('keeps solid app fields and fake tactical backgrounds off the board', () => {
       const root = createTempRepo({
         'src/components/gameplay/GameplayLayout.tsx': [
@@ -664,7 +816,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         [`${BATTLE}/H.tsx`]: 'export const a = surface?.turning;\n',
         [`${BATTLE}/I.module.css`]:
           '/* data-phone-battle */\n@container battle (width < 480px) {\n}\n',
-        'src/components/shared/Toast.tsx':
+        'src/components/gameplay/GameplayLayout.mapPanel.tsx':
           "export const a = '[data-battle-root]';\n",
       });
       assert.deepEqual(
@@ -686,7 +838,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         [sheet]: '.glass { --tool-glass: #fff8; }\n',
         [`${SHOOTING}/ShotTotal.tsx`]:
           'export const a = <button data-testid="volley-fire-button" />;\n',
-        'src/components/shared/Toast.tsx':
+        'src/components/gameplay/GameplayLayout.mapPanel.tsx':
           "export const a = '[data-battle-root]';\n",
       };
       const stale = (files) =>
@@ -699,9 +851,9 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       // It fires but no longer holds fire.
       assert.deepEqual(stale(kept), ['ShotTotal.tsx volley-hold-fire-button']);
       assert.deepEqual(stale({ [sheet]: kept[sheet] }), [
+        'GameplayLayout.mapPanel.tsx size',
         'ShotTotal.tsx volley-fire-button',
         'ShotTotal.tsx volley-hold-fire-button',
-        'Toast.tsx size',
       ]);
     });
   });

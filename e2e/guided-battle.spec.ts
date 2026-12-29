@@ -381,6 +381,11 @@ test.describe('Guided battle @game', () => {
     await expectActionColumn(log);
     const sizes = await Promise.all(rows.map(shownInList));
     const visible = sizes.filter((row) => row.fully);
+    expect(sizes.filter((row) => row.partly && !row.fully)).toEqual([]);
+    await expect(page.getByLabel('Jump to Effect')).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    );
     const tallest = Math.max(...sizes.map((row) => row.height));
     await info.attach('timeline-density', {
       body: JSON.stringify({ visible: visible.length, tallest }),
@@ -483,6 +488,23 @@ test.describe('Guided battle @game', () => {
     const play = page.getByRole('button', { name: 'Play', exact: true });
     await expect(play).toBeVisible();
     await optionsButton(page).press('Enter');
+    const options = page.getByRole('dialog', { name: 'Playback Options' });
+    await expect(options).toBeVisible();
+    const area = (await options.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(area.width * area.height).toBeLessThanOrEqual(
+      viewport.width * viewport.height * 0.3,
+    );
+    await expectTouchTargets(options);
+    const boxes = await options
+      .getByRole('button', {
+        name: /^(Replay Step|Loop Step|Pause at Step End|Restart Demo)$/,
+      })
+      .evaluateAll((buttons) =>
+        buttons.map((b) => b.getBoundingClientRect().y),
+      );
+    expect(boxes).toHaveLength(4);
+    expect(new Set(boxes).size).toBe(1);
     await expect(
       page.getByRole('slider', { name: 'Step Progress' }),
     ).toHaveValue('0');

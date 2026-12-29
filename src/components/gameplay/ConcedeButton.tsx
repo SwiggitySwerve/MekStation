@@ -23,6 +23,7 @@ import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import { InlineOrderConfirmation } from './compactBattle/InlineOrderConfirmation';
+import { CONCEDE_SIDE_WARNING } from './concessionCopy';
 
 // =============================================================================
 // Types
@@ -176,12 +177,11 @@ export function ConcedeButton({
           onCancel={handleCancel}
           onConfirm={handleConfirm}
         >
-          <p>Your forces will withdraw. This cannot be undone.</p>
           <p
-            className="text-tactical-danger mt-1"
+            className="text-tactical-danger"
             data-testid="concede-confirm-scope"
           >
-            The battle ends as a loss for every unit on your side.
+            {CONCEDE_SIDE_WARNING}
           </p>
         </InlineOrderConfirmation>
       )}
