@@ -21,6 +21,8 @@ export interface ILabelNameInput {
 }
 
 export interface ILabelName {
+  /** Chassis and role without the duplicate number or computer mark. */
+  readonly base: string;
   /** "Wasp", "Wasp 2" or "Wasp (AI)" — the tag text at full size. */
   readonly full: string;
   /** Mark a clipped chassis before the ordinal and computer mark ("Wolv… 2 (AI)"), if crowded. */
@@ -34,6 +36,15 @@ export interface ILabelName {
 const MAX_FULL_CHARS = 18;
 const SHORT_CHARS = 4;
 
+// The gun and its carriages share a chassis and model code. Dropping the
+// entire suffix would make a loader look like the gun it supplies.
+const carriageNames: ReadonlyMap<string, string> = new Map([
+  ['Ammunition Carriage', 'Ammo'],
+  ['Ammunition Loader Carriage', 'Loader'],
+  ['Drone Command Carriage', 'Drone Cmd'],
+  ['Support Carriage', 'Support'],
+]);
+
 /** A word that is a model code rather than part of the chassis name. */
 function isModelCodeWord(word: string): boolean {
   return /\d/.test(word) || /^[A-Z]{1,4}-/.test(word) || /^\(.*\)$/.test(word);
@@ -41,6 +52,12 @@ function isModelCodeWord(word: string): boolean {
 
 /** "Wasp WSP-1A" → "Wasp"; "Schrek PPC Carrier" stays whole. */
 export function shortDisplayName(name: string, designation: string): string {
+  const artillery =
+    /^Mobile Long Tom Artillery LT-MOB-\S+(?: \(([^)]+)\))?/.exec(name);
+  if (artillery) {
+    const role = carriageNames.get(artillery[1]);
+    return role ? `Long Tom ${role}` : 'Long Tom';
+  }
   const words = name.trim().split(/\s+/).filter(Boolean);
   const chassis: string[] = [];
   for (const word of words) {
@@ -96,6 +113,7 @@ export function deriveLabelNames(
         (ordinal === null ? '' : ` ${ordinal}`) +
         (input.playedBy ? ' (AI)' : '');
       names.set(input.unitId, {
+        base,
         full: `${base}${suffix}`,
         short: `${abbreviate(base)}${suffix}`,
         accessible: input.name.trim() || base,

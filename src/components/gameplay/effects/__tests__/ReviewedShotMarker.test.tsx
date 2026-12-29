@@ -1,11 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
+import { BattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
+import { DESKTOP_SURFACE } from '@/components/gameplay/HexMapDisplay/__tests__/mapViewport.test-helpers';
 import {
   TabletopProjectionContext,
   TabletopScaleContext,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { buildMapViewBox } from '@/components/gameplay/HexMapDisplay/useMapInteraction.camera';
+import { TabletopLabels } from '@/components/gameplay/tabletop/TabletopLabels';
 import { TabletopMech } from '@/components/gameplay/tabletop/TabletopMech';
 import { visibleVolley } from '@/components/gameplay/turnSequence/TurnReadout';
 import { Facing, GamePhase, GameSide, GameStatus } from '@/types/gameplay';
@@ -23,6 +27,69 @@ const [hit] = visibleVolley(
     sequencedTurns: true,
   },
   [createAttackResolvedEvent('g', 1, 1, 'whm', 'blr', 'PPC', 4, 4, true)],
+);
+
+it.each([110, 335])(
+  'keeps a finished roll beside its target at x=%i when the 390 × 480 shot panel blocks the bottom',
+  (x) => {
+    const target = { ...makeToken('whm', hex), name: 'Warhammer WHM-6R' };
+    const scale = 390 / buildMapViewBox(4).width;
+    const projection = createTabletopProjection([hex], new Map(), 0);
+    // Map footprints are relative to the projected origin at the target.
+    const y = 307;
+    const panel = { x: 8 - x, y: 342 - y, width: 340, height: 84 };
+    const result = {
+      ...hit,
+      shot: { ...hit.shot, targetId: 'whm', attackerId: 'blr' },
+    };
+    render(
+      <svg>
+        <BattleSurface.Provider
+          value={{
+            ...DESKTOP_SURFACE,
+            desktop: false,
+            phone: true,
+            panel: 'log',
+            finished: {},
+          }}
+        >
+          <TabletopProjectionContext.Provider value={projection}>
+            <TabletopScaleContext.Provider value={scale}>
+              <TabletopLabels
+                tokens={[target]}
+                projection={projection}
+                scale={scale}
+                visibleRect={{
+                  x: -x / scale,
+                  y: -y / scale,
+                  width: 390 / scale,
+                  height: 480 / scale,
+                }}
+                overlayKeepouts={[panel]}
+              >
+                <ReviewedShotMarker
+                  result={result}
+                  tokens={[target]}
+                  mapId="g"
+                />
+              </TabletopLabels>
+            </TabletopScaleContext.Provider>
+          </TabletopProjectionContext.Provider>
+        </BattleSurface.Provider>
+      </svg>,
+    );
+    const badge = screen
+      .getByTestId('reviewed-shot-marker')
+      .querySelector('rect')!;
+    const transform = badge.parentElement!.getAttribute('transform')!;
+    const [, dx, dy] = /^translate\(([-\d.]+) ([-\d.]+)\)$/.exec(transform)!;
+    const left = x + Number(dx) + Number(badge.getAttribute('x'));
+    const top = Number(dy) + Number(badge.getAttribute('y'));
+    expect(top + Number(badge.getAttribute('height'))).toBeLessThan(panel.y);
+    expect(left).toBeGreaterThan(0);
+    expect(left + Number(badge.getAttribute('width'))).toBeLessThan(390);
+    expect(Math.abs(Number(dx))).toBeGreaterThan(39);
+  },
 );
 
 it.each([

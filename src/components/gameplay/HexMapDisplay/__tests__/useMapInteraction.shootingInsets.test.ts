@@ -1,6 +1,58 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 
 import { useMapControlInsets } from '../useMapInteraction.controlInsets';
+
+it('fits an open Strafe dialog outside the map during a volley and releases it on close', async () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'compact';
+  battle.dataset.phoneBattle = 'true';
+  battle.dataset.shooting = 'true';
+  battle.innerHTML = '<main><div></div></main>';
+  const dialog = document.createElement('dialog');
+  dialog.dataset.testid = 'strafe-dialog';
+  dialog.open = true;
+  document.body.append(dialog);
+  const viewport = { width: 320, height: 480, left: 6, top: 20 };
+  const cameraLayerRef = { current: battle.querySelector('div')! };
+  const viewportRect = () => viewport;
+  const expected = { x: 108, y: 286, width: 204, height: 134 };
+  dialog.getBoundingClientRect = () => new DOMRect(114, 306, 204, 134);
+  try {
+    const { result } = renderHook(() =>
+      useMapControlInsets(
+        { cameraLayerRef, viewportRect, viewportSize: viewport },
+        true,
+        { trackControls: true, fitActivation: 'stuka/phone' },
+      ),
+    );
+    // Another battle's native dialog does not affect this map.
+    expect(result.current.fitInsets()).toEqual([]);
+    await act(async () => {
+      battle.dataset.airOrderOpen = 'true';
+    });
+    expect(result.current.fitInsets()).toEqual([
+      expect.objectContaining(expected),
+    ]);
+    expect(result.current.insetsForFit(viewport)).toEqual(
+      result.current.fitInsets(),
+    );
+    expect(result.current.controlInsets).toEqual([
+      { ...expected, window: true },
+    ]);
+    await act(async () => {
+      delete battle.dataset.airOrderOpen;
+    });
+    expect(result.current.fitInsets()).toEqual([]);
+    expect(result.current.controlInsets).toEqual([]);
+    dialog.dataset.testid = 'bomb-dialog';
+    await act(async () => {
+      battle.dataset.airOrderOpen = 'true';
+    });
+    expect(result.current.fitInsets()).toEqual([]);
+  } finally {
+    dialog.remove();
+  }
+});
 
 it.each([
   [1440, 900, 1096, 154, 336, 684],

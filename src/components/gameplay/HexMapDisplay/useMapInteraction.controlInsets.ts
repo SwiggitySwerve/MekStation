@@ -125,7 +125,13 @@ export function useMapControlInsets(
       const live = sameFitInsets(previous.live, labels)
         ? previous.live
         : labels;
-      const key = hold ? previous.activation : activation;
+      // A Strafe window is part of the fit itself, unlike the labels-only
+      // windows. Let it temporarily release the shooter's fixed framing.
+      const key = hold
+        ? previous.activation
+        : next.some((frame) => frame.window)
+          ? undefined
+          : activation;
       const stable =
         hold ||
         (sameViewport && key !== undefined && key === previous.activation) ||

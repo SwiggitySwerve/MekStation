@@ -1,12 +1,18 @@
 /** Ordering a strafing run: the hexes and weapons offered, and the order. */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
+import { changeUnit } from '@/engine/__tests__/catalogBattle';
 import { overflown, STRAFER } from '@/engine/__tests__/strafing.test-helpers';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, type IAttackDeclaredPayload } from '@/types/gameplay';
 
+import {
+  BattleSurface,
+  type IBattleSurface,
+} from '../compactBattle/BattleSurface';
+import { DESKTOP_SURFACE } from '../HexMapDisplay/__tests__/mapViewport.test-helpers';
 import { StrafeOrder } from '../StrafeOrder';
 
 // jsdom has no native dialogs.
@@ -22,15 +28,17 @@ beforeAll(() => {
 function show(
   altitude: number,
   live = overflown(altitude),
-  friendName?: string,
+  names?: Readonly<Record<string, string>>,
+  surface: IBattleSurface | null = null,
 ) {
   const source = live.getSession();
-  const session = friendName
+  const session = names
     ? {
         ...source,
-        units: source.units.map((unit) =>
-          unit.id === 'friend' ? { ...unit, name: friendName } : unit,
-        ),
+        units: source.units.map((unit) => ({
+          ...unit,
+          name: names[unit.id] ?? unit.name,
+        })),
       }
     : source;
   useGameplayStore.setState({ interactiveSession: live, session });
@@ -49,6 +57,13 @@ function show(
         movementHeat: 0,
       }}
     />,
+    {
+      wrapper: ({ children }) => (
+        <BattleSurface.Provider value={surface}>
+          {children}
+        </BattleSurface.Provider>
+      ),
+    },
   );
   return live;
 }
@@ -64,60 +79,206 @@ it('keeps the weapon count, heat and odds beside Strafe when a weapon is removed
   fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
   const fire = screen.getByTestId('strafe-fire');
   const first = screen.getByLabelText('First Hex');
-  expect(first).toHaveDisplayValue(/^First Hex 0,-?\d+$/);
+  expect(first).toHaveDisplayValue(/^0,-?\d+$/);
+  const heading = first.closest('[data-battle-heading]')!;
+  expect(heading).toContainElement(
+    screen.getByRole('button', { name: 'Cancel' }),
+  );
+  expect(heading).toContainElement(screen.getByTitle('5 weapons · Heat 35'));
+  expect(
+    heading.querySelector('[data-icon-name="armament"]'),
+  ).toBeInTheDocument();
+  expect(heading.querySelector('[data-icon-name="flame"]')).toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toHaveAccessibleName(
+    'Strafe · fighter · Player',
+  );
+  expect(screen.getByTitle('fighter · Player')).toContainElement(
+    screen.getByRole('heading', { name: 'Strafe' }),
+  );
+  expect(fire).toHaveAccessibleName('Fire Strafe');
   const chosen = screen.getAllByRole('checkbox', { checked: true });
   const scroll = chosen[0]!.closest('[data-battle-scroll]')!;
   expect(scroll.previousElementSibling).toHaveAttribute('data-wheel-rim');
-  expect(fire.parentElement).toContainElement(screen.getByRole('status'));
-  expect(fire).toHaveAccessibleDescription(/Heat 35.*foe.*To hit 8\+ \(42%\)/);
+  const forecast = screen.getByRole('status');
+  expect(fire.parentElement).toContainElement(forecast);
+  expect(forecast).toHaveTextContent('5 weapons · Heat 35');
+  expect(scroll).not.toContainElement(first);
+  expect(scroll).toContainElement(screen.getByTitle('foe'));
+  expect(fire).toHaveAccessibleDescription(/Heat 35.*foe.*To hit 8\+ 42%/);
   fireEvent.click(chosen[0]!);
+  expect(forecast).toHaveTextContent('4 weapons · Heat 32');
   expect(fire).toHaveAccessibleDescription(
-    new RegExp(`${chosen.length - 1} weapons.*Heat 32`),
+    '4 weapons · Heat 32 foe To hit 8+ 42%',
   );
+});
+
+it('shows both signed parts of the starting hex in the fixed heading', () => {
+  const live = overflown(3);
+  const start = { q: -12, r: -13 };
+  changeUnit(live, 'foe', () => ({ position: start }));
+  changeUnit(live, STRAFER, ({ combatState }) => {
+    if (combatState?.kind !== 'aero' || !combatState.state.flight)
+      throw new Error('No flight');
+    const { state } = combatState;
+    return {
+      combatState: {
+        ...combatState,
+        state: {
+          ...state,
+          flight: { ...combatState.state.flight, path: [start] },
+        },
+      },
+    };
+  });
+  show(3, live);
+  fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
+  expect(screen.getByLabelText('First Hex')).toHaveDisplayValue('-12,-13');
 });
 
 it('offers the run over a foe and spares the friend', () => {
   const live = show(3);
   fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
 
-  expect(screen.getByText(/To hit 8\+ \(42%\)/)).toBeInTheDocument();
-  expect(screen.queryByText('(Friend)')).not.toBeInTheDocument();
+  expect(screen.getByText('To hit 8+')).toBeInTheDocument();
+  expect(screen.getByText('42%')).toBeInTheDocument();
+  expect(screen.queryByText('Friendly fire')).not.toBeInTheDocument();
   fireEvent.click(screen.getByTestId('strafe-fire'));
   expect(targets(live)).toHaveLength(1);
   expect(['foe', 'far']).toContain(targets(live)[0]);
 });
 
-it.each(['BattleMaster BLR-1G', 'Awesome AWS-8Q', 'Shadow Hawk SHD-2H'])(
-  'keeps the single friendly warning with the odds for %s',
-  (name) => {
-    show(3, overflown(3), name);
+it.each([
+  ['BattleMaster BLR-1G', 'BattleMaster'],
+  ['Awesome AWS-8Q', 'Awesome'],
+  ['Shadow Hawk SHD-2H', 'Shadow Hawk'],
+  ['Alacorn Heavy Tank Mk VII', 'Alacorn Heavy Tan…'],
+  [
+    'Mobile Long Tom Artillery LT-MOB-25F (Ammunition Loader Carriage)',
+    'Long Tom Loader',
+  ],
+])('keeps the single friendly warning with the odds for %s', (name, label) => {
+  show(3, overflown(3), { friend: name });
+  fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
+  fireEvent.change(screen.getByLabelText('First Hex'), {
+    target: { value: '0,-2' },
+  });
+  expect(screen.getByLabelText('Hexes')).toHaveValue(1);
+  const fire = screen.getByTestId('strafe-fire');
+  expect(fire).toBeEnabled();
+  const target = screen.getByRole('button', { name });
+  expect(
+    screen.getByRole('list', { name: 'Targets in the Run' }),
+  ).toContainElement(target);
+  expect(target).toHaveAttribute('title', name);
+  expect(target).toHaveAttribute('aria-expanded', 'false');
+  expect(target.textContent).toBe(label);
+  const status = within(screen.getByRole('status'));
+  expect(status.getByText('Friendly fire')).toBeInTheDocument();
+  expect(status.getByText('To hit 8+')).toBeInTheDocument();
+  expect(status.getByText('42%')).toBeInTheDocument();
+  expect(fire).toHaveAccessibleDescription(
+    `5 weapons · Heat 35 ${name} Friendly fire To hit 8+ 42%`,
+  );
+  fireEvent.click(target);
+  expect(target).toHaveAttribute('aria-expanded', 'true');
+  expect(target).toHaveTextContent(name);
+  expect(status.getByText('Friendly fire')).toBeInTheDocument();
+  fireEvent.click(target);
+  expect(target).toHaveAttribute('aria-expanded', 'false');
+  expect(target.textContent).toBe(label);
+});
+
+it('numbers duplicate chassis only when both are in the run', () => {
+  const live = overflown(3);
+  changeUnit(live, 'far', () => ({ position: { q: 0, r: -1 } }));
+  show(3, live, { foe: 'Wasp WSP-1A', far: 'Wasp WSP-1B' });
+  fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
+  fireEvent.change(screen.getByLabelText('First Hex'), {
+    target: { value: '0,0' },
+  });
+  expect(screen.getByTitle('Wasp WSP-1A').textContent).toBe('Wasp 2');
+  expect(screen.getByTitle('Wasp WSP-1B').textContent).toBe('Wasp 1');
+  fireEvent.click(screen.getByRole('button', { name: /decrease hexes/i }));
+  expect(screen.getByTitle('Wasp WSP-1A').textContent).toBe('Wasp');
+  expect(screen.queryByTitle('Wasp WSP-1B')).toBeNull();
+});
+
+it('retains the visible map number when the other Wasp is outside the run', () => {
+  const name = 'Wasp WSP-1A';
+  const surface: IBattleSurface = {
+    ...DESKTOP_SURFACE,
+    systems: document.body,
+    mapLabels: new Map([
+      [
+        'foe',
+        {
+          base: 'Wasp',
+          full: 'Wasp 2',
+          short: 'Wasp 2',
+          accessible: name,
+          ordinal: 2,
+        },
+      ],
+    ]),
+  };
+  show(3, overflown(3), { foe: name, far: 'Wasp WSP-1B' }, surface);
+  fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
+  fireEvent.change(screen.getByLabelText('First Hex'), {
+    target: { value: '0,0' },
+  });
+  expect(screen.getByTitle(name).textContent).toBe('Wasp 2');
+  expect(screen.queryByTitle('Wasp WSP-1B')).toBeNull();
+  expect(screen.getByTestId('strafe-fire')).toHaveAccessibleDescription(
+    /Wasp WSP-1A/,
+  );
+});
+
+it.each([
+  ['foe', '0,0', 'To hit 8+ 42%'],
+  ['friend', '0,-2', 'Cannot be hit'],
+] as const)(
+  'keeps an unbroken %s name separate from the odds',
+  (id, first, odds) => {
+    const live = overflown(3);
+    if (id === 'friend')
+      changeUnit(live, STRAFER, () => ({ gunnery: 8, heat: 10 }));
+    const name = 'LongUnbrokenName'.repeat(5);
+    show(3, live, { [id]: name });
     fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
     fireEvent.change(screen.getByLabelText('First Hex'), {
-      target: { value: '0,-2' },
+      target: { value: first },
     });
-    expect(screen.getByLabelText('Hexes')).toHaveValue(1);
-    const fire = screen.getByTestId('strafe-fire');
-    expect(fire).toBeEnabled();
-    expect(fire).toHaveAccessibleDescription(
-      `5 weapons · Heat 35 ${name} (Friend) To hit 8+ (42%)`,
+    expect(screen.getByTestId('strafe-fire')).toHaveAccessibleDescription(
+      `5 weapons · Heat 35 ${name} ${id === 'friend' ? 'Friendly fire ' : ''}${odds}`,
     );
-    expect(screen.getByText('(Friend)').parentElement).toHaveTextContent(
-      '(Friend) To hit 8+ (42%)',
+    const target = screen.getByTitle(name);
+    fireEvent.click(target);
+    expect(target).toHaveTextContent(name);
+    expect(target.closest('[data-battle-scroll]')).not.toContainElement(
+      screen.getByRole('status'),
     );
+    if (id === 'friend') expect(screen.queryByText(/%/)).toBeNull();
   },
 );
 
 it('warns of a friend in a longer run', () => {
-  show(3);
+  const name = 'LongUnbrokenName'.repeat(5);
+  show(3, overflown(3), { friend: name });
   fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
   fireEvent.change(screen.getByLabelText('First Hex'), {
     target: { value: '0,0' },
   });
   for (let hexes = 1; hexes < 3; hexes++)
     fireEvent.click(screen.getByRole('button', { name: /increase hexes/i }));
-  expect(screen.getByText('(Friend)')).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('status')).getByText('Friendly fire'),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('list', { name: 'Targets in the Run' }),
+  ).toContainElement(screen.getByTitle(name));
+  expect(screen.getAllByText('To hit 8+')).toHaveLength(2);
   expect(screen.getByTestId('strafe-fire')).toHaveAccessibleDescription(
-    /2 targets.*42%.*Friendly fire/,
+    /Friendly fire.*2 targets.*42%/,
   );
 });
 
@@ -157,6 +318,9 @@ it('names the building in a run and its odds', () => {
   fireEvent.change(screen.getByLabelText('First Hex'), {
     target: { value: '0,5' },
   });
-  expect(screen.getByText('Building · Hex 0,5')).toBeInTheDocument();
-  expect(screen.getByText(/To hit 4\+ \(92%\)/)).toBeInTheDocument();
+  expect(screen.getByTitle('Building · Hex 0,5')).toHaveTextContent(
+    'Building · Hex 0,5',
+  );
+  expect(screen.getByText('To hit 4+')).toBeInTheDocument();
+  expect(screen.getByText('92%')).toBeInTheDocument();
 });

@@ -154,6 +154,13 @@ function focusedRecord(root: Element) {
  * Only the phone's calculation drawer replaces the aiming column. */
 function mapOrderPanel(root: Element) {
   const battle = root.closest('[data-battle-root]');
+  // Strafe opens in the document's top layer, outside the board's panel.
+  if (battle?.hasAttribute('data-air-order-open')) {
+    const strafe = battle.ownerDocument.querySelector(
+      'dialog[open][data-testid="strafe-dialog"]',
+    );
+    if (strafe) return strafe;
+  }
   switch (battle?.getAttribute('data-panel')) {
     case 'unit':
       return battle.hasAttribute('data-finished')
@@ -257,7 +264,9 @@ export function measureFitFrame(
   if (panel) {
     const reserved = panel.querySelector('[data-gm-frame]');
     if (reserved) controls = [...insets, relativeFrame(panel, viewport)];
-    const sheet = relativeFrame(reserved ?? panel, viewport);
+    const frame = relativeFrame(reserved ?? panel, viewport);
+    // A portaled dialog is outside the label overlay scan.
+    const sheet = panel.matches('dialog') ? { ...frame, window: true } : frame;
     if (intersectsViewport(sheet, width, height)) {
       // On a landscape board, reserve the outward pair when the hosted
       // editor opens. Stepping and switching rows must not move the map.
@@ -354,6 +363,7 @@ export function observeFitInsets(
           'data-finished',
           'data-phone-battle',
           'data-shooting',
+          'data-air-order-open',
           'data-map-focus-inset',
           'data-panel',
         ],

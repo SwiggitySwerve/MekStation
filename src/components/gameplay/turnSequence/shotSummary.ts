@@ -3,6 +3,7 @@ import type { IAttackResolvedPayload, IHitGroup } from '@/types/gameplay';
 import { shotWeaponName } from '@/lib/battle-session/battleWeaponNames';
 
 import { humanLocation } from '../damageFeedback';
+import { damageLocationShortLabel } from '../effects/damageEffectHelpers';
 import { rollComparison } from '../rollReadout';
 import { ShotOutcomeKind, type IShotOutcome } from './shotOutcome';
 
@@ -52,7 +53,8 @@ export function formatAttackHitDetail(payload: IHitDetail): string {
   return hitDetail(payload, 'inline').text;
 }
 
-interface IAttackSummary {
+export interface IAttackSummary {
+  readonly weapon: string;
   readonly action: string;
   readonly roll: string;
   readonly detail: string;
@@ -83,11 +85,24 @@ export function attackSummary(
   const action = `${weapon} ${verb}${target ? ` ${target}` : absorbed ? ' the target' : ''}`;
   const detail = payload.hit ? hitDetail(payload, placement) : undefined;
   return {
+    weapon,
     action,
     roll,
     detail: `${detail?.text ?? ''}${arc}`,
     damage: detail?.damage,
   };
+}
+
+/** A group stopped by cover has no location to mark on the target. */
+export function shotLocationCodes(shot: IAttackResolvedPayload): string {
+  if (!shot.hit) return '';
+  const places = shot.hitGroups?.length
+    ? shot.hitGroups.map((group) => group.location)
+    : [shot.location];
+  const codes = places.flatMap((place) =>
+    place ? [damageLocationShortLabel(place) ?? humanLocation(place)] : [],
+  );
+  return [...new Set(codes)].join(', ');
 }
 
 export function attackSentence(

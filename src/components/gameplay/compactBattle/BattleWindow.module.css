@@ -348,6 +348,122 @@
     font-size: 12px;
   }
 }
+/* On a short phone a run has just one scrolling row. Keep the first
+   hex beside the totals and the warning beside the chance to hit. */
+.dialog [data-battle-heading]:has(> [data-strafe-heading]) {
+  gap: 0;
+}
+.dialog [data-battle-heading] [data-strafe-heading] h3 {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.dialog [data-strafe-totals] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.dialog [data-strafe-totals] svg,
+.dialog [data-strafe-forecast] svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+.dialog [data-strafe-heading] + label {
+  position: relative;
+  flex: 1;
+  margin-left: 8px;
+  border-left: 1px solid var(--edge-box);
+}
+.dialog [data-strafe-heading] + label span {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  font-size: 12px;
+  line-height: 14px;
+  pointer-events: none;
+}
+.dialog [data-strafe-heading] + label select {
+  border: 0;
+  border-radius: 0;
+  padding: 16px 16px 0 4px;
+  background-position: right bottom 4px;
+  background-size: 16px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.dialog [data-strafe-targets] li,
+.dialog [data-strafe-target] {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 14px;
+}
+.dialog [data-strafe-target] {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  justify-content: space-between;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.dialog [data-strafe-target][aria-expanded='false'] {
+  font-weight: 600;
+}
+.dialog [data-strafe-roll] {
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  column-gap: 2px;
+  text-align: right;
+  max-width: 45%;
+}
+.dialog [data-strafe-roll] svg {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.dialog [data-strafe-forecast] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+.dialog [data-strafe-forecast][role='status'] {
+  height: 44px;
+}
+.dialog [data-strafe-forecast] span {
+  display: block;
+}
+.dialog [data-strafe-forecast] strong {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.dialog [data-strafe-forecast] svg,
+.dialog [data-strafe-roll] svg {
+  color: var(--tactical-danger);
+}
+.dialog [data-strafe-forecast] b {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dialog [data-strafe-forecast] b[data-wide] {
+  font-size: 12px;
+}
+.dialog [data-strafe-forecast]:has(b[data-wide]) strong {
+  font-size: 12px;
+}
 .window [data-order-confirmation] {
   display: flex;
   align-items: center;

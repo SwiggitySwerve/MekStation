@@ -52,6 +52,7 @@ import {
   battleMenu,
   battlePanel,
   battlePhase,
+  expectCompactShot,
   expectLongWinner,
   closeBattlePanel,
   mapTools,
@@ -1376,6 +1377,7 @@ test.describe('multiplayer live vault-auth flow', () => {
           { width: 390, height: 480 },
           { width: 320, height: 568 },
           { width: 390, height: 844 },
+          { width: 390, height: 320 },
           { width: 450, height: 320 },
           { width: 568, height: 320 },
           { width: 1440, height: 900 },
@@ -1393,59 +1395,79 @@ test.describe('multiplayer live vault-auth flow', () => {
           );
           const result = page.getByTestId('match-result');
           await expect(result).toContainText(/VICTORY|DEFEAT|DRAW/);
-          await expect(
-            result.getByRole('link', { name: 'Watch Replay' }),
-          ).toHaveAttribute('href', /\/replay-library\?replay=/);
+          const narrowReview = size.width === 390 && size.height === 320;
+          if (narrowReview) await expect(result).toBeHidden();
+          else
+            await expect(
+              result.getByRole('link', { name: 'Watch Replay' }),
+            ).toHaveAttribute('href', /\/replay-library\?replay=/);
           await expect(battleAdvance(page)).toHaveCount(0);
           await expect(pass(page)).toHaveCount(0);
           await expect(page.getByTestId('compact-orders')).toHaveCount(0);
           await expect(moveStep(page)).toHaveCount(0);
           await expect(shots).toContainText(`1 of ${weaponIds.length}`);
-          const description = shots.getByTestId('shot-description');
-          const pager = shots.getByRole('group', { name: 'Shot navigation' });
-          await expect(pager).toBeInViewport({ ratio: 1 });
-          await expect(description).toBeInViewport({ ratio: 1 });
-          const nav = (await pager.boundingBox())!;
-          expect(nav.y + nav.height).toBeLessThanOrEqual(
-            (await description.boundingBox())!.y,
-          );
-          if (size.width <= 390) await expectLongWinner(page, 'Opponent wins');
+          await expectCompactShot(shots);
+          await expectLongWinner(page, 'Opponent wins');
           if (size.height <= 480) {
             const roll = page
               .getByTestId('reviewed-shot-marker')
               .locator('rect');
             await expect(roll).toBeInViewport({ ratio: 1 });
-            await expect(async () =>
-              expectNoOverlap(
-                [
-                  {
-                    label: 'Winner',
-                    locator: page.locator('[data-battle-window="round"]'),
-                  },
-                  { label: 'Roll', locator: roll },
-                  { label: 'Shots', locator: shots },
-                ],
-                'Final shots at ' + size.width,
-              ),
-            ).toPass({ timeout: 1500 });
-          }
-          if (size.height === 480) {
-            await expectClearBoard(page, 'Finished shots on a short phone');
-            await page.screenshot({
-              path: info.outputPath(
-                `${name}-short-shots-${size.width}x480.png`,
-              ),
-            });
+            const clearRoll = () =>
+              expect(async () =>
+                expectNoOverlap(
+                  [
+                    {
+                      label: 'Winner',
+                      locator: page.locator('[data-battle-window="round"]'),
+                    },
+                    { label: 'Roll', locator: roll },
+                    { label: 'Shots', locator: shots },
+                  ],
+                  'Final shots at ' + size.width,
+                ),
+              ).toPass({ timeout: 1500 });
+            await clearRoll();
+            const summary = shots.getByTestId('shot-summary');
+            await summary.click();
+            const description = shots.getByTestId('shot-description');
+            await expect(description).toBeInViewport({ ratio: 1 });
+            await clearRoll();
+            await expectClearBoard(page, 'Expanded final shot');
             const lines = await description.evaluate(
               (el) =>
                 el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
             );
             expect(lines).toBeCloseTo(Math.round(lines), 1);
+            await summary.click();
+            await expect(description).toBeHidden();
+            await clearRoll();
+          }
+          if (narrowReview || size.height === 480) {
+            await expectClearBoard(page, 'Finished shots on a short phone');
+            await page.screenshot({
+              path: info.outputPath(
+                `${name}-short-shots-${size.width}x${size.height}.png`,
+              ),
+            });
             continue;
           }
           await page.screenshot({
             path: info.outputPath(`${name}-closed-shots-${size.width}.png`),
           });
+          if (size.width === 320 || size.width === 1440) {
+            const summary = shots.getByTestId('shot-summary');
+            await summary.click();
+            await expect(shots.getByTestId('shot-description')).toBeInViewport({
+              ratio: 1,
+            });
+            if (size.width === 320)
+              await expectClearBoard(page, 'Shot details');
+            await page.screenshot({
+              path: info.outputPath(`${name}-shot-expanded-${size.width}.png`),
+            });
+            await summary.click();
+          }
           await page.getByRole('button', { name: 'Close Shots' }).click();
           await expect(shots).toBeHidden();
           if (size.width < 850) await expectClearBoard(page, 'Finished board');

@@ -28,8 +28,10 @@
   pointer-events: auto;
   min-width: 44px;
   min-height: 44px;
-  border-radius: 50%;
   padding: 0;
+}
+.pager [data-battle-action] {
+  border-radius: 50%;
 }
 .pager button:disabled {
   opacity: 0.75;
@@ -49,8 +51,7 @@
   position: absolute;
   top: calc(var(--tool-step) + 4px);
   left: calc(var(--tool-step) + 4px);
-  width: calc(var(--volley-width) - var(--tool-step) - 4px);
-  min-width: 166px;
+  width: min(340px, 100%);
   color: var(--tactical-text-strong);
   font-size: 14px;
   line-height: 1.16;
@@ -61,25 +62,35 @@
   display: flex;
   flex-direction: column;
   border-radius: var(--control-radius);
+  overflow-wrap: anywhere;
+}
+.edge [aria-live] {
   padding: 4px 8px;
   gap: 4px;
-  overflow-wrap: anywhere;
 }
 .edge p,
 .finished p {
   hyphens: none;
+}
+.edge p {
   text-wrap: pretty;
+}
+.finished p {
+  text-wrap: balance;
 }
 /* Keep the two readings together. Align the 16px dice inside the line so
    they do not push the bottom of the second line below the scrollport. */
-.finished .comparison,
+.finished .comparison {
+  white-space: nowrap;
+}
+.reading .comparison,
 .finished .comparison > [title] {
   display: inline-flex;
   align-items: center;
   vertical-align: top;
 }
-.finished .description {
-  line-height: max(16px, 1.3em);
+.finished .description .comparison > [title] {
+  margin: 0 2px 0 0;
 }
 .damage {
   display: inline-flex;
@@ -91,6 +102,7 @@
   display: block;
 }
 .pager {
+  composes: focus taps from '../compactBattle/BattleButton.module.css';
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -98,14 +110,97 @@
   gap: 4px;
   font-size: 12px;
 }
-/* The count and verdict can stack without taking space from either arrow.
-   Keep each word intact, including at the minimum receipt width. */
-.summary {
+.finished .pager {
+  gap: 0;
+}
+.finished .pager [data-battle-action] svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+/* Two readings share one full-height disclosure beside the two step buttons. */
+.pager .summary {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  padding-inline: 8px 2px;
+  font: inherit;
+  text-align: left;
+}
+.heading,
+.reading {
+  display: flex;
+  height: 22px;
   align-items: center;
-  column-gap: 4px;
+  gap: 4px;
+  white-space: nowrap;
+}
+.heading {
+  gap: 8px;
+}
+/* Keep the count and outcome on the same tap when the full report takes
+   the reading's place. A two-line verdict still fits beside three lines. */
+.pager .summary[aria-expanded='true'] {
+  flex: none;
+  min-width: 70px;
+  max-width: 86px;
+  align-self: stretch;
+  justify-content: center;
+}
+.summary[aria-expanded='true'] .heading {
+  display: grid;
+  grid-template-columns: auto 16px;
+  height: auto;
+  gap: 2px 4px;
+  white-space: normal;
   overflow-wrap: normal;
+}
+.summary[aria-expanded='true']
+  .heading
+  > :is(.loss, .damage, [data-outcome-label]) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: start;
+}
+.reportSlot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.weapon,
+.target,
+.location {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.weapon {
+  max-width: 42%;
+}
+/* The map number distinguishes identical chassis even on a short strip. */
+.ordinal {
+  flex: none;
+}
+.reading:has(.ordinal) {
+  gap: 2px;
+}
+.summary:has(.ordinal) {
+  padding-inline: 4px 0;
+}
+.reading:has(.ordinal) .comparison svg {
+  width: 14px !important;
+  height: 14px !important;
+  margin-right: 0;
+}
+.location {
+  flex: none;
+  max-width: 22%;
+}
+.reading .comparison {
+  flex: none;
+  column-gap: 2px;
+}
+.reading .comparison > [title] {
+  margin: 0;
 }
 .pager button:first-of-type {
   margin-left: auto;
@@ -122,11 +217,11 @@
     bottom: calc(var(--tool-step) + 4px);
     font-size: 12px;
     left: 0;
+    width: min(304px, 100%);
   }
 }
 @container battle (orientation: landscape) and (width < 600px) {
-  .edge [aria-live],
-  .finished [aria-live] {
+  .edge [aria-live] {
     padding-inline: 4px;
   }
 }
@@ -135,49 +230,28 @@
     top: auto;
     left: 0;
     bottom: var(--tool-step);
-    width: min(340px, 100%);
     font-size: 12px;
   }
 }
-@container battle (width < 360px) and (orientation: portrait) {
-  .finished {
-    width: min(228px, 100%);
-  }
+/* Only the report scrolls. Its cue stays inside the space between buttons. */
+.description {
+  container: shot / scroll-state;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  scrollbar-width: thin;
+}
+.finished .description {
+  max-height: 3lh;
+  line-height: 16px;
+  padding-inline: 4px 12px;
 }
 @container battle (width < 600px) {
-  .finished [aria-live] {
-    max-height: max(96px, 20cqmax);
-  }
-}
-/* Only the long attack sentence scrolls. The result and next/previous
-   keys stay in their own row and the cue follows the scroll direction. */
-@container battle (width < 600px) {
-  .description {
-    container: shot / scroll-state;
-    min-height: 0;
-    overflow-y: auto;
-    padding-right: 12px;
-    overscroll-behavior: contain;
-    pointer-events: auto;
-    scrollbar-width: thin;
-  }
   .edge .description {
+    padding-right: 12px;
     max-height: 5lh;
     line-height: 18px;
-  }
-}
-
-/* On small phones the 44px controls and two lines of text must fit
-   above the camera without taking the last clear strip of the map. */
-@container battle (width < 360px) or ((width < 600px) and ((orientation: landscape) or (height < 540px))) {
-  .finished [aria-live] {
-    max-height: 88px;
-    gap: 0;
-  }
-  .finished .description {
-    /* Stop after two complete lines, leaving the scroll cue clear. */
-    max-height: 2lh;
-    line-height: 16px;
   }
 }
 

@@ -1,0 +1,94 @@
+import React, { useState } from 'react';
+
+import { AppIcon } from '@/components/ui/AppIcon';
+import { LogSign } from '@/components/ui/Log';
+
+import type { IShotResult } from './TurnReadout';
+
+import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { shortDisplayName } from '../tabletop/labelNames';
+import { weaponDisplayName } from '../weaponDisplayName';
+import { shotLocationCodes, type IAttackSummary } from './shotSummary';
+import styles from './VolleyEdge.module.css';
+
+interface IShotSummaryButtonProps {
+  readonly result: IShotResult;
+  readonly summary: IAttackSummary;
+  readonly target?: string;
+  readonly position: React.ReactNode;
+  readonly roll: React.ReactNode;
+  readonly verdict: React.ReactNode;
+  readonly reportId: string;
+  readonly children: React.ReactNode;
+}
+
+/** The visible shot uses the same short names as the map. Its full report
+ * describes the disclosure even while closed. */
+export function ShotSummaryButton({
+  result,
+  summary,
+  target,
+  position,
+  roll,
+  verdict,
+  reportId,
+  children,
+}: IShotSummaryButtonProps): React.ReactElement {
+  const [open, setOpen] = useState(false);
+  const labels = useBattleSurface()?.mapLabels;
+  // Only a name supplied with the shot authorizes its corresponding map tag.
+  const tag = target ? labels?.get(result.shot.targetId) : undefined;
+  const name =
+    tag?.base ?? (target ? shortDisplayName(target, target) : 'Target');
+  const detailsLabel = open ? 'Hide Shot Details' : 'Show Shot Details';
+  const location = shotLocationCodes(result.shot);
+  return (
+    <>
+      <button
+        type="button"
+        className={styles.summary}
+        data-testid="shot-summary"
+        title={detailsLabel}
+        aria-controls={reportId}
+        aria-describedby={reportId}
+        aria-expanded={open}
+        onClick={() => setOpen((wasOpen) => !wasOpen)}
+      >
+        <span className={styles.heading}>
+          {position}{' '}
+          {result.destroyed ? (
+            <strong className={styles.loss}>Target destroyed</strong>
+          ) : summary.damage !== undefined ? (
+            <strong className={styles.damage}>
+              {summary.damage}{' '}
+              <LogSign icon="impact" word="damage" title="Damage" />
+            </strong>
+          ) : (
+            verdict
+          )}
+          <AppIcon name={open ? 'chevron-up' : 'chevron-down'} size="inline" />
+        </span>
+        {!open && (
+          <span className={styles.reading} data-testid="shot-reading">
+            <span className={styles.weapon}>
+              {weaponDisplayName(summary.weapon)}
+            </span>
+            {' → '}
+            <span className={styles.target}>{name}</span>
+            {tag?.ordinal != null && (
+              <span className={styles.ordinal} data-testid="shot-target-number">
+                {' '}
+                {tag.ordinal}
+              </span>
+            )}
+            {location && <span className={styles.location}> {location}</span>}
+            {roll && <> {roll}</>}
+          </span>
+        )}
+      </button>
+      <div className={styles.reportSlot} hidden={!open}>
+        {children}
+      </div>
+    </>
+  );
+}

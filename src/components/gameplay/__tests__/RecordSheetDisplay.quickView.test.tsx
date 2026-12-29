@@ -125,6 +125,10 @@ it('keeps identity and the three tabs outside the scroller and switches by keybo
     'Weapons',
     'Details',
   ]);
+  expect(tab('Weapons').querySelector('svg')).toHaveAttribute(
+    'data-icon-name',
+    'armament',
+  );
   for (const button of header.getAllByRole('tab')) {
     expect(button).toHaveAccessibleName(button.title);
     expect(button).toHaveTextContent(/^$/);

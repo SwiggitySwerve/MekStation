@@ -9,6 +9,7 @@ describe('shortDisplayName', () => {
     ['Wolverine WVR-6R', 'WVR-6R', 'Wolverine'],
     ['Schrek PPC Carrier', 'SRK', 'Schrek PPC Carrier'],
     ['Atlas AS7-D (Danielle)', 'AS7', 'Atlas'],
+    ['Warhammer WHM-6R', 'WHM', 'Warhammer'],
     ['  ', 'WW1', 'WW1'],
   ])('%s → %s', (name, designation, expected) => {
     expect(shortDisplayName(name, designation)).toBe(expected);
@@ -18,6 +19,17 @@ describe('shortDisplayName', () => {
     const short = shortDisplayName('Extraordinarily Long Chassis Name', 'X');
     expect(short.length).toBeLessThanOrEqual(18);
     expect(short.endsWith('…')).toBe(true);
+  });
+
+  it.each([
+    ['', 'Long Tom'],
+    [' (Ammunition Carriage)', 'Long Tom Ammo'],
+    [' (Ammunition Loader Carriage)', 'Long Tom Loader'],
+    [' (Support Carriage) (Alex)', 'Long Tom Support'],
+    [' (Drone Command Carriage)', 'Long Tom Drone Cmd'],
+  ])('keeps the artillery carriage distinct for %s', (suffix, expected) => {
+    const name = 'Mobile Long Tom Artillery LT-MOB-25F' + suffix;
+    expect(shortDisplayName(name, 'LT-MOB-25F')).toBe(expected);
   });
 });
 
@@ -36,6 +48,7 @@ describe('deriveLabelNames', () => {
     ]);
     expect(names.get('a')?.full).toBe('Wasp 1');
     expect(names.get('b')).toMatchObject({
+      base: 'Wasp',
       full: 'Wasp 2 (AI)',
       short: 'Wasp 2 (AI)',
     });

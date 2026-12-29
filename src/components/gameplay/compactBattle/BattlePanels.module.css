@@ -60,9 +60,11 @@
   margin-inline-start: 4px;
   max-height: min(100%, 28rem);
 }
-/* The roster owns the player's side. On a wide board its caption takes the
-   line above the unit name. Keep Match Details clear of both. */
-.battle:not([data-phone-battle]) > .panel[data-battle-panel='details'] {
+/* The viewer's side sits above the unit name. Keep it visible when the
+   player inspects a finished unit, which may belong to the other side. */
+.battle:not([data-phone-battle]) > .panel[data-battle-panel='details'],
+.battle[data-finished]:not([data-phone-battle])
+  > .panel[data-battle-panel='unit'] {
   grid-row-end: above-names;
 }
 .battle[data-phone-battle] > .panel[data-battle-panel='details'] {

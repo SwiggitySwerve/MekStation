@@ -1240,8 +1240,8 @@ test('a Stuka strafes the enemy under its path @game', async ({
     await expect(dialog.getByRole('checkbox').first()).toBeInViewport({
       ratio: 1,
     });
-    await expect(dialog.getByRole('status')).toContainText(
-      /5 weapons · Heat 35/,
+    await expect(dialog.getByTestId('strafe-fire')).toHaveAccessibleDescription(
+      /5 weapons.*Heat 35/,
     );
     await expect(dialog.getByText(/To hit \d+\+/)).toBeInViewport({ ratio: 1 });
     if (page.viewportSize()?.width === PHONE.width)
@@ -1271,7 +1271,9 @@ test('a Stuka shows the friendly fire warning and odds before firing @game', asy
 }, info) => {
   await flyStuka(page);
   // Change just the local preview. Never submit a friendly attack.
-  await page.evaluate(() => {
+  const friend =
+    'Mobile Long Tom Artillery LT-MOB-25F (Ammunition Loader Carriage)';
+  await page.evaluate((name) => {
     const { gameplay } = window.__ZUSTAND_STORES__!;
     const session = gameplay.getState().session!;
     const { units } = session.currentState;
@@ -1281,9 +1283,7 @@ test('a Stuka shows the friendly fire warning and odds before firing @game', asy
       session: {
         ...session,
         units: session.units.map((unit) =>
-          unit.id === id
-            ? { ...unit, name: 'BattleMaster BLR-1G', side: own.side }
-            : unit,
+          unit.id === id ? { ...unit, name, side: own.side } : unit,
         ),
         currentState: {
           ...session.currentState,
@@ -1291,12 +1291,13 @@ test('a Stuka shows the friendly fire warning and odds before firing @game', asy
         },
       },
     });
-  });
+  }, friend);
   await page.getByRole('button', { name: 'Strafe', exact: true }).click();
   const dialog = page.getByTestId('strafe-dialog');
   const forecast = dialog.getByRole('status');
-  await expect(forecast).toContainText('BattleMaster BLR-1G');
-  await expect(forecast).toContainText('(Friend)');
+  const target = dialog.getByRole('button', { name: friend });
+  await expect(target).toHaveText('Long Tom Loader');
+  await expect(forecast).toContainText('Friendly fire');
   for (const size of [...SMALL_PHONES, PHONE, DESKTOP]) {
     await page.setViewportSize(size);
     await expect(dialog.getByTestId('strafe-fire')).toBeEnabled();
@@ -1313,12 +1314,43 @@ test('a Stuka shows the friendly fire warning and odds before firing @game', asy
     await expect(forecast.getByText(/To hit \d+\+/)).toBeInViewport({
       ratio: 1,
     });
+    await expect(target).toBeInViewport({ ratio: 1 });
+    await expect(forecast.getByText('Friendly fire')).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(forecast.getByText('42%')).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByTestId('strafe-fire')).toHaveAccessibleDescription(
+      /5 weapons.*Heat 35.*Mobile Long Tom Artillery.*Loader Carriage\).*Friendly fire.*To hit 8\+.*42%/,
+    );
+    // The friendly target sits under this dialog on a short board unless
+    // the automatic camera accounts for the open aircraft order.
+    const model = page.getByTestId('tabletop-mech-base');
+    await expect(model).toBeInViewport({ ratio: 1 });
+    await expect(async () =>
+      expectNoOverlap(
+        [
+          { label: 'Strafe', locator: dialog },
+          { label: 'Friendly target', locator: model },
+        ],
+        'Friendly strafe at ' + size.width + '×' + size.height,
+      ),
+    ).toPass({ timeout: 2000 });
     if (size !== DESKTOP) await expectClearBoard(page, 'Friendly strafe');
     await page.screenshot({
       path: info.outputPath(`friendly-strafe-${size.width}x${size.height}.png`),
     });
   }
   await page.setViewportSize({ width: 320, height: 480 });
+  // Expanding the catalog name must leave the warning and odds in view.
+  await target.tap();
+  await expect(target).toHaveText(friend);
+  await expect(target).toHaveAttribute('aria-expanded', 'true');
+  await expect(forecast.getByText('Friendly fire')).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(forecast.getByText('42%')).toBeInViewport({ ratio: 1 });
+  await target.tap();
+  await expect(target).toHaveText('Long Tom Loader');
   const camera = page.getByTestId('isometric-rotation-controls');
   await expect(camera).toBeHidden();
   await dialog.getByRole('button', { name: 'Cancel' }).tap();

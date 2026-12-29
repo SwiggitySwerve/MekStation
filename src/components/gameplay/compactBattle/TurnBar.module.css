@@ -330,6 +330,10 @@
   width: 14px;
   height: 14px;
 }
+.controls .status svg {
+  max-width: var(--winner-size, 16px);
+  max-height: var(--winner-size, 16px);
+}
 .controls .status small {
   color: var(--tactical-text-strong);
   font-size: 12px;
@@ -342,7 +346,7 @@
   line-height: 14px;
 }
 .battle[data-finished] .controls .status strong {
-  font-size: 14px;
+  font-size: var(--winner-size, 14px);
   line-height: 1.15;
 }
 .controls .status :is(.roundNumber, strong) {
@@ -352,15 +356,23 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 4px;
+  gap: var(--winner-gap, 4px);
 }
-/* One short round number leaves the winner alongside the trophy. */
-@container battle (height < 540px) and (orientation: landscape) {
+/* A short board has a fixed-width result, even with an inbox button. */
+@container battle (height < 540px) {
   .battle[data-finished] .controls .row.turnRow .status {
     padding-inline: 0;
-  }
-  .battle[data-finished] .controls .status strong {
-    font-size: 12px;
+    --winner-size: 12px;
+    --winner-gap: 2px;
+    .roundNumber > span > span {
+      display: none;
+    }
+    .roundNumber > span::before {
+      content: 'R';
+    }
+    .roundNumber {
+      gap: 0;
+    }
   }
 }
 .phaseInfo {
@@ -456,9 +468,6 @@
 @container battle (width < 580px) or (height < 580px) {
   .controls .row.turnRow :is(.status, .pending, .menuTrigger button) {
     padding-inline: 4px;
-  }
-  .controls .row.turnRow .livePhase {
-    gap: 4px;
   }
   .controls .row.turnRow .livePhase .roundNumber {
     padding-right: 4px;
@@ -568,7 +577,11 @@
   }
   .status {
     width: 100%;
-    padding: 0 0 var(--reason-space, 24px) var(--round-inset, 0px);
+    padding: 0 0 var(--reason-space, 28px) var(--round-inset, 0px);
+  }
+  &[data-inspecting] {
+    --winner-size: 12px;
+    --winner-gap: 2px;
   }
   .roundNumber > span > span {
     display: none;
@@ -578,6 +591,8 @@
   }
   .roundNumber {
     gap: 0;
+    padding-right: var(--winner-gap, 4px);
+    letter-spacing: 0;
   }
   .roundBody {
     max-height: var(--roster-limit, clamp(90px, 23cqh, 224px));
@@ -597,9 +612,16 @@
     line-height: 12px;
   }
   .roundBody > [data-battle-result] p svg {
-    width: 12px;
-    height: 12px;
+    max-width: 12px;
+    max-height: 12px;
     vertical-align: middle;
+  }
+}
+/* Keep the side selectors and a whole unit row above a clear map. */
+@container battle (width < 360px) and (height <= 480px) and (orientation: portrait) {
+  .battle[data-finished]
+    .roundWindow[data-inspecting][data-expanded]:has([data-message-toggle]) {
+    --inspection-bar: 280px;
   }
 }
 .roundWindow:has([data-message-toggle]) {
@@ -609,15 +631,13 @@
 @container battle (height >= 540px) {
   .battle[data-finished] .roundWindow[data-reviewing] {
     --inspection-bar: 304px;
+    --reason-space: 24px;
   }
 }
 @container battle (height < 540px) and (orientation: portrait) {
   .battle[data-finished]
     .roundWindow[data-reviewing]:has([data-message-toggle]) {
     --inspection-bar: 288px;
-    .status strong {
-      font-size: 12px;
-    }
   }
 }
 /* Below 450px the result already gives way to the list. Keep the two
@@ -664,11 +684,19 @@
     .status > svg {
       display: none;
     }
-    /* A long winner can use the second line inside the existing tap. */
+  }
+  /* When the panel replaces the reason, a longer winner can use that line. */
+  .battle[data-finished]:is(
+      [data-panel='unit'],
+      [data-panel='roster'],
+      [data-panel='log']
+    )
+    .controls
+    .roundWindow {
     .status .livePhase {
       flex-wrap: wrap;
       justify-content: center;
-      row-gap: 0;
+      row-gap: 2px;
     }
     .status .phaseInfo {
       flex: none;
@@ -680,5 +708,8 @@
   .battle[data-finished][data-panel='details']
     .roundWindow[data-inspecting]:has([data-message-toggle]) {
     --inspection-bar: calc(228px + var(--inbox-slot, 0px));
+    .status {
+      gap: 0;
+    }
   }
 }

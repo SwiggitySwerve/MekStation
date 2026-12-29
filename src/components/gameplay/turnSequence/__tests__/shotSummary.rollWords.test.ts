@@ -17,7 +17,11 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 
-import { attackSentence, attackSummary } from '../shotSummary';
+import {
+  attackSentence,
+  attackSummary,
+  shotLocationCodes,
+} from '../shotSummary';
 
 function event(
   type: GameEventType,
@@ -57,6 +61,7 @@ describe('shot summary roll words', () => {
     expect(
       attackSummary(covered, names, weaponNames, undefined, 'heading'),
     ).toEqual({
+      weapon: 'Medium Laser',
       action: 'Medium Laser hit Atlas',
       roll: ' (rolled 10, needed 4+)',
       damage: 0,
@@ -87,6 +92,9 @@ describe('shot summary roll words', () => {
       { damage: 5 },
       { location: 'left_torso', damage: 1 },
     ];
+    expect(shotLocationCodes({ ...shot, hitGroups: groups })).toBe('LT, RA');
+    expect(shotLocationCodes({ ...shot, hit: false })).toBe('');
+    expect(shotLocationCodes({ ...shot, location: 'front' })).toBe('Front');
     expect(
       attackSentence(
         { ...shot, damage: 11, hitGroups: groups },

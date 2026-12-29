@@ -31,7 +31,10 @@ import React, { useMemo, useState } from 'react';
 import type { ITabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import type { IUnitToken } from '@/types/gameplay';
 
-import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
+import {
+  isTokenVisibleToViewer,
+  withholdUnmarkedFogTokens,
+} from '@/components/gameplay/fogVisibility';
 import {
   TabletopFootprintsContext,
   useTabletopOccupied,
@@ -100,9 +103,10 @@ export { tabletopLabelPriority } from './labelLayout';
 /** Tokens that get a tag: visible to the viewer and standing on the map. */
 export function labelledTokens(
   tokens: readonly IUnitToken[],
+  fogOfWar = false,
 ): readonly IUnitToken[] {
   // Fog guard first: nothing else on a token is read until it passes.
-  return tokens
+  return withholdUnmarkedFogTokens(tokens, fogOfWar)
     .filter((token) => isTokenVisibleToViewer(token))
     .filter(
       (token) =>
@@ -284,8 +288,9 @@ export function TabletopLabels({
     canFocus,
   ]);
 
+  const reviewing = finished && surface?.panel === 'log';
   const footprints = useMemo(() => {
-    if (!shooting && !publishFootprints) return null;
+    if (!shooting && !reviewing && !publishFootprints) return null;
     return {
       viewport: model.viewport,
       occupied: [
@@ -294,7 +299,7 @@ export function TabletopLabels({
         ...(overlayKeepouts ?? []),
       ],
     };
-  }, [model, aimedId, overlayKeepouts, shooting, publishFootprints]);
+  }, [model, aimedId, overlayKeepouts, shooting, reviewing, publishFootprints]);
   const inverse = 1 / scale;
   /** Prone units whose tag is only an arrow, or hidden by the aim. */
   const loose = visible.filter((token) => {

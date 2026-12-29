@@ -1,7 +1,6 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { LogSign } from '@/components/ui/Log';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
@@ -21,6 +20,7 @@ import { BattleAction, BattleWindow } from '../compactBattle/BattleWindow';
 import { RollText } from '../RollText';
 import { shotOutcome, ShotOutcomeKind, type IShotOutcome } from './shotOutcome';
 import { attackSummary } from './shotSummary';
+import { ShotSummaryButton } from './ShotSummaryButton';
 import { initiativeRerolls, initiativeScores } from './turnPresentation';
 import { useShotReceiptDock } from './useShotReceiptDock';
 import styles from './VolleyEdge.module.css';
@@ -189,6 +189,7 @@ export function VolleyReview({
   const selected = volley?.current?.sequence ?? localSelection;
   const setSelected = volley?.select ?? setLocalSelection;
   const [hiddenTurn, setHiddenTurn] = useState<number | null>(null);
+  const reportId = useId();
   const previous = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const focusAfterStep = useRef<HTMLButtonElement | null>(null);
@@ -223,14 +224,13 @@ export function VolleyReview({
 
   const { shot, destroyed, outcome } = shots[index];
   const weapons = { ...revealedWeaponNames(events), ...weaponNames };
-  const target = names[shot.targetId] || 'Target';
+  const target = names[shot.targetId];
   const attacker = shot.attackerId && (
     <strong>{names[shot.attackerId] ?? 'Attacker'}</strong>
   );
-  // The finished receipt has two lines below its arrows on small screens.
   // Keep the damage with the count unless that space announces a loss.
   const summary = attackSummary(
-    shot,
+    finished && !shot.attackerId ? { ...shot, weaponId: '' } : shot,
     names,
     weapons,
     outcome,
@@ -248,7 +248,7 @@ export function VolleyReview({
   const ownLine = !inlineMiss && (!hit || !!outcome.detail);
   const edgeStyle = finished ? styles.finished : styles.edge;
   const position = (
-    <div
+    <span
       className={
         edge && !finished && shots.length === 1
           ? 'sr-only'
@@ -262,7 +262,7 @@ export function VolleyReview({
       <span className="whitespace-nowrap">
         {index + 1} of {shots.length}
       </span>
-    </div>
+    </span>
   );
   const arrows = (
     <>
@@ -282,18 +282,16 @@ export function VolleyReview({
       />
     </>
   );
+  const roll = summary.roll && (
+    <span className={styles.comparison}>
+      <RollText text={summary.roll.trim()} />
+    </span>
+  );
   const sentence = (
-    <p {...((finished ? hit : !ownLine) && outcomeMark)}>
+    <p {...(!finished && !ownLine && outcomeMark)}>
       {!finished && attacker && <>{attacker} </>}
       {summary.action}
-      {summary.roll && (
-        <>
-          {' '}
-          <span className={styles.comparison}>
-            <RollText text={summary.roll.trim()} />
-          </span>
-        </>
-      )}
+      {roll && <> {roll}</>}
       {summary.detail}
       {finished && attacker && (
         <span className={styles.source}> From {attacker}</span>
@@ -304,7 +302,7 @@ export function VolleyReview({
       {destroyed && !finished && (
         <strong className="text-text-theme-primary">
           {' '}
-          · {target} destroyed
+          · {target || 'Target'} destroyed
         </strong>
       )}
     </p>
@@ -331,6 +329,19 @@ export function VolleyReview({
       ) : null}
     </>
   );
+  // A new shot resets the text scroll without remounting the focused arrow.
+  const description = edge ? (
+    <div
+      key={shots[index].sequence}
+      id={reportId}
+      className={styles.description}
+      data-testid="shot-description"
+    >
+      {report}
+    </div>
+  ) : (
+    report
+  );
   return (
     <section
       ref={receipt}
@@ -344,6 +355,7 @@ export function VolleyReview({
         <div
           aria-live="polite"
           aria-atomic="true"
+          {...(finished && hit && outcomeMark)}
           className="min-w-0 flex-1 basis-56 break-words"
         >
           {finished || (edge && shots.length > 1) ? (
@@ -352,40 +364,33 @@ export function VolleyReview({
               role="group"
               aria-label="Shot navigation"
             >
-              <div className={styles.summary}>
-                {position}
-                {finished && destroyed ? (
-                  <strong className={styles.loss}>Target destroyed</strong>
-                ) : summary.damage !== undefined ? (
-                  <strong className={styles.damage}>
-                    {summary.damage}{' '}
-                    <LogSign icon="impact" word="damage" title="Damage" />
-                  </strong>
-                ) : finished && !hit ? (
-                  <span data-outcome-label {...outcomeMark}>
-                    {briefMiss && outcome.detail
-                      ? outcome.detail
-                      : outcome.label}
-                  </span>
-                ) : null}
-              </div>
+              {finished ? (
+                <ShotSummaryButton
+                  result={shots[index]}
+                  summary={summary}
+                  target={target}
+                  position={position}
+                  roll={roll}
+                  reportId={reportId}
+                  verdict={
+                    <span data-outcome-label {...(!hit && outcomeMark)}>
+                      {briefMiss && outcome.detail
+                        ? outcome.detail
+                        : outcome.label}
+                    </span>
+                  }
+                >
+                  {description}
+                </ShotSummaryButton>
+              ) : (
+                position
+              )}
               {shots.length > 1 && arrows}
             </div>
           ) : (
             position
           )}
-          {/* Reset scrolling on a new shot without remounting the focused arrow. */}
-          {edge ? (
-            <div
-              key={shots[index].sequence}
-              className={styles.description}
-              data-testid="shot-description"
-            >
-              {report}
-            </div>
-          ) : (
-            report
-          )}
+          {!finished && description}
         </div>
       )}
       {(collapsible || (!edge && shots.length > 1)) && (

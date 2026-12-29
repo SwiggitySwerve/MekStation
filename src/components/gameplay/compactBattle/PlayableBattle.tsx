@@ -20,6 +20,8 @@ import {
   draftRefusalText,
   movementDecision,
 } from '../MovementIntentComposer/movementDecision';
+import { deriveLabelNames } from '../tabletop/labelNames';
+import { labelledTokens } from '../tabletop/TabletopLabels';
 import { pendingUnitIds } from '../TacticalTurnRail/TacticalTurnRail.status';
 import {
   advanceIcon,
@@ -146,6 +148,14 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
   const finished = currentState.status === GameStatus.Completed;
+  const needsMapNames = airOrderOpen || (finished && panel === 'log');
+  const mapLabels = React.useMemo(
+    () =>
+      needsMapNames
+        ? deriveLabelNames(labelledTokens(view.tokens, session.config.fogOfWar))
+        : undefined,
+    [needsMapNames, view.tokens, session.config.fogOfWar],
+  );
   const passReason = attackPassReason(currentState, active, playerSide);
   const items = useGameplaySelector(
     (state) => state.movementIntent.items.length,
@@ -209,6 +219,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       <BattleSurface.Provider
         value={{
           ...surface,
+          mapLabels,
           pending,
           dismissPanel: dismiss,
           setCorrecting,

@@ -126,7 +126,7 @@ export function SheetNavigation({
   const [full, setFull] = useState(false);
   const tabs = [
     { id: 'armor', icon: 'shield', label: small ? 'Status' : 'Armor' },
-    { id: 'weapons', icon: 'weapon', label: 'Weapons' },
+    { id: 'weapons', icon: 'armament', label: 'Weapons' },
     { id: 'details', icon: 'info', label: 'Details' },
   ] as const;
   const onKeyDown = useTabKeyboardNavigation(tabs, active, (id) => {

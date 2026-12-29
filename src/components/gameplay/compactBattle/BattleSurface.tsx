@@ -9,6 +9,7 @@ import type {
 } from '@/types/gameplay';
 
 import type { IServerBattleControls } from '../GameplayLayout.types';
+import type { ILabelName } from '../tabletop/labelNames';
 import type { IBattleFullscreen } from './useBattleFullscreen';
 import type { IBattleShots } from './useBattleShots';
 
@@ -32,6 +33,8 @@ export const COMPACT_MAP_GROUPS = ['View', 'Terrain', 'Targeting'] as const;
 export type MapSection = (typeof COMPACT_MAP_GROUPS)[number];
 
 export interface IBattleSurface extends IBattleShots {
+  /** Keep a target's map number even when only one of its kind is in the order. */
+  readonly mapLabels?: ReadonlyMap<string, ILabelName>;
   readonly desktop?: boolean;
   /** A live phone or short landscape board keeps secondary actions off the map. */
   readonly phone?: boolean;

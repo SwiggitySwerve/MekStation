@@ -118,6 +118,9 @@ export const battleGlyphs = {
     </>
   ),
   weapon: <path d="M2 7h15v6H9l-2 6H3l2-6H2V7ZM17 10h5" />,
+  armament: (
+    <path d="M2 11l6-3 4 8H2ZM9 10l11-6 2 4-11 6M11 6l4 8M15 4l4 8M2 20h13" />
+  ),
   cannon: (
     <>
       <path d="m3 13 16-8 2 4-12 6" />
