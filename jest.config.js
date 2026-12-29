@@ -112,6 +112,12 @@ const unitJestConfig = {
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   moduleNameMapper: sharedModuleNameMapper,
   testEnvironment: 'jsdom',
+  // Jest passes each CommonJS module its test file's own Math as an argument.
+  // A read of the global goes through the vm context, which is slow in loops.
+  // Writes to Math's members and spies still reach every module. Replacing the
+  // Math object does not reach loaded modules, and a module may not declare a
+  // top-level `const Math`.
+  sandboxInjectedGlobals: ['Math'],
   testMatch: [
     '**/__tests__/**/*.(test|spec).(js|ts|tsx)',
     '**/*.(test|spec).(js|ts|tsx)',
