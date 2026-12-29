@@ -7,7 +7,13 @@
  * is disabled and says why.
  */
 
-import React, { useCallback, useId, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import type { IGmRewindPoint } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { GameSide, IGameEvent } from '@/types/gameplay';
@@ -16,6 +22,7 @@ import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurf
 import { BattleAction } from '@/components/gameplay/compactBattle/BattleWindow';
 
 import type { GmRewindPreviewOutcome } from './gmRewindPreviewPhrasing';
+import type { INetworkedGameSurfaceProps } from './NetworkedGameSurface';
 
 import {
   type ConfirmGmRewind,
@@ -63,22 +70,51 @@ const NONE: readonly never[] = [];
  */
 export function useGmRewindFlow({
   sideNames,
+  mirrorSession,
+  status,
+  hostPlayerId,
   onPreviewRewind,
   rewindPoints = NONE,
   events = NONE,
   onConfirmRewind,
-}: IGmRewindProducers & {
-  readonly sideNames: Readonly<Partial<Record<GameSide, string>>>;
-}): IGmRewindFlow {
+}: IGmRewindProducers &
+  Pick<
+    INetworkedGameSurfaceProps,
+    'mirrorSession' | 'status' | 'hostPlayerId'
+  > & {
+    readonly sideNames: Readonly<Partial<Record<GameSide, string>>>;
+  }): IGmRewindFlow {
   const fallbackFocusRef = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState<GmRewindPreviewOutcome | null>(null);
 
   const latestAskRef = useRef(0);
+  const sent = useRef(false);
+  const cancel = useCallback(() => {
+    latestAskRef.current++;
+    setOpen(false);
+    setOutcome(null);
+  }, []);
+
+  // Only a preview of this board can be confirmed. Keep the receipt once the
+  // GM has acted, including while our own rewind replaces the event stream.
+  const last = events.at(-1);
+  useLayoutEffect(() => {
+    if (!sent.current) cancel();
+  }, [
+    cancel,
+    last?.id,
+    last?.sequence,
+    mirrorSession?.id,
+    mirrorSession?.currentState.status,
+    status,
+    hostPlayerId,
+  ]);
 
   const askForPreview = useCallback(
     async (targetRevision?: number): Promise<void> => {
       if (onPreviewRewind === undefined) return;
+      sent.current = false;
       // Only the answer to the newest question may be shown and confirmed.
       const ask = ++latestAskRef.current;
       const show = (answer: GmRewindPreviewOutcome): void => {
@@ -119,11 +155,14 @@ export function useGmRewindFlow({
         onRetryPreview={() => {
           void askForPreview();
         }}
-        onConfirmRewind={onConfirmRewind}
-        onCancel={() => {
-          setOpen(false);
-          setOutcome(null);
-        }}
+        onConfirmRewind={
+          onConfirmRewind &&
+          ((reason) => {
+            sent.current = true;
+            return onConfirmRewind(reason);
+          })
+        }
+        onCancel={cancel}
       />
     ) : null,
   };

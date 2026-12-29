@@ -724,17 +724,31 @@ function NetworkedBattle({
     crew.gate === commandGate
       ? turnInstruction(state, localSide)
       : undefined;
-  const errorToast = intentError && !hostNews && (
-    <IntentErrorToast
-      kind={intentError.kind}
-      code={intentError.code}
-      reason={intentError.reason}
-      order={intentError.order}
-      completed={completed}
-      gmTools={runsBattle && !completed}
-      onDismiss={onClearIntentError}
-    />
-  );
+  // A pause owns the screen. Keep an unanswered order in the queue until
+  // the map returns. Only a live side's current proposal can retire a vote.
+  const unanswered =
+    intentError?.kind === IntentNoticeKind.LastOrderUnconfirmed;
+  const errorToast = intentError &&
+    !hostNews &&
+    !(pauseNotice && unanswered) && (
+      <IntentErrorToast
+        pastVote={
+          unanswered &&
+          status === 'ready' &&
+          !!crew.owners.size &&
+          !unitOwners &&
+          intentError.declinedProposal !== undefined &&
+          intentError.declinedProposal !== proposalNumber
+        }
+        kind={intentError.kind}
+        code={intentError.code}
+        reason={intentError.reason}
+        order={intentError.order}
+        completed={completed}
+        gmTools={runsBattle && !completed}
+        onDismiss={onClearIntentError}
+      />
+    );
   const openVote = crew.owners.size > 0 && !paused && concession;
   // A fog watcher learns who stands in even when no units are visible.
   const showCrew =

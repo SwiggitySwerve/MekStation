@@ -444,6 +444,8 @@ export interface IIntentErrorToastProps {
   readonly reason?: string;
   /** The last order in words, when the notice says what became of it. */
   readonly order?: string;
+  /** The vote's proposal has closed, independently of its receipt. */
+  readonly pastVote?: boolean;
   /** Recovered receipts stay in the queue alongside the final result. */
   readonly completed?: boolean;
   /** The game master can open the tools on this board. */
@@ -519,6 +521,7 @@ export function IntentErrorToast({
   code,
   reason,
   order,
+  pastVote = false,
   completed = false,
   gmTools = false,
   onDismiss,
@@ -551,7 +554,8 @@ export function IntentErrorToast({
       priority={
         !informational
           ? 'refusal'
-          : kind === IntentNoticeKind.LastOrderAccepted ||
+          : pastVote ||
+              kind === IntentNoticeKind.LastOrderAccepted ||
               kind === IntentNoticeKind.HostChanged
             ? 'news'
             : kind === IntentNoticeKind.LastOrderMissed ||
@@ -581,7 +585,9 @@ export function IntentErrorToast({
         size="control"
       />
       <span data-code={code}>
-        {order && lastOrderSentence(kind, order, gmTools, completed)}
+        {pastVote
+          ? `The proposal has closed. Your vote was not verified: ${order}.`
+          : order && lastOrderSentence(kind, order, gmTools, completed)}
         {informational ? (
           reason
         ) : (

@@ -136,18 +136,16 @@ export function describeRewindBlastRadius(
   place?: string,
 ): string {
   const artifactCount = preview.entries.length;
-  const viewerCount = preview.changedViewerIds.length;
 
   const artifactClause =
     artifactCount === 0
       ? 'No saved record of this battle is affected.'
       : `${plural(artifactCount, 'saved record')} of this battle will be out of date.`;
+  // A viewer ID identifies a view of the battle, not necessarily a person.
   const viewerClause =
-    viewerCount === 0
+    preview.changedViewerIds.length === 0
       ? 'Nobody will see a difference.'
-      : viewerCount === 1
-        ? '1 person will see the battle change.'
-        : `${viewerCount} people will see the battle change.`;
+      : 'Players may see a change.';
 
   const backTo = place ? `Return to ${place}. ` : '';
   return `${backTo}Undo all later orders. ${viewerClause} ${artifactClause}`;

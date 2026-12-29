@@ -20,6 +20,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IAwayState } from '@/types/multiplayer/Protocol';
 
 import { size } from '@/components/gameplay/compactBattle/__tests__/sharedBattle.test-helpers';
+import { lastOrderNotice } from '@/hooks/multiplayerNotices';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import {
   COMMAND_RETURNS_REASON,
@@ -482,6 +483,7 @@ describe('two players on one side of a hosted match', () => {
     pausedInfo: IMatchPausedInfo | null = null,
     away?: IAwayState,
     { spectator = false, backgroundRecovery = false } = {},
+    intentError: ReturnType<typeof lastOrderNotice> = null,
   ) {
     const page = (state = away) => (
       <NetworkedGameSurface
@@ -507,7 +509,7 @@ describe('two players on one side of a hosted match', () => {
         status={pausedInfo ? 'paused' : 'ready'}
         pausedInfo={pausedInfo}
         closedInfo={null}
-        intentError={null}
+        intentError={intentError}
         onClearIntentError={jest.fn()}
         onSendGameIntent={onSendGameIntent}
         onAway={onAway}
@@ -862,6 +864,82 @@ describe('two players on one side of a hosted match', () => {
       })),
     });
     const button = (name: string) => screen.queryByRole('button', { name });
+
+    const receipt = (declined: boolean) =>
+      lastOrderNotice({
+        order: {
+          kind: 'Intent',
+          matchId: battle.id,
+          playerId: 'pid_bea',
+          ts: '2026-05-19T00:00:00.000Z',
+          intentId: 'earlier',
+          intent: declined
+            ? { kind: 'DeclineConcede', side: 'player', proposalNumber: 1 }
+            : { kind: 'AdvancePhase' },
+        },
+        answer: { result: 'unconfirmed' },
+      });
+
+    it('keeps a closed proposal in history without displacing current command information', () => {
+      const absence = control(battle, 'pid_dana', 'owner-disconnected', [
+        'player-2',
+      ]);
+      const update = show(
+        'pid_bea',
+        absence,
+        null,
+        undefined,
+        {},
+        receipt(true),
+      );
+      const history = screen.getByTestId('intent-notice-toast');
+      expect(notice()).toBeVisible();
+      expect(history).not.toBeVisible();
+      fireEvent.click(
+        screen.getByRole('button', { name: /Show .* unread message/ }),
+      );
+      expect(history).toBeVisible();
+      expect(history).toHaveTextContent(/proposal.*closed/i);
+      expect(history).toHaveTextContent('Decline Concession');
+      expect(history).not.toHaveTextContent(/trying again|accepted|refused/i);
+      fireEvent.click(screen.getByRole('button', { name: 'Close messages' }));
+      update(votes('pid_dana'));
+      expect(screen.getByTestId('intent-notice-toast')).toHaveAttribute(
+        'data-battle-message',
+        'recovery',
+      );
+      const other = votes('pid_dana');
+      update({
+        ...other,
+        votes: other.votes.map((vote) => ({ ...vote, proposalNumber: 2 })),
+      });
+      expect(screen.getByTestId('intent-notice-toast')).toHaveAttribute(
+        'data-battle-message',
+        'news',
+      );
+    });
+
+    it('still warns about a real order when a proposal has gone away', () => {
+      show('pid_bea', battle, null, undefined, {}, receipt(false));
+      const order = screen.getByTestId('intent-notice-toast');
+      expect(order).toBeVisible();
+      expect(order).toHaveTextContent(
+        'Could not verify your order: End Phase.',
+      );
+    });
+
+    it('does not paint an inert receipt behind the pause prompt', () => {
+      show(
+        'pid_bea',
+        battle,
+        pausedFor('alpha-1'),
+        undefined,
+        {},
+        receipt(true),
+      );
+      expect(screen.getByTestId('match-pause-overlay')).toBeVisible();
+      expect(screen.queryByTestId('intent-notice-toast')).toBeNull();
+    });
 
     it.each(['pid_dana', 'pid_bea'])(
       'lets the remaining player answer or withdraw a vote from %s',

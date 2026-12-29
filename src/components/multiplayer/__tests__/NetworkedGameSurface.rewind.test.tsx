@@ -5,7 +5,7 @@
  */
 
 import '@testing-library/jest-dom';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
@@ -13,6 +13,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { createGameEndedEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   createGameSession,
@@ -170,6 +171,89 @@ describe('NetworkedGameSurface — who gets the rewind control', () => {
 });
 
 describe('NetworkedGameSurface — the preview flow', () => {
+  it('drops a preview as soon as the opponent concedes', async () => {
+    const battle = buildSession();
+    const props = {
+      mirrorSession: buildMirrorSession(battle.events),
+      mirrorEvents: battle.events,
+      onPreviewRewind: jest.fn().mockResolvedValue(PREVIEW_ANSWER),
+      onConfirmRewind: jest.fn(),
+    };
+    const { rerender } = renderSurface(props);
+    await userEvent.click(
+      screen.getByTestId('networked-gm-rewind-preview-btn'),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('gm-rewind-confirm')).toBeEnabled(),
+    );
+    rerender(surface({ ...props, mirrorEvents: [...battle.events] }));
+    expect(screen.getByTestId('gm-rewind-confirm')).toBeEnabled();
+    const events = [
+      ...battle.events,
+      createGameEndedEvent(
+        battle.id,
+        battle.events.at(-1)!.sequence + 1,
+        battle.currentState.turn,
+        battle.currentState.phase,
+        GameSide.Player,
+        'concede',
+      ),
+    ];
+    rerender(
+      surface({
+        ...props,
+        mirrorEvents: events,
+        mirrorSession: buildMirrorSession(events),
+      }),
+    );
+    expect(screen.queryByTestId('gm-rewind-preview-dialog')).toBeNull();
+    expect(screen.getByTestId('match-result')).toHaveTextContent('VICTORY');
+    expect(props.onConfirmRewind).not.toHaveBeenCalled();
+  });
+
+  it('ignores a late preview after the battle advances and requires a new one', async () => {
+    const battle = buildSession();
+    let answer!: (result: typeof PREVIEW_ANSWER) => void;
+    const pending = new Promise<typeof PREVIEW_ANSWER>((resolve) => {
+      answer = resolve;
+    });
+    const onPreviewRewind = jest
+      .fn()
+      .mockReturnValueOnce(pending)
+      .mockResolvedValue(PREVIEW_ANSWER);
+    const props = {
+      onPreviewRewind,
+      onConfirmRewind: jest.fn(),
+      mirrorEvents: battle.events,
+      mirrorSession: buildMirrorSession(battle.events),
+    };
+    const { rerender } = renderSurface(props);
+    await userEvent.click(
+      screen.getByTestId('networked-gm-rewind-preview-btn'),
+    );
+    expect(screen.getByTestId('gm-rewind-pending')).toBeVisible();
+    const { events } = advancePhase(battle);
+    rerender(
+      surface({
+        ...props,
+        mirrorEvents: events,
+        mirrorSession: buildMirrorSession(events),
+      }),
+    );
+    await act(async () => answer(PREVIEW_ANSWER));
+    expect(screen.queryByTestId('gm-rewind-preview-dialog')).toBeNull();
+    if (!screen.queryByTestId('networked-gm-rewind-preview-btn'))
+      openMatchDetails();
+    await userEvent.click(
+      screen.getByTestId('networked-gm-rewind-preview-btn'),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('gm-rewind-confirm')).toBeEnabled(),
+    );
+    expect(onPreviewRewind).toHaveBeenCalledTimes(2);
+    expect(props.onConfirmRewind).not.toHaveBeenCalled();
+  });
+
   it('shows the blast radius the producer answered with', async () => {
     const onPreviewRewind = jest.fn().mockResolvedValue(PREVIEW_ANSWER);
     renderSurface({ onPreviewRewind });

@@ -98,7 +98,13 @@ describe('rewind blast radius', () => {
 
   it.each([
     [[], [], 'Nobody will see a difference.', 'No saved record'],
-    [['pid_guest'], [], '1 person will see', 'No saved record'],
+    [['pid_guest'], [], 'Players may see a change.', 'No saved record'],
+    [
+      ['host', 'guest', 'observer'],
+      [],
+      'Players may see a change.',
+      'No saved record',
+    ],
     [[], [artifact()], 'Nobody will see a difference.', '1 saved record of'],
   ])(
     'tells people (%j) and records (%j) apart',
@@ -108,6 +114,7 @@ describe('rewind blast radius', () => {
         PLACE,
       );
       expect(summary).toContain(people);
+      expect(summary).not.toMatch(/\d+ (?:people|person)/);
       expect(summary).toContain(records);
     },
   );

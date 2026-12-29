@@ -229,7 +229,7 @@ describe('GmRewindPreviewDialog — the preview body', () => {
     expect(body).toHaveTextContent(/later orders/i);
     expect(body).not.toHaveTextContent('Turn 1, Movement');
     expect(body).toHaveTextContent('1 saved record');
-    expect(body).toHaveTextContent('2 people will see');
+    expect(body).toHaveTextContent('Players may see a change.');
   });
 
   it('keeps both answers reachable on a narrow viewport', () => {
