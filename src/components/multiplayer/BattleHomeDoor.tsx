@@ -1,5 +1,5 @@
 /** Home access on a running board. The lobby retains its own invitation and QR code. */
-import { useContext, useId } from 'react';
+import { useContext, useId, useRef } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { HOME_DOOR_LINGER_MINUTES } from '@/lib/multiplayer/homeDoorStatus';
@@ -41,6 +41,7 @@ export function BattleHomeDoorPanel(
   const door = useHomeDoorPanel(props);
   const recovery = useContext(PauseRecoveryHost);
   const choiceId = useId();
+  const invitationBlock = useRef<HTMLDivElement>(null);
   if (!door) return null;
   const { friendAway, completed, waiting, detailsHost } = props;
   const {
@@ -225,14 +226,24 @@ export function BattleHomeDoorPanel(
               {guests}
             </BattleRow>
             {friendAway && advice && <BattleRow>{advice}</BattleRow>}
-            <DoorDetails title="Invitation for Other Devices">
+            <DoorDetails
+              title="Invitation for Other Devices"
+              reveal={invitationBlock}
+            >
               {!friendAway && advice}
               <p>
                 {pending
                   ? 'A code opens a lobby. Only the host can move a seat.'
                   : 'Share the address and code only if asked.'}
               </p>
-              <div className="grid">{invitation}</div>
+              {/* Leave room for all 28 URL characters and a 4px bottom inset. */}
+              <div
+                ref={invitationBlock}
+                data-home-invitation=""
+                className="-mx-2 grid min-h-16 content-center pl-1"
+              >
+                {invitation}
+              </div>
             </DoorDetails>
             <BattleRow>
               <span>

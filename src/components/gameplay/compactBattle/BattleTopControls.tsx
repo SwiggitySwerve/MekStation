@@ -228,7 +228,9 @@ export function BattleTopControls({
         at="round"
         className={styles.roundWindow}
         data-inspecting={
-          (phone && finished && (panel === 'unit' || panel === 'roster')) ||
+          (phone &&
+            finished &&
+            (panel === 'unit' || panel === 'roster' || panel === 'details')) ||
           undefined
         }
         data-movement-list={!!surface?.movementActor || undefined}

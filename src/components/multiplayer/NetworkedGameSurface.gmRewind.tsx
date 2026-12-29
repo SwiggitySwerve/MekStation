@@ -181,7 +181,7 @@ export function NetworkedGmRewindControls({
       className="border-edge-box flex flex-wrap gap-2 border-t p-2"
     >
       <BattleAction
-        icon="step-back"
+        icon="rewind"
         label="Rewind Battle…"
         data-match-action
         type="button"

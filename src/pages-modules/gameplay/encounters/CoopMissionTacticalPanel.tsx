@@ -294,6 +294,7 @@ function CoopMissionTacticalSession({
         pausedInfo={session.pausedInfo}
         closedInfo={session.closedInfo}
         onReconnect={session.reconnectNow}
+        sessionError={session.error}
         intentError={session.intentError}
         wentBackTo={session.wentBackTo}
         onClearIntentError={session.clearIntentError}

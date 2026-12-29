@@ -9,7 +9,9 @@ import {
 } from './labelMetrics';
 import { liftClear, rectsOverlap } from './labelReserve';
 import {
+  LabelDetail,
   LabelSlot,
+  type ILabelLayoutItem,
   type ILabelModelBounds,
   type ILabelPlacement,
   type ILabelPoint,
@@ -114,6 +116,34 @@ export function fitHeadSlot(
     rect,
     slot: rect.y === head.y ? LabelSlot.Above : LabelSlot.AboveHigh,
   };
+}
+
+/** Keep the arrow small but reserve a full tap beside the unit, level
+ * with its base. The usual side slots start at the top of the silhouette. */
+export function foldedHeading(
+  item: ILabelLayoutItem,
+  model: IModelBox,
+  chip: number,
+  clear: (rect: ILabelRect) => boolean,
+): ILabelPlacement | null {
+  const size = 44;
+  for (const slot of [LabelSlot.Right, LabelSlot.Left]) {
+    const side = slotRect(slot, size, size, model, size / 2);
+    const rect = offsetRect({ ...side, y: -size / 2 }, item.anchor);
+    if (clear(rect))
+      return {
+        id: item.id,
+        detail: LabelDetail.Arrow,
+        slot,
+        rect,
+        wellSize: chip,
+        plate: null,
+        leader: null,
+        overlapped: false,
+        focusChip: true,
+      };
+  }
+  return null;
 }
 
 /** Supply a converted inset if both rectangles are in map coordinates. */

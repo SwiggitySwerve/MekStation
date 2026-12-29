@@ -464,6 +464,45 @@ describe('NetworkedGameSurface — rejected intent', () => {
     },
   );
 
+  it('moves an earlier rewind to the inbox only once play has ended', () => {
+    const game = buildServerPhaseSession(true);
+    const intentError = {
+      kind: IntentNoticeKind.WentBack,
+      reason: 'The game master went back to Turn 1, Heat.',
+    };
+    const { update, onClearIntentError } = renderSurface({
+      fitViewport: true,
+      intentError,
+    });
+    expect(screen.getByTestId('intent-notice-toast')).toBeVisible();
+    const events = [
+      ...game.events,
+      createGameEndedEvent(
+        game.id,
+        game.events.at(-1)!.sequence + 1,
+        5,
+        GamePhase.Movement,
+        'draw',
+        'turn_limit',
+      ),
+    ];
+    update({
+      session: buildMirrorSession(events),
+      events,
+    });
+    const notice = screen.getByTestId('intent-notice-toast');
+    expect(notice).not.toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Show \d+ unread message/ }),
+    );
+    expect(notice).toBeVisible();
+    expect(notice).toHaveTextContent(intentError.reason);
+    fireEvent.click(
+      within(notice).getByRole('button', { name: 'Dismiss notice' }),
+    );
+    expect(onClearIntentError).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps a routine host change in the inbox until opened', () => {
     const { onClearIntentError } = renderSurface({
       fitViewport: true,

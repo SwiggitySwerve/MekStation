@@ -22,7 +22,7 @@ import {
   preparePhysicalLayout,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
-import { showPad } from './helpers/mobileBattle';
+import { expectClearBoard, showPad } from './helpers/mobileBattle';
 import {
   battleAdvance as phaseAdvance,
   declineActivation as passActivation,
@@ -1756,6 +1756,26 @@ test.describe('battle history drawer @game @command-screen', () => {
     await expect(current).toBeInViewport();
     await expect(current).not.toHaveAttribute('data-row-id', firstRoll!);
     await page.screenshot({ path: info.outputPath('history-search.png') });
+
+    // A match can start in view, then slide under the edge as the buttons
+    // above it grow to their phone height. Check after both layouts settle.
+    const secondRoll = await current.getAttribute('data-row-id');
+    const rowsSettled = () =>
+      expect
+        .poll(() =>
+          list.evaluate((el) => el.getAnimations({ subtree: true }).length),
+        )
+        .toBe(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator('[data-phone-battle]')).toHaveCount(0);
+    await rowsSettled();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(drawer).toHaveAttribute('data-phone-log', 'true');
+    await rowsSettled();
+    await expect(current).toHaveAttribute('data-row-id', secondRoll!);
+    await expect(current).toBeInViewport({ ratio: 1 });
+    await expectClearBoard(page, 'Search result after resizing the battle log');
+
     await search.press('Shift+Enter');
     await expect(count).toHaveText(`1 of ${rolls}`);
     await expect(current).toHaveAttribute('data-row-id', firstRoll!);

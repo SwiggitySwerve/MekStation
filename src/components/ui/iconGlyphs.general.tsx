@@ -311,6 +311,14 @@ export const generalGlyphs = {
   'step-forward': <path d="m14 5 7 7-7 7V5ZM14 12H3" />,
   'skip-back': <path d="M3 3v18M20 3 6 12l14 9V3Z" />,
   restart: <path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />,
+  rewind: (
+    <path
+      fill="currentColor"
+      stroke="none"
+      fillRule="evenodd"
+      d="M2 12L11 4V20ZM12 12L22 4V20Z"
+    />
+  ),
   replay: <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5M10 9v6l5-3-5-3Z" />,
   loop: (
     <path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" />

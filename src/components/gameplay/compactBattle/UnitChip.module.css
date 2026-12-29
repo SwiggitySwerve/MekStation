@@ -299,7 +299,7 @@
 }
 .battle[data-phone-battle] .controls .viewerSide {
   position: absolute;
-  top: 3px;
+  top: 4px;
   left: 0;
   width: var(--phone-name-width);
   max-width: none;
@@ -316,12 +316,37 @@
   font-size: 12px;
   line-height: 14px;
 }
-.battle[data-phone-battle]
-  .controls
-  .captions:has(> .viewerSide)
-  + .unit
+.battle[data-phone-battle] .controls .captions:has(> .viewerSide) + .unit {
   .unitFocus {
-  padding-top: 12px;
+    padding-top: 16px;
+    strong {
+      white-space: nowrap;
+    }
+    strong:has(> span) {
+      display: flex;
+      align-items: center;
+      white-space: pre;
+      > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+  }
+  /* The side and the unit each get one line. Keep the viewing cue in
+     the same gutter as the roster arrow, beside the unit it describes. */
+  .unitFocus:has([data-icon-name='eye']) {
+    padding-right: 24px;
+    &::after {
+      top: 8px;
+      right: 9px;
+    }
+  }
+  svg[data-icon-name='eye'] {
+    display: block;
+    position: absolute;
+    right: 4px;
+    bottom: 6px;
+  }
 }
 .battle[data-phone-battle] .controls .unitFocus strong {
   white-space: normal;

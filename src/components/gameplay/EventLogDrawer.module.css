@@ -88,6 +88,9 @@
   line-height: 1.25rem;
 }
 .drawer [data-testid='event-row'] {
+  /* Windowing measures every row above the match on resize. Its final
+     geometry must be available before the search position is applied. */
+  transition-property: color, background-color, box-shadow;
   min-height: 2rem;
   padding-inline: 0.75rem;
   overflow-wrap: anywhere;

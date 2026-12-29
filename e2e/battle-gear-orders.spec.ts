@@ -232,12 +232,23 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
     const { panel, target } = await openMeleeOrders(page);
     await expectClearBoard(page, 'Melee target and attack');
     await expect(target).toBeInViewport({ ratio: 1 });
+    const targetName = target.getByText(/^Awesome/);
+    await expect
+      .poll(() =>
+        targetName.evaluate((name) => {
+          const range = document.createRange();
+          range.selectNodeContents(name);
+          return range.getClientRects().length;
+        }),
+      )
+      .toBe(1);
     const punches = panel
       .getByTestId('physical-attack-preview-toggle-punch-bothArms')
       .first();
     // Check the full best-chance row before scrolling to both arm rolls.
     const best = panel.locator('[data-eligible=true] button').first();
     await expect(best).toBeInViewport({ ratio: 1 });
+    await expect(best.getByText('Fall on miss')).toBeInViewport({ ratio: 1 });
     const attack = best.locator('span').first();
     await expect(attack).toHaveText(/Kick/);
     expect(

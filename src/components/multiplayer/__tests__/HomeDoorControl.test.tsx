@@ -252,6 +252,32 @@ it('during the battle keeps to the code and Turn Off', async () => {
   ).toBeNull();
 });
 
+it('opens the invitation at the address, moving just the battle details list', async () => {
+  const url = 'http://192.168.200.254:65535';
+  current = { addresses, status: { ...openState.status, url, port: 65535 } };
+  render(
+    <div data-battle-panel="details">
+      <div data-battle-scroll="">{control({ status: 'active' })}</div>
+    </div>,
+  );
+  const share = await screen.findByText('Invitation for Other Devices');
+  const body = share.closest<HTMLElement>('[data-battle-scroll]')!;
+  const block = screen.getByText('Address').parentElement!;
+  expect(block).toContainElement(screen.getByText(url));
+  expect(block).toContainElement(screen.getByText('ABCD EFGH'));
+  jest
+    .spyOn(body, 'getBoundingClientRect')
+    .mockReturnValue({ top: 442 } as DOMRect);
+  jest
+    .spyOn(block, 'getBoundingClientRect')
+    .mockReturnValue({ top: 522 } as DOMRect);
+  body.scrollTop = 60;
+  fireEvent.click(share);
+  await waitFor(() => expect(body.scrollTop).toBe(140));
+  fireEvent.click(share);
+  expect(body.scrollTop).toBe(140);
+});
+
 it('gives the invitation a separate row above the disconnect control', async () => {
   current = openState;
   const { rerender } = render(control({ status: 'active' }));

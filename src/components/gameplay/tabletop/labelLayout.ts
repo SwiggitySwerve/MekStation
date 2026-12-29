@@ -53,6 +53,7 @@ import { labelRoutes, leaderLanes, type ILabelRoutes } from './labelRoute';
 import {
   verticalLeader,
   fitHeadSlot,
+  foldedHeading,
   leaderFor,
   leaderLength,
   leaderMeets,
@@ -430,14 +431,19 @@ export function layoutTabletopScene(
       };
     }
     // No line crosses the board. Keep priority names and fold other tags.
+    const detour = metrics.finished && placement.leader?.bends?.length;
     if (
-      (metrics.controls || (metrics.nearbyNames && metrics.windows?.length)) &&
+      (detour ||
+        metrics.controls ||
+        (metrics.nearbyNames && metrics.windows?.length)) &&
       tooFar(placement) &&
       isSecondaryLabel(item)
     ) {
       const arrow = candidates.find((c) => c.detail === LabelDetail.Arrow)!;
-      placement = null;
-      for (const slot of arrow.slots) {
+      const clear = (rect: ILabelRect) =>
+        fits(rect, LabelDetail.Full) && !meetsKeepout(rect);
+      placement = detour ? foldedHeading(item, model, chip, clear) : null;
+      for (const slot of placement ? [] : arrow.slots) {
         const rect = rectFor(arrow, slot);
         if (!fits(rect, arrow.detail) || meetsKeepout(rect)) continue;
         placement = place(arrow, slot, rect);

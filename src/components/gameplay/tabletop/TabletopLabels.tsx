@@ -131,18 +131,19 @@ export function TabletopLabels({
   // Keep phone and shared movement labels clear of reachable hex costs.
   // The active unit's plate uses its selection colour on both layouts.
   const active = surface?.activeId;
-  const liveTurn = !surface?.finished && !!(active || focus);
+  const finished = !!surface?.finished;
+  const liveTurn = !finished && !!(active || focus);
   const movingId = overviewMoverId(surface);
   const movementOverview = !!movingId;
   // The turn list can cover a neighbour's normal name slot even when
   // the camera has already moved the miniature clear of the list.
   const roster = surface?.panel === 'roster';
-  const protectAll = !!surface?.finished || movementOverview || roster;
+  const protectAll = finished || movementOverview || roster;
   // Closing Details can leave an off-centre pair below the usual name
   // threshold. Keep the same public names on the finished player board.
   const showPlayerNames =
     surface?.serverMode === 'hosted' &&
-    (surface.finished ? !surface.spectating : surface.panel === 'details');
+    (finished ? !surface.spectating : surface.panel === 'details');
   const nearbyNames =
     !focus && !shooting && (movementOverview || showPlayerNames || roster);
   // In a movement overview even a teammate's plate can intercept
@@ -252,6 +253,7 @@ export function TabletopLabels({
       requireClearNames: shooting || nearbyNames || roster,
       nearbyNames,
       windows,
+      finished,
       controls: liveTurn ? controls : undefined,
       keepouts: obstacles,
     });
@@ -272,6 +274,7 @@ export function TabletopLabels({
     protectAll,
     nearbyNames,
     showPlayerNames,
+    finished,
     liveTurn,
     movementOverview,
     active,

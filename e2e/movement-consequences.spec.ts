@@ -281,11 +281,18 @@ test('the active mover sees its range, pending gait and locked route without res
   }
   // Escape cannot take the speeds off a wide board.
   await leaveOrders(page);
-  // The key to the bands is a map tool. It takes the place of the speeds
-  // until it closes, and focus goes back to the map button.
+  // A wide board keeps the speeds below the open key. Closing the key
+  // returns focus to the map button without changing the chosen gait.
   const run = page.getByTestId('budget-option-run');
-  await openMovementKey(page);
-  await expect(run).toBeHidden();
+  const key = await openMovementKey(page);
+  await expect(run).toBeInViewport({ ratio: 1 });
+  await expectNoOverlap(
+    [
+      { label: 'Map Key', locator: key },
+      { label: 'Run', locator: run },
+    ],
+    'The map key leaves the selected speed clear',
+  );
   await closeBattlePanel(page);
   await expect(page.getByTestId('compact-map')).toBeFocused();
   await expect(page.getByTestId('mp-legend')).toBeHidden();

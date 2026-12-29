@@ -201,7 +201,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Objective',
     find: '[aria-label="Objective"]',
     name: 'Objective',
-    icon: 'trophy',
+    icon: 'objective',
     fold: 'menu',
   },
   {

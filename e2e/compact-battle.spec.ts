@@ -3492,7 +3492,9 @@ test('the game master corrects a shot on a phone and a wide screen @game', async
         .getByLabel('Points Lost', { exact: true })
         .fill(String(damage));
     }
-    await expect(page.getByTestId('gm-attack-changes')).toContainText('→');
+    const changes = page.getByTestId('gm-attack-changes');
+    await expect(changes).toContainText(/(?:armor|structure) \d+/);
+    await expect(changes).not.toContainText('→');
     const approve = page.getByTestId('gm-intervention-approve');
     await approve.scrollIntoViewIfNeeded();
     await expect(approve).toBeInViewport({ ratio: 1 });

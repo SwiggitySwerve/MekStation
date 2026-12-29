@@ -304,7 +304,7 @@ export function GmRewindPreviewDialog({
         className="relative bottom-12 flex flex-col focus:outline-none"
       >
         <BattleHeading
-          icon="restart"
+          icon="rewind"
           id={titleId}
           label={committed ? 'Battle Rewound' : 'Rewind This Battle?'}
         />

@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import React from 'react';
 
 import type {
@@ -1041,6 +1041,75 @@ it.each([
     if (detail === 'full') {
       expect(queryByText('Atlas')).toBeInTheDocument();
       expect(queryByText('Marauder')).toBeInTheDocument();
+    }
+  },
+);
+
+it.each([GameSide.Player, GameSide.Opponent])(
+  'folds a finished tank name that would wrap around the Atlas for %s',
+  (viewerSide) => {
+    const scale = 1.267;
+    const tank: IUnitToken = {
+      ...mech({ unitId: 'tank', name: 'Demolisher II Heavy Tank' }),
+      unitType: TokenUnitType.Vehicle,
+      side: GameSide.Opponent,
+      facing: Facing.South,
+    };
+    const atlas = mech({
+      unitId: 'atlas',
+      name: 'Atlas AS7-D',
+      position: { q: 0, r: 1 },
+    });
+    const focusUnit = jest.fn();
+    const surface = {
+      serverMode: 'hosted',
+      finished: {},
+      canFocus: (id: string) =>
+        (id === tank.unitId ? tank : atlas).side === viewerSide,
+      focusUnit,
+    } as unknown as IBattleSurface;
+    // At 320 x 568 the result reserves two extra roster rows. The old
+    // connector ran from the tank down past the Atlas to y=401.
+    const { container, getByTestId, queryByTestId } = render(
+      <BattleSurface.Provider value={surface}>
+        <svg>
+          <TabletopLabels
+            viewerSide={viewerSide}
+            tokens={[atlas, tank]}
+            projection={projection}
+            scale={scale}
+            visibleRect={{
+              x: -160 / scale,
+              y: -296 / scale,
+              width: 320 / scale,
+              height: 568 / scale,
+            }}
+            overlayKeepouts={[{ x: -120, y: -292, width: 240, height: 224 }]}
+          />
+        </svg>
+      </BattleSurface.Provider>,
+    );
+    const tag = container.querySelector('[data-unit-id="tank"]')!;
+    expect(tag).toHaveAttribute('data-detail', 'arrow');
+    expect(
+      tag.querySelector('[data-testid="tabletop-label-leader"]'),
+    ).toBeNull();
+    expect(container.querySelector('[data-unit-id="atlas"]')).toHaveAttribute(
+      'data-detail',
+      'full',
+    );
+    if (viewerSide === tank.side) {
+      const button = getByTestId('unit-focus-label-tank');
+      expect(button).toHaveAccessibleName(/Focus on Demolisher II Heavy Tank/);
+      expect(button).toHaveAttribute('width', '44');
+      expect(button).toHaveAttribute('height', '44');
+      fireEvent.click(button);
+      fireEvent.keyDown(button, { key: 'Enter' });
+      expect(focusUnit).toHaveBeenCalledTimes(2);
+      expect(focusUnit).toHaveBeenCalledWith(tank.unitId);
+    } else {
+      expect(queryByTestId('unit-focus-label-tank')).toBeNull();
+      expect(tag).toHaveAccessibleName(/Demolisher II Heavy Tank/);
     }
   },
 );

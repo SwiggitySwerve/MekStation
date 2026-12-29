@@ -84,8 +84,8 @@ it('asks for the trooper of a squad, and says who dies', async () => {
   await user.clear(screen.getByLabelText('Points Lost'));
   await user.type(screen.getByLabelText('Points Lost'), '11');
   const changes = screen.getByTestId('gm-attack-changes');
-  expect(changes).toHaveTextContent('Trooper 2: armor 5 → 10');
-  expect(changes).toHaveTextContent('Trooper 4: armor 10 → 0, alive → dead');
+  expect(within(changes).getByText('Trooper 2: armor 10')).toBeVisible();
+  expect(within(changes).getByText('Trooper 4: armor 0, dead')).toBeVisible();
 });
 
 it('corrects a hit on several locations, each with its own loss', async () => {
@@ -101,7 +101,7 @@ it('corrects a hit on several locations, each with its own loss', async () => {
   await choose(user, 'Location 2', 'Left Leg');
   await user.type(screen.getByLabelText('Points Lost 2'), '3');
   expect(screen.getByTestId('gm-attack-changes')).toHaveTextContent(
-    /^Left Leg: armor 41 → 38$/,
+    /^Left Leg: armor 38$/,
   );
   expect(onChange).toHaveBeenLastCalledWith(
     expect.objectContaining({
@@ -149,7 +149,7 @@ it('asks a platoon only for its troopers', async () => {
   expect(screen.getByLabelText('Troopers Lost')).toBeInTheDocument();
   await choose(user, 'Result', 'Miss');
   expect(screen.getByTestId('gm-attack-changes')).toHaveTextContent(
-    /^Troopers \d+ → \d+$/,
+    /^Troopers 28$/,
   );
 });
 

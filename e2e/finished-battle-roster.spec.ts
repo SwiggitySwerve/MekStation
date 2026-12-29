@@ -989,6 +989,9 @@ for (const device of ['phone', 'desktop'])
         await expectClearDetails(player);
         if (device === 'phone') {
           for (const [width, height] of [
+            [320, 568],
+            [568, 320],
+            [375, 667],
             [480, 844],
             [540, 844],
             [844, 390],
@@ -996,6 +999,23 @@ for (const device of ['phone', 'desktop'])
           ]) {
             await player.setViewportSize({ width, height });
             await expectClearDetails(player);
+            await expectClearMap(player, 'Finished Match Details');
+            // The first action row must fit without scrolling. A panel can
+            // leave the map clear while clipping the bottom of its buttons.
+            const panel = battlePanel(player);
+            const actions =
+              player === host
+                ? panel.getByRole('button', {
+                    name: /^(Rewind Battle|Correct a Value)/,
+                  })
+                : panel.getByTestId('lobby-match-header').locator('a, summary');
+            await expect(actions).toHaveCount(2);
+            for (const action of await actions.all()) {
+              await expect(action).toBeInViewport({ ratio: 1 });
+              const box = await action.boundingBox();
+              expect(box?.width).toBeGreaterThanOrEqual(44);
+              expect(box?.height).toBeGreaterThanOrEqual(44);
+            }
           }
         }
         await closeBattlePanel(player);

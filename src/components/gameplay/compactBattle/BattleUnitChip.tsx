@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { ViewerSideLabel } from '@/components/multiplayer/SideMark';
+import { sideInk, ViewerSideLabel } from '@/components/multiplayer/SideMark';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IBattlePanelControls } from './useBattlePanels';
@@ -11,7 +11,10 @@ import { viewerSideOf } from '../GameplayLayout.types';
 import { spokenSide } from '../sideLook';
 import { deriveLabelNames } from '../tabletop/labelNames';
 import { labelledTokens } from '../tabletop/TabletopLabels';
-import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
+import {
+  shortUnitLabels,
+  splitShortLabel,
+} from '../TacticalTurnRail/TacticalTurnRail.labels';
 import { pilotInName } from '../unitDesignNames';
 import { battleStyles as styles } from './battleStyles';
 import { useBattleSurface } from './BattleSurface';
@@ -78,6 +81,18 @@ export function BattleUnitChip({
       : undefined;
   // Follow the visible camera subject, even when the other side is acting.
   const enemy = ownSide && unit && unit.side !== viewer;
+  const twoLines = surface?.phone && ownSide;
+  const compactViewing = twoLines && (viewing || enemy);
+  const markedSide = token?.side ?? (compactViewing ? unit?.side : undefined);
+  // The map puts the computer mark last, after any distinguishing number.
+  const stem = twoLines
+    ? splitShortLabel(
+        token?.playedBy
+          ? visibleName.slice(0, visibleName.lastIndexOf(' '))
+          : visibleName,
+      ).stem
+    : visibleName;
+  const suffix = visibleName.slice(stem.length);
   const rosterName =
     name && !name.includes(visibleName)
       ? `${visibleName}, ${name}`
@@ -121,17 +136,28 @@ export function BattleUnitChip({
           aria-label={`${viewing ? 'Viewing ' : ''}${enemy && !side ? 'Enemy ' : ''}${rosterName}${side}, team roster`}
         >
           <span>
-            {(viewing || enemy) && (
-              <small className={styles.viewing}>
-                {viewing && 'Viewing'}
-                {viewing && enemy && ' '}
-                {enemy && 'Enemy'}
-              </small>
+            {compactViewing ? (
+              <AppIcon
+                name="eye"
+                size="inline"
+                style={markedSide ? { color: sideInk(markedSide) } : undefined}
+              />
+            ) : (
+              (viewing || enemy) && (
+                <small className={styles.viewing}>
+                  {viewing && 'Viewing'}
+                  {viewing && enemy && ' '}
+                  {enemy && 'Enemy'}
+                </small>
+              )
             )}
             {!label && !tag ? (
               <AppIcon name="force" size="control" />
             ) : (
-              <strong data-side={token?.side}>{visibleName}</strong>
+              <strong data-side={markedSide}>
+                {suffix ? <span>{stem}</span> : stem}
+                {suffix}
+              </strong>
             )}
           </span>
         </button>

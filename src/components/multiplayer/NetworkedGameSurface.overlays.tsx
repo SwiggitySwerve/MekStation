@@ -555,6 +555,7 @@ export function IntentErrorToast({
         !informational
           ? 'refusal'
           : pastVote ||
+              (completed && kind === IntentNoticeKind.WentBack) ||
               kind === IntentNoticeKind.LastOrderAccepted ||
               kind === IntentNoticeKind.HostChanged
             ? 'news'

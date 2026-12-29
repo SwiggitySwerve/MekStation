@@ -86,10 +86,10 @@ export function TabletopTag({
   const focused = surface?.focusedId === token.unitId;
   const found = React.useContext(NewlyFound).has(token.unitId);
   const interactive =
-    text !== null && plate !== null && surface?.canFocus(token.unitId);
+    (plate !== null || placement.focusChip) && surface?.canFocus(token.unitId);
   const action = focused ? 'Show battlefield' : 'Focus on';
   const wellCentre =
-    plate === null ? wellSize / 2 : plate.wellInset + plate.wellPx / 2;
+    plate === null ? rect.width / 2 : plate.wellInset + plate.wellPx / 2;
   return (
     <g
       data-testid="tabletop-label"

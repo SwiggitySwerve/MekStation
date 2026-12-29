@@ -26,7 +26,7 @@ import { GmWhatStays } from './GmWhatStays';
 
 type Kind = NonNullable<IUnitGameState['combatState']>['kind'] | undefined;
 
-/** "Left Arm: armor 5 → 10", "Trooper 2: alive → dead", "Troopers 28 → 21". */
+/** Preview only the resulting values at each affected location. */
 function changeText(
   kind: Kind,
   held: ReturnType<typeof heldDamageValues>,
@@ -37,17 +37,16 @@ function changeText(
   }: { location: string; armor: number; structure: number },
 ): string {
   const inside = held.structure[structureLocationOf(location)];
-  if (kind === 'platoon') return `Troopers ${inside} → ${structure}`;
+  if (kind === 'platoon') return `Troopers ${structure}`;
   const parts: string[] = [];
-  if (held.armor[location] !== armor)
-    parts.push(`armor ${held.armor[location]} → ${armor}`);
+  if (held.armor[location] !== armor) parts.push(`armor ${armor}`);
   if (inside !== structure)
     parts.push(
       kind === 'squad'
         ? structure > 0
-          ? 'dead → alive'
-          : 'alive → dead'
-        : `structure ${inside} → ${structure}`,
+          ? 'alive'
+          : 'dead'
+        : `structure ${structure}`,
     );
   return `${unitLocationDisplayLabel(location)}: ${parts.join(', ')}`;
 }

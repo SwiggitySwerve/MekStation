@@ -30,6 +30,7 @@ const sendIntent = jest.fn();
 const surfaceProps: Record<string, unknown>[] = [];
 let mockRealSurface = false;
 let sessionStatus = 'ready';
+let sessionError: { reason: string } | null = null;
 let sessionClosedInfo: { code?: string; reason?: string } | null = null;
 let sessionMirror: unknown = null;
 let sessionLoadFailed: MatchLoadFailure = false;
@@ -60,7 +61,7 @@ jest.mock('@/hooks/useMultiplayerSession', () => ({
       status: sessionStatus,
       lobbyState: null,
       events: [],
-      error: null,
+      error: sessionError,
       sendIntent: (intent: unknown) => sendIntent(intent),
       lastSeq: -1,
       mirrorSession: sessionMirror,
@@ -203,6 +204,7 @@ beforeEach(() => {
   surfaceProps.length = 0;
   mockRealSurface = false;
   sessionStatus = 'ready';
+  sessionError = null;
   sessionClosedInfo = null;
   sessionMirror = null;
   sessionLoadFailed = false;
@@ -569,6 +571,14 @@ describe('CoopMissionTacticalPanel', () => {
       expect.stringMatching(/\/campaign-1\/missions$/),
     );
     expect(screen.queryByTestId('networked-game-surface')).toBeNull();
+  });
+
+  it('shows the connection failure once while co-op reconnects', async () => {
+    mockRealSurface = true;
+    sessionStatus = 'connecting';
+    sessionError = { reason: 'The host lost connection.' };
+    renderPanel();
+    expect(await screen.findByText(sessionError.reason)).toBeVisible();
   });
 
   it('keeps the battle and links the campaign while the server cannot load it', async () => {

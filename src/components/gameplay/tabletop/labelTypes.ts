@@ -105,6 +105,8 @@ export interface ILabelLayoutMetrics {
   readonly requireClearNames?: boolean;
   /** Find a nearby compact plate before abbreviating a live unit name. */
   readonly nearbyNames?: boolean;
+  /** Finished boards can replace a long detour with a local focus target. */
+  readonly finished?: boolean;
 }
 
 export type LabelTextMeasure = (
@@ -131,4 +133,6 @@ export interface ILabelPlacement {
   } | null;
   /** True only when no free slot existed and the chip was forced. */
   readonly overlapped: boolean;
+  /** Extra room around a folded arrow for the existing focus button. */
+  readonly focusChip?: boolean;
 }

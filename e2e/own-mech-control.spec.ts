@@ -835,7 +835,9 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
         });
         await fix.getByLabel('Points Lost', { exact: true }).fill('7');
       }
-      await expect(fix.getByTestId('gm-attack-changes')).toContainText('→');
+      const changes = fix.getByTestId('gm-attack-changes');
+      await expect(changes).toContainText(/(?:armor|structure) \d+/);
+      await expect(changes).not.toContainText('→');
       await picture(dana, info, 'correct-' + made.replace(' ', '-'));
       await fix.getByTestId('gm-correction-apply').click();
       await expect(fix.getByTestId('gm-correction-status')).toHaveText(

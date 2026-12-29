@@ -273,6 +273,7 @@ describe('NetworkedGameSurface — the preview flow', () => {
     const onConfirmRewind = jest.fn().mockResolvedValue(COMMITTED_ANSWER);
     renderSurface({ onPreviewRewind, onConfirmRewind });
     const opener = screen.getByTestId('networked-gm-rewind-preview-btn');
+    expect(opener.querySelector('[data-icon-name="rewind"]')).toBeVisible();
     await userEvent.click(opener);
     await waitFor(() =>
       expect(screen.getByTestId('gm-rewind-confirm')).toHaveFocus(),
@@ -281,6 +282,7 @@ describe('NetworkedGameSurface — the preview flow', () => {
     // The controls sit in a detail panel that may be transformed; an overlay
     // inside it would cover only that panel and leave the board live.
     const overlay = screen.getByTestId('gm-rewind-preview-overlay');
+    expect(overlay.querySelector('[data-icon-name="rewind"]')).toBeVisible();
     expect(overlay.parentElement).toBe(document.body);
     const viewport = screen.getByTestId('networked-map-viewport');
     expect(viewport).toHaveAttribute('inert');

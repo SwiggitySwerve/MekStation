@@ -29,11 +29,7 @@
 }
 @container battle (orientation:portrait) {
   /* Floating Details must clear the team roster and the bottom controls. */
-  .battle[data-finished]
-    > .panel[data-battle-panel='details']:has(
-      [data-viewer-role='guest-player'],
-      [data-viewer-role='host-gm']
-    ),
+  .battle[data-finished] > .panel[data-battle-panel='details'],
   .battle:not([data-phone-battle]) .panel[data-battle-panel='team'] {
     grid-row-end: above-names;
   }
@@ -118,29 +114,38 @@
   border-radius: 4px;
   transform: rotate(45deg);
 }
-@container battle (orientation: portrait) and (height < 600px) {
-  /* A floating GM sheet on a short phone leaves a column for the two units
-   and starts below the taller result with its wrapped replay action. */
-  .battle[data-finished]
-    > .panel[data-battle-panel='details']:has([data-viewer-role='host-gm']) {
-    width: 15.5rem;
-    max-height: calc(100% - 9.75rem);
+/* The heading, inset, access line and two whole action rows take 158px.
+   The correction editor and confirmation keep their own sizing. */
+.battle[data-finished][data-phone-battle]
+  > .panel[data-battle-panel='details']:not(
+    :has([data-correction-form], [data-order-confirmation])
+  ) {
+  width: min(272px, 100%);
+  max-height: min(100%, 158px);
+  > .body > div {
+    padding: 8px;
+  }
+  [data-testid='lobby-match-header'] :is(a, summary) {
+    width: 44px;
+    height: 44px;
   }
 }
-@container battle (orientation: landscape) and (width >= 48rem) and (height < 540px) {
-  /* Fit finished Details beside the result. The roster below the sheet
-     still identifies the player on a short landscape phone. */
-  .battle[data-finished][data-panel='details']
-    > .panel:has(
-      [data-viewer-role='guest-player'],
-      [data-viewer-role='host-gm']
+/* A second row needs 20% of a 790px long edge. On smaller boards leave
+   two lines for access and a complete action row above the fold. */
+@container battle (width < 390px) or (height < 390px) or ((width < 790px) and (height < 790px)) {
+  .battle[data-finished][data-phone-battle]
+    > .panel[data-battle-panel='details']:not(
+      :has([data-correction-form], [data-order-confirmation])
     ) {
-    width: min(21rem, 50cqw - var(--panel-left) - 6.25rem);
-  }
-}
-@container battle (orientation: landscape) and (width < 48rem) and (height < 540px) {
-  .battle[data-finished] > .panel[data-battle-panel='details'] {
-    max-width: calc(100cqw - var(--panel-left) - var(--notice-inset) - 12rem);
+    width: min(200px, 100%);
+    max-height: min(100%, 126px);
+    > .body > div {
+      padding-block: 4px;
+    }
+    [data-testid='network-command-authority-projection'] {
+      min-height: 32px;
+      align-content: center;
+    }
   }
 }
 .battle[data-finished] .roster [data-force-tone] [data-testid$='-label'] {

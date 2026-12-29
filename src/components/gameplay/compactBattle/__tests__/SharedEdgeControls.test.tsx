@@ -534,14 +534,15 @@ it('distinguishes viewing a visible unit from commanding it without naming hidde
 });
 
 it('matches the viewed Atlas to its public map side and counts only visible teammates', () => {
-  const base = view(true);
+  const base = view(true, true);
+  const show = jest.fn();
   const units = ['a', 'e', 'z'].map((id) => ({
     ...base.session.units[0],
     id,
     name: NAMES.a,
     side: id === 'e' ? GameSide.Opponent : GameSide.Player,
   }));
-  const chip = (focusedId: string, reveal = false) => {
+  const chip = (focusedId: string, reveal = false, computer = false) => {
     const tokens: IGameplayLayoutViewProps['tokens'] = units.map(
       ({ id, side, name }) => ({
         unitType: TokenUnitType.Mech,
@@ -554,6 +555,7 @@ it('matches the viewed Atlas to its public map side and counts only visible team
         name,
         side,
         designation: 'AS7-D',
+        playedBy: computer ? 'computer' : undefined,
         fogStatus: id === 'z' && !reveal ? 'lastKnown' : 'visible',
       }),
     );
@@ -575,14 +577,17 @@ it('matches the viewed Atlas to its public map side and counts only visible team
             isHiddenFromViewer: (id) => id === 'z' && !reveal,
           }}
           panel={null}
-          show={jest.fn()}
+          show={show}
         />
       </BattleSurface.Provider>
     );
   };
   const { rerender } = render(chip('e'));
   const focus = screen.getByTestId('compact-focus');
-  expect(focus.querySelector('strong')).toHaveTextContent(/^Atlas$/);
+  // The side caption already takes the first line of the 44px phone button.
+  expect(focus).toHaveAccessibleDescription('You · Alpha');
+  expect(focus).toHaveTextContent(/^Atlas$/);
+  expect(focus.querySelector('[data-icon-name="eye"]')).toBeVisible();
   expect(focus.querySelector('strong')).toHaveAttribute(
     'data-side',
     GameSide.Opponent,
@@ -590,8 +595,11 @@ it('matches the viewed Atlas to its public map side and counts only visible team
   expect(focus).toHaveAccessibleName(
     'Viewing Atlas AS7-D, opposing, team roster',
   );
+  fireEvent.click(focus);
+  expect(show).toHaveBeenCalledWith('team', focus);
   rerender(chip('a'));
-  expect(focus.querySelector('strong')).toHaveTextContent(/^Atlas$/);
+  expect(focus).toHaveTextContent(/^Atlas$/);
+  expect(focus.querySelector('[data-icon-name="eye"]')).toBeVisible();
   expect(focus.querySelector('strong')).toHaveAttribute(
     'data-side',
     GameSide.Player,
@@ -601,7 +609,12 @@ it('matches the viewed Atlas to its public map side and counts only visible team
   );
   rerender(chip('a', true));
   expect(focus.querySelector('strong')).toHaveTextContent(/^Atlas 1$/);
+  rerender(chip('a', true, true));
+  // Only the chassis can shrink. Keep the ordinal and AI mark outside it.
+  expect(focus.querySelector('strong')).toHaveTextContent(/^Atlas 1 \(AI\)$/);
+  expect(focus.querySelector('strong > span')).toHaveTextContent(/^Atlas$/);
   rerender(chip('z'));
   expect(focus).toHaveAccessibleName('Forces, team roster');
   expect(focus.querySelector('[data-side]')).toBeNull();
+  expect(focus.querySelector('[data-icon-name="eye"]')).toBeNull();
 });

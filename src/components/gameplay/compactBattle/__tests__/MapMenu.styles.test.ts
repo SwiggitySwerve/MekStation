@@ -121,6 +121,37 @@ it('floats Match Details over the same map for every hosted role', () => {
   expect(limits).toContain('min(100%, 20cqmax, 48cqmin)');
 });
 
+it('keeps the same finished board layout when a different seat opens Match Details', () => {
+  const css = postcss.parse(
+    read('src/components/gameplay/compactBattle/FinishedBattle.module.css'),
+  );
+  css.walkRules((rule) => {
+    expect(rule.selector).not.toContain('data-viewer-role');
+  });
+});
+
+it('fits complete action rows below the final access line on both phone layouts', () => {
+  const css = postcss.parse(
+    read('src/components/gameplay/compactBattle/FinishedBattle.module.css'),
+  );
+  const limits: string[] = [];
+  css.walkRules((rule) => {
+    if (!rule.selector.includes("[data-battle-panel='details']")) return;
+    rule.walkDecls('max-height', (decl) => {
+      limits.push(decl.value);
+    });
+  });
+  const heading = 44 + 1;
+  const firstAction = 44 + 1;
+  // Small phones wrap the access line. Tall phones add the room actions.
+  expect(limits).toContain(
+    `min(100%, ${heading + 4 + 2 * 16 + firstAction}px)`,
+  );
+  expect(limits).toContain(
+    `min(100%, ${heading + 8 + 16 + firstAction + 44}px)`,
+  );
+});
+
 it('paints the whole phone map target and spaces its rows and rotation pair', () => {
   const root = read(
     'src/components/gameplay/compactBattle/CompactBattle.module.css',

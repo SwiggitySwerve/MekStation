@@ -218,7 +218,9 @@ export function useHomeDoorPanel({
     <>
       <span className="min-w-0 [overflow-wrap:anywhere]">
         Address{' '}
-        <span className="text-text-theme-primary font-mono select-all">
+        <span
+          className={`text-text-theme-primary font-mono select-all ${inBattle ? 'inline-block max-w-full text-xs leading-5' : ''}`}
+        >
           {status.url}
         </span>
       </span>

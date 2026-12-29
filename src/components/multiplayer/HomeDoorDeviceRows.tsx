@@ -64,9 +64,27 @@ interface ILobbyDeviceControls {
 export function DoorDetails({
   title,
   children,
-}: React.PropsWithChildren<{ title: React.ReactNode }>): React.ReactElement {
+  reveal,
+}: React.PropsWithChildren<{
+  title: React.ReactNode;
+  reveal?: React.RefObject<HTMLDivElement | null>;
+}>): React.ReactElement {
   return (
-    <details className="border-edge-box min-w-0 border-b">
+    <details
+      className="border-edge-box min-w-0 border-b"
+      onToggle={(event) => {
+        const group = reveal?.current;
+        if (!event.currentTarget.open || !group) return;
+        // Scroll only Match Details. Leave the pause and the page in place.
+        const body = group.closest<HTMLElement>(
+          '[data-battle-panel="details"] [data-battle-scroll]',
+        );
+        if (body)
+          body.scrollTop +=
+            group.getBoundingClientRect().top -
+            body.getBoundingClientRect().top;
+      }}
+    >
       <summary className="min-h-11 cursor-pointer px-2 py-3 text-sm font-semibold">
         {title}
       </summary>

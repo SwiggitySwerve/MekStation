@@ -62,27 +62,27 @@
 }
 /* The roster owns the player's side. On a wide board its caption takes the
    line above the unit name. Keep Match Details clear of both. */
-.battle:not([data-phone-battle])
-  > .panel[data-battle-panel='details']:has(
-    [data-viewer-role='guest-player'],
-    [data-viewer-role='host-gm']
-  ) {
+.battle:not([data-phone-battle]) > .panel[data-battle-panel='details'] {
   grid-row-end: above-names;
 }
 .battle[data-phone-battle] > .panel[data-battle-panel='details'] {
   grid-column: rail-start / rail-end;
   margin-inline-start: 0;
   width: min(17rem, 100%);
-  --details-room: min(20cqmax, 48cqmin);
-  max-height: min(100%, var(--host-rows, var(--details-room)));
+  max-height: min(100%, 20cqmax, 48cqmin);
 }
-/* The host sees the heading, inset, authority line and a whole action row.
-   Only show GM tools when their divider and 44px buttons fit together. */
-.panel[data-battle-panel='details']:has([data-viewer-role='host-gm']) {
-  --first-actions: calc(45px + 8px + 16px + 44px);
-  --host-rows: calc(
-    var(--first-actions) +
-      round(down, max(0px, var(--details-room) - var(--first-actions)), 45px)
+/* In the live action list, keep the inset, authority line and first row
+   together. Below the 45px heading, show only whole 44px rows and dividers.
+   The correction form and order confirmation replace this list. */
+.battle[data-phone-battle]
+  > .panel[data-battle-panel='details']
+  > .body:has([data-testid='concede-button']):has(
+    [data-testid='networked-gm-correction']
+  ):not(:has([data-correction-form], [data-order-confirmation])) {
+  --first-actions: calc(8px + 16px + 44px);
+  --action-room: calc(min(20cqmax, 48cqmin) - 45px - var(--first-actions));
+  max-height: calc(
+    var(--first-actions) + round(down, max(0px, var(--action-room)), 45px)
   );
 }
 @container battle (width < 360px) or (height < 360px) {
@@ -820,6 +820,12 @@
   /* Two 44px choices and the divider. Leave the preview its full height. */
   .panel:has(> .forecastHeading:empty) > [data-wheel-rim] + .body {
     max-height: 89px;
+  }
+  /* The 208px sheet shares its width with the scroll rim. Keep the model
+     and attack count on one line above the first attack and its warning. */
+  .orderBody [data-testid='physical-attack-target-list'] [role='radio'] {
+    padding: 0 4px;
+    font-size: 12px;
   }
 }
 /* Leave room for the L and R beside two complete arm readings. */
