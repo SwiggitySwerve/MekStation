@@ -84,7 +84,7 @@ describe('NetworkedAuthorityStrip', () => {
     // Negative: the raw kebab token is never the visible copy.
     expect(strip).not.toHaveTextContent('host-validated-intent');
     expect(strip).not.toHaveTextContent('GM-private');
-    expect(strip).not.toHaveTextContent('GM only');
+    expect(strip).not.toHaveTextContent('You see private details');
   });
 
   it('labels every viewer role and command path without raw tokens', () => {
@@ -127,7 +127,7 @@ describe('NetworkedAuthorityStrip', () => {
     );
     expect(
       screen.getByTestId('network-command-authority-private'),
-    ).toHaveTextContent('Private details for the GM only');
+    ).toHaveTextContent('You see private details');
     expect(
       screen.getByTestId('network-command-authority-role'),
     ).toHaveTextContent(/^Host$/);

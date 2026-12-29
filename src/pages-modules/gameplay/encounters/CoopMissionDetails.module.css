@@ -40,5 +40,5 @@
 }
 
 .mission .briefing {
-  padding-inline-start: var(--mission-icon-size);
+  padding-inline-start: 0;
 }

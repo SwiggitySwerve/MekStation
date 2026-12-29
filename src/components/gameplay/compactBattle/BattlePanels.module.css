@@ -70,41 +70,44 @@
 .battle[data-phone-battle] > .panel[data-battle-panel='details'] {
   grid-column: rail-start / rail-end;
   margin-inline-start: 0;
-  width: min(17rem, 100%);
-  max-height: min(100%, 20cqmax, 48cqmin);
+  width: min(100%, 22rem);
+  /* 45px heading, then whole rows with their dividers. */
+  max-height: min(100%, clamp(90px, round(down, 22cqmax, 45px), 225px));
 }
-/* Co-op ends with the rules toggle and a connection line. Keep both whole
-   at the end of the scroll, with another row for Preview when it fits. */
-.battle[data-phone-battle]:not([data-finished])
-  > .panel[data-battle-panel='details']:has(
-    [data-testid='coop-mission-details']
-  ):not(:has([data-correction-form], [data-order-confirmation])) {
-  max-height: min(100%, clamp(126px, 21cqmax, 171px), 48cqmin);
-}
-/* In the live action list, keep the inset, authority line and first row
-   together. Below the 45px heading, show only whole 44px rows and dividers.
-   The correction form and order confirmation replace this list. */
-.battle[data-phone-battle]
-  > .panel[data-battle-panel='details']
-  > .body:has([data-testid='concede-button']):has(
-    [data-testid='networked-gm-correction']
-  ):not(
-    :has(
-      [data-correction-form],
-      [data-order-confirmation],
-      [data-testid='coop-mission-details']
-    )
-  ) {
-  --first-actions: calc(8px + 16px + 44px);
-  --action-room: calc(min(20cqmax, 48cqmin) - 45px - var(--first-actions));
-  max-height: calc(
-    var(--first-actions) + round(down, max(0px, var(--action-room)), 45px)
-  );
-}
-@container battle (width < 360px) or (height < 360px) {
-  .battle[data-phone-battle] > .panel[data-battle-panel='details'] {
-    width: min(14rem, 100%);
+/* On nearly square phones, leave space for the result and its inbox. */
+@container battle (width <= 480px) and (height <= 480px) {
+  .battle[data-finished][data-phone-battle]
+    > .panel[data-battle-panel='details'] {
+    width: min(100%, 80cqmin);
   }
+}
+/* The campaign needs two rows for the rules and connection at the end.
+   Keep the same map allowance on short boards by trading width for height. */
+@container battle (width < 640px) and (height < 640px) {
+  .battle[data-phone-battle]
+    > .panel[data-battle-panel='details']:has(
+      [data-testid='coop-mission-details']
+    ):not(:has([data-correction-form], [data-order-confirmation])) {
+    max-height: min(100%, 135px);
+    width: min(100%, 78cqmin);
+  }
+}
+.panel[data-battle-panel='details'] > [data-wheel-rim] {
+  top: 45px;
+  height: calc(100% - 45px);
+}
+.panel[data-battle-panel='details'] > [data-wheel-rim][data-scrolling] + .body {
+  scrollbar-width: none;
+  padding-right: 8px;
+  scroll-padding: 0;
+  scroll-snap-type: y proximity;
+}
+.panel[data-battle-panel='details'] > .body:focus-within {
+  scroll-snap-type: none;
+}
+.panel[data-battle-panel='details']
+  :is([data-battle-row], [role='group'], summary) {
+  scroll-snap-align: start;
 }
 .panel[data-battle-panel='unit'] {
   width: min(var(--sheet-width), var(--record-width, 100%));
@@ -193,32 +196,6 @@
 }
 .panel[data-battle-panel='details'] [data-order-confirmation] {
   scroll-margin-block: 4px;
-}
-.panel[data-battle-panel='details'] > .body {
-  container: invitation / scroll-state;
-}
-@container battle (width < 480px) {
-  .panel[data-battle-panel='details']
-    > .body:has([data-testid='home-door-control'] details[open]) {
-    container: invitation / scroll-state;
-    padding-bottom: 4px;
-  }
-}
-@container invitation scroll-state(scrollable: top) or scroll-state(scrollable: bottom) {
-  .body::after {
-    content: '↑';
-    position: absolute;
-    top: 0;
-    right: 52px;
-    line-height: 44px;
-    color: var(--tactical-text-secondary);
-    pointer-events: none;
-  }
-}
-@container invitation scroll-state(scrollable: bottom) {
-  .body::after {
-    content: '↓';
-  }
 }
 .orderBody [data-testid='tactical-action-dock'] {
   max-height: none;

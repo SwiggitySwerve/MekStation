@@ -709,7 +709,6 @@ function NetworkedBattle({
   // A campaign mission has no result card and keeps the plain side names.
   const wonBy = unitOwners ? undefined : sideNames;
   // Viewers without orders need the way out before the match readouts.
-  const watchingOnly = spectator && !runsBattle && !crew.leadsMission;
   const roomNavigation = !paused && roomHeader;
   const guidance =
     alternating &&
@@ -845,8 +844,7 @@ function NetworkedBattle({
   const boardSide = localSide ?? GameSide.Player;
   const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
   const quiet = !failure && quietBattleStatus(feedback);
-  const showStatus =
-    !ended && (!!failure || !completed || feedback.state !== 'live');
+  const showStatus = !ended && (!completed || !quiet);
   const lifecycle = (
     <TacticalLifecycleStateBanner
       posture={feedback}
@@ -920,9 +918,6 @@ function NetworkedBattle({
               className={styles.matchDetails}
             >
               <div className={styles.otherTopics}>
-                {presenceCheck}
-                {watchingOnly && roomNavigation}
-                {authority}
                 <MatchActions guidance={guidance}>
                   {!completed && !spectator && (
                     <NetworkedActionBar
@@ -955,7 +950,10 @@ function NetworkedBattle({
               <div className={styles.otherTopics}>
                 <NetworkedCommandResultFeed results={commandResults} />
 
-                {!watchingOnly && roomNavigation}
+                {unitOwners && authority}
+                {roomNavigation}
+                {!unitOwners && authority}
+                {presenceCheck}
                 {/* Without a room header the closed match needs its own exit. */}
                 {ended && !roomHeader && (
                   <Link
@@ -965,7 +963,7 @@ function NetworkedBattle({
                     aria-label="Back to Multiplayer"
                     title="Back to Multiplayer"
                   >
-                    <AppIcon name="players" size="control" />
+                    <AppIcon name="sign-out" size="control" />
                   </Link>
                 )}
                 {quiet && showStatus && (

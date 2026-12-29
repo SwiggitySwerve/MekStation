@@ -1,8 +1,3 @@
-/* The scrolling body reports overflow. Its positioned panel anchors the
-   cue in the fixed header, clear of the last row of controls. */
-.battle[data-finished] > .panel[data-battle-panel='details'] > .body {
-  container: invitation / scroll-state;
-}
 .battle[data-finished] .corner > .review {
   width: auto;
   padding-inline: 12px;
@@ -150,40 +145,6 @@
   > span {
   border-radius: 4px;
   transform: rotate(45deg);
-}
-/* The heading, inset, access line and two whole action rows take 158px.
-   The correction editor and confirmation keep their own sizing. */
-.battle[data-finished][data-phone-battle]
-  > .panel[data-battle-panel='details']:not(
-    :has([data-correction-form], [data-order-confirmation])
-  ) {
-  width: min(272px, 100%);
-  max-height: min(100%, 158px);
-  > .body > div {
-    padding: 8px;
-  }
-  [data-testid='lobby-match-header'] :is(a, summary) {
-    width: 44px;
-    height: 44px;
-  }
-}
-/* A second row needs 20% of a 790px long edge. On smaller boards leave
-   two lines for access and a complete action row above the fold. */
-@container battle (width < 390px) or (height < 390px) or ((width < 790px) and (height < 790px)) {
-  .battle[data-finished][data-phone-battle]
-    > .panel[data-battle-panel='details']:not(
-      :has([data-correction-form], [data-order-confirmation])
-    ) {
-    width: min(200px, 100%);
-    max-height: min(100%, 126px);
-    > .body > div {
-      padding-block: 4px;
-    }
-    [data-testid='network-command-authority-projection'] {
-      min-height: 32px;
-      align-content: center;
-    }
-  }
 }
 .battle[data-finished] .roster [data-force-tone] [data-testid$='-label'] {
   font-size: 14px;

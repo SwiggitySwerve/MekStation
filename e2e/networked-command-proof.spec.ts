@@ -56,7 +56,7 @@ test.describe('Networked command browser proof', () => {
     ).toContainText('Host tactical authority');
     await expect(
       page.getByTestId('network-command-authority-private'),
-    ).toContainText('GM only');
+    ).toContainText('You see private details');
     await expect(
       page.getByTestId('networked-gm-rewind-controls'),
     ).toBeVisible();
@@ -83,7 +83,7 @@ test.describe('Networked command browser proof', () => {
     ).toContainText('Guest public mirror');
     await expect(
       page.getByTestId('network-command-authority-public-only'),
-    ).toContainText('Shared results only');
+    ).toContainText('You see public results');
     await expect(page.getByTestId('networked-gm-rewind-controls')).toHaveCount(
       0,
     );

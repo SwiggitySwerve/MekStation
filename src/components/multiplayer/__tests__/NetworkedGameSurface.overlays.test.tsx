@@ -244,8 +244,10 @@ it('explains waiting before optional concession and rejoin help', () => {
   const code = within(header).getByRole('group', {
     name: 'Local room code J6UTTY',
   });
-  expect(code).toHaveAccessibleDescription('This computer only');
-  expect(code).toHaveClass('in-[[role=alertdialog]]:px-0');
+  expect(code).toHaveAccessibleDescription('Join on this computer');
+  expect(code).toContainElement(
+    screen.getByRole('button', { name: 'Copy Room Code' }),
+  );
   const exit = within(header).getByRole('link');
   exit.focus();
   fireEvent.keyDown(exit, { key: 'Escape' });

@@ -56,17 +56,17 @@ export function CoopMissionDetails({
         </BattleRow>
       )}
       <BattleRow>
+        <h3 className={styles.name} title={name}>
+          {name}
+        </h3>
         <Link
           href={home.backLink}
           aria-label={home.backLabel}
           title={home.backLabel}
           className={styles.icon}
         >
-          <AppIcon name="arrow-left" size="control" />
+          <AppIcon name="sign-out" size="control" />
         </Link>
-        <h3 className={styles.name} title={name}>
-          {name}
-        </h3>
         {onCopy && (
           <BattleAction
             icon="copy"
@@ -90,20 +90,6 @@ export function CoopMissionDetails({
       )}
       {(campaignId || notice) && (
         <BattleRow>
-          {campaignId ? (
-            <Link
-              href={campaignHref(campaignId)}
-              aria-label="Open campaign"
-              title="Open campaign"
-              className={styles.icon}
-            >
-              <AppIcon name="players" size="control" />
-            </Link>
-          ) : (
-            <div className={styles.icon}>
-              <AppIcon name="players" />
-            </div>
-          )}
           {notice && (
             <details className="group min-w-0 flex-1">
               <summary aria-describedby={warningId} className={styles.preview}>
@@ -122,6 +108,20 @@ export function CoopMissionDetails({
                 {notice.sentence}
               </p>
             </details>
+          )}
+          {campaignId ? (
+            <Link
+              href={campaignHref(campaignId)}
+              aria-label="Open campaign"
+              title="Open campaign"
+              className={styles.icon}
+            >
+              <AppIcon name="players" size="control" />
+            </Link>
+          ) : (
+            <div className={styles.icon}>
+              <AppIcon name="players" />
+            </div>
           )}
         </BattleRow>
       )}
