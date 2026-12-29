@@ -29,13 +29,13 @@ import {
   projectTabletopVertex,
   tabletopFrontNeighbour,
 } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
-import { isExtraSide } from '@/components/gameplay/sideLook';
 import { miniaturePalette } from '@/components/gameplay/sprites/mechMiniatureProfiles';
-import { Facing, GameSide } from '@/types/gameplay';
+import { Facing } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { miniaturePose } from '../battleMiniatures/pose';
+import { useSideLook } from '../battleSidesContext';
 import { FrontMarker } from '../UnitToken/FrontMarker';
 import { sculptPalette } from './mechPalette';
 import {
@@ -161,15 +161,16 @@ function VisibleMiniature({
     );
   const fitted = useBattleMiniatures().get(token.unitId);
   const zoom = useTabletopScale();
+  const { paint, tone } = useSideLook(token.side);
   const team = miniaturePalette({
-    side: token.side,
+    side: paint,
     isDestroyed: destroyed,
   });
 
   const image = useMiniatureImage(
     fitted?.parts,
     { headingSteps, twistSteps: twist, posture },
-    sculptPalette(token.side, destroyed),
+    sculptPalette(paint, destroyed),
     projectTabletopVertex,
     zoom > 2.5 ? 5 : zoom > 1.15 ? 3 : 2,
   );
@@ -192,9 +193,9 @@ function VisibleMiniature({
         clearance={clearance}
         radius={radius}
         shape={
-          isExtraSide(token.side)
+          tone === 'side'
             ? TabletopBaseShape.Square
-            : token.side === GameSide.Opponent
+            : tone === 'opposing'
               ? TabletopBaseShape.Hex
               : TabletopBaseShape.Round
         }

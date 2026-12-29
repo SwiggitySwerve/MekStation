@@ -1,30 +1,26 @@
 import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
-import { isExtraSide, sideColor } from '@/components/gameplay/sideLook';
+import { useSideLook } from '@/components/gameplay/battleSidesContext';
+import { sideLook } from '@/components/gameplay/sideLook';
 
-/** The colours and shapes the first two sides have on the battle map. */
-const SIDE_LOOK = {
-  player: 'bg-tactical-allied rounded-full',
-  opponent: 'bg-tactical-opposing rotate-45',
-} as const;
-
-/** The colour of a side, for a border or another mark beside its name. */
-export const sideInk = (side: GameSide): string =>
-  sideColor(side, 'var(--tactical-allied)', 'var(--tactical-opposing)');
+export const sideInk = (
+  side: GameSide,
+  viewer: GameSide | null = null,
+): string => sideLook(side, viewer).ink;
 
 /** The shape and colour that stand for a side; its name goes beside it. */
 export function SideMark({
   side,
+  compact = false,
 }: {
   readonly side: GameSide;
+  readonly compact?: boolean;
 }): React.ReactElement {
-  // Any later side of a free-for-all: a square in its map colour.
-  const look = isExtraSide(side) ? '' : SIDE_LOOK[side];
+  const look = useSideLook(side);
   return (
     <span
       aria-hidden="true"
-      className={`size-2.5 shrink-0 ${look}`}
-      style={isExtraSide(side) ? { background: sideInk(side) } : undefined}
+      className={`${compact ? 'size-2' : 'size-2.5'} shrink-0 ${look.varClass} ${look.markClass}`}
     />
   );
 }

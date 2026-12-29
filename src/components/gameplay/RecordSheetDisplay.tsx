@@ -74,11 +74,7 @@ export interface RecordSheetDisplayProps {
   heatDissipation?: number;
   /** Heat made this turn that the Heat phase still has to add. */
   heatToCome?: number;
-  /**
-   * Per `add-interactive-combat-core-ui` § 4.2: the side controlling
-   * this unit, rendered as a colored badge in the header (blue =
-   * Player, red = Opponent). Matches the hex-map token palette.
-   */
+  /** The controlling side, shown with the same mark as on the viewer's map. */
   side?: GameSide;
   /**
    * Special Pilot Abilities for this unit. An absent or empty list

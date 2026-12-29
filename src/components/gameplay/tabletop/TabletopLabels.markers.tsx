@@ -2,7 +2,8 @@ import React from 'react';
 
 import { GameSide } from '@/types/gameplay';
 
-import { freeForAllName, isExtraSide } from '../sideLook';
+import { freeForAllName, isExtraSide, type ISideLook } from '../sideLook';
+import { SideSymbol } from '../SideSymbol';
 import {
   LABEL_TARGET_MARKER,
   type ILabelPlateMetrics,
@@ -63,12 +64,13 @@ export function LabelLeader({
 }
 
 export function SideGlyph({
-  side,
+  look,
   plate,
 }: {
-  readonly side: GameSide;
+  readonly look: ISideLook;
   readonly plate: ILabelPlateMetrics;
 }): React.ReactElement {
+  const { paint: side, tone } = look;
   const fill = tabletopSideColor(side);
   const cx = plate.glyphCx;
   const cy = plate.height / 2;
@@ -98,18 +100,13 @@ export function SideGlyph({
         </text>
       </g>
     );
-  return side === GameSide.Player ? (
-    <circle
-      data-testid="tabletop-label-side-allied"
+  return (
+    <SideSymbol
+      tone={tone}
+      data-testid={`tabletop-label-side-${tone}`}
       cx={cx}
       cy={cy}
-      r={half * 0.85}
-      fill={fill}
-    />
-  ) : (
-    <polygon
-      data-testid="tabletop-label-side-opposing"
-      points={`${cx},${cy - half} ${cx + half},${cy} ${cx},${cy + half} ${cx - half},${cy}`}
+      r={tone === 'allied' ? half * 0.85 : half}
       fill={fill}
     />
   );

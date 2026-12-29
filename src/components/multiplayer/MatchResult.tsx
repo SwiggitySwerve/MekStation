@@ -59,7 +59,17 @@ export function MatchResult({
         <p>{GUEST_EXIT}</p>
       ) : (
         <Link
-          href={replay}
+          // Pass the known seat only on this client transition. A copied
+          // address has no viewer and opens with the spectator palette.
+          href={
+            side
+              ? {
+                  pathname: '/replay-library',
+                  query: { replay: session.id, viewpoint: side },
+                }
+              : replay
+          }
+          as={replay}
           prefetch={false}
           title="Watch Replay"
           aria-label="Watch Replay"

@@ -385,7 +385,7 @@ describe('TabletopLabels', () => {
     ).toBeInTheDocument();
   });
 
-  it('names sides from the guest viewer and keeps side-based colours', () => {
+  it('matches spoken sides, colours and shapes for the guest', () => {
     const { container } = renderFromSeat(GameSide.Opponent);
     expect(
       screen.getByRole('img', {
@@ -403,10 +403,12 @@ describe('TabletopLabels', () => {
       )?.innerHTML ?? '';
     const playerColour = tabletopSideColor(GameSide.Player);
     const opponentColour = tabletopSideColor(GameSide.Opponent);
-    expect(tagHtml('host')).toContain(playerColour);
-    expect(tagHtml('host')).not.toContain(opponentColour);
-    expect(tagHtml('guest')).toContain(opponentColour);
-    expect(tagHtml('guest')).not.toContain(playerColour);
+    expect(tagHtml('host')).toContain(opponentColour);
+    expect(tagHtml('host')).not.toContain(playerColour);
+    expect(tagHtml('host')).toContain('tabletop-label-side-opposing');
+    expect(tagHtml('guest')).toContain(playerColour);
+    expect(tagHtml('guest')).not.toContain(opponentColour);
+    expect(tagHtml('guest')).toContain('tabletop-label-side-allied');
   });
 
   it('rotates the arrow with camera and unit facing via the projection owner', () => {

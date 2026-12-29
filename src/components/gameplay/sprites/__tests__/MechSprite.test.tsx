@@ -16,6 +16,7 @@ import React from 'react';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { Facing, GameSide } from '@/types/gameplay';
 
+import { BattleViewer } from '../../battleSidesContext';
 import { MechSprite } from '../MechSprite';
 
 // =============================================================================
@@ -130,7 +131,24 @@ describe('MechSprite — side tint', () => {
 // =============================================================================
 
 describe('MechSprite — colorblind shape overlay', () => {
-  it('renders a Player shape marker (triangle)', () => {
+  it('gives the second seat a blue circle and its enemy a red diamond', () => {
+    const { svg } = renderInSvg(
+      <BattleViewer.Provider value={GameSide.Opponent}>
+        <MechSprite token={makeToken({ side: GameSide.Player })} />
+        <MechSprite token={makeToken({ side: GameSide.Opponent })} />
+      </BattleViewer.Provider>,
+    );
+    const [enemy, own] = svg.querySelectorAll(
+      '[data-testid^="sprite-side-shape-"]',
+    );
+    expect(own.tagName).toBe('circle');
+    expect(own.getAttribute('fill')).toBe('#3b82f6');
+    expect(enemy.tagName).toBe('polygon');
+    expect(enemy.getAttribute('points')!.split(' ')).toHaveLength(4);
+    expect(enemy.getAttribute('fill')).toBe('#ef4444');
+  });
+
+  it('renders a Player shape marker (circle)', () => {
     const { svg } = renderInSvg(
       <MechSprite token={makeToken({ side: GameSide.Player })} />,
     );
@@ -139,7 +157,7 @@ describe('MechSprite — colorblind shape overlay', () => {
     ).not.toBeNull();
   });
 
-  it('renders an Opponent shape marker (square)', () => {
+  it('renders an Opponent shape marker (diamond)', () => {
     const { svg } = renderInSvg(
       <MechSprite token={makeToken({ side: GameSide.Opponent })} />,
     );

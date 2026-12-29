@@ -10,7 +10,7 @@ import type { ILabelName } from './labelNames';
 import { useBattleSides } from '../battleSidesContext';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { NewlyFound } from '../FoundNotice';
-import { spokenSide } from '../sideLook';
+import { sideLook, spokenSide } from '../sideLook';
 import { PRONE_FILL } from '../UnitToken/TokenStatusMarkers';
 import { LabelDetail, type ILabelPlacement } from './labelLayout';
 import {
@@ -82,6 +82,8 @@ export function TabletopTag({
     viewerSide,
     useBattleSides(),
   );
+  const look = sideLook(token.side, viewerSide);
+  const { paint } = look;
   const surface = useBattleSurface();
   const focused = surface?.focusedId === token.unitId;
   const found = React.useContext(NewlyFound).has(token.unitId);
@@ -104,9 +106,7 @@ export function TabletopTag({
       pointerEvents="none"
     >
       <title>{interactive ? action + ' ' + label : label}</title>
-      {leader && (
-        <LabelLeader leader={leader} anchor={anchor} side={token.side} />
-      )}
+      {leader && <LabelLeader leader={leader} anchor={anchor} side={paint} />}
       <g transform={`translate(${x} ${y})`}>
         {text !== null && plate !== null && (
           <>
@@ -115,18 +115,18 @@ export function TabletopTag({
               height={rect.height}
               rx={plate.radius}
               fill={PLATE_FILL}
-              stroke={moving ? SELECTION_COLOR : tabletopSideColor(token.side)}
+              stroke={moving ? SELECTION_COLOR : tabletopSideColor(paint)}
               strokeWidth={found ? 3 : moving ? 2 : 1.25}
               opacity={token.isDestroyed ? 0.75 : 1}
             />
-            <SideGlyph side={token.side} plate={plate} />
+            <SideGlyph look={look} plate={plate} />
             <text
               x={plate.textLeft}
               y={plate.height / 2}
               dominantBaseline="central"
               fontSize={plate.fontPx}
               fontWeight={700}
-              fill={found ? tabletopSideColor(token.side) : TEXT_FILL}
+              fill={found ? tabletopSideColor(paint) : TEXT_FILL}
               opacity={token.isDestroyed ? 0.7 : 1}
               aria-hidden="true"
             >
@@ -141,7 +141,7 @@ export function TabletopTag({
           <TabletopHeadingTag
             size={wellSize}
             headingDegrees={headingDegrees}
-            side={token.side}
+            side={paint}
             destroyed={token.isDestroyed}
           />
         </g>

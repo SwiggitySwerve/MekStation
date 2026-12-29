@@ -1,16 +1,17 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 
+import type { GameSide } from '@/types/gameplay';
+
 import {
   type INotification,
   useBattleNotifications,
   useNotificationTimeout,
 } from '@/components/common/BattleNotifications';
+import { SideMark } from '@/components/multiplayer/SideMark';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
-import { GameSide } from '@/types/gameplay';
 import { trapFocus } from '@/utils/accessibility';
 
-import { sideColor } from '../sideLook';
 import styles from './BattleWindow.module.css';
 import { useCommandFeedback } from './useCommandFeedback';
 
@@ -94,23 +95,8 @@ export function BattleHeading({
         <span data-heading-action="">{label}</span>
         {unit && side && (
           <>
-            <span
-              aria-hidden="true"
-              className="mx-1 inline-flex align-middle"
-              style={{
-                color: sideColor(
-                  side,
-                  'var(--tactical-allied)',
-                  'var(--tactical-opposing)',
-                ),
-              }}
-            >
-              <AppIcon
-                name={
-                  side === GameSide.Opponent ? 'opposing-mark' : 'allied-mark'
-                }
-                className="size-2"
-              />
+            <span aria-hidden="true" className="mx-1 inline-flex align-middle">
+              <SideMark side={side} compact />
             </span>
             {unit}
           </>

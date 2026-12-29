@@ -398,7 +398,7 @@ export function GameplayLayoutView(
     />
   );
   return (
-    <BattleSidesProvider units={session.units}>
+    <BattleSidesProvider units={session.units} viewer={viewerSideOf(view)}>
       <ElectedSpottersProvider>
         <div
           className={`flex h-full min-h-0 flex-col overflow-hidden ${className}`}

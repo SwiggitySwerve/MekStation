@@ -134,13 +134,6 @@
     padding: 2px 4px;
   }
 }
-.battle[data-finished]
-  .panel
-  [data-testid='record-sheet-side-badge'][data-side='opponent']
-  > span {
-  border-radius: 4px;
-  transform: rotate(45deg);
-}
 /* The heading, inset, access line and two whole action rows take 158px.
    The correction editor and confirmation keep their own sizing. */
 .battle[data-finished][data-phone-battle]

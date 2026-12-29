@@ -23,6 +23,7 @@ import { VehicleMotionType } from '@/types/gameplay';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { useSideLook } from '../battleSidesContext';
 import { FrontMarker, tokenFrontPoints } from './FrontMarker';
 import {
   DestroyedCrossOverlay,
@@ -168,12 +169,13 @@ export const VehicleToken = React.memo(function VehicleToken({
   token,
   eventState,
 }: VehicleTokenProps): React.ReactElement {
+  const { paint } = useSideLook(token.side);
   const isDestroyed = token.isDestroyed || eventState.destroyed;
   const shouldRenderAltitudeBadge =
     isAltitudeBadgeMotion(token.vehicleMotionType) &&
     token.altitude !== undefined;
 
-  const bodyColor = tokenSideBodyColor(token.side, isDestroyed);
+  const bodyColor = tokenSideBodyColor(paint, isDestroyed);
 
   const ringColor = selectionTargetRingColor(token);
 

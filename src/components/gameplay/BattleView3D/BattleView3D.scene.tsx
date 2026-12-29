@@ -42,6 +42,7 @@ import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 import type { IBoard3D, IToken3D } from './battleView3d.model';
 import type { BattleView3DSceneProps } from './BattleView3D.types';
 
+import { useBattleViewer } from '../battleSidesContext';
 import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { BOARD_SURROUND_BACKDROP } from '../HexMapDisplay/HexMapDisplay.boardSurroundLayer';
 import { mixTabletopColor } from '../tabletop/tabletopColor';
@@ -288,9 +289,10 @@ export default function BattleView3DScene({
     () => buildBoard3D(radius, hexTerrain),
     [radius, hexTerrain],
   );
+  const viewer = useBattleViewer();
   const tokens3d = useMemo(
-    () => buildTokens3D(tokens, board, validTargetUnitIds),
-    [tokens, board, validTargetUnitIds],
+    () => buildTokens3D(tokens, board, validTargetUnitIds, viewer),
+    [tokens, board, validTargetUnitIds, viewer],
   );
   const focus = orbitFocus(tokens3d);
   const nameRef = useRef<HTMLSpanElement>(null);

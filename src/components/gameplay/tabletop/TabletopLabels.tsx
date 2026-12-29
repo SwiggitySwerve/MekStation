@@ -67,7 +67,7 @@ import { miniatureTransform } from './tabletopSpacing';
 
 export interface ITabletopLabelsProps {
   readonly children?: React.ReactNode;
-  /** Null for a neutral spectator. Side colours stay fixed across seats. */
+  /** Null for a neutral spectator. A seat sees its own side in blue. */
   readonly viewerSide?: GameSide | null;
   readonly tokens: readonly IUnitToken[];
   readonly projection: ITabletopProjection;

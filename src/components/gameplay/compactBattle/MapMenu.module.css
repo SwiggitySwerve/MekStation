@@ -17,7 +17,7 @@
   color: var(--tactical-allied);
 }
 .menu[data-side='enemy'] p::before {
-  color: var(--tactical-opposing);
+  color: var(--side-color, var(--tactical-opposing));
 }
 .menu[data-side] p::before {
   content: '';

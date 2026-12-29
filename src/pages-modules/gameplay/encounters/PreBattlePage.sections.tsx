@@ -6,7 +6,9 @@ import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
+import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
+import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
 import { HiddenInformationSelect } from '@/components/gameplay/HiddenInformationSelect';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
@@ -130,8 +132,7 @@ export function ForceCard({
   onAboard,
   allies = [],
 }: ForceCardProps): React.ReactElement {
-  const isOpponent = side === 'opponent';
-  const accentColor = isOpponent ? 'red' : 'cyan';
+  const { badge, border, text } = pickerLook(side, useBattleViewer());
   const unitNameById = useCanonicalUnitNameById(force);
   const assigned = (force?.assignments ?? [])
     .filter((assignment) => assignment.unitId)
@@ -151,18 +152,11 @@ export function ForceCard({
   };
 
   return (
-    <Card
-      className={`border-${accentColor}-500/30`}
-      data-testid={`${side}-force-card`}
-    >
+    <Card className={border} data-testid={`${side}-force-card`}>
       <div className="border-edge-box border-b p-4">
         <div className="flex items-center justify-between">
-          <h3
-            className={`font-semibold ${isOpponent ? 'text-red-400' : 'text-cyan-400'}`}
-          >
-            {title}
-          </h3>
-          <Badge variant={isOpponent ? 'red' : 'cyan'}>
+          <h3 className={`font-semibold ${text}`}>{title}</h3>
+          <Badge variant={badge}>
             {forceRef.unitCount} {forceRef.unitCount === 1 ? 'unit' : 'units'}
           </Badge>
         </div>

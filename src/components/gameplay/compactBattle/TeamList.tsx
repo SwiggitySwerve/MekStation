@@ -9,6 +9,8 @@ import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 
+import { useBattleViewer } from '../battleSidesContext';
+import { sideLook } from '../sideLook';
 import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
 import {
   deriveUnitStatus,
@@ -56,6 +58,7 @@ export function TeamList({
   record,
 }: ITeamListProps): React.ReactElement {
   const { session, phaseQueueProjection: queue } = view;
+  const viewer = useBattleViewer();
   const units = session.units.filter((unit) => allies.has(unit.id));
   const labels = shortUnitLabels(units, 'pill');
   const list = useRef<HTMLUListElement>(null);
@@ -137,7 +140,7 @@ export function TeamList({
             >
               <AppIcon
                 name={focused ? 'location' : 'mech'}
-                className="size-5 shrink-0"
+                className={`size-5 shrink-0 ${focused ? '' : sideLook(side, viewer).textClass}`}
               />
               <span>
                 {short ?? name}

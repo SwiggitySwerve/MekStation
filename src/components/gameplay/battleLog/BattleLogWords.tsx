@@ -3,18 +3,16 @@ import React from 'react';
 import { type AppIconName } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
 import { LOG_KINDS } from '@/components/ui/LogKind';
+import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 
+import { useBattleViewer } from '../battleSidesContext';
 import { COMMAND_RETURNED_TEXT } from '../EventLogDisplay.conditionText';
 import { RollText } from '../RollText';
-import {
-  EXTRA_SIDE_LOOKS,
-  freeForAllName,
-  isExtraSide,
-  sideColor,
-} from '../sideLook';
+import { freeForAllName, sideLook } from '../sideLook';
 
 interface ISign {
+  readonly side?: GameSide;
   readonly icon: AppIconName;
   readonly caption?: boolean;
   readonly className?: string;
@@ -124,20 +122,24 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
 const SIDE_SIGNS: Readonly<Record<string, ISign>> = Object.fromEntries(
   ALL_GAME_SIDES.flatMap((side) => {
     const name = freeForAllName(side);
-    const className = isExtraSide(side)
-      ? EXTRA_SIDE_LOOKS[side].textClass
-      : sideColor(side, 'text-tactical-allied', 'text-tactical-opposing');
     return [
-      [`${name} first`, { icon: 'first', className }],
-      [`${name} wins`, { icon: 'trophy', className }],
+      [`${name} first`, { icon: 'first', side }],
+      [`${name} wins`, { icon: 'trophy', side }],
     ];
   }),
 );
 
+function signFor(word: string, viewer: GameSide | null): ISign {
+  const sign = SIGNS[word];
+  return sign?.side
+    ? { icon: sign.icon, className: sideLook(sign.side, viewer).textClass }
+    : sign;
+}
+
 /** Words anywhere in a row that have an icon. */
 const SIGNS: Readonly<Record<string, ISign>> = {
-  'Player first': { icon: 'first', className: 'text-tactical-allied' },
-  'Opponent first': { icon: 'first', className: 'text-tactical-opposing' },
+  'Player first': { icon: 'first', side: GameSide.Player },
+  'Opponent first': { icon: 'first', side: GameSide.Opponent },
   ...SIDE_SIGNS,
   Damage: { icon: 'impact', className: 'text-red-400' },
   Miss: { icon: 'close' },
@@ -150,8 +152,8 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   jammed: { icon: 'jam', className: 'text-amber-400' },
   unconscious: { icon: 'unconscious', className: 'text-amber-400' },
   'ammo explosion': { icon: 'ammo-explosion', className: 'text-red-400' },
-  'Player wins': { icon: 'trophy', className: 'text-tactical-allied' },
-  'Opponent wins': { icon: 'trophy', className: 'text-tactical-opposing' },
+  'Player wins': { icon: 'trophy', side: GameSide.Player },
+  'Opponent wins': { icon: 'trophy', side: GameSide.Opponent },
   Draw: LOG_KINDS.draw,
   destruction: LOG_KINDS.destroyed,
   'turn limit': LOG_KINDS.timeUp,
@@ -354,9 +356,10 @@ export function markMatches(text: string, needle: string): React.ReactNode {
 export function initiativeResult(
   text: string,
   highlight?: string,
+  viewer: GameSide | null = null,
 ): React.ReactNode {
   return text.split(' · ').map((caption, index) => {
-    const sign = SIGNS[caption.replace(' goes first', ' first')];
+    const sign = signFor(caption.replace(' goes first', ' first'), viewer);
     return (
       <React.Fragment key={caption}>
         {index > 0 && ' · '}
@@ -378,6 +381,7 @@ export function BattleLogWords({
   /** Lower-case search text to mark. */
   readonly highlight?: string;
 }): React.ReactElement {
+  const viewer = useBattleViewer();
   return (
     <>
       {text
@@ -386,7 +390,7 @@ export function BattleLogWords({
           index % 2 ? (
             <LogSign
               key={index}
-              {...SIGNS[part]}
+              {...signFor(part, viewer)}
               word={part}
               title={part}
               marked={Boolean(

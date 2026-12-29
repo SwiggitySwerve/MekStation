@@ -917,6 +917,23 @@ for (const [ending, hostOutcome, guestOutcome] of [
       }
       await guest.getByRole('link', { name: 'Watch Replay' }).tap();
       await expect(guest).toHaveURL(`/replay-library?replay=${match.matchId}`);
+      if (ending === 'guest concedes') {
+        // The match link knows Bravo's seat. Opening the same URL afresh
+        // has only the replay, with no player to choose a viewpoint for.
+        await guest.setViewportSize(DESKTOP);
+        const bravo = guest
+          .getByTestId('tabletop-label')
+          .filter({ hasText: 'Marauder' });
+        await guest.getByTestId('replay-btn-skip-forward').click();
+        await expect(
+          bravo.getByTestId('tabletop-label-side-allied'),
+        ).toHaveCount(1);
+        await guest.reload();
+        await guest.getByTestId('replay-btn-skip-forward').click();
+        await expect(
+          bravo.getByTestId('tabletop-label-side-opposing'),
+        ).toHaveCount(1);
+      }
     } finally {
       await Promise.all([host.close(), guest.close()]);
       await deleteIdentities(request, ids);
@@ -966,6 +983,40 @@ async function expectClearDetails(page: Page) {
   }
 }
 
+// The pending queue mixes both sides. Check the rendered marks, since a
+// more specific CSS selector can override a correct force tone.
+async function expectSideMarks(page: Page, own: 'player' | 'opponent') {
+  await battlePhase(page).click();
+  const pending = page.getByTestId('rail-force-pending-list');
+  await expect(pending.getByRole('button')).toHaveCount(2);
+  for (const side of ['player', 'opponent']) {
+    const allied = side === own;
+    const tone = allied ? 'allied' : 'opposing';
+    const row = pending.locator(`button[data-side="${side}"]`);
+    const heading = page.getByTestId('rail-force-' + tone).getByRole('button');
+    for (const item of [heading, row]) {
+      const mark = await item.evaluate((el, tone) => {
+        const style = getComputedStyle(el, '::before');
+        const expected = getComputedStyle(el)
+          .getPropertyValue('--tactical-' + tone)
+          .trim();
+        const canvas = document.createElement('canvas').getContext('2d')!;
+        canvas.fillStyle = expected;
+        const ink = canvas.fillStyle;
+        canvas.fillStyle = style.backgroundColor;
+        return {
+          expected: ink,
+          color: canvas.fillStyle,
+          rotated: style.transform !== 'none',
+        };
+      }, tone);
+      expect(mark.color).toBe(mark.expected);
+      expect(mark.rotated).toBe(!allied);
+    }
+  }
+  await battlePhase(page).click();
+}
+
 for (const device of ['phone', 'desktop'])
   test(`${device} Match Details keeps both units clear after Hold Position and concession @game @multiplayer`, async ({
     browser,
@@ -999,6 +1050,8 @@ for (const device of ['phone', 'desktop'])
         // Rejoin during Movement with the phone’s initial camera.
         await guest.reload();
       }
+      await expectSideMarks(host, 'player');
+      await expectSideMarks(guest, 'opponent');
       await (await holdPosition(guest)).click();
       await holdPosition(host);
       for (const page of [host, guest]) {

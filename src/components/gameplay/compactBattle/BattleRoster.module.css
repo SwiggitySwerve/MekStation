@@ -130,8 +130,8 @@
 }
 /* The viewer's force comes first. Its mark and morale keep the map's
    side colour and shape, regardless of which player opened Turn Order. */
-.unitFocus strong:where([data-side='player'], [data-side='opponent'])::before,
-.roster :is([data-force-tone], [data-force-heading] button)::before {
+.unitFocus strong[data-tone]::before,
+.roster :where([data-force-tone], [data-force-heading] button)::before {
   content: '';
   flex: none;
   width: 8px;
@@ -141,15 +141,19 @@
   border-radius: 50%;
   background: var(--side-color, var(--tactical-allied));
 }
-.roster :is([data-force-tone], [data-force-heading] button)::before {
+.roster :where([data-force-tone], [data-force-heading] button)::before {
   margin-inline-end: 4px;
 }
-.unitFocus strong[data-side='opponent']::before,
-.roster [data-force-tone][data-side='opponent']::before,
-.roster [data-force-heading][data-side='opponent'] button::before {
+.unitFocus strong[data-tone='opposing']::before,
+.roster [data-force-tone='opposing']::before,
+.roster [data-force-heading][data-tone='opposing'] button::before {
   background: var(--tactical-opposing);
-  border-radius: 4px;
+  border-radius: 0;
   transform: rotate(45deg);
+}
+.roster [data-force-tone='side']::before,
+.roster [data-force-heading][data-tone='side'] button::before {
+  border-radius: 0;
 }
 .roster [data-force-tone='unassigned']::before {
   background: var(--tactical-text-secondary);
@@ -205,13 +209,8 @@
   margin-right: auto;
   overflow-wrap: anywhere;
 }
-.teamList button[data-unit-id] > svg:first-child,
 .teamList button[aria-current='true'] {
   color: var(--tactical-allied);
-}
-/* The colour of its label on the map. */
-.teamList button[data-side='opponent'] > svg:first-child {
-  color: var(--tactical-opposing);
 }
 .teamList button[aria-pressed='true'] {
   color: var(--tactical-primary);

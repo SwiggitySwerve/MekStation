@@ -11,6 +11,7 @@ import type { IBattlePanelControls } from './useBattlePanels';
 
 import { ArrivalPickPrompt } from '../ArrivalOrders';
 import { isComputerBattle, viewerSideOf } from '../GameplayLayout.types';
+import { sideLook } from '../sideLook';
 import { PhaseAdvanceControl } from '../TacticalTurnRail/TacticalTurnRail.advance';
 import { pendingUnitIds } from '../TacticalTurnRail/TacticalTurnRail.status';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
@@ -219,6 +220,7 @@ export function BattleTopControls({
   );
   const trigger = battlePanelTrigger(panel, show);
   const advance = view.phaseAdvanceControl;
+  const activeSide = view.phaseQueueProjection.activeSide;
   const waiting = !finished && !view.serverBattle?.watching && advance?.waiting;
   const expanded =
     panel === 'roster' || panel === 'messages' || panel === 'goal';
@@ -321,10 +323,8 @@ export function BattleTopControls({
             <div
               className={styles.waiting}
               data-map-fit-inset
-              data-side={
-                view.phaseQueueProjection.activeSide === view.playerSide
-                  ? 'player'
-                  : 'opponent'
+              data-tone={
+                activeSide && sideLook(activeSide, viewerSideOf(view)).tone
               }
             >
               <PhaseAdvanceControl

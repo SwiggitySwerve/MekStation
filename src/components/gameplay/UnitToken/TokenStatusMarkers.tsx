@@ -4,6 +4,7 @@ import type { IUnitToken } from '@/types/gameplay';
 
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
+import { useSideLook } from '../battleSidesContext';
 import motion from '../effects/boardMotion.module.css';
 import { MotionClip } from '../effects/MotionClip';
 import {
@@ -88,6 +89,7 @@ export function TokenStatusMarkers({
 }: {
   readonly token: IUnitToken;
 }): React.ReactElement | null {
+  const { paint } = useSideLook(token.side);
   const reducedMotion = usePrefersReducedMotion();
   const scale = useTabletopScale();
   // Words stay level however the camera is turned.
@@ -118,7 +120,7 @@ export function TokenStatusMarkers({
           >
             <path
               d={`M ${-CHEVRON_HALF_WIDTH} ${chevronTipY - CHEVRON_HEIGHT} L 0 ${chevronTipY} L ${CHEVRON_HALF_WIDTH} ${chevronTipY - CHEVRON_HEIGHT} Z`}
-              fill={tokenSideBodyColor(token.side, false)}
+              fill={tokenSideBodyColor(paint, false)}
               stroke="#f8fafc"
               strokeWidth={1.5}
               strokeLinejoin="round"

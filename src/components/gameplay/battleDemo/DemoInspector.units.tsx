@@ -3,7 +3,10 @@
 import React, { useLayoutEffect, useRef } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
+import { useBattleViewer } from '../battleSidesContext';
+import { sideLook } from '../sideLook';
 import { FOCUS_RING } from './DemoInspector.timeline';
 import {
   type IDemoUnitChange,
@@ -41,6 +44,7 @@ export function DemoUnitsPanel({
 }): React.ReactElement {
   const step = scenario.steps[playback.index];
   const resultShown = useDemoResult(playback.clock, step);
+  const viewer = useBattleViewer();
   const listRef = useRef<HTMLDivElement>(null);
 
   // A manual selection takes precedence over following the current action.
@@ -97,8 +101,16 @@ export function DemoUnitsPanel({
           Shot Review · {step.review.number} of {step.review.count}
         </p>
       )}
-      {renderTeam('Allied', teams.allied, 'bg-tactical-allied')}
-      {renderTeam('Opposing', teams.opposing, 'bg-tactical-opposing')}
+      {renderTeam(
+        'Allied',
+        teams.allied,
+        sideLook(GameSide.Player, viewer).markClass,
+      )}
+      {renderTeam(
+        'Opposing',
+        teams.opposing,
+        sideLook(GameSide.Opponent, viewer).markClass,
+      )}
       {resultShown && step.volley && (
         <VolleyBreakdown
           scenario={scenario}
@@ -200,10 +212,7 @@ function TeamSection({
   return (
     <div role="group" aria-labelledby={headingId}>
       <div className="border-tactical-border text-tactical-text-muted flex h-7 items-center gap-2 border-b px-3 text-xs font-semibold tracking-wider uppercase">
-        <span
-          aria-hidden="true"
-          className={`size-2 rounded-full ${dotClass}`}
-        />
+        <span aria-hidden="true" className={`size-2 ${dotClass}`} />
         <h3 id={headingId}>{label}</h3>
         <span className="ml-auto font-normal tracking-normal normal-case tabular-nums">
           {members.length} {members.length === 1 ? 'unit' : 'units'}

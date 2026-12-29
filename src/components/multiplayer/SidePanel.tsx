@@ -1,6 +1,8 @@
 import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
-import { SideMark, sideInk } from './SideMark';
+import { useSideLook } from '@/components/gameplay/battleSidesContext';
+
+import { SideMark } from './SideMark';
 
 export { SideMark, ViewerSideLabel, sideInk } from './SideMark';
 
@@ -25,11 +27,12 @@ export function SidePanel({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   const side = battleSide as GameSide;
+  const look = useSideLook(side);
   return (
     <section
       aria-label={name}
       className="border-edge-box bg-surface-base rounded-box min-w-0 border border-t-2"
-      style={{ borderTopColor: sideInk(side) }}
+      style={{ borderTopColor: look.ink }}
     >
       <div className="border-edge-box flex items-center justify-between gap-3 border-b px-4 py-2">
         <div className="min-w-0 leading-tight">

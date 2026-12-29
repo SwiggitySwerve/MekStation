@@ -1,5 +1,7 @@
 import type { IQuickGameUnit } from '@/types/quickgame';
 
+import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
+import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { Card } from '@/components/ui';
 
 interface ForceDisplayProps {
@@ -53,19 +55,17 @@ export function ForceDisplay({
   hasConvoy,
   reinforcements,
 }: ForceDisplayProps): React.ReactElement {
+  const look = pickerLook(
+    isOpponent ? 'opponent' : 'player',
+    useBattleViewer(),
+  );
   return (
-    <Card className={isOpponent ? 'border-red-500/30' : 'border-cyan-500/30'}>
+    <Card className={look.border}>
       <div className="border-edge-box border-b p-4">
         <div className="flex items-center justify-between">
-          <h3
-            className={`font-semibold ${isOpponent ? 'text-red-400' : 'text-cyan-400'}`}
-          >
-            {title}
-          </h3>
+          <h3 className={`font-semibold ${look.text}`}>{title}</h3>
           <div className="text-text-theme-muted text-sm">
-            <span
-              className={`font-normal ${isOpponent ? 'text-red-400' : 'text-cyan-400'}`}
-            >
+            <span className={`font-normal ${look.text}`}>
               {force.totalBV.toLocaleString()}
             </span>{' '}
             BV / {force.totalTonnage} tons

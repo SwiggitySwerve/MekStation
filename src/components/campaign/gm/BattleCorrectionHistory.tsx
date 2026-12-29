@@ -8,6 +8,7 @@ import type {
   IBattleResultSummary,
 } from '@/types/campaign/BattleCorrection';
 
+import { useSideLook } from '@/components/gameplay/battleSidesContext';
 import { LogSign } from '@/components/ui/Log';
 import { KindLogRow, KindSign, type LogKind } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
@@ -65,11 +66,7 @@ export function ForceSign({
       icon="force"
       word={word}
       title={word}
-      className={
-        side === GameSide.Player
-          ? 'text-tactical-allied'
-          : 'text-tactical-opposing'
-      }
+      className={useSideLook(side).textClass}
     />
   );
 }

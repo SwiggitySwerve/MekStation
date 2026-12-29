@@ -8,6 +8,7 @@
  */
 
 import type {
+  GameSide,
   IHexCoordinate,
   IHexTerrain,
   IUnitToken,
@@ -26,6 +27,7 @@ import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 import { fogContactFromToken, isTokenVisibleToViewer } from '../fogVisibility';
 import { hexPlaces, hexStackKey, hexStacks } from '../HexMapDisplay/hexStack';
 import { generateHexesInRadius } from '../HexMapDisplay/renderHelpers';
+import { sideLook } from '../sideLook';
 import { resolveTerrainStack } from '../terrain/TerrainArtLayer.model';
 import {
   ACTIVE_TARGET_RING_COLOR,
@@ -167,8 +169,14 @@ export function buildBoard3D(
 }
 
 /** Side colours: the SVG token palette (`tokenSideBodyColor`). */
-export function tokenBodyColour(token: IUnitToken): string {
-  return tokenSideBodyColor(token.side, token.isDestroyed);
+export function tokenBodyColour(
+  token: IUnitToken,
+  viewer: GameSide | null = null,
+): string {
+  return tokenSideBodyColor(
+    sideLook(token.side, viewer).paint,
+    token.isDestroyed,
+  );
 }
 
 /**
@@ -338,6 +346,7 @@ export function buildTokens3D(
   tokens: readonly IUnitToken[],
   board: IBoard3D,
   validTargetUnitIds?: ReadonlySet<string>,
+  viewer: GameSide | null = null,
 ): readonly IToken3D[] {
   const placed: IToken3D[] = [];
   const places = hexPlaces(hexStacks(hexStackKey(tokens)));
@@ -373,7 +382,7 @@ export function buildTokens3D(
         weightClass === WeightClass.HEAVY ||
         weightClass === WeightClass.ASSAULT ||
         weightClass === WeightClass.SUPERHEAVY,
-      bodyColour: tokenBodyColour(token),
+      bodyColour: tokenBodyColour(token, viewer),
       selectionRingColour: tokenSelectionRingColour(
         token,
         validTargetUnitIds?.has(token.unitId) ?? token.isValidTarget,

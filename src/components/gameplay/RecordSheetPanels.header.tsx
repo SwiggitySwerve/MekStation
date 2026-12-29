@@ -5,11 +5,11 @@
 import React, { useContext } from 'react';
 import { createPortal } from 'react-dom';
 
-import { GameSide } from '@/types/gameplay';
+import type { GameSide } from '@/types/gameplay';
 
 import type { RecordSheetLocationProjection } from './recordSheetLiveFacts';
 
-import { useBattleSides } from './battleSidesContext';
+import { useBattleSides, useSideLook } from './battleSidesContext';
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import { SheetHosts } from './compactBattle/SheetNavigation';
 import {
@@ -17,7 +17,7 @@ import {
   SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
-import { EXTRA_SIDE_LOOKS, isExtraSide, lobbySideName } from './sideLook';
+import { lobbySideName } from './sideLook';
 
 // Kebab-slug form used to detect when the designation is just
 // the unit name again in slug or verbatim form (re-audit VD-08: the rail
@@ -136,24 +136,6 @@ export function RecordSheetHeader({
   );
 }
 
-/** Badge, wash and dot classes; a third side or later follows its own hue. */
-function sideBadgeClasses(side: GameSide): readonly [string, string] {
-  if (isExtraSide(side))
-    return [
-      `${EXTRA_SIDE_LOOKS[side].varClass} border-(--side-color)/40 bg-(--side-color)/10 text-(--side-color)`,
-      'bg-(--side-color)',
-    ];
-  return side === GameSide.Player
-    ? [
-        'border-tactical-allied/40 bg-tactical-allied/10 text-tactical-allied',
-        'bg-tactical-allied',
-      ]
-    : [
-        'border-tactical-opposing/40 bg-tactical-opposing/10 text-tactical-opposing',
-        'bg-tactical-opposing',
-      ];
-}
-
 function SideBadge({
   side,
   pinned,
@@ -165,15 +147,15 @@ function SideBadge({
 }): React.ReactElement {
   const sides = useBattleSides();
   const names = useBattleSurface()?.finished?.sideNames;
-  const [badge, dot] = sideBadgeClasses(side);
+  const look = useSideLook(side);
   return (
     <span
-      className={`flex items-center gap-1 font-semibold ${pinned ? 'bg-transparent! text-xs' : 'rounded-full border px-2 py-px text-xs tracking-wider uppercase'} ${badge}`}
+      className={`flex items-center gap-1 font-semibold ${pinned ? 'bg-transparent! text-xs' : 'rounded-full border px-2 py-px text-xs tracking-wider uppercase'} ${look.badgeClass}`}
       data-testid="record-sheet-side-badge"
       title={lobbySideName(side, sides, names)}
       data-side={side}
     >
-      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      <span aria-hidden="true" className={`h-1.5 w-1.5 ${look.markClass}`} />
       {/* At narrow widths leave the side mark beside the row count.
           Keep the full name available to assistive technology and on hover. */}
       <bdi

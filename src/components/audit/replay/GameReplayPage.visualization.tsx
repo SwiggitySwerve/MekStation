@@ -4,7 +4,10 @@ import type { IReplayEventLine } from '@/components/gameplay/battleLog/replayEve
 import type { ReplayHexMapState } from '@/hooks/replay';
 import type { IGameEvent } from '@/types/gameplay';
 
-import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
+import {
+  BattleSidesProvider,
+  useBattleViewer,
+} from '@/components/gameplay/battleSidesContext';
 import { BattleWindow } from '@/components/gameplay/compactBattle/BattleWindow';
 import { DamagePlayheadContext } from '@/components/gameplay/DamageFloater';
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
@@ -34,6 +37,7 @@ export function ReplayVisualization({
   currentLine,
   events,
 }: ReplayVisualizationProps): React.ReactElement {
+  const viewer = useBattleViewer();
   // Effects share the tokens' cursor: the whole log would mount every later
   // attack at once.
   const visibleEvents = useMemo(
@@ -67,10 +71,11 @@ export function ReplayVisualization({
     const positions = viewerKnownTokenHexes(hexMapState.tokens);
     const frameKey = JSON.stringify([hexMapState.mapRadius, positions]);
     return (
-      <BattleSidesProvider units={hexMapState.tokens}>
+      <BattleSidesProvider units={hexMapState.tokens} viewer={viewer}>
         <DamagePlayheadContext.Provider value={visibleEvents.at(-1)?.id ?? ''}>
           <HexMapDisplay
             mapId={mapId}
+            friendlySide={viewer ?? undefined}
             projectionMode="tabletop"
             defaultFrameKey={frameKey}
             overlayChildren={overlay}

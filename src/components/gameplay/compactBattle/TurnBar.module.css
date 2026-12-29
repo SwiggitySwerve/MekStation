@@ -307,7 +307,7 @@
   border: 1px solid var(--tactical-surface);
   background: var(--tactical-allied);
 }
-.waiting[data-side='opponent'] button::after {
+.waiting[data-tone='opposing'] button::after {
   background: var(--tactical-opposing);
   border-radius: 0;
   transform: rotate(45deg);

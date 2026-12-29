@@ -6,6 +6,8 @@ import { useId } from 'react';
 
 import type { IQuickGameForce } from '@/types/quickgame';
 
+import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
+import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { Button, Card } from '@/components/ui';
 import {
   describeOpponentBalance,
@@ -63,6 +65,9 @@ function Fact({
 }
 
 export function QuickGameForceBalance(): React.ReactElement | null {
+  const viewer = useBattleViewer();
+  const playerLook = pickerLook('player', viewer);
+  const opponentLook = pickerLook('opponent', viewer);
   const headingId = useId();
   const game = useQuickGameSelector((state) => state.game);
   const isLoading = useQuickGameSelector((state) => state.isLoading);
@@ -96,16 +101,16 @@ export function QuickGameForceBalance(): React.ReactElement | null {
           </span>
         </div>
         <div className="bg-surface-raised relative h-4 overflow-hidden rounded-full">
-          <div className="absolute inset-0 bg-red-500/70" />
+          <div className={`absolute inset-0 ${opponentLook.bar}`} />
           <div
-            className="absolute inset-y-0 left-0 bg-cyan-500"
+            className={`absolute inset-y-0 left-0 ${playerLook.bar}`}
             style={{
               width: share(playerForce.totalBV, playerForce.totalBV + actual),
             }}
           />
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3">
-          <Fact term="Your Force" tone="text-cyan-400">
+          <Fact term="Your Force" tone={playerLook.text}>
             {playerForce.totalBV.toLocaleString()} BV
           </Fact>
           <Fact term="Asked For" detail={askedFrom}>
@@ -113,15 +118,15 @@ export function QuickGameForceBalance(): React.ReactElement | null {
           </Fact>
           <Fact
             term="Actual"
-            tone="text-red-400"
+            tone={opponentLook.text}
             detail={`${share(actual, asked)} of asked, ${share(actual, playerForce.totalBV)} of your force`}
           >
             {actual.toLocaleString()} BV
           </Fact>
-          <Fact term="Your Pilots" tone="text-cyan-400">
+          <Fact term="Your Pilots" tone={playerLook.text}>
             {skills(playerForce)}
           </Fact>
-          <Fact term="Enemy Pilots" tone="text-red-400">
+          <Fact term="Enemy Pilots" tone={opponentLook.text}>
             {scenarioConfig.aiTier ?? 'Regular'} · {skills(opponentForce)}
           </Fact>
         </dl>

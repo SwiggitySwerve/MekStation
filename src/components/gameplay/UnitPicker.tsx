@@ -13,6 +13,8 @@ import { useMemo, useState } from 'react';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
+import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
+import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { Badge, Card } from '@/components/ui';
 
 import { filterCatalog, type TonnageFilter } from './UnitPicker.catalog';
@@ -39,10 +41,8 @@ export function UnitPicker({
   onAdd,
   onRemove,
 }: UnitPickerProps): React.ReactElement {
-  const isOpponent = side === 'opponent';
-  const accentClass = isOpponent
-    ? 'border-red-500/30 text-red-400'
-    : 'border-cyan-500/30 text-cyan-400';
+  const { badge, border, text } = pickerLook(side, useBattleViewer());
+
   const [family, setFamily] = useState<UnitFamily>('battlemechs');
   const { catalog, isLoading, loadError } = useCanonicalUnitCatalog(family);
   const [searchQuery, setSearchQuery] = useState('');
@@ -74,13 +74,13 @@ export function UnitPicker({
 
   return (
     <Card
-      className={`mb-6 border ${accentClass}`}
+      className={`mb-6 border ${border} ${text}`}
       data-testid={`${side}-unit-picker`}
     >
       <div className="border-edge-box border-b p-4">
         <div className="flex items-center justify-between">
-          <h3 className={`font-semibold ${accentClass}`}>{title}</h3>
-          <Badge variant={isOpponent ? 'red' : 'cyan'}>
+          <h3 className={`font-semibold ${text}`}>{title}</h3>
+          <Badge variant={badge}>
             {selectedUnits.length} / {maxUnits}
           </Badge>
         </div>

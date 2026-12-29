@@ -6,13 +6,14 @@ import type { UnitFogStatus } from '@/types/gameplay';
 import { hexToPixel } from '@/constants/hexMap';
 import { GameSide, TokenUnitType } from '@/types/gameplay';
 
-import { useBattleSides } from '../battleSidesContext';
+import { useBattleSides, useBattleViewer } from '../battleSidesContext';
 import {
   isTokenVisibleToViewer,
   viewerKnownTokenPosition,
 } from '../fogVisibility';
 import { generateHexesInRadius, hexPath } from '../HexMapDisplay/renderHelpers';
-import { sideColor, sideName } from '../sideLook';
+import { sideLook, sideName } from '../sideLook';
+import { SideSymbol } from '../SideSymbol';
 import {
   type IWorldBounds,
   minimapFrameSize,
@@ -29,8 +30,8 @@ export const MINIMAP_COLORS = {
   ink: 'var(--tactical-surface)',
   board: 'var(--tactical-surface-raised)',
   boardEdge: 'var(--tactical-border)',
-  player: 'var(--tactical-allied)',
-  opponent: 'var(--tactical-opposing)',
+  player: sideLook(GameSide.Player, null).ink,
+  opponent: sideLook(GameSide.Opponent, null).ink,
   selected: 'var(--tactical-primary)',
   viewport: 'var(--tactical-primary)',
 } as const;
@@ -66,10 +67,6 @@ function dotRadiusForUnitType(unitType: TokenUnitType | undefined): number {
     default:
       return 4;
   }
-}
-
-function dotColorForSide(side: GameSide): string {
-  return sideColor(side, MINIMAP_COLORS.player, MINIMAP_COLORS.opponent);
 }
 
 /** A contact the viewer no longer sees is named only by its side. */
@@ -119,16 +116,18 @@ export function buildMinimapDots(
 
 export function MinimapDots({ dots }: MinimapDotsProps): React.ReactElement {
   const sides = useBattleSides();
+  const viewer = useBattleViewer();
   return (
     <g data-testid="minimap-dots">
       {dots.map((dot) => {
         // A contact the viewer no longer sees reads as a hollow ring, so
         // the locator never implies a live position it does not know.
         const hollow = dot.fogStatus !== 'visible';
-        const color = dotColorForSide(dot.side);
+        const { ink: color, tone } = sideLook(dot.side, viewer);
         return (
-          <circle
+          <SideSymbol
             key={dot.unitId}
+            tone={hollow ? 'side' : tone}
             cx={dot.cx}
             cy={dot.cy}
             r={dot.r}

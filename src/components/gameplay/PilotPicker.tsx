@@ -13,6 +13,8 @@ import { useMemo } from 'react';
 import type { IPilot } from '@/types/pilot';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
+import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
+import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { Badge, Card, Select } from '@/components/ui';
 
 export interface PilotPickerProps {
@@ -49,10 +51,7 @@ export function PilotPicker({
   assignedPilotIds,
   onAssignPilot,
 }: PilotPickerProps): React.ReactElement {
-  const isOpponent = side === 'opponent';
-  const accentClass = isOpponent
-    ? 'border-red-500/30 text-red-400'
-    : 'border-cyan-500/30 text-cyan-400';
+  const { badge, border, text } = pickerLook(side, useBattleViewer());
 
   // Sort pilots by gunnery (best first) for ergonomic picking.
   const sortedPilots = useMemo(
@@ -62,13 +61,13 @@ export function PilotPicker({
 
   return (
     <Card
-      className={`mb-6 border ${accentClass}`}
+      className={`mb-6 border ${border} ${text}`}
       data-testid={`${side}-pilot-picker`}
     >
       <div className="border-edge-box border-b p-4">
         <div className="flex items-center justify-between">
-          <h3 className={`font-semibold ${accentClass}`}>{title}</h3>
-          <Badge variant={isOpponent ? 'red' : 'cyan'}>
+          <h3 className={`font-semibold ${text}`}>{title}</h3>
+          <Badge variant={badge}>
             {units.filter((u) => u.pilot).length} / {units.length} assigned
           </Badge>
         </div>

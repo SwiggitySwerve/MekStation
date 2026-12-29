@@ -21,6 +21,7 @@ import React from 'react';
 import type { IBatchResult } from '@/simulation/batchOutcome';
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 
+import { BattleViewer } from '@/components/gameplay/battleSidesContext';
 import { QuickSimResultPanel } from '@/components/gameplay/QuickSimResultPanel';
 import { QuickSimResultSummary } from '@/components/gameplay/QuickSimResultSummary';
 import { TurnCountHistogram } from '@/components/gameplay/TurnCountHistogram';
@@ -194,6 +195,24 @@ describe('QuickSimResultPanel', () => {
 // =============================================================================
 
 describe('QuickSimResultSummary', () => {
+  it('keeps the same probabilities when both bars show the second seat in blue', () => {
+    const result = buildResult();
+    render(
+      <BattleViewer.Provider value={GameSide.Opponent}>
+        <QuickSimResultSummary encounterId="enc-1" result={result} />
+        <QuickSimResultPanel result={result} />
+      </BattleViewer.Provider>,
+    );
+    const bars = screen.getAllByRole('img', { name: /Win probabilities/ });
+    expect(bars).toHaveLength(2);
+    for (const bar of bars) {
+      expect(bar.children[0]).toHaveClass('bg-red-600');
+      expect(bar.children[0]).toHaveStyle({ width: '62%' });
+      expect(bar.children[1]).toHaveClass('bg-blue-600');
+      expect(bar.children[1]).toHaveStyle({ width: '30%' });
+    }
+  });
+
   it('renders the compact summary with a deep-link to the sim route', () => {
     render(
       <QuickSimResultSummary encounterId="enc-1" result={buildResult()} />,

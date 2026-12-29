@@ -21,6 +21,7 @@ import { InfantryMotiveType } from '@/types/gameplay';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { useSideLook } from '../battleSidesContext';
 import {
   DestroyedCrossOverlay,
   TOKEN_BODY_OUTLINE_COLOR,
@@ -59,13 +60,14 @@ export const InfantryToken = React.memo(function InfantryToken({
   token,
   eventState,
 }: InfantryTokenProps): React.ReactElement {
+  const { paint } = useSideLook(token.side);
   const isDestroyed = token.isDestroyed || eventState.destroyed;
   // `unitStateToToken` sets infantryCount from the platoon's surviving
   // troopers when it has its combat state.
   const trooperCount = token.infantryCount;
   const platoonCount = token.platoonCount;
 
-  const bodyColor = tokenSideBodyColor(token.side, isDestroyed);
+  const bodyColor = tokenSideBodyColor(paint, isDestroyed);
 
   const ringColor = selectionTargetRingColor(token);
 
