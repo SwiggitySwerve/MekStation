@@ -36,6 +36,43 @@ const declared = (props: RegExp) =>
     ),
   );
 
+const declarations = (element: Element, property: string, sheet?: string) =>
+  rules.flatMap(({ file, rule }) =>
+    rule.nodes.flatMap((node) =>
+      (!sheet || file === sheet) &&
+      node.type === 'decl' &&
+      node.prop === property &&
+      rule.selectors.some((selector) => element.matches(selector))
+        ? [node.value]
+        : [],
+    ),
+  );
+
+it('switches the icon and its background together when Fire becomes available', () => {
+  const controls = document.createElement('div');
+  controls.className = 'controls';
+  const fire = controls.appendChild(document.createElement('button'));
+  const transitions = declarations(fire, 'transition-property');
+  expect(transitions).not.toHaveLength(0);
+  expect(transitions.join(',')).not.toMatch(/\b(all|color|background)\b/);
+});
+
+it('scrolls the pause overview by one action when choosing a network', () => {
+  const scroller = document.createElement('div');
+  scroller.className = 'recovery';
+  scroller.innerHTML = `
+    <div data-pause-overview></div>
+    <div data-pause-options data-whole-actions>
+      <section data-network-recovery><select></select></section>
+    </div>`;
+  const overview = scroller.firstElementChild!;
+  const overviewHeights = () =>
+    declarations(overview, 'min-height', 'BattleScroll.module.css');
+  expect(overviewHeights()).toEqual(['44px']);
+  scroller.lastElementChild!.removeAttribute('data-whole-actions');
+  expect(overviewHeights()).toEqual([]);
+});
+
 it('uses light rims for open tools and leaves gold to the order and scroll rim', () => {
   const state =
     /aria-(expanded|checked|selected|pressed)='true'|:focus-visible|data-camera-focused='true'/;
@@ -77,16 +114,6 @@ it('keeps the expanded roster rim but drops inherited keyboard focus after a tap
       </div>
     </div>`;
   document.body.append(battle);
-  const declarations = (button: HTMLElement, property: string) =>
-    rules.flatMap(({ rule }) =>
-      rule.nodes.flatMap((node) =>
-        node.type === 'decl' &&
-        node.prop === property &&
-        rule.selectors.some((selector) => button.matches(selector))
-          ? [node.value]
-          : [],
-      ),
-    );
   try {
     for (const button of battle.querySelectorAll('button')) {
       button.focus();

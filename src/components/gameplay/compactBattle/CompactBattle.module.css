@@ -205,10 +205,10 @@
   ) {
   visibility: hidden;
 }
-/* Fit the camera and tap areas to their final bounds when a panel closes
-   or a phone turns. The default button transition also animates geometry. */
+/* Keep tap areas still and change ink and fill together. Fading from light
+   on glass to dark on gold briefly makes the Fire count unreadable. */
 :where(.controls) button {
-  transition-property: color, background-color, box-shadow;
+  transition-property: box-shadow;
 }
 .row {
   composes: focus taps from './BattleButton.module.css';

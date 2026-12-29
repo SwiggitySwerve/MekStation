@@ -46,6 +46,15 @@
   overscroll-behavior: contain;
   scroll-snap-type: y proximity;
 }
+/* Advancing from the away notice to the network chooser reveals a whole
+   Network Help row. A shorter notice leaves the bottom of that row clipped. */
+.recovery:has(> [data-whole-actions] [data-network-recovery] select)
+  > [data-pause-overview] {
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
 /* Snapping back to the previous topic can hide half a focused action. */
 .recovery:focus-within {
   scroll-snap-type: none;
