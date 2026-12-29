@@ -24,25 +24,31 @@ function spaceAtEdge(
   return space;
 }
 
-/** Both ends of the rail are occupied. Lift the sheet only as far as
- * the first usable gap, leaving the map and the unit positions alone. */
+/** Scan upwards to the first gap that fits. If none does, keep the
+ * largest opening, preferring the lower one on a tie. */
 function betweenUnits(
   box: DOMRect,
   top: number,
   obstacles: readonly DOMRect[],
+  desired: number,
 ) {
   const rail = new DOMRect(box.left, top, box.width, box.bottom - top);
   let bottom = box.bottom;
+  let best = { lift: 0, space: 0 };
+  const consider = (ceiling: number) => {
+    const lift = Math.ceil(box.bottom - bottom);
+    const space = box.bottom - lift - ceiling;
+    if (space > best.space) best = { lift, space };
+  };
   for (const r of obstacles
     .filter((r) => rectsOverlap(rail, r))
     .sort((a, b) => b.bottom - a.bottom)) {
-    if (bottom - r.bottom - gap >= minimum) {
-      top = r.bottom + gap;
-      break;
-    }
+    consider(r.bottom + gap);
+    if (best.space >= desired) return best;
     bottom = Math.min(bottom, r.top - gap);
   }
-  return { lift: box.bottom - bottom, space: bottom - top };
+  consider(top);
+  return best;
 }
 
 /** Move the record or phone team list without moving the camera. */
@@ -60,6 +66,10 @@ export function useMovementSheetDock(
       `:scope > [data-battle-panel="${panel}"]`,
     );
     if (!sheet) return;
+    const armor = sheet.querySelector<HTMLElement>('[data-armor-table]');
+    const weapons = sheet.querySelector<HTMLElement>(
+      '[data-testid="weapons-section"]',
+    );
     const waypoint = board.querySelector('[data-testid^="waypoint-marker-"]');
     // The phone's hidden pad still has a layout box. Undo and Lock In
     // already sit in the bottom row, outside the sheet's grid area.
@@ -107,13 +117,27 @@ export function useMovementSheetDock(
         if (space > clear.space) clear = { dock, space };
         if (room > route.space) route = { dock, space: room };
       }
-      if (clear.space < minimum) {
+      // A summary should show as much as the board allows. Expanded lists
+      // and the team roster only need room for the heading and one row.
+      const summary =
+        (armor?.isConnected &&
+          !armor.hidden &&
+          armor.hasAttribute('data-armor-overview')) ||
+        (weapons?.isConnected &&
+          !weapons.hidden &&
+          !weapons.hasAttribute('data-full-names'));
+      if (summary || clear.space < minimum) {
         for (const [dock, box] of rails) {
-          const { lift, space } = betweenUnits(box, ceiling, obstacles);
-          if (space < minimum) continue;
-          sheet.style.bottom = Math.ceil(lift) + 'px';
+          const { lift, space } = betweenUnits(
+            box,
+            ceiling,
+            obstacles,
+            summary ? box.height : minimum,
+          );
+          if (space < minimum || space <= clear.space) continue;
+          sheet.style.bottom = lift + 'px';
           clear = { dock, space };
-          break;
+          if (!summary || space >= box.height) break;
         }
       }
       // Only a crowded board with no usable gap needs to favour the mover.
@@ -131,6 +155,7 @@ export function useMovementSheetDock(
       [actor],
       [waypoint, controls],
       place,
+      [armor, weapons],
     );
     return () => {
       stop();

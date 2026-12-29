@@ -2,6 +2,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -15,6 +16,7 @@ import {
 import { GamePhase } from '@/types/gameplay';
 
 import { orbitMapBounds } from '../../overlays/orbitMapBounds';
+import { useMovementSheetDock } from '../useMovementSheetDock';
 import { hosted, reach, size } from './sharedBattle.test-helpers';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
@@ -33,12 +35,132 @@ function placeMark(actor: Element, id: string, box: DOMRect) {
   return marker;
 }
 
+/** Both corners cut the 188px record. The lower edge has 118px to spare. */
+function summaryRecord(nameY: number, waypoint = false) {
+  const root = React.createRef<HTMLDivElement>();
+  render(
+    <div ref={root}>
+      <svg>
+        <g data-token-map-position="" data-testid={'unit-token-' + playerId} />
+        <g
+          data-token-map-position=""
+          data-testid={'unit-token-' + opponentId}
+        />
+      </svg>
+      <div data-battle-panel="unit" data-testid="compact-panel">
+        <div data-armor-table="" data-armor-overview="" />
+        <div data-testid="weapons-section" hidden />
+      </div>
+    </div>,
+  );
+  const actor = screen.getByTestId('unit-token-' + playerId);
+  jest
+    .spyOn(actor, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(160, 610, 60, 50));
+  jest
+    .spyOn(
+      screen.getByTestId('unit-token-' + opponentId),
+      'getBoundingClientRect',
+    )
+    .mockReturnValue(new DOMRect(160, 120, 60, 60));
+  placeMark(actor, 'tabletop-label', new DOMRect(160, nameY, 60, 24));
+  if (waypoint)
+    placeMark(actor, 'waypoint-marker-1-0', new DOMRect(160, 275, 60, 78));
+  const sheet = screen.getByTestId('compact-panel');
+  jest.spyOn(sheet, 'getBoundingClientRect').mockImplementation(() => {
+    const height = parseFloat(sheet.style.maxHeight) || 188;
+    const bottom = 782 - (parseFloat(sheet.style.bottom) || 0);
+    return new DOMRect(
+      8,
+      sheet.style.placeSelf.startsWith('start') ? 62 : bottom - height,
+      374,
+      height,
+    );
+  });
+  renderHook(() => useMovementSheetDock(root, 'unit', playerId, playerId, 0));
+  return sheet;
+}
+
+it.each([
+  [
+    'stops at the nearest gap that fits the whole overview',
+    390,
+    false,
+    '176px',
+    '',
+  ],
+  [
+    'passes a smaller gap above the mover to clear a name',
+    454,
+    false,
+    '332px',
+    '',
+  ],
+  [
+    'uses the largest partial gap clear of the waypoint',
+    418,
+    true,
+    '176px',
+    '160px',
+  ],
+  ['keeps the edge if lifting cannot improve the fit', 471, true, '', '118px'],
+] as const)('an armor overview %s', (_, y, waypoint, lift, limit) => {
+  const sheet = summaryRecord(y, waypoint);
+  expect(sheet.style.bottom).toBe(lift);
+  expect(sheet.style.maxHeight).toBe(limit);
+});
+
+it('redocks only the open summary when switching tabs or expanding the lists under the same height cap', async () => {
+  const sheet = summaryRecord(390);
+  const armor = sheet.querySelector<HTMLElement>('[data-armor-table]')!;
+  const weapons = screen.getByTestId('weapons-section');
+  await act(async () => {
+    armor.removeAttribute('data-armor-overview');
+  });
+  expect(sheet.style.maxHeight).toBe('118px');
+  await act(async () => {
+    armor.dataset.armorOverview = '';
+  });
+  expect(sheet.style.bottom).toBe('176px');
+  await act(async () => {
+    armor.hidden = true;
+  });
+  expect(sheet.style.bottom).toBe('');
+  expect(sheet.style.maxHeight).toBe('118px');
+  await act(async () => {
+    weapons.hidden = false;
+  });
+  expect(sheet.style.bottom).toBe('176px');
+  expect(sheet.style.maxHeight).toBe('');
+  await act(async () => {
+    weapons.dataset.fullNames = '';
+  });
+  expect(sheet.style.bottom).toBe('');
+  expect(sheet.style.maxHeight).toBe('118px');
+});
+
+it('does not remeasure the record for a hidden or detached section', async () => {
+  const sheet = summaryRecord(390);
+  const weapons = screen.getByTestId('weapons-section');
+  const measure = jest.mocked(sheet.getBoundingClientRect);
+  measure.mockClear();
+  await act(async () => {
+    weapons.dataset.fullNames = '';
+  });
+  expect(measure).not.toHaveBeenCalled();
+  await act(async () => {
+    weapons.hidden = false;
+    weapons.remove();
+  });
+  expect(measure).not.toHaveBeenCalled();
+});
+
 it.each([
   ['ignores the hidden pad below a free mover', 480, 160, '', '', false, ''],
   ['leaves the bottom edge to the mover', 670, 370, 'start', '', false, ''],
   ['clears a name below the enemy base', 380, 535, 'start', '', true, ''],
   [
-    'fits between the enemy above and the mover below',
+    'lifts the weapon summary but keeps the scrolling details below the mover',
     560,
     160,
     '',
@@ -57,7 +179,7 @@ it.each([
   ],
 ] as const)(
   'a phone record %s',
-  (_, moverY, enemyY, expected, limit, name, lift) => {
+  async (_, moverY, enemyY, expected, limit, name, lift) => {
     size(390, 844);
     render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
     jest
@@ -92,6 +214,13 @@ it.each([
     fireEvent.click(screen.getByTestId('compact-unit'));
     expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
     expect(screen.getByTestId('order-corner')).toHaveAttribute('data-away');
+    if (limit) {
+      fireEvent.click(screen.getByRole('tab', { name: 'Weapons' }));
+      await waitFor(() => expect(sheet.style.bottom).toBe('226px'));
+      expect(sheet.style.maxHeight).toBe('');
+      fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+      await waitFor(() => expect(sheet.style.maxHeight).toBe(limit));
+    }
     expect(sheet.style.placeSelf).toBe(expected);
     expect(sheet.style.maxHeight).toBe(limit);
     expect(sheet.style.bottom).toBe(lift);
@@ -286,7 +415,7 @@ it.each([
     false,
   ],
   [
-    'stays below the first step when the other rail has a unit',
+    'fits weapons between the enemy and the open pad but keeps details below the first step',
     338,
     372,
     418,
@@ -297,7 +426,7 @@ it.each([
   ],
 ] as const)(
   'a movement sheet %s',
-  (_, actorX, actorY, stepX, height, expected, limit, enemy) => {
+  async (_, actorX, actorY, stepX, height, expected, limit, enemy) => {
     size(1440, 900);
     render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
     const actor = screen.getByTestId('unit-token-' + playerId);
@@ -336,6 +465,14 @@ it.each([
     fireEvent.click(screen.getByTestId('compact-unit'));
     const sheet = screen.getByTestId('compact-panel');
     expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+    if (enemy) {
+      fireEvent.click(screen.getByRole('tab', { name: 'Weapons' }));
+      await waitFor(() => expect(sheet.style.bottom).toBe('134px'));
+      expect(sheet.style.placeSelf).toBe('end');
+      expect(sheet.style.maxHeight).toBe('');
+      fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+      await waitFor(() => expect(sheet.style.bottom).toBe(''));
+    }
     expect(sheet.style.placeSelf).toBe(expected);
     expect(sheet.style.maxHeight).toBe(limit);
     fireEvent.click(screen.getByTestId('compact-panel-close'));

@@ -24,6 +24,7 @@ export function observeMapDock(
     otherFigures: readonly DOMRect[],
     orbitFrame: boolean,
   ) => void,
+  sections: readonly (Element | null)[] = [],
 ): () => void {
   const pieces = [
     ...board.querySelectorAll<SVGGraphicsElement>('[data-token-map-position]'),
@@ -60,11 +61,28 @@ export function observeMapDock(
   sizes?.observe(panel);
   sizes?.observe(board);
   const camera = pieces[0]?.ownerSVGElement;
-  const view = new MutationObserver((records) =>
-    measure(records.every(({ target }) => target === orbit)),
-  );
+  const view = new MutationObserver((records) => {
+    if (!panel.isConnected || panel.hidden) return;
+    const live = records.filter(
+      ({ target, attributeName }) =>
+        target.isConnected &&
+        (target === camera ||
+          target === orbit ||
+          (target instanceof HTMLElement &&
+            panel.contains(target) &&
+            (attributeName === 'hidden' || !target.hidden))),
+    );
+    if (live.length) measure(live.every(({ target }) => target === orbit));
+  });
   if (camera) view.observe(camera, { attributeFilter: ['viewBox'] });
   if (orbit) view.observe(orbit, { attributeFilter: ['data-frame-count'] });
+  // A tab or list switch can leave the outer height unchanged under a cap.
+  for (const section of sections) {
+    if (section)
+      view.observe(section, {
+        attributeFilter: ['hidden', 'data-armor-overview', 'data-full-names'],
+      });
+  }
   return () => {
     sizes?.disconnect();
     view.disconnect();
