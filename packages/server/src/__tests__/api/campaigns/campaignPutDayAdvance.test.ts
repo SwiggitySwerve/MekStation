@@ -215,8 +215,7 @@ describe('a co-op day advance is one save', () => {
     const before = eventTypes(id);
     const row = storedRow(id);
 
-    // Only this save runs on a controlled clock. The one timer it sets is the
-    // wait for the guest, so it always gets to that timer or to its answer.
+    // Only this save runs on a controlled clock. Its timer waits for the guest.
     jest.useFakeTimers({
       doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
     });
@@ -225,8 +224,12 @@ describe('a co-op day advance is one save', () => {
       answered = true;
     });
     const waitsOrAnswers = async () => {
-      do await nextTurn();
-      while (!answered && jest.getTimerCount() === 0);
+      // A stuck save must not leave nextTurn running after Jest times out.
+      for (let turn = 0; turn < 1000; turn++) {
+        await nextTurn();
+        if (answered || jest.getTimerCount() > 0) return;
+      }
+      throw new Error('The save neither answered nor set a guest timer');
     };
     await waitsOrAnswers();
     jest.advanceTimersByTime(PROGRESSION_ACK_WAIT_MS - 1);
