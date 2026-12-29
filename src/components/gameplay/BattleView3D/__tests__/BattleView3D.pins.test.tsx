@@ -3,7 +3,14 @@
  * react-three canvas. Only the WebGL renderer and the canvas size, neither of
  * which jsdom has, are stand-ins.
  */
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 import * as THREE from 'three';
 
@@ -102,13 +109,14 @@ function view(
   contacts: IFogViewState['contacts'] = {},
   tokens: readonly IUnitToken[] = [],
   firstWaypoint?: IHexCoordinate,
+  radius = 2,
 ) {
   return (
     <MapPinsContext.Provider
       value={{ pins, place: jest.fn(), remove: jest.fn() }}
     >
       <BattleView3DScene
-        radius={2}
+        radius={radius}
         hexTerrain={[hill, lake]}
         tokens={tokens}
         firstWaypoint={firstWaypoint}
@@ -138,6 +146,18 @@ it('reserves the first drafted hex in screen space and releases it on Undo', asy
   await waitFor(() => expect(orbitMapBounds.get(canvas)?.x).toBeLessThan(400));
   rerender(view([]));
   await waitFor(() => expect(orbitMapBounds.has(canvas)).toBe(false));
+});
+
+it('drops the draft hex when zoom takes it behind the camera and restores it on zoom out', async () => {
+  const { container } = render(view([], {}, [], { q: -1, r: 5 }, 5));
+  const canvas = container.querySelector('canvas')!;
+  await waitFor(() => expect(orbitMapBounds.has(canvas)).toBe(true));
+  // At maximum zoom the W3 hex straddles the camera plane. Combining
+  // the coordinates from opposite sides would cover the whole window.
+  for (let i = 0; i < 20; i++) fireEvent.wheel(canvas, { deltaY: -1 });
+  await waitFor(() => expect(orbitMapBounds.get(canvas)).toBeUndefined());
+  for (let i = 0; i < 20; i++) fireEvent.wheel(canvas, { deltaY: 1 });
+  await waitFor(() => expect(orbitMapBounds.has(canvas)).toBe(true));
 });
 
 it('keeps the facing arrow in the inset name and masks rings at the miniature', async () => {

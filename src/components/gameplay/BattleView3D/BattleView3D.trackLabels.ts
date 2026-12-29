@@ -22,10 +22,12 @@ export function TrackOrbitLabels({
     const viewport = { x: 0, y: 0, width: size.width, height: size.height };
     const project = (x: number, y: number, z: number) => {
       const p = new Vector3(x, y, z).project(camera);
+      const inDepth = Math.abs(p.z) <= 1;
       return {
         x: ((1 + p.x) * size.width) / 2,
         y: ((1 - p.y) * size.height) / 2,
-        visible: Math.abs(p.z) <= 1 && Math.abs(p.y) <= 1 && Math.abs(p.x) <= 1,
+        inDepth,
+        visible: inDepth && Math.abs(p.y) <= 1 && Math.abs(p.x) <= 1,
       };
     };
     if (waypoint) {
@@ -44,7 +46,8 @@ export function TrackOrbitLabels({
         width: Math.max(...xs) - x,
         height: Math.max(...ys) - top,
       };
-      if (rectsOverlap(viewport, box)) orbitMapBounds.set(gl.domElement, box);
+      if (corners.every((p) => p.inDepth) && rectsOverlap(viewport, box))
+        orbitMapBounds.set(gl.domElement, box);
       else orbitMapBounds.delete(gl.domElement);
     } else orbitMapBounds.delete(gl.domElement);
     const taken: ILabelRect[] = [];
