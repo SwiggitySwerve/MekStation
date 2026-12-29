@@ -884,6 +884,22 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
         'View 300 deg',
       );
 
+      // Check both plates at every snap, including the two headings
+      // that place the opposing unit against a phone's right edge.
+      for (let step = 0; step < 6; step++) {
+        await right.click();
+        await expect(host).toHaveAttribute('data-heading-step', String(step));
+        await settle(page);
+        await expectUnitsInView();
+        for (const id of [unitId, enemy]) {
+          const plate = host.locator(`svg[data-unit-id="${id}"]`);
+          await expect(plate).toBeVisible();
+          const box = (await plate.boundingBox())!;
+          expect(box.x).toBeGreaterThanOrEqual(8);
+          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width - 8);
+        }
+      }
+
       // Enlarge the actual 3D board from the same tools as the tabletop.
       await mapTools(page, 'View');
       if (viewport.width <= 568) {

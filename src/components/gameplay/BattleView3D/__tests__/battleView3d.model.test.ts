@@ -606,3 +606,51 @@ it('fits the projected formation more closely down a phone than across it', () =
     fitCameraDistance(11, 1.6),
   );
 });
+
+it.each([
+  [320, 568],
+  [390, 844],
+  [568, 320],
+])(
+  'keeps every corner of both ground hexes inside a margin at all six headings on %i x %i',
+  (width, height) => {
+    const pieces = [
+      { x: -3, z: 7, baseY: 0 },
+      { x: -3, z: -7, baseY: 0.8 },
+    ];
+    const tilt = restingPolarAngle(width / height);
+    const focal = height / (2 * Math.tan(Math.PI / 9));
+    for (let step = 0; step < 6; step++) {
+      const angle = headingToAzimuth(step);
+      const { center, distance, shift, lift } = orbitFrame(
+        11,
+        pieces,
+        width,
+        height,
+        angle,
+        true,
+      );
+      for (const piece of pieces) {
+        for (let i = 0; i < 6; i++) {
+          const x = piece.x - center.x + Math.cos((Math.PI * i) / 3);
+          const z = piece.z - center.z + Math.sin((Math.PI * i) / 3);
+          const along = x * Math.sin(angle) + z * Math.cos(angle);
+          const depth =
+            distance - along * Math.sin(tilt) - piece.baseY * Math.cos(tilt);
+          const dx =
+            (focal *
+              (x * Math.cos(angle) - z * Math.sin(angle) - distance * shift)) /
+            depth;
+          const dy =
+            (focal *
+              (along * Math.cos(tilt) -
+                piece.baseY * Math.sin(tilt) -
+                distance * lift)) /
+            depth;
+          expect(Math.abs(dx)).toBeLessThanOrEqual(width / 2 - 12);
+          expect(Math.abs(dy)).toBeLessThanOrEqual(height / 2 - 12);
+        }
+      }
+    }
+  },
+);
