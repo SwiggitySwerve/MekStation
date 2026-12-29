@@ -123,7 +123,7 @@ export function ConcedeControl({
               : CONCEDE_SIDE_WARNING
       }
       harmless={proposal}
-      endsBattle={!proposal}
+      dangerConfirm
       confirmLabel={
         proposal
           ? 'Send Proposal'

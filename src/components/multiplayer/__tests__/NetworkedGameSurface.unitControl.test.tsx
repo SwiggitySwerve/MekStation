@@ -1051,8 +1051,7 @@ describe('two players on one side of a hosted match', () => {
       const propose = button('Propose to Concede')!;
       fireEvent.click(propose);
       expect(screen.getByTestId('concede-button-confirm')).toHaveAttribute(
-        'data-battle-action',
-        'primary',
+        'data-danger-confirm',
       );
       expect(screen.getByTestId('concede-button-cancel')).toHaveAttribute(
         'data-battle-action',
@@ -1138,8 +1137,7 @@ describe('two players on one side of a hosted match', () => {
       expect(button('Propose to Concede')).toBeNull();
       expect(button('Send Proposal')).toBeVisible();
       expect(screen.getByTestId('concede-button-confirm')).toHaveAttribute(
-        'data-battle-action',
-        'primary',
+        'data-danger-confirm',
       );
       expect(
         screen.getByText(/^Only your side sees this proposal\./),
