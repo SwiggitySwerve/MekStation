@@ -12,13 +12,19 @@ import {
   type IBattleSurface,
 } from '@/components/gameplay/compactBattle/BattleSurface';
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
-import { Facing, GameSide, MovementType } from '@/types/gameplay';
+import {
+  Facing,
+  GameSide,
+  MovementType,
+  type IGameEvent,
+} from '@/types/gameplay';
 import {
   createGameStartedEvent,
   createInitiativeOrderSetEvent,
   createMovementDeclaredEvent,
 } from '@/utils/gameplay/gameEvents';
 
+import { BattleViewer } from '../battleSidesContext';
 import {
   ACTORS,
   makeLog,
@@ -201,6 +207,49 @@ describe('EventLogDisplay floating drawer', () => {
       'ATL-7K spent 2 movement points',
       'Initiative Player 9 + 1 = 10 vs Opponent 4',
     ]);
+  });
+
+  it('labels the same rolls, winner and first mover for each seated viewer', () => {
+    const [roll] = makeLog(1);
+    const order = createInitiativeOrderSetEvent(
+      roll.gameId,
+      2,
+      1,
+      GameSide.Opponent,
+      GameSide.Player,
+    );
+    const events: IGameEvent[] = [
+      { ...roll, payload: { ...roll.payload, winner: GameSide.Opponent } },
+      order,
+    ];
+    const drawer = (viewer: GameSide) => (
+      <BattleViewer.Provider value={viewer}>
+        <EventLogDisplay events={events} floating />
+      </BattleViewer.Provider>
+    );
+    const { rerender } = render(drawer(GameSide.Player));
+    const row = screen.getByTestId('event-row');
+    expect(visibleText(row)).toBe(
+      'Initiative Your side 9 vs Enemy 4 Enemy wins · Your side goes first',
+    );
+    rerender(drawer(GameSide.Opponent));
+    expect(visibleText(row)).toBe(
+      'Initiative Enemy 9 vs Your side 4 Your side wins · Enemy goes first',
+    );
+    expect(row).toHaveAttribute(
+      'title',
+      expect.stringContaining('Enemy 9 vs Your side 4. Your side wins'),
+    );
+    expect(screen.getByTitle('Your side wins')).toHaveClass(
+      'text-tactical-allied',
+    );
+    expect(screen.getByTitle('Enemy goes first')).toHaveClass(
+      'text-tactical-opposing',
+    );
+    fireEvent.change(search(), { target: { value: 'your side 4' } });
+    expect(screen.getByTestId('event-log-search-count')).toHaveTextContent(
+      '1 of 1',
+    );
   });
 
   it('shows a held position beside the pause icon and keeps the full movement sentence searchable', () => {

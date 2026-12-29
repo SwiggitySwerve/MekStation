@@ -9,7 +9,7 @@ import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { useBattleViewer } from '../battleSidesContext';
 import { COMMAND_RETURNED_TEXT } from '../EventLogDisplay.conditionText';
 import { RollText } from '../RollText';
-import { freeForAllName, sideLook } from '../sideLook';
+import { freeForAllName, relativeSideName, sideLook } from '../sideLook';
 
 interface ISign {
   readonly side?: GameSide;
@@ -136,10 +136,16 @@ function signFor(word: string, viewer: GameSide | null): ISign {
     : sign;
 }
 
-/** Words anywhere in a row that have an icon. */
-const SIGNS: Readonly<Record<string, ISign>> = {
+const DUEL_SIGNS: Readonly<Record<string, ISign>> = {
   'Player first': { icon: 'first', side: GameSide.Player },
   'Opponent first': { icon: 'first', side: GameSide.Opponent },
+  'Player wins': { icon: 'trophy', side: GameSide.Player },
+  'Opponent wins': { icon: 'trophy', side: GameSide.Opponent },
+};
+
+/** Words anywhere in a row that have an icon. */
+const SIGNS: Readonly<Record<string, ISign>> = {
+  ...DUEL_SIGNS,
   ...SIDE_SIGNS,
   Damage: { icon: 'impact', className: 'text-red-400' },
   Miss: { icon: 'close' },
@@ -152,8 +158,6 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   jammed: { icon: 'jam', className: 'text-amber-400' },
   unconscious: { icon: 'unconscious', className: 'text-amber-400' },
   'ammo explosion': { icon: 'ammo-explosion', className: 'text-red-400' },
-  'Player wins': { icon: 'trophy', side: GameSide.Player },
-  'Opponent wins': { icon: 'trophy', side: GameSide.Opponent },
   Draw: LOG_KINDS.draw,
   destruction: LOG_KINDS.destroyed,
   'turn limit': LOG_KINDS.timeUp,
@@ -315,7 +319,7 @@ export function openingSign(
   const rest = text
     .slice(word.length)
     .replace(/^(?:[:,]| ·| at(?= -?\d))? /, '');
-  if (word === 'Initiative' && text.startsWith('Initiative: Player ')) {
+  if (word === 'Initiative' && text.startsWith('Initiative: ')) {
     return { ...OPENING_SIGNS[word], word, rest, caption: true };
   }
   if (text === COMMAND_RETURNED_TEXT) {
@@ -351,6 +355,23 @@ export function markMatches(text: string, needle: string): React.ReactNode {
   );
 }
 
+// Free-for-all rolls already name every seat. Only a duel uses these
+// two neutral names in the event formatter.
+export function initiativeSideText(
+  text: string,
+  viewer: GameSide | null,
+): string {
+  return text.replace(/\b(Player|Opponent)\b/g, (word) =>
+    relativeSideName(
+      word === 'Player' ? GameSide.Player : GameSide.Opponent,
+      viewer,
+      [],
+      'Your side',
+      'Enemy',
+    ),
+  );
+}
+
 /** In the drawer, distinguish the winning side from the side it chose to
  * act first. The two coloured signs alone do not identify those sides. */
 export function initiativeResult(
@@ -359,7 +380,11 @@ export function initiativeResult(
   viewer: GameSide | null = null,
 ): React.ReactNode {
   return text.split(' · ').map((caption, index) => {
-    const sign = signFor(caption.replace(' goes first', ' first'), viewer);
+    const word = caption.replace(' goes first', ' first');
+    const key = Object.keys(DUEL_SIGNS).find(
+      (candidate) => initiativeSideText(candidate, viewer) === word,
+    );
+    const sign = signFor(key ?? word, viewer);
     return (
       <React.Fragment key={caption}>
         {index > 0 && ' · '}
