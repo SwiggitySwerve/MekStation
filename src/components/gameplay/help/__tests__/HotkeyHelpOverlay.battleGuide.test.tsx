@@ -100,7 +100,7 @@ describe('HotkeyHelpOverlay battle screen guide', () => {
       expect(text).toMatch(/Battle menu, Map, Terrain and Targeting/);
       expect(text).toMatch(/On the left side you can enter fullscreen/);
       expect(text).toMatch(/bottom center.*turn the board/i);
-      expect(text).toMatch(/arrows above.*boards/i);
+      expect(text).toMatch(/arrows beneath the tilted boards/i);
       expect(text).toMatch(/checked hex.*Hold Position/i);
       expect(text).toMatch(/crossed-out gun.*Hold Fire/i);
       expect(
