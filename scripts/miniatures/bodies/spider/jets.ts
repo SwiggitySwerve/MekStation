@@ -12,7 +12,8 @@ import { lathe, loft, place } from '../solids';
 // World-space outlet centres and exhaust directions, after the torso leans.
 // The higher bells sit farther aft to keep exhaust clear of the next row.
 const banks = [
-  { level: 'top', x: 4.38, y: -12.4, z: 86.6, down: 38, out: 2, scale: 0.96 },
+  // Keep the upper bells under the lowered arches and clear of the middle row.
+  { level: 'top', x: 4.38, y: -12.3, z: 84.4, down: 38, out: 2, scale: 0.79 },
   {
     level: 'middle',
     x: 9.2,

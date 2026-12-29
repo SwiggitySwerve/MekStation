@@ -783,7 +783,7 @@ for (const { title, prefix, expected } of [
     prefix: 'mixed',
     expected: [
       ['Powerman', 'powerman-sc-xi-loadermech', 'powerman-standard'],
-      ['BGS-7S', 'barghest-bgs-7s', 'barghest-bgs-7s'],
+      ['BGS-7S', 'barghest-bgs-7s', 'barghest-original'],
       ['Mad Cat', 'mad-cat-prime', 'mad-cat-pathfinder'],
       ['Vulture', 'vulture-prime', 'vulture-twin-pods'],
     ],
@@ -801,7 +801,7 @@ for (const { title, prefix, expected } of [
   },
   {
     title:
-      'bodies modelled without guns stand in battle for versions no print covered',
+      'unarmed bodies appear in battle even when a design has its own print',
     prefix: 'unarmed',
     expected: [
       ['COM-2D', 'commando-com-2d', 'commando-original'],
@@ -809,7 +809,7 @@ for (const { title, prefix, expected } of [
       ['RFL-3N', 'rifleman-rfl-3n', 'rifleman-original'],
       ['ZEU-6S', 'zeus-zeu-6s', 'zeus-original'],
       ['CN9-A', 'centurion-cn9-a', 'centurion-original'],
-      ['CN11-OA', 'centurion-cn11-oa', 'centurion-cn11-oa'],
+      ['CN11-OA', 'centurion-cn11-oa', 'centurion-original'],
     ],
   },
 ] as const) {
@@ -851,15 +851,17 @@ for (const { title, prefix, expected } of [
     expect(units.map((u) => u.ref).sort()).toEqual(
       expected.map(([, id]) => id).sort(),
     );
-    for (const [, , model] of expected) {
+    // Two designs can use the same body. Check each player's token separately.
+    for (const [, id, model] of expected) {
+      const unit = units.find((u) => u.ref === id)!;
       await expect(
         page
+          .getByTestId(`unit-token-${unit.id}`)
           .locator(
             '[data-testid=tabletop-mech-model][data-miniature-asset="' +
               model +
               '"] image',
-          )
-          .first(),
+          ),
       ).toBeVisible({ timeout: 30_000 });
     }
     await expectBattleRoster(page);

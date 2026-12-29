@@ -43,7 +43,7 @@ Keep the contents of [public/miniatures](../../public/miniatures) together. The 
 
 - In Quick Game choose **Browse 3D models**. In the skirmish picker turn on **3D models only**. Add the actual stock design and choose its **Battle miniature**. Selecting a different print changes the appearance of copies of that design on this device.
 - In the [Miniature Workshop](../../src/pages/gameplay/miniatures.tsx) choose **3D models**. Search for a chassis or model code. **Compare current map** loads the board mesh alongside the studio mesh. The maker, terms and both downloads appear under the model.
-- **Automatic** prefers a maker model code match, then the reviewed default for that chassis and tonnage. An appearance supplies no weapons, firing arcs, battle value or damage data.
+- **Automatic** uses the unarmed default for the matching chassis, layout and tonnage when available. Otherwise it prefers a maker model code match, then the reviewed default. You can still choose a specific print. An appearance supplies no weapons, firing arcs, battle value or damage data.
 - A game must disclose the unit and its weapon roster before a stock print can appear. Hidden units and last-known contacts cannot authorize a print. An explicitly empty list matches only a stock profile with no combat weapons. See the [viewer boundary](../../src/components/gameplay/battleMiniatures/requests.ts).
 
 ### Try the prepared weapon mounts

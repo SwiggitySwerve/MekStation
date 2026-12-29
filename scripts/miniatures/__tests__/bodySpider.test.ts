@@ -15,7 +15,7 @@ const parts = spider();
 const extent = partExtent(parts);
 const mesh = parts.flatMap(({ mesh }) => mesh);
 const pinned =
-  'dfd25237c409ed766ab78dad2afb418bd5b0145b409fc81f688ca4886d9bc4e9';
+  'e7f3df3276d687b8267db12f467b39cc1b9e3ce45553608d863cb96ad59dbbdf';
 
 const NAMES = {
   'ct-':
@@ -140,7 +140,8 @@ describe('Spider body', () => {
       expect(fin).toBeLessThan(mid + (high - low) * 0.33);
       const tower = extent(side + 'tower');
       expect(tower.hi[2] - high).toBeLessThan(9);
-      expect(high - low).toBeGreaterThan(18);
+      // The lower dorsal arches bring the upper bells closer to the middle row.
+      expect(high - low).toBeCloseTo(17.874, 2);
     }
   });
 
@@ -154,7 +155,7 @@ describe('Spider body', () => {
   });
 
   it('rests on the flat of every sole', () => {
-    const contact = { heel: 81.33, spur: 20.22, root: 23.43, end: 16.91 };
+    const contact = { heel: 93.25, spur: 23.18, root: 26.86, end: 19.39 };
     for (const [end, area] of Object.entries(contact)) {
       const soles = parts.filter(({ name }) =>
         new RegExp(`^[rl]l-(toe-.*-)?${end}$`).test(name),
