@@ -498,12 +498,17 @@ describe('Orbit sculpt selection', () => {
 
   // @spec docs/miniature-weapon-mounts.md
   describe('shared Orbit pointer target', () => {
-    function scene(markerX: number, reverse = false, withBody = true) {
+    function scene(
+      markerX: number,
+      reverse = false,
+      withBody = true,
+      markerZ = 1,
+    ) {
       const rear = { ...token('rear', 'mech'), baseY: 0.4 };
       const front = {
         ...token('front', 'contact', true),
         baseY: 0.4,
-        world: { x: markerX, z: 1 },
+        world: { x: markerX, z: markerZ },
       };
       const tokens = withBody ? [rear, front] : [front];
       if (reverse) tokens.reverse();
@@ -538,7 +543,7 @@ describe('Orbit sculpt selection', () => {
       });
       const matrix = new THREE.Matrix4()
         .makeScale(0.2, 1, 0.2)
-        .setPosition(markerX, 0.9, 1);
+        .setPosition(markerX, 0.9, markerZ);
       const markers = [{ owners: [front.unitId], matrices: [matrix] }];
       obj.raycast = sculptPicker(
         tokens,
@@ -577,6 +582,12 @@ describe('Orbit sculpt selection', () => {
       const first = scene(0).hit(0, 0.5);
       expect(first?.unit).toBe('front');
       expect(first?.z).toBeCloseTo(1.1, 5);
+    });
+
+    it('picks the sculpt when the overlapping marker is behind it', () => {
+      const first = scene(0, false, true, -1).hit(0, 0.5);
+      expect(first?.unit).toBe('rear');
+      expect(first?.z).toBeGreaterThan(0);
     });
 
     it('keeps the normal forgiving target when there are only markers', () => {
