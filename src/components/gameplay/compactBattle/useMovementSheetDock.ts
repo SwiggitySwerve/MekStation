@@ -3,6 +3,9 @@ import { useLayoutEffect, type RefObject } from 'react';
 import { rectsOverlap } from '../tabletop/labelReserve';
 import { observeMapDock, visibleMapRects } from './observeMapDock';
 
+const gap = 4;
+const minimum = 2 * 44; // Header and one touch row.
+
 /** Available height from the dock edge, with a gap before the first hit. */
 function spaceAtEdge(
   box: DOMRect,
@@ -14,10 +17,31 @@ function spaceAtEdge(
     if (!rectsOverlap(box, r)) continue;
     space = Math.min(
       space,
-      (top ? r.top - box.top : box.bottom - r.bottom) - 4,
+      (top ? r.top - box.top : box.bottom - r.bottom) - gap,
     );
   }
   return space;
+}
+
+/** Both ends of the rail are occupied. Lift the sheet only as far as
+ * the first usable gap, leaving the map and the unit positions alone. */
+function betweenUnits(
+  box: DOMRect,
+  top: number,
+  obstacles: readonly DOMRect[],
+) {
+  const rail = new DOMRect(box.left, top, box.width, box.bottom - top);
+  let bottom = box.bottom;
+  for (const r of obstacles
+    .filter((r) => rectsOverlap(rail, r))
+    .sort((a, b) => b.bottom - a.bottom)) {
+    if (bottom - r.bottom - gap >= minimum) {
+      top = r.bottom + gap;
+      break;
+    }
+    bottom = Math.min(bottom, r.top - gap);
+  }
+  return { lift: box.bottom - bottom, space: bottom - top };
 }
 
 /** Move the record or phone team list without moving the camera. */
@@ -55,21 +79,36 @@ export function useMovementSheetDock(
       // Stay put across tab changes whenever the current edge is still clear.
       const current = sheet.style.placeSelf;
       if (sheet.style.maxHeight) sheet.style.maxHeight = '';
+      if (sheet.style.bottom) sheet.style.bottom = '';
+      const rails = new Map<string, DOMRect>();
+      let ceiling = 0;
       let clear = { dock: current, space: 0 };
       let route = clear;
       for (const dock of new Set([current, '', 'start', 'start end', 'end'])) {
         if (sheet.style.placeSelf !== dock) sheet.style.placeSelf = dock;
         const box = sheet.getBoundingClientRect();
         const top = dock.startsWith('start');
+        if (top) ceiling = box.top;
+        else rails.set(dock, box);
         const room = spaceAtEdge(box, top, keep);
         const space = Math.min(room, spaceAtEdge(box, top, units));
         if (space === box.height) return;
         if (space > clear.space) clear = { dock, space };
         if (room > route.space) route = { dock, space: room };
       }
-      // Try a shorter scrolling sheet before sacrificing any unit. When even
-      // the heading and one row cannot fit, the mover and first step win.
-      const minimum = 2 * 44;
+      if (clear.space < minimum) {
+        for (const [dock, box] of rails) {
+          const { lift, space } = betweenUnits(box, ceiling, [
+            ...keep,
+            ...units,
+          ]);
+          if (space < minimum) continue;
+          sheet.style.bottom = Math.ceil(lift) + 'px';
+          clear = { dock, space };
+          break;
+        }
+      }
+      // Only a crowded board with no usable gap needs to favour the mover.
       const best = clear.space >= minimum ? clear : route;
       sheet.style.placeSelf = best.dock;
       if (
@@ -89,6 +128,7 @@ export function useMovementSheetDock(
       stop();
       sheet.style.placeSelf = '';
       sheet.style.maxHeight = '';
+      sheet.style.bottom = '';
     };
   }, [root, panel, actor, inspected, steps]);
 }

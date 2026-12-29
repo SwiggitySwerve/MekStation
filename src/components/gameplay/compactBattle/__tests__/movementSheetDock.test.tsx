@@ -28,9 +28,9 @@ function placeMark(actor: Element, id: string, box: DOMRect) {
 }
 
 it.each([
-  ['ignores the hidden pad below a free mover', 480, 160, '', '', false],
-  ['leaves the bottom edge to the mover', 670, 370, 'start', '', false],
-  ['clears a name below the enemy base', 380, 535, 'start', '', true],
+  ['ignores the hidden pad below a free mover', 480, 160, '', '', false, ''],
+  ['leaves the bottom edge to the mover', 670, 370, 'start', '', false, ''],
+  ['clears a name below the enemy base', 380, 535, 'start', '', true, ''],
   [
     'fits between the enemy above and the mover below',
     560,
@@ -38,52 +38,95 @@ it.each([
     '',
     '168px',
     false,
+    '',
   ],
   [
-    'protects the mover if neither edge can clear both',
+    'fits just above the mover when the enemy occupies the top edge',
     670,
     90,
-    'start',
+    '',
     '',
     false,
+    '116px',
   ],
-] as const)('a phone record %s', (_, moverY, enemyY, expected, limit, name) => {
-  size(390, 844);
+] as const)(
+  'a phone record %s',
+  (_, moverY, enemyY, expected, limit, name, lift) => {
+    size(390, 844);
+    render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+    jest
+      .spyOn(
+        screen.getByTestId('unit-token-' + playerId),
+        'getBoundingClientRect',
+      )
+      .mockReturnValue(new DOMRect(165, moverY, 60, 50));
+    const enemy = screen.getByTestId('unit-token-' + opponentId);
+    jest
+      .spyOn(enemy, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(165, enemyY, 60, 50));
+    if (name)
+      placeMark(enemy, 'tabletop-label', new DOMRect(130, enemyY + 54, 85, 20));
+    // The phone hides the pad but keeps its grid and the bottom-row actions.
+    jest
+      .spyOn(screen.getByTestId('order-corner'), 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(286, 688, 96, 148));
+    const sheet = screen.getByTestId('compact-panel');
+    jest
+      .spyOn(sheet, 'getBoundingClientRect')
+      .mockImplementation(
+        () =>
+          new DOMRect(
+            8,
+            sheet.style.placeSelf.startsWith('start') ? 62 : 594,
+            374,
+            188,
+          ),
+      );
+    fireEvent.click(screen.getByTestId('compact-focus'));
+    fireEvent.click(screen.getByTestId('compact-unit'));
+    expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+    expect(screen.getByTestId('order-corner')).toHaveAttribute('data-away');
+    expect(sheet.style.placeSelf).toBe(expected);
+    expect(sheet.style.maxHeight).toBe(limit);
+    expect(sheet.style.bottom).toBe(lift);
+  },
+);
+
+it.each([
+  ['uses the gap for exactly a heading and one row', 370, '', '144px', '88px'],
+  ['protects the mover when the gap is a pixel short', 369, 'start', '', ''],
+] as const)('a short record %s', (_, y, dock, lift, limit) => {
+  size(320, 568);
   render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+  const mover = screen.getByTestId('unit-token-' + playerId);
   jest
-    .spyOn(
-      screen.getByTestId('unit-token-' + playerId),
-      'getBoundingClientRect',
-    )
-    .mockReturnValue(new DOMRect(165, moverY, 60, 50));
+    .spyOn(mover, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(96, y, 60, 90));
   const enemy = screen.getByTestId('unit-token-' + opponentId);
   jest
     .spyOn(enemy, 'getBoundingClientRect')
-    .mockReturnValue(new DOMRect(165, enemyY, 60, 50));
-  if (name)
-    placeMark(enemy, 'tabletop-label', new DOMRect(130, enemyY + 54, 85, 20));
-  // The phone hides the pad but keeps its grid and the bottom-row actions.
-  jest
-    .spyOn(screen.getByTestId('order-corner'), 'getBoundingClientRect')
-    .mockReturnValue(new DOMRect(286, 688, 96, 148));
+    .mockReturnValue(new DOMRect(96, 80, 60, 90));
+  placeMark(enemy, 'tabletop-label', new DOMRect(96, 250, 66, 24));
   const sheet = screen.getByTestId('compact-panel');
   jest
     .spyOn(sheet, 'getBoundingClientRect')
     .mockImplementation(
       () =>
         new DOMRect(
-          8,
-          sheet.style.placeSelf.startsWith('start') ? 62 : 594,
-          374,
-          188,
+          4,
+          sheet.style.placeSelf.startsWith('start') ? 58 : 397,
+          312,
+          113,
         ),
     );
   fireEvent.click(screen.getByTestId('compact-focus'));
   fireEvent.click(screen.getByTestId('compact-unit'));
-  expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
-  expect(screen.getByTestId('order-corner')).toHaveAttribute('data-away');
-  expect(sheet.style.placeSelf).toBe(expected);
+  expect(sheet.style.placeSelf).toBe(dock);
+  expect(sheet.style.bottom).toBe(lift);
   expect(sheet.style.maxHeight).toBe(limit);
+  fireEvent.click(screen.getByTestId('compact-panel-close'));
+  expect(sheet.style.bottom).toBe('');
+  expect(sheet.style.maxHeight).toBe('');
 });
 
 it('ignores hidden map pieces and follows the visible Orbit name as the camera turns', async () => {

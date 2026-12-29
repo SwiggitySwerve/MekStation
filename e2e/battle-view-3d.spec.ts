@@ -38,6 +38,7 @@ import {
   completePhase,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
+import { expectClearBoard } from './helpers/mobileBattle';
 import {
   aimWheelAtFirstTarget,
   battlePanel,
@@ -918,53 +919,62 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     });
   }
 
-  test('the movement record keeps both Orbit figures clear on a phone', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/gameplay/games/demo');
-    await beginPlayerMovement(page);
-    const { player, enemy } = await unitIdsBySide(page);
-    const tools = await mapTools(page, 'View');
-    await tools.getByTestId('battle-view-3d-toggle').click();
-    await waitForNextFrame(page, 0);
-    await closeBattlePanel(page);
-    const host = page.getByTestId('battle-view-3d');
-    // At opposite headings the same edge is occupied by different units.
-    for (const heading of [0, 3]) {
-      for (let step = 0; step < heading; step++) {
-        const frame = Number(await host.getAttribute('data-frame-count'));
-        await host.getByTestId('battle-view-3d-rotate-right').click();
-        await waitForNextFrame(page, frame);
-      }
-      await expect(host).toHaveAttribute('data-heading-step', String(heading));
-      await settle(page);
-      const units = [player, enemy];
-      const before = await Promise.all(
-        units.map((id) => projectUnit(page, id)),
-      );
-      await page.getByTestId('compact-focus').click();
-      await page.getByTestId('compact-unit').click();
-      const sheet = battlePanel(page);
-      await expect(sheet.getByTestId('record-sheet')).toBeVisible();
-      await settle(page);
-      expect((await sheet.boundingBox())?.height).toBeGreaterThanOrEqual(88);
-      for (const [i, id] of units.entries()) {
-        const point = await projectUnit(page, id);
-        if (!point) throw new Error('Orbit lost ' + id);
-        expect(point).toEqual(before[i]);
-        expect(
-          await sheet.evaluate(
-            (el, p) => el.contains(document.elementFromPoint(p.x, p.y)),
-            point,
-          ),
-          `record covers ${id} at heading ${heading}`,
-        ).toBe(false);
-      }
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`the movement record keeps both Orbit figures clear at ${viewport.width}x${viewport.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/gameplay/games/demo');
+      await beginPlayerMovement(page);
+      const { player, enemy } = await unitIdsBySide(page);
+      const tools = await mapTools(page, 'View');
+      await tools.getByTestId('battle-view-3d-toggle').click();
+      await waitForNextFrame(page, 0);
       await closeBattlePanel(page);
-    }
-  });
+      const host = page.getByTestId('battle-view-3d');
+      // At opposite headings the same edge is occupied by different units.
+      for (const heading of [0, 3]) {
+        for (let step = 0; step < heading; step++) {
+          const frame = Number(await host.getAttribute('data-frame-count'));
+          await host.getByTestId('battle-view-3d-rotate-right').click();
+          await waitForNextFrame(page, frame);
+        }
+        await expect(host).toHaveAttribute(
+          'data-heading-step',
+          String(heading),
+        );
+        await settle(page);
+        const units = [player, enemy];
+        const before = await Promise.all(
+          units.map((id) => projectUnit(page, id)),
+        );
+        await page.getByTestId('compact-focus').click();
+        await page.getByTestId('compact-unit').click();
+        const sheet = battlePanel(page);
+        await expect(sheet.getByTestId('record-sheet')).toBeVisible();
+        await settle(page);
+        await expectClearBoard(page, 'Orbit movement record');
+        expect((await sheet.boundingBox())?.height).toBeGreaterThanOrEqual(88);
+        for (const [i, id] of units.entries()) {
+          const point = await projectUnit(page, id);
+          if (!point) throw new Error('Orbit lost ' + id);
+          expect(point).toEqual(before[i]);
+          expect(
+            await sheet.evaluate(
+              (el, p) => el.contains(document.elementFromPoint(p.x, p.y)),
+              point,
+            ),
+            `record covers ${id} at heading ${heading}`,
+          ).toBe(false);
+        }
+        await closeBattlePanel(page);
+      }
+    });
+  }
 
   test('falls back to the 2.5D board with a notice when the WebGL context is lost', async ({
     page,
