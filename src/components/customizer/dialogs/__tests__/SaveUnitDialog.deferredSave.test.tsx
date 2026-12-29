@@ -72,6 +72,25 @@ async function settleName() {
   await act(async () => undefined);
 }
 
+/**
+ * Run the name check an edit to variant A3 queued, on Jest's clock: nothing is
+ * checked or saved 299 ms after the edit, and the check starts at 300 ms.
+ */
+async function runQueuedNameCheck() {
+  const check = jest.mocked(unitNameValidator.validateUnitName);
+  check.mockClear();
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(299);
+  });
+  expect(check).not.toHaveBeenCalled();
+  expect(onSave).not.toHaveBeenCalled();
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(1);
+  });
+  expect(check).toHaveBeenCalledTimes(1);
+  expect(check).toHaveBeenCalledWith('Mad Cat Mk IV', 'A3', 'tab-1');
+}
+
 const waiting = () => screen.queryByText(DEFERRED_SAVE_WAITING_MESSAGE);
 
 beforeEach(() => {
@@ -82,6 +101,10 @@ beforeEach(() => {
     isCustomConflict: true,
     conflictingUnitId: 'library-1',
   });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe('SaveUnitDialog deferred save', () => {
@@ -203,6 +226,7 @@ describe('SaveUnitDialog deferred save', () => {
   );
 
   it('re-arms on an edit made while pending and saves the values shown at settle time', async () => {
+    jest.useFakeTimers();
     jest.mocked(unitNameValidator.validateUnitName).mockResolvedValue({
       isValid: true,
       isCanonicalConflict: false,
@@ -221,9 +245,7 @@ describe('SaveUnitDialog deferred save', () => {
     rerender(<SaveUnitDialog {...props()} />);
     expect(onSave).not.toHaveBeenCalled();
     expect(waiting()).toBeInTheDocument();
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 350));
-    });
+    await runQueuedNameCheck();
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith('Mad Cat Mk IV', 'A3');
   });
@@ -290,6 +312,7 @@ describe('SaveUnitDialog deferred overwrite consent', () => {
   });
 
   it('asks again when an edit while pending changes which unit would be overwritten', async () => {
+    jest.useFakeTimers();
     const { rerender } = render(
       <SaveUnitDialog {...props({ constructionValidation: PENDING })} />,
     );
@@ -300,9 +323,8 @@ describe('SaveUnitDialog deferred overwrite consent', () => {
       target: { value: 'A3' },
     });
     rerender(<SaveUnitDialog {...props()} />);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 350));
-    });
+    await runQueuedNameCheck();
+    expect(waiting()).toBeInTheDocument();
     await act(async () => finish());
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -357,6 +379,7 @@ describe('SaveUnitDialog deferred loss consent', () => {
 
 describe('SaveUnitDialog refusal alerts clear when their cause is fixed', () => {
   it('clears the overwrite-consent alert once the user renames the unit', async () => {
+    jest.useFakeTimers();
     let finish!: () => void;
     jest.mocked(unitNameValidator.validateUnitName).mockImplementationOnce(
       () =>
@@ -384,9 +407,7 @@ describe('SaveUnitDialog refusal alerts clear when their cause is fixed', () => 
     fireEvent.change(screen.getByLabelText('Variant Designation'), {
       target: { value: 'A3' },
     });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 350));
-    });
+    await runQueuedNameCheck();
     expect(screen.getByText('Name is available')).toBeInTheDocument();
     expect(screen.queryByText(OVERWRITE_CONSENT_MESSAGE)).toBeNull();
     expect(onSave).not.toHaveBeenCalled();
