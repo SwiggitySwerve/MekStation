@@ -526,13 +526,20 @@
   max-height: min(33svmax, 100svh - 7rem, 24rem);
 }
 .window[data-pause-window] {
-  /* Keep the 44px heading and 44px answer fixed. As with rewind, cap the
-     height on short, nearly square boards to leave 70% of the map clear. */
+  /* Three 44px controls, a three-line vote and two 4px gaps fit in 188px.
+     At 90% of the short edge by 33.25% of the long edge, 70% stays clear. */
   max-height: calc(
-    min(33svmax, 100% - 16px, max(184px, 28svh)) - var(--row-trim, 0px)
+    min(33.25svmax, 100% - 16px, max(188px, 28svh)) - var(--row-trim, 0px)
   );
-  /* Use the portrait line lengths on a short phone, too. */
-  width: min(22rem, calc(100% - 16px), max(288px, 52svh));
+  width: min(22rem, 90svmin);
+}
+.window [data-pause-decision]:not(:empty) {
+  padding-top: 4px;
+}
+/* The folded overview already supplies the second inset. */
+.window:has([data-pause-options][aria-expanded='true'])
+  [data-pause-decision]:not(:empty) {
+  padding-bottom: 4px;
 }
 /* A seat check needs both 44px controls and both access warnings in view. */
 .window[data-pause-window]:has([data-seat-confirmation]) {

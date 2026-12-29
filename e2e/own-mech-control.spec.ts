@@ -224,9 +224,9 @@ async function pausePicture(
         });
       } else if (await reopen.isVisible())
         await expect(reopen).toBeInViewport({ ratio: 1 });
-      const clipped = await pause
-        .locator('[data-battle-scroll]')
-        .evaluate((body) => {
+      // The shared rim trims the opening view after ResizeObserver runs.
+      const clipped = () =>
+        pause.locator('[data-battle-scroll]').evaluate((body) => {
           const view = body.getBoundingClientRect();
           return Array.from(body.querySelectorAll('button, a, summary, select'))
             .filter((item) => {
@@ -239,7 +239,20 @@ async function pausePicture(
             })
             .map((item) => item.getAttribute('aria-label') ?? item.textContent);
         });
-      expect.soft(clipped, name + ' at ' + width).toEqual([]);
+      await expect
+        .poll(clipped, { message: name + ' at ' + width })
+        .toEqual([]);
+      const pinnedGap = await pause.evaluate((window) => {
+        const decision = window.querySelector('[data-pause-decision] button');
+        const toggle = window.querySelector('button[data-pause-options]')!;
+        return (
+          decision &&
+          decision.getBoundingClientRect().top -
+            toggle.getBoundingClientRect().bottom
+        );
+      });
+      if (pinnedGap !== null)
+        expect.soft(pinnedGap, name + ' at ' + width).toBeGreaterThanOrEqual(4);
       await page.screenshot({
         animations: 'disabled',
         path: info.outputPath(name + '-options-' + width + '.png'),
