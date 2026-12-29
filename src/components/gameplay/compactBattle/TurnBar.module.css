@@ -611,6 +611,15 @@
     --inspection-bar: 304px;
   }
 }
+@container battle (height < 540px) and (orientation: portrait) {
+  .battle[data-finished]
+    .roundWindow[data-reviewing]:has([data-message-toggle]) {
+    --inspection-bar: 288px;
+    .status strong {
+      font-size: 12px;
+    }
+  }
+}
 /* Below 450px the result already gives way to the list. Keep the two
    side selectors on one line and the winner whole beside the menu. */
 @container battle (orientation: landscape) and (width < 450px) {
@@ -654,6 +663,16 @@
     --round-inset: 8px;
     .status > svg {
       display: none;
+    }
+    /* A long winner can use the second line inside the existing tap. */
+    .status .livePhase {
+      flex-wrap: wrap;
+      justify-content: center;
+      row-gap: 0;
+    }
+    .status .phaseInfo {
+      flex: none;
+      max-width: 100%;
     }
   }
 }

@@ -1372,6 +1372,8 @@ test.describe('multiplayer live vault-auth flow', () => {
         });
         await expect(shots).toBeVisible();
         for (const size of [
+          { width: 320, height: 480 },
+          { width: 390, height: 480 },
           { width: 320, height: 568 },
           { width: 390, height: 844 },
           { width: 450, height: 320 },
@@ -1408,22 +1410,38 @@ test.describe('multiplayer live vault-auth flow', () => {
             (await description.boundingBox())!.y,
           );
           if (size.width <= 390) await expectLongWinner(page, 'Opponent wins');
-          if (size.height === 320) {
+          if (size.height <= 480) {
             const roll = page
               .getByTestId('reviewed-shot-marker')
               .locator('rect');
             await expect(roll).toBeInViewport({ ratio: 1 });
-            await expectNoOverlap(
-              [
-                {
-                  label: 'Winner',
-                  locator: page.locator('[data-battle-window="round"]'),
-                },
-                { label: 'Roll', locator: roll },
-                { label: 'Shots', locator: shots },
-              ],
-              'Final shots at ' + size.width,
+            await expect(async () =>
+              expectNoOverlap(
+                [
+                  {
+                    label: 'Winner',
+                    locator: page.locator('[data-battle-window="round"]'),
+                  },
+                  { label: 'Roll', locator: roll },
+                  { label: 'Shots', locator: shots },
+                ],
+                'Final shots at ' + size.width,
+              ),
+            ).toPass({ timeout: 1500 });
+          }
+          if (size.height === 480) {
+            await expectClearBoard(page, 'Finished shots on a short phone');
+            await page.screenshot({
+              path: info.outputPath(
+                `${name}-short-shots-${size.width}x480.png`,
+              ),
+            });
+            const lines = await description.evaluate(
+              (el) =>
+                el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
             );
+            expect(lines).toBeCloseTo(Math.round(lines), 1);
+            continue;
           }
           await page.screenshot({
             path: info.outputPath(`${name}-closed-shots-${size.width}.png`),

@@ -141,6 +141,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const [systems, setSystems] = useState<HTMLDivElement | null>(null);
   const [stepsFolded, setStepsFolded] = useState(false);
   const [correcting, setCorrecting] = useState(false);
+  const [airOrderOpen, setAirOrderOpen] = useState(false);
   const { surface, show } = panels;
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
@@ -211,6 +212,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           pending,
           dismissPanel: dismiss,
           setCorrecting,
+          setAirOrderOpen,
           dismissDetails: panel === 'details' ? dismiss : undefined,
           ...shots,
           hud,
@@ -262,6 +264,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           data-panel={panel ?? undefined}
           data-turning={surface.turning || undefined}
           data-asking={panels.asking || undefined}
+          data-air-order-open={airOrderOpen || undefined}
           data-correcting={(panel === 'details' && correcting) || undefined}
           data-fullscreen-available={game.fullscreen.supported || undefined}
           data-shooting={shots.shooting ? true : undefined}

@@ -5,6 +5,7 @@ import type { GameSide } from '@/types/gameplay';
 
 import scrollStyles from './BattleScroll.module.css';
 import { BattleScrollRim } from './BattleScrollRim';
+import { useBattleSurface } from './BattleSurface';
 import {
   BattleAction,
   BattleDialog,
@@ -30,6 +31,13 @@ export function BattleOrderDialog({
   readonly footer: React.ReactNode;
   readonly 'data-testid': string;
 }>): React.ReactElement {
+  const setAirOrderOpen = useBattleSurface()?.setAirOrderOpen;
+  React.useLayoutEffect(() => {
+    if (!aircraftSide || !setAirOrderOpen) return;
+    setAirOrderOpen(true);
+    return () => setAirOrderOpen(false);
+  }, [aircraftSide, setAirOrderOpen]);
+
   return (
     <BattleDialog
       testId={testId}

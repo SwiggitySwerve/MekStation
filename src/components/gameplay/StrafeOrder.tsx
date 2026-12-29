@@ -98,14 +98,15 @@ function StrafeDialog({
   const low = Math.min(...chances);
   const high = Math.max(...chances);
   const targetList = (
-    <ul aria-label="Targets in the Run">
+    <ul
+      aria-label="Targets in the Run"
+      className={targets.length === 1 ? 'text-xs leading-[14px]' : undefined}
+    >
       {targets.map(({ key, name, friend, toHitNumber }, index) => (
         <li key={key} className="flex flex-wrap justify-between gap-x-1">
-          <span>
-            {name}
-            {friend && <span className="text-red-400"> (Friend)</span>}
-          </span>
-          <span>
+          <span>{name}</span>
+          <span className="flex gap-1 whitespace-nowrap">
+            {friend && <span className="text-red-400">(Friend) </span>}
             {toHitNumber > 12
               ? 'Cannot be hit'
               : `To hit ${Math.max(2, toHitNumber)}+ (${chances[index]}%)`}

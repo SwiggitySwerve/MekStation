@@ -1105,6 +1105,7 @@ for (const device of ['phone', 'desktop'])
           await player.setViewportSize({ width: 390, height: 320 });
           await expectSheetIdentity(panel, 'Marauder MAD-3R');
           await expectLongWinner(player, 'Foxtrot wins');
+          await expectLongWinner(player, 'Opponent wins');
           await expectClearMap(player, 'Armor with an unread message');
           await player.screenshot({
             path: test.info().outputPath('winner-armor-inbox-390.png'),
@@ -1115,6 +1116,7 @@ for (const device of ['phone', 'desktop'])
             await expectResultLine(player);
             await expectSheetIdentity(panel, 'Marauder MAD-3R');
             await expectLongWinner(player, 'Foxtrot wins');
+            await expectLongWinner(player, 'Opponent wins');
             await expectReadableWeapons(panel);
             await expect(
               panel.getByRole('button', { name: 'Full Names' }),

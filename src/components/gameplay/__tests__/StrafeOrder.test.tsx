@@ -19,8 +19,20 @@ beforeAll(() => {
   };
 });
 
-function show(altitude: number, live = overflown(altitude)) {
-  const session = live.getSession();
+function show(
+  altitude: number,
+  live = overflown(altitude),
+  friendName?: string,
+) {
+  const source = live.getSession();
+  const session = friendName
+    ? {
+        ...source,
+        units: source.units.map((unit) =>
+          unit.id === 'friend' ? { ...unit, name: friendName } : unit,
+        ),
+      }
+    : source;
   useGameplayStore.setState({ interactiveSession: live, session });
   render(
     <StrafeOrder
@@ -74,6 +86,26 @@ it('offers the run over a foe and spares the friend', () => {
   expect(targets(live)).toHaveLength(1);
   expect(['foe', 'far']).toContain(targets(live)[0]);
 });
+
+it.each(['BattleMaster BLR-1G', 'Awesome AWS-8Q', 'Shadow Hawk SHD-2H'])(
+  'keeps the single friendly warning with the odds for %s',
+  (name) => {
+    show(3, overflown(3), name);
+    fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
+    fireEvent.change(screen.getByLabelText('First Hex'), {
+      target: { value: '0,-2' },
+    });
+    expect(screen.getByLabelText('Hexes')).toHaveValue(1);
+    const fire = screen.getByTestId('strafe-fire');
+    expect(fire).toBeEnabled();
+    expect(fire).toHaveAccessibleDescription(
+      `5 weapons · Heat 35 ${name} (Friend) To hit 8+ (42%)`,
+    );
+    expect(screen.getByText('(Friend)').parentElement).toHaveTextContent(
+      '(Friend) To hit 8+ (42%)',
+    );
+  },
+);
 
 it('warns of a friend in a longer run', () => {
   show(3);

@@ -325,7 +325,9 @@
     line-height: 14px;
   }
 }
-@media (max-width: 360px), (max-height: 360px) {
+@media (max-width: 360px),
+  (max-height: 360px),
+  (max-width: 540px) and (max-height: 540px) {
   .dialog[open]:has(> [data-air-order]) {
     width: min(100% - 16px, 204px);
   }

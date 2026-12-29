@@ -1206,9 +1206,7 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
   await onBothScreens(page, info, 'flown', async () => {});
 });
 
-test('a Stuka strafes the enemy under its path @game', async ({
-  page,
-}, info) => {
+async function flyStuka(page: Page) {
   await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
   await openOrders(page);
   const flight = page.getByRole('group', { name: 'Flight Orders' });
@@ -1229,6 +1227,12 @@ test('a Stuka strafes the enemy under its path @game', async ({
   await holdUntilShooting(page);
 
   await page.setViewportSize(DESKTOP);
+}
+
+test('a Stuka strafes the enemy under its path @game', async ({
+  page,
+}, info) => {
+  await flyStuka(page);
   await page.getByRole('button', { name: 'Strafe', exact: true }).click();
   const dialog = page.getByTestId('strafe-dialog');
   await onBothScreens(page, info, 'strafe', async () => {
@@ -1260,6 +1264,65 @@ test('a Stuka strafes the enemy under its path @game', async ({
       ),
     )
     .toBe(true);
+});
+
+test('a Stuka shows the friendly fire warning and odds before firing @game', async ({
+  page,
+}, info) => {
+  await flyStuka(page);
+  // Change just the local preview. Never submit a friendly attack.
+  await page.evaluate(() => {
+    const { gameplay } = window.__ZUSTAND_STORES__!;
+    const session = gameplay.getState().session!;
+    const { units } = session.currentState;
+    const { id } = session.units.find((unit) => unit.side === 'opponent')!;
+    const own = session.units.find((unit) => unit.side === 'player')!;
+    gameplay.setState({
+      session: {
+        ...session,
+        units: session.units.map((unit) =>
+          unit.id === id
+            ? { ...unit, name: 'BattleMaster BLR-1G', side: own.side }
+            : unit,
+        ),
+        currentState: {
+          ...session.currentState,
+          units: { ...units, [id]: { ...units[id], side: own.side } },
+        },
+      },
+    });
+  });
+  await page.getByRole('button', { name: 'Strafe', exact: true }).click();
+  const dialog = page.getByTestId('strafe-dialog');
+  const forecast = dialog.getByRole('status');
+  await expect(forecast).toContainText('BattleMaster BLR-1G');
+  await expect(forecast).toContainText('(Friend)');
+  for (const size of [...SMALL_PHONES, PHONE, DESKTOP]) {
+    await page.setViewportSize(size);
+    await expect(dialog.getByTestId('strafe-fire')).toBeEnabled();
+    const overflow = await forecast.evaluate((el) =>
+      Math.max(
+        el.scrollHeight - el.clientHeight,
+        el.scrollWidth - el.clientWidth,
+      ),
+    );
+    expect(
+      overflow,
+      `Friendly odds at ${size.width}×${size.height}`,
+    ).toBeLessThanOrEqual(1);
+    await expect(forecast.getByText(/To hit \d+\+/)).toBeInViewport({
+      ratio: 1,
+    });
+    if (size !== DESKTOP) await expectClearBoard(page, 'Friendly strafe');
+    await page.screenshot({
+      path: info.outputPath(`friendly-strafe-${size.width}x${size.height}.png`),
+    });
+  }
+  await page.setViewportSize({ width: 320, height: 480 });
+  const camera = page.getByTestId('isometric-rotation-controls');
+  await expect(camera).toBeHidden();
+  await dialog.getByRole('button', { name: 'Cancel' }).tap();
+  await expect(camera).toBeVisible();
 });
 
 test('a Stuka takes bombs aboard and drops them out of a dive @game', async ({

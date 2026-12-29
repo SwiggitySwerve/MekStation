@@ -79,6 +79,8 @@ export interface IBattleSurface extends IBattleShots {
   readonly systems?: HTMLElement | null;
   /** An order's question stands there; the panel it came from makes room. */
   readonly setAsking?: (asking: boolean) => void;
+  /** Native aircraft orders temporarily own the camera taps on small phones. */
+  readonly setAirOrderOpen?: (open: boolean) => void;
   /** The panel the player opened. */
   readonly panel: BattlePanel | null;
   /** The speeds and postures stand beside the pad for the whole move. */

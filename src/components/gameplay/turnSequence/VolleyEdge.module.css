@@ -169,7 +169,7 @@
 
 /* On small phones the 44px controls and two lines of text must fit
    above the camera without taking the last clear strip of the map. */
-@container battle (width < 360px) or ((width < 600px) and (orientation: landscape)) {
+@container battle (width < 360px) or ((width < 600px) and ((orientation: landscape) or (height < 540px))) {
   .finished [aria-live] {
     max-height: 88px;
     gap: 0;

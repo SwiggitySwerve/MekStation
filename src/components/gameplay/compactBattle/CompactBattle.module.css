@@ -233,6 +233,17 @@
   font-weight: 600;
   line-height: 1.16;
 }
+/* A native aircraft order owns the camera taps until it closes. Keep
+   their space in the layout so the board stays put on a small phone. */
+@container battle (width < 540px) and (height < 540px) {
+  .battle[data-phone-battle][data-air-order-open]
+    :is(
+      [data-map-toolbar]:has([data-testid='isometric-rotation-controls']),
+      [data-testid='battle-view-3d-heading-controls']
+    ) {
+    visibility: hidden;
+  }
+}
 /* Native questions and the corner log own every tap, including camera
    turns. Keep the controls measured and the draft mounted for the return. */
 .battle:is([data-battle-covered] *, [data-reading-history])
