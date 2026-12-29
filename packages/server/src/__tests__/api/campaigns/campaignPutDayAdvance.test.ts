@@ -7,6 +7,8 @@
  * a host in the shared registry, as in campaignPutLiveHost.test.ts.
  */
 
+import { setImmediate as nextTurn } from 'node:timers/promises';
+
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
@@ -18,6 +20,7 @@ import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { PROGRESSION_ACK_WAIT_MS } from '@/lib/multiplayer/server/progressionAckWait';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { PilotType } from '@/types/pilot';
@@ -129,6 +132,7 @@ describe('a co-op day advance is one save', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     _resetCampaignHostRegistry();
   });
 
@@ -211,7 +215,28 @@ describe('a co-op day advance is one save', () => {
     const before = eventTypes(id);
     const row = storedRow(id);
 
-    const refused = await put(next, dayOf(next));
+    // Only this save runs on a controlled clock. The one timer it sets is the
+    // wait for the guest, so it always gets to that timer or to its answer.
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+    });
+    let answered = false;
+    const saving = put(next, dayOf(next)).finally(() => {
+      answered = true;
+    });
+    const waitsOrAnswers = async () => {
+      do await nextTurn();
+      while (!answered && jest.getTimerCount() === 0);
+    };
+    await waitsOrAnswers();
+    jest.advanceTimersByTime(PROGRESSION_ACK_WAIT_MS - 1);
+    await waitsOrAnswers();
+    expect(answered).toBe(false);
+    jest.advanceTimersByTime(1);
+    await waitsOrAnswers();
+    expect(answered).toBe(true);
+    jest.useRealTimers();
+    const refused = await saving;
 
     expect(refused.status).toBe(403);
     expect(refused.json).toMatchObject({
