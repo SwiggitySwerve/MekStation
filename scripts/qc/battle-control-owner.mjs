@@ -251,8 +251,8 @@ function sheetsIn(root, dir) {
 }
 
 /**
- * Collects what each file does. `visit` takes a component or module with its
- * comments blanked; `finish` reads the style sheets and the lists.
+ * Collects what each file does. `visit` takes a component or module and
+ * reads it with its comments blanked; `finish` reads the style sheets and the lists.
  */
 export function openBattleControlOwner(root, report) {
   const add = (file, line, message) =>
@@ -299,8 +299,9 @@ export function openBattleControlOwner(root, report) {
   }
 
   return {
-    visit(file, code) {
+    visit(file, readCode) {
       if (!file.startsWith('src/')) return;
+      const code = readCode();
       checkGlass(file, code);
       checkSize(file, code);
       if (file.endsWith('.tsx')) checkBuilds(file, code);

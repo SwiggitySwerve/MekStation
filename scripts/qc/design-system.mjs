@@ -233,7 +233,7 @@ const applies = (file) =>
   ROOTS.some((dir) => file.startsWith(dir)) &&
   !OUTSIDE.some(([covers]) => covers(file));
 
-/** `visit` takes a module with its comments blanked; `finish` the sheets. */
+/** `visit` takes a module and reads it with its comments blanked; `finish` the sheets. */
 export function openDesignSystem(root, report) {
   const met = new Set();
   const add = (file, line, name, kind, instead) => {
@@ -247,9 +247,9 @@ export function openDesignSystem(root, report) {
       );
   };
   return {
-    visit(file, code) {
+    visit(file, readCode) {
       if (!applies(file)) return;
-      for (const { line, token } of classLists(code)) {
+      for (const { line, token } of classLists(readCode())) {
         const fault = faultOf(token);
         if (fault) add(file, line, ...fault);
       }
