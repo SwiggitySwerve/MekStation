@@ -121,17 +121,17 @@ it('shows the unarmed Centurion on every version without a print of its own', as
     expect(availableModels(id).map((m) => m.id)).toContain('centurion-cn11-o');
   }
 });
-it('binds exact variant files first and then the chosen model of this one body', () => {
+it('uses stock armor or an exact print and restricts choices to this body', () => {
   const argus = stockModel('argus-ags-6f')!;
   expect(argus.designId).toBe('argus-ags-6f');
-  expect(stockModel('atlas-as7-k')?.id).toBe('atlas-r3');
+  expect(stockModel('atlas-as7-k')?.id).toBe('atlas-original');
   expect(stockModel('marauder-mad-3d', 'marauder-leaning')?.id).toBe(
     'marauder-leaning',
   );
-  expect(stockModel(atlas, 'fitted')?.id).toBe('atlas-r3');
+  expect(stockModel(atlas, 'fitted')?.id).toBe('atlas-original');
   expect(mountBodyForBase('nonexistent-base')).toBeUndefined();
-  expect(stockModel(atlas, 'marauder-leaning')?.id).toBe('atlas-r3');
-  expect(stockModel(atlas, '../../x')?.id).toBe('atlas-r3');
+  expect(stockModel(atlas, 'marauder-leaning')?.id).toBe('atlas-original');
+  expect(stockModel(atlas, '../../x')?.id).toBe('atlas-original');
   expect(modelBody('rifleman-rfl-1n')?.tonnage).toBe(50);
   // A made-up version finds no body, though its chassis has one.
   expect(modelBody('rifleman-rfl-0-made-up')).toBeUndefined();
@@ -177,9 +177,10 @@ it.each([
   ['anubis-abs-5z', 'B-Anubis5Z.stl', 30],
   ['hornet-hnt-171', 'Hornet_Complete.stl', 20],
 ] as const)(
-  'selects the credited source for %s by its stock code',
+  'keeps the credited print for %s selectable by its stock code',
   (id, original, tons) => {
-    expect(stockModel(id, undefined, tons)).toMatchObject({
+    const print = availableModels(id, tons).find((m) => m.designId === id)!;
+    expect(stockModel(id, print.id, tons)).toMatchObject({
       designId: id,
       original,
     });
@@ -190,9 +191,13 @@ it('keeps artist interpretations and modular weapon options distinct from a make
   expect(
     stockModel('anubis-abs-3t', 'anubis-abs-3t-unrestedguy')?.original,
   ).toBe('B-Anubis3T.stl');
-  expect(stockModel('ostscout-ott-7j')?.id).toBe('ostscout-mid-jump');
-  expect(stockModel('ostscout-ott-7j')?.designId).toBeUndefined();
-  const metro = stockModel('urbanmech-um-r60')!;
+  expect(stockModel('ostscout-ott-7j', 'ostscout-mid-jump')?.id).toBe(
+    'ostscout-mid-jump',
+  );
+  expect(
+    stockModel('ostscout-ott-7j', 'ostscout-mid-jump')?.designId,
+  ).toBeUndefined();
+  const metro = stockModel('urbanmech-um-r60', 'urbanmech-metro-1')!;
   expect(metro?.id).toBe('urbanmech-metro-1');
   expect(metro.designId).toBeUndefined();
   expect(

@@ -12,6 +12,7 @@ import type { IMiniatureBody, IMountBodyFiles } from './pack';
 import { hardpointTableErrors } from '../miniatureHierarchy/hardpoints';
 import { PREPARED_HARDPOINTS } from '../miniatureHierarchy/preparedHardpointRegistry';
 import { modelBody, mountBodyForBase } from './catalog';
+import { automaticModel } from './gallery';
 import { loadBody, loadBodySurfaces } from './load';
 
 export interface ILiveBody {
@@ -36,8 +37,8 @@ export function liveBody(body: IMiniatureBody): IMountBodyFiles | undefined {
   }
 }
 
-/** The gallery body that shows this stock version with its own guns. A print
- * the artist made of exactly this version, or one the player chose, stays.
+/** A shared armor default, a design-specific print or an explicit choice
+ * takes priority over assembling a sibling print with stock equipment.
  * The older prepared bodies show their approved mounts, behind the player's
  * own switch. */
 export function liveStockBody(
@@ -47,8 +48,9 @@ export function liveStockBody(
   referenceId?: string,
 ): IMountBodyFiles | undefined {
   const body = modelBody(designId, tonnage, referenceId);
-  if (!body || choice || body.models.some((m) => m.designId === designId))
-    return;
+  if (!body || choice) return;
+  const automatic = automaticModel(body, designId);
+  if (automatic?.armorHash || automatic?.designId === designId) return;
   const live = liveBody(body);
   return live?.points ? live : undefined;
 }

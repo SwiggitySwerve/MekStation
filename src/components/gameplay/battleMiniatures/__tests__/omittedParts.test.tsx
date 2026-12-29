@@ -463,7 +463,7 @@ describe('BattleMiniatures real-artist section loss and zero procedural fallback
       expect(seen.some((p) => p !== undefined && p.length > 0)).toBe(true),
     );
     const afterArm = seen.at(-1)!;
-    expect(afterArm.every((p) => p.assetId === 'wasp-wsp-1l')).toBe(true);
+    expect(afterArm.every((p) => p.assetId === 'wasp-original')).toBe(true);
     expect(loadAssetSurfaces).toHaveBeenCalledTimes(1);
 
     // Re-render with a new roster object carrying the same destroyedLocations.
@@ -491,7 +491,7 @@ describe('BattleMiniatures real-artist section loss and zero procedural fallback
     );
     const afterLeg = seen.at(-1)!;
     expect(afterLeg).not.toBe(afterArm);
-    expect(afterLeg.every((p) => p.assetId === 'wasp-wsp-1l')).toBe(true);
+    expect(afterLeg.every((p) => p.assetId === 'wasp-original')).toBe(true);
     expect(triangleCount(afterLeg)).toBeLessThan(triangleCount(afterArm));
     expect(loadAssetSurfaces).toHaveBeenCalledTimes(1);
     expect(loadModel).not.toHaveBeenCalled();

@@ -203,6 +203,45 @@ describe('published gallery and reviewed mount metadata', () => {
       readGalleryJobs(['antlion-lk-3d']).jobs.map((j) => j.body.referenceId),
     ).toEqual(['antlion-lk-3d']);
   });
+  it('keeps print preparation independent of the in-game armor default', () => {
+    const expected = new Map([
+      ['clint-clnt-1-2r', 'clint-clnt-2-3t'],
+      ['pouncer-prime', 'pouncer-prime'],
+      ['shadow-hawk-shd-2h', 'shadow-hawk-original'],
+    ]);
+    const { jobs, recipes } = readGalleryJobs([...expected.keys()]);
+    expect(jobs).toHaveLength(expected.size);
+    for (const { body, asset } of jobs) {
+      const id = expected.get(body.referenceId);
+      expect(asset.id).toBe(id);
+      expect(body.defaultModel).toBe(id);
+      expect(
+        body.models.filter((m) => !!m.armorHash !== !!asset.armorHash),
+      ).toEqual([]);
+      const rows = recipes.filter((r) => r.referenceId === body.referenceId);
+      expect(rows.flatMap((r) => (r.default ? [r.default] : []))).toEqual([id]);
+      expect(rows.flatMap((r) => r.models.map((m) => m.id)).sort()).toEqual(
+        body.models.map((m) => m.id).sort(),
+      );
+    }
+    expect(
+      gallery.bodies.find((b) => b.referenceId === 'pouncer-prime')
+        ?.defaultModel,
+    ).toBe('pouncer-original');
+  });
+
+  it('rejects an altered armor plan even outside the selected group', () => {
+    const b = gallery.bodies.find((b) => b.referenceId === 'atlas-as7-d')!;
+    expect(() =>
+      withBody({
+        ...b,
+        models: b.models.map((m) =>
+          m.armorHash ? { ...m, armorHash: '0'.repeat(64) } : m,
+        ),
+      }),
+    ).toThrow(/Source identity mismatch for atlas-original/);
+  });
+
   it('requires an exact match between each reviewed stock, source body and manifest mount', () => {
     expect(() => withMounts(mounts.models.slice(1))).toThrow(trial.stockId);
     expect(() =>

@@ -225,7 +225,7 @@ function baseOf(asset: string): string {
 async function loadIntact(asset: string, design: string, tonnage: number) {
   const mount = manifest.models.find((model) => model.id === asset);
   const recipe = workshopRoster.find(
-    (r) => stockModel(design, mount?.id, tonnage, r.referenceId)?.id === asset,
+    (r) => stockModel(design, asset, tonnage, r.referenceId)?.id === asset,
   )!;
   jest.mocked(resolveBody).mockResolvedValue({ id: design, recipe, tonnage });
   jest.mocked(mountSignature).mockReturnValue(mount?.mountTrial.rosterHash);
@@ -233,7 +233,7 @@ async function loadIntact(asset: string, design: string, tonnage: number) {
     {
       reference: design,
       tonnage,
-      appearance: mount?.id,
+      appearance: asset,
       sectionLoss: true,
       weapons: [
         {

@@ -43,7 +43,9 @@ function readLevel(
 }
 
 it('aligns each MetroMech pose to the same forward heading without changing its siblings', () => {
-  const row = readRecipes().find((r) => r.default === 'urbanmech-metro-1')!;
+  const row = readRecipes().find((r) =>
+    r.models.some((m) => m.id === 'urbanmech-metro-1'),
+  )!;
   expect(row).toBeDefined();
   const frames = row.models.map((entry) => modelTreatment(row, 30, entry));
   expect(frames.map((f) => f.yaw ?? 0)).toEqual([0, -35, -26.7, 1.3]);
@@ -65,7 +67,7 @@ it('rejects an unrelated design in a body and two defaults for the same body', (
   expect(() =>
     checkRecipes(
       [
-        atlas,
+        { ...atlas, default: atlas.models[0].id },
         {
           ...atlas,
           default: 'test-copy',
@@ -91,6 +93,7 @@ it('indexes the current canonical roster and every conversion without modifying 
     for (const model of body.models) {
       const origin = all.find((m) => m.id === model.id)!;
       expect(model.sourceHash).toEqual(origin.sha256);
+      expect(model.armorHash).toBe(origin.stockArmor);
       expect(pack.sources[model.source].license).toMatch(
         /^https:\/\/creativecommons\.org\//,
       );
@@ -296,6 +299,14 @@ describe('a partial build', () => {
         set(modelOf(pack, 'zeus-original'), 'sourceHash', '0'.repeat(64)),
       ),
     ).rejects.toThrow(/zeus-original/);
+  });
+
+  it('refuses to reuse a body with a changed armor reduction or damage plan', async () => {
+    await expect(
+      keeping((pack) =>
+        set(modelOf(pack, 'atlas-original'), 'armorHash', '0'.repeat(64)),
+      ),
+    ).rejects.toThrow(/atlas-original/);
   });
 
   it.each(['title', 'author', 'listing', 'license'])(

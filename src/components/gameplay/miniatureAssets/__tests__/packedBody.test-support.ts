@@ -27,8 +27,9 @@ import { mountBodyForBase } from '../catalog';
 import { encodeMiniature } from '../encode';
 import { surfaceDigest } from '../surfaces';
 import { MountLevel, sculpt, surfaces } from '../weaponGeometry';
+import { print } from './printGallery.test-support';
 
-export const print = 'orion-on1-k';
+export { print };
 export const id = print + '-bare';
 
 /** One seat per side torso, at a height that differs by detail level. */

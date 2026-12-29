@@ -31,8 +31,7 @@
         "original": "BT_Atlas_R3_Sarna_net.stl",
         "sha256": "9138a55a2a9ac6e65413ed05146c4ddd8c398c19722996d263160fe88347a810"
       }
-    ],
-    "default": "atlas-r3"
+    ]
   },
   {
     "referenceId": "fire-scorpion-unknown",
@@ -92,8 +91,7 @@
         "original": "lct1v.stl",
         "sha256": "d2f3ecbe750705753b9a8f63237a43df9cceccca7d7bc419cfbd8718d672eee7"
       }
-    ],
-    "default": "locust-primitive"
+    ]
   },
   {
     "referenceId": "eyrie-unknown",
@@ -308,8 +306,7 @@
         "original": "Primitive_Warhammer.stl",
         "sha256": "2fda68e083fcdf949bafea648491f999ea2ed0deb396b46a471e172b79df7e19"
       }
-    ],
-    "default": "warhammer-primitive"
+    ]
   },
   {
     "referenceId": "thunderbolt-iic-unknown",
@@ -501,8 +498,7 @@
         "sha256": "2a1db336fb16e3ba199562bdbd7202f5d7454b171944d5ad876d069672a12ecb",
         "designId": "shadow-cat-prime"
       }
-    ],
-    "default": "shadow-cat-prime"
+    ]
   },
   {
     "referenceId": "avalanche-avl-1o",
@@ -562,8 +558,7 @@
         "original": "marauder_slightly_more_posed.stl",
         "sha256": "31cb94424bdec388f99d0c5b1ad7f72610b197a99672a17f06d19d8fc8d2488b"
       }
-    ],
-    "default": "marauder-neutral"
+    ]
   },
   {
     "referenceId": "excalibur-exc-b1",
@@ -624,8 +619,7 @@
         "original": "Whitworth_Pose_2.stl",
         "sha256": "0f4bcba2ec147bb60abca459bb1b4eac8733d32b385ad79e58dde87f1b25ae24"
       }
-    ],
-    "default": "whitworth-standing"
+    ]
   },
   {
     "referenceId": "mad-cat-iii-x",
@@ -681,8 +675,7 @@
         "original": "Primitive_Thunderbolt.stl",
         "sha256": "8f23df82a1b925e2907b3df96ba9aa57908d90105df64b0bbffa3f58db6a5778"
       }
-    ],
-    "default": "thunderbolt-primitive"
+    ]
   },
   {
     "referenceId": "rifleman-rfl-1n",
@@ -745,8 +738,7 @@
         "original": "Primitive_Archer.stl",
         "sha256": "8097ea22684b7616034cf88ce4289ab227f2104f3065231f522a486893978445"
       }
-    ],
-    "default": "archer-primitive"
+    ]
   },
   {
     "referenceId": "swordsman-swd-1",
@@ -1342,8 +1334,7 @@
         "sha256": "aad85c65b9150848dec90b88bd83cb263d151c32c05ce96d5b5e108cfa098f84",
         "designId": "pouncer-prime"
       }
-    ],
-    "default": "pouncer-prime"
+    ]
   },
   {
     "referenceId": "antlion-lk-3d",
@@ -2426,8 +2417,7 @@
         "original": "JagerMechMini.stl",
         "sha256": "e0143843e027020120e3c31262db4f57f4c93ea54db325c37439e75ae62eead9"
       }
-    ],
-    "default": "jagermech-rangefinder"
+    ]
   },
   {
     "referenceId": "duan-gung-d9-g9",
@@ -2535,8 +2525,7 @@
         "sha256": "cdbfb9c3bdb74100043c8fe585a23586a8a06c41272eb2c481fc024433a86a3d",
         "designId": "hermes-ii-her-2s"
       }
-    ],
-    "default": "hermes-ii-her-2s"
+    ]
   },
   {
     "referenceId": "hermes-ii-her-2s",
@@ -2802,8 +2791,7 @@
           "offset": [0, 0, -8.75]
         }
       }
-    ],
-    "default": "mad-cat-pathfinder"
+    ]
   },
   {
     "referenceId": "vulture-prime",
@@ -2839,8 +2827,7 @@
           "offset": [0, 0, 0]
         }
       }
-    ],
-    "default": "vulture-twin-pods"
+    ]
   },
   {
     "referenceId": "anzu-zu-g60",
@@ -3819,8 +3806,7 @@
           "cockpit": [0, 30.5, 61.5, 10, -6]
         }
       }
-    ],
-    "default": "catapult-cplt-c1"
+    ]
   },
   {
     "referenceId": "catapult-ii-cplt-l7",
@@ -5137,8 +5123,7 @@
           "cockpit": [0, 50, 77, 11, -7]
         }
       }
-    ],
-    "default": "jenner-jr7-d"
+    ]
   },
   {
     "referenceId": "juggernaut-jg-r9t1",
@@ -5906,8 +5891,7 @@
           "cockpit": [5, -3.5, 89.5, 6, 6]
         }
       }
-    ],
-    "default": "mongoose-mon-66b"
+    ]
   },
   {
     "referenceId": "mongoose-ii-mon-266",
@@ -7832,8 +7816,7 @@
           "cockpit": [0, -2.5, 84.5, 7, 6]
         }
       }
-    ],
-    "default": "thorn-the-f"
+    ]
   },
   {
     "referenceId": "thunder-thr-1l",
@@ -8757,7 +8740,6 @@
         }
       }
     ],
-    "default": "victor-vtr-9b",
     "additionalBodies": [
       {
         "referenceId": "lu-wei-bing-ln-4b",
@@ -9282,8 +9264,7 @@
         "sha256": "6fbf32ade387c9e87b0958a15b9c2d104c498bd6268fe8aee2b7147cac71d48f",
         "designId": "clint-clnt-2-3t"
       }
-    ],
-    "default": "clint-clnt-2-3t"
+    ]
   },
   {
     "referenceId": "dervish-dv-6m",
@@ -9314,8 +9295,7 @@
         "sha256": "6d5d0b25cdb32d69b98ea23d1c0fc2bc3dd3a0a3b2f6b62af2680b338a7f292d",
         "designId": "dervish-dv-6m"
       }
-    ],
-    "default": "dervish-dv-6m"
+    ]
   },
   {
     "referenceId": "whitworth-wth-1s",
@@ -9385,8 +9365,7 @@
         "sha256": "1681d43ac21df481a53c1e6e8caac6b5939fe16125fc3cc558cda2f8d9fa48ab",
         "designId": "scorpion-scp-10m"
       }
-    ],
-    "default": "scorpion-scp-1n"
+    ]
   },
   {
     "referenceId": "raptor-rtx1-o",
@@ -9416,8 +9395,7 @@
         "original": "Full_raptor_on_plates.stl",
         "sha256": "3caacf04a1444cf4a357d2d041e2ac8b69560e902bbde0d22c0ed7960fa4cdee"
       }
-    ],
-    "default": "raptor-raptor-omni"
+    ]
   },
   {
     "referenceId": "assassin-asn-21",
@@ -9491,8 +9469,7 @@
           "cockpit": [2, 18, 88, 7, -6]
         }
       }
-    ],
-    "default": "assassin-asn-21"
+    ]
   },
   {
     "referenceId": "ga1n-gn-2o",
@@ -9619,7 +9596,6 @@
         }
       }
     ],
-    "default": "hatamoto-chi-htm-26t",
     "additionalBodies": [
       {
         "referenceId": "hatamoto-godai-htm-30z",
@@ -9941,8 +9917,7 @@
           "cockpit": [0, -7, 87, 6.5, -4.5]
         }
       }
-    ],
-    "default": "orion-on1-k"
+    ]
   },
   {
     "referenceId": "fire-falcon-prime",
@@ -9973,8 +9948,7 @@
         "sha256": "498b3ddf0895488d3cea0faa75567d0dfe8394c7d0c52539a46b0444677809a7",
         "designId": "fire-falcon-prime"
       }
-    ],
-    "default": "fire-falcon-prime"
+    ]
   },
   {
     "referenceId": "black-hawk-ku-bhku-o",
@@ -10070,8 +10044,7 @@
         "sha256": "da734eb06911433f3b9235376b381ac94a02cfaf2dabc1e7642ebcb1e21ea951",
         "designId": "wasp-wsp-1l"
       }
-    ],
-    "default": "wasp-wsp-1l"
+    ]
   },
   {
     "referenceId": "urbanmech-um-r60",
@@ -10137,8 +10110,7 @@
           "cockpit": [-0.5, 15.0, 84, 8, -4]
         }
       }
-    ],
-    "default": "urbanmech-metro-1"
+    ]
   },
   {
     "referenceId": "panther-pnt-9r",
@@ -10196,8 +10168,7 @@
           "pivot": [-0.1, -13.5]
         }
       }
-    ],
-    "default": "panther-alley-cat-1"
+    ]
   },
   {
     "referenceId": "yeoman-ymn-6y",
@@ -10456,8 +10427,7 @@
         "original": "Ostscout_On_Base.stl",
         "sha256": "2fded9a0098aa691e1628579e06f5ab937e29ea4e9403847f19d76408cc05232"
       }
-    ],
-    "default": "ostscout-mid-jump"
+    ]
   },
   {
     "referenceId": "hornet-hnt-151",
@@ -10489,8 +10459,7 @@
         "sha256": "f82f778add310ccd2d8fe254c8a764153ef54355e1b3accf13a39be5ff4939b8",
         "designId": "hornet-hnt-171"
       }
-    ],
-    "default": "hornet-hnt-171"
+    ]
   },
   {
     "referenceId": "awesome-aws-8q",
@@ -11054,5 +11023,3407 @@
       }
     ],
     "default": "zeus-original"
+  },
+  {
+    "referenceId": "marauder-mad-3r",
+    "source": {
+      "title": "Marauder MAD-3R (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 65,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 27.82876, 83.253334, 7.55792, 6.528336]
+    },
+    "models": [
+      {
+        "id": "marauder-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "marauder.stl",
+        "sha256": "58ea48c2315ce00461c7dc9413295c2586160fb0471ddd6f338870b33376dc59",
+        "stockArmor": "407a1601df6b1e6d33c70fa9e214829b28ec2eda740fdd9ce8fa418621d01d0a"
+      }
+    ],
+    "default": "marauder-original"
+  },
+  {
+    "referenceId": "thunderbolt-tdr-5s",
+    "source": {
+      "title": "Thunderbolt TDR-5S (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 53,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [-7.1, 5.61153, 86.0, 7.42132, 3.260002]
+    },
+    "models": [
+      {
+        "id": "thunderbolt-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "thunderbolt.stl",
+        "sha256": "ef2af9a61621b16ea82556d8658b64744679501358cad76bf3f7faa54e635c18",
+        "stockArmor": "fb2d8c07573c7925ca2a3a1d8c2c794b729e88019384f2582aeb8c2e2f1b7e5a"
+      }
+    ],
+    "default": "thunderbolt-original"
+  },
+  {
+    "referenceId": "warhammer-whm-6r",
+    "source": {
+      "title": "Warhammer WHM-6R (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 9.07529, 93.747242, 7.82275, 3.11121]
+    },
+    "models": [
+      {
+        "id": "warhammer-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "warhammer.stl",
+        "sha256": "73618090e686651faabd8b70ec422aec8db327af932b273be611697c0c6ce639",
+        "stockArmor": "c0c1dd2b2ba0cfbad1095f0180042e5d06c0cc9f282ed362f2e6357a58ac9195"
+      }
+    ],
+    "default": "warhammer-original"
+  },
+  {
+    "referenceId": "atlas-as7-d",
+    "source": {
+      "title": "Atlas AS7-D (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 58.526209692138615,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 12.76881, 90.963299, 5.59106, 1.301571]
+    },
+    "models": [
+      {
+        "id": "atlas-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "atlas.stl",
+        "sha256": "f084d1488bc6b23b7fbff2d36b2fbdee26520dd9d3f5048d7ab849e1b8bd44d9",
+        "stockArmor": "c370ff4de805821a653a0dc59e3fa6347368c1f3966cf9ec3c2600f2d6c3708a"
+      }
+    ],
+    "default": "atlas-original"
+  },
+  {
+    "referenceId": "archer-arc-2r",
+    "source": {
+      "title": "Archer ARC-2R (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56.48535564853557,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 24.41744, 73.251698, 6.59494, 5.773121]
+    },
+    "models": [
+      {
+        "id": "archer-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "archer.stl",
+        "sha256": "d1cd4a100d9a388c1f7c3d8b21ef3f1e389aaa11896da2071fce5dc5a89fe273",
+        "stockArmor": "396ac6c00bd91b75b57f43fb8c3f35cac165a7a938271095935459c9dabeeafa"
+      }
+    ],
+    "default": "archer-original"
+  },
+  {
+    "referenceId": "locust-lct-1v",
+    "source": {
+      "title": "Locust LCT-1V (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 71.25,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 1.31998, 89.325001, 10.36442, 5.174999]
+    },
+    "models": [
+      {
+        "id": "locust-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "locust.stl",
+        "sha256": "8db0c790cc9b433b2fb1f249ed035ae04fc301863c38f481a4d84f6416c8eb9e",
+        "stockArmor": "2b38c228875b65d41d8ab8df60dbc39fcbaada29e552760488e61f9c5867af27"
+      }
+    ],
+    "default": "locust-original"
+  },
+  {
+    "referenceId": "shadow-hawk-shd-2h",
+    "source": {
+      "title": "Shadow Hawk SHD-2H (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55.927963981991,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.460015, 2.10853, 93.38419, 7.282865, 2.427998]
+    },
+    "models": [
+      {
+        "id": "shadow-hawk-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "shadow-hawk.stl",
+        "sha256": "f90257672c1a1fefb197b05a6c8fccaabc201caafe0d9512bf8e11773feb55f3",
+        "stockArmor": "aebf6a2e012b021f496304e59dbb4694920eca6e027486618cb4b8c984c46383"
+      }
+    ],
+    "default": "shadow-hawk-original"
+  },
+  {
+    "referenceId": "wolverine-wvr-6r",
+    "source": {
+      "title": "Wolverine WVR-6R (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56.8,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 11.62558, 91.913177, 4.31321, 3.747711]
+    },
+    "models": [
+      {
+        "id": "wolverine-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "wolverine.stl",
+        "sha256": "8ecb54658d9f09f6e0b6251c56f6f52ce92b3d2e50201ff5222a708ab94c4d02",
+        "stockArmor": "2068a915aecdeed3ec2df54752c63f61617177e0d7a50a813db965178c97377d"
+      }
+    ],
+    "default": "wolverine-original"
+  },
+  {
+    "referenceId": "orion-on1-k",
+    "source": {
+      "title": "Orion ON1-K (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54.6056570846618,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 10.2139, 92.455246, 5.5476, 2.492332]
+    },
+    "models": [
+      {
+        "id": "orion-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "orion.stl",
+        "sha256": "181d90bcc6da80347e7f0ab4bf4cc3421d3f6390990a9723a828e6d124e815b3",
+        "stockArmor": "c996849692782684de0590e31aef42b88d86dd686c767448f170a2a21b583d97"
+      }
+    ],
+    "default": "orion-original"
+  },
+  {
+    "referenceId": "wasp-wsp-1a",
+    "source": {
+      "title": "Wasp WSP-1A (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 61.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [-0.614645, 4.77567, 92.413731, 5.028345, 2.203678]
+    },
+    "models": [
+      {
+        "id": "wasp-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "wasp.stl",
+        "sha256": "0ae34fdbd2c1df5a95adb7dc96a0c3e7891d6b13866f6bb6691c0e97ab4c8f55",
+        "stockArmor": "d0ef3ba9118f57b4acec675ca675e021cc5cc24f2dfd7c1eceeca3a0591afef4"
+      }
+    ],
+    "default": "wasp-original"
+  },
+  {
+    "referenceId": "catapult-cplt-c1",
+    "source": {
+      "title": "Catapult CPLT-C1 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55.06998448122853,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 17.294331, 79.285526, 10.50865, 4.697895]
+    },
+    "models": [
+      {
+        "id": "catapult-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "catapult.stl",
+        "sha256": "672184c37aff5746b99f1f6e26d2984393c6c653723f370cb27bda72104befef",
+        "stockArmor": "85bec25fabc2e0ef60277535814eb70b236685bf8eded9f8b9d2a95e5ac10fa6"
+      }
+    ],
+    "default": "catapult-original"
+  },
+  {
+    "referenceId": "longbow-lgb-0c",
+    "source": {
+      "title": "Longbow LGB-0C (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56.3,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [2.12555, 11.05, 94.30447, 8.00445, 4.545528]
+    },
+    "models": [
+      {
+        "id": "longbow-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "longbow.stl",
+        "sha256": "5204840944bb095edd3c73aef0efe55ae4ed7d9a8d28319e9d5565477aaa11d9",
+        "stockArmor": "971b3b1f2df5ede028c70b103dd13e9f260384f7b502ff0d1b0e81589bf3883f"
+      }
+    ],
+    "default": "longbow-original"
+  },
+  {
+    "referenceId": "panther-pnt-9r",
+    "source": {
+      "title": "Panther PNT-9R (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.845235, 8.58331, 93.347786, 4.757465, 1.613586]
+    },
+    "models": [
+      {
+        "id": "panther-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "panther.stl",
+        "sha256": "332825c3e9bf030c0bbbe999053a348e14f4c133ff6c83bb0835b102018f50fc",
+        "stockArmor": "467039057bfedd3833c943a64a9c6ff76e0322a56d4b36f8040daa5209f15c9d"
+      }
+    ],
+    "default": "panther-original"
+  },
+  {
+    "referenceId": "stinger-stg-3r",
+    "source": {
+      "title": "Stinger STG-3R (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 59.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [2.14101, 7.87962, 92.375, 2.7987, 2.455002]
+    },
+    "models": [
+      {
+        "id": "stinger-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "stinger.stl",
+        "sha256": "bbb4977746e03960323e78d12f37eba79baa65781210932cca22750ccfbc641a",
+        "stockArmor": "20ea0a497c1018878350cae712f62d46e1d96c6b056cf7b39d9e2c97c062aadf"
+      }
+    ],
+    "default": "stinger-original"
+  },
+  {
+    "referenceId": "victor-vtr-9b",
+    "source": {
+      "title": "Victor VTR-9B (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 53.4,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [-0.8012, 8.66896, 89.680557, 6.70283, 2.773529]
+    },
+    "models": [
+      {
+        "id": "victor-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "victor.stl",
+        "sha256": "01e24666cbfe49145751bc1800f238b8022bd92d292d5f53d0abdda2d7c57708",
+        "stockArmor": "975257e9c38bc5dd878a90b97c5bc9da8ef9a93a52285e49bd38c9ea81c3ebbf"
+      }
+    ],
+    "default": "victor-original"
+  },
+  {
+    "referenceId": "marauder-ii-mad-4a",
+    "source": {
+      "title": "Marauder II MAD-4A (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 61.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 26.01338, 81.640133, 8.42183, 6.583981]
+    },
+    "models": [
+      {
+        "id": "marauder-ii-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "marauder-ii.stl",
+        "sha256": "320e8e7ca5824ff381a8c440d4662fe29655f398974c0bbd2650b9284e8ac7e2",
+        "stockArmor": "521d2bd9274abaf0e1bb7d6db08f37883b724470259573fa4858650fa9e865ba"
+      }
+    ],
+    "default": "marauder-ii-original"
+  },
+  {
+    "referenceId": "firestarter-fs9-h",
+    "source": {
+      "title": "Firestarter FS9-H (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55.942663746764886,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.66446, 2.12714, 91.429424, 7.35312, 1.722073]
+    },
+    "models": [
+      {
+        "id": "firestarter-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "firestarter.stl",
+        "sha256": "b71b9e05dc93dfa41585dde6ce426c1f87f35ac08290a917ec55fdc8f000e50a",
+        "stockArmor": "de2077ce2cb95cae0d395a3720901261187db638da10a592af08a936c36ef625"
+      }
+    ],
+    "default": "firestarter-original"
+  },
+  {
+    "referenceId": "goliath-gol-1h",
+    "source": {
+      "title": "Goliath GOL-1H (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 68.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 4.1858, 91.043999, 13.99, 2.81144]
+    },
+    "models": [
+      {
+        "id": "goliath-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "goliath.stl",
+        "sha256": "b69adf3595a3a1bdf9c2cf2d9b5bbe81bb2ed22514f86c1ada3b3dd23544e0c4",
+        "stockArmor": "706a371811ccec1193732b5aae4acdd21891bc25961da6efe305d9f0048de0f4"
+      }
+    ],
+    "default": "goliath-original"
+  },
+  {
+    "referenceId": "ostroc-osr-2c",
+    "source": {
+      "title": "Ostroc OSR-2C (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 60.26986506746626,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 13.38695, 93.25441, 8.4686, 4.399918]
+    },
+    "models": [
+      {
+        "id": "ostroc-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "ostroc.stl",
+        "sha256": "73b0a67e8801df8f9069193d99a3d9a14d72229485563fbadd4a523d2f32c84e",
+        "stockArmor": "6bd3b928a82ee8b6bfd682ab61750a1f856c131f77a81fff82d94f09869d8b97"
+      }
+    ],
+    "default": "ostroc-original"
+  },
+  {
+    "referenceId": "ostsol-otl-4d",
+    "source": {
+      "title": "Ostsol OTL-4D (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 62.6,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 14.31011, 90.634998, 4.84267, 3.295002]
+    },
+    "models": [
+      {
+        "id": "ostsol-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "ostsol.stl",
+        "sha256": "c1e949f87510c3838e9e5ffcf84d71ff43d8b1be4e96eeb7bd91be2c3c9a4c37",
+        "stockArmor": "2ed6cd40e41cfadf0b056d58c880d8f0a3887ae5ff2101e5e2ab01605b9b9490"
+      }
+    ],
+    "default": "ostsol-original"
+  },
+  {
+    "referenceId": "urbanmech-um-r60",
+    "source": {
+      "title": "UrbanMech UM-R60 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 60,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 8.6047, 89.920002, 16.460899, 1.560001]
+    },
+    "models": [
+      {
+        "id": "urbanmech-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "urbanmech.stl",
+        "sha256": "5a2fe2749f4cd5fc93354e7d8572f172d26e2716b12ccfb4eb0f10be01cdccd2",
+        "stockArmor": "a3bffe1defa764b1f6c3b6426e351ac461c6f7e95d164d3fa6a44e3b44a4091e"
+      }
+    ],
+    "default": "urbanmech-original"
+  },
+  {
+    "referenceId": "jenner-jr7-d",
+    "source": {
+      "title": "Jenner JR7-D (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 59.25,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 28.226, 73.715, 12.22728, 2.844997]
+    },
+    "models": [
+      {
+        "id": "jenner-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "jenner.stl",
+        "sha256": "39471629ccd307d9938aebfc8b69aa95abde310bd1d95f3c0548c57ff55f0790",
+        "stockArmor": "6537ad2d7cd67eb7d48889c8feaf690689fddceb4f36d2b7f480625e8342c9cc"
+      }
+    ],
+    "default": "jenner-original"
+  },
+  {
+    "referenceId": "black-knight-bl-7-knt",
+    "source": {
+      "title": "Black Knight BL-7-KNT (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54.85189987035005,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.879735, 7.13696, 91.443825, 5.084255, 1.289154]
+    },
+    "models": [
+      {
+        "id": "black-knight-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "black-knight.stl",
+        "sha256": "871d4e5c8752b3d8d5d68cc5faaf6a116c9ec3f3705e0969a22d871acb0a5b69",
+        "stockArmor": "f6f62aa040b5e9f0edfcf7d50ab3cb1b32ce6e57847c83f77c70065e85278904"
+      }
+    ],
+    "default": "black-knight-original"
+  },
+  {
+    "referenceId": "charger-cgr-1a1",
+    "source": {
+      "title": "Charger CGR-1A1 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [5e-6, 4.02676, 92.670002, 7.204405, 1.759998]
+    },
+    "models": [
+      {
+        "id": "charger-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "charger.stl",
+        "sha256": "5371296ecc7d5cab80a437b26fd0c4d0f6bc805bba53439fa5044a71fbfac63c",
+        "stockArmor": "cef7d533a196d2d519e3f59c97049f9890f8da15c44308a848b533a8d0429a9e"
+      }
+    ],
+    "default": "charger-original"
+  },
+  {
+    "referenceId": "king-crab-kgc-0000",
+    "source": {
+      "title": "King Crab KGC-0000 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 62,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 24.24066, 81.847836, 18.117069, 3.275425]
+    },
+    "models": [
+      {
+        "id": "king-crab-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "king-crab.stl",
+        "sha256": "a529d1062c65c40dd3166f18808b6d4e8a923ba164f36d1625a4cb7f869f74da",
+        "stockArmor": "f50cca8a6afee06a55c507bbc2feb10073c79db458a95be17cff1ecbab2c7d57"
+      }
+    ],
+    "default": "king-crab-original"
+  },
+  {
+    "referenceId": "scorpion-scp-1n",
+    "source": {
+      "title": "Scorpion SCP-1N (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 61.8,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [-16.65, 5.24955, 92.805, 11.79713, 4.394997]
+    },
+    "models": [
+      {
+        "id": "scorpion-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "scorpion.stl",
+        "sha256": "f9397203508b3cc868dcb77ef0315d419cc26bd62fdf52beea60716711b8874c",
+        "stockArmor": "671c5f208d1b9397dbe0aa723f07450a664c17d69ff5be529b20d85f7a1b9f0d"
+      }
+    ],
+    "default": "scorpion-original"
+  },
+  {
+    "referenceId": "highlander-hgn-732",
+    "source": {
+      "title": "Highlander HGN-733 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 12.1, 93.949997, 6.27219, 2.25]
+    },
+    "models": [
+      {
+        "id": "highlander-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "highlander.stl",
+        "sha256": "1fe9f52846996234e22f2beefd5ae855fbfa0df209a2e5ec8d2fce5b36c11614",
+        "stockArmor": "84fe64fff33f90e483ab23dcb1a40cd4a2af80e4fdfcb686b021f3628ad2b844"
+      }
+    ],
+    "default": "highlander-original"
+  },
+  {
+    "referenceId": "blackjack-bj-1",
+    "source": {
+      "title": "Blackjack BJ-1 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56.778563601952385,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 6.47207, 91.59893, 7.47414, 1.915199]
+    },
+    "models": [
+      {
+        "id": "blackjack-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "blackjack.stl",
+        "sha256": "980719afd8b1ae68062007928b57a34755be875fd75d99c45b6fa3f02c224060",
+        "stockArmor": "389ef7df17bb85262ee0863e7122180e8c4690e7b3cfde38626ee218968770ce"
+      }
+    ],
+    "default": "blackjack-original"
+  },
+  {
+    "referenceId": "cyclops-cp-10-z",
+    "source": {
+      "title": "Cyclops CP-10-Z (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 52.962925951833725,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 12.09154, 92.085541, 3.90117, 3.628418]
+    },
+    "models": [
+      {
+        "id": "cyclops-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "cyclops.stl",
+        "sha256": "30b33fb77071d9b154961de794e4226a2e9f0f0a8462d7dacaffdc56cf888ff7",
+        "stockArmor": "512f0f3f8e4da83d610b5381f5a5e7fe17e55350726ca0f213f5fd19b5d3e840"
+      }
+    ],
+    "default": "cyclops-original"
+  },
+  {
+    "referenceId": "emperor-emp-1a",
+    "source": {
+      "title": "Emperor EMP-6A (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [5e-6, 15.59915, 88.450001, 7.164655, 3.100002]
+    },
+    "models": [
+      {
+        "id": "emperor-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "emperor.stl",
+        "sha256": "a696adf231b94931d16d47c75bb7553b89b393cc0f8067a1ded232ff63cf25bb",
+        "stockArmor": "cc3e868d3d5f5f22952207e1762a3a293a8a34c9d011dc7eabf8a4a7e894fbeb"
+      }
+    ],
+    "default": "emperor-original"
+  },
+  {
+    "referenceId": "javelin-jvn-10n",
+    "source": {
+      "title": "Javelin JVN-10N (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56.441794399525484,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [-1.37788, 13.44175, 88.390717, 7.26338, 1.694054]
+    },
+    "models": [
+      {
+        "id": "javelin-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "javelin.stl",
+        "sha256": "63fcfec010fb7d728dab307bc17436d95616435eb52bee9b4286b7b56314ea8c",
+        "stockArmor": "c90b5b8c66a78076479e8e0e6235050446319891c874ebd879e91ddbb80ca6b1"
+      }
+    ],
+    "default": "javelin-original"
+  },
+  {
+    "referenceId": "trebuchet-tbt-5n",
+    "source": {
+      "title": "Trebuchet TBT-5N (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55.9,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 3.81708, 90.5, 7.03693, 2.050003]
+    },
+    "models": [
+      {
+        "id": "trebuchet-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "trebuchet.stl",
+        "sha256": "98f47088f08c905db2efa7a8e7796a76aaee65c733c55bfb8efb012c7fcefb6e",
+        "stockArmor": "ae840086ae1e2f8b8810936c933d4a4750b8caa1e46cabda31d4842f1e44fb2d"
+      }
+    ],
+    "default": "trebuchet-original"
+  },
+  {
+    "referenceId": "vulcan-vl-2t",
+    "source": {
+      "title": "Vulcan VL-2T (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 61,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 1.99621, 87.145, 7.30327, 1.924999]
+    },
+    "models": [
+      {
+        "id": "vulcan-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "vulcan.stl",
+        "sha256": "f2a014a83eeb37bae9c17f29251e6c14a059cfc097e426e2a3b3f290af539ca8",
+        "stockArmor": "8e0f5c4778679ef28fdac15f2e617108e5dc11f4e93b5e3f1e4f7ddb32e56a4a"
+      }
+    ],
+    "default": "vulcan-original"
+  },
+  {
+    "referenceId": "annihilator-anh-1x",
+    "source": {
+      "title": "Annihilator ANH-1A (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54.92,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 16.055, 94.560001, 3.11464, 1.34]
+    },
+    "models": [
+      {
+        "id": "annihilator-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "annihilator.stl",
+        "sha256": "74cf56a22f78cca4810ac33ff514a95aaa4796c5a34b35fe29707992ec01ca7a",
+        "stockArmor": "4ccc5ca7e423d7596f77b270d46f3cfb08e73f7fff0c73e9660f326a97a31ba2"
+      }
+    ],
+    "default": "annihilator-original"
+  },
+  {
+    "referenceId": "cataphract-ctf-1x",
+    "source": {
+      "title": "Cataphract CTF-1X (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 57,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 8.2117, 90.866539, 5.74, 8.036278]
+    },
+    "models": [
+      {
+        "id": "cataphract-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "cataphract.stl",
+        "sha256": "6000b503f920431378b4841ef9b5b82c711d239cf72ad9608c733b69e0c1be0c",
+        "stockArmor": "6296a9650233f4e13fea5fa18211ccca9aa472b7e32c9859de03595649270344"
+      }
+    ],
+    "default": "cataphract-original"
+  },
+  {
+    "referenceId": "dervish-dv-6m",
+    "source": {
+      "title": "Dervish DV-6M (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 53,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.637855, -0.12362, 93.080002, 7.729325, 1.849998]
+    },
+    "models": [
+      {
+        "id": "dervish-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "dervish.stl",
+        "sha256": "a316862346481a5eae0df2d8aa59c3519586d7820ea38353bd138f6da0c312b1",
+        "stockArmor": "dceb7760515e64d3fb0e32c3332d54e93d08d11b35e0b7a87a805426541425f3"
+      }
+    ],
+    "default": "dervish-original"
+  },
+  {
+    "referenceId": "firefly-ffl-3a",
+    "source": {
+      "title": "Firefly FFL-4A (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 67.1813897523313,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 13.73709, 87.619534, 11.51108, 7.755314]
+    },
+    "models": [
+      {
+        "id": "firefly-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "firefly.stl",
+        "sha256": "704d8bd9a487f088fa4e9f5cb6bcd83db1069fcad835d363be10bb734e6f5869",
+        "stockArmor": "368c7c532e4d3e040a9bb750e536f6e53704d9f96fabf5efdd04dd643d7b0f69"
+      }
+    ],
+    "default": "firefly-original"
+  },
+  {
+    "referenceId": "hermes-ii-her-2s",
+    "source": {
+      "title": "Hermes II HER-2S (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55.04221352481859,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 0.80961, 91.12989, 7.04378, 1.411079]
+    },
+    "models": [
+      {
+        "id": "hermes-ii-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "hermes-ii.stl",
+        "sha256": "6a8d770f6fb7204954df6d29e3c3996dfdea654ba5a13eaeaaa3e8ba8fdc5167",
+        "stockArmor": "7d32b208b9a706837aac9a1985a8d49b43d0d20af0eee816419388c30f3ff953"
+      }
+    ],
+    "default": "hermes-ii-original"
+  },
+  {
+    "referenceId": "lancelot-lnc25-01",
+    "source": {
+      "title": "Lancelot LNC25-02 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 58.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 2.65, 92.919998, 5.85, 6.779999]
+    },
+    "models": [
+      {
+        "id": "lancelot-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "lancelot.stl",
+        "sha256": "4dbc21e43d5ed947fc7340e63750aa80305d39cbc5ae0822e3593ad1f1aac5ce",
+        "stockArmor": "d88097a37c84e59182b1b40f331267c8e2307edb1c81e29802a5067ef2e4aea9"
+      }
+    ],
+    "default": "lancelot-original"
+  },
+  {
+    "referenceId": "mongoose-mon-66",
+    "source": {
+      "title": "Mongoose MON-67 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [1.119365, 5.73832, 88.586475, 7.811455, 2.532475]
+    },
+    "models": [
+      {
+        "id": "mongoose-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "mongoose.stl",
+        "sha256": "69c2f1db85c2e7705815e32ba40dc3497924dcdc6191ffeca1d90cfb617c97f2",
+        "stockArmor": "22522385d463eebc397cfca8435efdd6e54fa357102669b96c04a434310b9c27"
+      }
+    ],
+    "default": "mongoose-original"
+  },
+  {
+    "referenceId": "raven-rvn-3l",
+    "source": {
+      "title": "Raven RVN-1X (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 63.607620192899105,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 12.04221, 85.910294, 11.57651, 4.300514]
+    },
+    "models": [
+      {
+        "id": "raven-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "raven.stl",
+        "sha256": "54298f4836719bfc2fdddea24a3116f2c1b3a218c479d649965030a99165e0a3",
+        "stockArmor": "db873c9f62b88824aaaf9ee9206793e4115f26bc330896e6478a1a5c107d0125"
+      }
+    ],
+    "default": "raven-original"
+  },
+  {
+    "referenceId": "sentinel-stn-1s",
+    "source": {
+      "title": "Sentinel STN-3K (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54.4,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 1.15, 88.760002, 16.35, 3.139999]
+    },
+    "models": [
+      {
+        "id": "sentinel-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "sentinel.stl",
+        "sha256": "085fd6fb989600b672db36e22a327c6e8daf2acc6cfa4a1cba5ff7181f071764",
+        "stockArmor": "aa94a6e573e23793fb11a3032f9ef835ace8dc36514f5af1113899022dc85447"
+      }
+    ],
+    "default": "sentinel-original"
+  },
+  {
+    "referenceId": "assassin-asn-21",
+    "source": {
+      "title": "Assassin ASN-21 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54.84916479680877,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.800265, 5.32407, 92.989117, 7.601525, 3.991047]
+    },
+    "models": [
+      {
+        "id": "assassin-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "assassin.stl",
+        "sha256": "93b23bb5cc0eb53967e512ed113f8d1603835fb22e48483f82a2e226fc494b48",
+        "stockArmor": "4ab208568011c8cd66cc8b59a8084a1c148b14aacad980149392551009466063"
+      }
+    ],
+    "default": "assassin-original"
+  },
+  {
+    "referenceId": "whitworth-wth-1s",
+    "source": {
+      "title": "Whitworth WTH-1 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.44096, 5.81152, 90.542419, 7.88224, 2.036621]
+    },
+    "models": [
+      {
+        "id": "whitworth-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "whitworth.stl",
+        "sha256": "25a69d94acba28996b9dc54ba547d30656f739ed15e36e5f272378776cdeea23",
+        "stockArmor": "e75bd52c06e8377146898c0a3c430955ff8724f98516160128faf1ac110a14da"
+      }
+    ],
+    "default": "whitworth-original"
+  },
+  {
+    "referenceId": "jagermech-jm6-s",
+    "source": {
+      "title": "JagerMech JM6-S (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 57.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 6.43552, 82.869999, 13.53247, 1.969997]
+    },
+    "models": [
+      {
+        "id": "jagermech-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "jagermech.stl",
+        "sha256": "236d90012398b61d07c1d5ceb7cf18f3fb595838eec41bdb1e6d648e5738d798",
+        "stockArmor": "24bb9850bcad95b226da0a2337b2d7b1d87d13339a884f183f9d31851366f3f2"
+      }
+    ],
+    "default": "jagermech-original"
+  },
+  {
+    "referenceId": "grand-dragon-drg-1g",
+    "source": {
+      "title": "Grand Dragon DRG-1G (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [5e-6, -3.43726, 91.599998, 8.887825, 1.900002]
+    },
+    "models": [
+      {
+        "id": "grand-dragon-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "grand-dragon.stl",
+        "sha256": "cd54a8604727c8286777663998c20cfb6688372c73816d1de454e921270d5408",
+        "stockArmor": "966df45c43117b9e3ad10d36e07fd84062791c001eb1f85b296851f96b5786ac"
+      }
+    ],
+    "default": "grand-dragon-original"
+  },
+  {
+    "referenceId": "wyvern-wve-5n",
+    "source": {
+      "title": "Wyvern WVE-6N (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 4.26719, 92.73296, 5.17757, 1.38998]
+    },
+    "models": [
+      {
+        "id": "wyvern-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "wyvern.stl",
+        "sha256": "ce2fe706f6193da0e3fdf6bb2ea51e856de632659cd238f02167a6c6ea994d2e",
+        "stockArmor": "114ba7c025752e604c4a6edd47d838c9206faebec2428bd01861c9f3d966ed15"
+      }
+    ],
+    "default": "wyvern-original"
+  },
+  {
+    "referenceId": "crab-crb-20",
+    "source": {
+      "title": "Crab CRB-20 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 61,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 32.299999, 84.426411, 7.62555, 2.88641]
+    },
+    "models": [
+      {
+        "id": "crab-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "crab.stl",
+        "sha256": "c05c3d61fe68298156cd10d63827527a9f496d9004a80c316979c254aa5a1f2b",
+        "stockArmor": "eb5b8959238daf2cbd065f033bfe6ceedecd6bad673e4eac171c4c3672d3076c"
+      }
+    ],
+    "default": "crab-original"
+  },
+  {
+    "referenceId": "champion-chp-1n",
+    "source": {
+      "title": "Champion CHP-2N (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 63,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 8.82996, 93.329998, 8.91344, 3.630001]
+    },
+    "models": [
+      {
+        "id": "champion-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "champion.stl",
+        "sha256": "54a0c58852e3361d2ed22969de9df391eb9684e0d599d9ece4792560ae9821ad",
+        "stockArmor": "9b0700e44f9bd7de690d6f97096ca8139cb3967c31ac56783bc05c9d31865b7b"
+      }
+    ],
+    "default": "champion-original"
+  },
+  {
+    "referenceId": "hornet-hnt-151",
+    "source": {
+      "title": "Hornet HNT-151 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 59.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 8.0709, 90.759998, 16.699499, 5.189999]
+    },
+    "models": [
+      {
+        "id": "hornet-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "hornet.stl",
+        "sha256": "83026881d57272d40e7409b6ad2cea3edcc92be30580e20234f988cec5320de9",
+        "stockArmor": "eb1df7ebbc41641a375b0ccee6e6d5af94a5d297fc7a8b2107110f2b39f5c289"
+      }
+    ],
+    "default": "hornet-original"
+  },
+  {
+    "referenceId": "guillotine-glt-3n",
+    "source": {
+      "title": "Guillotine GLT-4L (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 58.19203371124711,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 17.06258, 83.663589, 5.6746, 5.089287]
+    },
+    "models": [
+      {
+        "id": "guillotine-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "guillotine.stl",
+        "sha256": "598957ac3e1e3d06cfae1f873eb9bc556a9a7215a20f06b94d39653539fefaa7",
+        "stockArmor": "a812797a489e6417bde23d76671d59efb43781b30e75a79cbebf3e43dd6c9f90"
+      }
+    ],
+    "default": "guillotine-original"
+  },
+  {
+    "referenceId": "hermes-her-1s",
+    "source": {
+      "title": "Hermes HER-1A (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.936785, 4.22808, 92.573128, 6.613545, 1.82045]
+    },
+    "models": [
+      {
+        "id": "hermes-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "hermes.stl",
+        "sha256": "c0fdbd8f5e7b12fe33ea6a1eda35050c4cc86a3b109342f9e623a9687275ea4a",
+        "stockArmor": "66301e462ba6ed0a5bdf6f348ace8b11fa00906550ecb73a53488d79b35e37d8"
+      }
+    ],
+    "default": "hermes-original"
+  },
+  {
+    "referenceId": "striker-stc-2c",
+    "source": {
+      "title": "Striker STC-2C (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56.8,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 5.28656, 90.975002, 9.26924, 2.424999]
+    },
+    "models": [
+      {
+        "id": "striker-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "striker.stl",
+        "sha256": "ead15ec5b03929cf1ff84d82de9035fa658f50f07c5213827680b105c006af92",
+        "stockArmor": "03513a7926a1d46cb39c21bdeaecf70b24e1b234e1e35ccad1fe5a85166535d9"
+      }
+    ],
+    "default": "striker-original"
+  },
+  {
+    "referenceId": "clint-clnt-1-2r",
+    "source": {
+      "title": "Clint CLNT-2-3T (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 58,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 8.73, 93.735001, 4.93328, 1.254997]
+    },
+    "models": [
+      {
+        "id": "clint-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "clint.stl",
+        "sha256": "a20b881ca10b926a70a7d2b51d7b1dc1ba0c65f7c631fa3ae0ba55c73373f849",
+        "stockArmor": "8cd0c103784686c429280174362a179a988b53675871b98cfc7bdd8209490182"
+      }
+    ],
+    "default": "clint-original"
+  },
+  {
+    "referenceId": "merlin-mln-1a",
+    "source": {
+      "title": "Merlin MLN-1A (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, -5.47045, 88.399998, 8.678, 2.200001]
+    },
+    "models": [
+      {
+        "id": "merlin-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "merlin.stl",
+        "sha256": "0df85ddc9cf9087365dcd6e24204efa0916c3ba4d84f84faf6fa479517fd0e03",
+        "stockArmor": "bf5403b83c047ee152629edfbf2130643b0fbef636682c657b687625d9408eaa"
+      }
+    ],
+    "default": "merlin-original"
+  },
+  {
+    "referenceId": "flea-fle-4",
+    "source": {
+      "title": "Flea FLE-15 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 62,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 14.946, 87.342999, 6.69554, 6.531002]
+    },
+    "models": [
+      {
+        "id": "flea-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "flea.stl",
+        "sha256": "882a24e3698d8b93da46bc358c7639fb608ef8925b5aaceb21b93bb32d502979",
+        "stockArmor": "85a102c1f48c57f1322745c6502cf7e465797dd932e4902f8f61f9e89451b452"
+      }
+    ],
+    "default": "flea-original"
+  },
+  {
+    "referenceId": "flashman-fls-8k",
+    "source": {
+      "title": "Flashman FLS-7K (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 10.27724, 86.52, 13.25696, 2.773762]
+    },
+    "models": [
+      {
+        "id": "flashman-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "flashman.stl",
+        "sha256": "ee75c6d06aea72b8095934fbe5fb1848143224b8453cc3c4f80d7bd12f7c4f5d",
+        "stockArmor": "088777f79608201b9f9be13a9c5b5ae9ebd3e314ce30e262cbe42c8bdc579497"
+      }
+    ],
+    "default": "flashman-original"
+  },
+  {
+    "referenceId": "thor-prime",
+    "source": {
+      "title": "Thor Summoner (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [13.21, 0.00042, 95.825001, 7.0479, 1.975002]
+    },
+    "models": [
+      {
+        "id": "thor-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "thor.stl",
+        "sha256": "1ba0c52087506f6191132c6abeccc3ffe0d4a91a4cc6bf38f621b56cddd174f3",
+        "stockArmor": "87e2d92dc5d0db1078a00ab31f9a816c26587d97017eb59d7b024ae120ebe4c8"
+      }
+    ],
+    "default": "thor-original"
+  },
+  {
+    "referenceId": "vulture-prime",
+    "source": {
+      "title": "Vulture Mad Dog (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 59,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [5e-6, 3.15, 95.760963, 6.938995, 2.894073]
+    },
+    "models": [
+      {
+        "id": "vulture-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "vulture.stl",
+        "sha256": "790d5edebf4831c62965c2a9a8247ddd627c16559875d7c9091b552993729c35",
+        "stockArmor": "eeb20363b19562b692bdc602f8dc89566f0a991e0f76eef5cabab3f0224c6b22"
+      }
+    ],
+    "default": "vulture-original"
+  },
+  {
+    "referenceId": "ryoken-prime",
+    "source": {
+      "title": "Ryoken Stormcrow (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54.179134250947534,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 11.61979, 80.084499, 6.62278, 3.58279]
+    },
+    "models": [
+      {
+        "id": "ryoken-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "ryoken.stl",
+        "sha256": "f46f0e70c8be675f17a54df80d1f19fa034ce442d89d36fb4d654a6916417a21",
+        "stockArmor": "643d858187e869abce236e327d261ccc25f2384e5e43e85abe7c7ac7c7453dd9"
+      }
+    ],
+    "default": "ryoken-original"
+  },
+  {
+    "referenceId": "koshi-prime",
+    "source": {
+      "title": "Koshi Mist Lynx (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56.68257756563246,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 6.9618, 91.010586, 4.63297, 4.317455]
+    },
+    "models": [
+      {
+        "id": "koshi-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "koshi.stl",
+        "sha256": "6fabf0334b2522413ed413ddb6079a7ecf8f06ff81b3ca7c24f56c680eff4d93",
+        "stockArmor": "b44b384250422c97fce798495b0d82cfb2d387f0d294aa8d44ec1474141d24ec"
+      }
+    ],
+    "default": "koshi-original"
+  },
+  {
+    "referenceId": "mad-cat-prime",
+    "source": {
+      "title": "Mad Cat Timber Wolf (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 60.6060606060606,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 19.5231, 85.370094, 11.9225, 8.469948]
+    },
+    "models": [
+      {
+        "id": "mad-cat-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "mad-cat.stl",
+        "sha256": "71816f12e0af7be659959240c8e0ddbfc336e1ed9e376b987cc44c6a524b60a0",
+        "stockArmor": "ec76159de609a78108823857881ab0e844249d39e2cb96266376ae851b0abd4f"
+      }
+    ],
+    "default": "mad-cat-original"
+  },
+  {
+    "referenceId": "loki-prime",
+    "source": {
+      "title": "Loki Hellbringer (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 57.91313030454318,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 3.91731, 90.064903, 6.73389, 2.096855]
+    },
+    "models": [
+      {
+        "id": "loki-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "loki.stl",
+        "sha256": "f4691d3ede03bf2897c788fd641621bde405b71f93c72d4fc3deec54c9e8d691",
+        "stockArmor": "b484b474e0034531019b93852b873f0d33e934f6eb5c47252dfd5030b6894aff"
+      }
+    ],
+    "default": "loki-original"
+  },
+  {
+    "referenceId": "fenris-prime",
+    "source": {
+      "title": "Fenris Ice Ferret (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 60,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 13.2, 88.349998, 8.88448, 3.855759]
+    },
+    "models": [
+      {
+        "id": "fenris-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "fenris.stl",
+        "sha256": "d7d305b8cf9cadc7bae98de40390aa2181e23beaa611ad9c67132f5b6e7cfc6b",
+        "stockArmor": "924dba37ffa5c907e587bd8de5b14ac2dd0ab1a4a3f3532a622401bf89a5a673"
+      }
+    ],
+    "default": "fenris-original"
+  },
+  {
+    "referenceId": "black-hawk-prime",
+    "source": {
+      "title": "Black Hawk Nova (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 65.67164179104478,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 12.16005, 89.054726, 8.14282, 4.079605]
+    },
+    "models": [
+      {
+        "id": "black-hawk-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "black-hawk.stl",
+        "sha256": "8e9be9459d63f751e97a8b6ca0b2ffbbccf5370eac8ec2fe60c36afa70b3055b",
+        "stockArmor": "346424c4f0edb5d1316177a8cb6cf26a9970ccd76ee3b6271ea851bfd9041936"
+      }
+    ],
+    "default": "black-hawk-original"
+  },
+  {
+    "referenceId": "puma-prime",
+    "source": {
+      "title": "Puma Adder (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 60,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 17.200001, 84.016823, 9.62, 4.566826]
+    },
+    "models": [
+      {
+        "id": "puma-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "puma.stl",
+        "sha256": "e6daa646a7f80cce4343f7a0607d29c9f7551cd745a76973d70ed7f446f80dde",
+        "stockArmor": "4d2f94e617d5d75fdd39cb6618f42bd8a1e847a26fc6cc91e2c3d9f58fa300f6"
+      }
+    ],
+    "default": "puma-original"
+  },
+  {
+    "referenceId": "dragonfly-prime",
+    "source": {
+      "title": "Dragonfly Viper (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 63,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 0.81649, 96.056263, 9.7775, 2.664806]
+    },
+    "models": [
+      {
+        "id": "dragonfly-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "dragonfly.stl",
+        "sha256": "3287e71032efb4ca7ab0d867d617722401bef484c83e2cd4897a8c6182b0751c",
+        "stockArmor": "7c50e0aaf596475e527046e13b0d57ebc940398188a485099a7e4c8c89cae524"
+      }
+    ],
+    "default": "dragonfly-original"
+  },
+  {
+    "referenceId": "dasher-prime",
+    "source": {
+      "title": "Dasher Fire Moth (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 58.58405322212293,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 18.7913, 75.484062, 8.4965, 2.055405]
+    },
+    "models": [
+      {
+        "id": "dasher-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "dasher.stl",
+        "sha256": "a8500ef567433fc41e1febcaa1e84769ae7a30bfba0f7afbd2badfedde03e768",
+        "stockArmor": "52b302142b70f1bbacc96c97fc7d42d8d900e0ae09bbf1f4ea65a84cbccfce15"
+      }
+    ],
+    "default": "dasher-original"
+  },
+  {
+    "referenceId": "uller-prime",
+    "source": {
+      "title": "Uller Kit Fox (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 57.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 11.2581, 75.807503, 11.91, 4.047501]
+    },
+    "models": [
+      {
+        "id": "uller-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "uller.stl",
+        "sha256": "11aed5f7ea25b9c5d55bb55f2545c7faa10eb8a4144c71fa1e3805fa9f9fa8e4",
+        "stockArmor": "a85f52ce516ee81cb5daaaed5e6119c092455e64831775d0b54a1e35b296b34a"
+      }
+    ],
+    "default": "uller-original"
+  },
+  {
+    "referenceId": "gladiator-prime",
+    "source": {
+      "title": "Gladiator Executioner (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 19.620001, 85.674858, 6.67762, 1.556549]
+    },
+    "models": [
+      {
+        "id": "gladiator-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "gladiator.stl",
+        "sha256": "24d9bed9be389b84f96ad3f9dd035dea7d404c5c45fc7423592ab23fd35ff187",
+        "stockArmor": "850573126db776f52870db08afece7e08bd63ad003c79beaf963bdad201f6b85"
+      }
+    ],
+    "default": "gladiator-original"
+  },
+  {
+    "referenceId": "man-o-war-prime",
+    "source": {
+      "title": "Man O' War Gargoyle (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 7.4388, 92.545002, 7.71371, 1.674999]
+    },
+    "models": [
+      {
+        "id": "man-o-war-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "man-o-war.stl",
+        "sha256": "4adf7648598386197b8d86dbdf33202d1e927d103e126b6226e66df34a692f3a",
+        "stockArmor": "9f1af2c46be7737cac35711ff62a2fe6313ea8c4bfdd2a66f85c9940ebed69f1"
+      }
+    ],
+    "default": "man-o-war-original"
+  },
+  {
+    "referenceId": "shadow-cat-prime",
+    "source": {
+      "title": "Shadow Cat Prime (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 58.99994277005551,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 23.350771, 80.2099, 6.31999, 9.430542]
+    },
+    "models": [
+      {
+        "id": "shadow-cat-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "shadow-cat.stl",
+        "sha256": "e5bb2f9937f82dc394b2ae8a09779c2ab0740923cce6798253f79fe364ebd7ea",
+        "stockArmor": "e358b1a673e61d18bdb2f88b168f92f1c8200f841a17e85df0624bad75443dcd"
+      }
+    ],
+    "default": "shadow-cat-original"
+  },
+  {
+    "referenceId": "daishi-prime",
+    "source": {
+      "title": "Daishi Dire Wolf (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 60.690478559347326,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 19.25378, 83.976723, 10.67266, 2.611679]
+    },
+    "models": [
+      {
+        "id": "daishi-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "daishi.stl",
+        "sha256": "859e140c8a762b15b68a03ccf9353422bf232f242795d45c13b631cab1e3e06c",
+        "stockArmor": "2bd406d2f494065b16f8089a9df2eb54dd0beadbae3094caf6fc7be9bd49a97a"
+      }
+    ],
+    "default": "daishi-original"
+  },
+  {
+    "referenceId": "masakari-prime",
+    "source": {
+      "title": "Masakari Warhawk (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 58.653941743712096,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 11.81655, 87.507259, 6.04434, 3.005817]
+    },
+    "models": [
+      {
+        "id": "masakari-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "masakari.stl",
+        "sha256": "fa5ff24b7b6df69eee950b506fa376a1ccc3d944a846bc1109a98ec0f64531ad",
+        "stockArmor": "615fac2a66a8d3f6433470554c4a2fe210af70ed595dda376d6c0799df9cddce"
+      }
+    ],
+    "default": "masakari-original"
+  },
+  {
+    "referenceId": "wolfhound-wlf-1",
+    "source": {
+      "title": "Wolfhound WLF-1 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54.01564887363518,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, -4.00116, 89.821449, 4.64939, 4.023872]
+    },
+    "models": [
+      {
+        "id": "wolfhound-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "wolfhound.stl",
+        "sha256": "0f7839008283a61fb978b25d351ab9afdd9ffa1e49155162d020516f00384628",
+        "stockArmor": "90c30ba62ff5fcf0a6b5278c3d977855fe9963d0b07cdf3cfb574b24472e1255"
+      }
+    ],
+    "default": "wolfhound-original"
+  },
+  {
+    "referenceId": "hatamoto-chi-htm-26t",
+    "source": {
+      "title": "Hatamoto-Chi HTM-27T (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 63.808586364537796,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 9.24227, 88.908291, 4.94447, 1.321041]
+    },
+    "models": [
+      {
+        "id": "hatamoto-chi-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "hatamoto-chi.stl",
+        "sha256": "18c4a415862bb793201928c1bbd4dcf37564de1b3cfd354e127072a0729662ab",
+        "stockArmor": "eb65bb3d1d1074225ddb84cd5847dce122abe5016fb8fde8df0b7cc057604025"
+      }
+    ],
+    "default": "hatamoto-chi-original"
+  },
+  {
+    "referenceId": "axman-axm-1x",
+    "source": {
+      "title": "Axman AXM-1N (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 9.00575, 87.150345, 5.90491, 1.830345]
+    },
+    "models": [
+      {
+        "id": "axman-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "axman.stl",
+        "sha256": "960490c97b008a44bb5f7d3f0406c8229b6611b3f94477dc33fd4548722ffd78",
+        "stockArmor": "88c7d8f855b6ec176424230c4ee2b2628883067ba75236d4aadbc6f809cd3ca5"
+      }
+    ],
+    "default": "axman-original"
+  },
+  {
+    "referenceId": "devastator-dvs-2-ec",
+    "source": {
+      "title": "Devastator DVS-2 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 6.83321, 90.725002, 6.79477, 2.174999]
+    },
+    "models": [
+      {
+        "id": "devastator-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "devastator.stl",
+        "sha256": "3a364c72d11228c81a2276a4ed09f22d08e74176c39e4434c07cd894c6738aab",
+        "stockArmor": "b8c93530468655b126ea5b92d107cd94573fa8c512ee30b43221e5a6a0937b78"
+      }
+    ],
+    "default": "devastator-original"
+  },
+  {
+    "referenceId": "mauler-mal-1pt5",
+    "source": {
+      "title": "Mauler MAL-1R (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 53.4,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 4.26155, 86.245003, 7.35949, 3.665001]
+    },
+    "models": [
+      {
+        "id": "mauler-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "mauler.stl",
+        "sha256": "b8d5010f7596c5dba883e94ddbc49fa33b1d588e35586af4384f82fe636bcbba",
+        "stockArmor": "0ae7b41e0d4e204a951f99c9adcc92453f9663452972d478f4c6fabab6011b2a"
+      }
+    ],
+    "default": "mauler-original"
+  },
+  {
+    "referenceId": "raptor-rtx1-o",
+    "source": {
+      "title": "Raptor RTX1-O (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 64.80592569432321,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 10.9528, 92.239182, 7.93447, 4.56575]
+    },
+    "models": [
+      {
+        "id": "raptor-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "raptor.stl",
+        "sha256": "576417e86939f27420ffac93a996784e4c512781c257f69481c973cd1f3a8163",
+        "stockArmor": "6c5f7b1f8a5f7dcc4db6712cf7cd278708e69cba1a9b5e96b085702d8a8fc35f"
+      }
+    ],
+    "default": "raptor-original"
+  },
+  {
+    "referenceId": "battle-cobra-prime",
+    "source": {
+      "title": "Battle Cobra Prime (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 58.89357401133985,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 15.44941, 86.057522, 6.69616, 4.127689]
+    },
+    "models": [
+      {
+        "id": "battle-cobra-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "battle-cobra.stl",
+        "sha256": "92525a21823f90320a32cb5e7740a2f8a0da9834ebd47fd7db6f88a851b90cf6",
+        "stockArmor": "e10ed35666864555a3282ba1a55b7b371f6e585e20d9558a59030dede9ee1dfc"
+      }
+    ],
+    "default": "battle-cobra-original"
+  },
+  {
+    "referenceId": "kingfisher-prime",
+    "source": {
+      "title": "Kingfisher Prime (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 10.155, 87.2575, 5.8, 7.357498]
+    },
+    "models": [
+      {
+        "id": "kingfisher-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "kingfisher.stl",
+        "sha256": "e5635075ceb9915116909465d1eddbec0463ab74e8c5f1f7db6feb3ca9f92b21",
+        "stockArmor": "ac652af8ef79899172b92b7d8ea954906954b9a96a3ef741ca2669fd249af699"
+      }
+    ],
+    "default": "kingfisher-original"
+  },
+  {
+    "referenceId": "hankyu-prime",
+    "source": {
+      "title": "Hankyu Arctic Cheetah (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 59,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, -2.23795, 89.974998, 7.6, 2.525002]
+    },
+    "models": [
+      {
+        "id": "hankyu-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "hankyu.stl",
+        "sha256": "7d2635f2ac415bb872ae9e03b480b10199b7479f650de0a2d2e4695cdf338367",
+        "stockArmor": "5dad5c993ddd82dfcaf9def2650f662949f12f6c260370395025c67868ee9f90"
+      }
+    ],
+    "default": "hankyu-original"
+  },
+  {
+    "referenceId": "crossbow-prime",
+    "source": {
+      "title": "Crossbow Prime (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54.952219594584705,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 5.50542, 89.517162, 6.75342, 1.373806]
+    },
+    "models": [
+      {
+        "id": "crossbow-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "crossbow.stl",
+        "sha256": "ebe3dce99e476806f913b6837dd0d8fb18416b219a45abb84adb63705f8300e2",
+        "stockArmor": "53dbbbc0fd54407e643bc5bc7e0bde3f7a00b2bf492cf18e0f6e8da347bf09c8"
+      }
+    ],
+    "default": "crossbow-original"
+  },
+  {
+    "referenceId": "cauldron-born-prime",
+    "source": {
+      "title": "Cauldron-Born Ebon Jaguar (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 57.56252481143311,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 5.77088, 85.202457, 13.1732, 4.813419]
+    },
+    "models": [
+      {
+        "id": "cauldron-born-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "cauldron-born.stl",
+        "sha256": "3d47f2b532d076c13ea9f9d1eedad7bcbf0158bd8522b5b44cb1d0e41e47f7fb",
+        "stockArmor": "9f78b7b4060188cec4b5aabd88935423ce0432e594f4f948710e58d530e06f8a"
+      }
+    ],
+    "default": "cauldron-born-original"
+  },
+  {
+    "referenceId": "marauder-iic-unknown",
+    "source": {
+      "title": "Marauder IIC base (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 66,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 28.24081, 81.034286, 8.14384, 5.759285]
+    },
+    "models": [
+      {
+        "id": "marauder-iic-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "marauder-iic.stl",
+        "sha256": "b5615671c600e2e39799746fc7c217997365f24926367d73bab44e9c81d48e8b",
+        "stockArmor": "d8e93eceaf08c0c233110ed3d287536217913bcf5c3a6917f994fdfd64c9176b"
+      }
+    ],
+    "default": "marauder-iic-original"
+  },
+  {
+    "referenceId": "warhammer-iic-unknown",
+    "source": {
+      "title": "Warhammer IIC base (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 59,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 11.57989, 94.322498, 7.6538, 1.8475]
+    },
+    "models": [
+      {
+        "id": "warhammer-iic-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "warhammer-iic.stl",
+        "sha256": "de791b609de54834acf8ea9ee61da5be668d6ddef4632b35e873276ffaab4622",
+        "stockArmor": "968706f2e49fe4f19a00bfd987c82722241bdcc2ef3ba090558f4cc6e0b135ff"
+      }
+    ],
+    "default": "warhammer-iic-original"
+  },
+  {
+    "referenceId": "black-lanner-prime",
+    "source": {
+      "title": "Black Lanner Prime (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 68,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 8.1, 91.757023, 7.885, 7.717976]
+    },
+    "models": [
+      {
+        "id": "black-lanner-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "black-lanner.stl",
+        "sha256": "c5bf0b37e06af2e6b958d92284631e72185badde17396dd480fb09a95fc83d40",
+        "stockArmor": "9ef184d9701a173e62fa2384f1b9b6361e47e81d8488c391aaaf29db11b6dc70"
+      }
+    ],
+    "default": "black-lanner-original"
+  },
+  {
+    "referenceId": "turkina-prime",
+    "source": {
+      "title": "Turkina Prime (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 62,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 30.826599, 78.649998, 21.9258, 2.200001]
+    },
+    "models": [
+      {
+        "id": "turkina-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "turkina.stl",
+        "sha256": "e590f6cd26afb04e6c79b965d10edb02c96c09facbe87d3ed13f01a2f0258c03",
+        "stockArmor": "b9941cb29cc2b8f0d868be53bdbb23e4a1cffaf1ace6c8b5d532b22bac8a416d"
+      }
+    ],
+    "default": "turkina-original"
+  },
+  {
+    "referenceId": "night-gyr-prime",
+    "source": {
+      "title": "Night Gyr Prime (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 58,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 2.67827, 88.474998, 9.54344, 2.275002]
+    },
+    "models": [
+      {
+        "id": "night-gyr-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "night-gyr.stl",
+        "sha256": "d9c29bd67efec0f85a6d6574334e48fabe3ea9ce9efde07a705edae4b7835d0f",
+        "stockArmor": "fc64788ea4957ce7a98dba7bb0d31b6e72493c0faf476432263e11246c41f547"
+      }
+    ],
+    "default": "night-gyr-original"
+  },
+  {
+    "referenceId": "linebacker-prime",
+    "source": {
+      "title": "Linebacker Prime (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 58.57242132433237,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 11.38688, 80.710812, 10.89396, 2.680431]
+    },
+    "models": [
+      {
+        "id": "linebacker-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "linebacker.stl",
+        "sha256": "54f65c75acb3229fa5996892e0ae1d0cb3f0e74dfc6eef50c7d0dd1882e20139",
+        "stockArmor": "ebb64bbf22f421e26bd4a76082532ecfa93ea6b6150113a1d29c1d7b8e55bd59"
+      }
+    ],
+    "default": "linebacker-original"
+  },
+  {
+    "referenceId": "hellhound-unknown",
+    "source": {
+      "title": "Hellhound Conjurer (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 57,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 4.10586, 92.814926, 9.11633, 5.616737]
+    },
+    "models": [
+      {
+        "id": "hellhound-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "hellhound.stl",
+        "sha256": "71429a56ea23d12ff190c0bb510c0b120346b443f8537043a9e6ee10ad37f0d3",
+        "stockArmor": "d32a02732815f208a2bd1f5d7545aa542fbac1d223bef51a839430b84058ee85"
+      }
+    ],
+    "default": "hellhound-original"
+  },
+  {
+    "referenceId": "galahad-2",
+    "source": {
+      "title": "Galahad Glass Spider (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 59.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 15.5961, 80.35891, 8.1788, 6.026329]
+    },
+    "models": [
+      {
+        "id": "galahad-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "galahad.stl",
+        "sha256": "edde71f72e55cec2a7c01685ef23523d19e6fa5f7b94975959214e1a2c26c0ed",
+        "stockArmor": "71732ebc9955ac8048f8d1469d1bcf034fa69857e876c10c75bb1901ede68f59"
+      }
+    ],
+    "default": "galahad-original"
+  },
+  {
+    "referenceId": "rifleman-iic-unknown",
+    "source": {
+      "title": "Rifleman IIC base (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 53.53425200753445,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 14.47408, 81.021416, 5.87885, 4.506638]
+    },
+    "models": [
+      {
+        "id": "rifleman-iic-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "rifleman-iic.stl",
+        "sha256": "113b6d81ea50d0ddd1acd66e3dfd256c9ad9c90ddb175d77bb34ea0945ff4c1c",
+        "stockArmor": "8fb139aba11ac7afba4a5424eebcbbdb362d29f75fb2f11a6b43f089098ee5a7"
+      }
+    ],
+    "default": "rifleman-iic-original"
+  },
+  {
+    "referenceId": "supernova-unknown",
+    "source": {
+      "title": "Supernova base (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56.50277557494053,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 6.42018, 93.298965, 10.16314, 3.063805]
+    },
+    "models": [
+      {
+        "id": "supernova-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "supernova.stl",
+        "sha256": "323746a2533cfe30a1c2e80c3c2ccf5b60da6521ed1e3ba670360d7051017b30",
+        "stockArmor": "3b3ad20c5ededc744161ae5294f8fb200efbd1518886380157a0044828d5445a"
+      }
+    ],
+    "default": "supernova-original"
+  },
+  {
+    "referenceId": "phoenix-hawk-iic-unknown",
+    "source": {
+      "title": "Phoenix Hawk IIC base (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 59,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.34744, 4.80654, 94.18, 6.31356, 1.57]
+    },
+    "models": [
+      {
+        "id": "phoenix-hawk-iic-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "phoenix-hawk-iic.stl",
+        "sha256": "ab264d1ee552fd5196b159cf634081e4410fb972469d0a522609ffe3b833dda1",
+        "stockArmor": "05963ac7019621d66f9dab72e623a46d7fd841a5bd2c4ae36be8dc1f9838c195"
+      }
+    ],
+    "default": "phoenix-hawk-iic-original"
+  },
+  {
+    "referenceId": "hunchback-iic-unknown",
+    "source": {
+      "title": "Hunchback IIC base (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 53.6779324055666,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 12.53479, 90.089458, 5.09952, 1.71471]
+    },
+    "models": [
+      {
+        "id": "hunchback-iic-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "hunchback-iic.stl",
+        "sha256": "4fa00266436331f2cb30f68eb13c41b4e4cc003bcd8d42640b2fc838a6e2ff89",
+        "stockArmor": "153fb6ab54f93243fbc2cf387190cb1679670392925649591c8c9a5b3848ac11"
+      }
+    ],
+    "default": "hunchback-iic-original"
+  },
+  {
+    "referenceId": "highlander-iic-unknown",
+    "source": {
+      "title": "Highlander IIC base (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 56,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 11.45, 90.924999, 7.40402, 1.924999]
+    },
+    "models": [
+      {
+        "id": "highlander-iic-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "highlander-iic.stl",
+        "sha256": "bd1d4b599d65ba52bf0b2fa8bd30952d169a45b83e442d6a5f5204c6c3d9c9f8",
+        "stockArmor": "133b8358564857c9577760de728971aed085ef4a84b78988d44f72d06dbf27c6"
+      }
+    ],
+    "default": "highlander-iic-original"
+  },
+  {
+    "referenceId": "goshawk-6",
+    "source": {
+      "title": "Goshawk Vapor Eagle (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 57,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 7.8, 89.637501, 7.85, 3.412502]
+    },
+    "models": [
+      {
+        "id": "goshawk-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "goshawk.stl",
+        "sha256": "e477d8812b03ed4bd14e049fc7ae7cd49d12a5586427af2cb5411ac8ee54d49d",
+        "stockArmor": "60304048671f84f7448f7eb59f6fbc680c0c021cc89cbf67cf772077a728d3b5"
+      }
+    ],
+    "default": "goshawk-original"
+  },
+  {
+    "referenceId": "vixen-unknown",
+    "source": {
+      "title": "Vixen Incubus (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 58.18540433925049,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [-0.245555, -1.3846, 92.776134, 6.274505, 1.701183]
+    },
+    "models": [
+      {
+        "id": "vixen-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "vixen.stl",
+        "sha256": "19edf05d65a9fa01ca613864f3fe89026eca80a7171196d4cfa9f72d126cb43b",
+        "stockArmor": "5a36bf07a6a485b368d093dd1b7ea9e7ba00e3eafcfa3a83d33348a7093a3e3e"
+      }
+    ],
+    "default": "vixen-original"
+  },
+  {
+    "referenceId": "kodiak-unknown",
+    "source": {
+      "title": "Kodiak base (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 51.674450958958566,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 18.75186, 85.958466, 4.28661, 2.037163]
+    },
+    "models": [
+      {
+        "id": "kodiak-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "kodiak.stl",
+        "sha256": "e02bb8ee94aa3af6e427a87600881dd8a1d0e89a9ccfd3fa544fd506d9a35e3c",
+        "stockArmor": "f37bad2f5e2e33bfcb80a322f54aa008a04b487d06e424276f280c3291f12d9e"
+      }
+    ],
+    "default": "kodiak-original"
+  },
+  {
+    "referenceId": "jenner-iic-unknown",
+    "source": {
+      "title": "Jenner IIC base (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 63.30002152200731,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 20.00001, 74.600025, 18.032, 2.200008]
+    },
+    "models": [
+      {
+        "id": "jenner-iic-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "jenner-iic.stl",
+        "sha256": "e703d374042826d8447fd77b3993e3c51dc9f38316b4aa160a6a585c480f5d49",
+        "stockArmor": "a99bc4e7fc8c5bf10539a522668e0e45945befc26ba6e4fab0ae0cc4ca320ee6"
+      }
+    ],
+    "default": "jenner-iic-original"
+  },
+  {
+    "referenceId": "gladiator-b-prime",
+    "source": {
+      "title": "Gladiator-B Executioner-B (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 12.47762, 85.074997, 8.06433, 1.805]
+    },
+    "models": [
+      {
+        "id": "gladiator-b-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "gladiator-b.stl",
+        "sha256": "95655b952381f3b7b6368dcab896865cfdebf50cb84437e5cbe8b9df34c01af2",
+        "stockArmor": "b76ef0fb918b1fa39c65b4ea813c20516d4f522f33f228c6665549679378a4ee"
+      }
+    ],
+    "default": "gladiator-b-original"
+  },
+  {
+    "referenceId": "grizzly-unknown",
+    "source": {
+      "title": "Grizzly base (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 60.9,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 12.15424, 80.532795, 8.14815, 6.352795]
+    },
+    "models": [
+      {
+        "id": "grizzly-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "grizzly.stl",
+        "sha256": "1b178b18edd56eae0c28e26a47963e3f3c6f7cd25a83361ea0a9e4186059dfc1",
+        "stockArmor": "66cef15c1de124ea7ba3220342354da66ed5715aeb8a62f00ec1ad8d5f217ad4"
+      }
+    ],
+    "default": "grizzly-original"
+  },
+  {
+    "referenceId": "suburbanmech-um-r90",
+    "source": {
+      "title": "SuburbanMech UM-R90 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 10.46467, 89.375, 12.8754, 3.025002]
+    },
+    "models": [
+      {
+        "id": "suburbanmech-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "suburbanmech.stl",
+        "sha256": "3698ab4ecd4e099062f13335f38e5bdaf9a8122ac3d0657012581bcc928e3fe2",
+        "stockArmor": "7fee7aff0463d4eb9d2aa713d06ab46231faf5eb3c35c0b1c845f97c8c7b551f"
+      }
+    ],
+    "default": "suburbanmech-original"
+  },
+  {
+    "referenceId": "cronus-cns-3m",
+    "source": {
+      "title": "Cronus CNS-3M (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 58.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 12.77249, 91.095474, 10.24482, 3.598206]
+    },
+    "models": [
+      {
+        "id": "cronus-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "cronus.stl",
+        "sha256": "c9d935971c53e8ba66f413e79b307fb4f3142777114cbe38ae65f8d724e02cdf",
+        "stockArmor": "bc5205d912e8e0c17b679f8cff26376c0b957b52944a859fb56ba5931e5b1ae0"
+      }
+    ],
+    "default": "cronus-original"
+  },
+  {
+    "referenceId": "ostscout-ott-7j",
+    "source": {
+      "title": "Ostscout OTT-7J (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 60.528489549461135,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 8.07668, 88.141487, 5.68267, 4.001884]
+    },
+    "models": [
+      {
+        "id": "ostscout-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "ostscout.stl",
+        "sha256": "5d47bc53e26eba4c5e3c5243375e0ba61f622a7a5e8fa6c9632b7bba43f60e21",
+        "stockArmor": "10edf6f057a83f09dab38ab3a87953e0e1d145a9a0914e7527e0bcf1bfb19f1f"
+      }
+    ],
+    "default": "ostscout-original"
+  },
+  {
+    "referenceId": "chameleon-trc-4b",
+    "source": {
+      "title": "Chameleon TRC-4B (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, -4.65, 87.599998, 7.74, 11.599998]
+    },
+    "models": [
+      {
+        "id": "chameleon-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "chameleon.stl",
+        "sha256": "e80eb08263ea02975f0a36216066f7d59065b75f9bfb2f247883e4e42c44fff5",
+        "stockArmor": "be954bcd613df53ba3844e02fb40a6dd858a8fb39d77d3aba5a5d72530e8d707"
+      }
+    ],
+    "default": "chameleon-original"
+  },
+  {
+    "referenceId": "bombardier-bmb-12d",
+    "source": {
+      "title": "Bombardier BMB-10D (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 62,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 10.03237, 91.5415, 7.49265, 4.478268]
+    },
+    "models": [
+      {
+        "id": "bombardier-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "bombardier.stl",
+        "sha256": "d816ab2f516e6f02473ec0eac87f201514c40de6392ae50b13310eb9ab6ab9d0",
+        "stockArmor": "c63c84c5487212a1f10d7a3b641c0416a4824b8daf3efe2aac61080d44d72ca8"
+      }
+    ],
+    "default": "bombardier-original"
+  },
+  {
+    "referenceId": "exterminator-ext-4c",
+    "source": {
+      "title": "Exterminator EXT-4D (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 3.63315, 92.715, 7.65865, 2.465]
+    },
+    "models": [
+      {
+        "id": "exterminator-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "exterminator.stl",
+        "sha256": "90794351e3956004baebd97d4ddef2c201085e74cdd357ad0ad27204ef0625e6",
+        "stockArmor": "55e90d1ff71a447749c7a1ce56dbaf2a8ac49a2544fa91815d3cec4b871cfcdd"
+      }
+    ],
+    "default": "exterminator-original"
+  },
+  {
+    "referenceId": "viper-vp-1",
+    "source": {
+      "title": "Viper VP-5 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 59.02441899238134,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 11.18716, 92.0228, 6.67845, 3.96471]
+    },
+    "models": [
+      {
+        "id": "viper-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "viper.stl",
+        "sha256": "2b7a1342508073bd1603ed41ab123e182eb5380af4a298ca47515f50fffee42c",
+        "stockArmor": "e697ba47ac31dfa9d20f817e6ed986d523815f093a0f9f400d535a4d4c0f579a"
+      }
+    ],
+    "default": "viper-original"
+  },
+  {
+    "referenceId": "thug-thg-11e",
+    "source": {
+      "title": "Thug THG-10E (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54.97251374312844,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 12.40294, 84.700821, 9.02511, 1.992172]
+    },
+    "models": [
+      {
+        "id": "thug-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "thug.stl",
+        "sha256": "bbcf50ffa444721376e6a55b459ff79c0aa41c1ce9c725bddefbc7fbc89a1b1c",
+        "stockArmor": "ed81ea37135d991d4a5cdc19a028c9553f752739d82a785222090347594606bc"
+      }
+    ],
+    "default": "thug-original"
+  },
+  {
+    "referenceId": "spartan-spt-n1",
+    "source": {
+      "title": "Spartan SPT-N2 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 59,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 4.27838, 91.25, 8.66977, 1.900002]
+    },
+    "models": [
+      {
+        "id": "spartan-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "spartan.stl",
+        "sha256": "ff0579e6cf7adeb6c86f8ee668234c929a31443213a5d4e478ebebf6d1852e48",
+        "stockArmor": "404b7eb8b73a2dfa12982b56f8f8eaa6a0bf98aefd50aa2a86ae44414bad4448"
+      }
+    ],
+    "default": "spartan-original"
+  },
+  {
+    "referenceId": "falcon-flc-4n",
+    "source": {
+      "title": "Falcon FLC-4N (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 52.93823907400193,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 1.09872, 94.403152, 6.736, 2.893341]
+    },
+    "models": [
+      {
+        "id": "falcon-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "falcon.stl",
+        "sha256": "5fdca7c8a28ef6b79c03d3e00e03fd2998dfdc1fa2864af093a2eb17a61ced3a",
+        "stockArmor": "bb8524f3e5bf3c49a389af01fac3c3b93ef617b4554216bab259d482721d9f34"
+      }
+    ],
+    "default": "falcon-original"
+  },
+  {
+    "referenceId": "ostwar-owr-2m",
+    "source": {
+      "title": "Ostwar OWR-2M (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 11.95127, 89.766129, 6.4, 3.392181]
+    },
+    "models": [
+      {
+        "id": "ostwar-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "ostwar.stl",
+        "sha256": "d4807a0e00d372e81d810c3179eebfdde65a0189d318b802a85b140fc4593da8",
+        "stockArmor": "0075737ccf42012e808431951b4f15f84673dbf8deb3ba63f961cc07ab536bec"
+      }
+    ],
+    "default": "ostwar-original"
+  },
+  {
+    "referenceId": "kintaro-kto-19",
+    "source": {
+      "title": "Kintaro KTO-18 (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54.13728022250918,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 1.42048, 91.020164, 8.66084, 2.453568]
+    },
+    "models": [
+      {
+        "id": "kintaro-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "kintaro.stl",
+        "sha256": "0176c8e8bc973c78c3393b0a98cd37c4dbcfffefd250053ee9839ab0812ad0c3",
+        "stockArmor": "13883d1c7489d2183f63f1092d49c64208019c62679b9e33ef1bc1b4750d8e76"
+      }
+    ],
+    "default": "kintaro-original"
+  },
+  {
+    "referenceId": "thorn-the-f",
+    "source": {
+      "title": "Thorn THE-S (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 57.01710513153946,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 5.77391, 93.676228, 4.49795, 3.51318]
+    },
+    "models": [
+      {
+        "id": "thorn-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "thorn.stl",
+        "sha256": "470cc9fdaeda37a513fc5a821c0acc00f9c9a94ebc65c8386aed3ce37bc70849",
+        "stockArmor": "74e2fad57c8a7d1bfffb63b13237ae27fe6824568a0290e9c20c3a920694783c"
+      }
+    ],
+    "default": "thorn-original"
+  },
+  {
+    "referenceId": "nobori-nin-prime",
+    "source": {
+      "title": "Nobori-nin Huntsman (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 60.44990585670399,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 13.46816, 85.439941, 9.03006, 6.212921]
+    },
+    "models": [
+      {
+        "id": "nobori-nin-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "nobori-nin.stl",
+        "sha256": "f0e7569a34e96e99857613761089a76b28c675a82065e70937b271bc23902982",
+        "stockArmor": "388645e851ea461f9f30b23faaa6666ea5bc733d765cfa775950dce2b3bc933d"
+      }
+    ],
+    "default": "nobori-nin-original"
+  },
+  {
+    "referenceId": "pouncer-prime",
+    "source": {
+      "title": "Pouncer Prime (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 66.73306772908366,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 18.98465, 84.27042, 10.48805, 3.008839]
+    },
+    "models": [
+      {
+        "id": "pouncer-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "pouncer.stl",
+        "sha256": "9d69df81137cac3f174b8843beafe848bf08680bb397983613508d022b9072ae",
+        "stockArmor": "a565c44f0ce72dd917f7f3972fbf4d02001eb127545163f19ac0d220da6eb4d6"
+      }
+    ],
+    "default": "pouncer-original"
+  },
+  {
+    "referenceId": "grendel-prime",
+    "source": {
+      "title": "Grendel Mongrel (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 8.41507, 88.44569, 5.34699, 3.50832]
+    },
+    "models": [
+      {
+        "id": "grendel-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "grendel.stl",
+        "sha256": "364a35701153487c83843e20b19afc7f91cab102c373a5606a87436eb737853b",
+        "stockArmor": "3cff875ecb0eeda1baf75796ca331797ece34a0f1abb94460de22f8fe9f07a75"
+      }
+    ],
+    "default": "grendel-original"
+  },
+  {
+    "referenceId": "phantom-prime",
+    "source": {
+      "title": "Phantom Prime (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 57,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 8.84633, 83.75, 9.325, 3.550003]
+    },
+    "models": [
+      {
+        "id": "phantom-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "phantom.stl",
+        "sha256": "7f25e1fcf0c94cb69f481cf6e88b9fa05ec4ce3978dd6a294de1f0911f6d31eb",
+        "stockArmor": "d3f210ddb01745a10c2982e1cc4bfe5c4ceacac89ad66d07f539e93f0bbc528a"
+      }
+    ],
+    "default": "phantom-original"
+  },
+  {
+    "referenceId": "fire-falcon-prime",
+    "source": {
+      "title": "Fire Falcon Prime (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 60,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 33.753971, 71.257019, 7.86402, 4.67717]
+    },
+    "models": [
+      {
+        "id": "fire-falcon-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "fire-falcon.stl",
+        "sha256": "bb9cfde315ea3a25c943af35d256ed200496a18ec744ec101d040c3a035378dd",
+        "stockArmor": "98057dcf09d96adc634a019e30a6bc300e0fbb40fe450485a73b4d800575dd21"
+      }
+    ],
+    "default": "fire-falcon-original"
+  },
+  {
+    "referenceId": "locust-iic-unknown",
+    "source": {
+      "title": "Locust IIC base (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 69,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 9.65144, 83.561707, 5.76, 9.677513]
+    },
+    "models": [
+      {
+        "id": "locust-iic-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "locust-iic.stl",
+        "sha256": "7642c31435a79e61d1b61aad075ad75c41bf33a7df86beb1e9f6f59785faf922",
+        "stockArmor": "03e2a4ff0a4af3434622d7d71fc34a129581e92aecae25e0716faded3a477db5"
+      }
+    ],
+    "default": "locust-iic-original"
+  },
+  {
+    "referenceId": "peregrine-unknown",
+    "source": {
+      "title": "Peregrine Horned Owl (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 60,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 2.98, 91.42421, 7.595, 2.85762]
+    },
+    "models": [
+      {
+        "id": "peregrine-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "peregrine.stl",
+        "sha256": "b8230fd863800a14c5a7fa95e4a8412c2325be65230dd53bf0d0968ebb7de6a8",
+        "stockArmor": "c8b576e59cdd3698c15ef1cefb1e87ae8edce4b643ac60dd57c0ccd30440a868"
+      }
+    ],
+    "default": "peregrine-original"
+  },
+  {
+    "referenceId": "shadow-hawk-iic-unknown",
+    "source": {
+      "title": "Shadow Hawk IIC base (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 53.07961942914372,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 14.49675, 91.20681, 3.41155, 2.348518]
+    },
+    "models": [
+      {
+        "id": "shadow-hawk-iic-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "shadow-hawk-iic.stl",
+        "sha256": "70af605ea9b71c4820708ccb908031571dc40d14e10fe5f957e91c146d609477",
+        "stockArmor": "a61a9d63f1843f1c0252f54b0295d11c68f3e7b7efe4f414a7189006c1199f09"
+      }
+    ],
+    "default": "shadow-hawk-iic-original"
+  },
+  {
+    "referenceId": "hussar-hsr-200-d",
+    "source": {
+      "title": "Hussar HSR-350-D (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 65.15208785087631,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0.0, 12.48334, 86.388687, 9.84741, 5.222115]
+    },
+    "models": [
+      {
+        "id": "hussar-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "hussar.stl",
+        "sha256": "6ab36531db33f76ff3748a54fad374ad1a313812eba1005f91065cc389f1baf8",
+        "stockArmor": "b852d17596ffbc0f40d243038d561d520c2a438fdb0b3010def381e022759b64"
+      }
+    ],
+    "default": "hussar-original"
   }
 ]

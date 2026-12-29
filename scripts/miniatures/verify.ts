@@ -560,6 +560,11 @@ async function main() {
       assert(origin && origin.row.referenceId === ref, asset.id + ' source');
       assert.equal(asset.sourceHash, origin.entry.sha256, asset.id + ' input');
       assert.equal(
+        asset.armorHash,
+        origin.entry.stockArmor,
+        asset.id + ' armor plan',
+      );
+      assert.equal(
         asset.attachment?.sha256,
         origin.entry.attachment?.sha256,
         asset.id + ' attachment',

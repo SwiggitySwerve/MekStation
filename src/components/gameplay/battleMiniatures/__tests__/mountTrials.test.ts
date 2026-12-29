@@ -318,7 +318,7 @@ describe('depicted fittings', () => {
         { ...source, fittings: [...jets, tag] },
         signal,
       );
-      expect(assetIds(parts)).toEqual(new Set(['wasp-wsp-1l']));
+      expect(assetIds(parts)).toEqual(new Set(['wasp-original']));
       expect(mountLoads()).toEqual([]);
       expect(mountFetches()).toEqual([]);
     },
@@ -340,7 +340,7 @@ describe('depicted fittings', () => {
         expect(assetIds(parts)).toEqual(
           assetIds(await automatic({ ...source, fittings })),
         );
-        expect(assetIds(parts)).toEqual(new Set(['wasp-wsp-1l']));
+        expect(assetIds(parts)).toEqual(new Set(['wasp-original']));
         expect(mountLoads()).toEqual([]);
       }
     },
@@ -359,7 +359,7 @@ itWithModels(
       expect(mountSignature(rows, stock, source.reference)).toBe(expected);
     }
     const print = assetIds(await automatic(source));
-    expect(print).toEqual(new Set(['panther-alley-cat-1']));
+    expect(print).toEqual(new Set(['panther-original']));
     get.mockClear();
     load.mockClear();
     for (const arc of [FiringArc.Left, FiringArc.Right, FiringArc.Rear, null]) {
@@ -380,7 +380,7 @@ itWithModels(
     const source = request('wasp-wsp-3s', 'trial-wasp-3s');
     jest.mocked(loadStockMounts).mockRejectedValueOnce(new Error('offline'));
     const parts = await loadBattleParts(source, signal);
-    expect(assetIds(parts)).toEqual(new Set(['wasp-wsp-1l']));
+    expect(assetIds(parts)).toEqual(new Set(['wasp-original']));
     expect(mountLoads()).toEqual([]);
   },
 );
@@ -401,7 +401,7 @@ itWithModels(
       const parts = await loadBattleParts(source, signal, unavailable);
       expect(mountLoads()).toHaveLength(1);
       expect(unavailable).toHaveBeenCalledTimes(1);
-      expect(assetIds(parts)).toEqual(new Set(['catapult-cplt-c1']));
+      expect(assetIds(parts)).toEqual(new Set(['catapult-original']));
     } finally {
       load.mockImplementation(actual);
     }
@@ -416,7 +416,7 @@ itWithModels.each([MechConfiguration.QUAD, MechConfiguration.LAM])(
     jest.mocked(resolveBody).mockResolvedValue(match);
     try {
       const parts = await loadBattleParts({ ...source, configuration }, signal);
-      expect(assetIds(parts)).toEqual(new Set(['wasp-wsp-1l']));
+      expect(assetIds(parts)).toEqual(new Set(['wasp-original']));
       expect(mountLoads()).toEqual([]);
       // A request without a configuration must still land on a biped frame.
       jest.mocked(resolveBody).mockResolvedValue({
@@ -424,7 +424,7 @@ itWithModels.each([MechConfiguration.QUAD, MechConfiguration.LAM])(
         recipe: { ...match!.recipe, stance: 'spider' },
       });
       const quadFrame = await loadBattleParts(source, signal);
-      expect(assetIds(quadFrame)).toEqual(new Set(['wasp-wsp-1l']));
+      expect(assetIds(quadFrame)).toEqual(new Set(['wasp-original']));
       expect(mountLoads()).toEqual([]);
     } finally {
       jest.mocked(resolveBody).mockImplementation(realResolver);
@@ -436,13 +436,16 @@ itWithModels.each(examples)(
   'shows the approved arm assembly for %s only on explicit selection and full disclosure',
   async (id, choice, base) => {
     const automaticModel = stockModel(id)!;
-    expect(automaticModel.id).toBe(base);
+    const original = stockModel(id, base)!;
+    expect(original.id).toBe(base);
+    expect(automaticModel.unarmed).toBe(true);
+    expect(automaticModel.id).toBe(modelBody(id)!.defaultModel);
     expect(stockModel(id, 'fitted')).toBe(automaticModel);
     const selected = stockModel(id, choice)!;
     expect(selected.id).toBe(choice);
     expect(selected.designId).toBeUndefined();
-    expect(selected.sourceHash).toBe(automaticModel.sourceHash);
-    expect(modelCredit(selected)).toEqual(modelCredit(automaticModel));
+    expect(selected.sourceHash).toBe(original.sourceHash);
+    expect(modelCredit(selected)).toEqual(modelCredit(original));
     expect(stockModel(id, choice, 95)).toBeUndefined();
     expect(stockModel(id, choice, undefined, 'unknown')).toBeUndefined();
     for (const sibling of modelBody(id)!.variantIds) {
@@ -488,7 +491,7 @@ itWithModels(
       [one, { ...two, mountingArc: FiringArc.Rear }],
     ]) {
       const parts = await loadBattleParts({ ...source, weapons }, signal);
-      expect(assetIds(parts)).toEqual(new Set(['wasp-wsp-1l']));
+      expect(assetIds(parts)).toEqual(new Set(['wasp-original']));
       expect(assetIds(parts)).toEqual(
         assetIds(await automatic({ ...source, weapons })),
       );

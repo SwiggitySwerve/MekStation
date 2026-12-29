@@ -263,10 +263,10 @@ itWithModels(
     expect(
       screen.queryByRole('button', { name: 'Compare original' }),
     ).toBeNull();
-    expect(displayedIn(container)).toEqual(['catapult-cplt-c1']);
+    expect(displayedIn(container)).toEqual(['catapult-original']);
     expect(
       container.querySelector(
-        'svg[data-miniature-asset="catapult-cplt-c1"] image',
+        'svg[data-miniature-asset="catapult-original"] image',
       ),
     ).toBeTruthy();
     await act(async () =>
@@ -412,13 +412,15 @@ itWithModels(
       'href',
       assetUrl(atlas, 'board'),
     );
-    expect(screen.getByRole('link', { name: 'RPG Fan' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'MekStation' })).toHaveAttribute(
       'href',
-      expect.stringContaining('1554891'),
+      expect.stringContaining('SwiggitySwerve/MekStation-miniatures'),
     );
-    expect(screen.getByRole('link', { name: 'CC BY 4.0' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'CC BY-NC-SA 4.0' })).toBeVisible();
     expect(
-      container.querySelector('svg[data-miniature-asset="atlas-r3"] image'),
+      container.querySelector(
+        'svg[data-miniature-asset="atlas-original"] image',
+      ),
     ).toBeTruthy();
     expect(
       screen.queryByRole('radiogroup', { name: 'Voxel detail' }),
@@ -430,12 +432,12 @@ itWithModels(
     );
     expect(load.mock.calls[1].slice(0, 2)).toEqual([atlas, 'board']);
     expect(
-      container.querySelectorAll('svg[data-miniature-asset="atlas-r3"]'),
+      container.querySelectorAll('svg[data-miniature-asset="atlas-original"]'),
     ).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Internals' }));
     expect(
       container.querySelector(
-        '[data-sculpt="candidate"][data-miniature-asset="atlas-r3"] image',
+        '[data-sculpt="candidate"][data-miniature-asset="atlas-original"] image',
       ),
     ).toBeTruthy();
     expect(
@@ -447,7 +449,7 @@ itWithModels(
     );
     expect(
       container.querySelector(
-        '[data-sculpt="candidate"][data-miniature-asset="atlas-r3"]',
+        '[data-sculpt="candidate"][data-miniature-asset="atlas-original"]',
       ),
     ).toBeTruthy();
     await act(async () =>
