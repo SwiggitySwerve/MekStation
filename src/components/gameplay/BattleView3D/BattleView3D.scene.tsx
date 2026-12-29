@@ -312,7 +312,10 @@ export default function BattleView3DScene({
           headingStep={headingStep}
           reducedMotion={reducedMotion}
           extent={board.extent}
-          units={tokens3d.map((token) => token.world)}
+          units={tokens3d.map((token) => ({
+            ...hexToWorld(token.hex),
+            baseY: token.baseY,
+          }))}
           phone={fitFormation}
           zoomRef={zoomRef}
           onHeadingChange={onHeadingChange}

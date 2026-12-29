@@ -175,7 +175,7 @@ export function BattleView3D({
           <div
             role="status"
             data-testid="battle-view-3d-route-total"
-            className={`${battleWindowClass} text-tactical-text-strong pointer-events-none absolute top-full right-0 mt-1 w-max max-w-[min(16rem,calc(100vw-1rem))] px-2 py-1 text-sm font-semibold tabular-nums`}
+            className="sr-only"
           >
             {waypointRouteDescription(routeTotal)}
           </div>

@@ -88,7 +88,7 @@ describe('BattleView3D', () => {
     expect(sceneProps.current?.movementBands).toBe(movementBands);
   });
 
-  it('states the drafted route total and facing in a fixed Orbit status', async () => {
+  it('announces the drafted route and facing without a permanent visible hint', async () => {
     const routeTotal: IWaypointRouteTotal = {
       mode: MovementType.Run,
       mp: 5,
@@ -98,6 +98,7 @@ describe('BattleView3D', () => {
     await screen.findByTestId('scene-stub');
     const status = screen.getByTestId('battle-view-3d-route-total');
     expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveClass('sr-only');
     expect(status).toHaveTextContent(
       `${waypointRouteTotalLabel(routeTotal)}, facing ${getFacingName(Facing.Southeast)}`,
     );

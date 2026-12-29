@@ -31,7 +31,16 @@ export interface ILabelRect {
   readonly height: number;
 }
 
+/** The cost and tap reservation in a tile beside the acting unit. */
+export interface INearbyPrice {
+  readonly key: string;
+  readonly ring: number;
+  readonly price: ILabelRect;
+  readonly tap: ILabelRect;
+}
+
 export interface ILabelLayoutItem {
+  readonly nearbyPrices?: readonly INearbyPrice[];
   readonly id: string;
   /** Lifted unit centre in screen CSS px. */
   readonly anchor: ILabelPoint;
@@ -135,4 +144,7 @@ export interface ILabelPlacement {
   readonly overlapped: boolean;
   /** Extra room around a folded arrow for the existing focus button. */
   readonly focusChip?: boolean;
+  /** Local holes through which the underlying destinations receive taps. */
+  readonly focusCutouts?: readonly ILabelRect[];
+  readonly replacedPrices?: ReadonlySet<string>;
 }

@@ -18,7 +18,7 @@ import type { MapIsometricRotationStep } from '@/types/gameplay';
 
 import {
   orbitFrame,
-  type IWorldPoint,
+  type IOrbitAnchor,
   headingToAzimuth,
   nearestHeading,
   restingPolarAngle,
@@ -43,7 +43,7 @@ export function CameraRig({
   readonly reducedMotion: boolean;
   readonly extent: number;
   readonly phone: boolean;
-  readonly units: readonly IWorldPoint[];
+  readonly units: readonly IOrbitAnchor[];
   readonly zoomRef?: React.RefObject<((factor: number) => void) | null>;
   readonly onHeadingChange: (step: MapIsometricRotationStep) => void;
 }): null {

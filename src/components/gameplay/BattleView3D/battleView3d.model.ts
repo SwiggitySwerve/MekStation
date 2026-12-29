@@ -459,12 +459,22 @@ export function inspectionDistance(
   return Math.min(board, Math.max(board * Math.max(0.76, aspect), pieces));
 }
 
+export interface IOrbitAnchor extends IWorldPoint {
+  readonly baseY?: number;
+}
+
+// Orbit uses one world unit from the hex centre to each vertex.
+const HEX_CORNERS = Array.from({ length: 6 }, (_, i) => ({
+  x: Math.cos(headingToAzimuth(i)),
+  z: Math.sin(headingToAzimuth(i)),
+}));
+
 /** On a phone, fit the opening formation in the current camera axes. An
  * end-on view can use the long axis instead of fitting an empty board rim.
  * The projection is perspective: a nearer unit needs extra distance. */
 export function orbitFrame(
   extent: number,
-  units: readonly IWorldPoint[],
+  units: readonly IOrbitAnchor[],
   width: number,
   height: number,
   azimuth: number,
@@ -499,25 +509,29 @@ export function orbitFrame(
     : Math.max(0, 376 - width) * c * c;
   const shift = (right / height) * tan;
   const lift = Math.min(0.1, 72 / height);
-  const horizontal = tan * Math.max(0.1, (width - right - 56) / height);
+  const horizontal = tan * Math.max(0.1, (width - right - 40) / height);
   const vertical = tan * Math.max(0.3, 1 - lift - 100 / height);
   let distance = Math.max(10, Math.min(landscape ? 18 : 29, extent * 2.6 + 4));
   for (const unit of units) {
-    const dx = unit.x - center.x;
-    const dz = unit.z - center.z;
-    const across = dx * c - dz * s;
-    const along = dx * s + dz * c;
-    const depth = along * Math.sin(tilt);
-    // Translating the camera shifts a near piece more than a far piece.
-    // Bound the perspective divide by distance - depth on both axes.
-    distance = Math.max(
-      distance,
-      depth +
-        Math.max(
-          Math.abs(across - depth * shift) / horizontal,
-          Math.abs(along * Math.cos(tilt) - depth * lift * tan) / vertical,
-        ),
-    );
+    const y = unit.baseY ?? 0;
+    for (const corner of HEX_CORNERS) {
+      const dx = unit.x + corner.x - center.x;
+      const dz = unit.z + corner.z - center.z;
+      const across = dx * c - dz * s;
+      const along = dx * s + dz * c;
+      const depth = along * Math.sin(tilt) + y * Math.cos(tilt);
+      const down = along * Math.cos(tilt) - y * Math.sin(tilt);
+      // Fit the actual hex top, including the near corners that project
+      // farther from the optical axis than the ground anchor does.
+      distance = Math.max(
+        distance,
+        depth +
+          Math.max(
+            Math.abs(across - depth * shift) / horizontal,
+            Math.abs(down - depth * lift * tan) / vertical,
+          ),
+      );
+    }
   }
   return { center, distance, lift: lift * tan, shift };
 }

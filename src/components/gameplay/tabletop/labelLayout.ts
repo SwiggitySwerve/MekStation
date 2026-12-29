@@ -38,6 +38,7 @@ import type { IUnitToken } from '@/types/gameplay';
 import { HEX_SIZE } from '@/constants/hexMap';
 
 import {
+  besideMover,
   candidatesFor,
   isSecondaryLabel,
   preferredNamedPlacement,
@@ -396,6 +397,29 @@ export function layoutTabletopScene(
           placement = place(candidate, LabelSlot.Below, shifted);
           break;
         }
+      }
+    }
+    if (item.nearbyPrices?.length) {
+      const nearby = (rect: ILabelRect) =>
+        Math.hypot(
+          rect.x + rect.width / 2 - item.anchor.x,
+          rect.y + rect.height / 2 - item.anchor.y,
+        ) <=
+        2 * HEX_SIZE * metrics.scale;
+      if (!placement?.plate || !nearby(placement.rect)) {
+        // With a complete ring of destinations, a compact name at
+        // overview zoom may also reach the next row of prices. On an
+        // edge, preserve the clear lane out of the range instead.
+        const firstRing = item.nearbyPrices.filter((cell) => cell.ring === 1);
+        placement =
+          besideMover(
+            firstRing.length === 6 ? item.nearbyPrices : firstRing,
+            keepouts,
+            candidates,
+            rectFor,
+            (rect, detail) => nearby(rect) && fits(rect, detail),
+            place,
+          ) ?? placement;
       }
     }
     // The live search already tried clear direction chips. If even a chip

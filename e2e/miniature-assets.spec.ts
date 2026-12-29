@@ -670,21 +670,8 @@ async function checkOrbitRouteTotal(page: Page, info: TestInfo) {
   );
   const status = page.getByTestId('battle-view-3d-route-total');
   await expect(status).toHaveText(label!);
-  await expect(status).toBeInViewport({ ratio: 1 });
-  const box = (await status.boundingBox())!;
-  for (const id of [
-    'battle-view-3d-heading-controls',
-    'battle-view-3d-rotate-left',
-    'battle-view-3d-rotate-right',
-  ]) {
-    const b = (await page.getByTestId(id).boundingBox())!;
-    const apart =
-      box.x + box.width <= b.x ||
-      b.x + b.width <= box.x ||
-      box.y + box.height <= b.y ||
-      b.y + b.height <= box.y;
-    expect(apart, id + ' stays clear of the route status').toBe(true);
-  }
+  await expect(status).toHaveRole('status');
+  await expect(status).toHaveCSS('clip-path', 'inset(50%)');
   await checkOrbitTurns(page);
   await expect(status).toHaveText(label!);
   await shot(page, info, 'argus-orbit-route-total');

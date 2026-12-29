@@ -92,6 +92,17 @@ export function TabletopTag({
     !orbit &&
     (plate !== null || placement.focusChip) &&
     surface?.canFocus(token.unitId);
+  // Clip only the transparent focus target. The plate stays whole while
+  // every reachable hex keeps its own central tap area.
+  const cutouts = placement.focusCutouts;
+  const clipPath = cutouts?.length
+    ? `path(evenodd, "M0 0H${rect.width}V${rect.height}H0Z ${cutouts
+        .map(
+          ({ x, y, width, height }) =>
+            `M${x} ${y}h${width}v${height}h-${width}Z`,
+        )
+        .join(' ')}")`
+    : undefined;
   const action = focused ? 'Show battlefield' : 'Focus on';
   const wellCentre =
     plate === null ? rect.width / 2 : plate.wellInset + plate.wellPx / 2;
@@ -170,7 +181,7 @@ export function TabletopTag({
             stroke={focused ? TARGET_FILL : 'none'}
             strokeWidth={1.6}
             pointerEvents="all"
-            style={{ cursor: 'pointer' }}
+            style={{ cursor: 'pointer', clipPath }}
             onPointerDown={(event) => event.stopPropagation()}
             onMouseDown={(event) => event.stopPropagation()}
             onClick={(event) => {

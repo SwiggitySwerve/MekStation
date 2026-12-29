@@ -48,7 +48,7 @@ import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { overviewMoverId } from '../HexMapDisplay/unitFocus';
 import { ProneTag, proneTagRect } from '../UnitToken/TokenStatusMarkers';
 import {
-  movementChipKeepouts,
+  movementReservations,
   projectionBadgeKeepouts,
   type ILabelMovementSource,
 } from './labelKeepouts';
@@ -70,6 +70,7 @@ import { miniatureTransform } from './tabletopSpacing';
 
 export interface ITabletopLabelsProps {
   readonly children?: React.ReactNode;
+  readonly renderUnderlay?: (replaced?: ReadonlySet<string>) => React.ReactNode;
   /** Null for a neutral spectator. Side colours stay fixed across seats. */
   readonly viewerSide?: GameSide | null;
   readonly tokens: readonly IUnitToken[];
@@ -118,6 +119,7 @@ export { tabletopLabelAccessibleName } from './TabletopLabels.tag';
 
 export function TabletopLabels({
   children,
+  renderUnderlay,
   viewerSide = GameSide.Player,
   tokens,
   projection,
@@ -167,12 +169,17 @@ export function TabletopLabels({
   // top edge. A second name plate and leader can cover a neighbouring unit.
   const aimedId = shooting ? surface.aim?.intent.focusedTargetId : null;
   const visible = useMemo(() => labelledTokens(tokens), [tokens]);
-  // A focused tag can move beyond two rings to keep the overview action
-  // available. Hover never moves a tag.
-  const keepouts = useMemo(() => {
+  // Only the unfocused shared mover can take the place of a neighbouring
+  // price. A focused plate must keep every cost clear.
+  const sharedMover =
+    !focus && !shooting && surface?.serverMode === 'hosted' ? movingId : null;
+  const reservations = useMemo(() => {
     if (!movementLookup?.size) return null;
     const centres = visible.map((t) => t.position);
-    const chips = movementChipKeepouts(
+    const actor = sharedMover
+      ? visible.find((t) => t.unitId === sharedMover)
+      : undefined;
+    const { chips, nearbyPrices } = movementReservations(
       centres,
       movementLookup,
       projection.screen,
@@ -182,6 +189,7 @@ export function TabletopLabels({
         occupied,
         protectTaps,
       },
+      actor?.position,
     );
     if (shooting)
       chips.push(
@@ -192,8 +200,9 @@ export function TabletopLabels({
           scale,
         ),
       );
-    return chips;
+    return { chips, nearbyPrices };
   }, [
+    sharedMover,
     visible,
     movementLookup,
     projection,
@@ -218,6 +227,8 @@ export function TabletopLabels({
       const posture = liesProne(token) ? PRONE_WORD : '';
       return {
         id: token.unitId,
+        nearbyPrices:
+          token.unitId === sharedMover ? reservations?.nearbyPrices : undefined,
         anchor,
         priority,
         fullText: name ? name.full + posture : '',
@@ -249,9 +260,10 @@ export function TabletopLabels({
       height: visibleRect.height * scale,
     };
     const overlays = overlayKeepouts ?? [];
+    const keepouts = reservations?.chips;
     const obstacles = keepouts?.length ? [...overlays, ...keepouts] : overlays;
-    // In the movement overview the destinations are controls too.
-    // Keep them clear even when moving the acting name closer to its unit.
+    // The shared mover can displace nearby prices only in its final
+    // placement pass, which also reserves the destination taps.
     const controls = movementOverview ? obstacles : overlays;
     const { placements, modelRects } = layoutTabletopScene(items, {
       scale,
@@ -273,7 +285,8 @@ export function TabletopLabels({
     spacing,
     miniatures,
     measureText,
-    keepouts,
+    reservations,
+    sharedMover,
     overlayKeepouts,
     windows,
     targetUnitId,
@@ -388,6 +401,9 @@ export function TabletopLabels({
   );
   return (
     <TabletopFootprintsContext.Provider value={footprints}>
+      {renderUnderlay?.(
+        model.placements.find((p) => p.id === sharedMover)?.replacedPrices,
+      )}
       {/* A neighbour's heading can share a corner with the sights. Shot
           numbers already use the plate footprints to find a clear spot. */}
       {!shooting && labels}

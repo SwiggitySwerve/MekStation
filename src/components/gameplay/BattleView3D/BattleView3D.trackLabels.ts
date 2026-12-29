@@ -60,7 +60,10 @@ export function TrackOrbitLabels({ labels }: IOrbitLabelsProps): null {
         height: bottom - top + 6,
       });
       const rect = {
-        x: Math.max(4, Math.min(size.width - width - 4, anchor.x - width / 2)),
+        x: Math.max(
+          12,
+          Math.min(size.width - width - 12, anchor.x - width / 2),
+        ),
         width,
         height: plate.height,
       };
