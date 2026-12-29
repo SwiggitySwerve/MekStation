@@ -302,59 +302,66 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
               />
 
               {props.svgOverlayChildren}
-              {compactLabels && !areaVisible && (
-                <CompactMovementPrices
-                  hexes={renderedHexes}
-                  tacticalMapProjectionLookup={reachPrices}
-                  destination={destination}
-                  traces={props.movementTraces}
-                  hoveredHex={
-                    props.hoverMpCost === undefined ? null : hoveredHex
-                  }
-                  hoverMpCost={props.hoverMpCost}
-                />
-              )}
-
-              <OptionalLayers
-                layerState={interaction.layerState}
-                objectives={objectives}
-                tokens={tokens}
-                orderedTokens={orderedTokens}
-                friendlySide={friendlySide}
-                minefields={props.combatState?.minefields}
-                mission={props.mission}
-                radius={props.radius}
-                spectator={props.spectator}
-                hexTerrain={props.hexTerrain}
-              />
-
-              {!isIsometricView && (
-                <UnitTokensLayer
-                  orderedTokens={orderedTokens}
-                  movementAnimationsByUnit={movementAnimationsByUnit}
-                  events={events}
-                  tokens={tokens}
-                  onTokenClick={handleTokenClick}
-                  onTokenDoubleClick={handleTokenDoubleClick}
-                  isIsometricView={isIsometricView}
-                  isometricOcclusionUnitIds={isometricOcclusionUnitIds}
-                  combatProjectionValidTargetUnitIds={
-                    combatProjectionValidTargetUnitIds
-                  }
-                  tacticalMapProjectionLookup={tacticalMapProjectionLookup}
-                />
-              )}
-
-              <PersistentEffectsLayer tokens={tokens} events={events}>
-                <AttackEffectsLayer
-                  events={events}
-                  tokens={tokens}
-                  mapId={mapId}
-                />
-                {props.effectSvgChildren}
-              </PersistentEffectsLayer>
-              {cursor.mark}
               <MapHeadingPlates
+                renderUnderlay={(replaced) => (
+                  <>
+                    {compactLabels && !areaVisible && (
+                      <CompactMovementPrices
+                        replaced={replaced}
+                        hexes={renderedHexes}
+                        tacticalMapProjectionLookup={reachPrices}
+                        destination={destination}
+                        traces={props.movementTraces}
+                        hoveredHex={
+                          props.hoverMpCost === undefined ? null : hoveredHex
+                        }
+                        hoverMpCost={props.hoverMpCost}
+                      />
+                    )}
+
+                    <OptionalLayers
+                      layerState={interaction.layerState}
+                      objectives={objectives}
+                      tokens={tokens}
+                      orderedTokens={orderedTokens}
+                      friendlySide={friendlySide}
+                      minefields={props.combatState?.minefields}
+                      mission={props.mission}
+                      radius={props.radius}
+                      spectator={props.spectator}
+                      hexTerrain={props.hexTerrain}
+                    />
+
+                    {!isIsometricView && (
+                      <UnitTokensLayer
+                        orderedTokens={orderedTokens}
+                        movementAnimationsByUnit={movementAnimationsByUnit}
+                        events={events}
+                        tokens={tokens}
+                        onTokenClick={handleTokenClick}
+                        onTokenDoubleClick={handleTokenDoubleClick}
+                        isIsometricView={isIsometricView}
+                        isometricOcclusionUnitIds={isometricOcclusionUnitIds}
+                        combatProjectionValidTargetUnitIds={
+                          combatProjectionValidTargetUnitIds
+                        }
+                        tacticalMapProjectionLookup={
+                          tacticalMapProjectionLookup
+                        }
+                      />
+                    )}
+
+                    <PersistentEffectsLayer tokens={tokens} events={events}>
+                      <AttackEffectsLayer
+                        events={events}
+                        tokens={tokens}
+                        mapId={mapId}
+                      />
+                      {props.effectSvgChildren}
+                    </PersistentEffectsLayer>
+                    {cursor.mark}
+                  </>
+                )}
                 viewerSide={props.spectator ? null : friendlySide}
                 controlInsets={interaction.controlInsets}
                 waypoints={

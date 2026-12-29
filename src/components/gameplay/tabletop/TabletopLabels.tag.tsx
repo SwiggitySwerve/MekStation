@@ -163,7 +163,8 @@ export function TabletopTag({
             aria-pressed={focused}
             aria-label={action + ' ' + label}
             data-testid={'unit-focus-label-' + token.unitId}
-            width={rect.width}
+            x={placement.focusArea?.x}
+            width={placement.focusArea?.width ?? rect.width}
             height={rect.height}
             rx={plate?.radius}
             fill="transparent"

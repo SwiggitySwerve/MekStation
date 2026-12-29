@@ -38,6 +38,7 @@ import type { IUnitToken } from '@/types/gameplay';
 import { HEX_SIZE } from '@/constants/hexMap';
 
 import {
+  besideMover,
   candidatesFor,
   isSecondaryLabel,
   preferredNamedPlacement,
@@ -396,6 +397,27 @@ export function layoutTabletopScene(
           placement = place(candidate, LabelSlot.Below, shifted);
           break;
         }
+      }
+    }
+    if (item.adjacentPrices?.length) {
+      const nearby = (rect: ILabelRect) =>
+        Math.hypot(
+          rect.x + rect.width / 2 - item.anchor.x,
+          rect.y + rect.height / 2 - item.anchor.y,
+        ) <=
+        2 * HEX_SIZE * metrics.scale;
+      if (!placement?.plate || !nearby(placement.rect)) {
+        // Only adjacent prices may give way. If a window or another unit
+        // blocks every local slot, keep the existing clear focus control.
+        placement =
+          besideMover(
+            item.adjacentPrices,
+            keepouts,
+            candidates,
+            rectFor,
+            (rect, detail) => nearby(rect) && fits(rect, detail),
+            place,
+          ) ?? placement;
       }
     }
     // The live search already tried clear direction chips. If even a chip

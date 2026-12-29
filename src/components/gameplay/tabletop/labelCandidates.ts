@@ -14,6 +14,7 @@ import { LABEL_KEEPOUT_GAP_PX, liftClear, rectsOverlap } from './labelReserve';
 import { HEAD_SLOTS, isHeadSlot, SLOT_ORDER } from './labelSlots';
 import {
   LabelDetail,
+  type IAdjacentPrice,
   type ILabelLayoutItem,
   type ILabelPlacement,
   type ILabelPlateMetrics,
@@ -245,4 +246,66 @@ function clearLane(
     rect = { ...rect, [axis]: edge };
   }
   return rect;
+}
+
+/**
+ * A solid ring of costs can push an acting name to the edge of the range.
+ * Try ordinary slots again, yielding only neighbouring prices. Keep the
+ * widest clear part of the plate as the focus button so taps on destination
+ * centres still reach the board underneath it.
+ */
+export function besideMover(
+  adjacent: readonly IAdjacentPrice[],
+  keepouts: readonly ILabelRect[],
+  candidates: readonly ICandidate[],
+  rectFor: (candidate: ICandidate, slot: LabelSlot) => ILabelRect,
+  fits: (rect: ILabelRect, detail: LabelDetail) => boolean,
+  place: (
+    candidate: ICandidate,
+    slot: LabelSlot,
+    rect: ILabelRect,
+  ) => ILabelPlacement,
+): ILabelPlacement | null {
+  const local = new Set(adjacent.flatMap(({ price, tap }) => [price, tap]));
+  const fixed = keepouts.filter((rect) => !local.has(rect));
+  const centres = adjacent
+    .map(({ tap }) => {
+      // Keep at least six pixels on either side of a destination centre.
+      const inset = Math.max(0, tap.width / 2 - 6);
+      return { ...tap, x: tap.x + inset, width: tap.width - inset * 2 };
+    })
+    .sort((a, b) => a.x - b.x);
+  let best: ILabelPlacement | null = null;
+  for (const candidate of candidates) {
+    if (candidate.detail !== LabelDetail.Full) continue;
+    for (const slot of candidate.slots) {
+      const rect = rectFor(candidate, slot);
+      if (
+        !fits(rect, candidate.detail) ||
+        fixed.some((r) => rectsOverlap(r, rect))
+      )
+        continue;
+      const replacedPrices = new Set(
+        adjacent
+          .filter(({ price }) => rectsOverlap(price, rect))
+          .map(({ key }) => key),
+      );
+      if (
+        best?.replacedPrices &&
+        replacedPrices.size >= best.replacedPrices.size
+      )
+        continue;
+      const taps = centres.filter((tap) => rectsOverlap(tap, rect));
+      let left = rect.x;
+      let focusArea = { x: 0, width: 0 };
+      for (const tap of [...taps, { x: rect.x + rect.width, width: 0 }]) {
+        if (tap.x - left > focusArea.width)
+          focusArea = { x: left - rect.x, width: tap.x - left };
+        left = Math.max(left, tap.x + tap.width);
+      }
+      if (focusArea.width < 24) continue;
+      best = { ...place(candidate, slot, rect), focusArea, replacedPrices };
+    }
+  }
+  return best;
 }
