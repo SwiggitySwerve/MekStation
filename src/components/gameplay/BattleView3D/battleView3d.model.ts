@@ -464,7 +464,7 @@ export interface IOrbitAnchor extends IWorldPoint {
 }
 
 // Orbit uses one world unit from the hex centre to each vertex.
-const HEX_CORNERS = Array.from({ length: 6 }, (_, i) => ({
+export const HEX_CORNERS = Array.from({ length: 6 }, (_, i) => ({
   x: Math.cos(headingToAzimuth(i)),
   z: Math.sin(headingToAzimuth(i)),
 }));

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import React from 'react';
 
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
@@ -8,7 +14,7 @@ import {
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { GamePhase } from '@/types/gameplay';
 
-import { orbitUnitBounds } from '../../overlays/orbitUnitBounds';
+import { orbitMapBounds } from '../../overlays/orbitMapBounds';
 import { hosted, reach, size } from './sharedBattle.test-helpers';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
@@ -172,9 +178,46 @@ it('ignores hidden map pieces and follows the visible Orbit name as the camera t
   await waitFor(() => expect(sheet.style.placeSelf).toBe('start'));
   // The figure still occupies space when no name fits on that frame.
   tag.mockReturnValue(new DOMRect());
-  orbitUnitBounds.set(name, { x: 160, y: 114, width: 60, height: 60 });
+  orbitMapBounds.set(name, { x: 160, y: 114, width: 60, height: 60 });
   orbit.dataset.frameCount = '3';
   await waitFor(() => expect(sheet.style.placeSelf).toBe(''));
+});
+
+it('keeps the projected first waypoint clear without resizing the sheet for every animated dash', async () => {
+  size(390, 844);
+  render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+  const orbit = document.createElement('div');
+  orbit.dataset.testid = 'battle-view-3d';
+  const canvas = document.createElement('canvas');
+  orbit.append(canvas);
+  screen.getByTestId('hex-map-container').append(orbit);
+  const sheet = screen.getByTestId('compact-panel');
+  const measure = jest
+    .spyOn(sheet, 'getBoundingClientRect')
+    .mockImplementation(
+      () =>
+        new DOMRect(8, sheet.style.placeSelf === 'start' ? 62 : 594, 374, 188),
+    );
+  orbitMapBounds.set(canvas, { x: 250, y: 700, width: 44, height: 44 });
+  fireEvent.click(screen.getByTestId('compact-focus'));
+  fireEvent.click(screen.getByTestId('compact-unit'));
+  expect(sheet.style.placeSelf).toBe('start');
+  measure.mockClear();
+  await act(async () => {
+    orbit.dataset.frameCount = '2';
+  });
+  expect(measure).not.toHaveBeenCalled();
+  orbitMapBounds.set(canvas, { x: 80, y: 140, width: 44, height: 44 });
+  await act(async () => {
+    orbit.dataset.frameCount = '3';
+  });
+  expect(sheet.style.placeSelf).toBe('');
+  measure.mockClear();
+  orbitMapBounds.delete(canvas);
+  await act(async () => {
+    orbit.dataset.frameCount = '4';
+  });
+  expect(measure).toHaveBeenCalled();
 });
 
 it('keeps the phone team list off the waypoint and the record off the mover without moving the map', () => {

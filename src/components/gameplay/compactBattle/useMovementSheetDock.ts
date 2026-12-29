@@ -1,5 +1,6 @@
 import { useLayoutEffect, type RefObject } from 'react';
 
+import { sameFitInsets } from '../HexMapDisplay/useMapInteraction.fitInsets';
 import { rectsOverlap } from '../tabletop/labelReserve';
 import { observeMapDock, visibleMapRects } from './observeMapDock';
 
@@ -65,7 +66,12 @@ export function useMovementSheetDock(
     const controls = board.querySelector(
       '[data-testid="order-corner"]:not([data-away])',
     );
-    const place = (keep: readonly DOMRect[], figures: readonly DOMRect[]) => {
+    let previous: DOMRect[] | undefined;
+    const place = (
+      keep: readonly DOMRect[],
+      figures: readonly DOMRect[],
+      orbitFrame: boolean,
+    ) => {
       // Names may move or disappear when the camera or an open panel changes.
       // Only measure the pieces drawn on this board, never movement prices.
       const map =
@@ -76,6 +82,11 @@ export function useMovementSheetDock(
         ),
       );
       units.push(...figures);
+      // Marching dashes redraw a stationary route. Resetting the sheet's
+      // height on those frames can also reset a player's scroll position.
+      const obstacles = [...keep, ...units];
+      if (orbitFrame && sameFitInsets(previous, obstacles)) return;
+      previous = obstacles;
       // Stay put across tab changes whenever the current edge is still clear.
       const current = sheet.style.placeSelf;
       if (sheet.style.maxHeight) sheet.style.maxHeight = '';
@@ -98,10 +109,7 @@ export function useMovementSheetDock(
       }
       if (clear.space < minimum) {
         for (const [dock, box] of rails) {
-          const { lift, space } = betweenUnits(box, ceiling, [
-            ...keep,
-            ...units,
-          ]);
+          const { lift, space } = betweenUnits(box, ceiling, obstacles);
           if (space < minimum) continue;
           sheet.style.bottom = Math.ceil(lift) + 'px';
           clear = { dock, space };

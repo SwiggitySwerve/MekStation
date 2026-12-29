@@ -4,15 +4,20 @@ import { Vector3 } from 'three';
 import type { IOrbitLabelsProps } from '../overlays/OrbitLabels';
 import type { ILabelRect } from '../tabletop/labelTypes';
 
-import { orbitUnitBounds } from '../overlays/orbitUnitBounds';
+import { orbitMapBounds } from '../overlays/orbitMapBounds';
 import { LABEL_PLATE_COMPACT as plate } from '../tabletop/labelMetrics';
 import { rectsOverlap } from '../tabletop/labelReserve';
 import { rectInside } from '../tabletop/labelSlots';
+import { HEX_CORNERS, type IBoardHex3D } from './battleView3d.model';
+import { routeSurface } from './routeGeometry';
 
 // Run after CameraRig on rendered frames only. No DOM measurements or
 // React updates as the camera turns. Reserve the names before prices.
-export function TrackOrbitLabels({ labels }: IOrbitLabelsProps): null {
-  useFrame(({ camera, size }) => {
+export function TrackOrbitLabels({
+  labels,
+  waypoint,
+}: IOrbitLabelsProps & { readonly waypoint?: IBoardHex3D }): null {
+  useFrame(({ camera, size, gl }) => {
     camera.updateMatrixWorld();
     const viewport = { x: 0, y: 0, width: size.width, height: size.height };
     const project = (x: number, y: number, z: number) => {
@@ -23,6 +28,25 @@ export function TrackOrbitLabels({ labels }: IOrbitLabelsProps): null {
         visible: Math.abs(p.z) <= 1 && Math.abs(p.y) <= 1 && Math.abs(p.x) <= 1,
       };
     };
+    if (waypoint) {
+      const { world } = waypoint;
+      const y = routeSurface(waypoint);
+      const corners = HEX_CORNERS.map((c) =>
+        project(world.x + c.x, y, world.z + c.z),
+      );
+      const xs = corners.map((p) => p.x);
+      const ys = corners.map((p) => p.y);
+      const x = Math.min(...xs);
+      const top = Math.min(...ys);
+      const box = {
+        x,
+        y: top,
+        width: Math.max(...xs) - x,
+        height: Math.max(...ys) - top,
+      };
+      if (rectsOverlap(viewport, box)) orbitMapBounds.set(gl.domElement, box);
+      else orbitMapBounds.delete(gl.domElement);
+    } else orbitMapBounds.delete(gl.domElement);
     const taken: ILabelRect[] = [];
     const clear = (r: ILabelRect) =>
       rectInside(r, viewport) && !taken.some((b) => rectsOverlap(b, r));
@@ -39,7 +63,7 @@ export function TrackOrbitLabels({ labels }: IOrbitLabelsProps): null {
       const y = baseY + 0.8 * scale;
       const anchor = project(world.x, y, world.z);
       if (!anchor.visible) {
-        orbitUnitBounds.delete(el);
+        orbitMapBounds.delete(el);
         place(el, undefined);
         continue;
       }
@@ -62,7 +86,7 @@ export function TrackOrbitLabels({ labels }: IOrbitLabelsProps): null {
         height: bottom - top + 6,
       };
       taken.push(figure);
-      orbitUnitBounds.set(el, figure);
+      orbitMapBounds.set(el, figure);
       const rect = {
         x: Math.max(
           12,

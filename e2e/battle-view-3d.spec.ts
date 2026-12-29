@@ -937,7 +937,9 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       await closeBattlePanel(page);
       const host = page.getByTestId('battle-view-3d');
       // At opposite headings the same edge is occupied by different units.
-      for (const heading of [0, 3]) {
+      // A draft can put a waypoint even closer to that edge than the mover.
+      for (const state of ['initial', 'draft', 'opposite']) {
+        const heading = state === 'opposite' ? 3 : 0;
         for (let step = 0; step < heading; step++) {
           const frame = Number(await host.getAttribute('data-frame-count'));
           await host.getByTestId('battle-view-3d-rotate-right').click();
@@ -948,6 +950,19 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
           String(heading),
         );
         await settle(page);
+        let waypoint: Point | null = null;
+        if (state === 'draft') {
+          // The reachable W3 hex just below and to the right of the Atlas.
+          const hex = { q: -1, r: 5 };
+          waypoint = await page.evaluate(({ q, r }) => {
+            const probe = window.__MEKSTATION_BATTLE_VIEW_3D__!;
+            return probe.projectHex(q, r);
+          }, hex);
+          if (!waypoint) throw new Error('Orbit lost the draft hex');
+          await page.mouse.click(waypoint.x, waypoint.y);
+          await expect.poll(() => composedWaypoint(page)).toEqual(hex);
+          await settle(page);
+        }
         const units = [player, enemy];
         const before = await Promise.all(
           units.map((id) => projectUnit(page, id)),
@@ -959,19 +974,30 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
         await settle(page);
         await expectClearBoard(page, 'Orbit movement record');
         expect((await sheet.boundingBox())?.height).toBeGreaterThanOrEqual(88);
+        const covered = (point: Point) =>
+          sheet.evaluate(
+            (el, p) => el.contains(document.elementFromPoint(p.x, p.y)),
+            point,
+          );
         for (const [i, id] of units.entries()) {
           const point = await projectUnit(page, id);
           if (!point) throw new Error('Orbit lost ' + id);
           expect(point).toEqual(before[i]);
           expect(
-            await sheet.evaluate(
-              (el, p) => el.contains(document.elementFromPoint(p.x, p.y)),
-              point,
-            ),
+            await covered(point),
             `record covers ${id} at heading ${heading}`,
           ).toBe(false);
         }
+        if (waypoint)
+          expect(
+            await covered(waypoint),
+            'record covers the first waypoint',
+          ).toBe(false);
         await closeBattlePanel(page);
+        if (waypoint) {
+          await page.getByTestId('undo-step').click();
+          await expect.poll(() => composedWaypoint(page)).toBeNull();
+        }
       }
     });
   }

@@ -1,4 +1,4 @@
-import { orbitUnitBounds } from '../overlays/orbitUnitBounds';
+import { orbitMapBounds } from '../overlays/orbitMapBounds';
 
 /** A hidden SVG group still has a layout box. */
 export function visibleMapRects(nodes: Iterable<Element | null>): DOMRect[] {
@@ -19,7 +19,11 @@ export function observeMapDock(
   panel: HTMLElement,
   units: readonly (string | null | undefined)[],
   marks: readonly (Element | null)[],
-  place: (keep: readonly DOMRect[], otherFigures: readonly DOMRect[]) => void,
+  place: (
+    keep: readonly DOMRect[],
+    otherFigures: readonly DOMRect[],
+    orbitFrame: boolean,
+  ) => void,
 ): () => void {
   const pieces = [
     ...board.querySelectorAll<SVGGraphicsElement>('[data-token-map-position]'),
@@ -27,32 +31,38 @@ export function observeMapDock(
     units.some((id) => id && dataset.testid === 'unit-token-' + id),
   );
   const orbit = board.querySelector('[data-testid="battle-view-3d"]');
-  const measure = () => {
+  const measure = (orbitFrame = false) => {
     const keep = visibleMapRects([...pieces, ...marks]);
     const others: DOMRect[] = [];
     if (orbit?.isConnected) {
       const origin = orbit.getBoundingClientRect();
-      for (const tag of orbit.querySelectorAll<SVGSVGElement>(
-        'svg[data-unit-id]',
-      )) {
-        // The projected figure can be visible even when its name is hidden.
-        const r = orbitUnitBounds.get(tag);
+      for (const tag of orbit.querySelectorAll<
+        SVGSVGElement | HTMLCanvasElement
+      >('svg[data-unit-id], canvas')) {
+        const r = orbitMapBounds.get(tag);
         if (!r) continue;
-        const list = units.includes(tag.dataset.unitId) ? keep : others;
+        const list =
+          !tag.dataset.unitId || units.includes(tag.dataset.unitId)
+            ? keep
+            : others;
         list.push(
           new DOMRect(origin.left + r.x, origin.top + r.y, r.width, r.height),
         );
       }
     }
-    place(keep, others);
+    place(keep, others, orbitFrame);
   };
   measure();
   const sizes =
-    typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(() => measure());
   sizes?.observe(panel);
   sizes?.observe(board);
   const camera = pieces[0]?.ownerSVGElement;
-  const view = new MutationObserver(measure);
+  const view = new MutationObserver((records) =>
+    measure(records.every(({ target }) => target === orbit)),
+  );
   if (camera) view.observe(camera, { attributeFilter: ['viewBox'] });
   if (orbit) view.observe(orbit, { attributeFilter: ['data-frame-count'] });
   return () => {

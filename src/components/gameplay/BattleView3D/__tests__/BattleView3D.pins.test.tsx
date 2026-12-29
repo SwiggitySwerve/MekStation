@@ -7,7 +7,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import * as THREE from 'three';
 
-import type { IHexTerrain, IUnitToken } from '@/types/gameplay';
+import type { IHexCoordinate, IHexTerrain, IUnitToken } from '@/types/gameplay';
 import type { IFogContact, IFogViewState } from '@/types/gameplay/FogView';
 
 import { Facing, TerrainType } from '@/types/gameplay';
@@ -16,7 +16,7 @@ import type { IMapPin } from '../../HexMapDisplay/MapPins';
 
 import { makeToken } from '../../HexMapDisplay/__tests__/mapFixtures.test-helpers';
 import { MapPinsContext } from '../../HexMapDisplay/MapPins';
-import { orbitUnitBounds } from '../../overlays/orbitUnitBounds';
+import { orbitMapBounds } from '../../overlays/orbitMapBounds';
 import { LEVEL_HEIGHT, hexToWorld } from '../battleView3d.model';
 import BattleView3DScene from '../BattleView3D.scene';
 
@@ -101,6 +101,7 @@ function view(
   pins: readonly IMapPin[],
   contacts: IFogViewState['contacts'] = {},
   tokens: readonly IUnitToken[] = [],
+  firstWaypoint?: IHexCoordinate,
 ) {
   return (
     <MapPinsContext.Provider
@@ -110,6 +111,7 @@ function view(
         radius={2}
         hexTerrain={[hill, lake]}
         tokens={tokens}
+        firstWaypoint={firstWaypoint}
         fogView={{ contacts, activeSide: null, activeUnitId: null }}
         headingStep={0}
         reducedMotion
@@ -123,6 +125,20 @@ function view(
 
 const pin = (q: number, r: number) =>
   mockDrawn.scene?.getObjectByName(`map-pin-${q},${r}`);
+
+it('reserves the first drafted hex in screen space and releases it on Undo', async () => {
+  const { container, rerender } = render(view([], {}, [], hill.coordinate));
+  const canvas = container.querySelector('canvas')!;
+  await waitFor(() => expect(orbitMapBounds.has(canvas)).toBe(true));
+  const hillBox = orbitMapBounds.get(canvas)!;
+  expect(hillBox.width).toBeGreaterThan(0);
+  expect(hillBox.height).toBeGreaterThan(0);
+  expect(hillBox.x).toBeGreaterThan(400);
+  rerender(view([], {}, [], lake.coordinate));
+  await waitFor(() => expect(orbitMapBounds.get(canvas)?.x).toBeLessThan(400));
+  rerender(view([]));
+  await waitFor(() => expect(orbitMapBounds.has(canvas)).toBe(false));
+});
 
 it('keeps the facing arrow in the inset name and masks rings at the miniature', async () => {
   const actor = makeToken({
@@ -138,7 +154,7 @@ it('keeps the facing arrow in the inset name and masks rings at the miniature', 
   const tag = screen.getByTestId('orbit-unit-name');
   await waitFor(() => expect(tag.style.transform).toContain('translate(12px,'));
   expect(tag.style.visibility).toBe('visible');
-  const piece = orbitUnitBounds.get(tag);
+  const piece = orbitMapBounds.get(tag);
   expect(piece?.width).toBeGreaterThan(0);
   expect(piece?.height).toBeGreaterThan(0);
   expect(piece?.x).toBeLessThan(400);

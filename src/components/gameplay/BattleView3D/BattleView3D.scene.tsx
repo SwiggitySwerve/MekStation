@@ -219,6 +219,7 @@ export default function BattleView3DScene({
   hexTerrain,
   tokens,
   traces,
+  firstWaypoint,
   movementBands,
   fogView,
   validTargetUnitIds,
@@ -320,7 +321,10 @@ export default function BattleView3DScene({
           zoomRef={zoomRef}
           onHeadingChange={onHeadingChange}
         />
-        <TrackOrbitLabels labels={labels} />
+        <TrackOrbitLabels
+          labels={labels}
+          waypoint={firstWaypoint && board.byKey.get(coordToKey(firstWaypoint))}
+        />
         <FrameSignal onFrame={onFrame} />
         {E2E_MODE && <E2EProbe tokens={tokens3d} board={board} />}
       </Canvas>

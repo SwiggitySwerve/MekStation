@@ -449,6 +449,7 @@ export function GameplayMapPanel({
                   movementBands={bands}
                   fogView={session.currentState.fogView}
                   routeTotal={waypoints?.routeTotal}
+                  firstWaypoint={waypoints?.legs[0]?.to.hex}
                   traces={traces}
                   validTargetUnitIds={validTargetUnitIds}
                   onHexClick={onHexClick}

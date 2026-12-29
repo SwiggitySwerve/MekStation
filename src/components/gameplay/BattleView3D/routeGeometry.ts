@@ -47,6 +47,8 @@ const RISER_SETBACK = 0.03;
 const surface = (hex: IBoardHex3D): number =>
   (hex.waterSurfaceY ?? hex.topY) + ROUTE_LIFT;
 
+export { surface as routeSurface };
+
 const EMPTY: Omit<IRouteGeometry, 'mode' | 'pending'> = {
   solid: [],
   flow: [],

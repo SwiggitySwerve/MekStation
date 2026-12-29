@@ -38,6 +38,8 @@ export interface BattleView3DBoardProps {
    * in their side colour; a draft route is pending and animates.
    */
   readonly traces?: readonly IMovementTrace[];
+  /** First plotted destination, independent of the path under the pointer. */
+  readonly firstWaypoint?: IHexCoordinate;
   /**
    * The selected unit's classified movement bands (`movementBands`), drawn as
    * mode tints with walk / run and evasion contours. Absent draws none.
