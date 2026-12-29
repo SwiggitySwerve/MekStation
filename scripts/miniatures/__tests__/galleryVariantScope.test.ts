@@ -34,8 +34,14 @@ describe('limit gallery preparation to named stock variants', () => {
   });
 
   it('prevents a later donor, unknown ID or prepared group from entering the queue', () => {
-    expect(() => readGalleryJobs([], ['anubis-abs-3l'])).toThrow(
-      /anubis-abs-3t/,
+    // The unarmed default leaves the reference design as the print donor.
+    expect(
+      readGalleryJobs([], ['anubis-abs-3l']).jobs[0].body.models.map(
+        (m) => m.id,
+      ),
+    ).toEqual(['anubis-abs-3l']);
+    expect(() => readGalleryJobs([], ['anubis-abs-3t'])).toThrow(
+      /anubis-abs-3l/,
     );
     expect(() => readGalleryJobs([], ['locust-lct-1e'])).toThrow(
       /locust-lct-1v/,

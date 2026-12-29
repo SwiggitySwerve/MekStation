@@ -14,9 +14,11 @@ export function arm(part: AddPart, s: Side): void {
   const elbow: Vec3 = right ? [24.4, 7, 60.6] : [-26.4, -10.2, 62.7];
   const wrist: Vec3 = right ? [22.5, 23.4, 61.7] : [-26.9, -0.2, 49.55];
   const y = shoulder[1];
+  const innerX = 15.7;
+  const skirtZ = 71.8;
   const yoke: Vec3[] = [
-    [15.7, y + 5.2, 83.8],
-    [15.7, y - 5.4, 85.3],
+    [innerX, y + 5.2, 83.8],
+    [innerX, y - 5.4, 85.3],
     [26.4, y + 5.2, 80.9],
     [26.4, y - 5.4, 82.4],
     [29.1, y + 4.6, 78.1],
@@ -26,14 +28,22 @@ export function arm(part: AddPart, s: Side): void {
     [28.25, y + 6.4, 77.6],
     [28.25, y + 6.4, 73.45],
     [28.1, y - 7.4, 78.1],
-    [15.7, y + 7.7, 75.1],
+    [innerX, y + 7.7, 75.1],
     [27.4, y + 7.7, 73.4],
-    [15.7, y - 8, 76.2],
+    [innerX, y - 8, 76.2],
     [27.4, y - 8, 73.4],
-    [15.7, y + 5, 72.1],
-    [15.7, y - 5.4, 72.1],
+    [innerX, y + 5, 72.1],
+    [innerX, y - 5.4, 72.1],
   ];
-  part(
+  // Keep the inner shoulder edge at the chest. Narrow the whole cap together
+  // so both tiles and the trunnion follow the sloping armor.
+  const capX = (x: number) => innerX * s + (x - innerX * s) * 0.8;
+  const cap: AddPart = (name, mesh) =>
+    part(
+      name,
+      mapVertices(mesh, ([x, y, z]) => [capX(x), y, z]),
+    );
+  cap(
     c + 'yoke',
     plates(yoke.map(mx(s)), {
       cuts: [
@@ -45,8 +55,8 @@ export function arm(part: AddPart, s: Side): void {
       bevel: 0.33,
     }),
   );
-  part(c + 'frame-shoulder', xdrum(shoulder, 4.7, 9.2, s));
-  part(
+  cap(c + 'frame-shoulder', xdrum(shoulder, 4.7, 9.2, s));
+  cap(
     c + 'yoke-heel',
     plates(
       loft([
@@ -56,7 +66,7 @@ export function arm(part: AddPart, s: Side): void {
       { bevel: 0.33 },
     ),
   );
-  part(
+  cap(
     c + 'yoke-lip',
     tile(
       [s * 24.2, y - 1.9, 82.53],
@@ -68,7 +78,7 @@ export function arm(part: AddPart, s: Side): void {
       [0, 1, 0],
     ),
   );
-  part(
+  cap(
     c + 'yoke-ridge',
     tile(
       [s * 18.8, y - 1.9, 84.0],
@@ -80,7 +90,7 @@ export function arm(part: AddPart, s: Side): void {
       [0, 1, 0],
     ),
   );
-  part(
+  cap(
     c + 'yoke-skirt',
     plates(
       (
@@ -89,26 +99,38 @@ export function arm(part: AddPart, s: Side): void {
           [26.2, y + 4.6, 74.7],
           [29.3, y - 5, 74.7],
           [29.3, y + 4.2, 74.7],
-          [26.2, y - 4.6, 71.8],
-          [26.2, y + 3.8, 71.8],
-          [28.5, y - 4.6, 71.8],
-          [28.5, y + 3.8, 71.8],
+          [26.2, y - 4.6, skirtZ],
+          [26.2, y + 3.8, skirtZ],
+          [28.5, y - 4.6, skirtZ],
+          [28.5, y + 3.8, skirtZ],
         ] as const
       ).map(mx(s)),
       { bevel: 0.28 },
     ),
   );
-  part(
+  cap(
     c + 'frame-rotor',
     xdrum([shoulder[0] + s * 4.95, y, 72.3], 3.7, 2.35, s),
   );
-  part(
+  cap(
     c + 'trunnion',
     place(disc(3.5, 1.4), { at: [s * 27.5, y, 72.3], rot: [0, 0, -90 * s] }),
   );
+
+  // Match the cap at the skirt and keep the elbow axis fixed. Shift the
+  // frame, armor and vent together so their faces stay aligned.
+  const elbowOffset = elbow[0] - capX(elbow[0]);
+  const bicep: AddPart = (name, mesh) =>
+    part(
+      name,
+      mapVertices(mesh, ([x, y, z]) => {
+        const t = (skirtZ - z) / (skirtZ - elbow[2]);
+        return [capX(x) + t * elbowOffset, y, z];
+      }),
+    );
   const upper = alongLine(elbow, shoulder);
-  part(c + 'frame-upper', beam(elbow, shoulder, [6, 6]));
-  part(
+  bicep(c + 'frame-upper', beam(elbow, shoulder, [6, 6]));
+  bicep(
     c + 'upper',
     upper(
       plates(
@@ -134,7 +156,7 @@ export function arm(part: AddPart, s: Side): void {
       ),
     ),
   );
-  part(
+  bicep(
     c + 'frame-bicep',
     upper(vent([s * 4.48, 0.3, 6.1], [s, 0, 0], 4.6, 2.5, 3)),
   );

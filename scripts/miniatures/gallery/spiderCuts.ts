@@ -9,39 +9,42 @@ export const spiderCuts = shellCuts(
   (cut, { out, above }) => {
     const left = cut.section.startsWith('left-');
     const sign = left ? -1 : 1;
+    const chin = 80;
+    const helmetSide = 6;
+    const forearm = 19.8;
     switch (cut.section) {
       case S.LEFT_THIGH:
       case S.RIGHT_THIGH:
         return [out(sign * 5.5)];
       case S.LEFT_SHIN:
       case S.RIGHT_SHIN:
-        return [out(sign * 5.5, undefined, [-1, left ? 33 : 29])];
+        return [out(sign * 5.5, undefined, [-1, left ? 35 : 31.5])];
       case S.LEFT_FOOT:
       case S.RIGHT_FOOT:
-        return [out(sign * 5.5, undefined, [-1, 6.2])];
+        return [out(sign * 5.5, undefined, [-1, 6.7])];
       case S.HEAD:
-        return [above(77, 6, 8.3)];
+        // The central chest wall sits just behind the helmet's rear edge.
+        return [above(chin, helmetSide, 8.8)];
       case S.LEFT_TORSO:
       case S.RIGHT_TORSO:
-        // Keep the central spine. Above the cheeks, remove the rear tower
-        // and the shoulder outboard of the helmet, including its lamp.
+        // Keep the spine below the arches and the helmet between the cheeks.
         return [
-          out(sign * 2.3, [0, 100], [0, 77]),
-          out(sign * 4.1, [-100, 0], [0, 77]),
-          out(sign * 2.3, [-100, 0], [77, 101]),
-          out(sign * 9.8, [0, 100], [77, 101]),
+          out(sign * 2.3, [0, 100], [0, chin]),
+          out(sign * 4.1, [-100, 0], [0, chin]),
+          out(sign * 2.3, [-100, 0], [chin, 101]),
+          out(sign * helmetSide, [0, 100], [chin, 101]),
         ];
       case S.LEFT_UPPER_ARM:
       case S.RIGHT_UPPER_ARM:
-        // Leave the wing behind the shoulder and the intake drum below it.
-        return [out(sign * 9.8, [0, 100], [71.4, 101]), out(sign * 18.5)];
+        // The arm is forward of the wing and outboard of the intake drum.
+        return [out(sign * 11.25, [0, 100])];
       case S.LEFT_FOREARM:
       case S.RIGHT_FOREARM:
-        return [out(sign * 18.5)];
+        return [out(sign * forearm)];
       case S.LEFT_HAND:
-        return [out(-18.5, undefined, [0, 58.5])];
+        return [out(-forearm, undefined, [0, 62.3])];
       case S.RIGHT_HAND:
-        return [out(18.5, [16, 100])];
+        return [out(forearm, [17, 100])];
       default:
         return [cut];
     }

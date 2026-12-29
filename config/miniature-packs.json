@@ -1,9 +1,9 @@
 {
   "repository": "SwiggitySwerve/MekStation-miniatures",
-  "tag": "pack-4",
-  "baseUrl": "https://github.com/SwiggitySwerve/MekStation-miniatures/releases/download/pack-4",
+  "tag": "pack-5",
+  "baseUrl": "https://github.com/SwiggitySwerve/MekStation-miniatures/releases/download/pack-5",
   "index": {
-    "sha256": "c01337d9b3ad3ebcbe14fab4ee6ca8df9233199600c5fc5c32905172740fed0b",
-    "bytes": 531636
+    "sha256": "2ee3c57250d15aa3c77e588ce2ad203c4bc45f683a55cb3d651dc1ba039ce03f",
+    "bytes": 768594
   }
 }
