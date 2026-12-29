@@ -346,7 +346,7 @@ export function BudgetResolver({
             }`}
           >
             <AppIcon
-              name={stationaryLockIn ? 'pause' : 'check'}
+              name={stationaryLockIn ? 'hold-position' : 'check'}
               className="size-6"
             />
             <span data-commit-name>

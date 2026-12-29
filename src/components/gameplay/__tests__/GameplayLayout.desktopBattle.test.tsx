@@ -209,6 +209,9 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(screen.getByTestId('compact-hold')).toContainElement(lock);
     expect(lock).toBeVisible();
     expect(lock).toHaveAccessibleName(/^Hold Position/);
+    expect(
+      lock.querySelector('[data-icon-name="hold-position"]'),
+    ).toBeVisible();
     // A bare icon on the board: hovering it says what it does.
     expect(lock).toHaveAttribute(
       'title',
@@ -333,9 +336,13 @@ describe('Wide battle uses the shared edge controls', () => {
       expect(lens).toContainElement(screen.getByTestId(id));
       expect(turns).not.toContainElement(screen.getByTestId(id));
     }
-    for (const id of ['projection-rotate-left', 'projection-rotate-right']) {
-      expect(turns).toContainElement(screen.getByTestId(id));
-      expect(lens).not.toContainElement(screen.getByTestId(id));
+    for (const direction of ['left', 'right']) {
+      const button = screen.getByTestId(`projection-rotate-${direction}`);
+      expect(turns).toContainElement(button);
+      expect(
+        button.querySelector(`[data-icon-name="turn-map-${direction}"]`),
+      ).toBeVisible();
+      expect(lens).not.toContainElement(button);
     }
     for (const id of [
       'zoom-in-btn',

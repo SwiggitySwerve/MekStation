@@ -134,6 +134,13 @@ describe('BattleView3D', () => {
     expect(
       screen.getByRole('button', { name: 'Rotate Orbit Camera Right' }),
     ).toHaveAttribute('title', 'Rotate Orbit Camera Right (E)');
+    for (const direction of ['left', 'right']) {
+      expect(
+        screen
+          .getByTestId(`battle-view-3d-rotate-${direction}`)
+          .querySelector(`[data-icon-name="turn-map-${direction}"]`),
+      ).toBeVisible();
+    }
   });
 
   it('hands focus back to the host when it unmounts with focus inside', async () => {

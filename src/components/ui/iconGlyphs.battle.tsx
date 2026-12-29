@@ -14,6 +14,10 @@ const bankLeft = (
   </>
 );
 
+const turnMapRight = (
+  <path d="M3 11q0-5 6-5h12m-4-4 4 4-4 4M4 16.5l8-4.5 8 4.5-8 4.5Z" />
+);
+
 /** Drawings of a battle: attacks, damage, movement, unit parts and the ground. */
 export const battleGlyphs = {
   'opposing-mark': <path d="M12 1 23 12 12 23 1 12Z" fill="currentColor" />,
@@ -68,6 +72,16 @@ export const battleGlyphs = {
     <>
       <path d="M2 12h13m-4-4 4 4-4 4" />
       <circle cx="19.5" cy="12" r="2.5" />
+    </>
+  ),
+  'turn-map-left': (
+    <g transform="translate(24 0) scale(-1 1)">{turnMapRight}</g>
+  ),
+  'turn-map-right': turnMapRight,
+  'hold-position': (
+    <>
+      <path d="M3.5 7 12 2l8.5 5v10L12 22l-8.5-5Z" />
+      <path d="m8 12 2.75 2.75L16 9.5" strokeWidth="2.4" />
     </>
   ),
   'hold-fire': <path d="M2 7h15v6H9l-2 6H3l2-6H2V7ZM17 10h5M3 22 21 2" />,

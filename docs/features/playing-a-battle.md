@@ -35,7 +35,7 @@ Quick Game, solo campaign and hosted player seats use the same controls. The map
 - Choose the round and stage at the **top center** to see both forces, turn order and what to do next.
 - Open **Battle menu** at the **upper right** for history, Help and actions such as leaving the battle. Hosted match and campaign details appear here when available. In a local desktop battle, **Show site navigation** brings back the site header without losing your draft.
 - Use the **upper left** controls to zoom, reset the view or enter fullscreen when your browser supports it. A mouse wheel over the map zooms. Drag to pan and pinch to zoom on touchscreens.
-- The arrows at the **bottom center** turn the board around the point you’re looking at. On Tabletop and isometric maps, each press turns the board by one hex side.
+- The arrows above the boards at the **bottom center** turn the board around the point you’re looking at. On Tabletop and isometric maps, each press turns the board by one hex side.
 - Choose the Mech name at the **bottom left** to open the team roster. Choose an ally to focus the camera and choose the same ally again to return to the battlefield. Use the paired arrows or swipe the name to cycle through allies. The acting unit and its draft stay the same. Use the notebook icon to inspect the named unit. It stands beside the name, or in the team roster on phones.
 - Use the **bottom right** to set up and commit your order or advance the stage. The stage can advance once every unit has acted, and one press or `Enter` does it. Passing an activation leaves the rest of your team free to act.
 
@@ -96,7 +96,7 @@ The two shaded areas show where you can walk or run. The dark lines show where m
 
 A running turn on pavement can require a piloting roll, even if you only change your final facing there. Review the warning before you lock in the order.
 
-Before you plot anything, **Hold Position** keeps the unit where it is with no movement heat. A unit that cannot move has **Pass** there instead. A WiGE in the air has both: **Hold Position** lands it and **Pass** keeps it up. On a wide screen the pause icon under the pad is **Hold Position**. On a phone or tablet, open the speed button at the bottom right to find it. A route, facing change or posture gives you a draft to review before you commit.
+Before you plot anything, **Hold Position** keeps the unit where it is with no movement heat. A unit that cannot move has **Pass** there instead. A WiGE in the air has both: **Hold Position** lands it and **Pass** keeps it up. On a wide screen the checked hex under the pad is **Hold Position**. On a phone or tablet, open the speed button at the bottom right to find it. A route, facing change or posture gives you a draft to review before you commit.
 
 On a wide screen the speeds appear at the bottom right as soon as you plan something. On a phone or tablet, tap the speed button at the bottom right to open them. One chevron means Walk, two mean Run and two pointing up mean Jump. The number is the movement you have at that speed. Choose a speed to see MP spent and available, heat, defense and the modifier to your own shots. A triangle opens the piloting checks.
 
