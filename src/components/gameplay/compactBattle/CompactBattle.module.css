@@ -233,6 +233,16 @@
   font-weight: 600;
   line-height: 1.16;
 }
+/* The native aircraft order owns these taps. Keep the underlying menu and
+   wheel mounted so closing the order returns to the same target and draft. */
+.battle[data-air-order-open]
+  :is(
+    [data-wheel-side],
+    [data-testid='shot-total'],
+    [data-battle-panel='equipment']
+  ) {
+  visibility: hidden;
+}
 /* A native aircraft order owns the camera taps until it closes. Keep
    their space in the layout so the board stays put on a small phone. */
 @container battle (width < 540px) and (height < 540px) {

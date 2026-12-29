@@ -1325,6 +1325,70 @@ test('a Stuka strafes the enemy under its path @game', async ({
     .toBe(true);
 });
 
+test('a Stuka can read unavailable weapons and return to its target on short phones @game', async ({
+  page,
+}, info) => {
+  await flyStuka(page);
+  const wheel = page.getByTestId('attack-weapon-palette');
+  const volley = page.getByTestId('shot-total');
+  const target = page.getByTestId('target-list-toggle');
+  const dialog = page.getByTestId('strafe-dialog');
+  const unavailable = dialog
+    .locator('summary')
+    .filter({ hasText: 'Unavailable' });
+  for (const size of [
+    { width: 320, height: 480 },
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+    PHONE,
+    DESKTOP,
+  ]) {
+    await page.setViewportSize(size);
+    const capture = async (step: string) => {
+      if (size !== DESKTOP) await expectClearBoard(page, 'Strafe ' + step);
+      await page.screenshot({
+        path: info.outputPath(
+          `strafe-${step}-${size.width}x${size.height}.png`,
+        ),
+        animations: 'disabled',
+      });
+    };
+    await expect(target).toHaveAccessibleName(/Awesome/);
+    await showUnitActions(page);
+    await page.getByRole('button', { name: 'Strafe', exact: true }).tap();
+    await expect(dialog).toBeVisible();
+    await expect(page.locator('[data-battle-panel="equipment"]')).toBeHidden();
+    const minus = dialog.getByRole('button', { name: 'Decrease Medium Laser' });
+    await minus.scrollIntoViewIfNeeded();
+    await expect(minus).toBeInViewport({ ratio: 1 });
+    await capture('count');
+    await unavailable.tap();
+    const weapons = dialog.locator('[data-strafe-refusals] label');
+    await expect(weapons).toHaveCount(4);
+    // The scroll area on the shortest phone fits a single 44px row.
+    // Showing the checkbox alone can leave the entire refusal below the fold.
+    for (const [index, weapon] of (await weapons.all()).entries()) {
+      await weapon.evaluate((el) =>
+        el.scrollIntoView({ block: 'start', behavior: 'instant' }),
+      );
+      await expect(weapon).toBeInViewport({ ratio: 1, timeout: 2500 });
+      await expect(weapon.locator('small')).toBeInViewport({ ratio: 1 });
+      if (index === 0 || index === 3)
+        await capture(index === 0 ? 'refused' : 'aft');
+    }
+    for (const control of [wheel, volley]) {
+      await expect(control).toBeAttached();
+      await expect(control).toBeHidden();
+    }
+    await dialog.getByRole('button', { name: 'Cancel' }).tap();
+    if (await page.locator('[data-battle-panel="equipment"]').isVisible())
+      await closeBattlePanel(page);
+    await expect(wheel).toBeVisible();
+    await expect(volley).toBeVisible();
+    await expect(target).toHaveAccessibleName(/Awesome/);
+  }
+});
+
 test('a Stuka shows the friendly fire warning and odds before firing @game', async ({
   page,
 }, info) => {

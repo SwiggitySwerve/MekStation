@@ -87,6 +87,46 @@ it('counts the height of the rails once', () => {
   expect(counted).toEqual(['CompactBattle.module.css --rail-height']);
 });
 
+it('folds the equipment menu and weapon controls during an aircraft order', () => {
+  const frame = document.createElement('div');
+  frame.className = 'battle';
+  frame.innerHTML = `
+    <div class="controls">
+      <div data-testid="compact-unit-controls"></div>
+      <div data-battle-panel="equipment"></div>
+      <div data-battle-panel="messages"></div>
+      <div data-testid="attack-intent-composer">
+        <span role="alert"></span>
+        <div data-wheel-side="enemies"></div>
+        <div><div data-testid="shot-total"></div></div>
+      </div>
+    </div>`;
+  const selectors = rules.flatMap(({ rule }) =>
+    rule.parent?.type === 'root' &&
+    rule.selector.includes('[data-air-order-open]') &&
+    rule.nodes.some(
+      (node) =>
+        node.type === 'decl' &&
+        node.prop === 'visibility' &&
+        node.value === 'hidden',
+    )
+      ? rule.selectors
+      : [],
+  );
+  const hidden = () =>
+    Array.from(frame.querySelectorAll('*')).filter((node) =>
+      selectors.some((selector) => node.matches(selector)),
+    );
+  frame.dataset.airOrderOpen = 'true';
+  expect(hidden()).toEqual([
+    frame.querySelector('[data-battle-panel="equipment"]'),
+    frame.querySelector('[data-wheel-side]'),
+    frame.querySelector('[data-testid="shot-total"]'),
+  ]);
+  delete frame.dataset.airOrderOpen;
+  expect(hidden()).toEqual([]);
+});
+
 it('gives every panel the glass of the buttons', () => {
   // A panel can neither repaint nor strip away the shared frame.
   expect(declared(/^composes/)).toEqual([]);

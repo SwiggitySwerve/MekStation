@@ -305,6 +305,19 @@
   scroll-snap-align: start;
   cursor: pointer;
 }
+/* A short phone fits one snap row. Keep the weapon and its two-line
+   refusal together, without truncating a longer reason. */
+.dialog [data-strafe-refusals] label {
+  gap: 4px;
+  font-weight: 600;
+}
+.dialog [data-strafe-refusals] :is(label, small) {
+  font-size: 12px;
+  line-height: 14px;
+}
+.dialog [data-strafe-refusals] small {
+  font-weight: 400;
+}
 .dialog [data-strafe-guns] {
   gap: 0;
 }
