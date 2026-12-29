@@ -67,6 +67,26 @@ function mount() {
 }
 
 describe('playable tabletop', () => {
+  it('keeps an effect mounted when switching between Tabletop and 2D', () => {
+    render(
+      <HexMapDisplay
+        projectionMode="tabletop"
+        radius={2}
+        selectedHex={null}
+        tokens={[own]}
+        hexTerrain={terrain}
+        effectSvgChildren={<g data-testid="current-volley" />}
+      />,
+    );
+    const effect = screen.getByTestId('current-volley');
+    fireEvent.click(screen.getByTestId('projection-toggle'));
+    expect(screen.queryByTestId('tabletop-labels')).toBeNull();
+    expect(screen.getByTestId('current-volley') === effect).toBe(true);
+    fireEvent.click(screen.getByTestId('projection-tabletop'));
+    expect(screen.getByTestId('tabletop-labels')).toBeInTheDocument();
+    expect(screen.getByTestId('current-volley') === effect).toBe(true);
+  });
+
   it('outlines only the hex being explored and clears the outline on exit', () => {
     const { grid } = mount();
     const hover = () => grid.querySelector('[data-map-key="hover"]');

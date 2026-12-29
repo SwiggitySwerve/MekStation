@@ -189,13 +189,6 @@ export function MapHeadingPlates({
       {children}
     </TabletopWaypointContext.Provider>
   );
-  if (!projection)
-    return (
-      <>
-        {renderUnderlay?.()}
-        {foreground}
-      </>
-    );
   return (
     <TabletopLabels
       renderUnderlay={renderUnderlay}

@@ -74,7 +74,7 @@ export interface ITabletopLabelsProps {
   /** Null for a neutral spectator. Side colours stay fixed across seats. */
   readonly viewerSide?: GameSide | null;
   readonly tokens: readonly IUnitToken[];
-  readonly projection: ITabletopProjection;
+  readonly projection: ITabletopProjection | null;
   /** CSS px per world unit at the current zoom. */
   readonly scale: number;
   /**
@@ -174,7 +174,7 @@ export function TabletopLabels({
   const sharedMover =
     !focus && !shooting && surface?.serverMode === 'hosted' ? movingId : null;
   const reservations = useMemo(() => {
-    if (!movementLookup?.size) return null;
+    if (!projection || !movementLookup?.size) return null;
     const centres = visible.map((t) => t.position);
     const actor = sharedMover
       ? visible.find((t) => t.unitId === sharedMover)
@@ -212,6 +212,7 @@ export function TabletopLabels({
     shooting,
   ]);
   const model = useMemo(() => {
+    if (!projection) return null;
     const names = deriveLabelNames(visible);
     const byId = new Map(visible.map((token) => [token.unitId, token]));
     const anchors = new Map<string, { x: number; y: number }>();
@@ -307,7 +308,7 @@ export function TabletopLabels({
 
   const reviewing = finished && surface?.panel === 'log';
   const footprints = useMemo(() => {
-    if (!shooting && !reviewing && !publishFootprints) return null;
+    if (!model || (!shooting && !reviewing && !publishFootprints)) return null;
     return {
       viewport: model.viewport,
       occupied: [
@@ -317,6 +318,21 @@ export function TabletopLabels({
       ],
     };
   }, [model, aimedId, overlayKeepouts, shooting, reviewing, publishFootprints]);
+  // Keep the same React tree in 2D so switching views mid-volley does not
+  // restart the tokens or discard an effect that is already playing.
+  const layers = (labels?: React.ReactNode) => (
+    <TabletopFootprintsContext.Provider value={footprints}>
+      {renderUnderlay?.(
+        model?.placements.find((p) => p.id === sharedMover)?.replacedPrices,
+      )}
+      {/* A neighbour's heading can share a corner with the sights. Shot
+          numbers already use the plate footprints to find a clear spot. */}
+      {!shooting && labels}
+      {children}
+      {shooting && labels}
+    </TabletopFootprintsContext.Provider>
+  );
+  if (!model || !projection) return layers();
   const inverse = 1 / scale;
   /** Prone units whose tag is only an arrow, or hidden by the aim. */
   const loose = visible.filter((token) => {
@@ -399,16 +415,5 @@ export function TabletopLabels({
       })}
     </g>
   );
-  return (
-    <TabletopFootprintsContext.Provider value={footprints}>
-      {renderUnderlay?.(
-        model.placements.find((p) => p.id === sharedMover)?.replacedPrices,
-      )}
-      {/* A neighbour's heading can share a corner with the sights. Shot
-          numbers already use the plate footprints to find a clear spot. */}
-      {!shooting && labels}
-      {children}
-      {shooting && labels}
-    </TabletopFootprintsContext.Provider>
-  );
+  return layers(labels);
 }
