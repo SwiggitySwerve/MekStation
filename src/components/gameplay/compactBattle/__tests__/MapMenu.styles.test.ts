@@ -146,6 +146,15 @@ it('uses the same whole action rows before and after the result', () => {
   );
 });
 
+it('keeps disabled confirmation checks neutral across battle buttons', () => {
+  const buttons = read(
+    'src/components/gameplay/compactBattle/BattleButton.module.css',
+  );
+  expect(buttons).toMatch(
+    /button:disabled:has\(\[data-icon-name='check'\]\)\s*\{[^}]*filter: grayscale\(1\);/,
+  );
+});
+
 it('paints the whole phone map target and spaces its rows and rotation pair', () => {
   const root = read(
     'src/components/gameplay/compactBattle/CompactBattle.module.css',

@@ -119,6 +119,9 @@
 .dims button:disabled {
   opacity: 0.55;
 }
+.frame button:disabled:has([data-icon-name='check']) {
+  filter: grayscale(1);
+}
 .focus button:not([data-budget-mode]):focus-visible {
   outline: 2px solid var(--tactical-primary);
   outline-offset: -2px;
