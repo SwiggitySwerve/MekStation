@@ -223,7 +223,7 @@ export function UnitControlNotice({
           aria-live="off"
           data-testid="unit-control-notice"
         >
-          <span>
+          <span className="flex items-start gap-2">
             <AppIcon
               name={restored ? 'check-circle' : 'players'}
               size="inline"

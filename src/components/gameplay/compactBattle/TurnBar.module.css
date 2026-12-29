@@ -32,7 +32,6 @@
 /* A notice can wrap, but must not squeeze the waiting player's controls. */
 .roundBody > [data-map-label-inset] {
   max-width: var(--round-width, 17rem);
-  margin-inline: auto;
 }
 .roundBody [data-battle-message='blocked'] {
   font-size: 12px;

@@ -669,7 +669,28 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(news).toContainText('The computer commands', {
       timeout: 30_000,
     });
-    await picture(cal, info, 'computer-stands-in');
+    await picture(
+      cal,
+      info,
+      'computer-stands-in',
+      async () => {
+        const layout = await news.evaluate((row) => {
+          const icon = row.querySelector('svg')!.getBoundingClientRect();
+          const text = document.createRange();
+          text.selectNodeContents(row.querySelector('span')!.lastChild!);
+          const lines = Array.from(text.getClientRects());
+          const bar = row
+            .closest('[data-battle-window="round"]')!
+            .getBoundingClientRect();
+          return {
+            inset: icon.left - bar.left,
+            starts: [...new Set(lines.map((r) => r.left - icon.right))],
+          };
+        });
+        expect.soft(layout).toEqual({ inset: 8, starts: [8] });
+      },
+      pausePhones,
+    );
     const passes = [pass(dana), pass(bea), battleAdvance(dana)];
     await expect
       .poll(
