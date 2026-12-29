@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -120,22 +120,74 @@ test('checks run side by side, and `after` waits even for a failure', async () =
   }
 });
 
-test('on GitHub a failed check exits 1, prints its log and is named in an annotation', () => {
-  // A copy with a planted list keeps the real command line and output.
+/** Copies the script with a planted list: the real command line and output. */
+function plantCli(dir, checks) {
+  const source = fs.readFileSync(script, 'utf8');
+  const planted = source.replace(
+    /export const STATIC_CHECKS = \[[\s\S]*?\n\];/,
+    () => `export const STATIC_CHECKS = ${JSON.stringify(checks)};`,
+  );
+  assert.notEqual(planted, source);
+  const file = path.join(dir, 'scripts/ci/static-checks.mjs');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, planted);
+  return file;
+}
+
+test('locally a failed check prints its log once, while other checks still run', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'static-checks-cli-'));
   try {
-    const source = fs.readFileSync(script, 'utf8');
-    const planted = source.replace(
-      /export const STATIC_CHECKS = \[[\s\S]*?\n\];/,
-      `export const STATIC_CHECKS = [
-        { name: 'Planted: failure', run: ['echo the cause; exit 4'] },
-        { name: 'Planted pass', run: ['echo all good'] },
-      ];`,
-    );
-    assert.notEqual(planted, source);
-    const file = path.join(dir, 'scripts/ci/static-checks.mjs');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, planted);
+    const file = plantCli(dir, [
+      { name: 'Planted failure', run: ["printf 'the %s\\n' cause; exit 4"] },
+      {
+        // Passes only if this test saw the cause before this check ended.
+        name: 'Planted wait',
+        run: [
+          'for _ in $(seq 200); do [ -f seen ] && exit 0; sleep 0.05; done; exit 1',
+        ],
+      },
+    ]);
+    const child = spawn(process.execPath, [file], {
+      env: {
+        ...process.env,
+        GITHUB_ACTIONS: '',
+        GITHUB_STEP_SUMMARY: '',
+        CI_GATES: '',
+      },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    let output = '';
+    child.stdout.setEncoding('utf8').on('data', (text) => {
+      output += text;
+      if (output.includes('the cause\n'))
+        fs.writeFileSync(path.join(dir, 'seen'), '');
+    });
+    const status = await new Promise((resolve) => child.once('close', resolve));
+    assert.equal(status, 1);
+    assert.match(output, /^PASS Planted wait/m);
+    for (const once of [
+      'FAIL Planted failure',
+      '===== FAILED: Planted failure (exit 4) =====\n$ printf ',
+      'the cause\n',
+    ])
+      assert.equal(output.split(once).length, 2, once);
+    assert.match(output, /\n1 of 2 static checks failed: Planted failure\n$/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('on GitHub a failed check exits 1, prints its log and is named in an annotation', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'static-checks-cli-'));
+  try {
+    const file = plantCli(dir, [
+      { name: 'Planted: failure', run: ['echo the cause; exit 4'] },
+      {
+        name: 'Planted pass',
+        run: ['echo all good'],
+        after: 'Planted: failure',
+      },
+    ]);
     const run = (...args) =>
       spawnSync(process.execPath, [file, ...args], {
         encoding: 'utf8',
@@ -150,6 +202,9 @@ test('on GitHub a failed check exits 1, prints its log and is named in an annota
     assert.equal(failed.status, 1, failed.stderr);
     assert.match(failed.stdout, /===== FAILED: Planted: failure \(exit 4\)/);
     assert.match(failed.stdout, /the cause/);
+    // Once, and below the folded logs of the checks that passed.
+    assert.equal(failed.stdout.split('===== FAILED').length, 2);
+    assert.match(failed.stdout, /::endgroup::[\s\S]*===== FAILED/);
     assert.match(
       failed.stdout,
       /^::error title=Static check failed%3A Planted%3A failure::/m,
