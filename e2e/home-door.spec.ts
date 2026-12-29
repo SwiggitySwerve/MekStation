@@ -257,7 +257,7 @@ test('Allow moves an away player to a new browser and records the switch for bot
     await old.close();
     const pause = host.getByTestId('match-pause-overlay');
     const options = pause.getByRole('button', { name: 'Pause Options' });
-    const cue = pause.getByRole('status').filter({ hasText: 'Seat request' });
+    const cue = pause.getByRole('status').filter({ hasText: 'Seat Request' });
     await expect(
       pause.getByText('Robin is away', { exact: true }),
     ).toBeVisible();
@@ -272,7 +272,7 @@ test('Allow moves an away player to a new browser and records the switch for bot
     expect((await replacement.request.post(identity)).status()).toBe(403);
     await expect(cue).toBeVisible();
     await expect(cue).toBeInViewport({ ratio: 1 });
-    await expect(options).toHaveAccessibleDescription(/Seat request/);
+    await expect(options).toHaveAccessibleDescription(/Seat Request/);
     await expect(options).toHaveAttribute('aria-expanded', 'false');
     await picture(host, info, 'browser-seat-request');
     await options.click();

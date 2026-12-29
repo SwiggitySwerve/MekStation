@@ -829,10 +829,10 @@ describe('allowing a device at home', () => {
       />,
     );
     const toggle = screen.getByRole('button', { name: 'Pause Options' });
-    const cue = await screen.findByText('Seat request');
+    const cue = await screen.findByText('Seat Request');
     expect(cue).toBeVisible();
     expect(cue.closest('[role=status]')).toBeInTheDocument();
-    expect(toggle).toHaveAccessibleDescription('Seat request');
+    expect(toggle).toHaveAccessibleDescription('Seat Request');
     expect(screen.getByTestId('home-door-request')).not.toBeVisible();
     fireEvent.click(toggle);
     const concede = screen.getByRole('button', { name: 'Concede' });
@@ -847,7 +847,7 @@ describe('allowing a device at home', () => {
       screen.getByText('Invitation for Other Devices'),
     );
     fireEvent.click(toggle);
-    expect(screen.queryByText('Seat request')).toBeNull();
+    expect(screen.queryByText('Seat Request')).toBeNull();
   });
 
   it('keeps the lobby invitation and Turn Off together ahead of optional firewall advice', async () => {

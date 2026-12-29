@@ -190,7 +190,7 @@ export function BattleHomeDoorPanel(
     >
       {recovery && (
         <MenuOutlet host={recovery.attention}>
-          {pending && !completed && <span>Seat request</span>}
+          {pending && !completed && <span>Seat Request</span>}
           {error && <span>Network error</span>}
         </MenuOutlet>
       )}

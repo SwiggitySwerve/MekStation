@@ -32,11 +32,11 @@ const summary: IAttackSummary = {
 
 function facts() {
   return screen
-    .getAllByRole('term')
+    .queryAllByRole('term')
     .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
 }
 
-it('leads with both full unit names and shows the full weapon and grouped impact without repeating the heading or roll', () => {
+it('shows the full name of an abbreviated weapon alongside the units and grouped impact', () => {
   render(
     <ShotFacts
       result={result}
@@ -50,9 +50,26 @@ it('leads with both full unit names and shows the full weapon and grouped impact
     ['Target', 'Atlas AS7-D'],
     ['Weapon', 'Improved LRM 15'],
     ['Impact', '5 to Left Arm, 2 to Head, +2 heat'],
-    ['Arc', 'rear'],
+    ['Arc', 'Rear'],
   ]);
 });
+
+it.each([
+  ['front', 'Front'],
+  ['left', 'Left'],
+  ['right', 'Right'],
+] as const)(
+  'labels the %s arc without repeating an unabbreviated weapon',
+  (arc, label) => {
+    render(
+      <ShotFacts
+        result={{ ...result, shot: { ...result.shot, attackerArc: arc } }}
+        summary={{ ...summary, weapon: 'PPC', impact: undefined }}
+      />,
+    );
+    expect(facts()).toEqual([['Arc', label]]);
+  },
+);
 
 it('omits withheld names, arc and impact and never falls back to identifiers', () => {
   render(
@@ -64,7 +81,7 @@ it('omits withheld names, arc and impact and never falls back to identifiers', (
       summary={{ ...summary, weapon: 'Unidentified shot', impact: undefined }}
     />,
   );
-  expect(facts()).toEqual([['Weapon', 'Unidentified shot']]);
+  expect(facts()).toEqual([]);
 });
 
 it('keeps cover strength changes but leaves an ordinary miss margin in the heading', () => {

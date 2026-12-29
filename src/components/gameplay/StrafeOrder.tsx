@@ -67,6 +67,9 @@ function TargetName({
 const roll = (needed: number) =>
   needed > 12 ? 'Cannot be hit' : `To hit ${Math.max(2, needed)}+`;
 
+const STRAFE_HELP =
+  'Each weapon fires at every unit in these hexes, friends too, at their woods and buildings, and at nothing else this turn.';
+
 interface IStrafeMount {
   readonly weapon: IWeapon;
   readonly alone: ReturnType<typeof planStrafe>;
@@ -110,6 +113,16 @@ function StrafeWeapons({
 }) {
   const heat = React.useId();
   const { weapon, alone } = group[0];
+  if (!alone.ok)
+    return (
+      <BattleCheck
+        label={weapon.name}
+        disabled
+        checked={false}
+        onChange={() => undefined}
+        description={alone.reason}
+      />
+    );
   const ids = group.map(({ weapon }) => weapon.id);
   const selected = ids.filter((id) => !left.has(id));
   const choose = (count: number) => {
@@ -122,22 +135,13 @@ function StrafeWeapons({
     }
     setLeft(next);
   };
-  if (group.length === 1)
-    return (
-      <BattleCheck
-        label={weapon.name}
-        disabled={!alone.ok}
-        checked={alone.ok && selected.length === 1}
-        onChange={(checked) => choose(Number(checked))}
-        description={alone.ok ? `Heat ${weapon.heat}` : alone.reason}
-      />
-    );
   return (
     <BattleRow data-strafe-guns="">
       <span>
         {weapon.name}
         <small id={heat} className="block text-xs">
-          Heat {weapon.heat} each
+          Heat {weapon.heat}
+          {ids.length > 1 && ' each'}
         </small>
       </span>
       <BattleCount
@@ -166,6 +170,7 @@ function StrafeDialog({
   const weaponsOf = useGameplaySelector((state) => state.hexAttackWeapons);
   const commit = useGameplaySelector((state) => state.commitStrafe);
   const forecast = React.useId();
+  const help = React.useId();
   const [hexes, setHexes] = useState(runs[0] ?? []);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
 
@@ -275,7 +280,10 @@ function StrafeDialog({
       heading={
         <>
           <div data-strafe-heading="" title={aircraft}>
-            <h3>Strafe</h3>
+            <h3 title={STRAFE_HELP}>Strafe</h3>
+            <span id={help} className="sr-only">
+              {STRAFE_HELP}
+            </span>
             <div
               data-strafe-totals=""
               role="img"
@@ -290,6 +298,7 @@ function StrafeDialog({
           </div>
           <BattleSelect
             label="First Hex"
+            aria-describedby={help}
             value={first ? coordToKey(first) : ''}
             options={Array.from(starts, (value) => ({ value, label: value }))}
             onChange={({ target }) => {
@@ -385,10 +394,6 @@ function StrafeDialog({
             ))}
           </details>
         )}
-        <p className="text-tactical-text-strong text-xs">
-          Each weapon fires at every unit in these hexes, friends too, at their
-          woods and buildings, and at nothing else this turn.
-        </p>
       </div>
     </BattleOrderDialog>
   );

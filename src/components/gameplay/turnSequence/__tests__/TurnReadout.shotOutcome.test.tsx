@@ -309,8 +309,11 @@ it('keeps the live miss and its roll visible when the full names unfold', () => 
   expect(count.closest('[aria-live="polite"]')).toContainElement(result);
   expect(review).toHaveAttribute('data-map-label-inset');
   const toggle = within(review).getByRole('button');
+  expect(within(toggle).getByTestId('shot-reading')).toHaveTextContent(
+    /^M Laser → Demolisher II 2 \/ 4\+$/,
+  );
   expect(toggle).toHaveAccessibleName(
-    /1 of 1.*Short by 2.*M Laser → Demolisher.*rolled 2, needed 4\+/,
+    /1 of 1.*Short by 2.*M Laser → Demolisher II.*rolled 2, needed 4\+/,
   );
   expect(toggle).toHaveAccessibleDescription(
     /Medium Laser missed Demolisher II Heavy Tank.*rolled 2.*needed 4\+.*From Atlas AS7-D/,
@@ -480,15 +483,68 @@ it('opens a finished shot from its one-line weapon, chassis, location and roll',
   expect(report).toBeVisible();
   expect(within(report).getByText('Warhammer WHM-6R')).toBeVisible();
   expect(within(report).getByText('Right Leg, +2 heat')).toBeVisible();
-  expect(within(report).getByText('front')).toBeVisible();
+  expect(within(report).getByText('Front')).toBeVisible();
+  expect(report).not.toHaveTextContent(/Weapon|PPC/);
+  expect(toggle).toHaveAccessibleDescription(/PPC hit Warhammer WHM-6R/);
   expect(within(report).getByText('BattleMaster BLR-1G')).toBeVisible();
   expect(report).not.toHaveTextContent('damage');
   fireEvent.click(within(pager).getByRole('button', { name: 'Next Shot' }));
   expect(screen.getByTestId('shot-description')).toBeVisible();
-  expect(screen.getByTestId('shot-description')).not.toHaveTextContent('front');
+  expect(screen.getByTestId('shot-description')).not.toHaveTextContent('Front');
   fireEvent.click(within(pager).getByTitle('Hide Shot Details'));
   expect(screen.getByTestId('shot-description')).not.toBeVisible();
   expect(within(toggle).getByTestId('shot-reading')).toBeVisible();
+});
+
+it('shows an otherwise unchanged weapon name only while the reading clips it', () => {
+  const weapon = 'Extended Range Particle Projector Cannon';
+  render(
+    <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
+      <VolleyReview
+        state={{ ...state, status: GameStatus.Completed }}
+        events={[
+          createAttackResolvedEvent('g', 1, 2, 'a', 'b', 'long', 4, 7, false),
+          createAttackResolvedEvent('g', 2, 2, 'a', 'b', 'short', 4, 7, false),
+        ]}
+        names={{ a: 'Atlas', b: 'Marauder' }}
+        weaponNames={{ long: weapon, short: 'PPC' }}
+      />
+    </BattleSurface.Provider>,
+  );
+  const toggle = screen.getByTestId('shot-summary');
+  const reading = within(toggle).getByText(weapon);
+  let available = 60;
+  Object.defineProperties(reading, {
+    clientWidth: { get: () => available },
+    scrollWidth: { get: () => (reading.textContent === weapon ? 200 : 60) },
+  });
+  const resize = jest
+    .spyOn(globalThis, 'ResizeObserver')
+    .mockImplementation(() => ({
+      observe: jest.fn(),
+      unobserve: jest.fn(),
+      disconnect: jest.fn(),
+    }));
+  try {
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAccessibleDescription(new RegExp(weapon));
+    const report = screen.getByTestId('shot-description');
+    expect(within(report).getByText(weapon)).toBeVisible();
+    const observer = resize.mock.results[0].value;
+    expect(observer.observe).toHaveBeenCalledWith(reading);
+    available = 200;
+    act(() => resize.mock.calls[0][0]([], observer));
+    expect(report).not.toHaveTextContent(weapon);
+    available = 60;
+    act(() => resize.mock.calls[0][0]([], observer));
+    expect(within(report).getByText(weapon)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Next Shot' }));
+    expect(screen.getByTestId('shot-description')).not.toHaveTextContent(
+      /Weapon|PPC/,
+    );
+  } finally {
+    resize.mockRestore();
+  }
 });
 
 it('announces the next folded shot and keeps the map number separate from the shrinkable chassis', () => {

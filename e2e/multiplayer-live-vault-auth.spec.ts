@@ -1236,15 +1236,19 @@ test.describe('multiplayer live vault-auth flow', () => {
       }
       await checkPlayerBoard(first);
       await first.screenshot({ path: info.outputPath('hosted-result.png') });
+      const outcome = await first.getByTestId('phase-name').innerText();
+      // A lethal volley opens the finished board immediately. Its expanded
+      // review button is now the Close Shots action.
+      const shotToggle = first.getByRole('button', {
+        name: outcome === 'Melee' ? /^Review \d+ shots$/i : 'Close Shots',
+      });
       for (const size of [
         { width: 375, height: 560 },
         { width: 740, height: 360 },
       ]) {
         await first.setViewportSize(size);
         await checkPlayerBoard(first);
-        await expect(
-          first.getByRole('button', { name: /Review \d+ shots/ }),
-        ).toHaveAttribute('aria-expanded', 'true');
+        await expect(shotToggle).toHaveAttribute('aria-expanded', 'true');
         await expect(
           first.getByLabel('Shooting Results', { exact: true }),
         ).toBeInViewport({
@@ -1311,7 +1315,6 @@ test.describe('multiplayer live vault-auth flow', () => {
       await expect(previous).toBeDisabled();
       await expect(next).toBeFocused();
       await reviewHostedHistory(first, info);
-      const outcome = await first.getByTestId('phase-name').innerText();
       await expect(spectatorPage.getByTestId('phase-name')).toHaveText(outcome);
       await expect(winner.getByTestId('phase-name')).toHaveText(outcome);
       if (outcome !== 'Melee') {

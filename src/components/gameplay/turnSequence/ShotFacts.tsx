@@ -1,13 +1,17 @@
 import React from 'react';
 
+import { titleCase } from '@/utils/gameplay/ammoFeedOrder';
+
 import type { IAttackSummary } from './shotSummary';
 import type { IShotResult } from './TurnReadout';
 
+import { weaponDisplayName } from '../weaponDisplayName';
 import { ShotOutcomeKind } from './shotOutcome';
 
 interface IShotFactsProps {
   readonly result: IShotResult;
   readonly summary: IAttackSummary;
+  readonly weaponClipped?: boolean;
   readonly attacker?: string;
   readonly target?: string;
 }
@@ -15,15 +19,21 @@ interface IShotFactsProps {
 export function ShotFacts({
   result: { shot, outcome },
   summary,
+  weaponClipped,
   attacker,
   target,
 }: IShotFactsProps): React.ReactElement {
   const facts = [
     ['Attacker', attacker],
     ['Target', target],
-    ['Weapon', summary.weapon],
+    [
+      'Weapon',
+      weaponClipped || weaponDisplayName(summary.weapon) !== summary.weapon
+        ? summary.weapon
+        : undefined,
+    ],
     ['Impact', summary.impact],
-    ['Arc', shot.attackerArc],
+    ['Arc', shot.attackerArc && titleCase(shot.attackerArc, ' ')],
     // The heading already gives the margin for an ordinary miss.
     [
       'Result',

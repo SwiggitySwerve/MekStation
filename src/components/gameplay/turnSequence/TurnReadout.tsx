@@ -320,21 +320,26 @@ export function VolleyReview({
           </span>
         }
       >
-        {sentence}
-        {/* Reset the text scroll without remounting the focused arrow. */}
-        <div
-          key={shots[index].sequence}
-          id={reportId}
-          className={styles.description}
-          data-testid="shot-description"
-        >
-          <ShotFacts
-            result={shots[index]}
-            summary={summary}
-            attacker={attackerName}
-            target={target}
-          />
-        </div>
+        {(weaponClipped) => (
+          <>
+            {sentence}
+            {/* Reset the text scroll without remounting the focused arrow. */}
+            <div
+              key={shots[index].sequence}
+              id={reportId}
+              className={styles.description}
+              data-testid="shot-description"
+            >
+              <ShotFacts
+                weaponClipped={weaponClipped}
+                result={shots[index]}
+                summary={summary}
+                attacker={attackerName}
+                target={target}
+              />
+            </div>
+          </>
+        )}
       </ShotSummaryButton>
       {shots.length > 1 && arrows}
     </div>

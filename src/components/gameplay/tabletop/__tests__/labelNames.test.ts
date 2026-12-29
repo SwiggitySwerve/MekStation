@@ -8,6 +8,7 @@ describe('shortDisplayName', () => {
     ['Stinger STG-3R', 'STG-3R', 'Stinger'],
     ['Wolverine WVR-6R', 'WVR-6R', 'Wolverine'],
     ['Schrek PPC Carrier', 'SRK', 'Schrek PPC Carrier'],
+    ['Banshee Heavy Tank', 'BHT', 'Banshee Heavy Tank'],
     ['Atlas AS7-D (Danielle)', 'AS7', 'Atlas'],
     ['Warhammer WHM-6R', 'WHM', 'Warhammer'],
     ['  ', 'WW1', 'WW1'],
@@ -39,6 +40,18 @@ describe('deriveLabelNames', () => {
     name: 'Wasp WSP-1A',
     designation: 'WSP-1A',
     side,
+  });
+
+  it('keeps the Demolisher II numeral on the tag and its full tank name for speech', () => {
+    const name = 'Demolisher II Heavy Tank';
+    const names = deriveLabelNames([
+      { ...wasp('tank'), name, designation: 'DII' },
+    ]);
+    expect(names.get('tank')).toMatchObject({
+      base: 'Demolisher II',
+      full: 'Demolisher II',
+      accessible: name,
+    });
   });
 
   it('marks the unit the computer plays, in the short name too', () => {

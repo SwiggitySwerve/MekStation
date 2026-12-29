@@ -80,6 +80,14 @@ it('keeps the weapon count, heat and odds beside Strafe when a weapon is removed
   const fire = screen.getByTestId('strafe-fire');
   const first = screen.getByLabelText('First Hex');
   expect(first).toHaveDisplayValue(/^0,-?\d+$/);
+  const help =
+    'Each weapon fires at every unit in these hexes, friends too, at their woods and buildings, and at nothing else this turn.';
+  expect(first).toHaveAccessibleDescription(help);
+  expect(screen.getByRole('heading', { name: 'Strafe' })).toHaveAttribute(
+    'title',
+    help,
+  );
+  expect(screen.getByText(help)).toHaveClass('sr-only');
   const heading = first.closest('[data-battle-heading]')!;
   expect(heading).toContainElement(
     screen.getByRole('button', { name: 'Cancel' }),
@@ -96,8 +104,15 @@ it('keeps the weapon count, heat and odds beside Strafe when a weapon is removed
     screen.getByRole('heading', { name: 'Strafe' }),
   );
   expect(fire).toHaveAccessibleName('Fire Strafe');
-  const chosen = screen.getAllByRole('checkbox', { checked: true });
-  const scroll = chosen[0]!.closest('[data-battle-scroll]')!;
+  const medium = screen.getByRole('spinbutton', { name: 'Medium Laser' });
+  expect(medium).toHaveValue(1);
+  expect(medium).toHaveAttribute('min', '0');
+  expect(medium).toHaveAttribute('max', '1');
+  expect(medium).toHaveAccessibleDescription('Heat 3');
+  const less = screen.getByRole('button', { name: 'Decrease Medium Laser' });
+  const more = screen.getByRole('button', { name: 'Increase Medium Laser' });
+  expect(more).toBeDisabled();
+  const scroll = medium.closest('[data-battle-scroll]')!;
   expect(scroll.previousElementSibling).toHaveAttribute('data-wheel-rim');
   const forecast = screen.getByRole('status');
   expect(fire.parentElement).toContainElement(forecast);
@@ -105,11 +120,16 @@ it('keeps the weapon count, heat and odds beside Strafe when a weapon is removed
   expect(scroll).not.toContainElement(first);
   expect(scroll).toContainElement(screen.getByTitle('foe'));
   expect(fire).toHaveAccessibleDescription(/Heat 35.*foe.*To hit 8\+ 42%/);
-  fireEvent.click(chosen[0]!);
+  fireEvent.click(less);
+  expect(medium).toHaveValue(0);
+  expect(less).toBeDisabled();
   expect(forecast).toHaveTextContent('4 weapons · Heat 32');
   expect(fire).toHaveAccessibleDescription(
     '4 weapons · Heat 32 foe To hit 8+ 42%',
   );
+  fireEvent.click(more);
+  expect(medium).toHaveValue(1);
+  expect(forecast).toHaveTextContent('5 weapons · Heat 35');
 });
 
 it('counts matching wing lasers in one row and fires the selected mounts in order', () => {
@@ -118,10 +138,7 @@ it('counts matching wing lasers in one row and fires the selected mounts in orde
   const count = screen.getByRole('spinbutton', { name: 'Large Laser' });
   const less = screen.getByRole('button', { name: 'Decrease Large Laser' });
   const more = screen.getByRole('button', { name: 'Increase Large Laser' });
-  const medium = screen.getByRole('checkbox', {
-    name: 'Medium Laser',
-    checked: true,
-  });
+  const medium = screen.getByRole('spinbutton', { name: 'Medium Laser' });
   expect(
     count.compareDocumentPosition(medium) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
@@ -170,18 +187,17 @@ it('keeps refused mounts and different heat or damage separate even with the sam
   );
   show(3, live);
   fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
-  expect(screen.getByRole('spinbutton', { name: 'Large Laser' })).toHaveValue(
-    2,
-  );
-  const singles = screen.getAllByRole('checkbox', { name: 'Large Laser' });
-  expect(singles).toHaveLength(2);
-  expect(singles[0]).toHaveAccessibleDescription('Heat 9');
-  expect(singles[1]).toHaveAccessibleDescription('Heat 8');
+  const large = screen.getAllByRole('spinbutton', { name: 'Large Laser' });
+  expect(large).toHaveLength(3);
+  expect(large[0]).toHaveValue(2);
+  expect(large[1]).toHaveValue(1);
+  expect(large[1]).toHaveAccessibleDescription('Heat 9');
+  expect(large[2]).toHaveValue(1);
+  expect(large[2]).toHaveAccessibleDescription('Heat 8');
   fireEvent.click(screen.getByText('Unavailable · 4'));
   const medium = screen.getAllByRole('checkbox', { name: 'Medium Laser' });
-  expect(medium).toHaveLength(3);
-  expect(medium[0]).toBeChecked();
-  for (const rear of medium.slice(1)) {
+  expect(medium).toHaveLength(2);
+  for (const rear of medium) {
     expect(rear).toBeDisabled();
     expect(rear).not.toBeChecked();
     expect(rear).toHaveAccessibleDescription(
@@ -365,10 +381,11 @@ it('sends nothing without a weapon and leaves the missiles out', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
   fireEvent.click(screen.getByText('Unavailable · 4'));
   const boxes = screen.getAllByRole('checkbox');
-  expect(boxes.some((box) => (box as HTMLInputElement).disabled)).toBe(true);
-  boxes
-    .filter((box) => (box as HTMLInputElement).checked)
-    .forEach((box) => fireEvent.click(box));
+  expect(boxes).toHaveLength(4);
+  for (const box of boxes) expect(box).toBeDisabled();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Decrease Medium Laser' }),
+  );
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Large Laser' }), {
     target: { value: '0' },
   });

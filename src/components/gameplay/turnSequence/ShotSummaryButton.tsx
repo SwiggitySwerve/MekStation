@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
@@ -20,7 +20,7 @@ interface IShotSummaryButtonProps {
   readonly position: React.ReactNode;
   readonly verdict: React.ReactNode;
   readonly reportId: string;
-  readonly children: React.ReactNode;
+  readonly children: (weaponClipped: boolean) => React.ReactNode;
 }
 
 /** The visible shot uses the same short names as the map. Its full report
@@ -35,6 +35,19 @@ export function ShotSummaryButton({
   children,
 }: IShotSummaryButtonProps): React.ReactElement {
   const [open, setOpen] = useState(false);
+  const weapon = useRef<HTMLSpanElement>(null);
+  const [weaponClipped, setWeaponClipped] = useState(false);
+  useLayoutEffect(() => {
+    const element = weapon.current;
+    if (!open || !element) return;
+    const measure = () =>
+      setWeaponClipped(element.scrollWidth > element.clientWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [open, result.sequence, summary.weapon]);
   const labels = useBattleSurface()?.mapLabels;
   // Only a name supplied with the shot authorizes its corresponding map tag.
   const tag = target ? labels?.get(result.shot.targetId) : undefined;
@@ -69,7 +82,7 @@ export function ShotSummaryButton({
           <AppIcon name={open ? 'chevron-up' : 'chevron-down'} size="inline" />
         </span>
         <span className={styles.reading} data-testid="shot-reading">
-          <span className={styles.weapon}>
+          <span ref={weapon} className={styles.weapon}>
             {weaponDisplayName(summary.weapon)}
           </span>
           {' → '}
@@ -96,7 +109,7 @@ export function ShotSummaryButton({
         </span>
       </button>
       <div className={styles.reportSlot} hidden={!open}>
-        {children}
+        {children(weaponClipped)}
       </div>
     </>
   );

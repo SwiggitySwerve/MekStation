@@ -65,6 +65,7 @@ export function shortDisplayName(name: string, designation: string): string {
     chassis.push(word);
   }
   let base = chassis.join(' ');
+  if (base === 'Demolisher II Heavy Tank') return 'Demolisher II';
   if (base.length === 0) base = designation.trim() || name.trim();
   if (base.length > MAX_FULL_CHARS) {
     base = `${base.slice(0, MAX_FULL_CHARS - 1).trimEnd()}…`;
