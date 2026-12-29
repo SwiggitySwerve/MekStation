@@ -51,6 +51,34 @@ function rows() {
 }
 
 describe('location damage in action details', () => {
+  it('uses the heat layout only for the settled table and keeps all eight units', () => {
+    const step = steps.find((s) => s.heat?.length === 8)!;
+    const clock = inspect(step);
+    const heat = screen.getByRole('table', { name: 'Heat by Unit' });
+    expect(heat.closest('[data-demo-heat]')).toBeInTheDocument();
+    const [header, ...units] = within(heat).getAllByRole('row');
+    expect(
+      within(header)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Unit', 'Start', 'Gain', 'Cooled', 'End']);
+    expect(
+      units.map((row) => Array.from(row.children, (cell) => cell.textContent)),
+    ).toEqual(
+      step.heat!.map(({ name, start, generated, cooled, end }) => [
+        name,
+        String(start),
+        `+${generated}`,
+        `−${cooled}`,
+        String(end),
+      ]),
+    );
+    clock.set(0);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(document.querySelector('[data-demo-heat]')).toBeNull();
+    expect(screen.getByText(step.description)).toBeVisible();
+  });
+
   it('shows the dice, first mover and initiative lesson together on request', () => {
     const step = createDemoScenario(1, guidedBattleCatalog()).steps[0];
     inspect(step);
@@ -180,6 +208,8 @@ describe('location damage in action details', () => {
     const step = steps.find((s) => s.volley && s.turn === 2)!;
     const clock = inspect(step);
     expect(rows()).toHaveLength(5);
+    expect(screen.getByText(step.description)).toBeVisible();
+    expect(document.querySelector('[data-demo-heat]')).toBeNull();
     const [lantern, gravel, halyard, sorrel, bramble] = rows();
     expect(lantern).toHaveTextContent(
       /Lantern\s*RT\s*4\s*LT\s*16\s*\+4 IS\s*−24/i,

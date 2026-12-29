@@ -7,6 +7,7 @@ import { GamePhase } from '@/types/gameplay';
 
 import type { IDemoClock, IDemoStep } from './types';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { DemoAttackFacts, DemoAttackPair } from './DemoAttackPair';
 import { DemoSide } from './DemoCallsign';
 import {
@@ -81,7 +82,10 @@ export function DemoNarration({
       ref={caption}
       tabIndex={-1}
       aria-label="Current Action"
-      className="focus-visible:ring-tactical-text-strong flex min-w-0 items-center gap-[4px] overflow-y-auto overscroll-contain px-[8px] py-[4px] focus-visible:ring-2 focus-visible:ring-inset @max-[310px]:flex-col @max-[310px]:items-stretch @max-[310px]:pt-3"
+      className={
+        battleWindowClass +
+        ' focus-visible:ring-tactical-text-strong flex min-w-0 items-center gap-[4px] overflow-y-auto overscroll-contain px-[8px] py-[4px] focus-visible:ring-2 focus-visible:ring-inset'
+      }
     >
       {!compact && (
         <span className="text-tactical-primary mr-2 text-xs tracking-wider uppercase">
@@ -89,7 +93,7 @@ export function DemoNarration({
         </span>
       )}
       <div
-        className="min-w-0 flex-1 [overflow-wrap:anywhere] @max-[310px]:flex-none @max-[310px]:text-center"
+        className="min-w-0 flex-1 @max-[310px]:text-center"
         aria-live="polite"
         aria-atomic="true"
       >

@@ -6,6 +6,7 @@ import type { IDemoClock, IDemoStep } from './types';
 
 import { DemoAttackFacts, DemoAttackPair } from './DemoAttackPair';
 import { DemoDamageTable } from './DemoDamageTable';
+import styles from './DemoDamageTable.module.css';
 import { DemoHeatTable } from './DemoHeatTable';
 import {
   demoActionHeading,
@@ -105,7 +106,10 @@ export function DemoActionSheet({
       subtitle={subtitle}
       {...controls}
     >
-      <div className="space-y-[4px] px-[12px] py-[4px]">
+      <div
+        data-demo-heat={(step.heat && resolved) || undefined}
+        className={styles.content}
+      >
         {initiative && (
           <div className="flex flex-wrap gap-x-3 text-sm tabular-nums">
             {initiativeDice(initiative)}

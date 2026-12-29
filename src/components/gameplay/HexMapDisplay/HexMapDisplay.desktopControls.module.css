@@ -103,7 +103,8 @@
 }
 
 /* Below the row, right-aligned, so it never covers the row itself. */
-.row ~ .flyout {
+.row ~ .flyout,
+.flyout[data-camera-view] {
   top: calc(100% + 6px);
   right: 0;
   max-height: calc(
@@ -149,11 +150,11 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.flyout
+.flyout:not([data-camera-view])
   [data-testid='projection-toggle'][data-map-projection-target-mode='isometric2d']::after {
   content: '2.5D';
 }
-.flyout
+.flyout:not([data-camera-view])
   [data-testid='projection-toggle'][data-map-projection-target-mode='topDown']::after {
   content: '2D';
 }
@@ -184,6 +185,66 @@
 }
 /* Tabletop shows the compass needle alone; its label stays in the turns. */
 .flyout [data-testid='tabletop-compass'] + span {
+  display: none;
+}
+
+/* The guide shares one small View window with the key. */
+.guideView {
+  composes: taps marksOpen from '../compactBattle/BattleButton.module.css';
+}
+.flyout[data-camera-view] {
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  min-width: max-content;
+  scrollbar-width: thin;
+}
+.flyout[data-camera-view] button {
+  grid-column: auto;
+  justify-content: center;
+  height: 44px;
+  color: var(--tactical-text-strong);
+}
+.flyout[data-camera-view] [data-testid='projection-tabletop'] > span {
+  display: none;
+}
+.flyout[data-camera-view] .zoomRow {
+  grid-column: span 2;
+  gap: 2px;
+}
+.flyout[data-camera-view] [data-testid='isometric-rotation-controls'] {
+  grid-column: span 3;
+}
+.flyout[data-camera-view] [data-testid='tabletop-compass'] {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+.flyout[data-camera-view] [data-paint-key] {
+  display: contents;
+}
+/* Replace the camera rows with the arc swatches. Keeping the toggle on
+   its own row lets a second tap return to the same camera controls. */
+.flyout[data-camera-view]:has([data-key-body]:not([hidden]))
+  > :not([data-paint-key], [data-testid='tabletop-details-toggle']) {
+  display: none;
+}
+.flyout[data-camera-view] [data-key-body] {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-content: center;
+  min-height: 90px;
+  padding-inline: 4px;
+  color: var(--tactical-text-strong);
+  pointer-events: auto;
+}
+.flyout[data-camera-view] [data-key-body] ul {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.flyout[data-camera-view] [data-key-body][hidden] {
   display: none;
 }
 

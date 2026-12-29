@@ -1,22 +1,160 @@
-/* Headings and action lines use the same pitch. Leave any spare pixels
-   below the scroller so neither end of the visible list cuts a line. */
+.toolbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 0 44px;
+  gap: 4px;
+}
+/* An extra pixel above the list would cost one full 44 px row when
+   the available height is rounded down. Draw the divider inside. */
+.toolbar::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 1px solid var(--edge-box);
+  pointer-events: none;
+}
+.toolbar button,
+.unit {
+  border-radius: 0;
+}
+.turn {
+  display: none;
+}
+dialog[data-demo-inspector] .toolbar {
+  /* The 44 px Close control and its gap share this row. */
+  width: calc(100% - 44px - 4px);
+}
+dialog[data-demo-inspector] .turn {
+  display: block;
+  white-space: nowrap;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+/* The compact toolbar gives the turn. A heading between actions would
+   take the next step's place on a two-line screen. */
+dialog[data-demo-inspector] .steps h3 {
+  display: none;
+}
 .timeline {
   container-type: size;
   height: 100%;
   --demo-line: 44px;
 }
-/* Match controlSize.ts. The scroller needs the same length as each action. */
-@media (width >= 48rem) and (pointer: fine) {
-  .timeline {
+/* Only the permanent desktop timeline uses mouse rows. A compact tool
+   still needs touch rows when the board is short and a mouse is present. */
+@media (pointer: fine) {
+  [data-wide='true'] .timeline:has(.steps) {
     --demo-line: 32px;
   }
 }
-.steps {
+/* Leave spare pixels below the rim and scrolling list. */
+.track {
+  position: relative;
   height: 100%;
   height: round(down, 100cqh, var(--demo-line));
+}
+.steps,
+.units {
+  height: 100%;
   overflow: hidden auto;
   overscroll-behavior: contain;
+}
+.track > [data-scrolling] + [data-battle-scroll] {
+  padding-inline-end: 12px;
+  scrollbar-width: none;
+}
+.steps {
   scroll-snap-type: y mandatory;
+}
+.unit {
+  padding: 4px 12px;
+  min-height: 44px;
+}
+.status {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  width: 100%;
+}
+.side {
+  display: none;
+}
+
+/* A phone shows a callsign and heat over two readings. A selected unit
+   gets a second row for the gauges and loadout. */
+dialog[data-demo-inspector] .units {
+  scroll-snap-type: y proximity;
+}
+dialog[data-demo-inspector] .team,
+dialog[data-demo-inspector] .reviews h3,
+dialog[data-demo-inspector] .units > p:last-child {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  padding-inline: 8px;
+  scroll-snap-align: start;
+}
+dialog[data-demo-inspector] .reviews button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 1.2;
+  scroll-snap-align: start;
+}
+dialog[data-demo-inspector] .reviews button > :nth-child(2) {
+  grid-area: 2 / 1 / 3 / -1;
+}
+dialog[data-demo-inspector] .unit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: 22px 21px;
+  gap: 0 4px;
+  padding: 0 8px;
+  scroll-snap-align: start;
+}
+dialog[data-demo-inspector] .status {
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 4px;
+}
+dialog[data-demo-inspector] .side {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+dialog[data-demo-inspector] .status > span,
+dialog[data-demo-inspector] .status > span:last-child > span,
+dialog[data-demo-inspector] .gauge,
+dialog[data-demo-inspector] .loadout {
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: normal;
+  text-transform: none;
+}
+dialog[data-demo-inspector] .status > .name {
+  font-size: 14px;
+}
+dialog[data-demo-inspector] .unit:has(.loadout)[aria-pressed='true'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(3, 22px) 21px;
+}
+dialog[data-demo-inspector] .gauge {
+  grid-template-columns: 52px 1fr auto;
+  gap: 4px;
+}
+dialog[data-demo-inspector] .unit[aria-pressed='false'] .gauge {
+  display: flex;
+}
+dialog[data-demo-inspector] .unit[aria-pressed='false'] .gauge > [aria-hidden],
+dialog[data-demo-inspector] .unit[aria-pressed='false'] .loadout {
+  display: none;
 }
 
 /* One track for the action, shared by every row irrespective of label length.
@@ -29,9 +167,10 @@
   column-gap: 4px;
 }
 .row {
-  grid-template-columns: 20px var(--action-columns) minmax(0, 30%);
+  grid-template-columns: 20px var(--action-columns) minmax(0, 22%);
   font-size: 14px;
-  line-height: 1.15;
+  /* A wrapped phase name also fits a 32px desktop action and its rule. */
+  line-height: 15px;
 }
 .row > .pair {
   display: contents;

@@ -4,6 +4,8 @@ import React, { useLayoutEffect, useRef } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
+import scroll from '../compactBattle/BattleScroll.module.css';
+import { BattleScrollRim } from '../compactBattle/BattleScrollRim';
 import { BattleLayer } from '../compactBattle/BattleWindow';
 import styles from './DemoSheet.module.css';
 
@@ -56,6 +58,8 @@ export function DemoSheet({
     <BattleLayer
       at="tools"
       ref={ref}
+      data-demo-inspector={inspector || undefined}
+      data-battle-panel="guide"
       aria-labelledby={headingId}
       aria-live={inline ? 'polite' : undefined}
       className={
@@ -85,12 +89,12 @@ export function DemoSheet({
     >
       <div
         className={
-          options
-            ? styles.closeOptions
-            : 'border-tactical-border flex shrink-0 items-center justify-between gap-[4px] border-b px-[8px]'
+          options || inspector
+            ? styles.closeTool
+            : 'border-tactical-border flex shrink-0 items-center justify-between gap-[4px] border-b pl-[8px]'
         }
       >
-        <div className={options ? 'sr-only' : styles.title}>
+        <div className={options || inspector ? 'sr-only' : styles.title}>
           <h2
             id={headingId}
             className="text-tactical-text-strong leading-tight font-semibold"
@@ -113,9 +117,18 @@ export function DemoSheet({
           <AppIcon name="close" size="toolbar" />
         </button>
       </div>
-      <div className={inspector ? styles.inspector : styles.body}>
-        {children}
-      </div>
+      {tool === DemoTool.Stage ? (
+        <div className={scroll.gmFields}>
+          <BattleScrollRim className={scroll.rim} />
+          <div data-battle-scroll="" className={styles.body}>
+            {children}
+          </div>
+        </div>
+      ) : (
+        <div className={inspector ? styles.inspector : styles.body}>
+          {children}
+        </div>
+      )}
     </BattleLayer>
   );
 }

@@ -623,7 +623,8 @@ function NotificationRow({
 export function BattleNotifications({
   viewer = false,
 }: {
-  readonly viewer?: boolean;
+  /** A header already supplies the glass. Replay has a separate row below it. */
+  readonly viewer?: boolean | 'header';
 }): React.ReactElement | null {
   const notices = useBattleNotifications();
   if (!notices?.pending.length) return null;
@@ -638,6 +639,7 @@ export function BattleNotifications({
     return viewer ? <li key={notice.id}>{row}</li> : row;
   });
   if (!viewer) return <>{rows}</>;
+  if (viewer === 'header') return <MessageList>{rows}</MessageList>;
   return (
     <BattleWindow
       at="round"

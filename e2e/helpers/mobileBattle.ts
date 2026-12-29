@@ -15,8 +15,11 @@ export function clearBoardPercent(root: Element): number {
   const selectors = [
     '[data-map-fit-inset]',
     '[data-map-label-inset]',
+    '[data-camera-view]',
     '[data-battle-panel]',
     '[data-battle-window]:popover-open',
+    'dialog[open]',
+    '[data-testid="map-mark-key"]',
     '[data-testid="compact-round-bar"]',
     '[data-phone-menu]',
     '[data-testid="compact-panel"] > div',
@@ -27,7 +30,7 @@ export function clearBoardPercent(root: Element): number {
     '[data-testid="compact-shot-results"] [role="region"]',
     '[data-testid="compact-controls"] [role="alert"]',
     '[data-testid="compact-controls"] [role="status"]',
-    'button:not(svg *)',
+    ':is(button, a[href], select, input, summary):not(svg *)',
   ];
   // A group is a transparent frame around parts that are painted one by one:
   // the map shows and takes taps between them. Count its parts, as the map
@@ -59,8 +62,8 @@ export function clearBoardPercent(root: Element): number {
         )
       )
         return false;
-      // The adjustment bubble paints above its parent's scrolling panel.
-      if (el.matches(':popover-open')) return true;
+      // A modal or adjustment bubble paints above its parent's scrolling panel.
+      if (el.matches(':popover-open, :modal')) return true;
       // Scrollable panel contents are clipped by their owner. The movement
       // drawer can extend outside the tab rail in portrait.
       const panel = el.closest<HTMLElement>(
@@ -80,7 +83,7 @@ export function clearBoardPercent(root: Element): number {
         right: Math.min(right, r.right),
         bottom: Math.min(bottom, r.bottom),
       };
-      if (el.matches(':popover-open')) return box;
+      if (el.matches(':popover-open, :modal')) return box;
       // A row that is scrolled out of its list covers nothing.
       for (
         let up = el.parentElement;
@@ -151,8 +154,8 @@ export async function showPad(page: Page, open = true): Promise<void> {
 export async function expectClearBoard(
   page: Page,
   state: string,
+  battle: Locator = page.locator('[data-phone-battle]'),
 ): Promise<number> {
-  const battle = page.locator('[data-phone-battle]');
   await expect(battle).toBeVisible();
   const percent = await battle.evaluate(clearBoardPercent);
   const { width, height } = page.viewportSize()!;

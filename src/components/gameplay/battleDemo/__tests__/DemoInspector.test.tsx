@@ -136,6 +136,32 @@ const playback = (index: number, clock = testClock(), playStep = jest.fn()) =>
   demoPlayback({ index, clock, playStep });
 
 describe('DemoInspector', () => {
+  it('keeps the turn and effect picker together and gives each list its own scroll cue', () => {
+    const props = { scenario, selectedId: null, onSelect: jest.fn() };
+    const { rerender } = render(
+      <DemoInspector {...props} playback={playback(0)} />,
+    );
+    const toolbar = screen.getByRole('tablist').parentElement!;
+    expect(within(toolbar).getByText('Turn 1')).toBeInTheDocument();
+    expect(
+      within(toolbar).getByRole('combobox', { name: 'Jump to Effect' }),
+    ).toBeVisible();
+    rerender(<DemoInspector {...props} playback={playback(2)} />);
+    expect(within(toolbar).getByText('Turn 2')).toBeInTheDocument();
+    for (const [name, selector] of [
+      ['Timeline', '[data-step-index]'],
+      ['Units', '[data-unit-id]'],
+    ] as const) {
+      fireEvent.click(screen.getByRole('tab', { name }));
+      const panel = screen.getByRole('tabpanel', { name });
+      expect(
+        panel.querySelector(
+          '[data-wheel-rim] + [data-battle-scroll] ' + selector,
+        ),
+      ).toBeInTheDocument();
+    }
+  });
+
   it('opens directly at the roster on first mount from a compact board selection', () => {
     render(
       <DemoInspector

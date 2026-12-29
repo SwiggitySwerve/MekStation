@@ -159,6 +159,18 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     orderedTokens,
     props.mission,
   );
+  // The guide has no movement panel. Keep a planner's controls on the board.
+  const keyInView = props.edgeControls === 'guided' && !compact && !mpLegend;
+  const legends = (
+    <MapLegends
+      boardOverridden={boardOverridden}
+      mpLegend={mpLegend}
+      onMovementModeSelect={onMovementModeSelect}
+      svgRef={interaction.svgRef}
+      viewportWidth={interaction.viewportSize?.width}
+      inView={keyInView}
+    />
+  );
 
   // Stamped on both the container and the projection layer.
   const frameAttributes = {
@@ -403,15 +415,10 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
             hoverIsometricOccluderInfo={hoverIsometricOccluderInfo}
           />
         )}
-        <MapLegends
-          boardOverridden={boardOverridden}
-          mpLegend={mpLegend}
-          onMovementModeSelect={onMovementModeSelect}
-          svgRef={interaction.svgRef}
-          viewportWidth={interaction.viewportSize?.width}
-        />
+        {!keyInView && legends}
         <MapControls
           edgeControls={props.edgeControls}
+          viewKey={keyInView ? legends : undefined}
           interaction={interaction}
           showDetails={showDetails}
           onToggleDetails={() => setShowDetails((shown) => !shown)}

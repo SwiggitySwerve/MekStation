@@ -239,6 +239,9 @@ describe('DemoBoard', () => {
     expect(screen.queryByTestId('map-layers-toggle')).toBeNull();
     expect(screen.queryByTestId('projection-toggle')).toBeNull();
     fireEvent.click(screen.getByTestId('map-view-toggle'));
+    expect(screen.getByTestId('map-view-options')).toHaveAttribute(
+      'data-camera-view',
+    );
     fireEvent.click(screen.getByTestId('projection-toggle'));
     expect(layer).toHaveAttribute('data-projection-mode', 'topDown');
     const flat = hexToPixel(WALK_PATH[1]);

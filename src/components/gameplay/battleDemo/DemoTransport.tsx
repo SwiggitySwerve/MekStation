@@ -118,7 +118,7 @@ function StepProgressSlider({
       onChange={(event) =>
         playback.seek(Number(event.currentTarget.value) / SLIDER_MAX)
       }
-      className="accent-accent focus-visible:ring-tactical-text-strong h-[44px] min-w-[64px] flex-1 cursor-pointer focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:h-9"
+      className="accent-accent focus-visible:ring-tactical-text-strong h-[44px] min-w-[64px] flex-1 cursor-pointer focus-visible:ring-2 focus-visible:outline-none [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:h-9"
     />
   );
 }
@@ -170,7 +170,7 @@ function extraControls(playback: IDemoPlayback) {
         onChange={(event) =>
           playback.setSpeed(Number(event.currentTarget.value))
         }
-        className="border-edge-box text-text-theme-primary focus-visible:ring-tactical-text-strong rounded-control h-[44px] w-[calc(3.75em+32px)] border bg-transparent bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-[4px]! text-sm leading-tight tabular-nums focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:h-9"
+        className="border-edge-box text-text-theme-primary focus-visible:ring-tactical-text-strong rounded-control h-[44px] w-[calc(3.75em+32px)] border bg-transparent bg-size-[22px] bg-position-[right_4px_center] py-0! pr-[32px]! pl-[4px]! text-sm leading-tight tabular-nums focus-visible:ring-2 focus-visible:outline-none [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:h-9"
       >
         {DEMO_SPEEDS.map((speed) => (
           <option key={speed} value={String(speed)}>
@@ -253,10 +253,7 @@ export function DemoTransport({
       <div
         role="group"
         aria-label="Demo Playback"
-        className={
-          battleWindowClass +
-          ' grid grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-center px-[4px] py-[4px]'
-        }
+        className={battleWindowClass + ' flex items-center justify-between'}
       >
         <button
           type="button"

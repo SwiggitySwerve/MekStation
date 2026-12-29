@@ -142,6 +142,9 @@ export function TabletopLabels({
   // The turn list can cover a neighbour's normal name slot even when
   // the camera has already moved the miniature clear of the list.
   const roster = surface?.panel === 'roster';
+  // The guided viewer has no live orders. Its damage and heat windows
+  // still need a clear edge when a crowded map falls back to shorter tags.
+  const viewerPanel = !surface && !!windows?.length;
   const protectAll = finished || movementOverview || roster;
   // Closing Details can leave an off-centre pair below the usual name
   // threshold. Keep the same public names on the finished player board.
@@ -254,7 +257,7 @@ export function TabletopLabels({
       scale,
       viewport,
       measureText,
-      requireClearNames: shooting || nearbyNames || roster,
+      requireClearNames: shooting || nearbyNames || roster || viewerPanel,
       nearbyNames,
       windows,
       finished,
@@ -283,6 +286,7 @@ export function TabletopLabels({
     movementOverview,
     active,
     roster,
+    viewerPanel,
     shooting,
     focus,
     canFocus,

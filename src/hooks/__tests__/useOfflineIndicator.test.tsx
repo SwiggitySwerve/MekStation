@@ -138,6 +138,30 @@ describe('useOfflineIndicator', () => {
     expect(list.textContent).not.toContain(ONLINE);
   });
 
+  it('uses the guided header for the same list without a second glass frame', () => {
+    render(
+      <ToastProvider>
+        <UnrelatedToast />
+        <Indicator />
+        <header>
+          <BattleNotifications viewer="header" />
+        </header>
+      </ToastProvider>,
+    );
+    goOffline();
+    const list = screen.getByRole('list', { name: 'Battle messages' });
+    expect(list.closest('header')).toBe(screen.getByRole('banner'));
+    expect(list.closest('[data-battle-window]')).toBeNull();
+    expect(list.children).toHaveLength(2);
+    expect(list.textContent).toContain(OFFLINE);
+    expect(screen.queryByTestId('toast-container')).toBeNull();
+    goOnline();
+    expect(list.textContent).not.toContain(OFFLINE);
+    expect(list.textContent).toContain(ONLINE);
+    settle(10_000);
+    expect(list.textContent).toBe('Unit saved');
+  });
+
   it('stays silent when mounted online', () => {
     renderIndicator();
     settle(10_000);
