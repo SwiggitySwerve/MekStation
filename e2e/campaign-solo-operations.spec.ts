@@ -5,6 +5,7 @@ import { assertPreviewAccessibility } from './helpers/multiplayerPreviewAccessib
 import {
   battleMenu,
   closeBattlePanel,
+  expectQuestionInset,
   mapTools,
   openBattleDetails,
 } from './helpers/sharedBattle';
@@ -169,9 +170,9 @@ test.describe('Solo campaign operations @campaign', () => {
       ]) {
         const opener = button(page, name);
         await opener.click();
-        await expect(
-          page.getByRole('group', { name: name + '?' }),
-        ).toBeInViewport({ ratio: 1 });
+        const question = page.getByRole('group', { name: name + '?' });
+        await expect(question).toBeInViewport({ ratio: 1 });
+        await expectQuestionInset(question);
         await expect(button(page, 'Cancel')).toBeFocused();
         await expect(button(page, confirm)).toBeInViewport({ ratio: 1 });
         await expect(button(page, 'Return to Campaign')).toBeHidden();
