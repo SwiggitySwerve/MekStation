@@ -169,13 +169,14 @@
 /* The order that ends the phase is the yellow one, like Lock In. */
 .advance {
   grid-area: main;
-  overflow: hidden;
   border-radius: var(--control-radius);
   background: var(--tactical-primary);
   color: var(--tactical-surface);
 }
 .advance button {
   border: 0;
+  /* Round the face without clipping the square touch target. */
+  border-radius: var(--control-radius);
 }
 .advance:has(button:disabled) {
   background: none;
@@ -197,13 +198,6 @@
 @container battle (width >= 760px) {
   .narrowCut {
     display: none;
-  }
-}
-@container battle (orientation: landscape) and (width < 620px) {
-  /* The row has no room for the shots beside a named wait. */
-  .corner:has(> .advance) > .review {
-    grid-area: over;
-    margin-bottom: 2px;
   }
 }
 @container battle (orientation: landscape) and (width < 820px) {

@@ -156,7 +156,7 @@ async function picture(
 function pauseOptions(page: Page) {
   return page
     .getByTestId('match-pause-overlay')
-    .getByRole('button', { name: 'Pause options' });
+    .getByRole('button', { name: 'Pause Options' });
 }
 
 /** One heading and one decision, with a separate line for a closed network.

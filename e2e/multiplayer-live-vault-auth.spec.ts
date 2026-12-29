@@ -1334,7 +1334,16 @@ test.describe('multiplayer live vault-auth flow', () => {
       const rolled = results[1].text!.match(/rolled \d+, needed \d+\+/)![0];
       await expect(observerShot).toContainText(rolled);
       await expectResultTitle(winner, 1);
-      if (outcome === 'Melee') await expectScrollableShot(spectatorPage);
+      const shotButton = spectatorPage.getByTestId('shot-summary');
+      await expect(shotButton.getByTestId('shot-reading')).toContainText(
+        /\d+ \/ \d+\+/,
+      );
+      if (outcome === 'Melee') {
+        await shotButton.click();
+        await expectScrollableShot(spectatorPage);
+        await expectClearBoard(spectatorPage, 'Expanded spectator report');
+        await shotButton.click();
+      }
       await expectClearBoard(spectatorPage, 'Spectator shooting results');
       await spectatorPage.screenshot({
         path: info.outputPath('spectator-results-320.png'),
@@ -1442,7 +1451,7 @@ test.describe('multiplayer live vault-auth flow', () => {
           if (size.height <= 480) {
             const roll = page
               .getByTestId('reviewed-shot-marker')
-              .locator('rect');
+              .locator('[data-shot-badge]');
             await expect(roll).toBeInViewport({ ratio: 1 });
             const clearRoll = () =>
               expect(async () =>
@@ -1486,14 +1495,21 @@ test.describe('multiplayer live vault-auth flow', () => {
           await page.screenshot({
             path: info.outputPath(`${name}-closed-shots-${size.width}.png`),
           });
-          if (size.width === 320 || size.width === 1440) {
+          if (size.width === 320 || size.width === 390 || size.width === 1440) {
             const summary = shots.getByTestId('shot-summary');
             await summary.click();
             await expect(shots.getByTestId('shot-description')).toBeInViewport({
               ratio: 1,
             });
-            if (size.width === 320)
-              await expectClearBoard(page, 'Shot details');
+            if (size.width < 850) await expectClearBoard(page, 'Shot details');
+            if (size.width >= 390) {
+              const details = shots.getByTestId('shot-description');
+              expect(
+                await details.evaluate(
+                  (el) => el.scrollHeight - el.clientHeight,
+                ),
+              ).toBeLessThanOrEqual(1);
+            }
             await page.screenshot({
               path: info.outputPath(`${name}-shot-expanded-${size.width}.png`),
             });

@@ -188,6 +188,12 @@ export function BattleHomeDoorPanel(
       aria-label={title}
       className="w-full text-left text-sm [overflow-wrap:anywhere]"
     >
+      {recovery && (
+        <MenuOutlet host={recovery.attention}>
+          {pending && !completed && <span>Seat request</span>}
+          {error && <span>Network error</span>}
+        </MenuOutlet>
+      )}
       {open && forgotten.name && (
         <BattleRow role="status">
           <AppIcon name="check-circle" size="inline" />

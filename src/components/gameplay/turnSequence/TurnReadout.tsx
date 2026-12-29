@@ -232,11 +232,11 @@ export function VolleyReview({
   const attacker = attackerName && <strong>{attackerName}</strong>;
   // Keep the damage with the count unless that space announces a loss.
   const summary = attackSummary(
-    finished && !shot.attackerId ? { ...shot, weaponId: '' } : shot,
+    edge && !shot.attackerId ? { ...shot, weaponId: '' } : shot,
     names,
     weapons,
     outcome,
-    finished && !destroyed ? 'heading' : 'inline',
+    edge && !destroyed ? 'heading' : 'inline',
   );
   // The sentence already says "hit", so a hit gets a second line only for
   // the cover it went through.
@@ -246,16 +246,11 @@ export function VolleyReview({
     'data-shot-outcome': outcome.kind,
   };
   const briefMiss = outcome.kind === ShotOutcomeKind.Miss;
-  const inlineMiss = edge && !finished && briefMiss;
-  const ownLine = !inlineMiss && (!hit || !!outcome.detail);
+  const ownLine = !hit || !!outcome.detail;
   const edgeStyle = finished ? styles.finished : styles.edge;
   const position = (
     <span
-      className={
-        edge && !finished && shots.length === 1
-          ? 'sr-only'
-          : 'text-text-theme-primary font-semibold'
-      }
+      className="text-text-theme-primary font-semibold"
       data-testid="shooting-review-position"
       data-shot-sequence={shots[index].sequence}
       data-weapon-id={shot.attackerId ? shot.weaponId : undefined}
@@ -291,21 +286,19 @@ export function VolleyReview({
   );
   const sentence = (
     <p
-      {...(!finished && !ownLine && outcomeMark)}
-      hidden={finished}
-      id={finished ? `${reportId}-sentence` : undefined}
+      {...(!edge && !ownLine && outcomeMark)}
+      hidden={edge}
+      id={edge ? `${reportId}-sentence` : undefined}
     >
-      {!finished && attacker && <>{attacker} </>}
+      {!edge && attacker && <>{attacker} </>}
       {summary.action}
       {roll && <> {roll}</>}
       {summary.detail}
-      {finished && attacker && (
+      {edge && attacker && (
         <span className={styles.source}> From {attacker}</span>
       )}
-      {inlineMiss && outcome.detail && (
-        <span data-outcome-label> · {outcome.detail}</span>
-      )}
-      {destroyed && !finished && (
+      {edge && !briefMiss && outcome.detail && <> · {outcome.detail}</>}
+      {destroyed && !edge && (
         <strong className="text-text-theme-primary">
           {' '}
           · {target || 'Target'} destroyed
@@ -313,8 +306,41 @@ export function VolleyReview({
       )}
     </p>
   );
-  const report = (
+  const report = edge ? (
+    <div className={styles.pager} role="group" aria-label="Shot navigation">
+      <ShotSummaryButton
+        result={shots[index]}
+        summary={summary}
+        target={target}
+        position={position}
+        reportId={reportId}
+        verdict={
+          <span data-outcome-label {...(!hit && outcomeMark)}>
+            {briefMiss && outcome.detail ? outcome.detail : outcome.label}
+          </span>
+        }
+      >
+        {sentence}
+        {/* Reset the text scroll without remounting the focused arrow. */}
+        <div
+          key={shots[index].sequence}
+          id={reportId}
+          className={styles.description}
+          data-testid="shot-description"
+        >
+          <ShotFacts
+            result={shots[index]}
+            summary={summary}
+            attacker={attackerName}
+            target={target}
+          />
+        </div>
+      </ShotSummaryButton>
+      {shots.length > 1 && arrows}
+    </div>
+  ) : (
     <>
+      {position}
       {sentence}
       {ownLine ? (
         <p className="text-xs" {...outcomeMark}>
@@ -332,28 +358,6 @@ export function VolleyReview({
       ) : null}
     </>
   );
-  // A new shot resets the text scroll without remounting the focused arrow.
-  const description = edge ? (
-    <div
-      key={shots[index].sequence}
-      id={reportId}
-      className={styles.description}
-      data-testid="shot-description"
-    >
-      {finished ? (
-        <ShotFacts
-          result={shots[index]}
-          summary={summary}
-          attacker={attackerName}
-          target={target}
-        />
-      ) : (
-        report
-      )}
-    </div>
-  ) : (
-    report
-  );
   return (
     <section
       ref={receipt}
@@ -367,42 +371,10 @@ export function VolleyReview({
         <div
           aria-live="polite"
           aria-atomic="true"
-          {...(finished && hit && outcomeMark)}
+          {...(edge && hit && outcomeMark)}
           className="min-w-0 flex-1 basis-56 break-words"
         >
-          {finished || (edge && shots.length > 1) ? (
-            <div
-              className={styles.pager}
-              role="group"
-              aria-label="Shot navigation"
-            >
-              {finished ? (
-                <ShotSummaryButton
-                  result={shots[index]}
-                  summary={summary}
-                  target={target}
-                  position={position}
-                  reportId={reportId}
-                  verdict={
-                    <span data-outcome-label {...(!hit && outcomeMark)}>
-                      {briefMiss && outcome.detail
-                        ? outcome.detail
-                        : outcome.label}
-                    </span>
-                  }
-                >
-                  {sentence}
-                  {description}
-                </ShotSummaryButton>
-              ) : (
-                position
-              )}
-              {shots.length > 1 && arrows}
-            </div>
-          ) : (
-            position
-          )}
-          {!finished && description}
+          {report}
         </div>
       )}
       {(collapsible || (!edge && shots.length > 1)) && (

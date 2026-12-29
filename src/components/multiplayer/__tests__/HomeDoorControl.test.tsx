@@ -461,6 +461,31 @@ describe('while the board waits for a friend', () => {
   const waiting = () =>
     control({ status: 'active', friendAway: true, waiting: true });
 
+  it('announces a folded network failure and reveals the explanation on demand', async () => {
+    const failure = 'The home network stopped responding.';
+    current = { addresses, status: { open: false, closedBecause: failure } };
+    render(
+      <MatchPauseOverlay
+        info={{
+          pendingSlots: ['Bravo'],
+          reason: 'peer-pending',
+          graceRemainingMs: 0,
+          pendingExpiresAtMs: null,
+        }}
+        rejoin={waiting()}
+      />,
+    );
+    const toggle = screen.getByRole('button', { name: 'Pause Options' });
+    const cue = await screen.findByText('Network error');
+    expect(cue).toBeVisible();
+    expect(cue.closest('[role=status]')).toBeInTheDocument();
+    expect(toggle).toHaveAccessibleDescription('Network error');
+    expect(screen.getByText(failure)).not.toBeVisible();
+    fireEvent.click(toggle);
+    expect(screen.getByRole('alert')).toHaveTextContent(failure);
+    expect(screen.queryByText('Network error')).toBeNull();
+  });
+
   it('names the missing player before recovery and keeps recovery before concession', async () => {
     current = { addresses: [addresses[0]], status: { open: false } };
     render(
@@ -480,7 +505,7 @@ describe('while the board waits for a friend', () => {
       screen.queryByRole('button', { name: 'Let Friends Back In' }),
     ).toBeNull();
     expect(screen.getByText('Network Help')).not.toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause Options' }));
     const start = await screen.findByRole('button', {
       name: 'Let Friends Back In',
     });
@@ -513,7 +538,7 @@ describe('while the board waits for a friend', () => {
       />,
     );
     const door = await screen.findByTestId('home-door-control');
-    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause Options' }));
     const body = door.closest('[data-battle-scroll]')!;
     const rim = body.previousElementSibling!;
     Object.defineProperties(body, {
@@ -803,7 +828,13 @@ describe('allowing a device at home', () => {
         rejoin={control({ status: 'active', waiting: true, friendAway: true })}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
+    const toggle = screen.getByRole('button', { name: 'Pause Options' });
+    const cue = await screen.findByText('Seat request');
+    expect(cue).toBeVisible();
+    expect(cue.closest('[role=status]')).toBeInTheDocument();
+    expect(toggle).toHaveAccessibleDescription('Seat request');
+    expect(screen.getByTestId('home-door-request')).not.toBeVisible();
+    fireEvent.click(toggle);
     const concede = screen.getByRole('button', { name: 'Concede' });
     const request = await screen.findByTestId('home-door-request');
     expect(request).toAppearBefore(concede);
@@ -815,6 +846,8 @@ describe('allowing a device at home', () => {
     expect(concede).toAppearBefore(
       screen.getByText('Invitation for Other Devices'),
     );
+    fireEvent.click(toggle);
+    expect(screen.queryByText('Seat request')).toBeNull();
   });
 
   it('keeps the lobby invitation and Turn Off together ahead of optional firewall advice', async () => {

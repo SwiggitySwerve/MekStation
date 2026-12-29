@@ -1897,7 +1897,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
         mockSession = paused(PLAYER_ID);
         rerender(<LobbyPage />);
         const pause = await screen.findByTestId('match-pause-overlay');
-        fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Pause Options' }));
         await within(pause).findByTestId('home-door-control');
         return pause;
       },
@@ -2028,7 +2028,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
       expect(overlay).toHaveTextContent(/nobody loses/i);
       expect(door).not.toBeVisible();
       expect(within(overlay).getByText('Home Network Closed')).toBeVisible();
-      fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Pause Options' }));
       const reopen = within(door).getByRole('button', {
         name: 'Let Friends Back In',
       });
@@ -2143,7 +2143,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     const { rerender } = render(<LobbyPage />);
     await unlockVault();
     const overlay = await screen.findByTestId('match-pause-overlay');
-    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause Options' }));
     const invitation = 'Invitation for Other Devices';
     fireEvent.click(await within(overlay).findByText(invitation));
     expect(within(overlay).getByText('ABCD EFGH')).toBeVisible();
@@ -2204,9 +2204,11 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     await unlockVault();
 
     const overlay = await screen.findByTestId('match-pause-overlay');
-    expect(within(overlay).getByRole('status')).toHaveTextContent(
-      'Guest is now the host.',
-    );
+    expect(
+      within(overlay)
+        .getByText('Guest is now the host.')
+        .closest('[role="status"]'),
+    ).not.toBeNull();
     expect(screen.getAllByText('Guest is now the host.')).toHaveLength(1);
   });
 });

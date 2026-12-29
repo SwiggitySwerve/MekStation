@@ -7,6 +7,7 @@ import type { IShotResult } from './TurnReadout';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { shotRoll } from '../rollReadout';
+import { ShotRoll } from '../ShotRoll';
 import { shortDisplayName } from '../tabletop/labelNames';
 import { weaponDisplayName } from '../weaponDisplayName';
 import { shotLocationCodes, type IAttackSummary } from './shotSummary';
@@ -87,7 +88,9 @@ export function ShotSummaryButton({
               aria-label={summary.roll.trim()}
             >
               {' '}
-              {shotRoll(result.shot.roll, result.shot.toHitNumber)}
+              <ShotRoll
+                value={shotRoll(result.shot.roll, result.shot.toHitNumber)}
+              />
             </strong>
           )}
         </span>

@@ -299,6 +299,15 @@
   flex: none;
   padding-inline: 0;
 }
+.dialog [data-strafe-refusals] summary {
+  padding: 0;
+  line-height: 44px;
+  scroll-snap-align: start;
+  cursor: pointer;
+}
+.dialog [data-strafe-guns] {
+  gap: 0;
+}
 .dialog
   [data-air-order]
   :is(p, label, [data-battle-row], li:not(:has(select))) {

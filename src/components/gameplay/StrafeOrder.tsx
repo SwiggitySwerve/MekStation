@@ -94,7 +94,9 @@ function strafeGroups(rows: readonly IStrafeMount[]) {
     if (group) group.push(row);
     else groups.set(key, [row]);
   }
-  return Array.from(groups.values());
+  // Put the quantity controls in the first screenful. This only orders the
+  // controls. The declaration still uses the aircraft's original mount order.
+  return Array.from(groups.values()).sort((a, b) => b.length - a.length);
 }
 
 function StrafeWeapons({
@@ -131,7 +133,7 @@ function StrafeWeapons({
       />
     );
   return (
-    <BattleRow>
+    <BattleRow data-strafe-guns="">
       <span>
         {weapon.name}
         <small id={heat} className="block text-xs">
@@ -175,9 +177,10 @@ function StrafeDialog({
       weaponIds,
       weaponsByUnit: new Map([[attackerId, weapons]]),
     });
-  const rows = weapons
-    .map((weapon) => ({ weapon, alone: plan([weapon.id]) }))
-    .sort((a, b) => Number(b.alone.ok) - Number(a.alone.ok));
+  const rows = weapons.map((weapon) => ({ weapon, alone: plan([weapon.id]) }));
+  const groups = strafeGroups(rows);
+  const available = groups.filter(([mount]) => mount.alone.ok);
+  const refused = groups.filter(([mount]) => !mount.alone.ok);
   const chosen = rows.filter(
     ({ weapon, alone }) => alone.ok && !left.has(weapon.id),
   );
@@ -361,7 +364,7 @@ function StrafeDialog({
             if (next) setHexes(next);
           }}
         />
-        {strafeGroups(rows).map((group) => (
+        {available.map((group) => (
           <StrafeWeapons
             key={group[0].weapon.id}
             group={group}
@@ -369,6 +372,19 @@ function StrafeDialog({
             setLeft={setLeft}
           />
         ))}
+        {refused.length > 0 && (
+          <details data-strafe-refusals="">
+            <summary>Unavailable · {refused.length}</summary>
+            {refused.map((group) => (
+              <StrafeWeapons
+                key={group[0].weapon.id}
+                group={group}
+                left={left}
+                setLeft={setLeft}
+              />
+            ))}
+          </details>
+        )}
         <p className="text-tactical-text-strong text-xs">
           Each weapon fires at every unit in these hexes, friends too, at their
           woods and buildings, and at nothing else this turn.

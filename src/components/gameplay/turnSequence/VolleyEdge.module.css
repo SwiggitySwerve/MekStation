@@ -5,7 +5,7 @@
   position: absolute;
   left: 0;
   bottom: calc(44px + 4px);
-  width: clamp(152px, 30cqw, 315px);
+  width: min(304px, 100%);
   color: var(--tactical-text-strong);
   font-size: 12px;
   line-height: 1.25;
@@ -64,12 +64,10 @@
   border-radius: var(--control-radius);
   overflow-wrap: anywhere;
 }
-.edge [aria-live] {
-  padding: 4px 8px;
-  gap: 4px;
-}
-.edge p,
 .reading .comparison {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   flex: none;
   font-variant-numeric: tabular-nums;
 }
@@ -88,14 +86,11 @@
   align-items: center;
   justify-content: flex-start;
   flex: none;
-  gap: 4px;
   font-size: 12px;
-}
-.finished .pager {
   flex-wrap: wrap;
   gap: 0;
 }
-.finished .pager [data-battle-action] svg {
+.pager [data-battle-action] svg {
   width: 16px !important;
   height: 16px !important;
 }
@@ -177,11 +172,6 @@
     width: min(304px, 100%);
   }
 }
-@container battle (orientation: landscape) and (width < 600px) {
-  .edge [aria-live] {
-    padding-inline: 4px;
-  }
-}
 @container battle (orientation: portrait) {
   .finished {
     top: auto;
@@ -190,7 +180,7 @@
     font-size: 12px;
   }
 }
-/* Only the report scrolls. Its cue stays inside the space between buttons. */
+/* Only the facts scroll. Keep both navigation buttons in the same place. */
 .description {
   container: shot / scroll-state;
   min-height: 0;
@@ -198,24 +188,22 @@
   overscroll-behavior: contain;
   pointer-events: auto;
   scrollbar-width: thin;
-}
-.finished .description {
   max-height: 6lh;
   line-height: 16px;
   padding-inline: 8px 16px;
 }
 @container battle (height < 720px) {
-  .finished .description {
+  .description {
     max-height: 3lh;
   }
 }
 @container battle (height < 620px) {
-  .finished .description {
+  .description {
     max-height: 2lh;
   }
 }
 @container battle (orientation: portrait) and (height < 520px) {
-  .finished .description {
+  .description {
     line-height: 14px;
   }
 }
@@ -227,15 +215,8 @@
     width: min(304px, 100% - 64px);
   }
 }
-@container battle (width < 600px) {
-  .edge .description {
-    padding-right: 12px;
-    max-height: 5lh;
-    line-height: 18px;
-  }
-}
-/* Keep 70% of the narrow board clear. Extra locations scroll in the report. */
-@container battle (width < 360px) {
+/* The live board has no result banner. One extra line still leaves 70% clear. */
+@container battle (orientation: portrait) and (width < 360px) {
   .edge .description {
     max-height: 3lh;
   }

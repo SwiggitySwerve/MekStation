@@ -25,6 +25,8 @@ Only the owner can answer these. Nothing waits for them except the work they nam
 
 ## Playing together
 
+- **Player-relative side colours.** Decided. Show the player and their team in blue and their enemies in red throughout battle. This is a separate change after the battle window update.
+
 The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-work); the rules behind them are in [Playing together](OWNER-DECISIONS.md#playing-together-25-december-2026). "Missing" and "partly" say how far each one is. Faults that lose or leak data (R17) come first.
 
 ### A smooth evening

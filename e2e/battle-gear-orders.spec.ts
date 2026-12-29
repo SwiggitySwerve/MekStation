@@ -1239,10 +1239,11 @@ test('a Stuka strafes the enemy under its path @game', async ({
     await expect(dialog).toBeVisible();
     await expect(page.locator('[data-command-id="strafe"]')).toBeHidden();
     await expect(
-      dialog
-        .getByText('Large Laser', { exact: true })
-        .filter({ visible: true }),
-    ).toHaveCount(1);
+      dialog.getByRole('spinbutton', { name: 'Large Laser' }),
+    ).toHaveValue('4');
+    await expect(
+      dialog.getByRole('checkbox', { name: 'Large Laser' }),
+    ).toHaveCount(0);
     await expect(
       dialog.getByRole('button', { name: 'Decrease Large Laser' }),
     ).toBeInViewport({
@@ -1258,6 +1259,26 @@ test('a Stuka strafes the enemy under its path @game', async ({
       ratio: 1,
     });
   });
+  const lasers = dialog.getByRole('spinbutton', { name: 'Large Laser' });
+  const medium = dialog.getByRole('checkbox', { name: 'Medium Laser' }).first();
+  const unavailable = dialog
+    .locator('summary')
+    .filter({ hasText: 'Unavailable' });
+  const first = dialog.getByRole('combobox', { name: 'First Hex' });
+  await lasers.fill('0');
+  await medium.uncheck();
+  await expect(dialog.getByTestId('strafe-fire')).toBeDisabled();
+  await medium.press('Tab');
+  await expect(unavailable).toBeFocused();
+  await unavailable.press('Tab');
+  await expect(first).toBeFocused();
+  await first.press('Shift+Tab');
+  await expect(unavailable).toBeFocused();
+  await unavailable.press('Enter');
+  await expect(dialog.getByRole('checkbox', { name: 'LRM 20' })).toBeDisabled();
+  await unavailable.press('Enter');
+  await medium.check();
+  await lasers.fill('4');
   await dialog.getByRole('button', { name: 'Decrease Large Laser' }).click();
   await expect(dialog.getByTestId('strafe-fire')).toHaveAccessibleDescription(
     /4 weapons.*Heat 27/,

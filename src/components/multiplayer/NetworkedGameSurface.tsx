@@ -659,6 +659,7 @@ function NetworkedBattle({
       key={handoff ? 'handoff' : 'pause'}
       info={pauseNotice}
       rejoin={rejoin}
+      concessionVote={!!concession && !unitOwners}
       matchOptions={
         !handoff &&
         !unitOwners &&

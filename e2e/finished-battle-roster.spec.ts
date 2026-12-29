@@ -758,7 +758,9 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
       const result = guest.getByTestId('match-result');
       await expectClearUnitNames(guest, shots);
       await expectReadableShot(shots, width, first);
-      const marker = guest.getByTestId('reviewed-shot-marker').locator('rect');
+      const marker = guest
+        .getByTestId('reviewed-shot-marker')
+        .locator('[data-shot-badge]');
       await expect(marker).toBeInViewport({ ratio: 1 });
       await expect(async () => {
         await expectNoOverlap(
@@ -854,7 +856,9 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   await expectReadableShot(receipt, 400, false);
   await expect(receipt).toContainText('2 of 2');
   await expectClearBoard(guest, receipt, false);
-  const marker = guest.getByTestId('reviewed-shot-marker').locator('rect');
+  const marker = guest
+    .getByTestId('reviewed-shot-marker')
+    .locator('[data-shot-badge]');
   await expect(marker).toBeInViewport({ ratio: 1 });
   await expectNoOverlap(
     [

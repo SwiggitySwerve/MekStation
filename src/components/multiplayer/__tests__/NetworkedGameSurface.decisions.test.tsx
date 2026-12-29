@@ -30,6 +30,7 @@ const paused = {
 
 describe('decisions while a player is away', () => {
   it('returns from the lower options after grace and pins the missing player with both answers', () => {
+    const onAway = jest.fn();
     const view = (reconnecting: string[]) => (
       <MatchPauseOverlay
         info={{ ...paused, pendingSlots: ['Bea'] }}
@@ -40,16 +41,22 @@ describe('decisions while a player is away', () => {
           hostPlayerId: 'dana',
           disconnectedSlots: ['Bea'],
           away: { marked: [], votes: [], reconnecting },
-          onAway: jest.fn(),
+          onAway,
         }}
       />
     );
     const { rerender } = render(view(['bea']));
+    const toggle = screen.getByRole('button', { name: 'Pause Options' });
+    fireEvent.click(toggle);
+    screen.getByRole('button', { name: 'Network Help' }).focus();
     const list = screen
       .getByRole('alertdialog')
       .querySelector('[data-battle-scroll]')!;
     list.scrollTop = 180;
     rerender(view([]));
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveFocus();
+    expect(onAway).not.toHaveBeenCalled();
     expect(list.scrollTop).toBe(0);
     const question = screen.getByText('Choose a substitute');
     expect(screen.getByText('Bea is away')).toBeVisible();
@@ -61,9 +68,41 @@ describe('decisions while a player is away', () => {
       expect(row).toContainElement(answer);
       expect(answer.textContent).toBe('');
     }
+    fireEvent.click(toggle);
     list.scrollTop = 120;
     rerender(view([]));
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(list.scrollTop).toBe(120);
+  });
+
+  it('reveals a new presence check once without answering it', () => {
+    const onAway = jest.fn();
+    const view = (asked: string[]) => (
+      <MatchPauseOverlay
+        info={paused}
+        rejoin={<button>Network Help</button>}
+        players={{
+          seats,
+          playerId: 'dana',
+          hostPlayerId: 'dana',
+          away: { marked: [], votes: [], asked },
+          onAway,
+        }}
+      />
+    );
+    const { rerender } = render(view([]));
+    const toggle = screen.getByRole('button', { name: 'Pause Options' });
+    fireEvent.click(toggle);
+    rerender(view(['bea']));
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    rerender(view(['dana']));
+    expect(screen.getByText(/Still here\?/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'I Am Here' })).toBeVisible();
+    expect(toggle).toHaveFocus();
+    fireEvent.click(toggle);
+    rerender(view(['dana']));
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(onAway).not.toHaveBeenCalled();
   });
 
   it('pairs the return action with its question outside the scrolling list', () => {
@@ -161,7 +200,7 @@ describe('decisions while a player is away', () => {
     expect(
       screen.queryByRole('button', { name: 'Help Friends Rejoin' }),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause Options' }));
     const help = screen.getByRole('button', { name: 'Help Friends Rejoin' });
     expect(choice).toAppearBefore(help);
     const back = screen.getByRole('button', { name: 'Back' });

@@ -118,6 +118,16 @@ it('counts matching wing lasers in one row and fires the selected mounts in orde
   const count = screen.getByRole('spinbutton', { name: 'Large Laser' });
   const less = screen.getByRole('button', { name: 'Decrease Large Laser' });
   const more = screen.getByRole('button', { name: 'Increase Large Laser' });
+  const medium = screen.getByRole('checkbox', {
+    name: 'Medium Laser',
+    checked: true,
+  });
+  expect(
+    count.compareDocumentPosition(medium) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.getByText('LRM 20')).not.toBeVisible();
+  fireEvent.click(screen.getByText('Unavailable · 4'));
+  expect(screen.getByText('LRM 20')).toBeVisible();
   expect(screen.getAllByText('Large Laser')).toHaveLength(1);
   expect(count).toHaveValue(4);
   expect(count).toHaveAccessibleDescription('Heat 8 each');
@@ -167,6 +177,7 @@ it('keeps refused mounts and different heat or damage separate even with the sam
   expect(singles).toHaveLength(2);
   expect(singles[0]).toHaveAccessibleDescription('Heat 9');
   expect(singles[1]).toHaveAccessibleDescription('Heat 8');
+  fireEvent.click(screen.getByText('Unavailable · 4'));
   const medium = screen.getAllByRole('checkbox', { name: 'Medium Laser' });
   expect(medium).toHaveLength(3);
   expect(medium[0]).toBeChecked();
@@ -352,6 +363,7 @@ it('warns of a friend in a longer run', () => {
 it('sends nothing without a weapon and leaves the missiles out', () => {
   const live = show(3);
   fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
+  fireEvent.click(screen.getByText('Unavailable · 4'));
   const boxes = screen.getAllByRole('checkbox');
   expect(boxes.some((box) => (box as HTMLInputElement).disabled)).toBe(true);
   boxes
@@ -367,6 +379,13 @@ it('sends nothing without a weapon and leaves the missiles out', () => {
   expect(screen.getByTestId('strafe-fire')).toHaveAccessibleDescription(
     /0 weapons.*Heat 0.*No weapon chosen/,
   );
+  const first = screen.getByRole('combobox', { name: 'First Hex' });
+  const reasons = screen.getByText('Unavailable · 4');
+  first.focus();
+  fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+  expect(reasons).toHaveFocus();
+  fireEvent.keyDown(reasons, { key: 'Tab' });
+  expect(first).toHaveFocus();
   expect(targets(live)).toEqual([]);
 });
 

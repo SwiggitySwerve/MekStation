@@ -24,11 +24,17 @@ export const PauseDecisionHost = React.createContext<
   HTMLElement | null | undefined
 >(undefined);
 
+/** Reveal a newly actionable question even when the options are open. */
+export const RevealPauseQuestion = React.createContext<
+  (() => void) | undefined
+>(undefined);
+
 /** Keep a closed network visible even when its repair tools are folded. */
 export const PauseRecoveryHost = React.createContext<
   | {
       readonly tools: HTMLElement | null;
       readonly status: HTMLElement | null | undefined;
+      readonly attention: HTMLElement | null;
     }
   | undefined
 >(undefined);

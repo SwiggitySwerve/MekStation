@@ -36,7 +36,11 @@ import {
   BattleRow,
   BattleSection,
 } from '../gameplay/compactBattle/BattleWindow';
-import { MenuOutlet, PauseDecisionHost } from './NetworkedMenuOutlet';
+import {
+  MenuOutlet,
+  PauseDecisionHost,
+  RevealPauseQuestion,
+} from './NetworkedMenuOutlet';
 import { SideMark } from './SideMark';
 
 export interface IAwayProps {
@@ -138,13 +142,13 @@ function mayAskAbout(props: IAwayProps, seat: IMatchSeat): boolean {
   );
 }
 
-/** A new answer after grace should open on the player, even if the host
- * was reading the network or concession options. Keep later scrolling. */
-function showPauseQuestion(row: HTMLDivElement | null) {
-  const body = row
-    ?.closest('[data-pause-window]')
-    ?.querySelector('[data-battle-scroll]');
-  if (body) body.scrollTop = 0;
+/** Only a new question interrupts the options. Leave later navigation alone. */
+export function usePauseQuestion(active: boolean) {
+  const reveal = React.useContext(RevealPauseQuestion);
+  const onQuestion = React.useEffectEvent(() => reveal?.());
+  useEffect(() => {
+    if (active) onQuestion();
+  }, [active]);
 }
 
 /** Ask a connected player to respond before marking them away. */
@@ -161,7 +165,9 @@ function MarkAwayButton({
   const surface = useBattleSurface();
   const decision = React.useContext(PauseDecisionHost);
   const checkId = useId();
-  if (!mayAskAbout(props, seat)) return null;
+  const canAsk = mayAskAbout(props, seat);
+  usePauseQuestion(!!pin && canAsk);
+  if (!canAsk) return null;
   const name = playerLabel(seat.occupant);
   const action = (
     <BattleAction
@@ -178,7 +184,7 @@ function MarkAwayButton({
   );
   return (
     <MenuOutlet host={pin ? decision : undefined}>
-      <BattleRow ref={pin ? showPauseQuestion : undefined}>
+      <BattleRow>
         {describedBy ? (
           <span>{name}</span>
         ) : (
@@ -263,6 +269,8 @@ function AwaitedPlayer({
     <strong className="block leading-4 font-semibold">{name} is away</strong>
   );
   const asking = canChoose && immediate.length > 0;
+  usePauseQuestion(!!canChoose && choices.length > 0);
+  usePauseQuestion(!!proposal);
   const waiting = own && others.length > 0;
   const voters = sentenceStart(whoDecides);
   return (
@@ -273,7 +281,7 @@ function AwaitedPlayer({
     >
       {asking ? (
         <MenuOutlet host={single ? decision : undefined}>
-          <BattleRow ref={single ? showPauseQuestion : undefined}>
+          <BattleRow>
             {side && (
               <div className="flex">
                 <SideMark side={side} />
@@ -357,10 +365,13 @@ export function AwaitedPlayers({
   readonly pendingSlots: readonly string[];
 }): React.ReactElement {
   const decision = React.useContext(PauseDecisionHost);
-  if (isMarked(props))
+  const marked = isMarked(props);
+  usePauseQuestion(isAsked(props));
+  usePauseQuestion(marked);
+  if (marked)
     return (
       <MenuOutlet host={decision}>
-        <BattleRow ref={showPauseQuestion}>
+        <BattleRow>
           <span className="font-semibold">
             {props.onAway ? 'You’re away. Return?' : 'You’re away'}
           </span>
@@ -413,13 +424,16 @@ function BackButton({
   ) : null;
 }
 
-/** Activity returns the player, except for navigating the pause options. */
+/** Any activity answers a presence check. Once away, players can browse
+ * pause options without returning to the game. */
 export function useBackByAnyAction(props: IAwayProps): boolean {
   const { onAway } = props;
-  const inDoubt = isMarked(props) || isAsked(props);
+  const marked = isMarked(props);
+  const inDoubt = marked || isAsked(props);
   useEffect(() => {
     if (!inDoubt || !onAway) return;
     const signs = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+    const navigationKeys = ['Tab', 'Shift', 'Control', 'Alt', 'Meta'];
     const listen = { capture: true, passive: true };
     const stop = () => {
       for (const sign of signs) window.removeEventListener(sign, back, listen);
@@ -428,14 +442,14 @@ export function useBackByAnyAction(props: IAwayProps): boolean {
     const back = (event: Event) => {
       // A player may want to leave the paused game without resuming it.
       const target = event.target;
-      if (
-        target instanceof Element &&
-        (target.closest('[data-pause-options]') ||
-          ((event.type === 'pointermove' ||
-            (event instanceof KeyboardEvent && event.key === 'Tab')) &&
-            target.closest('[data-pause-window]')))
-      )
-        return;
+      if (marked && target instanceof Element) {
+        if (target.closest('[data-pause-options]')) return;
+        const navigating =
+          event.type === 'pointermove' ||
+          (event instanceof KeyboardEvent &&
+            navigationKeys.includes(event.key));
+        if (navigating && target.closest('[data-pause-window]')) return;
+      }
       stop();
       onAway({ kind: 'EndAway' });
     };
@@ -450,7 +464,7 @@ export function useBackByAnyAction(props: IAwayProps): boolean {
     for (const sign of signs) window.addEventListener(sign, back, listen);
     window.addEventListener('pointermove', moved, listen);
     return stop;
-  }, [inDoubt, onAway]);
+  }, [inDoubt, marked, onAway]);
   return inDoubt && !!onAway;
 }
 

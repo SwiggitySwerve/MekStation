@@ -2278,6 +2278,8 @@ test('a phone on its side shows the movement tools whole beside Hold Position @g
 test('Undo stands apart from the pad and takes back a hex and a posture @game', async ({
   page,
 }, info) => {
+  // Four sizes share this deadline, including twelve full-board captures.
+  test.setTimeout(60_000);
   await startMobile(page);
   const undo = page.getByTestId('undo-step');
   const kinds = async () => (await draft(page)).items.map(({ kind }) => kind);
@@ -2764,10 +2766,10 @@ async function withLowBuilding(page: Page) {
   });
 }
 
-/** Every player unit still to act stands still or holds its fire, through the
+/** Every player unit still to act stands still, holds fire or passes through the
  * store functions behind those buttons. A press redraws the whole battle, so
  * pressing for each unit takes most of a test's time. */
-async function finishTurns(page: Page, order: 'stand' | 'hold') {
+async function finishTurns(page: Page, order: 'stand' | 'hold' | 'pass') {
   await page.waitForFunction((order) => {
     const store = window.__ZUSTAND_STORES__!.gameplay;
     const host = store.getState().interactiveSession!;
@@ -2778,7 +2780,9 @@ async function finishTurns(page: Page, order: 'stand' | 'hold') {
       if (!id) return true;
       if (side(id) !== 'player') return false;
       store.getState().selectUnit(id);
-      if (order === 'hold') store.getState().holdFire();
+      if (order === 'pass')
+        store.getState().handleAction('pass-activation', { unitId: id });
+      else if (order === 'hold') store.getState().holdFire();
       else {
         const { movementIntent, lockIn, commitComposedMovement } =
           store.getState();
@@ -3167,7 +3171,8 @@ test('the camera buttons stay where they are when shooting starts @game', async 
 
 test('assigns a real volley with touch, rotates and submits it once @game', async ({
   page,
-}) => {
+}, info) => {
+  test.setTimeout(60_000);
   await page.setViewportSize(viewport(390, 844));
   await readyToFire(page);
   const menu = page.getByTestId('compact-menu');
@@ -3382,7 +3387,9 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   const kind = rolled >= 8 ? 'hit' : rolled === 7 ? 'near-miss' : 'miss';
   await expect(outcome).toHaveAttribute('data-shot-outcome', kind);
   if (kind === 'near-miss')
-    await expect(outcome).toContainText('Partial cover +1 raised 7+ to 8+');
+    await expect(page.getByTestId('shot-summary')).toHaveAccessibleDescription(
+      /Partial cover \+1 raised 7\+ to 8\+/,
+    );
   const mark = page.getByTestId('reviewed-shot-marker');
   await expect(mark).toHaveAttribute('data-outcome', kind);
   const seq = await mark.getAttribute('data-sequence');
@@ -3415,6 +3422,35 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   await review.tap();
   await expect(mark).toBeHidden();
   await expect(review).toBeFocused();
+
+  // With melee orders complete, pan the reviewed roll into the lower left.
+  // The strip must switch sides without taking the shot toggle's tap area.
+  await finishTurns(page, 'pass');
+  await page.setViewportSize(viewport(568, 320));
+  await expect(advance(page)).toBeEnabled();
+  await review.tap();
+  await expect(mark).toBeVisible();
+  const badge = (await mark.locator('[data-shot-badge]').boundingBox())!;
+  const start = { x: 380, y: 150 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(start.x + 100 - badge.x, start.y + 230 - badge.y, {
+    steps: 8,
+  });
+  await page.mouse.up({ button: 'middle' });
+  const strip = page.getByRole('region', { name: 'Shooting Results' });
+  await expect(strip).toHaveCSS('right', '0px');
+  await expectTouchSquare(review, advance(page));
+  await expectClearBoard(page, 'Right-docked shots');
+  await page.screenshot({ path: info.outputPath('shots-right-568.png') });
+  await strip.getByTestId('shot-summary').tap();
+  await expect(strip.getByTestId('shot-description')).toBeInViewport({
+    ratio: 1,
+  });
+  await expectTouchSquare(review, advance(page));
+  await expectClearBoard(page, 'Expanded landscape shot');
+  await review.tap();
+  await expect(strip).toBeHidden();
 });
 
 test('the game master corrects a shot on a phone and a wide screen @game', async ({

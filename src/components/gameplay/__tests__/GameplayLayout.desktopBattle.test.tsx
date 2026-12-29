@@ -613,12 +613,12 @@ describe('Wide battle uses the shared edge controls', () => {
 
 describe('A save from before the sequenced turns', () => {
   afterEach(() => act(() => useGameplayStore.setState({ session: null })));
-  it('opens in the same screen, with its turn order behind the status', () => {
+  function openSave(phase: GamePhase) {
     const base = createDemoSession();
     const { sequencedTurns: _omitted, ...oldState } = base.currentState;
     const session = {
       ...base,
-      currentState: { ...oldState, phase: GamePhase.Movement },
+      currentState: { ...oldState, phase },
     };
     useGameplayStore.setState({ session });
     render(
@@ -631,6 +631,19 @@ describe('A save from before the sequenced turns', () => {
         interactiveSession={createInteractiveSessionStub(session)}
       />,
     );
+  }
+
+  it('keeps the original phase action accessible behind an icon', () => {
+    openSave(GamePhase.Heat);
+    const button = screen.getByTestId('sp-advance-phase-button');
+    expect(button).toBeVisible();
+    expect(button).toHaveAccessibleName('Continue');
+    expect(button.querySelector('[data-icon-name="flame"]')).toBeVisible();
+    expect(button.querySelector('.sr-only')).toHaveTextContent('Continue');
+  });
+
+  it('opens in the same screen, with its turn order behind the status', () => {
+    openSave(GamePhase.Movement);
     expect(root()).toBeVisible();
     for (const id of [
       'compact-status',

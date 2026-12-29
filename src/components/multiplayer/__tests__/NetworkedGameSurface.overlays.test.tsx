@@ -205,13 +205,13 @@ it('explains waiting before optional concession and rejoin help', () => {
   const dialog = screen.getByRole('alertdialog', { name: 'Match Paused' });
   expect(dialog).toHaveFocus();
   const toggle = within(dialog).getByRole('button', {
-    name: 'Pause options',
+    name: 'Pause Options',
     expanded: false,
   });
   expect(toggle.closest('[data-battle-heading]')).toHaveTextContent(
     'Match Paused',
   );
-  expect(toggle).toHaveAttribute('title', 'Pause options');
+  expect(toggle).toHaveAttribute('title', 'Pause Options');
   expect(toggle.textContent).toBe('');
   const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!;
   expect(panel).not.toBeVisible();

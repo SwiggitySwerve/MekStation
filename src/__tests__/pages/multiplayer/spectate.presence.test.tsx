@@ -109,7 +109,7 @@ it('shows the grace period, then who can decide as a second player disconnects',
   const rival = within(pause).getByRole('region', { name: 'Rival' });
   expect(rival).toHaveTextContent('Host and Ally must agree');
   expect(rival).not.toHaveTextContent('chose');
-  const options = within(pause).getByRole('button', { name: 'Pause options' });
+  const options = within(pause).getByRole('button', { name: 'Pause Options' });
   expect(within(pause).getAllByRole('button')).toEqual([options]);
   fireEvent.click(options);
   expect(

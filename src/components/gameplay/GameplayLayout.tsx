@@ -571,13 +571,14 @@ export function GameplayLayout({
       units,
       onAction,
     });
-    return control && currentState.sequencedTurns
-      ? {
-          ...control,
-          label: advanceLabel(currentState),
-          icon: advanceIcon(currentState),
-        }
-      : control;
+    if (!control) return undefined;
+    return {
+      ...control,
+      label: currentState.sequencedTurns
+        ? advanceLabel(currentState)
+        : control.label,
+      icon: advanceIcon(currentState),
+    };
   }, [
     currentState,
     actionContext,

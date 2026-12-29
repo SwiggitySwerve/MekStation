@@ -378,6 +378,7 @@ it.each([
       alpha ? 'Waiting for Cal' : 'Waiting for Bea',
     );
     expect(screen.queryByText(/wants to concede/)).toBeNull();
+    expect(pause()).not.toHaveTextContent('Concession vote');
     expect(
       screen.queryByRole('button', {
         name: /Decline|Concede|Take Over|Computer/,
@@ -391,7 +392,13 @@ it.each([
     expect(cover()).toBeNull();
     expect(pause()).toHaveFocus();
     expect(screen.getByTestId('concession-notice')).not.toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
+    const toggle = screen.getByRole('button', { name: 'Pause Options' });
+    const cue = screen.getByText('Concession vote');
+    expect(cue).toBeVisible();
+    expect(cue.closest('[role=status]')).toBeInTheDocument();
+    expect(toggle).toHaveAccessibleDescription('Concession vote');
+    fireEvent.click(toggle);
+    expect(screen.queryByText('Concession vote')).toBeNull();
     expect(screen.getByTestId('concession-notice')).toBeVisible();
     expect(pause()).toHaveTextContent(
       alpha ? 'Bea wants to concede' : 'Cal wants to concede',
@@ -487,7 +494,7 @@ it.each([false, true])(
     }
     expect(cover()).toBeNull();
     expect(screen.getByTestId('concession-notice')).not.toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause Options' }));
     expect(screen.getByTestId('concession-notice')).toBeVisible();
     expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
       'Cal wants to concede',

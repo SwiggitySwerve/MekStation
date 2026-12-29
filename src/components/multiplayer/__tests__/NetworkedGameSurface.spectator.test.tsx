@@ -132,7 +132,7 @@ describe('NetworkedGameSurface — spectator mode', () => {
     );
     const notice = screen.getByRole('alertdialog');
     expect(within(notice).queryByRole('link')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause Options' }));
     const exit = within(notice).getByRole('link', {
       name: 'Back to Multiplayer',
     });

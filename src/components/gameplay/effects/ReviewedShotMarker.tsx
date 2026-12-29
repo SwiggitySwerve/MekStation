@@ -20,6 +20,7 @@ import {
   useTabletopScale,
 } from '../HexMapDisplay/TabletopContext';
 import { shotRoll } from '../rollReadout';
+import { ShotRoll } from '../ShotRoll';
 import { rectsOverlap } from '../tabletop/labelReserve';
 import {
   leaderFor,
@@ -134,6 +135,7 @@ export function ReviewedShotMarker({
             <g transform={`translate(${dx} ${dy})`}>
               <path d={pointer} strokeWidth={1.5} />
               <rect
+                data-shot-badge=""
                 x={-width / 2}
                 y={-height / 2}
                 width={width}
@@ -154,19 +156,7 @@ export function ReviewedShotMarker({
                 strokeLinecap="round"
                 fill="none"
               />
-              {roll && (
-                <text
-                  x={8}
-                  dominantBaseline="central"
-                  textAnchor="middle"
-                  fontSize={12}
-                  fontWeight={700}
-                  stroke="none"
-                  fill={ink}
-                >
-                  {roll}
-                </text>
-              )}
+              {roll && <ShotRoll value={roll} ink={ink} />}
             </g>
           </g>
         )}

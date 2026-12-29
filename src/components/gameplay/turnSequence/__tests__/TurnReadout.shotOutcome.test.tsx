@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
@@ -218,25 +219,27 @@ it('leaves the playing attack effect unobstructed', () => {
   }
 });
 it.each([
-  ['host', 132, 196, 125, 158, '0px'],
-  ['guest', 225, 289, 125, 158, ''],
-  ['target on the left', 225, 132, 152, 158, '0px'],
-  ['roll on the left', 260, 212, 125, 180, '0px'],
-  ['both edges occupied', 132, 456, 152, 158, ''],
+  ['host', 132, 152, 196, 125, 158, '0px'],
+  ['guest', 225, 152, 289, 125, 158, '0px'],
+  ['centre occupied on both sides', 284, 152, 348, 125, 158, ''],
+  ['target on the left', 225, 125, 132, 152, 158, '0px'],
+  ['roll on the left', 132, 125, 212, 125, 180, '0px'],
+  ['roll and shooter on opposite sides', 390, 152, 212, 125, 180, ''],
+  ['both edges occupied', 132, 152, 456, 152, 158, ''],
 ] as const)(
   'keeps the live shot off the two units when an edge is free (%s)',
-  (_, attacker, target, targetY, rollY, right) => {
+  (_, attacker, attackerY, target, targetY, rollY, right) => {
     const size = jest
       .spyOn(Element.prototype, 'getBoundingClientRect')
       .mockImplementation(function (this: HTMLElement) {
         if (this.dataset.testid === 'unit-token-atlas')
-          return new DOMRect(attacker - 30, 152, 60, 44);
+          return new DOMRect(attacker - 30, attackerY, 60, 44);
         if (this.dataset.testid === 'unit-token-mad')
           return new DOMRect(target - 30, targetY, 60, 44);
         if (this.dataset.testid === 'reviewed-shot-marker')
           return new DOMRect(target - 39, rollY, 78, 20);
         if (this.dataset.layout === 'edge')
-          return new DOMRect(this.style.right ? 390 : 8, 184, 170, 80);
+          return new DOMRect(this.style.right ? 256 : 8, 188, 304, 76);
         return new DOMRect(8, 8, 552, 304);
       });
     try {
@@ -271,7 +274,7 @@ it.each([
   },
 );
 
-it('puts the margin on the live miss and leaves a lone count to screen readers', () => {
+it('keeps the live miss and its roll visible when the full names unfold', () => {
   render(
     <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
       <VolleyReview
@@ -297,39 +300,102 @@ it('puts the margin on the live miss and leaves a lone count to screen readers',
   const review = screen.getByRole('region', { name: 'Shooting Results' });
   expect(review.textContent!.match(/miss/gi)).toHaveLength(1);
   const result = within(review).getByTestId('shot-outcome');
-  expect(result).toHaveTextContent(
-    'Atlas AS7-D Medium Laser missed Demolisher II Heavy Tank (rolled 2, needed 4+) · Short by 2',
-  );
+  expect(result).toHaveTextContent(/^Short by 2$/);
   expect(result).toHaveAttribute('data-shot-outcome', 'miss');
   const count = within(review).getByTestId('shooting-review-position');
-  expect(count).toHaveClass('sr-only');
+  expect(count).not.toHaveClass('sr-only');
+  expect(count).toBeVisible();
   expect(count).toHaveTextContent('1 of 1');
   expect(count.closest('[aria-live="polite"]')).toContainElement(result);
   expect(review).toHaveAttribute('data-map-label-inset');
-  expect(within(review).queryByRole('button')).toBeNull();
+  const toggle = within(review).getByRole('button');
+  expect(toggle).toHaveAccessibleName(
+    /1 of 1.*Short by 2.*M Laser → Demolisher.*rolled 2, needed 4\+/,
+  );
+  expect(toggle).toHaveAccessibleDescription(
+    /Medium Laser missed Demolisher II Heavy Tank.*rolled 2.*needed 4\+.*From Atlas AS7-D/,
+  );
+  const report = within(review).getByTestId('shot-description');
+  expect(toggle).toHaveAttribute('aria-controls', report.id);
+  expect(report).not.toBeVisible();
+  fireEvent.click(toggle);
+  expect(within(toggle).getByTestId('shot-reading')).toBeVisible();
+  expect(within(report).getByText('Atlas AS7-D')).toBeVisible();
+  expect(within(report).getByText('Demolisher II Heavy Tank')).toBeVisible();
+  expect(within(report).getByText('Medium Laser')).toBeVisible();
 });
 
-it('uses the compact board’s shared shot and adjacent pager without a results window', () => {
+it('shows only the delivered roll and impact when a live shot has no attacker', () => {
+  render(
+    <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
+      <VolleyReview
+        state={state}
+        events={[
+          {
+            ...events[2],
+            actorId: undefined,
+            payload: {
+              targetId: 'mad',
+              weaponId: 'a',
+              hit: true,
+              roll: 7,
+              damage: 5,
+              location: 'right_leg',
+            },
+          },
+        ]}
+        names={{ atlas: 'Atlas', mad: 'Marauder MAD-3R' }}
+        weaponNames={{ a: 'Hidden weapon' }}
+      />
+    </BattleSurface.Provider>,
+  );
+  const toggle = screen.getByTestId('shot-summary');
+  expect(toggle).toHaveAccessibleName(
+    /5 damage.*Unidentified shot → Marauder RL.*rolled 7/,
+  );
+  expect(toggle).toHaveAccessibleDescription(
+    /Unidentified shot hit Marauder MAD-3R.*rolled 7.*Right Leg/,
+  );
+  expect(screen.getByTestId('shooting-review-position')).not.toHaveAttribute(
+    'data-weapon-id',
+  );
+  fireEvent.click(toggle);
+  expect(
+    within(screen.getByTestId('shot-description')).getByText('Right Leg'),
+  ).toBeVisible();
+  expect(screen.getByRole('region')).not.toHaveTextContent(
+    /Hidden weapon|Atlas|Attacker|needed/i,
+  );
+});
+
+it('keeps details open as the compact board advances its shared shot by keyboard', async () => {
+  const user = userEvent.setup();
   const shots = visibleVolley(state, events);
   const select = jest.fn();
-  const surface = {
-    desktop: false,
-    panel: 'log',
-    volley: { shots, current: shots[0], select },
-  } as unknown as IBattleSurface;
-  render(
-    <BattleSurface.Provider value={surface}>
+  const surface = (current: (typeof shots)[number]) =>
+    ({
+      desktop: false,
+      panel: 'log',
+      volley: { shots, current, select },
+    }) as unknown as IBattleSurface;
+  const board = (index: number) => (
+    <BattleSurface.Provider value={surface(shots[index])}>
       <VolleyReview
         state={state}
         events={events}
         names={{ atlas: 'Atlas', mad: 'Marauder' }}
       />
-    </BattleSurface.Provider>,
+    </BattleSurface.Provider>
   );
+  const { rerender } = render(board(0));
   const review = screen.getByRole('region', { name: 'Shooting Results' });
   expect(review).toHaveAttribute('data-layout', 'edge');
   expect(within(review).getByTestId('shot-outcome')).toHaveTextContent(
     'Near miss',
+  );
+  const toggle = within(review).getByTestId('shot-summary');
+  expect(toggle).toHaveAccessibleDescription(
+    /Partial cover \+1 raised 7\+ to 8\+/,
   );
   expect(
     within(review).getByTestId('shooting-review-position'),
@@ -342,8 +408,21 @@ it('uses the compact board’s shared shot and adjacent pager without a results 
   expect(next.parentElement).toBe(
     within(review).getByRole('button', { name: 'Previous Shot' }).parentElement,
   );
-  fireEvent.click(next);
+  toggle.focus();
+  await user.keyboard('{Enter}');
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(within(review).getByTestId('shot-description')).toBeVisible();
+  await user.tab();
+  expect(next).toHaveFocus();
+  await user.keyboard('{Enter}');
   expect(select).toHaveBeenCalledWith(shots[1].sequence);
+  rerender(board(1));
+  expect(
+    within(review).getByRole('button', { name: 'Previous Shot' }),
+  ).toHaveFocus();
+  expect(toggle).toHaveAccessibleName(/2 of 2.*Stopped by cover/);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(within(review).getByText('Building 40 → 35')).toBeVisible();
 });
 
 it('opens a finished shot from its one-line weapon, chassis, location and roll', () => {
@@ -585,10 +664,11 @@ it('keeps the cover verdict and recorded strength change when paging an open rep
     </BattleSurface.Provider>,
   );
   const summary = screen.getByTestId('shot-summary');
-  fireEvent.click(summary);
   expect(summary).toHaveTextContent('Near miss');
   fireEvent.click(screen.getByRole('button', { name: 'Next Shot' }));
   expect(summary).toHaveTextContent('Stopped by cover');
+  expect(summary).toHaveAccessibleDescription(/Building 40 → 35/);
+  fireEvent.click(summary);
   expect(screen.getByTestId('shot-description')).toHaveTextContent(
     'Building 40 → 35',
   );
