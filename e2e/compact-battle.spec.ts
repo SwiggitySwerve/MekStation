@@ -1842,6 +1842,8 @@ test('empty Game Master tools show one row of battle orders on short screens @ga
   for (const [width, height] of [
     [568, 320],
     [320, 568],
+    [390, 844],
+    [1440, 900],
   ]) {
     await page.setViewportSize(viewport(width, height));
     const heat = page.getByTestId('gm-value-heat');
@@ -1850,7 +1852,21 @@ test('empty Game Master tools show one row of battle orders on short screens @ga
     await expect(page.getByTestId('gm-value-rounds')).toBeInViewport({
       ratio: 1,
     });
-    await expectClearBoard(page, 'Game Master editing heat');
+    const bin = page.getByTestId('gm-value-bin');
+    await expect(bin.locator('strong')).toHaveText('LRM 20 · LT');
+    await expect(bin).toHaveAttribute('title', 'LRM 20 · Left Torso');
+    const lines = await bin
+      .locator('strong')
+      .evaluate(
+        (el) =>
+          el.getBoundingClientRect().height /
+          parseFloat(getComputedStyle(el).lineHeight),
+      );
+    expect(lines).toBeLessThanOrEqual(1);
+    if (width < 1440) await expectClearBoard(page, 'Game Master editing heat');
+    await page.screenshot({
+      path: test.info().outputPath('gm-heat-' + width + '.png'),
+    });
   }
 });
 

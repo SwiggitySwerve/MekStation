@@ -309,6 +309,8 @@ export function ChoiceField({
   readonly options: ReadonlyArray<{
     value: string;
     label: string;
+    /** A short reading on the trigger. The picker and tooltip retain the full label. */
+    shortLabel?: string;
     turn?: number;
   }>;
   readonly wide?: boolean;
@@ -359,7 +361,7 @@ export function ChoiceField({
       {triggerIcon ? (
         <AppIcon name={triggerIcon} size="control" />
       ) : (
-        <strong>{render(chosen)}</strong>
+        <strong>{chosen?.shortLabel ?? render(chosen)}</strong>
       )}
       <AppIcon name={open ? 'chevron-up' : 'chevron-down'} size="inline" />
     </button>

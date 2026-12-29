@@ -8,7 +8,10 @@ import type {
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
-import { ammoBinLabel } from '@/lib/campaign/repair/partDisplayName';
+import {
+  ammoBinLabel,
+  ammoBinPlace,
+} from '@/lib/campaign/repair/partDisplayName';
 import { Facing, GameSide } from '@/types/gameplay';
 import { battleSides } from '@/utils/gameplay/battleSides';
 import {
@@ -24,6 +27,7 @@ import { ChoiceField, NumberField, whole } from '../compactBattle/BattleFields';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { BattleRow } from '../compactBattle/BattleWindow';
 import { FACING_LABELS, FACING_ORDER } from '../FacingPicker.model';
+import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
 import { turnSideLabel } from '../turnSequence/turnPresentation';
 import { numbered } from './gmAttackChoices';
 import { AttackEntry } from './TacticalActionDock.gmAttackEntry';
@@ -106,16 +110,23 @@ function HeatAmmoEntry({
     });
   };
   // Two bins can share a name; the later ones are numbered.
-  const label = numbered();
-  const options = bins.map((bin) => ({
-    value: bin.binId,
-    label: label(
+  const number = numbered();
+  const options = bins.map((bin) => {
+    const label = number(
       ammoBinLabel(bin)
         .replace(/ Ammo(?=,|$)/, '')
         .replace(', ', ' · '),
       '',
-    ),
-  }));
+    );
+    const location = ammoBinPlace(bin.binId) ?? bin.location;
+    const { full } = recordSheetWeaponLocationLabels(location);
+    const { short } = recordSheetWeaponLocationLabels(location, unit.isQuad);
+    return {
+      value: bin.binId,
+      label,
+      shortLabel: label.replace(' · ' + full, ' · ' + short),
+    };
+  });
   const heated = tracksHeat(unit);
   if (!heated && bins.length === 0) return null;
 
