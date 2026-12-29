@@ -59,7 +59,7 @@ export function PauseConcession({
     <div
       role="group"
       aria-labelledby={title}
-      className="border-edge-box mt-2 flex w-full max-w-sm flex-wrap items-center justify-between gap-2 border-t pt-2"
+      className="border-edge-box flex w-full max-w-sm flex-wrap items-center justify-between gap-2 border-t"
     >
       <h3 id={title} className="text-text-theme-secondary text-sm font-normal">
         Match Options
@@ -96,6 +96,7 @@ export function ConcedeControl({
       ? `Concede for ${sideName}`
       : 'Concede';
   const explanationId = React.useId();
+  const proposal = step === 'propose';
   const control = (
     <ConfirmedOrder
       testId="concede-button"
@@ -113,7 +114,7 @@ export function ConcedeControl({
             : 'Concede Match?'
       }
       body={
-        step === 'propose'
+        proposal
           ? 'Only your side sees this proposal. If all teammates agree, your side loses.'
           : step === 'agree'
             ? CONCEDE_VOTE_WARNING
@@ -121,9 +122,10 @@ export function ConcedeControl({
               ? `${sideName} loses and its units leave the battle. Your other sides are not affected. This cannot be undone.`
               : CONCEDE_SIDE_WARNING
       }
-      harmless={step === 'propose'}
+      harmless={proposal}
+      endsBattle={!proposal}
       confirmLabel={
-        step === 'propose'
+        proposal
           ? 'Send Proposal'
           : step === 'agree'
             ? 'Confirm Vote'
@@ -134,7 +136,7 @@ export function ConcedeControl({
       icon={step === 'agree' ? 'check' : 'concede'}
       onConfirm={() => {
         onConcede();
-        if (step === 'propose') surface?.dismissDetails?.();
+        if (proposal) surface?.dismissDetails?.();
       }}
     />
   );

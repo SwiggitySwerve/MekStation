@@ -208,12 +208,14 @@
       :has(
         .systems details[open],
         [data-order-confirmation],
-        .systems > :nth-child(4),
+        .systems > :nth-child(5),
         .systems > :not([data-icon-order])
       )
     ) {
     display: grid;
-    grid-template-columns: max-content max-content;
+    /* Leave 4px before the 92px camera pair. Only the name can shrink. */
+    max-width: calc(50cqw - var(--panel-left) - 50px);
+    grid-template-columns: minmax(0, max-content) max-content;
     align-items: end;
     gap: 0;
     .captions,
@@ -225,7 +227,11 @@
     .unit {
       grid-column: 1;
       grid-row: 3;
+      width: auto;
       gap: 0;
+    }
+    .systems [data-command-id] {
+      padding-inline: 4px;
     }
     :is(.unit button, .systems summary, .systems [data-command-id]) {
       border-radius: 0;

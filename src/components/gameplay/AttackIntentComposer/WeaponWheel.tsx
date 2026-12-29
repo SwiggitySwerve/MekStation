@@ -22,6 +22,8 @@ import { spread } from './weaponMenu';
 import styles from './WeaponWheel.module.css';
 
 interface IWheelProps {
+  /** Keep the wheel's place and selection while a panel is open. */
+  readonly hidden?: boolean;
   readonly menu: IWeaponMenu;
   /** The chosen enemy; null lists the enemies. */
   readonly target: string | null;
@@ -182,6 +184,7 @@ export function WeaponWheel(props: IWheelProps): React.ReactElement {
   return (
     <div
       ref={wheel}
+      hidden={props.hidden}
       className={styles.wheel}
       role="group"
       aria-label={chosen ? 'Weapons' : 'Targets'}

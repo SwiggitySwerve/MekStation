@@ -247,6 +247,7 @@ test('E2E-75 lifecycle postures are distinct, announced and correctly gated @lif
       .poll(() => postureState(guestPage), { timeout: 30_000 })
       .toBe('finalized');
     const movementFinalText = await bannerText(guestPage);
+    expect(movementFinalText).toBe('Movement orders locked');
 
     // sealed: the guest fires through its own Target control while the
     // host's activation is still pending. Its own `AttackDeclared` reaches
@@ -439,7 +440,7 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
     // A's five arrive through the product's own derivation rather than being
     // re-driven - the mirror of the pin row A carries for these two.
     const allText = [
-      ...ROW_A_STATES.map((state) => postureOf(state).message),
+      ...ROW_A_STATES.map(bannerMessage),
       ...evidence.map((row) => row.text),
     ];
     expect(new Set(allText).size).toBe(allText.length);
@@ -494,6 +495,14 @@ function postureOf(
   return posture;
 }
 
+/** The board shortens the connection and phase lock messages. */
+function bannerMessage(state: string): string {
+  const posture = postureOf(state);
+  if (posture.state === 'live') return 'Connected';
+  if (posture.state === 'finalized') return 'Shooting orders locked';
+  return posture.message;
+}
+
 /** The gate's own refusal sentence for one posture, or null when it allows. */
 function refusalFor(state: string): string | null {
   const availability = tacticalCommandAvailability(postureOf(state));
@@ -524,7 +533,7 @@ async function capturePosture(
   //    appends for a closed gate can never be mistaken for the posture's
   //    message - each is asserted exactly, separately.
   const text = await bannerText(page);
-  expect(text).toBe(postureOf(state).message);
+  expect(text).toBe(bannerMessage(state));
   const gateClosed = !tacticalCommandAvailability(postureOf(state)).available;
   const paused = page.getByTestId('tactical-lifecycle-commands-paused');
   if (gateClosed) {

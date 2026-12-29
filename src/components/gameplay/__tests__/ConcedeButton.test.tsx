@@ -67,6 +67,7 @@ describe('ConcedeButton', () => {
     const confirm = within(review).getByTestId('concede-confirm');
     expect(cancel).toHaveFocus();
     expect(confirm).toHaveAccessibleName('Concede Match');
+    expect(confirm).toHaveAttribute('data-danger-confirm');
     fireEvent.keyDown(confirm, { key: 'Escape' });
     expect(review).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();

@@ -547,8 +547,6 @@
     [data-inspecting],
     [data-reviewing]:has([data-message-toggle])
   ):has(.roundBody > [data-battle-result] > a) {
-  /* Keep the replay tap clear of the inbox, including an unread count. */
-
   --menu-slot: calc(44px + 1px);
 
   [data-message-toggle] {
@@ -607,6 +605,12 @@
 .roundWindow:has([data-message-toggle]) {
   --inbox-slot: 44px;
 }
+/* Room for “R12 Opponent wins” beside replay, inbox and menu. */
+@container battle (height >= 540px) {
+  .battle[data-finished] .roundWindow[data-reviewing] {
+    --inspection-bar: 304px;
+  }
+}
 /* Below 450px the result already gives way to the list. Keep the two
    side selectors on one line and the winner whole beside the menu. */
 @container battle (orientation: landscape) and (width < 450px) {
@@ -648,8 +652,8 @@
     .roundWindow[data-inspecting]:not([data-expanded]) {
     --inspection-bar: calc(176px + var(--inbox-slot, 0px));
     --round-inset: 8px;
-    .status {
-      gap: 0;
+    .status > svg {
+      display: none;
     }
   }
 }

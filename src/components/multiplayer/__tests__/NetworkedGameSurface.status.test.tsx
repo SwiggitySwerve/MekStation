@@ -50,7 +50,7 @@ const LIVE: IClientLifecycleState = {
   recoveringFromGap: false,
 };
 
-const LIVE_MESSAGE = 'Tactical match is up to date.';
+const LIVE_MESSAGE = 'Connected';
 const PAUSED_HINT = 'Orders are paused until this clears.';
 
 const SEATS: readonly IMatchSeat[] = [
@@ -234,7 +234,7 @@ it.each([false, true])(
 );
 
 describe('battle status — healthy live match', () => {
-  it('shows no status band but keeps the live region and the menu sentence', () => {
+  it('shows the connection in the live region and Match Details', () => {
     renderHud();
 
     const region = status();
@@ -248,7 +248,7 @@ describe('battle status — healthy live match', () => {
     expect(endPhase()).toBeEnabled();
     expect(screen.queryByTestId('match-pause-overlay')).toBeNull();
 
-    // The sentence a sighted player lost from the board is one tap away.
+    // A sighted player can check the connection in Match Details.
     const said = within(openMatchDetails()).getByText(LIVE_MESSAGE);
     expect(isVisuallyHidden(said)).toBe(false);
   });
@@ -396,6 +396,7 @@ describe('battle status — warnings stay on the board', () => {
       expect(pass).toBeDisabled();
       expect(describedBy(pass)).toMatch(/connection|connect to|connecting/i);
       expect(describedBy(pass)).not.toMatch(/paused/i);
+      expect(screen.queryByText(LIVE_MESSAGE)).toBeNull();
       expect(screen.queryByTestId('match-pause-overlay')).toBeNull();
     },
   );

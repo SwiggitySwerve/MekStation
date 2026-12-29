@@ -10,6 +10,32 @@ export const battleMenu = (page: Page): Locator =>
   page.getByTestId('compact-menu');
 export const battlePhase = (page: Page): Locator =>
   page.getByTestId('compact-status');
+/** Exercise the longest common labels in the live layout without changing
+ * a match, creating extra players or waiting twelve rounds for a winner. */
+export async function expectLongWinner(page: Page, label: string) {
+  const overflow = await battlePhase(page).evaluate((button, winner) => {
+    const round = button.querySelector('[data-testid="turn-number"] b')!;
+    const name = button.querySelector('[data-testid="phase-name"]')!;
+    const numberText = round.firstChild!;
+    const winnerText = name.firstChild!;
+    const original = [numberText.nodeValue, winnerText.nodeValue];
+    try {
+      numberText.nodeValue = '12';
+      winnerText.nodeValue = winner;
+      return Math.max(
+        name.scrollWidth - name.clientWidth,
+        name.scrollHeight - name.clientHeight,
+      );
+    } finally {
+      [numberText.nodeValue, winnerText.nodeValue] = original;
+    }
+  }, label);
+  expect(
+    overflow,
+    `Round 12 with ${label} at ${page.viewportSize()!.width}`,
+  ).toBeLessThanOrEqual(1);
+}
+
 /** "Round 2 Movement" while the battle runs, however the bar draws it. */
 export const phaseLine = async (page: Page): Promise<string> =>
   ((await battlePhase(page).textContent()) ?? '').replace(/\s+/g, ' ').trim();

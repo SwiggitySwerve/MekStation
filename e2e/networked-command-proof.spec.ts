@@ -56,7 +56,7 @@ test.describe('Networked command browser proof', () => {
     ).toContainText('Host tactical authority');
     await expect(
       page.getByTestId('network-command-authority-private'),
-    ).toContainText('GM-private');
+    ).toContainText('GM only');
     await expect(
       page.getByTestId('networked-gm-rewind-controls'),
     ).toBeVisible();
@@ -83,11 +83,17 @@ test.describe('Networked command browser proof', () => {
     ).toContainText('Guest public mirror');
     await expect(
       page.getByTestId('network-command-authority-public-only'),
-    ).toContainText('Public results');
+    ).toContainText('Shared results only');
     await expect(page.getByTestId('networked-gm-rewind-controls')).toHaveCount(
       0,
     );
     await expect(page.locator('body')).not.toContainText('GM-private');
+    await expect(
+      page.getByTestId('network-command-authority-private'),
+    ).toHaveCount(0);
+    await expect(page.getByTestId('network-command-authority-path')).toHaveText(
+      'Host checks orders',
+    );
     await expect(page.getByTestId('network-command-result-feed')).toContainText(
       'Atlas armor corrected by the host GM.',
     );

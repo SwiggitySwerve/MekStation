@@ -172,6 +172,7 @@ export function ConcedeButton({
           title="Concede Match?"
           testId="concede"
           confirmLabel="Concede Match"
+          endsBattle
           disabled={isGameOver}
           onDismiss={() => setIsConfirmOpen(false)}
           onCancel={handleCancel}

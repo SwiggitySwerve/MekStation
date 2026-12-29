@@ -19,7 +19,7 @@ export function MenuOutlet({
   return createPortal(children, host);
 }
 
-/** One missing seat has room for the two immediate decisions in the pause heading. */
+/** Keep one missing seat's question and answers together above the scrolling options. */
 export const PauseDecisionHost = React.createContext<
   HTMLElement | null | undefined
 >(undefined);

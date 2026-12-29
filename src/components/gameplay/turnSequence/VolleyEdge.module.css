@@ -70,10 +70,25 @@
   hyphens: none;
   text-wrap: pretty;
 }
-/* Start RollText's die and target together, ahead of any hit detail. */
-.finished [title='Rolled']::before {
-  content: '\A';
-  white-space: pre;
+/* Keep the two readings together. Align the 16px dice inside the line so
+   they do not push the bottom of the second line below the scrollport. */
+.finished .comparison,
+.finished .comparison > [title] {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: top;
+}
+.finished .description {
+  line-height: max(16px, 1.3em);
+}
+.damage {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 4px;
+}
+.source {
+  display: block;
 }
 .pager {
   display: flex;
@@ -132,9 +147,6 @@
 @container battle (width < 600px) {
   .finished [aria-live] {
     max-height: max(96px, 20cqmax);
-  }
-  .finished [title='Rolled']::before {
-    content: none;
   }
 }
 /* Only the long attack sentence scrolls. The result and next/previous

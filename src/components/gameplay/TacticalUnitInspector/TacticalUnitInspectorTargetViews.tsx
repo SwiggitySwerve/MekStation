@@ -4,20 +4,15 @@ import type { TargetProjection } from './TacticalUnitInspectorViewPrimitives';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { BattleRow, BattleSection } from '../compactBattle/BattleWindow';
+import { TARGET_BAND_LABEL } from './damageBandLabels';
 import {
   ExactStatRows,
   InfoRow,
+  inspectorIdentity,
   StatusFlags,
 } from './TacticalUnitInspectorViewPrimitives';
 
-export const TARGET_BAND_LABEL: Record<TargetProjection['damageBand'], string> =
-  {
-    pristine: 'Pristine',
-    'lightly-damaged': 'Lightly Damaged',
-    'moderately-damaged': 'Moderately Damaged',
-    'heavily-damaged': 'Heavily Damaged',
-    crippled: 'Crippled',
-  };
+export { TARGET_BAND_LABEL };
 
 const TARGET_BAND_COLOR: Record<string, string> = {
   pristine: 'text-tactical-success',
@@ -32,6 +27,7 @@ function TargetHeader({
 }: {
   readonly projection: TargetProjection;
 }): React.ReactElement {
+  const { name, designation } = inspectorIdentity(projection);
   return (
     <header>
       <span className="sr-only">Opposing unit:</span>
@@ -40,21 +36,21 @@ function TargetHeader({
           className="text-tactical-opposing mr-auto min-w-0 text-sm font-semibold"
           data-testid="inspector-unit-name"
         >
-          {projection.name}
+          {name}
         </div>
         <StatusFlags projection={projection} />
-        {!projection.isExact && (
+        {!projection.destroyed && !projection.isExact && (
           <div className="text-tactical-text-secondary text-xs italic">
             Rough intel
           </div>
         )}
       </BattleRow>
-      {projection.chassis !== null && (
+      {designation && (
         <div
           className="text-tactical-text-secondary px-2 pb-1 text-xs"
           data-testid="inspector-chassis"
         >
-          {projection.chassis}
+          {designation}
         </div>
       )}
     </header>
@@ -108,18 +104,25 @@ export function TargetView({
       <BattleSection>
         <TargetHeader projection={projection} />
       </BattleSection>
-      <BattleSection className="flex min-h-7 flex-col justify-center gap-2 px-2 py-1">
-        {shockSigns}
-        <DamageBandRow projection={projection} smallUnit={!!smallUnit} />
-        {smallUnit
-          ? projection.isExact && smallUnit
-          : projection.isExact && <ExactStatRows projection={projection} />}
-        {statusLines.length > 0 && (
-          <p className="text-xs font-normal" data-testid="inspector-swarm">
-            {statusLines.join(' · ')}
-          </p>
-        )}
-      </BattleSection>
+      {/* A wreck can retain most of its armor. Keep exact counts, but its
+          condition is Destroyed regardless of the remaining armor band. */}
+      {(!projection.destroyed || projection.isExact) && (
+        <BattleSection className="flex min-h-7 flex-col justify-center gap-2 px-2 py-1">
+          {!projection.destroyed && (
+            <>
+              {shockSigns}
+              <DamageBandRow projection={projection} smallUnit={!!smallUnit} />
+            </>
+          )}
+          {projection.isExact &&
+            (smallUnit || <ExactStatRows projection={projection} />)}
+          {!projection.destroyed && statusLines.length > 0 && (
+            <p className="text-xs font-normal" data-testid="inspector-swarm">
+              {statusLines.join(' · ')}
+            </p>
+          )}
+        </BattleSection>
+      )}
     </div>
   );
 }

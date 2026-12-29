@@ -131,7 +131,9 @@ describe('FlightOrders', () => {
 
   it('loads bombs before the first flight, which cost thrust', () => {
     const { fly } = open({ bombCapacity: 2, flight: undefined });
-    expect(screen.getByTestId('flight-summary')).toHaveTextContent('/6 safe');
+    expect(screen.getByTestId('flight-summary')).toHaveTextContent(
+      'Thrust 1 · Safe 6 · Max 9',
+    );
     expect(
       screen.queryByRole('button', { name: 'Increase HE Bombs' }),
     ).toBeNull();
@@ -144,7 +146,9 @@ describe('FlightOrders', () => {
     expect(
       screen.getByRole('button', { name: 'Increase HE Bombs' }),
     ).toBeDisabled();
-    expect(screen.getByTestId('flight-summary')).toHaveTextContent('/5 safe');
+    expect(screen.getByTestId('flight-summary')).toHaveTextContent(
+      'Thrust 1 · Safe 5 · Max 8',
+    );
     press('Fly');
     expect(fly).toHaveBeenCalledWith(
       'fighter',
@@ -195,7 +199,7 @@ describe('FlightOrders', () => {
     expect(
       screen.getByRole('button', { name: 'Increase Bay: Cluster Bombs' }),
     ).toBeDisabled();
-    expect(screen.getByTestId('flight-summary')).toHaveTextContent('/6 safe');
+    expect(screen.getByTestId('flight-summary')).toHaveTextContent('Safe 6');
     press('Fly');
     expect(fly).toHaveBeenCalledWith(
       'fighter',
@@ -229,7 +233,9 @@ describe('FlightOrders', () => {
     const { fly } = open();
     expect(screen.queryByRole('switch')).toBeNull();
     press('Increase Velocity');
-    expect(screen.getByTestId('flight-summary')).toHaveTextContent(/Back T\d+/);
+    expect(screen.getByTestId('flight-summary')).toHaveTextContent(
+      /Return turn \d+/,
+    );
     fireEvent.click(screen.getByRole('checkbox', { name: 'Leave For Good' }));
     press('Fly');
     expect(fly).toHaveBeenCalledWith('fighter', {

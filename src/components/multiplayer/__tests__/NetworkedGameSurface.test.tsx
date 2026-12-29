@@ -360,7 +360,7 @@ describe('NetworkedGameSurface — command authority projection', () => {
     ).toHaveTextContent('Host tactical authority');
     expect(
       screen.getByTestId('network-command-authority-private'),
-    ).toHaveTextContent('GM-private');
+    ).toHaveTextContent('GM only');
     expect(
       screen.getByTestId('networked-gm-rewind-controls'),
     ).toBeInTheDocument();
@@ -378,11 +378,14 @@ describe('NetworkedGameSurface — command authority projection', () => {
     ).toHaveTextContent('Guest public mirror');
     expect(
       screen.getByTestId('network-command-authority-public-only'),
-    ).toHaveTextContent('Public results');
+    ).toHaveTextContent('Shared results only');
     expect(
       screen.queryByTestId('networked-gm-rewind-controls'),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('GM-private')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('network-command-authority-private'),
+    ).not.toBeInTheDocument();
   });
 
   it('renders replayed GM correction results without private metadata', () => {
@@ -655,14 +658,15 @@ describe('NetworkedGameSurface — lifecycle', () => {
     );
     expect(screen.queryByTestId('networked-surface-side')).toBeNull();
     const finalDetails = openMatchDetails();
-    expect(finalDetails).toHaveTextContent('Battle complete');
+    expect(finalDetails).toHaveTextContent('Shared results only');
+    expect(finalDetails).not.toHaveTextContent('Battle complete');
     update(finished);
     expect(finalDetails).toBeVisible();
   });
 
   it.each([
-    ['pid_host', 'Host', 'GM-private'],
-    ['pid_guest', 'Guest player', 'Public results'],
+    ['pid_host', 'Host', 'GM only'],
+    ['pid_guest', 'Guest player', 'Shared results only'],
   ])(
     'shows %s their final access without live order instructions',
     (playerId, role, access) => {
@@ -691,9 +695,10 @@ describe('NetworkedGameSurface — lifecycle', () => {
       });
       expect(authority).toHaveTextContent(role);
       expect(authority).toHaveTextContent(access);
-      expect(authority).toHaveTextContent('Battle complete');
+      expect(screen.getByTestId('phase-name')).toHaveTextContent(/wins/i);
+      expect(authority).not.toHaveTextContent('Battle complete');
       expect(authority).not.toHaveTextContent(/orders|validated intent/i);
-      expect(details.queryByText('Tactical match is up to date.')).toBeNull();
+      expect(details.queryByTestId('tactical-lifecycle-state')).toBeNull();
     },
   );
 
@@ -822,8 +827,11 @@ describe('NetworkedGameSurface — lifecycle', () => {
         /1 of 2.*PPC missed.*rolled 4, needed 7\+/i,
       );
       fireEvent.click(screen.getByRole('button', { name: 'Next Shot' }));
-      expect(review).toHaveTextContent(
-        /2 of 2.*AC\/20 hit.*rolled 10, needed 6\+.*20 damage/i,
+      expect(
+        within(review).getByRole('group', { name: 'Shot navigation' }),
+      ).toHaveTextContent(/2 of 2.*20 damage/i);
+      expect(within(review).getByTestId('shot-outcome')).toHaveTextContent(
+        /AC\/20 hit Marauder.*rolled 10, needed 6\+.*Center Torso.*From Atlas/i,
       );
       expect(screen.getByRole('button', { name: 'Next Shot' })).toBeDisabled();
       expect(onSendGameIntent).not.toHaveBeenCalled();

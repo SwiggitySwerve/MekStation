@@ -53,6 +53,30 @@ const declared = (live: ReturnType<typeof overflown>) =>
     .events.filter(({ type }) => type === GameEventType.HexAttackDeclared)
     .map(({ payload }) => payload as IHexAttackDeclaredPayload);
 
+it('keeps the selected total and hit chance beside Drop Bombs as the load changes', () => {
+  show(4, { he: 1, cluster: 1, laserGuided: 1, inferno: 1, thunder: 1 });
+  open();
+  const drop = screen.getByTestId('bomb-drop');
+  expect(screen.getByRole('dialog')).toHaveAccessibleName(
+    'Drop Bombs · fighter',
+  );
+  const scroll = screen.getByLabelText('Hex').closest('[data-battle-scroll]')!;
+  expect(scroll.previousElementSibling).toHaveAttribute('data-wheel-rim');
+  expect(screen.getByLabelText('Hex')).toHaveDisplayValue('foe · Hex 0,0');
+  expect(drop.parentElement).toContainElement(screen.getByRole('status'));
+  expect(drop).toHaveAccessibleDescription(/1 of 5 bombs.*to hit 6\+ \(72%\)/);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Increase Cluster Bombs' }),
+  );
+  expect(drop).toHaveAccessibleDescription(/2 of 5 bombs/);
+  fireEvent.click(screen.getByRole('button', { name: 'Decrease HE Bombs' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Decrease Cluster Bombs' }),
+  );
+  expect(drop).toBeDisabled();
+  expect(drop).toHaveAccessibleDescription(/No bomb chosen/);
+});
+
 it('dives on a foe with the chosen bombs', () => {
   const live = show(4, { he: 2, cluster: 0 });
   open();
@@ -60,6 +84,9 @@ it('dives on a foe with the chosen bombs', () => {
   expect(screen.queryByText('Cluster Bombs')).not.toBeInTheDocument();
   expect(screen.queryByText('Add Hex')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /increase he bombs/i }));
+  expect(screen.getByTestId('bomb-drop')).toHaveAccessibleDescription(
+    /2 of 2 bombs · 1 hex/,
+  );
   expect(
     screen.getByRole('button', { name: /increase he bombs/i }),
   ).toBeDisabled();

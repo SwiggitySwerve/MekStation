@@ -1,8 +1,7 @@
 import React from 'react';
 
-import type { IUnitToken } from '@/types/gameplay';
-
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { TokenUnitType, type IUnitToken } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IShotResult } from '../turnSequence/TurnReadout';
@@ -16,6 +15,8 @@ import {
   ScreenSizedOverlay,
   useOverlayTabletopProjection,
 } from '../HexMapDisplay/Overlays.tabletopAnchor';
+import { useTabletopScale } from '../HexMapDisplay/TabletopContext';
+import { tabletopLabelModelBounds } from '../tabletop/TabletopLabels.modelBounds';
 import { ShotOutcomeKind } from '../turnSequence/shotOutcome';
 
 interface IReviewedShotMarkerProps {
@@ -33,6 +34,7 @@ export function ReviewedShotMarker({
   mapId,
 }: IReviewedShotMarkerProps): React.ReactElement | null {
   const projection = useOverlayTabletopProjection();
+  const scale = useTabletopScale();
   const playing = useAnimationQueue((s) =>
     s.active.some(
       (a) =>
@@ -54,6 +56,18 @@ export function ReviewedShotMarker({
       : 'var(--tactical-primary)';
   const roll =
     outcome.margin === undefined ? null : `${shot.roll} / ${shot.toHitNumber}+`;
+  // The badge stays screen-sized, but the base and facing arrow grow with
+  // the map. Keep the short pointer below the same outline the names avoid.
+  const bottom =
+    projection &&
+    roll &&
+    !outcome.coverDamage &&
+    !target.isDestroyed &&
+    target.unitType === TokenUnitType.Mech
+      ? tabletopLabelModelBounds(target, projection.rotationStep).bottom * scale
+      : 0;
+  const offset = roll ? Math.max(22, Math.ceil(bottom) + 18) : 16;
+  const pointer = bottom ? 'M0 -10V-16' : roll ? 'M0 -13V-19' : 'M0 -9V-13';
   return (
     <g
       data-testid="reviewed-shot-marker"
@@ -73,8 +87,8 @@ export function ReviewedShotMarker({
             stroke={ink}
             fill="var(--tactical-surface)"
           >
-            <g transform={roll ? 'translate(0 22)' : 'translate(0 16)'}>
-              <path d={roll ? 'M0 -13V-19' : 'M0 -9V-13'} strokeWidth={1.5} />
+            <g transform={`translate(0 ${offset})`}>
+              <path d={pointer} strokeWidth={1.5} />
               <rect
                 x={roll ? -39 : -10}
                 y={-10}

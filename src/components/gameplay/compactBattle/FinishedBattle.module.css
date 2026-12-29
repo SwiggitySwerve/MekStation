@@ -113,8 +113,7 @@
     line-height: 16px;
   }
 }
-/* A wreck may have most of its armor. Name the loss first and keep
-   the remaining armor estimate neutral, even when the band is green. */
+/* Keep the wreck's name legible beside its loss sign. */
 .panel [data-loss] [data-testid='inspector-unit-name'] {
   font-size: 16px;
 }
@@ -124,9 +123,6 @@
   border-color: color-mix(in srgb, var(--tactical-danger) 45%, transparent);
   font-size: 12px;
   font-weight: 600;
-}
-.panel [data-loss] [data-testid='inspector-damage-band'] {
-  color: var(--tactical-text);
 }
 .panel[data-battle-panel='unit'] [data-testid='record-sheet'] {
   overflow: visible;

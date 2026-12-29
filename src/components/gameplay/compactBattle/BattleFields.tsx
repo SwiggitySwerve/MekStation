@@ -176,6 +176,7 @@ function Adjustment({
 export function NumberField({
   name,
   label,
+  labelHost,
   value,
   min,
   max,
@@ -186,6 +187,8 @@ export function NumberField({
   describedBy,
   onFinish,
 }: IField & {
+  /** A choice can label a single value while its options use the full panel. */
+  readonly labelHost?: React.Ref<HTMLDivElement>;
   readonly disabled?: boolean;
   readonly describedBy?: string;
   readonly onFinish?: () => void;
@@ -229,7 +232,11 @@ export function NumberField({
       className={styles.number}
       data-gm-number={editor ? '' : undefined}
     >
-      {!hideLabel && <span>{label}</span>}
+      {labelHost ? (
+        <div className={styles.numberChoice} ref={labelHost} />
+      ) : (
+        !hideLabel && <span>{label}</span>
+      )}
       {!editor && minus}
       <input
         type="number"
@@ -293,10 +300,12 @@ export function ChoiceField({
   testId,
   triggerHost,
   triggerIcon,
+  triggerLabel,
 }: IField & {
   /** A pinned control opens its list among the scrolling fields. */
   readonly triggerHost?: HTMLDivElement | null;
   readonly triggerIcon?: AppIconName;
+  readonly triggerLabel?: string;
   readonly options: ReadonlyArray<{
     value: string;
     label: string;
@@ -309,7 +318,7 @@ export function ChoiceField({
   const [open, setOpen] = React.useState(false);
   const trigger = React.useRef<HTMLButtonElement>(null);
   const host = React.useContext(LocationHost);
-  const inHeading = (name === 'location' || name === 'bin') && host;
+  const inHeading = name === 'location' && host;
   const chosen = options.find((option) => option.value === value);
   const close = () => {
     setOpen(false);
@@ -346,7 +355,7 @@ export function ChoiceField({
             ?.scrollTo?.(0, 0);
       }}
     >
-      {!hideLabel && !inHeading && <span>{label}</span>}
+      {!hideLabel && !inHeading && <span>{triggerLabel ?? label}</span>}
       {triggerIcon ? (
         <AppIcon name={triggerIcon} size="control" />
       ) : (

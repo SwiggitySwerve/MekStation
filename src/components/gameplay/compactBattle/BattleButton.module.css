@@ -47,6 +47,8 @@
     [data-testid='concede-button']
   ),
 .moveOrders [data-posture-action],
+.frame[data-correcting]
+  [data-testid='sp-advance-phase-button']:has([data-icon-name='flame']),
 .turns [data-testid='isometric-rotation-controls'],
 .frame [data-testid='battle-view-3d-heading-controls'] button {
   border: 0;

@@ -8,6 +8,7 @@ import type { FriendlyProjection } from './TacticalUnitInspectorViewPrimitives';
 import {
   ExactStatRows,
   InfoRow,
+  inspectorIdentity,
   StatusFlags,
 } from './TacticalUnitInspectorViewPrimitives';
 
@@ -24,6 +25,7 @@ function FriendlyHeader({
   readonly projection: FriendlyProjection;
 }): React.ReactElement {
   const shellSpotters = useElectedSpotters();
+  const { name, designation } = inspectorIdentity(projection);
   const spotterEntry = shellSpotters.find(
     (spotter) => spotter.spotterId === projection.unitId,
   );
@@ -35,14 +37,16 @@ function FriendlyHeader({
         className="text-tactical-allied text-sm font-semibold"
         data-testid="inspector-unit-name"
       >
-        {projection.name}
+        {name}
       </div>
-      <div
-        className="text-text-theme-muted text-xs"
-        data-testid="inspector-chassis"
-      >
-        {projection.chassis}
-      </div>
+      {designation && (
+        <div
+          className="text-text-theme-muted text-xs"
+          data-testid="inspector-chassis"
+        >
+          {designation}
+        </div>
+      )}
       {spotterEntry && (
         <div
           className="text-tactical-warning mt-1 inline-block text-xs font-normal"

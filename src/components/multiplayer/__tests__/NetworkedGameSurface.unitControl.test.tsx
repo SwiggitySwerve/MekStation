@@ -435,7 +435,8 @@ describe('co-op pause overlay', () => {
   it('says of a hosted match that nobody loses for being away', () => {
     pause(0, ['bravo-1']);
     const overlay = screen.getByTestId('match-pause-overlay');
-    expect(overlay).toHaveTextContent('Waiting for bravo-1 to come back.');
+    expect(overlay).toHaveTextContent('Waiting for a player to come back.');
+    expect(overlay).not.toHaveTextContent('bravo-1');
     expect(overlay).toHaveTextContent(/nobody loses for being away/i);
     expect(overlay).not.toHaveTextContent('teammate');
   });
@@ -687,8 +688,8 @@ describe('two players on one side of a hosted match', () => {
   });
 
   it.each([
-    ['pid_dana', 'Host', 'You resolve orders', 'GM-private'],
-    ['pid_cal', 'Guest player', 'Host validates your orders', 'Public results'],
+    ['pid_dana', 'Host', 'You resolve orders', 'GM only'],
+    ['pid_cal', 'Guest player', 'Host checks orders', 'Shared results only'],
   ])(
     'shows %s their authority before result choices',
     (player, role, path, access) => {
@@ -704,6 +705,7 @@ describe('two players on one side of a hosted match', () => {
       expect(authority).toAppearBefore(details.getByTestId('declare-result'));
       if (player === 'pid_cal') {
         expect(details.queryByText('GM-private')).toBeNull();
+        expect(details.queryByText('GM only')).toBeNull();
         expect(details.queryByText('GM Tools')).toBeNull();
         expect(details.queryByTestId('networked-gm-correction')).toBeNull();
         expect(
@@ -809,7 +811,7 @@ describe('two players on one side of a hosted match', () => {
     show('pid_dana', crewBattle('custom:Hold the bridge.'));
     openDetails();
     const details = within(screen.getByTestId('networked-surface-side'));
-    const status = details.getByText('Tactical match is up to date.');
+    const status = details.getByText('Connected');
     expect(details.getByTestId('declare-result')).toAppearBefore(status);
     expect(details.getByTestId('concede-button')).toAppearBefore(status);
   });
@@ -1222,6 +1224,11 @@ describe('two players on one side of a hosted match', () => {
       expect(text()).toHaveTextContent('You chose the computer.');
       expect(text()).toHaveTextContent('Waiting for Bea to agree.');
       expect(overlay().queryByRole('button', { name: /Computer/ })).toBeNull();
+      const check = overlay().getByRole('button', { name: 'Check on Bea' });
+      expect(check.closest('[data-battle-scroll]')).toBeNull();
+      expect(check.closest('[data-battle-row]')).toHaveTextContent(
+        'Ask if Bea is here?',
+      );
       press('Check on Bea');
       expect(onAway).toHaveBeenCalledWith({
         kind: 'MarkAway',

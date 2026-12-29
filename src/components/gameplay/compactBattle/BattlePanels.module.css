@@ -584,7 +584,8 @@
   .battle[data-phone-battle]
     .panel[data-battle-panel='orders']:has([data-flight-actions]) {
     width: 232px;
-    max-height: min(100%, max(108px, 20cqmax));
+    /* Two steering rows, one divider and two complete forecast lines. */
+    max-height: min(100%, max(117px, 20cqmax));
     [data-testid='flight-orders'] {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 88px;
@@ -611,7 +612,8 @@
     }
     [data-flight-outcome] {
       grid-area: 2 / 1 / 3 / 3;
-      max-height: 20px;
+      line-height: 14px;
+      max-height: 29px;
       padding: 0 4px;
     }
     [data-flight-settings] [data-flight-field] {
@@ -938,6 +940,10 @@
   grid-row-start: under-rails;
   justify-self: end;
   width: 196px;
+}
+/* The heat forecast and action buttons stay below Shot Details. */
+.battle[data-battle-root='desktop'] > .panel[data-battle-panel='volley'] {
+  grid-row-end: above-names;
 }
 
 /* Only the body unfolds. Keep the row's glass and touch targets in place. */

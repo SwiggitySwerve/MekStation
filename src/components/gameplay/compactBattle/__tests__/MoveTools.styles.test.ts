@@ -65,6 +65,26 @@ it('puts every order button in the one grid', () => {
   }
 });
 
+it('keeps the Heat action on glass while a correction owns the primary action', () => {
+  const heat =
+    ".battle[data-correcting] .advance:has([data-icon-name='flame'])";
+  expect(value('.advance', 'background', '', corner)).toBe(
+    'var(--tactical-primary)',
+  );
+  expect(value(heat, 'background', '', corner)).toBe('none');
+  expect(
+    value(
+      ".frame[data-correcting] [data-testid='sp-advance-phase-button']:has([data-icon-name='flame'])",
+      'background',
+      '',
+      shared,
+    ),
+  ).toBe('var(--tool-glass)');
+  expect(value(heat + ' button', 'color', '', corner)).toBe(
+    'var(--tactical-text-strong)',
+  );
+});
+
 it('keeps Undo in the bottom row beside the main order, away from the pad', () => {
   for (const grid of [areas(), areas(portrait)]) {
     const last = grid.at(-1)!;

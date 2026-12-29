@@ -117,9 +117,7 @@ export function NetworkedAuthorityStrip({
       >
         {VIEWER_ROLE_LABELS[projection.viewerRole] ?? 'Player'}
       </span>
-      {completed ? (
-        <span>Battle complete</span>
-      ) : (
+      {!completed && (
         <>
           <span
             data-testid="network-command-authority-summary"
@@ -141,7 +139,7 @@ export function NetworkedAuthorityStrip({
           data-testid="network-command-authority-public-only"
           className="py-1 text-emerald-200"
         >
-          Public results
+          Shared results only
         </span>
       )}
       {projection.canViewPrivateGmMetadata && (
@@ -149,7 +147,7 @@ export function NetworkedAuthorityStrip({
           data-testid="network-command-authority-private"
           className="py-1 text-violet-200"
         >
-          GM-private
+          <span className="sr-only">Private details for the </span>GM only
         </span>
       )}
     </div>

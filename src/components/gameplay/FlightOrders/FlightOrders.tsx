@@ -84,7 +84,7 @@ function Summary({
   return (
     <>
       <p data-testid="flight-summary">
-        Thrust {thrust}/{safeThrust} safe · {maxThrust} max
+        Thrust {thrust} · Safe {safeThrust} · Max {maxThrust}
         {showAltitude && (
           <>
             {' · '}
@@ -92,7 +92,7 @@ function Summary({
           </>
         )}
         {summary.leftMap &&
-          (leavesForGood ? ' · Exit' : ' · Back T' + summary.returnTurn)}
+          (leavesForGood ? ' · Exit' : ' · Return turn ' + summary.returnTurn)}
       </p>
       {summary.fuel && (
         <p>

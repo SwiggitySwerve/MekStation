@@ -236,6 +236,12 @@ describe('GmRewindPreviewDialog — the preview body', () => {
     render(<Harness outcome={PREVIEW} />);
     const actions = screen.getByTestId('gm-rewind-preview-actions');
     expect(actions.className).toContain('flex-wrap');
+    expect(
+      screen.getByRole('button', { name: 'Rewind Battle' }),
+    ).toHaveAttribute('data-danger-confirm');
+    expect(screen.getByRole('button', { name: 'Cancel' })).not.toHaveAttribute(
+      'data-danger-confirm',
+    );
     for (const button of Array.from(actions.querySelectorAll('button'))) {
       expect(button).toHaveAttribute('data-battle-action');
       expect(button).toHaveAccessibleName();

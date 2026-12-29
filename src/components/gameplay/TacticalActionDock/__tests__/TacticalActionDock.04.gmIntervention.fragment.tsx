@@ -282,12 +282,19 @@ describe('TacticalActionDock GM intervention surface', () => {
 
   it('lists the ammunition bins and asks for the rounds of one', () => {
     const previewFor = openGmCommand('gm.set-heat-ammo');
+    const picker = screen.getByRole('button', { name: 'Ammo Bin' });
+    expect(
+      screen.getByLabelText('Rounds').closest('[data-gm-number]'),
+    ).toContainElement(picker);
+    expect(picker.closest('[data-battle-heading]')).toBeNull();
     expect(
       within(expand('bin'))
         .getAllByRole('button')
         .map((option) => option.textContent),
     ).toEqual(['AC/20 · Left Torso', 'AC/20 · Left Torso (2)']);
     choose('bin', 'left_torso-1-ac-20-ammo');
+    expect(picker).toHaveFocus();
+    expect(picker).toHaveTextContent('AC/20 · Left Torso (2)');
     expect(screen.getByLabelText('Rounds')).toHaveValue(5);
     expect(screen.getByTestId('gm-value-rounds')).not.toHaveAttribute(
       'data-changed',
@@ -367,7 +374,7 @@ describe('TacticalActionDock GM intervention surface', () => {
   it('says what a rescue does and asks for nothing', () => {
     openGmCommand('gm.set-lifecycle');
     const entry = screen.getByTestId('gm-value-entry');
-    expect(entry).toHaveTextContent('Leaves alive · counts as recovered');
+    expect(entry).toHaveTextContent('Leaves alive · recovered');
     expect(entry.querySelector('input, select')).toBeNull();
     useGameplayStore.setState({ session: null });
   });

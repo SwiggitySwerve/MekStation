@@ -4,6 +4,7 @@ import { FiringArcOverlay } from '@/components/gameplay/overlays/FiringArcOverla
 import { LineOfSightArea } from '@/components/gameplay/overlays/LineOfSightArea';
 import { LineOfSightOverlay } from '@/components/gameplay/overlays/LineOfSightOverlay';
 import { GamePhase } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
@@ -47,6 +48,12 @@ export function MapSightLayers({
   const { mpLegend } = options;
   const surface = useBattleSurface();
   const shooting = surface?.shooting;
+  // Leave the plotted flight path and the sight area clear of cell borders.
+  const outlineMovementArc =
+    areaVisible ||
+    (planningMovement &&
+      !!observer &&
+      isInFlight(options.combatState?.units[observer.unitId]));
   const twist =
     shooting && shooting.id === observer?.unitId ? shooting.torso : undefined;
   const origin = plannedHex ?? selectedUnitPosition;
@@ -89,12 +96,12 @@ export function MapSightLayers({
             visibleArcs={visibleFiringArcs}
             combatProjectionLookup={combatRangeLookup}
             subdued={
-              areaVisible ||
+              outlineMovementArc ||
               !!shooting ||
               (compactTabletop &&
                 Boolean(mpLegend || options.movementRange?.length))
             }
-            outlineFront={areaVisible || twist !== undefined}
+            outlineFront={outlineMovementArc || twist !== undefined}
             zoom={interaction.zoom}
             enabled
             testId="firing-arc-overlay"

@@ -77,6 +77,7 @@ function HeatAmmoEntry({
   onChange,
 }: UnitEntryProps & BattleEntryProps): React.ReactElement | null {
   const bins = correctableAmmoBins(session, unit.id);
+  const [binPicker, setBinPicker] = useState<HTMLDivElement | null>(null);
   const [fields, setFields] = useState<{
     readonly heat?: string;
     readonly binId?: string;
@@ -120,6 +121,17 @@ function HeatAmmoEntry({
 
   return (
     <>
+      {bins.length > 0 && (
+        <ChoiceField
+          name="bin"
+          label="Ammo Bin"
+          triggerLabel="Rounds"
+          triggerHost={binPicker}
+          value={bin?.binId ?? ''}
+          options={options}
+          onEdit={(binId) => edit({ binId, rounds: roundsLeft(binId) })}
+        />
+      )}
       {heated && (
         <NumberField
           name="heat"
@@ -131,24 +143,16 @@ function HeatAmmoEntry({
         />
       )}
       {bins.length > 0 && (
-        <>
-          <ChoiceField
-            name="bin"
-            label="Ammo Bin"
-            value={bin?.binId ?? ''}
-            options={options}
-            onEdit={(binId) => edit({ binId, rounds: roundsLeft(binId) })}
-          />
-          <NumberField
-            name="rounds"
-            label="Rounds"
-            min={0}
-            max={bin?.maxRounds}
-            before={roundsLeft(fields.binId)}
-            value={fields.rounds ?? roundsLeft(fields.binId)}
-            onEdit={(rounds) => edit({ rounds })}
-          />
-        </>
+        <NumberField
+          name="rounds"
+          label="Rounds"
+          labelHost={setBinPicker}
+          min={0}
+          max={bin?.maxRounds}
+          before={roundsLeft(fields.binId)}
+          value={fields.rounds ?? roundsLeft(fields.binId)}
+          onEdit={(rounds) => edit({ rounds })}
+        />
       )}
     </>
   );
@@ -362,7 +366,7 @@ function entryFor({
     case 'gm.set-damage':
       return <DamageEntry unit={unit} onChange={onChange} />;
     case 'gm.set-lifecycle':
-      return <BattleRow>Leaves alive · counts as recovered</BattleRow>;
+      return <BattleRow>Leaves alive · recovered</BattleRow>;
     default:
       return null;
   }

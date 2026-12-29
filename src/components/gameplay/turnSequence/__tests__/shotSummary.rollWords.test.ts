@@ -17,7 +17,7 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 
-import { attackSentence } from '../shotSummary';
+import { attackSentence, attackSummary } from '../shotSummary';
 
 function event(
   type: GameEventType,
@@ -52,6 +52,34 @@ const names = { target: 'Atlas' };
 const weaponNames = { [mountKey('attacker', 'ml-1')]: 'Medium Laser' };
 
 describe('shot summary roll words', () => {
+  it('shows only landed damage in the heading and keeps the cover and heat detail', () => {
+    const covered = { ...shot, hitGroups: [{ damage: 5 }], targetHeat: 2 };
+    expect(
+      attackSummary(covered, names, weaponNames, undefined, 'heading'),
+    ).toEqual({
+      action: 'Medium Laser hit Atlas',
+      roll: ' (rolled 10, needed 4+)',
+      damage: 0,
+      detail: ': 5 stopped by cover, +2 heat',
+    });
+    expect(attackSentence(covered, names, weaponNames)).toBe(
+      'Medium Laser hit Atlas (rolled 10, needed 4+): 0 damage (5 stopped by cover), +2 heat',
+    );
+  });
+
+  it('leaves a withheld damage total out of the heading', () => {
+    const partial = { ...shot, damage: undefined };
+    const summary = attackSummary(
+      partial,
+      names,
+      weaponNames,
+      undefined,
+      'heading',
+    );
+    expect(summary.damage).toBeUndefined();
+    expect(summary.detail).toBe(': Left Torso');
+  });
+
   it('names every location a cluster weapon struck', () => {
     const groups = [
       { location: 'left_torso', damage: 5 },

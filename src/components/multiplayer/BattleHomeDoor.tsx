@@ -138,6 +138,7 @@ export function BattleHomeDoorPanel(
         )}
         <BattleAction
           label="Let Friends Back In"
+          data-reopen-network=""
           icon="network"
           tone={waiting ? 'primary' : undefined}
           disabled={!address}

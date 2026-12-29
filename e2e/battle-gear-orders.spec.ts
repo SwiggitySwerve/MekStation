@@ -1128,6 +1128,7 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
         .toEqual([]);
       await expect(summary).toContainText('Alt 5');
       await expect(summary).toBeInViewport({ ratio: 1 });
+      if (size !== DESKTOP) await expectClearBoard(page, 'Flight forecast');
       await checkFlightActions();
       await loads.click();
       await flight
@@ -1232,7 +1233,15 @@ test('a Stuka strafes the enemy under its path @game', async ({
   const dialog = page.getByTestId('strafe-dialog');
   await onBothScreens(page, info, 'strafe', async () => {
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText(/To hit \d+\+/)).toBeVisible();
+    await expect(dialog.getByRole('checkbox').first()).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(dialog.getByRole('status')).toContainText(
+      /5 weapons · Heat 35/,
+    );
+    await expect(dialog.getByText(/To hit \d+\+/)).toBeInViewport({ ratio: 1 });
+    if (page.viewportSize()?.width === PHONE.width)
+      await expectClearBoard(page, 'Strafe');
     await expect(dialog.getByTestId('strafe-fire')).toBeInViewport({
       ratio: 1,
     });
@@ -1272,6 +1281,8 @@ test('a Stuka takes bombs aboard and drops them out of a dive @game', async ({
     await fly.scrollIntoViewIfNeeded();
     await expect(fly).toBeInViewport({ ratio: 1 });
     await expect(flight.getByText(/5 of \d+ bomb points used/)).toBeVisible();
+    if (page.viewportSize()?.width === PHONE.width)
+      await expectClearBoard(page, 'Loaded aircraft');
   });
   await fly.click();
   await expect
@@ -1283,7 +1294,19 @@ test('a Stuka takes bombs aboard and drops them out of a dive @game', async ({
   await page.getByRole('button', { name: 'Drop Bombs', exact: true }).click();
   const dialog = page.getByTestId('bomb-dialog');
   await onBothScreens(page, info, 'bombs', async () => {
-    await expect(dialog.getByText(/to hit \d+\+/)).toBeVisible();
+    const counts = dialog.getByRole('spinbutton');
+    await expect(counts).toHaveCount(5);
+    await expect(counts.first()).toBeInViewport({ ratio: 1 });
+    expect(
+      await counts.evaluateAll(
+        (fields) =>
+          new Set(fields.map((field) => field.getBoundingClientRect().x)).size,
+      ),
+    ).toBe(1);
+    await expect(dialog.getByRole('status')).toContainText('1 of 5 bombs');
+    await expect(dialog.getByText(/to hit \d+\+/)).toBeInViewport({ ratio: 1 });
+    if (page.viewportSize()?.width === PHONE.width)
+      await expectClearBoard(page, 'Drop bombs');
     await expect(dialog.getByTestId('bomb-drop')).toBeInViewport({ ratio: 1 });
   });
   await dialog.getByTestId('bomb-drop').click();

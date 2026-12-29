@@ -79,11 +79,12 @@ describe('NetworkedAuthorityStrip', () => {
       screen.getByTestId('network-command-authority-role'),
     ).toHaveTextContent('Guest player');
     const path = screen.getByTestId('network-command-authority-path');
-    expect(path).toHaveTextContent('Host validates your orders');
+    expect(path).toHaveTextContent('Host checks orders');
     expect(path).toHaveAttribute('data-command-path', 'host-validated-intent');
     // Negative: the raw kebab token is never the visible copy.
     expect(strip).not.toHaveTextContent('host-validated-intent');
     expect(strip).not.toHaveTextContent('GM-private');
+    expect(strip).not.toHaveTextContent('GM only');
   });
 
   it('labels every viewer role and command path without raw tokens', () => {
@@ -103,11 +104,15 @@ describe('NetworkedAuthorityStrip', () => {
       ).textContent;
       expect(text).not.toContain(String(overrides.commandPath));
       expect(text).not.toContain(String(overrides.viewerRole));
+      // A role alone never grants access to private details.
+      expect(
+        screen.queryByTestId('network-command-authority-private'),
+      ).not.toBeInTheDocument();
       unmount();
     }
   });
 
-  it('shows the GM-private badge only when the projection allows it', () => {
+  it('explains the short GM label when private details are visible', () => {
     render(
       <NetworkedAuthorityStrip
         projection={projection({
@@ -122,7 +127,7 @@ describe('NetworkedAuthorityStrip', () => {
     );
     expect(
       screen.getByTestId('network-command-authority-private'),
-    ).toHaveTextContent('GM-private');
+    ).toHaveTextContent('Private details for the GM only');
     expect(
       screen.getByTestId('network-command-authority-role'),
     ).toHaveTextContent(/^Host$/);

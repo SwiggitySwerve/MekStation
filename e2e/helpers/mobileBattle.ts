@@ -37,9 +37,9 @@ export function clearBoardPercent(root: Element): number {
     );
   const boxes = [
     ...root.querySelectorAll(selectors.join(',')),
-    // History, pause and rewind sit outside the map root.
+    // Air orders, history, pause and rewind sit outside the map root.
     ...root.ownerDocument.querySelectorAll(
-      'dialog[open][data-phone-log], [data-pause-window], [data-rewind-window]',
+      'dialog[open]:has(> [data-air-order]), dialog[open][data-phone-log], [data-pause-window], [data-rewind-window]',
     ),
   ]
     .flatMap((el) =>

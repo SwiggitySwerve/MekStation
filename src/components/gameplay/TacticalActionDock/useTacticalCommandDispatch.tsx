@@ -178,6 +178,7 @@ export function useTacticalCommandDispatch(
       title={title}
       confirmLabel={confirm}
       harmless={words?.harmless}
+      endsBattle={pending.command.id === 'utility.concede'}
       onCancel={dismiss}
       onDismiss={disarm}
       disabled={!available}

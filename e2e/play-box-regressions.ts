@@ -131,7 +131,7 @@ test('the sheet follows direct hits and the arm and rear armor lost with a torso
   ]);
 });
 
-const summary = ['destroyed', 'Lightly Damaged'];
+const summary = ['destroyed'];
 const sheet = [
   'destroyed',
   'heat-value=0',
@@ -156,12 +156,22 @@ function verifyLoss(alpha: string[], bravo: string[]) {
     true,
   );
 }
-test('the two Alpha viewers get only the band for a Bravo loss', () => {
+test('the two Alpha viewers get only the destruction sign for a Bravo loss', () => {
   verifyLoss(summary, sheet);
   assert.throws(() => verifyLoss(sheet, summary));
 });
-test('an incorrect opposing band fails even when both viewers agree', () => {
-  assert.throws(() => verifyLoss(['destroyed', 'Pristine'], sheet));
+test('any opposing band on a wreck fails even when both viewers agree', () => {
+  assert.throws(() => verifyLoss(['destroyed', 'Lightly Damaged'], sheet));
+});
+test('a surviving opponent still requires the correct damage band', () => {
+  const verifyBand = (band: string) =>
+    verifyRosterViews(
+      recordedHits(),
+      [{ locust: [band] }, { locust: [band] }, { locust: sheet.slice(1) }],
+      true,
+    );
+  verifyBand('Lightly Damaged');
+  assert.throws(() => verifyBand('Pristine'));
 });
 test('a wrong armor maximum fails even when the remaining points agree', () => {
   assert.throws(() =>

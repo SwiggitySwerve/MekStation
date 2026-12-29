@@ -5,7 +5,7 @@ import type { GmTacticalCommandId } from '@/lib/interventions';
 import { CorrectionSteps, LocationHost } from '../compactBattle/BattleFields';
 import { BattleHeading } from '../compactBattle/BattleWindow';
 
-/** Both hosts keep the place beside the unit and scroll the same value rows.
+/** Both hosts keep the damage location beside the unit and scroll the same value rows.
  * Each caller owns its own authority checks, refusal and submission. */
 export function GmCorrectionEditor({
   commandId,
@@ -26,8 +26,7 @@ export function GmCorrectionEditor({
   return (
     <>
       <BattleHeading {...heading}>
-        {(commandId === 'gm.set-damage' ||
-          commandId === 'gm.set-heat-ammo') && (
+        {commandId === 'gm.set-damage' && (
           <div data-place-choice="" ref={setLocation} />
         )}
         {actions}

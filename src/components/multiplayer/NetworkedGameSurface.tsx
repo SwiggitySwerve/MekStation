@@ -857,6 +857,8 @@ function NetworkedBattle({
   const lifecycle = (
     <TacticalLifecycleStateBanner
       posture={feedback}
+      connected={status === 'ready'}
+      finalizedPhase={tacticalWireFacts.finalizedPhase}
       failure={failure}
       onReconnect={onReconnect}
     />

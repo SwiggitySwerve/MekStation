@@ -26,6 +26,7 @@ import {
   battlePhase,
   closeBattlePanel,
   expectBattleRoot,
+  expectLongWinner,
   openBattleDetails,
   showEventLogToggle,
 } from './helpers/sharedBattle';
@@ -618,14 +619,12 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
       );
       await expect(
         panel.getByText('Overall Armor', { exact: true }),
-      ).toBeVisible();
-      await expect(panel.getByTestId('inspector-damage-band')).toBeVisible();
-      await expect(panel.getByTestId('inspector-damage-band')).toHaveText(
-        'Lightly Damaged',
-      );
+      ).toHaveCount(0);
+      await expect(panel.getByText('Rough intel')).toHaveCount(0);
+      await expect(panel.getByTestId('inspector-damage-band')).toHaveCount(0);
       await expect(
         panel.locator('header').getByTestId('inspector-status-flags'),
-      ).toContainText('Destroyed');
+      ).toHaveText('Destroyed');
       await expect(panel.getByText('Head Lost')).toHaveCount(0);
       await expect(panel.getByTestId('location-armor-head')).toHaveCount(0);
       await expect(panel.getByTestId('inspector-armor')).toHaveCount(0);
@@ -1105,6 +1104,7 @@ for (const device of ['phone', 'desktop'])
           await inbox.tap({ trial: true });
           await player.setViewportSize({ width: 390, height: 320 });
           await expectSheetIdentity(panel, 'Marauder MAD-3R');
+          await expectLongWinner(player, 'Foxtrot wins');
           await expectClearMap(player, 'Armor with an unread message');
           await player.screenshot({
             path: test.info().outputPath('winner-armor-inbox-390.png'),
@@ -1114,6 +1114,7 @@ for (const device of ['phone', 'desktop'])
             await player.setViewportSize({ width, height: 320 });
             await expectResultLine(player);
             await expectSheetIdentity(panel, 'Marauder MAD-3R');
+            await expectLongWinner(player, 'Foxtrot wins');
             await expectReadableWeapons(panel);
             await expect(
               panel.getByRole('button', { name: 'Full Names' }),

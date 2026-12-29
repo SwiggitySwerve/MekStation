@@ -52,6 +52,7 @@ import {
   battleMenu,
   battlePanel,
   battlePhase,
+  expectLongWinner,
   closeBattlePanel,
   mapTools,
   moveStep,
@@ -1372,6 +1373,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         await expect(shots).toBeVisible();
         for (const size of [
           { width: 320, height: 568 },
+          { width: 390, height: 844 },
           { width: 450, height: 320 },
           { width: 568, height: 320 },
           { width: 1440, height: 900 },
@@ -1405,6 +1407,7 @@ test.describe('multiplayer live vault-auth flow', () => {
           expect(nav.y + nav.height).toBeLessThanOrEqual(
             (await description.boundingBox())!.y,
           );
+          if (size.width <= 390) await expectLongWinner(page, 'Opponent wins');
           if (size.height === 320) {
             const roll = page
               .getByTestId('reviewed-shot-marker')

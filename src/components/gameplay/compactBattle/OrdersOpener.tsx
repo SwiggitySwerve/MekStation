@@ -75,6 +75,7 @@ export function OrdersOpener({
     decision?.nextStep === 'plot-or-stay';
   const melee =
     view.session.currentState.phase === GamePhase.PhysicalAttack && !gm;
+  const primary = !open && (melee || (start && panel !== 'details'));
   const name = closes
     ? 'Close orders'
     : gm
@@ -87,7 +88,7 @@ export function OrdersOpener({
       type="button"
       data-testid="compact-orders"
       data-map-fit-inset
-      className={`${styles.opener} ${start && !open && panel !== 'details' ? styles.primaryMove : ''}`}
+      className={`${styles.opener} ${primary ? styles.primaryOrder : ''}`}
       data-move-step={decision?.nextStep}
       {...battlePanelTrigger(panel, show)('orders')}
       title={

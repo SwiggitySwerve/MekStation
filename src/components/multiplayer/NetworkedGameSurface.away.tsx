@@ -16,6 +16,7 @@ import {
   seatPlayerLabel,
 } from '@/lib/multiplayer/playerLabel';
 import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import {
   awayDeciders,
   standInsFor,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/multiplayer/unitCommand';
 import { seatedName } from '@/lib/multiplayer/unitControlNotice';
 import { COMPUTER_CONTROLLER } from '@/types/gameplay/GameSessionInterfaces';
+import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 import {
   AWAY_QUESTION_MS,
   RECONNECTING_MS,
@@ -35,6 +37,7 @@ import {
   BattleSection,
 } from '../gameplay/compactBattle/BattleWindow';
 import { MenuOutlet, PauseDecisionHost } from './NetworkedMenuOutlet';
+import { SideMark } from './SideMark';
 
 export interface IAwayProps {
   readonly seats: readonly IMatchSeat[];
@@ -133,39 +136,61 @@ function mayAskAbout(props: IAwayProps, seat: IMatchSeat): boolean {
   );
 }
 
-/** Marks a connected player as away, if this player may answer that. */
+/** A new answer after grace should open on the player, even if the host
+ * was reading the network or concession options. Keep later scrolling. */
+function showPauseQuestion(row: HTMLDivElement | null) {
+  const body = row
+    ?.closest('[data-pause-window]')
+    ?.querySelector('[data-battle-scroll]');
+  if (body) body.scrollTop = 0;
+}
+
+/** Ask a connected player to respond before marking them away. */
 function MarkAwayButton({
   seat,
   describedBy,
+  pin,
   ...props
 }: IAwayProps & {
   readonly seat: IMatchSeat;
   readonly describedBy?: string;
+  readonly pin?: boolean;
 }): React.ReactElement | null {
   const surface = useBattleSurface();
+  const decision = React.useContext(PauseDecisionHost);
   const checkId = useId();
   if (!mayAskAbout(props, seat)) return null;
+  const name = playerLabel(seat.occupant);
+  const action = (
+    <BattleAction
+      icon="check"
+      label={'Check on ' + name}
+      data-match-action
+      aria-describedby={describedBy ?? checkId}
+      className="max-w-full [overflow-wrap:anywhere]"
+      onClick={() => {
+        props.onAway?.({ kind: 'MarkAway', slotId: seat.slotId });
+        surface?.dismissDetails?.();
+      }}
+    />
+  );
   return (
-    <>
-      {!describedBy && (
-        <p id={checkId} className="text-tactical-text-strong text-sm">
-          The check asks if {playerLabel(seat.occupant)} is here. Once asked,
-          they have {AWAY_QUESTION_MS / 1000} seconds to reply before they’re
-          marked as away.
-        </p>
-      )}
-      <BattleAction
-        icon="help"
-        label={'Check on ' + playerLabel(seat.occupant)}
-        data-match-action
-        aria-describedby={describedBy ?? checkId}
-        className="max-w-full [overflow-wrap:anywhere]"
-        onClick={() => {
-          props.onAway?.({ kind: 'MarkAway', slotId: seat.slotId });
-          surface?.dismissDetails?.();
-        }}
-      />
-    </>
+    <MenuOutlet host={pin ? decision : undefined}>
+      <BattleRow ref={pin ? showPauseQuestion : undefined}>
+        {describedBy ? (
+          <span>{name}</span>
+        ) : (
+          <span id={checkId} className="leading-4">
+            <strong className="block font-semibold">
+              Ask if {name} is here?
+            </strong>{' '}
+            After {AWAY_QUESTION_MS / 1000} seconds without a reply, they’re
+            marked away.
+          </span>
+        )}
+        {action}
+      </BattleRow>
+    </MenuOutlet>
   );
 }
 
@@ -187,6 +212,7 @@ function AwaitedPlayer({
   );
   const { slotId } = seat;
   const name = seatPlayerLabel(seat, seats);
+  const side = battleSidesOfSeats(seats.filter(isPlayingSeat)).get(seat.side);
   const others = unanswered.filter((id) => id !== playerId);
   const reconnecting = isReconnecting(props, seat.occupant?.playerId);
   const canChoose = decides && onAway && !reconnecting;
@@ -271,7 +297,21 @@ function AwaitedPlayer({
       </p>
       {canChoose && immediate.length > 0 && (
         <MenuOutlet host={single ? decision : undefined}>
-          <div className="flex">{immediate.map(action)}</div>
+          <BattleRow ref={single ? showPauseQuestion : undefined}>
+            {side && (
+              <div className="flex">
+                <SideMark side={side} />
+              </div>
+            )}
+            <span className="min-w-0 leading-4 font-semibold">
+              {immediate.length > 1
+                ? `${name} is away. Take over or let the computer play?`
+                : immediate[0] === playerId
+                  ? `Take over for ${name}?`
+                  : `Let the computer play for ${name}?`}
+            </span>
+            {immediate.map(action)}
+          </BattleRow>
         </MenuOutlet>
       )}
       {canChoose &&
@@ -300,7 +340,12 @@ function AwaitedPlayer({
         seatsAskedAbout(seats)
           .filter(({ occupant }) => others.includes(occupant!.playerId))
           .map((each) => (
-            <MarkAwayButton key={each.slotId} {...props} seat={each} />
+            <MarkAwayButton
+              key={each.slotId}
+              {...props}
+              seat={each}
+              pin={single && immediate.length === 0 && others.length === 1}
+            />
           ))}
     </BattleSection>
   );
@@ -313,9 +358,17 @@ export function AwaitedPlayers({
 }: IAwayProps & {
   readonly pendingSlots: readonly string[];
 }): React.ReactElement {
+  const decision = React.useContext(PauseDecisionHost);
   if (isMarked(props))
     return (
-      <BackButton onAway={props.onAway} className="my-3" label="I Am Back" />
+      <MenuOutlet host={decision}>
+        {props.onAway && (
+          <BattleRow ref={showPauseQuestion}>
+            <span className="font-semibold">Ready to return?</span>
+            <BackButton onAway={props.onAway} label="I Am Back" />
+          </BattleRow>
+        )}
+      </MenuOutlet>
     );
   const asked = seatsAskedAbout(props.seats).filter((seat) =>
     props.seats.some(
@@ -357,16 +410,14 @@ export function AwaitedPlayers({
 function BackButton({
   onAway,
   label,
-  className,
 }: Pick<IAwayProps, 'onAway'> & {
   readonly label: 'I Am Back' | 'I Am Here';
-  readonly className?: string;
 }): React.ReactElement | null {
   return onAway ? (
     <BattleAction
-      icon="check"
+      icon={label === 'I Am Back' ? 'sign-in' : 'check'}
+      tone="primary"
       label={label}
-      className={className}
       onClick={() => onAway({ kind: 'EndAway' })}
     />
   ) : null;

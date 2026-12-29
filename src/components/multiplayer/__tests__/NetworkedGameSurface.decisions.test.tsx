@@ -29,6 +29,71 @@ const paused = {
 } as const;
 
 describe('decisions while a player is away', () => {
+  it('returns from the lower options after grace and pins the missing player with both answers', () => {
+    const view = (reconnecting: string[]) => (
+      <MatchPauseOverlay
+        info={{ ...paused, pendingSlots: ['Bea'] }}
+        seats={seats}
+        rejoin={<button>Network Help</button>}
+      >
+        <AwaitedPlayers
+          seats={seats}
+          playerId="dana"
+          hostPlayerId="dana"
+          pendingSlots={['Bea']}
+          disconnectedSlots={['Bea']}
+          away={{ marked: [], votes: [], reconnecting }}
+          onAway={jest.fn()}
+        />
+      </MatchPauseOverlay>
+    );
+    const { rerender } = render(view(['bea']));
+    const list = screen
+      .getByRole('alertdialog')
+      .querySelector('[data-battle-scroll]')!;
+    list.scrollTop = 180;
+    rerender(view([]));
+    expect(list.scrollTop).toBe(0);
+    const question = screen.getByText(
+      'Bea is away. Take over or let the computer play?',
+    );
+    const row = question.closest('[data-battle-row]');
+    expect(list).not.toContainElement(question);
+    expect(question).toAppearBefore(screen.getByText('Network Help'));
+    for (const name of ['Take Over For Bea', 'Let The Computer Play For Bea']) {
+      const answer = screen.getByRole('button', { name });
+      expect(row).toContainElement(answer);
+      expect(answer.textContent).toBe('');
+    }
+    list.scrollTop = 120;
+    rerender(view([]));
+    expect(list.scrollTop).toBe(120);
+  });
+
+  it('pairs the return action with its question outside the scrolling list', () => {
+    const onAway = jest.fn();
+    render(
+      <MatchPauseOverlay info={paused} seats={seats} markedPlayerId="cal">
+        <AwaitedPlayers
+          seats={seats}
+          pendingSlots={paused.pendingSlots}
+          playerId="cal"
+          hostPlayerId="dana"
+          onAway={onAway}
+          away={{ marked: ['cal'], votes: [] }}
+        />
+      </MatchPauseOverlay>,
+    );
+    const back = screen.getByRole('button', { name: 'I Am Back' });
+    expect(back.closest('[data-battle-scroll]')).toBeNull();
+    expect(back.closest('[data-battle-row]')).toHaveTextContent(
+      'Ready to return?',
+    );
+    expect(back.textContent).toBe('');
+    fireEvent.click(back);
+    expect(onAway.mock.calls).toEqual([[{ kind: 'EndAway' }]]);
+  });
+
   it('pins the approval icon and leads with the proposal before secondary instructions', () => {
     const onAway = jest.fn();
     render(
@@ -51,6 +116,9 @@ describe('decisions while a player is away', () => {
       name: 'Agree to Computer Control for Cal',
     });
     expect(approve.closest('[data-battle-scroll]')).toBeNull();
+    expect(approve.closest('[data-battle-row]')).toHaveTextContent(
+      'Let the computer play for Cal?',
+    );
     expect(approve).toHaveAttribute(
       'title',
       'Agree to Computer Control for Cal',
@@ -99,7 +167,9 @@ describe('decisions while a player is away', () => {
     const help = screen.getByRole('button', { name: 'Help Friends Rejoin' });
     expect(choice).toAppearBefore(wait);
     expect(wait).toAppearBefore(help);
-    expect(help).toAppearBefore(screen.getByRole('button', { name: 'Back' }));
+    const back = screen.getByRole('button', { name: 'Back' });
+    expect(help).toAppearBefore(back);
+    expect(back.closest('[data-battle-section]')).toHaveClass('snap-end');
     expect(screen.queryByRole('button', { name: /Computer/ })).toBeNull();
   });
 
@@ -161,8 +231,11 @@ describe('decisions while a player is away', () => {
     );
     const { rerender } = render(view('dana'));
     const check = screen.getByRole('button', { name: 'Check on Bea' });
+    expect(check.closest('[data-battle-row]')).toHaveTextContent(
+      'Ask if Bea is here?',
+    );
     expect(check).toHaveAccessibleDescription(
-      /asks if Bea is here.*once asked.*30 seconds.*away/i,
+      /Ask if Bea is here.*30 seconds.*away/i,
     );
     expect(screen.getByText('Waiting for Bea to agree.')).toAppearBefore(
       screen.getByText('You chose the computer.'),
@@ -212,6 +285,8 @@ describe('private concession decisions', () => {
     );
     const options = screen.getByRole('group', { name: 'Match Options' });
     const concede = screen.getByRole('button', { name: 'Concede' });
+    expect(options).not.toHaveClass('mt-2');
+    expect(options).not.toHaveClass('pt-2');
     expect(options).toContainElement(concede);
     expect(concede).toBeVisible();
     fireEvent.click(concede);

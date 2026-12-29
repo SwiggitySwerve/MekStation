@@ -3685,6 +3685,46 @@ test('orders weapons from the enemy list, locks the torso and edits split fire o
       'Prices and the target list should not move the camera',
     )
     .toEqual(framing);
+  // All four Marauder orders belong in the unit strip, clear of map rotation.
+  for (const [width, height] of [
+    [900, 720],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize(viewport(width, height));
+    const systems = page.getByTestId('compact-system-orders');
+    await expect(systems).toBeVisible();
+    const [rotation, ...strip] = await measureEach(
+      page.getByTestId('projection-rotate-left'),
+      page.getByTestId('compact-unit'),
+      page.getByTestId('compact-focus'),
+      systems.getByRole('button', { name: /Turn Mount Rear/ }),
+      systems.getByRole('button', { name: /Flip Arms/ }),
+      systems.getByRole('button', { name: 'Request Spot' }),
+      systems.locator('summary'),
+    );
+    expectSquares(strip, 'Marauder orders at ' + width);
+    for (const [i, button] of strip.entries()) {
+      expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(44);
+      expect(button.y).toBe(strip[0].y);
+      if (i) expect(button.x).toBeCloseTo(strip[i - 1].x + strip[i - 1].width);
+    }
+    const ammo = strip.at(-1)!;
+    expect(ammo.x + ammo.width).toBeLessThan(rotation.x);
+    await capture('split-' + width);
+  }
+  // On desktop, Shot Details replaces the wheel above the firing corner.
+  const beforeDetails = await fire.boundingBox();
+  await shotDetails.tap();
+  await expect(mount).toBeHidden();
+  await expectTouchSquare(undo, fire);
+  expect(await fire.boundingBox()).toEqual(beforeDetails);
+  const [details, heat] = await measureEach(
+    panel(page),
+    page.getByTestId('attack-heat-ledger'),
+  );
+  expect(details.y + details.height).toBeLessThanOrEqual(heat.y);
+  await capture('split-details-1440');
+  await closeBattlePanel(page);
   await page.setViewportSize(viewport(568, 320));
   await checkFiringRails(page);
   await capture('split-568');

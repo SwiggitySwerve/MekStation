@@ -47,6 +47,23 @@ const targets = (live: ReturnType<typeof overflown>) =>
     .events.filter(({ type }) => type === GameEventType.AttackDeclared)
     .map(({ payload }) => (payload as IAttackDeclaredPayload).targetId);
 
+it('keeps the weapon count, heat and odds beside Strafe when a weapon is removed', () => {
+  show(3);
+  fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
+  const fire = screen.getByTestId('strafe-fire');
+  const first = screen.getByLabelText('First Hex');
+  expect(first).toHaveDisplayValue(/^First Hex 0,-?\d+$/);
+  const chosen = screen.getAllByRole('checkbox', { checked: true });
+  const scroll = chosen[0]!.closest('[data-battle-scroll]')!;
+  expect(scroll.previousElementSibling).toHaveAttribute('data-wheel-rim');
+  expect(fire.parentElement).toContainElement(screen.getByRole('status'));
+  expect(fire).toHaveAccessibleDescription(/Heat 35.*foe.*To hit 8\+ \(42%\)/);
+  fireEvent.click(chosen[0]!);
+  expect(fire).toHaveAccessibleDescription(
+    new RegExp(`${chosen.length - 1} weapons.*Heat 32`),
+  );
+});
+
 it('offers the run over a foe and spares the friend', () => {
   const live = show(3);
   fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
@@ -67,6 +84,9 @@ it('warns of a friend in a longer run', () => {
   for (let hexes = 1; hexes < 3; hexes++)
     fireEvent.click(screen.getByRole('button', { name: /increase hexes/i }));
   expect(screen.getByText('(Friend)')).toBeInTheDocument();
+  expect(screen.getByTestId('strafe-fire')).toHaveAccessibleDescription(
+    /2 targets.*42%.*Friendly fire/,
+  );
 });
 
 it('sends nothing without a weapon and leaves the missiles out', () => {
@@ -78,6 +98,9 @@ it('sends nothing without a weapon and leaves the missiles out', () => {
     .filter((box) => (box as HTMLInputElement).checked)
     .forEach((box) => fireEvent.click(box));
   expect(screen.getByTestId('strafe-fire')).toBeDisabled();
+  expect(screen.getByTestId('strafe-fire')).toHaveAccessibleDescription(
+    /0 weapons.*Heat 0.*No weapon chosen/,
+  );
   expect(targets(live)).toEqual([]);
 });
 
@@ -102,6 +125,6 @@ it('names the building in a run and its odds', () => {
   fireEvent.change(screen.getByLabelText('First Hex'), {
     target: { value: '0,5' },
   });
-  expect(screen.getByText('Building 0, 5')).toBeInTheDocument();
+  expect(screen.getByText('Building · Hex 0,5')).toBeInTheDocument();
   expect(screen.getByText(/To hit 4\+ \(92%\)/)).toBeInTheDocument();
 });

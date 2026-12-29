@@ -6,8 +6,8 @@ import { humanLocation } from '../damageFeedback';
 import { rollComparison } from '../rollReadout';
 import { ShotOutcomeKind, type IShotOutcome } from './shotOutcome';
 
-/** `: 11 damage (5 to right torso, 6 to left arm)`, one entry per location. */
-function formatHitGroups(groups: readonly IHitGroup[]): string {
+/** One entry per location. Cover is listed but does not count as landed. */
+function hitGroups(groups: readonly IHitGroup[]) {
   const byPlace = new Map<string, number>();
   for (const { location, damage } of groups) {
     const place = location
@@ -20,35 +20,54 @@ function formatHitGroups(groups: readonly IHitGroup[]): string {
     0,
   );
   const places = [...byPlace].map(([place, damage]) => `${damage} ${place}`);
-  return `: ${landed} damage (${places.join(', ')})`;
+  return { damage: landed, places: places.join(', ') };
 }
 
-/**
- * Fog-redacted hits may omit damage or location, so only the carried
- * fields are shown.
- */
-export function formatAttackHitDetail(payload: {
+interface IHitDetail {
   readonly damage?: number;
   readonly location?: string;
   readonly hitGroups?: readonly IHitGroup[];
   readonly targetHeat?: number;
-}): string {
-  const heat = payload.targetHeat ? `, +${payload.targetHeat} heat` : '';
-  if (payload.hitGroups?.length)
-    return `${formatHitGroups(payload.hitGroups)}${heat}`;
-  const location = payload.location ? humanLocation(payload.location) : '';
-  if (payload.damage === undefined)
-    return location ? `: ${location}${heat}` : '';
-  return `: ${payload.damage} damage${location ? ` to ${location}` : ''}${heat}`;
 }
 
-export function attackSentence(
+/** Fog-redacted hits may omit damage or location. Never fill in either. */
+function hitDetail(payload: IHitDetail, placement: 'inline' | 'heading') {
+  const groups = payload.hitGroups?.length
+    ? hitGroups(payload.hitGroups)
+    : undefined;
+  const damage = groups?.damage ?? payload.damage;
+  const heat = payload.targetHeat ? `+${payload.targetHeat} heat` : '';
+  const place =
+    groups?.places ?? (payload.location ? humanLocation(payload.location) : '');
+  if (damage === undefined && !place) return { text: '' };
+  if (placement === 'heading' || damage === undefined) {
+    const detail = [place, heat].filter(Boolean).join(', ');
+    return { damage, text: detail ? `: ${detail}` : '' };
+  }
+  const where = groups ? ` (${place})` : place ? ` to ${place}` : '';
+  return { text: `: ${damage} damage${where}${heat ? `, ${heat}` : ''}` };
+}
+
+export function formatAttackHitDetail(payload: IHitDetail): string {
+  return hitDetail(payload, 'inline').text;
+}
+
+interface IAttackSummary {
+  readonly action: string;
+  readonly roll: string;
+  readonly detail: string;
+  /** Only present when the heading takes the total out of the sentence. */
+  readonly damage?: number;
+}
+
+export function attackSummary(
   payload: IAttackResolvedPayload,
   names: Readonly<Record<string, string>>,
   weaponNames: Readonly<Record<string, string>>,
   /** Event-backed outcome; only a cover-absorbed shot changes the verb. */
   outcome?: Pick<IShotOutcome, 'kind'>,
-): string {
+  placement: 'inline' | 'heading' = 'inline',
+): IAttackSummary {
   const weapon = payload.weaponId
     ? shotWeaponName(weaponNames, payload.attackerId, payload.weaponId)
     : 'Unidentified shot';
@@ -61,7 +80,27 @@ export function attackSentence(
     : absorbed
       ? 'struck cover shielding'
       : 'missed';
-  const head = `${weapon} ${verb}${target ? ` ${target}` : absorbed ? ' the target' : ''}${roll}`;
-  if (!payload.hit) return `${head}${arc}`;
-  return `${head}${formatAttackHitDetail(payload)}${arc}`;
+  const action = `${weapon} ${verb}${target ? ` ${target}` : absorbed ? ' the target' : ''}`;
+  const detail = payload.hit ? hitDetail(payload, placement) : undefined;
+  return {
+    action,
+    roll,
+    detail: `${detail?.text ?? ''}${arc}`,
+    damage: detail?.damage,
+  };
+}
+
+export function attackSentence(
+  payload: IAttackResolvedPayload,
+  names: Readonly<Record<string, string>>,
+  weaponNames: Readonly<Record<string, string>>,
+  outcome?: Pick<IShotOutcome, 'kind'>,
+): string {
+  const { action, roll, detail } = attackSummary(
+    payload,
+    names,
+    weaponNames,
+    outcome,
+  );
+  return action + roll + detail;
 }

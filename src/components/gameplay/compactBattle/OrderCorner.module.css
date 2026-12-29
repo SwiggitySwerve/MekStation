@@ -158,7 +158,7 @@
 .corner[data-wide] :is(.commitSlot, .advance) button {
   width: calc(var(--tool-step) + 44px);
 }
-.corner > .primaryMove:not([data-presence-response] *) {
+.corner > .primaryOrder:not([data-presence-response] *) {
   background-color: var(--tactical-primary);
   color: var(--tactical-surface);
 }
@@ -181,6 +181,13 @@
   background: none;
   outline: 1px solid var(--hud-edge);
   outline-offset: -1px;
+}
+/* The correction tick owns the primary colour while editing in Heat. */
+.battle[data-correcting] .advance:has([data-icon-name='flame']) {
+  background: none;
+}
+.battle[data-correcting] .advance:has([data-icon-name='flame']) button {
+  color: var(--tactical-text-strong);
 }
 @container battle (width < 760px) {
   .wideName {

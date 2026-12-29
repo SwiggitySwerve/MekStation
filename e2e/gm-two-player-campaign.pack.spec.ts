@@ -296,13 +296,19 @@ function recordFrames(
   });
 }
 
+function connectedBattle(page: Page) {
+  return page
+    .getByTestId('tactical-lifecycle-message')
+    .filter({ hasText: /^Connected$/ });
+}
+
 /**
  * A restart can outlast the battle page's own reconnects; it then offers
  * Try Again. Ends with the battle live on this page again.
  */
 async function rejoinBattle(page: Page): Promise<void> {
   const retry = page.getByRole('button', { name: 'Try again' });
-  const live = page.getByText('Tactical match is up to date.');
+  const live = connectedBattle(page);
   await expect(retry.or(live).first()).toBeVisible({ timeout: 60_000 });
   if (await retry.isVisible()) await retry.click();
   await expect(live).toBeVisible({ timeout: 30_000 });
@@ -811,9 +817,7 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       await joinSession(ally, roomCode);
       await ally.goto(missionsPath);
       await ally.getByRole('link', { name: 'Open Battle' }).click();
-      await expect(
-        ally.getByText('Tactical match is up to date.'),
-      ).toBeVisible();
+      await expect(connectedBattle(ally)).toBeVisible();
       await pass(matchId, guest);
       // The unit is its owner's again from the next phase on.
       await battleAdvance(guest).click();

@@ -252,6 +252,14 @@ it('sends the heat and the rounds of a bin in one order', async () => {
   const { rerender } = show(surface(session.events));
   await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
   await choose(user, screen.getByLabelText('Correction'), 'Heat or Ammo');
+  const picker = screen.getByRole('button', { name: 'Ammo Bin' });
+  expect(
+    screen.getByLabelText('Rounds').closest('[data-gm-number]'),
+  ).toContainElement(picker);
+  expect(
+    screen.getByLabelText('Heat').closest('[data-gm-number]'),
+  ).not.toContainElement(picker);
+  expect(picker.closest('[data-battle-heading]')).toBeNull();
   for (const [field, value] of [
     ['Heat', '9'],
     ['Rounds', '2'],

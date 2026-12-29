@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { LogSign } from '@/components/ui/Log';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
@@ -19,7 +20,7 @@ import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { BattleAction, BattleWindow } from '../compactBattle/BattleWindow';
 import { RollText } from '../RollText';
 import { shotOutcome, ShotOutcomeKind, type IShotOutcome } from './shotOutcome';
-import { attackSentence } from './shotSummary';
+import { attackSummary } from './shotSummary';
 import { initiativeRerolls, initiativeScores } from './turnPresentation';
 import { useShotReceiptDock } from './useShotReceiptDock';
 import styles from './VolleyEdge.module.css';
@@ -223,6 +224,18 @@ export function VolleyReview({
   const { shot, destroyed, outcome } = shots[index];
   const weapons = { ...revealedWeaponNames(events), ...weaponNames };
   const target = names[shot.targetId] || 'Target';
+  const attacker = shot.attackerId && (
+    <strong>{names[shot.attackerId] ?? 'Attacker'}</strong>
+  );
+  // The finished receipt has two lines below its arrows on small screens.
+  // Keep the damage with the count unless that space announces a loss.
+  const summary = attackSummary(
+    shot,
+    names,
+    weapons,
+    outcome,
+    finished && !destroyed ? 'heading' : 'inline',
+  );
   // The sentence already says "hit", so a hit gets a second line only for
   // the cover it went through.
   const hit = outcome.kind === ShotOutcomeKind.Hit;
@@ -271,10 +284,20 @@ export function VolleyReview({
   );
   const sentence = (
     <p {...((finished ? hit : !ownLine) && outcomeMark)}>
-      {shot.attackerId && (
-        <strong>{names[shot.attackerId] ?? 'Attacker'} </strong>
+      {!finished && attacker && <>{attacker} </>}
+      {summary.action}
+      {summary.roll && (
+        <>
+          {' '}
+          <span className={styles.comparison}>
+            <RollText text={summary.roll.trim()} />
+          </span>
+        </>
       )}
-      <RollText text={attackSentence(shot, names, weapons, outcome)} />
+      {summary.detail}
+      {finished && attacker && (
+        <span className={styles.source}> From {attacker}</span>
+      )}
       {inlineMiss && outcome.detail && (
         <span data-outcome-label> · {outcome.detail}</span>
       )}
@@ -333,10 +356,16 @@ export function VolleyReview({
                 {position}
                 {finished && destroyed ? (
                   <strong className={styles.loss}>Target destroyed</strong>
+                ) : summary.damage !== undefined ? (
+                  <strong className={styles.damage}>
+                    {summary.damage}{' '}
+                    <LogSign icon="impact" word="damage" title="Damage" />
+                  </strong>
                 ) : finished && !hit ? (
-                  <span {...outcomeMark}>
-                    <span data-outcome-label>{outcome.label}</span>
-                    {briefMiss && outcome.detail && ' · ' + outcome.detail}
+                  <span data-outcome-label {...outcomeMark}>
+                    {briefMiss && outcome.detail
+                      ? outcome.detail
+                      : outcome.label}
                   </span>
                 ) : null}
               </div>

@@ -233,9 +233,8 @@ describe('TacticalUnitInspector', () => {
     expect(screen.getByTestId('inspector-unit-name').textContent).toBe(
       'Atlas AS7-D',
     );
-    expect(screen.getByTestId('inspector-chassis').textContent).toBe(
-      'atlas-as7-d',
-    );
+    expect(screen.queryByTestId('inspector-chassis')).toBeNull();
+    expect(document.body.textContent).not.toContain('atlas-as7-d');
 
     expect(screen.getByTestId('inspector-pilot-name').textContent).toBe(
       'Mechwarrior Smith',
@@ -307,18 +306,15 @@ describe('TacticalUnitInspector', () => {
   });
 
   it.each([
-    ['exact', ['destroyed', 'power', 'go-prone']],
-    ['rough', ['destroyed', 'go-prone']],
+    ['exact', ['power', 'go-prone']],
+    ['rough', ['go-prone']],
     ['hidden', []],
   ] as const)(
     'shows only the condition signs available at %s',
     (tier, icons) => {
       const damaged = makeSession(
         [friendlyUnit, opponentUnit],
-        [
-          friendlyState,
-          { ...opponentState, destroyed: true, shutdown: true, prone: true },
-        ],
+        [friendlyState, { ...opponentState, shutdown: true, prone: true }],
         {
           [GameSide.Player]: VIEWER_PLAYER_ID,
           [GameSide.Opponent]: OPPONENT_PLAYER_ID,
@@ -344,11 +340,54 @@ describe('TacticalUnitInspector', () => {
         ),
       ).toEqual(icons);
       expect(flags!.textContent).toBe(
-        tier === 'exact' ? 'DestroyedShutdownProne' : 'DestroyedProne',
+        tier === 'exact' ? 'ShutdownProne' : 'Prone',
       );
+    },
+  );
+
+  it.each(['rough', 'exact'] as const)(
+    'shows only the loss sign on a wreck and keeps authorized damage totals at %s intel',
+    (tier) => {
+      const wreck = {
+        ...opponentState,
+        destroyed: true,
+        shutdown: true,
+        prone: true,
+      };
+      render(
+        <TacticalUnitInspector
+          inspectedUnitId={OPPONENT_ID}
+          session={makeSession(
+            [friendlyUnit, opponentUnit],
+            [friendlyState, wreck],
+            session.sideOwners ?? undefined,
+          )}
+          viewerSide={GameSide.Player}
+          fogContact={null}
+          opponentVisibilityScopes={{ [OPPONENT_PLAYER_ID]: tier }}
+        />,
+      );
+      const flags = screen.getByTestId('inspector-status-flags');
+      expect(flags.textContent).toBe('Destroyed');
+      expect(flags.querySelector('[data-icon-name="destroyed"]')).toBeTruthy();
       expect(
-        flags!.firstElementChild!.classList.contains('text-tactical-danger'),
+        flags.firstElementChild!.classList.contains('text-tactical-danger'),
       ).toBe(true);
+      expect(screen.queryByTestId('inspector-damage-band')).toBeNull();
+      expect(screen.queryByText('Rough intel')).toBeNull();
+      expect(screen.queryByTestId('inspector-armor')?.textContent).toBe(
+        tier === 'exact' ? '152' : undefined,
+      );
+      expect(screen.queryByTestId('inspector-structure')?.textContent).toBe(
+        tier === 'exact' ? '99' : undefined,
+      );
+      if (tier === 'rough') {
+        expect(
+          screen
+            .getByTestId('inspector-target')
+            .querySelectorAll('[data-battle-section]'),
+        ).toHaveLength(1);
+      }
     },
   );
 
@@ -366,10 +405,67 @@ describe('TacticalUnitInspector', () => {
     );
 
     expect(screen.getByTestId('inspector-target')).toBeTruthy();
+    expect(screen.getByTestId('inspector-unit-name').textContent).toBe(
+      'Mad Cat Prime',
+    );
+    expect(screen.queryByTestId('inspector-chassis')).toBeNull();
+    expect(document.body.textContent).not.toContain('mad-cat-prime');
     // At exact tier numeric fields are populated.
     expect(screen.getByTestId('inspector-heat')).toBeTruthy();
     expect(screen.getByTestId('inspector-armor')).toBeTruthy();
     expect(screen.getByTestId('inspector-structure')).toBeTruthy();
+  });
+
+  it.each(['exact', 'rough', 'silhouette', 'hidden'] as const)(
+    'shows a distinct stock design only when authorized at %s intel',
+    (tier) => {
+      const opponent = {
+        ...opponentUnit,
+        name: 'Red Two',
+        unitRef: 'locust-lct-1v',
+      };
+      render(
+        <TacticalUnitInspector
+          inspectedUnitId={OPPONENT_ID}
+          session={{ ...session, units: [friendlyUnit, opponent] }}
+          viewerSide={GameSide.Player}
+          fogContact={null}
+          opponentVisibilityScopes={{ [OPPONENT_PLAYER_ID]: tier }}
+        />,
+      );
+      const panel = screen.getByTestId('tactical-unit-inspector');
+      expect(panel.innerHTML).not.toContain(opponent.unitRef);
+      expect(panel.innerHTML.includes('Red Two')).toBe(
+        tier === 'rough' || tier === 'exact',
+      );
+      expect(panel.innerHTML.includes('Locust LCT-1V')).toBe(tier === 'exact');
+      if (tier === 'exact') {
+        expect(screen.getByTestId('inspector-chassis').textContent).toBe(
+          'Locust LCT-1V',
+        );
+      }
+    },
+  );
+
+  it.each([
+    ['locust-lct-1v', 'Locust LCT-1V'],
+    ['unlisted-design-42', 'Unknown Contact'],
+  ])('never uses %s as an exact opponent heading', (unitRef, title) => {
+    render(
+      <TacticalUnitInspector
+        inspectedUnitId={OPPONENT_ID}
+        session={{
+          ...session,
+          units: [friendlyUnit, { ...opponentUnit, name: unitRef, unitRef }],
+        }}
+        viewerSide={GameSide.Player}
+        fogContact={null}
+        opponentVisibilityScopes={{ [OPPONENT_PLAYER_ID]: 'exact' }}
+      />,
+    );
+    expect(screen.getByTestId('inspector-unit-name').textContent).toBe(title);
+    expect(screen.queryByTestId('inspector-chassis')).toBeNull();
+    expect(document.body.innerHTML).not.toContain(unitRef);
   });
 
   it('renders redacted view at hidden tier — zero identifying info in DOM', () => {
@@ -489,6 +585,7 @@ describe('TacticalUnitInspector', () => {
       expect(screen.queryByTestId('inspector-damage-band')).toBeNull();
       expect(screen.queryByTestId('inspector-heat')).toBeNull();
       expect(container.innerHTML).not.toContain('>7<'); // live heat
+      expect(container.innerHTML).not.toContain('mad-cat-prime');
     },
   );
 

@@ -33,6 +33,7 @@ import { ShockSigns } from '../ShockSigns';
 import { smallUnitKind, SmallUnitStatus } from '../SmallUnitStatus';
 import { FriendlyView } from './TacticalUnitInspectorFriendlyView';
 import { RedactedView, TargetView } from './TacticalUnitInspectorTargetViews';
+import { inspectorIdentity } from './TacticalUnitInspectorViewPrimitives';
 
 export interface TacticalUnitInspectorProps {
   /**
@@ -150,8 +151,7 @@ export function TacticalUnitInspector({
       {projection.kind === 'redacted' && <RedactedView />}
       {projection.kind === 'lastKnown' && (
         <FoggedContactPanel
-          name={projection.name}
-          designation={projection.chassis}
+          {...inspectorIdentity(projection)}
           contact={projection}
         />
       )}

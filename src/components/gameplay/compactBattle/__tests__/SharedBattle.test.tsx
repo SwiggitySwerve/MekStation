@@ -115,7 +115,7 @@ it.each([390, 1440])(
       expect(
         orders.querySelector('[data-icon-name="chevrons-right"]'),
       ).toBeVisible();
-      expect(orders).toHaveClass('primaryMove');
+      expect(orders).toHaveClass('primaryOrder');
       expect(screen.getByTestId('compact-system-orders')).not.toBeVisible();
       phoneEquipment();
     }
@@ -137,7 +137,7 @@ it.each([390, 1440])(
       fireEvent.click(orders);
       // The same Hold as on a wide board, once the orders are open.
       expect(closed()).toBeVisible();
-      expect(orders).not.toHaveClass('primaryMove');
+      expect(orders).not.toHaveClass('primaryOrder');
       // The quick tools hold Hold, so this button only names Move.
       expect(orders).toHaveTextContent(/Move$/);
       // The pad stood here first. It makes room for the tools and comes back.
@@ -596,12 +596,20 @@ it('keeps campaign decisions in the details panel and cancels without giving the
   const props = solo(reach(GamePhase.Movement));
   const view = render(<SoloBattleBoard {...props} />);
   const details = openSeatDetails('Campaign');
-  for (const name of ['Finish with AI', 'Concede Battle']) {
+  for (const [name, confirm] of [
+    ['Finish with AI', 'Confirm Finish with AI'],
+    ['Concede Battle', 'Confirm Concede'],
+  ]) {
     const trigger = details.getByRole('button', { name });
+    expect(trigger).not.toHaveAttribute('data-danger-confirm');
     fireEvent.click(trigger);
     const review = details.getByRole('group', { name: name + '?' });
     expect(screen.queryByRole('dialog')).toBeNull();
     const cancel = within(review).getByRole('button', { name: 'Cancel' });
+    expect(cancel).not.toHaveAttribute('data-danger-confirm');
+    expect(
+      within(review).getByRole('button', { name: confirm }),
+    ).toHaveAttribute('data-danger-confirm');
     expect(cancel).toHaveFocus();
     fireEvent.keyDown(cancel, { key: 'Escape' });
     expect(trigger).toHaveFocus();
@@ -634,6 +642,9 @@ it('reviews hosted Eject and Concede beside the sender, never over the map', () 
   const concede = details.getByTestId('concede-button');
   fireEvent.click(concede);
   const review = details.getByRole('group', { name: 'Concede Match?' });
+  expect(
+    within(review).getByRole('button', { name: 'Concede Match' }),
+  ).toHaveAttribute('data-danger-confirm');
   // The move underneath stays open to the player.
   expect(screen.getByRole('button', { name: /^Hold Position/ })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Step forward' })).toBeVisible();
@@ -1134,6 +1145,41 @@ it.each([320, 1440])(
   },
 );
 
+it.each([390, 1440])(
+  'keeps the desktop firing corner available while panels replace the wheel at %i px',
+  (width) => {
+    size(width, 844);
+    const own = solo(reach(GamePhase.WeaponAttack));
+    render(<SoloBattleBoard {...own} />);
+    const corner = (id: string) => {
+      const control = screen.getByTestId(id);
+      if (width === 1440) expect(control).toBeVisible();
+      else expect(control).not.toBeVisible();
+    };
+    const menu = screen.getByTestId('compact-menu');
+    fireEvent.click(menu);
+    corner('attack-twist-control');
+    corner('volley-hold-fire-button');
+    corner('lock-facing');
+    fireEvent.click(menu);
+    const count = aim();
+    fireEvent.click(screen.getByTestId('shot-details'));
+    expect(screen.getByTestId('compact-shot-modifiers')).toBeVisible();
+    expect(screen.getByTestId('attack-weapon-palette')).not.toBeVisible();
+    corner('attack-heat-ledger');
+    corner('volley-undo-button');
+    corner('volley-fire-button');
+    if (width === 1440)
+      expect(screen.getByRole('button', { name: 'Edit facing' })).toBeVisible();
+    fireEvent.click(screen.getByTestId('compact-panel-close'));
+    expect(screen.getByTestId('attack-weapon-palette')).toBeVisible();
+    expect(screen.getByTestId('volley-fire-button')).toHaveTextContent(
+      String(count),
+    );
+    expect(own.onAction).not.toHaveBeenCalled();
+  },
+);
+
 it('shows the same firing wheel, edge tools and roster on the full desktop in both server modes', () => {
   size(1380, 860);
   const battle = reach(GamePhase.WeaponAttack);
@@ -1173,7 +1219,12 @@ it.each([320, 1440])(
     render(<SoloBattleBoard {...own} />);
     const pass = screen.getByRole('button', { name: 'Pass Activation' });
     expect(pass.querySelector('[data-icon-name="no-melee"]')).toBeVisible();
-    fireEvent.click(screen.getByTestId('compact-orders'));
+    const orders = screen.getByTestId('compact-orders');
+    expect(orders.querySelector('[data-icon-name="swords"]')).toBeVisible();
+    expect(orders).toHaveClass('primaryOrder');
+    expect(pass).not.toHaveClass('primaryOrder');
+    fireEvent.click(orders);
+    expect(orders).not.toHaveClass('primaryOrder');
     expect(screen.getByRole('button', { name: 'Pass Activation' })).toBe(pass);
     fireEvent.click(pass);
     expect(own.onAction.mock.calls).toEqual([

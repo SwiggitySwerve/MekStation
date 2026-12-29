@@ -156,7 +156,12 @@ function awaitedNames(
   const unnamed = pendingSlots.filter(
     (slot) => !seats.some((seat) => seat.occupant && seat.slotId === slot),
   );
-  return [...Array.from(names.values()), ...unnamed];
+  const labels = Array.from(names.values());
+  if (unnamed.length > 0)
+    labels.push(
+      unnamed.length === 1 ? 'a player' : `${unnamed.length} players`,
+    );
+  return labels;
 }
 
 export interface IMatchPauseOverlayProps {
@@ -229,8 +234,12 @@ export function MatchPauseOverlay({
         {counting && (
           <span data-testid="match-pause-countdown">{seconds}s</span>
         )}
-        <div data-pause-actions="" className="empty:hidden" ref={setDecision} />
       </BattleHeading>
+      <div
+        data-pause-actions=""
+        className="shrink-0 empty:hidden"
+        ref={setDecision}
+      />
       <div className="@container/pause relative flex min-h-0 flex-col">
         <BattleScrollRim className={scrollStyles.rim} />
         <div data-battle-scroll="" className={scrollStyles.recovery}>
@@ -287,7 +296,7 @@ export function MatchPauseOverlay({
               {rejoin}
             </PauseRecoveryHost.Provider>
             {footer && (
-              <BattleSection className="w-full max-w-sm px-2">
+              <BattleSection className="w-full max-w-sm snap-end px-2">
                 {footer}
               </BattleSection>
             )}

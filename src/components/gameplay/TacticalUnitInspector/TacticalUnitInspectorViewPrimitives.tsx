@@ -3,10 +3,34 @@ import React from 'react';
 import type { IInspectorProjection } from '@/types/gameplay/TacticalInspectorInterfaces';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { nameEchoesUnitIdentity } from '@/utils/gameplay/unitIdentityName';
+
+import { recordedUnitName } from '../recordedUnitName';
 
 type FriendlyProjection = Extract<IInspectorProjection, { kind: 'friendly' }>;
 
 type TargetProjection = Extract<IInspectorProjection, { kind: 'target' }>;
+
+/** Only resolve a design when the projection grants its catalog reference. */
+export function inspectorIdentity({
+  name,
+  chassis,
+  unitId,
+}: Pick<TargetProjection, 'name' | 'chassis' | 'unitId'>): {
+  readonly name: string | null;
+  readonly designation: string | null;
+} {
+  if (!chassis || !name) return { name, designation: null };
+  const label = recordedUnitName(chassis);
+  const design = label === chassis ? null : label;
+  if (nameEchoesUnitIdentity({ id: unitId, name, unitRef: chassis })) {
+    return { name: design ?? 'Unknown Contact', designation: null };
+  }
+  return {
+    name,
+    designation: design && !name.includes(design) ? design : null,
+  };
+}
 
 interface InfoRowProps {
   readonly label: string;
@@ -42,6 +66,7 @@ function StatusFlags({
 }: {
   readonly projection: FriendlyProjection | TargetProjection;
 }): React.ReactElement | null {
+  const wreck = projection.kind === 'target' && projection.destroyed;
   const flags = [
     {
       show: projection.destroyed,
@@ -50,13 +75,13 @@ function StatusFlags({
       tone: 'text-tactical-danger',
     },
     {
-      show: projection.shutdown,
+      show: !wreck && projection.shutdown,
       label: 'Shutdown',
       icon: 'power',
       tone: 'text-tactical-warning',
     },
     {
-      show: projection.prone,
+      show: !wreck && projection.prone,
       label: 'Prone',
       icon: 'go-prone',
       tone: 'text-tactical-primary',

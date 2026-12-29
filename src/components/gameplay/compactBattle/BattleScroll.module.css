@@ -48,6 +48,14 @@
    before Network Help. Shrinking past 120px would clip a focused exit
    when keyboard navigation scrolls away from a seven-line decision. */
 @container pause (width < 320px) {
+  /* Below the pinned answer the short board fits a 4px inset and five
+     complete lines. Release the cap when reading the rest of the list. */
+  [data-pause-window]:has([data-pause-actions] button)
+    .rim[data-scrolling]:not([data-scrolled])
+    + .recovery {
+    max-height: 84px;
+  }
+
   .rim[data-scrolled] + .recovery:has([data-network-recovery]) {
     max-height: 7.5rem;
   }

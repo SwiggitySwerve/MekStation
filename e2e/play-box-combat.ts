@@ -81,7 +81,7 @@ export async function combatOrder(
 }
 
 // Friendly units have a record sheet. The opponent inspector deliberately
-// reports a condition band. The pointer trial inspects every loss too.
+// reports a condition band for survivors and only the loss for wrecks.
 async function readRoster(page: Page, ids: string[], pointer: boolean) {
   const units: Record<string, string[]> = {};
   for (const id of ids) {
@@ -111,17 +111,22 @@ async function readRoster(page: Page, ids: string[], pointer: boolean) {
       }
       await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
       const band = panel.getByTestId('inspector-damage-band');
-      if (await band.isVisible()) {
+      if (await panel.getByTestId('inspector-target').isVisible()) {
         await expect(
           panel.locator(
             '[data-testid^="location-armor-"], [data-testid^="location-structure-"], [data-testid="heat-value"], [data-testid="inspector-armor"], [data-testid="inspector-structure"], [data-testid="inspector-heat"]',
           ),
         ).toHaveCount(0);
-        if (destroyed)
-          await expect(
-            panel.getByTestId('inspector-status-flags'),
-          ).toContainText('Destroyed');
-        units[id] = [await band.innerText()];
+        if (destroyed) {
+          await expect(panel.getByTestId('inspector-status-flags')).toHaveText(
+            'Destroyed',
+          );
+          await expect(band).toHaveCount(0);
+          units[id] = [];
+        } else {
+          await expect(band).toBeVisible();
+          units[id] = [await band.innerText()];
+        }
       } else {
         if (destroyed)
           await expect(
@@ -211,7 +216,9 @@ export function verifyRosterViews(
       const wanted =
         seat === value.side
           ? ['heat-value=' + heat, ...value.cells]
-          : [value.band];
+          : destroyed
+            ? []
+            : [value.band];
       expect(views[index][id], id + ' on ' + seat).toEqual([
         ...flags,
         ...wanted,

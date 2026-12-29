@@ -346,6 +346,40 @@ it('uses the compact board’s shared shot and adjacent pager without a results 
   expect(select).toHaveBeenCalledWith(shots[1].sequence);
 });
 
+it('keeps finished damage beside the count and leads with the weapon, target and roll', () => {
+  const hit = createAttackResolvedEvent(
+    'g',
+    1,
+    2,
+    'whm',
+    'blr',
+    'ppc',
+    4,
+    4,
+    true,
+    'left_torso',
+    10,
+  );
+  render(
+    <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
+      <VolleyReview
+        state={{ ...state, status: GameStatus.Completed }}
+        events={[hit, { ...hit, sequence: 2 }]}
+        names={{ whm: 'Warhammer WHM-6R', blr: 'BattleMaster BLR-1G' }}
+        weaponNames={{ ppc: 'PPC' }}
+      />
+    </BattleSurface.Provider>,
+  );
+  const pager = screen.getByRole('group', { name: 'Shot navigation' });
+  expect(pager).toHaveTextContent('10 damage');
+  expect(pager.querySelector('[data-icon-name="impact"]')).toBeVisible();
+  const report = screen.getByTestId('shot-description');
+  expect(report).toHaveTextContent(
+    /^PPC hit BattleMaster BLR-1G \(rolled 4, needed 4\+\).*Left Torso.*Warhammer WHM-6R$/,
+  );
+  expect(report).not.toHaveTextContent('damage');
+});
+
 // @spec docs/features/playing-a-battle.md#the-battle-screen
 it('keeps the finished shot count with both arrows and separates the loss from the roll', () => {
   const shots = [
@@ -390,9 +424,10 @@ it('keeps the finished shot count with both arrows and separates the loss from t
   expect(pager).toHaveTextContent('1 of 2');
   expect(previous).toBeDisabled();
   expect(review).toHaveTextContent(
-    'Marauder MAD-3R PPC missed Atlas AS7-D (rolled 4, needed 7+)',
+    'PPC missed Atlas AS7-D (rolled 4, needed 7+) From Marauder MAD-3R',
   );
-  expect(pager).toHaveTextContent('Miss · Short by 3');
+  expect(pager).toHaveTextContent('Short by 3');
+  expect(review.textContent!.match(/miss/gi)).toHaveLength(1);
   const attack = within(review).getByTestId('shot-description');
   expect(attack).toHaveTextContent('PPC missed');
   next.focus();
@@ -401,7 +436,7 @@ it('keeps the finished shot count with both arrows and separates the loss from t
   expect(next).toBeDisabled();
   expect(previous).toHaveFocus();
   expect(review).toHaveTextContent(
-    'Atlas AS7-D AC/20 hit Marauder MAD-3R (rolled 10, needed 6+): 20 damage to Head',
+    'AC/20 hit Marauder MAD-3R (rolled 10, needed 6+): 20 damage to Head From Atlas AS7-D',
   );
   expect(within(pager).getByText('Target destroyed')).toBeVisible();
   expect(within(review).getByTestId('shot-description')).not.toBe(attack);
