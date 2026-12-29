@@ -27,52 +27,63 @@ function placeMark(actor: Element, id: string, box: DOMRect) {
 }
 
 it.each([
-  ['ignores the hidden pad below a free mover', 480, 160, '', ''],
-  ['leaves the bottom edge to the mover', 670, 370, 'start', ''],
+  ['ignores the hidden pad below a free mover', 480, 160, '', '', false],
+  ['leaves the bottom edge to the mover', 670, 370, 'start', '', false],
   ['clears a name below the enemy base', 380, 535, 'start', '', true],
-  ['fits between the enemy above and the mover below', 560, 160, '', '168px'],
-  ['protects the mover if neither edge can clear both', 670, 90, 'start', ''],
-] as const)(
-  'a phone record %s',
-  (_, moverY, enemyY, expected, limit, name?: boolean) => {
-    size(390, 844);
-    render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
-    jest
-      .spyOn(
-        screen.getByTestId('unit-token-' + playerId),
-        'getBoundingClientRect',
-      )
-      .mockReturnValue(new DOMRect(165, moverY, 60, 50));
-    const enemy = screen.getByTestId('unit-token-' + opponentId);
-    jest
-      .spyOn(enemy, 'getBoundingClientRect')
-      .mockReturnValue(new DOMRect(165, enemyY, 60, 50));
-    if (name)
-      placeMark(enemy, 'tabletop-label', new DOMRect(130, enemyY + 54, 85, 20));
-    // The phone hides the pad but keeps its grid and the bottom-row actions.
-    jest
-      .spyOn(screen.getByTestId('order-corner'), 'getBoundingClientRect')
-      .mockReturnValue(new DOMRect(286, 688, 96, 148));
-    const sheet = screen.getByTestId('compact-panel');
-    jest
-      .spyOn(sheet, 'getBoundingClientRect')
-      .mockImplementation(
-        () =>
-          new DOMRect(
-            8,
-            sheet.style.placeSelf.startsWith('start') ? 62 : 594,
-            374,
-            188,
-          ),
-      );
-    fireEvent.click(screen.getByTestId('compact-focus'));
-    fireEvent.click(screen.getByTestId('compact-unit'));
-    expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
-    expect(screen.getByTestId('order-corner')).toHaveAttribute('data-away');
-    expect(sheet.style.placeSelf).toBe(expected);
-    expect(sheet.style.maxHeight).toBe(limit);
-  },
-);
+  [
+    'fits between the enemy above and the mover below',
+    560,
+    160,
+    '',
+    '168px',
+    false,
+  ],
+  [
+    'protects the mover if neither edge can clear both',
+    670,
+    90,
+    'start',
+    '',
+    false,
+  ],
+] as const)('a phone record %s', (_, moverY, enemyY, expected, limit, name) => {
+  size(390, 844);
+  render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+  jest
+    .spyOn(
+      screen.getByTestId('unit-token-' + playerId),
+      'getBoundingClientRect',
+    )
+    .mockReturnValue(new DOMRect(165, moverY, 60, 50));
+  const enemy = screen.getByTestId('unit-token-' + opponentId);
+  jest
+    .spyOn(enemy, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(165, enemyY, 60, 50));
+  if (name)
+    placeMark(enemy, 'tabletop-label', new DOMRect(130, enemyY + 54, 85, 20));
+  // The phone hides the pad but keeps its grid and the bottom-row actions.
+  jest
+    .spyOn(screen.getByTestId('order-corner'), 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(286, 688, 96, 148));
+  const sheet = screen.getByTestId('compact-panel');
+  jest
+    .spyOn(sheet, 'getBoundingClientRect')
+    .mockImplementation(
+      () =>
+        new DOMRect(
+          8,
+          sheet.style.placeSelf.startsWith('start') ? 62 : 594,
+          374,
+          188,
+        ),
+    );
+  fireEvent.click(screen.getByTestId('compact-focus'));
+  fireEvent.click(screen.getByTestId('compact-unit'));
+  expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+  expect(screen.getByTestId('order-corner')).toHaveAttribute('data-away');
+  expect(sheet.style.placeSelf).toBe(expected);
+  expect(sheet.style.maxHeight).toBe(limit);
+});
 
 it('keeps the phone team list off the waypoint and the record off the mover without moving the map', () => {
   size(320, 568);
@@ -116,9 +127,9 @@ it('keeps the phone team list off the waypoint and the record off the mover with
 });
 
 it.each([
-  ['keeps a clear lower left', 550, 580, 610, 318, '', ''],
-  ['leaves the active miniature clear', 338, 580, 610, 318, 'start', ''],
-  ['leaves the first waypoint clear', 510, 580, 422, 318, 'start', ''],
+  ['keeps a clear lower left', 550, 580, 610, 318, '', '', false],
+  ['leaves the active miniature clear', 338, 580, 610, 318, 'start', '', false],
+  ['leaves the first waypoint clear', 510, 580, 422, 318, 'start', '', false],
   [
     'uses the opposite rail when both left corners are blocked',
     338,
@@ -127,6 +138,7 @@ it.each([
     318,
     'start end',
     '',
+    false,
   ],
   [
     'scrolls a tall record above the pad',
@@ -136,6 +148,7 @@ it.each([
     710,
     'start end',
     '642px',
+    false,
   ],
   [
     'stays below the first step when the other rail has a unit',
@@ -149,7 +162,7 @@ it.each([
   ],
 ] as const)(
   'a movement sheet %s',
-  (_, actorX, actorY, stepX, height, expected, limit, enemy?: boolean) => {
+  (_, actorX, actorY, stepX, height, expected, limit, enemy) => {
     size(1440, 900);
     render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
     const actor = screen.getByTestId('unit-token-' + playerId);
