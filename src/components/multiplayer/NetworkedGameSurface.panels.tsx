@@ -160,12 +160,15 @@ export function MatchActions({
   children,
 }: React.PropsWithChildren<{
   readonly guidance: string | undefined;
-}>): React.ReactElement {
+}>): React.ReactElement | null {
   const [expanded, setExpanded] = React.useState(false);
   const instructions = React.useId();
+  const hasActions = React.Children.toArray(children).length > 0;
+  if (!hasActions && !guidance) return null;
+  const heading = hasActions ? 'Actions' : 'Phase Guide';
   return (
-    <div role="group" aria-label="Actions" className={styles.actions}>
-      <strong className="mr-auto font-semibold">Actions</strong>
+    <div role="group" aria-label={heading} className={styles.actions}>
+      <strong className="mr-auto font-semibold">{heading}</strong>
       {children}
       {guidance && (
         <>

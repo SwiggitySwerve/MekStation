@@ -2,6 +2,65 @@ import { act, renderHook } from '@testing-library/react';
 
 import { useMapControlInsets } from '../useMapInteraction.controlInsets';
 
+it.each([false, true])(
+  'fits Shot Details over the 320px wheel and restores the wheel on close (space reserved: %s)',
+  (reserved) => {
+    const battle = document.createElement('div');
+    battle.dataset.battleRoot = 'compact';
+    battle.dataset.phoneBattle = 'true';
+    battle.dataset.shooting = 'true';
+    battle.dataset.longTurnList = 'true';
+    battle.innerHTML =
+      '<main><div></div><span data-map-fit-inset="wheel"></span><i data-map-fit-inset></i></main>';
+    const cameraLayerRef = { current: battle.querySelector('div')! };
+    const viewport = { width: 320, height: 568, left: 0, top: 0 };
+    const wheel = battle.querySelector('span')!;
+    wheel.getBoundingClientRect = () =>
+      battle.dataset.panel
+        ? new DOMRect(124, 343, 192, 221)
+        : new DOMRect(124, 345, 192, 141);
+    battle.querySelector('i')!.getBoundingClientRect = () =>
+      reserved ? new DOMRect(154, 250, 162, 264) : new DOMRect();
+    const { result, rerender } = renderHook(() =>
+      useMapControlInsets(
+        {
+          cameraLayerRef,
+          viewportRect: () => viewport,
+          viewportSize: viewport,
+        },
+        true,
+        {
+          trackControls: true,
+          fitActivation: 'marauder/phone',
+          holdFitInsets: !!battle.dataset.panel,
+        },
+      ),
+    );
+    const initial = result.current.insetsForFit(viewport);
+    expect(initial).toHaveLength(2);
+    expect(initial[0]).toEqual({ x: 124, y: 345, width: 192, height: 141 });
+    const sheet = battle.appendChild(document.createElement('section'));
+    battle.dataset.panel = 'volley';
+    sheet.dataset.battlePanel = 'volley';
+    sheet.getBoundingClientRect = () => new DOMRect(154, 303, 162, 207);
+    rerender();
+    const details = { x: 154, y: 303, width: 162, height: 207 };
+    expect(result.current.controlInsets).toContainEqual({
+      ...details,
+      window: true,
+    });
+    const opened = result.current.insetsForFit(viewport);
+    if (reserved) expect(opened).toBe(initial);
+    else expect(opened).toContainEqual(expect.objectContaining(details));
+    rerender();
+    expect(result.current.fitInsets()).toBe(opened);
+    sheet.remove();
+    delete battle.dataset.panel;
+    rerender();
+    expect(result.current.fitInsets()).toEqual(initial);
+  },
+);
+
 it('fits an open Strafe dialog outside the map during a volley and releases it on close', async () => {
   const battle = document.createElement('div');
   battle.dataset.battleRoot = 'compact';

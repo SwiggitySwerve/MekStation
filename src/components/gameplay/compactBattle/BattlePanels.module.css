@@ -72,13 +72,21 @@
   margin-inline-start: 0;
   width: min(100%, 22rem);
   /* 45px heading, then whole rows with their dividers. */
-  max-height: min(100%, clamp(90px, round(down, 22cqmax, 45px), 225px));
+  max-height: min(
+    100%,
+    clamp(90px, round(down, var(--details-height, 22cqmax), 45px), 225px)
+  );
 }
-/* On nearly square phones, leave space for the result and its inbox. */
-@container battle (width <= 480px) and (height <= 480px) {
+/* A finished volley keeps the result, replay, inbox and shot count. Give
+   Details at most half the long edge, with room for two 44px actions. */
+.battle[data-finished][data-phone-battle]
+  > .panel[data-battle-panel='details'] {
+  width: min(100%, clamp(15rem, 50cqmax, 22rem));
+}
+@container battle (width < 360px) or (height < 360px) {
   .battle[data-finished][data-phone-battle]
     > .panel[data-battle-panel='details'] {
-    width: min(100%, 80cqmin);
+    --details-height: 18cqmax;
   }
 }
 /* The campaign needs two rows for the rules and connection at the end.
@@ -90,6 +98,11 @@
     ):not(:has([data-correction-form], [data-order-confirmation])) {
     max-height: min(100%, 135px);
     width: min(100%, 78cqmin);
+    /* Returning from Preview to Copy should show both rows. A longer
+       mission name can still scroll freely between them. */
+    .body:has([data-testid='coop-mission-details'] details[open]) {
+      scroll-snap-type: y proximity;
+    }
   }
 }
 .panel[data-battle-panel='details'] > [data-wheel-rim] {
@@ -102,7 +115,7 @@
   scroll-padding: 0;
 }
 .panel[data-battle-panel='details']
-  > .body:not(:focus-within, :has(details[open])) {
+  > .body:not(:focus-within):not(:has(details[open])) {
   scroll-snap-type: y proximity;
 }
 .panel[data-battle-panel='details']

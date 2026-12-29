@@ -363,7 +363,7 @@ describe('private concession decisions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agree to Concede' }));
     expect(screen.getByRole('button', { name: 'Confirm Vote' })).toBeVisible();
     expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
-      /your side loses immediately/,
+      'If all teammates agree, your side loses at once.',
     );
     expect(onConcede).not.toHaveBeenCalled();
   });

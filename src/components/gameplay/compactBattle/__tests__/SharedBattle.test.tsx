@@ -589,7 +589,8 @@ it('names the one player it waits for, and follows a seat move', () => {
   );
   rerender(board(''));
   expect(waiting()).toHaveTextContent('Bravo’s Turn');
-  expect(waiting()).toHaveAccessibleName('Waiting for opponent');
+  expect(waiting()).toHaveAccessibleName('Waiting for Bravo');
+  expect(waiting()).toHaveAttribute('title', 'Waiting for Bravo');
 });
 
 it('keeps campaign decisions in the details panel and cancels without giving the AI control', () => {

@@ -4,4 +4,4 @@ export const CONCEDE_SIDE_WARNING =
 
 /** Another teammate can answer while the confirmation is open. */
 export const CONCEDE_VOTE_WARNING =
-  'When all teammates agree, your side loses immediately.';
+  'If all teammates agree, your side loses at once.';

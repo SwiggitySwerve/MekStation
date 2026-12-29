@@ -84,6 +84,32 @@ it('reveals the entire warning inside the scrolling details when opened', () => 
   expect(body.scrollTop).toBe(70);
 });
 
+it('reveals Preview on collapse only while it still has keyboard focus', () => {
+  render(
+    <div data-battle-scroll="">
+      <CoopMissionDetails campaignId="one" watching={false} />
+    </div>,
+  );
+  const summary = screen.getByText('Preview').closest('summary')!;
+  const body = summary.closest<HTMLElement>('[data-battle-scroll]')!;
+  const details = summary.closest('details')!;
+  jest
+    .spyOn(body, 'getBoundingClientRect')
+    .mockReturnValue({ top: 50, bottom: 140 } as DOMRect);
+  jest
+    .spyOn(summary.closest('[data-battle-row]')!, 'getBoundingClientRect')
+    .mockReturnValue({ top: 5, bottom: 50 } as DOMRect);
+  body.scrollTop = 90;
+  summary.focus();
+  fireEvent(details, new Event('toggle'));
+  expect(body.scrollTop).toBe(45);
+
+  screen.getByRole('link', { name: 'Open campaign' }).focus();
+  body.scrollTop = 90;
+  fireEvent(details, new Event('toggle'));
+  expect(body.scrollTop).toBe(90);
+});
+
 it('shows the recorded rule status beside its disclosure, keeping the version and values inside', async () => {
   const user = userEvent.setup();
   render(

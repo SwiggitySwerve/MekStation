@@ -405,7 +405,9 @@ it.each([
     );
     fireEvent.click(screen.getByRole('button', { name: 'Agree to Concede' }));
     const dialog = screen.getByRole('group', { name: 'Agree to Concede?' });
-    expect(dialog).toHaveAccessibleDescription(/your side loses immediately/);
+    expect(dialog).toHaveAccessibleDescription(
+      'If all teammates agree, your side loses at once.',
+    );
     fireEvent.click(screen.getByTestId('concede-button-cancel'));
     expect(dialog).not.toBeInTheDocument();
     expect(send).not.toHaveBeenCalled();

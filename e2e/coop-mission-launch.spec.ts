@@ -103,7 +103,29 @@ async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
     await expect(warning).toBeInViewport({ ratio: 1 });
     if (width < 1440) await expectClearBoard(page, 'Co-op preview ' + role);
     await page.screenshot({ path: path('preview') });
-    await mission.scrollIntoViewIfNeeded();
+    if (Math.max(width, height) < 640) {
+      const summary = details.locator('summary').filter({ hasText: 'Preview' });
+      const copy = details.getByRole('button', { name: 'Copy Encounter' });
+      await expect(summary).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(warning).toBeHidden();
+      await expect(summary).toBeFocused();
+      await expect(summary).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Space');
+      await expect(warning).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Shift+Tab');
+      await expect(copy).toBeFocused();
+      for (const control of [
+        details.getByRole('link', { name: 'Back to Missions' }),
+        copy,
+        summary,
+        details.getByRole('link', { name: 'Open campaign' }),
+      ]) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+      }
+    } else {
+      await mission.scrollIntoViewIfNeeded();
+    }
     await expect(mission).toBeInViewport({ ratio: 1 });
     const expanded = await measureName();
     expect(expanded).toMatchObject({ clipped: false, overflows: false });

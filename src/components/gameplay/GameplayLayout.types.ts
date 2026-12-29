@@ -88,7 +88,7 @@ export interface IServerBattleControls {
   readonly viewerId?: string;
   /** Who commands a unit of this side that is not this player's to order. */
   readonly commandedBy?: (unitId: string) => string | undefined;
-  /** The one player who commands the other side, as `soleOpponentName`. */
+  /** The opposing player, or the public side name when no single player is known. */
   readonly opponentName?: string | undefined;
   /** The lobby's names for the sides, to say who won. */
   readonly sideNames?: LobbySideNames;

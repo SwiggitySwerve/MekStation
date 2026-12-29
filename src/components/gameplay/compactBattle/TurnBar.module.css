@@ -62,9 +62,9 @@
 .roundWindow:has(li:not([hidden]) [data-testid='phase-change-announcer']) {
   position: relative;
   /* The current actor takes precedence over the transient first-mover text. */
-  &:has(.waiting) .roundBody > [data-map-label-inset],
-  &:not(:has(.waiting)) .turnRow :is(.status, .pending) > *,
-  &:not(:has(.waiting)) .turnRow > .pendingSlot::before {
+  .turnRow:has(.waiting) + .roundBody > [data-map-label-inset],
+  .turnRow:not(:has(.waiting)) :is(.status, .pending) > :is(span, strong, svg),
+  .turnRow:not(:has(.waiting)) > .pendingSlot::before {
     opacity: 0;
   }
   .roundBody > [data-map-label-inset] {

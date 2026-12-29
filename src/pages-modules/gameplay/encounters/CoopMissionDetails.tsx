@@ -95,11 +95,15 @@ export function CoopMissionDetails({
             <details
               className="group min-w-0 flex-1"
               onToggle={(event) => {
-                const text = warning.current;
-                const body = text?.closest('[data-battle-scroll]');
-                if (!event.currentTarget.open || !text || !body) return;
+                const target = event.currentTarget.open
+                  ? warning.current
+                  : event.currentTarget
+                      .querySelector('summary:focus-visible')
+                      ?.closest('[data-battle-row]');
+                const body = target?.closest('[data-battle-scroll]');
+                if (!target || !body) return;
                 const view = body.getBoundingClientRect();
-                const box = text.getBoundingClientRect();
+                const box = target.getBoundingClientRect();
                 if (box.bottom > view.bottom)
                   body.scrollTop += box.bottom - view.bottom;
                 else if (box.top < view.top)

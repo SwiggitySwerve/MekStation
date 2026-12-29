@@ -3427,6 +3427,11 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
       math.locator('[data-shot-symbol="minimum_range"]'),
     ).toBeInViewport({ ratio: 1 });
     await checkFiringRails(page);
+    if (height === 568 || width === 390) {
+      await page.screenshot({
+        path: info.outputPath(`queued-shot-details-${width}.png`),
+      });
+    }
     if (width === 720) {
       await page.setViewportSize(viewport(320, 568));
       await expect(panel(page)).toBeInViewport({ ratio: 1 });

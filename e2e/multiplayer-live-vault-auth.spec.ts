@@ -852,10 +852,12 @@ test.describe('multiplayer live vault-auth flow', () => {
       await advance.click();
       const { winner, first } = await deferToOtherSeat(hostPage, guestPage);
 
-      // The winner is waiting. The opponent's turn label makes this bar
-      // wider than the announcement, even on a wide screen.
+      // Keep the acting side and phase in place while the live region
+      // announces who moves first.
       const notice = winner.getByTestId('phase-change-announcer');
       await expect(notice).toBeVisible();
+      await expect(notice).toHaveRole('status');
+      await expect(notice).toContainText('moves first');
       const round = winner.locator('[data-battle-window="round"]');
       const widths = () =>
         round.evaluate((bar) => [
@@ -865,12 +867,21 @@ test.describe('multiplayer live vault-auth flow', () => {
             .getBoundingClientRect().width,
         ]);
       const during = await widths();
-      // The first mover borrows the whole line, including the other
-      // player's side marker and name. The waiting button keeps its space.
       const actorLabel = round.locator('[data-side]').filter({
         has: winner.getByTestId('sp-advance-phase-button'),
       });
-      await expect(actorLabel).toHaveCSS('opacity', '0');
+      const messageList = round
+        .locator('[data-battle-scroll] > [data-map-label-inset]')
+        .filter({ has: notice });
+      const phase = round.getByTestId('phase-name');
+      await expect(messageList).toHaveCSS('opacity', '0');
+      await expect(actorLabel).toHaveCSS('opacity', '1');
+      await expect(phase).toContainText(/Movement/i);
+      expect(
+        await phase.evaluate((el) =>
+          el.checkVisibility({ checkOpacity: true }),
+        ),
+      ).toBe(true);
       await expect(notice).toBeHidden();
       await expect(actorLabel).toHaveCSS('opacity', '1');
       expect(await widths()).toEqual(during);
@@ -1113,6 +1124,16 @@ test.describe('multiplayer live vault-auth flow', () => {
       await spectatorPage.screenshot({
         path: info.outputPath('spectator-movement.png'),
       });
+      const exit = spectatorPage.getByRole('link', {
+        name: 'Back to Multiplayer',
+      });
+      await spectatorPage.setViewportSize({ width: 1440, height: 900 });
+      await openBattleDetails(spectatorPage, 'Match Details');
+      await expect(exit).toBeInViewport({ ratio: 1 });
+      await spectatorPage.screenshot({
+        path: info.outputPath('spectator-details-1440.png'),
+      });
+      await closeBattlePanel(spectatorPage);
       await spectatorPage.setViewportSize({ width: 320, height: 568 });
       await expectWatcherBoard(spectatorPage);
       await expect(battlePhase(spectatorPage)).toHaveAccessibleDescription(
@@ -1125,11 +1146,12 @@ test.describe('multiplayer live vault-auth flow', () => {
       });
       const spectatorMenu = battleMenu(spectatorPage);
       await openBattleDetails(spectatorPage, 'Match Details');
-      const exit = spectatorPage.getByRole('link', {
-        name: 'Back to Multiplayer',
-      });
       await expect(exit).toHaveAttribute('href', '/multiplayer');
       await expect(exit).toBeInViewport({ ratio: 1 });
+      await expectClearBoard(spectatorPage, 'Spectator Match Details');
+      await spectatorPage.screenshot({
+        path: info.outputPath('spectator-details-320.png'),
+      });
       await expect(spectatorPage.getByTestId('concede-button')).toHaveCount(0);
       await expect(spectatorPage.getByTestId('eject-button')).toHaveCount(0);
       await spectatorPage.keyboard.press('Escape');
@@ -1590,6 +1612,27 @@ test.describe('multiplayer live vault-auth flow', () => {
         await expect(
           page.getByRole('link', { name: 'Back to Multiplayer' }),
         ).toBeVisible();
+        // A finished volley keeps the shot count, inbox and replay controls
+        // alongside Details. Check both sides of the whole-row breakpoints.
+        for (const [width, height] of [
+          [320, 480],
+          [360, 640],
+          [480, 320],
+          [568, 320],
+          [640, 320],
+          [844, 320],
+        ]) {
+          await page.setViewportSize({ width, height });
+          await expect(battlePanel(page)).toBeInViewport({ ratio: 1 });
+          await expect(page.getByTestId('compact-round-bar')).toHaveCSS(
+            'height',
+            '44px',
+          );
+          await expectClearBoard(page, 'Match Details after a volley');
+          await page.screenshot({
+            path: info.outputPath(`${name}-volley-details-${width}.png`),
+          });
+        }
         await closeBattlePanel(page);
       }
       for (const page of viewers)

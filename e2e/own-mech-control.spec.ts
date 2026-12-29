@@ -333,7 +333,7 @@ test('unanimous team concession ends the match only after the last vote is confi
     const cancel = review.getByRole('button', { name: 'Cancel' });
     const confirm = review.getByRole('button', { name: 'Confirm Vote' });
     await expect(review).toHaveAccessibleDescription(
-      'When all teammates agree, your side loses immediately.',
+      'If all teammates agree, your side loses at once.',
     );
     await expect(cancel).toBeFocused();
     await picture(

@@ -541,12 +541,15 @@ describe('two players on one side of a hosted match', () => {
     session: IGameSession = battle,
     pausedInfo: IMatchPausedInfo | null = null,
     away?: IAwayState,
-    { spectator = false, backgroundRecovery = false } = {},
+    { spectator = false, backgroundRecovery = false, withExit = false } = {},
     intentError: ReturnType<typeof lastOrderNotice> = null,
   ) {
     const page = (state = away) => (
       <NetworkedGameSurface
         spectator={spectator}
+        roomHeader={
+          withExit ? <a href="/multiplayer">Back to Multiplayer</a> : undefined
+        }
         fitViewport
         mirrorSession={buildMirrorSession(session.events)}
         mirrorEvents={session.events}
@@ -670,6 +673,25 @@ describe('two players on one side of a hosted match', () => {
     expect(screen.getByTestId('networked-surface-side')).not.toHaveTextContent(
       'You ·',
     );
+  });
+
+  it('puts the spectator exit before the phase explanation without offering orders', () => {
+    show('pid_watcher', battle, null, undefined, {
+      spectator: true,
+      withExit: true,
+    });
+    openDetails();
+    const details = within(screen.getByTestId('networked-surface-side'));
+    const exit = details.getByRole('link', { name: 'Back to Multiplayer' });
+    const hint = details.getByRole('button', { name: 'Phase instructions' });
+    expect(exit).toAppearBefore(hint);
+    expect(
+      details.getByRole('group', { name: 'Phase Guide' }),
+    ).toContainElement(hint);
+    expect(details.queryByRole('group', { name: 'Actions' })).toBeNull();
+    fireEvent.click(hint);
+    expect(details.getByText(/Routes stay on the map/)).toBeVisible();
+    expect(onSendGameIntent).not.toHaveBeenCalled();
   });
 
   it('offers orders to the player whose unit is up', () => {
@@ -1201,7 +1223,7 @@ describe('two players on one side of a hosted match', () => {
           name: 'Agree to Concede?',
         }),
       ).toHaveAccessibleDescription(
-        'When all teammates agree, your side loses immediately.',
+        'If all teammates agree, your side loses at once.',
       );
       expect(onSendGameIntent).not.toHaveBeenCalled();
       fireEvent.click(screen.getByTestId('concede-button-confirm'));

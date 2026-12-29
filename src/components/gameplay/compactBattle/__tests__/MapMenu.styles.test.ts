@@ -163,11 +163,11 @@ it('floats Match Details over the same map for every hosted role', () => {
     expect(rule.selector).not.toContain('data-viewer-role');
     if (rule.selector.includes('[data-phone-battle]'))
       rule.walkDecls('max-height', (decl) => {
-        limits.push(decl.value);
+        limits.push(decl.value.replace(/\s+/g, ''));
       });
   });
   expect(limits).toContain(
-    'min(100%, clamp(90px, round(down, 22cqmax, 45px), 225px))',
+    'min(100%,clamp(90px,round(down,var(--details-height,22cqmax),45px),225px))',
   );
 });
 
@@ -193,7 +193,12 @@ it('uses the same whole action rows before and after the result', () => {
   const heading = 44 + 1;
   const action = 44 + 1;
   expect(panels).toContain(
-    `clamp(${heading + action}px, round(down, 22cqmax, ${action}px), ${heading + 4 * action}px)`,
+    `clamp(${heading + action}px, round(down, var(--details-height, 22cqmax), ${action}px), ${heading + 4 * action}px)`,
+  );
+  // With the shot count and inbox on a short phone, add the second row
+  // later. The heading and controls still use the same 45px step.
+  expect(panels).toMatch(
+    /@container battle \(width < 360px\) or \(height < 360px\)\s*\{\s*\.battle\[data-finished\]\[data-phone-battle\]\s*> \.panel\[data-battle-panel='details'\]\s*\{[^}]*--details-height: 18cqmax;/,
   );
 });
 

@@ -60,6 +60,7 @@
   }
   /* Two entire rows fit below the heading on a short phone. */
   .warning {
+    scroll-snap-align: start;
     min-height: 90px;
     display: grid;
     align-items: center;

@@ -18,6 +18,7 @@ import {
   hasPendingActivation,
   projectActiveUnitId,
 } from '@/hooks/gameplay/phaseQueueProjection';
+import { activeSideFromSession } from '@/lib/multiplayer/turnOwnership';
 import { BattleDraftContext } from '@/stores/useGameplayStore';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
 import {
@@ -206,7 +207,7 @@ function ProjectedBattle({
   commandedBy,
   sideNames,
   result,
-  opponentName,
+  opponentName: soleOpponent,
   viewerId,
   mode,
   paused,
@@ -299,6 +300,17 @@ function ProjectedBattle({
   const active = state.status === GameStatus.Active;
   const allowed = active && gate.available && inSync;
   const waiting = opponent && !onOpponent;
+  // The visible label, tooltip and spoken announcement use the same public
+  // name. A fogged turn may name the side without identifying its unit.
+  const activeSide =
+    waiting && !waitingFor && !soleOpponent && sideNames
+      ? activeSideFromSession(session)
+      : null;
+  const opponentName =
+    soleOpponent ??
+    (activeSide && activeSide !== playerSide
+      ? sideNames?.[activeSide]
+      : undefined);
   const phaseEnd = playerPhaseAction(state);
   const advance =
     !active || actor || winner || watching

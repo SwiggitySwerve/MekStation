@@ -713,6 +713,7 @@ function NetworkedBattle({
     ? boardResult(mirrorSession, shared ? null : localSide, wonBy)
     : undefined;
   // Viewers without orders need the way out before the match readouts.
+  const watchingOnly = spectator && !runsBattle && !crew.leadsMission;
   const roomNavigation = !paused && roomHeader;
   const guidance =
     alternating &&
@@ -923,6 +924,7 @@ function NetworkedBattle({
               className={styles.matchDetails}
             >
               <div className={styles.otherTopics}>
+                {watchingOnly && roomNavigation}
                 <MatchActions guidance={guidance}>
                   {!completed && !spectator && (
                     <NetworkedActionBar
@@ -956,7 +958,7 @@ function NetworkedBattle({
                 <NetworkedCommandResultFeed results={commandResults} />
 
                 {unitOwners && authority}
-                {roomNavigation}
+                {!watchingOnly && roomNavigation}
                 {!unitOwners && authority}
                 {presenceCheck}
                 {/* Without a room header the closed match needs its own exit. */}

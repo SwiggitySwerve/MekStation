@@ -237,7 +237,10 @@ describe('the board of a battle with hidden information', () => {
     rerender(
       board(waiting, side, undefined, [mine, seat('Bravo', 'bot', 'X', 'ai')]),
     );
-    expect(action).toHaveAccessibleName('Waiting for opponent');
+    // The lobby side is public. The AI seat's name and the unseen unit are not.
+    expect(action).toHaveTextContent(/^Bravo’s Turn$/);
+    expect(action).toHaveAccessibleName('Waiting for Bravo');
+    expect(action).toHaveAttribute('title', 'Waiting for Bravo');
   });
 
   it('waits even after the last visible unit acts while another opponent is unseen', () => {
