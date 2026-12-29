@@ -35,15 +35,15 @@ import React, {
 } from 'react';
 import * as THREE from 'three';
 
-import { AppIcon } from '@/components/ui/AppIcon';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
 import type { IBoard3D, IToken3D } from './battleView3d.model';
 import type { BattleView3DSceneProps } from './BattleView3D.types';
 
-import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { BOARD_SURROUND_BACKDROP } from '../HexMapDisplay/HexMapDisplay.boardSurroundLayer';
+import { OrbitLabels, orbitLabels } from '../overlays/OrbitLabels';
+import { useLabelTextMeasure } from '../tabletop/labelTextMeasure';
 import { mixTabletopColor } from '../tabletop/tabletopColor';
 import { CameraRig } from './BattleView3D.camera';
 import { useHoverDispatch } from './BattleView3D.hover';
@@ -59,6 +59,7 @@ import { MovementBandLayer, MovementRouteLayer } from './BattleView3D.routes';
 import { renderedMiniatureId } from './BattleView3D.sculpts';
 import { GROUND_MESH_NAME, Terrain } from './BattleView3D.terrain';
 import { ToldContactLayer3D } from './BattleView3D.told';
+import { TrackOrbitLabels } from './BattleView3D.trackLabels';
 import { Units } from './BattleView3D.units';
 
 // The middle shade of the Tabletop surround, beyond the playable hexes.
@@ -67,7 +68,7 @@ const BACKGROUND = mixTabletopColor(
   BOARD_SURROUND_BACKDROP,
   0.5,
 );
-const NAME_INSET = 8;
+
 /**
  * Lights for an untone-mapped scene. three's Lambert term divides both lights
  * by PI, so a hex top (hemisphere sky 1.5 plus the sun at 0.81 of 1.8) comes
@@ -88,61 +89,6 @@ function FrameSignal({
   useFrame(() => {
     frames.current += 1;
     onFrame(frames.current);
-  });
-  return null;
-}
-
-// The DOM label stays crisp at every zoom. Run after CameraRig and only on
-// rendered frames, leaving the idle board and pointer picking untouched.
-function TrackUnitName({
-  token,
-  label,
-}: {
-  readonly token: IToken3D;
-  readonly label: React.RefObject<HTMLSpanElement | null>;
-}): null {
-  const point = useMemo(() => new THREE.Vector3(), []);
-  useFrame(({ camera, size }) => {
-    const el = label.current;
-    if (!el) return;
-    camera.updateMatrixWorld();
-    const { world, baseY, scale } = token;
-    point.set(world.x, baseY + 0.8 * scale, world.z).project(camera);
-    el.hidden =
-      Math.abs(point.x) > 1 || Math.abs(point.y) > 1 || Math.abs(point.z) > 1;
-    if (el.hidden) return;
-    const x = ((point.x + 1) * size.width) / 2;
-    const y = ((1 - point.y) * size.height) / 2;
-    const left = Math.max(
-      NAME_INSET,
-      Math.min(
-        x - el.offsetWidth / 2,
-        size.width - el.offsetWidth - NAME_INSET,
-      ),
-    );
-    if (token.isActive) {
-      // Project both ends so perspective, tilt and free orbit all turn the
-      // arrow the same way as the unit, including during a camera drag.
-      point
-        .set(
-          world.x - Math.sin(token.rotationY),
-          baseY + 0.8 * scale,
-          world.z - Math.cos(token.rotationY),
-        )
-        .project(camera);
-      const dx = ((point.x + 1) * size.width) / 2 - x;
-      const dy = ((1 - point.y) * size.height) / 2 - y;
-      el.style.setProperty('--orbit-facing', `${Math.atan2(dx, -dy)}rad`);
-    }
-    // Project the actual model height so zoom cannot pull it under the name.
-    point.set(world.x, baseY + 2 * scale, world.z).project(camera);
-    const above =
-      Math.min(y - 12, ((1 - point.y) * size.height) / 2 - 4) - el.offsetHeight;
-    const top =
-      above >= NAME_INSET
-        ? above
-        : Math.min(y + 16, size.height - el.offsetHeight - NAME_INSET);
-    el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   });
   return null;
 }
@@ -267,6 +213,8 @@ const E2E_MODE = process.env.NEXT_PUBLIC_E2E_MODE === 'true';
 
 export default function BattleView3DScene({
   radius,
+  viewerSide,
+  fitFormation = false,
   zoomRef,
   hexTerrain,
   tokens,
@@ -293,7 +241,12 @@ export default function BattleView3DScene({
     [tokens, board, validTargetUnitIds],
   );
   const focus = orbitFocus(tokens3d);
-  const nameRef = useRef<HTMLSpanElement>(null);
+  const [layer, setLayer] = React.useState<HTMLDivElement | null>(null);
+  const measure = useLabelTextMeasure(layer);
+  const labels = useMemo(
+    () => orbitLabels(tokens, tokens3d, focus, board, measure, movementBands),
+    [tokens, tokens3d, focus, board, measure, movementBands],
+  );
   const hover = useHoverDispatch(onHexHover);
   const onContextLostRef = useRef(onContextLost);
   onContextLostRef.current = onContextLost;
@@ -359,37 +312,21 @@ export default function BattleView3DScene({
           headingStep={headingStep}
           reducedMotion={reducedMotion}
           extent={board.extent}
-          outerUnit={tokens3d.reduce(
-            (radius, token) =>
-              Math.max(radius, Math.hypot(token.world.x, token.world.z)),
-            0,
-          )}
+          units={tokens3d.map((token) => token.world)}
+          phone={fitFormation}
           zoomRef={zoomRef}
           onHeadingChange={onHeadingChange}
         />
-        {focus && <TrackUnitName token={focus} label={nameRef} />}
+        <TrackOrbitLabels labels={labels} />
         <FrameSignal onFrame={onFrame} />
         {E2E_MODE && <E2EProbe tokens={tokens3d} board={board} />}
       </Canvas>
-      {focus && (
-        <span
-          ref={nameRef}
-          hidden
-          data-testid="orbit-unit-name"
-          data-unit-id={focus.unitId}
-          className={`${battleWindowClass} pointer-events-none absolute top-0 left-0 max-w-[50%] truncate px-1`}
-        >
-          {focus.isActive && (
-            <AppIcon
-              name="arrow-up"
-              size="inline"
-              className="mr-1 inline-block"
-              style={{ transform: 'rotate(var(--orbit-facing))' }}
-            />
-          )}
-          {focus.name}
-        </span>
-      )}
+      <div
+        ref={setLayer}
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <OrbitLabels labels={labels} viewerSide={viewerSide} />
+      </div>
     </>
   );
 }

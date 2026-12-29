@@ -46,6 +46,10 @@
 .corner[data-away] {
   visibility: hidden;
 }
+/* Orbit's camera tools leave the commit slot clear. */
+.corner[data-away] > .commitSlot[data-orbit-view] {
+  visibility: visible;
+}
 .review {
   composes: glass from './BattleButton.module.css';
   grid-area: review;

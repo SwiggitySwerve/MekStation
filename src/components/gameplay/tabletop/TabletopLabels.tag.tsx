@@ -51,6 +51,8 @@ export function tabletopLabelAccessibleName(
 }
 
 interface ITagProps {
+  /** Orbit projects the heading each frame and leaves all picks on its canvas. */
+  readonly orbit?: boolean;
   readonly viewerSide: GameSide | null;
   readonly token: IUnitToken;
   readonly name: ILabelName;
@@ -62,6 +64,7 @@ interface ITagProps {
 }
 
 export function TabletopTag({
+  orbit = false,
   viewerSide,
   token,
   name,
@@ -86,7 +89,9 @@ export function TabletopTag({
   const focused = surface?.focusedId === token.unitId;
   const found = React.useContext(NewlyFound).has(token.unitId);
   const interactive =
-    (plate !== null || placement.focusChip) && surface?.canFocus(token.unitId);
+    !orbit &&
+    (plate !== null || placement.focusChip) &&
+    surface?.canFocus(token.unitId);
   const action = focused ? 'Show battlefield' : 'Focus on';
   const wellCentre =
     plate === null ? rect.width / 2 : plate.wellInset + plate.wellPx / 2;
@@ -138,12 +143,18 @@ export function TabletopTag({
           </>
         )}
         <g transform={`translate(${wellCentre} ${wellCentre})`}>
-          <TabletopHeadingTag
-            size={wellSize}
-            headingDegrees={headingDegrees}
-            side={token.side}
-            destroyed={token.isDestroyed}
-          />
+          <g
+            style={
+              orbit ? { transform: 'rotate(var(--orbit-facing))' } : undefined
+            }
+          >
+            <TabletopHeadingTag
+              size={wellSize}
+              headingDegrees={headingDegrees}
+              side={token.side}
+              destroyed={token.isDestroyed}
+            />
+          </g>
         </g>
         {interactive && (
           <rect

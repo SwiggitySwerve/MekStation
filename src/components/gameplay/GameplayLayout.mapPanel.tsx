@@ -441,6 +441,8 @@ export function GameplayMapPanel({
             ? ({ validTargetUnitIds }) => (
                 <BattleView3D
                   zoomRef={orbitZoom}
+                  viewerSide={watching ? null : playerSide}
+                  fitFormation={surface?.phone}
                   radius={session.config.mapRadius}
                   hexTerrain={boardTerrain}
                   tokens={shownTokens}

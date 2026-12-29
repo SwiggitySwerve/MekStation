@@ -458,3 +458,66 @@ export function inspectionDistance(
   const pieces = fitCameraDistance(outerUnit + 1, aspect);
   return Math.min(board, Math.max(board * Math.max(0.76, aspect), pieces));
 }
+
+/** On a phone, fit the opening formation in the current camera axes. An
+ * end-on view can use the long axis instead of fitting an empty board rim.
+ * The projection is perspective: a nearer unit needs extra distance. */
+export function orbitFrame(
+  extent: number,
+  units: readonly IWorldPoint[],
+  width: number,
+  height: number,
+  azimuth: number,
+  phone: boolean,
+): { center: IWorldPoint; distance: number; lift: number; shift: number } {
+  const aspect = width / height;
+  if (!phone || !units.length) {
+    const outer = units.reduce((r, p) => Math.max(r, Math.hypot(p.x, p.z)), 0);
+    return {
+      center: { x: 0, z: 0 },
+      distance: inspectionDistance(extent, outer, aspect),
+      lift: 0,
+      shift: 0,
+    };
+  }
+  const xs = units.map((p) => p.x);
+  const zs = units.map((p) => p.z);
+  const center = {
+    x: (Math.min(...xs) + Math.max(...xs)) / 2,
+    z: (Math.min(...zs) + Math.max(...zs)) / 2,
+  };
+  const tilt = restingPolarAngle(aspect);
+  const tan = Math.tan((ORBIT_FOV * Math.PI) / 360);
+  const c = Math.cos(azimuth);
+  const s = Math.sin(azimuth);
+  // Leave room for tags above and the controls below the formation.
+  const landscape = aspect > 1;
+  // The View flyout occupies one side in landscape. On the smallest
+  // upright boards only an end-on view needs room beside the movement pad.
+  const right = landscape
+    ? Math.min(236, width * 0.42)
+    : Math.max(0, 376 - width) * c * c;
+  const shift = (right / height) * tan;
+  const lift = Math.min(0.1, 72 / height);
+  const horizontal = tan * Math.max(0.1, (width - right - 56) / height);
+  const vertical = tan * Math.max(0.3, 1 - lift - 100 / height);
+  let distance = Math.max(10, Math.min(landscape ? 18 : 29, extent * 2.6 + 4));
+  for (const unit of units) {
+    const dx = unit.x - center.x;
+    const dz = unit.z - center.z;
+    const across = dx * c - dz * s;
+    const along = dx * s + dz * c;
+    const depth = along * Math.sin(tilt);
+    // Translating the camera shifts a near piece more than a far piece.
+    // Bound the perspective divide by distance - depth on both axes.
+    distance = Math.max(
+      distance,
+      depth +
+        Math.max(
+          Math.abs(across - depth * shift) / horizontal,
+          Math.abs(along * Math.cos(tilt) - depth * lift * tan) / vertical,
+        ),
+    );
+  }
+  return { center, distance, lift: lift * tan, shift };
+}

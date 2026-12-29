@@ -72,7 +72,7 @@ function endingOrders({
 }) {
   const stay = decision ? passControl?.stay : undefined;
   const staying = decision?.nextStep === 'plot-or-stay';
-  const seen = wide || open;
+  const seen = wide || open || view.controls.view3d.active;
   const holds = !choosing && staying && seen && stay !== 'pass';
   const firing = view.session.currentState.phase === GamePhase.WeaponAttack;
   const melee = view.session.currentState.phase === GamePhase.PhysicalAttack;
@@ -252,6 +252,9 @@ export function OrderCorner({
       {decision && !surface?.gmTools && (
         <div
           hidden={!commit}
+          data-orbit-view={
+            (view.controls.view3d.active && panel === 'map') || undefined
+          }
           data-map-fit-inset={settles || undefined}
           data-testid={commit === 'hold' ? 'compact-hold' : undefined}
           className={`${styles.commitSlot} ${commit === 'hold' ? styles.holdSlot : ''}`}

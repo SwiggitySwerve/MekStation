@@ -427,6 +427,7 @@ async function checkOrbitRoute(page: Page, unitId: string) {
   expect(label).toMatch(/\d+ MP, facing \w+$/);
   const controls = [
     '[data-testid="battle-view-3d-heading-controls"]',
+    '[data-testid="battle-view-3d-heading"]',
     '[data-testid="compact-controls"] button',
     '[data-testid="focused-movement-effects"]',
   ].join(', ');
@@ -809,6 +810,9 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     { width: 1920, height: 1080 },
     { width: 1280, height: 720 },
     { width: 390, height: 844 },
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+    { width: 1440, height: 900 },
   ]) {
     test(`Orbit camera buttons rotate both ways and exit at ${viewport.width}x${viewport.height}`, async ({
       page,
@@ -840,7 +844,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       const logToggle = await showEventLogToggle(page);
       await logToggle.click();
       await expect(logToggle).toHaveAttribute('aria-expanded', 'true');
-      if (viewport.width === 390) {
+      if (viewport.width <= 568) {
         await expect(page.getByTestId('event-log-close')).toBeFocused();
         await page.getByTestId('event-log-search-open').click();
       }
@@ -882,7 +886,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
 
       // Enlarge the actual 3D board from the same tools as the tabletop.
       await mapTools(page, 'View');
-      if (viewport.width === 390) {
+      if (viewport.width <= 568) {
         const spacing = async () => {
           const a = (await projectUnit(page, unitId))!;
           const b = (await projectUnit(page, enemy))!;
@@ -996,9 +1000,28 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     );
 
     const nameplate = page.getByTestId('orbit-unit-name');
+    await expect(
+      nameplate.getByTestId('tabletop-label-side-allied'),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByTestId('orbit-other-name')
+        .getByTestId('tabletop-label-side-opposing')
+        .first(),
+    ).toBeVisible();
+    await expect(
+      page.locator('[data-testid="orbit-cost"]:visible text').first(),
+    ).toHaveText(/^[WRJ]\d+/);
     await expect(nameplate).toHaveAttribute('data-unit-id', unitId);
     await expect(nameplate).toHaveCSS('pointer-events', 'none');
     await expect(nameplate).toHaveText(/\S/);
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(
+      page.getByTestId('compact-hold').getByTestId('movement-lock-in-btn'),
+    ).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await settle(page);
 
     // One click on the clearest reachable hex the scene's pick resolves to
     // itself: that exact hex must become the composed waypoint.
