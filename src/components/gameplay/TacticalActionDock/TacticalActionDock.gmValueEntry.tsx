@@ -112,15 +112,20 @@ function HeatAmmoEntry({
   // Two bins can share a name; the later ones are numbered.
   const number = numbered();
   const options = bins.map((bin) => {
-    const label = number(
-      ammoBinLabel(bin)
-        .replace(/ Ammo(?=,|$)/, '')
-        .replace(', ', ' · '),
-      '',
-    );
+    // The bin supplies its storage slot. On a quad the sheet names that
+    // slot for the front or rear leg in both the picker and its trigger.
     const location = ammoBinPlace(bin.binId) ?? bin.location;
-    const { full } = recordSheetWeaponLocationLabels(location);
-    const { short } = recordSheetWeaponLocationLabels(location, unit.isQuad);
+    const { full, short } = recordSheetWeaponLocationLabels(
+      location,
+      unit.isQuad,
+    );
+    const slot = unit.isQuad
+      ? recordSheetWeaponLocationLabels(location).full
+      : full;
+    const title = ammoBinLabel(bin)
+      .replace(/ Ammo(?=,|$)/, '')
+      .replace(', ', ' · ');
+    const label = number(title.replace(' · ' + slot, ' · ' + full), '');
     return {
       value: bin.binId,
       label,

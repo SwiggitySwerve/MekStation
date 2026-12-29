@@ -115,9 +115,14 @@ describe('TacticalActionDock GM intervention surface', () => {
     useGameplayStore.setState({ session: null });
   });
 
-  function openGmCommand(commandId: string, menu?: HTMLElement) {
+  function openGmCommand(
+    commandId: string,
+    menu?: HTMLElement,
+    quadBin?: 'left_arm' | 'left_leg',
+  ) {
     const previewFor = jest.fn(() => makePreview());
     const demo = createDemoSession();
+    const location = quadBin ?? 'left_torso';
     useGameplayStore.setState({
       session: {
         ...demo,
@@ -127,15 +132,16 @@ describe('TacticalActionDock GM intervention surface', () => {
             'unit-player-1': {
               ...demo.currentState.units['unit-player-1'],
               id: 'unit-player-1',
+              isQuad: !!quadBin,
               armor: { head: 9, center_torso_rear: 6 },
               structure: { head: 3, center_torso: 16 },
               ammoState: Object.fromEntries(
                 [4, 5].map((remainingRounds, index) => [
-                  `left_torso-${index}-ac-20-ammo`,
+                  `${location}-${index}-ac-20-ammo`,
                   {
-                    binId: `left_torso-${index}-ac-20-ammo`,
+                    binId: `${location}-${index}-ac-20-ammo`,
                     weaponType: 'ac-20',
-                    location: 'left_torso',
+                    location,
                     remainingRounds,
                     maxRounds: 5,
                     isExplosive: true,
@@ -279,6 +285,35 @@ describe('TacticalActionDock GM intervention surface', () => {
       'data-changed',
     );
   });
+
+  it.each([
+    ['left_arm', 'Front Left Leg', 'FLL'],
+    ['left_leg', 'Rear Left Leg', 'RLL'],
+  ] as const)(
+    'names the quad leg for bin slot %s in both picker states',
+    (slot, full, short) => {
+      const previewFor = openGmCommand('gm.set-heat-ammo', undefined, slot);
+      const picker = screen.getByRole('button', { name: 'Ammo Bin' });
+      const second = within(expand('bin')).getByRole('button', {
+        name: `AC/20 · ${full} (2)`,
+      });
+      fireEvent.click(second);
+      expect(picker).toHaveTextContent(`AC/20 · ${short} (2)`);
+      expect(picker).toHaveAttribute('title', `AC/20 · ${full} (2)`);
+      choose('rounds', '2');
+      expect(previewFor).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          correction: expect.objectContaining({
+            ammoState: {
+              [`${slot}-1-ac-20-ammo`]: expect.objectContaining({
+                remainingRounds: 2,
+              }),
+            },
+          }),
+        }),
+      );
+    },
+  );
 
   it('lists the ammunition bins and asks for the rounds of one', () => {
     const previewFor = openGmCommand('gm.set-heat-ammo');
