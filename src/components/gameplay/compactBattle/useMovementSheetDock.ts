@@ -1,7 +1,7 @@
 import { useLayoutEffect, type RefObject } from 'react';
 
 import { rectsOverlap } from '../tabletop/labelReserve';
-import { observeMapDock } from './observeMapDock';
+import { observeMapDock, visibleMapRects } from './observeMapDock';
 
 /** Available height from the dock edge, with a gap before the first hit. */
 function spaceAtEdge(
@@ -41,15 +41,17 @@ export function useMovementSheetDock(
     const controls = board.querySelector(
       '[data-testid="order-corner"]:not([data-away])',
     );
-    const place = (keep: readonly DOMRect[]) => {
+    const place = (keep: readonly DOMRect[], figures: readonly DOMRect[]) => {
       // Names may move or disappear when the camera or an open panel changes.
       // Only measure the pieces drawn on this board, never movement prices.
-      const units = Array.from(
-        board.querySelectorAll(
+      const map =
+        board.querySelector('[data-testid="battle-view-3d"]') ?? board;
+      const units = visibleMapRects(
+        map.querySelectorAll(
           '[data-token-map-position], [data-testid="tabletop-label"]',
         ),
-        (el) => el.getBoundingClientRect(),
-      ).filter((r) => r.width && r.height);
+      );
+      units.push(...figures);
       // Stay put across tab changes whenever the current edge is still clear.
       const current = sheet.style.placeSelf;
       if (sheet.style.maxHeight) sheet.style.maxHeight = '';

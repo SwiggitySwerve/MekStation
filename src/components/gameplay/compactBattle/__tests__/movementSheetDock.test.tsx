@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
@@ -8,6 +8,7 @@ import {
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { GamePhase } from '@/types/gameplay';
 
+import { orbitUnitBounds } from '../../overlays/orbitUnitBounds';
 import { hosted, reach, size } from './sharedBattle.test-helpers';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
@@ -83,6 +84,54 @@ it.each([
   expect(screen.getByTestId('order-corner')).toHaveAttribute('data-away');
   expect(sheet.style.placeSelf).toBe(expected);
   expect(sheet.style.maxHeight).toBe(limit);
+});
+
+it('ignores hidden map pieces and follows the visible Orbit name as the camera turns', async () => {
+  size(390, 844);
+  render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+  const mover = screen.getByTestId('unit-token-' + playerId);
+  const hidden = new DOMRect(136, 661, 60, 50);
+  const nodes = [
+    mover,
+    screen.getByTestId('unit-token-' + opponentId),
+    placeMark(mover, 'waypoint-marker-1-0', hidden),
+    placeMark(mover, 'tabletop-label', hidden),
+  ];
+  for (const node of nodes) {
+    Object.defineProperty(node, 'checkVisibility', {
+      value: (options?: { visibilityProperty?: boolean }) =>
+        !options?.visibilityProperty,
+    });
+    jest.spyOn(node, 'getBoundingClientRect').mockReturnValue(hidden);
+  }
+  const orbit = document.createElement('div');
+  orbit.dataset.testid = 'battle-view-3d';
+  const name = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  name.dataset.testid = 'tabletop-label';
+  name.dataset.unitId = opponentId;
+  orbit.append(name);
+  screen.getByTestId('hex-map-container').append(orbit);
+  const tag = jest
+    .spyOn(name, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(160, 320, 60, 20));
+  const sheet = screen.getByTestId('compact-panel');
+  jest
+    .spyOn(sheet, 'getBoundingClientRect')
+    .mockImplementation(
+      () =>
+        new DOMRect(8, sheet.style.placeSelf === 'start' ? 62 : 594, 374, 188),
+    );
+  fireEvent.click(screen.getByTestId('compact-focus'));
+  fireEvent.click(screen.getByTestId('compact-unit'));
+  expect(sheet.style.placeSelf).toBe('');
+  tag.mockReturnValue(new DOMRect(160, 681, 60, 20));
+  orbit.dataset.frameCount = '2';
+  await waitFor(() => expect(sheet.style.placeSelf).toBe('start'));
+  // The figure still occupies space when no name fits on that frame.
+  tag.mockReturnValue(new DOMRect());
+  orbitUnitBounds.set(name, { x: 160, y: 114, width: 60, height: 60 });
+  orbit.dataset.frameCount = '3';
+  await waitFor(() => expect(sheet.style.placeSelf).toBe(''));
 });
 
 it('keeps the phone team list off the waypoint and the record off the mover without moving the map', () => {

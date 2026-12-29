@@ -16,6 +16,7 @@ import type { IMapPin } from '../../HexMapDisplay/MapPins';
 
 import { makeToken } from '../../HexMapDisplay/__tests__/mapFixtures.test-helpers';
 import { MapPinsContext } from '../../HexMapDisplay/MapPins';
+import { orbitUnitBounds } from '../../overlays/orbitUnitBounds';
 import { LEVEL_HEIGHT, hexToWorld } from '../battleView3d.model';
 import BattleView3DScene from '../BattleView3D.scene';
 
@@ -137,6 +138,10 @@ it('keeps the facing arrow in the inset name and masks rings at the miniature', 
   const tag = screen.getByTestId('orbit-unit-name');
   await waitFor(() => expect(tag.style.transform).toContain('translate(12px,'));
   expect(tag.style.visibility).toBe('visible');
+  const piece = orbitUnitBounds.get(tag);
+  expect(piece?.width).toBeGreaterThan(0);
+  expect(piece?.height).toBeGreaterThan(0);
+  expect(piece?.x).toBeLessThan(400);
   expect(
     within(tag).queryByRole('img', {
       name: /Schrek PPC Carrier.*facing north/i,

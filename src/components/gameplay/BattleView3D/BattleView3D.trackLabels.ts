@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import type { IOrbitLabelsProps } from '../overlays/OrbitLabels';
 import type { ILabelRect } from '../tabletop/labelTypes';
 
+import { orbitUnitBounds } from '../overlays/orbitUnitBounds';
 import { LABEL_PLATE_COMPACT as plate } from '../tabletop/labelMetrics';
 import { rectsOverlap } from '../tabletop/labelReserve';
 import { rectInside } from '../tabletop/labelSlots';
@@ -38,6 +39,7 @@ export function TrackOrbitLabels({ labels }: IOrbitLabelsProps): null {
       const y = baseY + 0.8 * scale;
       const anchor = project(world.x, y, world.z);
       if (!anchor.visible) {
+        orbitUnitBounds.delete(el);
         place(el, undefined);
         continue;
       }
@@ -53,12 +55,14 @@ export function TrackOrbitLabels({ labels }: IOrbitLabelsProps): null {
       const top = project(world.x, baseY + 2 * scale, world.z).y;
       const bottom = project(world.x, baseY, world.z).y;
       const half = Math.max(8, (bottom - top) / 2);
-      taken.push({
+      const figure = {
         x: anchor.x - half,
         y: top,
         width: 2 * half,
         height: bottom - top + 6,
-      });
+      };
+      taken.push(figure);
+      orbitUnitBounds.set(el, figure);
       const rect = {
         x: Math.max(
           12,
