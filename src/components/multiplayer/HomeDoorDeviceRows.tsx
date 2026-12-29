@@ -73,17 +73,25 @@ export function DoorDetails({
     <details
       className="border-edge-box min-w-0 border-b"
       onToggle={(event) => {
-        const group = reveal?.current;
-        if (!event.currentTarget.open || !group) return;
+        if (!event.currentTarget.open) return;
+        const group =
+          reveal?.current ??
+          event.currentTarget.querySelector('[data-testid="home-door-device"]');
+        if (!group) return;
         // Scroll only Match Details. Leave the pause and the page in place.
         const body = group.closest<HTMLElement>(
           '[data-battle-panel="details"] [data-battle-scroll]',
         );
         if (!body) return;
         const view = body.getBoundingClientRect();
-        const invitation = group.getBoundingClientRect();
-        if (invitation.bottom > view.bottom)
-          body.scrollTop += invitation.top - view.top;
+        const row = group.getBoundingClientRect();
+        if (row.bottom <= view.bottom) return;
+        // Leave room for the advice after an invitation. For devices, show
+        // the first whole row and keep its heading whenever both fit.
+        const start = row.top - view.top;
+        body.scrollTop += reveal
+          ? start
+          : Math.min(start, row.bottom - view.bottom);
       }}
     >
       <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">
