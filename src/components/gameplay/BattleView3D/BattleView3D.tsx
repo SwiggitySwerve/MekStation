@@ -22,7 +22,6 @@ import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 
 import type { BattleView3DBoardProps } from './BattleView3D.types';
 
-import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { formatIsometricRotationDegrees } from '../HexMapDisplay/HexMapDisplay.projectionControls';
 import {
   waypointRouteDescription,
@@ -165,7 +164,9 @@ export function BattleView3D({
           <AppIcon name="turn-map-right" />
         </button>
         <div
-          className={`${battleWindowClass} text-tactical-text-strong pointer-events-none absolute right-[calc(100%+4px)] w-max px-2 py-1 text-xs font-semibold tabular-nums`}
+          role="status"
+          aria-label="Camera heading"
+          className="sr-only"
           data-testid="battle-view-3d-heading"
           data-heading-degrees={degrees}
         >
@@ -174,6 +175,7 @@ export function BattleView3D({
         {routeTotal && (
           <div
             role="status"
+            aria-label="Route total"
             data-testid="battle-view-3d-route-total"
             className="sr-only"
           >

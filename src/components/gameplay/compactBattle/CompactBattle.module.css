@@ -152,17 +152,8 @@
   transform: translateX(50%);
   margin-right: 0;
 }
-/* The angle is a readout, not a third button. It must not push either
-   orbit control into the unit selector or the current order. */
 [data-phone-battle] .field [data-testid='battle-view-3d-heading-controls'] {
   gap: 2px;
-}
-[data-phone-battle] .field [data-testid='battle-view-3d-heading'] {
-  position: absolute;
-  bottom: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
 }
 .controls {
   position: absolute;

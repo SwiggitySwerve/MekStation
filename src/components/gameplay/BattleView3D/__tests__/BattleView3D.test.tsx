@@ -97,7 +97,7 @@ describe('BattleView3D', () => {
     renderView({ routeTotal });
     await screen.findByTestId('scene-stub');
     const status = screen.getByTestId('battle-view-3d-route-total');
-    expect(screen.getByRole('status')).toBe(status);
+    expect(screen.getByRole('status', { name: 'Route total' })).toBe(status);
     expect(status).toHaveClass('sr-only');
     expect(status).toHaveTextContent(
       `${waypointRouteTotalLabel(routeTotal)}, facing ${getFacingName(Facing.Southeast)}`,
@@ -109,7 +109,9 @@ describe('BattleView3D', () => {
     renderView();
     await screen.findByTestId('scene-stub');
     expect(screen.queryByTestId('battle-view-3d-route-total')).toBeNull();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getAllByRole('status')).toEqual([
+      screen.getByTestId('battle-view-3d-heading'),
+    ]);
   });
 
   it('is a labelled Orbit inspection region that points screen-reader users back to Tabletop', async () => {
@@ -174,18 +176,17 @@ describe('BattleView3D', () => {
     await screen.findByTestId('scene-stub');
     const host = screen.getByTestId('battle-view-3d');
     expect(sceneProps.current?.headingStep).toBe(0);
-    // Only the two arrows determine the width of the centred camera controls.
-    expect(screen.getByTestId('battle-view-3d-heading')).toHaveClass(
-      'absolute',
+    const heading = screen.getByTestId('battle-view-3d-heading');
+    expect(heading).toHaveClass('sr-only');
+    expect(screen.getByRole('status', { name: 'Camera heading' })).toBe(
+      heading,
     );
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Rotate Orbit Camera Right' }),
     );
     expect(host).toHaveAttribute('data-heading-step', '1');
-    expect(screen.getByTestId('battle-view-3d-heading')).toHaveTextContent(
-      'View 60 deg',
-    );
+    expect(heading).toHaveTextContent('View 60 deg');
 
     fireEvent.keyDown(host, { key: 'q' });
     fireEvent.keyDown(host, { key: 'Q' });

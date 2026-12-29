@@ -873,9 +873,10 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       await expect(host).toHaveAttribute('data-heading-step', '0');
       await left.click();
       await expect(host).toHaveAttribute('data-heading-step', '5');
-      await expect(page.getByTestId('battle-view-3d-heading')).toHaveText(
-        'View 300 deg',
-      );
+      const heading = page.getByTestId('battle-view-3d-heading');
+      await expect(heading).toHaveText('View 300 deg');
+      await expect(heading).toHaveRole('status');
+      await expect(heading).toHaveCSS('clip-path', 'inset(50%)');
 
       // Check both plates at every snap, including the two headings
       // that place the opposing unit against a phone's right edge.
