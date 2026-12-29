@@ -390,6 +390,9 @@ it.each([
     takeOver(side);
     expect(cover()).toBeNull();
     expect(pause()).toHaveFocus();
+    expect(screen.getByTestId('concession-notice')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
+    expect(screen.getByTestId('concession-notice')).toBeVisible();
     expect(pause()).toHaveTextContent(
       alpha ? 'Bea wants to concede' : 'Cal wants to concede',
     );
@@ -483,6 +486,9 @@ it.each([false, true])(
       takeOver('Bravo');
     }
     expect(cover()).toBeNull();
+    expect(screen.getByTestId('concession-notice')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
+    expect(screen.getByTestId('concession-notice')).toBeVisible();
     expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
       'Cal wants to concede',
     );

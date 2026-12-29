@@ -109,14 +109,7 @@ export function BattleHomeDoorPanel(
       )}
       {waiting && addresses.length > 0 && (
         <BattleRow>
-          <span>
-            Reopen the network for other devices.
-            {addresses.length === 1 && (
-              <span className="block">
-                Network Address <strong className="font-mono">{address}</strong>
-              </span>
-            )}
-          </span>
+          <span>Reopen the network for other devices.</span>
         </BattleRow>
       )}
       <BattleRow>
@@ -133,12 +126,15 @@ export function BattleHomeDoorPanel(
               ...homeNetworkChoices(addresses),
             ]}
           />
+        ) : waiting ? (
+          <span>
+            Network Address <strong className="font-mono">{address}</strong>
+          </span>
         ) : (
-          <span>{!waiting && address}</span>
+          <span>{address}</span>
         )}
         <BattleAction
           label="Let Friends Back In"
-          data-reopen-network=""
           icon="network"
           tone={waiting ? 'primary' : undefined}
           disabled={!address}
@@ -260,7 +256,7 @@ export function BattleHomeDoorPanel(
           <BattleRow>
             <div className="flex flex-wrap items-baseline gap-x-2 leading-4">
               <h2 className="font-semibold">{title}</h2>
-              {closedStatus}
+              <MenuOutlet host={recovery?.status}>{closedStatus}</MenuOutlet>
             </div>
           </BattleRow>
           {reopen}
@@ -286,7 +282,9 @@ export function BattleHomeDoorPanel(
   // A paused match or an open menu already owns the outer glass and scroll.
   if (waiting || (!friendAway && !completed))
     return (
-      <MenuOutlet host={waiting && (!open || pending) ? recovery : undefined}>
+      <MenuOutlet
+        host={waiting && (!open || pending) ? recovery?.tools : undefined}
+      >
         {content}
       </MenuOutlet>
     );

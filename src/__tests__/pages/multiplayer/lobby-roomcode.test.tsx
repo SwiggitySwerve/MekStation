@@ -1897,6 +1897,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
         mockSession = paused(PLAYER_ID);
         rerender(<LobbyPage />);
         const pause = await screen.findByTestId('match-pause-overlay');
+        fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
         await within(pause).findByTestId('home-door-control');
         return pause;
       },
@@ -1925,7 +1926,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
         within(pause).getByText(/Forgot a device for Guest/),
       ).toBeVisible();
       expect(within(pause).queryByTestId('home-door-device')).toBeNull();
-      expect(pause).toHaveTextContent('Waiting for Guest to come back');
+      expect(pause).toHaveTextContent('Guest is away');
       await guest.resume();
       expect(screen.queryByText(/Forgot a device/)).toBeNull();
     },
@@ -2012,9 +2013,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
       const door = await screen.findByTestId('home-door-control');
       expect(overlay).toContainElement(door);
       expect(screen.getAllByTestId('home-door-control')).toHaveLength(1);
-      expect(overlay).toHaveTextContent(
-        /Waiting for Guest to come back.*Help Friends Rejoin/,
-      );
+      expect(overlay).toHaveTextContent(/Guest is away.*Help Friends Rejoin/);
       const computer = within(overlay).getByRole('button', {
         name: 'Let The Computer Play For Guest',
       });
@@ -2023,17 +2022,18 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
         expect(
           within(overlay).getByRole('button', { name: 'Take Over For Guest' }),
         ).toBeEnabled();
-      expect(overlay).toHaveTextContent(
-        'Guest resumes next phase after returning.',
-      );
+      expect(overlay).not.toHaveTextContent(/resumes next phase|No time limit/);
       expect(overlay).toHaveAccessibleName('Match Paused');
       expect(overlay).not.toHaveTextContent('Controls are disabled');
-      expect(overlay).toHaveTextContent(/No time limit.*nobody loses/);
+      expect(overlay).toHaveTextContent(/nobody loses/i);
+      expect(door).not.toBeVisible();
+      expect(within(overlay).getByText('Home Network Closed')).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
       const reopen = within(door).getByRole('button', {
         name: 'Let Friends Back In',
       });
       expect(reopen).toBeVisible();
-      expect(within(overlay).getByText(/^Waiting for/)).toAppearBefore(reopen);
+      expect(within(overlay).getByText('Guest is away')).toAppearBefore(reopen);
       expect(reopen).toHaveAttribute('data-battle-action', 'primary');
     },
   );
@@ -2143,6 +2143,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     const { rerender } = render(<LobbyPage />);
     await unlockVault();
     const overlay = await screen.findByTestId('match-pause-overlay');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
     const invitation = 'Invitation for Other Devices';
     fireEvent.click(await within(overlay).findByText(invitation));
     expect(within(overlay).getByText('ABCD EFGH')).toBeVisible();
@@ -2185,7 +2186,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     await unlockVault();
 
     const overlay = await screen.findByTestId('match-pause-overlay');
-    expect(overlay).toHaveTextContent('Dana decides who plays for Guest');
+    expect(overlay).toHaveTextContent('Dana chooses the substitute');
     expect(within(overlay).queryByRole('button', { name: /Computer/ })).toBe(
       null,
     );

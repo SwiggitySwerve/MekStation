@@ -517,30 +517,14 @@
   max-height: min(33svmax, 100svh - 7rem, 24rem);
 }
 .window[data-pause-window] {
-  /* Keep the 28px heading and 44px answer fixed. As with rewind, cap the
+  /* Keep the 44px heading and 44px answer fixed. As with rewind, cap the
      height on short, nearly square boards to leave 70% of the map clear. */
   max-height: min(33svmax, calc(100% - 16px), max(164px, 28svh));
   /* Use the portrait line lengths on a short phone, too. */
   width: min(22rem, calc(100% - 16px), max(288px, 52svh));
 }
-/* While the player can answer, reopening the network is an optional tool. */
-.window[data-pause-window]:has([data-pause-actions] button)
-  [data-reopen-network] {
-  background: transparent;
-  color: var(--tactical-text-strong);
-}
 .window [data-pause-overview] p {
   line-height: 16px;
-}
-/* At the top, size the pane to the missing player and the decision. The
-   next topic remains in the same scroll flow, without a slice of its first
-   button just below the decision. Give it the full height when scrolling. */
-.window[data-pause-window]
-  [data-wheel-rim][data-scrolling]:not([data-scrolled])
-  + [data-battle-scroll]
-  > [data-pause-overview]
-  + [data-pause-options] {
-  contain: size;
 }
 /* A pause intercepts taps across the inert board. Only the question
    paints glass, so the player can still see the map. */
