@@ -41,6 +41,11 @@ async function bothSizes(
     [1440, 900],
   ]) {
     await page.setViewportSize({ width, height });
+    // The viewport changes before the battle switches its controls.
+    if (await page.locator('[data-battle-root]').isVisible()) {
+      if (width === 390) await expectClearBoard(page, `Free-for-all ${name}`);
+      else await expect(page.locator('[data-phone-battle]')).toHaveCount(0);
+    }
     await of?.scrollIntoViewIfNeeded();
     await page.screenshot({
       path: info.outputPath(`${name}-${width}.png`),

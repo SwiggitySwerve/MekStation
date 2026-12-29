@@ -61,6 +61,27 @@ test('counts the two movement groups through nested boxless wrappers and leaves 
   expect(measure(record + orders)).toBe(50);
 });
 
+test('counts the movement warning outside its column, including beneath an open record', () => {
+  const orders = `
+    <section data-battle-panel="orders" data-map-label-inset="group" data-testid="compact-panel" data-left="75" data-width="25">
+      <div style="display: contents; overflow-y: auto" data-width="0">
+        <div data-effort-stops data-left="87.5" data-width="12.5">
+          <span data-testid="movement-budget-resolver-none" style="position: absolute" data-left="25" data-width="37.5">
+            No mode can complete this order.
+          </span>
+        </div>
+        <button data-left="75" data-width="12.5">Evade</button>
+      </div>
+    </section>`;
+  expect(measure(orders)).toBe(37.5);
+  expect(measure(record + orders)).toBe(37.5);
+  expect(
+    measure(
+      `<div style="overflow-y: auto" data-left="50" data-width="50">${orders}</div>`,
+    ),
+  ).toBe(62.5);
+});
+
 test('only a real scroll box clips grouped movement controls', () => {
   expect(
     measure(`

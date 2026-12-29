@@ -26,6 +26,7 @@ export function clearBoardPercent(root: Element): number {
     '[data-testid="minimap"]',
     '[aria-label="Initiative order"]',
     '[data-testid="facing-picker-overlay"]',
+    '[data-testid="movement-budget-resolver-none"]',
     '[data-testid="movement-lock-in-summary"]',
     '[data-testid="compact-shot-results"] [role="region"]',
     '[data-testid="compact-controls"] [role="alert"]',
