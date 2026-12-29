@@ -198,6 +198,7 @@
      A second row here would cover the mover on short boards. */
   .field [data-testid='battle-view-3d-route-total'] {
     --route-edge: max(var(--edge), env(safe-area-inset-right));
+    bottom: calc(100% + var(--tool-step));
     right: calc(50% - 50cqw + var(--route-edge));
     transform: none;
     max-width: min(16rem, 50cqw - var(--route-edge));

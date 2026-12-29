@@ -6,6 +6,7 @@ import { WeightClass } from '@/types/enums/WeightClass';
 import { Facing, GameSide, TerrainType, TokenUnitType } from '@/types/gameplay';
 import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
+import { orbitLabels } from '../../overlays/OrbitLabels';
 import {
   ACTIVE_TARGET_RING_COLOR,
   SECONDARY_TARGET_RING_COLOR,
@@ -21,6 +22,7 @@ import {
   lockedTargetPulse,
   nearestHeading,
   orbitFocus,
+  orbitFrame,
   restingPolarAngle,
   PULSE_PERIOD_S,
   normaliseHeading,
@@ -341,6 +343,23 @@ describe('buildTokens3D', () => {
     expect(projected.selectionRingColour).toBe('#f87171');
   });
 
+  it('keeps hidden contacts out of Orbit names and same-side ordinals', () => {
+    const tokens = [
+      token({ unitId: 'seen', name: 'Atlas AS7-D', isActiveUnit: true }),
+      token({
+        unitId: 'lost',
+        name: 'Atlas AS7-D',
+        fogStatus: 'lastKnown',
+        lastKnownPosition: { q: 0, r: -1 },
+      }),
+    ];
+    const pieces = buildTokens3D(tokens, board);
+    const labels = orbitLabels(tokens, pieces, orbitFocus(pieces), board, null);
+    expect(labels.tags.map((tag) => [tag.name.full, tag.focused])).toEqual([
+      ['Atlas', true],
+    ]);
+  });
+
   it('places last-known contacts at their last known position, dimmed', () => {
     const [contact] = buildTokens3D(
       [
@@ -548,4 +567,42 @@ it('moves closer on a tall phone only as far as a unit at the edge permits', () 
   expect(inspectionDistance(10, 4, portrait)).toBeLessThan(fit);
   expect(inspectionDistance(10, 9.99, portrait)).toBe(fit);
   expect(inspectionDistance(10, 4, 1.6)).toBe(fitCameraDistance(10, 1.6));
+});
+
+it('fits the projected formation more closely down a phone than across it', () => {
+  const pieces = [
+    { x: -3, z: 7 },
+    { x: -3, z: -7 },
+  ];
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [568, 320],
+  ]) {
+    const frame = (azimuth: number) =>
+      orbitFrame(11, pieces, width, height, azimuth, true);
+    if (width < height) {
+      expect(frame(0).distance).toBeLessThan(
+        fitCameraDistance(11, width / height) * 0.7,
+      );
+      expect(frame(0).distance).toBeLessThan(frame(Math.PI / 2).distance);
+    }
+    expect(frame(0).center).toEqual({ x: -3, z: 0 });
+    for (let step = 0; step < 6; step++) {
+      const angle = headingToAzimuth(step);
+      const { distance, shift } = frame(angle);
+      for (const { z } of pieces) {
+        const depth =
+          distance -
+          z * Math.cos(angle) * Math.sin(restingPolarAngle(width / height));
+        const dx =
+          ((height / 2) * (-z * Math.sin(angle) - distance * shift)) /
+          (depth * Math.tan(Math.PI / 9));
+        expect(Math.abs(dx)).toBeLessThan(width / 2 - 16);
+      }
+    }
+  }
+  expect(orbitFrame(11, pieces, 1440, 900, 0, false).distance).toBe(
+    fitCameraDistance(11, 1.6),
+  );
 });

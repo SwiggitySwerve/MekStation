@@ -59,6 +59,7 @@ export interface IBattleSurface extends IBattleShots {
   readonly markCorrectionHex?: (hex: IHexCoordinate | null) => void;
   readonly correctHex?: React.RefObject<((hex: IHexCoordinate) => void) | null>;
   readonly spectating?: boolean;
+  readonly commandedBy?: IServerBattleControls['commandedBy'];
   readonly serverMode?: IServerBattleControls['mode'];
   readonly finished?: {
     readonly sideNames?: IServerBattleControls['sideNames'];

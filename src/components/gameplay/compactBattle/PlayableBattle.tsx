@@ -241,6 +241,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           spectating:
             view.shellMode === 'spectator' && !view.serverBattle?.detailsAction,
           serverMode: view.serverBattle?.mode,
+          commandedBy: view.commandedBy,
           finished: finished
             ? { sideNames: view.serverBattle?.sideNames }
             : undefined,

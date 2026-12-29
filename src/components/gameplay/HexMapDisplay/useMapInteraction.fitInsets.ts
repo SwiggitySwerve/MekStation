@@ -289,8 +289,14 @@ export function measureFitFrame(
     );
   const narrow = width < 360;
   const longList = battle && battle.hasAttribute('data-long-turn-list');
+  // On the narrowest firing board the wheel already takes the lower half.
+  // Let the closed turn list give its space to the shooter and targets.
+  // The open list still displaces labels without changing the camera.
+  const aimingAboveWheel =
+    narrow && battle && root.querySelector('[data-map-fit-inset="wheel"]');
   if (
     battle &&
+    !aimingAboveWheel &&
     (longList || (narrow && battle.hasAttribute('data-shooting')))
   ) {
     const listWidth = narrow ? 192 : 272;

@@ -3786,6 +3786,15 @@ test('orders weapons from the enemy list, locks the torso and edits split fire o
   const numbered = page.locator('[data-split-target]');
   await expect(numbered).toHaveCount(0);
   await expect(aim).not.toHaveAttribute('data-target-number');
+  // While aiming, use the field above the wheel instead of the narrow strip
+  // beside it. Neither the shooter nor the enemy should need a manual zoom.
+  const wheelTop = (await aim.boundingBox())!.y;
+  for (const id of [pair.actor, primary]) {
+    const piece = (await page.getByTestId('unit-token-' + id).boundingBox())!;
+    expect(piece.height).toBeGreaterThan(20);
+    expect(piece.y).toBeGreaterThan(44);
+    expect(piece.y + piece.height).toBeLessThan(wheelTop);
+  }
   await capture('pair-320');
   await page.setViewportSize(viewport(390, 844));
   await capture('pair-390');

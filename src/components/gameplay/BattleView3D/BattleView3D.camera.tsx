@@ -17,7 +17,8 @@ import {
 import type { MapIsometricRotationStep } from '@/types/gameplay';
 
 import {
-  inspectionDistance,
+  orbitFrame,
+  type IWorldPoint,
   headingToAzimuth,
   nearestHeading,
   restingPolarAngle,
@@ -33,14 +34,16 @@ export function CameraRig({
   headingStep,
   reducedMotion,
   extent,
-  outerUnit,
+  units,
+  phone,
   zoomRef,
   onHeadingChange,
 }: {
   readonly headingStep: MapIsometricRotationStep;
   readonly reducedMotion: boolean;
   readonly extent: number;
-  readonly outerUnit: number;
+  readonly phone: boolean;
+  readonly units: readonly IWorldPoint[];
   readonly zoomRef?: React.RefObject<((factor: number) => void) | null>;
   readonly onHeadingChange: (step: MapIsometricRotationStep) => void;
 }): null {
@@ -52,13 +55,14 @@ export function CameraRig({
   const manualTilt = useRef<number | null>(null);
   // Perspective uses the vertical field of view. On a narrow board fit
   // the shorter axis, retaining the player's relative zoom on rotation.
-  const aspect = useThree(({ size }) =>
-    size.width > 0 && size.height > 0 ? size.width / size.height : 1,
-  );
-  // Fit the formation once on entering Orbit. Fog and movement must not
-  // change the camera distance. Rotation still fits the new aspect ratio.
-  const openingRadius = useRef(outerUnit);
-  const fit = inspectionDistance(extent, openingRadius.current, aspect);
+  const { width, height } = useThree(({ size }) => size);
+  const aspect = width / height;
+  // Retain the opening view. A moving or newly visible contact cannot
+  // cause an unsolicited zoom or move the orbit centre.
+  const opening = useRef(units);
+  const frame = (angle: number) =>
+    orbitFrame(extent, opening.current, width, height, angle, phone);
+  const fit = frame(headingToAzimuth(headingStep)).distance;
   const defaultTilt = restingPolarAngle(aspect);
   const zoom = useRef(1);
   const zoomBy = useCallback(
@@ -80,13 +84,16 @@ export function CameraRig({
   const apply = (): void => {
     const tilt = manualTilt.current ?? defaultTilt;
     const s = Math.sin(tilt);
-    const radius = fit * zoom.current;
+    const { center, distance, lift, shift } = frame(azimuth.current);
+    const radius = distance * zoom.current;
     camera.position.set(
-      radius * s * Math.sin(azimuth.current),
+      center.x + radius * s * Math.sin(azimuth.current),
       radius * Math.cos(tilt),
-      radius * s * Math.cos(azimuth.current),
+      center.z + radius * s * Math.cos(azimuth.current),
     );
-    camera.lookAt(0, 0, 0);
+    camera.lookAt(center.x, 0, center.z);
+    camera.translateY(-radius * lift);
+    camera.translateX(radius * shift);
   };
   const applyRef = useRef(apply);
   applyRef.current = apply;

@@ -1,5 +1,6 @@
 import type { IMovementBandCell } from '@/lib/battle-session/planning/movementBands';
 import type {
+  GameSide,
   IHexCoordinate,
   IHexTerrain,
   IUnitToken,
@@ -16,6 +17,9 @@ import type { IMovementTrace } from '../turnSequence/movementTraceModel';
 export interface BattleView3DBoardProps {
   /** A mounted Orbit camera owns zoom, including the toolbar buttons. */
   readonly zoomRef?: React.RefObject<((factor: number) => void) | null>;
+  /** Frame the opening formation between phone controls. */
+  readonly fitFormation?: boolean;
+  readonly viewerSide?: GameSide | null;
   readonly radius: number;
   readonly hexTerrain: readonly IHexTerrain[];
   readonly tokens: readonly IUnitToken[];

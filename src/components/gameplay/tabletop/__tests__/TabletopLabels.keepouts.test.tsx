@@ -1070,7 +1070,7 @@ it.each([GameSide.Player, GameSide.Opponent])(
     } as unknown as IBattleSurface;
     // At 320 x 568 the result reserves two extra roster rows. The old
     // connector ran from the tank down past the Atlas to y=401.
-    const { container, getByTestId, queryByTestId } = render(
+    const result = (height: number) => (
       <BattleSurface.Provider value={surface}>
         <svg>
           <TabletopLabels
@@ -1084,11 +1084,22 @@ it.each([GameSide.Player, GameSide.Opponent])(
               width: 320 / scale,
               height: 568 / scale,
             }}
-            overlayKeepouts={[{ x: -120, y: -292, width: 240, height: 224 }]}
+            overlayKeepouts={[{ x: -120, y: -292, width: 240, height }]}
           />
         </svg>
-      </BattleSurface.Provider>,
+      </BattleSurface.Provider>
     );
+    // The tank's true height leaves room for its name below two rows.
+    // One further row still forces a folded heading with no detour.
+    const { container, getByTestId, queryByTestId, rerender } = render(
+      result(224),
+    );
+    const plate = container.querySelector('[data-unit-id="tank"]')!;
+    expect(plate).toHaveAttribute('data-detail', 'full');
+    expect(
+      plate.querySelector('[data-testid="tabletop-label-leader"]'),
+    ).toBeNull();
+    rerender(result(256));
     const tag = container.querySelector('[data-unit-id="tank"]')!;
     expect(tag).toHaveAttribute('data-detail', 'arrow');
     expect(

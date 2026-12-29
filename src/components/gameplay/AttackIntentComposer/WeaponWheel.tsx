@@ -94,7 +94,7 @@ export function MapReserve({
     <span
       className={styles.reserve}
       style={{ '--types': types } as React.CSSProperties}
-      data-map-fit-inset
+      data-map-fit-inset="wheel"
       aria-hidden="true"
     />
   );
