@@ -5,46 +5,46 @@ import { wideDemoViewport } from '@/components/gameplay/battleDemo/__tests__/wid
 import { loadModel } from '@/components/gameplay/miniatureAssets/load';
 import GuidedBattlePage, { getStaticProps } from '@/pages/gameplay/demo';
 
+import {
+  DUEL_MODELS,
+  LANCE_MODELS,
+} from '../../../../e2e/fixtures/guidedBattleModels';
+
 jest.mock('@/components/gameplay/miniatureAssets/load', () => ({
   loadModel: jest.fn(),
 }));
 
 const load = jest.mocked(loadModel);
-const duel = ['urbanmech-metro-1', 'uziel-uzl-2s'];
 
 wideDemoViewport();
 
 it('loads only the cast, cancels old subscriptions and keeps the board usable without a pack', async () => {
   // The second unit fails independently. The guide still lets us seek and change sides.
   load.mockImplementation(async (asset) => {
-    if (asset.id === duel[0]) throw new Error('Unavailable');
+    if (asset.id === DUEL_MODELS[0]) throw new Error('Unavailable');
     return undefined;
   });
   const { props } = await getStaticProps();
   const view = render(<GuidedBattlePage {...props} />);
   const board = await screen.findByTestId('demo-board');
   const assets = () => load.mock.calls.map(([asset]) => asset.id).sort();
-  await waitFor(() => expect(assets()).toEqual(duel));
+  await waitFor(() => expect(assets()).toEqual(DUEL_MODELS));
   expect(board.querySelectorAll('[data-tactical-marker]')).toHaveLength(2);
   const first = load.mock.calls.slice();
   fireEvent.click(screen.getByRole('button', { name: 'Next Step' }));
   fireEvent.change(screen.getByRole('slider', { name: 'Step Progress' }), {
     target: { value: '0' },
   });
-  expect(assets()).toEqual(duel);
+  expect(assets()).toEqual(DUEL_MODELS);
   fireEvent.click(screen.getByRole('button', { name: '4 vs 4' }));
-  await waitFor(() => expect(load).toHaveBeenCalledTimes(10));
+  await waitFor(() =>
+    expect(load).toHaveBeenCalledTimes(
+      DUEL_MODELS.length + LANCE_MODELS.length,
+    ),
+  );
   expect(first.every(([, , signal]) => signal?.aborted)).toBe(true);
-  const larger = load.mock.calls.slice(2);
-  expect(larger.map(([asset]) => asset.id).sort()).toEqual([
-    'beowulf-beo-12',
-    'bishamon-bsn-3k',
-    'catapult-cplt-c1',
-    'cyllaros-walker-configuration',
-    'scorpion-scp-1n',
-    ...duel,
-    'victor-vtr-9b',
-  ]);
+  const larger = load.mock.calls.slice(DUEL_MODELS.length);
+  expect(larger.map(([asset]) => asset.id).sort()).toEqual(LANCE_MODELS);
   expect(
     larger.every(
       ([, level, signal]) => level === 'board' && signal?.aborted === false,
