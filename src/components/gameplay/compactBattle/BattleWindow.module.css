@@ -69,6 +69,13 @@
 .action[data-battle-action='danger'] {
   color: var(--tactical-danger);
 }
+@media (pointer: fine) and (min-width: 1024px) and (min-height: 540px) {
+  .action[data-battle-step],
+  [data-battle-playback] .action {
+    min-height: 32px;
+    min-width: 32px;
+  }
+}
 .action:disabled {
   opacity: 0.55;
 }
@@ -376,6 +383,9 @@
 }
 .window [data-battle-action]:hover:enabled {
   color: var(--tactical-text-strong);
+}
+.window [data-battle-action='primary']:hover:enabled {
+  color: var(--tactical-surface);
 }
 .window [data-battle-action='danger']:hover:enabled {
   color: var(--tactical-danger);

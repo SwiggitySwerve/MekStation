@@ -63,7 +63,7 @@
   left: max(var(--edge), env(safe-area-inset-left));
 }
 .spin {
-  bottom: max(var(--edge), env(safe-area-inset-bottom));
+  bottom: var(--panel-bottom);
   left: 50%;
   transform: translateX(-50%);
 }

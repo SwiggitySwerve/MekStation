@@ -64,6 +64,7 @@ import { useLabelTextMeasure } from './labelTextMeasure';
 import { tabletopLabelModelBounds } from './TabletopLabels.modelBounds';
 import { liesProne, PRONE_WORD, TabletopTag } from './TabletopLabels.tag';
 import { miniatureTransform } from './tabletopSpacing';
+import { feedbackText, TagFeedback } from './TagFeedback';
 
 export interface ITabletopLabelsProps {
   readonly children?: React.ReactNode;
@@ -126,6 +127,7 @@ export function TabletopLabels({
   publishFootprints = false,
 }: ITabletopLabelsProps): React.ReactElement | null {
   const surface = useBattleSurface();
+  const feedback = React.useContext(TagFeedback);
   const focus = surface?.focusedId;
   const shooting = !!surface?.shooting;
   // Keep phone and shared movement labels clear of reachable hex costs.
@@ -208,11 +210,13 @@ export function TabletopLabels({
       anchors.set(token.unitId, anchor);
       const priority = tabletopLabelPriority(token, focus, active);
       const name = names.get(token.unitId);
-      const posture = liesProne(token) ? PRONE_WORD : '';
+      const reading = feedbackText(feedback.get(token.unitId));
+      const posture = (liesProne(token) ? PRONE_WORD : '') + reading;
       return {
         id: token.unitId,
         anchor,
-        priority,
+        reading: !!reading,
+        priority: reading ? Math.min(priority, 2) : priority,
         fullText: name ? name.full + posture : '',
         // In firing, the controls already identify the shooter and target.
         // Keep their map names whole or use the local heading arrow.
@@ -225,7 +229,9 @@ export function TabletopLabels({
         interactive: canFocus?.(token.unitId),
         focused: focus === token.unitId,
         protectCosts:
-          protectAll || ((protectTaps || shooting) && token.isSelected),
+          !!reading ||
+          protectAll ||
+          ((protectTaps || shooting) && token.isSelected),
         model: tabletopLabelModelBounds(
           token,
           projection.rotationStep,
@@ -250,8 +256,8 @@ export function TabletopLabels({
       scale,
       viewport,
       measureText,
-      requireClearNames: shooting || nearbyNames || roster,
-      nearbyNames,
+      requireClearNames: shooting || nearbyNames || roster || feedback.size > 0,
+      nearbyNames: nearbyNames || feedback.size > 0,
       windows,
       finished,
       controls: liveTurn ? controls : undefined,
@@ -260,6 +266,7 @@ export function TabletopLabels({
     return { byId, names, anchors, placements, viewport, modelRects };
   }, [
     visible,
+    feedback,
     projection,
     scale,
     visibleRect,
@@ -284,8 +291,10 @@ export function TabletopLabels({
     canFocus,
   ]);
 
+  const reviewingHit =
+    surface?.panel === 'log' && (surface.spectating || feedback.size > 0);
   const footprints = useMemo(() => {
-    if (!shooting && !publishFootprints) return null;
+    if (!shooting && !publishFootprints && !reviewingHit) return null;
     return {
       viewport: model.viewport,
       occupied: [
@@ -294,7 +303,14 @@ export function TabletopLabels({
         ...(overlayKeepouts ?? []),
       ],
     };
-  }, [model, aimedId, overlayKeepouts, shooting, publishFootprints]);
+  }, [
+    model,
+    aimedId,
+    overlayKeepouts,
+    shooting,
+    publishFootprints,
+    reviewingHit,
+  ]);
   const inverse = 1 / scale;
   /** Prone units whose tag is only an arrow, or hidden by the aim. */
   const loose = visible.filter((token) => {

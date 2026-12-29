@@ -16,6 +16,7 @@ import {
 } from '@/types/gameplay';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 
+import { BattleStep } from '../compactBattle/BattlePlayback';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { BattleAction, BattleWindow } from '../compactBattle/BattleWindow';
 import { RollText } from '../RollText';
@@ -266,16 +267,16 @@ export function VolleyReview({
   );
   const arrows = (
     <>
-      <BattleAction
+      <BattleStep
         ref={previous}
-        icon="chevron-left"
+        direction="previous"
         label="Previous Shot"
         disabled={index === 0}
         onClick={(event) => step(event.currentTarget, index - 1)}
       />
-      <BattleAction
+      <BattleStep
         ref={next}
-        icon="chevron-right"
+        direction="next"
         label="Next Shot"
         disabled={index === shots.length - 1}
         onClick={(event) => step(event.currentTarget, index + 1)}

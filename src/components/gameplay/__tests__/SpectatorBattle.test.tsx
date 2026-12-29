@@ -44,6 +44,8 @@ it('watches the ordinary board without a second roster or a live scrubber', () =
     expect(screen.queryByTestId('spectator-roster')).toBeNull();
     expect(screen.queryByTestId('compact-orders')).toBeNull();
     const controls = screen.getByTestId('spectator-controls');
+    expect(controls.closest('[data-battle-root]')).toBeTruthy();
+    expect(controls).toHaveAttribute('data-map-fit-inset');
     expect(controls.querySelector('[data-battle-playback]')).toBeTruthy();
     expect(within(controls).queryByRole('slider')).toBeNull();
     const forward = within(controls).getByRole('button', {

@@ -269,6 +269,7 @@ export function EdgeMapControls({
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || !viewOpen) return;
           // Escape closes the flyout only; it must not also cancel a map order.
+          event.preventDefault();
           event.stopPropagation();
           setViewOpen(false);
           viewToggleRef.current?.focus({ preventScroll: true });
@@ -363,6 +364,8 @@ export function EdgeMapControls({
             aria-label="View options"
             className={`${styles.flyout} ${DESKTOP_SURFACE_CLASS}`}
             data-testid="map-view-options"
+            data-camera-only={cameraOnly || undefined}
+            data-map-label-inset={cameraOnly || undefined}
           >
             <TabletopViewButton interaction={interaction} />
             <LegacyProjectionToggle interaction={interaction} spanRow={false} />
@@ -379,9 +382,13 @@ export function EdgeMapControls({
                 <ZoomButtons interaction={interaction} withReset={false} />
               </div>
             )}
-            <ResetViewButton interaction={interaction} extraClass="gap-2" />
+            <ResetViewButton
+              interaction={interaction}
+              extraClass={cameraOnly ? '' : 'gap-2'}
+            />
             {mode === 'tabletop' && (
               <DetailsToggle
+                iconOnly={cameraOnly}
                 showDetails={showDetails}
                 onToggleDetails={onToggleDetails}
               />

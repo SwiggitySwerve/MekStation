@@ -298,14 +298,14 @@ export function layoutTabletopScene(
     };
 
     let placement: ILabelPlacement | null = null;
-    if (keepouts.length > 0) {
+    if (keepouts.length > 0 || item.reading) {
       const box = modelRects.get(item.id)!;
       const findName = (nearbyNames: boolean) =>
         preferredNamedPlacement(
           candidates,
           rectFor,
           (rect, detail) => fits(rect, detail) && !meetsKeepout(rect),
-          keepouts,
+          item.reading && !nearbyNames ? leaderObstacles : keepouts,
           place,
           (!!item.protectCosts || (!!item.focused && !!item.interactive)) &&
             viewport !== null,
@@ -318,13 +318,13 @@ export function layoutTabletopScene(
       if (
         metrics.nearbyNames &&
         item.protectCosts &&
-        item.interactive &&
-        item.priority === SELECTED_PRIORITY &&
+        (item.reading ||
+          (item.interactive && item.priority === SELECTED_PRIORITY)) &&
         !placement?.plate
       ) {
-        // A solid ring of prices leaves no route for a leader. The selected
-        // piece and its focus button share a gold outline, so keep the
-        // button in the nearest clear lane even without a connector.
+        // A solid ring of neighbours or prices leaves no route for a leader.
+        // The name identifies the hit and the gold outline identifies the
+        // selected piece. Both can use the nearest clear lane without a line.
         placement = findName(false) ?? placement;
       }
     }

@@ -10,12 +10,16 @@ import {
   isTokenVisibleToViewer,
   viewerKnownTokenPosition,
 } from '../fogVisibility';
+import { useShotPlacement } from '../HexMapDisplay/CoverShotPreview.layout';
 import {
   overlayHexCenter,
   ScreenSizedOverlay,
-  useOverlayTabletopProjection,
 } from '../HexMapDisplay/Overlays.tabletopAnchor';
-import { useTabletopScale } from '../HexMapDisplay/TabletopContext';
+import {
+  TabletopFootprintsContext,
+  useTabletopScale,
+} from '../HexMapDisplay/TabletopContext';
+import { rectsOverlap } from '../tabletop/labelReserve';
 import { tabletopLabelModelBounds } from '../tabletop/TabletopLabels.modelBounds';
 import { ShotOutcomeKind } from '../turnSequence/shotOutcome';
 
@@ -33,7 +37,8 @@ export function ReviewedShotMarker({
   tokens,
   mapId,
 }: IReviewedShotMarkerProps): React.ReactElement | null {
-  const projection = useOverlayTabletopProjection();
+  const { projection, place } = useShotPlacement();
+  const scene = React.useContext(TabletopFootprintsContext);
   const scale = useTabletopScale();
   const playing = useAnimationQueue((s) =>
     s.active.some(
@@ -67,6 +72,22 @@ export function ReviewedShotMarker({
       ? tabletopLabelModelBounds(target, projection.rotationStep).bottom * scale
       : 0;
   const offset = roll ? Math.max(22, Math.ceil(bottom) + 18) : 16;
+  const width = roll ? 78 : 20;
+  let badge = { x: 0, y: offset };
+  // A neighbouring unit's tag can occupy the usual spot below this target.
+  // Use the same free space as a shot preview, keeping the roll unchanged.
+  if (projection && scene) {
+    const center = projection.screen(hex);
+    const bounds = {
+      x: center.x * scale - width / 2,
+      y: center.y * scale + offset - 10,
+      width,
+      height: 20,
+    };
+    if (scene.occupied.some((rect) => rectsOverlap(rect, bounds))) {
+      badge = place(hex, width, 'roll') ?? badge;
+    }
+  }
   const pointer = bottom ? 'M0 -10V-16' : roll ? 'M0 -13V-19' : 'M0 -9V-13';
   return (
     <g
@@ -87,12 +108,27 @@ export function ReviewedShotMarker({
             stroke={ink}
             fill="var(--tactical-surface)"
           >
-            <g transform={`translate(0 ${offset})`}>
-              <path d={pointer} strokeWidth={1.5} />
+            {badge.x !== 0 && (
+              <line
+                x1={Math.sign(badge.x) * 10}
+                y1={0}
+                x2={badge.x}
+                y2={badge.y}
+                strokeWidth={1.5}
+              />
+            )}
+            <g transform={`translate(${badge.x} ${badge.y})`}>
+              {badge.x === 0 && (
+                <path
+                  d={pointer}
+                  transform={badge.y < 0 ? 'scale(1 -1)' : undefined}
+                  strokeWidth={1.5}
+                />
+              )}
               <rect
-                x={roll ? -39 : -10}
+                x={-width / 2}
                 y={-10}
-                width={roll ? 78 : 20}
+                width={width}
                 height={20}
                 rx={10}
                 fillOpacity={0.95}

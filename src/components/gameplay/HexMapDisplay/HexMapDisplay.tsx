@@ -1,6 +1,5 @@
 import React from 'react';
 
-import { DamagePlayheadContext } from '@/components/gameplay/DamageFloater';
 import { AttackEffectsLayer } from '@/components/gameplay/effects/AttackEffectsLayer';
 import {
   DrawnLogContext,
@@ -14,6 +13,7 @@ import { GameSide } from '@/types/gameplay';
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { DamagePlayheadContext, useDamageMode } from '../DamageFloater';
 import { isTokenVisibleToViewer } from '../fogVisibility';
 import sightStyles from '../overlays/LineOfSightArea.module.css';
 import { BOARD_SURROUND_BACKDROP } from './HexMapDisplay.boardSurroundLayer';
@@ -75,6 +75,8 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     view3dToggle,
   } = props;
   const compact = useBattleSurface();
+  const watching =
+    useDamageMode().watching || props.spectator || compact?.spectating;
   const boardOverridden = boardOverride != null;
   const board = useHexMapDisplayState(props);
   const cursor = useTabletopCursor(board, props);
@@ -176,6 +178,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     <BoardProjectionProvider
       interaction={interaction}
       compactTabletop={compactLabels}
+      watching={watching}
       tokens={tokens}
       moving={movementAnimationsByUnit}
       movementBands={props.movementBands}
@@ -328,24 +331,28 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                 hexTerrain={props.hexTerrain}
               />
 
-              {!isIsometricView && (
-                <UnitTokensLayer
-                  orderedTokens={orderedTokens}
-                  movementAnimationsByUnit={movementAnimationsByUnit}
-                  events={events}
-                  tokens={tokens}
-                  onTokenClick={handleTokenClick}
-                  onTokenDoubleClick={handleTokenDoubleClick}
-                  isIsometricView={isIsometricView}
-                  isometricOcclusionUnitIds={isometricOcclusionUnitIds}
-                  combatProjectionValidTargetUnitIds={
-                    combatProjectionValidTargetUnitIds
-                  }
-                  tacticalMapProjectionLookup={tacticalMapProjectionLookup}
-                />
-              )}
-
-              <PersistentEffectsLayer tokens={tokens} events={events}>
+              <PersistentEffectsLayer
+                tokens={tokens}
+                events={events}
+                units={
+                  !isIsometricView && (
+                    <UnitTokensLayer
+                      orderedTokens={orderedTokens}
+                      movementAnimationsByUnit={movementAnimationsByUnit}
+                      events={events}
+                      tokens={tokens}
+                      onTokenClick={handleTokenClick}
+                      onTokenDoubleClick={handleTokenDoubleClick}
+                      isIsometricView={isIsometricView}
+                      isometricOcclusionUnitIds={isometricOcclusionUnitIds}
+                      combatProjectionValidTargetUnitIds={
+                        combatProjectionValidTargetUnitIds
+                      }
+                      tacticalMapProjectionLookup={tacticalMapProjectionLookup}
+                    />
+                  )
+                }
+              >
                 <AttackEffectsLayer
                   events={events}
                   tokens={tokens}

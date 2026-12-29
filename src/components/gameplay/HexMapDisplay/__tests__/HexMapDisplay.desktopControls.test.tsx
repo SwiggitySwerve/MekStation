@@ -372,7 +372,8 @@ describe('Edge map view controls without a battle surface', () => {
     fireEvent.click(toggle);
     const inner = screen.getByTestId('reset-view-btn');
     inner.focus();
-    fireEvent.keyDown(inner, { key: 'Escape' });
+    // Stopping propagation alone still lets the browser close the native viewer.
+    expect(fireEvent.keyDown(inner, { key: 'Escape' })).toBe(false);
     expect(screen.queryByRole('group', { name: 'View options' })).toBeNull();
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(toggle).toHaveFocus();

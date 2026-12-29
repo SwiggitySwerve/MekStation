@@ -47,6 +47,8 @@ export interface ILabelLayoutItem {
   readonly focused?: boolean;
   /** Look past a dense ring of costs for the acting unit's name. */
   readonly protectCosts?: boolean;
+  /** A watched hit or pilot loss must survive even when a leader cannot. */
+  readonly reading?: boolean;
   /** Drawn silhouette box; defaults to the tallest measured kit. */
   readonly model?: ILabelModelBounds;
   /** Chosen target: the tag also reserves its marker footprint. */

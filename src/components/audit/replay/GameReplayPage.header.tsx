@@ -14,6 +14,10 @@ import type { IReplayBattleRules } from './replayBattleRules';
 
 interface ReplayHeaderProps {
   readonly gameId: string;
+  readonly back?: React.ReactNode;
+  readonly title?: string;
+  readonly inResults?: boolean;
+  readonly counter?: string;
   readonly replaySourceLabel: string | null;
   readonly replay: ReplayProjection;
   readonly showKeyboardHelp: boolean;
@@ -62,6 +66,10 @@ export function ReplayBattleRules({
 
 export function ReplayHeader({
   gameId,
+  back,
+  title,
+  inResults,
+  counter,
   replaySourceLabel,
   replay,
   showKeyboardHelp,
@@ -72,27 +80,31 @@ export function ReplayHeader({
   showingEvent,
   detailsOpen = false,
 }: ReplayHeaderProps): React.ReactElement {
+  const Heading = inResults ? 'h2' : 'h1';
   return (
     <BattleWindow
       at="playback"
-      className="border-edge-box flex h-12 flex-shrink-0 items-center justify-between gap-1 border-b pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))] sm:gap-3 sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))]"
+      className="flex h-11 shrink-0 items-center justify-between sm:h-12 sm:gap-3 sm:px-2"
       data-testid="replay-header"
     >
       <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-4">
-        <Link
-          href={gameId ? `/gameplay/games/${gameId}` : '/gameplay/games'}
-          className="text-text-theme-secondary hover:text-text-theme-primary touch-target rounded-control flex flex-shrink-0 items-center justify-center transition-colors"
-          aria-label="Back to Game Details"
-        >
-          <AppIcon name="arrow-left" />
-        </Link>
+        {back ?? (
+          <Link
+            href={gameId ? `/gameplay/games/${gameId}` : '/gameplay/games'}
+            className="text-text-theme-secondary hover:text-text-theme-primary touch-target rounded-control flex flex-shrink-0 items-center justify-center transition-colors"
+            title="Back to Game Details"
+            aria-label="Back to Game Details"
+          >
+            <AppIcon name="arrow-left" />
+          </Link>
+        )}
         <div className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-4">
-          <h1
-            className="text-text-theme-primary text-card truncate leading-tight"
+          <Heading
+            className="text-text-theme-primary sm:text-card truncate text-sm leading-tight"
             data-testid="replay-title"
           >
-            Game Replay
-          </h1>
+            {title ?? 'Game Replay'}
+          </Heading>
           {replaySourceLabel !== null && (
             <span
               className="bg-accent/20 text-accent hidden flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-normal whitespace-nowrap sm:inline"
@@ -106,13 +118,13 @@ export function ReplayHeader({
               className="text-text-theme-muted truncate text-xs whitespace-nowrap sm:text-sm"
               data-testid="replay-event-count"
             >
-              {plural(replay.totalEvents, 'event')}
+              {counter ?? plural(replay.totalEvents, 'event')}
             </span>
           )}
         </div>
       </div>
 
-      <div className="flex flex-shrink-0 items-center gap-1 sm:gap-3">
+      <div className="flex shrink-0 items-center sm:gap-3">
         <ReplaySpeedSelector
           speed={replay.speed}
           onSpeedChange={replay.setSpeed}

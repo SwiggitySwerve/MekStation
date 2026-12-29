@@ -23,16 +23,19 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => {
         typeof import('@/components/gameplay/HexMapDisplay/HexMapDisplay').HexMapDisplay
       >,
     ) => (
-      <svg>
-        <DamagePlayheadContext.Consumer>
-          {(playhead) => <desc data-testid="playhead">{playhead}</desc>}
-        </DamagePlayheadContext.Consumer>
-        <AttackEffectsLayer
-          events={props.events ?? []}
-          tokens={props.tokens}
-          mapId={props.mapId ?? 'test-replay'}
-        />
-      </svg>
+      <>
+        <svg>
+          <DamagePlayheadContext.Consumer>
+            {(playhead) => <desc data-testid="playhead">{playhead}</desc>}
+          </DamagePlayheadContext.Consumer>
+          <AttackEffectsLayer
+            events={props.events ?? []}
+            tokens={props.tokens}
+            mapId={props.mapId ?? 'test-replay'}
+          />
+        </svg>
+        {props.overlayChildren}
+      </>
     ),
   };
 });

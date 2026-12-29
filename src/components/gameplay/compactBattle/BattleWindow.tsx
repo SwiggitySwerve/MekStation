@@ -254,12 +254,14 @@ interface IActionProps extends React.ComponentPropsWithRef<'button'> {
   readonly icon: AppIconName;
   readonly label: string;
   readonly tone?: 'primary' | 'danger';
+  readonly iconSize?: 'control' | 'toolbar';
 }
 
 export function BattleAction({
   icon,
   label,
   tone,
+  iconSize = 'control',
   className = '',
   ...props
 }: IActionProps): React.ReactElement {
@@ -272,7 +274,7 @@ export function BattleAction({
       className={`${styles.action} ${className}`}
       {...props}
     >
-      <AppIcon name={icon} size="control" />
+      <AppIcon name={icon} size={iconSize} />
     </button>
   );
 }

@@ -9,6 +9,7 @@ import { PilotWoundFlash } from '@/components/gameplay/PilotWoundFlash';
 import { HEX_SIZE } from '@/constants/hexMap';
 import { TokenUnitType } from '@/types/gameplay';
 
+import { PublishTagFeedback } from '../tabletop/TagFeedback';
 import { AerospaceToken } from './AerospaceToken';
 import { BattleArmorToken } from './BattleArmorToken';
 import { InfantryToken } from './InfantryToken';
@@ -27,24 +28,27 @@ const FEEDBACK_RING_RADIUS = HEX_SIZE * 0.7;
  * token of every unit type. All are pointer-events:none.
  */
 function TokenDamageFeedback({
+  unitId,
   wreck,
   eventState,
   past,
 }: {
+  readonly unitId: string;
   readonly wreck: boolean;
   readonly eventState: IUnitEventState;
   readonly past: IUnitEventState;
 }): React.ReactElement {
   // On the tabletop the map's label layer puts a name tag above the unit.
   const tabletop = useTabletopProjection();
+  const tagged = React.useContext(PublishTagFeedback) !== null;
   return (
     <>
       <PilotWoundFlash
         // Nobody alive sits in a wreck, but a killed pilot can be why it is one.
         hitCount={wreck ? 0 : eventState.pilotHitCount}
         pastCount={past.pilotHitCount}
-        unconscious={!wreck && eventState.unconscious}
-        killed={eventState.killed}
+        unconscious={!wreck && !eventState.killed && eventState.unconscious}
+        killed={!tagged && eventState.killed}
         tokenRadius={FEEDBACK_BODY_RADIUS}
       />
       <CritHitOverlay
@@ -53,6 +57,8 @@ function TokenDamageFeedback({
         radius={FEEDBACK_RING_RADIUS}
       />
       <DamageFloater
+        unitId={unitId}
+        killed={eventState.killed}
         entries={eventState.damageEntries}
         nameTagAbove={tabletop !== null}
       />
@@ -73,6 +79,7 @@ export function renderUnitTokenForType(
     <>
       {renderTokenBody(renderToken, eventState)}
       <TokenDamageFeedback
+        unitId={renderToken.unitId}
         wreck={renderToken.isDestroyed || eventState.destroyed}
         eventState={eventState}
         past={past}

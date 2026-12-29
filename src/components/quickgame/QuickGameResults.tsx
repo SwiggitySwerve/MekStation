@@ -94,6 +94,10 @@ export function QuickGameResults(): React.ReactElement {
         />
         <ResultsTabPanels
           activeTab={activeTab}
+          onCloseReplay={() => {
+            setActiveTab('summary');
+            document.getElementById(RESULTS_TABS_ID + '-tab-summary')?.focus();
+          }}
           gameId={game.id}
           scenario={game.scenario}
           events={game.events}

@@ -389,11 +389,23 @@ test.describe('Quick Play spectator', () => {
       for (const [width, height] of [
         [320, 568],
         [390, 844],
+        [568, 320],
       ]) {
         await page.setViewportSize({ width, height });
         await expect(page.locator('[data-phone-battle]')).toBeVisible();
+        const controls = page.getByTestId('spectator-controls');
+        await expect(controls).toBeInViewport({ ratio: 1 });
+        expect((await controls.boundingBox())!.width).toBeLessThan(width);
+        expect((await trigger.boundingBox())!.y + 44).toBeLessThanOrEqual(
+          (await controls.boundingBox())!.y,
+        );
         await trigger.tap();
         await expect(units).toHaveCount(5);
+        expect(
+          await rows.evaluateAll((items) =>
+            items.map((item) => item.getBoundingClientRect().height),
+          ),
+        ).toEqual([44, 44, 44, 44, 44]);
         await team.locator('button[data-unit-id][tabindex="0"]').press('Home');
         await expect(units.first()).toBeFocused();
         await expect(rows.first()).toBeInViewport({ ratio: 1 });

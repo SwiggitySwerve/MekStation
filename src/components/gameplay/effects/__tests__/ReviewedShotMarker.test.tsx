@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import {
+  TabletopFootprintsContext,
   TabletopProjectionContext,
   TabletopScaleContext,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
@@ -24,6 +25,33 @@ const [hit] = visibleVolley(
   },
   [createAttackResolvedEvent('g', 1, 1, 'whm', 'blr', 'PPC', 4, 4, true)],
 );
+
+it('keeps the reviewed roll off a pilot loss tag under its target', () => {
+  const target = makeToken('blr', hex, GameSide.Opponent);
+  const projection = createTabletopProjection([hex], new Map(), 0);
+  const center = projection.screen(hex);
+  const tag = { x: center.x - 60, y: center.y + 12, width: 120, height: 46 };
+  render(
+    <svg>
+      <TabletopProjectionContext.Provider value={projection}>
+        <TabletopFootprintsContext.Provider
+          value={{ occupied: [tag], viewport: null }}
+        >
+          <ReviewedShotMarker result={hit} tokens={[target]} mapId="g" />
+        </TabletopFootprintsContext.Provider>
+      </TabletopProjectionContext.Provider>
+    </svg>,
+  );
+  const marker = screen.getByTestId('reviewed-shot-marker');
+  expect(marker).toHaveTextContent('4 / 4+');
+  const transform = marker
+    .querySelector('rect')!
+    .parentElement!.getAttribute('transform')!;
+  const [, x, y] = /^translate\(([-.\d]+) ([-.\d]+)\)$/.exec(transform)!;
+  expect(
+    Math.abs(Number(x)) >= 99 || Number(y) + 10 <= 12 || Number(y) - 10 >= 58,
+  ).toBe(true);
+});
 
 it.each([
   [Facing.South, 0, 0.76],

@@ -34,6 +34,11 @@ import {
   ScreenSizedOverlay,
   useOverlayTabletopProjection,
 } from './HexMapDisplay/Overlays.tabletopAnchor';
+import {
+  damageColor,
+  PublishTagFeedback,
+  useTagFeedback,
+} from './tabletop/TagFeedback';
 
 export interface DamageFloaterEntry {
   /** Unique id for React key reconciliation */
@@ -50,6 +55,8 @@ export interface DamageFloaterEntry {
 }
 
 export interface DamageFloaterProps {
+  readonly unitId?: string;
+  readonly killed?: boolean;
   /**
    * Ordered list of damage entries to animate. New entries are
    * detected by id (set difference) and animated; entries that
@@ -99,30 +106,31 @@ const COLUMN_PX = 52;
 // totals on their own unit, with the individual hits in the battle record.
 export const ComputerDamageContext = createContext(false);
 
+export function useDamageMode(): {
+  readonly playhead: string | null;
+  readonly watching: boolean;
+} {
+  const computer = useContext(ComputerDamageContext);
+  const playhead = useContext(DamagePlayheadContext);
+  return { playhead, watching: computer || playhead !== null };
+}
+
 function damageLabel(hit: DamageFloaterEntry): string {
   return hit.location ? `-${hit.amount} ${hit.location}` : `-${hit.amount}`;
 }
 
-function volleyLabels(
-  hits: readonly DamageFloaterEntry[],
-): DamageFloaterEntry[] {
-  return (['armor', 'structure'] as const).flatMap(
-    (variant): DamageFloaterEntry[] => {
-      const group = hits.filter((hit) => (hit.variant ?? 'armor') === variant);
-      if (group.length < 2) return group;
-      const first = group[0];
-      return [
-        {
-          id: first.id,
-          variant,
-          amount: group.reduce((total, hit) => total + hit.amount, 0),
-          location: group.every((hit) => hit.location === first.location)
-            ? first.location
-            : undefined,
-        },
-      ];
-    },
-  );
+function totalDamage(active: readonly ActiveFloater[]): DamageFloaterEntry {
+  const first = active[0].entry;
+  return {
+    id: first.id,
+    amount: active.reduce((sum, { entry }) => sum + entry.amount, 0),
+    variant: active.some(({ entry }) => entry.variant === 'structure')
+      ? 'structure'
+      : 'armor',
+    location: active.every(({ entry }) => entry.location === first.location)
+      ? first.location
+      : undefined,
+  };
 }
 
 interface ActiveFloater {
@@ -134,12 +142,15 @@ interface ActiveFloater {
 export function DamageFloater({
   entries,
   nameTagAbove = false,
+  unitId,
+  killed = false,
 }: DamageFloaterProps): React.ReactElement | null {
   // SMIL ignores prefers-reduced-motion, so the rise/fade is gated here; the
   // number still shows, static, for the same dwell.
   const reducedMotion = usePrefersReducedMotion();
-  const playhead = useContext(DamagePlayheadContext);
-  const computer = useContext(ComputerDamageContext);
+  const { playhead, watching } = useDamageMode();
+  const tagged = useContext(PublishTagFeedback) !== null;
+  const combine = watching || tagged;
   const [floaters, setFloaters] = useState<readonly ActiveFloater[]>([]);
   const isPast = usePastEvents();
   // Null until the first run, which takes over the hits already drawn. So does
@@ -169,11 +180,27 @@ export function DamageFloater({
     // Forget hits the playhead moved off, so reaching them again shows them.
     seen.current = { ids: new Set(eligible.map(({ id }) => id)), isPast };
 
-    const labels =
-      computer && playhead === null && fresh.length > 1
-        ? volleyLabels(fresh)
-        : fresh;
-    labels.forEach((entry, index) =>
+    if (combine) {
+      // Retain individual ids until expiry, so a rewind can subtract exactly
+      // the undone hits. A replay only ever displays the event at its cursor.
+      const ids = seen.current.ids;
+      const batch = fresh.map((entry) => ({ entry, slot: 0 }));
+      setFloaters((current) => {
+        const kept = current.filter(({ entry }) => ids.has(entry.id));
+        if (!fresh.length && kept.length === current.length) return current;
+        return [...kept, ...batch];
+      });
+      if (fresh.length)
+        later(
+          () =>
+            setFloaters((current) =>
+              current.filter((floater) => !batch.includes(floater)),
+            ),
+          FLOAT_MS,
+        );
+      return;
+    }
+    fresh.forEach((entry, index) =>
       later(() => {
         setFloaters((current) => {
           const others = current.filter(
@@ -190,7 +217,7 @@ export function DamageFloater({
         );
       }, index * STAGGER_MS),
     );
-  }, [entries, isPast, playhead, computer]);
+  }, [entries, isPast, playhead, combine]);
 
   useEffect(
     () => () => {
@@ -202,10 +229,20 @@ export function DamageFloater({
   );
 
   // A rewind can undo a hit whose number is still up.
-  const active = floaters.filter((floater) =>
-    entries.some((entry) => entry.id === floater.entry.id),
+  const remaining = floaters.filter(
+    ({ entry }) =>
+      (playhead === null || entry.id === playhead) &&
+      entries.some((hit) => hit.id === entry.id),
   );
-  if (active.length === 0) {
+  const total =
+    combine && remaining.length ? totalDamage(remaining) : undefined;
+  const onPlate = useTagFeedback(unitId, {
+    damage: total ? damageLabel(total) : '',
+    structure: total?.variant === 'structure',
+    killed,
+  });
+  const active = total ? [{ entry: total, slot: 0 }] : remaining;
+  if (onPlate || active.length === 0) {
     return null;
   }
 
@@ -219,8 +256,7 @@ export function DamageFloater({
           aria-hidden="true"
         >
           {active.map(({ entry: floater, slot }) => {
-            const fill =
-              floater.variant === 'structure' ? '#ffb454' : '#ff7878';
+            const fill = damageColor(floater.variant === 'structure');
             const { x, y } = stackOffset(slot);
             const startY = nameTagAbove ? START_Y_BELOW + y : START_Y - y;
             return (

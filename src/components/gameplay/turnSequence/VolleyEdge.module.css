@@ -24,13 +24,6 @@
   color: var(--tactical-primary);
   font-weight: 600;
 }
-.pager button {
-  pointer-events: auto;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 50%;
-  padding: 0;
-}
 .pager button:disabled {
   opacity: 0.75;
   color: var(--tactical-text-secondary);

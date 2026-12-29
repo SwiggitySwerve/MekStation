@@ -25,6 +25,7 @@ import {
   TARGET_FILL,
 } from './TabletopLabels.markers';
 import { SELECTION_COLOR } from './TabletopMech.base';
+import { FeedbackText, feedbackText, TagFeedback } from './TagFeedback';
 
 const TEXT_FILL = 'var(--tactical-text-strong, #f1f6f8)';
 
@@ -75,13 +76,15 @@ export function TabletopTag({
   const x = rect.x - anchor.x;
   const y = rect.y - anchor.y;
   const text = detail === LabelDetail.Arrow ? null : name[detail];
-  const label = tabletopLabelAccessibleName(
-    token,
-    name,
-    chosenTarget,
-    viewerSide,
-    useBattleSides(),
-  );
+  const reading = React.useContext(TagFeedback).get(token.unitId);
+  const label =
+    tabletopLabelAccessibleName(
+      token,
+      name,
+      chosenTarget,
+      viewerSide,
+      useBattleSides(),
+    ) + feedbackText(reading);
   const surface = useBattleSurface();
   const focused = surface?.focusedId === token.unitId;
   const found = React.useContext(NewlyFound).has(token.unitId);
@@ -127,13 +130,14 @@ export function TabletopTag({
               fontSize={plate.fontPx}
               fontWeight={700}
               fill={found ? tabletopSideColor(token.side) : TEXT_FILL}
-              opacity={token.isDestroyed ? 0.7 : 1}
+              opacity={token.isDestroyed && !reading ? 0.7 : 1}
               aria-hidden="true"
             >
               {text}
               {liesProne(token) && (
                 <tspan fill={PRONE_FILL}>{PRONE_WORD}</tspan>
               )}
+              <FeedbackText value={reading} />
             </text>
           </>
         )}

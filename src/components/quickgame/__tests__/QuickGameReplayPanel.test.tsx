@@ -27,7 +27,9 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
     mapId,
     radius,
     tokens,
+    overlayChildren,
   }: {
+    overlayChildren?: React.ReactNode;
     mapId?: string;
     radius: number;
     tokens: readonly { unitId: string }[];
@@ -38,6 +40,7 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
       data-radius={radius}
       data-token-count={tokens.length}
     >
+      {overlayChildren}
       {tokens.map((t) => (
         <span key={t.unitId} data-testid={`token-${t.unitId}`} />
       ))}
@@ -127,6 +130,23 @@ function makeStandardEvents(): readonly IGameEvent[] {
 // =============================================================================
 
 describe('QuickGameReplayPanel', () => {
+  it('keeps the recorded map and its way back together in the viewer', async () => {
+    const user = userEvent.setup();
+    const onClose = jest.fn();
+    render(
+      <QuickGameReplayPanel
+        events={makeStandardEvents()}
+        gameId="g-1"
+        returnTo="library"
+        onClose={onClose}
+      />,
+    );
+    const back = screen.getByRole('button', { name: 'Back to Library' });
+    expect(screen.getByTestId('hex-map-display-mock')).toContainElement(back);
+    await user.click(back);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   describe('Empty-events guard', () => {
     it('renders the placeholder when events.length === 0', () => {
       render(<QuickGameReplayPanel events={[]} gameId="g-empty" />);
@@ -156,6 +176,10 @@ describe('QuickGameReplayPanel', () => {
 
       const map = screen.getByTestId('hex-map-display-mock');
       expect(map).toBeInTheDocument();
+      expect(map).toContainElement(screen.getByTestId('replay-controls'));
+      expect(
+        screen.getByTestId('replay-controls').closest('[data-map-fit-inset]'),
+      ).toBeTruthy();
       // GameCreated seeds 2 tokens (player-1 + opponent-1).
       expect(map).toHaveAttribute('data-token-count', '2');
       expect(screen.getByTestId('token-player-1')).toBeInTheDocument();
@@ -173,7 +197,9 @@ describe('QuickGameReplayPanel', () => {
       // The shared ReplayControls component renders title-bearing
       // buttons. Their presence confirms the panel composed
       // useSharedReplayPlayer's actions correctly.
-      expect(screen.getByRole('button', { name: /play/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /^play \(space\)/i }),
+      ).toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: /step forward/i }),
       ).toBeInTheDocument();
