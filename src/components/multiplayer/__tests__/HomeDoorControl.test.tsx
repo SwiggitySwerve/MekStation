@@ -240,7 +240,9 @@ it('during the battle keeps to the code and Turn Off', async () => {
   const guest = screen.getByText('Robin (connected)');
   expect(guest).toBeVisible();
   expect(guest).toAppearBefore(screen.getByText(openState.status.url));
-  expect(screen.getByText('Invitation Code')).toHaveTextContent('ABCD EFGH');
+  expect(screen.getByText('Invitation Code').parentElement).toHaveTextContent(
+    'ABCD EFGH',
+  );
   expect(
     screen.getByRole('button', { name: 'Turn Off Network' }),
   ).toHaveAccessibleDescription(/home network/i);
@@ -268,7 +270,9 @@ it.each([
     );
     const share = await screen.findByText('Invitation for Other Devices');
     const body = share.closest<HTMLElement>('[data-battle-scroll]')!;
-    const block = screen.getByText('Address').parentElement!;
+    const block = screen
+      .getByText('Address')
+      .closest('[data-home-invitation]')!;
     expect(block).toContainElement(screen.getByText(url));
     expect(block).toContainElement(screen.getByText('ABCD EFGH'));
     jest
@@ -329,8 +333,12 @@ it.each([true, false])(
     expect(screen.getByText(openState.status.url)).not.toBeVisible();
     expect(screen.getByText('ABCD EFGH')).not.toBeVisible();
     expect(screen.getByText('Open')).toBeVisible();
-    expect(screen.getByText('Address')).toHaveTextContent(openState.status.url);
-    expect(screen.getByText('Invitation Code')).toHaveTextContent('ABCD EFGH');
+    expect(screen.getByText('Address').parentElement).toHaveTextContent(
+      openState.status.url,
+    );
+    expect(screen.getByText('Invitation Code').parentElement).toHaveTextContent(
+      'ABCD EFGH',
+    );
     if (waiting) expect(panel).not.toHaveTextContent('Nobody has joined yet.');
     else expect(screen.getByText('Robin (connected)')).toBeVisible();
     const stop = screen.getByRole('button', { name: 'Turn Off Network' });
@@ -360,6 +368,32 @@ it.each([true, false])(
     );
   },
 );
+
+it('puts the address and code before the advice and copies both together', async () => {
+  current = openState;
+  render(control({ status: 'active' }));
+  fireEvent.click(await screen.findByText('Invitation for Other Devices'));
+  const copy = screen.getByRole('button', { name: 'Copy Invitation' });
+  expect(screen.getByText(openState.status.url)).toAppearBefore(copy);
+  expect(screen.getByText('ABCD EFGH')).toAppearBefore(copy);
+  expect(copy).toAppearBefore(screen.getByText(/share the address/i));
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const writeText = jest.fn(async () => undefined);
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  });
+  try {
+    fireEvent.click(copy);
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith(
+      openState.status.url + '\n' + openState.status.code,
+    );
+  } finally {
+    if (original) Object.defineProperty(navigator, 'clipboard', original);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+});
 
 it('keeps the lobby guests beside Turn Off with the invitation open', async () => {
   current = openState;

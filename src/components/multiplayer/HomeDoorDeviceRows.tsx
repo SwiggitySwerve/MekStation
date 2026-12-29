@@ -86,10 +86,10 @@ export function DoorDetails({
           body.scrollTop += invitation.top - view.top;
       }}
     >
-      <summary className="min-h-11 cursor-pointer px-2 py-3 text-sm font-semibold">
+      <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">
         {title}
       </summary>
-      <div className="px-2 pb-1">{children}</div>
+      <div className="pb-1">{children}</div>
     </details>
   );
 }
@@ -361,18 +361,6 @@ export function HomeDoorDeviceRows({
             className: 'max-md:[&>summary]:min-h-11',
           })}
         >
-          <p>
-            {/* A friend's own MekStation that joined with a code cannot be tied
-                to its device, so Forget does not promise to disconnect it. */}
-            <span id={forgetEffect}>
-              {inBattle
-                ? `Forgotten devices may disconnect and must ask again. ${completed ? 'Close Guest Access' : 'Turn Off Network'} disconnects all.`
-                : 'Forgotten devices may disconnect and must ask again or use a code. Turn Off disconnects all.'}
-            </span>
-          </p>
-          {numbers.some(Boolean) && (
-            <p>Matching devices are numbered in the order you allowed them.</p>
-          )}
           <ol>
             {devices.map((device, i) => {
               const number = numbers[i];
@@ -386,7 +374,7 @@ export function HomeDoorDeviceRows({
                   data-testid="home-door-device"
                   key={device.deviceId}
                   aria-label={label}
-                  className="flex items-center gap-3 pt-2"
+                  className={`flex items-center gap-3 ${lobby ? 'pt-2' : ''}`}
                 >
                   <div id={identity} className="min-w-0">
                     <DeviceName {...device} number={number} />
@@ -415,6 +403,18 @@ export function HomeDoorDeviceRows({
               );
             })}
           </ol>
+          <p>
+            {/* A friend's own MekStation that joined with a code cannot be tied
+                to its device, so Forget does not promise to disconnect it. */}
+            <span id={forgetEffect}>
+              {inBattle
+                ? `Forgotten devices may disconnect and must ask again. ${completed ? 'Close Guest Access' : 'Turn Off Network'} disconnects all.`
+                : 'Forgotten devices may disconnect and must ask again or use a code. Turn Off disconnects all.'}
+            </span>
+          </p>
+          {numbers.some(Boolean) && (
+            <p>Matching devices are numbered in the order you allowed them.</p>
+          )}
         </Devices>
       )}
     </fieldset>

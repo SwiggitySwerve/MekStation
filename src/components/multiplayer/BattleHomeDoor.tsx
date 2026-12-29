@@ -12,6 +12,7 @@ import {
   BattleSection,
   BattleWindow,
 } from '../gameplay/compactBattle/BattleWindow';
+import { BattleCopy } from './BattleCopy';
 import { DoorDetails, HomeDoorDeviceRows } from './HomeDoorDeviceRows';
 import { homeNetworkChoices } from './homeNetworkChoices';
 import { MenuOutlet, PauseRecoveryHost } from './NetworkedMenuOutlet';
@@ -234,7 +235,7 @@ export function BattleHomeDoorPanel(
           </>
         ) : (
           <>
-            {devices}
+            {pending && devices}
             {!requestOnly && (
               <>
                 <BattleRow className="flex-wrap">
@@ -249,21 +250,26 @@ export function BattleHomeDoorPanel(
                   title="Invitation for Other Devices"
                   reveal={invitationBlock}
                 >
+                  <div
+                    ref={invitationBlock}
+                    data-home-invitation=""
+                    className="flex flex-wrap items-center"
+                  >
+                    <BattleCopy
+                      label="Copy Invitation"
+                      value={open.url + '\n' + open.code}
+                    >
+                      {invitation}
+                    </BattleCopy>
+                  </div>
                   {!friendAway && advice}
                   <p>
                     {pending
                       ? 'A code opens a lobby. Only the host can move a seat.'
                       : 'Share the address and code only if asked.'}
                   </p>
-                  {/* Leave room for all 28 URL characters and a 4px bottom inset. */}
-                  <div
-                    ref={invitationBlock}
-                    data-home-invitation=""
-                    className="-mx-2 grid min-h-16 content-center pl-1"
-                  >
-                    {invitation}
-                  </div>
                 </DoorDetails>
+                {!pending && devices}
                 <BattleRow>
                   <span>
                     <span id={reasonId}>Disconnects home network guests.</span>{' '}
