@@ -31,15 +31,24 @@
  * one @swc/jest loads: the keyer uses @swc/core to drop type-only imports and to
  * add modules named as call arguments, and without it silently falls back to a
  * different closure, which flags safe entries and frees unsafe ones.
+ *
+ * Every run lists, reads and judges every file; only analyzeSource's result for
+ * unchanged text is reused between runs (scripts/qc/parse-store.cjs).
  */
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const { JEST_DOM_MATCHERS } = require('../../config/jest/jest-dom-skip.js');
 const { srcPath } = require('../lib/package-roots.cjs');
-const { buildFileIndex, createKeyer } = require('./cached-tests.js');
+const { openParseStore } = require('../qc/parse-store.cjs');
+const {
+  analyzeSource,
+  buildFileIndex,
+  createKeyer,
+} = require('./cached-tests.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const LIST_FILE = path.join(ROOT, 'config', 'jest', 'no-jest-dom-tests.json');
@@ -65,10 +74,56 @@ function listTestFiles(index) {
     .sort();
 }
 
+/**
+ * The keyer's `analyses` for `root`, kept in the store the static gates share.
+ * Each entry is keyed on all that analyzeSource gets (the text, the path and the
+ * name matchers), on Node, on @swc/core's version and on the code here and in
+ * cached-tests.js. Open it only where @swc/core loads: without the parser the
+ * results are coarser and must not be kept.
+ */
+function openAnalyses(root) {
+  const store = openParseStore('jest-dom-usage', [
+    __filename,
+    require.resolve('./cached-tests.js'),
+    require.resolve('@swc/core/package.json'),
+  ]);
+  let nameMatchers;
+  let context;
+  return {
+    open(matchers) {
+      nameMatchers = matchers;
+      context = crypto.hash(
+        'sha256',
+        JSON.stringify([
+          process.versions.node,
+          matchers.map(([matcher, prefix]) => [String(matcher), prefix]),
+        ]),
+      );
+    },
+    /** Reads the file on every call, and throws as the keyer's own read does. */
+    get(rel) {
+      const text = fs.readFileSync(path.join(root, rel), 'utf8');
+      const fields = store.get(rel, `${context}\0${rel}\0${text}`, () =>
+        Object.entries(analyzeSource(text, rel, nameMatchers)).map(
+          ([name, value]) =>
+            value instanceof Set ? [name, [...value], 'set'] : [name, value],
+        ),
+      );
+      return Object.fromEntries(
+        fields.map(([name, value, set]) => [
+          name,
+          set ? new Set(value) : value,
+        ]),
+      );
+    },
+    save: store.save,
+  };
+}
+
 /** @returns {{ free: string[], needs: Map<string, string> }} needs: file -> first closure file naming jest-dom */
-function classify(root = ROOT) {
+function classify(root = ROOT, analyses = undefined) {
   const index = buildFileIndex(root);
-  const keyer = createKeyer({ root, index, env: {} });
+  const keyer = createKeyer({ root, index, env: {}, analyses });
   const textOf = new Map();
   const mentions = (file) => {
     if (!textOf.has(file)) {
@@ -121,7 +176,9 @@ function run(argv, root = ROOT) {
     );
     return 2;
   }
-  const { free, needs } = classify(root);
+  const analyses = openAnalyses(root);
+  const { free, needs } = classify(root, analyses);
+  analyses.save();
   const listFile = path.join(root, path.relative(ROOT, LIST_FILE));
   if (argv.includes('--check')) {
     const listed = new Set(JSON.parse(fs.readFileSync(listFile, 'utf8')));
