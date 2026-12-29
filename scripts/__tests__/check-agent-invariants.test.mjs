@@ -306,6 +306,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'src/components/x/Fine.tsx':
         '/* ✓ <svg> */\n// ✕\nexport const A = () => <AppIcon name="check" />;\n',
       'src/components/gameplay/minimap/Board.tsx': drawing,
+      'src/components/gameplay/ArmorSilhouette.tsx': drawing,
+      'src/components/gameplay/ArmorButton.tsx': drawing,
       // Comment marks inside a string open no comment.
       'src/components/x/Upload.tsx': [
         'export const A = () => <input accept="image/*" />;',
@@ -320,6 +322,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       .map((v) => `${v.file}:${v.line}`)
       .sort();
     assert.deepEqual(found, [
+      'src/components/gameplay/ArmorButton.tsx:1',
       'src/components/x/Frame.tsx:1',
       'src/components/x/Own.tsx:1',
       'src/components/x/Sign.tsx:1',
@@ -508,6 +511,34 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
 
     it('keeps solid status paint on marks and actions, even in the sheet that owns them', () => {
       const battle = 'src/components/gameplay/compactBattle/';
+      const loss =
+        '.content [data-armor-table] :is([data-breached], [data-lost])';
+      const tint =
+        'color-mix(in srgb, var(--tactical-danger-confirm) 32%, transparent)';
+      assert.deepEqual(
+        faultsIn({
+          [battle + 'PlayableBattle.tsx']:
+            "import './SheetNavigation.module.css'; import './Other.module.css';",
+          [battle + 'Other.module.css']: `${loss} { background: ${tint}; }`,
+          [battle + 'SheetNavigation.module.css']: [
+            `${loss} { background: ${tint}; }`,
+            `${loss} { background: color-mix( in srgb, var(--tactical-danger-confirm) 32%, transparent ); }`,
+            `.panel { background: ${tint}; }`,
+            `${loss}, .panel { background: ${tint}; }`,
+            `.panel { ${loss} { background: ${tint}; } }`,
+            `${loss} { background: var(--tactical-danger-confirm); }`,
+            `${loss} { background: ${tint}, url(opaque.png); }`,
+            `${loss} { background: ${tint.replace('32%', '95%')}; }`,
+            `${loss} { --tool-glass: ${tint}; }`,
+          ].join('\n'),
+        }),
+        [
+          'Other.module.css:1 Window background',
+          ...[3, 4, 5, 6, 7, 8, 9].map(
+            (n) => 'SheetNavigation.module.css:' + n + ' Window background',
+          ),
+        ],
+      );
       assert.deepEqual(
         faultsIn({
           [battle + 'PlayableBattle.tsx']:

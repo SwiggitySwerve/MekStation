@@ -51,17 +51,22 @@ export async function expectArmorOverview(panel: Locator): Promise<void> {
   const edges = await table
     .locator('[data-torso-edge]')
     .evaluateAll((cells: HTMLTableCellElement[]) =>
-      cells.map((cell) => [
-        cell.cellIndex,
-        cell.dataset.torsoEdge,
-        getComputedStyle(cell, '::after').width,
-      ]),
+      cells.map((cell) => {
+        const edge = getComputedStyle(cell, '::after');
+        return [
+          cell.cellIndex,
+          cell.dataset.torsoEdge,
+          edge.width,
+          edge.borderLeftWidth,
+          edge.borderLeftStyle,
+        ];
+      }),
     );
   expect(edges, 'Torso dividers on the heading and all three readings').toEqual(
     Array(4)
       .fill([
-        [3, 'left', '2px'],
-        [5, 'right', '2px'],
+        [3, 'left', '2px', '2px', 'solid'],
+        [5, 'right', '2px', '2px', 'solid'],
       ])
       .flat(),
   );

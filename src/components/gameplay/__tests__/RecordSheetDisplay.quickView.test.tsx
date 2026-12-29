@@ -202,6 +202,41 @@ it('uses the existing trooper status for a platoon and explains its empty weapon
   expect(screen.queryByRole('button', { name: 'Full Names' })).toBeNull();
 });
 
+it('keeps the heading beside the round bar only while all five taps fit', () => {
+  const original = window.ResizeObserver;
+  const resize = new Map<Element, () => void>();
+  window.ResizeObserver = class {
+    constructor(private notify: ResizeObserverCallback) {}
+    observe(target: Element) {
+      resize.set(target, () => this.notify([], this));
+    }
+    unobserve() {}
+    disconnect() {}
+  };
+  try {
+    render(
+      <div data-battle-root="compact" data-testid="board">
+        <div data-battle-window="round" data-testid="round" />
+        <QuickView />
+      </div>,
+    );
+    const round = screen.getByTestId('round');
+    const board = screen.getByTestId('board');
+    const panel = screen.getByTestId('scroller').parentElement!;
+    panel.getBoundingClientRect = () => new DOMRect(8, 0, 320, 200);
+    round.getBoundingClientRect = () => new DOMRect(304, 0, 256, 44);
+    resize.get(board)!();
+    expect(panel).toHaveAttribute('data-beside-round');
+    expect(panel.style.getPropertyValue('--beside-round')).toBe('292px');
+    round.getBoundingClientRect = () => new DOMRect(303.9, 0, 256.1, 44);
+    resize.get(round)!();
+    expect(panel).not.toHaveAttribute('data-beside-round');
+    expect(panel.style.getPropertyValue('--beside-round')).toBe('291px');
+  } finally {
+    window.ResizeObserver = original;
+  }
+});
+
 it('marks the tabbed reading window only while no unit order shares it', () => {
   const { rerender } = render(<QuickView />);
   const win = screen.getByTestId('scroller').parentElement!;

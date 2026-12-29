@@ -15,6 +15,7 @@ import {
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { GamePhase } from '@/types/gameplay';
 
+import { QuickView } from '../../__tests__/RecordSheetDisplay.quickView.test-helpers';
 import { orbitMapBounds } from '../../overlays/orbitMapBounds';
 import { useMovementSheetDock } from '../useMovementSheetDock';
 import { hosted, reach, size } from './sharedBattle.test-helpers';
@@ -181,6 +182,72 @@ it('never docks a read-only record on open, tab changes or camera movement', asy
       .setAttribute('viewBox', '0 0 640 480');
   });
   expect(measure).not.toHaveBeenCalled();
+});
+
+it.each([true, false])(
+  'tracks C3 changes in the same open record (order initially present: %s)',
+  async (initial) => {
+    const root = React.createRef<HTMLDivElement>();
+    const board = (order: boolean) => (
+      <div ref={root}>
+        <svg>
+          <g
+            data-token-map-position=""
+            data-testid={'unit-token-' + playerId}
+          />
+        </svg>
+        <QuickView order={order} />
+      </div>
+    );
+    const { rerender } = render(board(initial));
+    const actor = screen.getByTestId('unit-token-' + playerId);
+    jest
+      .spyOn(actor, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(160, 660, 60, 50));
+    const sheet = screen.getByTestId('scroller').parentElement!;
+    const measure = jest
+      .spyOn(sheet, 'getBoundingClientRect')
+      .mockImplementation(
+        () =>
+          new DOMRect(
+            8,
+            sheet.style.placeSelf === 'start' ? 62 : 594,
+            374,
+            188,
+          ),
+      );
+    const { unmount } = renderHook(() =>
+      useMovementSheetDock(root, 'unit', playerId, playerId, 0),
+    );
+    for (const order of [initial, !initial, initial]) {
+      await act(async () => {
+        rerender(board(order));
+      });
+      expect(screen.getByTestId('scroller').parentElement).toBe(sheet);
+      expect(sheet.dataset.unitRecord).toBe(order ? undefined : 'read-only');
+      expect(sheet.style.placeSelf).toBe(order ? 'start' : '');
+      measure.mockClear();
+      await act(async () => {
+        actor
+          .closest('svg')!
+          .setAttribute('viewBox', order ? '0 0 640 480' : '0 0 800 600');
+      });
+      expect(measure.mock.calls.length > 0).toBe(order);
+    }
+    unmount();
+    expect(sheet.style.placeSelf).toBe('');
+  },
+);
+
+it('releases the height cap and lift when the order leaves an open record', async () => {
+  const sheet = summaryRecord(418, true);
+  expect(sheet.style.maxHeight).toBe('160px');
+  expect(sheet.style.bottom).toBe('176px');
+  await act(async () => {
+    sheet.dataset.unitRecord = 'read-only';
+  });
+  expect(sheet.style.maxHeight).toBe('');
+  expect(sheet.style.bottom).toBe('');
 });
 
 it.each([320, 390, 1440])(

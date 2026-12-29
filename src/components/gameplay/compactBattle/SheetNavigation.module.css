@@ -23,7 +23,7 @@
 /* Keep the chassis readable beside five taps. The full model remains
    available in the title, spoken name and the roomier Details header. */
 @container sheet-identity (width < 112px) {
-  [data-battle-root] .identity:has(.names) [data-sheet-model] {
+  [data-battle-panel='unit'] .identity:has(.names) [data-sheet-model] {
     display: none;
   }
 }

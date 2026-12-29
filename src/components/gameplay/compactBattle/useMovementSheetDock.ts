@@ -68,7 +68,7 @@ export function useMovementSheetDock(
     const sheet = board.querySelector<HTMLElement>(
       `:scope > [data-battle-panel="${panel}"]`,
     );
-    if (!sheet || sheet.matches(READ_ONLY_UNIT_RECORD)) return;
+    if (!sheet) return;
     const armor = sheet.querySelector<HTMLElement>('[data-armor-table]');
     const weapons = sheet.querySelector<HTMLElement>(
       '[data-testid="weapons-section"]',
@@ -152,19 +152,35 @@ export function useMovementSheetDock(
       )
         sheet.style.maxHeight = Math.floor(best.space) + 'px';
     };
-    const stop = observeMapDock(
-      board,
-      sheet,
-      [actor],
-      [waypoint, controls],
-      place,
-      [armor, weapons],
-    );
-    return () => {
+    let stop: (() => void) | undefined;
+    const release = () => {
+      if (!stop) return;
       stop();
+      stop = undefined;
+      previous = undefined;
       sheet.style.placeSelf = '';
       sheet.style.maxHeight = '';
       sheet.style.bottom = '';
+    };
+    // C3 eligibility can change while the same unit and draft stay open.
+    // Watch only the record marker, never the styles written by placement.
+    const sync = () => {
+      if (sheet.matches(READ_ONLY_UNIT_RECORD)) return release();
+      stop ??= observeMapDock(
+        board,
+        sheet,
+        [actor],
+        [waypoint, controls],
+        place,
+        [armor, weapons],
+      );
+    };
+    const mode = panel === 'unit' ? new MutationObserver(sync) : null;
+    mode?.observe(sheet, { attributeFilter: ['data-unit-record'] });
+    sync();
+    return () => {
+      mode?.disconnect();
+      release();
     };
   }, [root, panel, actor, inspected, steps]);
 }

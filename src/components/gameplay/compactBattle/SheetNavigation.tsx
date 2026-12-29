@@ -12,6 +12,7 @@ import { useTabKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
 
 import type { WeaponNameMode } from '../weaponDisplayName';
 
+import { battleOverlayScope } from '../HexMapDisplay/useMapInteraction.fitInsets';
 import { BattleAction } from './BattleWindow';
 import styles from './SheetNavigation.module.css';
 
@@ -129,15 +130,16 @@ function useRecordWindow(
       '[data-battle-panel="unit"]',
     );
     if (!panel) return;
-    const board = panel.closest<HTMLElement>('[data-battle-root]');
-    const round = board?.querySelector<HTMLElement>(
-      '[data-battle-window="round"]',
-    );
+    const board = battleOverlayScope(panel);
+    const round =
+      board === panel
+        ? null
+        : board.querySelector('[data-battle-window="round"]');
     // The round bar is right-aligned on short landscape boards. Its width
     // changes with the phase, acting side and inbox. Use the space to its
     // left only when the entire heading and five taps fit there.
     const measure = () => {
-      if (!board || !round) return;
+      if (!round) return;
       const room =
         Math.floor(
           round.getBoundingClientRect().left -
@@ -150,7 +152,7 @@ function useRecordWindow(
       typeof ResizeObserver === 'undefined'
         ? null
         : new ResizeObserver(measure);
-    if (board && round) {
+    if (round) {
       measure();
       observer?.observe(board);
       observer?.observe(round);

@@ -77,15 +77,25 @@
     minmax(0, 1fr) fit-content(clamp(4rem, 100cqw - 15rem, 10rem))
     repeat(2, max-content) fit-content(4.5rem);
 
+  .row {
+    position: relative;
+  }
   .row,
   .headings {
     border-block: 0;
-    box-shadow: inset 0 -1px var(--tactical-border);
     padding: 0;
     min-height: clamp(20px, 4cqh, 36px);
     font-size: 14px;
     line-height: 1.3;
     align-items: center;
+  }
+  .row::after,
+  .headings::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    border-bottom: 1px solid var(--tactical-border);
+    pointer-events: none;
   }
   .identity,
   [data-ammo-low],

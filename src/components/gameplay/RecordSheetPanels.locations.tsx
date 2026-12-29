@@ -99,7 +99,7 @@ export function ArmorReadingRow({
           <RemainingPoints
             current={current}
             max={max}
-            overview={compact ? 'reading' : undefined}
+            overview={compact && lost ? 'lost' : undefined}
           />
         )}
       </span>

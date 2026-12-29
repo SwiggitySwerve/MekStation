@@ -137,14 +137,17 @@ describe('aircraft rows', () => {
       'Structural Integrity',
     );
     const reading = within(row).getByRole('cell', { name: '7/8' });
-    expect(reading).toHaveTextContent(/^7$/);
+    expect(reading).toHaveTextContent(/^7\/8$/);
     expect(reading).toHaveAttribute('title', '7/8');
-    expect(reading.querySelector('[data-points-left]')).toBeInTheDocument();
+    expect(within(reading).getByText('7/8')).toHaveClass(
+      'text-tactical-primary',
+    );
     rerender(<QuickView state={hit(fighter(), 200, 3, 4).state} />);
     const stripped = within(table).getByTestId('structural-integrity');
-    expect(
-      within(stripped).getByRole('cell', { name: '0/8' }),
-    ).toHaveTextContent(/^0$/);
+    const zero = within(stripped).getByRole('cell', { name: '0/8' });
+    expect(zero).toHaveTextContent(/^0\/8$/);
+    expect(zero).toHaveAttribute('title', '0/8');
+    expect(within(zero).getByText('0/8')).toHaveClass('text-tactical-danger');
     expect(stripped.querySelector('[data-points-left]')).toBeNull();
   });
 
@@ -328,8 +331,19 @@ describe('small unit armor', () => {
     );
     const table = screen.getByRole('table', { name: 'Armor by trooper' });
     expect(within(table).getAllByRole('rowheader')).toHaveLength(5);
-    expect(within(table).getByRole('cell', { name: '5/8' })).toHaveTextContent(
-      /^5$/,
+    const damaged = within(table).getByRole('cell', { name: '5/8' });
+    expect(damaged).toHaveTextContent(/^5\/8$/);
+    expect(damaged).toHaveAttribute('title', '5/8');
+    rerender(
+      <QuickView
+        state={hit(squad, 8, 3).state}
+        maxArmor={perTrooper(SAMPLE_BA_INIT.armorPointsPerTrooper)}
+      />,
     );
+    const stripped = within(table).getByTestId('trooper-row-3');
+    expect(stripped).not.toHaveAttribute('data-lost');
+    const zero = within(stripped).getByRole('cell', { name: '0/8' });
+    expect(zero).toHaveTextContent(/^0\/8$/);
+    expect(zero).toHaveAttribute('title', '0/8');
   });
 });

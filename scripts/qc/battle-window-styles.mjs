@@ -208,6 +208,18 @@ export function battleWindowStyles(fault) {
     }
     function declaration(prop, value, line, rule) {
       if (/^(?:background(?:-?(?:color|image))?|--tool-glass)$/i.test(prop)) {
+        // Only breached cells and lost sections share this stronger tint.
+        if (
+          file === PARTS + 'SheetNavigation.module.css' &&
+          rule?.parent?.type === 'root' &&
+          rule.selector ===
+            '.content [data-armor-table] :is([data-breached], [data-lost])' &&
+          prop === 'background' &&
+          /^color-mix\( ?in srgb, var\(--tactical-danger-confirm\) 32%, transparent ?\)$/.test(
+            value,
+          )
+        )
+          return;
         const valid = commonGlass
           ? sharedGlass(prop, value, rule)
           : prop !== '--tool-glass' && allowedPaint(file, value, rule);

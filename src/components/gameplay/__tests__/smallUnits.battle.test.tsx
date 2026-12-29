@@ -81,18 +81,19 @@ describe('record sheet', () => {
     const damaged = within(table).getByTestId('trooper-row-2');
     const points = within(damaged).getByRole('cell', { name: '2/6' });
     expect(points).toHaveAttribute('title', '2/6');
-    expect(points).toHaveTextContent(/^2$/);
-    expect(points.querySelector('[data-points-left]')).toBeInTheDocument();
+    expect(points).toHaveTextContent(/^2\/6$/);
+    expect(within(points).getByText('2/6')).toHaveClass(
+      'text-tactical-warning',
+    );
     const lost = within(table).getByTestId('trooper-row-3');
     expect(lost).toHaveAttribute('data-lost');
     expect(lost).toHaveTextContent(/^Trooper 30$/);
     expect(within(lost).getByRole('rowheader')).toHaveAccessibleDescription(
       'Trooper lost',
     );
-    expect(within(lost).getByRole('cell', { name: '0/6' })).toHaveAttribute(
-      'title',
-      '0/6',
-    );
+    const dead = within(lost).getByRole('cell', { name: '0/6' });
+    expect(dead).toHaveAttribute('title', '0/6');
+    expect(within(dead).getByText('0')).toHaveClass('text-tactical-danger');
     expect(lost.querySelector('svg, [data-points-left]')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
     expect(screen.getByText('Gunnery 4')).toBeVisible();
@@ -117,9 +118,10 @@ describe('record sheet', () => {
     );
     const row = screen.getByTestId('trooper-row-1');
     expect(row).not.toHaveAttribute('data-lost');
-    expect(within(row).getByRole('cell', { name: '0/6' })).toHaveTextContent(
-      /^0$/,
-    );
+    const points = within(row).getByRole('cell', { name: '0/6' });
+    expect(points).toHaveAttribute('title', '0/6');
+    expect(points).toHaveTextContent(/^0\/6$/);
+    expect(within(points).getByText('0/6')).toHaveClass('text-tactical-danger');
     expect(row.querySelector('[data-points-left]')).toBeNull();
   });
 });

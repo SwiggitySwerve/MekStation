@@ -48,8 +48,16 @@
 .matrix tbody tr {
   height: 24px;
 }
-.matrix tbody :is(td, th) {
-  box-shadow: inset 0 1px var(--tactical-border);
+.matrix :is(td, th) {
+  position: relative;
+}
+/* Draw the rule inside the cell without adding to the 20px short row. */
+.matrix tbody :is(td, th):not([data-breached], [data-lost])::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 1px solid var(--tactical-border);
+  pointer-events: none;
 }
 .matrix td {
   padding: 0;
@@ -62,20 +70,18 @@
    torso, independent of any loss or breach underneath it. */
 .matrix :is(th, td):is([data-breached], [data-lost]) {
   color: var(--tactical-danger);
-  box-shadow: none;
 }
 .matrix [data-breached] {
   border-radius: var(--radius-tag);
-}
-.matrix [data-torso-edge] {
-  position: relative;
 }
 .matrix [data-torso-edge]::after {
   content: '';
   position: absolute;
   inset-block: 0;
+  box-sizing: border-box;
   width: 2px;
-  background: color-mix(in srgb, var(--tactical-text) 70%, transparent);
+  border-left: 2px solid
+    color-mix(in srgb, var(--tactical-text) 70%, transparent);
   pointer-events: none;
 }
 .matrix [data-torso-edge='left']::after {

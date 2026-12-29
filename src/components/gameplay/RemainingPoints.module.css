@@ -1,9 +1,15 @@
 .bar {
   position: absolute;
   inset: auto 2px 0;
-  box-shadow: inset 0 -2px var(--tactical-border);
+}
+.bar::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 2px solid var(--tactical-border);
 }
 .bar > span {
+  position: relative;
   display: block;
   border-bottom: 2px solid currentColor;
 }
