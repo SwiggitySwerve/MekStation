@@ -354,16 +354,10 @@
   align-items: center;
   gap: 4px;
 }
-/* The inbox and menu can leave only 105px for the result beside a shot.
-   Wrap the whole winner below the round and trophy within the same button. */
+/* One short round number leaves the winner alongside the trophy. */
 @container battle (height < 540px) and (orientation: landscape) {
   .battle[data-finished] .controls .row.turnRow .status {
     padding-inline: 0;
-  }
-  .battle[data-finished] .controls .status .livePhase {
-    flex-wrap: wrap;
-    row-gap: 0;
-    justify-content: center;
   }
   .battle[data-finished] .controls .status strong {
     font-size: 12px;
@@ -533,16 +527,13 @@
 }
 
 @container battle (width < 600px) {
-  .turnRow:has([data-message-toggle]) .roundNumber > span > span,
-  .battle:not([data-finished]) .controls .roundNumber > span > span {
+  .controls .turnRow .roundNumber > span > span {
     display: none;
   }
-  .turnRow:has([data-message-toggle]) .roundNumber > span::before,
-  .battle:not([data-finished]) .controls .roundNumber > span::before {
+  .controls .turnRow .roundNumber > span::before {
     content: 'R';
   }
-  .turnRow:has([data-message-toggle]) .roundNumber,
-  .battle:not([data-finished]) .controls .roundNumber {
+  .controls .turnRow .livePhase .roundNumber {
     gap: 0;
   }
 }
@@ -588,7 +579,7 @@
     gap: 0;
   }
   .roundBody {
-    max-height: clamp(90px, 23cqh, 224px);
+    max-height: var(--roster-limit, clamp(90px, 23cqh, 224px));
     contain: none;
   }
   .roundBody > [data-battle-result] {
@@ -620,6 +611,19 @@
 /* Below 450px the result already gives way to the list. Keep the two
    side selectors on one line and the winner whole beside the menu. */
 @container battle (orientation: landscape) and (width < 450px) {
+  /* The camera measures the status tap. Cover the whole painted row so
+     shortening Round cannot leave a gap for a shot marker underneath it. */
+  .battle[data-finished][data-panel='log'] .controls .row.turnRow {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) 0 0 max-content max-content;
+    .status {
+      width: 100%;
+    }
+  }
+  .battle[data-finished][data-panel='log']
+    .roundWindow:not([data-expanded]):has([data-message-toggle]) {
+    width: 220px;
+  }
   .battle[data-finished]:is([data-panel='unit'], [data-panel='roster'])
     .controls
     .roundWindow[data-inspecting] {
@@ -630,13 +634,18 @@
     .controls
     .roundWindow[data-inspecting][data-expanded] {
     --inspection-bar: 200px;
-    .roundBody {
-      max-height: 90px;
-    }
+    --roster-limit: 90px;
+  }
+  /* With the list already visible, give the chevron's space to the name. */
+  .battle[data-finished][data-panel='roster']
+    .roundWindow[data-inspecting]:has([data-message-toggle])
+    .status
+    > svg {
+    display: none;
   }
   .battle[data-finished][data-panel='unit']
     .controls
     .roundWindow[data-inspecting]:not([data-expanded]) {
-    --inspection-bar: 144px;
+    --inspection-bar: calc(176px + var(--inbox-slot));
   }
 }

@@ -50,7 +50,26 @@ async function expectSheetIdentity(panel: Locator, unit: string) {
   ).toBeInViewport({ ratio: 1 });
 }
 
-/** The winner can sit below the trophy but must stay inside the button. */
+/** The round, trophy and winner share one line on a short board. */
+async function expectResultLine(page: Page) {
+  await expectFullResultName(page);
+  const status = battlePhase(page);
+  const round = status.getByTestId('turn-number');
+  await expect(round.getByText('Round', { exact: true })).toBeHidden();
+  const name = status.getByTestId('phase-name');
+  const trophy = status.locator('[data-icon-name="trophy"]');
+  const centers = await Promise.all(
+    [round, trophy, name].map(async (item) => {
+      const rect = (await item.boundingBox())!;
+      return rect.y + rect.height / 2;
+    }),
+  );
+  expect(
+    Math.max(...centers) - Math.min(...centers),
+    'Round and winner on one line',
+  ).toBeLessThanOrEqual(1);
+}
+
 async function expectFullResultName(page: Page) {
   const winner = battlePhase(page).getByTestId('phase-name');
   await expect(winner).toBeVisible();
@@ -766,6 +785,7 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   await panel.getByRole('tab', { name: 'Armor' }).tap();
   await expect(result).toBeHidden();
   await expectSheetIdentity(panel, 'Marauder MAD-3R');
+  await expectResultLine(guest);
   await expectClearMap(guest, 'Narrow armor');
   await expect(panel.getByTestId('location-armor-head')).toBeInViewport({
     ratio: 1,
@@ -777,22 +797,22 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   await review.tap();
   await expect(result).toBeHidden();
   const receipt = guest.getByRole('region', { name: 'Shooting Results' });
-  await expectFullResultName(guest);
+  await expectResultLine(guest);
+  await expectClearMap(guest, 'Narrow shot');
   await expectReadableShot(receipt, 400, true);
   await guest.getByRole('button', { name: 'Next Shot' }).tap();
   await expectReadableShot(receipt, 400, false);
-  await expect(
-    guest.getByRole('region', { name: 'Shooting Results' }),
-  ).toContainText('2 of 2');
+  await expect(receipt).toContainText('2 of 2');
+  await expectClearBoard(guest, receipt, false);
+  const marker = guest.getByTestId('reviewed-shot-marker').locator('rect');
+  await expect(marker).toBeInViewport({ ratio: 1 });
   await expectNoOverlap(
     [
+      { label: 'Shot', locator: receipt },
+      { label: 'Roll', locator: marker },
       {
-        label: 'Shot',
-        locator: guest.getByRole('region', { name: 'Shooting Results' }),
-      },
-      {
-        label: 'Roll',
-        locator: guest.getByTestId('reviewed-shot-marker').locator('rect'),
+        label: 'Winner',
+        locator: guest.locator('[data-battle-window="round"]'),
       },
     ],
     'Narrow shot',
@@ -1045,6 +1065,28 @@ for (const device of ['phone', 'desktop'])
           player.getByRole('button', { name: /^Rotate tabletop camera/ }),
         ).toHaveCount(2);
         await expectClearUnitNames(player);
+        if (device === 'phone' && player === guest) {
+          const inbox = player.locator('[data-message-toggle]');
+          await expect(inbox).toBeVisible();
+          const { panel } = await expectBattleRoster(player);
+          await showForce(panel, 'allied');
+          await expectResultLine(player);
+          await expectClearMap(player, 'Roster with an unread message');
+          await player.setViewportSize({ width: 440, height: 430 });
+          await expect(panel).toHaveCSS('max-height', '90px');
+          await player.setViewportSize({ width: 400, height: 320 });
+          await panel.getByRole('button', { name: /Marauder/ }).tap();
+          await player.getByTestId('compact-focus').tap();
+          await player.getByTestId('compact-unit').tap();
+          await expectSheetIdentity(panel, 'Marauder MAD-3R');
+          await expect(inbox).toBeVisible();
+          await player.screenshot({
+            path: test.info().outputPath('winner-armor-inbox-400.png'),
+          });
+          await expectResultLine(player);
+          await expectClearMap(player, 'Armor with an unread message');
+          await inbox.tap({ trial: true });
+        }
       }
     } finally {
       await Promise.all([host.close(), guest.close()]);

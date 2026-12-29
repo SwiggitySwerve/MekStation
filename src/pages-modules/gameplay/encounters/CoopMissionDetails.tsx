@@ -64,7 +64,7 @@ export function CoopMissionDetails({
         >
           <AppIcon name="arrow-left" size="control" />
         </Link>
-        <h3 className="min-w-0 flex-1 truncate" title={name}>
+        <h3 className={styles.name} title={name}>
           {name}
         </h3>
         {onCopy && (
@@ -107,7 +107,7 @@ export function CoopMissionDetails({
           {notice && (
             <details className="group min-w-0 flex-1">
               <summary aria-describedby={warningId} className={styles.preview}>
-                <span className="flex-1">Co-op</span>
+                <span className="flex-1 font-semibold">Co-op</span>
                 <span className="text-text-theme-secondary text-xs">
                   {notice.label}
                 </span>

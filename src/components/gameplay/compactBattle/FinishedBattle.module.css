@@ -27,6 +27,19 @@
     }
   }
 }
+/* Make room for a one-line winner and the full inbox tap above the record.
+   Weapons have a fifth tab, so take the extra space from height instead. */
+@container battle (orientation: landscape) and (width < 450px) and (height < 360px) {
+  .battle[data-finished][data-phone-battle][data-panel='unit']
+    > .panel[data-battle-panel='unit'] {
+    width: 264px;
+    max-height: 108px;
+  }
+  .battle[data-finished][data-phone-battle][data-panel='unit']
+    > .panel[data-battle-panel='unit']:has(header .identity .names) {
+    max-height: 96px;
+  }
+}
 /* On the shortest finished boards, Details takes the place of the bottom
    tools just like the record sheet. Closing it restores all three controls. */
 @container battle (orientation: landscape) and (width < 480px) and (height < 360px) {

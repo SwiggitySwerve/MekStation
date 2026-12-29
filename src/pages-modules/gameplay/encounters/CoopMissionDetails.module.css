@@ -8,6 +8,20 @@
   gap: 0;
 }
 
+.name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A tap on Preview reveals the full name without a second heading. */
+.mission:has(details[open] > .preview) .name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .icon {
   display: grid;
   place-items: center;

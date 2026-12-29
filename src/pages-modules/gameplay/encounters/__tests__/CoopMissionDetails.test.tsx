@@ -1,12 +1,20 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 
 import { CoopMissionDetails } from '../CoopMissionDetails';
 
-it('identifies a watching game master once and keeps the full mission name', () => {
+it('keeps one full mission heading while a watching game master toggles Preview', async () => {
+  const user = userEvent.setup();
   const name = "Security Duty for Wolf's Dragoons at the North Pass";
+  const css = readFileSync(
+    join(__dirname, '../CoopMissionDetails.module.css'),
+    'utf8',
+  );
+  render(<style>{css}</style>);
   render(
     <CoopMissionDetails
       campaignId="campaign-1"
@@ -19,7 +27,21 @@ it('identifies a watching game master once and keeps the full mission name', () 
   expect(within(access).getByText('Game Master')).toBeVisible();
   expect(within(access).getByText('Watching')).toBeVisible();
   expect(screen.queryByText('Co-op campaign mission.')).toBeNull();
-  expect(screen.getByRole('heading', { name })).toHaveAttribute('title', name);
+  const heading = screen.getByRole('heading', { name });
+  expect(heading).toHaveAttribute('title', name);
+  expect(heading).toHaveStyle({
+    whiteSpace: 'nowrap',
+    textOverflow: 'ellipsis',
+  });
+  const preview = screen.getByText('Preview');
+  await user.click(preview);
+  expect(screen.getByText(/Co-op missions may fail/)).toBeVisible();
+  expect(screen.getByText(name)).toBe(heading);
+  expect(heading).toHaveStyle({ whiteSpace: 'normal' });
+  await user.click(preview);
+  expect(screen.getByText(/Co-op missions may fail/)).not.toBeVisible();
+  expect(screen.getByText(name)).toBe(heading);
+  expect(heading).toHaveStyle({ whiteSpace: 'nowrap' });
 });
 
 it('keeps the campaign link, preview warning and real briefing for a playing guest', async () => {
@@ -62,9 +84,12 @@ it('shows the recorded rule status beside its disclosure, keeping the version an
   const rules = screen.getByRole('region', {
     name: 'Rules Used in This Battle',
   });
-  const row = within(rules).getByRole('heading', {
+  const title = within(rules).getByRole('heading', {
     name: 'Rules',
-  }).parentElement!;
+  });
+  expect(title).toHaveClass('font-semibold');
+  expect(screen.getByText('Co-op')).toHaveClass('font-semibold');
+  const row = title.parentElement!;
   expect(row.querySelector('[data-icon-name="book"]')).toBeInTheDocument();
   expect(within(row).getByText('Default')).toBeVisible();
   expect(within(rules).queryByText('MekStation v1')).toBeNull();
