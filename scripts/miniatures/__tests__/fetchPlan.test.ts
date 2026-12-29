@@ -56,12 +56,12 @@ const PIN = {
 describe('pin and index contract', () => {
   it('reads the committed pin', () => {
     const pin = parsePin(readJson('config/miniature-packs.json'));
-    expect(pin.tag).toBe('pack-3');
-    expect(pin.baseUrl.endsWith('/releases/download/pack-3')).toBe(true);
+    expect(pin.tag).toBe('pack-4');
+    expect(pin.baseUrl.endsWith('/releases/download/pack-4')).toBe(true);
     expect(pin.index).toEqual({
       sha256:
-        '8084ad94d68cf7684381591dfea1e8b0f48592ebe9f283f7e5896a89acc575a6',
-      bytes: 435031,
+        'c01337d9b3ad3ebcbe14fab4ee6ca8df9233199600c5fc5c32905172740fed0b',
+      bytes: 531636,
     });
   });
 
@@ -422,18 +422,18 @@ describe('command line', () => {
 });
 
 describe('committed manifests', () => {
-  it('plan 193 gallery bundles, 3 mount bundles and the thumbnails for all 2,019 files', () => {
+  it('plan 288 gallery bundles, 3 mount bundles and the thumbnails for all 2,397 files', () => {
     const manifests = manifestsAt('public');
     const plan = planFetch(manifests, { bodies: null, thumbnails: false });
     const names = plan.bundles.map((b) => b.name);
-    expect(names.filter((n) => n.startsWith('gallery.'))).toHaveLength(193);
+    expect(names.filter((n) => n.startsWith('gallery.'))).toHaveLength(288);
     expect(names.filter((n) => n.startsWith('mounts.'))).toEqual([
       'mounts.panther-alley-cat-1.bin.br',
       'mounts.wasp-wsp-1l.bin.br',
       'mounts.catapult-cplt-c1.bin.br',
     ]);
     expect(names[names.length - 1]).toBe('thumbnails.bin.br');
-    expect(names).toHaveLength(197);
+    expect(names).toHaveLength(292);
 
     const gallery = readJson('public/miniatures/manifest.json') as {
       bodies: {
@@ -456,7 +456,7 @@ describe('committed manifests', () => {
       for (const m of body.models) add('miniatures', m);
     for (const m of mounts.models) add('miniature-mounts', m);
     const members = plan.bundles.flatMap((b) => b.files.map((f) => f.path));
-    expect(described).toHaveLength(2019);
+    expect(described).toHaveLength(2397);
     expect(new Set(members).size).toBe(members.length);
     expect([...members].sort()).toEqual([...described].sort());
   });

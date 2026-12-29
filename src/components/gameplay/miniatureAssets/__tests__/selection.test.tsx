@@ -35,10 +35,10 @@ const marauder = {
   bv: 1122,
 };
 const unavailable = {
-  id: 'marauder-ii-mad-4a',
-  chassis: 'Marauder II',
-  variant: 'MAD-4A',
-  tonnage: 100,
+  id: 'pwwka-s-pw-1lam',
+  chassis: 'Pwwka',
+  variant: 'S-PW-1LAM',
+  tonnage: 30,
   family: 'battlemechs',
 };
 const unit = {
@@ -115,12 +115,12 @@ it('offers a model-only filter but always adds the exact game unit with no cosme
       maxUnits={3}
     />,
   );
-  await screen.findByRole('button', { name: 'Add Marauder II MAD-4A' });
+  await screen.findByRole('button', { name: 'Add Pwwka S-PW-1LAM' });
   fireEvent.click(screen.getByRole('checkbox', { name: /3D models only/ }));
-  expect(screen.queryByRole('button', { name: /Add Marauder II/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Add Pwwka/ })).toBeNull();
   const pick = screen.getByRole('button', { name: 'Add Marauder MAD-3D' });
   expect(pick.querySelector('img')?.getAttribute('src')).toContain(
-    '/miniatures/marauder-neutral.webp',
+    '/miniatures/marauder-original.webp',
   );
   fireEvent.click(pick);
   expect(add).toHaveBeenCalledWith({
@@ -281,9 +281,7 @@ describe('the Automatic appearance with weapon mounts', () => {
   const automatic = () => screen.getByRole('option', { name: /^Automatic/ });
   it('keeps the gallery wording while the switch is off and names the fitted weapons while it is on', () => {
     render(<AppearanceSelect designId={wasp} preview />);
-    expect(automatic().textContent).toBe(
-      'Automatic · ' + stockModel(wasp)!.name,
-    );
+    expect(automatic().textContent).toBe('Automatic · No guns shown');
     expect(document.querySelector('img')?.src).toContain(
       '/miniatures/' + stockModel(wasp)!.id + '.webp',
     );
@@ -302,7 +300,7 @@ describe('the Automatic appearance with weapon mounts', () => {
   it('keeps the gallery wording for a design without a mount while the switch is on', () => {
     act(() => setMountSwitch(true));
     render(<AppearanceSelect designId={id} />);
-    expect(automatic().textContent).toBe('Automatic · ' + stockModel(id)!.name);
+    expect(automatic().textContent).toBe('Automatic · No guns shown');
   });
   it('lets an explicit choice of the original print win over the switch', () => {
     act(() => setMountSwitch(true));
@@ -344,9 +342,9 @@ it('names the original designer beside the adapter of a print in the picker', ()
 });
 it('says under the choice that a print with guns has fixed weapons', () => {
   render(<AppearanceSelect designId="atlas-as7-d" />);
-  expect(
-    screen.getByRole('combobox', { name: 'Battle miniature' }),
-  ).toHaveAccessibleDescription(
+  const select = screen.getByRole('combobox', { name: 'Battle miniature' });
+  fireEvent.change(select, { target: { value: 'atlas-r3' } });
+  expect(select).toHaveAccessibleDescription(
     'R3 has fixed weapons. Equipment stays the same.',
   );
 });

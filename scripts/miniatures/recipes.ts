@@ -66,6 +66,11 @@ const recipe = z.strictObject({
         /** Built without any guns. A held tool such as a hatchet may be
          * modelled: it is still cut free and put back. */
         bare: z.literal(true).optional(),
+        /** Hash of the reviewed armor.json alongside this body and parts.json. */
+        stockArmor: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
         designId: text.optional(),
         yUp: z.boolean().optional(),
         alignment: treatment
@@ -136,7 +141,17 @@ export function checkRecipes(
         throw Error('Ambiguous or missing default for ' + referenceId);
       defaults.add(referenceId);
     }
-    for (const { id, designId } of versions) {
+    for (const entry of versions) {
+      const { id, designId } = entry;
+      if (
+        entry.stockArmor &&
+        (!entry.bare ||
+          entry.attachment ||
+          entry.yUp ||
+          designId ||
+          row.source.author !== 'MekStation')
+      )
+        throw Error('Stock armor requires an original unarmed body ' + id);
       if (models.has(id)) throw Error('Duplicate miniature ' + id);
       models.add(id);
       if (!designId) continue;

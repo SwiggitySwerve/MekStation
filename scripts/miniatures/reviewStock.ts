@@ -87,7 +87,7 @@ function customLoadout(stockId: string, configuration: MechConfiguration) {
 export async function exactStockFit(
   variant: string,
 ): Promise<{ asset: IMiniatureAsset; fit: ICatapultCandidate }> {
-  const asset = stockModel(variant);
+  const asset = stockModel(variant, variant);
   if (!asset || asset.designId !== variant || armMountTrial(variant))
     throw Error('No unapproved exact print for ' + variant);
   const prepare = recipes.get(variant);

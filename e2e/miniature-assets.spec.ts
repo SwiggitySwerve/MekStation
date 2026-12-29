@@ -46,7 +46,7 @@ test('workshop loads the selected STL conversion and can recover a missing file 
     if (path.endsWith('.glb')) files.add(path);
   });
   await page.setViewportSize({ width: 1440, height: 980 });
-  const url = /\/miniatures\/atlas-r3\.studio\.glb(?:\?.*)?$/;
+  const url = /\/miniatures\/atlas-original\.studio\.glb(?:\?.*)?$/;
   await page.route(url, (r) => r.fulfill({ status: 503 }));
   await page.goto('/gameplay/miniatures', { timeout: 90_000 });
   const viewer = page.getByRole('region', { name: 'Model comparison' });
@@ -66,7 +66,7 @@ test('workshop loads the selected STL conversion and can recover a missing file 
       .getByRole('region', { name: 'Miniature catalog' })
       .locator('img[src*="/miniatures/"]'),
   ).toHaveCount(12);
-  expect([...files]).toEqual(['/miniatures/atlas-r3.studio.glb']);
+  expect([...files]).toEqual(['/miniatures/atlas-original.studio.glb']);
   await expect(
     viewer.getByRole('link', { name: 'Studio GLB' }),
   ).toHaveAttribute('download', '');
@@ -76,7 +76,7 @@ test('workshop loads the selected STL conversion and can recover a missing file 
   await viewer.getByRole('button', { name: 'Rotate right' }).click();
   await viewer.getByRole('combobox', { name: 'Pose' }).selectOption('prone');
   const proneAtlas = viewer.locator(
-    'svg[data-miniature-asset="atlas-r3"][data-posture="prone"]',
+    'svg[data-miniature-asset="atlas-original"][data-posture="prone"]',
   );
   await expect(proneAtlas).toHaveCount(2);
   // Inspection keeps the selected artist model and pose in the studio pane.
@@ -231,7 +231,9 @@ test('the Workshop previews a weapon mount, compares it with the original, appli
   await appearance.selectOption('catapult-cplt-c1');
   await appearance.selectOption('');
   await expect(trial).toHaveCount(0);
-  await expect(original.locator('image')).toBeVisible();
+  await expect(
+    viewer.locator('svg[data-miniature-asset="catapult-original"] image'),
+  ).toBeVisible();
   // With the switch on, Automatic shows the fitted weapons for this design
   // and an explicit choice of the original print still wins.
   const mountSwitch = catalog.getByRole('switch', {
@@ -272,8 +274,8 @@ test('Quick Game uses the Catapult C1 and Jenner D sculpts automatically in both
   await unitSelection(page);
   await page.getByRole('button', { name: 'Browse 3D Models' }).click();
   const choices = [
-    ['Catapult', 'CPLT-C1', 'catapult-cplt-c1'],
-    ['Jenner', 'JR7-D', 'jenner-jr7-d'],
+    ['Catapult', 'CPLT-C1', 'catapult-cplt-c1', 'catapult-original'],
+    ['Jenner', 'JR7-D', 'jenner-jr7-d', 'jenner-original'],
   ] as const;
   for (const [name, code] of choices) {
     await page.getByRole('searchbox', { name: 'Search 3D units' }).fill(code);
@@ -288,8 +290,9 @@ test('Quick Game uses the Catapult C1 and Jenner D sculpts automatically in both
   }
   const players = await enterBattle(page);
   const ids = choices.map(([, , id]) => id);
+  const models = choices.map(([, , , model]) => model);
   expect(players.map((unit) => unit.ref).sort()).toEqual(ids);
-  for (const model of ids) {
+  for (const model of models) {
     const token = page.locator(
       `[data-testid=tabletop-mech-model][data-miniature-asset="${model}"] image`,
     );
@@ -307,7 +310,7 @@ test('Quick Game uses the Catapult C1 and Jenner D sculpts automatically in both
         ids.map((ref) => players.find((unit) => unit.ref === ref)!.id),
       ),
     )
-    .toEqual(ids);
+    .toEqual(models);
   await page.screenshot({ path: info.outputPath('pair-orbit.png') });
   expect(errors).toEqual([]);
 });
@@ -339,7 +342,7 @@ test('Quick Game keeps the selected stock design and displays its chosen miniatu
   );
   await expect(table.locator('image')).toHaveCount(1, { timeout: 25_000 });
   await expect(
-    page.locator('[data-miniature-asset="atlas-r3"] image').first(),
+    page.locator('[data-miniature-asset="atlas-original"] image').first(),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath('tabletop.png') });
   await enterOrbit(page);
@@ -821,7 +824,16 @@ for (const { title, prefix, expected } of [
         .fill(query);
       await page.getByTestId('player-catalog-' + id).click();
       await expect(page.getByTestId('player-catalog-' + id)).toBeEnabled();
-      if (prefix === 'arm-mounts') {
+      if (
+        prefix === 'mixed' &&
+        (id === 'mad-cat-prime' || id === 'vulture-prime')
+      ) {
+        await page
+          .getByRole('combobox', {
+            name: new RegExp('^Battle miniature for ' + query + ' '),
+          })
+          .selectOption(model);
+      } else if (prefix === 'arm-mounts') {
         const appearance = page.getByRole('combobox', {
           name: new RegExp('^Battle miniature for .* ' + query + '$'),
         });

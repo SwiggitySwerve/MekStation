@@ -13,11 +13,11 @@ test('compares both models, rotates them together and filters the catalog @game'
   ).toBeVisible();
   await expect(page).toHaveTitle(/Miniature Workshop/);
   await expect(
-    comparison.locator('svg[data-miniature-asset="atlas-r3"] image'),
+    comparison.locator('svg[data-miniature-asset="atlas-original"] image'),
   ).toHaveCount(1);
   await comparison.getByRole('button', { name: 'Compare current map' }).click();
   await expect(
-    comparison.locator('svg[data-miniature-asset="atlas-r3"] image'),
+    comparison.locator('svg[data-miniature-asset="atlas-original"] image'),
   ).toHaveCount(2);
   const sculptures = comparison.locator('svg[data-sculpt]');
   await expect(sculptures).toHaveCount(2);
@@ -180,7 +180,7 @@ test('does not offer the retired procedural fitted option in Battle miniature @g
   });
   await expect(appearance.locator('option[value="fitted"]')).toHaveCount(0);
   await expect(
-    comparison.locator('svg[data-miniature-asset="atlas-r3"] image'),
+    comparison.locator('svg[data-miniature-asset="atlas-original"] image'),
   ).toHaveCount(1);
   expect(errors).toEqual([]);
 });

@@ -42,6 +42,13 @@ jest.mock('../resolveBody', () => ({
 jest.mock('../../miniatureWorkshop/stockLoadout', () => ({
   loadStockMounts: jest.fn(),
 }));
+jest.mock(
+  '../../../../../public/miniatures/manifest.json',
+  () =>
+    jest.requireActual(
+      '../../miniatureAssets/__tests__/printGallery.test-support',
+    ).gallery,
+);
 jest.mock('../../miniatureAssets/catalog', () => ({
   ...jest.requireActual('../../miniatureAssets/catalog'),
   mountBodyForBase: jest.fn(),

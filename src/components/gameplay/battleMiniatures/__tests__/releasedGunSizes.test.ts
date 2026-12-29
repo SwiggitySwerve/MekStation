@@ -1,12 +1,9 @@
 /**
- * Which drawing the battle view shows for the three released bodies (Panther,
- * Wasp, Catapult C1), intact, after the left arm is lost and as a custom
- * build. Only a drawing assembled on a bare body uses the gun size table.
- * Today's mount pack (version 1) has no bare bodies, so no released mech is
- * assembled: intact and damaged show the same file. A version 2 pack with
- * bodies, as these tests build one, changes the file under a stock mech the
- * moment it loses a section; whoever installs one has to decide that first.
- * Only the three file reads are stood in for; every choice is the real one.
+ * Automatic stock models use the shared armor before and after arm loss.
+ * A version 2 mount pack can assemble a damaged print or its approved mount
+ * on the matching prepared body. It must leave the shared armor alone.
+ * Only file reads are simulated. The loader makes the actual selection.
+ * @spec docs/miniature-weapon-mounts.md
  */
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 
@@ -103,9 +100,21 @@ jest.mock('@/services/units/CanonicalUnitService', () =>
 );
 
 const designs = [
-  ['panther-pnt-9r', 'trial-panther-new-kit', 'panther-alley-cat-1', 'Panther'],
-  ['wasp-wsp-3a', 'trial-wasp-3a', 'wasp-wsp-1l', 'Wasp'],
-  ['catapult-cplt-c1', 'trial-c1-lrm', 'catapult-cplt-c1', 'Catapult'],
+  [
+    'panther-pnt-9r',
+    'trial-panther-new-kit',
+    'panther-alley-cat-1',
+    'Panther',
+    'panther-original',
+  ],
+  ['wasp-wsp-3a', 'trial-wasp-3a', 'wasp-wsp-1l', 'Wasp', 'wasp-original'],
+  [
+    'catapult-cplt-c1',
+    'trial-c1-lrm',
+    'catapult-cplt-c1',
+    'Catapult',
+    'catapult-original',
+  ],
 ] as const;
 const bareId = (baseId: string) => baseId + '-bare';
 const digest = { sha256: '0'.repeat(64), bytes: 1 };
@@ -122,7 +131,6 @@ const versionTwo = readMountManifest({
     studioPieces: digest,
   })),
 });
-const options = { family: 'battlemechs' as const, strict: true };
 const leftArm = omittedSectionsForLocations(['left_arm']);
 
 /** The files read to draw `request`, and what is drawn once the arm is off. */
@@ -174,37 +182,40 @@ it('reads the pretend version 2 pack as a catalog with three bodies', () => {
   expect(versionTwo.byDesign.size).toBe(manifest.models.length);
 });
 
-describe.each(designs)('%s', (reference, mount, base, chassis) => {
+describe.each(designs)('%s', (reference, mount, base, chassis, armor) => {
   const lost = (request: IBodyRequest) => ({
     ...request,
     sectionLoss: true as const,
   });
 
-  it('shows one file intact and damaged with the version 1 pack', async () => {
-    // The mount the player chose, or the device switch filled in.
-    const chosen = stock(reference, mount);
-    expect(await draw(chosen)).toEqual(shows('whole', mount));
-    expect(await draw(lost(chosen))).toEqual(shows('cut', mount));
-    // Automatic: the gallery print.
-    const automatic = stock(reference);
-    expect(await draw(automatic)).toEqual(shows('whole', base));
-    expect(await draw(lost(automatic))).toEqual(shows('cut', base));
+  it('keeps the automatic armor intact and damaged with either mount pack', async () => {
+    const request = stock(reference);
+    for (const pack of [undefined, versionTwo]) {
+      mockPack = pack;
+      expect(await draw(request)).toEqual(shows('whole', armor));
+      expect(await draw(lost(request))).toEqual(shows('cut', armor));
+    }
   });
 
-  it('draws the print for a custom build with the version 1 pack', async () => {
-    const build = custom(reference, chassis);
-    expect(await draw(build)).toEqual(shows('cut', base));
-    expect(await draw(lost(build))).toEqual(shows('cut', base));
-  });
-
-  it('swaps a stock mech to an assembly on damage with a version 2 pack', async () => {
-    mockPack = versionTwo;
-    for (const [appearance, intact] of [
-      [mount, mount],
-      [undefined, base],
-    ] as const) {
+  it('keeps the selected print or mount after damage with the version 1 pack', async () => {
+    for (const appearance of [base, mount]) {
       const request = stock(reference, appearance);
-      expect(await draw(request)).toEqual(shows('whole', intact));
+      expect(await draw(request)).toEqual(shows('whole', appearance));
+      expect(await draw(lost(request))).toEqual(shows('cut', appearance));
+    }
+  });
+
+  it('draws the shared armor for a custom build with the version 1 pack', async () => {
+    const build = custom(reference, chassis);
+    expect(await draw(build)).toEqual(shows('cut', armor));
+    expect(await draw(lost(build))).toEqual(shows('cut', armor));
+  });
+
+  it('assembles a selected print or mount on damage with a version 2 pack', async () => {
+    mockPack = versionTwo;
+    for (const appearance of [base, mount]) {
+      const request = stock(reference, appearance);
+      expect(await draw(request)).toEqual(shows('whole', appearance));
       expect(await draw(lost(request))).toEqual(
         shows('assembled', bareId(base)),
       );
@@ -223,12 +234,17 @@ describe.each(designs)('%s', (reference, mount, base, chassis) => {
 // Only the file is compared: the cuts of these prints take the stand-in
 // triangle off with the arm.
 it.each(['catapult-cplt-c3', 'catapult-cplt-k3'])(
-  'reads the print of %s intact and damaged with the version 1 pack',
+  'uses shared armor for %s unless its own print was selected',
   async (id) => {
-    const request = stock(id);
-    const { reads } = await draw({ ...request, sectionLoss: true });
-    expect(await draw(request)).toEqual(shows('whole', id));
-    expect(reads).toEqual(['cut ' + id]);
+    for (const [appearance, expected] of [
+      [undefined, 'catapult-original'],
+      [id, id],
+    ] as const) {
+      const request = stock(id, appearance);
+      const { reads } = await draw({ ...request, sectionLoss: true });
+      expect(await draw(request)).toEqual(shows('whole', expected));
+      expect(reads).toEqual(['cut ' + expected]);
+    }
   },
 );
 

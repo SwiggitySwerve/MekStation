@@ -22,6 +22,7 @@ import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 
+import { stockArmor } from './bodies/stockArmor';
 import { prepareSculpture, readStl, TRIANGLE_TARGETS } from './convert';
 import { digest, hash } from './digest';
 import { encodeMiniature } from './encode';
@@ -112,6 +113,7 @@ function keptModel(
     !asset ||
     !credit ||
     asset.sourceHash !== entry.sha256 ||
+    asset.armorHash !== entry.stockArmor ||
     asset.attachment?.sha256 !== entry.attachment?.sha256 ||
     asset.source !== row.sourceId ||
     asset.name !== entry.name ||
@@ -151,14 +153,26 @@ async function compile(
   );
   const treatment = modelTreatment(row, tonnage, entry);
   const credit = fileCredit(row.source, originalsOf(entry));
+  const armor = entry.stockArmor
+    ? stockArmor(
+        files.get(sourceHash)!,
+        entry.stockArmor,
+        id,
+        sourceHash,
+        raw,
+        treatment,
+      )
+    : undefined;
   const levelFiles = async (level: MiniatureLevel) => {
     const identity = { id, sourceHash, level };
-    const geometry = await prepareSculpture(
-      raw,
-      treatment,
-      TRIANGLE_TARGETS[level],
-    );
-    const glb = encodeMiniature(geometry, { ...identity, credit });
+    const geometry = armor
+      ? armor.surfaces(level)
+      : await prepareSculpture(raw, treatment, TRIANGLE_TARGETS[level]);
+    const glb = encodeMiniature(geometry, {
+      ...identity,
+      credit,
+      ...(armor && level === 'board' ? { points: armor.damage } : {}),
+    });
     const parts = decodeMiniature(new Uint8Array(glb).buffer, identity);
     const triangles = parts.reduce((n, p) => n + p.skin.indices.length / 3, 0);
     save(assetFile(id, level), glb);
@@ -179,6 +193,7 @@ async function compile(
       : {}),
     ...(designId ? { designId } : {}),
     ...(entry.bare ? { unarmed: true as const } : {}),
+    ...(entry.stockArmor ? { armorHash: entry.stockArmor } : {}),
     board: board.info,
     studio: studio.info,
     thumbnail: digest(preview),

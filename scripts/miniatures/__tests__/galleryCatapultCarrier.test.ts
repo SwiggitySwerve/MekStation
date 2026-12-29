@@ -128,7 +128,7 @@ it('rejects duplicate physical sockets, shared shells and supports selected for 
 
 it('rejects an unrelated print even when handed its matching catalog digests', async () => {
   const id = 'catapult-cplt-c1';
-  const asset = stockModel(id)!;
+  const asset = stockModel(id, id)!;
   const spec = {
     id: id as ICatapultCarrier['id'],
     reviewed: { board: asset.board.sha256, studio: asset.studio.sha256 },

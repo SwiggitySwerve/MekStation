@@ -23,6 +23,13 @@ import { stockModel } from '../../miniatureAssets/catalog';
 import { workshopItems } from '../catalog';
 import { ModelComparison } from '../ModelComparison';
 
+jest.mock(
+  '../../../../../public/miniatures/manifest.json',
+  () =>
+    jest.requireActual(
+      '../../miniatureAssets/__tests__/printGallery.test-support',
+    ).gallery,
+);
 jest.mock('../../miniatureAssets/catalog', () => ({
   ...jest.requireActual('../../miniatureAssets/catalog'),
   mountBodyForBase: jest.fn(),

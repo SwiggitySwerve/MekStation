@@ -56,7 +56,7 @@ jest.mock('../../miniatureAssets/load', () => {
 
 const design = 'wasp-wsp-3s';
 const mount = 'trial-wasp-3s';
-const print = 'wasp-wsp-1l';
+const print = 'wasp-original';
 const service = getNodeCanonicalUnitService();
 const options = { family: 'battlemechs' as const, strict: true };
 const stock = service.getByIdSync(design, options)!;
