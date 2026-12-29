@@ -233,6 +233,7 @@ export function BattleTopControls({
             (panel === 'unit' || panel === 'roster' || panel === 'details')) ||
           undefined
         }
+        data-reviewing={(phone && finished && panel === 'log') || undefined}
         data-movement-list={!!surface?.movementActor || undefined}
         data-expanded={expanded || undefined}
         data-split-glass={(expanded && !finished) || undefined}
@@ -273,10 +274,10 @@ export function BattleTopControls({
                       .filter(Boolean)
                       .join('\n')
               }
-              // A result is read from its own words.
+              // Keep the spoken round even when the bar draws only an R.
               aria-label={
                 finished
-                  ? undefined
+                  ? `Round ${state.turn} ${stage} ${expanded ? 'Back to Result' : 'Inspect Units'} Turn Order`
                   : `Round ${state.turn} ${stage}, Turn Order`
               }
               aria-describedby={descriptionId}
@@ -302,15 +303,10 @@ export function BattleTopControls({
                 </strong>
               </span>
               {finished && (
-                <>
-                  <span className="sr-only">
-                    {expanded ? 'Back to Result' : 'Inspect Units'} Turn Order
-                  </span>
-                  <AppIcon
-                    name={expanded ? 'chevron-up' : 'chevron-down'}
-                    size="inline"
-                  />
-                </>
+                <AppIcon
+                  name={expanded ? 'chevron-up' : 'chevron-down'}
+                  size="inline"
+                />
               )}
             </button>
             {view.serverBattle?.watching &&

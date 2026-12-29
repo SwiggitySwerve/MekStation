@@ -538,28 +538,31 @@
   }
 }
 
-/* When a phone shows a finished unit, roster or match details, keep the winner and reason
-   together in the 44px row. The yellow replay action gets its own square
+/* Put the winner and reason in one 44px row while inspecting a finished
+   battle or reviewing shots beside an unread message. The yellow replay action gets its own square
    before the menu. Only the roster scrolls under this heading. */
 .battle[data-finished]
   .controls
-  .roundWindow[data-inspecting]:has(.roundBody > [data-battle-result] > a) {
+  .roundWindow:is(
+    [data-inspecting],
+    [data-reviewing]:has([data-message-toggle])
+  ):has(.roundBody > [data-battle-result] > a) {
   /* Keep the replay tap clear of the inbox, including an unread count. */
-  --inbox-slot: 0px;
+
   --menu-slot: calc(44px + 1px);
 
   [data-message-toggle] {
     pointer-events: auto;
   }
   position: relative;
-  width: min(var(--inspection-bar, calc(240px + var(--inbox-slot))), 100%);
+  width: min(var(--inspection-bar, calc(240px + var(--inbox-slot, 0px))), 100%);
   min-width: 0;
   .turnRow {
     position: relative;
     z-index: 1;
     pointer-events: none;
     grid-template-columns:
-      minmax(0, 1fr) 0 var(--replay-slot, 44px) var(--inbox-slot)
+      minmax(0, 1fr) 0 var(--replay-slot, 44px) var(--inbox-slot, 0px)
       var(--menu-slot);
     grid-template-rows: 44px;
     width: 100%;
@@ -567,7 +570,7 @@
   }
   .status {
     width: 100%;
-    padding: 0 0 var(--reason-space, 24px);
+    padding: 0 0 var(--reason-space, 24px) var(--round-inset, 0px);
   }
   .roundNumber > span > span {
     display: none;
@@ -586,7 +589,7 @@
     position: absolute;
     inset: 0 0 auto;
     border-top: 0;
-    padding: 0 calc(var(--menu-slot) + var(--inbox-slot)) 0 0;
+    padding: 0 calc(var(--menu-slot) + var(--inbox-slot, 0px)) 0 0;
     gap: 0;
   }
   .roundBody > [data-battle-result] p {
@@ -601,11 +604,7 @@
     vertical-align: middle;
   }
 }
-.battle[data-finished]
-  .controls
-  .roundWindow[data-inspecting]:has(.roundBody > [data-battle-result] > a):has(
-    [data-message-toggle]
-  ) {
+.roundWindow:has([data-message-toggle]) {
   --inbox-slot: 44px;
 }
 /* Below 450px the result already gives way to the list. Keep the two
@@ -620,9 +619,10 @@
       width: 100%;
     }
   }
-  .battle[data-finished][data-panel='log']
-    .roundWindow:not([data-expanded]):has([data-message-toggle]) {
-    width: 220px;
+  .battle[data-finished][data-panel='log'] .roundWindow[data-reviewing] {
+    --inspection-bar: 232px;
+    --replay-slot: 0px;
+    --reason-space: 0px;
   }
   .battle[data-finished]:is([data-panel='unit'], [data-panel='roster'])
     .controls
@@ -646,6 +646,16 @@
   .battle[data-finished][data-panel='unit']
     .controls
     .roundWindow[data-inspecting]:not([data-expanded]) {
-    --inspection-bar: calc(176px + var(--inbox-slot));
+    --inspection-bar: calc(176px + var(--inbox-slot, 0px));
+    --round-inset: 8px;
+    .status {
+      gap: 0;
+    }
+  }
+}
+@container battle (orientation: landscape) and (width < 400px) and (height < 360px) {
+  .battle[data-finished][data-panel='details']
+    .roundWindow[data-inspecting]:has([data-message-toggle]) {
+    --inspection-bar: calc(228px + var(--inbox-slot, 0px));
   }
 }

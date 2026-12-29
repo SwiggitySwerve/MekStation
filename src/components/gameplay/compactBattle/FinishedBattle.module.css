@@ -33,11 +33,13 @@
   .battle[data-finished][data-phone-battle][data-panel='unit']
     > .panel[data-battle-panel='unit'] {
     width: 264px;
-    max-height: 108px;
+    max-height: var(--armed-sheet-height, 108px);
   }
+}
+@container battle (orientation: landscape) and (width < 400px) and (height < 360px) {
   .battle[data-finished][data-phone-battle][data-panel='unit']
-    > .panel[data-battle-panel='unit']:has(header .identity .names) {
-    max-height: 96px;
+    > .panel[data-battle-panel='unit'] {
+    width: 256px;
   }
 }
 /* On the shortest finished boards, Details takes the place of the bottom

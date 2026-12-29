@@ -55,6 +55,13 @@ async function expectResultLine(page: Page) {
   await expectFullResultName(page);
   const status = battlePhase(page);
   const round = status.getByTestId('turn-number');
+  const inset = await round.evaluate(
+    (node) =>
+      node.getBoundingClientRect().left -
+      node.closest('[data-battle-window]')!.getBoundingClientRect().left,
+  );
+  if ((await status.getAttribute('aria-expanded')) !== 'true')
+    expect(inset, 'Inset before the round number').toBeGreaterThanOrEqual(8);
   await expect(round.getByText('Round', { exact: true })).toBeHidden();
   const name = status.getByTestId('phase-name');
   const trophy = status.locator('[data-icon-name="trophy"]');
@@ -212,7 +219,9 @@ async function checkRoster(
   if (await panel.isVisible()) await closeBattlePanel(page);
   const activate = phoneViewport ? 'tap' : 'click';
   await expectClearUnitNames(page);
-  await expect(battlePhase(page).getByText('Inspect Units')).toBeVisible();
+  await expect(battlePhase(page)).toHaveAccessibleName(
+    /^Round \d+ .+ Inspect Units Turn Order$/,
+  );
   await battlePhase(page)[activate]();
   await expect(ally).toHaveAccessibleName(new RegExp(unit));
   await expectReadableRoster(page);
@@ -772,9 +781,12 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   await replay.tap({ trial: true });
   const { panel } = await expectBattleRoster(guest);
   await expect(result).toBeHidden();
-  await expect(battlePhase(guest).getByText('Back to Result')).toBeVisible({
-    timeout: 1000,
-  });
+  await expect(battlePhase(guest)).toHaveAccessibleName(
+    /^Round \d+ .+ Back to Result Turn Order$/,
+    {
+      timeout: 1000,
+    },
+  );
   await expectClearRoster(guest, panel, false);
   await expectClearMap(guest, 'Narrow roster');
   await guest.screenshot({ path: info.outputPath('narrow-roster.png') });
@@ -1025,6 +1037,7 @@ for (const device of ['phone', 'desktop'])
             [540, 844],
             [844, 390],
             [390, 844],
+            [390, 320],
             [400, 320],
           ]) {
             await player.setViewportSize({ width, height });
@@ -1035,7 +1048,11 @@ for (const device of ['phone', 'desktop'])
               'height',
               '44px',
             );
-            if (width === 400 || width === 449) {
+            if (
+              (width === 390 && height === 320) ||
+              width === 400 ||
+              width === 449
+            ) {
               const role = player === host ? 'host' : 'guest';
               await player.screenshot({
                 path: test.info().outputPath(`winner-${role}-${width}.png`),
@@ -1086,6 +1103,29 @@ for (const device of ['phone', 'desktop'])
           await expectResultLine(player);
           await expectClearMap(player, 'Armor with an unread message');
           await inbox.tap({ trial: true });
+          await player.setViewportSize({ width: 390, height: 320 });
+          await expectSheetIdentity(panel, 'Marauder MAD-3R');
+          await expectClearMap(player, 'Armor with an unread message');
+          await player.screenshot({
+            path: test.info().outputPath('winner-armor-inbox-390.png'),
+          });
+          await panel.getByRole('tab', { name: 'Weapons' }).tap();
+          for (const width of [390, 400]) {
+            await player.setViewportSize({ width, height: 320 });
+            await expectResultLine(player);
+            await expectSheetIdentity(panel, 'Marauder MAD-3R');
+            await expectReadableWeapons(panel);
+            await expect(
+              panel.getByRole('button', { name: 'Full Names' }),
+            ).toBeInViewport({ ratio: 1 });
+            await expect(
+              panel.getByTestId(/^weapon-row-/).first(),
+            ).toBeInViewport({ ratio: 1 });
+            await expectClearMap(player, 'Weapons with an unread message');
+            await player.screenshot({
+              path: test.info().outputPath(`winner-weapons-inbox-${width}.png`),
+            });
+          }
         }
       }
     } finally {

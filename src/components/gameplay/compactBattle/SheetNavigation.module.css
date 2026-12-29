@@ -79,6 +79,7 @@
 @container battle (orientation: landscape) and (width < 460px) and (height < 400px) {
   [data-finished][data-panel='unit']
     > [data-battle-panel='unit']:has(header .identity .names) {
+    --armed-sheet-height: 92px;
     min-width: min(100cqmin - 8px, 296px);
     max-height: 108px;
   }

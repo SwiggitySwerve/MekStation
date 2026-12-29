@@ -44,6 +44,7 @@ import {
   plotHostedWalk,
   removeHostedLeg,
 } from './helpers/hostedMovementBudget';
+import { expectNoOverlap } from './helpers/layout';
 import { expectClearBoard, showPad } from './helpers/mobileBattle';
 import {
   aimWheelAtFirstTarget,
@@ -1371,6 +1372,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         await expect(shots).toBeVisible();
         for (const size of [
           { width: 320, height: 568 },
+          { width: 450, height: 320 },
           { width: 568, height: 320 },
           { width: 1440, height: 900 },
         ]) {
@@ -1403,6 +1405,23 @@ test.describe('multiplayer live vault-auth flow', () => {
           expect(nav.y + nav.height).toBeLessThanOrEqual(
             (await description.boundingBox())!.y,
           );
+          if (size.height === 320) {
+            const roll = page
+              .getByTestId('reviewed-shot-marker')
+              .locator('rect');
+            await expect(roll).toBeInViewport({ ratio: 1 });
+            await expectNoOverlap(
+              [
+                {
+                  label: 'Winner',
+                  locator: page.locator('[data-battle-window="round"]'),
+                },
+                { label: 'Roll', locator: roll },
+                { label: 'Shots', locator: shots },
+              ],
+              'Final shots at ' + size.width,
+            );
+          }
           await page.screenshot({
             path: info.outputPath(`${name}-closed-shots-${size.width}.png`),
           });
