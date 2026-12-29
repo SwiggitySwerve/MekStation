@@ -35,7 +35,7 @@ Quick Game, solo campaign and hosted player seats use the same controls. The map
 - Choose the round and stage at the **top center** to see both forces, turn order and what to do next.
 - Open **Battle menu** at the **upper right** for history, Help and actions such as leaving the battle. Hosted match and campaign details appear here when available. In a local desktop battle, **Show site navigation** brings back the site header without losing your draft.
 - Use the **upper left** controls to zoom, reset the view or enter fullscreen when your browser supports it. A mouse wheel over the map zooms. Drag to pan and pinch to zoom on touchscreens.
-- The arrows above the boards at the **bottom center** turn the board around the point you’re looking at. On Tabletop and isometric maps, each press turns the board by one hex side.
+- At the **bottom center**, the arrows beneath the tilted boards turn the board around the point you’re looking at. On Tabletop and isometric maps, each press turns the board by one hex side.
 - Choose the Mech name at the **bottom left** to open the team roster. Choose an ally to focus the camera and choose the same ally again to return to the battlefield. Use the paired arrows or swipe the name to cycle through allies. The acting unit and its draft stay the same. Use the notebook icon to inspect the named unit. It stands beside the name, or in the team roster on phones.
 - Use the **bottom right** to set up and commit your order or advance the stage. The stage can advance once every unit has acted, and one press or `Enter` does it. Passing an activation leaves the rest of your team free to act.
 

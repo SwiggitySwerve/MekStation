@@ -15,7 +15,10 @@ const bankLeft = (
 );
 
 const turnMapRight = (
-  <path d="M3 11q0-5 6-5h12m-4-4 4 4-4 4M4 16.5l8-4.5 8 4.5-8 4.5Z" />
+  <>
+    <path d="M2 7.25 12 2l10 5.25-10 5.25Z" />
+    <path d="M2 14q6 10 19 2.5m-5.7-1.1 5.7 1.1-1.8 5.4" />
+  </>
 );
 
 /** Drawings of a battle: attacks, damage, movement, unit parts and the ground. */

@@ -8,7 +8,7 @@ export const BATTLE_SCREEN_POINTER_GUIDE =
 
 export const BATTLE_SCREEN_GUIDE: readonly string[] = [
   'The right side holds Battle menu, Map, Terrain and Targeting. Tap a group again to close it. Layers you turned on stay on.',
-  'Use Map to switch views or show the minimap. On the left side you can enter fullscreen when available, zoom and reset the view. The arrows above the boards at bottom center turn the board around the center of your view.',
+  'Use Map to switch views or show the minimap. On the left side you can enter fullscreen when available, zoom and reset the view. At bottom center, the arrows beneath the tilted boards turn the board around the point you are looking at.',
   `Terrain shows movement costs, elevation and cover. ${COVER_LAYER_GUIDE}`,
   'Targeting shows firing arcs, line of sight and available objective or sensor layers.',
   'Tap the Mech name for your roster. Choose an ally to focus the camera. Tap that ally again for the full battlefield. On phones, Record opens the sheet for the named unit.',
