@@ -109,6 +109,7 @@ function isApplicableAt(
  * screen was navigated to.
  */
 interface SweepCheckable {
+  readonly disclosure?: CheckTarget;
   readonly id: string;
   readonly label: string;
   readonly primaryAffordances: readonly CheckTarget[];
@@ -247,7 +248,13 @@ async function checkAtEveryViewport(
       height: viewport.height,
     });
     await page.waitForTimeout(VIEWPORT_SETTLE_MS);
+    const toggle =
+      entry.disclosure && isApplicableAt(entry.disclosure, viewport.label)
+        ? entry.disclosure.resolve(page)
+        : undefined;
+    await toggle?.click();
     await runViewportChecks(page, entry, viewport);
+    await toggle?.click();
   }
 }
 

@@ -8,9 +8,10 @@
 //   java -cp <classes>:<MegaMek jars> ExportNameFacts names.json scripts/equipment-catalog/export-name-facts.json
 //   npx oxfmt scripts/equipment-catalog/export-name-facts.json
 import { globSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
-const root = new URL('../../', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../../', import.meta.url));
 const official = `${root}public/data/equipment/official/`;
 
 const table = read(
@@ -22,6 +23,7 @@ export const unknownItems = table.unknown;
 
 /** Each catalog record with the name an export writes for it. */
 export const exportedItems = globSync('**/*.json', { cwd: official })
+  .map((file) => file.replaceAll('\\', '/'))
   .sort()
   .flatMap((file) =>
     (read(official + file).items ?? []).map((item) => {
