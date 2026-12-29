@@ -29,13 +29,18 @@ type Section = 'armor' | 'weapons' | 'details';
 /** The name can fit when an ammo count or a second line of the location
  * does not. Count the whole row and keep it below the transparent heading. */
 function visibleRows(table: HTMLElement, scroller: HTMLElement): string {
-  const heading = table
-    .querySelector('[role="columnheader"]')
+  const grid = table.querySelector<HTMLElement>('[role="table"]');
+  const heading = grid
+    ?.querySelector('[role="columnheader"]')
     ?.closest('[role="row"]')
     ?.getBoundingClientRect();
-  if (!heading) return '';
-  const top = heading.bottom;
+  if (!grid || !heading) return '';
   const frame = scroller.getBoundingClientRect();
+  // Short records read across two weapons. Their column headings are
+  // spoken only, so the first visible line starts at the scroll edge.
+  const paired =
+    getComputedStyle(grid).getPropertyValue('--weapon-columns').trim() === '2';
+  const top = paired ? frame.top : heading.bottom;
   const bottom = frame.bottom;
   const rows = Array.from(
     table.querySelectorAll<HTMLElement>('[role="row"]:has([role="rowheader"])'),
@@ -44,7 +49,10 @@ function visibleRows(table: HTMLElement, scroller: HTMLElement): string {
   const shown = bounds.flatMap((box, index) =>
     box.top >= top - 0.5 && box.bottom <= bottom + 0.5 ? [index + 1] : [],
   );
-  table.style.setProperty('--sheet-heading', heading.height + 'px');
+  table.style.setProperty(
+    '--sheet-heading',
+    (paired ? 0 : heading.height) + 'px',
+  );
   rows.forEach((row, index) => {
     const box = bounds[index];
     // Leave unusually tall wrapped rows scrollable even on a short screen.
@@ -67,6 +75,7 @@ function visibleRows(table: HTMLElement, scroller: HTMLElement): string {
 function useSheetProgress(
   hosts: ISheetHosts | null,
   active: Section,
+  expanded: boolean,
   content: React.RefObject<HTMLDivElement | null>,
 ): string {
   const [range, setRange] = useState('');
@@ -82,7 +91,7 @@ function useSheetProgress(
         scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > 1;
       const cue = below ? '↓' : scroller.scrollTop > 1 ? '↑' : '';
       const table = panel.querySelector<HTMLElement>(
-        '[data-armor-table]:not([hidden]), [data-testid="weapons-section"]:not([hidden])',
+        '[data-armor-table]:not([data-armor-overview], [hidden]), [data-testid="weapons-section"]:not([hidden])',
       );
       setRange((table && visibleRows(table, scroller)) || cue);
     };
@@ -98,17 +107,19 @@ function useSheetProgress(
       resize?.disconnect();
       scroller.removeEventListener('scroll', measure);
     };
-  }, [scrollBody, hosts?.heading, active, content]);
+  }, [scrollBody, hosts?.heading, active, expanded, content]);
   return range;
 }
 
 interface ISheetNavigationProps {
   readonly small: boolean;
   readonly armed: boolean;
+  readonly hasOverview: boolean;
   readonly identity: (range?: string) => React.ReactNode;
   readonly children: (
     active: Section | null,
     names?: WeaponNameMode,
+    showOverview?: boolean,
   ) => React.ReactNode;
 }
 
@@ -117,6 +128,7 @@ interface ISheetNavigationProps {
 export function SheetNavigation({
   small,
   armed,
+  hasOverview,
   identity,
   children,
 }: ISheetNavigationProps): React.ReactElement {
@@ -124,6 +136,9 @@ export function SheetNavigation({
   const idBase = useId();
   const [active, setActive] = useState<Section>('armor');
   const [full, setFull] = useState(false);
+  const [armorList, setArmorList] = useState(false);
+  const onArmor = active === 'armor';
+  const expanded = onArmor ? armorList : full;
   const tabs = [
     { id: 'armor', icon: 'shield', label: small ? 'Status' : 'Armor' },
     { id: 'weapons', icon: 'armament', label: 'Weapons' },
@@ -140,7 +155,7 @@ export function SheetNavigation({
     setActive(section);
   }
   const content = useRef<HTMLDivElement>(null);
-  const range = useSheetProgress(hosts, active, content);
+  const range = useSheetProgress(hosts, active, expanded, content);
   if (!hosts)
     return (
       <>
@@ -155,14 +170,22 @@ export function SheetNavigation({
       {heading &&
         createPortal(
           <>
-            {active === 'weapons' && armed && (
+            {((onArmor && hasOverview) || (active === 'weapons' && armed)) && (
               <BattleAction
                 icon="list"
                 className={styles.names}
-                aria-pressed={full}
-                label="Full Names"
-                title="Show full weapon and location names"
-                onClick={() => setFull(!full)}
+                aria-pressed={expanded}
+                label={onArmor ? 'Armor List' : 'Full Names'}
+                title={
+                  onArmor
+                    ? 'Full location names and values, damaged first'
+                    : 'Full weapon and location names and all values'
+                }
+                onClick={() => {
+                  change(active);
+                  if (onArmor) setArmorList(!armorList);
+                  else setFull(!full);
+                }}
               />
             )}
             <div
@@ -195,7 +218,7 @@ export function SheetNavigation({
         aria-labelledby={idBase + '-' + active}
         className={styles.content}
       >
-        {children(active, full ? 'full' : 'compact')}
+        {children(active, full ? 'full' : 'compact', hasOverview && !armorList)}
       </div>
     </>
   );

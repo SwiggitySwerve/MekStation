@@ -64,6 +64,7 @@ function InlineAmmoCounter({
   const low =
     max !== undefined && max > 0 && weapon.ammoRemaining / max <= 0.25;
   const empty = weapon.ammoRemaining === 0;
+  const capacity = max !== undefined ? `/${max}` : '';
   const color = empty
     ? 'text-tactical-danger'
     : low
@@ -71,12 +72,14 @@ function InlineAmmoCounter({
       : 'text-tactical-text';
   return (
     <span
+      role="img"
+      aria-label={`Ammo ${weapon.ammoRemaining}${capacity}`}
       className={`${color} text-xs`}
       data-testid={`weapon-ammo-${weapon.id}`}
       data-ammo-low={low || empty}
     >
       <LogSign icon="ammo" word="Ammo" title="Ammo" /> {weapon.ammoRemaining}
-      {max !== undefined ? `/${max}` : ''}
+      {capacity && <span data-ammo-capacity>{capacity}</span>}
     </span>
   );
 }
@@ -92,7 +95,7 @@ function WeaponStatusBadges({
     <>
       {weapon.destroyed && (
         <span
-          className="border-tactical-danger/50 bg-tactical-danger/15 text-tactical-danger rounded-tag border px-2 py-px text-xs font-semibold tracking-wide uppercase"
+          className={`${styles.status} border-tactical-danger/50 bg-tactical-danger/15 text-tactical-danger rounded-tag border px-2 py-px text-xs font-semibold tracking-wide uppercase`}
           data-testid={`weapon-destroyed-${weapon.id}`}
         >
           Destroyed
@@ -100,7 +103,7 @@ function WeaponStatusBadges({
       )}
       {weapon.jammed && !weapon.destroyed && (
         <span
-          className="border-tactical-primary/50 bg-tactical-primary/15 text-tactical-primary rounded-tag border px-2 py-px text-xs font-semibold tracking-wide uppercase"
+          className={`${styles.status} border-tactical-primary/50 bg-tactical-primary/15 text-tactical-primary rounded-tag border px-2 py-px text-xs font-semibold tracking-wide uppercase`}
           data-testid={`weapon-jammed-${weapon.id}`}
         >
           Jammed
@@ -139,6 +142,7 @@ export function WeaponRow({
       data-testid={`weapon-row-${weapon.id}`}
       data-destroyed={weapon.destroyed}
       data-jammed={weapon.jammed ?? false}
+      data-map-sheets={sheets ? true : undefined}
     >
       <div role="rowheader" className={styles.identity}>
         <span
@@ -158,10 +162,18 @@ export function WeaponRow({
         isQuad={isQuad}
         expanded={names === 'full'}
       />
-      <span role="cell" data-testid={`weapon-heat-${weapon.id}`}>
+      <span
+        className={styles.stat}
+        role="cell"
+        data-testid={`weapon-heat-${weapon.id}`}
+      >
         {weapon.heat}
       </span>
-      <span role="cell" data-testid={`weapon-damage-${weapon.id}`}>
+      <span
+        className={styles.stat}
+        role="cell"
+        data-testid={`weapon-damage-${weapon.id}`}
+      >
         {weapon.damage}
       </span>
       <span role="cell" data-testid={`weapon-range-${weapon.id}`}>

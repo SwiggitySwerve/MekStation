@@ -20,6 +20,13 @@
 .identity [data-sheet-progress] {
   flex: none;
 }
+/* Keep the chassis readable beside five taps. The full model remains
+   available in the title, spoken name and the roomier Details header. */
+@container sheet-identity (width < 112px) {
+  .identity:has(.names) [data-sheet-model] {
+    display: none;
+  }
+}
 .identity button {
   border-radius: 0;
 }
@@ -118,7 +125,12 @@
   scroll-snap-align: start;
   scroll-margin-top: 4px;
 }
-.content [role='row']:has([role='rowheader']) {
+.content
+  :is(
+    [data-armor-table]:not([data-armor-overview]),
+    [data-testid='weapons-section']
+  )
+  [role='row']:has([role='rowheader']) {
   scroll-snap-align: start;
   scroll-margin-top: calc(var(--sheet-heading, 0px) + 4px);
 }
@@ -129,22 +141,22 @@
 .content [data-testid='armor-structure-section'] {
   margin-block: 0;
 }
-.content [data-armor-table] [role='row'] {
+.content [data-armor-table]:not([data-armor-overview]) [role='row'] {
   padding-block: 4px;
 }
 @container battle (height < 620px) or (width < 600px) {
-  .content [data-armor-table] [role='row'] {
+  .content [data-armor-table]:not([data-armor-overview]) [role='row'] {
     padding-block: 2px;
     line-height: 1.2;
   }
   .content
-    [data-armor-table]
+    [data-armor-table]:not([data-armor-overview])
     :is([role='rowheader'], [role='cell'], [role='columnheader']) {
     line-height: 16px;
   }
 }
 @container battle (height < 620px) or (width < 360px) {
-  .content [data-testid='weapons-section'] [role='row'] {
+  .content [data-full-names] [role='row'] {
     padding-block: 2px;
   }
 }
@@ -216,7 +228,9 @@
 
 /* Keep the column labels legible while the locations slide underneath. */
 .content [data-weapon-headings],
-.content [data-armor-table] [role='rowgroup']:first-child {
+.content
+  [data-armor-table]:not([data-armor-overview])
+  [role='rowgroup']:first-child {
   position: sticky;
   top: 0;
   z-index: 1;

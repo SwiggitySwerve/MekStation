@@ -12,6 +12,8 @@ interface RemainingPointsProps {
   readonly flashCount?: number;
   /** Wait before a flash, so structure can flash after armor. */
   readonly flashDelayMs?: number;
+  /** The battle matrix can move a maximum below the reading or offscreen. */
+  readonly overview?: boolean;
 }
 
 /**
@@ -24,6 +26,7 @@ export function RemainingPoints({
   max,
   flashCount = 0,
   flashDelayMs = 0,
+  overview = false,
 }: RemainingPointsProps): React.ReactElement {
   const lastSeenCount = useRef(flashCount);
   const [isFlashing, setIsFlashing] = useState(false);
@@ -43,10 +46,24 @@ export function RemainingPoints({
   const damaged = pointsLost(current, max);
   return (
     <span
-      className={`relative ${SHEET_NUMBER} ${damaged ? getStatusColor(current, max) : SHEET_TONE.text}`}
+      className={`relative ${overview ? 'tabular-nums' : SHEET_NUMBER} ${damaged ? getStatusColor(current, max) : SHEET_TONE.text}`}
       data-flashing={isFlashing || undefined}
     >
-      {damaged ? `${current}/${max}` : current}
+      {overview && damaged ? (
+        <>
+          {current}
+          <span data-point-maximum="">/{max}</span>
+          {max > 0 && (
+            <span aria-hidden="true" data-points-left="">
+              <span style={{ width: `${(100 * current) / max}%` }} />
+            </span>
+          )}
+        </>
+      ) : damaged ? (
+        `${current}/${max}`
+      ) : (
+        current
+      )}
       {isFlashing && (
         <span
           aria-hidden="true"

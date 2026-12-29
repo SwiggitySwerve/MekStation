@@ -25,6 +25,11 @@ import {
   DEMO_STRUCTURE,
   DEMO_WEAPONS,
 } from './fixtures/game';
+import {
+  armorList,
+  expectArmorOverview,
+  openArmorList,
+} from './helpers/armorLayout';
 import { findRosterUnit, openBattleRoster } from './helpers/battleRail';
 import { waitForStoreReady } from './helpers/gameplayStore';
 import {
@@ -228,6 +233,10 @@ test.describe('Record Sheet Display @smoke @combat', () => {
     // `pilot-wound-*` pips (RecordSheetPanels) must not render at all.
     await expect(sheet.getByTestId('tactical-unit-inspector')).toBeVisible();
     await expect(sheet.getByTestId('record-sheet')).toHaveCount(0);
+    await expect(armorList(battlePanel(page))).toHaveCount(0);
+    await expect(
+      sheet.locator('[data-armor-table], [data-armor-silhouette]'),
+    ).toHaveCount(0);
     await expect(page.locator('[data-testid^="pilot-wound-"]')).toHaveCount(0);
 
     // The redaction is UI-level only — the underlying state still carries
@@ -265,6 +274,7 @@ test.describe('Armor/Structure Display @combat', () => {
         el.style.width = w + 'px';
       }, width);
       await battlePanel(page).getByRole('tab', { name: 'Armor' }).click();
+      await openArmorList(battlePanel(page), 'click');
       const headings = record
         .getByTestId('armor-structure-section')
         .getByRole('columnheader');
@@ -279,6 +289,7 @@ test.describe('Armor/Structure Display @combat', () => {
           'Armor headings at ' + width,
         )
         .toEqual([]);
+      await armorList(battlePanel(page)).click();
       await battlePanel(page).getByRole('tab', { name: 'Details' }).click();
       const markers = record.getByTestId(/^heat-tick-label-/);
       await expect(markers).toHaveCount(4);
@@ -303,23 +314,27 @@ test.describe('Armor/Structure Display @combat', () => {
     }
   });
 
-  test('displays all 8 standard locations', async () => {
-    const locations = [
-      'head',
-      'center_torso',
-      'left_torso',
-      'right_torso',
-      'left_arm',
-      'right_arm',
-      'left_leg',
-      'right_leg',
-    ];
-
-    for (const location of locations) {
+  test('displays all 8 standard locations', async ({ page }) => {
+    const panel = battlePanel(page);
+    await expectArmorOverview(panel);
+    for (const [kind, values] of [
+      ['armor', DEMO_ARMOR['unit-player-1']],
+      ['structure', DEMO_STRUCTURE['unit-player-1']],
+    ] as const) {
+      for (const [location, value] of Object.entries(values)) {
+        await expect(
+          sheet.getByTestId(`location-${kind}-${location}`),
+        ).toHaveText(String(value));
+      }
+    }
+    await openArmorList(panel, 'click');
+    for (const location of Object.keys(DEMO_STRUCTURE['unit-player-1'])) {
       const row = sheet.getByTestId(`location-row-${location}`);
       await row.scrollIntoViewIfNeeded();
       await expect(row).toBeVisible();
     }
+    await armorList(panel).click();
+    await expectArmorOverview(panel);
   });
 
   test('displays correct center torso armor values', async () => {
@@ -445,7 +460,7 @@ test.describe('Weapons Display @combat', () => {
       header.getByRole('button', { name: 'Close panel' }),
     ).toBeInViewport({ ratio: 1 });
     await expect(header).toContainText(DEMO_UNITS.PLAYER.name);
-    await expectReadableWeapons(sheet);
+    await expectReadableWeapons(sheet, 'stats');
     const full = header.getByRole('button', { name: /^full names$/i });
     const laser = sheet
       .getByTestId(/^weapon-name-/)
@@ -460,7 +475,7 @@ test.describe('Weapons Display @combat', () => {
         .filter({ hasText: /^Medium Laser$/ })
         .first(),
     ).toBeVisible();
-    await expectReadableWeapons(sheet);
+    await expectReadableWeapons(sheet, 'stats');
     await full.click();
     await expect(laser).toBeVisible();
     // Exercise the same sheet in a narrower rail on a wide screen. Only
@@ -478,11 +493,11 @@ test.describe('Weapons Display @combat', () => {
       for (const ammo of el.querySelectorAll('[data-testid^="weapon-ammo-"]'))
         ammo.textContent = 'Ammo 1200/1200';
     });
-    await expectReadableWeapons(sheet);
+    await expectReadableWeapons(sheet, 'stats');
     await section.evaluate((el) => {
       el.style.width = '17rem';
     });
-    await expectReadableWeapons(sheet);
+    await expectReadableWeapons(sheet, 'stats');
   });
 
   test('displays correct number of weapons for player unit', async () => {

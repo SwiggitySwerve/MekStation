@@ -14,7 +14,10 @@ import type { IWeaponStatus } from '@/types/gameplay';
 
 import { WeaponRow } from '@/components/gameplay/WeaponRow';
 
+import type { WeaponNameMode } from '../weaponDisplayName';
+
 import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
+import { WeaponTable } from '../RecordSheetPanels.sections';
 import { renderSheet } from './recordSheetBody.test-helpers';
 
 function weapon(location: string): IWeaponStatus {
@@ -112,6 +115,74 @@ it('keeps the machine gun and its ammunition together with the full name availab
   rerender(<WeaponRow weapon={gun} names="full" />);
   expect(label).toHaveTextContent(/^Machine Gun$/);
   expect(screen.getByTestId('weapon-ammo-w')).toHaveTextContent('Ammo 200/200');
+});
+
+it('keeps a single complete reading when a short sheet shows only the low count', () => {
+  const cannon = {
+    ...weapon('right_arm'),
+    name: 'Rotary AC/5',
+    jammed: true,
+    ammoRemaining: 2,
+    ammoMax: 20,
+  };
+  const table = (names?: WeaponNameMode) => (
+    <WeaponTable weapons={[cannon]} names={names} hidden={false} />
+  );
+  const { rerender } = render(table('compact'));
+  const section = screen.getByTestId('weapons-section');
+  expect(section).toHaveAttribute('data-compact-names');
+  const row = screen.getByTestId('weapon-row-w');
+  expect(within(row).getByRole('rowheader')).toHaveAccessibleName(
+    'Rotary AC/5 Jammed Ammo 2/20',
+  );
+  const ammo = within(row).getByTestId('weapon-ammo-w');
+  expect(ammo).toHaveAttribute('data-ammo-low', 'true');
+  expect(ammo.querySelector('[data-icon-name="ammo"]')).toBeInTheDocument();
+  expect(ammo.querySelector('[data-ammo-capacity]')).toHaveTextContent(
+    /^\/20$/,
+  );
+  const cells = within(row).getAllByRole('cell');
+  expect(cells[0]).toHaveAccessibleName('Right Arm');
+  expect(cells.slice(1).map((cell) => cell.textContent)).toEqual([
+    '3',
+    '5',
+    '3/6/9',
+  ]);
+  rerender(table('full'));
+  expect(section).not.toHaveAttribute('data-compact-names');
+  expect(section).toHaveAttribute('data-full-names');
+  expect(within(row).getByTestId('weapon-location-w')).toHaveTextContent(
+    /^Right Arm$/,
+  );
+  expect(ammo).toHaveTextContent(/^Ammo 2\/20$/);
+  rerender(table());
+  expect(section).not.toHaveAttribute('data-compact-names');
+  expect(section).not.toHaveAttribute('data-full-names');
+});
+
+it('keeps the map-sheet range, loss and empty counter together on a wide reading', () => {
+  render(
+    <WeaponRow
+      names="compact"
+      weapon={{
+        ...weapon('turret'),
+        name: 'Long Tom',
+        destroyed: true,
+        jammed: true,
+        ammoRemaining: 0,
+        ammoMax: 5,
+      }}
+    />,
+  );
+  expect(screen.getByRole('row')).toHaveAttribute('data-map-sheets');
+  expect(screen.getByRole('rowheader')).toHaveAccessibleName(
+    'Long Tom Destroyed Ammo 0/5',
+  );
+  expect(screen.getByTestId('weapon-ammo-w')).toHaveAttribute(
+    'data-ammo-low',
+    'true',
+  );
+  expect(screen.getByTestId('weapon-range-w')).toHaveTextContent(/map sheets$/);
 });
 
 describe('WeaponRow location cell', () => {

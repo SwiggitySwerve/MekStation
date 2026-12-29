@@ -1,6 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import thunderbolt from '../public/data/units/battlemechs/1-age-of-war/standard/Thunderbolt TDR-5S.json';
+import {
+  armorList,
+  expectArmorOverview,
+  openArmorList,
+} from './helpers/armorLayout';
 import { chooseBattleValue } from './helpers/battleChoices';
 import { BATTLE_SIZES } from './helpers/battleControls';
 import { showForce } from './helpers/battleRail';
@@ -909,12 +914,17 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   const details = tabs.getByRole('tab', { name: 'Details' });
   const name = sheet.getByTestId('record-sheet-unit-name');
   await expect(armor).toHaveAttribute('aria-selected', 'true');
+  await expectArmorOverview(sheet);
+  const list = armorList(sheet);
+  const silhouette = sheet.locator('svg[data-armor-silhouette]');
+  await expect(silhouette).toHaveAttribute('aria-hidden', 'true');
+  await expect(silhouette).toBeInViewport({ ratio: 1 });
   await expect(sheet.getByTestId('location-armor-head')).toBeInViewport({
     ratio: 1,
   });
   await expect(sheet.getByTestId('pilot-name')).toBeHidden();
   await expect(weapons).toBeHidden();
-  await expectTouchSquare(armor, jump, details);
+  await expectTouchSquare(list, armor, jump, details);
   for (const tab of [armor, jump, details]) {
     await expect(tab.locator('svg')).toBeVisible();
     await expect(tab).toHaveText('');
@@ -928,6 +938,7 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   await expectNoOverlap(
     [
       { label: 'Title', locator: name },
+      { label: 'Armor List', locator: list },
       { label: 'Armor', locator: armor },
       { label: 'Weapons', locator: jump },
       { label: 'Details', locator: details },
@@ -936,20 +947,49 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
     'Pinned unit navigation',
   );
   await page.screenshot({ path: info.outputPath('phone-armor-320.png') });
+  await openArmorList(sheet, 'tap');
+  await expectClearBoard(page, 'Armor list');
+  await expect(sheet.getByTestId('location-row-head')).toBeInViewport({
+    ratio: 1,
+  });
+  await list.tap();
+  await expectArmorOverview(sheet);
   await jump.tap();
+  await expect(list).toBeHidden();
   await expect(jump).toHaveAttribute('aria-selected', 'true');
   await expect(sheet.getByRole('tabpanel', { name: 'Weapons' })).toBeVisible();
   await expect(sheet.getByTestId('compact-panel-close')).toBeInViewport({
     ratio: 1,
   });
-  await expectReadableWeapons(sheet);
+  await expectReadableWeapons(sheet, 'summary');
   await expect(page.getByTestId('compact-focus')).toBeHidden();
   await page.screenshot({ path: info.outputPath('phone-unit-320.png') });
-  await expect(weapons.locator('[data-weapon-headings]')).toBeVisible();
   const rows = weapons.getByTestId(/^weapon-row-/);
   await expect(rows).toHaveCount(7);
+  const cannon = rows.filter({ hasText: 'AC/20' });
+  await expect(
+    cannon.getByRole('cell', { name: '7', exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    cannon.getByRole('cell', { name: '20', exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    cannon.getByRole('img', { name: 'Ammo 10/10', exact: true }),
+  ).toHaveCount(1);
+  await expect(cannon.getByTestId(/^weapon-range-/)).toHaveText('3/6/9');
   await expectClearBoard(page, 'Weapon record');
-  await expect(rows.first()).toBeInViewport({ ratio: 1 });
+  for (const row of await rows.all())
+    await expect(row).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize(viewport(390, 844));
+  await expectReadableWeapons(sheet, 'stats');
+  await expect(weapons.locator('[data-weapon-headings]')).toBeInViewport({
+    ratio: 1,
+  });
+  for (const row of await rows.all())
+    await expect(row).toBeInViewport({ ratio: 1 });
+  await expectClearBoard(page, 'All seven mounts with stats');
+  await page.setViewportSize(viewport(320, 568));
+  await expectReadableWeapons(sheet, 'summary');
   await rows.last().scrollIntoViewIfNeeded();
   await expect(rows.last()).toBeInViewport({
     ratio: 1,
@@ -957,7 +997,18 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   const fullNames = sheet.getByRole('button', { name: /^full names$/i });
   await fullNames.tap();
   await expect(fullNames).toHaveAttribute('aria-pressed', 'true');
-  await expectReadableWeapons(sheet);
+  await expectReadableWeapons(sheet, 'stats');
+  await cannon.scrollIntoViewIfNeeded();
+  for (const [field, value] of [
+    ['heat', '7'],
+    ['damage', '20'],
+    ['range', '3/6/9'],
+    ['ammo', '10/10'],
+  ]) {
+    const cell = cannon.getByTestId(new RegExp('^weapon-' + field + '-'));
+    await expect(cell).toContainText(value);
+    await expect(cell).toBeInViewport({ ratio: 1 });
+  }
   await rows.last().scrollIntoViewIfNeeded();
   await expect(rows.last()).toBeInViewport({ ratio: 1, timeout: 1600 });
   await page.screenshot({ path: info.outputPath('phone-unit-full-320.png') });

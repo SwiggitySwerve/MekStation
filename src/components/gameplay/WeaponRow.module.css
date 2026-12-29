@@ -83,3 +83,81 @@
     font-size: 12px;
   }
 }
+
+/* On a phone the column labels and seven readings fit in 128px. Draw the
+   divider inside each line so wrapped names and warnings can still grow. */
+[data-phone-battle] [data-compact-names] .table {
+  border-top: 0;
+  column-gap: 8px;
+
+  .row,
+  .headings {
+    border-block: 0;
+    box-shadow: inset 0 -1px var(--tactical-border);
+    padding: 0;
+    font-size: 12px;
+    line-height: 16px;
+    align-items: center;
+  }
+  .identity,
+  [data-ammo-low],
+  .status {
+    font-size: inherit;
+    line-height: inherit;
+  }
+  [data-ammo-low='true'] {
+    font-weight: 600;
+  }
+  [data-ammo-low] svg {
+    width: 12px;
+    height: 12px;
+  }
+  .row:is([data-destroyed='true'], [data-jammed='true']) {
+    opacity: 1;
+  }
+  .status {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+}
+
+/* Short phones read across two mounts at a time. Keep the same table and
+   complete accessible readings. Full Names restores every visible column. */
+@container battle (height < 780px) {
+  @container weapons (width >= 270px) {
+    [data-phone-battle] [data-compact-names] .table:has(> .row:nth-child(5)) {
+      --weapon-columns: 2;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 12px;
+
+      .row {
+        grid-column: auto;
+        grid-template-columns: minmax(0, 1fr) fit-content(2rem) max-content;
+        column-gap: 6px;
+      }
+      .identity {
+        column-gap: 6px;
+      }
+      .row:is(
+        [data-destroyed='true'],
+        [data-jammed='true'],
+        [data-map-sheets]
+      ) {
+        grid-column: 1 / -1;
+      }
+      .headings,
+      .stat,
+      [data-ammo-low='false'],
+      [data-ammo-capacity] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    }
+  }
+}

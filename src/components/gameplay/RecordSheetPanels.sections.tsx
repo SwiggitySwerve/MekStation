@@ -211,6 +211,7 @@ export function WeaponTable({
       className={`mt-3 ${weaponStyles.section}`}
       hidden={hidden}
       data-testid="weapons-section"
+      data-compact-names={names === 'compact' || undefined}
       data-full-names={names === 'full' || undefined}
       tabIndex={-1}
     >

@@ -150,25 +150,27 @@
       scroll-margin-top: var(--sheet-heading, 0px);
     }
     [role='tabpanel']
-      [data-armor-table]
+      [data-armor-table]:not([data-armor-overview])
       :is([role='rowheader'], [role='cell'], [role='columnheader']) {
       /* Plex Sans and the tabular figures can differ by two pixels at the baseline. */
       line-height: 14px;
       font-size: 12px;
     }
-    [role='tabpanel'] [data-armor-table] [role='rowheader'] {
+    [role='tabpanel']
+      [data-armor-table]:not([data-armor-overview])
+      [role='rowheader'] {
       align-items: center;
     }
     [role='tabpanel'] [data-armor-table] :global(.grid):has(> :nth-child(4)) {
       grid-template-columns: minmax(0, 1fr) 38px 36px 58px;
     }
     [role='tabpanel']
-      [data-testid='weapons-section']
+      [data-full-names]
       :is([role='row'], [role='rowheader'], [data-ammo-low]) {
       line-height: 14px;
       font-size: 12px;
     }
-    [role='tabpanel'] [data-testid='weapons-section'] [data-weapon-headings] {
+    [role='tabpanel'] [data-full-names] [data-weapon-headings] {
       line-height: 13px;
     }
   }
@@ -176,14 +178,17 @@
 
 /* Taller records can use the roomier row height. */
 @container battle (450px <= width < 664px) and (height >= 720px) {
-  .battle[data-finished] .panel [data-armor-table] [role='row'] {
+  .battle[data-finished]
+    .panel
+    [data-armor-table]:not([data-armor-overview])
+    [role='row'] {
     padding-block: 0;
     min-height: 20px;
     align-content: center;
   }
   .battle[data-finished]
     .panel
-    [data-armor-table]
+    [data-armor-table]:not([data-armor-overview])
     :is([role='cell'], [role='rowheader'], [role='columnheader']) {
     line-height: 16px;
   }
@@ -208,6 +213,15 @@
   .panel[data-battle-panel='unit'] [data-testid='record-sheet'] {
     padding: 2px 4px;
   }
+}
+/* Leave the vertical inset to the overview. Four passive rows fit below
+   the 44px navigation on the shortest board. */
+.battle[data-phone-battle]
+  .panel[data-battle-panel='unit']
+  [data-testid='record-sheet']:has(
+    :is([data-armor-overview], [data-compact-names]):not([hidden])
+  ) {
+  padding-block: 0;
 }
 .battle[data-finished]
   .panel
