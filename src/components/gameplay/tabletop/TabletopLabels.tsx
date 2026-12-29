@@ -176,7 +176,7 @@ export function TabletopLabels({
     const actor = sharedMover
       ? visible.find((t) => t.unitId === sharedMover)
       : undefined;
-    const { chips, adjacent } = movementReservations(
+    const { chips, nearbyPrices } = movementReservations(
       centres,
       movementLookup,
       projection.screen,
@@ -197,7 +197,7 @@ export function TabletopLabels({
           scale,
         ),
       );
-    return { chips, adjacent };
+    return { chips, nearbyPrices };
   }, [
     sharedMover,
     visible,
@@ -224,8 +224,8 @@ export function TabletopLabels({
       const posture = liesProne(token) ? PRONE_WORD : '';
       return {
         id: token.unitId,
-        adjacentPrices:
-          token.unitId === sharedMover ? reservations?.adjacent : undefined,
+        nearbyPrices:
+          token.unitId === sharedMover ? reservations?.nearbyPrices : undefined,
         anchor,
         priority,
         fullText: name ? name.full + posture : '',
@@ -259,7 +259,7 @@ export function TabletopLabels({
     const overlays = overlayKeepouts ?? [];
     const keepouts = reservations?.chips;
     const obstacles = keepouts?.length ? [...overlays, ...keepouts] : overlays;
-    // The shared mover can displace adjacent prices only in its final
+    // The shared mover can displace nearby prices only in its final
     // placement pass, which also reserves the destination taps.
     const controls = movementOverview ? obstacles : overlays;
     const { placements, modelRects } = layoutTabletopScene(items, {

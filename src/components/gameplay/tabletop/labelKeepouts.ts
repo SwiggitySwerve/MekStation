@@ -23,7 +23,7 @@ import {
 } from '@/utils/gameplay/hexMath';
 
 import type { ILabelPoint, ILabelRect } from './labelLayout';
-import type { IAdjacentPrice } from './labelTypes';
+import type { INearbyPrice } from './labelTypes';
 
 import { NEIGHBOUR_SPACING } from './labelMetrics';
 
@@ -89,11 +89,11 @@ export function movementReservations(
   scale: number,
   view?: IChipView & { readonly protectTaps?: boolean },
   mover?: IHexCoordinate,
-): { chips: ILabelRect[]; adjacent: IAdjacentPrice[] } {
+): { chips: ILabelRect[]; nearbyPrices: INearbyPrice[] } {
   const chips: ILabelRect[] = [];
-  const adjacent: IAdjacentPrice[] = [];
+  const nearbyPrices: INearbyPrice[] = [];
   if (!lookup.size || !(scale > 0) || !centres.length)
-    return { chips, adjacent };
+    return { chips, nearbyPrices };
   const cells = view?.protectTaps
     ? lookup.values()
     : nearbyCells(centres, lookup);
@@ -130,10 +130,17 @@ export function movementReservations(
         height: 2 * radius,
       };
       chips.push(tap);
-      if (price && mover && hexDistance(mover, movement.hex) === 1) {
-        adjacent.push({ key: coordToKey(movement.hex), price, tap });
+      if (price && mover) {
+        const ring = hexDistance(mover, movement.hex);
+        if (ring > 0 && ring <= LABEL_KEEPOUT_RINGS)
+          nearbyPrices.push({
+            key: coordToKey(movement.hex),
+            price,
+            tap,
+            ring,
+          });
       }
     }
   }
-  return { chips, adjacent };
+  return { chips, nearbyPrices };
 }

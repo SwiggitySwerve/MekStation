@@ -146,6 +146,7 @@ function draw(
 }
 
 it.each([
+  [0.45, 5],
   [0.71, 3],
   [0.83, 2],
 ])(
@@ -201,24 +202,29 @@ it.each([
       ),
     ).toBeLessThanOrEqual(2 * HEX_SIZE * scale);
     const button = getByTestId('unit-focus-label-locust');
-    const hit = {
-      x: tag.x + Number(button.getAttribute('x')),
-      y: tag.y,
-      width: Number(button.getAttribute('width')),
-      height: tag.height,
-    };
-    expect(hit.width).toBeGreaterThanOrEqual(24);
+    const clip = button.style.clipPath;
+    const holes = Array.from(
+      clip.matchAll(/M([-\d.]+) ([-\d.]+)h([\d.]+)v([\d.]+)h-/g),
+      ([, x, y, w, h]) => ({
+        x: tag.x + Number(x),
+        y: tag.y + Number(y),
+        width: Number(w),
+        height: Number(h),
+      }),
+    );
+    expect(Number(button.getAttribute('width'))).toEqual(tag.width);
     const hidden = prices.mock.lastCall?.[0];
     const replaced = new Set<string>();
     for (const hex of cells) {
       const centre = projection.screen(hex);
-      expect(
-        rectsOverlap(
-          hit,
-          { x: centre.x * scale, y: centre.y * scale, width: 0, height: 0 },
-          3,
-        ),
-      ).toBe(false);
+      const target = {
+        x: centre.x * scale - 3,
+        y: centre.y * scale - 3,
+        width: 6,
+        height: 6,
+      };
+      if (rectsOverlap(tag, target))
+        expect(holes.filter((h) => rectInside(target, h, 0))).toHaveLength(1);
       const [price] = movementChipKeepouts(
         [hex],
         lookupOf([walk(hex)]),
@@ -226,7 +232,9 @@ it.each([
         scale,
       );
       if (price && rectsOverlap(tag, price)) {
-        expect(hexDistance(actor.position, hex)).toBe(1);
+        expect(hexDistance(actor.position, hex)).toBeLessThanOrEqual(
+          scale < 0.5 ? 2 : 1,
+        );
         replaced.add(coordToKey(hex));
       }
     }

@@ -399,7 +399,7 @@ export function layoutTabletopScene(
         }
       }
     }
-    if (item.adjacentPrices?.length) {
+    if (item.nearbyPrices?.length) {
       const nearby = (rect: ILabelRect) =>
         Math.hypot(
           rect.x + rect.width / 2 - item.anchor.x,
@@ -407,11 +407,13 @@ export function layoutTabletopScene(
         ) <=
         2 * HEX_SIZE * metrics.scale;
       if (!placement?.plate || !nearby(placement.rect)) {
-        // Only adjacent prices may give way. If a window or another unit
-        // blocks every local slot, keep the existing clear focus control.
+        // With a complete ring of destinations, a compact name at
+        // overview zoom may also reach the next row of prices. On an
+        // edge, preserve the clear lane out of the range instead.
+        const firstRing = item.nearbyPrices.filter((cell) => cell.ring === 1);
         placement =
           besideMover(
-            item.adjacentPrices,
+            firstRing.length === 6 ? item.nearbyPrices : firstRing,
             keepouts,
             candidates,
             rectFor,

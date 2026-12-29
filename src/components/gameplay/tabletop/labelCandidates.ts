@@ -14,7 +14,7 @@ import { LABEL_KEEPOUT_GAP_PX, liftClear, rectsOverlap } from './labelReserve';
 import { HEAD_SLOTS, isHeadSlot, SLOT_ORDER } from './labelSlots';
 import {
   LabelDetail,
-  type IAdjacentPrice,
+  type INearbyPrice,
   type ILabelLayoutItem,
   type ILabelPlacement,
   type ILabelPlateMetrics,
@@ -250,12 +250,11 @@ function clearLane(
 
 /**
  * A solid ring of costs can push an acting name to the edge of the range.
- * Try ordinary slots again, yielding only neighbouring prices. Keep the
- * widest clear part of the plate as the focus button so taps on destination
- * centres still reach the board underneath it.
+ * Try ordinary slots again, giving up the fewest prices in the closest
+ * ring. At distant zoom a plate can span two rows of movement costs.
  */
 export function besideMover(
-  adjacent: readonly IAdjacentPrice[],
+  nearbyPrices: readonly INearbyPrice[],
   keepouts: readonly ILabelRect[],
   candidates: readonly ICandidate[],
   rectFor: (candidate: ICandidate, slot: LabelSlot) => ILabelRect,
@@ -266,15 +265,9 @@ export function besideMover(
     rect: ILabelRect,
   ) => ILabelPlacement,
 ): ILabelPlacement | null {
-  const local = new Set(adjacent.flatMap(({ price, tap }) => [price, tap]));
+  const local = new Set(nearbyPrices.flatMap(({ price, tap }) => [price, tap]));
   const fixed = keepouts.filter((rect) => !local.has(rect));
-  const centres = adjacent
-    .map(({ tap }) => {
-      // Keep at least six pixels on either side of a destination centre.
-      const inset = Math.max(0, tap.width / 2 - 6);
-      return { ...tap, x: tap.x + inset, width: tap.width - inset * 2 };
-    })
-    .sort((a, b) => a.x - b.x);
+  let bestRing = Infinity;
   let best: ILabelPlacement | null = null;
   for (const candidate of candidates) {
     if (candidate.detail !== LabelDetail.Full) continue;
@@ -285,26 +278,26 @@ export function besideMover(
         fixed.some((r) => rectsOverlap(r, rect))
       )
         continue;
-      const replacedPrices = new Set(
-        adjacent
-          .filter(({ price }) => rectsOverlap(price, rect))
-          .map(({ key }) => key),
+      const covered = nearbyPrices.filter(({ price }) =>
+        rectsOverlap(price, rect),
       );
+      const ring = Math.max(0, ...covered.map((cell) => cell.ring));
       if (
-        best?.replacedPrices &&
-        replacedPrices.size >= best.replacedPrices.size
+        ring > bestRing ||
+        (ring === bestRing &&
+          best?.replacedPrices &&
+          covered.length >= best.replacedPrices.size)
       )
         continue;
-      const taps = centres.filter((tap) => rectsOverlap(tap, rect));
-      let left = rect.x;
-      let focusArea = { x: 0, width: 0 };
-      for (const tap of [...taps, { x: rect.x + rect.width, width: 0 }]) {
-        if (tap.x - left > focusArea.width)
-          focusArea = { x: left - rect.x, width: tap.x - left };
-        left = Math.max(left, tap.x + tap.width);
-      }
-      if (focusArea.width < 24) continue;
-      best = { ...place(candidate, slot, rect), focusArea, replacedPrices };
+      const focusCutouts = nearbyPrices
+        .filter(({ tap }) => rectsOverlap(tap, rect))
+        .map(({ tap }) => ({ ...tap, x: tap.x - rect.x, y: tap.y - rect.y }));
+      bestRing = ring;
+      best = {
+        ...place(candidate, slot, rect),
+        focusCutouts,
+        replacedPrices: new Set(covered.map(({ key }) => key)),
+      };
     }
   }
   return best;
