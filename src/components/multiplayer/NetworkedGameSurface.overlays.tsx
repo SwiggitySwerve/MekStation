@@ -199,7 +199,17 @@ export function MatchPauseOverlay({
   const seconds = useGraceCountdown(info);
   const [decision, setDecision] = useState<HTMLDivElement | null>(null);
   const [recovery, setRecovery] = useState<HTMLDivElement | null>(null);
+  const [status, setStatus] = useState<HTMLDivElement | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const optionsId = React.useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const notice = useRef<HTMLDivElement>(null);
+  const showOptions = (open: boolean) => {
+    setExpanded(open);
+    if (body.current) body.current.scrollTop = 0;
+    if (!open) toggle.current?.focus({ preventScroll: true });
+  };
   // The viewport and all its previous focus targets are inert during a pause.
   useEffect(() => {
     notice.current?.focus({ preventScroll: true });
@@ -236,21 +246,44 @@ export function MatchPauseOverlay({
       aria-label="Match Paused"
       className="absolute top-2 left-1/2 z-20 flex w-[min(22rem,100%-16px)] -translate-x-1/2 flex-col [overflow-wrap:anywhere] focus:outline-none"
       data-pause-window=""
+      onKeyDown={(event) => {
+        if (
+          !expanded ||
+          event.key !== 'Escape' ||
+          event.nativeEvent.isComposing
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        showOptions(false);
+      }}
     >
       <BattleHeading icon="pause" label="Match Paused">
         {counting && (
           <span data-testid="match-pause-countdown">{seconds}s</span>
         )}
+        {(matchOptions || rejoin || footer) && (
+          <BattleAction
+            ref={toggle}
+            icon={expanded ? 'close' : 'more'}
+            label="Pause options"
+            data-pause-options=""
+            aria-expanded={expanded}
+            aria-controls={optionsId}
+            onClick={() => showOptions(!expanded)}
+          />
+        )}
       </BattleHeading>
       <div
-        data-pause-actions=""
+        hidden={expanded}
         className="shrink-0 empty:hidden"
         ref={setDecision}
       />
       <div className="@container/pause relative flex min-h-0 flex-col">
-        <BattleScrollRim className={scrollStyles.rim} />
-        <div data-battle-scroll="" className={scrollStyles.recovery}>
+        {expanded && <BattleScrollRim className={scrollStyles.rim} />}
+        <div ref={body} data-battle-scroll="" className={scrollStyles.recovery}>
           <BattleSection
+            hidden={expanded}
             data-pause-overview={hosted || undefined}
             className="px-2 py-1"
           >
@@ -275,14 +308,25 @@ export function MatchPauseOverlay({
                 <AwaitedPlayers {...players} pendingSlots={info.pendingSlots} />
               )}
             </PauseDecisionHost.Provider>
+            {rejoin && (
+              <div ref={setStatus} className="leading-4 empty:hidden" />
+            )}
             {hosted && (
               <span className="sr-only">Nobody loses for being away.</span>
             )}
           </BattleSection>
-          <div data-pause-options="">
+          {/* Keep the host listening for device requests while the menu is folded. */}
+          <div
+            id={optionsId}
+            data-pause-options=""
+            hidden={!expanded}
+            className="snap-start"
+          >
             {rejoin && <div className="contents" ref={setRecovery} />}
             <BattleSection className="px-2">{matchOptions}</BattleSection>
-            <PauseRecoveryHost.Provider value={recovery}>
+            <PauseRecoveryHost.Provider
+              value={{ tools: recovery, status: expanded ? undefined : status }}
+            >
               {rejoin}
             </PauseRecoveryHost.Provider>
             {footer && (

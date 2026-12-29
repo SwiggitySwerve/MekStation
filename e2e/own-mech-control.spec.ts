@@ -153,6 +153,104 @@ async function picture(
   }
 }
 
+function pauseOptions(page: Page) {
+  return page
+    .getByTestId('match-pause-overlay')
+    .getByRole('button', { name: 'Pause options' });
+}
+
+/** One heading and one decision, with a separate line for a closed network.
+ * A vote may also need to name the voter and the outstanding agreement. */
+async function pausePicture(
+  page: Page,
+  info: TestInfo,
+  name: string,
+  check: (page: Page) => Promise<void> = checkPausedBoard,
+) {
+  const pause = page.getByTestId('match-pause-overlay');
+  const toggle = pauseOptions(page);
+  const leave = pause.getByRole('link', { name: 'Back to Multiplayer' });
+  await picture(
+    page,
+    info,
+    name,
+    async (page) => {
+      await check(page);
+      const width = page.viewportSize()!.width;
+      const height = await pause.evaluate(
+        (el) => el.getBoundingClientRect().height,
+      );
+      const limit =
+        name === 'waiting-for-answer'
+          ? 164
+          : name === 'asked-to-agree'
+            ? 140
+            : 120;
+      expect(height, name + ' at ' + width).toBeLessThanOrEqual(limit);
+      expect(
+        await pause
+          .locator('[data-battle-scroll]')
+          .evaluate((el) => el.scrollHeight - el.clientHeight),
+        name + ' at ' + width,
+      ).toBe(0);
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(leave).toBeHidden();
+      await expect(pause.locator('[data-wheel-rim]')).toBeHidden();
+      await expect(pause.getByTestId('home-door-control')).toBeHidden();
+      if (name === 'take-over' || name === 'proposal-after-grace') {
+        await expect(pause.getByText('Home Network Closed')).toBeVisible();
+        const prompt = pause
+          .getByText('Bea is away', { exact: true })
+          .locator('..');
+        await expect(prompt).toContainText('Choose a substitute');
+        await expect(prompt).toBeVisible();
+        expect(
+          await prompt.evaluate(
+            (el) =>
+              el.getBoundingClientRect().height /
+              parseFloat(getComputedStyle(el).lineHeight),
+          ),
+        ).toBeLessThanOrEqual(2);
+      }
+      await toggle.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(leave).toBeVisible();
+      const reopen = pause.getByRole('button', { name: 'Let Friends Back In' });
+      if (await reopen.isVisible())
+        await expect(reopen).toBeInViewport({ ratio: 1 });
+      await page.screenshot({
+        animations: 'disabled',
+        path: info.outputPath(name + '-options-' + width + '.png'),
+      });
+      if (width < 1440) await expectClearBoard(page, name + ' options');
+      // Follow the actual tab order through any network controls and the
+      // concession action to the exit, including for a player marked away.
+      const concede = pause.getByRole('button', { name: /Concede/ });
+      let reached = false;
+      for (let tab = 0; tab < 10; tab++) {
+        await page.keyboard.press('Tab');
+        const focused = pause.locator(':focus');
+        if (await leave.and(focused).count()) break;
+        if (await concede.and(focused).count()) {
+          reached = true;
+          await expect(concede).toBeInViewport({ ratio: 1 });
+        }
+      }
+      expect(reached).toBe(true);
+      await expect(leave).toBeFocused();
+      await expect(leave).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Escape');
+      await expect(toggle).toBeFocused();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(leave).toBeHidden();
+      expect(
+        await pause.evaluate((el) => el.getBoundingClientRect().height),
+      ).toBe(height);
+    },
+    pausePhones,
+  );
+}
+
 async function launchTeamMatch(
   request: APIRequestContext,
   ids: string[],
@@ -302,13 +400,7 @@ test('each player commands their own unit and the host can take over', async ({
     await bea.goto('about:blank');
     const pause = winner.getByTestId('match-pause-overlay');
     await expect(pause).toBeVisible();
-    await picture(
-      winner,
-      info,
-      'paused-initiative',
-      checkInitiativeCover,
-      pausePhones,
-    );
+    await pausePicture(winner, info, 'paused-initiative', checkInitiativeCover);
     await bea.goto(`/multiplayer/lobby/${room}`);
     await expect(pause).toHaveCount(0, { timeout: 20_000 });
     await expect(goFirst(winner)).toBeEnabled();
@@ -441,38 +533,38 @@ test('each player commands their own unit and the host can take over', async ({
       timeout: 20_000,
     });
     await expect(takeOver).toHaveCount(0);
-    await picture(
-      dana,
-      info,
-      'lost-connection',
-      async (page) => {
-        await checkPausedBoard(page);
-        await expect(
-          page.getByText('Choose a substitute after 20 s'),
-        ).toBeInViewport({ ratio: 1 });
-      },
-      pausePhones,
-    );
+    await pausePicture(dana, info, 'lost-connection', async (page) => {
+      await checkPausedBoard(page);
+      await expect(
+        page.getByText('Choose a substitute after 20 s'),
+      ).toBeInViewport({ ratio: 1 });
+    });
     // A proposal made during grace stays open until someone acts, even
     // after Bea no longer has to agree. Dana can still withdraw it.
     const paused = dana.getByTestId('match-pause-overlay');
+    await pauseOptions(dana).click();
     await paused.getByRole('button', { name: 'Propose to Concede' }).click();
     await dana.getByTestId('concede-button-confirm').click();
     const withdraw = paused.getByRole('button', { name: 'Take Back' });
     await expect(withdraw).toBeVisible();
+    await pauseOptions(dana).click();
     await expect(takeOver).toBeVisible({ timeout: 40_000 });
+    await pauseOptions(dana).click();
     await expect(withdraw).toBeVisible();
     await expect(
       paused.getByRole('button', { name: 'Concede', exact: true }),
     ).toBeEnabled();
-    await picture(dana, info, 'proposal-after-grace');
+    await pauseOptions(dana).click();
+    await pausePicture(dana, info, 'proposal-after-grace');
+    await pauseOptions(dana).click();
     await withdraw.click();
     await expect(withdraw).toHaveCount(0);
+    await pauseOptions(dana).click();
     await expect(cal.getByTestId('match-pause-overlay')).toBeVisible();
     await expect(cal.getByRole('button', { name: /For Bea/ })).toHaveCount(0);
     await expect(paused).not.toContainText(/No time limit|resumes next phase/);
-    await picture(dana, info, 'take-over', checkPausedBoard, pausePhones);
-    await picture(cal, info, 'waiting-for-player');
+    await pausePicture(dana, info, 'take-over');
+    await pausePicture(cal, info, 'waiting-for-player');
     await takeOver.click();
     await expect(dana.getByTestId('unit-control-notice')).toContainText(
       'Bea is away. You now command',
@@ -523,7 +615,7 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(wait).toContainText('Cal is away', {
       timeout: 20_000,
     });
-    await picture(dana, info, 'nobody-loses');
+    await pausePicture(dana, info, 'nobody-loses');
     await expect
       .poll(() => Date.now() - left, { timeout: 90_000, intervals: [1000] })
       .toBeGreaterThan(65_000);
@@ -533,24 +625,18 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(wait).toContainText('Waiting for Bea to agree.');
     const asked = bea.getByTestId('match-pause-overlay');
     await expect(asked).toContainText('Dana chose the computer.');
-    await picture(dana, info, 'waiting-for-answer');
-    await picture(
-      bea,
-      info,
-      'asked-to-agree',
-      async (page) => {
-        await checkPausedBoard(page);
-        await expect(
-          asked.getByText('Dana chose the computer.'),
-        ).toBeInViewport({ ratio: 1 });
-        await expect(
-          asked.getByRole('button', {
-            name: 'Agree to Computer Control for Cal',
-          }),
-        ).toBeInViewport({ ratio: 1 });
-      },
-      pausePhones,
-    );
+    await pausePicture(dana, info, 'waiting-for-answer');
+    await pausePicture(bea, info, 'asked-to-agree', async (page) => {
+      await checkPausedBoard(page);
+      await expect(asked.getByText('Dana chose the computer.')).toBeInViewport({
+        ratio: 1,
+      });
+      await expect(
+        asked.getByRole('button', {
+          name: 'Agree to Computer Control for Cal',
+        }),
+      ).toBeInViewport({ ratio: 1 });
+    });
     await asked
       .getByRole('button', { name: 'Agree to Computer Control for Cal' })
       .click();
@@ -632,7 +718,7 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(wait).toHaveCount(0);
     const back = bea.getByRole('button', { name: 'I Am Back' });
     await expect(back).toBeVisible({ timeout: 45_000 });
-    await picture(bea, info, 'marked-as-away');
+    await pausePicture(bea, info, 'marked-as-away');
     await back.click();
     await expect(wait).toHaveCount(0, { timeout: 20_000 });
   } finally {

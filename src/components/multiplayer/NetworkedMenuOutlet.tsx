@@ -24,7 +24,11 @@ export const PauseDecisionHost = React.createContext<
   HTMLElement | null | undefined
 >(undefined);
 
-/** The pause puts recovery after the missing player and before optional match controls. */
+/** Keep a closed network visible even when its repair tools are folded. */
 export const PauseRecoveryHost = React.createContext<
-  HTMLElement | null | undefined
+  | {
+      readonly tools: HTMLElement | null;
+      readonly status: HTMLElement | null | undefined;
+    }
+  | undefined
 >(undefined);

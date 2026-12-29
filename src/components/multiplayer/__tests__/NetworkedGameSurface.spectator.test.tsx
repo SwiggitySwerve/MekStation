@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { IMatchPausedInfo } from '@/hooks/useMultiplayerSession';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
@@ -131,6 +131,8 @@ describe('NetworkedGameSurface — spectator mode', () => {
       true,
     );
     const notice = screen.getByRole('alertdialog');
+    expect(within(notice).queryByRole('link')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
     const exit = within(notice).getByRole('link', {
       name: 'Back to Multiplayer',
     });

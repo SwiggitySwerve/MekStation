@@ -475,6 +475,12 @@ describe('while the board waits for a friend', () => {
         matchOptions={<button>Concede</button>}
       />,
     );
+    expect(await screen.findByText('Home Network Closed')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Let Friends Back In' }),
+    ).toBeNull();
+    expect(screen.getByText('Network Help')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
     const start = await screen.findByRole('button', {
       name: 'Let Friends Back In',
     });
@@ -507,6 +513,7 @@ describe('while the board waits for a friend', () => {
       />,
     );
     const door = await screen.findByTestId('home-door-control');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
     const body = door.closest('[data-battle-scroll]')!;
     const rim = body.previousElementSibling!;
     Object.defineProperties(body, {
@@ -583,9 +590,9 @@ describe('while the board waits for a friend', () => {
     });
     expect(start).toBeEnabled();
     expect(start).toHaveAccessibleDescription(/new code/);
-    expect(screen.getByText('Network Address')).toHaveTextContent(
-      addresses[0]!.address,
-    );
+    const address = screen.getByText('Network Address');
+    expect(address).toHaveTextContent(addresses[0]!.address);
+    expect(start.closest('[data-battle-row]')).toContainElement(address);
     expect(screen.getByText(/192.168.1.20/)).toBeVisible();
     expect(start.closest('details')).toBeNull();
     expect(screen.getByText(/reopen .*network/i)).toAppearBefore(start);
@@ -796,6 +803,7 @@ describe('allowing a device at home', () => {
         rejoin={control({ status: 'active', waiting: true, friendAway: true })}
       />,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
     const concede = screen.getByRole('button', { name: 'Concede' });
     const request = await screen.findByTestId('home-door-request');
     expect(request).toAppearBefore(concede);

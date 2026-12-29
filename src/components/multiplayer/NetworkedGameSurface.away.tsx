@@ -260,7 +260,7 @@ function AwaitedPlayer({
     );
   };
   const missing = (
-    <strong className="block font-semibold">{name} is away</strong>
+    <strong className="block leading-4 font-semibold">{name} is away</strong>
   );
   const asking = canChoose && immediate.length > 0;
   const waiting = own && others.length > 0;
@@ -282,10 +282,10 @@ function AwaitedPlayer({
             <span className="min-w-0 leading-4">
               {missing}
               {immediate.length > 1
-                ? 'Take over, computer or wait?'
+                ? 'Choose a substitute'
                 : immediate[0] === playerId
-                  ? 'Take over or wait?'
-                  : 'Computer or wait?'}
+                  ? 'Take over?'
+                  : 'Computer plays?'}
             </span>
             {immediate.map(action)}
           </BattleRow>
@@ -413,7 +413,7 @@ function BackButton({
   ) : null;
 }
 
-/** Anything a player does on the page says that they are there. */
+/** Activity returns the player, except for navigating the pause options. */
 export function useBackByAnyAction(props: IAwayProps): boolean {
   const { onAway } = props;
   const inDoubt = isMarked(props) || isAsked(props);
@@ -425,7 +425,17 @@ export function useBackByAnyAction(props: IAwayProps): boolean {
       for (const sign of signs) window.removeEventListener(sign, back, listen);
       window.removeEventListener('pointermove', moved, listen);
     };
-    const back = () => {
+    const back = (event: Event) => {
+      // A player may want to leave the paused game without resuming it.
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        (target.closest('[data-pause-options]') ||
+          ((event.type === 'pointermove' ||
+            (event instanceof KeyboardEvent && event.key === 'Tab')) &&
+            target.closest('[data-pause-window]')))
+      )
+        return;
       stop();
       onAway({ kind: 'EndAway' });
     };
@@ -435,7 +445,7 @@ export function useBackByAnyAction(props: IAwayProps): boolean {
     const moved = (event: PointerEvent) => {
       rest ??= event;
       if (event.screenX !== rest.screenX || event.screenY !== rest.screenY)
-        back();
+        back(event);
     };
     for (const sign of signs) window.addEventListener(sign, back, listen);
     window.addEventListener('pointermove', moved, listen);

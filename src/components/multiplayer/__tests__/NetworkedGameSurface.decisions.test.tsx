@@ -51,7 +51,7 @@ describe('decisions while a player is away', () => {
     list.scrollTop = 180;
     rerender(view([]));
     expect(list.scrollTop).toBe(0);
-    const question = screen.getByText('Take over, computer or wait?');
+    const question = screen.getByText('Choose a substitute');
     expect(screen.getByText('Bea is away')).toBeVisible();
     const row = question.closest('[data-battle-row]');
     expect(list).not.toContainElement(question);
@@ -113,7 +113,7 @@ describe('decisions while a player is away', () => {
     });
     expect(approve.closest('[data-battle-scroll]')).toBeNull();
     expect(approve.closest('[data-battle-row]')).toHaveTextContent(
-      'Computer or wait?',
+      'Computer plays?',
     );
     expect(approve).toHaveAttribute(
       'title',
@@ -158,6 +158,10 @@ describe('decisions while a player is away', () => {
       /No time limit|resumes next phase|come back/,
     );
     expect(pause.textContent?.match(/Cal/g)).toHaveLength(1);
+    expect(
+      screen.queryByRole('button', { name: 'Help Friends Rejoin' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
     const help = screen.getByRole('button', { name: 'Help Friends Rejoin' });
     expect(choice).toAppearBefore(help);
     const back = screen.getByRole('button', { name: 'Back' });
@@ -208,6 +212,29 @@ describe('decisions while a player is away', () => {
     ).toBeEnabled();
   });
 
+  it('offers just the personal takeover when the computer vote is in', () => {
+    render(
+      <AwaitedPlayers
+        seats={seats.map((seat) => ({ ...seat, side: 'Alpha' as const }))}
+        pendingSlots={paused.pendingSlots}
+        disconnectedSlots={paused.pendingSlots}
+        playerId="dana"
+        hostPlayerId="dana"
+        onAway={jest.fn()}
+        away={{
+          marked: [],
+          votes: [{ by: 'dana', slotId: 'Cal', standIn: 'computer' }],
+        }}
+      />,
+    );
+    const takeOver = screen.getByRole('button', { name: 'Take Over For Cal' });
+    expect(takeOver.closest('[data-battle-row]')).toHaveTextContent(
+      'Take over?',
+    );
+    expect(takeOver).toHaveAttribute('title', 'Take Over For Cal');
+    expect(screen.queryByRole('button', { name: /Computer/ })).toBeNull();
+  });
+
   it('distinguishes agreeing from suggesting the computer and explains a presence check', () => {
     const onAway = jest.fn();
     const view = (playerId: string) => (
@@ -237,7 +264,7 @@ describe('decisions while a player is away', () => {
     expect(screen.getByText('Waiting for Bea to agree.')).toAppearBefore(check);
     rerender(view('bea'));
     expect(screen.getByText('Dana chose the computer.')).toBeVisible();
-    expect(screen.getByText('Computer or wait?')).toBeVisible();
+    expect(screen.getByText('Computer plays?')).toBeVisible();
     expect(screen.queryByText(/Do you agree to let/)).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Agree to Computer Control for Cal' }),

@@ -947,6 +947,7 @@ describe('two players on one side of a hosted match', () => {
       'lets the remaining player answer or withdraw a vote from %s',
       (by) => {
         show('pid_dana', battle, pausedFor('alpha-2'), votes(by));
+        fireEvent.click(button('Pause options')!);
         const label = by === 'pid_dana' ? 'Take Back' : 'Decline';
         expect(button(label)).toBeVisible();
         fireEvent.click(button(label)!);
@@ -966,6 +967,7 @@ describe('two players on one side of a hosted match', () => {
         pausedFor('alpha-3'),
         votes('pid_dana', 'pid_bea'),
       );
+      fireEvent.click(button('Pause options')!);
       expect(button('Take Back')).toBeVisible();
       expect(button('Concede')).toBeVisible();
       expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
@@ -989,6 +991,7 @@ describe('two players on one side of a hosted match', () => {
         ...votes('pid_dana'),
         reconnecting: ['pid_bea'],
       });
+      fireEvent.click(button('Pause options')!);
       const notice = screen.getByTestId('concession-notice');
       expect(notice).toHaveTextContent('Waiting for Bea’s vote.');
       expect(notice).toHaveTextContent(
@@ -1003,6 +1006,7 @@ describe('two players on one side of a hosted match', () => {
         votes: [],
         reconnecting: ['pid_bea'],
       });
+      fireEvent.click(button('Pause options')!);
       const propose = button('Propose to Concede')!;
       fireEvent.click(propose);
       expect(screen.getByTestId('concede-button-confirm')).toHaveAttribute(
@@ -1061,6 +1065,7 @@ describe('two players on one side of a hosted match', () => {
       (pause) => {
         const first = votes('pid_dana');
         const update = show('pid_bea', battle, pause, first);
+        if (pause) fireEvent.click(button('Pause options')!);
         fireEvent.click(button('Agree to Concede')!);
         expect(screen.getByTestId('concede-button-confirm')).toBeVisible();
         update({
@@ -1113,6 +1118,7 @@ describe('two players on one side of a hosted match', () => {
       ['during a pause', pausedFor('bravo-1')],
     ])('asks the teammate to agree or to decline, %s', (_where, paused) => {
       show('pid_bea', battle, paused, votes('pid_dana'));
+      if (paused) fireEvent.click(button('Pause options')!);
       expect(screen.getByText('Team Only')).toBeVisible();
       expect(screen.getByText('Dana wants to concede.')).toBeVisible();
       expect(button('Propose to Concede')).toBeNull();
@@ -1170,7 +1176,7 @@ describe('two players on one side of a hosted match', () => {
     it('lets a teammate take over, who need not be the host', () => {
       show('pid_bea', battle, pausedFor('alpha-1'));
       expect(text()).toHaveTextContent('Dana is away');
-      expect(text()).toHaveTextContent('Take over, computer or wait?');
+      expect(text()).toHaveTextContent('Choose a substitute');
       expect(text()).not.toHaveTextContent('Controls are disabled');
       for (const name of [
         'Take Over For Dana',
@@ -1202,7 +1208,7 @@ describe('two players on one side of a hosted match', () => {
       expect(overlay().queryByRole('button', { name: /Take Over/ })).toBeNull();
       expect(text()).toHaveTextContent('You and Bea must agree');
       expect(text()).toHaveTextContent('Bea chose the computer.');
-      expect(text()).toHaveTextContent('Computer or wait?');
+      expect(text()).toHaveTextContent('Computer plays?');
       expect(
         overlay().getByRole('button', {
           name: 'Agree to Computer Control for Cal',
@@ -1268,6 +1274,10 @@ describe('two players on one side of a hosted match', () => {
 
     it('lets a player without a teammate here concede, after a question', () => {
       show('pid_cal', battle, pausedFor('alpha-2'));
+      expect(
+        overlay().queryByRole('group', { name: 'Match Options' }),
+      ).toBeNull();
+      press('Pause options');
       const options = overlay().getByRole('group', { name: 'Match Options' });
       expect(overlay().getByText(/nobody loses/i)).toAppearBefore(options);
       expect(
@@ -1278,10 +1288,12 @@ describe('two players on one side of a hosted match', () => {
       expect(onSendGameIntent).toHaveBeenCalledTimes(1);
       cleanup();
       show('pid_dana', battle, pausedFor('alpha-2'));
+      press('Pause options');
       expect(overlay().getByRole('button', { name: 'Concede' })).toBeVisible();
       cleanup();
       // Bea is here and still fights.
       show('pid_dana', battle, pausedFor('bravo-1'));
+      press('Pause options');
       expect(overlay().queryByRole('button', { name: 'Concede' })).toBeNull();
       cleanup();
       // Bea may still come back.
@@ -1291,6 +1303,9 @@ describe('two players on one side of a hosted match', () => {
         reconnecting: ['pid_bea'],
       });
       expect(overlay().queryByRole('button', { name: 'Concede' })).toBeNull();
+      press('Pause options');
+      expect(overlay().queryByRole('button', { name: 'Concede' })).toBeNull();
+      press('Pause options');
       expect(overlay().queryByRole('button', { name: /For Bea/ })).toBeNull();
       expect(text()).toHaveTextContent('Choose a substitute after 20 s');
     });
@@ -1414,6 +1429,27 @@ describe('two players on one side of a hosted match', () => {
       move(5);
       expect(onAway).not.toHaveBeenCalled();
       move(6);
+      expect(onAway).toHaveBeenCalledWith({ kind: 'EndAway' });
+    });
+
+    it('can reach pause options without answering the return question', () => {
+      show('pid_bea', battle, pausedFor('alpha-2'), marked);
+      const dialog = screen.getByTestId('match-pause-overlay');
+      const toggle = within(dialog).getByRole('button', {
+        name: 'Pause options',
+      });
+      fireEvent.keyDown(dialog, { key: 'Tab' });
+      fireEvent.pointerDown(toggle);
+      fireEvent.keyDown(toggle, { key: 'Enter' });
+      fireEvent.click(toggle);
+      const concede = within(dialog).getByRole('button', { name: /Concede/ });
+      fireEvent.touchStart(concede);
+      fireEvent.wheel(concede);
+      fireEvent.keyDown(concede, { key: 'Escape' });
+      expect(toggle).toHaveFocus();
+      expect(onAway).not.toHaveBeenCalled();
+      fireEvent.pointerDown(document.body);
+      expect(onAway).toHaveBeenCalledTimes(1);
       expect(onAway).toHaveBeenCalledWith({ kind: 'EndAway' });
     });
 

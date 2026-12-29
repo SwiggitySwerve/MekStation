@@ -204,6 +204,23 @@ it('explains waiting before optional concession and rejoin help', () => {
   );
   const dialog = screen.getByRole('alertdialog', { name: 'Match Paused' });
   expect(dialog).toHaveFocus();
+  const toggle = within(dialog).getByRole('button', {
+    name: 'Pause options',
+    expanded: false,
+  });
+  expect(toggle.closest('[data-battle-heading]')).toHaveTextContent(
+    'Match Paused',
+  );
+  expect(toggle).toHaveAttribute('title', 'Pause options');
+  expect(toggle.textContent).toBe('');
+  const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+  expect(panel).not.toBeVisible();
+  expect(within(dialog).queryByRole('link')).toBeNull();
+  expect(within(dialog).queryByRole('button', { name: 'Concede' })).toBeNull();
+  expect(screen.getByText('Choose substitute')).toBeVisible();
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(panel).toBeVisible();
   const list = dialog.querySelector('[data-battle-scroll]');
   expect(list?.previousElementSibling).toHaveAttribute('data-wheel-rim');
   expect(list).toContainElement(screen.getByText('Rejoin help'));
@@ -227,4 +244,11 @@ it('explains waiting before optional concession and rejoin help', () => {
   });
   expect(code).toHaveAccessibleDescription('This computer only');
   expect(code).toHaveClass('in-[[role=alertdialog]]:px-0');
+  const exit = within(header).getByRole('link');
+  exit.focus();
+  fireEvent.keyDown(exit, { key: 'Escape' });
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(panel).not.toBeVisible();
+  expect(screen.getByText('Choose substitute')).toBeVisible();
 });

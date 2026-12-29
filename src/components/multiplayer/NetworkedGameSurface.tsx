@@ -661,10 +661,11 @@ function NetworkedBattle({
       rejoin={rejoin}
       matchOptions={
         !handoff &&
-        !unitOwners && (
+        !unitOwners &&
+        localSide !== null && (
           <>
             {concession}
-            {localSide !== null && crew.concession.kind !== 'open' && (
+            {crew.concession.kind !== 'open' && (
               <PauseConcession>
                 <ConcedeControl
                   enabled={!crew.offline}

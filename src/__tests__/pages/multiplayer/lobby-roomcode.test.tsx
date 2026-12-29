@@ -1897,6 +1897,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
         mockSession = paused(PLAYER_ID);
         rerender(<LobbyPage />);
         const pause = await screen.findByTestId('match-pause-overlay');
+        fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
         await within(pause).findByTestId('home-door-control');
         return pause;
       },
@@ -2025,6 +2026,9 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
       expect(overlay).toHaveAccessibleName('Match Paused');
       expect(overlay).not.toHaveTextContent('Controls are disabled');
       expect(overlay).toHaveTextContent(/nobody loses/i);
+      expect(door).not.toBeVisible();
+      expect(within(overlay).getByText('Home Network Closed')).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
       const reopen = within(door).getByRole('button', {
         name: 'Let Friends Back In',
       });
@@ -2139,6 +2143,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     const { rerender } = render(<LobbyPage />);
     await unlockVault();
     const overlay = await screen.findByTestId('match-pause-overlay');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause options' }));
     const invitation = 'Invitation for Other Devices';
     fireEvent.click(await within(overlay).findByText(invitation));
     expect(within(overlay).getByText('ABCD EFGH')).toBeVisible();
