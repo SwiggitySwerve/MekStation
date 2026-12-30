@@ -1,11 +1,13 @@
 /**
  * Which messages `ws` may compress. Compressed length can betray a secret that
- * shares a message with text somebody else wrote, so only the replay of a
- * battle that hides nothing is.
+ * shares a message with text somebody else wrote, so only the parts of a
+ * replay that hold nothing secret are.
  */
+import type { IAttackDeclaredPayload } from '@/types/gameplay';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { hostedFogBattle } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
+import { GameEventType } from '@/types/gameplay';
 
 import { send } from '../campaignSocketFrames';
 import {
@@ -26,8 +28,8 @@ import {
 const record = hostedFogBattle(MATCH);
 
 /** The kinds of the messages `playerId` gets, by whether they are compressed. */
-async function sentTo(playerId: string, fogOfWar: boolean) {
-  const store = await storeWith(record.slice(0, -1));
+async function sentTo(playerId: string, fogOfWar: boolean, steps = -1) {
+  const store = await storeWith(record.slice(0, steps));
   if (playerId === MASTER) await ledByWatcher(store);
   const { config } = await store.getMatchMeta(MATCH);
   await store.updateMatchMeta(MATCH, { config: { ...config, fogOfWar } });
@@ -39,7 +41,7 @@ async function sentTo(playerId: string, fogOfWar: boolean) {
   });
   // A device confirms what it got, or the host stops sending.
   await host.handleDeliveryAck(playerId, heldBy(socket) - 1);
-  await publish(host, store, record.at(-1)!);
+  await publish(host, store, record.at(steps)!);
   await host.closeMatch();
   expect(socket.sent.length).toBeGreaterThan(3);
   return kinds;
@@ -55,6 +57,21 @@ it.each([BLUE, RED, EYES])(
     expect(plain).not.toContain('ReplayChunk');
   },
 );
+
+it('leaves a replay with an order that is still secret as it is', async () => {
+  const declared = record.findIndex(
+    ({ type }) => type === GameEventType.AttackDeclared,
+  );
+  const { attackerId } = record[declared]!.payload as IAttackDeclaredPayload;
+  const [own, other] = attackerId.startsWith('blue')
+    ? [BLUE, RED]
+    : [RED, BLUE];
+  expect([...(await sentTo(own, false, declared + 1)).compressed]).toEqual([]);
+  for (const playerId of [other, EYES])
+    expect([
+      ...(await sentTo(playerId, false, declared + 1)).compressed,
+    ]).toEqual(['ReplayChunk']);
+});
 
 it.each([BLUE, RED, EYES, MASTER])(
   'compresses nothing for %s in a match with hidden information',

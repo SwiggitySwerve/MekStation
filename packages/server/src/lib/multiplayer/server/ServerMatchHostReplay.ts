@@ -141,10 +141,6 @@ export async function sendReplay(
     refuseFogSocket(socket, ctx.matchId, refusal);
     return false;
   }
-  // Only where every member is sent the same events: nothing in them is secret.
-  const compress =
-    viewer !== null &&
-    !hidesInformation((await ctx.store.getMatchMeta(ctx.matchId)).config);
   // A declaration may predate the first lost public frame and have no
   // delivery number yet if its reveal occurred while this viewer was away.
   // Include it as a candidate. Only the publication guard can release it.
@@ -205,7 +201,11 @@ export async function sendReplay(
           }
         : start,
     );
+    const open = await openEvents(ctx, viewer, frames, audienceContext);
     for (const chunk of outbound.chunks) {
+      const compress =
+        chunk.kind === 'ReplayChunk' &&
+        chunk.events.every((event) => open.has(JSON.stringify(event)));
       ctx.safeSend(socket, chunk, compress);
     }
     ctx.safeSend(socket, outbound.end);
@@ -217,6 +217,35 @@ export async function sendReplay(
   }
   ctx.safeSend(socket, frames.end);
   return true;
+}
+
+/**
+ * The events a player who owns nothing would be sent too, word for word. Only
+ * what consists of these may be compressed: the compressed length of a part
+ * with an order still secret to the others can betray it. None in a match with
+ * hidden information, and none for a game master, who is shown more.
+ */
+async function openEvents(
+  ctx: IServerMatchHostReplayContext,
+  viewer: IAuthorizedViewer,
+  frames: IReplayStreamFrames,
+  audience: Awaited<ReturnType<typeof sealedChoiceAudienceContext>>,
+): Promise<ReadonlySet<string>> {
+  const { config } = await ctx.store.getMatchMeta(ctx.matchId);
+  if (viewer.role === 'gm' || hidesInformation(config)) return new Set();
+  const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardReplayFrames(
+    viewer,
+    frames,
+    { ...audience, isActorOwnedByViewer: () => false, mineReader: undefined },
+  );
+  if (guarded.kind === 'failure') return new Set();
+  return new Set(
+    guarded.frames.chunks.flatMap((chunk) =>
+      chunk.kind === 'ReplayChunk'
+        ? chunk.events.map((event) => JSON.stringify(event))
+        : [],
+    ),
+  );
 }
 
 /**
