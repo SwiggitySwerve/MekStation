@@ -44,7 +44,9 @@ jest.mock('@/components/quickgame/QuickGameReplayPanel', () => ({
   QuickGameReplayPanel: ({
     gameId,
     events,
+    onClose,
   }: {
+    onClose: () => void;
     gameId: string;
     events: ReadonlyArray<unknown>;
   }) => (
@@ -54,6 +56,7 @@ jest.mock('@/components/quickgame/QuickGameReplayPanel', () => ({
       data-events-count={events.length}
     >
       Mock replay panel for {gameId}
+      <button data-testid="back-to-library" onClick={onClose} />
     </div>
   ),
 }));

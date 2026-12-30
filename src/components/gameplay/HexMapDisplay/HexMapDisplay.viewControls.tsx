@@ -249,13 +249,13 @@ export function ResetViewButton({
       type="button"
       onClick={interaction.resetView}
       className={controlButtonClass('idle', extraClass)}
-      title="Reset view"
+      title="Reset View"
       aria-label="Reset map view"
       data-testid="reset-view-btn"
       data-control-tone="idle"
     >
       <AppIcon name="reset-view" />
-      {extraClass && <span aria-hidden="true">Reset view</span>}
+      {extraClass && <span aria-hidden="true">Reset View</span>}
     </button>
   );
 }

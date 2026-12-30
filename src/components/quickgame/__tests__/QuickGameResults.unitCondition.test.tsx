@@ -155,6 +155,7 @@ function renderUnits(
   render(
     <ResultsTabPanels
       activeTab="units"
+      onCloseReplay={jest.fn()}
       gameId={instance.id}
       scenario={null}
       events={[]}

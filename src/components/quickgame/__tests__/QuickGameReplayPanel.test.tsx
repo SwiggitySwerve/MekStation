@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import '@testing-library/jest-dom';
@@ -27,7 +27,9 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
     mapId,
     radius,
     tokens,
+    overlayChildren,
   }: {
+    overlayChildren?: React.ReactNode;
     mapId?: string;
     radius: number;
     tokens: readonly { unitId: string }[];
@@ -38,6 +40,7 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
       data-radius={radius}
       data-token-count={tokens.length}
     >
+      {overlayChildren}
       {tokens.map((t) => (
         <span key={t.unitId} data-testid={`token-${t.unitId}`} />
       ))}
@@ -127,9 +130,63 @@ function makeStandardEvents(): readonly IGameEvent[] {
 // =============================================================================
 
 describe('QuickGameReplayPanel', () => {
+  const results = {
+    title: 'Quick Game',
+    returnTo: 'results',
+    onClose: jest.fn(),
+  } as const;
+  it('closes only the top dialog on Escape', async () => {
+    const user = userEvent.setup();
+    const onClose = jest.fn();
+    render(
+      <QuickGameReplayPanel
+        gameId="g-1"
+        events={makeStandardEvents()}
+        title="Replay"
+        returnTo="library"
+        onClose={onClose}
+      />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Show Keyboard Shortcuts' }),
+    );
+    const cancel = (name: string) =>
+      fireEvent(
+        screen.getByRole('dialog', { name }),
+        new Event('cancel', { cancelable: true }),
+      );
+    cancel('Keyboard Shortcuts');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('dialog', { name: 'Keyboard Shortcuts' }),
+    ).toBeNull();
+    cancel('Replay');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the recorded map and its way back together in the viewer', async () => {
+    const user = userEvent.setup();
+    const onClose = jest.fn();
+    render(
+      <QuickGameReplayPanel
+        events={makeStandardEvents()}
+        gameId="g-1"
+        title="Library replay"
+        returnTo="library"
+        onClose={onClose}
+      />,
+    );
+    const back = screen.getByRole('button', { name: 'Back to Library' });
+    expect(screen.getByTestId('hex-map-display-mock')).toContainElement(back);
+    await user.click(back);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   describe('Empty-events guard', () => {
     it('renders the placeholder when events.length === 0', () => {
-      render(<QuickGameReplayPanel events={[]} gameId="g-empty" />);
+      render(
+        <QuickGameReplayPanel {...results} events={[]} gameId="g-empty" />,
+      );
 
       expect(screen.getByText(/no events were recorded/i)).toBeInTheDocument();
       expect(
@@ -141,7 +198,11 @@ describe('QuickGameReplayPanel', () => {
   describe('Hex-map projection', () => {
     it('gives the map its own id, apart from the live-play default', () => {
       render(
-        <QuickGameReplayPanel events={makeStandardEvents()} gameId="g-1" />,
+        <QuickGameReplayPanel
+          {...results}
+          events={makeStandardEvents()}
+          gameId="g-1"
+        />,
       );
 
       expect(screen.getByTestId('hex-map-display-mock')).toHaveAttribute(
@@ -152,10 +213,16 @@ describe('QuickGameReplayPanel', () => {
 
     it('mounts HexMapDisplay with tokens projected from useHexMapStateFromEvents', () => {
       const events = makeStandardEvents();
-      render(<QuickGameReplayPanel events={events} gameId="g-1" />);
+      render(
+        <QuickGameReplayPanel {...results} events={events} gameId="g-1" />,
+      );
 
       const map = screen.getByTestId('hex-map-display-mock');
       expect(map).toBeInTheDocument();
+      expect(map).toContainElement(screen.getByTestId('replay-controls'));
+      expect(
+        screen.getByTestId('replay-controls').closest('[data-map-fit-inset]'),
+      ).toBeTruthy();
       // GameCreated seeds 2 tokens (player-1 + opponent-1).
       expect(map).toHaveAttribute('data-token-count', '2');
       expect(screen.getByTestId('token-player-1')).toBeInTheDocument();
@@ -168,12 +235,16 @@ describe('QuickGameReplayPanel', () => {
   describe('Scrubber state owned by useSharedReplayPlayer', () => {
     it('renders the transport controls (play / step) sourced from the shared player hook', () => {
       const events = makeStandardEvents();
-      render(<QuickGameReplayPanel events={events} gameId="g-1" />);
+      render(
+        <QuickGameReplayPanel {...results} events={events} gameId="g-1" />,
+      );
 
       // The shared ReplayControls component renders title-bearing
       // buttons. Their presence confirms the panel composed
       // useSharedReplayPlayer's actions correctly.
-      expect(screen.getByRole('button', { name: /play/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /^play \(space\)/i }),
+      ).toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: /step forward/i }),
       ).toBeInTheDocument();
@@ -185,7 +256,11 @@ describe('QuickGameReplayPanel', () => {
     it('shows the stage at the cursor and only offers to start at the opening', async () => {
       const user = userEvent.setup();
       render(
-        <QuickGameReplayPanel events={makeStandardEvents()} gameId="g-1" />,
+        <QuickGameReplayPanel
+          {...results}
+          events={makeStandardEvents()}
+          gameId="g-1"
+        />,
       );
       await user.click(screen.getByRole('button', { name: /go to end/i }));
       expect(screen.queryByText(/press play to start/i)).toBeNull();

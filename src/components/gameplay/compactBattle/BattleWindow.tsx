@@ -240,6 +240,7 @@ export function BattleRow({
 type ActionProps = React.ComponentPropsWithRef<'button'> & {
   readonly label: string;
   readonly tone?: 'primary' | 'danger';
+  readonly iconSize?: 'control' | 'toolbar';
 } & (
     | { readonly icon: AppIconName; readonly compass?: never }
     | { readonly compass: 'N' | 'S' | 'E' | 'W'; readonly icon?: never }
@@ -250,6 +251,7 @@ export function BattleAction({
   compass,
   label,
   tone,
+  iconSize = 'control',
   className = '',
   ...props
 }: ActionProps): React.ReactElement {
@@ -262,7 +264,7 @@ export function BattleAction({
       className={`${styles.action} ${className}`}
       {...props}
     >
-      {icon === undefined ? compass : <AppIcon name={icon} size="control" />}
+      {icon === undefined ? compass : <AppIcon name={icon} size={iconSize} />}
     </button>
   );
 }

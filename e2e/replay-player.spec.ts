@@ -15,6 +15,7 @@ import {
 import { promises as fs } from 'node:fs';
 
 import { seedCareerPilot } from './helpers/campaignSeeders';
+import { clearBoardPercent } from './helpers/mobileBattle';
 
 const COLD_NAVIGATION_TIMEOUT_MS = 60_000;
 
@@ -505,6 +506,32 @@ test.describe('Replay Library Browser Round-Trip', () => {
     await expect(stage).toContainText('Initiative');
     await panel.getByTestId('replay-btn-step-forward').click();
     await expect(stage).toContainText('Movement');
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [568, 320],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const map = panel.getByTestId('hex-map-container');
+      await expect(map).toHaveCSS('height', height + 'px');
+      await expect(map.getByTestId('replay-controls')).toBeInViewport({
+        ratio: 1,
+      });
+      expect
+        .soft(
+          await panel.evaluate(clearBoardPercent),
+          'Library replay at ' + width,
+        )
+        .toBeGreaterThanOrEqual(70);
+      await expect(stage).toContainText('Movement');
+    }
+    // The native viewer remains open when Escape dismisses a nested menu.
+    const view = panel.getByTestId('map-view-toggle');
+    await view.click();
+    await panel.getByTestId('reset-view-btn').press('Escape');
+    await expect(view).toBeFocused();
+    await expect(panel.getByTestId('map-view-options')).toBeHidden();
     await expect(panel.getByText('Event 2 of 3')).toBeVisible();
     await expect(panel.getByText('Press Play to start')).toHaveCount(0);
     await panel.getByTestId('replay-btn-skip-back').click();
@@ -916,6 +943,72 @@ test.describe('Replay Keyboard Shortcuts', () => {
  * Replay opens Details on demand as a phone dialog or a desktop panel.
  */
 test.describe('Replay Responsive Layout', () => {
+  for (const path of ['/gameplay/games/demo/replay', '/gameplay/demo']) {
+    test(
+      'the camera menu stays above playback at ' + path,
+      async ({ page }, info) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await gotoAppRoute(page, path);
+        const view = page.getByTestId('map-view-toggle');
+        const menu = page.getByTestId('map-view-options');
+        for (const [width, height] of [
+          [568, 320],
+          [320, 568],
+          [390, 844],
+          [1440, 900],
+        ]) {
+          await page.setViewportSize({ width, height });
+          await view.click();
+          await expect(menu).toBeVisible();
+          await expect(menu.getByRole('button')).toHaveCount(8);
+          await page.screenshot({
+            path: info.outputPath('view-' + width + '.png'),
+          });
+          await expect
+            .soft(menu.getByTestId('reset-view-btn'))
+            .toHaveAttribute('title', 'Reset View', { timeout: 500 });
+          for (const button of await menu.getByRole('button').all()) {
+            await expect
+              .soft(button)
+              .toBeInViewport({ ratio: 1, timeout: 1000 });
+            expect
+              .soft(
+                await button.evaluate((node) => {
+                  const { x, y, width, height } = node.getBoundingClientRect();
+                  return (
+                    width >= 44 &&
+                    height >= 44 &&
+                    node.contains(
+                      document.elementFromPoint(x + width / 2, y + height / 2),
+                    )
+                  );
+                }),
+                (await button.getAttribute('aria-label')) + ' at ' + width,
+              )
+              .toBe(true);
+          }
+          if (path.endsWith('replay'))
+            expect
+              .soft(
+                await page
+                  .getByTestId('replay-page')
+                  .evaluate(clearBoardPercent),
+                'Replay view at ' + width,
+              )
+              .toBeGreaterThanOrEqual(70);
+          await page.keyboard.press('Escape');
+          await expect(menu).toBeHidden();
+          if (path.endsWith('replay') && width === 568) {
+            await page.getByTestId('replay-details-toggle').click();
+            await expect(
+              page.getByTestId('replay-battle-rules'),
+            ).toBeInViewport({ ratio: 1 });
+            await page.keyboard.press('Escape');
+          }
+        }
+      },
+    );
+  }
   const MIN_MAP_SHARE = 0.75;
   /** Clear space between a framed unit and the map edge or the transport. */
   const UNIT_FRAME_MARGIN_PX = 16;
