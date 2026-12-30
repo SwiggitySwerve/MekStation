@@ -15,7 +15,10 @@ import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { TRANSACTION_KINDS } from '@/components/campaign/transactionKinds';
 import { Button, Disclosure, EmptyState } from '@/components/ui';
 import { KindSign, type LogKind } from '@/components/ui/LogKind';
-import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import {
+  formatCampaignDate,
+  utcDateWriter,
+} from '@/lib/campaign/campaignCalendar';
 import { financeLedgerCsv } from '@/lib/campaign/finances/financeCsv';
 import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
 import {
@@ -31,13 +34,7 @@ interface LedgerProps {
 }
 
 /** "February 2027", by the campaign's own calendar. */
-function monthOf(date: Date): string {
-  return date.toLocaleDateString('en-US', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-}
+const monthOf = utcDateWriter('en-US', { month: 'long', year: 'numeric' });
 
 /**
  * The transactions month by month, and in a month the ones that say the same
@@ -48,7 +45,7 @@ function groupLedger(
 ): [string, Transaction[][]][] {
   const months = new Map<string, Map<string, Transaction[]>>();
   for (const tx of transactions) {
-    const month = monthOf(new Date(tx.date));
+    const month = monthOf(tx.date);
     const groups = months.get(month) ?? new Map<string, Transaction[]>();
     months.set(month, groups);
     const key = `${tx.type}|${purpose(tx)}|${tx.amount.format()}`;
@@ -66,7 +63,7 @@ function purpose({ description, amount }: Transaction): string {
   return text.endsWith(repeated) ? text.slice(0, -repeated.length) : text;
 }
 
-const day = (tx: Transaction): string => formatCampaignDate(new Date(tx.date));
+const day = (tx: Transaction): string => formatCampaignDate(tx.date);
 
 /** What sort of transaction an entry is. */
 function TypeName({
