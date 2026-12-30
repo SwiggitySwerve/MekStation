@@ -87,6 +87,56 @@ describe('the star map', () => {
     }
   });
 
+  it('keeps the same systems while the calendar moves within an unchanged map', () => {
+    const map = starMap();
+    const before = map.systemsOn(on('3025-07-04'));
+    expect(map.systemsOn(on('3025-07-05'))).toBe(before);
+    expect(map.systemsOn(on('3025-07-31'))).toBe(before);
+    expect(map.systemsOn(on('3025-07-04'))).toBe(before);
+  });
+
+  it.each([
+    ['owner', 'itrom', '3025-07-31', '3025-08-01'],
+    ['population', 'oscar', '3030-06-02', '3030-06-03'],
+  ])(
+    'refreshes the %s in both directions when only that fact changes',
+    (_, id, start, end) => {
+      const map = starMap();
+      const original = map.findSystem(id, on(start));
+      const changed = map.findSystem(id, on(end));
+      expect(original).toBeDefined();
+      expect(changed).toBeDefined();
+      expect(original).not.toEqual(changed);
+      const shown = (date: string) =>
+        map.systemsOn(on(date)).find((system) => system.id === id);
+      expect(shown(start)).toEqual(original);
+      expect(shown(end)).toEqual(changed);
+      expect(shown(start)).toEqual(original);
+    },
+  );
+
+  it.each([
+    ['tharkad', '3057-12-31', '3058-01-01'],
+    ['orestes', '3051-12-31', '3052-01-01'],
+  ])('refreshes the name or capital in a new year at %s', (id, start, end) => {
+    const map = starMap();
+    const previous = map.findSystem(id, on(start));
+    const next = map.findSystem(id, on(end));
+    expect(next).not.toEqual(previous);
+    const shown = (date: string) =>
+      map.systemsOn(on(date)).find((system) => system.id === id);
+    expect(shown(start)).toEqual(previous);
+    expect(shown(end)).toEqual(next);
+    expect(shown(start)).toEqual(previous);
+  });
+
+  it('does not reuse valid systems for an invalid date or vice versa', () => {
+    const map = starMap();
+    const known = map.systemsOn(in3025);
+    expect(map.systemsOn(new Date(Number.NaN))).toEqual([]);
+    expect(map.systemsOn(in3025)).toEqual(known);
+  });
+
   it('shows thousands of systems, each once', () => {
     const systems = starMap().systemsOn(in3025);
     expect(systems.length).toBeGreaterThan(3000);

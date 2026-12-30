@@ -167,12 +167,10 @@ function createStarMap(file: IStarMapFile): IStarMap {
         }
       : itemAt(owners, owner);
   };
+  const yearOf = (day: number): number => Math.floor(day / 10_000);
   const systemOf = (row: StarMapWorldRow, day: number): IStarSystem => {
     const [id, name, , x, y, , owners, , population] = row;
-    const { capitals, ...owner } = ownerIn(
-      Math.floor(day / 10_000),
-      valueOn(owners, day),
-    );
+    const { capitals, ...owner } = ownerIn(yearOf(day), valueOn(owners, day));
     return {
       id,
       name,
@@ -183,12 +181,28 @@ function createStarMap(file: IStarMapFile): IStarMap {
     };
   };
 
+  /**
+   * Whether `systemsOn` answers the same for both days: every system has the
+   * same owner and population, and no new year changes a name or a capital.
+   */
+  const isSameMap = (from: number, to: number): boolean =>
+    yearOf(from) === yearOf(to) &&
+    file.worlds.every(
+      ([, , , , , , owners, , population]) =>
+        valueOn(owners, from) === valueOn(owners, to) &&
+        valueOn(population, from) === valueOn(population, to),
+    );
+
   let shown: { day: number; systems: readonly IStarSystem[] } | undefined;
   return {
     ...createJumpGraph(file),
     ...createFactionData(file),
     systemsOn(date) {
       const day = dayOf(date);
+      // The same list again: the realms' outlines are kept by it.
+      if (shown && shown.day !== day && isSameMap(shown.day, day)) {
+        shown = { ...shown, day };
+      }
       if (shown?.day !== day) {
         const systems = file.worlds
           .filter(([, , sourceName, , , , owners]) => {

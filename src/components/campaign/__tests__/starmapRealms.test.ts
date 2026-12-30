@@ -61,6 +61,45 @@ describe('realmsOf', () => {
     expect(area(red.loops) + area(blue.loops)).toBeCloseTo(whole, 0);
   });
 
+  it('joins land across negative and positive grid edges in both directions', () => {
+    const pair = [
+      system('a', -30.25, -0.25, RED),
+      system('b', -29.75, 0.25, BLUE),
+    ];
+    const [red, blue] = realmsOf(pair);
+    const joined = only(realmsOf([pair[0], system('b', -29.75, 0.25, RED)]));
+    expect(joined.loops).toHaveLength(1);
+    expect(area(red.loops) + area(blue.loops)).toBeCloseTo(
+      area(joined.loops),
+      5,
+    );
+    expect(area(red.loops)).toBeCloseTo(area(blue.loops), 5);
+  });
+
+  it('keeps systems a full jump apart separate even when two owners share a location', () => {
+    const left = system('left', -30, 0, BLUE);
+    const right = system('right', 0, 0, BLUE);
+    const both = realmsOf([system('old', -30, -0, RED), right, left]);
+    expect(both).toEqual(realmsOf([left, right]));
+    expect(only(both).loops).toHaveLength(2);
+  });
+
+  it.each([8, 16, 20, 24, 25])(
+    'keeps systems at opposite ends of the map apart (2^%i rows to a column)',
+    (bits) => {
+      // Their corners would share a number if a column held only 2^bits rows.
+      const apart = 2 ** 25 * 1e-4;
+      const south = system('south', 0, apart / 2, RED);
+      const north = system('north', apart / 2 ** bits, -apart / 2, RED);
+      const loopsOf = (...systems: IStarmapDisplaySystem[]) =>
+        only(realmsOf(systems)).loops;
+      expect(loopsOf(south, north)).toEqual([
+        ...loopsOf(south),
+        ...loopsOf(north),
+      ]);
+    },
+  );
+
   it.each([2822, 3025, 3052, 3145])(
     'closes every outline of the real map in %i',
     async (year) => {
