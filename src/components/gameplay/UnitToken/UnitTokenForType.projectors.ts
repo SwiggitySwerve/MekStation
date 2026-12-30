@@ -14,8 +14,13 @@ import type {
   IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
+import { recordedUnits } from '@/components/gameplay/battleLog/replayLogReasons';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { GameEventType } from '@/types/gameplay';
+import {
+  getFrontCombatLocation,
+  isRearCombatLocation,
+} from '@/types/gameplay/CombatLocationHelpers';
 import { getHeatTransitionFromPayload } from '@/utils/effects/heatVisualMap';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 
@@ -50,6 +55,33 @@ export interface IViewerVisibility {
 }
 
 /**
+ * A damage event records the incoming hit. Overflow can appear again on the
+ * next location. For a computer round, count only what each location lost.
+ * Earlier hits establish the starting values for this round.
+ */
+function computerLosses(unitId: string, events: readonly IGameEvent[]) {
+  const unit = recordedUnits(events).find((entry) => entry.id === unitId);
+  if (!unit?.armorByLocation || !unit.structureByLocation) return;
+  const armor = new Map(Object.entries(unit.armorByLocation));
+  const structure = new Map(Object.entries(unit.structureByLocation));
+  return (hit: IDamageAppliedPayload) => {
+    const { location, armorRemaining, structureRemaining } = hit;
+    const front = isRearCombatLocation(location)
+      ? getFrontCombatLocation(location)
+      : location;
+    const shell = armor.get(location);
+    const internal = structure.get(front);
+    armor.set(location, armorRemaining);
+    structure.set(front, structureRemaining);
+    if (shell === undefined || internal === undefined) return hit.damage;
+    return (
+      Math.max(0, shell - armorRemaining) +
+      Math.max(0, internal - structureRemaining)
+    );
+  };
+}
+
+/**
  * Project a sequence of events into one unit's visual state for the renderers.
  *
  * A unit the viewer can't see (`visibleToViewer: false`) projects only its
@@ -78,6 +110,8 @@ export function projectEvents(
   let killed = false;
   let destroyed = false;
   const damageEntries: DamageFloaterEntry[] = [];
+  const losses =
+    damageRound === undefined ? undefined : computerLosses(unitId, events);
 
   for (const event of events) {
     switch (event.type) {
@@ -86,13 +120,17 @@ export function projectEvents(
         if (p.unitId !== unitId) break;
         // Critical effects still read every witnessed event. Only the number
         // in the name tag is limited to this round.
-        if (damageRound === undefined || event.turn === damageRound) {
+        const amount = losses?.(p) ?? p.damage;
+        if (
+          damageRound === undefined ||
+          (event.turn === damageRound && amount > 0)
+        ) {
           const variant: DamageFloaterEntry['variant'] =
             p.armorRemaining === 0 ? 'structure' : 'armor';
           const location = damageLocationShortLabel(p.location);
           damageEntries.push({
             id: event.id,
-            amount: p.damage,
+            amount,
             variant,
             ...(location ? { location } : {}),
           });

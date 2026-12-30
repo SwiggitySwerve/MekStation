@@ -542,6 +542,49 @@ describe('event projectors fail closed', () => {
     ]);
   });
 
+  it('counts actual computer-round losses once through transfer and overkill', () => {
+    const opening = gameEvent('start', GameEventType.GameCreated, {
+      units: [
+        {
+          id: 'enemy',
+          armorByLocation: {
+            left_torso: 5,
+            center_torso: 10,
+            center_torso_rear: 2,
+          },
+          structureByLocation: { left_torso: 3, center_torso: 12 },
+        },
+      ],
+    });
+    const hit = (
+      location: string,
+      damage: number,
+      armorRemaining: number,
+      structureRemaining: number,
+    ) =>
+      gameEvent(location, GameEventType.DamageApplied, {
+        unitId: 'enemy',
+        location,
+        damage,
+        armorRemaining,
+        structureRemaining,
+      });
+    const log = [
+      opening,
+      { ...hit('left_torso', 5, 0, 3), turn: 0 },
+      hit('left_torso', 184, 0, 0),
+      hit('center_torso_rear', 181, 0, 1),
+      hit('center_torso', 20, 0, 0),
+    ];
+    const amounts = (visibleToViewer: boolean, round?: number) =>
+      projectEvents('enemy', log, { visibleToViewer }, round).damageEntries.map(
+        (d) => d.amount,
+      );
+    expect(amounts(true, 1)).toEqual([3, 13, 11]);
+    expect(amounts(false, 1)).toEqual([]);
+    expect(amounts(true)).toEqual([5, 184, 181, 20]);
+  });
+
   it('projects no heat, shutdown or ammo state for a unit the viewer cannot see', () => {
     expect(
       projectThermalVisualState('enemy', events, { visibleToViewer: false }),
