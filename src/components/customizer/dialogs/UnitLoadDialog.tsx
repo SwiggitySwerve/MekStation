@@ -28,6 +28,7 @@ import { unitNameIncludes } from '@/utils/unit/composeUnitName';
 import { unitTechLabel, type UnitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import { customizerStyles as cs } from '../styles';
+import styles from './UnitLoadDialog.module.css';
 import {
   isSameLibraryUnit,
   UnitSearchFilters,
@@ -248,66 +249,77 @@ export function UnitLoadDialog({
       ariaLabelledBy={titleId}
       onClose={onCancel}
       fullScreenOnMobile
-      className="flex w-full flex-col sm:mx-4 sm:max-h-[80vh] sm:max-w-6xl"
+      className="sm:short-screen:fixed sm:short-screen:inset-0 sm:short-screen:m-0 sm:short-screen:h-dvh sm:short-screen:max-h-dvh sm:short-screen:max-w-none sm:short-screen:rounded-none sm:short-screen:border-0 sm:short-screen:pl-[env(safe-area-inset-left)] sm:short-screen:pr-[env(safe-area-inset-right)] flex w-full flex-col sm:mx-4 sm:max-h-[80vh] sm:max-w-6xl"
     >
-      {/* Header */}
-      <div className={`${cs.dialog.header} shrink-0`}>
-        <h3 id={titleId} className={cs.dialog.headerTitle}>
-          {onCreateBlankUnit ? 'Add Unit' : 'Load Unit from Library'}
-        </h3>
-        <IconButton icon="close" label="Close dialog" onClick={onCancel} />
-      </div>
+      {/* Header and quick-start actions merge into one top bar on landscape
+          phones so the catalog list keeps vertical room. */}
+      <div className="sm:short-screen:border-edge-box sm:short-screen:flex sm:short-screen:items-center sm:short-screen:gap-3 sm:short-screen:border-b sm:short-screen:px-4 sm:short-screen:py-1 shrink-0">
+        {/* Header */}
+        <div
+          className={`${cs.dialog.header} sm:short-screen:!contents shrink-0`}
+        >
+          <h3 id={titleId} className={cs.dialog.headerTitle}>
+            {onCreateBlankUnit ? 'Add Unit' : 'Load Unit from Library'}
+          </h3>
+          <IconButton
+            icon="close"
+            label="Close dialog"
+            onClick={onCancel}
+            className="sm:short-screen:order-last sm:short-screen:ml-auto"
+          />
+        </div>
 
-      {onCreateBlankUnit && (
-        <div className="bg-surface-raised border-edge-box shrink-0 border-b p-4">
-          {/* Each action carries its own caption directly under it, aligned to
-              the button's left edge. The two actions sit side by side at the
-              same height; on phones they share two equal columns so the
-              catalog keeps more height. On phones the captions wrap at the
-              button's width (w-0 min-w-full) so they never push the second
-              action away from the first; both are short enough to stay one
-              even 13px line in a 390px phone column. From 640px each caption
-              keeps its own single line, which may run past a narrow button. */}
-          <div className="grid grid-cols-2 items-start gap-3 sm:flex sm:flex-row sm:justify-start">
-            <div className="flex min-w-0 flex-col gap-2">
-              <Button
-                type="button"
-                onClick={onCreateBlankUnit}
-                aria-describedby={`${titleId}-blank-help`}
-                className="max-sm:w-full"
-              >
-                New Blank Unit
-              </Button>
-              <p
-                id={`${titleId}-blank-help`}
-                className="text-text-theme-secondary m-0 w-0 min-w-full text-xs leading-snug sm:w-auto sm:whitespace-nowrap"
-              >
-                A 50-ton Inner Sphere Mech.
-              </p>
-            </div>
-            {onConfigureNewUnit && (
+        {onCreateBlankUnit && (
+          <div className="bg-surface-raised border-edge-box sm:short-screen:border-b-0 sm:short-screen:bg-transparent sm:short-screen:p-0 shrink-0 border-b p-4">
+            {/* Each action carries its own caption directly under it, aligned to
+                the button's left edge. The two actions sit side by side at the
+                same height; on phones they share two equal columns so the
+                catalog keeps more height. On phones the captions wrap at the
+                button's width (w-0 min-w-full) so they never push the second
+                action away from the first; both are short enough to stay one
+                even 13px line in a 390px phone column. From 640px each caption
+                keeps its own single line, which may run past a narrow button. */}
+            <div className="sm:short-screen:gap-2 grid grid-cols-2 items-start gap-3 sm:flex sm:flex-row sm:justify-start">
               <div className="flex min-w-0 flex-col gap-2">
                 <Button
                   type="button"
-                  onClick={onConfigureNewUnit}
-                  aria-describedby={`${titleId}-configure-help`}
+                  onClick={onCreateBlankUnit}
+                  aria-describedby={`${titleId}-blank-help`}
                   className="max-sm:w-full"
                 >
-                  Set Up a New Unit…
+                  New Blank Unit
                 </Button>
                 <p
-                  id={`${titleId}-configure-help`}
-                  className="text-text-theme-secondary m-0 w-0 min-w-full text-xs leading-snug sm:w-auto sm:whitespace-nowrap"
+                  id={`${titleId}-blank-help`}
+                  className="text-text-theme-secondary sm:short-screen:hidden m-0 w-0 min-w-full text-xs leading-snug sm:w-auto sm:whitespace-nowrap"
                 >
-                  Pick type, tonnage and tech.
+                  A 50-ton Inner Sphere Mech.
                 </p>
               </div>
-            )}
+              {onConfigureNewUnit && (
+                <div className="flex min-w-0 flex-col gap-2">
+                  <Button
+                    type="button"
+                    onClick={onConfigureNewUnit}
+                    aria-describedby={`${titleId}-configure-help`}
+                    className="max-sm:w-full"
+                  >
+                    Set Up a New Unit…
+                  </Button>
+                  <p
+                    id={`${titleId}-configure-help`}
+                    className="text-text-theme-secondary sm:short-screen:hidden m-0 w-0 min-w-full text-xs leading-snug sm:w-auto sm:whitespace-nowrap"
+                  >
+                    Pick type, tonnage and tech.
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
       {onCreateBlankUnit && (
-        <p className="text-text-theme-secondary hidden shrink-0 px-4 pt-3 text-xs leading-[18px] sm:block">
+        <p className="text-text-theme-secondary sm:short-screen:hidden hidden shrink-0 px-4 pt-3 text-xs leading-[18px] sm:block">
           Or start from a catalog unit. Official units and saved designs open as
           editable copies.
         </p>
@@ -330,7 +342,7 @@ export function UnitLoadDialog({
       <div ref={listFrameRef} className="flex min-h-0 flex-1 flex-col">
         <div
           ref={listRef}
-          className="min-h-0 flex-1 scroll-pb-4 overflow-auto overscroll-contain pb-4 max-sm:snap-y max-sm:snap-proximity"
+          className={`${styles.landscapeList} min-h-0 flex-1 scroll-pb-4 overflow-auto overscroll-contain pb-4 max-sm:snap-y max-sm:snap-proximity`}
           style={
             listHeight === undefined
               ? undefined
@@ -367,7 +379,7 @@ export function UnitLoadDialog({
 
       {/* Footer */}
       <div
-        className={`${cs.dialog.footerBetween} bg-surface-base shrink-0 gap-3 max-sm:flex-col max-sm:items-stretch max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]`}
+        className={`${cs.dialog.footerBetween} bg-surface-base sm:short-screen:!py-1 shrink-0 gap-3 max-sm:flex-col max-sm:items-stretch max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]`}
       >
         {unitLoadError ? (
           <div id={`${titleId}-load-error`} className="min-w-0">
