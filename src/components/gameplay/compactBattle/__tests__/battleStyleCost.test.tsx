@@ -2,7 +2,7 @@
  * The map has some 23,500 elements. A `:has()` on anything that holds the map
  * is checked again at each change of the map, and can restyle every hex. So
  * does one, in any sheet the page is served, whose last part matches every
- * element.
+ * element, and so does a rule for siblings that ends that way.
  */
 import { render, screen } from '@testing-library/react';
 import { readdirSync, readFileSync } from 'fs';
@@ -54,6 +54,15 @@ function outline(selector: string): string {
   }
   return text;
 }
+
+/** What a selector says of the element it styles. */
+const lastPart = (selector: string) =>
+  outline(selector)
+    .split(/[\s>+~]+/)
+    .at(-1) ?? '';
+
+/** A last part that names nothing, so that it can match any element. */
+const ANY_ELEMENT = /^(\*|(::?(?!(is|where)\b)[\w-]+)+)$/;
 
 /** The selector without any `:has(...)`, whatever that asks. */
 function withoutHas(selector: string): string {
@@ -135,6 +144,16 @@ it('ends no :has() rule in a part that matches any element', () => {
   ).toEqual([]);
 });
 
+it('ends no rule for siblings in a part that matches any element', () => {
+  const siblings = allSelectors.filter(({ selector }) =>
+    /[+~]/.test(outline(selector)),
+  );
+  expect(siblings.length).toBeGreaterThan(5);
+  expect(
+    siblings.filter(({ selector }) => ANY_ELEMENT.test(lastPart(selector))),
+  ).toEqual([]);
+});
+
 /**
  * The battle's frame holds the map and changes its attributes with each panel.
  * A rule that starts at such an attribute restyles whatever its last part can
@@ -148,10 +167,6 @@ describe('a changed attribute of the battle frame', () => {
     allSelectors.filter(({ selector }) =>
       new RegExp(`^[^ ]*\\[data-(${attributes})\\b`).test(selector),
     );
-  const lastPart = (selector: string) =>
-    outline(selector)
-      .split(/[\s>+~]+/)
-      .at(-1) ?? '';
 
   it('has rules to guard in the sheets of the battle and its map tools', () => {
     const files = startsAt('panel|shooting').map(({ file }) => file);
@@ -171,7 +186,7 @@ describe('a changed attribute of the battle frame', () => {
   it('starts no rule that ends in any element', () => {
     expect(
       startsAt('panel|shooting|asking|finished|orbit').filter(({ selector }) =>
-        /^(\*|(::?(?!(is|where)\b)[\w-]+)+)$/.test(lastPart(selector)),
+        ANY_ELEMENT.test(lastPart(selector)),
       ),
     ).toEqual([]);
   });
