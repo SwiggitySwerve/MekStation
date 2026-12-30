@@ -11,7 +11,7 @@
  *   - Smoothly animate facing changes over 150ms ease-out, snapping instantly
  *     when the player prefers reduced motion (system or app setting)
  *   - Render a selection ring when the unit is selected
- *   - Overlay a colorblind-safe shape marker (circle/triangle/square) keyed
+ *   - Overlay a colorblind-safe shape marker (circle/diamond) keyed
  *     by side so adjacent opponents are distinguishable without color
  *
  * Shape of rendered output: this component emits SVG children (a `<g>` with
@@ -29,7 +29,9 @@ import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
 import { GameSide } from '@/types/gameplay';
 import { selectSprite } from '@/utils/sprites/spriteSelector';
 
-import { freeForAllName, isExtraSide, sideColor } from '../sideLook';
+import { useSideLook } from '../battleSidesContext';
+import { freeForAllName, sideColor, type ISideLook } from '../sideLook';
+import { SideSymbol } from '../SideSymbol';
 import { MechMiniature, miniatureLayout } from './MechMiniature';
 import {
   miniaturePalette,
@@ -68,17 +70,12 @@ function sideTint(side: GameSide): string {
 
 interface SideShapeProps {
   readonly side: GameSide;
+  readonly look: ISideLook;
   readonly tint: string;
 }
 
-/**
- * Colorblind-safe shape overlay. Small marker drawn at the top of the
- * sprite: triangle for Player, square for Opponent, and for a third side or
- * later a circle with the first letter of the side's name.
- * Combined with the facing notch this gives two independent shape cues.
- */
-function SideShape({ side, tint }: SideShapeProps): React.ReactElement | null {
-  // Place the shape above the sprite center (just above the sprite)
+function SideShape({ side, look, tint }: SideShapeProps): React.ReactElement {
+  const { tone } = look;
   const cy = -MECH_SPRITE_DIAMETER * 0.46;
   const commonProps = {
     fill: tint,
@@ -88,53 +85,32 @@ function SideShape({ side, tint }: SideShapeProps): React.ReactElement | null {
     'aria-hidden': true,
     pointerEvents: 'none' as const,
   };
-  switch (side) {
-    case GameSide.Player:
-      // Upward triangle
-      return (
-        <polygon
-          points={`0,${cy - SHAPE_OVERLAY_SIZE / 2} ${SHAPE_OVERLAY_SIZE / 2},${cy + SHAPE_OVERLAY_SIZE / 2} ${-SHAPE_OVERLAY_SIZE / 2},${cy + SHAPE_OVERLAY_SIZE / 2}`}
-          {...commonProps}
-        />
-      );
-    case GameSide.Opponent:
-      // Square
-      return (
-        <rect
-          x={-SHAPE_OVERLAY_SIZE / 2}
-          y={cy - SHAPE_OVERLAY_SIZE / 2}
-          width={SHAPE_OVERLAY_SIZE}
-          height={SHAPE_OVERLAY_SIZE}
-          {...commonProps}
-        />
-      );
-    default:
-      return (
-        <>
-          <circle
-            cx={0}
-            cy={cy}
-            r={SHAPE_OVERLAY_SIZE * 0.65}
-            {...commonProps}
-          />
-          {isExtraSide(side) && (
-            <text
-              x={0}
-              y={cy}
-              textAnchor="middle"
-              dominantBaseline="central"
-              fontSize={SHAPE_OVERLAY_SIZE * 0.9}
-              fontWeight={700}
-              fill="#0f172a"
-              aria-hidden="true"
-              pointerEvents="none"
-            >
-              {freeForAllName(side).charAt(0)}
-            </text>
-          )}
-        </>
-      );
-  }
+  return (
+    <>
+      <SideSymbol
+        tone={tone}
+        cx={0}
+        cy={cy}
+        r={SHAPE_OVERLAY_SIZE * (tone === 'side' ? 0.65 : 0.5)}
+        {...commonProps}
+      />
+      {tone === 'side' && (
+        <text
+          x={0}
+          y={cy}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={SHAPE_OVERLAY_SIZE * 0.9}
+          fontWeight={700}
+          fill="#0f172a"
+          aria-hidden="true"
+          pointerEvents="none"
+        >
+          {freeForAllName(side).charAt(0)}
+        </text>
+      )}
+    </>
+  );
 }
 
 // =============================================================================
@@ -195,7 +171,9 @@ export const MechSprite = React.memo(function MechSprite({
     transition: reducedMotion ? 'none' : 'transform 150ms ease-out',
   };
 
-  const tint = token.isDestroyed ? '#6b7280' : sideTint(token.side);
+  const look = useSideLook(token.side);
+  const { paint } = look;
+  const tint = token.isDestroyed ? '#6b7280' : sideTint(paint);
 
   const profile = resolveMiniatureProfile({
     name: token.name,
@@ -203,7 +181,7 @@ export const MechSprite = React.memo(function MechSprite({
     archetype: bundle.archetype,
   });
   const palette = miniaturePalette({
-    side: token.side,
+    side: paint,
     isDestroyed: Boolean(token.isDestroyed),
   });
   const { span } = miniatureLayout(bundle.archetype, bundle.weight, profile);
@@ -259,7 +237,7 @@ export const MechSprite = React.memo(function MechSprite({
 
       {/* Colorblind-safe shape overlay. Lives ABOVE the rotator so it does
           NOT rotate with the sprite — it is a side cue, not a facing cue. */}
-      <SideShape side={token.side} tint={tint} />
+      <SideShape side={token.side} look={look} tint={tint} />
     </g>
   );
 });

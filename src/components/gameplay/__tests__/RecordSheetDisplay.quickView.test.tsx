@@ -3,7 +3,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { createDemoSession } from '@/__fixtures__/gameplay';
+import { GameSide } from '@/types/gameplay';
 
+import { BattleViewer } from '../battleSidesContext';
 import { BattleSurface } from '../compactBattle/BattleSurface';
 import { DESKTOP_SURFACE } from '../HexMapDisplay/__tests__/mapViewport.test-helpers';
 import {
@@ -13,6 +15,24 @@ import {
 import { OWN } from './smallUnits.fixtures';
 
 const tab = (name: string) => screen.getByRole('tab', { name });
+
+it('shows the named side of a live record from the guest seat', () => {
+  render(
+    <BattleViewer.Provider value={GameSide.Opponent}>
+      <BattleSurface.Provider
+        value={{
+          ...DESKTOP_SURFACE,
+          sideNames: { player: 'Alpha', opponent: 'Bravo' },
+        }}
+      >
+        <QuickView />
+      </BattleSurface.Provider>
+    </BattleViewer.Provider>,
+  );
+  const badge = screen.getByTestId('record-sheet-side-badge');
+  expect(badge).toHaveTextContent('Alpha');
+  expect(badge.firstChild).toHaveClass('bg-tactical-opposing', 'rotate-45');
+});
 
 it('toggles only the active list, starting each reading at the top', () => {
   render(<QuickView />);
@@ -50,7 +70,7 @@ it('keeps the full identity and distinguishes a destroyed unit from the lost loc
     destroyedLocations: ['right_leg'],
   };
   render(
-    <BattleSurface.Provider value={{ ...DESKTOP_SURFACE, finished: {} }}>
+    <BattleSurface.Provider value={{ ...DESKTOP_SURFACE, finished: true }}>
       <QuickView state={state} />
     </BattleSurface.Provider>,
   );

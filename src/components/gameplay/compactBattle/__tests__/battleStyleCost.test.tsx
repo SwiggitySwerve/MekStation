@@ -212,6 +212,7 @@ describe('a changed attribute of the battle frame', () => {
         const { container, unmount } = render(
           <MatchResult
             sessionId={session.id}
+            side={side}
             result={boardResult(session, side)!}
             homeGuest={homeGuest}
           />,

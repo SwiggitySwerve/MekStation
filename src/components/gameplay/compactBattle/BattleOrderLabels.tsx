@@ -104,7 +104,11 @@ export function HostedTurn({
   const commander =
     id && activeSide === view.playerSide && view.commandedBy(id);
   if (!commander) {
-    const opponent = view.serverBattle?.opponentName;
+    const opponent =
+      view.serverBattle?.opponentName ??
+      (activeSide !== view.playerSide
+        ? view.serverBattle?.sideNames?.[activeSide]
+        : undefined);
     return (
       <span className={styles.opponentTurn}>
         {opponent ? (

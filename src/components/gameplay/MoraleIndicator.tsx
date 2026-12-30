@@ -20,7 +20,8 @@ import {
   type SideRecord,
 } from '@/types/gameplay';
 
-import { EXTRA_SIDE_LOOKS, isExtraSide } from './sideLook';
+import { useBattleViewer } from './battleSidesContext';
+import { sideLook } from './sideLook';
 import { moraleLabel, turnSideLabel } from './turnSequence/turnPresentation';
 
 export interface MoraleIndicatorProps {
@@ -56,6 +57,7 @@ export function MoraleIndicator({
   sideOrder,
   className = '',
 }: MoraleIndicatorProps): React.ReactElement {
+  const viewer = useBattleViewer();
   // More than two rows would outgrow the header as one column.
   const columns =
     sideOrder.length > 2
@@ -77,7 +79,7 @@ export function MoraleIndicator({
           <div
             key={side}
             data-side={side}
-            className={`flex min-w-0 items-center justify-center gap-1 lg:justify-between ${isExtraSide(side) ? EXTRA_SIDE_LOOKS[side].varClass : ''}`}
+            className={`flex min-w-0 items-center justify-center gap-1 lg:justify-between ${sideLook(side, viewer).varClass}`}
             data-testid={`morale-row-${side}`}
           >
             <span className="text-tactical-text-muted text-xs font-semibold tracking-[0.06em] uppercase">
