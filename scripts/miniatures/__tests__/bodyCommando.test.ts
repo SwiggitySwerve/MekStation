@@ -4,12 +4,19 @@ import { BODIES, brokenParts, repeatedParts } from '../bodies/build';
 import { areaOf, bounds, check } from '../bodies/measure';
 import { stored } from '../bodies/mesh';
 import { encodeStl, readTriangles } from '../bodies/stlFile';
+import { crosses, meshTree } from '../mounts/checks';
 
 const parts = BODIES.commando.make(new Map());
 const mesh = parts.flatMap((p) => p.mesh);
 const part = (name: string) => parts.find((p) => p.name === name)!.mesh;
 const box = (name: string) => bounds(part(name));
 const scope = parts.filter(({ name }) => name.includes('goggle'));
+const tree = (name: string) => {
+  const points = part(name).flat();
+  return meshTree([
+    { positions: points.flat(), indices: points.map((_, i) => i) },
+  ]);
+};
 
 describe('Commando body', () => {
   it('keeps the forehead camera on the right and the scope under the left brow', () => {
@@ -21,12 +28,17 @@ describe('Commando body', () => {
     expect(lens.hi[0]).toBeLessThan(eye.lo[0]);
     expect(lens.lo[2]).toBeLessThan(eye.hi[2]);
     expect(lens.hi[2]).toBeGreaterThan(eye.lo[2]);
-    expect(lens.hi[1]).toBeGreaterThan(eye.hi[1]);
+    // The visor bulges in the middle. The lens stands in front of the glass
+    // beside it.
+    const beside = part('hd-glass-eye1')
+      .flat()
+      .filter(([x]) => x < eye.lo[0] + 0.35);
+    expect(lens.hi[1]).toBeGreaterThan(Math.max(...beside.map(([, y]) => y)));
     expect(lens.hi[1]).toBeLessThanOrEqual(box('hd-mask').hi[1]);
     expect(box('hd-frame-goggle').lo[1]).toBeLessThan(eye.lo[1]);
   });
 
-  it('separates every scope triangle from the visor, including its bars and sills', () => {
+  it('keeps every scope triangle off the glass, sills and bars of the visor', () => {
     const windows = parts.filter(({ name }) =>
       /^hd-(glass-eye|window-bar|sill)/.test(name),
     );
@@ -39,14 +51,23 @@ describe('Commando body', () => {
         'hd-goggle-ring',
       ]),
     );
-    // A separating plane outside the left jamb excludes even tangential contact.
-    const edge = stored(bounds(windows.flatMap((p) => p.mesh)).lo[0]);
+    // A separating plane beside the glass and sills excludes even tangential
+    // contact. The outer bar leans past that plane, in front of the round scope.
+    const panes = windows.filter(({ name }) => !name.includes('bar'));
+    const edge = stored(bounds(panes.flatMap((p) => p.mesh)).lo[0]);
     const intrusions = scope.flatMap(({ name, mesh: faces }) =>
       faces.flatMap((t, i) =>
         t.some(([x]) => stored(x) >= edge) ? [name + '#' + i] : [],
       ),
     );
     expect(intrusions).toEqual([]);
+    for (const { name } of scope)
+      for (const window of windows)
+        expect([
+          name,
+          window.name,
+          crosses(tree(name), tree(window.name)),
+        ]).toEqual([name, window.name, false]);
   });
 
   it('rests on the full flat of each heel and both toes', () => {

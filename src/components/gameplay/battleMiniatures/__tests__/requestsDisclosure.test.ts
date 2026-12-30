@@ -204,10 +204,16 @@ describe('a custom design with a stored mount choice', () => {
 
   it('never carries the choice or its rows into the request', () => {
     const { automatic, chosen } = pair(own, roster);
+    expect(chosen.own).toBe(true);
     expect(chosen.request.custom).toBeDefined();
     expect(chosen.request).toEqual(automatic.request);
     expect(chosen.request).not.toHaveProperty('appearance');
     expect(chosen.request).not.toHaveProperty('weapons');
+  });
+
+  it('withholds the custom model when its viewer changes sides', () => {
+    const swapped = { ...roster, playerSide: GameSide.Opponent };
+    expect(displayModels([own], swapped, choices)).toEqual([]);
   });
 
   it('never loads a mount, even if a request names one beside a snapshot', async () => {

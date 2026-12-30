@@ -1174,9 +1174,14 @@ function createKeyer({
     }),
   );
 
-  return {
-    /** @returns {{ key: string } | { unkeyable: string }} */
-    keyFor(testRel) {
+  const keyer = {
+    /**
+     * The files a test loads, in path order, and what else its key covers, without
+     * building the key. The one place that decides what a closure holds and which
+     * tests are refused.
+     * @returns {{ closure: string[], domains: string[], envNames: Set<string>, repoWide: boolean, why: string[] } | { unkeyable: string }}
+     */
+    closureFor(testRel) {
       const closure = new Set();
       const queue = [testRel];
       const snapshot = `${path.posix.dirname(testRel)}/__snapshots__/${path.posix.basename(testRel)}.snap`;
@@ -1221,7 +1226,20 @@ function createKeyer({
         if (domainPrefixes.some((prefix) => link.startsWith(prefix)))
           return { unkeyable: `symlink ${link} inside a data domain` };
       }
+      return {
+        closure: inPathOrder(closure),
+        domains: [...domains].sort(),
+        envNames,
+        repoWide,
+        why,
+      };
+    },
 
+    /** @returns {{ key: string } | { unkeyable: string }} */
+    keyFor(testRel) {
+      const found = keyer.closureFor(testRel);
+      if (found.unkeyable) return found;
+      const { closure, domains, envNames, repoWide, why } = found;
       const envEntries = [
         ...envNames,
         ...Object.keys(env).filter((n) => n.startsWith('JEST_')),
@@ -1229,7 +1247,6 @@ function createKeyer({
         .filter((name, i, all) => all.indexOf(name) === i)
         .sort()
         .map((name) => [name, env[name] ?? null]);
-      const files = inPathOrder(closure);
       // One JSON object, its long closure list joined from the shared entries.
       const head = JSON.stringify({
         global: globalDigest,
@@ -1237,22 +1254,23 @@ function createKeyer({
         skipsJestDom: skipListed?.has(testRel) ?? null,
       });
       const tail = JSON.stringify({
-        domains: [...domains].sort().map((d) => [d, digests.prefix(d)]),
+        domains: domains.map((d) => [d, digests.prefix(d)]),
         repo: repoWide ? digests.prefix('') : null,
         env: envEntries,
       });
       return {
         key: sha(
-          `${head.slice(0, -1)},"closure":[${files.map(keyEntry).join(',')}],${tail.slice(1)}`,
+          `${head.slice(0, -1)},"closure":[${closure.map(keyEntry).join(',')}],${tail.slice(1)}`,
         ),
         repoWide,
         why,
-        closure: files,
-        domains: [...domains].sort(),
-        closureSize: closure.size,
+        closure,
+        domains,
+        closureSize: closure.length,
       };
     },
   };
+  return keyer;
 }
 
 // ---------------------------------------------------------------------------

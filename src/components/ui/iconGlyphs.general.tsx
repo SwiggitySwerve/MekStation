@@ -142,6 +142,12 @@ export const generalGlyphs = {
       <path d="M12 6v6l4 3" />
     </>
   ),
+  silhouette: (
+    <>
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M12 2.5a9.5 9.5 0 0 1 0 19Z" fill="currentColor" stroke="none" />
+    </>
+  ),
   eye: (
     <>
       <path d="M2 12s4-8 10-8 10 8 10 8-4 8-10 8S2 12 2 12Z" />

@@ -95,7 +95,7 @@ function compare() {
   render(
     <ModelComparison item={item} variantId="orion-on1-m" loadStock={guns} />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Compare current map' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Compare Current Map' }));
 }
 
 it('draws a stock version without its own print on the bare body', async () => {

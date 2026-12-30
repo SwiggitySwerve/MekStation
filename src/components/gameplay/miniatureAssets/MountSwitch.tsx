@@ -33,10 +33,10 @@ export function MountSwitch({
       </button>
       <p
         id={help}
-        className="text-tactical-text-secondary text-xs leading-relaxed"
+        className="text-tactical-text-secondary text-sm leading-relaxed"
       >
-        Shows fitted weapons on every design that has a weapon mount, on this
-        device; an appearance chosen for a single design still wins.
+        On this device, Automatic shows fitted weapons when available. Your
+        choice for a specific design takes priority.
       </p>
     </div>
   );
