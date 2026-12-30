@@ -16,6 +16,7 @@ import type { IMenuEnemy, IWeaponType } from './weaponMenu';
 import { BattleScrollRim } from '../compactBattle/BattleScrollRim';
 import { useMapSideLook } from '../compactBattle/BattleSurface';
 import { BattleAction, BattleWindow } from '../compactBattle/BattleWindow';
+import { EXTRA_SIDE_LOOKS, isExtraSide } from '../sideLook';
 import { weaponDisplayName } from '../weaponDisplayName';
 import { weaponStamp } from './compactShotFlow';
 import { ShotReading } from './ShotSymbols';
@@ -519,8 +520,13 @@ function TypeRow({
         <span className={styles.figures}>
           {elsewhere.map(({ targetId, count }) => {
             const number = numbers?.get(targetId);
+            const look =
+              number === undefined ? undefined : sideLookFor(targetId);
+            // An extra side's own colour can be too dark for small text.
             const ink =
-              number === undefined ? undefined : sideLookFor(targetId)?.ink;
+              look && isExtraSide(look.paint)
+                ? EXTRA_SIDE_LOOKS[look.paint].pale
+                : look?.ink;
             return (
               <small
                 key={targetId}

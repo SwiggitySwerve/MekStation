@@ -721,7 +721,8 @@ it('numbers only a real split volley, through browsing, undo and fog', () => {
   choose('t1');
   const other = wheel().querySelector('[data-elsewhere="t2"]');
   expect(other).toHaveTextContent('#2×1');
-  expect(other).toHaveStyle('--side-color: #a855f7');
+  // The light shade: purple itself is too dark for small text on the glass.
+  expect(other).toHaveStyle('--side-color: #d8b4fe');
   rerender(<Battle tokens={tokens.filter((t) => t.unitId !== 't2')} />);
   expect(orders()).toHaveLength(2);
   expect(fire()).toBeDisabled();
