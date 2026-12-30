@@ -1330,6 +1330,24 @@ function verifyOrder(files, seed) {
 }
 
 /**
+ * The lines that name a failed run's failed files, printed after Jest's output.
+ * Jest ends with one line that lists every file it was given (119,000 characters
+ * for 1,701 files), so the end of a CI log did not show which one failed.
+ * Names at most 20 files, as given to Jest and quoted, so each stays on one line.
+ */
+function failureLines({ files, results, exitCode }) {
+  const failed = files.filter((file) => results.get(file) === 'failed');
+  const silent = files.filter((file) => !results.has(file));
+  return [
+    `FAILED exit=${exitCode}: ${failed.length} of ${files.length} test files reported as failed, ${silent.length} gave no result`,
+    ...failed.slice(0, 20).map((file) => `FAILED ${JSON.stringify(file)}`),
+    ...(failed.length > 20
+      ? [`FAILED ... and ${failed.length - 20} more`]
+      : []),
+  ];
+}
+
+/**
  * @param execute async (files) => ({ exitCode, results: Map<repoPath, Jest's file status>,
  *   explained?: failureIsExplained of a run that exited non-zero })
  * @param mode 'use' skips hits; 'record' runs everything but still records passes
@@ -1400,7 +1418,14 @@ async function runCached({
         passed.add(k);
       }
     }
-    if (report.exitCode !== 0) return report; // a real failure: do not spend time verifying
+    if (report.exitCode !== 0) {
+      failureLines({
+        files: misses.map((k) => k.file),
+        results: run.results,
+        exitCode: report.exitCode,
+      }).forEach(log);
+      return report; // a real failure: do not spend time verifying
+    }
   }
 
   const sample = verifyOrder(
@@ -1671,6 +1696,7 @@ async function main(argv) {
       `[test:cached] advisory timing unavailable: ${error.message}`,
     );
   }
+  const log = (line) => console.log(`[test:cached] ${line}`);
   let report;
   let store;
   let analyses;
@@ -1705,7 +1731,7 @@ async function main(argv) {
       mode,
       verifyHits,
       seed: `${process.env.GITHUB_RUN_ID || 'local'}:${process.env.GITHUB_RUN_ATTEMPT || '1'}`,
-      log: (line) => console.log(`[test:cached] ${line}`),
+      log,
     });
   } catch (error) {
     // Keying infrastructure broke: run everything (fail open).
@@ -1713,6 +1739,7 @@ async function main(argv) {
       `[test:cached] cache unavailable (${error && error.message}); running all ${files.length} files`,
     );
     const run = await createJestExecutor({ root, baseArgs })(files);
+    if (run.exitCode !== 0) failureLines({ files, ...run }).forEach(log);
     return run.exitCode;
   }
   analyses?.save();

@@ -1933,12 +1933,15 @@ describe('the command line', () => {
     const fs = require('node:fs');
     const file = require('node:path').resolve('example.test.js');
     const out = process.argv.find((a) => a.startsWith('--outputFile='));
+    const fails = process.env.FAKE_JEST === 'fails';
     if (process.argv.includes('--listTests')) console.log(JSON.stringify([file]));
-    else if (process.env.FAKE_JEST !== 'no report')
+    else if (process.env.FAKE_JEST !== 'no report') {
       fs.writeFileSync(out.slice('--outputFile='.length), JSON.stringify({
         testResults: process.env.FAKE_JEST === 'empty report' ? []
-          : [{ name: file, status: 'passed', assertionResults: [{}] }],
+          : [{ name: file, status: fails ? 'failed' : 'passed', assertionResults: [{}] }],
       }));
+      process.exitCode = fails ? 1 : 0;
+    }
   `;
 
   function runCli(jest: string, ...args: string[]) {
@@ -1971,6 +1974,27 @@ describe('the command line', () => {
       expect(run.status).toBe(1);
     },
   );
+
+  it('names a failed file just before its closing line', () => {
+    const run = runCli('fails');
+    expect(run.status).toBe(1);
+    expect(run.stdout.trimEnd().split('\n')).toEqual([
+      '[test:cached] FAILED exit=1: 1 of 1 test files reported as failed, 0 gave no result',
+      '[test:cached] FAILED "example.test.js"',
+      '[test:cached] mode=use files=1 cache-hits=0 executed=1 verified=0 stale=0 exit=1',
+    ]);
+  });
+
+  it('names a failed file when the cache cannot be set up', () => {
+    // The test file stands where the cache folder should go.
+    const run = runCli('fails', '--cache-dir', 'example.test.js');
+    expect(run.stderr).toContain('cache unavailable');
+    expect(run.status).toBe(1);
+    expect(run.stdout.trimEnd().split('\n')).toEqual([
+      '[test:cached] FAILED exit=1: 1 of 1 test files reported as failed, 0 gave no result',
+      '[test:cached] FAILED "example.test.js"',
+    ]);
+  });
 
   it('leaves the cache folder alone in off mode', () => {
     const run = runCli('reports', '--', '--testTimeout=2000');
