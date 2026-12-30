@@ -10,6 +10,8 @@ import type { DemoTeamSize, IDemoClock, IDemoStep } from './types';
 import { BattleMiniatureContext } from '../battleMiniatures/BattleMiniatureContext';
 import { boardScale } from '../battleMiniatures/boardScale';
 import { miniaturePose } from '../battleMiniatures/pose';
+import { useBattleViewer } from '../battleSidesContext';
+import { sideLook } from '../sideLook';
 import { sculptPalette } from '../tabletop/mechPalette';
 import { tabletopMiniature } from '../tabletop/tabletopMiniature';
 import { demoCast } from './scenario.cast';
@@ -72,6 +74,7 @@ export function DemoFigures({
   clock,
   children,
 }: IDemoFiguresProps): React.ReactElement {
+  const viewer = useBattleViewer();
   const prints = useDemoPrints(teamSize);
   const resolved = useDemoResult(clock, step);
   const frames = demoFrames(step);
@@ -84,11 +87,14 @@ export function DemoFigures({
       visible.set(token.unitId, {
         parts,
         pose: miniaturePose(token, tabletopMiniature(token).posture),
-        palette: sculptPalette(token.side, token.isDestroyed),
+        palette: sculptPalette(
+          sideLook(token.side, viewer).paint,
+          token.isDestroyed,
+        ),
       });
     }
     return visible;
-  }, [prints, units]);
+  }, [prints, units, viewer]);
   return (
     <BattleMiniatureContext.Provider value={models}>
       {children}

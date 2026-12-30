@@ -256,8 +256,6 @@ function rowParts(
   const unit = (id: unknown) => unitAt(units, id);
 
   switch (event.type) {
-    case GameEventType.GameCreated:
-      return { icon: 'status', text: 'Forces deployed' };
     case GameEventType.InitiativeRolled: {
       const roll = event.payload as IInitiativeRolledPayload;
       if (roll.sideRolls)

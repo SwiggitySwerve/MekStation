@@ -177,7 +177,7 @@
 .figures small {
   display: inline-flex;
   align-items: center;
-  color: var(--tactical-opposing);
+  color: var(--side-color, var(--tactical-text-strong));
   font-size: 12px;
   font-weight: 600;
 }
@@ -234,13 +234,12 @@
   min-width: 22px;
   height: 22px;
   border-radius: 9999px;
-  color: var(--tactical-opposing);
+  color: var(--side-color, var(--tactical-text-strong));
   font-weight: 600;
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
 .number[data-aimed] {
   color: var(--tactical-surface);
-  background: var(--tactical-opposing);
   box-shadow: none;
   text-shadow: none;
 }

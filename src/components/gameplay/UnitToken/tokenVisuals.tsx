@@ -34,7 +34,7 @@ export function tokenSideBodyColor(
 
 export function landedAerospaceBodyColor(side: GameSide): string {
   if (isExtraSide(side)) return EXTRA_SIDE_LOOKS[side].pale;
-  return side === GameSide.Player ? '#93c5fd' : '#fca5a5';
+  return sideColor(side, '#93c5fd', '#fca5a5');
 }
 
 export function TokenDesignationLabel({
@@ -70,7 +70,7 @@ export function DestroyedCrossOverlay({
 }): React.ReactElement {
   return (
     <g
-      stroke="#dc2626"
+      stroke="#64748b"
       strokeWidth={strokeWidth}
       data-testid="unit-destroyed-overlay"
       pointerEvents="none"

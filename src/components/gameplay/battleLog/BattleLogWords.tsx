@@ -3,18 +3,16 @@ import React from 'react';
 import { type AppIconName } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
 import { LOG_KINDS } from '@/components/ui/LogKind';
+import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 
+import { useBattleViewer } from '../battleSidesContext';
 import { COMMAND_RETURNED_TEXT } from '../EventLogDisplay.conditionText';
 import { RollText } from '../RollText';
-import {
-  EXTRA_SIDE_LOOKS,
-  freeForAllName,
-  isExtraSide,
-  sideColor,
-} from '../sideLook';
+import { freeForAllName, relativeSideName, sideLook } from '../sideLook';
 
 interface ISign {
+  readonly side?: GameSide;
   readonly icon: AppIconName;
   readonly caption?: boolean;
   readonly className?: string;
@@ -124,20 +122,30 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
 const SIDE_SIGNS: Readonly<Record<string, ISign>> = Object.fromEntries(
   ALL_GAME_SIDES.flatMap((side) => {
     const name = freeForAllName(side);
-    const className = isExtraSide(side)
-      ? EXTRA_SIDE_LOOKS[side].textClass
-      : sideColor(side, 'text-tactical-allied', 'text-tactical-opposing');
     return [
-      [`${name} first`, { icon: 'first', className }],
-      [`${name} wins`, { icon: 'trophy', className }],
+      [`${name} first`, { icon: 'first', side }],
+      [`${name} wins`, { icon: 'trophy', side }],
     ];
   }),
 );
 
+function signFor(word: string, viewer: GameSide | null): ISign {
+  const sign = SIGNS[word];
+  return sign?.side
+    ? { icon: sign.icon, className: sideLook(sign.side, viewer).textClass }
+    : sign;
+}
+
+const DUEL_SIGNS: Readonly<Record<string, ISign>> = {
+  'Player first': { icon: 'first', side: GameSide.Player },
+  'Opponent first': { icon: 'first', side: GameSide.Opponent },
+  'Player wins': { icon: 'trophy', side: GameSide.Player },
+  'Opponent wins': { icon: 'trophy', side: GameSide.Opponent },
+};
+
 /** Words anywhere in a row that have an icon. */
 const SIGNS: Readonly<Record<string, ISign>> = {
-  'Player first': { icon: 'first', className: 'text-tactical-allied' },
-  'Opponent first': { icon: 'first', className: 'text-tactical-opposing' },
+  ...DUEL_SIGNS,
   ...SIDE_SIGNS,
   Damage: { icon: 'impact', className: 'text-red-400' },
   Miss: { icon: 'close' },
@@ -150,8 +158,6 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   jammed: { icon: 'jam', className: 'text-amber-400' },
   unconscious: { icon: 'unconscious', className: 'text-amber-400' },
   'ammo explosion': { icon: 'ammo-explosion', className: 'text-red-400' },
-  'Player wins': { icon: 'trophy', className: 'text-tactical-allied' },
-  'Opponent wins': { icon: 'trophy', className: 'text-tactical-opposing' },
   Draw: LOG_KINDS.draw,
   destruction: LOG_KINDS.destroyed,
   'round limit': LOG_KINDS.timeUp,
@@ -313,7 +319,15 @@ export function openingSign(
   const rest = text
     .slice(word.length)
     .replace(/^(?:[:,]| ·| at(?= -?\d))? /, '');
-  if (word === 'Initiative' && text.startsWith('Initiative: Player ')) {
+  // The end reason sits beside the winning side as another sign.
+  if (word === 'Game ended') {
+    return {
+      ...OPENING_SIGNS[word],
+      word,
+      rest: rest.replace(/ \(([^()]+)\)$/, ' $1'),
+    };
+  }
+  if (word === 'Initiative' && text.startsWith('Initiative: ')) {
     return { ...OPENING_SIGNS[word], word, rest, caption: true };
   }
   if (text === COMMAND_RETURNED_TEXT) {
@@ -349,14 +363,36 @@ export function markMatches(text: string, needle: string): React.ReactNode {
   );
 }
 
+// Free-for-all rolls already name every seat. Only a duel uses these
+// two neutral names in the event formatter.
+export function initiativeSideText(
+  text: string,
+  viewer: GameSide | null,
+): string {
+  return text.replace(/\b(Player|Opponent)\b/g, (word) =>
+    relativeSideName(
+      word === 'Player' ? GameSide.Player : GameSide.Opponent,
+      viewer,
+      [],
+      'Your side',
+      'Enemy',
+    ),
+  );
+}
+
 /** In the drawer, distinguish the winning side from the side it chose to
  * act first. The two coloured signs alone do not identify those sides. */
 export function initiativeResult(
   text: string,
   highlight?: string,
+  viewer: GameSide | null = null,
 ): React.ReactNode {
   return text.split(' · ').map((caption, index) => {
-    const sign = SIGNS[caption.replace(' goes first', ' first')];
+    const word = caption.replace(' goes first', ' first');
+    const key = Object.keys(DUEL_SIGNS).find(
+      (candidate) => initiativeSideText(candidate, viewer) === word,
+    );
+    const sign = signFor(key ?? word, viewer);
     return (
       <React.Fragment key={caption}>
         {index > 0 && ' · '}
@@ -378,6 +414,7 @@ export function BattleLogWords({
   /** Lower-case search text to mark. */
   readonly highlight?: string;
 }): React.ReactElement {
+  const viewer = useBattleViewer();
   return (
     <>
       {text
@@ -386,7 +423,7 @@ export function BattleLogWords({
           index % 2 ? (
             <LogSign
               key={index}
-              {...SIGNS[part]}
+              {...signFor(part, viewer)}
               word={part}
               title={part}
               marked={Boolean(

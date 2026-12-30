@@ -57,7 +57,7 @@ export function candidatesFor(
     plate: ILabelPlateMetrics,
   ): ICandidate => ({
     detail,
-    width: plateWidth(text, plate, measureText),
+    width: plateWidth(text, plate, measureText) + (item.statusWidth ?? 0),
     height: plate.height,
     wellSize: plate.wellPx,
     plate,

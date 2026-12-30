@@ -148,6 +148,8 @@ export function SensorRingsLayer({
 }
 
 interface UnitTokensLayerProps {
+  readonly wreckage?: React.ReactElement | null;
+  readonly wreckIds?: ReadonlySet<string>;
   readonly orderedTokens: readonly IUnitToken[];
   readonly movementAnimationsByUnit: ReadonlyMap<string, MovementAnimation>;
   readonly events: readonly IGameEvent[];
@@ -183,6 +185,8 @@ function describeIsometricVisibilityRule(rule: 'hidden' | 'lastKnown'): string {
 }
 
 export function UnitTokensLayer({
+  wreckage,
+  wreckIds,
   orderedTokens,
   movementAnimationsByUnit,
   events,
@@ -200,48 +204,53 @@ export function UnitTokensLayer({
     tacticalMapProjectionLookup,
     movementAnimationsByUnit,
   );
+  // Keep each token's React key through destruction. The wreck art covers
+  // its own token, then living units paint over any adjacent debris.
+  const dead: React.ReactElement[] = [];
+  const living: React.ReactElement[] = [];
+  for (const token of orderedTokens) {
+    const visibilityRule = isIsometricView
+      ? deriveIsometricVisibilityRule(token)
+      : undefined;
+    const terrainOcclusionReason = isIsometricView
+      ? formatIsometricTokenOcclusionReason(
+          isometricOcclusionInfosByUnit?.get(token.unitId) ?? [],
+        )
+      : undefined;
+
+    const layer = wreckIds?.has(token.unitId) ? dead : living;
+    layer.push(
+      <RaisedArtYield key={`unit-${token.unitId}`} covered={coverage(token)}>
+        <UnitTokenForType
+          token={token}
+          finished={finished}
+          movementAnimation={movementAnimationsByUnit.get(token.unitId)}
+          onClick={onTokenClick}
+          onDoubleClick={onTokenDoubleClick}
+          events={events}
+          allTokens={tokens}
+          combatProjectionValidTarget={combatProjectionValidTargetUnitIds?.has(
+            token.unitId,
+          )}
+          isOcclusionHighlighted={
+            !finished &&
+            isIsometricView &&
+            (token.isSelected || isometricOcclusionUnitIds.has(token.unitId))
+          }
+          isometricOcclusionReason={terrainOcclusionReason}
+          isometricVisibilityRule={visibilityRule}
+          isometricVisibilityRuleReason={
+            visibilityRule
+              ? describeIsometricVisibilityRule(visibilityRule)
+              : undefined
+          }
+        />
+      </RaisedArtYield>,
+    );
+  }
   return (
     <g>
-      {orderedTokens.map((token) => {
-        const visibilityRule = isIsometricView
-          ? deriveIsometricVisibilityRule(token)
-          : undefined;
-        const terrainOcclusionReason = isIsometricView
-          ? formatIsometricTokenOcclusionReason(
-              isometricOcclusionInfosByUnit?.get(token.unitId) ?? [],
-            )
-          : undefined;
-
-        return (
-          <RaisedArtYield key={token.unitId} covered={coverage(token)}>
-            <UnitTokenForType
-              token={token}
-              finished={finished}
-              movementAnimation={movementAnimationsByUnit.get(token.unitId)}
-              onClick={onTokenClick}
-              onDoubleClick={onTokenDoubleClick}
-              events={events}
-              allTokens={tokens}
-              combatProjectionValidTarget={combatProjectionValidTargetUnitIds?.has(
-                token.unitId,
-              )}
-              isOcclusionHighlighted={
-                !finished &&
-                isIsometricView &&
-                (token.isSelected ||
-                  isometricOcclusionUnitIds.has(token.unitId))
-              }
-              isometricOcclusionReason={terrainOcclusionReason}
-              isometricVisibilityRule={visibilityRule}
-              isometricVisibilityRuleReason={
-                visibilityRule
-                  ? describeIsometricVisibilityRule(visibilityRule)
-                  : undefined
-              }
-            />
-          </RaisedArtYield>
-        );
-      })}
+      {[...dead, wreckage, ...living]}
       <HexStackBadges />
     </g>
   );

@@ -5,6 +5,7 @@
 @import '../components/unit-card/UnitCard.print.css';
 
 @custom-variant dark (&:where([data-color-scheme='dark'], [data-color-scheme='dark'] *));
+@custom-variant short-screen (@media (max-height: 31.25rem));
 
 :root {
   color-scheme: dark;

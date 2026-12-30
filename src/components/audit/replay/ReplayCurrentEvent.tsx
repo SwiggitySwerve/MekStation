@@ -19,7 +19,7 @@ export function ReplayCurrentEvent({
     <div
       data-testid="replay-current-event"
       data-event-type={event.type}
-      className="px-1 py-1"
+      className="py-1"
     >
       <div className="text-text-theme-primary flex items-start gap-2 text-sm leading-5">
         <ReplayEventIcon line={line} />

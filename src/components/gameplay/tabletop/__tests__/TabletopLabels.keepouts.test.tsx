@@ -1103,7 +1103,7 @@ it.each([
       serverMode: 'hosted',
       panel,
       spectating,
-      finished: {},
+      finished: true,
       canFocus: () => false,
       focusedId: null,
     } as unknown as IBattleSurface;
@@ -1163,7 +1163,7 @@ it.each([GameSide.Player, GameSide.Opponent])(
     const focusUnit = jest.fn();
     const surface = {
       serverMode: 'hosted',
-      finished: {},
+      finished: true,
       canFocus: (id: string) =>
         (id === tank.unitId ? tank : atlas).side === viewerSide,
       focusUnit,
@@ -1230,7 +1230,7 @@ it('keeps the name of a finished unit that a notice hides completely', () => {
     serverMode: 'hosted',
     panel: 'details',
     spectating: false,
-    finished: {},
+    finished: true,
     canFocus: () => false,
     focusedId: null,
   } as unknown as IBattleSurface;

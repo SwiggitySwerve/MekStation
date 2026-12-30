@@ -23,7 +23,6 @@ function allowedPaint(file, value, rule) {
     value === 'BOARD_SURROUND_BACKDROP'
   )
     return true;
-  if (file.endsWith('/SideMark.tsx') && value === 'sideInk(side)') return true;
   if (
     /^color-mix\(in srgb, var\(--tactical-(?:text(?:-strong)?|danger|warning|allied|opposing|primary|success)\) (?:[1-9]|[12]\d)%, transparent\)$/.test(
       value,

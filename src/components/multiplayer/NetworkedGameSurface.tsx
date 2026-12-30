@@ -31,6 +31,7 @@ import type {
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
+import { BattleViewer } from '@/components/gameplay/battleSidesContext';
 import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { KeptLogContext } from '@/components/gameplay/effects/pastEvents';
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
@@ -988,6 +989,7 @@ function NetworkedBattle({
                 <MatchResult
                   homeGuest={homeGuest}
                   sessionId={mirrorSession.id}
+                  side={shared ? null : localSide}
                   result={result}
                 />
               )}
@@ -1029,7 +1031,13 @@ function NetworkedBattle({
           }
         />
       </div>
-      {pauseOverlay || handoff}
+      {pauseOverlay ? (
+        <BattleViewer.Provider value={handoff ? null : localSide}>
+          {pauseOverlay}
+        </BattleViewer.Provider>
+      ) : (
+        handoff
+      )}
     </section>
   );
 }

@@ -1,10 +1,13 @@
 /** A short explanation of the paused frame. Keep results behind the same
  * clock boundary as the board.
  */
+import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+
 import type { IDemoSheetControls } from './DemoSheet';
 import type { IDemoClock, IDemoStep } from './types';
 
 import { DemoAttackFacts, DemoAttackPair } from './DemoAttackPair';
+import { DemoSide } from './DemoCallsign';
 import { DemoDamageTable } from './DemoDamageTable';
 import styles from './DemoDamageTable.module.css';
 import { DemoHeatTable } from './DemoHeatTable';
@@ -78,12 +81,12 @@ export function initiativeDice(
 ): React.ReactElement {
   return (
     <>
-      <span className="text-tactical-allied">
+      <DemoSide side={GameSide.Player}>
         Allies {initiative.allied.join(' + ')}
-      </span>
-      <span className="text-tactical-opposing">
+      </DemoSide>
+      <DemoSide side={GameSide.Opponent}>
         Enemy {initiative.opposing.join(' + ')}
-      </span>
+      </DemoSide>
     </>
   );
 }

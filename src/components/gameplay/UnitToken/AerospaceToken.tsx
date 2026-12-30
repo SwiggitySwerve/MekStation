@@ -24,6 +24,7 @@ import {
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { useSideLook } from '../battleSidesContext';
 import { FrontMarker, tokenFrontPoints } from './FrontMarker';
 import {
   DestroyedCrossOverlay,
@@ -47,6 +48,7 @@ export const AerospaceToken = React.memo(function AerospaceToken({
   token,
   eventState,
 }: AerospaceTokenProps): React.ReactElement {
+  const { paint } = useSideLook(token.side);
   const isDestroyed = token.isDestroyed || eventState.destroyed;
 
   // altitude is wired from IAerospaceCombatState.altitude via the
@@ -57,10 +59,10 @@ export const AerospaceToken = React.memo(function AerospaceToken({
   const velocity = token.velocity ?? 0;
   const isLanded = altitude === 0;
 
-  let bodyColor = tokenSideBodyColor(token.side, isDestroyed);
+  let bodyColor = tokenSideBodyColor(paint, isDestroyed);
   if (!isDestroyed && isLanded) {
     // Desaturate slightly for landed state.
-    bodyColor = landedAerospaceBodyColor(token.side);
+    bodyColor = landedAerospaceBodyColor(paint);
   }
 
   const ringColor = selectionTargetRingColor(token);

@@ -25,7 +25,8 @@ import { LogHeading } from '@/components/ui/Log';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import { SR_ONLY_CLASSES } from '@/utils/accessibility';
 
-import { drawerRow, EventRow } from './EventLogDisplayRow';
+import { useBattleViewer } from './battleSidesContext';
+import { drawerRow, EventRow, initiativeForViewer } from './EventLogDisplayRow';
 import { EventLogDrawer } from './EventLogDrawer';
 import drawerStyles from './EventLogDrawer.module.css';
 import { EventLogSearchBar } from './EventLogSearchBar';
@@ -118,6 +119,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
     [onRowFocus, floating, closeDrawer],
   );
 
+  const viewer = useBattleViewer();
   // The replay's rows, newest first. A closed log builds none.
   const rows = useMemo(() => {
     if (isCollapsed) return NO_ROWS;
@@ -129,10 +131,16 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
     const history = (
       wentBackTo ? withRewindRow(played, events, wentBackTo) : played
     ).toReversed();
-    return floating
-      ? history.map((row) => drawerRow(row, events[row.index]))
-      : history;
-  }, [events, actorLookup, isCollapsed, wentBackTo, floating]);
+    if (!floating && !viewer) return history;
+    return history.map((row) => {
+      const event = events[row.index];
+      return initiativeForViewer(
+        floating ? drawerRow(row, event) : row,
+        event,
+        viewer,
+      );
+    });
+  }, [events, actorLookup, isCollapsed, wentBackTo, floating, viewer]);
 
   const ids = useMemo(() => rows.map((row) => row.id), [rows]);
   const search = useEventLogSearch(rows);

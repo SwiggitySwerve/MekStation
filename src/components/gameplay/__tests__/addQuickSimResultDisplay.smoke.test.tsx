@@ -194,6 +194,24 @@ describe('QuickSimResultPanel', () => {
 // =============================================================================
 
 describe('QuickSimResultSummary', () => {
+  it('shows the same side colours and probabilities in both seatless views', () => {
+    const result = buildResult();
+    render(
+      <>
+        <QuickSimResultSummary encounterId="enc-1" result={result} />
+        <QuickSimResultPanel result={result} />
+      </>,
+    );
+    const bars = screen.getAllByRole('img', { name: /Win probabilities/ });
+    expect(bars).toHaveLength(2);
+    for (const bar of bars) {
+      expect(bar.children[0]).toHaveClass('bg-blue-600');
+      expect(bar.children[0]).toHaveStyle({ width: '62%' });
+      expect(bar.children[1]).toHaveClass('bg-red-600');
+      expect(bar.children[1]).toHaveStyle({ width: '30%' });
+    }
+  });
+
   it('renders the compact summary with a deep-link to the sim route', () => {
     render(
       <QuickSimResultSummary encounterId="enc-1" result={buildResult()} />,

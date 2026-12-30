@@ -20,7 +20,7 @@ import { Button } from '@/components/ui';
 import { buildEncounterQuickSimHref } from '@/lib/encounters/encounterRouteIdentity';
 
 import {
-  buildBarAriaLabel,
+  WinProbabilityBar,
   buildHeadline,
 } from './QuickSimResultPanel.summary';
 
@@ -74,24 +74,12 @@ export function QuickSimResultSummary({
     );
   }
 
-  const playerWidth = result.winProbability.player * 100;
-  const opponentWidth = result.winProbability.opponent * 100;
-  const drawWidth = result.winProbability.draw * 100;
-
   return (
     <div
       className={`border-edge-box bg-surface-deep/30 rounded-control flex flex-wrap items-center gap-3 border px-4 py-3 ${className}`}
       data-testid="quick-sim-result-summary"
     >
-      <div
-        role="img"
-        aria-label={buildBarAriaLabel(result)}
-        className="border-edge-box flex h-2.5 w-32 flex-shrink-0 overflow-hidden rounded-full border"
-      >
-        <div className="bg-blue-600" style={{ width: `${playerWidth}%` }} />
-        <div className="bg-red-600" style={{ width: `${opponentWidth}%` }} />
-        <div className="bg-surface-raised" style={{ width: `${drawWidth}%` }} />
-      </div>
+      <WinProbabilityBar result={result} compact />
       <span
         className="text-text-theme-primary flex-1 truncate text-sm font-semibold"
         data-testid="quick-sim-summary-headline"
