@@ -20,6 +20,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import type { ShotSymbol } from '../AttackIntentComposer/shotSymbolCatalog';
 
 import { ShotIcon, terrainSymbol } from '../AttackIntentComposer/ShotSymbols';
+import { useMapSideLook } from '../compactBattle/BattleSurface';
 import { requiredRoll } from '../rollReadout';
 import {
   CHIP_GAP,
@@ -312,6 +313,7 @@ export function CoverShotPreview({
   splitTargets,
 }: CoverShotPreviewProps): React.ReactElement | null {
   const { projection, place, placeNumber } = useShotPlacement(occupied);
+  const look = useMapSideLook();
   const model = buildCoverShotPreviewModel(combat);
   if (!model && !splitTargets?.length) return null;
   const blocker =
@@ -386,7 +388,7 @@ export function CoverShotPreview({
                   dominantBaseline="central"
                   fontSize={CHIP_FONT}
                   fontWeight={700}
-                  fill="var(--tactical-opposing)"
+                  fill={look(id)?.ink ?? 'currentColor'}
                   stroke={PANEL}
                   strokeWidth={3}
                   strokeLinejoin="round"

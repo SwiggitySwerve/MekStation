@@ -10,7 +10,6 @@ import {
   ModelThumbnail,
   useThumbnailFileCheck,
 } from '@/components/gameplay/miniatureAssets/ModelThumbnail';
-import { MountSwitch } from '@/components/gameplay/miniatureAssets/MountSwitch';
 import { useEffectiveMiniatureChoices } from '@/components/gameplay/miniatureAssets/preferences';
 import {
   workshopItems,
@@ -24,7 +23,12 @@ import {
   matchingVariant,
 } from '@/components/gameplay/miniatureWorkshop/stockVariants';
 import { studyBuilders } from '@/components/gameplay/miniatureWorkshop/voxelStudies/registry';
-import { AppIcon } from '@/components/ui/AppIcon';
+import {
+  WorkshopFilters,
+  type WorkshopFilter,
+} from '@/components/gameplay/miniatureWorkshop/WorkshopFilters';
+import { AppIcon, Button, buttonClasses, IconButton } from '@/components/ui';
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 const PAGE_SIZE = 12;
@@ -50,10 +54,8 @@ function namesMount(designId: string, query: string): boolean {
   return !!text && !!armMountTrial(designId)?.name.toLowerCase().includes(text);
 }
 const field =
-  'bg-tactical-surface border-tactical-border focus-visible:ring-tactical-primary text-tactical-text h-11 min-w-0 rounded-control border px-3 text-sm focus-visible:ring-2';
-const pageButton =
-  'border-tactical-border focus-visible:ring-tactical-primary hover:bg-tactical-surface-raised grid size-11 place-items-center rounded-control border disabled:opacity-40 focus-visible:ring-2';
-
+  CONTROL_HEIGHT +
+  ' bg-tactical-surface border-tactical-border focus-visible:ring-tactical-primary text-tactical-text min-w-0 rounded-control border px-3 text-sm focus-visible:ring-2';
 /** What the page says once a model file is confirmed missing. Only a
  * development checkout can run the fetch command; a packaged or hosted
  * build may ship without the files and draws the built-in models. */
@@ -83,9 +85,7 @@ export default function MiniatureWorkshopPage({
   const items = useMemo(() => workshopItems(entries), [entries]);
   const [query, setQuery] = useState('');
   const [layout, setLayout] = useState('');
-  const [filter, setFilter] = useState<'all' | 'studies' | 'models' | 'mounts'>(
-    'all',
-  );
+  const [filter, setFilter] = useState<WorkshopFilter>('all');
   const mounts = filter === 'mounts';
   const catalog = useMemo(
     () => (mounts ? mountItems(items) : items),
@@ -137,19 +137,26 @@ export default function MiniatureWorkshopPage({
       <header className="flex flex-wrap items-center gap-3">
         <Link
           href="/gameplay"
-          className={pageButton}
-          aria-label="Back to gameplay"
+          prefetch={false}
+          className={buttonClasses('ghost') + ' min-w-11'}
+          aria-label="Back To Gameplay"
         >
           <AppIcon name="chevron-left" />
         </Link>
         <div className="min-w-0 flex-1">
-          <p className="text-tactical-primary text-xs font-semibold tracking-[0.17em] uppercase">
-            Model review
-          </p>
           <h1 className="text-tactical-text-strong text-section sm:text-page tracking-tight">
             Miniature Workshop
           </h1>
+          <p className="text-tactical-text-secondary text-sm">
+            Choose a model to preview your force paint.
+          </p>
         </div>
+        <a
+          href="#miniature-catalog"
+          className={buttonClasses('primary') + ' w-full sm:w-auto lg:hidden'}
+        >
+          Choose Model
+        </a>
       </header>
       {filesMissing && (
         <p
@@ -178,9 +185,8 @@ export default function MiniatureWorkshopPage({
               role="status"
               className="text-tactical-text-secondary border-tactical-border rounded-box flex flex-col items-center gap-4 border py-8"
             >
-              No matching miniatures
-              <button
-                className={field}
+              No Matching Miniatures
+              <Button
                 type="button"
                 onClick={() => {
                   setFilter('all');
@@ -189,17 +195,22 @@ export default function MiniatureWorkshopPage({
                   resetList();
                 }}
               >
-                Clear filters
-              </button>
+                Clear Filters
+              </Button>
             </div>
           )}
         </div>
-        <section aria-label="Miniature catalog" className="min-w-0 space-y-3">
-          <div className="flex min-w-0 flex-wrap gap-2">
+        <section
+          id="miniature-catalog"
+          tabIndex={-1}
+          aria-label="Miniature Catalog"
+          className="min-w-0 scroll-mt-16 space-y-3"
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <input
-              aria-label="Find a miniature"
+              aria-label="Find A Miniature"
               type="search"
-              placeholder="Search chassis or model"
+              placeholder="Search Chassis Or Model"
               className={field + ' flex-1 basis-40'}
               value={query}
               onChange={(e) => {
@@ -209,82 +220,30 @@ export default function MiniatureWorkshopPage({
             />
             <select
               className={field + ' min-w-32 pr-8'}
-              aria-label="Body type"
+              aria-label="Body Type"
               value={layout}
               onChange={(e) => {
                 setLayout(e.currentTarget.value);
                 resetList();
               }}
             >
-              <option value="">All bodies</option>
+              <option value="">All Bodies</option>
               {Object.values(MechConfiguration).map((value) => (
                 <option key={value}>{value}</option>
               ))}
             </select>
+            <WorkshopFilters
+              filter={filter}
+              onChange={(mode) => {
+                setFilter(mode);
+                resetList();
+              }}
+            />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <p
-              aria-live="polite"
-              className="text-tactical-text-secondary min-w-0 flex-1 text-sm tabular-nums"
-            >
-              {filtered.length
-                ? page * PAGE_SIZE +
-                  1 +
-                  '–' +
-                  (page * PAGE_SIZE + visible.length) +
-                  ' of ' +
-                  filtered.length
-                : '0 results'}
-            </p>
-            {(['models', 'mounts', 'studies'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={filter === mode}
-                onClick={() => {
-                  setFilter(filter === mode ? 'all' : mode);
-                  resetList();
-                }}
-                className={
-                  field +
-                  ' aria-pressed:border-tactical-primary aria-pressed:text-tactical-primary aria-pressed:bg-tactical-primary/10 flex shrink-0 items-center gap-1 px-2 text-xs'
-                }
-              >
-                {mode === 'models' ? (
-                  <>
-                    <AppIcon name="mech" size="inline" /> 3D models
-                  </>
-                ) : mode === 'mounts' ? (
-                  'Weapon mounts'
-                ) : (
-                  'Voxel studies'
-                )}
-              </button>
-            ))}
-            <button
-              type="button"
-              aria-label="Previous page"
-              className={pageButton}
-              disabled={!page}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              <AppIcon name="chevron-left" />
-            </button>
-            <button
-              type="button"
-              aria-label="Next page"
-              className={pageButton}
-              disabled={(page + 1) * PAGE_SIZE >= filtered.length}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              <AppIcon name="chevron-right" />
-            </button>
-          </div>
-          <MountSwitch />
           {mounts && (
             <p className="text-tactical-text-secondary text-sm leading-relaxed">
               Choose a card to preview its weapon mount. Battle appearances
-              change only when you choose Use in Battle.
+              change only when you choose Use In Battle.
             </p>
           )}
           {selected && selectedMount && (
@@ -294,6 +253,39 @@ export default function MiniatureWorkshopPage({
               mount={selectedMount}
             />
           )}
+          <div className="flex items-center gap-2">
+            <div className="text-tactical-text-secondary flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 text-sm">
+              <p aria-live="polite" className="whitespace-nowrap tabular-nums">
+                {filtered.length
+                  ? page * PAGE_SIZE +
+                    1 +
+                    '–' +
+                    (page * PAGE_SIZE + visible.length) +
+                    ' of ' +
+                    filtered.length
+                  : '0 results'}
+              </p>
+              {visible.length > 0 && filter !== 'studies' && (
+                <p>Catalog thumbnails use default colors.</p>
+              )}
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <IconButton
+                label="Previous Page"
+                icon="chevron-left"
+                className="border-edge-press border disabled:opacity-40"
+                disabled={!page}
+                onClick={() => setPage((p) => p - 1)}
+              />
+              <IconButton
+                label="Next Page"
+                icon="chevron-right"
+                className="border-edge-press border disabled:opacity-40"
+                disabled={(page + 1) * PAGE_SIZE >= filtered.length}
+                onClick={() => setPage((p) => p + 1)}
+              />
+            </div>
+          </div>
           <div
             className={
               mounts
@@ -365,18 +357,16 @@ export default function MiniatureWorkshopPage({
                         data-tactical-placeholder="true"
                         className="border-tactical-border/60 bg-tactical-surface-raised/40 text-tactical-text-secondary rounded-control flex size-full items-center justify-center border text-xs"
                       >
-                        No 3D model
+                        No 3D Model
                       </span>
                     )}
                   </span>
                   <span className="text-tactical-text-strong w-full text-sm leading-snug font-semibold break-words">
                     {item.chassis}
-                    {mount && ' ' + item.variant}
+                    {mount ? ' ' + item.variant : ' · ' + item.tonnage + ' t'}
                   </span>
                   <span className="text-tactical-text-secondary text-xs">
-                    {mount
-                      ? mount.name
-                      : item.tonnage + ' t · ' + item.configuration}
+                    {mount ? mount.name : item.configuration}
                     {inBattle && (
                       <span className="text-tactical-primary">
                         {' '}

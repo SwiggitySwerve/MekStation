@@ -1,14 +1,14 @@
 /**
  * The rail's force groups. Two sides are read from the viewer's seat (their
  * force, then the other). A free-for-all has one named group per side, the
- * viewer's first and marked, each in its own side's colour.
+ * viewer's first and marked, with its seat name.
  */
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { isFreeForAll } from '@/utils/gameplay/battleSides';
 
 import type { IRailUnit } from './TacticalTurnRail.types';
 
-import { EXTRA_SIDE_LOOKS, isExtraSide, sideName } from '../sideLook';
+import { sideLook, sideName } from '../sideLook';
 import { STATUS_AVAILABILITY, type ForceTone } from './TacticalTurnRail.tokens';
 
 export interface IRailForce {
@@ -21,30 +21,26 @@ export interface IRailForce {
   readonly note?: string;
 }
 
-function sideTone(side: GameSide): ForceTone {
-  if (isExtraSide(side)) return 'side';
-  return side === GameSide.Player ? 'allied' : 'opposing';
-}
-
 export function railForces(
   sides: readonly GameSide[],
   playerSide: GameSide,
   seated: boolean,
 ): readonly IRailForce[] {
+  const viewer = seated ? playerSide : null;
   if (isFreeForAll(sides)) {
-    const own = seated ? playerSide : undefined;
     return [...sides]
-      .sort((a, b) => Number(b === own) - Number(a === own))
-      .map((side) => ({
-        id: side,
-        side,
-        tone: sideTone(side),
-        name: sideName(side, sides),
-        colorClass: isExtraSide(side)
-          ? EXTRA_SIDE_LOOKS[side].varClass
-          : undefined,
-        note: side === own ? 'You' : undefined,
-      }));
+      .sort((a, b) => Number(b === viewer) - Number(a === viewer))
+      .map((side) => {
+        const { tone, varClass } = sideLook(side, viewer);
+        return {
+          id: side,
+          side,
+          tone,
+          name: sideName(side, sides),
+          colorClass: varClass || undefined,
+          note: side === viewer ? 'You' : undefined,
+        };
+      });
   }
   const allied = seated ? playerSide : GameSide.Player;
   const opposing =
@@ -53,13 +49,13 @@ export function railForces(
     {
       id: 'allied',
       side: allied,
-      tone: 'allied',
+      tone: sideLook(allied, viewer).tone,
       name: seated ? 'Allied' : 'Player',
     },
     {
       id: 'opposing',
       side: opposing,
-      tone: 'opposing',
+      tone: sideLook(opposing, viewer).tone,
       name: seated ? 'Enemy' : 'Opponent',
     },
   ];

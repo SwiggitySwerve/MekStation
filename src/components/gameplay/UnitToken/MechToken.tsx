@@ -31,6 +31,7 @@ import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { useSideLook } from '../battleSidesContext';
 import motion from '../effects/boardMotion.module.css';
 import { MotionClip } from '../effects/MotionClip';
 import { FrontMarker, TorsoMarker, tokenFrontPoints } from './FrontMarker';
@@ -65,6 +66,7 @@ export const MechToken = React.memo(function MechToken({
   token,
   eventState,
 }: MechTokenProps): React.ReactElement {
+  const { paint } = useSideLook(token.side);
   const isDestroyed = token.isDestroyed || eventState.destroyed;
   // Tabletop mode draws a projected 3D miniature; its name and heading tag
   // come from the map's label layer, so no designation text here.
@@ -192,14 +194,14 @@ export const MechToken = React.memo(function MechToken({
             <TorsoMarker
               tip={HEX_SIZE * 0.62}
               facing={token.secondaryFacing}
-              color={tokenSideBodyColor(token.side, false)}
+              color={tokenSideBodyColor(paint, false)}
             />
           )}
           {!isDestroyed && token.plannedTorso !== undefined && (
             <TorsoMarker
               tip={HEX_SIZE * 0.62}
               facing={token.plannedTorso}
-              color={tokenSideBodyColor(token.side, false)}
+              color={tokenSideBodyColor(paint, false)}
               planned
             />
           )}

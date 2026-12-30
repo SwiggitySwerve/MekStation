@@ -144,9 +144,11 @@ describe('map key', () => {
     expect(button).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByTestId('map-view-toggle'));
     const view = screen.getByTestId('map-view-options');
-    expect(view).not.toHaveAttribute('data-camera-view');
+    expect(view).toHaveAttribute('data-camera-view', 'camera');
     expect(view).not.toContainElement(button);
-    expect(within(view).getByText('Reset view')).toBeVisible();
+    expect(
+      within(view).getByRole('button', { name: 'Reset map view' }),
+    ).toBeVisible();
     expect(keyLabels()).toContain('Walk Reach');
   });
 

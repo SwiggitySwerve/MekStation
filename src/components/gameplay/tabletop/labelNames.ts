@@ -33,6 +33,11 @@ export interface ILabelName {
   readonly ordinal: number | null;
 }
 
+/** Keep the map's number and computer mark in a narrow battle control. */
+export function compactMapName(tag: ILabelName): string {
+  return tag.full.length <= 12 ? tag.full : tag.short;
+}
+
 const MAX_FULL_CHARS = 18;
 const SHORT_CHARS = 4;
 

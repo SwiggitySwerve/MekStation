@@ -993,6 +993,9 @@ function createKeyer({
   const analysisCache = new Map();
   const links = new Map(); // rel -> link(rel), as of index.version `linkedAt`
   let linkedAt;
+  // '@/...' spec -> its resolveSpec result, as of `linkedAt`. An alias names the
+  // same files in every importer; a relative spec does not, so it is not kept.
+  const aliases = new Map();
   // rel -> its `["path","digest"]` in a key, as of the same index.version
   const entries = new Map();
   const rank = new Map(digests.sorted.map(([rel], i) => [rel, i]));
@@ -1057,12 +1060,17 @@ function createKeyer({
   }
 
   function resolveSpec(spec, fromRel) {
+    const known = aliases.get(spec);
+    if (known !== undefined) return known;
     const candidates = planCandidates(spec, fromRel);
     if (candidates === 'external') return 'external';
-    const hits = candidates.filter(isFile);
-    if (hits.length > 0) return hits;
+    const isAlias = spec.startsWith('@/');
+    let found = candidates.filter(isFile);
     // bare spec that is not an in-repo path (e.g. 'scripts' package-like name)
-    return spec.startsWith('.') || spec.startsWith('@/') ? null : 'external';
+    if (found.length === 0)
+      found = spec.startsWith('.') || isAlias ? null : 'external';
+    if (isAlias) aliases.set(spec, found);
+    return found;
   }
 
   // What one file adds to every closure that reaches it: the files its imports
@@ -1102,11 +1110,12 @@ function createKeyer({
   }
 
   // Many test closures share a file, so each is linked once. Any change to the
-  // index (a competing extension added, an import removed) drops every link.
+  // index (a competing extension added, an import removed) drops every link and alias.
   function link(rel) {
     if (index.version !== linkedAt) {
       links.clear();
       entries.clear();
+      aliases.clear();
       linkedAt = index.version;
     }
     let linked = links.get(rel);
@@ -1165,9 +1174,14 @@ function createKeyer({
     }),
   );
 
-  return {
-    /** @returns {{ key: string } | { unkeyable: string }} */
-    keyFor(testRel) {
+  const keyer = {
+    /**
+     * The files a test loads, in path order, and what else its key covers, without
+     * building the key. The one place that decides what a closure holds and which
+     * tests are refused.
+     * @returns {{ closure: string[], domains: string[], envNames: Set<string>, repoWide: boolean, why: string[] } | { unkeyable: string }}
+     */
+    closureFor(testRel) {
       const closure = new Set();
       const queue = [testRel];
       const snapshot = `${path.posix.dirname(testRel)}/__snapshots__/${path.posix.basename(testRel)}.snap`;
@@ -1212,7 +1226,20 @@ function createKeyer({
         if (domainPrefixes.some((prefix) => link.startsWith(prefix)))
           return { unkeyable: `symlink ${link} inside a data domain` };
       }
+      return {
+        closure: inPathOrder(closure),
+        domains: [...domains].sort(),
+        envNames,
+        repoWide,
+        why,
+      };
+    },
 
+    /** @returns {{ key: string } | { unkeyable: string }} */
+    keyFor(testRel) {
+      const found = keyer.closureFor(testRel);
+      if (found.unkeyable) return found;
+      const { closure, domains, envNames, repoWide, why } = found;
       const envEntries = [
         ...envNames,
         ...Object.keys(env).filter((n) => n.startsWith('JEST_')),
@@ -1220,7 +1247,6 @@ function createKeyer({
         .filter((name, i, all) => all.indexOf(name) === i)
         .sort()
         .map((name) => [name, env[name] ?? null]);
-      const files = inPathOrder(closure);
       // One JSON object, its long closure list joined from the shared entries.
       const head = JSON.stringify({
         global: globalDigest,
@@ -1228,22 +1254,23 @@ function createKeyer({
         skipsJestDom: skipListed?.has(testRel) ?? null,
       });
       const tail = JSON.stringify({
-        domains: [...domains].sort().map((d) => [d, digests.prefix(d)]),
+        domains: domains.map((d) => [d, digests.prefix(d)]),
         repo: repoWide ? digests.prefix('') : null,
         env: envEntries,
       });
       return {
         key: sha(
-          `${head.slice(0, -1)},"closure":[${files.map(keyEntry).join(',')}],${tail.slice(1)}`,
+          `${head.slice(0, -1)},"closure":[${closure.map(keyEntry).join(',')}],${tail.slice(1)}`,
         ),
         repoWide,
         why,
-        closure: files,
-        domains: [...domains].sort(),
-        closureSize: closure.size,
+        closure,
+        domains,
+        closureSize: closure.length,
       };
     },
   };
+  return keyer;
 }
 
 // ---------------------------------------------------------------------------
@@ -1330,6 +1357,24 @@ function verifyOrder(files, seed) {
 }
 
 /**
+ * The lines that name a failed run's failed files, printed after Jest's output.
+ * Jest ends with one line that lists every file it was given (119,000 characters
+ * for 1,701 files), so the end of a CI log did not show which one failed.
+ * Names at most 20 files, as given to Jest and quoted, so each stays on one line.
+ */
+function failureLines({ files, results, exitCode }) {
+  const failed = files.filter((file) => results.get(file) === 'failed');
+  const silent = files.filter((file) => !results.has(file));
+  return [
+    `FAILED exit=${exitCode}: ${failed.length} of ${files.length} test files reported as failed, ${silent.length} gave no result`,
+    ...failed.slice(0, 20).map((file) => `FAILED ${JSON.stringify(file)}`),
+    ...(failed.length > 20
+      ? [`FAILED ... and ${failed.length - 20} more`]
+      : []),
+  ];
+}
+
+/**
  * @param execute async (files) => ({ exitCode, results: Map<repoPath, Jest's file status>,
  *   explained?: failureIsExplained of a run that exited non-zero })
  * @param mode 'use' skips hits; 'record' runs everything but still records passes
@@ -1400,7 +1445,14 @@ async function runCached({
         passed.add(k);
       }
     }
-    if (report.exitCode !== 0) return report; // a real failure: do not spend time verifying
+    if (report.exitCode !== 0) {
+      failureLines({
+        files: misses.map((k) => k.file),
+        results: run.results,
+        exitCode: report.exitCode,
+      }).forEach(log);
+      return report; // a real failure: do not spend time verifying
+    }
   }
 
   const sample = verifyOrder(
@@ -1671,6 +1723,7 @@ async function main(argv) {
       `[test:cached] advisory timing unavailable: ${error.message}`,
     );
   }
+  const log = (line) => console.log(`[test:cached] ${line}`);
   let report;
   let store;
   let analyses;
@@ -1705,7 +1758,7 @@ async function main(argv) {
       mode,
       verifyHits,
       seed: `${process.env.GITHUB_RUN_ID || 'local'}:${process.env.GITHUB_RUN_ATTEMPT || '1'}`,
-      log: (line) => console.log(`[test:cached] ${line}`),
+      log,
     });
   } catch (error) {
     // Keying infrastructure broke: run everything (fail open).
@@ -1713,6 +1766,7 @@ async function main(argv) {
       `[test:cached] cache unavailable (${error && error.message}); running all ${files.length} files`,
     );
     const run = await createJestExecutor({ root, baseArgs })(files);
+    if (run.exitCode !== 0) failureLines({ files, ...run }).forEach(log);
     return run.exitCode;
   }
   analyses?.save();

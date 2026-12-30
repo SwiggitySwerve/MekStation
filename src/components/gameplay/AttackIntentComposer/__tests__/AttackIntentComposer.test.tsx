@@ -627,6 +627,11 @@ it('numbers only a real split volley, through browsing, undo and fog', () => {
       },
     }),
   );
+  const tokens = ctx.viewerTokens!.map((t) =>
+    t.unitId === 't2' ? { ...t, side: GameSide.Third } : t,
+  );
+  // Keep the last known side in the map even when fog takes away the name.
+  const sides = new Map(tokens.map((t) => [t.unitId, t.side]));
   function Battle({ tokens }: { tokens: readonly IUnitToken[] }) {
     const source = { ...ctx, viewerTokens: tokens };
     const shots = useBattleShots({
@@ -647,7 +652,13 @@ it('numbers only a real split volley, through browsing, undo and fog', () => {
     } as unknown as IGameplayLayoutViewProps);
     return (
       <BattleSurface.Provider
-        value={{ ...shots, panel: null } as IBattleSurface}
+        value={
+          {
+            ...shots,
+            panel: null,
+            mapSides: sides,
+          } as unknown as IBattleSurface
+        }
       >
         <AttackIntentComposer context={source} compact />
         <svg>
@@ -656,7 +667,6 @@ it('numbers only a real split volley, through browsing, undo and fog', () => {
       </BattleSurface.Provider>
     );
   }
-  const tokens = ctx.viewerTokens!;
   const { rerender } = render(<Battle tokens={tokens} />);
   const wheel = () => by('attack-weapon-palette');
   const number = (id: string) =>
@@ -689,6 +699,11 @@ it('numbers only a real split volley, through browsing, undo and fog', () => {
   expect(number('t1')).toHaveTextContent('1');
   expect(number('t2')).toHaveTextContent('2');
   expect(number('t3')).toBeNull();
+  expect(number('t1')).toHaveAttribute('fill', 'var(--tactical-opposing)');
+  expect(number('t2')).toHaveAttribute('fill', '#a855f7');
+  expect(within(by('attack-focused-target')).getByText('2')).toHaveStyle(
+    '--side-color: #a855f7',
+  );
   press('volley-undo-button');
   noNumbers();
   press('weapon-more-laser-1');
@@ -705,7 +720,22 @@ it('numbers only a real split volley, through browsing, undo and fog', () => {
   ).not.toHaveAttribute('data-target-number');
   expect(number('t1')).toHaveTextContent('1');
   expect(number('t2')).toHaveTextContent('2');
+  choose('t1');
+  const other = wheel().querySelector('[data-elsewhere="t2"]');
+  expect(other).toHaveTextContent('#2×1');
+  // The light shade: purple itself is too dark for small text on the glass.
+  expect(other).toHaveStyle('--side-color: #d8b4fe');
+  press('weapon-less-laser-2');
+  expect(orders()).toEqual(['laser-1 > t2']);
+  noNumbers();
+  const aim = wheel().querySelector('[data-elsewhere="t2"]');
+  expect(aim?.querySelector('[data-icon-name="aim"]')).toBeInTheDocument();
+  expect(aim).toHaveStyle('--side-color: #d8b4fe');
+  press('volley-undo-button');
   rerender(<Battle tokens={tokens.filter((t) => t.unitId !== 't2')} />);
+  const hidden = wheel().querySelector<HTMLElement>('[data-elsewhere=""]');
+  expect(hidden).toBeInTheDocument();
+  expect(hidden?.style.getPropertyValue('--side-color')).toBe('');
   expect(orders()).toHaveLength(2);
   expect(fire()).toBeDisabled();
   noNumbers();

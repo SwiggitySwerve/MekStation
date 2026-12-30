@@ -23,6 +23,7 @@ import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 import type { IFoggedContact } from './fogVisibility';
 import type { MapActions } from './GameplayLayout.controls';
 
+import { useWithdrawalMenuDock } from './compactBattle/useWithdrawalMenuDock';
 import { ConcedeButton } from './ConcedeButton';
 import { DeclareResultControl } from './DeclareResultControl';
 import { FoggedContactPanel } from './FoggedContactPanel';
@@ -214,10 +215,19 @@ export function WithdrawalTrailingActions({
   const ownedInPlay =
     isPhaseActivationEligible(selectedUnit ?? undefined) &&
     selectedUnit?.side === playerSide;
+  const withdrawing = ownedInPlay && selectedUnit.isWithdrawing;
+  // An aircraft in flight leaves by its flight orders.
+  const canWithdraw =
+    ownedInPlay && !withdrawing && !isInFlight(selectedUnit) && isPlayerTurn;
+  const menuRef = React.useRef<HTMLDivElement>(null);
+  useWithdrawalMenuDock(
+    menuRef,
+    withdrawing || canWithdraw ? selectedUnit.id : null,
+  );
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      {ownedInPlay && selectedUnit.isWithdrawing && (
+    <div ref={menuRef} className="flex flex-wrap items-center gap-3">
+      {withdrawing && (
         <WithdrawControl
           unitId={selectedUnit.id}
           isWithdrawing
@@ -225,22 +235,18 @@ export function WithdrawalTrailingActions({
           onDeclareWithdrawal={() => {}}
         />
       )}
-      {/* An aircraft in flight leaves by its flight orders. */}
-      {ownedInPlay &&
-        !selectedUnit.isWithdrawing &&
-        !isInFlight(selectedUnit) &&
-        isPlayerTurn && (
-          <WithdrawDisclosure
-            key={selectedUnit.id}
-            unitId={selectedUnit.id}
-            onDeclareWithdrawal={(unitId, edge) => {
-              interactiveSession.declareWithdrawal(unitId, edge);
-              const state = useGameplayStore.getState();
-              if (state.interactiveSession === interactiveSession)
-                state.setSession(interactiveSession.getSession());
-            }}
-          />
-        )}
+      {canWithdraw && (
+        <WithdrawDisclosure
+          key={selectedUnit.id}
+          unitId={selectedUnit.id}
+          onDeclareWithdrawal={(unitId, edge) => {
+            interactiveSession.declareWithdrawal(unitId, edge);
+            const state = useGameplayStore.getState();
+            if (state.interactiveSession === interactiveSession)
+              state.setSession(interactiveSession.getSession());
+          }}
+        />
+      )}
       <DeclareResultControl
         session={interactiveSession.getSession()}
         side={playerSide}

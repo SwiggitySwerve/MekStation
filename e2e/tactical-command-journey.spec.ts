@@ -1745,14 +1745,14 @@ test.describe('battle history drawer @game @command-screen', () => {
     const current = drawer.locator('[role="listitem"][aria-current="true"]');
     await openSearch.click();
     await expect(search).toBeFocused();
-    await search.fill('Initiative: Player');
+    await search.fill('Initiative: Your side');
     await expect(count).toHaveText(`1 of ${rolls}`);
-    await expect(current).toContainText(/Initiative .*\d+ vs /);
+    await expect(current).toContainText(/Initiative Your side .*\d+ vs Enemy /);
     await expect(current).toBeInViewport();
     const firstRoll = await current.getAttribute('data-row-id');
     await search.press('Enter');
     await expect(count).toHaveText(`2 of ${rolls}`);
-    await expect(current).toContainText(/Initiative .*\d+ vs /);
+    await expect(current).toContainText(/Initiative Your side .*\d+ vs Enemy /);
     await expect(current).toBeInViewport();
     await expect(current).not.toHaveAttribute('data-row-id', firstRoll!);
     await page.screenshot({ path: info.outputPath('history-search.png') });
@@ -1783,7 +1783,7 @@ test.describe('battle history drawer @game @command-screen', () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
 
     await expect(page.locator('[data-phone-battle]')).toHaveCount(0);
-    await expect(search).toHaveValue('Initiative: Player');
+    await expect(search).toHaveValue('Initiative: Your side');
     await expect(current).toHaveAttribute('data-row-id', firstRoll!);
     // First Escape clears the search and keeps the drawer open.
     await page.keyboard.press('Escape');

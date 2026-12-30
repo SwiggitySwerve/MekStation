@@ -4,6 +4,8 @@ import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
+import { pickerLook } from './forcePickerLook';
+
 /** "0.624" → "62%" with no decimal. Spec uses integer percentages. */
 function pct(value: number): string {
   return `${Math.round(value * 100)}%`;
@@ -48,6 +50,7 @@ function buildBarAriaLabel(result: IBatchResult): string {
 }
 
 interface WinProbabilityBarProps {
+  readonly compact?: boolean;
   result: IBatchResult;
 }
 
@@ -58,6 +61,7 @@ interface WinProbabilityBarProps {
  */
 function WinProbabilityBar({
   result,
+  compact = false,
 }: WinProbabilityBarProps): React.ReactElement {
   const playerWidth = result.winProbability.player * 100;
   const opponentWidth = result.winProbability.opponent * 100;
@@ -67,29 +71,33 @@ function WinProbabilityBar({
     <div
       role="img"
       aria-label={buildBarAriaLabel(result)}
-      data-testid="win-probability-bar"
-      className="border-edge-box rounded-control flex h-10 w-full overflow-hidden border"
+      data-testid={compact ? undefined : 'win-probability-bar'}
+      className={
+        compact
+          ? 'border-edge-box flex h-2.5 w-32 flex-shrink-0 overflow-hidden rounded-full border'
+          : 'border-edge-box rounded-control flex h-10 w-full overflow-hidden border'
+      }
     >
       <div
-        className="flex items-center justify-center bg-blue-600 text-xs font-semibold text-white"
+        className={`flex items-center justify-center text-xs font-semibold text-white ${pickerLook('player').probability}`}
         style={{ width: `${playerWidth}%` }}
-        data-testid="win-probability-player"
+        data-testid={compact ? undefined : 'win-probability-player'}
       >
-        {playerWidth >= 10 && pct(result.winProbability.player)}
+        {!compact && playerWidth >= 10 && pct(result.winProbability.player)}
       </div>
       <div
-        className="flex items-center justify-center bg-red-600 text-xs font-semibold text-white"
+        className={`flex items-center justify-center text-xs font-semibold text-white ${pickerLook('opponent').probability}`}
         style={{ width: `${opponentWidth}%` }}
-        data-testid="win-probability-opponent"
+        data-testid={compact ? undefined : 'win-probability-opponent'}
       >
-        {opponentWidth >= 10 && pct(result.winProbability.opponent)}
+        {!compact && opponentWidth >= 10 && pct(result.winProbability.opponent)}
       </div>
       <div
         className="bg-surface-raised flex items-center justify-center text-xs font-semibold text-white"
         style={{ width: `${drawWidth}%` }}
-        data-testid="win-probability-draw"
+        data-testid={compact ? undefined : 'win-probability-draw'}
       >
-        {drawWidth >= 10 && pct(result.winProbability.draw)}
+        {!compact && drawWidth >= 10 && pct(result.winProbability.draw)}
       </div>
     </div>
   );

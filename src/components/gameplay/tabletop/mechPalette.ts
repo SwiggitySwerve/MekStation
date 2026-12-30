@@ -13,6 +13,7 @@ import {
 
 import type { IMechMaterialPalette } from './mechMesh';
 
+import { type MiniaturePaint, paintColors } from '../miniatureAssets/paint';
 import { MechPartMaterial } from './mechKitParts';
 import {
   mixTabletopColor as mix,
@@ -85,5 +86,34 @@ export function sculptPalette(
       : mix('#ffffff', team.visor, 0.5),
   };
   cache.set(team, palette);
+  return palette;
+}
+
+/** Keep only the latest color pair per live team palette while the picker moves. */
+const painted = new WeakMap<IMechMaterialPalette, IMechMaterialPalette>();
+
+export function paintedPalette(
+  side: GameSide,
+  wrecked: boolean,
+  choice: MiniaturePaint,
+): IMechMaterialPalette {
+  const base = sculptPalette(side, wrecked);
+  if (wrecked || choice.kind === 'team') return base;
+  const colors = paintColors(choice);
+  if (!colors) return base;
+
+  const last = painted.get(base);
+  if (
+    last &&
+    last[MechPartMaterial.Armor] === colors.armor &&
+    last[MechPartMaterial.Trim] === colors.trim
+  )
+    return last;
+  const palette = {
+    ...base,
+    [MechPartMaterial.Armor]: colors.armor,
+    [MechPartMaterial.Trim]: colors.trim,
+  };
+  painted.set(base, palette);
   return palette;
 }

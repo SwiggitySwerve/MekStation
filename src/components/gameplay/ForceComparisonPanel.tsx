@@ -22,6 +22,7 @@ import React, { useMemo, useState } from 'react';
 
 import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 
+import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
@@ -357,7 +358,7 @@ export function ForceComparisonPanel({
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-2 text-right font-normal text-cyan-400"
+                  className={`px-3 py-2 text-right font-normal ${pickerLook('player').text}`}
                 >
                   Player
                 </th>
@@ -369,7 +370,7 @@ export function ForceComparisonPanel({
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-2 text-right font-normal text-red-400"
+                  className={`px-3 py-2 text-right font-normal ${pickerLook('opponent').text}`}
                 >
                   Opponent
                 </th>

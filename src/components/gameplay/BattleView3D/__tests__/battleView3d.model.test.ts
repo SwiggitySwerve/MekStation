@@ -220,6 +220,19 @@ describe('buildTokens3D', () => {
     expect(restingPolarAngle(16 / 9)).toBe(0.9);
   });
 
+  it('repaints only the bodies when the same 3D board changes seats', () => {
+    const units = [
+      token({ unitId: 'host' }),
+      token({ unitId: 'guest', side: GameSide.Opponent }),
+    ];
+    const neutral = buildTokens3D(units, board);
+    const guest = buildTokens3D(units, board, undefined, GameSide.Opponent);
+    expect(guest).toEqual([
+      { ...neutral[0], bodyColour: HEX_COLORS.opponentToken },
+      { ...neutral[1], bodyColour: HEX_COLORS.playerToken },
+    ]);
+  });
+
   it('gives untargeted units no ring; side is carried by the body', () => {
     const [player, opponent] = buildTokens3D(
       [token({ unitId: 'p' }), token({ unitId: 'o', side: GameSide.Opponent })],
@@ -341,6 +354,36 @@ describe('buildTokens3D', () => {
     );
     expect(flagged.selectionRingColour).toBeNull();
     expect(projected.selectionRingColour).toBe('#f87171');
+  });
+
+  it('fits damage and the shutdown sign inside the Orbit plate', () => {
+    const tokens = [token({ unitId: 'seen', name: 'Atlas AS7-D' })];
+    const pieces = buildTokens3D(tokens, board);
+    const width = (shutdown: boolean, damage: string) =>
+      orbitLabels(
+        tokens,
+        pieces,
+        undefined,
+        board,
+        (s) => s.length * 10,
+        undefined,
+        new Map([
+          [
+            'seen',
+            {
+              shutdown,
+              damage,
+              killed: false,
+              structure: false,
+              unconscious: false,
+            },
+          ],
+        ]),
+      ).tags[0].width;
+    expect(width(false, '-12 LA') - width(false, '')).toBe(
+      ' -12 LA'.length * 10,
+    );
+    expect(width(true, '-12 LA')).toBeGreaterThan(width(false, '-12 LA'));
   });
 
   it('keeps hidden contacts out of Orbit names and same-side ordinals', () => {

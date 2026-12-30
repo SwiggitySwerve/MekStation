@@ -124,6 +124,7 @@ describe('JsonlFileLoader component', () => {
       expect(status).toHaveTextContent('sim-42.jsonl');
       expect(status).toHaveTextContent('50 events');
       expect(status).toHaveTextContent('turns 1–12');
+      expect(screen.getByText('sim-42.jsonl')).not.toHaveClass('font-mono');
     });
   });
 

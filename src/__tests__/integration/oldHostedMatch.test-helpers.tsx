@@ -288,21 +288,23 @@ export function servePublicFolder() {
   });
 }
 
-/** jsdom never finishes a board animation, and a phase waits for them. */
+/**
+ * jsdom never finishes a board animation, and a phase waits for them. Plain
+ * functions, not jest.fn: a long match asks more than 100,000 times, and a
+ * mock keeps every answer.
+ */
 export function reduceMotion() {
-  jest.mocked(window.matchMedia).mockImplementation(
-    (query: string) =>
-      ({
-        matches: query.includes('prefers-reduced-motion'),
-        media: query,
-        onchange: null,
-        addListener: jest.fn(),
-        removeListener: jest.fn(),
-        addEventListener: jest.fn(),
-        removeEventListener: jest.fn(),
-        dispatchEvent: jest.fn(),
-      }) as unknown as MediaQueryList,
-  );
+  const ignore = () => undefined;
+  window.matchMedia = (query) => ({
+    matches: query.includes('prefers-reduced-motion'),
+    media: query,
+    onchange: null,
+    addListener: ignore,
+    removeListener: ignore,
+    addEventListener: ignore,
+    removeEventListener: ignore,
+    dispatchEvent: () => true,
+  });
 }
 
 export function resize(width: number, height: number) {

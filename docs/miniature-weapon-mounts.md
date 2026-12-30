@@ -12,6 +12,10 @@ These rules come from the owner's words, recorded with dates in the rollout reco
 - **Small leg weapons stay flush and at their set size,** even where that makes them hard to see at play size.
 - **Panther forearm gun on the side of the forearm,** clamped flush, not on top.
 
+## Underside Seats
+
+An explicit `bottom` seat can reuse a weapon's flat bottom pad below the arm. The housing turns 180 degrees around its firing axis. The scale and pivot stay fixed. A flat support keeps the original aim. On a slope the barrel follows the projection of its aim onto the support plane. Choose a housing that works in this orientation and verify the fit on the individual body. For rear-facing side seats, left and right name the body sides. The weapon turns to face backward, exchanging its local left and right.
+
 ## What to reuse
 
 **Standardize the joint. Measure each body.** A stock location such as “Right Arm” says which weapons belong there. Only the sculpt tells us where an assembly can connect, which parts move together and whether a hand remains. Reuse a compatible gallery model first. When a change is worthwhile, replace the smallest separable piece on a copy.

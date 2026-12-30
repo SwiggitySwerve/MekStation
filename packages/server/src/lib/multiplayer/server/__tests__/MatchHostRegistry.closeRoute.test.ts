@@ -19,6 +19,7 @@ import {
   _resetDefaultMatchStore,
   getDefaultMatchStore,
 } from '../getDefaultMatchStore';
+import { _resetMatchHostRegistry } from '../MatchHostRegistry';
 import { loadRegistryModuleInNewGraph } from './MatchHostRegistry.load.test-helpers';
 
 const authMock = jest.fn();
@@ -131,7 +132,8 @@ describe('DELETE /api/multiplayer/matches/[id] against a live host', () => {
     // leaves no heartbeat timer behind.
     await liveHost?.closeMatch();
     liveHost = null;
-    loadRegistryModuleInNewGraph()._resetMatchHostRegistry();
+    // Any copy clears the shared slot, so this needs no graph of its own.
+    _resetMatchHostRegistry();
     _resetDefaultMatchStore();
   });
 

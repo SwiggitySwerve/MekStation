@@ -31,8 +31,10 @@ import type { IMapMenuRequest } from '../HexMapDisplay/useMapMenuTrigger';
 import type { TacticalCommandDispatcher } from '../TacticalActionDock/TacticalActionDock.dispatch';
 import type { IBattlePanels } from './useBattlePanels';
 
+import { useBattleViewer } from '../battleSidesContext';
 import { isTokenVisibleToViewer } from '../fogVisibility';
 import { MapPinsContext, useMapPins } from '../HexMapDisplay/MapPins';
+import { sideLook } from '../sideLook';
 import { isAmmoDumpCommand } from '../TacticalActionDock/commands/facingCommands';
 import { MOVEMENT_CANCEL_COMMAND } from '../TacticalActionDock/commands/movementCommands';
 import { useBattleSurface } from './BattleSurface';
@@ -284,12 +286,7 @@ export function MapMenuProvider({
   const token = request?.unitId
     ? view.tokens.find(({ unitId }) => unitId === request.unitId)
     : undefined;
-  const { orders: boardOrders, look } = useBoardItems(
-    view,
-    show,
-    request,
-    token,
-  );
+  const board = useBoardItems(view, show, request, token);
   const acting =
     !!token &&
     token.unitId === queue.activeUnitId &&
@@ -391,6 +388,8 @@ export function MapMenuProvider({
     return () => node.removeEventListener('keydown', onKeyDown);
   }, [request, naming, close]);
 
+  const viewer = useBattleViewer();
+  const menuSide = visible ? sideLook(token.side, viewer) : undefined;
   const title = token
     ? visible
       ? (view.eventActorLookup[token.unitId] ?? token.name)
@@ -407,12 +406,11 @@ export function MapMenuProvider({
           ref={root}
           role={naming ? 'dialog' : 'menu'}
           aria-label={`${naming ? 'Pin on' : 'Orders for'} ${title}`}
-          className={styles.menu}
+          className={`${styles.menu} ${menuSide?.varClass ?? ''}`}
           data-testid="map-menu"
           data-map-menu=""
-          data-side={
-            visible ? (token.side === playerSide ? 'own' : 'enemy') : undefined
-          }
+          data-tone={menuSide?.tone}
+          data-side={menuSide && (menuSide.tone === 'allied' ? 'own' : 'enemy')}
           onContextMenu={(event) => event.preventDefault()}
         >
           <p role="presentation">{title}</p>
@@ -424,7 +422,7 @@ export function MapMenuProvider({
             />
           ) : (
             <>
-              {boardOrders.map((item) => (
+              {board.orders.map((item) => (
                 <MenuItem key={item.id} item={item} close={close} />
               ))}
               <div role="presentation" ref={setOrders} />
@@ -433,7 +431,7 @@ export function MapMenuProvider({
                 ...stackItems(view, request, (next) =>
                   setShown((now) => now && { ...now, request: next }),
                 ),
-                ...look,
+                ...board.look,
                 ...pinItems(pins, pin ?? undefined, request, () =>
                   setShown((now) => now && { ...now, naming: true }),
                 ),

@@ -30,13 +30,13 @@ import {
   projectTabletopVertex,
   tabletopFrontNeighbour,
 } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
-import { isExtraSide } from '@/components/gameplay/sideLook';
 import { miniaturePalette } from '@/components/gameplay/sprites/mechMiniatureProfiles';
-import { Facing, GameSide } from '@/types/gameplay';
+import { Facing } from '@/types/gameplay';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { miniaturePose } from '../battleMiniatures/pose';
+import { useSideLook } from '../battleSidesContext';
 import { FrontMarker } from '../UnitToken/FrontMarker';
 import { sculptPalette } from './mechPalette';
 import {
@@ -162,17 +162,20 @@ function VisibleMiniature({
     );
   const fitted = useBattleMiniatures().get(token.unitId);
   const zoom = useTabletopScale();
+  const { paint, tone } = useSideLook(token.side);
   const team = miniaturePalette({
-    side: token.side,
+    side: paint,
     isDestroyed: destroyed,
   });
 
   const image = useMiniatureImage(
     fitted?.parts,
     { headingSteps, twistSteps: twist, posture },
-    sculptPalette(token.side, destroyed),
+    // The fitted palette already follows the viewer. A destruction event can
+    // precede the fitted model's next token snapshot.
+    destroyed || !fitted ? sculptPalette(paint, destroyed) : fitted.palette,
     projectTabletopVertex,
-    zoom > 2.5 ? 5 : zoom > 1.15 ? 3 : 2,
+    { step: cameraSteps, scale: zoom },
   );
   // Only the painted figure yields to a neighbour's plinth. Its own
   // ground anchor, team base and heading stay at full size on the hex.
@@ -205,9 +208,9 @@ function VisibleMiniature({
         clearance={clearance}
         radius={radius}
         shape={
-          isExtraSide(token.side)
+          tone === 'side'
             ? TabletopBaseShape.Square
-            : token.side === GameSide.Opponent
+            : tone === 'opposing'
               ? TabletopBaseShape.Hex
               : TabletopBaseShape.Round
         }

@@ -2,6 +2,8 @@ import { GameSide } from '@/types/gameplay';
 
 import type { IDemoStep } from './types';
 
+import { useBattleViewer } from '../battleSidesContext';
+import { sideLook } from '../sideLook';
 import { demoUnitToken } from './demoInspectorModel';
 
 /** Preserve each unit's map color in the action, timeline and damage rows. */
@@ -20,11 +22,7 @@ export function DemoSide({
   side,
   children,
 }: React.PropsWithChildren<{ readonly side?: GameSide }>): React.ReactElement {
-  const tone =
-    side === GameSide.Player
-      ? 'text-tactical-allied'
-      : side === GameSide.Opponent
-        ? 'text-tactical-opposing'
-        : undefined;
+  const viewer = useBattleViewer();
+  const tone = side && sideLook(side, viewer).textClass;
   return <span className={tone}>{children}</span>;
 }

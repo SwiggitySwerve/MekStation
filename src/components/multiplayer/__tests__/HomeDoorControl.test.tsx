@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -80,6 +81,40 @@ const control = (
     }}
   />
 );
+
+const advance = (ms: number) =>
+  act(async () => {
+    await jest.advanceTimersByTimeAsync(ms);
+  });
+
+/**
+ * Renders on a fake clock and changes the server's answer after the first
+ * request. `before` must hold until the poll is due at two seconds, `after`
+ * once it has run. Unmounts before the real clock returns.
+ */
+async function acrossOnePoll(
+  door: React.ReactElement,
+  before: () => void,
+  change: () => void,
+  after: () => void,
+) {
+  jest.useFakeTimers();
+  try {
+    render(door);
+    await advance(0);
+    before();
+    change();
+    await advance(1999);
+    before();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    after();
+  } finally {
+    cleanup();
+    jest.useRealTimers();
+  }
+}
 
 it('draws nothing for a player who is not the host', () => {
   const { container } = render(control({ host: 'pid_other' }));
@@ -736,20 +771,22 @@ it('while only designs are shared still offers to let a friend join', async () =
       designs,
     },
   };
-  render(control());
-  expect(
-    await screen.findByRole('button', { name: 'Let a Friend Join' }),
-  ).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /^Turn Off/ })).toBeNull();
-
-  current = { addresses, status: { ...openState.status, designs } };
-  expect(
-    await screen.findByText(
-      'Turning off also ends the link to 1 shared design.',
-      {},
-      { timeout: 4000 },
-    ),
-  ).toBeInTheDocument();
+  await acrossOnePoll(
+    control(),
+    () => {
+      expect(
+        screen.getByRole('button', { name: 'Let a Friend Join' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Turn Off/ })).toBeNull();
+    },
+    () => {
+      current = { addresses, status: { ...openState.status, designs } };
+    },
+    () =>
+      expect(
+        screen.getByText('Turning off also ends the link to 1 shared design.'),
+      ).toBeInTheDocument(),
+  );
 });
 
 it('tells the host when the connection closes with Close Guest Access beside it', async () => {
@@ -1019,15 +1056,15 @@ describe('allowing a device at home', () => {
         requests: [],
         devices: [{ deviceId: 'phone', kind: 'browser', displayName: 'Robin' }],
       });
-      render(control({ status: inBattle ? 'active' : 'lobby' }));
-      expect(await screen.findByText('Nobody connected')).toBeVisible();
-      door({ requests: [] });
-      expect(
-        await screen.findByText('Robin (connected)', undefined, {
-          timeout: 4000,
-        }),
-      ).toBeVisible();
-      expect(screen.queryByText('Nobody connected')).toBeNull();
+      await acrossOnePoll(
+        control({ status: inBattle ? 'active' : 'lobby' }),
+        () => expect(screen.getByText('Nobody connected')).toBeVisible(),
+        () => door({ requests: [] }),
+        () => {
+          expect(screen.getByText('Robin (connected)')).toBeVisible();
+          expect(screen.queryByText('Nobody connected')).toBeNull();
+        },
+      );
     },
   );
 
