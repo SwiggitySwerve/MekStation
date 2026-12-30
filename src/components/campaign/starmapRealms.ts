@@ -98,6 +98,14 @@ function cut(
   return kept;
 }
 
+/**
+ * One number for a square of a grid: a text key for each lookup took most of
+ * the time. Rows from -2^25 to 2^25 keep apart, which is 3,355 light-years
+ * each way in squares of SAME_CORNER_LY; the map reaches about 2,000.
+ */
+const squareKey = (column: number, row: number): number =>
+  column * 2 ** 26 + row;
+
 interface INeighbour {
   readonly index: number;
   readonly distance: number;
@@ -110,11 +118,11 @@ interface INeighbour {
 function neighboursIn(
   systems: readonly IStarmapDisplaySystem[],
 ): (index: number) => readonly INeighbour[] {
-  const squares = new Map<string, number[]>();
+  const squares = new Map<number, number[]>();
   const squareOf = (value: number): number =>
     Math.floor(value / (2 * REALM_REACH_LY));
   systems.forEach(({ position: { x, y } }, index) => {
-    const key = `${squareOf(x)},${squareOf(y)}`;
+    const key = squareKey(squareOf(x), squareOf(y));
     const square = squares.get(key);
     if (square) square.push(index);
     else squares.set(key, [index]);
@@ -124,7 +132,8 @@ function neighboursIn(
     return [-1, 0, 1]
       .flatMap((dx) =>
         [-1, 0, 1].flatMap(
-          (dy) => squares.get(`${squareOf(x) + dx},${squareOf(y) + dy}`) ?? [],
+          (dy) =>
+            squares.get(squareKey(squareOf(x) + dx, squareOf(y) + dy)) ?? [],
         ),
       )
       .flatMap((other) => {
@@ -225,7 +234,7 @@ function createCorners(): {
   readonly numberOf: (x: number, y: number) => number;
 } {
   const at: [number, number][] = [];
-  const squares = new Map<string, number>();
+  const squares = new Map<number, number>();
   const squareOf = (value: number): number =>
     Math.round(value / SAME_CORNER_LY);
   return {
@@ -235,12 +244,12 @@ function createCorners(): {
       const row = squareOf(y);
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
-          const known = squares.get(`${column + dx},${row + dy}`);
+          const known = squares.get(squareKey(column + dx, row + dy));
           if (known !== undefined) return known;
         }
       }
       const corner = at.push([x, y]) - 1;
-      squares.set(`${column},${row}`, corner);
+      squares.set(squareKey(column, row), corner);
       return corner;
     },
   };
