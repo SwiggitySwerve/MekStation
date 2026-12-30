@@ -5,6 +5,8 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 
+import { GameSide } from '@/types/gameplay';
+
 import {
   BattleSurface,
   type IBattleSurface,
@@ -17,6 +19,7 @@ import {
 } from '../HexMapDisplay/BoardDirections';
 import { TabletopProjectionContext } from '../HexMapDisplay/TabletopContext';
 import { createTabletopProjection } from '../HexMapDisplay/tabletopProjection';
+import { deriveLabelNames } from '../tabletop/labelNames';
 import { WithdrawControl, WithdrawDisclosure } from '../WithdrawControl';
 
 function MapCamera({ step, flat }: { step: number; flat: boolean }) {
@@ -53,7 +56,7 @@ describe('WithdrawControl', () => {
     expect(onDeclare).toHaveBeenCalledWith('player-1', 'east');
   });
 
-  it('defaults to the north edge when none is picked', () => {
+  it('requires an explicit edge, even for north, before a permanent order', () => {
     const onDeclare = jest.fn();
     render(
       <WithdrawControl
@@ -62,8 +65,89 @@ describe('WithdrawControl', () => {
         onDeclareWithdrawal={onDeclare}
       />,
     );
-    fireEvent.click(screen.getByTestId('withdraw-declare-button'));
+    const confirm = screen.getByTestId('withdraw-declare-button');
+    expect(screen.getByText('Pick an exit edge')).toBeVisible();
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
+    expect(confirm).toBeDisabled();
+    expect(confirm).not.toHaveAttribute('data-danger-confirm');
+    fireEvent.click(confirm);
+    expect(onDeclare).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('radio', { name: 'North' }));
+    expect(confirm).toBeEnabled();
+    expect(confirm).toHaveAttribute('data-danger-confirm');
+    fireEvent.click(confirm);
     expect(onDeclare).toHaveBeenCalledWith('player-1', 'north');
+  });
+
+  it('ignores a repeated opening tap without blocking a deliberate edge choice', () => {
+    const onDeclare = jest.fn();
+    render(<WithdrawDisclosure unitId="u1" onDeclareWithdrawal={onDeclare} />);
+    const tap = { detail: 1, clientX: 112, clientY: 162 };
+    fireEvent.click(screen.getByTestId('withdraw-disclosure-toggle'), tap);
+    const south = screen.getByRole('radio', { name: 'South' });
+    fireEvent.click(south, { ...tap, clientY: 165 });
+    expect(south).not.toBeChecked();
+    expect(screen.getByTestId('withdraw-declare-button')).toBeDisabled();
+    fireEvent.click(south, tap);
+    expect(south).toBeChecked();
+    expect(onDeclare).not.toHaveBeenCalled();
+  });
+
+  it('accepts keyboard input under the opening tap and later taps in that spot', () => {
+    render(<WithdrawDisclosure unitId="u1" onDeclareWithdrawal={jest.fn()} />);
+    const tap = { detail: 1, clientX: 112, clientY: 162 };
+    fireEvent.click(screen.getByTestId('withdraw-disclosure-toggle'), tap);
+    const north = screen.getByRole('radio', { name: 'North' });
+    fireEvent.keyDown(north, { key: 'ArrowUp' });
+    expect(north).toBeChecked();
+    const south = screen.getByRole('radio', { name: 'South' });
+    fireEvent.click(south, tap);
+    expect(south).toBeChecked();
+  });
+
+  it('identifies the map unit and keeps the pad available to change the order', () => {
+    const mapLabels = deriveLabelNames(
+      ['u0', 'u1'].map((unitId) => ({
+        unitId,
+        name: 'Atlas AS7-D',
+        designation: 'AS7-D',
+        side: GameSide.Player,
+      })),
+    );
+    const { rerender } = render(
+      <BattleSurface.Provider
+        value={{ panel: 'menu', mapLabels } as IBattleSurface}
+      >
+        <WithdrawDisclosure unitId="u1" onDeclareWithdrawal={jest.fn()} />
+      </BattleSurface.Provider>,
+    );
+    fireEvent.click(screen.getByTestId('withdraw-disclosure-toggle'));
+    expect(screen.getByText('Atlas 2')).toBeVisible();
+    const east = screen.getByRole('radio', { name: 'East' });
+    fireEvent.click(east, { detail: 1, clientX: 200, clientY: 120 });
+    expect(east).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'South' }));
+    expect(east).not.toBeChecked();
+    expect(screen.getByText('Withdraw south?')).toBeVisible();
+    expect(screen.getByText('Atlas 2')).toBeVisible();
+    rerender(
+      <BattleSurface.Provider
+        value={{ panel: 'menu', mapLabels } as IBattleSurface}
+      >
+        <WithdrawControl
+          unitId="u1"
+          isWithdrawing
+          edge="south"
+          onDeclareWithdrawal={jest.fn()}
+        />
+      </BattleSurface.Provider>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Atlas 2 Withdrawing south',
+    );
+    expect(
+      screen.getByTestId('withdraw-control').querySelector('svg'),
+    ).toBeNull();
   });
 
   it('keeps the selected world edge as the open picker turns with the map', () => {
@@ -180,7 +264,7 @@ describe('WithdrawControl', () => {
       />,
     );
     expect(screen.getByTestId('withdraw-status')).toHaveTextContent(
-      'Withdrawing to north Edge',
+      'Withdrawing north',
     );
     expect(
       screen.queryByTestId('withdraw-declare-button'),
@@ -202,10 +286,12 @@ describe('WithdrawControl', () => {
       'Withdrawal cannot be cancelled once declared.',
     );
     expect(note.closest('[data-battle-row]')).toContainElement(
-      screen.getByText('Withdraw north?'),
+      screen.getByText('Pick an exit edge'),
     );
     const declare = screen.getByTestId('withdraw-declare-button');
-    expect(declare.getAttribute('aria-describedby')).toBe(note.id);
+    expect(declare).toHaveAccessibleDescription(
+      'Leaves at the edge. Cannot be undone.',
+    );
     expect(
       note.compareDocumentPosition(declare) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -220,6 +306,7 @@ describe('WithdrawControl', () => {
       />,
     );
     const declare = screen.getByTestId('withdraw-declare-button');
+    fireEvent.click(screen.getByRole('radio', { name: 'North' }));
     expect(screen.getByText('Withdraw north?')).toBeVisible();
     expect(declare).toHaveAccessibleName('Withdraw unit toward north edge');
     fireEvent.click(screen.getByTestId('withdraw-edge-west'));
@@ -259,7 +346,8 @@ describe('WithdrawControl', () => {
     expect(isAnyDialogOpen()).toBe(false);
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     fireEvent.click(toggle);
-    expect(screen.getByRole('radio', { name: 'North' })).toBeChecked();
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
+    expect(screen.getByTestId('withdraw-declare-button')).toBeDisabled();
     expect(onDeclare).not.toHaveBeenCalled();
   });
 

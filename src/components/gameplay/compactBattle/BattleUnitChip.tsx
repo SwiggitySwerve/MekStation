@@ -8,7 +8,7 @@ import type { IBattlePanelControls } from './useBattlePanels';
 import { useBattleSides } from '../battleSidesContext';
 import { viewerSideOf } from '../GameplayLayout.types';
 import { sideLook, spokenSide } from '../sideLook';
-import { deriveLabelNames } from '../tabletop/labelNames';
+import { compactMapName, deriveLabelNames } from '../tabletop/labelNames';
 import { labelledTokens } from '../tabletop/TabletopLabels';
 import {
   shortUnitLabels,
@@ -61,11 +61,7 @@ export function BattleUnitChip({
       : [];
   const token = visible.find((item) => item.unitId === known);
   const tag = token && deriveLabelNames(visible).get(token.unitId);
-  const visibleName = tag
-    ? tag.full.length <= 12
-      ? tag.full
-      : tag.short
-    : (label ?? 'Forces');
+  const visibleName = tag ? compactMapName(tag) : (label ?? 'Forces');
   const side = token ? ', ' + spokenSide(token.side, viewer, sides) : '';
   // A focused unit may belong to somebody else. Identify the viewer by
   // their own lobby side, even before there is a unit to inspect.

@@ -6,8 +6,6 @@ import React, {
   useState,
 } from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
-
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import {
   BattleAction,
@@ -16,7 +14,9 @@ import {
   battleWindowClass,
 } from './compactBattle/BattleWindow';
 import { PAD_ARM, PAD_GRID, PAD_KEY } from './compactBattle/directionPad';
+import mapStyles from './compactBattle/MapTools.module.css';
 import { useBoardDirections } from './HexMapDisplay/BoardDirections';
+import { compactMapName } from './tabletop/labelNames';
 
 const COMPASS = [
   { edge: 'north', label: 'North', letter: 'N' },
@@ -39,7 +39,7 @@ function WithdrawalPad({
   selected,
   choose,
 }: {
-  readonly selected: WithdrawEdge;
+  readonly selected: WithdrawEdge | undefined;
   readonly choose: (edge: WithdrawEdge) => void;
 }): React.ReactElement {
   const { step = 0 } = useBoardDirections();
@@ -51,7 +51,7 @@ function WithdrawalPad({
   useLayoutEffect(() => {
     const pad = group.current;
     if (pad?.contains(document.activeElement)) {
-      pad.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus({
+      pad.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus({
         preventScroll: true,
       });
     }
@@ -88,10 +88,10 @@ function WithdrawalPad({
             label={label}
             role="radio"
             aria-checked={selected === edge}
-            tabIndex={selected === edge ? 0 : -1}
+            tabIndex={(selected ?? 'north') === edge ? 0 : -1}
             onClick={() => choose(edge)}
             data-testid={`withdraw-edge-${edge}`}
-            className={`${PAD_KEY} ${PAD_ARM[name]} text-card transition-none`}
+            className={`${PAD_KEY} ${PAD_ARM[name]} border-edge-press text-card border transition-none`}
           />
         );
       })}
@@ -130,68 +130,89 @@ export function WithdrawControl({
   onCancel,
   onDeclareWithdrawal,
 }: WithdrawControlProps): React.ReactElement {
-  const [selectedEdge, setSelectedEdge] = useState<WithdrawEdge>('north');
+  const [selectedEdge, setSelectedEdge] = useState<WithdrawEdge>();
+  const unit = useBattleSurface()?.mapLabels?.get(unitId);
   const noteId = useId();
+  const unitName = unit && (
+    <span
+      className="text-tactical-text-strong block text-xs leading-4"
+      title={unit.accessible}
+    >
+      {compactMapName(unit)}
+    </span>
+  );
 
   if (isWithdrawing) {
     return (
-      <BattleRow data-testid="withdraw-control">
-        <AppIcon name="sign-out" size="inline" />
-        <span
-          className="text-tactical-primary font-normal"
+      <BattleRow
+        data-testid="withdraw-control"
+        className={mapStyles.withdrawStatus}
+      >
+        <output
+          className="text-tactical-primary text-center font-normal whitespace-nowrap"
           data-testid="withdraw-status"
         >
-          {edge ? (
+          {unitName} Withdrawing
+          {edge && (
             <>
-              Withdrawing to <span className="capitalize">{edge}</span> Edge
+              {' '}
+              <strong className="font-semibold">{edge}</strong>
             </>
-          ) : (
-            'Withdrawing'
           )}
-        </span>
+        </output>
       </BattleRow>
     );
   }
 
   return (
-    <div data-testid="withdraw-control" className="flex items-center">
-      <WithdrawalPad selected={selectedEdge} choose={setSelectedEdge} />
-      <BattleRow className="flex-1 flex-col text-center">
-        <span>
-          <strong className="block font-semibold">
-            Withdraw {selectedEdge}?
-          </strong>
-          <span
-            id={noteId}
-            title={IRREVERSIBLE_NOTE}
-            className="block text-xs leading-4"
-            data-testid="withdraw-irreversible-note"
-          >
-            Cannot be undone.
-          </span>
-        </span>
-        <div className="flex">
-          {onCancel && (
-            <BattleAction
-              icon="close"
-              label="Cancel withdrawal"
-              data-testid="withdraw-cancel"
-              onClick={onCancel}
-              autoFocus
-            />
-          )}
-          <BattleAction
-            icon="check"
-            label={`Withdraw unit toward ${selectedEdge} edge`}
-            tone="danger"
-            data-danger-confirm
-            onClick={() => onDeclareWithdrawal(unitId, selectedEdge)}
-            data-testid="withdraw-declare-button"
-            aria-describedby={noteId}
-          />
+    <BattleRow
+      data-testid="withdraw-control"
+      className={mapStyles.withdrawDecision}
+    >
+      <div className="col-span-2 col-start-2 row-start-1 justify-self-end pr-1 text-right whitespace-nowrap">
+        {unitName}
+        <strong className="block font-semibold" aria-live="polite">
+          {selectedEdge ? `Withdraw ${selectedEdge}?` : 'Pick an exit edge'}
+        </strong>
+      </div>
+      <div
+        id={noteId}
+        className="col-span-2 col-start-2 row-start-3 justify-self-end pr-1 text-right text-xs leading-4 whitespace-nowrap"
+      >
+        <div>Leaves at the edge.</div>
+        <div title={IRREVERSIBLE_NOTE} data-testid="withdraw-irreversible-note">
+          Cannot be undone.
         </div>
-      </BattleRow>
-    </div>
+      </div>
+      {onCancel && (
+        <BattleAction
+          icon="close"
+          label="Cancel withdrawal"
+          className="col-start-2 row-start-2"
+          data-testid="withdraw-cancel"
+          onClick={onCancel}
+          autoFocus
+        />
+      )}
+      <WithdrawalPad selected={selectedEdge} choose={setSelectedEdge} />
+      <BattleAction
+        icon="check"
+        label={
+          selectedEdge
+            ? `Withdraw unit toward ${selectedEdge} edge`
+            : 'Choose an edge to withdraw'
+        }
+        disabled={!selectedEdge}
+        tone={selectedEdge ? 'danger' : undefined}
+        data-danger-confirm={selectedEdge ? true : undefined}
+        className="col-start-3 row-start-2 transition-none"
+        onClick={() =>
+          selectedEdge && onDeclareWithdrawal(unitId, selectedEdge)
+        }
+        data-testid="withdraw-declare-button"
+        aria-describedby={noteId}
+      />
+    </BattleRow>
   );
 }
 
@@ -215,6 +236,22 @@ export function WithdrawDisclosure({
   const toggleRef = useRef<HTMLButtonElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef(false);
+  const openingTap = useRef<Pick<
+    React.MouseEvent,
+    'clientX' | 'clientY' | 'timeStamp'
+  > | null>(null);
+
+  // The pad can put an arm under the finger that opened it. Ignore a
+  // double tap there, including its focus change, but never a key press.
+  function repeatsOpener(event: React.MouseEvent) {
+    const tap = openingTap.current;
+    return (
+      tap &&
+      event.detail > 0 &&
+      event.timeStamp - tap.timeStamp < 300 &&
+      Math.hypot(event.clientX - tap.clientX, event.clientY - tap.clientY) < 12
+    );
+  }
 
   function cancel() {
     returnFocus.current = true;
@@ -257,7 +294,10 @@ export function WithdrawDisclosure({
         label="Withdraw unit (choose an edge)"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((value) => !value)}
+        onClick={({ clientX, clientY, timeStamp, detail }) => {
+          openingTap.current = detail ? { clientX, clientY, timeStamp } : null;
+          setOpen((value) => !value);
+        }}
         onKeyDown={(event) => {
           if (open && event.key === 'Escape') {
             event.preventDefault();
@@ -273,6 +313,16 @@ export function WithdrawDisclosure({
           id={panelId}
           aria-label="Declare withdrawal"
           data-testid="withdraw-disclosure"
+          onKeyDownCapture={() => {
+            openingTap.current = null;
+          }}
+          onMouseDownCapture={(event) => {
+            if (repeatsOpener(event)) event.preventDefault();
+          }}
+          onClickCapture={(event) => {
+            if (repeatsOpener(event)) event.stopPropagation();
+            openingTap.current = null;
+          }}
           className={
             inMenu
               ? undefined
