@@ -1,14 +1,17 @@
 /**
  * @jest-environment node
  *
- * Settling a co-op battle checks its recorded opening in full once, and fights
- * on that checked copy. A battle that differs from its opening is not settled.
+ * Settling a co-op battle checks its recorded opening in full once. A battle
+ * that differs from its opening is not settled, and one that is not what its
+ * log says is never replaced by what the log says.
  */
 import assert from 'node:assert/strict';
 
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 
 import { liveGameCreatedSchema } from '@/lib/events/replay/CombatLifecycleBaselineSchemaPack';
+import { viewSession } from '@/utils/gameplay/gameSessionEvents';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { logger } from '@/utils/logger';
 
 import { getMatchHostRegistry } from '../MatchHostRegistry';
@@ -93,4 +96,45 @@ it.each<[string, (session: IGameSession) => void]>([
   });
   expect(await store.getEvents(matchId)).toEqual(before);
   expect(campaignBody(fixture).processedBattleIds ?? []).toEqual([]);
+});
+
+/** The launched battle is handed over to the settlement as `change` makes it. */
+async function handedOver(
+  change: (session: IGameSession) => IGameSession,
+): Promise<string> {
+  const matchId = await launch(fixture);
+  const host = getMatchHostRegistry().get(matchId);
+  assert.ok(host);
+  const handOver = host.handOver;
+  jest.spyOn(host, 'handOver').mockImplementation(async (refusal) => {
+    const battle = await handOver(refusal);
+    return { ...battle, session: change(battle.session) };
+  });
+  return matchId;
+}
+
+it("does not settle one side's view of a battle", async () => {
+  const { store } = fixture;
+  jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+  const matchId = await handedOver((session) =>
+    viewSession(session, { ...session.currentState }),
+  );
+  const before = await store.getEvents(matchId);
+  await settle(fixture, matchId);
+  expect((await listedBattle(fixture))?.settlement).toMatchObject({
+    state: 'failed',
+  });
+  expect(await store.getEvents(matchId)).toEqual(before);
+});
+
+it('fights on from the state it was handed, not from another its log gives', async () => {
+  const { store } = fixture;
+  const matchId = await handedOver((session) => {
+    const currentState = { ...session.currentState, turn: 19 };
+    stampFoldRevision(currentState, session.events);
+    return { ...session, currentState };
+  });
+  const { length } = await store.getEvents(matchId);
+  await settle(fixture, matchId);
+  expect((await store.getEvents(matchId))[length]?.turn).toBe(19);
 });

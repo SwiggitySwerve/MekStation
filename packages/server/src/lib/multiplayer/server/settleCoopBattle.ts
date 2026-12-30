@@ -32,9 +32,11 @@ import {
 } from '@/lib/multiplayer/server/RollCapture';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
-import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
-import { isOwnedGameSession } from '@/utils/gameplay/gameSessionEvents';
-import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
+import { toCanonicalJson } from '@/utils/events/hashUtils';
+import {
+  hydrateGameSessionFromEvents,
+  isOwnedGameSession,
+} from '@/utils/gameplay/gameSession';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { entryAt, itemAt } from '@/utils/indexed';
@@ -116,22 +118,17 @@ function fightOn(
 }
 
 /**
- * The same battle on the frozen opening that the full check detached from it.
- * A battle read back from the store carries a copy of its opening that nothing
- * vouches for, so each activation would detach and check all of it again. Each
- * still checks its battle, and finds this very opening. An opening from before
- * recorded rules is never detached, and stays as it is.
+ * The same battle, read again from its own log by the log's owner, so that it
+ * stands on the frozen opening that reading checked in full. A recovered battle
+ * holds a copy of its opening that nothing vouches for, and each activation
+ * would check all of that copy again. Each still checks its battle. A log the
+ * owner cannot read is refused. A battle that is not exactly what its log says
+ * is fought on as it was handed over, for those checks to judge.
  */
-function onCheckedOpening(session: IGameSession): IGameSession {
-  const opening = assertBattleOpeningMatches(session);
-  const [created, ...later] = session.events;
-  if (!opening || !created || opening === created.payload) return session;
-  const events = [{ ...created, payload: opening }, ...later];
-  const currentState = { ...session.currentState };
-  // An equal opening folds to an equal state. Only an owned fold stays owned.
-  if (isOwnedGameSession(session)) stampFoldRevision(currentState, events);
-  const { config, units } = opening;
-  return { ...session, config, units, events, currentState };
+function readAgain(session: IGameSession): IGameSession {
+  if (!isOwnedGameSession(session)) return session;
+  const read = hydrateGameSessionFromEvents(session.id, session.events);
+  return toCanonicalJson(read) === toCanonicalJson(session) ? read : session;
 }
 
 /** Fights the battle to its end in memory. */
@@ -140,7 +137,7 @@ async function fightToTheEnd(
   seed: string,
   onTurn: (turn: number) => void,
 ): Promise<readonly IPiece[]> {
-  let state = onCheckedOpening(battle.session);
+  let state = readAgain(battle.session);
   const pieces: IPiece[] = [];
   let events: IGameEvent[] = [];
   while (state.currentState.status !== GameStatus.Completed) {
