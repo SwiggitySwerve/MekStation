@@ -49,7 +49,10 @@ const lib = require('../jest/cached-tests.js') as {
     nodeVersion?: string;
     execOptions?: string[];
     analyses?: AnalysisStore;
-  }) => { keyFor: (file: string) => Keyed };
+  }) => {
+    keyFor: (file: string) => Keyed;
+    closureFor: (file: string) => Omit<Keyed, 'key'>;
+  };
   createAnalysisStore: (
     dir: string,
     index: Map<string, string>,
@@ -145,6 +148,65 @@ describe('test result cache key', () => {
         ].sort(),
       );
     }
+  });
+
+  it('gives the closure, or the refusal, that the key is built from', () => {
+    const root = makeRepo({
+      'jest.setup.js': "import './config/jest/setup';",
+      'config/jest/setup.js': '',
+      'src/a.test.ts': "import './b'; import type { T } from './types';",
+      'src/__snapshots__/a.test.ts.snap': '',
+      'src/b.ts': "import './a.test'; import './b.js';",
+      'src/b.js': "fs.readFileSync('data/x');",
+      'src/types.ts': 'export type T = 1;',
+      'data/x': '',
+      'src/wide.test.ts': "import './b'; import './missing';",
+      'src/env.test.ts': "import './env';",
+      'src/env.ts': 'export const all = { ...process.env };',
+      'src/link.test.ts': "fs.readFileSync('linked/x');",
+      'linked/x': '',
+      'src/gone.test.ts': "import './gone';",
+      'src/gone.ts': '',
+    });
+    fs.symlinkSync('x', path.join(root, 'linked/link'));
+    const index = lib.buildFileIndex(root);
+    fs.unlinkSync(path.join(root, 'src/gone.ts'));
+    const keyer = lib.createKeyer({ root, index, env: {} });
+
+    const setup = ['config/jest/setup.js', 'jest.setup.js'];
+    expect(keyer.closureFor('src/a.test.ts')).toMatchObject({
+      closure: [
+        ...setup,
+        'src/__snapshots__/a.test.ts.snap',
+        'src/a.test.ts',
+        'src/b.js',
+        'src/b.ts',
+      ],
+      domains: ['data/'],
+      repoWide: false,
+      why: [],
+    });
+    // A symlink anywhere in the repo refuses a repo-wide key.
+    for (const [file, unkeyable] of [
+      ['src/wide.test.ts', 'symlink linked/link inside a data domain'],
+      ['src/link.test.ts', 'symlink linked/link inside a data domain'],
+      ['src/env.test.ts', 'src/env.ts: uses process.env as a whole object'],
+    ]) {
+      expect(keyer.closureFor(file)).toEqual({ unkeyable });
+      expect(keyer.keyFor(file)).toEqual({ unkeyable });
+    }
+    expect(() => keyer.closureFor('src/gone.test.ts')).toThrow(/ENOENT/);
+
+    const { closure, domains, repoWide, why } =
+      keyer.closureFor('src/a.test.ts');
+    expect(keyer.keyFor('src/a.test.ts')).toEqual({
+      key: expect.stringMatching(/^[0-9a-f]{64}$/),
+      closure,
+      closureSize: closure?.length,
+      domains,
+      repoWide,
+      why,
+    });
   });
 
   it('checks added and removed competing extensions after a shared import was visited', () => {
