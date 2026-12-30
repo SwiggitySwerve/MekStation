@@ -24,7 +24,7 @@ export interface IMapMenuRequest {
 
 /** Browsers open their own touch menu after about the same time. */
 export const LONG_PRESS_MS = 500;
-const LONG_PRESS_TRAVEL_PX = 10;
+export const LONG_PRESS_TRAVEL_PX = 10;
 
 /** The unit whose token or name is under the pointer. */
 function unitIdOf(target: EventTarget | null): string | undefined {

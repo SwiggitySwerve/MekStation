@@ -40,6 +40,7 @@ let mockPhaseQueueProjection: ReturnType<typeof usePhaseQueueProjection> = {
   activeUnitId: null,
   activeSide: GameSide.Player,
   initiativeOrder: [],
+  fogTurnInProgress: false,
   unresolvedUnits: [],
   blockers: [],
 };

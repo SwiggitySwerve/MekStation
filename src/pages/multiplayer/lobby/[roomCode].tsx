@@ -9,6 +9,7 @@ import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 
+import { BattleHomeDoor } from '@/components/multiplayer/BattleHomeDoor';
 import { DamagedMatch } from '@/components/multiplayer/DamagedMatch';
 import { HomeDoorControl } from '@/components/multiplayer/HomeDoorControl';
 import { LobbyMenu } from '@/components/multiplayer/LobbyMenu';
@@ -37,7 +38,6 @@ import {
   LobbyMatchHeader,
   MatchPageHeader,
   MatchSignIn,
-  sessionErrorNotice,
   signInEndedText,
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import {
@@ -370,7 +370,11 @@ function homeNetworkPlacement({
   pausedInfo,
   mirrorSession,
   status,
-}: ReturnType<typeof useMultiplayerSession>): 'pause' | 'board' | 'menu' {
+}: ReturnType<typeof useMultiplayerSession>):
+  | 'pause'
+  | 'board'
+  | 'menu'
+  | 'stand-in' {
   if (lobbyState?.status !== 'active') return 'menu';
   if (pausedInfo && pausedInfo.pendingSlots.length > 0)
     return status === 'paused' && mirrorSession ? 'pause' : 'board';
@@ -382,7 +386,7 @@ function homeNetworkPlacement({
       mirrorSession.currentState.units,
     ).some(({ owner, commander }) => commander !== owner)
   )
-    return 'board';
+    return 'stand-in';
   return 'menu';
 }
 
@@ -412,6 +416,9 @@ export default function LobbyPage(): React.ReactElement {
   const { resolution, resolveError, askAgain } = useInviteResolution(roomCode);
   const [atDoor] = useState(isAtHomeDoor);
   const [pendingRequest, setPendingRequest] = useState(false);
+  const [networkDetails, setNetworkDetails] = useState<HTMLDivElement | null>(
+    null,
+  );
   // Someone who signed in on the Multiplayer page is not signed in again.
   const [signedIn, setSignedIn] = usePlayerSession();
   const [tokenState, setTokenState] = useState(signedIn);
@@ -640,7 +647,6 @@ export default function LobbyPage(): React.ReactElement {
     );
   }
 
-  const sessionNotice = sessionErrorNotice(session);
   const reconnecting = session.status !== 'ready';
   const lobbySeats = session.lobbyState.seats;
   const { playerId } = tokenState.token;
@@ -653,20 +659,22 @@ export default function LobbyPage(): React.ReactElement {
     // An incomplete mirror has no result card.
     const exitLocation = state?.result ? 'result' : 'header';
     const homeDoor = (
-      <HomeDoorControl
+      <BattleHomeDoor
         matchId={resolution.matchId}
         auth={tokenState}
         session={session}
         completed={completed}
         friendAway={!completed && placement !== 'menu'}
         waiting={placement === 'pause'}
+        detailsHost={placement === 'stand-in' ? networkDetails : undefined}
         forgetNotice={forgetNotice}
       />
     );
     return (
-      <LobbyMatchFrame notice={sessionNotice}>
-        {placement === 'board' && homeDoor}
+      <LobbyMatchFrame>
+        {(placement === 'board' || placement === 'stand-in') && homeDoor}
         <NetworkedGameSurface
+          sessionError={session.error}
           homeGuest={atDoor}
           rejoin={placement === 'pause' && homeDoor}
           roomHeader={
@@ -677,6 +685,9 @@ export default function LobbyPage(): React.ReactElement {
                 roomCode={atDoor || isMatchId(roomCode) ? undefined : roomCode}
               />
               {placement === 'menu' && homeDoor}
+              {placement === 'stand-in' && (
+                <div className="contents" ref={setNetworkDetails} />
+              )}
             </>
           }
           compactAvailability

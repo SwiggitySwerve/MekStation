@@ -1,9 +1,8 @@
 import React from 'react';
 
-import {
-  type IReplayLogRow,
-  turnLabel,
-} from '@/components/gameplay/battleLog/replayLogRows';
+import type { IReplayLogRow } from '@/components/gameplay/battleLog/replayLogRows';
+
+import { roundLabel } from '@/components/gameplay/battleLog/roundLabel';
 import {
   GameEventType,
   GameSide,
@@ -13,7 +12,7 @@ import {
 import { plural } from '@/utils/formatting/plural';
 
 import { BattleLogRow } from './battleLog/BattleLogRow';
-import { openingSign } from './battleLog/BattleLogWords';
+import { openingSign, initiativeSideText } from './battleLog/BattleLogWords';
 import { turnSideLabel } from './turnSequence/turnPresentation';
 
 interface EventRowProps {
@@ -70,10 +69,34 @@ export function drawerRow(
   return { ...row, text, result };
 }
 
-/** What a search reads: the turn, the line as shown, then the full sentence. */
+// Translate only generated initiative lines. Player names and unit names
+// elsewhere in the log can contain the same words.
+export function initiativeForViewer(
+  row: IReplayLogRow,
+  event: IGameEvent | undefined,
+  viewer: GameSide | null,
+): IReplayLogRow {
+  if (
+    !viewer ||
+    (event?.type !== GameEventType.InitiativeRolled &&
+      event?.type !== GameEventType.InitiativeOrderSet)
+  )
+    return row;
+  return {
+    ...row,
+    text: initiativeSideText(row.text, viewer),
+    sentence: initiativeSideText(row.sentence, viewer),
+    result:
+      row.text.startsWith('Initiative: ') && row.result
+        ? initiativeSideText(row.result, viewer)
+        : row.result,
+  };
+}
+
+/** What a search reads: the round, the line as shown, then the full sentence. */
 export function eventRowSearchText(row: IReplayLogRow): string {
   return [
-    turnLabel(row.turn),
+    roundLabel(row.turn),
     row.actor?.name,
     row.text,
     row.spotted && 'spotted by',

@@ -9,6 +9,10 @@ import type { IBattleMiniature } from '@/components/gameplay/battleMiniatures/ty
 import type { IMechToken, IUnitToken } from '@/types/gameplay';
 
 import { BattleMiniatureContext } from '@/components/gameplay/battleMiniatures/BattleMiniatureContext';
+import {
+  BattleSurface,
+  type IBattleSurface,
+} from '@/components/gameplay/compactBattle/BattleSurface';
 import { MapHeadingPlates } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.tabletop';
 import {
   TabletopProjectionContext,
@@ -19,11 +23,18 @@ import {
 import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { buildMapViewBox } from '@/components/gameplay/HexMapDisplay/useMapInteraction.camera';
 import { WeightClass } from '@/types/enums/WeightClass';
-import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+import {
+  Facing,
+  GameSide,
+  MovementType,
+  TokenUnitType,
+} from '@/types/gameplay';
+import { coordToKey, hexesInRange } from '@/utils/gameplay/hexMath';
 
 import type { ILabelRect } from '../labelLayout';
 
-import { LabelDetail, LabelSlot } from '../labelLayout';
+import { movementChipKeepouts } from '../labelKeepouts';
+import { LabelDetail, LabelSlot, rectsOverlap } from '../labelLayout';
 import {
   MechPartGroup,
   MechPartMaterial,
@@ -263,6 +274,80 @@ describe('TabletopLabels at the viewport edge', () => {
         LabelSlot.AboveRight,
       ]).not.toContain(tag.slot);
     },
+  );
+});
+
+it('keeps the acting Atlas name clear of prices and reachable centres in a 568 by 320 overview', () => {
+  const actor = mech({
+    unitId: 'atlas',
+    name: 'Atlas AS7-D',
+    designation: 'AS7-D',
+    weightClass: WeightClass.ASSAULT,
+    side: GameSide.Player,
+    isSelected: true,
+  });
+  const cells = hexesInRange(actor.position, 3);
+  const projection = createTabletopProjection(cells, new Map(), 0);
+  const moves = new Map(
+    cells
+      .filter(({ q, r }) => q || r)
+      .map((hex) => {
+        const movement = {
+          hex,
+          reachable: true,
+          mpCost: 2,
+          movementType: MovementType.Walk,
+        };
+        return [coordToKey(hex), { movement }] as const;
+      }),
+  );
+  const surface = {
+    activeId: actor.unitId,
+    movementActor: actor.unitId,
+    phone: true,
+    canFocus: () => true,
+  } as unknown as IBattleSurface;
+  // The two cells directly behind the miniature land near (306,147)
+  // and (336,161). Its usual head slot would intercept both taps.
+  const scale = 0.5;
+  const view = { x: -336, y: -187, width: 568, height: 320 };
+  const { container, getByRole } = render(
+    <BattleSurface.Provider value={surface}>
+      <svg>
+        <TabletopLabels
+          tokens={[actor]}
+          scale={scale}
+          projection={projection}
+          movementLookup={moves}
+          visibleRect={{
+            x: view.x / scale,
+            y: view.y / scale,
+            width: view.width / scale,
+            height: view.height / scale,
+          }}
+          overlayKeepouts={[{ x: 88, y: -58, width: 136, height: 136 }]}
+        />
+      </svg>
+    </BattleSurface.Provider>,
+  );
+  expect(getByRole('button', { name: /Focus on Atlas/ })).toBeTruthy();
+  const [tag] = drawnTags(container, new Map([[actor.unitId, { x: 0, y: 0 }]]));
+  expect(tag.detail).toBe(LabelDetail.Full);
+  expect(within(tag.rect, view)).toBe(true);
+  const targets = movementChipKeepouts(
+    [actor.position],
+    moves,
+    projection.screen,
+    scale,
+    {
+      rotationStep: 0,
+      occupied: new Set(),
+      protectTaps: true,
+    },
+  );
+  expect(targets.length).toBeGreaterThanOrEqual(moves.size);
+  expect(targets.filter((target) => rectsOverlap(target, tag.rect))).toEqual(
+    [],
   );
 });
 

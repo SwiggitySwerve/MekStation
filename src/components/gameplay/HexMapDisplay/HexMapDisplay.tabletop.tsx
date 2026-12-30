@@ -18,7 +18,10 @@ import {
   movementChipKeepouts,
   type ILabelMovementSource,
 } from '../tabletop/labelKeepouts';
-import { TabletopLabels } from '../tabletop/TabletopLabels';
+import {
+  TabletopLabels,
+  type ITabletopLabelsProps,
+} from '../tabletop/TabletopLabels';
 import {
   TabletopScenery,
   TabletopSceneryDefs,
@@ -73,6 +76,7 @@ export function TabletopDefs(): React.ReactElement | null {
 export function MapHeadingPlates({
   viewerSide,
   children,
+  renderUnderlay,
   tokens,
   moving,
   waypoints,
@@ -84,6 +88,7 @@ export function MapHeadingPlates({
 }: {
   readonly viewerSide?: GameSide | null;
   readonly children?: React.ReactNode;
+  readonly renderUnderlay?: ITabletopLabelsProps['renderUnderlay'];
   readonly tokens: readonly IUnitToken[];
   readonly moving: ReadonlyMap<string, unknown>;
   readonly controlInsets?: readonly ViewportFrame[];
@@ -119,6 +124,7 @@ export function MapHeadingPlates({
         y: r.y + visibleRect.y * scale,
       }));
   }, [controlInsets, visibleRect, scale]);
+  const windows = useMemo(() => controls.filter((r) => r.window), [controls]);
   // Use the same turn and leg prices for both the route total and unit names.
   const reserved = useMemo(() => {
     const route = waypointKeepouts(waypoints, projection, scale);
@@ -183,13 +189,15 @@ export function MapHeadingPlates({
       {children}
     </TabletopWaypointContext.Provider>
   );
-  if (!projection) return foreground;
   return (
     <TabletopLabels
+      renderUnderlay={renderUnderlay}
       viewerSide={viewerSide}
       overlayKeepouts={overlayKeepouts}
+      windows={windows}
       projection={projection}
       tokens={stationary}
+      feedbackTokens={tokens}
       scale={scale}
       visibleRect={visibleRect}
       targetUnitId={targetUnitId}

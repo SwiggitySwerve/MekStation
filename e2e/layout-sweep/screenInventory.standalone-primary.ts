@@ -165,14 +165,14 @@ export const standalonePrimaryEntries: readonly SweptScreenEntry[] = [
       affordance({
         label: 'compare current map',
         role: 'button',
-        name: 'Compare current map',
+        name: 'Compare Current Map',
       }),
     ],
     overlapTargets: [
       affordance({
         label: 'compare current map',
         role: 'button',
-        name: 'Compare current map',
+        name: 'Compare Current Map',
       }),
       affordance({
         label: 'rotate right',

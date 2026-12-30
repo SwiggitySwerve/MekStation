@@ -8,17 +8,17 @@
  * Any other error is not swallowed.
  */
 
-jest.mock('@/components/shared/Toast', () => ({
-  toast: jest.fn(),
+jest.mock('@/stores/battleFeedback', () => ({
+  reportBattleFeedback: jest.fn(),
 }));
 
-import { toast } from '@/components/shared/Toast';
 import {
   advanceHostToEndWithQueuedPsr,
   makePsrFixtureHost,
 } from '@/engine/__tests__/InteractiveSession.psrEndFixture.test-helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { createMirrorDiceRoller } from '@/lib/p2p/mirrorDiceRoller';
+import { reportBattleFeedback } from '@/stores/battleFeedback';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 
@@ -36,7 +36,7 @@ function adoptGuestAtEndWithQueuedPsr(): InteractiveSession {
 
 describe('guest mirror asked to roll', () => {
   beforeEach(() => {
-    (toast as jest.Mock).mockClear();
+    (reportBattleFeedback as jest.Mock).mockClear();
   });
   afterEach(() => {
     useGameplayStore.getState().reset();
@@ -54,8 +54,8 @@ describe('guest mirror asked to roll', () => {
 
     expect(act).not.toThrow();
 
-    expect(toast).toHaveBeenCalledTimes(1);
-    const shown = (toast as jest.Mock).mock.calls[0][0] as {
+    expect(reportBattleFeedback).toHaveBeenCalledTimes(1);
+    const shown = (reportBattleFeedback as jest.Mock).mock.calls[0][0] as {
       message: string;
       variant: string;
     };
@@ -80,6 +80,6 @@ describe('guest mirror asked to roll', () => {
     expect(() => useGameplayStore.getState().advanceInteractivePhase()).toThrow(
       'something else broke',
     );
-    expect(toast).not.toHaveBeenCalled();
+    expect(reportBattleFeedback).not.toHaveBeenCalled();
   });
 });

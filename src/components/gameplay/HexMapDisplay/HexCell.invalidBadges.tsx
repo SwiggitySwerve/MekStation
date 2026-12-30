@@ -190,6 +190,7 @@ function Badge({
   width,
   fill,
   text,
+  warning,
   testId,
   reason,
   reasonCode,
@@ -202,6 +203,7 @@ function Badge({
   readonly width: number;
   readonly fill: string;
   readonly text: string;
+  readonly warning?: IHexCoordinate;
   readonly testId: string;
   readonly reason?: string;
   readonly reasonCode?: string;
@@ -211,42 +213,61 @@ function Badge({
 }): React.ReactElement {
   const label = reason ?? text;
   const source = tacticalProjectionSourceMetadata(sourceReferences, reasonKind);
+  const left = x - width / 2;
+  const baseline = y + 9;
   return (
-    <HexCellSvgTextBadge
-      testId={testId}
-      title={label}
-      label={text}
-      dataAttributes={{
-        ...tacticalProjectionDataAttributes(source),
-        'data-invalid-badge-kind': reasonKind,
-        'data-invalid-badge-reason': reason,
-        'data-invalid-badge-code': reasonCode,
-        'data-invalid-badge-source-refs': source.sourceRefs,
-        'data-invalid-badge-rule-refs': source.ruleRefs,
-        'data-invalid-badge-projection-explanation': projectionExplanation,
-      }}
-      rect={{
-        x: x - width / 2,
-        y,
-        width,
-        height: 12,
-        rx: 3,
-        fill,
-        opacity: 0.92,
-      }}
-      text={{
-        x,
-        y: y + 9,
-        fontSize: 8,
-        fontWeight: 'bold',
-        fill: '#fff7ed',
-      }}
-    />
+    <>
+      <HexCellSvgTextBadge
+        testId={testId}
+        title={label}
+        label={text}
+        dataAttributes={{
+          ...tacticalProjectionDataAttributes(source),
+          'data-invalid-badge-kind': reasonKind,
+          'data-invalid-badge-reason': reason,
+          'data-invalid-badge-code': reasonCode,
+          'data-invalid-badge-source-refs': source.sourceRefs,
+          'data-invalid-badge-rule-refs': source.ruleRefs,
+          'data-invalid-badge-projection-explanation': projectionExplanation,
+        }}
+        rect={{
+          x: left,
+          y,
+          width,
+          height: 12,
+          rx: 3,
+          fill,
+          opacity: 0.92,
+        }}
+        text={{
+          x: warning ? x + 4 : x,
+          y: baseline,
+          fontSize: 8,
+          fontWeight: 'bold',
+          fill: '#fff7ed',
+        }}
+      />
+      {warning && (
+        <text
+          pointerEvents="none"
+          data-testid={`blocked-movement-glyph-${warning.q}-${warning.r}`}
+          aria-label={`Blocked movement marker for hex ${warning.q},${warning.r}`}
+          x={left + 5}
+          y={baseline}
+          textAnchor="middle"
+          fontSize={10}
+          fontWeight="bold"
+          fill="#fff7ed"
+        >
+          !
+        </text>
+      )}
+    </>
   );
 }
 
 export function MovementInvalidBadge(
-  props: MovementProjectionBadgeProps,
+  props: MovementProjectionBadgeProps & { readonly showWarning?: boolean },
 ): React.ReactElement | null {
   const { x, y, hex, movementInfo, projectionExplanation, sourceReferences } =
     props;
@@ -257,8 +278,9 @@ export function MovementInvalidBadge(
   return (
     <Badge
       x={x}
-      y={y + 7}
-      width={Math.max(30, label.length * 6 + 8)}
+      y={y + 1}
+      warning={props.showWarning ? hex : undefined}
+      width={Math.max(30, label.length * 5 + 14)}
       fill="#7f1d1d"
       text={label}
       testId={`hex-movement-invalid-badge-${hex.q}-${hex.r}`}

@@ -389,8 +389,7 @@
         "original": "Powerman6mm_1.stl",
         "sha256": "07939f324e49717af88028de844b857b2fdcfddc9b21d9b77622726dbdd51ede"
       }
-    ],
-    "default": "powerman-standard"
+    ]
   },
   {
     "referenceId": "dig-lord-rcl-4-miningmech",
@@ -1857,8 +1856,7 @@
         "sha256": "07901205a1f599ddd791dc45fcc0d8b860d0aeb9c446e6e23efd38ff37d47f26",
         "designId": "uni-atae-70-cargomech"
       }
-    ],
-    "default": "uni-atae-70-cargomech"
+    ]
   },
   {
     "referenceId": "shadow-cat-iii-prime",
@@ -10554,7 +10552,7 @@
         "bare": true,
         "name": "Unarmed body",
         "original": "Commando-COM-2D.stl",
-        "sha256": "bd415bb42d3fb3f27657a7b8cd4818cebc66fc138f5d67bdaa83ced8c4f98430"
+        "sha256": "0c7959607367daee61d737d749ea8aabca43294cd50b04430a15f81298fb6416"
       }
     ],
     "default": "commando-original"
@@ -10581,7 +10579,7 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "crusader.stl",
-        "sha256": "8df6720922c9bc72526fb1c611ebbc33c7b4cf232e4a056f262ac16da9ecd17d"
+        "sha256": "8f57d25b72bce18eea5f7845a34f271a25486e194b815cfff115e5c7b69538ab"
       }
     ],
     "default": "crusader-original"
@@ -10900,7 +10898,7 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "valkyrie.stl",
-        "sha256": "618438d644c746e0c4a48741c58d8efac4b1b28104ea15f63af39beea0c6f8e7"
+        "sha256": "af2601e46333664df627b0505db8590b85d23f80217b1b115038a748ebe8030f"
       }
     ],
     "default": "valkyrie-original"
@@ -10999,7 +10997,7 @@
       "waist": 53,
       "forward": "+y",
       "useSourceOrigin": true,
-      "cockpit": [-7.1, 5.61153, 86.0, 7.42132, 3.260002]
+      "cockpit": [7.1, 5.61153, 86.0, 7.42132, 3.260002]
     },
     "models": [
       {
@@ -11007,8 +11005,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "thunderbolt.stl",
-        "sha256": "ef2af9a61621b16ea82556d8658b64744679501358cad76bf3f7faa54e635c18",
-        "stockArmor": "fb2d8c07573c7925ca2a3a1d8c2c794b729e88019384f2582aeb8c2e2f1b7e5a"
+        "sha256": "b91e8ba88b0bed20e7fe0a4262a0ab60d34aa8819f46e34eb8c62b7783b19374",
+        "stockArmor": "8f6f17686cc8aa4227efbcd129875769f963926b0794f97cdd60e80b2d60c954"
       }
     ],
     "default": "thunderbolt-original"
@@ -11142,8 +11140,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "shadow-hawk.stl",
-        "sha256": "f90257672c1a1fefb197b05a6c8fccaabc201caafe0d9512bf8e11773feb55f3",
-        "stockArmor": "aebf6a2e012b021f496304e59dbb4694920eca6e027486618cb4b8c984c46383"
+        "sha256": "39918ea842fa78d08d1b62566fc36b9c81fc009858b3197f39460917d9ed6711",
+        "stockArmor": "438a35712a695e050e2b3210c3f067851245fb542b22f82124bc0e5dbbb3557a"
       }
     ],
     "default": "shadow-hawk-original"
@@ -11169,8 +11167,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "wolverine.stl",
-        "sha256": "8ecb54658d9f09f6e0b6251c56f6f52ce92b3d2e50201ff5222a708ab94c4d02",
-        "stockArmor": "2068a915aecdeed3ec2df54752c63f61617177e0d7a50a813db965178c97377d"
+        "sha256": "398071f8c11f02e0bfc1044ed31649f80e60d658690c0b90e1ef75e1c748e3c4",
+        "stockArmor": "6a6c9041432ae4ec18006af0b50da0d19dbcef30b7435caa4b0b57a1306a01d2"
       }
     ],
     "default": "wolverine-original"
@@ -11223,8 +11221,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "wasp.stl",
-        "sha256": "0ae34fdbd2c1df5a95adb7dc96a0c3e7891d6b13866f6bb6691c0e97ab4c8f55",
-        "stockArmor": "d0ef3ba9118f57b4acec675ca675e021cc5cc24f2dfd7c1eceeca3a0591afef4"
+        "sha256": "4ec1d9db6e6ddb53ffbad798cb096a05fe396cb57a6e51b3f9797162d44ad20d",
+        "stockArmor": "068d15efd72084ef6dc9276be66b611994dbb730707ebdf7ae37eb6a7f00e107"
       }
     ],
     "default": "wasp-original"
@@ -11404,7 +11402,7 @@
       "waist": 55.942663746764886,
       "forward": "+y",
       "useSourceOrigin": true,
-      "cockpit": [0.66446, 2.12714, 91.429424, 7.35312, 1.722073]
+      "cockpit": [0.68089, 2.18408, 91.419472, 7.40415, 1.811668]
     },
     "models": [
       {
@@ -11412,8 +11410,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "firestarter.stl",
-        "sha256": "b71b9e05dc93dfa41585dde6ce426c1f87f35ac08290a917ec55fdc8f000e50a",
-        "stockArmor": "de2077ce2cb95cae0d395a3720901261187db638da10a592af08a936c36ef625"
+        "sha256": "85f9a3668faeac4b85ab9d8d54daf4257820879c17a06b87bebe730561a2f1b1",
+        "stockArmor": "575a645f83fe13a300ba3a25f323476c50991d18818e8e21fd6d902594027ad9"
       }
     ],
     "default": "firestarter-original"
@@ -11458,7 +11456,7 @@
       "waist": 60.26986506746626,
       "forward": "+y",
       "useSourceOrigin": true,
-      "cockpit": [0.0, 13.38695, 93.25441, 8.4686, 4.399918]
+      "cockpit": [0.0, 11.60048, 94.060272, 8.4686, 5.20578]
     },
     "models": [
       {
@@ -11466,8 +11464,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "ostroc.stl",
-        "sha256": "7973975f870d05686e0a269dc145146dd90a75541ecba7921390eb749164b6f5",
-        "stockArmor": "9445eac9eaab76ae7d42f0a3c43f8c69c4475a5dcbf0d897f8abfa0ebdcb91af"
+        "sha256": "2c48e92ad35608b20eaead36415f25ba501f47711b67b18fdd41f41bfffc109a",
+        "stockArmor": "a5d8f8d733d2adf42dc5b9435be33996ece74abc9a9417dce1d3b765bd5ca31c"
       }
     ],
     "default": "ostroc-original"
@@ -11782,7 +11780,7 @@
       "waist": 56.441794399525484,
       "forward": "+y",
       "useSourceOrigin": true,
-      "cockpit": [-1.37788, 13.44175, 88.390717, 7.26338, 1.694054]
+      "cockpit": [-1.147645, 11.57702, 88.401207, 7.735825, 2.216835]
     },
     "models": [
       {
@@ -11790,8 +11788,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "javelin.stl",
-        "sha256": "63fcfec010fb7d728dab307bc17436d95616435eb52bee9b4286b7b56314ea8c",
-        "stockArmor": "c90b5b8c66a78076479e8e0e6235050446319891c874ebd879e91ddbb80ca6b1"
+        "sha256": "f02ff51bfacb2a7f6e6740ddf02ed117fed8abe85226d067bf829be2b3996169",
+        "stockArmor": "4620f659ae31a3ba3ca3f702302ba83c5beb6e046cc9cb15123152eb3bdaab07"
       }
     ],
     "default": "javelin-original"
@@ -12592,7 +12590,7 @@
       "waist": 56.68257756563246,
       "forward": "+y",
       "useSourceOrigin": true,
-      "cockpit": [0.0, 6.9618, 91.010586, 4.63297, 4.317455]
+      "cockpit": [0.0, 6.9618, 89.220612, 4.63297, 4.317459]
     },
     "models": [
       {
@@ -12600,8 +12598,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "koshi.stl",
-        "sha256": "6fabf0334b2522413ed413ddb6079a7ecf8f06ff81b3ca7c24f56c680eff4d93",
-        "stockArmor": "b44b384250422c97fce798495b0d82cfb2d387f0d294aa8d44ec1474141d24ec"
+        "sha256": "69ff71731f2d8979135c308d4e5a2a7e5c2da55fe99e54f35c460f260b63b057",
+        "stockArmor": "472454fa638044ef0c84968149267675ac72111efb18fccfd28931f5391a3376"
       }
     ],
     "default": "koshi-original"
@@ -12646,7 +12644,7 @@
       "waist": 57.91313030454318,
       "forward": "+y",
       "useSourceOrigin": true,
-      "cockpit": [0.0, 3.91731, 90.064903, 6.73389, 2.096855]
+      "cockpit": [0.0, 3.89618, 90.314529, 6.73714, 2.346481]
     },
     "models": [
       {
@@ -12654,8 +12652,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "loki.stl",
-        "sha256": "f4691d3ede03bf2897c788fd641621bde405b71f93c72d4fc3deec54c9e8d691",
-        "stockArmor": "b484b474e0034531019b93852b873f0d33e934f6eb5c47252dfd5030b6894aff"
+        "sha256": "49b072ca748bad21c30c245c3c3e93f3614f8f8c990f9530c195cec58c5d1fca",
+        "stockArmor": "3485343e432ed5c1dc58d4749b82378f57e6ab231237fb171349fa80eb6576b4"
       }
     ],
     "default": "loki-original"
@@ -12673,7 +12671,7 @@
       "waist": 60,
       "forward": "+y",
       "useSourceOrigin": true,
-      "cockpit": [0.0, 13.2, 88.349998, 8.88448, 3.855759]
+      "cockpit": [0.0, 12.44451, 88.349319, 8.88362, 3.7715]
     },
     "models": [
       {
@@ -12681,8 +12679,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "fenris.stl",
-        "sha256": "d7d305b8cf9cadc7bae98de40390aa2181e23beaa611ad9c67132f5b6e7cfc6b",
-        "stockArmor": "924dba37ffa5c907e587bd8de5b14ac2dd0ab1a4a3f3532a622401bf89a5a673"
+        "sha256": "c70142964540d17a468fb014b3db6015f870258e5602ec3eba0363fe801a71b2",
+        "stockArmor": "2185961f8d1eed13d595fb9a9f879fc48971831fd89217233ce98fca4f555482"
       }
     ],
     "default": "fenris-original"
@@ -12762,8 +12760,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "dragonfly.stl",
-        "sha256": "3287e71032efb4ca7ab0d867d617722401bef484c83e2cd4897a8c6182b0751c",
-        "stockArmor": "7c50e0aaf596475e527046e13b0d57ebc940398188a485099a7e4c8c89cae524"
+        "sha256": "971cc008be6c9f44578fe0565c5727ab2bf680718b3eb68fc02f3e0e3fcc7c35",
+        "stockArmor": "92e28288a896398f746e4cd3add8a739b1ac81fedf7c16c27f3da0a598618faf"
       }
     ],
     "default": "dragonfly-original"
@@ -12816,8 +12814,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "uller.stl",
-        "sha256": "11aed5f7ea25b9c5d55bb55f2545c7faa10eb8a4144c71fa1e3805fa9f9fa8e4",
-        "stockArmor": "a85f52ce516ee81cb5daaaed5e6119c092455e64831775d0b54a1e35b296b34a"
+        "sha256": "20d6f79f7324d303eb2b716520cd487f8a031efb66f58cb6d6be1ced954597d7",
+        "stockArmor": "5a44bca032d50df167e79b2b09817bdd4659c1e34c8c70a97e62ae7d0376cac9"
       }
     ],
     "default": "uller-original"
@@ -12870,8 +12868,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "man-o-war.stl",
-        "sha256": "4adf7648598386197b8d86dbdf33202d1e927d103e126b6226e66df34a692f3a",
-        "stockArmor": "9f1af2c46be7737cac35711ff62a2fe6313ea8c4bfdd2a66f85c9940ebed69f1"
+        "sha256": "515097e077ba33abf51956e4e3d729b941e1880ef2c3d5949d18fdf188d29419",
+        "stockArmor": "4ea6d2434a27d78324e3c1fabce9c8f3f17b7644716b7ae7475204caae4d37b5"
       }
     ],
     "default": "man-o-war-original"
@@ -12924,8 +12922,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "daishi.stl",
-        "sha256": "859e140c8a762b15b68a03ccf9353422bf232f242795d45c13b631cab1e3e06c",
-        "stockArmor": "2bd406d2f494065b16f8089a9df2eb54dd0beadbae3094caf6fc7be9bd49a97a"
+        "sha256": "c91dc02b0218df584318991eb3c16feedec43677a5ecffc1178c032a746701f7",
+        "stockArmor": "25fec2dfe00295f70f2183ef539e9678c79ff84e7ccd09c836762059cbb25d38"
       }
     ],
     "default": "daishi-original"
@@ -22482,8 +22480,8 @@
         "name": "Unarmed body",
         "bare": true,
         "original": "griffin-60t.stl",
-        "sha256": "d62d87746ff921499aa2abbc2d9abbe10b176a3429827489d30d4f571c4a0361",
-        "stockArmor": "830e46e881619105fda8db0d62d57bef1d733d72d84c808a397d342fbb902d1d"
+        "sha256": "7ab32badb3a8e864a3caf951ea46d4a5147c1a540476b8f9df5e8c5b8eb2c777",
+        "stockArmor": "8d04557ff57e4f95f952d6bd424259d9bf3f890a3bcb4377b0aa0c5f6166efd0"
       }
     ],
     "default": "griffin-60t-original"
@@ -22595,5 +22593,329 @@
       }
     ],
     "default": "stalker-75t-original"
+  },
+  {
+    "referenceId": "carbine-con-1-constructionmech",
+    "source": {
+      "title": "Carbine CON-1 ConstructionMech (RL) (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 49,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0, 4.97731, 81.955002, 8.27378, 4.805]
+    },
+    "models": [
+      {
+        "id": "carbine-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "carbine.stl",
+        "sha256": "ce30a5cc218ff1f41d54b53563413eb70ab65adecde196fd7d36849c41215241",
+        "stockArmor": "6fb01a44ccc47fd00908074eb4c7b2ba3e461ceb644c06a60a7b4b7502398a62"
+      }
+    ],
+    "default": "carbine-original"
+  },
+  {
+    "referenceId": "powerman-sc-xi-loadermech",
+    "source": {
+      "title": "Powerman SC XI-M-B LoaderMech MOD (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 48.7319741422178,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0, 1.59125, 89.215755, 10.84038, 4.951862]
+    },
+    "models": [
+      {
+        "id": "powerman-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "powerman.stl",
+        "sha256": "4e5fbb7a35cf7306ab7e650cb97af940cff60300701aaf0bd61dae1658c3fb13",
+        "stockArmor": "1ecf18786cfdcd2c2c17f08843fa343069abd16acf854c00dbadbae5bae3547b"
+      }
+    ],
+    "default": "powerman-original"
+  },
+  {
+    "referenceId": "crosscut-ed-x1-loggermech",
+    "source": {
+      "title": "Crosscut ED-X4K LoggerMech (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 51,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0, -0.68, 91, 8.24, 4.599998]
+    },
+    "models": [
+      {
+        "id": "crosscut-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "crosscut.stl",
+        "sha256": "15a53c8ad4bed766510a75426e5c3ce2042ebcba5d7113628a26c7003025de6f",
+        "stockArmor": "cf699acbe12d5b8885551774eacb89d7b5e1125a82a79ee863ce77df89b373ad"
+      }
+    ],
+    "default": "crosscut-original"
+  },
+  {
+    "referenceId": "harvester-ant-kic-3m-agromech-mg",
+    "source": {
+      "title": "Harvester Ant KIC-3M AgroMech MOD (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0, -2.95, 87.349998, 16.83827, 7.150002]
+    },
+    "models": [
+      {
+        "id": "harvester-ant-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "harvester-ant.stl",
+        "sha256": "2a4f07592c2d82dde2a63b05928b9e13c708220fdec3011fe2e50cf9ab89f6f7",
+        "stockArmor": "3040f1ae7aeaff70360b96ee13f3cfa3cb19b72ea55f03f75b05875c72c9bd7d"
+      }
+    ],
+    "default": "harvester-ant-original"
+  },
+  {
+    "referenceId": "buster-bc-xv-haulermech",
+    "source": {
+      "title": "Buster BC XV-M HaulerMech MOD (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0, -3.9191, 90.200001, 8.81175, 5.200001]
+    },
+    "models": [
+      {
+        "id": "buster-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "buster.stl",
+        "sha256": "f5a5f61dd23e03f8ec58c275f0d3bb677b0cad59f7b567bbaaad64e45084acbe",
+        "stockArmor": "64c616015c6b0b018e6a273e02d3c16d43e094e00d5dacffa131bf2b7608c530"
+      }
+    ],
+    "default": "buster-original"
+  },
+  {
+    "referenceId": "uni-atae-70-cargomech",
+    "source": {
+      "title": "Uni ATAE-70 MilitiaMech (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 64,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0, 30, 88.435669, 15.48, 4.950539]
+    },
+    "models": [
+      {
+        "id": "uni-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "uni.stl",
+        "sha256": "d0a4835dddeaae9fb926a42d82872565cc9819b573b6a37272e15c9cccdb339b",
+        "stockArmor": "3514c07b58aaa0aa7898e0758f9c43d757374068464a00ee68c348df35b6f412"
+      }
+    ],
+    "default": "uni-original"
+  },
+  {
+    "referenceId": "dig-king-rcl-1-miningmech",
+    "source": {
+      "title": "Dig King RCL-1 MiningMech MOD (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 52,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0, -4.54448, 90.899998, 9.85, 5.299999]
+    },
+    "models": [
+      {
+        "id": "dig-king-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "dig-king.stl",
+        "sha256": "a991fa1508e7623a8bf19d824bab07a093b72a081a0589884470319bad3b7042",
+        "stockArmor": "d703ff7f55ce90bef3d413f58010d187845af84922cc309b67d8516b0dbf72db"
+      }
+    ],
+    "default": "dig-king-original"
+  },
+  {
+    "referenceId": "quasit-qua-51t-militiamech",
+    "source": {
+      "title": "Quasit QUA-51T MilitiaMech (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 55,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0, 1.375, 92.700001, 8.33459, 3.200001]
+    },
+    "models": [
+      {
+        "id": "quasit-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "quasit.stl",
+        "sha256": "4c9eca5194da3113eafa8ded3000d4fd13815fe4c0dd9a06f59f9ad40ab5869a",
+        "stockArmor": "af10600abd5981aa77404c21329bcaa85f9c03e1aaa2e395da09001eb273767f"
+      }
+    ],
+    "default": "quasit-original"
+  },
+  {
+    "referenceId": "lumberjack-lm4-c",
+    "source": {
+      "title": "Lumberjack LM4/P (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 52,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0, 2.30375, 92, 8.84001, 3.599998]
+    },
+    "models": [
+      {
+        "id": "lumberjack-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "lumberjack.stl",
+        "sha256": "2b4c1c12ca90ef22faaeaadd4f443c4c1e5ef68275aeaed6b7450c0cd17ed757",
+        "stockArmor": "3234c4db179398c1bde798f8c97b5f4bcf49eb751230db26b6b8f3c105f7084d"
+      }
+    ],
+    "default": "lumberjack-original"
+  },
+  {
+    "referenceId": "scavenger-sc-v-salvagemech",
+    "source": {
+      "title": "Scavenger SC-V-M MilitiaMech (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 59.4,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0, 11, 88.621449, 15.07, 6.150928]
+    },
+    "models": [
+      {
+        "id": "scavenger-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "scavenger.stl",
+        "sha256": "b27d7a87d4f0418cd66788b95ade607bc8849f7eac3e15f0ffec9d7b1f33e367",
+        "stockArmor": "42e9c7dc4d4abf2f79ef3abec59466284e3ea7bbcabbee1298128de280056602"
+      }
+    ],
+    "default": "scavenger-original"
+  },
+  {
+    "referenceId": "heavy-lifter-hcl-1-cargomech",
+    "source": {
+      "title": "Heavy Lifter HCL-1MM MilitiaMech (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 67,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0, 14.62, 88.849998, 16.50362, 5.650002]
+    },
+    "models": [
+      {
+        "id": "heavy-lifter-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "heavy-lifter.stl",
+        "sha256": "bcd43664ea7d584494394bf0178e0abe8d8d6e81fa4194fab9aa75a9356e1be1",
+        "stockArmor": "1f3be8135a3d061bc9c6aa345e4b118bd90e5d79a98eadcca6ec452d8ac01d28"
+      }
+    ],
+    "default": "heavy-lifter-original"
+  },
+  {
+    "referenceId": "inquisitor-itw-80-securitymech",
+    "source": {
+      "title": "Inquisitor ITW-80 SecurityMech (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "treatment": {
+      "waist": 54,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "cockpit": [0, 1.58645, 92.099998, 8.9659, 3.900002]
+    },
+    "models": [
+      {
+        "id": "inquisitor-original",
+        "name": "Unarmed body",
+        "bare": true,
+        "original": "inquisitor.stl",
+        "sha256": "c07845737f88f4f2727dbe95ae104c5c4ef1361aeef1a9bb19cf138d097b5d35",
+        "stockArmor": "f22f03fe48f6d123b66245b924196620531d9fb832304016c08d208778cfdea4"
+      }
+    ],
+    "default": "inquisitor-original"
   }
 ]

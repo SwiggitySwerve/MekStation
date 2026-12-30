@@ -6,6 +6,7 @@ import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 
 import type { IDemoPlayback, IDemoScenario } from './types';
 
+import styles from './DemoActionLine.module.css';
 import { DemoEffectPicker, DemoTimelinePanel } from './DemoInspector.timeline';
 import { DemoUnitsPanel } from './DemoInspector.units';
 
@@ -50,6 +51,7 @@ export function DemoInspector({
   }
 
   const baseId = React.useId();
+  const turn = scenario.steps[playback.index]?.turn;
   const tabRefs = useRef<Partial<Record<DemoInspectorTab, HTMLButtonElement>>>(
     {},
   );
@@ -78,13 +80,13 @@ export function DemoInspector({
   return (
     <section
       aria-label="Battle Inspector"
-      className="border-tactical-border bg-tactical-surface text-tactical-text @container flex h-full min-h-0 w-full flex-col overflow-hidden border-t lg:border-l"
+      className="border-tactical-border text-tactical-text @container flex h-full min-h-0 w-full flex-col overflow-hidden lg:border-l"
     >
-      <div className="border-tactical-border flex shrink-0 flex-wrap items-center gap-1 border-b p-0.5">
+      <div className={styles.toolbar}>
         <div
           role="tablist"
           aria-label="Inspector View"
-          className="flex min-w-0 flex-wrap gap-0.5"
+          className="flex shrink-0"
         >
           {TABS.map(({ id, label, icon }) => {
             const selected = id === tab;
@@ -95,6 +97,8 @@ export function DemoInspector({
                   if (node) tabRefs.current[id] = node;
                 }}
                 type="button"
+                title={label}
+                aria-label={label}
                 role="tab"
                 id={tabId(id)}
                 aria-selected={selected}
@@ -102,22 +106,18 @@ export function DemoInspector({
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setTab(id)}
                 onKeyDown={onTabKeyDown}
-                className={`focus-visible:ring-tactical-primary inline-flex min-h-8 min-w-[44px] items-center justify-center gap-1 rounded-md px-[8px]! py-0! text-[length:min(.875rem,5cqi)]! leading-tight! font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-[44px] ${
+                className={`focus-visible:ring-tactical-text-strong inline-flex size-[44px] items-center justify-center p-0! transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${
                   selected
-                    ? 'bg-tactical-surface-raised text-tactical-text-strong'
-                    : 'text-tactical-text-muted hover:text-tactical-text hover:bg-tactical-surface-hover'
+                    ? 'text-tactical-text-strong border-b-2 border-current'
+                    : 'text-tactical-text-muted hover:text-tactical-text-strong'
                 }`}
               >
-                <AppIcon
-                  name={icon}
-                  size="control"
-                  className="hidden @min-[22rem]:block"
-                />
-                {label}
+                <AppIcon name={icon} size="control" />
               </button>
             );
           })}
         </div>
+        {turn != null && <span className={styles.turn}>Turn {turn}</span>}
         <DemoEffectPicker scenario={scenario} playback={playback} />
       </div>
       {TABS.map(({ id }) => (

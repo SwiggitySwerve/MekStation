@@ -28,6 +28,8 @@ export interface CritHitOverlayProps {
    * re-trigger animations.
    */
   critCount: number;
+  /** The wreck badge takes the place of the warning glyph. */
+  readonly wreck?: boolean;
   /** How many of them the map had drawn before this mounted. */
   pastCount?: number;
   /**
@@ -56,6 +58,7 @@ const QUEUE_STAGGER_MS = 50;
 export function CritHitOverlay({
   critCount,
   pastCount = 0,
+  wreck = false,
   radius = 30,
 }: CritHitOverlayProps): React.ReactElement | null {
   // SMIL ignores prefers-reduced-motion; gate the burst here.
@@ -184,28 +187,30 @@ export function CritHitOverlay({
             </>
           )}
           {/* ⚠ glyph: colorblind-safe shape reinforcement (task 9.2). */}
-          <text
-            y={5}
-            textAnchor="middle"
-            fontSize={18}
-            fontWeight="bold"
-            fill="#dc2626"
-            stroke="#ffffff"
-            strokeWidth={0.5}
-            pointerEvents="none"
-            data-testid="crit-hit-glyph"
-          >
-            ⚠
-            {!reducedMotion && (
-              <animate
-                attributeName="opacity"
-                from={1}
-                to={0}
-                dur={`${BURST_MS}ms`}
-                fill="freeze"
-              />
-            )}
-          </text>
+          {!wreck && (
+            <text
+              y={5}
+              textAnchor="middle"
+              fontSize={18}
+              fontWeight="bold"
+              fill="#dc2626"
+              stroke="#ffffff"
+              strokeWidth={0.5}
+              pointerEvents="none"
+              data-testid="crit-hit-glyph"
+            >
+              ⚠
+              {!reducedMotion && (
+                <animate
+                  attributeName="opacity"
+                  from={1}
+                  to={0}
+                  dur={`${BURST_MS}ms`}
+                  fill="freeze"
+                />
+              )}
+            </text>
+          )}
         </g>
       ))}
     </g>

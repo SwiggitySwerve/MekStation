@@ -23,16 +23,19 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => {
         typeof import('@/components/gameplay/HexMapDisplay/HexMapDisplay').HexMapDisplay
       >,
     ) => (
-      <svg>
-        <DamagePlayheadContext.Consumer>
-          {(playhead) => <desc data-testid="playhead">{playhead}</desc>}
-        </DamagePlayheadContext.Consumer>
-        <AttackEffectsLayer
-          events={props.events ?? []}
-          tokens={props.tokens}
-          mapId={props.mapId ?? 'test-replay'}
-        />
-      </svg>
+      <>
+        <svg>
+          <DamagePlayheadContext.Consumer>
+            {(playhead) => <desc data-testid="playhead">{playhead}</desc>}
+          </DamagePlayheadContext.Consumer>
+          <AttackEffectsLayer
+            events={props.events ?? []}
+            tokens={props.tokens}
+            mapId={props.mapId ?? 'test-replay'}
+          />
+        </svg>
+        {props.overlayChildren}
+      </>
     ),
   };
 });
@@ -96,7 +99,15 @@ const events: readonly IGameEvent[] = [
 
 it('renders combat effects only when the replay cursor reaches them and clears them on rewind', async () => {
   const user = userEvent.setup();
-  render(<QuickGameReplayPanel events={events} gameId="cursor-effects" />);
+  render(
+    <QuickGameReplayPanel
+      title="Quick Game"
+      returnTo="results"
+      onClose={jest.fn()}
+      events={events}
+      gameId="cursor-effects"
+    />,
+  );
 
   expect(screen.getByText(/Event 1 of 2/)).toBeInTheDocument();
   expect(screen.queryByTestId('attack-effect-event-future-attack')).toBeNull();

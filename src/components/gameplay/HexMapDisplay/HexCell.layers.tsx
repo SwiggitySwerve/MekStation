@@ -4,6 +4,7 @@ import type { IHexCoordinate, IHexTerrain } from '@/types/gameplay';
 
 import { TerrainArtLayer } from '@/components/gameplay/terrain/TerrainArtLayer';
 import { MAP_HEX_PAINT, type IMapPaint } from '@/constants/mapOverlays';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { SvgDataAttributes } from './HexCell.overlayAttributes';
 import type { IsometricTerrainOccluderInfo } from './projection';
@@ -55,10 +56,11 @@ export function HexCellOverlayLayer({
       {hasOverlay && style && (
         <path
           d={pathD}
-          fill={style.fill}
+          fill={paint === 'hover' ? 'none' : style.fill}
           fillOpacity={overlayOpacity}
           stroke={edged ? style.edge : undefined}
           strokeWidth={edged ? 1.5 : undefined}
+          vectorEffect={paint === 'hover' ? 'non-scaling-stroke' : undefined}
           strokeDasharray={edged ? style.dash : undefined}
           data-map-key={paint}
           pointerEvents="none"
@@ -85,8 +87,6 @@ export function HexCellOverlayLayer({
 
 export function HexCellMovementEncodingLayers({
   hex,
-  x,
-  y,
   pathD,
   isJumpTile,
   isRunTile,
@@ -94,8 +94,6 @@ export function HexCellMovementEncodingLayers({
   isInPath,
 }: {
   readonly hex: IHexCoordinate;
-  readonly x: number;
-  readonly y: number;
   readonly pathD: string;
   readonly isJumpTile: boolean;
   readonly isRunTile: boolean;
@@ -115,42 +113,13 @@ export function HexCellMovementEncodingLayers({
         />
       )}
       {isBlockedTile && (
-        <>
-          <path
-            d={pathD}
-            fill={BLOCKED_MOVEMENT_PATTERN_URL}
-            opacity={0.72}
-            pointerEvents="none"
-            data-testid={`blocked-movement-pattern-${hex.q}-${hex.r}`}
-          />
-          <g
-            pointerEvents="none"
-            data-testid={`blocked-movement-glyph-${hex.q}-${hex.r}`}
-            aria-label={`Blocked movement marker for hex ${hex.q},${hex.r}`}
-          >
-            <rect
-              x={x - 28}
-              y={y + 11}
-              width={16}
-              height={14}
-              rx={3}
-              fill="#0f172a"
-              fillOpacity={0.88}
-              stroke="#f8fafc"
-              strokeWidth={0.75}
-            />
-            <text
-              x={x - 20}
-              y={y + 21}
-              textAnchor="middle"
-              fontSize={10}
-              fontWeight="bold"
-              fill="#f8fafc"
-            >
-              !
-            </text>
-          </g>
-        </>
+        <path
+          d={pathD}
+          fill={BLOCKED_MOVEMENT_PATTERN_URL}
+          opacity={0.72}
+          pointerEvents="none"
+          data-testid={`blocked-movement-pattern-${hex.q}-${hex.r}`}
+        />
       )}
       {isRunTile && (
         <path
@@ -250,7 +219,7 @@ export function HexCellCoordinateLabel({
   if (!showCoordinate) return null;
   return (
     <text x={x} y={y + 4} textAnchor="middle" fontSize={10} fill="#64748b">
-      {hex.q},{hex.r}
+      {coordToKey(hex)}
     </text>
   );
 }

@@ -16,6 +16,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IDockCommandEntry } from './TacticalActionDock.model';
 
+import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { isDangerCommand } from './TacticalActionDock.commandButton';
 import { describeLockedOrders } from './TacticalActionDock.model';
 import {
@@ -79,6 +80,8 @@ export function LockedOrdersDisclosure({
 }: {
   readonly entries: readonly IDockCommandEntry[];
 }): React.ReactElement | null {
+  const battle = useBattleSurface();
+  const inline = battle?.panel === 'orders';
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -110,7 +113,7 @@ export function LockedOrdersDisclosure({
   }
 
   return (
-    <div className="relative" ref={wrapperRef}>
+    <div data-locked-orders="" className="relative" ref={wrapperRef}>
       <button
         ref={toggleRef}
         type="button"
@@ -127,6 +130,7 @@ export function LockedOrdersDisclosure({
           size="inline"
           className="fill-none stroke-current"
         />
+        {inline && !battle?.melee && <span>Locked Orders</span>}
         <span>{entries.length}</span>
       </button>
       <div
@@ -136,7 +140,7 @@ export function LockedOrdersDisclosure({
         aria-label="Locked orders"
         tabIndex={-1}
         hidden={!open}
-        className={POPOVER_PANEL}
+        className={inline ? 'px-2' : POPOVER_PANEL}
         data-testid="tactical-action-dock-locked-panel"
         onKeyDown={(event) => {
           if (event.key !== 'Escape') return;

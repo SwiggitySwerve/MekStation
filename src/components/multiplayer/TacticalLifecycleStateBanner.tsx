@@ -1,15 +1,22 @@
+import React from 'react';
 /** Persistent lifecycle posture for the networked tactical match surface. */
 
-import React from 'react';
+import type {
+  FinalizedTacticalPhase,
+  ITacticalLifecyclePosture,
+} from '@/lib/multiplayer/tacticalLifecycleState';
 
-import type { ITacticalLifecyclePosture } from '@/lib/multiplayer/tacticalLifecycleState';
-
-import { Button } from '@/components/ui';
-import { LIFECYCLE_TONE } from '@/lib/lifecycle/lifecycleState';
 import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';
+import { TURN_STAGE_NAMES } from '@/utils/gameplay/turnStageNames';
+
+import { BattleAction } from '../gameplay/compactBattle/BattleWindow';
 
 export interface TacticalLifecycleStateBannerProps {
   readonly posture: ITacticalLifecyclePosture;
+  /** A live snapshot can outlast its connection. */
+  readonly connected?: boolean;
+  readonly finalizedPhase?: FinalizedTacticalPhase;
+  readonly failure?: string;
   /** Offers a button to reconnect now, beside the message. */
   readonly onReconnect?: (() => void) | null;
 }
@@ -26,14 +33,29 @@ export function quietBattleStatus(posture: ITacticalLifecyclePosture): boolean {
 /** Digit-free on purpose: the banner never speaks a distance or count. */
 export const COMMANDS_PAUSED_HINT = 'Orders are paused until this clears.';
 
+function statusText({
+  posture,
+  connected,
+  finalizedPhase,
+  failure,
+}: TacticalLifecycleStateBannerProps): string {
+  if (failure && quietBattleStatus(posture)) return failure;
+  if (posture.state === 'live' && connected) return 'Connected';
+  if (posture.state === 'finalized' && finalizedPhase) {
+    return `${TURN_STAGE_NAMES[finalizedPhase]} orders locked`;
+  }
+  return posture.message;
+}
+
 /**
  * The always-on posture strip: one compact line, plus a short reason when
  * the posture disables orders so a disabled control is never unexplained.
  */
-export function TacticalLifecycleStateBanner({
-  posture,
-  onReconnect,
-}: TacticalLifecycleStateBannerProps): React.ReactElement {
+export function TacticalLifecycleStateBanner(
+  props: TacticalLifecycleStateBannerProps,
+): React.ReactElement {
+  const { posture, failure, onReconnect } = props;
+  const description = statusText(props);
   const message = (
     <p
       data-testid="tactical-lifecycle-state"
@@ -46,9 +68,10 @@ export function TacticalLifecycleStateBanner({
       aria-live="polite"
       // Read the whole sentence rather than only the changed fragment.
       aria-atomic="true"
-      className={`rounded border px-2 py-1 text-xs ${LIFECYCLE_TONE[posture.state] ?? LIFECYCLE_TONE.behind}`}
+      className="min-w-0 flex-1 text-xs"
     >
-      <span data-testid="tactical-lifecycle-message">{posture.message}</span>
+      <span data-testid="tactical-lifecycle-message">{description}</span>
+      {failure && failure !== description && <span> {failure}</span>}
       {!tacticalCommandAvailability(posture).available && (
         <span
           data-testid="tactical-lifecycle-commands-paused"
@@ -60,18 +83,11 @@ export function TacticalLifecycleStateBanner({
     </p>
   );
   return (
-    // On a phone the button goes below the text.
-    <div className="bg-surface-deep flex flex-col gap-2 rounded sm:flex-row sm:items-center sm:*:first:min-w-0 sm:*:first:flex-1">
+    <>
       {message}
       {onReconnect && (
-        <Button
-          variant="secondary"
-          className="max-sm:self-start"
-          onClick={onReconnect}
-        >
-          Reconnect
-        </Button>
+        <BattleAction icon="refresh" label="Reconnect" onClick={onReconnect} />
       )}
-    </div>
+    </>
   );
 }

@@ -6,8 +6,11 @@ import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
-import { CampaignPanel } from '@/components/campaign/CampaignPanel';
-import { Button, Notice } from '@/components/ui';
+import {
+  BattleAction,
+  BattleRow,
+  BattleSection,
+} from '@/components/gameplay/compactBattle/BattleWindow';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import {
@@ -34,6 +37,10 @@ export interface IBattleRulesSummaryProps {
   /** The battle's own optional and Core rules, by stored id. */
   readonly chosen?: readonly string[];
   readonly title?: string;
+  /** A short heading folds the full summary into one row on the map. */
+  readonly compactTitle?: string;
+  /** Campaign maps show the change count first and keep the version in the disclosure. */
+  readonly compactDetail?: 'version' | 'changes';
   readonly heading?: 'h2' | 'h3';
   /** What belongs to these rules: their scope and how to change them. */
   readonly children?: ReactNode;
@@ -43,6 +50,8 @@ export function BattleRulesSummary({
   rules,
   chosen,
   title = 'Battle Rules',
+  compactTitle,
+  compactDetail = 'version',
   heading = 'h3',
   children,
 }: IBattleRulesSummaryProps): ReactElement {
@@ -57,43 +66,71 @@ export function BattleRulesSummary({
       })
     : undefined;
 
+  const Heading = heading;
+  const showChanges = compactTitle && compactDetail === 'changes';
+  const version = record && (
+    <span className="text-xs">
+      {formatBaseName(record.baseId, record.baseVersion)}
+    </span>
+  );
+  const headingContent = (
+    <>
+      {showChanges && (
+        <div className="grid size-[44px] place-items-center">
+          <AppIcon name="book" />
+        </div>
+      )}
+      <Heading
+        className={
+          compactTitle
+            ? 'flex-1 font-semibold whitespace-nowrap'
+            : 'flex-1 font-semibold'
+        }
+      >
+        {compactTitle ?? title}
+      </Heading>
+      {(!showChanges || !review?.ok) && version}
+    </>
+  );
   return (
-    <CampaignPanel
-      title={title}
-      level={heading === 'h2' ? 2 : 3}
+    <BattleSection
+      role="region"
+      aria-label={title}
       data-testid="battle-rules-summary"
-      actions={
-        record && (
-          <span className="text-text-theme-muted text-xs">
-            {formatBaseName(record.baseId, record.baseVersion)}
-          </span>
-        )
-      }
     >
+      {(!compactTitle || !review?.ok) && (
+        <BattleRow>{headingContent}</BattleRow>
+      )}
       {rules === undefined ? (
         <p className="text-text-theme-secondary text-sm">Rules not recorded</p>
       ) : !record || !review?.ok ? (
-        <Notice>
+        <BattleRow role="alert">
           The recorded battle rules could not be read. Nothing was assumed in
           their place.
-        </Notice>
+        </BattleRow>
       ) : (
         <RecordedRules
           record={record}
+          inlineHeading={compactTitle && headingContent}
+          expandedVersion={showChanges && version}
           changes={review.review.changes}
           chosen={changedRuleLabels(chosen)}
         />
       )}
       {children && <div className="mt-3 space-y-3">{children}</div>}
-    </CampaignPanel>
+    </BattleSection>
   );
 }
 
 function RecordedRules({
+  inlineHeading,
+  expandedVersion,
   record,
   changes,
   chosen,
 }: {
+  readonly inlineHeading?: ReactNode;
+  readonly expandedVersion?: ReactNode;
   readonly record: RecordedHouseRules;
   readonly changes: IHouseRuleReview['changes'];
   /** The names of the other rules this battle changes. */
@@ -103,44 +140,54 @@ function RecordedRules({
   const panelId = useId();
   const count = changes.length + chosen.length;
   const changedKeys = new Set(changes.map((change) => change.key));
+  const toggle = (
+    <BattleAction
+      icon={expanded ? 'chevron-up' : 'chevron-down'}
+      label={expanded ? 'Hide All Rules' : 'Show All Rules'}
+      aria-expanded={expanded}
+      aria-controls={panelId}
+      onClick={() => setExpanded((open) => !open)}
+    />
+  );
   return (
     <>
-      <p className="text-text-theme-secondary text-sm font-normal">
-        {chosen.length === 0
-          ? formatChangeCount(changes.length)
-          : `${plural(count, 'rule')} changed`}
-      </p>
-      {count > 0 && (
-        <ul aria-label="Changed Rules" className="mt-1 space-y-1">
-          {changes.map((change) => (
-            <li key={change.key} className={CHANGED_RULE}>
-              {change.label},{' '}
-              <ValueChange from={change.defaultValue} to={change.value} />
-            </li>
-          ))}
-          {chosen.map((label) => (
-            <li key={label} className={CHANGED_RULE}>
-              {label}
-            </li>
-          ))}
-        </ul>
+      {inlineHeading && (
+        <BattleRow>
+          {inlineHeading}
+          {expandedVersion && (
+            <div className="text-text-theme-secondary text-xs whitespace-nowrap">
+              {count === 0 ? 'Default' : `${count} changed`}
+            </div>
+          )}
+          {toggle}
+        </BattleRow>
       )}
-      <Button
-        type="button"
-        variant="ghost"
-        className="mt-3"
-        aria-expanded={expanded}
-        aria-controls={panelId}
-        onClick={() => setExpanded((open) => !open)}
-        leftIcon={
-          <AppIcon
-            name={expanded ? 'chevron-down' : 'chevron-right'}
-            size="inline"
-          />
-        }
-      >
-        {expanded ? 'Hide All Rules' : 'Show All Rules'}
-      </Button>
+      {(!inlineHeading || expanded) && (
+        <>
+          {expandedVersion}
+          <p className="text-text-theme-secondary text-sm font-normal">
+            {chosen.length === 0
+              ? formatChangeCount(changes.length)
+              : `${plural(count, 'rule')} changed`}
+          </p>
+          {count > 0 && (
+            <ul aria-label="Changed Rules" className="mt-1 space-y-1">
+              {changes.map((change) => (
+                <li key={change.key} className={CHANGED_RULE}>
+                  {change.label},{' '}
+                  <ValueChange from={change.defaultValue} to={change.value} />
+                </li>
+              ))}
+              {chosen.map((label) => (
+                <li key={label} className={CHANGED_RULE}>
+                  {label}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      {!inlineHeading && toggle}
       <ul
         id={panelId}
         hidden={!expanded}

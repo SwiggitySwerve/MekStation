@@ -225,7 +225,7 @@ function refusedPhysicalAttackMessage(
 function lockedPhysicalAttackMessage(
   args: PhysicalAttackDescriptionArgs,
 ): string {
-  return `${describePhysicalAttack(args)} was not declared: this unit has no physical attacks left this turn, so its physical attacks are now complete.`;
+  return `${describePhysicalAttack(args)} was not declared: this unit has no physical attacks left this round, so its physical attacks are now complete.`;
 }
 
 function rejectedPhysicalAttackMessage(

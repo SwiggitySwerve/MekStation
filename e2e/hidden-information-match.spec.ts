@@ -17,7 +17,7 @@ import {
 } from '@playwright/test';
 
 import { measurePage } from '../scripts/qc/ui-score/measurePage';
-import { closeBattleRoster, openBattleRoster } from './helpers/battleRail';
+import { chooseBattleValue } from './helpers/battleChoices';
 import { concede } from './helpers/coopMission';
 import { chooseUnit, createMatch } from './helpers/createMatch';
 import {
@@ -26,6 +26,7 @@ import {
   passActivations,
 } from './helpers/gmTwoPlayerTurns';
 import { plotGroundRoute } from './helpers/interactiveQuickSkirmish';
+import { openBattleObjective } from './helpers/sharedBattle';
 import {
   openBattleDetails,
   openOrders,
@@ -159,7 +160,14 @@ async function pictures(
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     if (name === 'declare-result') {
-      await expect(page.getByTestId('networked-gm-correction')).toBeInViewport({
+      // The single details list scrolls on a phone. Check that the host
+      // can reach the correction even while a proposal is open.
+      const correction = page.getByTestId('networked-gm-correction');
+      await correction.scrollIntoViewIfNeeded();
+      await correction
+        .getByRole('button', { name: 'Correct a Value' })
+        .click({ trial: true });
+      await expect(correction).toBeInViewport({
         ratio: 1,
       });
       // A phone keeps the camera tools inside the menu at the round bar.
@@ -524,7 +532,7 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     await row.getByRole('button', { name: 'Rough Condition' }).click();
 
     await expect(row).toContainText('Rough Condition', { timeout: 15_000 });
-    await expect(row).toContainText('Seen on Turn');
+    await expect(row).toContainText('Seen on Round');
     await expect(unit(guest.page, MINE)).toBeVisible({ timeout: 15_000 });
     expect(battle(guest)).toMatch(/warhammer/i);
     await guest.page.getByRole('button', { name: 'Reset map view' }).click();
@@ -578,6 +586,10 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
       'Order accepted. Reveal Unit (1 of 2)',
       { timeout: 30_000 },
     );
+    await master.page
+      .getByRole('button', { name: /Show \d+ unread message/ })
+      .click();
+    await expect(lastOrder).toBeVisible();
     await lastOrder.getByRole('button', { name: 'Dismiss notice' }).click();
     await expect(lastOrder).toContainText(
       'Reveal Unit failed. Retry in GM Tools if needed.',
@@ -612,6 +624,11 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
       },
     );
     await expect(notice).toContainText('Warhammer');
+    await guest.page
+      .getByRole('button', { name: /Show \d+ unread message/ })
+      .click();
+    await expect(guestOrder).toBeVisible();
+    await expect(notice).toBeVisible();
     for (const width of [390, 1440]) {
       await guest.page.setViewportSize({ width, height: 844 });
       const above = (await guestOrder.boundingBox())!;
@@ -739,15 +756,22 @@ test('a host who only watches corrects a value, and each side reads what it may 
   const both = (page: Page, name: string) => pictures(info, page, name);
   const form = master.page.getByTestId('networked-gm-correction');
   const status = form.getByTestId('gm-correction-status');
-  /** A new phase closes the panel. */
+  /** The host can leave the same topic open while the other seats move. */
   const openForm = async () => {
-    await master.page
-      .getByRole('button', { name: /Reveal or Correct/ })
-      .click();
-    await form.getByText('Correct a Value').click();
+    if (!(await form.isVisible())) {
+      await master.page
+        .getByRole('button', { name: /Reveal or Correct/ })
+        .click();
+    }
+    const edit = form.getByRole('button', {
+      name: 'Correct a Value',
+      exact: true,
+    });
+    if (await edit.isVisible()) await edit.click();
+    await expect(form.getByLabel('Correction', { exact: true })).toBeVisible();
   };
   const correctHeat = async (id: string, heat: number) => {
-    await form.getByLabel('Unit', { exact: true }).selectOption(id);
+    await chooseBattleValue(form.getByLabel('Unit', { exact: true }), id);
     await form.getByLabel('Heat', { exact: true }).fill(String(heat));
     await form.getByTestId('gm-correction-apply').click();
   };
@@ -764,10 +788,10 @@ test('a host who only watches corrects a value, and each side reads what it may 
     await launchHiddenDuel(request, master, alpha, bravo, identities);
 
     await openForm();
-    const kind = form.getByLabel('Correction');
-    await kind.selectOption({ label: 'Initiative' });
+    const kind = form.getByLabel('Correction', { exact: true });
+    await chooseBattleValue(kind, { label: 'Initiative' });
     await expect(form).toContainText('Every side is told this at once.');
-    await kind.selectOption({ label: 'Heat or Ammo' });
+    await chooseBattleValue(kind, { label: 'Heat or Ammo' });
 
     // Out of sight: the other side is not told that anything happened.
     // The values are low, because a hot unit could not walk afterwards.
@@ -794,8 +818,13 @@ test('a host who only watches corrects a value, and each side reads what it may 
     await expect(unit(bravo.page, MINE)).toBeVisible({ timeout: 15_000 });
 
     await openForm();
-    await kind.selectOption({ label: 'Heat or Ammo' });
+    await chooseBattleValue(kind, { label: 'Heat or Ammo' });
 
+    // Return to the host tools to reveal the unit, then reopen the editor.
+    await form.getByRole('button', { name: 'Back to Match Details' }).click();
+    await expect(
+      form.getByRole('button', { name: 'Correct a Value' }),
+    ).toBeFocused();
     // Bravo is told everything of Alpha's unit; Alpha only sees Bravo's.
     const row = master.page.getByTestId(`reveal-opponent-${MINE}`);
     await row.locator('summary').click();
@@ -803,6 +832,8 @@ test('a host who only watches corrects a value, and each side reads what it may 
     await expect(row).toContainText('Bravo knows everything about this unit.', {
       timeout: 15_000,
     });
+    await openForm();
+    await chooseBattleValue(kind, { label: 'Heat or Ammo' });
     await correctHeat(MINE, 23);
     for (const seat of [alpha, bravo])
       await expect
@@ -824,8 +855,8 @@ test('a host who only watches corrects a value, and each side reads what it may 
     await both(alpha.page, 'corrected-for-the-other-side');
 
     // Taking a side's last unit away ends the battle, and hides nothing more.
-    await kind.selectOption({ label: 'Rescue a Unit' });
-    await form.getByLabel('Unit', { exact: true }).selectOption(THEIRS);
+    await chooseBattleValue(kind, { label: 'Rescue a Unit' });
+    await chooseBattleValue(form.getByLabel('Unit', { exact: true }), THEIRS);
     await expect(form).toContainText(
       'This ends the battle: no other side has a unit left. Everybody then sees everything that was hidden.',
     );
@@ -860,7 +891,7 @@ test('a host who only watches goes back, and each side sees what it had seen the
   const dialog = master.page.getByRole('dialog', {
     name: 'Rewind This Battle?',
   });
-  const point = dialog.getByLabel('Go Back To');
+  const point = dialog.getByLabel('Go Back To', { exact: true });
   /** A new phase closes the panel. */
   const openRewind = async () => {
     await master.page
@@ -899,14 +930,15 @@ test('a host who only watches goes back, and each side sees what it had seen the
     await expect(confirm).toBeInViewport({ ratio: 1 });
     await master.page.setViewportSize({ width: 1440, height: 900 });
     await confirm.click();
-    await expect(dialog).toContainText('The battle was taken back.', {
+    const receipt = master.page.getByRole('dialog', { name: 'Battle Rewound' });
+    await expect(receipt).toContainText('The battle was taken back.', {
       timeout: 30_000,
     });
-    await dialog.getByRole('button', { name: 'Close' }).click();
+    await receipt.getByRole('button', { name: 'Close' }).click();
 
     for (const { page } of [alpha, bravo])
       await expect(
-        page.getByText('The game master went back to Turn 1, Initiative.'),
+        page.getByText('The game master went back to Round 1, Initiative.'),
       ).toBeVisible({ timeout: 15_000 });
     await both(alpha.page, 'rewind-told');
     await expect(unit(alpha.page, THEIRS)).toHaveCount(0);
@@ -939,7 +971,7 @@ test('a host who only watches an open battle goes back, and everybody is told', 
   const dialog = master.page.getByRole('dialog', {
     name: 'Rewind This Battle?',
   });
-  const point = dialog.getByLabel('Go Back To');
+  const point = dialog.getByLabel('Go Back To', { exact: true });
   const confirm = dialog.getByTestId('gm-rewind-confirm');
   const back = master.page.getByRole('button', { name: 'Rewind Battle…' });
   /** A new phase closes the panel. */
@@ -987,14 +1019,15 @@ test('a host who only watches an open battle goes back, and everybody is told', 
     await expect(dialog.getByTestId('gm-rewind-learned')).toHaveCount(0);
     await pictures(info, master.page, 'open-rewind-dialog');
     await confirm.click();
-    await expect(dialog).toContainText('The battle was taken back.', {
+    const receipt = master.page.getByRole('dialog', { name: 'Battle Rewound' });
+    await expect(receipt).toContainText('The battle was taken back.', {
       timeout: 30_000,
     });
-    await dialog.getByRole('button', { name: 'Close' }).click();
+    await receipt.getByRole('button', { name: 'Close' }).click();
 
     for (const { page } of [alpha, bravo])
       await expect(
-        page.getByText('The game master went back to Turn 1, Initiative.'),
+        page.getByText('The game master went back to Round 1, Initiative.'),
       ).toBeVisible({ timeout: 15_000 });
     await pictures(info, alpha.page, 'open-rewind-told');
 
@@ -1057,16 +1090,14 @@ test('a playing host proposes a result and the other side can decline or agree',
     };
     await propose();
     await pictures(info, guest.page, 'answer-result');
-    // The opened turn order has the whole goal, with nothing cut off.
-    const { panel } = await openBattleRoster(guest.page);
-    const goal = panel.getByTestId('battle-goal-full');
+    const goal = await openBattleObjective(guest.page);
     await goal.scrollIntoViewIfNeeded();
     await expect(goal).toBeInViewport({ ratio: 1 });
     await expect(goal).toHaveText(/\S/);
     expect(
       await goal.evaluate((node) => node.scrollWidth <= node.clientWidth),
     ).toBe(true);
-    await closeBattleRoster(guest.page);
+    await guest.page.keyboard.press('Escape');
     await guest.page
       .getByRole('button', { name: 'Decline', exact: true })
       .click();

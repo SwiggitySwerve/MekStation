@@ -21,7 +21,7 @@ export function MountSwitch({
         aria-checked={on}
         aria-describedby={help}
         onClick={() => setMountSwitch(!on)}
-        className="group text-tactical-text focus-visible:ring-tactical-primary inline-flex min-h-11 w-fit items-center gap-3 rounded-lg pr-2 text-sm font-medium focus-visible:ring-2"
+        className="group text-tactical-text focus-visible:ring-tactical-primary rounded-control inline-flex min-h-11 w-fit items-center gap-3 pr-2 text-sm font-normal focus-visible:ring-2"
       >
         <span
           aria-hidden="true"
@@ -33,10 +33,10 @@ export function MountSwitch({
       </button>
       <p
         id={help}
-        className="text-tactical-text-secondary text-xs leading-relaxed"
+        className="text-tactical-text-secondary text-sm leading-relaxed"
       >
-        Shows fitted weapons on every design that has a weapon mount, on this
-        device; an appearance chosen for a single design still wins.
+        On this device, Automatic shows fitted weapons when available. Your
+        choice for a specific design takes priority.
       </p>
     </div>
   );

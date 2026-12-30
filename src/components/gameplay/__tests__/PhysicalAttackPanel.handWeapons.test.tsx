@@ -55,9 +55,13 @@ it.each([
     expect(row).toHaveTextContent(`${damage} dmg`);
 
     fireEvent.click(
-      screen.getByTestId(`physical-attack-declare-${attackType}-${limb}`),
+      screen.getByTestId(
+        `physical-attack-preview-toggle-${attackType}-${limb}`,
+      ),
     );
 
+    expect(declared(session.getSession().events)).toHaveLength(0);
+    fireEvent.click(screen.getByTestId('physical-forecast-confirm-button'));
     expect(declared(session.getSession().events)).toMatchObject([
       { attackType, limb, toHitNumber: toHit },
     ]);

@@ -56,7 +56,7 @@ test.describe('Networked command browser proof', () => {
     ).toContainText('Host tactical authority');
     await expect(
       page.getByTestId('network-command-authority-private'),
-    ).toContainText('GM-private');
+    ).toContainText('You see private details');
     await expect(
       page.getByTestId('networked-gm-rewind-controls'),
     ).toBeVisible();
@@ -68,6 +68,7 @@ test.describe('Networked command browser proof', () => {
 
     await page.getByTestId('gm-rewind-confirm').click();
     await page.getByTestId('gm-rewind-cancel').click();
+    await openBattleDetails(page, 'Match Details');
     await expect(page.getByTestId('network-command-result-feed')).toContainText(
       'Atlas armor corrected by the host GM.',
     );
@@ -82,11 +83,17 @@ test.describe('Networked command browser proof', () => {
     ).toContainText('Guest public mirror');
     await expect(
       page.getByTestId('network-command-authority-public-only'),
-    ).toContainText('Public results');
+    ).toContainText('You see public results');
     await expect(page.getByTestId('networked-gm-rewind-controls')).toHaveCount(
       0,
     );
     await expect(page.locator('body')).not.toContainText('GM-private');
+    await expect(
+      page.getByTestId('network-command-authority-private'),
+    ).toHaveCount(0);
+    await expect(page.getByTestId('network-command-authority-path')).toHaveText(
+      'Host checks orders',
+    );
     await expect(page.getByTestId('network-command-result-feed')).toContainText(
       'Atlas armor corrected by the host GM.',
     );
@@ -112,7 +119,7 @@ test.describe('Networked command browser proof', () => {
 
     await page.getByTestId('concede-button').click();
     await expect(confirmConcede).toBeVisible();
-    await expect(confirmConcede).toHaveText('Concede Match');
+    await expect(confirmConcede).toHaveAccessibleName('Concede Match');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const confirmation = page.getByRole('group', { name: 'Concede Match?' });
     await expectFullyInViewAndHittable(
@@ -121,7 +128,7 @@ test.describe('Networked command browser proof', () => {
     );
     await expectFullyInViewAndHittable(confirmConcede, 'concede confirm');
     await expectFullyInViewAndHittable(cancelConcede, 'concede cancel');
-    await expect(cancelConcede).toHaveText('Cancel');
+    await expect(cancelConcede).toHaveAccessibleName('Cancel');
     await expect(concedeEntries).toHaveCount(0);
     await expect(intentLog).toHaveText(intentLogBefore);
     await page.screenshot({

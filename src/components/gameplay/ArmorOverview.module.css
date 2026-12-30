@@ -1,0 +1,110 @@
+/* Keep all location codes and their numbers on a common center line. */
+.overview {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding-block: 8px;
+  container: armor-strip / inline-size;
+}
+.figure {
+  position: relative;
+  flex: none;
+  width: clamp(52px, 18cqw, 76px);
+}
+.figure svg {
+  position: absolute;
+  inset: 0;
+}
+.matrix {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.axis {
+  width: 40px;
+}
+.matrix th {
+  padding: 0;
+  color: var(--tactical-text-strong);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+.matrix th[scope='row'] {
+  font-weight: 400;
+  text-align: left;
+}
+.matrix thead tr {
+  height: 20px;
+}
+.matrix tbody tr {
+  height: 24px;
+}
+.matrix :is(td, th) {
+  position: relative;
+}
+/* Draw the rule inside the cell without adding to the 20px short row. */
+.matrix tbody :is(td, th):not([data-breached], [data-lost])::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 1px solid var(--tactical-border);
+  pointer-events: none;
+}
+.matrix td {
+  padding: 0;
+}
+.matrix td > span {
+  display: block;
+  white-space: nowrap;
+}
+/* An unbroken tint covers adjacent losses. The boundary belongs to the
+   torso, independent of any loss or breach underneath it. */
+.matrix :is(th, td):is([data-breached], [data-lost]) {
+  color: var(--tactical-danger);
+}
+.matrix [data-breached] {
+  border-radius: var(--radius-tag);
+}
+.matrix [data-torso-edge]::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  box-sizing: border-box;
+  width: 2px;
+  border-left: 2px solid
+    color-mix(in srgb, var(--tactical-text) 70%, transparent);
+  pointer-events: none;
+}
+.matrix [data-torso-edge='left']::after {
+  left: 0;
+}
+.matrix [data-torso-edge='right']::after {
+  right: 0;
+}
+@container armor-strip (width < 300px) {
+  .figure {
+    width: 44px;
+  }
+}
+@container armor-strip (width < 264px) {
+  .overview > .figure {
+    display: none;
+  }
+}
+@container battle (height < 400px) {
+  .overview {
+    padding-block: 4px;
+  }
+  .matrix tbody tr {
+    height: 20px;
+  }
+}

@@ -13,7 +13,7 @@ const event = (
   turn = 3,
 ) => ({ type, actorId, turn, payload }) as unknown as IGameEvent;
 
-/** One indirect Arrow IV of the unit at the hex, landing in turn 5. */
+/** One indirect Arrow IV of the unit at the hex, landing in round 5. */
 const fires = (attackerId: string, q: number) => [
   event(GameEventType.HexAttackDeclared, attackerId, {
     attackerId,
@@ -42,12 +42,12 @@ const draw = (events: readonly IGameEvent[]) =>
     </svg>,
   );
 
-it('marks the hex of an own shell with the turn it lands', () => {
+it('marks the hex of an own shell with the round it lands', () => {
   draw([...fires('mine', 1), ...fires('theirs', 2)]);
   const mark = screen.getByRole('img', {
-    name: 'Artillery lands on hex 1, 0 in turn 5',
+    name: 'Artillery lands on hex 1, 0 in round 5',
   });
-  expect(mark).toHaveTextContent('T5');
+  expect(mark).toHaveTextContent('R5');
   // A line icon, not a black blob.
   expect(mark.querySelector('[data-icon-name]')).toHaveAttribute(
     'fill',

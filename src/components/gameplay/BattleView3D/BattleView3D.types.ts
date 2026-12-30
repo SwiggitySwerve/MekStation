@@ -1,5 +1,6 @@
 import type { IMovementBandCell } from '@/lib/battle-session/planning/movementBands';
 import type {
+  GameSide,
   IHexCoordinate,
   IHexTerrain,
   IUnitToken,
@@ -14,6 +15,11 @@ import type { IMovementTrace } from '../turnSequence/movementTraceModel';
  * and handlers the SVG board receives from `GameplayMapPanel`.
  */
 export interface BattleView3DBoardProps {
+  /** A mounted Orbit camera owns zoom, including the toolbar buttons. */
+  readonly zoomRef?: React.RefObject<((factor: number) => void) | null>;
+  /** Frame the opening formation between phone controls. */
+  readonly fitFormation?: boolean;
+  readonly viewerSide?: GameSide | null;
   readonly radius: number;
   readonly hexTerrain: readonly IHexTerrain[];
   readonly tokens: readonly IUnitToken[];
@@ -32,6 +38,8 @@ export interface BattleView3DBoardProps {
    * in their side colour; a draft route is pending and animates.
    */
   readonly traces?: readonly IMovementTrace[];
+  /** First plotted destination, independent of the path under the pointer. */
+  readonly firstWaypoint?: IHexCoordinate;
   /**
    * The selected unit's classified movement bands (`movementBands`), drawn as
    * mode tints with walk / run and evasion contours. Absent draws none.

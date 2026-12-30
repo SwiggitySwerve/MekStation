@@ -30,7 +30,8 @@ import {
 } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import { GameSide } from '@/types/gameplay';
 
-import { sideColor } from '../sideLook';
+import { useBattleViewer } from '../battleSidesContext';
+import { sideColor, sideLook } from '../sideLook';
 
 export type PhysicalAttackIntentVariant = 'charge' | 'dfa' | 'push';
 
@@ -52,14 +53,14 @@ export interface PhysicalAttackIntentArrowProps {
   testId?: string;
 }
 
-/**
- * Side → stroke color mapping. Keeps the component self-contained so
- * callers don't have to thread theme tokens. Matches the side-color
- * palette already used by `UnitToken` (blue for Player, red for
- * Opponent).
- */
-function sideStroke(side: GameSide | undefined): string {
-  return sideColor(side ?? GameSide.Player, '#2563eb', '#dc2626');
+/** The attacker's map colour, using the stronger arrow shades. */
+function useSideStroke(side: GameSide | undefined): string {
+  const viewer = useBattleViewer();
+  return sideColor(
+    sideLook(side ?? viewer ?? GameSide.Player, viewer).paint,
+    '#2563eb',
+    '#dc2626',
+  );
 }
 
 function arrowGeometry(
@@ -135,7 +136,7 @@ function ChargeArrow(
     overlayHexCenter(projection, from),
     overlayHexCenter(projection, to),
   );
-  const color = sideStroke(side);
+  const color = useSideStroke(side);
   const markerId = `charge-arrow-${side ?? 'player'}`;
   return (
     <g pointerEvents="none" data-testid={testId ?? 'intent-arrow-charge'}>
@@ -170,7 +171,7 @@ function DFAArrow(
   const { startX, startY, endX, endY } = projection
     ? arrowGeometry(projection.screen(from), projection.screen(to))
     : arrowGeometry(overlayHexCenter(null, from), overlayHexCenter(null, to));
-  const color = sideStroke(side);
+  const color = useSideStroke(side);
   const markerId = `dfa-arrow-${side ?? 'player'}`;
   // Arc control point: halfway between start and end, lifted 40px up
   // so the path reads as an arc. Lift is always "up" on the SVG

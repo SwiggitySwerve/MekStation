@@ -274,7 +274,7 @@ it('concedes for the side whose board it is', () => {
   fireEvent.click(screen.getByTestId('compact-menu'));
   fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
   const concede = screen.getByTestId('concede-button');
-  expect(concede).toHaveTextContent('Concede for Bravo');
+  expect(concede).toHaveAccessibleName('Concede for Bravo');
   fireEvent.click(concede);
   fireEvent.click(screen.getByTestId('concede-button-confirm'));
   expect(send).toHaveBeenCalledWith(
@@ -378,6 +378,7 @@ it.each([
       alpha ? 'Waiting for Cal' : 'Waiting for Bea',
     );
     expect(screen.queryByText(/wants to concede/)).toBeNull();
+    expect(pause()).not.toHaveTextContent('Concession vote');
     expect(
       screen.queryByRole('button', {
         name: /Decline|Concede|Take Over|Computer/,
@@ -390,12 +391,23 @@ it.each([
     takeOver(side);
     expect(cover()).toBeNull();
     expect(pause()).toHaveFocus();
+    expect(screen.getByTestId('concession-notice')).not.toBeVisible();
+    const toggle = screen.getByRole('button', { name: 'Pause Options' });
+    const cue = screen.getByText('Concession vote');
+    expect(cue).toBeVisible();
+    expect(cue.closest('[role=status]')).toBeInTheDocument();
+    expect(toggle).toHaveAccessibleDescription('Concession vote');
+    fireEvent.click(toggle);
+    expect(screen.queryByText('Concession vote')).toBeNull();
+    expect(screen.getByTestId('concession-notice')).toBeVisible();
     expect(pause()).toHaveTextContent(
       alpha ? 'Bea wants to concede' : 'Cal wants to concede',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Agree to Concede' }));
-    const dialog = screen.getByRole('dialog', { name: 'Agree to Concede?' });
-    expect(dialog).toHaveAccessibleDescription(/your side loses immediately/);
+    const dialog = screen.getByRole('group', { name: 'Agree to Concede?' });
+    expect(dialog).toHaveAccessibleDescription(
+      'If all teammates agree, your side loses at once.',
+    );
     fireEvent.click(screen.getByTestId('concede-button-cancel'));
     expect(dialog).not.toBeInTheDocument();
     expect(send).not.toHaveBeenCalled();
@@ -483,6 +495,9 @@ it.each([false, true])(
       takeOver('Bravo');
     }
     expect(cover()).toBeNull();
+    expect(screen.getByTestId('concession-notice')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause Options' }));
+    expect(screen.getByTestId('concession-notice')).toBeVisible();
     expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
       'Cal wants to concede',
     );

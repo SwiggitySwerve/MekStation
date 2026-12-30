@@ -105,7 +105,11 @@ export function ServerSystemOrders({
       onActivate={(trigger) => dispatchCommand(command, trigger)}
     />
   );
-  const dumps = commands.filter(isAmmoDumpCommand);
+  const dumps = commands.filter(
+    (command) =>
+      isAmmoDumpCommand(command) &&
+      resolveAvailability(command, ctx, commandGate).available,
+  );
   const charges = commands.filter(isChargeCommand);
   return (
     <>
@@ -113,10 +117,13 @@ export function ServerSystemOrders({
         <ChargeList>{charges.map(button)}</ChargeList>
         {commands
           .filter(
-            (command) => !dumps.includes(command) && !charges.includes(command),
+            (command) =>
+              !isAmmoDumpCommand(command) && !charges.includes(command),
           )
           .map(button)}
-        {dumps.length > 0 && <AmmoDumpShelf>{dumps.map(button)}</AmmoDumpShelf>}
+        {dumps.length > 0 && (
+          <AmmoDumpShelf commands={dumps}>{dumps.map(button)}</AmmoDumpShelf>
+        )}
       </BattleOutlet>
       <MapMenuOrders
         items={commandMenuItems(

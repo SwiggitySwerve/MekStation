@@ -74,19 +74,59 @@ const SUFFIXES = ['', '.ts', '.tsx', '.js', '.mjs', '.cjs', '.json'].flatMap(
   (end) => (end ? [end, `/index${end}`] : [end]),
 );
 
-/** The repository files that `text`, the source of `file`, imports. */
-function importsOf(file, text, known) {
-  return [...text.matchAll(SPECIFIER)].flatMap(([, name]) => {
-    const bases = name.startsWith('.')
-      ? [path.posix.join(path.posix.dirname(file), name)]
-      : name.startsWith('@/')
-        ? aliasPaths(name)
-        : [];
-    const found = bases
-      .flatMap((base) => SUFFIXES.map((suffix) => base + suffix))
-      .find((candidate) => known.has(candidate));
-    return found ? [found] : [];
+/** The repository file that the import `name` in `file` means, if any. */
+function resolveImport(file, name, isFile) {
+  const bases = name.startsWith('.')
+    ? [path.posix.join(path.posix.dirname(file), name)]
+    : aliasPaths(name);
+  for (const base of bases)
+    for (const suffix of SUFFIXES)
+      if (isFile(base + suffix)) return base + suffix;
+  return undefined;
+}
+
+/** Stands for a last part that names no file: `..`, `.` or nothing. */
+const UNNAMED = '';
+const lastPart = (name) => {
+  const part = name.slice(name.lastIndexOf('/') + 1);
+  return part === '.' || part === '..' ? UNNAMED : part;
+};
+
+/**
+ * A function from a file to the files that import it, in the order of `files`.
+ * It reads every source, but resolves an import only when its last part could
+ * name the file asked for: `./fall` for fall.ts, `./rules` for rules/index.ts,
+ * and `..` for any file.
+ */
+function importerLookup(files, read, isFile) {
+  const byLastPart = new Map();
+  files.forEach((file, order) => {
+    if (!SOURCE.test(file)) return;
+    for (const [, name] of read(file).matchAll(SPECIFIER)) {
+      if (!name.startsWith('.') && !name.startsWith('@/')) continue;
+      const part = lastPart(name);
+      if (!byLastPart.has(part)) byLastPart.set(part, []);
+      byLastPart.get(part).push({ file, name, order });
+    }
   });
+  const known = new Map();
+  return (target) => {
+    if (!known.has(target)) {
+      const parts = SUFFIXES.filter((suffix) => target.endsWith(suffix)).map(
+        (suffix) =>
+          path.posix.basename(target.slice(0, target.length - suffix.length)),
+      );
+      const found = [...new Set([...parts, UNNAMED])]
+        .flatMap((part) => byLastPart.get(part) ?? [])
+        .filter(
+          ({ file, name }) => resolveImport(file, name, isFile) === target,
+        )
+        .sort((a, b) => a.order - b.order)
+        .map(({ file }) => file);
+      known.set(target, [...new Set(found)]);
+    }
+    return known.get(target);
+  };
 }
 
 /** A file that only re-exports others, whatever its name. */
@@ -108,34 +148,47 @@ const isNamedAfter = (test, file) =>
 /**
  * The tests for `changed`: a Map of test file to the reason it was chosen, and
  * the changed code files no test covers directly. `bundle` chooses more: see the
- * head of this file.
+ * head of this file. `files` may list files that are gone: `exists` tells, and
+ * `read` returns no text for them.
  */
-export function chooseTests(changed, files, read, bundle = false) {
-  const known = new Set(files);
-  const tests = files.filter((file) => TEST.test(file));
-  const importers = new Map();
-  const reexports = new Set();
-  for (const file of files) {
-    if (!SOURCE.test(file)) continue;
-    const text = read(file);
-    if (!INDEX.test(file) && onlyReexports(text)) reexports.add(file);
-    const passesOn = PASSES_ON.test(file) || reexports.has(file);
-    if (!bundle && !TEST.test(file) && !passesOn) continue;
-    for (const target of new Set(importsOf(file, text, known)))
-      importers.set(target, [...(importers.get(target) ?? []), file]);
-  }
-  const importing = (file) => importers.get(file) ?? [];
+export function chooseTests(
+  changed,
+  files,
+  read,
+  bundle = false,
+  exists = () => true,
+) {
+  const listed = new Set(files);
+  const isFile = (file) => listed.has(file) && exists(file);
+  const tests = files.filter((file) => TEST.test(file) && exists(file));
+  const reexporting = new Map();
+  /** Only asked of files that import a file in question: the check is slow. */
+  const isReexport = (file) => {
+    if (!reexporting.has(file))
+      reexporting.set(file, !INDEX.test(file) && onlyReexports(read(file)));
+    return reexporting.get(file);
+  };
+  let lookup;
+  const importing = (file) => {
+    lookup ??= importerLookup(files, read, isFile);
+    const found = lookup(file);
+    return bundle
+      ? found
+      : found.filter(
+          (by) => TEST.test(by) || PASSES_ON.test(by) || isReexport(by),
+        );
+  };
 
   const chosen = new Map();
   const uncovered = [];
   for (const file of changed) {
     if (TEST.test(file)) {
-      if (known.has(file)) chosen.set(file, 'changed itself');
+      if (isFile(file)) chosen.set(file, 'changed itself');
       continue;
     }
     if (!CODE.test(file)) continue;
     const name = path.posix.basename(file);
-    const named = [file, ...importing(file).filter((f) => reexports.has(f))];
+    const named = [file, ...importing(file).filter(isReexport)];
     const found = [
       ...named.flatMap((one) =>
         tests
@@ -163,7 +216,7 @@ export function chooseTests(changed, files, read, bundle = false) {
       files,
       tests,
       importing,
-      reexports,
+      isReexport,
       read,
     }))
       if (!chosen.has(test)) chosen.set(test, why);
@@ -186,7 +239,7 @@ function asOneModule(files, importing) {
 }
 
 /** The tests a joined branch needs beyond those that cover its files directly. */
-function bundleTests({ changed, files, tests, importing, reexports, read }) {
+function bundleTests({ changed, files, tests, importing, isReexport, read }) {
   const found = [];
   /** Every test that uses `file`, also through test helpers and re-exports. */
   const addTestsOf = (file, why) => {
@@ -194,7 +247,7 @@ function bundleTests({ changed, files, tests, importing, reexports, read }) {
     for (const part of parts)
       for (const by of importing(part))
         if (TEST.test(by)) found.push([by, why]);
-        else if (TEST_PART.test(by) || reexports.has(by)) parts.add(by);
+        else if (TEST_PART.test(by) || isReexport(by)) parts.add(by);
   };
   for (const file of changed) {
     const name = path.posix.basename(file);
@@ -262,13 +315,25 @@ function bundleTests({ changed, files, tests, importing, reexports, read }) {
   return found;
 }
 
+const isThere = (file) => existsSync(path.join(ROOT, file));
+
+/** The text of a file, empty when git still lists it but it is gone. */
+function readIfThere(file) {
+  try {
+    return readFileSync(path.join(ROOT, file), 'utf8');
+  } catch (error) {
+    if (isThere(file)) throw error;
+    return '';
+  }
+}
+
 function main(args) {
   const named = args.filter((arg) => !arg.startsWith('-'));
   const unknown = args.filter(
     (arg) => arg.startsWith('-') && !['--list', '--bundle'].includes(arg),
   );
   const bundle = args.includes('--bundle');
-  const missing = named.filter((file) => !existsSync(path.join(ROOT, file)));
+  const missing = named.filter((file) => !isThere(file));
   if (unknown.length || missing.length) {
     console.error(
       `Not a file of this repository or an option: ${[...unknown, ...missing].join(' ')}`,
@@ -278,12 +343,12 @@ function main(args) {
   const changed = named.length
     ? named.map((file) => path.posix.normalize(file))
     : changedFiles();
-  const files = repoFiles().filter((file) => existsSync(path.join(ROOT, file)));
   const { chosen, uncovered } = chooseTests(
     changed,
-    files,
-    (file) => readFileSync(path.join(ROOT, file), 'utf8'),
+    repoFiles(),
+    readIfThere,
     bundle,
+    isThere,
   );
 
   console.log(

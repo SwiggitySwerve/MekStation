@@ -40,7 +40,7 @@ import {
   AttackIntentComposer,
   type IAttackComposerContext,
 } from '../AttackIntentComposer';
-import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import {
   MovementIntentComposer,
   type IMovementComposerContext,
@@ -52,6 +52,7 @@ import {
   weaponJamOrdersFor,
 } from '../unitSystemOrders';
 import { isSpotTargetRefused } from './commands/utilityCommands';
+import { currentValueCorrection } from './gmPlannedCorrection';
 import { CommandDeck } from './TacticalActionDock.deck';
 import {
   GmInterventionConfirmationPanel,
@@ -119,6 +120,8 @@ export interface TacticalActionDockProps {
    * stands, which is inactive for such a unit.
    */
   readonly flightOrders?: React.ReactNode;
+  /** The live session owns withdrawal and concession after the dock's eject. */
+  readonly sessionOrders?: React.ReactNode;
   /**
    * A surface-level availability override (umbrella 19.2). When it refuses,
    * EVERY command is refused with its reason, whatever it answers itself;
@@ -153,6 +156,7 @@ export function TacticalActionDock({
   intentComposer,
   attackComposer,
   flightOrders,
+  sessionOrders,
   commandGate,
   className = '',
 }: TacticalActionDockProps): React.ReactElement {
@@ -291,7 +295,7 @@ export function TacticalActionDock({
     plan.orders.length + plan.locked.length + plan.risky.length > 0;
   const instruction =
     plan.gateRefusal ??
-    (composerActive || flightOrders || gmOnly
+    (composerActive || flightOrders || gmOnly || surface?.melee
       ? undefined
       : (infoText ??
         describeDockInstruction({
@@ -315,7 +319,8 @@ export function TacticalActionDock({
   // A dock copy would appear and vanish with hover, resizing the dock under
   // the pointer, so it is left out while the composer is active.
   const commandPreview =
-    composerActive && projectedPreview?.kind === 'movement'
+    (composerActive && projectedPreview?.kind === 'movement') ||
+    (surface?.melee && projectedPreview?.kind === 'physical-attack')
       ? null
       : projectedPreview;
 
@@ -361,7 +366,7 @@ export function TacticalActionDock({
     composerActive || attackComposerIsActive || Boolean(flightOrders);
   return (
     <div
-      className={`${DOCK_SURFACE} flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-1.5 ${
+      className={`${DOCK_SURFACE} flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 ${
         anyComposer
           ? `${shellMode === 'gm' ? 'max-h-68' : 'max-h-60'} overflow-y-auto lg:max-h-none lg:overflow-visible`
           : ''
@@ -384,7 +389,7 @@ export function TacticalActionDock({
         <p
           role="status"
           aria-live="polite"
-          className={`flex min-w-[10rem] flex-1 basis-48 items-center gap-2 text-[13px] leading-5 ${
+          className={`flex min-w-[10rem] flex-1 basis-48 items-center gap-2 text-sm leading-5 ${
             plan.gateRefusal ? 'text-tactical-primary' : 'text-tactical-allied'
           }`}
           data-testid="tactical-action-dock-instruction"
@@ -411,15 +416,28 @@ export function TacticalActionDock({
           shellMode === 'gm' ? 'max-lg:order-first max-lg:w-full' : ''
         }`}
       >
-        <CommandDeck
-          plan={plan}
-          spotTargetRefused={isSpotTargetRefused(effectiveCtx)}
-          onDispatch={dispatchCommand}
-        />
+        {gmOnly && gmPreviewState ? (
+          <BattleOutlet into="menu">{sessionOrders}</BattleOutlet>
+        ) : (
+          <CommandDeck
+            plan={plan}
+            sessionOrders={sessionOrders}
+            emptyCorrection={(id) =>
+              !!session &&
+              (id === 'gm.correct-attack' ||
+                id === 'gm.restore-equipment' ||
+                id === 'gm.set-objective') &&
+              !currentValueCorrection(session, id, effectiveCtx)
+            }
+            spotTargetRefused={isSpotTargetRefused(effectiveCtx)}
+            onDispatch={dispatchCommand}
+          />
+        )}
         {commandPreview && <CommandPreviewPanel preview={commandPreview} />}
         {gmPreviewState && (
           <GmInterventionConfirmationPanel
             previewState={gmPreviewState}
+            session={session ?? undefined}
             onApprove={gmIntervention?.approve ? approveGmPreview : undefined}
             onCancel={cancelGmPreview}
           >

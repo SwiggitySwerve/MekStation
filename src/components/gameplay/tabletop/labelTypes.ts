@@ -31,7 +31,16 @@ export interface ILabelRect {
   readonly height: number;
 }
 
+/** The cost and tap reservation in a tile beside the acting unit. */
+export interface INearbyPrice {
+  readonly key: string;
+  readonly ring: number;
+  readonly price: ILabelRect;
+  readonly tap: ILabelRect;
+}
+
 export interface ILabelLayoutItem {
+  readonly nearbyPrices?: readonly INearbyPrice[];
   readonly id: string;
   /** Lifted unit centre in screen CSS px. */
   readonly anchor: ILabelPoint;
@@ -47,6 +56,9 @@ export interface ILabelLayoutItem {
   readonly focused?: boolean;
   /** Look past a dense ring of costs for the acting unit's name. */
   readonly protectCosts?: boolean;
+  /** A watched hit or pilot loss must survive even when a leader cannot. */
+  readonly reading?: boolean;
+  readonly statusWidth?: number;
   /** Drawn silhouette box; defaults to the tallest measured kit. */
   readonly model?: ILabelModelBounds;
   /** Chosen target: the tag also reserves its marker footprint. */
@@ -97,10 +109,16 @@ export interface ILabelLayoutMetrics {
    * anchors' px space. Preferred only: names fall back to the plain layout.
    */
   readonly keepouts?: readonly ILabelRect[] | null;
+  /** Controls, route badges and movement marks. An acting name may cover prices. */
+  readonly controls?: readonly ILabelRect[];
+  /** Window bounds only. Movement prices never hide a unit. */
+  readonly windows?: readonly ILabelRect[] | null;
   /** Opaque controls such as the firing rails must never cover a name. */
   readonly requireClearNames?: boolean;
   /** Find a nearby compact plate before abbreviating a live unit name. */
   readonly nearbyNames?: boolean;
+  /** Finished boards can replace a long detour with a local focus target. */
+  readonly finished?: boolean;
 }
 
 export type LabelTextMeasure = (
@@ -127,4 +145,9 @@ export interface ILabelPlacement {
   } | null;
   /** True only when no free slot existed and the chip was forced. */
   readonly overlapped: boolean;
+  /** Extra room around a folded arrow for the existing focus button. */
+  readonly focusChip?: boolean;
+  /** Local holes through which the underlying destinations receive taps. */
+  readonly focusCutouts?: readonly ILabelRect[];
+  readonly replacedPrices?: ReadonlySet<string>;
 }
