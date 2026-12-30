@@ -31,7 +31,17 @@ import {
   BattleMessage,
   BattleWindow,
 } from '../gameplay/compactBattle/BattleWindow';
-import { PauseDecisionHost, PauseRecoveryHost } from './NetworkedMenuOutlet';
+import {
+  AwaitedPlayers,
+  isMarked,
+  usePauseQuestion,
+  type IAwayProps,
+} from './NetworkedGameSurface.away';
+import {
+  PauseDecisionHost,
+  PauseRecoveryHost,
+  RevealPauseQuestion,
+} from './NetworkedMenuOutlet';
 
 // =============================================================================
 // Loading state
@@ -166,11 +176,12 @@ function awaitedNames(
 
 export interface IMatchPauseOverlayProps {
   readonly info: IMatchPausedInfo;
-  /** Names the awaited players; a co-op mission has no seats. */
-  readonly seats?: readonly IMatchSeat[];
-  /** The reader, when they are marked as away themselves. */
-  readonly markedPlayerId?: string | undefined;
+  /** A sealed handoff names the missing players but offers no decisions. */
+  readonly seats?: readonly IMatchSeat[] | undefined;
+  /** Hosted decisions replace the generic wait for each named player. */
+  readonly players?: IAwayProps | undefined;
   readonly matchOptions?: React.ReactNode;
+  readonly concessionVote?: boolean;
   readonly rejoin?: React.ReactNode;
   readonly footer?: React.ReactNode;
   readonly children?: React.ReactNode;
@@ -184,41 +195,58 @@ export interface IMatchPauseOverlayProps {
  */
 export function MatchPauseOverlay({
   info,
-  seats = [],
-  markedPlayerId,
+  players,
+  seats = players?.seats ?? [],
   matchOptions,
+  concessionVote,
   rejoin,
   footer,
   children,
 }: IMatchPauseOverlayProps): React.ReactElement {
   const seconds = useGraceCountdown(info);
   const [decision, setDecision] = useState<HTMLDivElement | null>(null);
+  const [requestPanel, setRequestPanel] = useState<HTMLDivElement | null>(null);
+  const [request, setRequest] = useState<HTMLDivElement | null>(null);
   const [recovery, setRecovery] = useState<HTMLDivElement | null>(null);
+  const [status, setStatus] = useState<HTMLDivElement | null>(null);
+  const [attention, setAttention] = useState<HTMLDivElement | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const optionsId = React.useId();
+  const attentionId = React.useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const notice = useRef<HTMLDivElement>(null);
+  const showOptions = (open: boolean) => {
+    setExpanded(open);
+    if (body.current) body.current.scrollTop = 0;
+    if (!open && expanded) toggle.current?.focus({ preventScroll: true });
+  };
   // The viewport and all its previous focus targets are inert during a pause.
   useEffect(() => {
     notice.current?.focus({ preventScroll: true });
   }, []);
   const seatsPending = info.pendingSlots.length > 0;
-  const others = info.pendingSlots.filter(
-    (slot) =>
-      markedPlayerId === undefined ||
-      !seats.some(
-        ({ occupant, slotId }) =>
-          slotId === slot && occupant?.playerId === markedPlayerId,
-      ),
-  );
+  // The pinned decision already names its player. Keep the generic wait
+  // for the game master, missing seat data and a sealed handoff.
+  const returning = players && isMarked(players);
+  const others = info.pendingSlots.filter((slot) => {
+    const seat = seats.find(({ slotId }) => slotId === slot);
+    if (!players || !seat?.occupant) return true;
+    return returning
+      ? seat.occupant.playerId !== players.playerId
+      : seat.kind !== 'human';
+  });
   // A mission has no seats; its slot ids are raw player ids, not names.
   const teammates = info.pendingSlots.filter((slot) =>
     slot.startsWith('coop:'),
   ).length;
-  const slotLabel = !seatsPending
-    ? 'an opponent'
+  const waiting = !seatsPending
+    ? 'Waiting for an opponent'
     : teammates === 0
-      ? awaitedNames(seats, others).join(', ')
+      ? 'Waiting for ' + awaitedNames(seats, others).join(', ')
       : teammates === 1
-        ? 'a teammate'
-        : `${teammates} teammates`;
+        ? 'A teammate is away'
+        : `${teammates} teammates are away`;
   const hosted = seatsPending && teammates === 0;
   const counting = seatsPending && info.graceRemainingMs > 0;
   return (
@@ -229,23 +257,58 @@ export function MatchPauseOverlay({
       aria-label="Match Paused"
       className="absolute top-2 left-1/2 z-20 flex w-[min(22rem,100%-16px)] -translate-x-1/2 flex-col [overflow-wrap:anywhere] focus:outline-none"
       data-pause-window=""
+      onKeyDown={(event) => {
+        if (
+          !expanded ||
+          event.key !== 'Escape' ||
+          event.nativeEvent.isComposing
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        showOptions(false);
+      }}
     >
       <BattleHeading icon="pause" label="Match Paused">
         {counting && (
           <span data-testid="match-pause-countdown">{seconds}s</span>
         )}
+        {(matchOptions || rejoin || footer) && (
+          <>
+            <div
+              id={attentionId}
+              ref={setAttention}
+              role="status"
+              aria-atomic="true"
+              className="text-tactical-warning flex min-w-0 flex-col text-right text-xs leading-3.5 font-semibold empty:sr-only"
+            >
+              {!expanded && concessionVote && <span>Concession vote</span>}
+            </div>
+            <BattleAction
+              ref={toggle}
+              icon={expanded ? 'close' : 'more'}
+              label="Pause Options"
+              data-pause-options=""
+              aria-expanded={expanded}
+              aria-controls={optionsId}
+              aria-describedby={attentionId}
+              onClick={() => showOptions(!expanded)}
+            />
+          </>
+        )}
       </BattleHeading>
       <div
-        data-pause-actions=""
         className="shrink-0 empty:hidden"
+        data-pause-decision=""
         ref={setDecision}
       />
       <div className="@container/pause relative flex min-h-0 flex-col">
         <BattleScrollRim className={scrollStyles.rim} />
-        <div data-battle-scroll="" className={scrollStyles.recovery}>
+        <div ref={body} data-battle-scroll="" className={scrollStyles.recovery}>
+          {rejoin && <div ref={setRequest} className="empty:hidden" />}
           <BattleSection
             data-pause-overview={hosted || undefined}
-            className="px-2 py-1"
+            className={expanded ? 'px-2' : 'px-2 py-1'}
           >
             {info.reason !== 'peer-pending' && (
               <p
@@ -255,44 +318,57 @@ export function MatchPauseOverlay({
                 {MATCH_PAUSE_MESSAGES[info.reason]}
               </p>
             )}
-            {markedPlayerId !== undefined && (
-              <p className="text-text-theme-primary max-w-sm text-sm">
-                You are marked as away.
-              </p>
-            )}
             {(others.length > 0 ||
               (!seatsPending && info.reason === 'peer-pending')) && (
-              <p className="text-text-theme-primary max-w-sm text-sm font-normal [overflow-wrap:anywhere]">
-                Waiting for{' '}
-                <span className="text-tactical-text-strong font-semibold">
-                  {slotLabel}
-                </span>{' '}
-                to
-                {hosted ? ' come back' : ' reconnect'}.
-              </p>
+              <p className="font-semibold">{waiting}</p>
             )}
             {counting && teammates > 0 && (
-              <p className="text-tactical-text-strong max-w-sm text-sm">
-                If they are not back by then, a connected teammate commands
-                their units until they return.
-              </p>
+              <p>A teammate takes over until they return</p>
             )}
-            <PauseDecisionHost.Provider value={decision}>
-              {children}
+            <PauseDecisionHost.Provider
+              value={requestPanel ? undefined : decision}
+            >
+              <RevealPauseQuestion.Provider value={() => showOptions(false)}>
+                {children}
+                {players && (
+                  <AwaitedPlayers
+                    {...players}
+                    pendingSlots={info.pendingSlots}
+                  />
+                )}
+              </RevealPauseQuestion.Provider>
             </PauseDecisionHost.Provider>
+            {rejoin && (
+              <div ref={setStatus} className="leading-4 empty:hidden" />
+            )}
             {hosted && (
-              <p className="text-tactical-text-strong max-w-sm text-sm text-balance">
-                No time limit
-                <span className="sr-only">
-                  , and nobody loses for being away.
-                </span>
-              </p>
+              <span className="sr-only">Nobody loses for being away.</span>
             )}
           </BattleSection>
-          <div data-pause-options="">
-            {rejoin && <div className="contents" ref={setRecovery} />}
+          {/* Keep the host listening for device requests while the menu is folded. */}
+          <div
+            id={optionsId}
+            data-whole-actions={expanded ? '' : undefined}
+            data-pause-options=""
+            hidden={!expanded}
+            className="snap-start"
+          >
+            {rejoin && !concessionVote && (
+              <div className="contents" ref={setRecovery} />
+            )}
             <BattleSection className="px-2">{matchOptions}</BattleSection>
-            <PauseRecoveryHost.Provider value={recovery}>
+            {rejoin && concessionVote && (
+              <div className="contents" ref={setRecovery} />
+            )}
+            <PauseRecoveryHost.Provider
+              value={{
+                tools: recovery,
+                request,
+                setRequestPanel,
+                status: expanded ? undefined : status,
+                attention: expanded ? null : attention,
+              }}
+            >
               {rejoin}
             </PauseRecoveryHost.Provider>
             {footer && (
@@ -345,19 +421,37 @@ export function MissionTakeOver({
   return (
     <BattleSection>
       {awaited.map(({ slotId, units }) => (
-        <BattleRow key={slotId}>
-          <span>{units}</span>
-          <BattleAction
-            icon="pilot"
-            label={`Take Over ${units}`}
-            onClick={() => onTakeOver(slotId)}
-          />
-        </BattleRow>
+        <MissionTakeOverRow
+          key={slotId}
+          units={units}
+          onTakeOver={() => onTakeOver(slotId)}
+        />
       ))}
       <p className="text-tactical-text-strong text-xs">
-        Take over, and they get their unit back when they return.
+        Take over until they return
       </p>
     </BattleSection>
+  );
+}
+
+/** Mount once per missing player, regardless of updates to the other slots. */
+function MissionTakeOverRow({
+  units,
+  onTakeOver,
+}: {
+  readonly units: string;
+  readonly onTakeOver: () => void;
+}) {
+  usePauseQuestion(true);
+  return (
+    <BattleRow>
+      <span>{units}</span>
+      <BattleAction
+        icon="pilot"
+        label={`Take Over ${units}`}
+        onClick={onTakeOver}
+      />
+    </BattleRow>
   );
 }
 

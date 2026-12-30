@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import postcss from 'postcss';
 
+import { boardResult } from '@/components/gameplay/post-battle/battleResultBanner';
 import { MatchResult } from '@/components/multiplayer/MatchResult';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -209,7 +210,12 @@ describe('a changed attribute of the battle frame', () => {
       };
       for (const homeGuest of [false, true]) {
         const { container, unmount } = render(
-          <MatchResult session={session} side={side} homeGuest={homeGuest} />,
+          <MatchResult
+            sessionId={session.id}
+            side={side}
+            result={boardResult(session, side)!}
+            homeGuest={homeGuest}
+          />,
         );
         const card = container.querySelector('[data-battle-result]');
         expect(card?.children.length).toBe(3);

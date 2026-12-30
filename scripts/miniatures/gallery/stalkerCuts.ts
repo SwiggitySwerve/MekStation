@@ -8,13 +8,15 @@ import { shellCuts } from './shellCuts';
 export const stalkerCuts = shellCuts(
   'stalker-original',
   (cut, { above, out }) => {
+    // The outer cheek and inner torso arch have shell centres at 7.81 and 8.
+    const headSide = 7.9;
     switch (cut.section) {
       case S.HEAD:
-        return [above(64, 7.5, 15)];
+        return [above(64, headSide, 15)];
       case S.LEFT_TORSO:
-        return [out(-7.5)];
+        return [out(-headSide)];
       case S.RIGHT_TORSO:
-        return [out(7.5)];
+        return [out(headSide)];
       case S.LEFT_UPPER_ARM:
         return [out(-14.75)];
       case S.RIGHT_UPPER_ARM:

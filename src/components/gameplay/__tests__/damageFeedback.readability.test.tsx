@@ -42,6 +42,9 @@ describe('damageLocationShortLabel', () => {
     ['center_torso_rear', 'CTR'],
     ['LTR', 'LTR'],
     ['front_left_leg', 'FLL'],
+    ['center_leg', 'CL'],
+    ['Center Leg', 'CL'],
+    ['CL', 'CL'],
   ])('labels %s as %s', (location, label) => {
     expect(damageLocationShortLabel(location)).toBe(label);
   });
@@ -49,6 +52,7 @@ describe('damageLocationShortLabel', () => {
   it('leaves non-mech locations unlabelled instead of guessing CT', () => {
     expect(damageLocationShortLabel('turret')).toBeNull();
     expect(damageLocationShortLabel('nose')).toBeNull();
+    expect(damageLocationShortLabel('center_leg_rear')).toBeNull();
     expect(damageLocationShortLabel(undefined)).toBeNull();
   });
 });

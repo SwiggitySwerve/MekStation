@@ -1,9 +1,8 @@
 /**
  * Shared visual parts of the map's camera toolbar: the steel panel, its
  * group and divider chrome, and one button treatment with a quiet idle
- * state and two restrained active tones (amber for map layers, cyan for
- * view modes). Every control in the toolbar uses these, so the panel
- * reads as one object instead of a column of unrelated colours.
+ * state. Active layers and views share a light rim. A cyan tint identifies
+ * the current view on the standalone toolbar.
  */
 import React from 'react';
 
@@ -42,12 +41,13 @@ export const TOOLBAR_CAMERA_GROUP_CLASS =
 export const TOOLBAR_SCROLL_STRIP_CLASS =
   'flex min-w-[44px] items-center gap-1 overflow-x-auto lg:flex-col lg:items-stretch lg:overflow-visible';
 
+const ACTIVE =
+  'text-tactical-text-strong ring-1 ring-inset ring-tactical-text-strong';
+
 const TONE_CLASS: Record<ControlTone, string> = {
   idle: 'text-tactical-text-secondary hover:bg-tactical-text/10 hover:text-tactical-text-strong',
-  'layer-active':
-    'bg-tactical-primary/15 text-tactical-primary ring-1 ring-inset ring-tactical-primary/45 hover:bg-tactical-primary/20',
-  'view-active':
-    'bg-tactical-allied/15 text-tactical-allied ring-1 ring-inset ring-tactical-allied/45 hover:bg-tactical-allied/20',
+  'layer-active': `${ACTIVE} bg-tactical-text/15 hover:bg-tactical-text/20`,
+  'view-active': `${ACTIVE} bg-tactical-allied/15 hover:bg-tactical-allied/20`,
 };
 
 /**
@@ -63,7 +63,7 @@ export function controlButtonClass(
 ): string {
   return [
     'flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-control px-2 max-lg:px-[8px]! text-xs font-normal transition-colors',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-primary/70',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-text-strong',
     TONE_CLASS[tone],
     extra,
   ]

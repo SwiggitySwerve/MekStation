@@ -42,13 +42,44 @@ describe('shownBattleGoal', () => {
     });
   });
 
-  it('names the turn before the side of reinforcements still to come', () => {
+  it('counts the rounds in the deadline and the base hold separately', () => {
+    expect(shownBattleGoal(base, 4, GameSide.Player)).toMatchObject({
+      label: 'Take the Base · 4\u00a0Rounds',
+      detail: expect.stringMatching(/2 rounds in a row.*After round 4 /),
+      standing: 'You Hold It 1/2',
+    });
+  });
+
+  it('counts a one-round hold without a battle deadline', () => {
+    const single = {
+      ...base,
+      objectives: { '0,0': { holdTurnsRequired: 1 } },
+    } as unknown as IGameState;
+    expect(shownBattleGoal(single, 0, null).detail).toContain(
+      'hold the base for 1 round,',
+    );
+  });
+
+  it('keeps the scenario author’s words when the limit is one round', () => {
+    const custom = {
+      units: {},
+      customVictory: { description: 'After turn 1 take the next turn.' },
+    } as unknown as IGameState;
+    expect(shownBattleGoal(custom, 1, null)).toMatchObject({
+      label: 'Custom Objective · 1\u00a0Round',
+      detail: expect.stringMatching(
+        /^After turn 1 take the next turn\..*After round 1 /,
+      ),
+    });
+  });
+
+  it('names the round before the side of reinforcements still to come', () => {
     const waiting = {
       units: {},
       reinforcements: { late: { turn: 4, unit: { side: 'opponent' } } },
     } as unknown as IGameState;
     expect(shownBattleGoal(waiting, 0, GameSide.Player).standing).toBe(
-      'Turn 4: Enemy Reinforcements',
+      'Round 4: Enemy Reinforcements',
     );
   });
 });

@@ -32,6 +32,9 @@ beforeAll(loadStarMap);
 
 // A fixed in-game date; each test stamps its outcome from it.
 const START = new Date('3025-02-01T00:00:00.000Z');
+// All three pilots pass February 1 turnover. A desertion would lower morale
+// independently of pay or victory.
+const NO_DEPARTURES_SEED = 42;
 const CAPTURED_BEFORE_START = new Date(START.getTime() - 60 * 60 * 1000);
 
 function winningOutcome(matchId: string): ICombatOutcome {
@@ -94,6 +97,7 @@ describe('company morale across a real campaign save and reload', () => {
     store.getState().createCampaign('Solvent', 'mercenary');
     store.getState().updateCampaign({
       currentDate: START,
+      rngSeed: NO_DEPARTURES_SEED,
       finances: { transactions: [], balance: new Money(50_000_000) },
     });
     const before = store.getState().campaign!.finances.balance.amount;
@@ -122,6 +126,7 @@ describe('company morale across a real campaign save and reload', () => {
     store.getState().createCampaign('One win', 'mercenary');
     store.getState().updateCampaign({
       currentDate: START,
+      rngSeed: NO_DEPARTURES_SEED,
       finances: { transactions: [], balance: new Money(50_000_000) },
     });
     store.getState().enqueueOutcome(winningOutcome('match-reload-win'));
@@ -149,6 +154,7 @@ describe('company morale across a real campaign save and reload', () => {
     store.getState().createCampaign('Broke', 'mercenary');
     store.getState().updateCampaign({
       currentDate: START,
+      rngSeed: NO_DEPARTURES_SEED,
       finances: { transactions: [], balance: new Money(100) },
     });
 

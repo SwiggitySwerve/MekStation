@@ -29,30 +29,54 @@ const draw = {
   turn: 5,
   payload: { winner: 'draw', reason: 'turn_limit', turns: 5 },
 };
-const screens = (status: string) => [status, status, status];
+function screens(round: number, host: string, guest = host, phone = host) {
+  return [host, guest, phone].map((phase) => ({ round: String(round), phase }));
+}
+
 test('three agreeing labels still have to match the actual result', () => {
-  checkResult(draw, screens('Round 5 · Draw'), true);
-  for (const label of [
-    'Round 4 · Draw',
-    'Round 5 Shooting',
-    'Round 5 · Alpha wins',
+  checkResult(draw, screens(5, 'Draw'), true);
+  for (const results of [
+    screens(4, 'Draw'),
+    screens(5, 'Shooting'),
+    screens(5, 'Alpha wins'),
   ])
-    assert.throws(() => checkResult(draw, screens(label), true));
-  const win = {
-    type: 'game_ended',
-    turn: 4,
-    payload: { winner: 'player', reason: 'destruction', turns: 4 },
-  };
-  checkResult(win, screens('Round 4 · Alpha wins'), false);
-  assert.throws(() => checkResult(win, screens('Round 4 · Alpha wins'), true));
+    assert.throws(() => checkResult(draw, results, true));
   assert.throws(() =>
     checkResult(
       { ...draw, payload: { ...draw.payload, reason: 'destruction' } },
-      screens('Round 5 · Draw'),
+      screens(5, 'Draw'),
       true,
     ),
   );
 });
+
+const win = {
+  type: 'game_ended',
+  turn: 4,
+  payload: { winner: 'player', reason: 'destruction', turns: 4 },
+};
+const alphaWin = screens(4, 'You won', 'You won', 'You lost');
+const bravoWin = screens(4, 'You lost', 'You lost', 'You won');
+
+test('both Alpha seats and the Bravo phone see their own recorded result', () => {
+  checkResult(win, alphaWin, false);
+  checkResult(
+    { ...win, payload: { ...win.payload, winner: 'opponent' } },
+    bravoWin,
+    false,
+  );
+  assert.throws(() => checkResult(win, alphaWin, true));
+});
+
+test('a reversed result or named winner fails even on just one seated page', () => {
+  assert.throws(() => checkResult(win, bravoWin, false));
+  assert.throws(() => checkResult(win, screens(4, 'Alpha wins'), false));
+  for (const index of alphaWin.keys()) {
+    for (const wrong of [bravoWin[index], { round: '4', phase: 'Alpha wins' }])
+      assert.throws(() => checkResult(win, alphaWin.with(index, wrong), false));
+  }
+});
+
 test('a delayed mirror cannot release a second order on the same activation', async () => {
   const readings = [4, 4, 3];
   await waitForActivationChange(4, async () => readings.shift()!);

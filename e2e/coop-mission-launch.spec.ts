@@ -25,13 +25,24 @@ import {
 } from './helpers/coopMission';
 import { ALLY, offerBattleBesideAlly } from './helpers/employerBattle';
 import { expectClearBoard } from './helpers/mobileBattle';
-import { closeBattlePanel, openBattleDetails } from './helpers/sharedBattle';
+import {
+  battlePhase,
+  closeBattlePanel,
+  openBattleDetails,
+} from './helpers/sharedBattle';
+
+async function expectGuestLoss(guest: Page) {
+  const status = battlePhase(guest);
+  await expect(status.getByText('You lost', { exact: true })).toBeVisible();
+  await expect(status).toHaveAttribute('title', 'Opponent wins');
+}
 
 async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
   const initial = page.viewportSize()!;
   await expect(page.getByTestId('match-pause-overlay')).toBeHidden();
   for (const [width, height] of [
     [320, 568],
+    [568, 320],
     [390, 844],
     [1440, 900],
   ]) {
@@ -88,12 +99,44 @@ async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
     await togglePreview();
     await expect(mission).toHaveCSS('white-space', 'normal');
     await expect(details.getByText(fullName, { exact: true })).toHaveCount(1);
-    await mission.scrollIntoViewIfNeeded();
+    const warning = details.getByText(/Co-op missions may fail/);
+    await expect(warning).toBeInViewport({ ratio: 1 });
+    if (width < 1440) await expectClearBoard(page, 'Co-op preview ' + role);
+    await page.screenshot({ path: path('preview') });
+    if (Math.max(width, height) < 640) {
+      const summary = details.locator('summary').filter({ hasText: 'Preview' });
+      const copy = details.getByRole('button', { name: 'Copy Encounter' });
+      // Reserve three lines for names like Diversionary Raid for the
+      // Tortuga Dominions, even when this mission has a shorter name.
+      const line = await mission.evaluate((el) =>
+        parseFloat(getComputedStyle(el).lineHeight),
+      );
+      expect(3 * line).toBeLessThanOrEqual((await copy.boundingBox())!.height);
+      await expect(summary).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(warning).toBeHidden();
+      await expect(summary).toBeFocused();
+      await expect(summary).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Space');
+      await expect(warning).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Shift+Tab');
+      await expect(copy).toBeFocused();
+      for (const control of [
+        details.getByRole('link', { name: 'Back to Missions' }),
+        copy,
+        summary,
+        details.getByRole('link', { name: 'Open campaign' }),
+      ]) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+      }
+    } else {
+      await mission.scrollIntoViewIfNeeded();
+    }
     await expect(mission).toBeInViewport({ ratio: 1 });
     const expanded = await measureName();
     expect(expanded).toMatchObject({ clipped: false, overflows: false });
     if (folded.clipped) expect(expanded.height).toBeGreaterThan(folded.height);
-    await page.screenshot({ path: path('preview') });
+    await page.screenshot({ path: path('full-name') });
     await togglePreview();
     await expect(mission).toHaveCSS('white-space', 'nowrap');
     expect(await measureName()).toEqual(folded);
@@ -110,7 +153,8 @@ async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
     const status = page.getByTestId('tactical-lifecycle-state');
     await status.scrollIntoViewIfNeeded();
     await expect(status).toBeInViewport({ ratio: 1 });
-    if (width >= 390) {
+    // The short landscape and portrait views have room for two rows.
+    if (Math.min(width, height) >= 390) {
       await expect(
         details.getByRole('link', { name: 'Open campaign' }),
       ).toBeInViewport({ ratio: 1 });
@@ -342,7 +386,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
 
     await expectOnlyHostCanConcede(guest);
     await concede(host);
-    await expect(guest.getByText('Opponent wins')).toBeVisible();
+    await expectGuestLoss(guest);
 
     await Promise.all(
       [host, guest].map((page) =>
@@ -390,7 +434,9 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
       config: { mapRadius: 8, board: { name: 'Long Pond' } },
     });
     await concede(host);
-    await expect(host.getByText('Opponent wins')).toBeVisible();
+    await expect(
+      battlePhase(host).getByText('Opponent wins', { exact: true }),
+    ).toBeVisible();
 
     // The guest stays on the dashboard while the host corrects the first.
     const ledger = `/gameplay/campaigns/${campaignId}/gm-ledger`;
@@ -424,7 +470,9 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
 
     // Last: a month of maintenance can break a 'Mech, which then stays home.
     await concede(host);
-    await expect(host.getByText('Opponent wins')).toBeVisible();
+    await expect(
+      battlePhase(host).getByText('Opponent wins', { exact: true }),
+    ).toBeVisible();
     // A correction made while the battle is still being counted is refused.
     await guest.goto(`/gameplay/campaigns/${campaignId}`);
     await expect(guest.getByText(/^2 \/ \d+ battles fought/)).toBeVisible();
@@ -603,7 +651,7 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     for (const each of enemies)
       await expect(token(host, each.unitId)).toBeVisible({ timeout: 30_000 });
     await concede(host);
-    await expect(guest.getByText('Opponent wins')).toBeVisible();
+    await expectGuestLoss(guest);
     await host.goto(missionsPath);
     await expect(host.getByText('0 / 1')).toBeVisible({ timeout: 30_000 });
   } finally {

@@ -153,6 +153,71 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     expect(layerTransform()).toBe('');
   });
 
+  it.each(['hosted', 'campaign'])(
+    'opens %s phone movement on the local command and respects manual zoom',
+    (serverMode) => {
+      sizerBox = { width: 320, height: 568 };
+      const own = token({ unitId: 'mine', position: { q: 0, r: 5 } });
+      const tokens = [
+        own,
+        token({ unitId: 'partner', position: { q: -8, r: 0 } }),
+        token({
+          unitId: 'enemy',
+          side: GameSide.Opponent,
+          position: { q: 4, r: -8 },
+        }),
+      ];
+      const range = hexesInRange(own.position, 8).map((hex) => ({
+        hex,
+        mpCost: 8,
+        movementType: MovementType.Run,
+        reachable: true,
+      }));
+      let camera: MapInteractionState | undefined;
+      const board = (moving: boolean) => (
+        <BattleSurface.Provider
+          value={
+            {
+              serverMode,
+              phone: true,
+              panel: 'map',
+              movementActor: moving ? 'mine' : null,
+              canFocus: () => true,
+              commandedBy: (id: string) =>
+                id === 'partner' ? 'Sam' : undefined,
+            } as unknown as IBattleSurface
+          }
+        >
+          <HexMapDisplay
+            radius={10}
+            tokens={tokens}
+            projectionMode="tabletop"
+            selectedHex={null}
+            movementRange={moving ? range : []}
+            onInteractionReady={(v) => {
+              camera = v;
+            }}
+          />
+        </BattleSurface.Provider>
+      );
+      const { rerender } = render(board(true));
+      const [x, y, width, height] = sizerViewBox().split(' ').map(Number);
+      const scale = Math.min(sizerBox.width / width, sizerBox.height / height);
+      const center = projectMapPoint(
+        hexToPixel(own.position.q, own.position.r),
+        'tabletop',
+        0,
+      );
+      expect(HEX_WIDTH * scale).toBeGreaterThanOrEqual(44);
+      expect(Math.abs((center.x - x - width / 2) * scale)).toBeLessThan(80);
+      expect(Math.abs((center.y - y - height / 2) * scale)).toBeLessThan(140);
+      act(() => camera!.zoomTo(1.35));
+      const manual = sizerViewBox();
+      rerender(board(false));
+      expect(sizerViewBox()).toEqual(manual);
+    },
+  );
+
   it('fits the hosted mover’s reachable edge on activation and leaves manual zoom alone', () => {
     sizerBox = { width: 390, height: 844 };
     const tokens = [

@@ -23,7 +23,7 @@ import { lobbySideName, sideName, type LobbySideNames } from '../sideLook';
 
 /** Shared by local and hosted turns so passing reads the same in both. */
 export const EARLY_MELEE_GUIDANCE =
-  'An early attack uses this turn’s melee. Pass to keep ordinary melee, but give up charge and DFA.';
+  'An early attack uses this round’s melee. Pass to keep ordinary melee, but give up charge and DFA.';
 
 export const SHOTS_LOCK_GUIDANCE =
   'Declared shots resolve together when shooting locks.';
@@ -63,6 +63,7 @@ export function attackPassLabel(reason: string): string {
 }
 
 function stageName(phase: GamePhase, early: boolean): string {
+  if (phase === GamePhase.End) return 'End of Round';
   return early ? 'Early Melee' : TURN_STAGE_NAMES[phase];
 }
 
@@ -265,17 +266,26 @@ export function turnInstruction(
       if (!isEarlyPhysical(state))
         return 'Adjacent survivors can fight if they did not attack in early melee.';
       return viewer === null
-        ? 'Charges, Death From Above and Street Fighter attacks resolve before shooting. These attackers cannot fight again this turn.'
-        : 'Declare a charge, Death From Above or Street Fighter attack now. It resolves before shooting and uses your melee for the turn. A charge or Death From Above also gives up shooting.';
+        ? 'Charges, Death From Above and Street Fighter attacks resolve before shooting. These attackers cannot fight again this round.'
+        : 'Declare a charge, Death From Above or Street Fighter attack now. It resolves before shooting and uses your melee for the round. A charge or Death From Above also gives up shooting.';
     case GamePhase.Heat:
       return viewer === null
         ? 'Surviving units gain heat and cool down.'
         : 'Apply heat and cooling to surviving units.';
     case GamePhase.End:
       return viewer === null
-        ? `The turn ends. ${freeForAll ? 'Every side rolls' : 'Both sides roll'} initiative again.`
-        : 'Finish this turn, then roll initiative again.';
+        ? `The round ends. ${freeForAll ? 'Every side rolls' : 'Both sides roll'} initiative again.`
+        : 'Finish this round, then roll initiative again.';
   }
+}
+
+/** In older games a player rolls and begins the round in one action, even
+ * when a first mover is present. The GM can still advance directly. */
+export function playerPhaseAction(state: IGameState, legacyLabel?: string) {
+  const original = state.sequencedTurns ? undefined : legacyLabel;
+  if (!state.sequencedTurns && state.phase === GamePhase.Initiative)
+    return { label: original ?? 'Roll Initiative', icon: 'roll' as const };
+  return { label: original ?? advanceLabel(state), icon: advanceIcon(state) };
 }
 
 /** The picture for what `advanceLabel` says. */
@@ -308,6 +318,6 @@ export function advanceLabel(state: IGameState): string {
     case GamePhase.Heat:
       return 'Resolve Heat';
     case GamePhase.End:
-      return 'End Turn';
+      return 'End Round';
   }
 }

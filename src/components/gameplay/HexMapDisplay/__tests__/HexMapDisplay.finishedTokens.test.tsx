@@ -35,9 +35,7 @@ it('clears order and thermal rings at the result while keeping facing, wrecks an
     ),
   );
   const board = (finished: boolean) => (
-    <BattleSurface.Provider
-      value={{ finished: finished ? {} : undefined } as IBattleSurface}
-    >
+    <BattleSurface.Provider value={{ finished } as IBattleSurface}>
       <svg>
         <UnitTokensLayer
           orderedTokens={tokens}

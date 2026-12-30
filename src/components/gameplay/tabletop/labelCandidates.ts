@@ -14,6 +14,7 @@ import { LABEL_KEEPOUT_GAP_PX, liftClear, rectsOverlap } from './labelReserve';
 import { HEAD_SLOTS, isHeadSlot, SLOT_ORDER } from './labelSlots';
 import {
   LabelDetail,
+  type INearbyPrice,
   type ILabelLayoutItem,
   type ILabelPlacement,
   type ILabelPlateMetrics,
@@ -245,4 +246,59 @@ function clearLane(
     rect = { ...rect, [axis]: edge };
   }
   return rect;
+}
+
+/**
+ * A solid ring of costs can push an acting name to the edge of the range.
+ * Try ordinary slots again, giving up the fewest prices in the closest
+ * ring. At distant zoom a plate can span two rows of movement costs.
+ */
+export function besideMover(
+  nearbyPrices: readonly INearbyPrice[],
+  keepouts: readonly ILabelRect[],
+  candidates: readonly ICandidate[],
+  rectFor: (candidate: ICandidate, slot: LabelSlot) => ILabelRect,
+  fits: (rect: ILabelRect, detail: LabelDetail) => boolean,
+  place: (
+    candidate: ICandidate,
+    slot: LabelSlot,
+    rect: ILabelRect,
+  ) => ILabelPlacement,
+): ILabelPlacement | null {
+  const local = new Set(nearbyPrices.flatMap(({ price, tap }) => [price, tap]));
+  const fixed = keepouts.filter((rect) => !local.has(rect));
+  let bestRing = Infinity;
+  let best: ILabelPlacement | null = null;
+  for (const candidate of candidates) {
+    if (candidate.detail !== LabelDetail.Full) continue;
+    for (const slot of candidate.slots) {
+      const rect = rectFor(candidate, slot);
+      if (
+        !fits(rect, candidate.detail) ||
+        fixed.some((r) => rectsOverlap(r, rect))
+      )
+        continue;
+      const covered = nearbyPrices.filter(({ price }) =>
+        rectsOverlap(price, rect),
+      );
+      const ring = Math.max(0, ...covered.map((cell) => cell.ring));
+      if (
+        ring > bestRing ||
+        (ring === bestRing &&
+          best?.replacedPrices &&
+          covered.length >= best.replacedPrices.size)
+      )
+        continue;
+      const focusCutouts = nearbyPrices
+        .filter(({ tap }) => rectsOverlap(tap, rect))
+        .map(({ tap }) => ({ ...tap, x: tap.x - rect.x, y: tap.y - rect.y }));
+      bestRing = ring;
+      best = {
+        ...place(candidate, slot, rect),
+        focusCutouts,
+        replacedPrices: new Set(covered.map(({ key }) => key)),
+      };
+    }
+  }
+  return best;
 }

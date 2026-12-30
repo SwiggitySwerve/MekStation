@@ -14,6 +14,7 @@ import type { IWeaponMenu } from './useWeaponMenu';
 import type { IMenuEnemy, IWeaponType } from './weaponMenu';
 
 import { BattleScrollRim } from '../compactBattle/BattleScrollRim';
+import { useMapSideLook } from '../compactBattle/BattleSurface';
 import { BattleAction, BattleWindow } from '../compactBattle/BattleWindow';
 import { weaponDisplayName } from '../weaponDisplayName';
 import { weaponStamp } from './compactShotFlow';
@@ -61,10 +62,15 @@ function EnemyReading({
   readonly number?: number;
   readonly children?: React.ReactNode;
 }): React.ReactElement {
+  const look = useMapSideLook()(enemy.id);
   return (
     <>
       {number !== undefined && (
-        <span className={styles.number} data-aimed={!!enemy.aimed || undefined}>
+        <span
+          className={`${styles.number} ${enemy.aimed && look ? look.fillClass : ''}`}
+          style={{ '--side-color': look?.ink } as React.CSSProperties}
+          data-aimed={!!enemy.aimed || undefined}
+        >
           {number}
         </span>
       )}
@@ -94,7 +100,7 @@ export function MapReserve({
     <span
       className={styles.reserve}
       style={{ '--types': types } as React.CSSProperties}
-      data-map-fit-inset
+      data-map-fit-inset="wheel"
       aria-hidden="true"
     />
   );
@@ -363,10 +369,7 @@ export function WeaponWheel(props: IWheelProps): React.ReactElement {
                       )}
                     </span>
                   </EnemyReading>
-                  <AppIcon
-                    name="chevron-right"
-                    className="text-tactical-primary size-4 shrink-0"
-                  />
+                  <AppIcon name="chevron-right" className="size-4 shrink-0" />
                 </button>
               ))}
               {menu.excluded.length > 0 && (

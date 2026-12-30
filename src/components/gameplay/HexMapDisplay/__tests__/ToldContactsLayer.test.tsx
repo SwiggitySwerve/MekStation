@@ -23,10 +23,10 @@ const draw = (contacts: Readonly<Record<string, IFogContact>>) =>
     </svg>,
   );
 
-it('marks the hex the game master showed, with the turn', () => {
+it('marks the hex the game master showed, with the round', () => {
   draw({ told: contact(1), found: contact(2, { told: undefined }) });
   const mark = screen.getByRole('img', {
-    name: 'Shown by the game master in turn 3: hex 1, -2',
+    name: 'Shown by the game master in round 3: hex 1, -2',
   });
   expect(mark.querySelector('[data-icon-name="eye"]')).not.toBeNull();
   expect(screen.getAllByRole('img')).toHaveLength(1);

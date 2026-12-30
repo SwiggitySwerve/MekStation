@@ -10,6 +10,7 @@ import {
 
 import type { IBattleRoster } from '../requests';
 
+import { BattleViewer } from '../../battleSidesContext';
 import { armMountTrial } from '../../miniatureAssets/catalog';
 import {
   setMiniatureChoice,
@@ -20,6 +21,7 @@ import {
   MechPartMaterial,
   type IMechPart,
 } from '../../tabletop/mechKitParts';
+import { sculptPalette } from '../../tabletop/mechPalette';
 import { BattleMiniatures, useBattleMiniatures } from '../BattleMiniatures';
 import { loadBattleParts } from '../loadBattleParts';
 import { displayModels } from '../requests';
@@ -79,6 +81,39 @@ function board(tokens: readonly IMechToken[], roster = open) {
 }
 const result = () => screen.getByTestId('readout').textContent;
 beforeEach(() => load.mockReset().mockResolvedValue([part]));
+it.each([GameSide.Player, GameSide.Opponent])(
+  'repaints an authorised %s model when the viewer changes without loading it again',
+  async (side) => {
+    const tokens = [{ ...token, side }];
+    const roster = { ...open, units: [{ ...unit, side }] };
+    function Paint() {
+      return (
+        <output>
+          {JSON.stringify(useBattleMiniatures().get('first')?.palette)}
+        </output>
+      );
+    }
+    const painted = (viewer: GameSide | null) => (
+      <BattleViewer.Provider value={viewer}>
+        <BattleMiniatures tokens={tokens} roster={roster}>
+          <Paint />
+        </BattleMiniatures>
+      </BattleViewer.Provider>
+    );
+    const { rerender } = render(painted(null));
+    const expectPaint = (paint: GameSide) =>
+      expect(screen.getByRole('status').textContent).toBe(
+        JSON.stringify(sculptPalette(paint, false)),
+      );
+    await waitFor(() => expectPaint(side));
+    rerender(painted(GameSide.Opponent));
+    expectPaint(side === GameSide.Player ? GameSide.Opponent : GameSide.Player);
+    rerender(painted(GameSide.Player));
+    expectPaint(side);
+    expect(load).toHaveBeenCalledTimes(1);
+  },
+);
+
 it('loads nothing outside authorized boards', () => {
   render(<Readout />);
   expect(result()).toBe('');

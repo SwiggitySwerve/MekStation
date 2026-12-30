@@ -23,11 +23,8 @@
   text-align: left;
   padding: 2px 4px;
 }
-.unitFocus[aria-pressed='true'] strong {
-  color: var(--tactical-primary);
-}
 .row .unit:has([aria-pressed='true']) {
-  border-color: var(--tactical-primary);
+  border-color: var(--tactical-text-strong);
 }
 .unitSheet {
   display: grid;
@@ -73,8 +70,10 @@
   line-height: 14px;
 }
 @container battle (width < 960px) {
-  /* An open sheet names the side itself and would cut these words in two. */
-  .battle[data-panel='unit']:not([data-phone-battle]) .controls .captions {
+  /* Only the finished sheet leaves the viewer's side its own row. */
+  .battle[data-panel='unit']:not([data-phone-battle], [data-finished])
+    .controls
+    .captions {
     visibility: hidden;
   }
 }

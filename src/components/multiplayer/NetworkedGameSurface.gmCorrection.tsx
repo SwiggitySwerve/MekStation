@@ -34,6 +34,7 @@ import { UNCHANGED } from '@/utils/gameplay/gmDamageRules';
 import { NOT_UNDONE } from '@/utils/gameplay/gmEquipmentCorrection';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
+import { roundWording } from '../gameplay/battleLog/roundLabel';
 import { useBattleSurface } from '../gameplay/compactBattle/BattleSurface';
 import {
   BattleSection,
@@ -41,7 +42,10 @@ import {
   BattleRow,
 } from '../gameplay/compactBattle/BattleWindow';
 import { GM_COMMAND_DISPLAY } from '../gameplay/TacticalActionDock/commands/gmReferralCommands';
-import { GmCorrectionEditor } from '../gameplay/TacticalActionDock/GmCorrectionEditor';
+import {
+  correctionReason,
+  GmCorrectionEditor,
+} from '../gameplay/TacticalActionDock/GmCorrectionEditor';
 import { GmFactsHost } from '../gameplay/TacticalActionDock/GmWhatStays';
 import styles from './NetworkedGameSurface.module.css';
 import { SideMark } from './SideMark';
@@ -318,11 +322,11 @@ function CorrectionForm({
               ) : paused ? (
                 'The battle is paused.'
               ) : refusal === UNCHANGED ? null : refusal && sent ? (
-                `Not corrected. ${refusal}`
+                `Not corrected. ${roundWording(refusal)}`
               ) : canRewind && refusal?.endsWith(NOT_UNDONE) ? (
                 `${refusal} Use Rewind Battle to go back to before the hit.`
               ) : (
-                refusal
+                correctionReason(refusal)
               )}
             </p>
             <BattleAction

@@ -31,6 +31,7 @@ import {
 import {
   battleEndKind,
   battleResultBanner,
+  fallbackEndLabel,
   freeForAllWinner,
 } from './battleResultBanner';
 
@@ -55,9 +56,8 @@ function endReasonLabel(reason: CombatEndReason, result: BattleResult): string {
     case CombatEndReason.ObjectiveMet:
       return victoryReasonLabel('objective');
     case CombatEndReason.Withdrawal:
-      return 'Withdrawal';
     case CombatEndReason.Aborted:
-      return 'Battle Aborted';
+      return fallbackEndLabel(reason);
   }
 }
 

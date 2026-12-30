@@ -32,7 +32,7 @@ function KnownSign({
     );
   return (
     <>
-      <KindSign kind="turns" word="Seen on Turn" /> {contact.turn}: {known}
+      <KindSign kind="turns" word="Seen on Round" /> {contact.turn}: {known}
     </>
   );
 }

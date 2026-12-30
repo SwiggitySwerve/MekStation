@@ -190,7 +190,7 @@ export function Minimap({
         viewBox={`0 0 ${frame.width} ${frame.height}`}
         width={frame.width}
         height={frame.height}
-        className="focus-visible:outline-tactical-primary block cursor-pointer touch-none select-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+        className="focus-visible:outline-tactical-text-strong block cursor-pointer touch-none select-none focus-visible:outline-2 focus-visible:-outline-offset-2"
         {...events}
         tabIndex={yielded ? -1 : 0}
         aria-label="Pan the map with the arrow keys"

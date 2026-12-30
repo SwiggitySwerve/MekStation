@@ -29,7 +29,7 @@ import {
 } from '../compactBattle/BattleWindow';
 import { gmCommandDisplay } from './commands/gmReferralCommands';
 import { battleUnitNames } from './gmAttackChoices';
-import { GmCorrectionEditor } from './GmCorrectionEditor';
+import { correctionReason, GmCorrectionEditor } from './GmCorrectionEditor';
 import { useFormInView } from './useFormInView';
 
 export interface IGmTacticalCommandPreviewRequest {
@@ -108,12 +108,12 @@ export function GmInterventionConfirmationPanel({
   const conflicts = preview.conflicts.filter(
     ({ message }) => message !== preview.reason,
   );
-  // Shorten only these two stock messages on the board. Approval and the
+  // Shorten stock messages on the board. Approval and the
   // player log retain the exact wording supplied by the preview service.
   const reason =
     preview.reason === 'Initiative has not been rolled for this turn.'
       ? 'Initiative not rolled'
-      : preview.reason;
+      : correctionReason(preview.reason);
   const effect = preview.publicEffect?.summary;
   const summary =
     effect ===

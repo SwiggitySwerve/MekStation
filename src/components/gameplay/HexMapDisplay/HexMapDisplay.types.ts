@@ -118,8 +118,8 @@ export interface HexMapDisplayProps {
   defaultFrameKey?: string | null;
   /** What an earlier move of this turn used of every price on the map. */
   movementUsed?: IMovementUsed;
-  /** Scripted boards only need the camera. */
-  edgeControls?: boolean | 'camera';
+  /** Replay and guide boards only need the camera. The guide puts its key in View. */
+  edgeControls?: boolean | 'camera' | 'guided';
   view3dToggle?: MapView3dToggleState;
   projectionMode?: MapProjectionMode;
   showCoordinates?: boolean;
@@ -129,6 +129,7 @@ export interface HexMapDisplayProps {
 export interface MapControlsProps {
   readonly layerAvailability?: IOverlayLayerAvailability;
   readonly edgeControls?: HexMapDisplayProps['edgeControls'];
+  readonly viewKey?: ReactNode;
   readonly interaction: MapInteractionState;
   readonly showDetails: boolean;
   readonly onToggleDetails: () => void;

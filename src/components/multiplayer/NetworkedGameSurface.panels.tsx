@@ -139,7 +139,7 @@ export function NetworkedAuthorityStrip({
           data-testid="network-command-authority-public-only"
           className="py-1 text-emerald-200"
         >
-          Shared results only
+          You see public results
         </span>
       )}
       {projection.canViewPrivateGmMetadata && (
@@ -147,7 +147,7 @@ export function NetworkedAuthorityStrip({
           data-testid="network-command-authority-private"
           className="py-1 text-violet-200"
         >
-          <span className="sr-only">Private details for the </span>GM only
+          You see private details
         </span>
       )}
     </div>
@@ -160,11 +160,15 @@ export function MatchActions({
   children,
 }: React.PropsWithChildren<{
   readonly guidance: string | undefined;
-}>): React.ReactElement {
+}>): React.ReactElement | null {
   const [expanded, setExpanded] = React.useState(false);
   const instructions = React.useId();
+  const hasActions = React.Children.toArray(children).length > 0;
+  if (!hasActions && !guidance) return null;
+  const heading = hasActions ? 'Actions' : 'Phase Guide';
   return (
-    <div className="flex flex-wrap items-center gap-x-2 empty:hidden">
+    <div role="group" aria-label={heading} className={styles.actions}>
+      <strong className="mr-auto font-semibold">{heading}</strong>
       {children}
       {guidance && (
         <>

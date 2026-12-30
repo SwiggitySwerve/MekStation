@@ -308,7 +308,9 @@ test.describe('Live Demo Play @game', () => {
       name: /Review \d+ shots?/,
     });
     await reviewButton.click();
-    await expect(reviewButton).toHaveAttribute('aria-expanded', 'true');
+    const closeShots = page.getByRole('button', { name: 'Close Shots' });
+    await expect(closeShots).toHaveAttribute('aria-expanded', 'true');
+    await expect(closeShots).toHaveText('');
     await expect(
       page.getByRole('region', { name: 'Shooting Results', exact: true }),
     ).toContainText('1 of ' + shot.resolved.length);

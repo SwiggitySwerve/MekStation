@@ -410,7 +410,7 @@ describe('battle status — warnings stay on the board', () => {
       'inert',
     );
     expect(overlay.closest('[inert]')).toBeNull();
-    expect(overlay).toHaveTextContent('Waiting for Guest to come back.');
+    expect(overlay).toHaveTextContent('Guest is away');
     expect(isVisuallyHidden(overlay)).toBe(false);
 
     const advance = endPhase();

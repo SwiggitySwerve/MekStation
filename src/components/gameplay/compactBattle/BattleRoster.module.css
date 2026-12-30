@@ -106,7 +106,7 @@
   bottom: 4px;
 }
 .roster [data-force-heading] button[aria-expanded='true'] {
-  color: var(--tactical-primary);
+  box-shadow: var(--selected-rim);
 }
 .roster [data-force-heading] + [data-force-heading] {
   border-inline-start: 1px solid var(--edge-box);
@@ -125,12 +125,15 @@
   background: transparent;
   font-size: 14px;
 }
+/* Reopening Turn Order by touch can carry the trigger's keyboard focus
+   ring into the list. The next keypress clears data-pointer. */
+.battle[data-pointer] .roster button:focus,
 .roster [data-force-tone]:not(:focus-visible) {
   outline: none;
 }
 /* The viewer's force comes first. Its mark and morale keep the map's
    side colour and shape, regardless of which player opened Turn Order. */
-.unitFocus strong[data-tone]::before,
+.unitFocus strong[data-side-tone]::before,
 .roster :where([data-force-tone], [data-force-heading] button)::before {
   content: '';
   flex: none;
@@ -144,14 +147,14 @@
 .roster :where([data-force-tone], [data-force-heading] button)::before {
   margin-inline-end: 4px;
 }
-.unitFocus strong[data-tone='opposing']::before,
+.unitFocus strong[data-side-tone='opposing']::before,
 .roster [data-force-tone='opposing']::before,
 .roster [data-force-heading][data-tone='opposing'] button::before {
   background: var(--tactical-opposing);
   border-radius: 0;
   transform: rotate(45deg);
 }
-.unitFocus strong[data-tone='side']::before,
+.unitFocus strong[data-side-tone='side']::before,
 .roster [data-force-tone='side']::before,
 .roster [data-force-heading][data-tone='side'] button::before {
   border-radius: 0;
@@ -209,22 +212,6 @@
 .teamList button > span:first-of-type {
   margin-right: auto;
   overflow-wrap: anywhere;
-}
-.teamList button[aria-current='true'] {
-  color: var(--tactical-allied);
-}
-.teamList button[aria-pressed='true'] {
-  color: var(--tactical-primary);
-}
-.teamList button[aria-pressed='true'] > svg:first-child {
-  color: inherit;
-}
-.activeDot {
-  height: 7px;
-  width: 7px;
-  border-radius: 50%;
-  background: var(--tactical-allied);
-  flex: none;
 }
 .roster {
   border-top: 1px solid var(--edge-box);

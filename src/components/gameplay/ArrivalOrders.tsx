@@ -145,7 +145,7 @@ export function ArrivalOrders({
             <span>
               {name}
               <span className="text-tactical-text-secondary block text-xs">
-                {`Turn ${turn}, `}
+                {`Round ${turn}, `}
                 {hex ? `hex ${hex.q}, ${hex.r}` : 'middle of your edge'}
               </span>
             </span>

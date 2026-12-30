@@ -284,6 +284,7 @@ export function useMapInteraction(
       return fitBoardCamera(
         {
           hexes: fitHexesRef.current,
+          board: !phone && framing !== 'standard' ? hexes : undefined,
           layers: {
             projectionMode: layerInteractionRef.current.projectionMode,
             tabletop: layerInteractionRef.current.tabletop,
@@ -304,6 +305,7 @@ export function useMapInteraction(
       viewBoxRef,
       viewportRect,
       framing,
+      hexes,
       phone,
       around,
       insetsForFit,

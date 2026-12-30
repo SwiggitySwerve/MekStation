@@ -240,7 +240,9 @@ it('during the battle keeps to the code and Turn Off', async () => {
   const guest = screen.getByText('Robin (connected)');
   expect(guest).toBeVisible();
   expect(guest).toAppearBefore(screen.getByText(openState.status.url));
-  expect(screen.getByText('Invitation Code')).toHaveTextContent('ABCD EFGH');
+  expect(screen.getByText('Invitation Code').parentElement).toHaveTextContent(
+    'ABCD EFGH',
+  );
   expect(
     screen.getByRole('button', { name: 'Turn Off Network' }),
   ).toHaveAccessibleDescription(/home network/i);
@@ -268,7 +270,9 @@ it.each([
     );
     const share = await screen.findByText('Invitation for Other Devices');
     const body = share.closest<HTMLElement>('[data-battle-scroll]')!;
-    const block = screen.getByText('Address').parentElement!;
+    const block = screen
+      .getByText('Address')
+      .closest('[data-home-invitation]')!;
     expect(block).toContainElement(screen.getByText(url));
     expect(block).toContainElement(screen.getByText('ABCD EFGH'));
     jest
@@ -329,8 +333,12 @@ it.each([true, false])(
     expect(screen.getByText(openState.status.url)).not.toBeVisible();
     expect(screen.getByText('ABCD EFGH')).not.toBeVisible();
     expect(screen.getByText('Open')).toBeVisible();
-    expect(screen.getByText('Address')).toHaveTextContent(openState.status.url);
-    expect(screen.getByText('Invitation Code')).toHaveTextContent('ABCD EFGH');
+    expect(screen.getByText('Address').parentElement).toHaveTextContent(
+      openState.status.url,
+    );
+    expect(screen.getByText('Invitation Code').parentElement).toHaveTextContent(
+      'ABCD EFGH',
+    );
     if (waiting) expect(panel).not.toHaveTextContent('Nobody has joined yet.');
     else expect(screen.getByText('Robin (connected)')).toBeVisible();
     const stop = screen.getByRole('button', { name: 'Turn Off Network' });
@@ -360,6 +368,32 @@ it.each([true, false])(
     );
   },
 );
+
+it('puts the address and code before the advice and copies both together', async () => {
+  current = openState;
+  render(control({ status: 'active' }));
+  fireEvent.click(await screen.findByText('Invitation for Other Devices'));
+  const copy = screen.getByRole('button', { name: 'Copy Invitation' });
+  expect(screen.getByText(openState.status.url)).toAppearBefore(copy);
+  expect(screen.getByText('ABCD EFGH')).toAppearBefore(copy);
+  expect(copy).toAppearBefore(screen.getByText(/share the address/i));
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const writeText = jest.fn(async () => undefined);
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  });
+  try {
+    fireEvent.click(copy);
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith(
+      openState.status.url + '\n' + openState.status.code,
+    );
+  } finally {
+    if (original) Object.defineProperty(navigator, 'clipboard', original);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+});
 
 it('keeps the lobby guests beside Turn Off with the invitation open', async () => {
   current = openState;
@@ -461,6 +495,31 @@ describe('while the board waits for a friend', () => {
   const waiting = () =>
     control({ status: 'active', friendAway: true, waiting: true });
 
+  it('announces a folded network failure and reveals the explanation on demand', async () => {
+    const failure = 'The home network stopped responding.';
+    current = { addresses, status: { open: false, closedBecause: failure } };
+    render(
+      <MatchPauseOverlay
+        info={{
+          pendingSlots: ['Bravo'],
+          reason: 'peer-pending',
+          graceRemainingMs: 0,
+          pendingExpiresAtMs: null,
+        }}
+        rejoin={waiting()}
+      />,
+    );
+    const toggle = screen.getByRole('button', { name: 'Pause Options' });
+    const cue = await screen.findByText('Network error');
+    expect(cue).toBeVisible();
+    expect(cue.closest('[role=status]')).toBeInTheDocument();
+    expect(toggle).toHaveAccessibleDescription('Network error');
+    expect(screen.getByText(failure)).not.toBeVisible();
+    fireEvent.click(toggle);
+    expect(screen.getByRole('alert')).toHaveTextContent(failure);
+    expect(screen.queryByText('Network error')).toBeNull();
+  });
+
   it('names the missing player before recovery and keeps recovery before concession', async () => {
     current = { addresses: [addresses[0]], status: { open: false } };
     render(
@@ -475,6 +534,12 @@ describe('while the board waits for a friend', () => {
         matchOptions={<button>Concede</button>}
       />,
     );
+    expect(await screen.findByText('Home Network Closed')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Let Friends Back In' }),
+    ).toBeNull();
+    expect(screen.getByText('Network Help')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause Options' }));
     const start = await screen.findByRole('button', {
       name: 'Let Friends Back In',
     });
@@ -507,6 +572,7 @@ describe('while the board waits for a friend', () => {
       />,
     );
     const door = await screen.findByTestId('home-door-control');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause Options' }));
     const body = door.closest('[data-battle-scroll]')!;
     const rim = body.previousElementSibling!;
     Object.defineProperties(body, {
@@ -583,9 +649,9 @@ describe('while the board waits for a friend', () => {
     });
     expect(start).toBeEnabled();
     expect(start).toHaveAccessibleDescription(/new code/);
-    expect(screen.getByText('Network Address')).toHaveTextContent(
-      addresses[0]!.address,
-    );
+    const address = screen.getByText('Network Address');
+    expect(address).toHaveTextContent(addresses[0]!.address);
+    expect(start.closest('[data-battle-row]')).toContainElement(address);
     expect(screen.getByText(/192.168.1.20/)).toBeVisible();
     expect(start.closest('details')).toBeNull();
     expect(screen.getByText(/reopen .*network/i)).toAppearBefore(start);
@@ -796,6 +862,14 @@ describe('allowing a device at home', () => {
         rejoin={control({ status: 'active', waiting: true, friendAway: true })}
       />,
     );
+    const toggle = screen.getByRole('button', { name: 'Pause Options' });
+    const cue = await screen.findByText('Seat Request');
+    expect(cue).toBeVisible();
+    expect(cue.closest('[role=status]')).toBeInTheDocument();
+    expect(toggle).toHaveAccessibleDescription('Seat Request');
+    expect(screen.getByTestId('home-door-request')).toBeVisible();
+    expect(screen.getByTestId('home-door-check-word')).toBeVisible();
+    fireEvent.click(toggle);
     const concede = screen.getByRole('button', { name: 'Concede' });
     const request = await screen.findByTestId('home-door-request');
     expect(request).toAppearBefore(concede);
@@ -807,6 +881,8 @@ describe('allowing a device at home', () => {
     expect(concede).toAppearBefore(
       screen.getByText('Invitation for Other Devices'),
     );
+    fireEvent.click(toggle);
+    expect(screen.queryByText('Seat Request')).toBeNull();
   });
 
   it('keeps the lobby invitation and Turn Off together ahead of optional firewall advice', async () => {

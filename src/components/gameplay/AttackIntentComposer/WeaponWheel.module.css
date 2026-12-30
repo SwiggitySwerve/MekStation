@@ -116,8 +116,22 @@
   cursor: default;
 }
 .type button:focus-visible {
-  outline: 2px solid var(--tactical-primary);
+  outline: 2px solid var(--tactical-text-strong);
   outline-offset: -3px;
+}
+/* The first and last digits reach the edge of a split row. Keep the sides
+   of the ring outside them, and the ends inside the scrolling viewport. */
+.rows .type button.weapon:focus-visible {
+  position: relative;
+  outline-offset: 0;
+  clip-path: inset(0 -2px);
+}
+.rows .type button.weapon:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0 -2px;
+  border-block: 2px solid var(--tactical-text-strong);
+  pointer-events: none;
 }
 /* Name and ammunition share a column. Counts and hit chances each
    have their own fixed place, including on weapons without ammunition. */
@@ -148,7 +162,9 @@
   grid-area: 1 / 2 / 3 / 3;
 }
 .weapon[aria-current] .name {
-  color: var(--tactical-primary);
+  color: var(--tactical-text-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .name {
   flex: 1 1 auto;
@@ -218,13 +234,12 @@
   min-width: 22px;
   height: 22px;
   border-radius: 9999px;
-  color: var(--tactical-opposing);
+  color: var(--side-color, var(--tactical-text-strong));
   font-weight: 600;
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
 .number[data-aimed] {
   color: var(--tactical-surface);
-  background: var(--tactical-opposing);
   box-shadow: none;
   text-shadow: none;
 }
@@ -234,7 +249,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .type > button:not([aria-disabled='true']):hover {
-    color: var(--tactical-primary);
+    background-color: color-mix(in srgb, var(--tactical-text) 12%, transparent);
   }
 }
 /* A split adds the secondary-target penalty next to range. Keep the

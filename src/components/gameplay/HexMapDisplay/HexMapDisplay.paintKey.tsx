@@ -8,7 +8,7 @@ import React, { useId, useLayoutEffect, useState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
-import { battleWindowClass } from '../compactBattle/BattleWindow';
+import { BattleAction, battleWindowClass } from '../compactBattle/BattleWindow';
 import { mapKeyEntries, type IMapKeyEntry } from './mapPaintEntries';
 import { hexPath } from './renderHelpers';
 import { useMapFillStrengths } from './useMapFillStrengths';
@@ -121,6 +121,7 @@ export function MapPaintKey({
   svgRef,
   viewportWidth,
   inMovementLegend = false,
+  inView = false,
   startsFolded = false,
   choice,
   movementKey,
@@ -129,6 +130,8 @@ export function MapPaintKey({
   readonly viewportWidth?: number;
   /** Rendered inside the movement legend, which already explains its bands. */
   readonly inMovementLegend?: boolean;
+  /** The guided View menu supplies the window and an icon button slot. */
+  readonly inView?: boolean;
   /** For a panel over the board that would cover hexes with the key open. */
   readonly startsFolded?: boolean;
   /** Whether the player opened or folded the key; undefined before that. */
@@ -157,47 +160,56 @@ export function MapPaintKey({
         all.findIndex((other) => other.label === entry.label) === index,
     );
   if (entries.length === 0 && !movementKey) return null;
+  const toggle = {
+    'aria-expanded': open,
+    'aria-controls': listId,
+    onClick: () => setOpen(!open),
+  };
+  const embedded = battle || inView;
   return (
     <div
       role="group"
       aria-label="Map Key"
       data-testid="map-paint-key"
       data-paint-key
-      data-map-label-inset={(!battle && !inMovementLegend) || undefined}
+      data-map-label-inset={(!embedded && !inMovementLegend) || undefined}
       className={`text-text-theme-secondary pointer-events-none flex flex-col items-start gap-0.5 text-xs leading-tight ${
-        battle
+        embedded
           ? ''
           : inMovementLegend
             ? 'basis-full'
             : `${battleWindowClass} absolute bottom-20 left-2 max-w-[calc(100%-12rem)] px-2 py-1 lg:bottom-2`
       }`}
     >
-      <button
-        type="button"
-        className="text-text-theme-primary focus-visible:ring-tactical-primary rounded-tag pointer-events-auto px-1 py-0.5 font-semibold focus-visible:ring-2 focus-visible:outline-none"
-        aria-label="Map Key"
-        title="Map Key"
-        aria-expanded={open}
-        aria-controls={listId}
-        onClick={() => setOpen(!open)}
-      >
-        {battle ? (
-          <AppIcon name="map-key" className="size-5" />
-        ) : (
-          <span>
-            Map Key{' '}
-            <AppIcon
-              name={open ? 'chevron-down' : 'chevron-right'}
-              size="inline"
-            />
-          </span>
-        )}
-      </button>
+      {inView ? (
+        <BattleAction icon="map-key" label="Map Key" {...toggle} />
+      ) : (
+        <button
+          type="button"
+          className="text-text-theme-primary focus-visible:ring-tactical-primary rounded-tag pointer-events-auto px-1 py-0.5 font-semibold focus-visible:ring-2 focus-visible:outline-none"
+          aria-label="Map Key"
+          title="Map Key"
+          {...toggle}
+        >
+          {battle ? (
+            <AppIcon name="map-key" className="size-5" />
+          ) : (
+            <span>
+              Map Key{' '}
+              <AppIcon
+                name={open ? 'chevron-down' : 'chevron-right'}
+                size="inline"
+              />
+            </span>
+          )}
+        </button>
+      )}
       <div data-key-body hidden={!open} className="flex flex-col gap-0.5">
         {open && movementKey}
         <ul
           id={listId}
           hidden={!open}
+          tabIndex={inView && open ? 0 : undefined}
           className={
             open ? 'flex flex-wrap items-center gap-x-2 gap-y-0.5' : ''
           }

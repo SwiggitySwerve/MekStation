@@ -84,7 +84,7 @@
   touch-action: manipulation;
 }
 .button:focus-visible {
-  outline: 2px solid var(--tactical-primary);
+  outline: 2px solid var(--tactical-text-strong);
   outline-offset: -3px;
 }
 .spoken {
@@ -253,24 +253,17 @@
   position: relative;
   padding: 0;
 }
-.direction[aria-checked='true'] {
-  color: var(--tactical-primary);
-  box-shadow: inset 0 0 0 1.5px currentColor;
-}
-.direction:not([aria-checked='true'])
-  svg
-  :is([data-part='shaft'], [data-part='head']) {
-  stroke: currentColor;
-}
 /* On the corner of the button, clear of the arrow. */
 .locked {
+  composes: glass from '../compactBattle/BattleButton.module.css';
   position: absolute;
   top: -6px;
   right: -6px;
   padding: 4px;
+  color: var(--tactical-text-strong);
+}
+.direction .locked {
   border-radius: 50%;
-  background: var(--tactical-primary);
-  color: var(--tactical-surface);
 }
 
 /* ---- The facing comes first ---- */
@@ -342,7 +335,8 @@
   background: var(--tactical-primary);
   text-shadow: none;
 }
-.primaryAction:focus-visible {
+/* On gold the inset keyboard ring needs the same dark ink as the icon. */
+.side .primaryAction:enabled:focus-visible {
   outline-color: currentColor;
 }
 
@@ -404,8 +398,9 @@
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .button:enabled:hover {
-    color: var(--tactical-primary);
+  .button:enabled:hover:not(.primaryAction, :focus-visible) {
+    outline: 1px solid var(--tactical-text);
+    outline-offset: -1px;
   }
   .primaryAction:enabled:hover {
     color: var(--tactical-surface);

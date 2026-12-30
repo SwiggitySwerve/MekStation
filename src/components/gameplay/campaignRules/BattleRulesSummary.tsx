@@ -39,7 +39,7 @@ export interface IBattleRulesSummaryProps {
   readonly title?: string;
   /** A short heading folds the full summary into one row on the map. */
   readonly compactTitle?: string;
-  /** Co-op shows the change count first and keeps the version in the disclosure. */
+  /** Campaign maps show the change count first and keep the version in the disclosure. */
   readonly compactDetail?: 'version' | 'changes';
   readonly heading?: 'h2' | 'h3';
   /** What belongs to these rules: their scope and how to change them. */
@@ -76,11 +76,17 @@ export function BattleRulesSummary({
   const headingContent = (
     <>
       {showChanges && (
-        <div className="grid size-[44px] shrink-0 place-items-center">
+        <div className="grid size-[44px] place-items-center">
           <AppIcon name="book" />
         </div>
       )}
-      <Heading className="flex-1 font-semibold">
+      <Heading
+        className={
+          compactTitle
+            ? 'flex-1 font-semibold whitespace-nowrap'
+            : 'flex-1 font-semibold'
+        }
+      >
         {compactTitle ?? title}
       </Heading>
       {(!showChanges || !review?.ok) && version}

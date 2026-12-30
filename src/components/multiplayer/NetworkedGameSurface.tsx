@@ -31,9 +31,11 @@ import type {
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
+import { BattleViewer } from '@/components/gameplay/battleSidesContext';
 import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { KeptLogContext } from '@/components/gameplay/effects/pastEvents';
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
+import { boardResult } from '@/components/gameplay/post-battle/battleResultBanner';
 import { soleOpponentName } from '@/components/gameplay/serverBattle/opponentName';
 import { ServerBattle } from '@/components/gameplay/serverBattle/ServerBattle';
 import { useFreeOrder } from '@/components/gameplay/serverBattle/useFreeOrder';
@@ -91,7 +93,6 @@ import {
   networkedOrderAvailability,
 } from './NetworkedGameSurface.actionContext';
 import {
-  AwaitedPlayers,
   AwayNotices,
   MarkAwayList,
   useBackByAnyAction,
@@ -660,12 +661,14 @@ function NetworkedBattle({
       key={handoff ? 'handoff' : 'pause'}
       info={pauseNotice}
       rejoin={rejoin}
+      concessionVote={!!concession && !unitOwners}
       matchOptions={
         !handoff &&
-        !unitOwners && (
+        !unitOwners &&
+        localSide !== null && (
           <>
             {concession}
-            {localSide !== null && crew.concession.kind !== 'open' && (
+            {crew.concession.kind !== 'open' && (
               <PauseConcession>
                 <ConcedeControl
                   enabled={!crew.offline}
@@ -682,28 +685,20 @@ function NetworkedBattle({
         )
       }
       footer={roomHeader}
-      seats={seats}
-      markedPlayerId={away?.marked.includes(playerId) ? playerId : undefined}
+      seats={handoff ? seats : undefined}
+      players={handoff || unitOwners ? undefined : awayProps}
     >
       {deviceNews}
       {hostNews && <BattleMessage>{hostNews}</BattleMessage>}
       {handoff ??
-        (unitOwners ? (
-          onAway &&
-          hostPlayerId === playerId && (
-            <MissionTakeOver
-              pendingSlots={pauseNotice.pendingSlots}
-              hostPlayerId={playerId}
-              onTakeOver={(slotId) => onAway({ kind: 'TakeOver', slotId })}
-              owners={unitOwners}
-              units={state.units}
-              unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
-            />
-          )
-        ) : (
-          <AwaitedPlayers
-            {...awayProps}
+        (unitOwners && onAway && hostPlayerId === playerId && (
+          <MissionTakeOver
             pendingSlots={pauseNotice.pendingSlots}
+            hostPlayerId={playerId}
+            onTakeOver={(slotId) => onAway({ kind: 'TakeOver', slotId })}
+            owners={unitOwners}
+            units={state.units}
+            unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
           />
         ))}
     </MatchPauseOverlay>
@@ -715,6 +710,9 @@ function NetworkedBattle({
 
   // A campaign mission has no result card and keeps the plain side names.
   const wonBy = unitOwners ? undefined : sideNames;
+  const result = completed
+    ? boardResult(mirrorSession, shared ? null : localSide, wonBy)
+    : undefined;
   // Viewers without orders need the way out before the match readouts.
   const watchingOnly = spectator && !runsBattle && !crew.leadsMission;
   const roomNavigation = !paused && roomHeader;
@@ -852,8 +850,7 @@ function NetworkedBattle({
   const boardSide = localSide ?? GameSide.Player;
   const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
   const quiet = !failure && quietBattleStatus(feedback);
-  const showStatus =
-    !ended && (!!failure || !completed || feedback.state !== 'live');
+  const showStatus = !ended && (!completed || !quiet);
   const lifecycle = (
     <TacticalLifecycleStateBanner
       posture={feedback}
@@ -904,6 +901,7 @@ function NetworkedBattle({
           gate={gate}
           commandedBy={crew.commandedBy}
           sideNames={wonBy}
+          result={result}
           opponentName={soleOpponentName({
             seats,
             session: mirrorSession,
@@ -927,9 +925,7 @@ function NetworkedBattle({
               className={styles.matchDetails}
             >
               <div className={styles.otherTopics}>
-                {presenceCheck}
                 {watchingOnly && roomNavigation}
-                {authority}
                 <MatchActions guidance={guidance}>
                   {!completed && !spectator && (
                     <NetworkedActionBar
@@ -962,7 +958,10 @@ function NetworkedBattle({
               <div className={styles.otherTopics}>
                 <NetworkedCommandResultFeed results={commandResults} />
 
+                {unitOwners && authority}
                 {!watchingOnly && roomNavigation}
+                {!unitOwners && authority}
+                {presenceCheck}
                 {/* Without a room header the closed match needs its own exit. */}
                 {ended && !roomHeader && (
                   <Link
@@ -972,7 +971,7 @@ function NetworkedBattle({
                     aria-label="Back to Multiplayer"
                     title="Back to Multiplayer"
                   >
-                    <AppIcon name="players" size="control" />
+                    <AppIcon name="sign-out" size="control" />
                   </Link>
                 )}
                 {quiet && showStatus && (
@@ -986,11 +985,12 @@ function NetworkedBattle({
           notice={
             <>
               {/* A campaign mission shows its own result. */}
-              {completed && (!unitOwners || ended) && (
+              {result && (!unitOwners || ended) && (
                 <MatchResult
                   homeGuest={homeGuest}
-                  session={mirrorSession}
-                  side={spectator ? null : localSide}
+                  sessionId={mirrorSession.id}
+                  side={shared ? null : localSide}
+                  result={result}
                 />
               )}
               {shared?.turnOf && !completed && (
@@ -1031,7 +1031,13 @@ function NetworkedBattle({
           }
         />
       </div>
-      {pauseOverlay || handoff}
+      {pauseOverlay ? (
+        <BattleViewer.Provider value={handoff ? null : localSide}>
+          {pauseOverlay}
+        </BattleViewer.Provider>
+      ) : (
+        handoff
+      )}
     </section>
   );
 }

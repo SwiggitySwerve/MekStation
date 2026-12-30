@@ -60,7 +60,7 @@ export function equipmentChoices(session: IGameSession) {
           value: String(hitSequence),
           label: label(
             `${componentName}, ${unitLocationDisplayLabel(location)}`,
-            `, turn ${turn}`,
+            `, round ${turn}`,
           ),
           stays: refusal !== undefined,
         }))

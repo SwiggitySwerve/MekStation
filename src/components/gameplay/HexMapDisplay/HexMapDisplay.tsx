@@ -17,6 +17,7 @@ import { BattleViewer, useBattleViewer } from '../battleSidesContext';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { isTokenVisibleToViewer } from '../fogVisibility';
 import sightStyles from '../overlays/LineOfSightArea.module.css';
+import { useMapDirections } from './BoardDirections';
 import { BOARD_SURROUND_BACKDROP } from './HexMapDisplay.boardSurroundLayer';
 import {
   BOARD_FOCUS_RING_CLASS,
@@ -124,6 +125,11 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     handleTokenClick,
     handleTokenDoubleClick,
   } = board;
+  useMapDirections(
+    interaction.projectionMode,
+    interaction.isometricRotationStep,
+    boardOverridden,
+  );
   const [showDetails, setShowDetails] = React.useState(false);
   const compactLabels =
     !showDetails && hasMapDetails(interaction.projectionMode, !!compact);
@@ -165,6 +171,18 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     objectives,
     orderedTokens,
     props.mission,
+  );
+  // The guide has no movement panel. Keep a planner's controls on the board.
+  const keyInView = props.edgeControls === 'guided' && !compact && !mpLegend;
+  const legends = (
+    <MapLegends
+      boardOverridden={boardOverridden}
+      mpLegend={mpLegend}
+      onMovementModeSelect={onMovementModeSelect}
+      svgRef={interaction.svgRef}
+      viewportWidth={interaction.viewportSize?.width}
+      inView={keyInView}
+    />
   );
 
   // Stamped on both the container and the projection layer.
@@ -309,59 +327,66 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
               />
 
               {props.svgOverlayChildren}
-              {compactLabels && !areaVisible && (
-                <CompactMovementPrices
-                  hexes={renderedHexes}
-                  tacticalMapProjectionLookup={reachPrices}
-                  destination={destination}
-                  traces={props.movementTraces}
-                  hoveredHex={
-                    props.hoverMpCost === undefined ? null : hoveredHex
-                  }
-                  hoverMpCost={props.hoverMpCost}
-                />
-              )}
-
-              <OptionalLayers
-                layerState={interaction.layerState}
-                objectives={objectives}
-                tokens={tokens}
-                orderedTokens={orderedTokens}
-                friendlySide={friendlySide}
-                minefields={props.combatState?.minefields}
-                mission={props.mission}
-                radius={props.radius}
-                spectator={props.spectator}
-                hexTerrain={props.hexTerrain}
-              />
-
-              {!isIsometricView && (
-                <UnitTokensLayer
-                  orderedTokens={orderedTokens}
-                  movementAnimationsByUnit={movementAnimationsByUnit}
-                  events={events}
-                  tokens={tokens}
-                  onTokenClick={handleTokenClick}
-                  onTokenDoubleClick={handleTokenDoubleClick}
-                  isIsometricView={isIsometricView}
-                  isometricOcclusionUnitIds={isometricOcclusionUnitIds}
-                  combatProjectionValidTargetUnitIds={
-                    combatProjectionValidTargetUnitIds
-                  }
-                  tacticalMapProjectionLookup={tacticalMapProjectionLookup}
-                />
-              )}
-
-              <PersistentEffectsLayer tokens={tokens} events={events}>
-                <AttackEffectsLayer
-                  events={events}
-                  tokens={tokens}
-                  mapId={mapId}
-                />
-                {props.effectSvgChildren}
-              </PersistentEffectsLayer>
-              {cursor.mark}
               <MapHeadingPlates
+                renderUnderlay={(replaced) => (
+                  <>
+                    {compactLabels && !areaVisible && (
+                      <CompactMovementPrices
+                        replaced={replaced}
+                        hexes={renderedHexes}
+                        tacticalMapProjectionLookup={reachPrices}
+                        destination={destination}
+                        traces={props.movementTraces}
+                        hoveredHex={
+                          props.hoverMpCost === undefined ? null : hoveredHex
+                        }
+                        hoverMpCost={props.hoverMpCost}
+                      />
+                    )}
+
+                    <OptionalLayers
+                      layerState={interaction.layerState}
+                      objectives={objectives}
+                      tokens={tokens}
+                      orderedTokens={orderedTokens}
+                      friendlySide={friendlySide}
+                      minefields={props.combatState?.minefields}
+                      mission={props.mission}
+                      radius={props.radius}
+                      spectator={props.spectator}
+                      hexTerrain={props.hexTerrain}
+                    />
+
+                    {!isIsometricView && (
+                      <UnitTokensLayer
+                        orderedTokens={orderedTokens}
+                        movementAnimationsByUnit={movementAnimationsByUnit}
+                        events={events}
+                        tokens={tokens}
+                        onTokenClick={handleTokenClick}
+                        onTokenDoubleClick={handleTokenDoubleClick}
+                        isIsometricView={isIsometricView}
+                        isometricOcclusionUnitIds={isometricOcclusionUnitIds}
+                        combatProjectionValidTargetUnitIds={
+                          combatProjectionValidTargetUnitIds
+                        }
+                        tacticalMapProjectionLookup={
+                          tacticalMapProjectionLookup
+                        }
+                      />
+                    )}
+
+                    <PersistentEffectsLayer tokens={tokens} events={events}>
+                      <AttackEffectsLayer
+                        events={events}
+                        tokens={tokens}
+                        mapId={mapId}
+                      />
+                      {props.effectSvgChildren}
+                    </PersistentEffectsLayer>
+                    {cursor.mark}
+                  </>
+                )}
                 viewerSide={viewer}
                 controlInsets={interaction.controlInsets}
                 waypoints={
@@ -410,15 +435,10 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
             hoverIsometricOccluderInfo={hoverIsometricOccluderInfo}
           />
         )}
-        <MapLegends
-          boardOverridden={boardOverridden}
-          mpLegend={mpLegend}
-          onMovementModeSelect={onMovementModeSelect}
-          svgRef={interaction.svgRef}
-          viewportWidth={interaction.viewportSize?.width}
-        />
+        {!keyInView && legends}
         <MapControls
           edgeControls={props.edgeControls}
+          viewKey={keyInView ? legends : undefined}
           interaction={interaction}
           showDetails={showDetails}
           onToggleDetails={() => setShowDetails((shown) => !shown)}

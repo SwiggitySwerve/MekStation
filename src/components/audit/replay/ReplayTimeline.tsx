@@ -111,7 +111,7 @@ export function ReplayTimeline({
       {/* Timeline Track */}
       <div className="relative">
         <div
-          className={`border-edge-press focus-visible:ring-accent rounded-control relative h-11 cursor-pointer touch-none overflow-hidden border select-none focus-visible:ring-2 focus-visible:outline-none ${isDragging ? 'ring-accent/30 ring-2' : 'hover:border-accent'}`}
+          className={`border-edge-press focus-visible:ring-tactical-text-strong rounded-control relative h-11 cursor-pointer touch-none overflow-hidden border select-none focus-visible:ring-2 focus-visible:outline-none ${isDragging ? 'ring-tactical-text-strong ring-2' : 'hover:border-tactical-text-strong'}`}
           tabIndex={0}
           onPointerDown={startScrub}
           onPointerMove={(event) => {

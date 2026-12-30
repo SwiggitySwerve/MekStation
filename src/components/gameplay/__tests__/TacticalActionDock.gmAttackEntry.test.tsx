@@ -153,6 +153,25 @@ it('asks a platoon only for its troopers', async () => {
   );
 });
 
+it('shows the selected attack once in the open list and restores it on Escape', async () => {
+  const user = userEvent.setup();
+  form(ATLAS, true);
+  const trigger = screen.getByLabelText('Attack');
+  const previous = trigger.textContent;
+  const [selected, other] = await options(user, 'Attack');
+  expect(trigger).toHaveTextContent(/^1 of 2$/);
+  expect(trigger).toHaveAttribute('title', previous);
+  expect(selected).toHaveAttribute('aria-pressed', 'true');
+  expect(selected.textContent).toBe(previous);
+  await user.keyboard('{Escape}');
+  expect(trigger).toHaveFocus();
+  expect(trigger.textContent).toBe(previous);
+  await user.click((await options(user, 'Attack'))[1]);
+  expect(trigger.textContent).toBe(other.textContent);
+  await user.click(trigger);
+  expect(trigger).toHaveTextContent(/^2 of 2$/);
+});
+
 it('has no fields for an attack that cannot be corrected', async () => {
   const user = userEvent.setup();
   form(ATLAS, true);
@@ -162,4 +181,27 @@ it('has no fields for an attack that cannot be corrected', async () => {
   await user.click((await options(user, 'Attack'))[1]);
   expect(screen.getByLabelText('Result')).toBeInTheDocument();
   expect(screen.getByLabelText('Points Lost')).toHaveValue(5);
+});
+
+it('gives the attack list the field space and keeps an unfinished ruling', async () => {
+  const user = userEvent.setup();
+  form(ATLAS);
+  await user.clear(screen.getByLabelText('Points Lost'));
+  await user.type(screen.getByLabelText('Points Lost'), '3');
+  const proposal = screen.getByTestId('gm-attack-changes').textContent;
+  const calls = onChange.mock.calls.length;
+
+  for (const close of ['escape', 'same choice']) {
+    const [checked] = await options(user, 'Attack');
+    expect(screen.queryByLabelText('Result')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Points Lost')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add a Location' })).toBeNull();
+    // Keep the preview beside the approval action while there is a draft.
+    expect(screen.getByTestId('gm-attack-changes').textContent).toBe(proposal);
+    if (close === 'escape') await user.keyboard('{Escape}');
+    else await user.click(checked);
+    expect(screen.getByLabelText('Attack')).toHaveFocus();
+    expect(screen.getByLabelText('Points Lost')).toHaveValue(3);
+    expect(onChange).toHaveBeenCalledTimes(calls);
+  }
 });

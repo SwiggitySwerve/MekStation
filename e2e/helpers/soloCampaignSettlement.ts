@@ -272,6 +272,7 @@ export async function checkSettledDesk(
   );
   expect(unitIds).toHaveLength(1);
   expect(pilotIds).toHaveLength(1);
+  expect(before.pilots.map((pilot) => pilot.pilotId)).toContain(pilotIds[0]);
   for (const original of before.pilots) {
     const pilot = after.pilots.find((row) => row.pilotId === original.pilotId)!;
     if (!pilotIds.includes(pilot.pilotId)) {
@@ -279,10 +280,23 @@ export async function checkSettledDesk(
       continue;
     }
     expect(pilot.campaignMissions).toBe(original.campaignMissions + 1);
-    expect(pilot.xp).toBeGreaterThan(original.xp);
-    await expect(summary(page, 'Roster and Readiness')).toContainText(
-      pilot.xp + ' XP',
+    const facts = summary(page, 'Roster and Readiness')
+      .getByTestId('solo-roster-unit-' + unitIds[0])
+      .getByRole('definition')
+      .filter({ has: page.getByText(pilot.pilotName, { exact: true }) });
+    // A pilot killed in action can still earn kill XP but gets no scenario XP.
+    if (pilot.status === 'kia') {
+      expect(pilot.xp).toBeGreaterThanOrEqual(original.xp);
+      await expect(facts.getByText('KIA', { exact: true })).toBeVisible();
+    } else {
+      expect(pilot.xp).toBeGreaterThan(original.xp);
+    }
+    expect(pilot.campaignXpEarned - original.campaignXpEarned).toBe(
+      pilot.xp - original.xp,
     );
+    await expect(
+      facts.getByText(pilot.xp + ' XP', { exact: true }),
+    ).toBeVisible();
   }
   for (const original of before.units) {
     const { unitId } = original.unit;

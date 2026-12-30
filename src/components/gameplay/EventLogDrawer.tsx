@@ -9,10 +9,7 @@ import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import {
-  FOCUS_RING_INSET_CLASSES,
-  SR_ONLY_CLASSES,
-} from '@/utils/accessibility';
+import { SR_ONLY_CLASSES } from '@/utils/accessibility';
 import { plural } from '@/utils/formatting/plural';
 
 import scrollStyles from './compactBattle/BattleScroll.module.css';
@@ -180,7 +177,7 @@ export function EventLogDrawer({
             onClick={onJumpToLatest}
             aria-label="Jump to latest"
             title="Jump to latest"
-            className={`text-text-theme-primary rounded-tag grid size-11 shrink-0 place-items-center ${FOCUS_RING_INSET_CLASSES}`}
+            className="text-text-theme-primary rounded-tag grid size-11 shrink-0 place-items-center"
             data-testid="event-log-jump-latest"
           >
             <AppIcon name="arrow-up" size="inline" aria-hidden="true" />
@@ -191,7 +188,7 @@ export function EventLogDrawer({
           onClick={onClose}
           aria-label="Close event log"
           title="Close event log (Esc)"
-          className={`text-text-theme-secondary hover:text-text-theme-primary rounded-tag grid size-11 shrink-0 place-items-center ${FOCUS_RING_INSET_CLASSES}`}
+          className="text-text-theme-secondary hover:text-text-theme-primary rounded-tag grid size-11 shrink-0 place-items-center"
           data-testid="event-log-close"
         >
           <AppIcon name="close" size="inline" aria-hidden="true" />

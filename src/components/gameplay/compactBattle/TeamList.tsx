@@ -5,6 +5,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 
+import { SideMark } from '@/components/multiplayer/SideMark';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
@@ -114,6 +115,7 @@ export function TeamList({
           queue.phase,
         );
         const focused = focusedId === id;
+        const look = sideLook(side, viewer);
         const short = labels.get(id);
         const pilot = pilotInName(unit);
         const label =
@@ -125,6 +127,7 @@ export function TeamList({
               className={teamStyles.item}
               data-unit-id={id}
               data-side={side}
+              style={status === 'active' ? { color: look.ink } : undefined}
               tabIndex={id === tabStop ? 0 : -1}
               aria-pressed={focused}
               aria-current={status === 'active' ? 'true' : undefined}
@@ -140,7 +143,7 @@ export function TeamList({
             >
               <AppIcon
                 name={focused ? 'location' : 'mech'}
-                className={`size-5 shrink-0 ${focused ? '' : sideLook(side, viewer).textClass}`}
+                className={`size-5 shrink-0 ${look.textClass}`}
               />
               <span>
                 {short ?? name}
@@ -154,9 +157,7 @@ export function TeamList({
               <span className="sr-only" data-status={status}>
                 {summary}
               </span>
-              {status === 'active' && (
-                <span className={styles.activeDot} aria-hidden="true" />
-              )}
+              {status === 'active' && <SideMark side={side} compact />}
               {status === 'completed' && <AppIcon name="check" size="inline" />}
             </button>
             {record?.id === id && record.button}

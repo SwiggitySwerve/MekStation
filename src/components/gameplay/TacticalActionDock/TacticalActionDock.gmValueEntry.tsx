@@ -8,7 +8,10 @@ import type {
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
-import { ammoBinLabel } from '@/lib/campaign/repair/partDisplayName';
+import {
+  ammoBinLabel,
+  ammoBinPlace,
+} from '@/lib/campaign/repair/partDisplayName';
 import { Facing, GameSide } from '@/types/gameplay';
 import { battleSides } from '@/utils/gameplay/battleSides';
 import {
@@ -17,6 +20,7 @@ import {
   tracksHeat,
 } from '@/utils/gameplay/gmCorrectionRules';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IGmTacticalCommandPreviewRequest } from './TacticalActionDock.gmIntervention';
 
@@ -24,6 +28,9 @@ import { ChoiceField, NumberField, whole } from '../compactBattle/BattleFields';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { BattleRow } from '../compactBattle/BattleWindow';
 import { FACING_LABELS, FACING_ORDER } from '../FacingPicker.model';
+import { useBoardDirections } from '../HexMapDisplay/BoardDirections';
+import { facingDegrees } from '../HexMapDisplay/projection';
+import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
 import { turnSideLabel } from '../turnSequence/turnPresentation';
 import { numbered } from './gmAttackChoices';
 import { AttackEntry } from './TacticalActionDock.gmAttackEntry';
@@ -106,16 +113,28 @@ function HeatAmmoEntry({
     });
   };
   // Two bins can share a name; the later ones are numbered.
-  const label = numbered();
-  const options = bins.map((bin) => ({
-    value: bin.binId,
-    label: label(
-      ammoBinLabel(bin)
-        .replace(/ Ammo(?=,|$)/, '')
-        .replace(', ', ' · '),
-      '',
-    ),
-  }));
+  const number = numbered();
+  const options = bins.map((bin) => {
+    // The bin supplies its storage slot. On a quad the sheet names that
+    // slot for the front or rear leg in both the picker and its trigger.
+    const location = ammoBinPlace(bin.binId) ?? bin.location;
+    const { full, short } = recordSheetWeaponLocationLabels(
+      location,
+      unit.isQuad,
+    );
+    const slot = unit.isQuad
+      ? recordSheetWeaponLocationLabels(location).full
+      : full;
+    const title = ammoBinLabel(bin)
+      .replace(/ Ammo(?=,|$)/, '')
+      .replace(', ', ' · ');
+    const label = number(title.replace(' · ' + slot, ' · ' + full), '');
+    return {
+      value: bin.binId,
+      label,
+      shortLabel: label.replace(' · ' + full, ' · ' + short),
+    };
+  });
   const heated = tracksHeat(unit);
   if (!heated && bins.length === 0) return null;
 
@@ -168,6 +187,8 @@ function readHex(text: string) {
 
 function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
   const surface = useBattleSurface();
+  const view = useBoardDirections();
+  const currentHex = React.useId();
   const [fields, setFields] = useState(() => ({
     hex: '',
     facing: unit.facing,
@@ -209,10 +230,13 @@ function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
     <>
       <BattleRow>
         <span>Tap a hex</span>
+        <span id={currentHex} hidden>
+          Current hex {coordToKey(unit.position)}
+        </span>
         <input
           className="min-h-11 w-24 bg-transparent text-right"
           aria-label="Hex"
-          aria-description={`Current hex ${coordToKey(unit.position)}`}
+          aria-describedby={currentHex}
           value={fields.hex}
           autoComplete="off"
           onChange={(event) => edit({ hex: event.target.value })}
@@ -225,7 +249,7 @@ function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
         options={FACING_ORDER.map((facing) => ({
           value: String(facing),
           label: FACING_LABELS[facing],
-          turn: 60 * FACING_ORDER.indexOf(facing),
+          turn: facingDegrees(view, facing),
         }))}
         onEdit={(value) => edit({ facing: Number(value) as Facing })}
       />
@@ -238,12 +262,12 @@ function InitiativeEntry({
   onChange,
 }: BattleEntryProps): React.ReactElement {
   const state = session.currentState;
-  const [fields, setFields] = useState(() => {
-    const winner = state.initiativeWinner ?? GameSide.Player;
-    return { winner, firstMover: state.firstMover ?? winner };
-  });
+  const winner = state.initiativeWinner ?? GameSide.Player;
+  const current = { winner, firstMover: state.firstMover ?? winner };
+  const [draft, setDraft] = useState<typeof current>();
+  const fields = draft ?? current;
   const edit = (next: typeof fields): void => {
-    setFields(next);
+    setDraft(next);
     onChange({
       family: 'turn-order',
       initiativeWinner: next.winner,
@@ -263,6 +287,7 @@ function InitiativeEntry({
       <ChoiceField
         name="first-mover"
         label="Moves First"
+        editOnReselect={!draft && pendingInitiativeWinner(session) !== null}
         value={fields.firstMover}
         options={sideOptions(session)}
         onEdit={(value) => edit({ ...fields, firstMover: value as GameSide })}
@@ -271,7 +296,7 @@ function InitiativeEntry({
   );
 }
 
-/** Controller and turns held of one marker; nothing without objectives. */
+/** Controller and rounds held of one marker; nothing without objectives. */
 function ObjectiveEntry({
   session,
   onChange,
@@ -325,7 +350,7 @@ function ObjectiveEntry({
       />
       <NumberField
         name="held"
-        label="Turns Held"
+        label="Rounds Held"
         min={0}
         max={fields.most}
         before={at(fields.objectiveId).held}

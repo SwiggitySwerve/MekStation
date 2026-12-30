@@ -4,27 +4,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 
+import { battleWindowStyles } from './battle-window-styles.mjs';
+
 const BOARD =
   /^src\/(?:components\/(?:gameplay\/(?:GameplayLayout|SpectatorView|battleDemo\/Demo(?:Board|Sheet)|compactBattle\/PlayableBattle|soloBattle\/SoloBattleBoard)|multiplayer\/NetworkedGameSurface|audit\/replay\/GameReplayPage(?:\.\w+)?)|pages-modules\/gameplay\/(?:GuidedBattle(?:Viewer|Page)|games\/GameReplayScreen)|pages-modules\/multiplayer\/LobbyMatchHeader)\.tsx$/;
 const SURFACE =
   /\b(?:GameplayLayout|SpectatorView|NetworkedGameSurface|SoloBattleBoard|CoopMissionTacticalPanel|GuidedBattleViewer|GameReplayScreen)\b/;
-const PARTS = 'src/components/gameplay/compactBattle/';
 const SHARED = /^src\/components\/(?:ui|shared)(?:\/|$)/;
 const APP =
-  /^(?:PageLayout|Stepper|Select|Input|Checkbox|Button|Card|Notice|Toast|ToastProvider|useToast|Tooltip|Disclosure|ActionMenu|(?:Confirm)?Dialog|Modal(?:Overlay)?|DialogTemplate)$/;
-const BACKGROUND =
-  /(?<![\w-])bg-(?!transparent\b|none\b|inherit\b|clip-|size-|position-)[\w\-/.[\]#%(),]+/g;
-const EFFECT =
-  /(?<![\w-])(?:backdrop-blur(?:-[\w-]+)?|shadow-(?:2?xs|sm|md|lg|xl|2xl|inner|\[[^\]]+\])|(?<=className=["'\x60][^"'$\x60\n]{0,600})shadow(?=\s|["'\x60]))/g;
-const DIALOG =
-  /<dialog\b|(?<!\[)\brole\s*=\s*\{?\s*['"](?:alert)?dialog['"]|\bserviceNotice\b/g;
-const PAINT =
-  /(?<![-\w])(?:background(?:Color|Image|-color|-image)?|--tool-glass)\s*:\s*([^;}\n]+)/g;
-const STYLE =
-  /(?<![-\w])(?:backdrop-filter|backdropFilter|box-shadow|boxShadow)\s*:\s*([^;}\n]+)/g;
-
+  /^(?:PageLayout|Stepper|Select|Input|Checkbox|Button|Card|CardSection|PressCard|LoadingCards|Notice|Toast|ToastProvider|useToast|Tooltip|Disclosure|ActionMenu|(?:Confirm)?Dialog|Modal(?:Overlay)?|DialogTemplate)$/;
 function resolve(file, specifier) {
-  if (specifier.startsWith('@/')) return 'src/' + specifier.slice(2);
+  if (specifier.startsWith('@/'))
+    return path.posix.join('src', specifier.slice(2));
   if (specifier.startsWith('.'))
     return path.posix.join(path.posix.dirname(file), specifier);
   return '';
@@ -39,8 +30,51 @@ function appWindow(from, names = []) {
   )
     return false;
   return (
-    APP.test(path.posix.basename(from)) || names.some((name) => APP.test(name))
+    APP.test(
+      path.posix.basename(
+        from.replace(/\.[jt]sx?$/, '').replace(/\/index$/, ''),
+      ),
+    ) || names.some((name) => APP.test(name))
   );
+}
+
+// Cached import signals retain named imports, but not the original names
+// of re-exports or the members used through a namespace.
+function sharedNames(file, code, imp) {
+  const names = imp.importedNames ?? [];
+  if (names.length && !names.includes('*')) return names;
+  const tree = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+  const members = [...names];
+  const namespaces = new Set();
+  for (const node of tree.statements) {
+    if (node.moduleSpecifier?.text !== imp.specifier) continue;
+    if (ts.isExportDeclaration(node) && !node.isTypeOnly) {
+      if (node.exportClause && ts.isNamedExports(node.exportClause)) {
+        for (const el of node.exportClause.elements)
+          if (!el.isTypeOnly) members.push((el.propertyName ?? el.name).text);
+      }
+    }
+    const binding = node.importClause?.namedBindings;
+    if (binding && ts.isNamespaceImport(binding))
+      namespaces.add(binding.name.text);
+  }
+  function visit(node) {
+    if (ts.isIdentifier(node) && namespaces.has(node.text)) {
+      const parent = node.parent;
+      if (ts.isPropertyAccessExpression(parent)) members.push(parent.name.text);
+      if (ts.isElementAccessExpression(parent))
+        members.push(parent.argumentExpression.text);
+      if (
+        ts.isVariableDeclaration(parent) &&
+        ts.isObjectBindingPattern(parent.name)
+      )
+        for (const el of parent.name.elements)
+          members.push((el.propertyName ?? el.name).text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  if (namespaces.size) visit(tree);
+  return members;
 }
 
 /** Follow JSX supplied by the caller: a sibling, the surrounding frame or a
@@ -68,6 +102,7 @@ function checkBoardCallers(modules, pending, inspect, fault, targetFor) {
           exports.set(spec.name.text, {
             from,
             name: (spec.propertyName ?? spec.name).text,
+            line: line(tree, spec),
           });
       }
       if (ts.isImportDeclaration(node)) {
@@ -77,6 +112,8 @@ function checkBoardCallers(modules, pending, inspect, fault, targetFor) {
         if (clause.name)
           imports.set(clause.name.text, { from, name: 'default' });
         const names = clause.namedBindings;
+        if (names && ts.isNamespaceImport(names))
+          imports.set(names.name.text, { from, name: '*' });
         if (names && ts.isNamedImports(names))
           for (const spec of names.elements)
             if (!spec.isTypeOnly)
@@ -145,7 +182,11 @@ function checkBoardCallers(modules, pending, inspect, fault, targetFor) {
         if (targetFor(imp.from)) pending.add(imp.from);
         return;
       }
-      if (appWindow(imp.from, [imp.name])) {
+      const member =
+        imp.name === '*' && ts.isPropertyAccessExpression(owner)
+          ? owner.name.text
+          : imp.name;
+      if (appWindow(imp.from, [member])) {
         fault(file, line(tree, id), 'App window');
         return;
       }
@@ -163,6 +204,10 @@ function checkBoardCallers(modules, pending, inspect, fault, targetFor) {
       const forwarded = child.exports.get(imp.name);
       if (entry) follow(child, entry.initializer ?? entry.body);
       else if (forwarded) {
+        if (appWindow(forwarded.from, [forwarded.name])) {
+          fault(next, forwarded.line, 'App window');
+          return;
+        }
         const target = targetFor(forwarded.from);
         if (target) pending.add(target);
       } else if (tag) pending.add(next);
@@ -174,7 +219,9 @@ function checkBoardCallers(modules, pending, inspect, fault, targetFor) {
         child.arguments.length &&
         ts.isStringLiteralLike(child.arguments[0])
       ) {
-        const next = targetFor(resolve(file, child.arguments[0].text));
+        const from = resolve(file, child.arguments[0].text);
+        if (appWindow(from)) fault(file, line(tree, child), 'App window');
+        const next = targetFor(from);
         if (next) pending.add(next);
       }
       reference(child);
@@ -251,81 +298,7 @@ export function openBattleWindowOwner(root, report) {
       kind + '. Use the shared battle parts in compactBattle/BattleWindow.',
     );
   }
-  function inspect(file, code, firstLine = 1) {
-    const sheet = file.endsWith('.css');
-    if (file === PARTS + 'BattleButton.module.css') return;
-    const check = (pattern, kind, skip = () => false) => {
-      for (const match of code.matchAll(pattern)) {
-        if (skip(match)) continue;
-        fault(
-          file,
-          firstLine + code.slice(0, match.index).split('\n').length - 1,
-          kind,
-        );
-      }
-    };
-    if (!sheet) {
-      check(
-        BACKGROUND,
-        'Window background',
-        ([token]) =>
-          // The private handoff hides the previous player's orders.
-          (file === 'src/components/multiplayer/sharedScreen.tsx' &&
-            token === 'bg-surface-deep') ||
-          token.startsWith('bg-(--side-color)') ||
-          /^bg-tactical-text(?:-secondary)?\/(?:[1-9]|[12]\d|30|\[0\.03\])$/.test(
-            token,
-          ) ||
-          (file.endsWith('/TacticalTurnRail.tokens.ts') &&
-            token === 'bg-tactical-text-secondary') ||
-          /^(?:bg-(?:tactical-(?:primary|danger|warning|border|heat|damage|allied|opposing|success|accent)|accent|current|success|warning|danger|heat-|damage-))/.test(
-            token,
-          ),
-      );
-      check(EFFECT, 'Independent window style');
-      if (file !== PARTS + 'BattleWindow.tsx')
-        check(DIALOG, 'Independent dialog');
-    }
-    check(PAINT, 'Window background', ([, value]) => {
-      const paint = value.trim().replace(/^['"]/, '');
-      if (
-        /^(?:none|transparent|inherit|unset|initial|currentColor)\b/.test(paint)
-      )
-        return true;
-      if (
-        file.endsWith('/HexMapDisplay.tsx') &&
-        paint.startsWith('BOARD_SURROUND_BACKDROP')
-      )
-        return true;
-      if (file.endsWith('/SideMark.tsx') && paint.startsWith('sideInk(side)'))
-        return true;
-      if (
-        file.endsWith('/BattleRoster.module.css') &&
-        paint === 'var(--tactical-text-secondary)'
-      )
-        return true;
-      if (
-        /^color-mix\(in srgb, var\(--tactical-text(?:-strong)?\) (?:[1-9]|[12]\d)%, transparent\)/.test(
-          paint,
-        )
-      )
-        return true;
-      // Status marks, active orders and side colours encode battle data.
-      return (
-        /^var\(--(?:tactical-(?:primary|danger|warning|border|heat|damage|allied|opposing|success|accent)|side-|heat-|damage-|edge-)/.test(
-          paint,
-        ) ||
-        /^color-mix\([^\n]*(?:--tactical-(?:primary|danger|warning|border|heat|damage|allied|opposing|success|accent)|--side-)/.test(
-          paint,
-        )
-      );
-    });
-    check(STYLE, 'Independent window style', ([, value]) =>
-      /^(?:none\b|var\(--button-rim\)|inset 0 0 0 1(?:\.5)?px (?:currentColor|var\(--tactical-(?:primary|border-strong)\)))/.test(
-        value,
-      ),
-    );
-  }
+  const inspect = battleWindowStyles(fault);
   return {
     visit(file, code, signals) {
       if (!file.startsWith('src/')) return;
@@ -346,15 +319,7 @@ export function openBattleWindowOwner(root, report) {
             if (name.endsWith('.css') && fs.existsSync(path.join(root, name)))
               pending.add(name);
           }
-          inspect(
-            file,
-            css.replace(
-              /color-mix\([^;{}]*\)/g,
-              (part) =>
-                part.replace(/\s+/g, ' ') +
-                '\n'.repeat(part.split('\n').length - 1),
-            ),
-          );
+          inspect(file, css);
           continue;
         }
         const { code, signals } = modules.get(file);
@@ -363,7 +328,10 @@ export function openBattleWindowOwner(root, report) {
           if (imp.isTypeOnly) continue;
           const name = resolve(file, imp.specifier);
           if (!name) continue;
-          if (appWindow(name, imp.importedNames))
+          if (
+            SHARED.test(name) &&
+            appWindow(name, sharedNames(file, code, imp))
+          )
             fault(file, imp.line, 'App window');
           if (name.startsWith('src/components/ui')) continue;
           const target = targetFor(name);

@@ -301,21 +301,33 @@ export function ChoiceField({
   triggerHost,
   triggerIcon,
   triggerLabel,
+  openLabel,
+  disclosure,
+  editOnReselect,
 }: IField & {
+  /** The displayed default can itself be an action, such as targeting a pod. */
+  readonly editOnReselect?: boolean;
   /** A pinned control opens its list among the scrolling fields. */
   readonly triggerHost?: HTMLDivElement | null;
   readonly triggerIcon?: AppIconName;
   readonly triggerLabel?: string;
+  /** Replace a long value while its checked row is visible in the list. */
+  readonly openLabel?: string;
+  /** A form can lend the space below the trigger to the open list. */
+  readonly disclosure?: readonly [boolean, (open: boolean) => void];
   readonly options: ReadonlyArray<{
     value: string;
     label: string;
+    /** A short reading on the trigger. The picker and tooltip retain the full label. */
+    shortLabel?: string;
     turn?: number;
   }>;
   readonly wide?: boolean;
   readonly testId?: string;
 }): React.ReactElement {
   const choicesId = React.useId();
-  const [open, setOpen] = React.useState(false);
+  const local = React.useState(false);
+  const [open, setOpen] = disclosure ?? local;
   const trigger = React.useRef<HTMLButtonElement>(null);
   const host = React.useContext(LocationHost);
   const inHeading = name === 'location' && host;
@@ -359,7 +371,11 @@ export function ChoiceField({
       {triggerIcon ? (
         <AppIcon name={triggerIcon} size="control" />
       ) : (
-        <strong>{render(chosen)}</strong>
+        <strong>
+          {open && openLabel
+            ? openLabel
+            : (chosen?.shortLabel ?? render(chosen))}
+        </strong>
       )}
       <AppIcon name={open ? 'chevron-up' : 'chevron-down'} size="inline" />
     </button>
@@ -396,7 +412,8 @@ export function ChoiceField({
               value={option.value}
               aria-pressed={option.value === value}
               onClick={() => {
-                onEdit(option.value);
+                if (option.value !== value || editOnReselect)
+                  onEdit(option.value);
                 close();
               }}
             >

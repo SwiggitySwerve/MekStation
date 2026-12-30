@@ -20,12 +20,13 @@
   text-align: center;
 }
 
-/* Keep the two groups independent of drawers so a tap never costs a second tap. */
+/* The two rails use the shared open rim. BattleWindow marks pressed tools
+   inside the flat flyout even when it suppresses button shadows. */
 .lens {
-  composes: glass dims focus taps from './BattleButton.module.css';
+  composes: glass dims focus taps marksOpen from './BattleButton.module.css';
 }
 .parents {
-  composes: glass focus taps from './BattleButton.module.css';
+  composes: glass focus taps marksOpen from './BattleButton.module.css';
 }
 .spin {
   composes: turns dims focus taps from './BattleButton.module.css';
@@ -74,10 +75,6 @@
 .spin [data-testid='isometric-rotation-heading'] {
   display: none;
 }
-.lens button[aria-pressed='true'] {
-  color: var(--tactical-primary);
-}
-
 .parents {
   position: absolute;
   top: var(--tool-top);
@@ -206,7 +203,6 @@
 }
 :is(.lens, .parents, .spin) button:enabled:active {
   background-color: color-mix(in srgb, var(--tactical-text) 12%, transparent);
-  color: var(--tactical-primary);
 }
 :is(.lens, .parents) > button ~ button::after,
 .spin::after {
@@ -222,17 +218,6 @@
 .spin::after {
   inset: 6px auto 6px 50%;
   width: 1px;
-}
-.parents button:is([aria-expanded='true'], :focus-visible),
-.flyout .tools button[aria-pressed='true'],
-.flyout .actions button[aria-pressed='true'] {
-  color: var(--tactical-primary);
-  background-color: color-mix(
-    in srgb,
-    var(--tactical-primary) 14%,
-    transparent
-  );
-  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 /* Paint the entire touch target, including the transparent mouse rim. */
 @media (pointer: coarse), (max-width: 599.98px) {
@@ -256,13 +241,7 @@
   width: min(15rem, 100cqw - 117px);
   text-align: left;
 }
-.flyout
-  .actions
-  :is(
-    [role='group'][aria-labelledby],
-    [role='status'],
-    [data-testid='withdraw-disclosure']
-  ) {
+.flyout .actions :is([role='group'][aria-labelledby], [role='status']) {
   position: static;
   flex-basis: 100%;
   width: min(15rem, 100%);
@@ -274,13 +253,36 @@
   border-radius: var(--control-radius);
   padding: 8px;
 }
-.flyout .danger div:has(> [data-testid='withdraw-disclosure']:not([hidden])) {
+/* Withdraw replaces the menu. Show the four edges and both answers at
+   once, with no scroll between the warning and the irreversible action. */
+.flyout
+  .actions:has([data-withdraw-options])
+  > :is(div, button, a, details):not(.danger),
+.flyout
+  .danger:has([data-withdraw-options])
+  > div
+  > :is(div, button, details):not([data-withdraw-options]),
+.flyout .danger [data-withdraw-options] > button[data-battle-action] {
+  display: none;
+}
+.flyout .danger [data-withdraw-options] {
   width: 100%;
   min-width: 0;
 }
-.flyout .danger [data-testid='withdraw-edge-picker'] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.flyout [data-withdraw-options] [data-battle-row] {
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  border-left: 1px solid var(--edge-box);
+}
+.flyout [data-withdraw-options] [data-battle-row] > span {
+  padding-inline: 4px;
+}
+@container battle (width < 560px) and (height < 560px) {
+  .flyout [data-withdraw-options] [data-battle-row] {
+    font-size: 12px;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .flyout .tools button,
@@ -412,11 +414,7 @@
 }
 .flyout
   .actions
-  :is(
-    [role='group'][aria-labelledby],
-    [data-testid='withdraw-disclosure'],
-    [data-order-confirmation]
-  ) {
+  :is([role='group'][aria-labelledby], [data-order-confirmation]) {
   position: static;
   width: 100%;
   max-height: none;
@@ -520,13 +518,7 @@
   width: 272px;
 }
 /* Single actions can finish the first row. Keep confirmations full width. */
-.flyout
-  .danger:not(
-    :has(
-      [data-order-confirmation],
-      [data-testid='withdraw-disclosure']:not([hidden])
-    )
-  ) {
+.flyout .danger:not(:has([data-order-confirmation], [data-withdraw-options])) {
   flex-basis: auto;
 }
 @container battle (height < 400px) and (orientation: landscape) {
@@ -536,6 +528,14 @@
     ) {
     justify-self: end;
   }
+}
+
+/* The pad spans three 44px keys with two 2px gutters. Keep both answers
+   beside it and leave no scroll between the question and the red check. */
+[data-phone-battle]
+  [data-battle-window].flyout[data-phone-menu]:has([data-withdraw-options]) {
+  width: 236px;
+  max-height: 144px;
 }
 
 [data-phone-battle]

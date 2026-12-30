@@ -3,6 +3,7 @@ import type { IAttackResolvedPayload, IHitGroup } from '@/types/gameplay';
 import { shotWeaponName } from '@/lib/battle-session/battleWeaponNames';
 
 import { humanLocation } from '../damageFeedback';
+import { damageLocationShortLabel } from '../effects/damageEffectHelpers';
 import { rollComparison } from '../rollReadout';
 import { ShotOutcomeKind, type IShotOutcome } from './shotOutcome';
 
@@ -39,23 +40,26 @@ function hitDetail(payload: IHitDetail, placement: 'inline' | 'heading') {
   const heat = payload.targetHeat ? `+${payload.targetHeat} heat` : '';
   const place =
     groups?.places ?? (payload.location ? humanLocation(payload.location) : '');
-  if (damage === undefined && !place) return { text: '' };
+  if (damage === undefined && !place) return {};
   if (placement === 'heading' || damage === undefined) {
     const detail = [place, heat].filter(Boolean).join(', ');
-    return { damage, text: detail ? `: ${detail}` : '' };
+    return { damage, impact: detail || undefined };
   }
   const where = groups ? ` (${place})` : place ? ` to ${place}` : '';
-  return { text: `: ${damage} damage${where}${heat ? `, ${heat}` : ''}` };
+  return { impact: `${damage} damage${where}${heat ? `, ${heat}` : ''}` };
 }
 
 export function formatAttackHitDetail(payload: IHitDetail): string {
-  return hitDetail(payload, 'inline').text;
+  const { impact } = hitDetail(payload, 'inline');
+  return impact ? `: ${impact}` : '';
 }
 
-interface IAttackSummary {
+export interface IAttackSummary {
+  readonly weapon: string;
   readonly action: string;
   readonly roll: string;
   readonly detail: string;
+  readonly impact?: string;
   /** Only present when the heading takes the total out of the sentence. */
   readonly damage?: number;
 }
@@ -83,11 +87,25 @@ export function attackSummary(
   const action = `${weapon} ${verb}${target ? ` ${target}` : absorbed ? ' the target' : ''}`;
   const detail = payload.hit ? hitDetail(payload, placement) : undefined;
   return {
+    weapon,
     action,
     roll,
-    detail: `${detail?.text ?? ''}${arc}`,
+    detail: `${detail?.impact ? `: ${detail.impact}` : ''}${arc}`,
+    impact: detail?.impact,
     damage: detail?.damage,
   };
+}
+
+/** A group stopped by cover has no location to mark on the target. */
+export function shotLocationCodes(shot: IAttackResolvedPayload): string {
+  if (!shot.hit) return '';
+  const places = shot.hitGroups?.length
+    ? shot.hitGroups.map((group) => group.location)
+    : [shot.location];
+  const codes = places.flatMap((place) =>
+    place ? [damageLocationShortLabel(place) ?? humanLocation(place)] : [],
+  );
+  return [...new Set(codes)].join(', ');
 }
 
 export function attackSentence(

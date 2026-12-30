@@ -69,7 +69,7 @@ const EndPhaseCommand: ITacticalCommand = {
 const NextTurnCommand: ITacticalCommand = {
   id: 'heat-end.next-turn',
   category: 'heat-end',
-  label: 'Next Turn',
+  label: 'Next Round',
   hotkey: 'Enter',
   phaseConstraints: [GamePhase.End],
   requiresConfirmation: false,

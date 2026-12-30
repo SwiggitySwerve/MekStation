@@ -2,7 +2,10 @@ import React from 'react';
 
 import type { TargetProjection } from './TacticalUnitInspectorViewPrimitives';
 
-import { useBattleSurface } from '../compactBattle/BattleSurface';
+import {
+  useBattleSurface,
+  useMapSideLook,
+} from '../compactBattle/BattleSurface';
 import { BattleRow, BattleSection } from '../compactBattle/BattleWindow';
 import { TARGET_BAND_LABEL } from './damageBandLabels';
 import {
@@ -28,14 +31,22 @@ function TargetHeader({
   readonly projection: TargetProjection;
 }): React.ReactElement {
   const { name, designation } = inspectorIdentity(projection);
+  const look = useMapSideLook()(projection.unitId);
   return (
     <header>
       <span className="sr-only">Opposing unit:</span>
       <BattleRow className="flex-wrap">
         <div
-          className="text-tactical-opposing mr-auto min-w-0 text-sm font-semibold"
+          className={`mr-auto min-w-0 text-sm font-semibold ${look && look.tone !== 'side' ? look.textClass : 'text-tactical-text-strong'}`}
           data-testid="inspector-unit-name"
         >
+          {/* Extra side pigments are for marks. Keep the words legible on paper too. */}
+          {look?.tone === 'side' && (
+            <span
+              aria-hidden="true"
+              className={`mr-1 inline-block size-2 ${look.varClass} ${look.markClass}`}
+            />
+          )}
           {name}
         </div>
         <StatusFlags projection={projection} />

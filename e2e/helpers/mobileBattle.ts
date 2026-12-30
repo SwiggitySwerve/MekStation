@@ -1,7 +1,7 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** The real map clipped to the device, less the union of visible controls.
- * Include the transparent margin of a tap target and the entire open panel.
+ * Include full tap targets and open panels except the read-only unit record.
  * Exclude map content (units, labels, lines of sight and hex markings). */
 export function clearBoardPercent(root: Element): number {
   const map = root
@@ -15,18 +15,23 @@ export function clearBoardPercent(root: Element): number {
   const selectors = [
     '[data-map-fit-inset]',
     '[data-map-label-inset]',
+    '[data-camera-view]',
     '[data-battle-panel]',
+    '[data-battle-window]:popover-open',
+    'dialog[open]',
+    '[data-testid="map-mark-key"]',
     '[data-testid="compact-round-bar"]',
     '[data-phone-menu]',
     '[data-testid="compact-panel"] > div',
     '[data-testid="minimap"]',
     '[aria-label="Initiative order"]',
     '[data-testid="facing-picker-overlay"]',
+    '[data-testid="movement-budget-resolver-none"]',
     '[data-testid="movement-lock-in-summary"]',
     '[data-testid="compact-shot-results"] [role="region"]',
     '[data-testid="compact-controls"] [role="alert"]',
     '[data-testid="compact-controls"] [role="status"]',
-    'button:not(svg *)',
+    ':is(button, a[href], select, input, summary):not(svg *)',
   ];
   // A group is a transparent frame around parts that are painted one by one:
   // the map shows and takes taps between them. Count its parts, as the map
@@ -46,6 +51,12 @@ export function clearBoardPercent(root: Element): number {
       el.getAttribute('data-map-label-inset') === 'group' ? parts(el) : [el],
     )
     .filter((el) => {
+      // Exempt only the record itself and its contents. Other controls count
+      // even where the record covers them.
+      if (
+        el.closest('[data-battle-panel="unit"][data-unit-record="read-only"]')
+      )
+        return false;
       if (
         !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
       )
@@ -58,14 +69,18 @@ export function clearBoardPercent(root: Element): number {
         )
       )
         return false;
-      // Scrollable panel contents are clipped by their owner. The movement
-      // drawer can extend outside the tab rail in portrait.
+      // A modal or adjustment bubble paints above its parent's scrolling panel.
+      if (el.matches(':popover-open, :modal')) return true;
+      // A group has no covering panel box. Keep its parts and tap targets
+      // even when display: contents puts them several levels below it.
+      // Ordinary orders can extend a drawer outside the tab rail in portrait.
       const panel = el.closest<HTMLElement>(
         '[data-battle-panel], [data-phone-menu]',
       );
       return (
         !panel ||
         el === panel ||
+        panel.dataset.mapLabelInset === 'group' ||
         (el.parentElement === panel && panel.dataset.battlePanel === 'orders')
       );
     })
@@ -77,13 +92,19 @@ export function clearBoardPercent(root: Element): number {
         right: Math.min(right, r.right),
         bottom: Math.min(bottom, r.bottom),
       };
+      if (el.matches(':popover-open, :modal')) return box;
       // A row that is scrolled out of its list covers nothing.
       for (
         let up = el.parentElement;
         up && up !== root;
         up = up.parentElement
       ) {
-        if (!/auto|scroll/.test(getComputedStyle(up).overflowY)) continue;
+        const style = getComputedStyle(up);
+        if (
+          style.display === 'contents' ||
+          !/auto|scroll/.test(style.overflowY)
+        )
+          continue;
         const list = up.getBoundingClientRect();
         box.x = Math.max(box.x, list.left);
         box.y = Math.max(box.y, list.top);
@@ -147,8 +168,8 @@ export async function showPad(page: Page, open = true): Promise<void> {
 export async function expectClearBoard(
   page: Page,
   state: string,
+  battle: Locator = page.locator('[data-phone-battle]'),
 ): Promise<number> {
-  const battle = page.locator('[data-phone-battle]');
   await expect(battle).toBeVisible();
   const percent = await battle.evaluate(clearBoardPercent);
   const { width, height } = page.viewportSize()!;
@@ -160,7 +181,7 @@ export async function expectClearBoard(
 }
 
 /** The compositor opens at aiming for units with a fixed firing direction. */
-export async function confirmFacing(page: Page) {
+export async function confirmFacing(page: Page): Promise<void> {
   const lock = page.getByTestId('lock-facing');
   const wheel = page.getByTestId('attack-weapon-palette');
   await expect(lock.or(wheel)).toBeVisible();
@@ -168,7 +189,7 @@ export async function confirmFacing(page: Page) {
   await expect(wheel).toBeVisible();
 }
 
-export async function compareTargets(page: Page) {
+export async function compareTargets(page: Page): Promise<Locator> {
   const rows = page.getByTestId('compact-targets');
   const target = page.getByTestId('attack-focused-target');
   const line = page.getByTestId('target-list-toggle');
@@ -177,7 +198,7 @@ export async function compareTargets(page: Page) {
   return rows;
 }
 
-export async function showUnitActions(page: Page) {
+export async function showUnitActions(page: Page): Promise<Locator> {
   if (await page.locator('[data-phone-battle]').isVisible()) {
     if (!(await page.locator('[data-battle-panel="equipment"]').isVisible())) {
       const menu = page.getByTestId('compact-menu');
@@ -260,7 +281,10 @@ export const controlOverlaps = (page: Page): Promise<string[]> =>
 
 /** Undo stands in the bottom row while something is drafted, never on the pad
  * it would be mistaken for. On an upright phone it is left of the speeds. */
-export async function expectUndoClear(page: Page, state: string) {
+export async function expectUndoClear(
+  page: Page,
+  state: string,
+): Promise<void> {
   const { width, height } = page.viewportSize()!;
   const at = `${state} at ${width} x ${height}`;
   const undo = page.getByRole('button', { name: 'Undo last step' });

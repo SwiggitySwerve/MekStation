@@ -48,6 +48,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 import { MEK_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
+import { plural } from '@/utils/formatting/plural';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
@@ -751,7 +752,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         });
         expect(host.getState().phase).not.toBe(GamePhase.WeaponAttack);
         const review = screen.getByRole('button', {
-          name: /^Review \d+ shots$/,
+          name: `Review ${plural(ordered.length, 'shot')}`,
         });
         expect(controls).toContainElement(review);
         expect(review).toHaveAttribute('aria-expanded', 'false');
@@ -765,7 +766,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         expect(within(results).getByTestId('shot-outcome')).toBeVisible();
         expect(
           within(results).getByTestId('shooting-review-position'),
-        ).toHaveTextContent(/^1 of \d+$/);
+        ).toHaveTextContent(new RegExp(`^1 of ${ordered.length}$`));
         expect(results).toHaveTextContent(/Atlas/);
         expect(screen.queryByRole('dialog')).toBeNull();
         fireEvent.click(review);

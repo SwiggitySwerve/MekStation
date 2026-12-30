@@ -32,7 +32,6 @@ import { BoardButton } from '../BoardButton';
 import { BattleOutlet } from '../compactBattle/BattleSurface';
 import { MapMenuOrders } from '../compactBattle/MapMenu';
 import { PhysicalAttackIntentArrow } from '../overlays/PhysicalAttackIntentArrow';
-import { BombLoads } from './BombLoads';
 import { useFlightDraft } from './useFlightDraft';
 
 const KINDS = ['runway', 'vertical'] as const;
@@ -133,14 +132,6 @@ export function RunwayPanel({
           onClick={() => onChange(landing ? flight : null)}
         />
       </div>
-      {!landing && (
-        <BombLoads
-          unit={unit}
-          orders={orders}
-          disabled={disabled}
-          onChange={(load) => onChange({ ...orders, ...load })}
-        />
-      )}
     </>
   );
 }

@@ -24,7 +24,19 @@ export const PauseDecisionHost = React.createContext<
   HTMLElement | null | undefined
 >(undefined);
 
-/** The pause puts recovery after the missing player and before optional match controls. */
+/** Reveal a newly actionable question even when the options are open. */
+export const RevealPauseQuestion = React.createContext<
+  (() => void) | undefined
+>(undefined);
+
+/** Keep a closed network visible even when its repair tools are folded. */
 export const PauseRecoveryHost = React.createContext<
-  HTMLElement | null | undefined
+  | {
+      readonly tools: HTMLElement | null;
+      readonly request: HTMLElement | null;
+      readonly setRequestPanel: React.RefCallback<HTMLDivElement>;
+      readonly status: HTMLElement | null | undefined;
+      readonly attention: HTMLElement | null;
+    }
+  | undefined
 >(undefined);

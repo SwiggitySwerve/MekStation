@@ -23,7 +23,7 @@ export function MovementSpeed({
     >
       {mode === MovementType.Stationary || mode === MovementType.Evade ? (
         <AppIcon
-          name={mode === MovementType.Evade ? 'evade' : 'pause'}
+          name={mode === MovementType.Evade ? 'evade' : 'hold-position'}
           className="size-5"
         />
       ) : (

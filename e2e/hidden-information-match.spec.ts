@@ -532,7 +532,7 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     await row.getByRole('button', { name: 'Rough Condition' }).click();
 
     await expect(row).toContainText('Rough Condition', { timeout: 15_000 });
-    await expect(row).toContainText('Seen on Turn');
+    await expect(row).toContainText('Seen on Round');
     await expect(unit(guest.page, MINE)).toBeVisible({ timeout: 15_000 });
     expect(battle(guest)).toMatch(/warhammer/i);
     await guest.page.getByRole('button', { name: 'Reset map view' }).click();
@@ -938,7 +938,7 @@ test('a host who only watches goes back, and each side sees what it had seen the
 
     for (const { page } of [alpha, bravo])
       await expect(
-        page.getByText('The game master went back to Turn 1, Initiative.'),
+        page.getByText('The game master went back to Round 1, Initiative.'),
       ).toBeVisible({ timeout: 15_000 });
     await both(alpha.page, 'rewind-told');
     await expect(unit(alpha.page, THEIRS)).toHaveCount(0);
@@ -1027,7 +1027,7 @@ test('a host who only watches an open battle goes back, and everybody is told', 
 
     for (const { page } of [alpha, bravo])
       await expect(
-        page.getByText('The game master went back to Turn 1, Initiative.'),
+        page.getByText('The game master went back to Round 1, Initiative.'),
       ).toBeVisible({ timeout: 15_000 });
     await pictures(info, alpha.page, 'open-rewind-told');
 

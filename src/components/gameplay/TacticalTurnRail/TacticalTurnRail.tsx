@@ -91,7 +91,7 @@ export function TacticalTurnRail({
     );
   }
   const battle = useBattleSurface();
-  const label = `Turn ${turn} — ${phaseLabel} phase activation rail`;
+  const label = `Round ${turn} — ${phaseLabel} phase activation rail`;
 
   return (
     <BattleTurnList

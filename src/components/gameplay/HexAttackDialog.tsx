@@ -369,7 +369,7 @@ export function HexAttackDialog({
                               ]),
                           `Heat ${shot.heat}`,
                           ...(shot.landsTurn
-                            ? [`Lands in turn ${shot.landsTurn}`]
+                            ? [`Lands in round ${shot.landsTurn}`]
                             : []),
                           ...(shot.modifiers ?? [])
                             .filter((modifier) => modifier.value !== 0)
@@ -431,7 +431,7 @@ export function HexAttackDialog({
               ? `Heat ${heat}. ${homing ? homingHint(indirect) : round === 'flechette' ? FLECHETTE_HINT : round && isHarmless(round) ? harmlessHint(round, indirect) : indirect ? 'The shell lands after everyone has moved and hits whoever is there then.' : flakTargetId ? 'The shell bursts in the air and hits only units that fly at that height.' : 'A miss lands nearby.'} The other weapons may still fire.`
               : mayKeepFiring
                 ? `Heat ${heat}. ${ORDER_LABEL[kind].fire} ends this unit's fire. Keep Shooting lets its other weapons fire at a second target, at +1 or more.`
-                : `Heat ${heat}. This unit fires at nothing else this turn.`
+                : `Heat ${heat}. This unit fires at nothing else this round.`
             : 'No weapon chosen.'}
           {strike && ' The strike is its only melee attack.'}
         </p>
@@ -441,7 +441,7 @@ export function HexAttackDialog({
 }
 
 function homingHint(indirect: boolean): string {
-  return `The round hits an enemy unit marked by TAG ${indirect ? 'in the turn it lands' : 'this turn'}, up to ${HOMING_RADIUS} hexes from this hex. Without a mark it does nothing.`;
+  return `The shell hits an enemy unit marked by TAG ${indirect ? 'in the round it lands' : 'this round'}, up to ${HOMING_RADIUS} hexes from this hex. Without a mark it does nothing.`;
 }
 
 /** The dice depend on the unit, so no list of damage can be shown. */
@@ -451,7 +451,7 @@ const FLECHETTE_HINT =
 function harmlessHint(round: ArtilleryRound, indirect: boolean): string {
   const effect =
     round === 'smoke'
-      ? 'covers the hex where it lands and the six around it in heavy smoke for three more turns'
+      ? 'covers the hex where it lands and the six around it in heavy smoke for three more rounds'
       : 'lays mines in the hex where it lands';
   return `The shell ${effect} and hurts nobody. A miss lands nearby.${indirect ? ' It lands after everyone has moved.' : ''}`;
 }

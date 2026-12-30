@@ -106,6 +106,8 @@ export const ICON_ARTWORK = [
   'src/components/customizer/protomech/ProtoMechArmorDiagram.tsx',
   'src/components/customizer/vehicle/VehicleArmorDiagram.tsx',
   'src/components/customizer/vehicle/VehicleSixSideArmorDiagram.tsx',
+  // Each section of this diagram shows live armor and structure damage.
+  'src/components/gameplay/ArmorSilhouette.tsx',
   'src/components/gameplay/AttackIntentComposer/ShotSymbols.tsx',
   // The wheel and turn list share a live scroll gauge, not a static icon.
   'src/components/gameplay/compactBattle/BattleScrollRim.tsx',

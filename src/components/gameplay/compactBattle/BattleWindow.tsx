@@ -17,6 +17,7 @@ import { useCommandFeedback } from './useCommandFeedback';
 
 // For native elements and map controls that keep their own tag and ref.
 export const battleWindowClass = styles.window;
+export const battleActionClass = styles.action;
 
 type Place = 'round' | 'orders' | 'unit' | 'hex' | 'tools' | 'playback';
 
@@ -236,19 +237,22 @@ export function BattleRow({
   );
 }
 
-interface IActionProps extends React.ComponentPropsWithRef<'button'> {
-  readonly icon: AppIconName;
+type ActionProps = React.ComponentPropsWithRef<'button'> & {
   readonly label: string;
   readonly tone?: 'primary' | 'danger';
-}
+} & (
+    | { readonly icon: AppIconName; readonly compass?: never }
+    | { readonly compass: 'N' | 'S' | 'E' | 'W'; readonly icon?: never }
+  );
 
 export function BattleAction({
   icon,
+  compass,
   label,
   tone,
   className = '',
   ...props
-}: IActionProps): React.ReactElement {
+}: ActionProps): React.ReactElement {
   return (
     <button
       type="button"
@@ -258,7 +262,7 @@ export function BattleAction({
       className={`${styles.action} ${className}`}
       {...props}
     >
-      <AppIcon name={icon} size="control" />
+      {icon === undefined ? compass : <AppIcon name={icon} size="control" />}
     </button>
   );
 }
@@ -608,7 +612,8 @@ function NotificationRow({
 export function BattleNotifications({
   viewer = false,
 }: {
-  readonly viewer?: boolean;
+  /** A header already supplies the glass. Replay has a separate row below it. */
+  readonly viewer?: boolean | 'header';
 }): React.ReactElement | null {
   const notices = useBattleNotifications();
   if (!notices?.pending.length) return null;
@@ -623,6 +628,7 @@ export function BattleNotifications({
     return viewer ? <li key={notice.id}>{row}</li> : row;
   });
   if (!viewer) return <>{rows}</>;
+  if (viewer === 'header') return <MessageList>{rows}</MessageList>;
   return (
     <BattleWindow
       at="round"

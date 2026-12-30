@@ -33,7 +33,7 @@ function roster(pending: string[], finished = false, hidden = false) {
       value={
         {
           panel: 'roster',
-          finished: finished ? {} : undefined,
+          finished,
         } as IBattleSurface
       }
     >

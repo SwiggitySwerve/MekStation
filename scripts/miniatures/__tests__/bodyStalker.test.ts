@@ -18,7 +18,7 @@ describeBody('stalker', ({ body, raw, parts }) => {
 
   it('turns the hull above the hip belt and leaves both soles planted', () => {
     expect(parts).toHaveLength(277);
-    expect(raw.indices.length / 3).toBe(28560);
+    expect(raw.indices.length / 3).toBe(28904);
     for (const { name } of parts) {
       const lower = /^[lr]l-|^ct-(pelvis|hip)/.test(name);
       expect([name, body.finish(name).group]).toEqual([

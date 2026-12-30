@@ -133,7 +133,8 @@ export function SimpleHeatDisplay({
         className={`text-xs ${SHEET_TONE.muted}`}
         data-testid="heat-dissipation"
       >
-        Dissipation: <span className={SHEET_NUMBER}>{heatSinks}</span> heat/turn
+        Dissipation: <span className={SHEET_NUMBER}>{heatSinks}</span>{' '}
+        heat/round
       </div>
       {effects.length > 0 && (
         <div

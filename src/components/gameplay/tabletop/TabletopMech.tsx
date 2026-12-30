@@ -21,6 +21,7 @@ import {
   raisedArtYieldClipPath,
   useRaisedArtCover,
 } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.raisedArtHitPriority';
+import { TABLETOP_DEPTH } from '@/components/gameplay/HexMapDisplay/projection';
 import {
   useTabletopOccupied,
   useTabletopScale,
@@ -31,7 +32,7 @@ import {
 } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { miniaturePalette } from '@/components/gameplay/sprites/mechMiniatureProfiles';
 import { Facing } from '@/types/gameplay';
-import { coordToKey } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { miniaturePose } from '../battleMiniatures/pose';
@@ -174,6 +175,18 @@ function VisibleMiniature({
     projectTabletopVertex,
     zoom > 2.5 ? 5 : zoom > 1.15 ? 3 : 2,
   );
+  // Only the painted figure yields to a neighbour's plinth. Its own
+  // ground anchor, team base and heading stay at full size on the hex.
+  const rear = hexNeighbors(token.position)[(6 - cameraSteps) % 6];
+  let artScale = 1;
+  if (image && image.y < 0 && occupied.has(coordToKey(rear))) {
+    const gap = projection.screen(token.position).y - projection.screen(rear).y;
+    // On a steep rise keep at least half the figure legible.
+    artScale = Math.max(
+      0.5,
+      Math.min(1, (gap - BASE_RADIUS * TABLETOP_DEPTH) / -image.y),
+    );
+  }
   const outline = React.useMemo(
     () => (image ? image.outline : tacticalMarkerPath(radius, headingSteps)),
     [image, radius, headingSteps],
@@ -207,6 +220,7 @@ function VisibleMiniature({
       />
       <g
         data-testid="tabletop-mech-model"
+        transform={artScale < 1 ? `scale(${artScale})` : undefined}
         data-miniature-asset={image ? fitted?.parts[0]?.assetId : undefined}
         data-tactical-marker={image ? undefined : 'true'}
       >
@@ -222,7 +236,11 @@ function VisibleMiniature({
         {yields && (
           <>
             <clipPath id={`${clipId}-yield`} clipPathUnits="userSpaceOnUse">
-              <path d={raisedArtYieldClipPath(covers)} clipRule="evenodd" />
+              <path
+                d={raisedArtYieldClipPath(covers)}
+                clipRule="evenodd"
+                transform={artScale < 1 ? `scale(${1 / artScale})` : undefined}
+              />
             </clipPath>
             <path
               data-testid={RAISED_ART_HIT_PROXY_TEST_ID}

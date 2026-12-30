@@ -12,8 +12,9 @@ import { type ISideLook, sideLook } from './sideLook';
 
 export const BattleViewer = createContext<GameSide | null>(null);
 
-export function useBattleViewer(): GameSide | null {
-  return useContext(BattleViewer);
+export function useBattleViewer(override?: GameSide | null): GameSide | null {
+  const viewer = useContext(BattleViewer);
+  return override === undefined ? viewer : override;
 }
 
 export function useSideLook(side: GameSide): ISideLook {
@@ -31,13 +32,11 @@ export function BattleSidesProvider({
   readonly units: readonly { readonly side?: GameSide }[];
   readonly children: React.ReactNode;
 }): React.ReactElement {
-  const inherited = useBattleViewer();
+  const resolved = useBattleViewer(viewer);
   const sides = useMemo(() => battleSides(units), [units]);
   return (
     <BattleSidesContext.Provider value={sides}>
-      <BattleViewer.Provider value={viewer === undefined ? inherited : viewer}>
-        {children}
-      </BattleViewer.Provider>
+      <BattleViewer.Provider value={resolved}>{children}</BattleViewer.Provider>
     </BattleSidesContext.Provider>
   );
 }

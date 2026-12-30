@@ -682,10 +682,33 @@ describe('WithdrawalTrailingActions', () => {
         isPlayerTurn
       />,
     );
-    expect(screen.queryByTestId('withdraw-edge-picker')).not.toBeVisible();
+    expect(
+      screen.queryByTestId('withdraw-edge-picker'),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /withdraw unit/i }));
     expect(screen.getByTestId('withdraw-edge-picker')).toBeVisible();
     expect(screen.getByTestId('concede-button')).toBeEnabled();
+  });
+
+  it('never carries an open withdrawal order across a change of unit', () => {
+    const session = makeSession();
+    const actions = (id: string) => (
+      <WithdrawalTrailingActions
+        interactiveSession={session}
+        sessionId="s-1"
+        playerSide={GameSide.Player}
+        selectedUnit={{ ...playerUnit, id }}
+        isPlayerTurn
+      />
+    );
+    const { rerender } = render(actions('unit-a'));
+    fireEvent.click(screen.getByTestId('withdraw-disclosure-toggle'));
+    fireEvent.click(screen.getByTestId('withdraw-edge-east'));
+    expect(screen.getByText('Withdraw east?')).toBeVisible();
+    rerender(actions('unit-b'));
+    expect(screen.queryByTestId('withdraw-disclosure')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('withdraw-disclosure-toggle'));
+    expect(screen.getByText('Withdraw north?')).toBeVisible();
   });
 
   it('shows no dead withdraw control outside the player turn', () => {
@@ -728,9 +751,11 @@ describe('GameplayActionDockSlot', () => {
     );
   }
 
-  it('keeps Next Turn in the dock unless the top rail hosts it', () => {
+  it('keeps Next Round in the dock unless the top rail hosts it', () => {
     const { unmount } = renderSlot({});
-    expect(screen.getByTestId('command-btn-heat-end.next-turn')).toBeEnabled();
+    const advance = screen.getByTestId('command-btn-heat-end.next-turn');
+    expect(advance).toBeEnabled();
+    expect(advance).toHaveAccessibleName(/Next Round/);
     unmount();
     renderSlot({ hasPhaseAdvanceControl: true });
     expect(screen.queryByTestId('command-btn-heat-end.next-turn')).toBeNull();
@@ -739,7 +764,7 @@ describe('GameplayActionDockSlot', () => {
   it('describes the End phase instead of asking for a unit', () => {
     renderSlot({ hasPhaseAdvanceControl: true });
     const instruction = screen.getByTestId('tactical-action-dock-instruction');
-    expect(instruction).toHaveTextContent(/next turn/i);
+    expect(instruction).toHaveTextContent(/next round/i);
     expect(instruction).not.toHaveTextContent(/select a unit/i);
   });
 

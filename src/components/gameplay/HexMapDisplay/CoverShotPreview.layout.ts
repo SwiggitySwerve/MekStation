@@ -109,6 +109,7 @@ export function useShotPlacement(occupied: readonly IHexCoordinate[] = []): {
     hex: IHexCoordinate,
     width: number,
     kind: BadgeKind,
+    leadingWidth?: number,
   ) => IOverlayPoint | undefined;
   readonly placeNumber: (
     hex: IHexCoordinate,
@@ -134,11 +135,31 @@ export function useShotPlacement(occupied: readonly IHexCoordinate[] = []): {
       };
     });
   const placed: ILabelRect[] = [];
-  function place(hex: IHexCoordinate, width: number, kind: BadgeKind) {
+  function place(
+    hex: IHexCoordinate,
+    width: number,
+    kind: BadgeKind,
+    leadingWidth = width,
+  ) {
     const p = screen(hex);
     const avoid = [...obstacles, ...placed];
     let highSlot: ILabelRect | undefined;
     const anchor = { x: p.x * scale, y: p.y * scale };
+    function reserve(rect: ILabelRect) {
+      const x = rect.x + width / 2 - anchor.x;
+      const y = rect.y + CHIP_HEIGHT / 2 - anchor.y;
+      // Judge a combined row by the roll itself. If the extra badges
+      // push it away from the sights, let targetRows try separate gaps.
+      const rollX = x - (width - leadingWidth) / 2;
+      if (
+        leadingWidth < width &&
+        Math.hypot(rollX, y) >
+          Math.max(2.5 * CHIP_HEIGHT, shotReticleRadius(scale) + CHIP_HEIGHT)
+      )
+        return undefined;
+      placed.push(rect);
+      return { x, y };
+    }
     for (const offset of offsets(kind, width)) {
       const preferred = {
         x: p.x * scale + offset.x - width / 2,
@@ -164,22 +185,16 @@ export function useShotPlacement(occupied: readonly IHexCoordinate[] = []): {
           const x = closer.x + width / 2 - anchor.x;
           const y = closer.y + CHIP_HEIGHT / 2 - anchor.y;
           if (Math.hypot(x, y) < Math.hypot(offset.x, offset.y)) {
-            placed.push(closer);
-            return { x, y };
+            return reserve(closer);
           }
         }
       }
-      placed.push(rect);
-      return { x: offset.x, y: offset.y + (rect.y - preferred.y) };
+      return reserve(rect);
     }
     const rect = nearbyGap(anchor, width, avoid, scene?.viewport) ?? highSlot;
     // The complete numbers remain available along the edge of the board.
     if (!rect) return undefined;
-    placed.push(rect);
-    return {
-      x: rect.x + width / 2 - anchor.x,
-      y: rect.y + CHIP_HEIGHT / 2 - anchor.y,
-    };
+    return reserve(rect);
   }
   // The roll and cover have first choice. Keep each number tangent to its
   // own sights, clear of heading arrows, other numbers and the preview.

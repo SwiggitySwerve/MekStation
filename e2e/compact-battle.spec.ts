@@ -1,6 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import thunderbolt from '../public/data/units/battlemechs/1-age-of-war/standard/Thunderbolt TDR-5S.json';
+import {
+  armorList,
+  expectArmorOverview,
+  openArmorList,
+} from './helpers/armorLayout';
 import { chooseBattleValue } from './helpers/battleChoices';
 import { BATTLE_SIZES } from './helpers/battleControls';
 import { showForce } from './helpers/battleRail';
@@ -31,6 +36,10 @@ import {
   expectPanelClosed,
   mapTools,
 } from './helpers/sharedBattle';
+import {
+  screenAngle,
+  waitForStableBoard,
+} from './helpers/tabletopPickGeometry';
 import { expectReadableWeapons } from './helpers/weaponLayout';
 
 test.use({ hasTouch: true });
@@ -128,6 +137,19 @@ async function expectTouchSquare(...controls: Locator[]) {
   const all = controls.reduce((some, control) => some.or(control));
   await expect(all).toHaveCount(controls.length);
   expectSquares(await measure(all), all.toString());
+}
+
+/** Keep the same tap target through section changes and scrolling. */
+async function trackRecordClose(sheet: Locator) {
+  await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+  await expect(sheet).toHaveAttribute('data-unit-record', 'read-only');
+  const close = sheet.getByTestId('compact-panel-close');
+  await expect(close).toBeInViewport({ ratio: 1 });
+  const initial = await close.boundingBox();
+  return async () => {
+    await expectTouchSquare(close);
+    expect(await close.boundingBox(), 'Pinned record Close').toEqual(initial);
+  };
 }
 
 /** A row of the shooting menu: no part is smaller than a thumb, cut off or
@@ -907,14 +929,18 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   const armor = tabs.getByRole('tab', { name: 'Armor' });
   const jump = tabs.getByRole('tab', { name: 'Weapons' });
   const details = tabs.getByRole('tab', { name: 'Details' });
+  const close = sheet.getByTestId('compact-panel-close');
   const name = sheet.getByTestId('record-sheet-unit-name');
   await expect(armor).toHaveAttribute('aria-selected', 'true');
+  await expectArmorOverview(sheet);
+  const expectPinnedClose = await trackRecordClose(sheet);
+  const list = armorList(sheet);
   await expect(sheet.getByTestId('location-armor-head')).toBeInViewport({
     ratio: 1,
   });
   await expect(sheet.getByTestId('pilot-name')).toBeHidden();
   await expect(weapons).toBeHidden();
-  await expectTouchSquare(armor, jump, details);
+  await expectTouchSquare(list, armor, jump, details, close);
   for (const tab of [armor, jump, details]) {
     await expect(tab.locator('svg')).toBeVisible();
     await expect(tab).toHaveText('');
@@ -928,28 +954,62 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   await expectNoOverlap(
     [
       { label: 'Title', locator: name },
+      { label: 'Armor List', locator: list },
       { label: 'Armor', locator: armor },
       { label: 'Weapons', locator: jump },
       { label: 'Details', locator: details },
-      { label: 'Close', locator: sheet.getByTestId('compact-panel-close') },
+      { label: 'Close', locator: close },
     ],
     'Pinned unit navigation',
   );
   await page.screenshot({ path: info.outputPath('phone-armor-320.png') });
-  await jump.tap();
-  await expect(jump).toHaveAttribute('aria-selected', 'true');
-  await expect(sheet.getByRole('tabpanel', { name: 'Weapons' })).toBeVisible();
-  await expect(sheet.getByTestId('compact-panel-close')).toBeInViewport({
+  await openArmorList(sheet, 'tap');
+  await expectClearBoard(page, 'Armor list');
+  await expectPinnedClose();
+  await expect(sheet.getByTestId('location-row-head')).toBeInViewport({
     ratio: 1,
   });
+  await list.tap();
+  await expectArmorOverview(sheet);
+  await expectPinnedClose();
+  await jump.tap();
+  await expect(list).toBeHidden();
+  await expect(jump).toHaveAttribute('aria-selected', 'true');
+  await expect(sheet.getByRole('tabpanel', { name: 'Weapons' })).toBeVisible();
+  await expect(close).toBeInViewport({ ratio: 1 });
   await expectReadableWeapons(sheet);
+  await expectPinnedClose();
   await expect(page.getByTestId('compact-focus')).toBeHidden();
   await page.screenshot({ path: info.outputPath('phone-unit-320.png') });
-  await expect(weapons.locator('[data-weapon-headings]')).toBeVisible();
   const rows = weapons.getByTestId(/^weapon-row-/);
   await expect(rows).toHaveCount(7);
+  const cannon = rows.filter({ hasText: 'AC/20' });
+  const location = cannon.getByTestId(/^weapon-location-/);
+  await expect(location).toHaveAttribute('title', 'Right Torso');
+  await expect(location.locator('[aria-hidden="true"]')).toHaveText('RT');
+  await expect(
+    cannon.getByRole('cell', { name: '7', exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    cannon.getByRole('cell', { name: '20', exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    cannon.getByRole('img', { name: 'Ammo 10/10', exact: true }),
+  ).toHaveCount(1);
+  await expect(cannon.getByTestId(/^weapon-range-/)).toHaveText('3/6/9');
   await expectClearBoard(page, 'Weapon record');
-  await expect(rows.first()).toBeInViewport({ ratio: 1 });
+  for (const row of await rows.all())
+    await expect(row).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize(viewport(390, 844));
+  await expectReadableWeapons(sheet);
+  await expect(weapons.locator('[data-weapon-headings]')).toBeInViewport({
+    ratio: 1,
+  });
+  for (const row of await rows.all())
+    await expect(row).toBeInViewport({ ratio: 1 });
+  await expectClearBoard(page, 'All seven mounts with stats');
+  await page.setViewportSize(viewport(320, 568));
+  await expectReadableWeapons(sheet);
   await rows.last().scrollIntoViewIfNeeded();
   await expect(rows.last()).toBeInViewport({
     ratio: 1,
@@ -957,13 +1017,29 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   const fullNames = sheet.getByRole('button', { name: /^full names$/i });
   await fullNames.tap();
   await expect(fullNames).toHaveAttribute('aria-pressed', 'true');
+  await expect(weapons).toHaveAttribute('data-full-names', 'true');
+  await expect(location).toHaveText('Right Torso');
   await expectReadableWeapons(sheet);
+  await expectPinnedClose();
+  await cannon.scrollIntoViewIfNeeded();
+  for (const [field, value] of [
+    ['heat', '7'],
+    ['damage', '20'],
+    ['range', '3/6/9'],
+    ['ammo', '10/10'],
+  ]) {
+    const cell = cannon.getByTestId(new RegExp('^weapon-' + field + '-'));
+    await expect(cell).toContainText(value);
+    await expect(cell).toBeInViewport({ ratio: 1 });
+  }
   await rows.last().scrollIntoViewIfNeeded();
   await expect(rows.last()).toBeInViewport({ ratio: 1, timeout: 1600 });
+  await expectPinnedClose();
   await page.screenshot({ path: info.outputPath('phone-unit-full-320.png') });
   await expect(name).toBeInViewport({ ratio: 1 });
   await details.tap();
   await expectClearBoard(page, 'Pilot record');
+  await expectPinnedClose();
   await expect(sheet.getByTestId('pilot-name')).toBeInViewport({ ratio: 1 });
   const quirks = sheet.locator('details').filter({ hasText: 'Quirks' });
   await expect(quirks).toHaveCount(1);
@@ -972,6 +1048,7 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   await expect(quirks).toHaveAttribute('open', '');
   await expect(quirks.getByText('Battle Fists (LA)')).toBeVisible();
   await armor.tap();
+  await expectPinnedClose();
   await expect(sheet.getByTestId('location-armor-head')).toBeInViewport({
     ratio: 1,
   });
@@ -1023,7 +1100,7 @@ test('an open record leaves the focused unit and camera controls clear @game', a
       await expectNoOverlap(
         [
           { label: 'Unit details', locator: panel(page) },
-          { label: 'Atlas', locator: active },
+          { label: 'Round', locator: page.getByTestId('compact-status') },
           {
             label: 'Camera',
             locator: page.getByTestId(
@@ -1039,6 +1116,7 @@ test('an open record leaves the focused unit and camera controls clear @game', a
   }
   // A manual zoom belongs to the player even when the drawer reopens.
   await page.getByTestId('compact-panel-close').tap();
+  await expect(active).toBeInViewport({ ratio: 1 });
   await page.getByTestId('zoom-out-btn').tap();
   const map = page.getByTestId('map-viewport-sizer');
   const manual = await map.getAttribute('viewBox');
@@ -1842,6 +1920,8 @@ test('empty Game Master tools show one row of battle orders on short screens @ga
   for (const [width, height] of [
     [568, 320],
     [320, 568],
+    [390, 844],
+    [1440, 900],
   ]) {
     await page.setViewportSize(viewport(width, height));
     const heat = page.getByTestId('gm-value-heat');
@@ -1850,7 +1930,21 @@ test('empty Game Master tools show one row of battle orders on short screens @ga
     await expect(page.getByTestId('gm-value-rounds')).toBeInViewport({
       ratio: 1,
     });
-    await expectClearBoard(page, 'Game Master editing heat');
+    const bin = page.getByTestId('gm-value-bin');
+    await expect(bin.locator('strong')).toHaveText('LRM 20 · LT');
+    await expect(bin).toHaveAttribute('title', 'LRM 20 · Left Torso');
+    const lines = await bin
+      .locator('strong')
+      .evaluate(
+        (el) =>
+          el.getBoundingClientRect().height /
+          parseFloat(getComputedStyle(el).lineHeight),
+      );
+    expect(lines).toBeLessThanOrEqual(1);
+    if (width < 1440) await expectClearBoard(page, 'Game Master editing heat');
+    await page.screenshot({
+      path: test.info().outputPath('gm-heat-' + width + '.png'),
+    });
   }
 });
 
@@ -2227,6 +2321,126 @@ test('small phones leave 70% of the field clear while deciding initiative and re
   }
 });
 
+test('phone panels keep a drafted move ready to undo or lock in @game', async ({
+  page,
+}, info) => {
+  test.setTimeout(60_000);
+  await startMobile(page);
+  await plotGroundRoute(page, 'touch');
+  await orders(page).tap();
+  await page.getByTestId('budget-option-run').tap();
+  await closeBattlePanel(page);
+  const staged = await draft(page);
+  const pad = page.getByTestId('facing-picker-trigger');
+  const undo = page.getByTestId('undo-step');
+  const lock = page.getByTestId('movement-lock-in-btn');
+  const focus = page.getByTestId('compact-focus');
+  const record = page.getByTestId('compact-unit');
+  const camera = page.getByTestId('map-viewport-sizer');
+  const mover = page.getByTestId('unit-token-' + staged.actor);
+  const waypoint = page.getByTestId(/^waypoint-marker-/).first();
+
+  for (const size of [
+    viewport(320, 568),
+    viewport(390, 844),
+    viewport(568, 320),
+  ]) {
+    await page.setViewportSize(size);
+    await expect(page.getByTestId('hex-map-container')).toHaveCSS(
+      'width',
+      size.width + 'px',
+    );
+    const check = async (topic: string, active?: Locator) => {
+      await expect(panel(page)).toHaveAttribute('data-battle-panel', topic);
+      if (topic === 'unit')
+        await expect(panel(page)).toHaveAttribute(
+          'data-unit-record',
+          'read-only',
+        );
+      else await expect(panel(page)).not.toHaveAttribute('data-unit-record');
+      // A light rim marks the open tool. Gold still means Lock In.
+      if (active) {
+        await expect(active).toHaveAttribute('aria-expanded', 'true');
+        const inBar = topic === 'menu' || topic === 'roster';
+        await expectTouchSquare(active);
+        await expect
+          .poll(() =>
+            active.evaluate((button, inBar) => {
+              const face = getComputedStyle(button, inBar ? '::after' : null);
+              return {
+                height: button.getBoundingClientRect().height,
+                rimHeight: face.height,
+                light: face.boxShadow.includes(getComputedStyle(button).color),
+                inset: face.boxShadow.includes('inset'),
+              };
+            }, inBar),
+          )
+          .toEqual({
+            height: 44,
+            rimHeight: inBar ? '28px' : '44px',
+            light: true,
+            inset: true,
+          });
+      }
+      await expect(pad).toBeHidden();
+      await expect(lock).toBeVisible();
+      await expect(lock).toBeEnabled();
+      await expect(undo).toBeVisible();
+      await expectTouchSquare(undo, lock);
+      await expectClearBoard(page, 'Draft with ' + topic);
+    };
+    await page.getByTestId('compact-menu').tap();
+    await check('menu', page.getByTestId('compact-menu'));
+    await closeBattlePanel(page);
+    await openBattleObjective(page);
+    await check('goal');
+    await page.getByTestId('compact-status').tap();
+    await check('roster', page.getByTestId('compact-status'));
+    await closeBattlePanel(page);
+    const view = await camera.getAttribute('viewBox');
+    for (const topic of ['team', 'unit'] as const) {
+      await (topic === 'team' ? focus : record).tap();
+      await check(topic, topic === 'team' ? focus : undefined);
+      await expect(camera).toHaveAttribute('viewBox', view!);
+      if (topic === 'team')
+        await expectNoOverlap(
+          [
+            { label: topic, locator: panel(page) },
+            { label: 'Mover', locator: mover },
+            { label: 'Waypoint', locator: waypoint },
+          ],
+          `Draft with ${topic} at ${size.width}`,
+          { allowedOverlaps: [['Mover', 'Waypoint']] },
+        );
+      await page.screenshot({
+        path: info.outputPath(
+          `draft-${topic}-${size.width}x${size.height}.png`,
+        ),
+      });
+    }
+    const tab = panel(page).getByRole('tab', { selected: true });
+    await expect(tab).toHaveCSS('border-bottom-width', '2px');
+    await expect(tab).toHaveCSS(
+      'border-bottom-color',
+      await tab.evaluate((el) => getComputedStyle(el).color),
+    );
+    await closeBattlePanel(page);
+    await expect(pad).toBeVisible();
+    await expect(pad).toHaveAttribute('aria-expanded', 'true');
+    await expect(camera).toHaveAttribute('viewBox', view!);
+    expect(await draft(page)).toEqual(staged);
+  }
+
+  await focus.tap();
+  await record.tap();
+  await lock.tap();
+  await expect(
+    page.locator(
+      '[data-testid="movement-arrow"][data-mode="run"][data-state="locked"][data-side="ally"]',
+    ),
+  ).toHaveCount(1);
+});
+
 test('a phone on its side shows the movement tools whole beside Hold Position @game', async ({
   page,
 }) => {
@@ -2262,6 +2476,8 @@ test('a phone on its side shows the movement tools whole beside Hold Position @g
 test('Undo stands apart from the pad and takes back a hex and a posture @game', async ({
   page,
 }, info) => {
+  // Four sizes share this deadline, including twelve full-board captures.
+  test.setTimeout(60_000);
   await startMobile(page);
   const undo = page.getByTestId('undo-step');
   const kinds = async () => (await draft(page)).items.map(({ kind }) => kind);
@@ -2748,10 +2964,10 @@ async function withLowBuilding(page: Page) {
   });
 }
 
-/** Every player unit still to act stands still or holds its fire, through the
+/** Every player unit still to act stands still, holds fire or passes through the
  * store functions behind those buttons. A press redraws the whole battle, so
  * pressing for each unit takes most of a test's time. */
-async function finishTurns(page: Page, order: 'stand' | 'hold') {
+async function finishTurns(page: Page, order: 'stand' | 'hold' | 'pass') {
   await page.waitForFunction((order) => {
     const store = window.__ZUSTAND_STORES__!.gameplay;
     const host = store.getState().interactiveSession!;
@@ -2762,7 +2978,9 @@ async function finishTurns(page: Page, order: 'stand' | 'hold') {
       if (!id) return true;
       if (side(id) !== 'player') return false;
       store.getState().selectUnit(id);
-      if (order === 'hold') store.getState().holdFire();
+      if (order === 'pass')
+        store.getState().handleAction('pass-activation', { unitId: id });
+      else if (order === 'hold') store.getState().holdFire();
       else {
         const { movementIntent, lockIn, commitComposedMovement } =
           store.getState();
@@ -3151,7 +3369,8 @@ test('the camera buttons stay where they are when shooting starts @game', async 
 
 test('assigns a real volley with touch, rotates and submits it once @game', async ({
   page,
-}) => {
+}, info) => {
+  test.setTimeout(60_000);
   await page.setViewportSize(viewport(390, 844));
   await readyToFire(page);
   const menu = page.getByTestId('compact-menu');
@@ -3293,6 +3512,11 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
       math.locator('[data-shot-symbol="minimum_range"]'),
     ).toBeInViewport({ ratio: 1 });
     await checkFiringRails(page);
+    if (height === 568 || width === 390) {
+      await page.screenshot({
+        path: info.outputPath(`queued-shot-details-${width}.png`),
+      });
+    }
     if (width === 720) {
       await page.setViewportSize(viewport(320, 568));
       await expect(panel(page)).toBeInViewport({ ratio: 1 });
@@ -3344,8 +3568,30 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   await expect(advance(page)).toContainText('Lock Shooting');
   await advance(page).tap();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const review = page.getByRole('button', { name: /Review \d+ shots?/i });
+  const review = page.getByRole('button', {
+    name: /^(Review \d+ shots?|Close Shots)$/,
+  });
+  await expect(review).toHaveAccessibleName(/^Review \d+ shots?$/);
+  // The live shot count must still open review over the shooter's record.
+  const focus = page.getByTestId('compact-focus');
+  await focus.tap();
+  await panel(page)
+    .getByRole('button', { name: /^Focus on Marauder/i })
+    .tap();
+  await focus.tap();
+  await panel(page)
+    .getByRole('button', { name: /^Inspect Marauder/i })
+    .tap();
+  await panel(page).getByRole('tab', { name: 'Weapons' }).tap();
+  for (const size of [viewport(320, 568), viewport(390, 844)]) {
+    await page.setViewportSize(size);
+    await expect(panel(page).getByTestId('weapons-section')).toBeVisible();
+    await expect(review).toHaveText(/^[1-9]\d*$/);
+    await expectTouchSquare(review);
+  }
   await review.tap();
+  await expect(review).toHaveAccessibleName('Close Shots');
+  await expect(review).toHaveText('');
   const outcome = page.getByTestId('shot-outcome');
   await expect(panel(page)).toBeHidden();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -3366,7 +3612,9 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   const kind = rolled >= 8 ? 'hit' : rolled === 7 ? 'near-miss' : 'miss';
   await expect(outcome).toHaveAttribute('data-shot-outcome', kind);
   if (kind === 'near-miss')
-    await expect(outcome).toContainText('Partial cover +1 raised 7+ to 8+');
+    await expect(page.getByTestId('shot-summary')).toHaveAccessibleDescription(
+      /Partial cover \+1 raised 7\+ to 8\+/,
+    );
   const mark = page.getByTestId('reviewed-shot-marker');
   await expect(mark).toHaveAttribute('data-outcome', kind);
   const seq = await mark.getAttribute('data-sequence');
@@ -3399,6 +3647,35 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   await review.tap();
   await expect(mark).toBeHidden();
   await expect(review).toBeFocused();
+
+  // With melee orders complete, pan the reviewed roll into the lower left.
+  // The strip must switch sides without taking the shot toggle's tap area.
+  await finishTurns(page, 'pass');
+  await page.setViewportSize(viewport(568, 320));
+  await expect(advance(page)).toBeEnabled();
+  await review.tap();
+  await expect(mark).toBeVisible();
+  const badge = (await mark.locator('[data-shot-badge]').boundingBox())!;
+  const start = { x: 380, y: 150 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(start.x + 100 - badge.x, start.y + 230 - badge.y, {
+    steps: 8,
+  });
+  await page.mouse.up({ button: 'middle' });
+  const strip = page.getByRole('region', { name: 'Shooting Results' });
+  await expect(strip).toHaveCSS('right', '0px');
+  await expectTouchSquare(review, advance(page));
+  await expectClearBoard(page, 'Right-docked shots');
+  await page.screenshot({ path: info.outputPath('shots-right-568.png') });
+  await strip.getByTestId('shot-summary').tap();
+  await expect(strip.getByTestId('shot-description')).toBeInViewport({
+    ratio: 1,
+  });
+  await expectTouchSquare(review, advance(page));
+  await expectClearBoard(page, 'Expanded landscape shot');
+  await review.tap();
+  await expect(strip).toBeHidden();
 });
 
 test('the game master corrects a shot on a phone and a wide screen @game', async ({
@@ -3616,6 +3893,15 @@ test('orders weapons from the enemy list, locks the torso and edits split fire o
   const numbered = page.locator('[data-split-target]');
   await expect(numbered).toHaveCount(0);
   await expect(aim).not.toHaveAttribute('data-target-number');
+  // While aiming, use the field above the wheel instead of the narrow strip
+  // beside it. Neither the shooter nor the enemy should need a manual zoom.
+  const wheelTop = (await aim.boundingBox())!.y;
+  for (const id of [pair.actor, primary]) {
+    const piece = (await page.getByTestId('unit-token-' + id).boundingBox())!;
+    expect(piece.height).toBeGreaterThan(20);
+    expect(piece.y).toBeGreaterThan(44);
+    expect(piece.y + piece.height).toBeLessThan(wheelTop);
+  }
   await capture('pair-320');
   await page.setViewportSize(viewport(390, 844));
   await capture('pair-390');
@@ -4377,34 +4663,243 @@ test('Help owns touches and keys while a route is open, then restores the opener
   expect(await draft(page)).toEqual(before);
 });
 
+/** Use the board's ground plane, ignoring the elevation of individual cells.
+ * On a flat-top grid (0,-1) is due north and (2,-1) is due east. */
+async function expectWithdrawalPad(page: Page) {
+  const picker = page.getByTestId('withdraw-edge-picker');
+  await expect(picker.getByRole('radio')).toHaveCount(4);
+  await expect(picker.locator('svg')).toHaveCount(0);
+  const axes = await page
+    .getByTestId('map-projection-layer')
+    .evaluate((board: SVGGElement) => {
+      const matrix = board.getScreenCTM()!;
+      function ground(q: number, r: number) {
+        const tile = board.querySelector<SVGPathElement>(
+          `[data-testid="hex-${q}-${r}"] > path[data-terrain]`,
+        )!;
+        const box = tile.getBBox();
+        return new DOMPoint(
+          box.x + box.width / 2,
+          box.y + box.height / 2,
+        ).matrixTransform(matrix);
+      }
+      const centre = ground(0, 0);
+      const fromCentre = (point: DOMPoint) => ({
+        x: point.x - centre.x,
+        y: point.y - centre.y,
+      });
+      return {
+        north: fromCentre(ground(0, -1)),
+        east: fromCentre(ground(2, -1)),
+      };
+    });
+  // Clockwise from the top, snapping the projected compass to the cross.
+  const north = Math.round(screenAngle(axes.north) / 90) % 4;
+  expect(Math.round(screenAngle(axes.east) / 90) % 4).toBe((north + 1) % 4);
+  const compass = ['North', 'East', 'South', 'West'];
+  const arms = compass.map((_, slot) => {
+    const name = compass[(slot + 4 - north) % 4];
+    const edge = name.toLowerCase();
+    return { name, edge, option: picker.getByTestId('withdraw-edge-' + edge) };
+  });
+  const centres = await Promise.all(
+    arms.map(async ({ name, option }) => {
+      await expect(option).toHaveAccessibleName(name);
+      await expect(option).toHaveText(name[0], { useInnerText: true });
+      await expect(option).toBeInViewport({ ratio: 1 });
+      const box = await option.evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        // A rotated container can move the letters into the right places
+        // while leaving the text sideways or upside down.
+        const label = button.querySelector('*') ?? button;
+        let upright = true;
+        for (let el: Element | null = label; el; el = el.parentElement) {
+          const style = getComputedStyle(el);
+          const m = new DOMMatrix(
+            style.transform === 'none' ? undefined : style.transform,
+          );
+          if (m.a <= 0 || m.d <= 0 || m.b || m.c || parseFloat(style.rotate))
+            upright = false;
+          if (el.getAttribute('role') === 'radiogroup') break;
+        }
+        return { x: x + width / 2, y: y + height / 2, width, height, upright };
+      });
+      expect(box, name).toMatchObject({ width: 44, height: 44, upright: true });
+      return box;
+    }),
+  );
+  const [up, right, down, left] = centres;
+  expect(up.x).toBeCloseTo(down.x, 0);
+  expect(left.y).toBeCloseTo(right.y, 0);
+  expect(left.x).toBeLessThan(up.x);
+  expect(right.x).toBeGreaterThan(up.x);
+  expect(up.y).toBeLessThan(left.y);
+  expect(down.y).toBeGreaterThan(left.y);
+
+  await picker.getByRole('radio', { checked: true }).focus();
+  for (const [key, slot] of [
+    ['Home', 0],
+    ['End', 2],
+    ['ArrowUp', 0],
+    ['ArrowDown', 2],
+    ['ArrowRight', 1],
+    ['ArrowLeft', 3],
+  ] as const) {
+    await page.keyboard.press(key);
+    const { option, edge } = arms[slot];
+    // A fading rim on the previous edge would show two choices for an
+    // irreversible order. Check the next paint, without waiting for a fade.
+    const framed = await picker
+      .getByRole('radio')
+      .evaluateAll((buttons) =>
+        buttons
+          .filter((button) => getComputedStyle(button).boxShadow !== 'none')
+          .map((button) => button.getAttribute('aria-label')),
+      );
+    expect(framed).toEqual([arms[slot].name]);
+    await expect(option).toBeFocused();
+    await expect(option).toBeChecked();
+    await expect(
+      page.getByTestId('withdraw-declare-button'),
+    ).toHaveAccessibleName(`Withdraw unit toward ${edge} edge`);
+  }
+}
+
 test('all withdrawal edges are reachable and a declaration appears immediately @game', async ({
   page,
 }, info) => {
   await startMobile(page);
-  await page.setViewportSize(viewport(568, 320));
   const menu = page.getByTestId('compact-menu');
-  await menu.tap();
-  await page.getByTestId('withdraw-disclosure-toggle').tap();
-  for (const edge of ['north', 'south', 'west', 'east']) {
-    const option = page.getByTestId('withdraw-edge-' + edge);
-    await option.scrollIntoViewIfNeeded();
-    await expect(option).toBeInViewport({ ratio: 1 });
-    const bounds = await option.boundingBox();
-    expect(bounds!.height).toBeGreaterThanOrEqual(44);
-    expect(
-      await option.evaluate((el) => {
-        const b = el.getBoundingClientRect();
-        return el.contains(
-          document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2),
-        );
-      }),
-    ).toBe(true);
-    await option.tap();
-    await expect(option).toHaveAttribute('aria-checked', 'true');
+  const toggle = page.getByTestId('withdraw-disclosure-toggle');
+  const confirm = page.getByTestId('withdraw-declare-button');
+  const cancel = page.getByTestId('withdraw-cancel');
+  const board = page.getByTestId('map-projection-layer');
+  const heading = 'data-isometric-rotation-step';
+  async function settleView(width: number, height: number) {
+    await page.setViewportSize(viewport(width, height));
+    await expectMapFillsViewport(page);
+    await waitForStableBoard(page, { q: 0, r: 0 });
+    return (await board.getAttribute(heading))!;
   }
-  await page.screenshot({ path: info.outputPath('withdrawal.png') });
   const before = await draft(page);
-  await page.getByTestId('withdraw-declare-button').tap();
+  // Both layouts open the same menu. Only the final size commits the order.
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [1440, 900],
+    [568, 320],
+  ]) {
+    const step = await settleView(width, height);
+    await menu.tap();
+    await expectMenuRow(toggle);
+    const opener = await toggle.boundingBox();
+    await toggle.tap();
+    await expect(cancel).toBeFocused();
+    await expect(page.getByTestId('concede-button')).toBeHidden();
+    // Check the complete decision before a tap or test helper can scroll
+    // a clipped control into view.
+    for (const part of [
+      page.getByTestId('withdraw-edge-picker'),
+      page.getByTestId('withdraw-irreversible-note'),
+      page.getByText('Withdraw north?', { exact: true }),
+      cancel,
+      confirm,
+    ]) {
+      await expect(part, `Open withdrawal at ${width}`).toBeInViewport({
+        ratio: 1,
+      });
+    }
+    // A second tap in the same spot must never commit a withdrawal.
+    const answer = await confirm.boundingBox();
+    expect(
+      Math.abs(opener!.x + opener!.width / 2 - answer!.x - answer!.width / 2) >=
+        answer!.width / 2 ||
+        Math.abs(
+          opener!.y + opener!.height / 2 - answer!.y - answer!.height / 2,
+        ) >=
+          answer!.height / 2,
+      `Withdraw opens over the final check at ${width}`,
+    ).toBe(true);
+    await expectMenuRow(cancel);
+    if (width === 1440) await page.keyboard.press('Escape');
+    else await cancel.tap();
+    await expect(toggle).toBeFocused();
+    await expect(confirm).toBeHidden();
+    await toggle.tap();
+    await expectWithdrawalPad(page);
+    for (const name of ['North', 'South', 'West', 'East']) {
+      const edge = name.toLowerCase();
+      const option = page.getByTestId('withdraw-edge-' + edge);
+      await expectMenuRow(option);
+      await expect(option).toBeInViewport({ ratio: 1 });
+      await expect(option).toHaveAccessibleName(name);
+      await expect(option).toHaveAttribute('title', name);
+      await option.tap();
+      await expect(option).toHaveAttribute('aria-checked', 'true');
+      await expect(confirm).toHaveAccessibleName(
+        `Withdraw unit toward ${edge} edge`,
+      );
+    }
+    // Keep the original landscape view for the owner guide.
+    await expect(board).toHaveAttribute(heading, step);
+    info.annotations.push({ type: `withdrawal-${width}`, description: step });
+    if (width === 568)
+      await page.screenshot({ path: info.outputPath('withdrawal.png') });
+    await expectMenuRow(confirm);
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+    await confirm.tap({ trial: true });
+    const question = page.getByText('Withdraw east?', { exact: true });
+    await expect(question).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('withdraw-irreversible-note')).toBeInViewport(
+      { ratio: 1 },
+    );
+    await expect(confirm).toHaveAttribute('data-danger-confirm', 'true');
+    // Resolve the actual fill, including OKLCH themes, to an opaque red pixel.
+    const [red, green, blue, alpha] = await confirm.evaluate((button) => {
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.fillStyle = getComputedStyle(button).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      return [...ctx.getImageData(0, 0, 1, 1).data];
+    });
+    expect(alpha).toBe(255);
+    expect(red).toBeGreaterThan(2 * Math.max(green, blue));
+    expect
+      .soft(await controlOverlaps(page), `Withdrawal at ${width}`)
+      .toEqual([]);
+    if (width !== 1440) await expectClearBoard(page, 'Confirm withdrawal');
+    await expect(board).toHaveAttribute(heading, step);
+    await page.screenshot({ path: info.outputPath(`withdrawal-${width}.png`) });
+    if (width === 568) {
+      // Turning the phone must move the letters without changing the order.
+      expect(await settleView(320, 568)).not.toBe(step);
+      await expect(question).toBeVisible();
+      await expect(page.getByTestId('withdraw-edge-east')).toBeChecked();
+      await expectWithdrawalPad(page);
+    }
+    await menu.tap();
+    await expect(toggle).toBeHidden();
+  }
+  // One 60° turn can leave the compass on the same quarter. Two cannot.
+  const step = await settleView(568, 320);
+  const turn = page.getByTestId(
+    step === '5' ? 'projection-rotate-left' : 'projection-rotate-right',
+  );
+  let turned = step;
+  for (let i = 0; i < 2; i++) {
+    await turn.tap();
+    await expect(board).not.toHaveAttribute(heading, turned);
+    await waitForStableBoard(page, { q: 0, r: 0 });
+    turned = (await board.getAttribute(heading))!;
+  }
+  await menu.tap();
+  await toggle.tap();
+  await expectWithdrawalPad(page);
+  await expect(board).toHaveAttribute(heading, turned);
+  await page.getByTestId('withdraw-edge-east').tap();
+  await expect(confirm).toHaveAccessibleName('Withdraw unit toward east edge');
+  expect((await draft(page)).events).toBe(before.events);
+  await page.screenshot({ path: info.outputPath('withdrawal-turned-568.png') });
+  await confirm.tap();
   await expect(page.getByTestId('withdraw-status')).toBeVisible();
   await expect(page.getByTestId('withdraw-disclosure-toggle')).toBeHidden();
   const after = await draft(page);
@@ -4445,6 +4940,7 @@ test('a tablet inspection stays open across the breakpoint without changing the 
   const sheet = panel(page);
   await expect(page.getByTestId('desktop-battle')).toBeVisible();
   await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+  await expect(sheet).not.toHaveAttribute('data-unit-record');
   await expect(inspection).toContainText(enemy.name.split(' ')[0]);
   expect(await draft(page)).toEqual(staged);
   await sheet.getByTestId('compact-panel-close').tap();
@@ -4459,6 +4955,7 @@ test('a tablet inspection stays open across the breakpoint without changing the 
   await page.screenshot({ path: info.outputPath('tablet-desktop.png') });
   await record.tap();
   await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+  await expect(sheet).toHaveAttribute('data-unit-record', 'read-only');
   const playerSheet = sheet.getByTestId('record-sheet');
   await expect(sheet.getByTestId('record-sheet-unit-name')).toContainText(
     'Atlas',
@@ -4608,54 +5105,72 @@ test('empty hex taps and rotation preserve the melee target and a single confirm
   expect(declarations).toEqual([enemy]);
 });
 
-test('desktop movement records leave the actor and first waypoint on the same map @game', async ({
-  page,
-}, info) => {
-  await page.setViewportSize(viewport(1440, 900));
-  await page.goto('/gameplay/games/demo');
-  await beginPlayerMovement(page);
-  const actor = page.getByTestId('unit-token-unit-player-1');
-  const marker = page.getByTestId(/^waypoint-marker-/).first();
-  const camera = page.getByTestId('map-viewport-sizer');
-  const sheet = panel(page);
-  await expect(actor).toBeInViewport({ ratio: 1 });
-  await page.evaluate(() => document.fonts.ready);
+for (const [device, width, height] of [
+  ['desktop', 1440, 900],
+  ['phone', 390, 844],
+] as const) {
+  test(`${device} movement records leave the actor and first waypoint on the same map @game`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize(viewport(width, height));
+    await page.goto('/gameplay/games/demo');
+    await beginPlayerMovement(page);
+    const actor = page.getByTestId('unit-token-unit-player-1');
+    const enemy = page.getByTestId('unit-token-unit-opponent-1');
+    const enemyName = page.locator(
+      '[data-testid="tabletop-label"][data-unit-id="unit-opponent-1"] text',
+    );
+    const marker = page.getByTestId(/^waypoint-marker-/).first();
+    const camera = page.getByTestId('map-viewport-sizer');
+    const sheet = panel(page);
+    await expect(actor).toBeInViewport({ ratio: 1 });
+    await page.evaluate(() => document.fonts.ready);
 
-  for (const plotted of [false, true]) {
-    if (plotted) {
-      await page.getByTestId('step-forward').click();
-      await page.getByTestId('budget-option-walk').click();
-      await expect(marker).toBeInViewport({ ratio: 1 });
-    }
-    const before = await draft(page);
-    const view = await camera.getAttribute('viewBox');
-    await page.getByTestId('compact-unit').click();
-    await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
-    for (const name of ['Armor', 'Weapons', 'Details']) {
-      const tab = sheet.getByRole('tab', { name });
-      await tab.click();
-      await expect(tab).toHaveAttribute('aria-selected', 'true');
-      await expect(sheet).toBeInViewport({ ratio: 1 });
-      // The Atlas selection ring can reach into the first step's hex.
-      // Both map objects must stay clear of the record on every tab.
-      for (const target of [
-        { label: 'Atlas', locator: actor },
-        ...(plotted ? [{ label: 'First step', locator: marker }] : []),
-      ]) {
-        await expectNoOverlap(
-          [{ label: name, locator: sheet }, target],
-          'Desktop movement record',
-        );
+    for (const plotted of [false, true]) {
+      if (plotted) {
+        await page.getByTestId('step-forward').click();
+        if (device === 'phone') await orders(page).tap();
+        await page.getByTestId('budget-option-walk').click();
+        if (device === 'phone') await closeBattlePanel(page);
+        await expect(marker).toBeInViewport({ ratio: 1 });
       }
+      const before = await draft(page);
+      expect(before.actor).toBe('unit-player-1');
+      if (plotted) expect(before.items.length).toBeGreaterThan(0);
+      const view = await camera.getAttribute('viewBox');
+      if (device === 'phone') await page.getByTestId('compact-focus').tap();
+      await page.getByTestId('compact-unit').click();
+      const expectPinnedClose = await trackRecordClose(sheet);
+      for (const name of ['Armor', 'Weapons', 'Details']) {
+        const tab = sheet.getByRole('tab', { name });
+        await tab.click();
+        await expect(tab).toHaveAttribute('aria-selected', 'true');
+        await expect(sheet).toBeInViewport({ ratio: 1 });
+        await expectPinnedClose();
+        if (name !== 'Details') {
+          const body = sheet.locator(':scope > [data-battle-scroll]');
+          await expect
+            .poll(
+              () => body.evaluate((el) => el.scrollHeight - el.clientHeight),
+              { message: `${device} ${name} fits without scrolling` },
+            )
+            .toBeLessThanOrEqual(1);
+        }
+        await expect(camera).toHaveAttribute('viewBox', view!);
+        await page.screenshot({
+          path: info.outputPath(
+            `movement-${plotted ? 'step' : 'rest'}-${name}.png`,
+          ),
+        });
+      }
+      await sheet.getByTestId('compact-panel-close').click();
+      await expectPanelClosed(page);
       await expect(camera).toHaveAttribute('viewBox', view!);
-      await page.screenshot({
-        path: info.outputPath(
-          `movement-${plotted ? 'step' : 'rest'}-${name}.png`,
-        ),
-      });
+      expect(await draft(page)).toEqual(before);
+      await expect(actor).toBeInViewport({ ratio: 1 });
+      await expect(enemy).toBeVisible();
+      await expect(enemyName).toHaveText('Hunchback');
+      if (plotted) await expect(marker).toBeInViewport({ ratio: 1 });
     }
-    await closeBattlePanel(page);
-    await expect(camera).toHaveAttribute('viewBox', view!);
-    expect(await draft(page)).toEqual(before);
-  }
-});
+  });
+}

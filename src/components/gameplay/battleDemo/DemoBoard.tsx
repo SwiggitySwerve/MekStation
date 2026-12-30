@@ -77,7 +77,7 @@ export function DemoBoard({
       <BattleControlHint />
       <HexMapDisplay
         mapId={DEMO_BOARD_MAP_ID}
-        edgeControls="camera"
+        edgeControls="guided"
         projectionMode="tabletop"
         radius={scenario.radius}
         hexTerrain={scenario.terrain}
@@ -109,7 +109,7 @@ export function DemoBoard({
           step.melee?.attack && <DemoLossBadges step={step} clock={clock} />
         }
         overlayChildren={overlay}
-        className="h-full w-full [--map-controls-top:44px] lg:[--map-controls-top:88px]"
+        className="h-full w-full"
       />
     </div>
   );

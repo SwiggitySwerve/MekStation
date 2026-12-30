@@ -61,11 +61,18 @@ export function isExtraSide(side: GameSide): side is ExtraSide {
   return side in EXTRA_SIDE_LOOKS;
 }
 
+const SIDE_LOOK = {
+  allied: 'bg-tactical-allied',
+  opposing: 'bg-tactical-opposing',
+  side: 'bg-(--side-color)',
+} as const;
+
 export interface ISideLook {
   readonly paint: GameSide;
   readonly tone: 'allied' | 'opposing' | 'side';
   readonly ink: string;
   readonly textClass: string;
+  readonly fillClass: string;
   readonly markClass: string;
   readonly varClass: string;
   readonly badgeClass: string;
@@ -90,7 +97,8 @@ export function sideLook(side: GameSide, viewer: GameSide | null): ISideLook {
       tone: 'side',
       ink: extra.color,
       textClass: extra.textClass,
-      markClass: 'bg-(--side-color)',
+      fillClass: SIDE_LOOK.side,
+      markClass: SIDE_LOOK.side,
       varClass: extra.varClass,
       badgeClass: `${extra.varClass} border-(--side-color)/40 bg-(--side-color)/10 text-(--side-color)`,
     };
@@ -105,7 +113,8 @@ const ALLIED = {
   textClass: 'text-tactical-allied',
   badgeClass:
     'border-tactical-allied/40 bg-tactical-allied/10 text-tactical-allied',
-  markClass: 'bg-tactical-allied rounded-full',
+  fillClass: SIDE_LOOK.allied,
+  markClass: `${SIDE_LOOK.allied} rounded-full`,
   varClass: '',
 } as const;
 const OPPOSING = {
@@ -115,7 +124,8 @@ const OPPOSING = {
   textClass: 'text-tactical-opposing',
   badgeClass:
     'border-tactical-opposing/40 bg-tactical-opposing/10 text-tactical-opposing',
-  markClass: 'bg-tactical-opposing rotate-45',
+  fillClass: SIDE_LOOK.opposing,
+  markClass: `${SIDE_LOOK.opposing} rotate-45`,
   varClass: '',
 } as const;
 

@@ -37,6 +37,7 @@ function aimCombat(surface: IBattleSurface | null) {
 /** The line is drawn below the miniatures. It never continues past a blocker. */
 export function BattleAimLine(): React.ReactElement | null {
   const surface = useBattleSurface();
+  if (surface?.strafeTargets) return null;
   const aim = surface?.aim;
   const combat = aimCombat(surface);
   if (!aim || !combat || combat.indirectFireAvailable) return null;
@@ -50,7 +51,7 @@ export function BattleAimLine(): React.ReactElement | null {
   ) : null;
 }
 
-/** The foreground has room for either this actor's aim or the selected result. */
+/** While Strafe is open it owns the sights, even with no shots planned. */
 export function BattleShotMarkers({
   tokens,
   mapId,
@@ -59,19 +60,33 @@ export function BattleShotMarkers({
   readonly mapId: string;
 }): React.ReactElement | null {
   const surface = useBattleSurface();
-  if (surface?.panel === 'log' && surface.volley?.current)
-    return (
-      <ReviewedShotMarker
-        result={surface.volley.current}
-        tokens={tokens}
-        mapId={mapId}
-      />
-    );
-  if (surface?.shooting?.facingStep?.pending) return null;
-  if (!surface?.shooting && !surface?.aim) return null;
+  if (!surface) return null;
+  const { strafeTargets } = surface;
+  if (!strafeTargets) {
+    if (surface.panel === 'log' && surface.volley?.current)
+      return (
+        <ReviewedShotMarker
+          result={surface.volley.current}
+          tokens={tokens}
+          mapId={mapId}
+        />
+      );
+    if (surface.shooting?.facingStep?.pending) return null;
+    if (!surface.shooting && !surface.aim) return null;
+  }
   const visible = tokens.filter(
     (t) => isTokenVisibleToViewer(t) && !t.isDestroyed,
   );
+  if (strafeTargets)
+    return (
+      <>
+        {visible
+          .filter((token) => strafeTargets.has(token.unitId))
+          .map((token) => (
+            <TargetReticle key={token.unitId} token={token} ring="strafe" />
+          ))}
+      </>
+    );
   const focused = surface.aim?.intent.focusedTargetId;
   const splitTargets = visible.flatMap(({ unitId: id, position }) => {
     const number = surface.shooting?.targetNumbers?.get(id);
@@ -106,8 +121,11 @@ export function BattleShotMarkers({
           <TargetReticle
             key={token.unitId}
             token={token}
-            eligible
-            highlighted={surface.shooting?.browsedTarget === token.unitId}
+            ring={
+              surface.shooting?.browsedTarget === token.unitId
+                ? 'browsed'
+                : 'eligible'
+            }
           />
         ))}
       {preview}
@@ -118,12 +136,10 @@ export function BattleShotMarkers({
  * on the target button, even if a map label would have been abbreviated. */
 function TargetReticle({
   token,
-  eligible = false,
-  highlighted = false,
+  ring,
 }: {
   readonly token: IUnitToken;
-  readonly eligible?: boolean;
-  readonly highlighted?: boolean;
+  readonly ring?: 'eligible' | 'browsed' | 'strafe';
 }): React.ReactElement {
   const projection = useOverlayTabletopProjection();
   const scale = useTabletopScale();
@@ -131,11 +147,17 @@ function TargetReticle({
   const { ink } = useSideLook(token.side);
   const radius = shotReticleRadius(scale);
   const reach = Math.round(radius * 0.46);
+  const strafe = ring === 'strafe';
   return (
     <g
       data-testid={
-        eligible ? 'eligible-target-' + token.unitId : 'compact-target-reticle'
+        strafe
+          ? undefined
+          : ring
+            ? 'eligible-target-' + token.unitId
+            : 'compact-target-reticle'
       }
+      data-strafe-target-id={strafe ? token.unitId : undefined}
       data-hex={coordToKey(token.position)}
       pointerEvents="none"
       aria-hidden="true"
@@ -151,12 +173,12 @@ function TargetReticle({
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            {eligible ? (
+            {ring ? (
               <circle
                 r={radius}
-                stroke={ink}
-                strokeDasharray={highlighted ? undefined : '4 4'}
-                strokeWidth={highlighted ? 3 : 2}
+                stroke={strafe ? 'var(--tactical-danger)' : ink}
+                strokeDasharray={ring === 'eligible' ? '4 4' : undefined}
+                strokeWidth={ring === 'eligible' ? 2 : 3}
               />
             ) : (
               [0, 90, 180, 270].map((angle) => {

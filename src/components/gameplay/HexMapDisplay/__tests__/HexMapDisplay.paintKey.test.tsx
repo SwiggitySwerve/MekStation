@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import React, { useRef } from 'react';
 
 import { MAP_FILL_STRENGTHS } from '@/constants/mapOverlays';
@@ -20,6 +21,7 @@ import {
 import { MovementBands } from '../../turnSequence/MovementBandsLayer';
 import { HexMapDisplay } from '../HexMapDisplay';
 import { MapMarkKey } from '../HexMapDisplay.markKey';
+import { mapKeyEntries } from '../mapPaintEntries';
 
 const actor: IUnitToken = {
   unitId: 'actor',
@@ -64,6 +66,102 @@ const keyLabels = () =>
 afterEach(() => useAccessibilityStore.setState({ highContrast: false }));
 
 describe('map key', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('keeps one guided key in View with the other icon controls and returns focus on Escape', async () => {
+    const user = userEvent.setup();
+    jest
+      .spyOn(SVGElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, 568, 320));
+    mount({
+      edgeControls: 'guided',
+      projectionMode: 'tabletop',
+      movementRange: [walk],
+    });
+    await flush();
+    expect(screen.queryByTestId('map-paint-key')).toBeNull();
+    const trigger = screen.getByTestId('map-view-toggle');
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const view = screen.getByRole('group', { name: 'View options' });
+    expect(view).toHaveAttribute('data-camera-view');
+    expect(trigger.closest('[data-camera-cluster]')).toContainElement(view);
+    expect(screen.queryByTestId('map-layers-toggle')).toBeNull();
+    expect(screen.queryByTestId('overlay-toggles')).toBeNull();
+    for (const id of [
+      'projection-tabletop',
+      'projection-toggle',
+      'zoom-in-btn',
+      'zoom-out-btn',
+      'projection-rotate-left',
+      'projection-rotate-right',
+      'reset-view-btn',
+      'tabletop-details-toggle',
+    ]) {
+      const button = within(view).getByTestId(id);
+      await user.tab();
+      expect(button).toHaveFocus();
+      expect(button).toHaveAccessibleName();
+      expect(button.querySelector('[data-icon-name]')).toBeTruthy();
+    }
+    const key = screen.getByTestId('map-paint-key');
+    expect(view).toContainElement(key);
+    expect(key).not.toHaveAttribute('data-map-label-inset');
+    const button = within(key).getByRole('button', { name: 'Map Key' });
+    expect(button).toHaveAttribute('data-battle-action', 'quiet');
+    expect(button.querySelector('[data-icon-name="map-key"]')).toBeTruthy();
+    expect(button.textContent).toBe('');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    await user.tab();
+    expect(button).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(keyLabels()).toContain('Walk Reach');
+    await user.tab();
+    expect(within(key).getByRole('list')).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByTestId('map-view-options')).toBeNull();
+    expect(screen.queryByTestId('map-paint-key')).toBeNull();
+  });
+
+  it('omits the guided key when the board has no painted marks', async () => {
+    mount({ edgeControls: 'guided', tokens: [] });
+    fireEvent.click(screen.getByTestId('map-view-toggle'));
+    await flush();
+    expect(screen.getByTestId('map-view-options')).toBeVisible();
+    expect(screen.queryByTestId('map-paint-key')).toBeNull();
+  });
+
+  it('keeps the wide replay key open outside its camera menu', async () => {
+    jest
+      .spyOn(SVGElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, 1200, 800));
+    mount({ edgeControls: 'camera', movementRange: [walk] });
+    await flush();
+    const button = screen.getByRole('button', { name: 'Map Key' });
+    expect(button).toHaveTextContent('Map Key');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByTestId('map-view-toggle'));
+    const view = screen.getByTestId('map-view-options');
+    expect(view).not.toHaveAttribute('data-camera-view');
+    expect(view).not.toContainElement(button);
+    expect(within(view).getByText('Reset view')).toBeVisible();
+    expect(keyLabels()).toContain('Walk Reach');
+  });
+
+  it('explains the round numbers on the artillery and reinforcement marks', () => {
+    const labels = mapKeyEntries(MAP_FILL_STRENGTHS.standard).map(
+      ({ label }) => label,
+    );
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        'Your Artillery, Round It Lands',
+        'Your Reinforcement, Round It Arrives',
+      ]),
+    );
+  });
+
   it('lists the arcs only while the arc layer paints them', async () => {
     mount();
     await flush();

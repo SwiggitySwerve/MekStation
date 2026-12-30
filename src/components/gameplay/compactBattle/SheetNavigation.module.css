@@ -20,8 +20,17 @@
 .identity [data-sheet-progress] {
   flex: none;
 }
-.identity button {
-  border-radius: 0;
+/* Keep the chassis readable beside five taps. The full model remains
+   available in the title, spoken name and the roomier Details header. */
+@container sheet-identity (width < 112px) {
+  [data-battle-panel='unit'] .identity:has(.names) [data-sheet-model] {
+    display: none;
+  }
+}
+@container battle (orientation: portrait) and (width < 360px) {
+  [data-finished] .identity:has(.names) [data-sheet-model] {
+    display: none;
+  }
 }
 /* A wrapping count shrinks the scroller and changes its own value. */
 .identity div:has(> [data-testid='record-sheet-side-badge']) {
@@ -43,55 +52,47 @@
 }
 /* The name can take two lines above the side and count. All three lines
    fit in the tabs' 44px row so a change of section never hides a location. */
-[data-finished] .identity > div:first-child {
+.identity > div:first-child {
   padding-block: 0;
 }
 @container sheet-identity (width < 144px) {
-  [data-finished] .identity div:has(> [data-testid='record-sheet-unit-name']) {
+  .identity div:has(> [data-testid='record-sheet-unit-name']) {
     gap: 0;
   }
-  [data-finished]
-    [data-battle-panel='unit']
-    .identity
-    [data-testid='record-sheet-unit-name'] {
+  [data-battle-panel='unit'] .identity [data-testid='record-sheet-unit-name'] {
     font-size: 12px;
     letter-spacing: -0.025em;
     line-height: 14px;
     white-space: normal;
     text-wrap: balance;
   }
-  [data-finished] .identity div:has(> [data-testid='record-sheet-side-badge']) {
+  .identity div:has(> [data-testid='record-sheet-side-badge']) {
     padding-top: 0;
   }
-  [data-finished]
-    .identity
+  .identity
     :is([data-testid='record-sheet-side-badge'], [data-sheet-progress]) {
+    letter-spacing: -0.025em;
     line-height: 14px;
   }
 }
 /* Full Names adds a fifth tap. Leave a whole chassis name beside it,
-   taking the extra width from the inset and a little height on short boards. */
-@container battle (orientation: landscape) and (width < 480px) and (height < 400px) {
-  [data-finished] [data-battle-panel='unit'] header:has(.identity .names) {
+   taking the extra width from the inset on the shortest boards. */
+@container battle (height < 400px) or (width < 350px) {
+  [data-battle-panel='unit'] header:has(.identity .names) {
     padding-inline-start: 4px;
-  }
-}
-@container battle (orientation: landscape) and (width < 460px) and (height < 400px) {
-  [data-finished][data-panel='unit']
-    > [data-battle-panel='unit']:has(header .identity .names) {
-    --armed-sheet-height: 92px;
-    min-width: min(100cqmin - 8px, 296px);
-    max-height: 108px;
   }
 }
 .tabs {
   display: flex;
   flex: none;
 }
-.identity .tabs > button[aria-selected='true'],
+.identity .tabs > button[aria-selected='true'] {
+  color: var(--tactical-text-strong);
+  border-bottom: 2px solid currentColor;
+}
+/* Full Names is a separate toggle, never a second selected tab. */
 .identity button.names[aria-pressed='true'] {
-  color: var(--tactical-primary);
-  border-bottom: 2px solid var(--tactical-primary);
+  box-shadow: var(--selected-rim);
 }
 /* The pinned tabs are outside the sheet's one scrolling area. */
 [data-battle-panel='unit']:has(.identity) > [data-wheel-rim] {
@@ -110,13 +111,24 @@
   + [data-battle-scroll] {
   padding-inline-end: 12px;
 }
+/* Details starts with the pilot. A stop at the beginning keeps later
+   groups from snapping the pilot behind the pinned heading. */
+.content {
+  scroll-snap-align: start;
+  scroll-margin-top: 4px;
+}
 /* A wreck opens with the loss report above the armor table. Without its
    own stop the first location pulls that report behind the pinned tabs. */
 [data-testid='record-sheet'] > header:has(~ .content) {
   scroll-snap-align: start;
   scroll-margin-top: 4px;
 }
-.content [role='row']:has([role='rowheader']) {
+.content
+  :is(
+    [data-armor-table]:not([data-armor-overview]),
+    [data-testid='weapons-section']
+  )
+  [role='row']:has([role='rowheader']) {
   scroll-snap-align: start;
   scroll-margin-top: calc(var(--sheet-heading, 0px) + 4px);
 }
@@ -127,23 +139,26 @@
 .content [data-testid='armor-structure-section'] {
   margin-block: 0;
 }
-.content [data-armor-table] [role='row'] {
+/* One tint for the armor grid, location list and lost troopers. */
+.content [data-armor-table] :is([data-breached], [data-lost]) {
+  background: color-mix(
+    in srgb,
+    var(--tactical-danger-confirm) 32%,
+    transparent
+  );
+}
+.content [data-armor-table]:not([data-armor-overview]) [role='row'] {
   padding-block: 4px;
 }
 @container battle (height < 620px) or (width < 600px) {
-  .content [data-armor-table] [role='row'] {
+  .content [data-armor-table]:not([data-armor-overview]) [role='row'] {
     padding-block: 2px;
     line-height: 1.2;
   }
   .content
-    [data-armor-table]
+    [data-armor-table]:not([data-armor-overview])
     :is([role='rowheader'], [role='cell'], [role='columnheader']) {
     line-height: 16px;
-  }
-}
-@container battle (height < 620px) or (width < 360px) {
-  .content [data-testid='weapons-section'] [role='row'] {
-    padding-block: 2px;
   }
 }
 
@@ -193,7 +208,9 @@
 
 /* Keep the column labels legible while the locations slide underneath. */
 .content [data-weapon-headings],
-.content [data-armor-table] [role='rowgroup']:first-child {
+.content
+  [data-armor-table]:not([data-armor-overview])
+  [role='rowgroup']:first-child {
   position: sticky;
   top: 0;
   z-index: 1;

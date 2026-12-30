@@ -22,7 +22,7 @@ import {
   type IMechPart,
 } from '../mechKit';
 import { measureMechModelBounds } from '../mechMesh';
-import { TabletopLabels } from '../TabletopLabels';
+import { labelledTokens, TabletopLabels } from '../TabletopLabels';
 import {
   headingArrowPoints,
   tabletopSideColor,
@@ -90,6 +90,18 @@ function renderLabels(
 }
 
 describe('TabletopLabels', () => {
+  it('counts only marked, visible map tokens for order numbers under fog', () => {
+    const visible = mech({ fogStatus: 'visible' });
+    const unmarked = mech({ unitId: 'other' });
+    const tokens = [
+      unmarked,
+      visible,
+      mech({ unitId: 'old', fogStatus: 'lastKnown' }),
+    ];
+    expect(labelledTokens(tokens, true)).toEqual([visible]);
+    expect(labelledTokens(tokens, false)).toEqual([unmarked, visible]);
+  });
+
   describe('prone units', () => {
     const lying = (id: string, q: number) =>
       mech({

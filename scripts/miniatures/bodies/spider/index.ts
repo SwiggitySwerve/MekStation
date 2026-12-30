@@ -1,5 +1,5 @@
 import { bounds } from '../measure';
-import { mapVertices, partList, type AddPart, type IPart } from '../mesh';
+import { partList, type AddPart, type IPart } from '../mesh';
 import { place } from '../solids';
 import { arm } from './arms';
 import { helmet } from './helmet';
@@ -15,14 +15,7 @@ export function spider(): IPart[] {
       rot: [-9, 0, 0],
       at: [0, 0, 58],
     });
-    // Pin the swept fin tips to the height datum without rescaling the body.
-    if (name === 'rt-tip' || name === 'lt-tip') {
-      const scale = (100 - 92) / (bounds(tilted).hi[2] - 92);
-      part(
-        name,
-        mapVertices(tilted, ([x, y, z]) => [x, y, 92 + (z - 92) * scale]),
-      );
-    } else part(name, tilted);
+    part(name, tilted);
   };
   trunk(upper, part);
   helmet((name, m) =>
@@ -40,5 +33,10 @@ export function spider(): IPart[] {
     leg(part, s);
     jets(part, s);
   }
-  return parts;
+  // Normalize about the soles so the tips retain their taper and root overlap.
+  const scale = 100 / bounds(parts.flatMap(({ mesh }) => mesh)).hi[2];
+  return parts.map(({ name, mesh }) => ({
+    name,
+    mesh: place(mesh, { scale }),
+  }));
 }
