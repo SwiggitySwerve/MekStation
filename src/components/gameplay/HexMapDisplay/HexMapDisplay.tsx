@@ -16,6 +16,7 @@ import type { HexMapDisplayProps } from './HexMapDisplay.types';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { isTokenVisibleToViewer } from '../fogVisibility';
 import sightStyles from '../overlays/LineOfSightArea.module.css';
+import { useMapDirections } from './BoardDirections';
 import { BOARD_SURROUND_BACKDROP } from './HexMapDisplay.boardSurroundLayer';
 import {
   BOARD_FOCUS_RING_CLASS,
@@ -117,6 +118,11 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     handleTokenClick,
     handleTokenDoubleClick,
   } = board;
+  useMapDirections(
+    interaction.projectionMode,
+    interaction.isometricRotationStep,
+    boardOverridden,
+  );
   const [showDetails, setShowDetails] = React.useState(false);
   const compactLabels =
     !showDetails && hasMapDetails(interaction.projectionMode, !!compact);

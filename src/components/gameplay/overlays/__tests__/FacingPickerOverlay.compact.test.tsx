@@ -12,6 +12,7 @@ import type {
 } from '@/types/gameplay';
 
 import { BattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
+import { mapDirections } from '@/components/gameplay/HexMapDisplay/projection';
 import { TabletopProjectionContext } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import {
   createTabletopProjection,
@@ -61,7 +62,10 @@ describe('compactFacingGlyph', () => {
     'points the arrow the way the miniature faces (camera step %i)',
     (step) => {
       for (const facing of FACINGS) {
-        const glyph = compactFacingGlyph(facing, step);
+        const glyph = compactFacingGlyph(
+          facing,
+          mapDirections('tabletop', step),
+        );
         const heading = bearing(
           glyph.tip.x - glyph.centre,
           glyph.tip.y - glyph.centre,
@@ -79,7 +83,10 @@ describe('compactFacingGlyph', () => {
   it.each(STEPS)(
     'keeps map north on the north edge (camera step %i)',
     (step) => {
-      const { north, centre } = compactFacingGlyph(Facing.South, step);
+      const { north, centre } = compactFacingGlyph(
+        Facing.South,
+        mapDirections('tabletop', step),
+      );
       const mid = bearing(
         (north.x1 + north.x2) / 2 - centre,
         (north.y1 + north.y2) / 2 - centre,
@@ -100,8 +107,12 @@ describe('compactFacingGlyph', () => {
         h: Math.max(...ys) - Math.min(...ys),
       };
     };
-    const flat = span(compactFacingGlyph(Facing.North, undefined).outline);
-    const table = span(compactFacingGlyph(Facing.North, 0).outline);
+    const flat = span(
+      compactFacingGlyph(Facing.North, mapDirections('topDown')).outline,
+    );
+    const table = span(
+      compactFacingGlyph(Facing.North, mapDirections('tabletop')).outline,
+    );
     expect(flat.h / flat.w).toBeCloseTo(Math.sqrt(3) / 2, 2);
     expect(table.h / table.w).toBeCloseTo((0.76 * Math.sqrt(3)) / 2, 2);
   });

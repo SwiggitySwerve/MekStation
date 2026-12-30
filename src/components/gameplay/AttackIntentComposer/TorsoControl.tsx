@@ -16,7 +16,6 @@ import type {
 
 import { battleRadioKey } from '../compactBattle/battleRadioKey';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
-import { useTabletopProjection } from '../HexMapDisplay/TabletopContext';
 import { CompactFacingGlyphIcon } from '../overlays/CompactFacingGlyphIcon';
 import styles from './ShootingControls.module.css';
 
@@ -40,7 +39,6 @@ export function TorsoControl({
   readonly unit: IUnitGameState;
 }): React.ReactElement | null {
   const surface = useBattleSurface();
-  const step = useTabletopProjection()?.rotationStep;
   const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
   if (
     options.length === 0 ||
@@ -88,7 +86,6 @@ export function TorsoControl({
             <CompactFacingGlyphIcon
               testId={'torso-glyph-' + direction}
               selected={shown}
-              rotationStep={step}
             />
             {active && (
               <span aria-hidden="true" className={styles.locked}>

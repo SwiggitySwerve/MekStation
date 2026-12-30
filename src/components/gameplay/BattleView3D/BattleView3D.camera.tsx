@@ -16,6 +16,8 @@ import {
 
 import type { MapIsometricRotationStep } from '@/types/gameplay';
 
+import type { IBoardDirections } from '../HexMapDisplay/projection';
+
 import {
   orbitFrame,
   type IOrbitAnchor,
@@ -38,6 +40,7 @@ export function CameraRig({
   phone,
   zoomRef,
   onHeadingChange,
+  onDirections,
 }: {
   readonly headingStep: MapIsometricRotationStep;
   readonly reducedMotion: boolean;
@@ -46,6 +49,7 @@ export function CameraRig({
   readonly units: readonly IOrbitAnchor[];
   readonly zoomRef?: React.RefObject<((factor: number) => void) | null>;
   readonly onHeadingChange: (step: MapIsometricRotationStep) => void;
+  readonly onDirections?: (view: IBoardDirections) => void;
 }): null {
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
@@ -53,6 +57,7 @@ export function CameraRig({
   const azimuth = useRef(headingToAzimuth(headingStep));
   const targetAzimuth = useRef(azimuth.current);
   const manualTilt = useRef<number | null>(null);
+  const published = useRef<{ angle: number; tilt: number } | null>(null);
   // Perspective uses the vertical field of view. On a narrow board fit
   // the shorter axis, retaining the player's relative zoom on rotation.
   const { width, height } = useThree(({ size }) => size);
@@ -94,6 +99,21 @@ export function CameraRig({
     camera.lookAt(center.x, 0, center.z);
     camera.translateY(-radius * lift);
     camera.translateX(radius * shift);
+    const angle = azimuth.current;
+    if (
+      onDirections &&
+      (published.current?.angle !== angle || published.current.tilt !== tilt)
+    ) {
+      published.current = { angle, tilt };
+      // Take the two ground axes from the rendered camera. World +z is
+      // map south, and screen y runs opposite to the camera's up vector.
+      camera.updateMatrixWorld();
+      const [xx, xy, , , , , , , zx, zy] = camera.matrixWorldInverse.elements;
+      onDirections({
+        step: angle / headingToAzimuth(1),
+        project: ({ x, y }) => ({ x: x * xx + y * zx, y: -x * xy - y * zy }),
+      });
+    }
   };
   const applyRef = useRef(apply);
   applyRef.current = apply;

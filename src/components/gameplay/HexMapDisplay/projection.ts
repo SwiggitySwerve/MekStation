@@ -55,6 +55,31 @@ export function rotateMapPoint(
   return { x: point.x * cos - point.y * sin, y: point.x * sin + point.y * cos };
 }
 
+type GroundVector = { readonly x: number; readonly y: number };
+
+/** The visible board's ground axes, without translation, zoom or elevation. */
+export interface IBoardDirections {
+  /** Clockwise turns of 60 degrees. Orbit can be between two headings. */
+  readonly step: number | undefined;
+  readonly project: (point: GroundVector) => GroundVector;
+}
+
+export function mapDirections(
+  mode: MapProjectionMode,
+  step = 0,
+): IBoardDirections {
+  return {
+    step: mode === 'topDown' ? undefined : step,
+    project: (point) => projectMapPoint(point, mode, step),
+  };
+}
+
+/** Clockwise from screen up, including the camera's foreshortening. */
+export function facingDegrees(view: IBoardDirections, facing: number): number {
+  const { x, y } = view.project(rotateMapPoint({ x: 0, y: -1 }, facing));
+  return ((Math.atan2(x, -y) * 180) / Math.PI + 360) % 360;
+}
+
 /** The camera snaps to whole steps. Animated vertices can pass partial steps. */
 export function projectMapPoint(
   point: { readonly x: number; readonly y: number },

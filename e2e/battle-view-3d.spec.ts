@@ -48,6 +48,7 @@ import {
   mapTools,
   showEventLogToggle,
 } from './helpers/sharedBattle';
+import { angleGap, screenAngle } from './helpers/tabletopPickGeometry';
 import { GameSessionPage } from './pages/game.page';
 
 test.use({
@@ -796,6 +797,122 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await expect.poll(() => storedBattleView3d(page)).toBe(false);
 
     expect(threeWarnings, 'three / R3F deprecation warnings').toEqual([]);
+  });
+
+  test('the movement facing arrow follows Orbit yaw without turning the unit', async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/gameplay/games/demo');
+    await beginPlayerMovement(page);
+    const glyph = page
+      .getByTestId('facing-picker-trigger')
+      .getByTestId('facing-picker-glyph');
+    await expect(glyph).toHaveAttribute('data-facing', /^[0-5]$/);
+    const facing = (await glyph.getAttribute('data-facing'))!;
+    const direction = async () => {
+      await expect(glyph).toBeVisible();
+      await expect(glyph).toHaveAttribute('data-facing', facing);
+      // Read the painted arrow in screen coordinates, independently of the
+      // hidden board and the glyph's own reported heading.
+      const vector = await glyph
+        .locator('[data-part="shaft"]')
+        .evaluate((el) => {
+          const shaft = el as SVGLineElement;
+          const matrix = shaft.getScreenCTM()!;
+          const tail = shaft.getPointAtLength(0).matrixTransform(matrix);
+          const tip = shaft
+            .getPointAtLength(shaft.getTotalLength())
+            .matrixTransform(matrix);
+          return { x: tip.x - tail.x, y: tip.y - tail.y };
+        });
+      expect(Math.hypot(vector.x, vector.y)).toBeGreaterThan(0);
+      return screenAngle(vector);
+    };
+    const tabletop = await direction();
+    const tools = await mapTools(page, 'View');
+    await tools.getByTestId('battle-view-3d-toggle').click();
+    await waitForNextFrame(page, 0);
+    await closeBattlePanel(page);
+    const host = page.getByTestId('battle-view-3d');
+    await expect(host).toHaveAttribute('data-heading-step', '0');
+    // The heading button reports the destination before a tween finishes.
+    // Wait for world east on the rendered camera, at one common elevation.
+    const { player } = await unitIdsBySide(page);
+    const waitForEast = async (degrees: 90 | 270) => {
+      await expect
+        .poll(
+          async () => {
+            const east = await page.evaluate((id) => {
+              const camera = window.__MEKSTATION_BATTLE_VIEW_3D__!;
+              const a = camera.projectHexAtUnitHeight(0, 0, id)!;
+              const b = camera.projectHexAtUnitHeight(2, -1, id)!;
+              return { x: b.x - a.x, y: b.y - a.y };
+            }, player);
+            return angleGap(screenAngle(east), degrees);
+          },
+          { timeout: 30_000 },
+        )
+        .toBeLessThan(0.01);
+      await settle(page);
+    };
+    await waitForEast(90);
+    const initial = await direction();
+    await page.screenshot({ path: info.outputPath('orbit-facing-0.png') });
+    for (let step = 1; step <= 3; step++) {
+      const frame = Number(await host.getAttribute('data-frame-count'));
+      await host.getByTestId('battle-view-3d-rotate-right').click();
+      await expect(host).toHaveAttribute('data-heading-step', String(step));
+      await waitForNextFrame(page, frame);
+    }
+    await expect(page.getByTestId('hex-grid')).toBeHidden();
+    await waitForEast(270);
+    expect.soft(angleGap(await direction(), initial + 180)).toBeLessThan(1);
+    await page.screenshot({ path: info.outputPath('orbit-facing-180.png') });
+
+    // At a half turn South is above North and the left arm selects East.
+    // Read top to bottom and left to right, independently of DOM order.
+    await battleMenu(page).click();
+    await page.getByTestId('withdraw-disclosure-toggle').click();
+    const pad = page.getByTestId('withdraw-edge-picker');
+    const keys = pad.getByRole('radio');
+    await expect(keys).toHaveCount(4);
+    const arms = await keys.evaluateAll((buttons) =>
+      buttons
+        .map((button) => {
+          const { x, y } = button.getBoundingClientRect();
+          return {
+            x,
+            y,
+            letter: button.textContent,
+            name: button.getAttribute('aria-label'),
+          };
+        })
+        .sort((a, b) => a.y - b.y || a.x - b.x)
+        .map(({ letter, name }) => [letter, name]),
+    );
+    expect(arms).toEqual([
+      ['S', 'South'],
+      ['E', 'East'],
+      ['W', 'West'],
+      ['N', 'North'],
+    ]);
+    await pad.getByRole('radio', { checked: true }).press('ArrowLeft');
+    await expect(pad.getByRole('radio', { name: 'East' })).toBeChecked();
+    await expect(
+      page.getByTestId('withdraw-declare-button'),
+    ).toHaveAccessibleName('Withdraw unit toward east edge');
+    await page.screenshot({
+      path: info.outputPath('orbit-withdrawal-180.png'),
+    });
+    await page.getByTestId('withdraw-cancel').click();
+    await closeBattlePanel(page);
+    await mapTools(page, 'View');
+    await page.getByTestId('orbit-return-tabletop').click();
+    await closeBattlePanel(page);
+    await expect(host).toHaveCount(0);
+    await expect(page.getByTestId('hex-grid')).toBeVisible();
+    expect(angleGap(await direction(), tabletop)).toBeLessThan(1);
   });
 
   // A record inspection and a trip through history must leave the

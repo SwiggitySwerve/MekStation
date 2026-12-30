@@ -28,6 +28,8 @@ import { ChoiceField, NumberField, whole } from '../compactBattle/BattleFields';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { BattleRow } from '../compactBattle/BattleWindow';
 import { FACING_LABELS, FACING_ORDER } from '../FacingPicker.model';
+import { useBoardDirections } from '../HexMapDisplay/BoardDirections';
+import { facingDegrees } from '../HexMapDisplay/projection';
 import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
 import { turnSideLabel } from '../turnSequence/turnPresentation';
 import { numbered } from './gmAttackChoices';
@@ -185,6 +187,7 @@ function readHex(text: string) {
 
 function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
   const surface = useBattleSurface();
+  const view = useBoardDirections();
   const currentHex = React.useId();
   const [fields, setFields] = useState(() => ({
     hex: '',
@@ -246,7 +249,7 @@ function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
         options={FACING_ORDER.map((facing) => ({
           value: String(facing),
           label: FACING_LABELS[facing],
-          turn: 60 * FACING_ORDER.indexOf(facing),
+          turn: facingDegrees(view, facing),
         }))}
         onEdit={(value) => edit({ facing: Number(value) as Facing })}
       />

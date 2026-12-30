@@ -270,9 +270,14 @@
   min-width: 0;
 }
 .flyout [data-withdraw-options] [data-battle-row] {
-  gap: 4px;
-  padding-left: 4px;
-  border-top: 1px solid var(--edge-box);
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  border-left: 1px solid var(--edge-box);
+}
+.flyout [data-withdraw-options] [data-battle-row] > span {
+  padding-inline: 4px;
 }
 @container battle (width < 560px) and (height < 560px) {
   .flyout [data-withdraw-options] [data-battle-row] {
@@ -523,6 +528,14 @@
     ) {
     justify-self: end;
   }
+}
+
+/* The pad spans three 44px keys with two 2px gutters. Keep both answers
+   beside it and leave no scroll between the question and the red check. */
+[data-phone-battle]
+  [data-battle-window].flyout[data-phone-menu]:has([data-withdraw-options]) {
+  width: 236px;
+  max-height: 144px;
 }
 
 [data-phone-battle]

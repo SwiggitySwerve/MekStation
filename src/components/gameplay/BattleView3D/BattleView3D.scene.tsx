@@ -41,6 +41,7 @@ import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 import type { IBoard3D, IToken3D } from './battleView3d.model';
 import type { BattleView3DSceneProps } from './BattleView3D.types';
 
+import { PublishBoardDirections } from '../HexMapDisplay/BoardDirections';
 import { BOARD_SURROUND_BACKDROP } from '../HexMapDisplay/HexMapDisplay.boardSurroundLayer';
 import { OrbitLabels, orbitLabels } from '../overlays/OrbitLabels';
 import { useLabelTextMeasure } from '../tabletop/labelTextMeasure';
@@ -233,6 +234,7 @@ export default function BattleView3DScene({
   onFrame,
   onContextLost,
 }: BattleView3DSceneProps): React.ReactElement {
+  const publishDirections = React.useContext(PublishBoardDirections);
   const board = useMemo(
     () => buildBoard3D(radius, hexTerrain),
     [radius, hexTerrain],
@@ -310,6 +312,7 @@ export default function BattleView3DScene({
           onTokenDoubleClick={onTokenDoubleClick}
         />
         <CameraRig
+          onDirections={publishDirections}
           headingStep={headingStep}
           reducedMotion={reducedMotion}
           extent={board.extent}

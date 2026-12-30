@@ -36,6 +36,10 @@ import {
   expectPanelClosed,
   mapTools,
 } from './helpers/sharedBattle';
+import {
+  screenAngle,
+  waitForStableBoard,
+} from './helpers/tabletopPickGeometry';
 import { expectReadableWeapons } from './helpers/weaponLayout';
 
 test.use({ hasTouch: true });
@@ -4659,6 +4663,108 @@ test('Help owns touches and keys while a route is open, then restores the opener
   expect(await draft(page)).toEqual(before);
 });
 
+/** Use the board's ground plane, ignoring the elevation of individual cells.
+ * On a flat-top grid (0,-1) is due north and (2,-1) is due east. */
+async function expectWithdrawalPad(page: Page) {
+  const picker = page.getByTestId('withdraw-edge-picker');
+  await expect(picker.getByRole('radio')).toHaveCount(4);
+  await expect(picker.locator('svg')).toHaveCount(0);
+  const axes = await page
+    .getByTestId('map-projection-layer')
+    .evaluate((board: SVGGElement) => {
+      const matrix = board.getScreenCTM()!;
+      function ground(q: number, r: number) {
+        const tile = board.querySelector<SVGPathElement>(
+          `[data-testid="hex-${q}-${r}"] > path[data-terrain]`,
+        )!;
+        const box = tile.getBBox();
+        return new DOMPoint(
+          box.x + box.width / 2,
+          box.y + box.height / 2,
+        ).matrixTransform(matrix);
+      }
+      const centre = ground(0, 0);
+      const fromCentre = (point: DOMPoint) => ({
+        x: point.x - centre.x,
+        y: point.y - centre.y,
+      });
+      return {
+        north: fromCentre(ground(0, -1)),
+        east: fromCentre(ground(2, -1)),
+      };
+    });
+  // Clockwise from the top, snapping the projected compass to the cross.
+  const north = Math.round(screenAngle(axes.north) / 90) % 4;
+  expect(Math.round(screenAngle(axes.east) / 90) % 4).toBe((north + 1) % 4);
+  const compass = ['North', 'East', 'South', 'West'];
+  const arms = compass.map((_, slot) => {
+    const name = compass[(slot + 4 - north) % 4];
+    const edge = name.toLowerCase();
+    return { name, edge, option: picker.getByTestId('withdraw-edge-' + edge) };
+  });
+  const centres = await Promise.all(
+    arms.map(async ({ name, option }) => {
+      await expect(option).toHaveAccessibleName(name);
+      await expect(option).toHaveText(name[0], { useInnerText: true });
+      await expect(option).toBeInViewport({ ratio: 1 });
+      const box = await option.evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        // A rotated container can move the letters into the right places
+        // while leaving the text sideways or upside down.
+        const label = button.querySelector('*') ?? button;
+        let upright = true;
+        for (let el: Element | null = label; el; el = el.parentElement) {
+          const style = getComputedStyle(el);
+          const m = new DOMMatrix(
+            style.transform === 'none' ? undefined : style.transform,
+          );
+          if (m.a <= 0 || m.d <= 0 || m.b || m.c || parseFloat(style.rotate))
+            upright = false;
+          if (el.getAttribute('role') === 'radiogroup') break;
+        }
+        return { x: x + width / 2, y: y + height / 2, width, height, upright };
+      });
+      expect(box, name).toMatchObject({ width: 44, height: 44, upright: true });
+      return box;
+    }),
+  );
+  const [up, right, down, left] = centres;
+  expect(up.x).toBeCloseTo(down.x, 0);
+  expect(left.y).toBeCloseTo(right.y, 0);
+  expect(left.x).toBeLessThan(up.x);
+  expect(right.x).toBeGreaterThan(up.x);
+  expect(up.y).toBeLessThan(left.y);
+  expect(down.y).toBeGreaterThan(left.y);
+
+  await picker.getByRole('radio', { checked: true }).focus();
+  for (const [key, slot] of [
+    ['Home', 0],
+    ['End', 2],
+    ['ArrowUp', 0],
+    ['ArrowDown', 2],
+    ['ArrowRight', 1],
+    ['ArrowLeft', 3],
+  ] as const) {
+    await page.keyboard.press(key);
+    const { option, edge } = arms[slot];
+    // A fading rim on the previous edge would show two choices for an
+    // irreversible order. Check the next paint, without waiting for a fade.
+    const framed = await picker
+      .getByRole('radio')
+      .evaluateAll((buttons) =>
+        buttons
+          .filter((button) => getComputedStyle(button).boxShadow !== 'none')
+          .map((button) => button.getAttribute('aria-label')),
+      );
+    expect(framed).toEqual([arms[slot].name]);
+    await expect(option).toBeFocused();
+    await expect(option).toBeChecked();
+    await expect(
+      page.getByTestId('withdraw-declare-button'),
+    ).toHaveAccessibleName(`Withdraw unit toward ${edge} edge`);
+  }
+}
+
 test('all withdrawal edges are reachable and a declaration appears immediately @game', async ({
   page,
 }, info) => {
@@ -4667,6 +4773,14 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
   const toggle = page.getByTestId('withdraw-disclosure-toggle');
   const confirm = page.getByTestId('withdraw-declare-button');
   const cancel = page.getByTestId('withdraw-cancel');
+  const board = page.getByTestId('map-projection-layer');
+  const heading = 'data-isometric-rotation-step';
+  async function settleView(width: number, height: number) {
+    await page.setViewportSize(viewport(width, height));
+    await expectMapFillsViewport(page);
+    await waitForStableBoard(page, { q: 0, r: 0 });
+    return (await board.getAttribute(heading))!;
+  }
   const before = await draft(page);
   // Both layouts open the same menu. Only the final size commits the order.
   for (const [width, height] of [
@@ -4675,8 +4789,7 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
     [1440, 900],
     [568, 320],
   ]) {
-    await page.setViewportSize(viewport(width, height));
-    await expectMapFillsViewport(page);
+    const step = await settleView(width, height);
     await menu.tap();
     await expectMenuRow(toggle);
     const opener = await toggle.boundingBox();
@@ -4713,6 +4826,7 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
     await expect(toggle).toBeFocused();
     await expect(confirm).toBeHidden();
     await toggle.tap();
+    await expectWithdrawalPad(page);
     for (const name of ['North', 'South', 'West', 'East']) {
       const edge = name.toLowerCase();
       const option = page.getByTestId('withdraw-edge-' + edge);
@@ -4727,6 +4841,8 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
       );
     }
     // Keep the original landscape view for the owner guide.
+    await expect(board).toHaveAttribute(heading, step);
+    info.annotations.push({ type: `withdrawal-${width}`, description: step });
     if (width === 568)
       await page.screenshot({ path: info.outputPath('withdrawal.png') });
     await expectMenuRow(confirm);
@@ -4751,13 +4867,38 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
       .soft(await controlOverlaps(page), `Withdrawal at ${width}`)
       .toEqual([]);
     if (width !== 1440) await expectClearBoard(page, 'Confirm withdrawal');
+    await expect(board).toHaveAttribute(heading, step);
     await page.screenshot({ path: info.outputPath(`withdrawal-${width}.png`) });
-    if (width !== 568) {
-      await menu.tap();
-      await expect(toggle).toBeHidden();
+    if (width === 568) {
+      // Turning the phone must move the letters without changing the order.
+      expect(await settleView(320, 568)).not.toBe(step);
+      await expect(question).toBeVisible();
+      await expect(page.getByTestId('withdraw-edge-east')).toBeChecked();
+      await expectWithdrawalPad(page);
     }
+    await menu.tap();
+    await expect(toggle).toBeHidden();
   }
+  // One 60° turn can leave the compass on the same quarter. Two cannot.
+  const step = await settleView(568, 320);
+  const turn = page.getByTestId(
+    step === '5' ? 'projection-rotate-left' : 'projection-rotate-right',
+  );
+  let turned = step;
+  for (let i = 0; i < 2; i++) {
+    await turn.tap();
+    await expect(board).not.toHaveAttribute(heading, turned);
+    await waitForStableBoard(page, { q: 0, r: 0 });
+    turned = (await board.getAttribute(heading))!;
+  }
+  await menu.tap();
+  await toggle.tap();
+  await expectWithdrawalPad(page);
+  await expect(board).toHaveAttribute(heading, turned);
+  await page.getByTestId('withdraw-edge-east').tap();
+  await expect(confirm).toHaveAccessibleName('Withdraw unit toward east edge');
   expect((await draft(page)).events).toBe(before.events);
+  await page.screenshot({ path: info.outputPath('withdrawal-turned-568.png') });
   await confirm.tap();
   await expect(page.getByTestId('withdraw-status')).toBeVisible();
   await expect(page.getByTestId('withdraw-disclosure-toggle')).toBeHidden();

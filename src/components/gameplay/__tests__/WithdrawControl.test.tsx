@@ -11,7 +11,18 @@ import {
 } from '../compactBattle/BattleSurface';
 import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { isAnyDialogOpen } from '../help/tacticalShortcuts';
+import {
+  BoardDirectionsProvider,
+  useMapDirections,
+} from '../HexMapDisplay/BoardDirections';
+import { TabletopProjectionContext } from '../HexMapDisplay/TabletopContext';
+import { createTabletopProjection } from '../HexMapDisplay/tabletopProjection';
 import { WithdrawControl, WithdrawDisclosure } from '../WithdrawControl';
+
+function MapCamera({ step, flat }: { step: number; flat: boolean }) {
+  useMapDirections(flat ? 'topDown' : 'tabletop', step, false);
+  return null;
+}
 
 describe('WithdrawControl', () => {
   it('renders the edge picker and Withdraw button when idle', () => {
@@ -55,6 +66,77 @@ describe('WithdrawControl', () => {
     expect(onDeclare).toHaveBeenCalledWith('player-1', 'north');
   });
 
+  it('keeps the selected world edge as the open picker turns with the map', () => {
+    const onDeclare = jest.fn();
+    const picker = (step: 3 | 5) => (
+      <TabletopProjectionContext.Provider
+        value={createTabletopProjection([], new Map(), step)}
+      >
+        <WithdrawDisclosure unitId="u1" onDeclareWithdrawal={onDeclare} />
+      </TabletopProjectionContext.Provider>
+    );
+    const { rerender } = render(picker(5));
+    fireEvent.click(screen.getByTestId('withdraw-disclosure-toggle'));
+    const arms = () =>
+      screen.getAllByRole('radio').map((r) => [r.dataset.arm, r.textContent]);
+    const east = () => screen.getByRole('radio', { name: 'East' });
+    expect(arms()).toEqual([
+      ['up', 'E'],
+      ['left', 'N'],
+      ['right', 'S'],
+      ['down', 'W'],
+    ]);
+    east().focus();
+    fireEvent.click(east());
+    rerender(picker(3));
+    expect(arms()).toEqual([
+      ['up', 'S'],
+      ['left', 'E'],
+      ['right', 'W'],
+      ['down', 'N'],
+    ]);
+    expect(east()).toBeChecked();
+    expect(east()).toHaveFocus();
+    fireEvent.keyDown(east(), { key: 'ArrowDown' });
+    expect(screen.getByRole('radio', { name: 'North' })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
+    expect(screen.getByText('Withdraw east?')).toBeVisible();
+    expect(onDeclare).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('withdraw-declare-button'));
+    expect(onDeclare).toHaveBeenCalledTimes(1);
+    expect(onDeclare).toHaveBeenCalledWith('u1', 'east');
+  });
+
+  it('reads the sibling camera, holds a half-quarter tie and ignores a hidden turn on a flat map', () => {
+    const onDeclare = jest.fn();
+    const battle = (step: number, flat = false) => (
+      <BoardDirectionsProvider>
+        <MapCamera step={step} flat={flat} />
+        <WithdrawControl
+          unitId="u1"
+          isWithdrawing={false}
+          onDeclareWithdrawal={onDeclare}
+        />
+      </BoardDirectionsProvider>
+    );
+    const { rerender } = render(battle(0));
+    const north = () => screen.getByRole('radio', { name: 'North' });
+    north().focus();
+    // A 60° camera step puts a 45° boundary at 0.75. Tiny floating-point
+    // differences between frames at the boundary cannot move focus.
+    for (const step of [0.75, 0.75 - Number.EPSILON, 0.75 + Number.EPSILON]) {
+      rerender(battle(step));
+      expect(north()).toHaveAttribute('data-arm', 'right');
+      expect(north()).toHaveFocus();
+    }
+    rerender(battle(-1));
+    expect(north()).toHaveAttribute('data-arm', 'left');
+    rerender(battle(3, true));
+    expect(north()).toHaveAttribute('data-arm', 'up');
+    expect(north()).toHaveFocus();
+    expect(onDeclare).not.toHaveBeenCalled();
+  });
+
   it('makes the four edges a single keyboard stop without submitting the order', () => {
     const onDeclare = jest.fn();
     render(
@@ -70,12 +152,13 @@ describe('WithdrawControl', () => {
     ).toEqual([edge('North')]);
     edge('North').focus();
     for (const [key, name] of [
-      ['End', 'East'],
-      ['ArrowRight', 'West'],
-      ['ArrowDown', 'North'],
+      ['End', 'South'],
+      ['ArrowRight', 'East'],
+      ['ArrowDown', 'South'],
       ['ArrowLeft', 'West'],
-      ['ArrowUp', 'East'],
-      ['Home', 'West'],
+      ['ArrowUp', 'North'],
+      ['Home', 'North'],
+      ['ArrowLeft', 'West'],
     ]) {
       fireEvent.keyDown(document.activeElement!, { key });
       expect(edge(name)).toHaveFocus();
@@ -239,7 +322,7 @@ describe('WithdrawControl', () => {
     const panel = screen.getByTestId('withdraw-disclosure');
     expect(panel).toHaveAttribute('data-battle-section');
     expect(panel).not.toHaveClass(battleWindowClass);
-    for (const [edge, arrow] of Object.entries({
+    for (const [edge, arm] of Object.entries({
       North: 'up',
       South: 'down',
       West: 'left',
@@ -247,10 +330,9 @@ describe('WithdrawControl', () => {
     })) {
       const choice = screen.getByRole('radio', { name: edge });
       expect(choice).toHaveAttribute('title', edge);
-      expect(choice).toHaveTextContent(/^$/);
-      expect(
-        choice.querySelector(`[data-icon-name="arrow-${arrow}"]`),
-      ).toBeVisible();
+      expect(choice).toHaveTextContent(new RegExp('^' + edge[0] + '$'));
+      expect(choice.querySelector('svg')).toBeNull();
+      expect(choice).toHaveAttribute('data-arm', arm);
       expect(choice).toHaveAttribute('data-battle-action', 'quiet');
       expect(choice).not.toHaveClass(battleWindowClass);
       fireEvent.click(choice);
