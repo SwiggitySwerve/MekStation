@@ -293,9 +293,6 @@
 .withdrawDecision [role='radiogroup'] {
   grid-area: 1 / 1 / -1 / 2;
 }
-.withdrawDecision :is([data-arm='up'], [data-arm='down']) {
-  grid-column: 1 / -1;
-}
 .withdrawDecision [aria-checked='false'] {
   font-weight: 400;
 }

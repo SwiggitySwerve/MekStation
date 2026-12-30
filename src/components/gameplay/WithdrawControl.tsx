@@ -80,6 +80,7 @@ function WithdrawalPad({
     >
       {ARMS.map(({ name, slot }) => {
         const { edge, label, letter } = at(slot);
+        const span = name === 'up' || name === 'down' ? 'col-span-full' : '';
         return (
           <BattleAction
             key={name}
@@ -91,7 +92,7 @@ function WithdrawalPad({
             tabIndex={(selected ?? 'north') === edge ? 0 : -1}
             onClick={() => choose(edge)}
             data-testid={`withdraw-edge-${edge}`}
-            className={`${PAD_KEY} border-edge-press text-card border transition-none`}
+            className={`${PAD_KEY} ${span} border-edge-press text-card border transition-none`}
           />
         );
       })}
