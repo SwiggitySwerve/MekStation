@@ -55,6 +55,7 @@ import {
   concede,
   cutLaunchShort,
   expectOnlyHostCanConcede,
+  expectWatchingMission,
   joinSession,
   launchAndWatch,
   pickForces,
@@ -72,7 +73,11 @@ import {
   killAndRelaunchServer,
   readServerStartMs,
 } from './helpers/serverRestartEvidence';
-import { battleAdvance, declineActivation } from './helpers/sharedBattle';
+import {
+  battleAdvance,
+  battlePhase,
+  declineActivation,
+} from './helpers/sharedBattle';
 import { shownDate } from './helpers/shownDate';
 
 /** The ally's own Locust has one point less here than the stock one. */
@@ -295,13 +300,19 @@ function recordFrames(
   });
 }
 
+function connectedBattle(page: Page) {
+  return page
+    .getByTestId('tactical-lifecycle-message')
+    .filter({ hasText: /^Connected$/ });
+}
+
 /**
  * A restart can outlast the battle page's own reconnects; it then offers
  * Try Again. Ends with the battle live on this page again.
  */
 async function rejoinBattle(page: Page): Promise<void> {
   const retry = page.getByRole('button', { name: 'Try again' });
-  const live = page.getByText('Tactical match is up to date.');
+  const live = connectedBattle(page);
   await expect(retry.or(live).first()).toBeVisible({ timeout: 60_000 });
   if (await retry.isVisible()) await retry.click();
   await expect(live).toBeVisible({ timeout: 30_000 });
@@ -466,6 +477,13 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       head = events;
     };
 
+    // The host stays in Command HQ. Both deployed guests lost their battle.
+    const missionOutcome = (page: Page) =>
+      battlePhase(page).getByText(
+        page === host ? 'Opponent wins' : 'You lost',
+        { exact: true },
+      );
+
     /**
      * The host concedes, both guests see it, and it counts. The server refuses
      * it when the computer moved in the same moment, so the host tries again.
@@ -477,8 +495,13 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
           .poll(() => gameEndings(matchId), { timeout: 3_000 })
           .toBe(1);
       }).toPass({ timeout: 30_000 });
-      for (const page of [guest, ally])
-        await expect(page.getByText('Opponent wins')).toBeVisible();
+      for (const page of [guest, ally]) {
+        await expect(missionOutcome(page)).toBeVisible();
+        await expect(battlePhase(page)).toHaveAttribute(
+          'title',
+          'Opponent wins',
+        );
+      }
       await expectCounted(matchId);
     };
 
@@ -563,11 +586,7 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       const matchId = await launch();
       const [mover] = await fight();
       await host.reload();
-      await expect(
-        host.getByText('You are watching this battle as game master', {
-          exact: false,
-        }),
-      ).toBeVisible();
+      await expectWatchingMission(host);
       // The reloaded page shows Concede enabled for a moment before a pause
       // reaches it, so the proof is a guest order that the server takes.
       await expect(
@@ -778,9 +797,9 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       // Every battle page is shown the end; the host's page records it too.
       for (const page of [guest, ally, host]) {
         const retry = page.getByRole('button', { name: 'Try again' });
-        const over = page.getByText(
-          /This hosted mission has finished|Opponent wins/,
-        );
+        const over = page
+          .getByText('This hosted mission has finished.', { exact: true })
+          .or(missionOutcome(page));
         await expect(retry.or(over).first()).toBeVisible({ timeout: 60_000 });
         if (await retry.isVisible()) await retry.click();
         await expect(over.first()).toBeVisible();
@@ -814,9 +833,7 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       await joinSession(ally, roomCode);
       await ally.goto(missionsPath);
       await ally.getByRole('link', { name: 'Open Battle' }).click();
-      await expect(
-        ally.getByText('Tactical match is up to date.'),
-      ).toBeVisible();
+      await expect(connectedBattle(ally)).toBeVisible();
       await pass(matchId, guest);
       // The unit is its owner's again from the next phase on.
       await battleAdvance(guest).click();

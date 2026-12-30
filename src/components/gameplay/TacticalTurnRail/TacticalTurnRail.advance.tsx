@@ -82,7 +82,7 @@ export function PhaseAdvanceControl({
         // No colour transition: a lock action enables the moment the last
         // unit commits, and easing from the muted outline paints it grey.
         className={[
-          'flex h-11 items-center gap-2 rounded-[3px] px-4 text-xs font-bold tracking-[0.08em] uppercase max-sm:max-w-[7.5rem] max-sm:!px-2 max-sm:!text-[13px] max-sm:!leading-tight max-sm:!tracking-normal sm:whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
+          'flex h-11 items-center gap-2 rounded-tag px-4 text-xs font-semibold tracking-[0.08em] uppercase max-sm:max-w-[7.5rem] max-sm:!px-2 max-sm:!text-sm max-sm:!leading-tight max-sm:!tracking-normal sm:whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
           control.disabled
             ? 'cursor-not-allowed border border-tactical-border-strong bg-transparent text-tactical-text-muted focus-visible:outline-tactical-text'
             : RAIL_ACTION_CLASS,

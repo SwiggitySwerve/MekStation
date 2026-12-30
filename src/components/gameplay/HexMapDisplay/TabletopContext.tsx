@@ -8,7 +8,6 @@ import React, { createContext, useContext, useMemo } from 'react';
 import type { IUnitToken } from '@/types/gameplay';
 
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
-import { tabletopSpacing } from '@/components/gameplay/tabletop/tabletopSpacing';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IWaypointBadge } from '../overlays/waypointBadge';
@@ -161,15 +160,15 @@ export function BoardProjectionProvider({
   const stackKey = hexStackKey(tokens, moving);
   const stack = useMemo(() => {
     const stacks = hexStacks(stackKey);
-    return { stacks, places: hexPlaces(stacks) };
+    const places = hexPlaces(stacks);
+    // A unit alone in its hex always stands on the centre. Only units
+    // sharing a hex have offsets for their labels, effects and hit areas.
+    const spacing = new Map(
+      Array.from(places, ([unitId, { x }]) => [unitId, x] as const),
+    );
+    return { stacks, places, spacing };
   }, [stackKey]);
-  const spacing = useMemo(
-    () =>
-      tabletop
-        ? tabletopSpacing(tokens, tabletop, stack.places, moving)
-        : EMPTY_SPACING,
-    [tokens, tabletop, stack, moving],
-  );
+  const spacing = tabletop ? stack.spacing : EMPTY_SPACING;
   // Avoid invalidating every hex on selection and targeting changes.
   const positions = tabletop
     ? viewerKnownTokenHexes(tokens).map(coordToKey).sort().join('|')

@@ -35,7 +35,7 @@ import { DamageLevel } from '@/types/campaign/Salvage';
 import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
 import { plural } from '@/utils/formatting/plural';
 
-import { panelClass } from '../soloUnitDisplay';
+import { panelClass } from '../soloReview/soloReportStyles';
 
 interface IHistoryProps {
   readonly desk: ISoloOperationDesk;

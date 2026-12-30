@@ -7,7 +7,7 @@ import {
   replayEventLine,
   replayUnitNames,
 } from '@/components/gameplay/battleLog/replayEventLines';
-import { turnLabel } from '@/components/gameplay/battleLog/replayLogRows';
+import { roundLabel } from '@/components/gameplay/battleLog/roundLabel';
 import { getPhaseRailLabel } from '@/components/gameplay/EventLogDisplay.helpers';
 
 export interface IRewindPointTurn {
@@ -47,7 +47,7 @@ export function rewindPointTurns(
     turns.set(point.turn, [...(turns.get(point.turn) ?? []), entry]);
   }
   return [...turns].map(([turn, entries]) => ({
-    label: turnLabel(turn),
+    label: roundLabel(turn),
     points: entries,
   }));
 }

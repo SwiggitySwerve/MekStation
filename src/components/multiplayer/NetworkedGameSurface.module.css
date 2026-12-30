@@ -19,21 +19,46 @@
   display: none !important;
 }
 .room :is(button, select, summary, a):focus-visible {
-  outline: 2px solid var(--tactical-primary);
+  outline: 2px solid var(--tactical-text-strong);
   outline-offset: -3px;
 }
 .matchDetails {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+.actions:not(:has(button, summary, a)),
+.actions:has([data-order-confirmation]) > strong {
+  display: none;
 }
 .matchDetails [data-testid='network-command-authority-projection'] {
-  justify-content: space-between;
-  gap: 2px 6px;
-  border-bottom: 1px solid var(--tactical-border);
-  padding-bottom: 8px;
-  font-size: 13px;
-  line-height: 1.4;
+  line-height: 18px;
+  font-size: 14px;
+  gap: 0 12px;
+  padding-block: 4px;
+}
+.matchDetails [data-testid='network-command-authority-role'] {
+  font-weight: 600;
+}
+.matchDetails [data-battle-row]:not([data-correction-form] *) {
+  padding-inline: 0;
+}
+@container battle (width < 768px) or (height < 600px) {
+  .matchDetails {
+    gap: 0;
+  }
+  .actions,
+  .matchDetails [data-testid='network-command-authority-projection'],
+  .quietStatus > [data-battle-row] {
+    min-height: 45px;
+  }
 }
 .matchDetails
   :is(
@@ -58,40 +83,144 @@
     margin-bottom: 4px;
   }
 }
-.gmTools {
-  display: flex;
+.matchDetails .gmTools {
   flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
   border-top: 1px solid var(--tactical-border);
-  padding-top: 6px;
+  padding: 0;
 }
 .gmTools [data-testid='networked-gm-rewind-controls'] {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   background: transparent;
   border: 0;
   padding: 0;
+}
+.gmTools
+  [data-testid='networked-gm-rewind-controls']:has(
+    [data-testid='networked-gm-rewind-unavailable']
+  ) {
+  flex: 1 1 44px;
+  min-width: 44px;
+}
+.gmTools > strong {
+  margin-right: auto;
+  align-self: flex-start;
+  line-height: 44px;
 }
 .gmTools [data-testid='networked-gm-rewind-preview-btn'] {
   width: 100%;
 }
 .gmTools [data-testid='networked-gm-correction'] {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   background: transparent;
   border-color: var(--tactical-border-strong);
-  border-radius: 6px;
+  border-radius: 8px;
 }
-.gmTools [data-testid='networked-gm-correction'][open] {
+/* A correction replaces the other topics in Match Details. Its back
+   button stays beside the reason and the action while the values scroll. */
+.otherTopics {
+  display: contents;
+}
+.matchDetails:has([data-correction-form]) .otherTopics,
+.gmTools:has([data-correction-form]) > strong {
+  display: none;
+}
+.gmTools:has([data-correction-form]) {
+  border: 0;
+  padding: 0;
+}
+.gmTools [data-testid='networked-gm-correction']:has([data-correction-form]) {
   flex-basis: 100%;
 }
-.gmTools [data-testid='networked-gm-correction'] > summary {
-  min-height: 42px;
-  color: var(--tactical-text-strong);
+.correction {
+  display: flex;
+  flex-direction: column;
+  min-height: 44px;
+  max-height: var(--correction-height, 24rem);
+  outline: none;
 }
-@media (min-width: 768px) and (pointer: fine) {
-  .gmTools [data-testid='networked-gm-correction'] > summary {
-    min-height: 30px;
+/* At 177px the heading and footer leave exactly two 44px field rows.
+   Keep all three pickers' lists in the scrolling body. */
+.correction > [data-battle-heading],
+.correction [data-battle-scroll] [data-battle-row]:has(> input) {
+  padding-block: 0;
+}
+.correction[data-correction-form] > [data-battle-row][data-battle-heading] {
+  padding-left: 0;
+  gap: 0;
+}
+.correctionPicker {
+  flex: none;
+  width: 44px;
+}
+.correction .correctionPicker button {
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+.selectors {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  padding-inline-start: 8px;
+  font-size: 14px;
+}
+.correction .selectors strong {
+  display: block;
+  margin-left: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.correction .verdict {
+  justify-content: flex-end;
+  padding: 0;
+  gap: 0;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--tactical-border);
+}
+.verdict [role='status']:empty {
+  display: none;
+}
+.verdict [data-recorded] {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--tactical-success);
+}
+.verdict [role='status']:not([data-recorded]) {
+  flex: 1;
+  max-height: 4lh;
+  overflow-y: auto;
+}
+.verdict .selectors + [role='status']:not([data-recorded]) {
+  order: -1;
+  flex-basis: 100%;
+}
+/* Keep short-board choices and three lines of guidance inside their
+   44px rows. A longer message can still scroll. */
+@container battle (width < 600px) or (height < 540px) {
+  .correction:has([data-testid='gm-value-attack']) {
+    max-height: min(221px, var(--correction-height, 24rem));
+  }
+  .correction [data-battle-section][role='group'] > button {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .correction .verdict [role='status']:not([data-recorded]) {
+    font-size: 12px;
+    line-height: 14px;
+    max-height: 44px;
+  }
+  .correction
+    :is(
+      [role='status']:not([data-recorded]),
+      .selectors,
+      [data-battle-row]:has(> input)
+    ) {
+    padding-inline-start: 4px;
   }
 }
 .quietStatus > div,
@@ -100,14 +229,14 @@
   border: 0;
   padding: 0;
   color: var(--tactical-text-secondary);
-  font-size: 13px;
+  font-size: 14px;
 }
 .quietStatus [data-testid='tactical-lifecycle-state']::before {
   content: '';
   display: inline-block;
   width: 6px;
   height: 6px;
-  margin-right: 6px;
+  margin-right: 8px;
   vertical-align: middle;
   border-radius: 50%;
   background: var(--tactical-success);

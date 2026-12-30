@@ -118,13 +118,13 @@ describe('KeyMomentMarkers', () => {
       );
 
       expect(screen.getByTestId('key-moment-marker-ammo-1').className).toMatch(
-        /bg-purple-/,
+        /text-purple-/,
       );
       expect(screen.getByTestId('key-moment-marker-pilot-1').className).toMatch(
-        /bg-yellow-/,
+        /text-yellow-/,
       );
       expect(screen.getByTestId('key-moment-marker-fell-1').className).toMatch(
-        /bg-gray-/,
+        /text-tactical-text-muted/,
       );
     });
   });
@@ -153,4 +153,38 @@ describe('KeyMomentMarkers', () => {
       expect(onSeek).toHaveBeenCalledWith(0.25);
     });
   });
+});
+
+it('keeps neighbouring hits individually reachable from one target', () => {
+  const onSeek = jest.fn();
+  const events = [50, 51].map((sequence) =>
+    makeEvent({
+      id: 'hit-' + sequence,
+      type: GameEventType.PilotHit,
+      sequence,
+    }),
+  );
+  render(
+    <KeyMomentMarkers
+      events={events}
+      minSequence={0}
+      maxSequence={100}
+      onSeek={onSeek}
+    />,
+  );
+  const group = screen.getByRole('button', { name: '2 key moments' });
+  fireEvent.click(group);
+  expect(onSeek).not.toHaveBeenCalled();
+  expect(screen.getByTestId('key-moment-marker-hit-50')).toHaveAccessibleName(
+    /Pilot Hit.*Turn 1.*Event 1$/,
+  );
+  expect(screen.getByTestId('key-moment-marker-hit-51')).toHaveAccessibleName(
+    /Pilot Hit.*Turn 1.*Event 2$/,
+  );
+  fireEvent.click(screen.getByTestId('key-moment-marker-hit-51'));
+  expect(onSeek).toHaveBeenCalledWith(0.51);
+  expect(group).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(group);
+  fireEvent.click(screen.getByTestId('key-moment-marker-hit-50'));
+  expect(onSeek).toHaveBeenLastCalledWith(0.5);
 });

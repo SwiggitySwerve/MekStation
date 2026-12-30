@@ -12,6 +12,7 @@ import {
 
 import { nextStep } from '../../automaticSteps/nextStep';
 import {
+  advanceLabel,
   attackPassLabel,
   attackPassReason,
   EARLY_MELEE_GUIDANCE,
@@ -91,10 +92,10 @@ describe('turnInstruction', () => {
   it.each([
     [
       GamePhase.Initiative,
-      'Waiting for initiative. The winner may go first or defer.',
+      'Waiting for initiative. Winner moves first or defers.',
     ],
     [GamePhase.Heat, 'Surviving units gain heat and cool down.'],
-    [GamePhase.End, 'The turn ends. Both sides roll initiative again.'],
+    [GamePhase.End, 'The round ends. Both sides roll initiative again.'],
   ] as const)(
     'describes %s without asking a spectator to act',
     (phase, text) => {
@@ -234,9 +235,17 @@ describe('turnStage', () => {
     [GamePhase.WeaponAttack, 'Shooting'],
     [GamePhase.PhysicalAttack, 'Melee'],
     [GamePhase.Heat, 'Heat'],
-    [GamePhase.End, 'End of Turn'],
+    [GamePhase.End, 'End of Round'],
   ])('names %s as %s on the turn strip', (phase, name) => {
     expect(turnStage(state(phase, [], { turnEvents: [] }))).toBe(name);
+  });
+
+  it('names the last step and the next action for the player', () => {
+    const end = state(GamePhase.End, []);
+    expect(advanceLabel(end)).toBe('End Round');
+    expect(turnInstruction(end, P)).toBe(
+      'Finish this round, then roll initiative again.',
+    );
   });
 
   it('names melee entered straight from movement as early melee', () => {
@@ -251,9 +260,10 @@ describe('turnStage', () => {
     const early = state(GamePhase.PhysicalAttack, [], { turnEvents: [entry] });
     expect(turnStage(early)).toBe('Early Melee');
     expect(turnInstruction(early, null)).toBe(
-      'Charges, Death From Above and Street Fighter attacks resolve before shooting. These attackers cannot fight again this turn.',
+      'Charges, Death From Above and Street Fighter attacks resolve before shooting. These attackers cannot fight again this round.',
     );
     expect(turnInstruction(early, P)).toContain('Declare a charge');
+    expect(turnInstruction(early, P)).toContain('melee for the round');
   });
 });
 
@@ -281,6 +291,7 @@ describe('phaseEntryStage', () => {
 
 describe('EARLY_MELEE_GUIDANCE', () => {
   it('says passing keeps ordinary melee but gives up charge and DFA', () => {
+    expect(EARLY_MELEE_GUIDANCE).toContain('this round’s melee');
     expect(EARLY_MELEE_GUIDANCE).toMatch(/\bpass/i);
     expect(EARLY_MELEE_GUIDANCE).toMatch(/\b(keep|save)s?\b[^.]*melee/i);
     expect(EARLY_MELEE_GUIDANCE).toMatch(/charge/i);

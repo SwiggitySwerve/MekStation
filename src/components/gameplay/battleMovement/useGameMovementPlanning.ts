@@ -234,7 +234,7 @@ export function useGameMovementPlanning({
   );
 
   /** The single-mode reading of one hovered hex, priced from the unit's start. */
-  const resolveLegacyHoverInfo = useCallback(
+  const destinationInfo = useCallback(
     (hoveredHex: IHexCoordinate | null) =>
       getHoveredMovementRangeHex(hoveredHex, baseMovementRangeLookup) ??
       deriveHoveredMovementProjection({
@@ -321,7 +321,7 @@ export function useGameMovementPlanning({
           envelopeRangeLookup,
         ),
         hasWaypoint: composedLegs.length > 0,
-        resolveLegacyInfo: () => resolveLegacyHoverInfo(hoveredHex),
+        resolveLegacyInfo: () => destinationInfo(hoveredHex),
       });
       return {
         movementRange: envelopeHexes,
@@ -343,7 +343,7 @@ export function useGameMovementPlanning({
       envelopeHexes,
       envelopeRangeLookup,
       resolveHoverPreview,
-      resolveLegacyHoverInfo,
+      destinationInfo,
     ],
   );
 

@@ -11,6 +11,7 @@ import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import React from 'react';
 
+import { battleActionClass } from '../compactBattle/BattleWindow';
 import * as DockTheme from '../TacticalActionDock/TacticalActionDock.theme';
 import { WithdrawControl, WithdrawDisclosure } from '../WithdrawControl';
 
@@ -79,14 +80,11 @@ describe('tactical theme tokens', () => {
         <WithdrawDisclosure unitId="u2" onDeclareWithdrawal={() => {}} />
       </>,
     );
-    expectCoarseTouchTarget(
-      screen.getAllByTestId('withdraw-edge-north')[0].className,
-    );
-    expectCoarseTouchTarget(
-      screen.getAllByTestId('withdraw-declare-button')[0].className,
-    );
-    expectCoarseTouchTarget(
-      screen.getByTestId('withdraw-disclosure-toggle').className,
-    );
+    // battleFrame.styles.test.ts measures both 44px minima on this class.
+    for (const button of screen.getAllByTestId(
+      /^withdraw-(edge-(north|south|east|west)|declare-button|disclosure-toggle)$/,
+    )) {
+      expect(button).toHaveClass(battleActionClass);
+    }
   });
 });

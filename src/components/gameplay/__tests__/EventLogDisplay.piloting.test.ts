@@ -154,6 +154,6 @@ describe('battle history uses the delivered piloting check', () => {
     expect(
       partial(GameEventType.GameEnded, { winner: 'draw', reason: 'turn_limit' })
         .text,
-    ).toBe('Game ended · Draw (turn limit)');
+    ).toBe('Game ended · Draw (round limit)');
   });
 });

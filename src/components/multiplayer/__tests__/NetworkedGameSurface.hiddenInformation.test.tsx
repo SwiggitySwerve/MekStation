@@ -170,6 +170,35 @@ describe('the board of a battle with hidden information', () => {
     },
   );
 
+  it('clears the count when the phase closes with contacts out of sight', () => {
+    const side = GameSide.Player;
+    const done = firstWhen(
+      side,
+      ({ currentState: state }) =>
+        state.phase === GamePhase.WeaponAttack &&
+        state.fogView?.activeSide === null &&
+        Object.values(state.fogView.contacts).some((contact) => !contact.seen),
+    );
+    // The same contacts and locks can precede the last unseen order.
+    // Only the side named by the host distinguishes these views.
+    const waiting: IGameSession = {
+      ...done,
+      currentState: {
+        ...done.currentState,
+        fogView: {
+          ...done.currentState.fogView!,
+          activeSide: GameSide.Opponent,
+        },
+      },
+    };
+    expect(canAdvancePhase(waiting)).toBe(false);
+    const { rerender } = show(waiting, side);
+    expect(screen.getByTestId('compact-pending')).toBeVisible();
+    expect(canAdvancePhase(done)).toBe(true);
+    rerender(board(done, side));
+    expect(screen.queryByTestId('compact-pending')).toBeNull();
+  });
+
   it('names the one player across from the seat list, also while unseen', () => {
     const side = GameSide.Player;
     const waiting = firstWhen(
@@ -208,7 +237,10 @@ describe('the board of a battle with hidden information', () => {
     rerender(
       board(waiting, side, undefined, [mine, seat('Bravo', 'bot', 'X', 'ai')]),
     );
-    expect(action).toHaveAccessibleName('Waiting for opponent');
+    // The lobby side is public. The AI seat's name and the unseen unit are not.
+    expect(action).toHaveTextContent(/^Bravo’s Turn$/);
+    expect(action).toHaveAccessibleName('Waiting for Bravo');
+    expect(action).toHaveAttribute('title', 'Waiting for Bravo');
   });
 
   it('waits even after the last visible unit acts while another opponent is unseen', () => {
@@ -353,7 +385,9 @@ describe('the page of a co-op mission with hidden information', () => {
     const open = buildMirrorSessionGated(RECORD.slice(0, 3));
     if (open.kind !== 'session') throw new Error(open.kind);
     showMission(open.session);
-    expect(screen.getByText('Correct a Value')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Correct a Value' }),
+    ).toBeInTheDocument();
   });
 
   it('warns the game master what the company will remember of a rewind', async () => {
@@ -377,7 +411,12 @@ describe('the page of a co-op mission with hidden information', () => {
       }),
     });
     fireEvent.click(screen.getByRole('button', { name: 'Rewind Battle…' }));
-    const warning = await screen.findByTestId('gm-rewind-learned');
+    // Rendering the hosted board with the preview can take over a second in CI.
+    const warning = await screen.findByTestId(
+      'gm-rewind-learned',
+      {},
+      { timeout: 10_000 },
+    );
     expect(warning).toHaveTextContent('Your Company');
     expect(warning).toHaveTextContent(/Found 1 unit: \w/);
     expect(warning).not.toHaveTextContent(/red-1|Unidentified/);
@@ -390,14 +429,16 @@ describe('the page of a co-op mission with hidden information', () => {
       verifiedLocalSide: GameSide.Player,
       onPreviewRewind: jest.fn(),
     });
-    expect(screen.queryByText('Rewind Battle…')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rewind Battle…' })).toBeNull();
   });
 
   it('offers none of it to anybody who holds only a view', () => {
     showMission(mirror('watcher', 3), { onPreviewRewind: jest.fn() });
-    expect(screen.queryByText('Rewind Battle…')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rewind Battle…' })).toBeNull();
     expect(screen.queryByTestId('game-master-reveal')).toBeNull();
-    expect(screen.queryByText('Correct a Value')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Correct a Value' }),
+    ).toBeNull();
   });
 });
 

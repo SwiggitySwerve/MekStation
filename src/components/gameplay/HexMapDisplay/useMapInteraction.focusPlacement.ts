@@ -122,6 +122,7 @@ export function focusPlacement({
   edge,
   preferred,
   minimumClearance = 0,
+  alignBelowControls = false,
 }: {
   readonly points: readonly CameraPoint[];
   readonly clearPoints: readonly CameraPoint[];
@@ -132,6 +133,8 @@ export function focusPlacement({
   /** Keep an existing framing if its points already clear the controls. */
   readonly preferred?: CameraPoint;
   readonly minimumClearance?: number;
+  /** Use narrow gaps between the turn list and movement controls. */
+  readonly alignBelowControls?: boolean;
 }): CameraPoint | null {
   const xs = points.map((p) => p.x),
     ys = points.map((p) => p.y);
@@ -152,8 +155,19 @@ export function focusPlacement({
     );
   const distance = (p: CameraPoint) =>
     Math.hypot(p.x - (preferred?.x ?? 0), p.y - (preferred?.y ?? 0));
+  const pad = Math.max(minimumClearance, controlClearance(scale));
+  const rows = steps(roomY);
+  if (alignBelowControls) {
+    // A full row of turns above and the orders below can leave less than
+    // one grid step of vertical travel. Try the first clear row as well.
+    const top = viewport.height / 2 + (Math.min(...ys) - centerY) * scale;
+    for (const inset of insets) {
+      const y = inset.y + inset.height + pad + 0.5 - top;
+      if (Math.abs(y) <= roomY) rows.push(y);
+    }
+  }
   const offsets = steps(roomX)
-    .flatMap((x) => steps(roomY).map((y) => ({ x, y })))
+    .flatMap((x) => rows.map((y) => ({ x, y })))
     .sort((a, b) => distance(a) - distance(b));
   if (
     preferred &&
@@ -161,7 +175,6 @@ export function focusPlacement({
     Math.abs(preferred.y) <= roomY
   )
     offsets.unshift(preferred);
-  const pad = Math.max(minimumClearance, controlClearance(scale));
   const clear = (offset: CameraPoint) => (point: CameraPoint) => {
     const x = viewport.width / 2 + (point.x - centerX) * scale + offset.x;
     const y = viewport.height / 2 + (point.y - centerY) * scale + offset.y;

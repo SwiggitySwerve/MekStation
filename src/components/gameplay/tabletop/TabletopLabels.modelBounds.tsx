@@ -13,6 +13,7 @@ import { TokenUnitType } from '@/types/gameplay';
 
 import type { IMechPart } from './mechKitParts';
 
+import { VEHICLE_TABLETOP_BOUNDS } from '../UnitToken/vehicleGeometry';
 import {
   DEFAULT_LABEL_MODEL_BOUNDS,
   type ILabelModelBounds,
@@ -62,6 +63,7 @@ export function tabletopLabelModelBounds(
   rotationStep: number,
   fitted?: readonly IMechPart[],
 ): ILabelModelBounds {
+  if (token.unitType === TokenUnitType.Vehicle) return VEHICLE_TABLETOP_BOUNDS;
   if (token.unitType !== TokenUnitType.Mech) return DEFAULT_LABEL_MODEL_BOUNDS;
   const { posture, radius } = tabletopMiniature(token);
   let bounds: ILabelModelBounds | undefined;

@@ -4,6 +4,8 @@ import type { IUnitToken } from '@/types/gameplay';
 
 import { hexToPixel } from '@/constants/hexMap';
 
+import type { IBattleSurface } from '../../compactBattle/BattleSurface';
+
 /**
  * jsdom lays nothing out. Give the map viewport (the sizer svg) a box
  * the way a browser reports it: the sizer sits at the camera layer's
@@ -118,3 +120,19 @@ export function inside(
     p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height
   );
 }
+
+export const DESKTOP_SURFACE: IBattleSurface = {
+  desktop: true,
+  panel: null,
+  hud: null,
+  map: null,
+  facing: null,
+  menu: null,
+  commit: null,
+  inspect: () => undefined,
+  activeId: null,
+  focusedId: null,
+  movementActor: null,
+  canFocus: () => false,
+  focusUnit: () => undefined,
+};

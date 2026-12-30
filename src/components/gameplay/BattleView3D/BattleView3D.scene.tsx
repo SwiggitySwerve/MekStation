@@ -36,16 +36,23 @@ import React, {
 import * as THREE from 'three';
 
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
 import type { IBoard3D, IToken3D } from './battleView3d.model';
 import type { BattleView3DSceneProps } from './BattleView3D.types';
 
+import { PublishBoardDirections } from '../HexMapDisplay/BoardDirections';
+import { BOARD_SURROUND_BACKDROP } from '../HexMapDisplay/HexMapDisplay.boardSurroundLayer';
+import { OrbitLabels, orbitLabels } from '../overlays/OrbitLabels';
+import { useLabelTextMeasure } from '../tabletop/labelTextMeasure';
+import { mixTabletopColor } from '../tabletop/tabletopColor';
 import { CameraRig } from './BattleView3D.camera';
 import { useHoverDispatch } from './BattleView3D.hover';
 import {
   buildBoard3D,
   buildTokens3D,
-  fitCameraDistance,
+  ORBIT_FOV,
+  orbitFocus,
   hexToWorld,
 } from './battleView3d.model';
 import { MapPinLayer3D } from './BattleView3D.pins';
@@ -53,9 +60,16 @@ import { MovementBandLayer, MovementRouteLayer } from './BattleView3D.routes';
 import { renderedMiniatureId } from './BattleView3D.sculpts';
 import { GROUND_MESH_NAME, Terrain } from './BattleView3D.terrain';
 import { ToldContactLayer3D } from './BattleView3D.told';
+import { TrackOrbitLabels } from './BattleView3D.trackLabels';
 import { Units } from './BattleView3D.units';
 
-const BACKGROUND = '#0f172a';
+// The middle shade of the Tabletop surround, beyond the playable hexes.
+const BACKGROUND = mixTabletopColor(
+  TERRAIN_ART_BASE_FILLS.clear,
+  BOARD_SURROUND_BACKDROP,
+  0.5,
+);
+
 /**
  * Lights for an untone-mapped scene. three's Lambert term divides both lights
  * by PI, so a hex top (hemisphere sky 1.5 plus the sun at 0.81 of 1.8) comes
@@ -200,9 +214,13 @@ const E2E_MODE = process.env.NEXT_PUBLIC_E2E_MODE === 'true';
 
 export default function BattleView3DScene({
   radius,
+  viewerSide,
+  fitFormation = false,
+  zoomRef,
   hexTerrain,
   tokens,
   traces,
+  firstWaypoint,
   movementBands,
   fogView,
   validTargetUnitIds,
@@ -216,6 +234,7 @@ export default function BattleView3DScene({
   onFrame,
   onContextLost,
 }: BattleView3DSceneProps): React.ReactElement {
+  const publishDirections = React.useContext(PublishBoardDirections);
   const board = useMemo(
     () => buildBoard3D(radius, hexTerrain),
     [radius, hexTerrain],
@@ -224,11 +243,14 @@ export default function BattleView3DScene({
     () => buildTokens3D(tokens, board, validTargetUnitIds),
     [tokens, board, validTargetUnitIds],
   );
-  const hover = useHoverDispatch(onHexHover);
-  const initialDistance = useMemo(
-    () => fitCameraDistance(board.extent),
-    [board.extent],
+  const focus = orbitFocus(tokens3d);
+  const [layer, setLayer] = React.useState<HTMLDivElement | null>(null);
+  const measure = useLabelTextMeasure(layer);
+  const labels = useMemo(
+    () => orbitLabels(tokens, tokens3d, focus, board, measure, movementBands),
+    [tokens, tokens3d, focus, board, measure, movementBands],
   );
+  const hover = useHoverDispatch(onHexHover);
   const onContextLostRef = useRef(onContextLost);
   onContextLostRef.current = onContextLost;
   // R3F forces a context loss on its own canvas some time after unmount; the
@@ -251,47 +273,70 @@ export default function BattleView3DScene({
   );
 
   return (
-    <Canvas
-      flat
-      frameloop="demand"
-      dpr={[1, 1.5]}
-      camera={{ fov: 40, near: 0.5, far: 600 }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
-      onCreated={handleCreated}
-      onPointerMissed={() => hover(null)}
-      data-testid="battle-view-3d-canvas"
-    >
-      <color attach="background" args={[BACKGROUND]} />
-      <hemisphereLight args={['#ffffff', '#4b4636', HEMISPHERE_INTENSITY]} />
-      <directionalLight position={[18, 30, 12]} intensity={SUN_INTENSITY} />
-      <Terrain board={board} hover={hover} onHexClick={onHexClick} />
-      <MapPinLayer3D board={board} />
-      <ToldContactLayer3D board={board} fogView={fogView} />
-      {!!movementBands?.length && (
-        <MovementBandLayer board={board} cells={movementBands} />
-      )}
-      {!!traces?.length && (
-        <MovementRouteLayer
-          board={board}
-          traces={traces}
+    <>
+      <Canvas
+        flat
+        frameloop="demand"
+        dpr={[1, 1.5]}
+        camera={{ fov: ORBIT_FOV, near: 0.5, far: 600 }}
+        gl={{
+          stencil: true,
+          antialias: true,
+          powerPreference: 'high-performance',
+        }}
+        onCreated={handleCreated}
+        onPointerMissed={() => hover(null)}
+        data-testid="battle-view-3d-canvas"
+      >
+        <color attach="background" args={[BACKGROUND]} />
+        <hemisphereLight args={['#ffffff', '#4b4636', HEMISPHERE_INTENSITY]} />
+        <directionalLight position={[18, 30, 12]} intensity={SUN_INTENSITY} />
+        <Terrain board={board} hover={hover} onHexClick={onHexClick} />
+        <MapPinLayer3D board={board} />
+        <ToldContactLayer3D board={board} fogView={fogView} />
+        {!!movementBands?.length && (
+          <MovementBandLayer board={board} cells={movementBands} />
+        )}
+        {!!traces?.length && (
+          <MovementRouteLayer
+            board={board}
+            traces={traces}
+            reducedMotion={reducedMotion}
+          />
+        )}
+        <Units
+          tokens={tokens3d}
           reducedMotion={reducedMotion}
+          hover={hover}
+          onTokenClick={onTokenClick}
+          onTokenDoubleClick={onTokenDoubleClick}
         />
-      )}
-      <Units
-        tokens={tokens3d}
-        reducedMotion={reducedMotion}
-        hover={hover}
-        onTokenClick={onTokenClick}
-        onTokenDoubleClick={onTokenDoubleClick}
-      />
-      <CameraRig
-        headingStep={headingStep}
-        reducedMotion={reducedMotion}
-        initialDistance={initialDistance}
-        onHeadingChange={onHeadingChange}
-      />
-      <FrameSignal onFrame={onFrame} />
-      {E2E_MODE && <E2EProbe tokens={tokens3d} board={board} />}
-    </Canvas>
+        <CameraRig
+          onDirections={publishDirections}
+          headingStep={headingStep}
+          reducedMotion={reducedMotion}
+          extent={board.extent}
+          units={tokens3d.map((token) => ({
+            ...hexToWorld(token.hex),
+            baseY: token.baseY,
+          }))}
+          phone={fitFormation}
+          zoomRef={zoomRef}
+          onHeadingChange={onHeadingChange}
+        />
+        <TrackOrbitLabels
+          labels={labels}
+          waypoint={firstWaypoint && board.byKey.get(coordToKey(firstWaypoint))}
+        />
+        <FrameSignal onFrame={onFrame} />
+        {E2E_MODE && <E2EProbe tokens={tokens3d} board={board} />}
+      </Canvas>
+      <div
+        ref={setLayer}
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <OrbitLabels labels={labels} viewerSide={viewerSide} />
+      </div>
+    </>
   );
 }

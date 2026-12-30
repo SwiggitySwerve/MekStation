@@ -7,6 +7,8 @@ import type {
   IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { getLocationAbbreviation } from '@/types/construction/mechConfigHelpers';
 import { GameEventType } from '@/types/gameplay';
 
 import type { EffectPoint } from './primitives';
@@ -114,21 +116,21 @@ const LOCATION_ALIASES: Readonly<Record<string, EffectLocation>> = {
   rrleg: 'rearRightLeg',
 };
 
-const LOCATION_LABELS: Readonly<Record<SmokeLocation, string>> = {
-  head: 'Head',
-  centerTorso: 'Center Torso',
-  leftTorso: 'Left Torso',
-  rightTorso: 'Right Torso',
-  leftArm: 'Left Arm',
-  rightArm: 'Right Arm',
-  leftLeg: 'Left Leg',
-  rightLeg: 'Right Leg',
-  frontLeftLeg: 'Front Left Leg',
-  frontRightLeg: 'Front Right Leg',
-  rearLeftLeg: 'Rear Left Leg',
-  rearRightLeg: 'Rear Right Leg',
+const LOCATION_LABELS = {
+  head: MechLocation.HEAD,
+  centerTorso: MechLocation.CENTER_TORSO,
+  leftTorso: MechLocation.LEFT_TORSO,
+  rightTorso: MechLocation.RIGHT_TORSO,
+  leftArm: MechLocation.LEFT_ARM,
+  rightArm: MechLocation.RIGHT_ARM,
+  leftLeg: MechLocation.LEFT_LEG,
+  rightLeg: MechLocation.RIGHT_LEG,
+  frontLeftLeg: MechLocation.FRONT_LEFT_LEG,
+  frontRightLeg: MechLocation.FRONT_RIGHT_LEG,
+  rearLeftLeg: MechLocation.REAR_LEFT_LEG,
+  rearRightLeg: MechLocation.REAR_RIGHT_LEG,
   wreck: 'Wreck',
-};
+} as const satisfies Record<SmokeLocation, string>;
 
 const LOCATION_ANCHORS: Readonly<Record<SmokeLocation, EffectPoint>> = {
   head: { x: 0, y: -48 },
@@ -202,21 +204,6 @@ export function effectLocationLabel(location: SmokeLocation): string {
   return LOCATION_LABELS[location];
 }
 
-const LOCATION_SHORT_LABELS: Readonly<Record<EffectLocation, string>> = {
-  head: 'HD',
-  centerTorso: 'CT',
-  leftTorso: 'LT',
-  rightTorso: 'RT',
-  leftArm: 'LA',
-  rightArm: 'RA',
-  leftLeg: 'LL',
-  rightLeg: 'RL',
-  frontLeftLeg: 'FLL',
-  frontRightLeg: 'FRL',
-  rearLeftLeg: 'RLL',
-  rearRightLeg: 'RRL',
-};
-
 const REAR_TORSO_CODES: ReadonlySet<string> = new Set(['ctr', 'ltr', 'rtr']);
 
 /**
@@ -228,10 +215,14 @@ export function damageLocationShortLabel(
   location: string | undefined,
 ): string | null {
   const key = toLocationKey(location);
+  // A tripod has a center leg on the sheet, but no separate effect anchor.
+  if (key === 'centerleg' || key === 'cl') {
+    return getLocationAbbreviation(MechLocation.CENTER_LEG);
+  }
   const known = LOCATION_ALIASES[key];
   if (!known) return null;
   const isRear = key.endsWith('rear') || REAR_TORSO_CODES.has(key);
-  return `${LOCATION_SHORT_LABELS[known]}${isRear ? 'R' : ''}`;
+  return `${getLocationAbbreviation(LOCATION_LABELS[known])}${isRear ? 'R' : ''}`;
 }
 
 function compareEffectLocations(

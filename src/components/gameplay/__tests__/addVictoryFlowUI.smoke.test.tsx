@@ -223,7 +223,7 @@ describe('add-victory-flow-ui — smoke test', () => {
       expect(
         within(review).getByTestId('concede-confirm-text'),
       ).toHaveTextContent(
-        /Concede Match\? Your forces will withdraw\. This cannot be undone\./,
+        /Concede Match\? Your side loses and all its units withdraw\. This cannot be undone\./,
       );
     });
 

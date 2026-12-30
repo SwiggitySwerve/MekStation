@@ -272,7 +272,7 @@ it('stops for a new injury and lists every event it passed', () => {
     screen.getByRole('button', { name: /Skipped Events/, expanded: true }),
   ).toBeVisible();
   expect(passed).toBeGreaterThan(0);
-  expect(list).toHaveTextContent(/Turn \d+ · /);
+  expect(list).toHaveTextContent(/Round \d+ · /);
   // Waiting really waits: nothing moves until the player goes on.
   expect(battle.getSession().events).toHaveLength(events);
   // A unit may stand under the reasons, so they can be put away too.

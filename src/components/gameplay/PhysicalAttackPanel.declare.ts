@@ -6,7 +6,7 @@
  * is sent at most once per session snapshot, so a repeated press cannot
  * declare an order twice.
  */
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 
 import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
 import type {
@@ -32,7 +32,6 @@ import {
 } from './PhysicalAttackPanel.commit';
 import {
   selectCurrentMeleeTarget,
-  showZweihanderToggleFor,
   stagePhysicalAttackOption,
 } from './PhysicalAttackPanel.model';
 import { physicalAttackPreviewToggleId } from './PhysicalAttackPanel.renderers';
@@ -84,8 +83,6 @@ export interface IPhysicalAttackDeclaration {
   readonly togglePreview: (option: IPhysicalAttackOption) => void;
   /** Closes the preview, keeps the target, and returns focus to the row. */
   readonly closePreview: () => void;
-  /** A row's Declare. */
-  readonly declareOption: (option: IPhysicalAttackOption) => void;
   /** The preview's Declare: sends the staged attack as it stands. */
   readonly declareStaged: () => void;
 }
@@ -105,6 +102,9 @@ export function usePhysicalAttackDeclaration({
   meleeTargets,
   onResult,
 }: IPhysicalAttackDeclarationArgs): IPhysicalAttackDeclaration {
+  const setPhysicalAttackTarget = usePhysicalAttackPlanStore(
+    (s) => s.setPhysicalAttackTarget,
+  );
   const setPhysicalAttackType = usePhysicalAttackPlanStore(
     (s) => s.setPhysicalAttackType,
   );
@@ -130,6 +130,11 @@ export function usePhysicalAttackDeclaration({
 
   const stageOption = useCallback(
     (option: IPhysicalAttackOption) => {
+      // A lone target was listed without a tap, so the draft has none yet.
+      const draft = usePhysicalAttackPlanStore.getState().physicalAttackPlan;
+      if (draft.targetUnitId === null) {
+        setPhysicalAttackTarget(physicalAttackPlan.targetUnitId);
+      }
       stagePhysicalAttackOption({
         option,
         selectedINarcPod: physicalAttackPlan.selectedINarcPod,
@@ -141,6 +146,8 @@ export function usePhysicalAttackDeclaration({
     },
     [
       physicalAttackPlan.selectedINarcPod,
+      physicalAttackPlan.targetUnitId,
+      setPhysicalAttackTarget,
       setPhysicalAttackType,
       setPhysicalAttackTwoHandedZweihander,
       setPhysicalAttackINarcPod,
@@ -148,14 +155,20 @@ export function usePhysicalAttackDeclaration({
     ],
   );
 
+  // Preview replaces the choices. Wait for the original row to mount again.
+  const returnFocus = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (previewedOption || !returnFocus.current) return;
+    document.getElementById(returnFocus.current)?.focus();
+    returnFocus.current = null;
+  }, [previewedOption]);
+
   const closePreview = useCallback(() => {
     // Dismissing a refused order ends that attempt. A later new selection,
     // even of the same attack, must be able to reach the engine.
     lastDeclaration.current = null;
     if (previewedOption) {
-      document
-        .getElementById(physicalAttackPreviewToggleId(previewedOption))
-        ?.focus();
+      returnFocus.current = physicalAttackPreviewToggleId(previewedOption);
     }
     setPhysicalAttackType(null);
   }, [previewedOption, setPhysicalAttackType]);
@@ -214,36 +227,10 @@ export function usePhysicalAttackDeclaration({
     declarePlan(physicalAttackPlan);
   }, [declarePlan, physicalAttackPlan]);
 
-  /**
-   * A row's Declare sends that row's attack directly. A row that still needs
-   * a choice (the Zweihander grip) or whose forecast is blocked opens its
-   * preview instead, where the choice and the reason are.
-   */
-  const declareOption = useCallback(
-    (option: IPhysicalAttackOption) => {
-      if (option.restrictionsFailed.length > 0) return;
-      if (option !== previewedOption) {
-        stageOption(option);
-        const needsPreview =
-          !option.toHit.allowed ||
-          showZweihanderToggleFor(
-            option.attackType,
-            selected?.state.abilities,
-            option.limb,
-          );
-        if (needsPreview) return;
-      }
-      if (!option.toHit.allowed) return;
-      declarePlan(usePhysicalAttackPlanStore.getState().physicalAttackPlan);
-    },
-    [declarePlan, previewedOption, selected?.state.abilities, stageOption],
-  );
-
   return {
     previewedOption,
     togglePreview,
     closePreview,
-    declareOption,
     declareStaged,
   };
 }

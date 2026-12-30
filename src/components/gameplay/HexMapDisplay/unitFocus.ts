@@ -31,11 +31,31 @@ export function overviewHexes(
   range: readonly IMovementRangeHex[],
   edgeControls: boolean,
   overviewMover: string | null,
+  command?: {
+    readonly side: GameSide;
+    readonly commandedBy: IBattleSurface['commandedBy'];
+  },
 ): readonly ICameraFitHex[] {
-  const positions = viewerKnownTokenHexes(tokens);
+  // An opponent across the map and another player's deployment should
+  // not set the opening scale for a phone. Watching still fits both sides.
+  const own =
+    command &&
+    tokens.filter(
+      (t) =>
+        isFocusableAlly(t, command.side) && !command.commandedBy?.(t.unitId),
+    );
+  const positions = viewerKnownTokenHexes(own?.length ? own : tokens);
+  const mover = own?.find((t) => t.unitId === overviewMover);
+
   if ((!edgeControls && !overviewMover) || !positions.length) return positions;
   const destinations = range
-    .filter((cell) => cell.reachable)
+    // On shared boards a fast unit can reach nearly every tile. Start with
+    // three rings around the mover. Explicit Focus still fits the full range.
+    .filter(
+      (cell) =>
+        cell.reachable &&
+        (!mover || hexDistance(cell.hex, mover.position) <= 3),
+    )
     .map(({ hex }) =>
       overviewMover ? { ...hex, fitRole: CameraFitRole.Destination } : hex,
     );

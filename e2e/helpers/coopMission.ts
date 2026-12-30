@@ -263,11 +263,15 @@ export async function cutLaunchShort(
 export async function launchAndWatch(host: Page): Promise<void> {
   await host.getByTestId('coop-launch-mission').click();
   await host.waitForURL(/\/gameplay\/encounters\//);
-  await expect(
-    host.getByText('You are watching this battle as game master', {
-      exact: false,
-    }),
-  ).toBeVisible();
+  await expectWatchingMission(host);
+}
+
+/** The watching host gets GM tools on the map and no orders of their own. */
+export async function expectWatchingMission(host: Page): Promise<void> {
+  const tools = host.getByTestId('compact-details-action');
+  await expect(tools).toBeVisible();
+  await expect(tools).toHaveAttribute('title', 'Game Master Tools');
+  await expect(host.getByTestId('compact-orders')).toHaveCount(0);
 }
 
 /**

@@ -34,7 +34,7 @@ const reach = (
       new Map(
         Object.entries(targets).map(([id, [chance, distance]]) => [
           id,
-          { chance, distance },
+          { chance, distance, need: 7 },
         ]),
       ),
     ]),
@@ -56,8 +56,20 @@ describe('the enemies in the list', () => {
         [row('a', 'PPC', 'near'), row('b', 'PPC'), row('c', 'PPC')],
       ),
     ).toEqual([
-      { id: 'near', distance: 3, reach: 2, aimed: 1 },
-      { id: 'far', distance: 9, reach: 1, aimed: 0 },
+      {
+        id: 'near',
+        distance: 3,
+        reach: 2,
+        aimed: 1,
+        forecast: { chance: 72, distance: 3, need: 7 },
+      },
+      {
+        id: 'far',
+        distance: 9,
+        reach: 1,
+        aimed: 0,
+        forecast: { chance: 28, distance: 9, need: 7 },
+      },
     ]);
   });
 

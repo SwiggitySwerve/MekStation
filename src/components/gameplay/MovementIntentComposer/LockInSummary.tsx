@@ -30,7 +30,7 @@ export function LockInSummary({
       data-testid="movement-lock-in-summary"
       data-summary-mode={budget.mode}
       data-summary-facing={facing ?? undefined}
-      className="text-tactical-text-secondary flex min-w-0 shrink flex-col text-[11px] leading-4 tabular-nums"
+      className="text-tactical-text-secondary flex min-w-0 shrink flex-col text-xs leading-4 tabular-nums"
     >
       {placement === 'board' ? (
         <>

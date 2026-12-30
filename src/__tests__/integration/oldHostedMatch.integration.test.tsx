@@ -139,6 +139,7 @@ describe('a v2.1.3 match on the current screen', () => {
   it('fires at one enemy as the old board did', async () => {
     const { bea, recorded, unit } = await pair('weapons');
     await bea.clickId('lock-facing');
+    if (bea.byId('target-list-toggle')) await bea.clickId('target-list-toggle');
     await bea.click('[data-testid="compact-targets"] button');
     await bea.clickId('volley-fire-button');
     await waitFor(() =>
@@ -212,10 +213,13 @@ describe('a v2.1.3 match on the current screen', () => {
 
   it('attacks hand to hand', async () => {
     const { bea, recorded } = await pair('melee');
+    await bea.clickId('compact-orders');
     await bea.click('button[data-testid^="physical-attack-target-"]');
     await bea.click(
-      '[data-testid^="physical-attack-declare-"]:not([disabled])',
+      '[data-testid^="physical-attack-preview-toggle-"]:not([disabled])',
     );
+    expect(kinds(bea)).toEqual([]);
+    await bea.clickId('physical-forecast-confirm-button');
     await waitFor(() =>
       expect(
         recorded(GameEventType.PhysicalAttackDeclared, MARAUDER[0]).length,

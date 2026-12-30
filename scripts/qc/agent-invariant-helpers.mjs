@@ -106,12 +106,14 @@ export const ICON_ARTWORK = [
   'src/components/customizer/protomech/ProtoMechArmorDiagram.tsx',
   'src/components/customizer/vehicle/VehicleArmorDiagram.tsx',
   'src/components/customizer/vehicle/VehicleSixSideArmorDiagram.tsx',
+  // Each section of this diagram shows live armor and structure damage.
+  'src/components/gameplay/ArmorSilhouette.tsx',
   'src/components/gameplay/AttackIntentComposer/ShotSymbols.tsx',
-  'src/components/gameplay/AttackIntentComposer/WeaponWheel.tsx',
+  // The wheel and turn list share a live scroll gauge, not a static icon.
+  'src/components/gameplay/compactBattle/BattleScrollRim.tsx',
   'src/components/gameplay/CritHitOverlay.tsx',
   'src/components/gameplay/DamageFloater.tsx',
   'src/components/gameplay/DeploymentZonePreview.tsx',
-  'src/components/gameplay/FacingPicker.tsx',
   'src/components/gameplay/HexMapDisplay/HexMapDisplay.layers.tsx',
   'src/components/gameplay/HexMapDisplay/HexMapDisplay.mpLegendGlyphs.tsx',
   'src/components/gameplay/HexMapDisplay/HexMapDisplay.paintKey.tsx',

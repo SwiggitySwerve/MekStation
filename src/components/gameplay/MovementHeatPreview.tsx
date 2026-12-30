@@ -1,10 +1,7 @@
 /**
  * MovementHeatPreview
  *
- * A small preview chip `CommitMoveButton` shows above its button during the
- * Movement phase. It surfaces the heat the unit will accumulate this turn for
- * the chosen movement type so the player can plan around heat limits before
- * committing the move.
+ * Shows heat for the chosen movement type.
  *
  * Heat math is delegated to `calculateMovementHeat` from
  * `utils/gameplay/movement` so this component can never drift from the
@@ -57,7 +54,7 @@ export function MovementHeatPreview({
       data-heat={heat}
       data-movement-type={movementType}
     >
-      <span className="text-text-theme-muted">Heat this turn:</span>
+      <span className="text-text-theme-muted">Heat this round:</span>
       <span
         className={
           heat >= 8

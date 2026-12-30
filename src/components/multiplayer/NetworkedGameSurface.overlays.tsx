@@ -8,13 +8,7 @@ import type {
 import type { MatchLoadFailure } from '@/lib/multiplayer/client';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import {
-  AppIcon,
-  Button,
-  IconButton,
-  Notice,
-  type NoticeTone,
-} from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { IntentNoticeKind } from '@/hooks/multiplayerNotices';
 import { SIGN_IN_EXPIRED, SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
@@ -26,7 +20,28 @@ import {
   type UnitOwners,
 } from '@/lib/multiplayer/unitCommand';
 
-import { PauseRecoveryHost } from './NetworkedMenuOutlet';
+import scrollStyles from '../gameplay/compactBattle/BattleScroll.module.css';
+import { BattleScrollRim } from '../gameplay/compactBattle/BattleScrollRim';
+import {
+  BattleAction,
+  BattleBlocker,
+  BattleHeading,
+  BattleRow,
+  BattleSection,
+  BattleMessage,
+  BattleWindow,
+} from '../gameplay/compactBattle/BattleWindow';
+import {
+  AwaitedPlayers,
+  isMarked,
+  usePauseQuestion,
+  type IAwayProps,
+} from './NetworkedGameSurface.away';
+import {
+  PauseDecisionHost,
+  PauseRecoveryHost,
+  RevealPauseQuestion,
+} from './NetworkedMenuOutlet';
 
 // =============================================================================
 // Loading state
@@ -47,19 +62,20 @@ export function MatchLoadingState({
   readonly onReconnect?: (() => void) | null;
 }): React.ReactElement {
   return (
-    <section
+    <BattleWindow
+      at="round"
       data-testid="networked-game-loading"
-      className="border-border-theme bg-surface-deep/40 flex min-h-[480px] flex-col items-center justify-center rounded-lg border p-8 text-center"
+      className="mx-auto flex max-w-sm flex-col items-center p-4 text-center"
     >
       <AppIcon
         name="loader"
         size="feature"
         className="text-accent animate-spin"
       />
-      <h2 className="text-text-theme-primary mt-4 text-lg font-semibold">
+      <h2 className="text-text-theme-primary text-card mt-4 font-semibold">
         Loading match…
       </h2>
-      <p className="text-text-theme-secondary mt-1 text-xs">
+      <p className="text-tactical-text-strong mt-1 text-xs">
         {loadFailed
           ? MATCH_LOAD_FAILED_TEXTS[loadFailed]
           : onReconnect
@@ -67,11 +83,9 @@ export function MatchLoadingState({
             : 'Rebuilding the board from the match event stream.'}
       </p>
       {onReconnect && (
-        <Button variant="secondary" className="mt-4" onClick={onReconnect}>
-          Reconnect
-        </Button>
+        <BattleAction icon="refresh" label="Reconnect" onClick={onReconnect} />
       )}
-    </section>
+    </BattleWindow>
   );
 }
 
@@ -99,13 +113,9 @@ export function SpectatorIndicator({
     <span
       data-testid="spectator-indicator"
       role="status"
-      className={
-        compact
-          ? 'flex items-center gap-2 text-sm text-sky-200'
-          : 'flex items-center gap-2 rounded border border-sky-700/60 bg-sky-900/20 px-3 py-2 text-sm text-sky-200'
-      }
+      className="flex items-center gap-1 text-sm"
     >
-      <span className="h-2 w-2 rounded-full bg-sky-400" aria-hidden="true" />
+      <AppIcon name={gameMaster ? 'edit' : 'players'} size="inline" />
       {gameMaster ? 'Game Master' : watching}
     </span>
   );
@@ -156,16 +166,22 @@ function awaitedNames(
   const unnamed = pendingSlots.filter(
     (slot) => !seats.some((seat) => seat.occupant && seat.slotId === slot),
   );
-  return [...Array.from(names.values()), ...unnamed];
+  const labels = Array.from(names.values());
+  if (unnamed.length > 0)
+    labels.push(
+      unnamed.length === 1 ? 'a player' : `${unnamed.length} players`,
+    );
+  return labels;
 }
 
 export interface IMatchPauseOverlayProps {
   readonly info: IMatchPausedInfo;
-  /** Names the awaited players; a co-op mission has no seats. */
-  readonly seats?: readonly IMatchSeat[];
-  /** The reader, when they are marked as away themselves. */
-  readonly markedPlayerId?: string | undefined;
+  /** A sealed handoff names the missing players but offers no decisions. */
+  readonly seats?: readonly IMatchSeat[] | undefined;
+  /** Hosted decisions replace the generic wait for each named player. */
+  readonly players?: IAwayProps | undefined;
   readonly matchOptions?: React.ReactNode;
+  readonly concessionVote?: boolean;
   readonly rejoin?: React.ReactNode;
   readonly footer?: React.ReactNode;
   readonly children?: React.ReactNode;
@@ -179,101 +195,191 @@ export interface IMatchPauseOverlayProps {
  */
 export function MatchPauseOverlay({
   info,
-  seats = [],
-  markedPlayerId,
+  players,
+  seats = players?.seats ?? [],
   matchOptions,
+  concessionVote,
   rejoin,
   footer,
   children,
 }: IMatchPauseOverlayProps): React.ReactElement {
   const seconds = useGraceCountdown(info);
+  const [decision, setDecision] = useState<HTMLDivElement | null>(null);
+  const [requestPanel, setRequestPanel] = useState<HTMLDivElement | null>(null);
+  const [request, setRequest] = useState<HTMLDivElement | null>(null);
   const [recovery, setRecovery] = useState<HTMLDivElement | null>(null);
+  const [status, setStatus] = useState<HTMLDivElement | null>(null);
+  const [attention, setAttention] = useState<HTMLDivElement | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const optionsId = React.useId();
+  const attentionId = React.useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const notice = useRef<HTMLDivElement>(null);
+  const showOptions = (open: boolean) => {
+    setExpanded(open);
+    if (body.current) body.current.scrollTop = 0;
+    if (!open && expanded) toggle.current?.focus({ preventScroll: true });
+  };
   // The viewport and all its previous focus targets are inert during a pause.
   useEffect(() => {
     notice.current?.focus({ preventScroll: true });
   }, []);
   const seatsPending = info.pendingSlots.length > 0;
-  const others = info.pendingSlots.filter(
-    (slot) =>
-      markedPlayerId === undefined ||
-      !seats.some(
-        ({ occupant, slotId }) =>
-          slotId === slot && occupant?.playerId === markedPlayerId,
-      ),
-  );
+  // The pinned decision already names its player. Keep the generic wait
+  // for the game master, missing seat data and a sealed handoff.
+  const returning = players && isMarked(players);
+  const others = info.pendingSlots.filter((slot) => {
+    const seat = seats.find(({ slotId }) => slotId === slot);
+    if (!players || !seat?.occupant) return true;
+    return returning
+      ? seat.occupant.playerId !== players.playerId
+      : seat.kind !== 'human';
+  });
   // A mission has no seats; its slot ids are raw player ids, not names.
   const teammates = info.pendingSlots.filter((slot) =>
     slot.startsWith('coop:'),
   ).length;
-  const slotLabel = !seatsPending
-    ? 'an opponent'
+  const waiting = !seatsPending
+    ? 'Waiting for an opponent'
     : teammates === 0
-      ? awaitedNames(seats, others).join(', ')
+      ? 'Waiting for ' + awaitedNames(seats, others).join(', ')
       : teammates === 1
-        ? 'a teammate'
-        : `${teammates} teammates`;
+        ? 'A teammate is away'
+        : `${teammates} teammates are away`;
   const hosted = seatsPending && teammates === 0;
   const counting = seatsPending && info.graceRemainingMs > 0;
   return (
-    <div
+    <BattleBlocker
+      at="round"
       ref={notice}
-      tabIndex={-1}
       data-testid="match-pause-overlay"
-      role="alertdialog"
-      aria-modal="true"
       aria-label="Match Paused"
-      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center [overflow-wrap:anywhere] backdrop-blur-sm focus-visible:outline-none [&:focus-visible>h2]:underline [&:focus-visible>h2]:underline-offset-4 [&>*]:shrink-0"
+      className="absolute top-2 left-1/2 z-20 flex w-[min(22rem,100%-16px)] -translate-x-1/2 flex-col [overflow-wrap:anywhere] focus:outline-none"
+      data-pause-window=""
+      onKeyDown={(event) => {
+        if (
+          !expanded ||
+          event.key !== 'Escape' ||
+          event.nativeEvent.isComposing
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        showOptions(false);
+      }}
     >
-      <h2 className="text-xl font-semibold text-amber-200">Match Paused</h2>
-      {rejoin && <div className="contents" ref={setRecovery} />}
-      {info.reason !== 'peer-pending' && (
-        <p
-          data-testid="match-pause-reason"
-          className="text-text-theme-secondary mt-2 max-w-sm text-sm"
-        >
-          {MATCH_PAUSE_MESSAGES[info.reason]}
-        </p>
-      )}
-      {markedPlayerId !== undefined && (
-        <p className="text-text-theme-primary mt-2 max-w-sm text-sm">
-          You are marked as away.
-        </p>
-      )}
-      {(others.length > 0 ||
-        (!seatsPending && info.reason === 'peer-pending')) && (
-        <p className="text-text-theme-primary mt-2 max-w-sm text-sm font-medium [overflow-wrap:anywhere]">
-          Waiting for{' '}
-          <span className="font-semibold text-amber-300">{slotLabel}</span> to
-          {hosted ? ' come back' : ' reconnect'}.
-        </p>
-      )}
-      {counting && (
-        <p
-          data-testid="match-pause-countdown"
-          className="mt-3 font-mono text-2xl text-amber-100"
-        >
-          {seconds}s
-        </p>
-      )}
-      {counting && teammates > 0 && (
-        <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
-          If they are not back by then, a connected teammate commands their
-          units until they return.
-        </p>
-      )}
-      {children}
-      {hosted && (
-        <p className="text-text-theme-secondary my-2 max-w-sm text-sm text-balance">
-          There is no time limit, and nobody loses for being away.
-        </p>
-      )}
-      {matchOptions}
-      <PauseRecoveryHost.Provider value={recovery}>
-        {rejoin}
-      </PauseRecoveryHost.Provider>
-      {footer && <div className="w-full max-w-sm text-left">{footer}</div>}
-    </div>
+      <BattleHeading icon="pause" label="Match Paused">
+        {counting && (
+          <span data-testid="match-pause-countdown">{seconds}s</span>
+        )}
+        {(matchOptions || rejoin || footer) && (
+          <>
+            <div
+              id={attentionId}
+              ref={setAttention}
+              role="status"
+              aria-atomic="true"
+              className="text-tactical-warning flex min-w-0 flex-col text-right text-xs leading-3.5 font-semibold empty:sr-only"
+            >
+              {!expanded && concessionVote && <span>Concession vote</span>}
+            </div>
+            <BattleAction
+              ref={toggle}
+              icon={expanded ? 'close' : 'more'}
+              label="Pause Options"
+              data-pause-options=""
+              aria-expanded={expanded}
+              aria-controls={optionsId}
+              aria-describedby={attentionId}
+              onClick={() => showOptions(!expanded)}
+            />
+          </>
+        )}
+      </BattleHeading>
+      <div
+        className="shrink-0 empty:hidden"
+        data-pause-decision=""
+        ref={setDecision}
+      />
+      <div className="@container/pause relative flex min-h-0 flex-col">
+        <BattleScrollRim className={scrollStyles.rim} />
+        <div ref={body} data-battle-scroll="" className={scrollStyles.recovery}>
+          {rejoin && <div ref={setRequest} className="empty:hidden" />}
+          <BattleSection
+            data-pause-overview={hosted || undefined}
+            className={expanded ? 'px-2' : 'px-2 py-1'}
+          >
+            {info.reason !== 'peer-pending' && (
+              <p
+                data-testid="match-pause-reason"
+                className="text-tactical-text-strong max-w-sm text-sm"
+              >
+                {MATCH_PAUSE_MESSAGES[info.reason]}
+              </p>
+            )}
+            {(others.length > 0 ||
+              (!seatsPending && info.reason === 'peer-pending')) && (
+              <p className="font-semibold">{waiting}</p>
+            )}
+            {counting && teammates > 0 && (
+              <p>A teammate takes over until they return</p>
+            )}
+            <PauseDecisionHost.Provider
+              value={requestPanel ? undefined : decision}
+            >
+              <RevealPauseQuestion.Provider value={() => showOptions(false)}>
+                {children}
+                {players && (
+                  <AwaitedPlayers
+                    {...players}
+                    pendingSlots={info.pendingSlots}
+                  />
+                )}
+              </RevealPauseQuestion.Provider>
+            </PauseDecisionHost.Provider>
+            {rejoin && (
+              <div ref={setStatus} className="leading-4 empty:hidden" />
+            )}
+            {hosted && (
+              <span className="sr-only">Nobody loses for being away.</span>
+            )}
+          </BattleSection>
+          {/* Keep the host listening for device requests while the menu is folded. */}
+          <div
+            id={optionsId}
+            data-whole-actions={expanded ? '' : undefined}
+            data-pause-options=""
+            hidden={!expanded}
+            className="snap-start"
+          >
+            {rejoin && !concessionVote && (
+              <div className="contents" ref={setRecovery} />
+            )}
+            <BattleSection className="px-2">{matchOptions}</BattleSection>
+            {rejoin && concessionVote && (
+              <div className="contents" ref={setRecovery} />
+            )}
+            <PauseRecoveryHost.Provider
+              value={{
+                tools: recovery,
+                request,
+                setRequestPanel,
+                status: expanded ? undefined : status,
+                attention: expanded ? null : attention,
+              }}
+            >
+              {rejoin}
+            </PauseRecoveryHost.Provider>
+            {footer && (
+              <BattleSection className="w-full max-w-sm snap-end px-2">
+                {footer}
+              </BattleSection>
+            )}
+          </div>
+        </div>
+      </div>
+    </BattleBlocker>
   );
 }
 
@@ -309,25 +415,43 @@ export function MissionTakeOver({
     const names = fieldCommands(owners, units)
       .filter(({ commander }) => commander === player)
       .map(({ unitId }) => unitName(unitId));
-    return [{ slotId, label: `Take Over ${names.join(', ')}` }];
+    return [{ slotId, units: names.join(', ') }];
   });
   if (awaited.length === 0) return null;
   return (
-    <div className="my-3 flex max-w-sm flex-col items-center gap-2">
-      {awaited.map(({ slotId, label }) => (
-        <Button
+    <BattleSection>
+      {awaited.map(({ slotId, units }) => (
+        <MissionTakeOverRow
           key={slotId}
-          type="button"
-          variant="primary"
-          onClick={() => onTakeOver(slotId)}
-        >
-          {label}
-        </Button>
+          units={units}
+          onTakeOver={() => onTakeOver(slotId)}
+        />
       ))}
-      <p className="text-text-theme-secondary text-xs">
-        Take over, and they get their unit back when they return.
+      <p className="text-tactical-text-strong text-xs">
+        Take over until they return
       </p>
-    </div>
+    </BattleSection>
+  );
+}
+
+/** Mount once per missing player, regardless of updates to the other slots. */
+function MissionTakeOverRow({
+  units,
+  onTakeOver,
+}: {
+  readonly units: string;
+  readonly onTakeOver: () => void;
+}) {
+  usePauseQuestion(true);
+  return (
+    <BattleRow>
+      <span>{units}</span>
+      <BattleAction
+        icon="pilot"
+        label={`Take Over ${units}`}
+        onClick={onTakeOver}
+      />
+    </BattleRow>
   );
 }
 
@@ -339,8 +463,6 @@ export interface IMatchClosedPanelProps {
   readonly info: IMatchClosedInfo;
   /** A room header already provides the appropriate exit for this device. */
   readonly showHubLink?: boolean;
-  /** How the battle ended, in place of the server's plain word. */
-  readonly result?: React.ReactNode;
 }
 
 /** The end of a connection in the player's words, by the code it ended with. */
@@ -387,34 +509,30 @@ function closedText(info: IMatchClosedInfo): {
 export function MatchClosedPanel({
   info,
   showHubLink = true,
-  result,
 }: IMatchClosedPanelProps): React.ReactElement {
   const { title, text } = closedText(info);
   return (
-    <section
+    <BattleWindow
+      at="round"
       data-testid="match-closed-panel"
-      className="border-border-theme bg-surface-deep/60 flex min-h-[480px] flex-col items-center justify-center rounded-lg border p-8 text-center"
+      className="mx-auto flex max-w-sm flex-col items-center p-4 text-center"
     >
-      {result ?? (
-        <>
-          <h2 className="text-text-theme-primary text-xl font-semibold">
-            {title}
-          </h2>
-          <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
-            {text}
-          </p>
-        </>
-      )}
+      <h2 className="text-text-theme-primary text-section font-semibold">
+        {title}
+      </h2>
+      <p className="text-tactical-text-strong max-w-sm text-sm">{text}</p>
       {showHubLink && (
         <Link
           href="/multiplayer"
           data-testid="match-closed-hub-link"
-          className="mt-5 inline-block rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
+          className="flex size-11 items-center justify-center"
+          aria-label="Back to Multiplayer"
+          title="Back to Multiplayer"
         >
-          Back to Multiplayer
+          <AppIcon name="players" size="control" />
         </Link>
       )}
-    </section>
+    </BattleWindow>
   );
 }
 
@@ -429,6 +547,8 @@ export interface IIntentErrorToastProps {
   readonly reason?: string;
   /** The last order in words, when the notice says what became of it. */
   readonly order?: string;
+  /** The vote's proposal has closed, independently of its receipt. */
+  readonly pastVote?: boolean;
   /** Recovered receipts stay in the queue alongside the final result. */
   readonly completed?: boolean;
   /** The game master can open the tools on this board. */
@@ -457,15 +577,6 @@ const REFUSAL_WORDS: Readonly<Record<string, string>> = {
 };
 
 /** A refusal has no kind of its own. */
-const NOTICE_TONES: Partial<Record<IntentNoticeKind, NoticeTone>> = {
-  [IntentNoticeKind.HostChanged]: 'info',
-  [IntentNoticeKind.PendingOrdersCleared]: 'warning',
-  [IntentNoticeKind.LastOrderUnconfirmed]: 'warning',
-  [IntentNoticeKind.LastOrderAccepted]: 'success',
-  [IntentNoticeKind.LastOrderMissed]: 'warning',
-  [IntentNoticeKind.LastOrderUndone]: 'warning',
-};
-
 /** What became of the last order; without a kind it was refused. */
 function lastOrderSentence(
   kind: IntentNoticeKind | undefined,
@@ -513,45 +624,84 @@ export function IntentErrorToast({
   code,
   reason,
   order,
+  pastVote = false,
   completed = false,
   gmTools = false,
   onDismiss,
 }: IIntentErrorToastProps): React.ReactElement {
+  // A missing delivery triggers automatic catch-up. The connection row
+  // shows its progress, and this record can outlive a successful catch-up.
+  // A sequence collision still requires the visible reload warning.
+  if (
+    kind === undefined &&
+    !order &&
+    code === 'PROTOCOL_VIOLATION' &&
+    reason === 'delivery-gap'
+  ) {
+    return (
+      <BattleMessage
+        priority="news"
+        onDismiss={onDismiss}
+        dismissLabel="Dismiss notice"
+      >
+        <AppIcon name="warning" size="inline" />
+        <span data-code={code}>A battle update was missed.</span>
+      </BattleMessage>
+    );
+  }
   const informational =
     kind !== undefined && kind !== IntentNoticeKind.Rejection;
   return (
-    // The board lies under this notice.
-    <div className="bg-tactical-surface rounded-lg" data-intent-message>
-      <Notice
-        tone={(kind && NOTICE_TONES[kind]) ?? 'error'}
-        data-testid={
-          informational ? 'intent-notice-toast' : 'intent-error-toast'
+    <BattleMessage
+      data-intent-message
+      priority={
+        !informational
+          ? 'refusal'
+          : pastVote ||
+              (completed && kind === IntentNoticeKind.WentBack) ||
+              kind === IntentNoticeKind.LastOrderAccepted ||
+              kind === IntentNoticeKind.HostChanged
+            ? 'news'
+            : kind === IntentNoticeKind.LastOrderMissed ||
+                kind === IntentNoticeKind.LastOrderUnconfirmed
+              ? 'recovery'
+              : 'waiting'
+      }
+      data-testid={informational ? 'intent-notice-toast' : 'intent-error-toast'}
+      onDismiss={onDismiss}
+      dismissLabel={
+        informational ? 'Dismiss notice' : 'Dismiss rejected action'
+      }
+    >
+      <AppIcon
+        name={
+          !informational
+            ? 'warning'
+            : kind === IntentNoticeKind.LastOrderAccepted
+              ? 'check-circle'
+              : kind === IntentNoticeKind.HostChanged
+                ? 'network'
+                : 'info'
         }
-        className="!gap-x-2 !py-1"
-        action={
-          <IconButton
-            icon="close"
-            iconSize="inline"
-            label={informational ? 'Dismiss notice' : 'Dismiss rejected action'}
-            onClick={onDismiss}
-            // 44px touch target (WCAG 2.5.5) with any pointer.
-            className="-my-1 -mr-2 min-h-11 min-w-11"
-          />
+        className={
+          kind === IntentNoticeKind.HostChanged ? 'text-sky-200' : undefined
         }
-      >
-        <span data-code={code}>
-          {order && lastOrderSentence(kind, order, gmTools, completed)}
-          {informational ? (
-            reason
-          ) : (
-            <>
-              {(code && REFUSAL_WORDS[code]) ??
-                reason ??
-                'The server refused that order.'}
-            </>
-          )}
-        </span>
-      </Notice>
-    </div>
+        size="control"
+      />
+      <span data-code={code}>
+        {pastVote
+          ? `The proposal has closed. Your vote was not verified: ${order}.`
+          : order && lastOrderSentence(kind, order, gmTools, completed)}
+        {informational ? (
+          reason
+        ) : (
+          <>
+            {(code && REFUSAL_WORDS[code]) ??
+              reason ??
+              'The server refused that order.'}
+          </>
+        )}
+      </span>
+    </BattleMessage>
   );
 }

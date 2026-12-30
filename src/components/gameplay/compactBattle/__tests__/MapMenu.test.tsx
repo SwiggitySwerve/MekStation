@@ -279,21 +279,38 @@ describe.each(MODES)('%s attacks', (mode) => {
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     fireEvent.click(screen.getByTestId('lock-facing'));
     expect(screen.queryByTestId('compact-shot-modifiers')).toBeNull();
+    expect(screen.queryByTestId('attack-focused-target')).toBeNull();
     rightClick(foe);
     choose(/^Choose as Target/);
-    expect(screen.getByTestId('compact-shot-modifiers')).toBeVisible();
+    expect(screen.getByTestId('attack-focused-target')).toHaveAttribute(
+      'data-target-id',
+      opponentId,
+    );
     expect(screen.queryByTestId('compact-targets')).toBeNull();
     // Already focused, so there is nothing left to choose.
     rightClick(foe);
     expect(offered()).toEqual(['inspect', 'center', 'pin']);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    // The modifiers wait behind the info button.
+    expect(screen.getByTestId('compact-shot-modifiers')).not.toBeVisible();
+    fireEvent.click(screen.getByTestId('shot-details'));
+    expect(screen.getByTestId('compact-shot-modifiers')).toBeVisible();
     expect(sent()).toEqual([]);
   });
 
   it('opens the melee orders on the enemy chosen for melee', () => {
     const { foe, sent } = mount(mode, GamePhase.PhysicalAttack);
-    expect(screen.queryByTestId('physical-attack-option-list')).toBeNull();
+    const loneEnemy = screen.getByTestId(
+      'physical-attack-target-' + opponentId,
+    );
+    expect(loneEnemy).toBeChecked();
+    expect(sent()).toEqual([]);
     rightClick(foe);
     choose(/^Choose Melee Target$/);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(
+      screen.getByTestId('physical-attack-target-' + opponentId),
+    ).toBeChecked();
     expect(screen.getByTestId('physical-attack-option-list')).toBeVisible();
     expect(sent()).toEqual([]);
   });

@@ -36,8 +36,8 @@ export function IncomingArtilleryLayer({
           icon="indirect-fire"
           paint={MAP_ARTILLERY_PAINT}
           rise={0.65}
-          text={`T${turn}`}
-          label={`Artillery lands on hex ${hex.q}, ${hex.r} in turn ${turn}`}
+          text={`R${turn}`}
+          label={`Artillery lands on hex ${hex.q}, ${hex.r} in round ${turn}`}
           mapKey="artillery"
           testId={`incoming-artillery-${key}`}
         />

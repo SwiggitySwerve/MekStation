@@ -185,11 +185,12 @@ describe('Compact effort stops', () => {
 
   it('names the confirming button in words, not only by its icon', () => {
     renderPicker([walk], { initial: MovementType.Walk });
-    expect(screen.getByTestId('movement-lock-in-btn')).toHaveTextContent(
-      'Lock In',
-    );
-    expect(screen.getByTestId('movement-lock-in-btn')).toHaveAccessibleName(
-      'Lock in movement at Walk',
+    const lockIn = screen.getByTestId('movement-lock-in-btn');
+    expect(lockIn).toHaveTextContent('Lock In');
+    expect(lockIn).toHaveAccessibleName('Lock in movement at Walk');
+    expect(lockIn).toHaveClass(
+      'bg-tactical-primary',
+      'focus-visible:ring-tactical-text-strong',
     );
   });
 

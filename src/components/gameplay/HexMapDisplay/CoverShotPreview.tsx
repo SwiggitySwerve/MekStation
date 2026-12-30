@@ -17,7 +17,6 @@ import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 import { ICON_SIZES } from '@/components/ui/SvgIcon';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import type { IRankedTarget } from '../AttackIntentComposer/compactShotFlow';
 import type { ShotSymbol } from '../AttackIntentComposer/shotSymbolCatalog';
 
 import { ShotIcon, terrainSymbol } from '../AttackIntentComposer/ShotSymbols';
@@ -55,9 +54,14 @@ const SYMBOL_SPACE = ICON_SIZES.inline + 1;
 const BLOCKED_RADIUS = 9;
 
 export interface CoverShotPreviewProps {
-  /** Projection of the matched visible target hex; nothing renders without it. */
+  /** Roll and cover require a focused target. Split orders persist while browsing. */
   readonly combat?: ICombatRangeHex;
   readonly occupied?: readonly IHexCoordinate[];
+  readonly splitTargets?: readonly {
+    readonly id: string;
+    readonly position: IHexCoordinate;
+    readonly number: number;
+  }[];
 }
 
 interface IChip {
@@ -230,7 +234,12 @@ function targetRows(
   if (!roll.length) return [];
   const placeRoll = (chips: readonly IChip[]) => ({
     chips,
-    offset: place(model.target, rowWidth(chips), 'roll'),
+    offset: place(
+      model.target,
+      rowWidth(chips),
+      'roll',
+      rowWidth(chips.slice(0, 1)),
+    ),
   });
   const row = placeRoll(roll);
   // Between the key and another unit the roll may fit alone. Give it
@@ -300,19 +309,20 @@ function BlockedMark({
 export function CoverShotPreview({
   combat,
   occupied,
+  splitTargets,
 }: CoverShotPreviewProps): React.ReactElement | null {
-  const { projection, place } = useShotPlacement(occupied);
+  const { projection, place, placeNumber } = useShotPlacement(occupied);
   const model = buildCoverShotPreviewModel(combat);
-  if (!model) return null;
+  if (!model && !splitTargets?.length) return null;
   const blocker =
-    model.kind === 'shot' && model.cover?.at === 'blocker'
+    model?.kind === 'shot' && model.cover?.at === 'blocker'
       ? model.cover
       : undefined;
   const cover = blocker ? [coverChip(blocker)] : [];
   // Give the wider roll first choice of a gap before placing the blocker.
-  const rows = model.kind === 'shot' ? targetRows(model, place) : [];
+  const rows = model?.kind === 'shot' ? targetRows(model, place) : [];
 
-  return (
+  const preview = model && (
     <g
       data-testid="cover-shot-preview"
       data-preview-kind={model.kind}
@@ -349,49 +359,46 @@ export function CoverShotPreview({
       )}
     </g>
   );
-}
-
-/** Match the short labels on the ranked edge buttons. At overview zoom,
- * leave a contact unlabelled if it would obscure another contact or price.
- * The complete list remains available without zooming the map.
- */
-export function TargetOdds({
-  targets,
-  occupied,
-}: {
-  readonly targets: readonly IRankedTarget[];
-  readonly occupied: readonly IHexCoordinate[];
-}): React.ReactElement | null {
-  const { projection, place } = useShotPlacement(occupied);
-  if (!targets.length) return null;
+  if (!splitTargets?.length) return preview;
   return (
-    <g pointerEvents="none" aria-hidden="true">
-      {targets.map(({ id, hex, number, need, chance }) => {
-        const label =
-          (number == null ? need + '+' : '#' + number) + ' ' + chance + '%';
-        return (
-          <AnchoredRow
-            key={id}
-            hex={hex}
-            projection={projection}
-            offset={place(hex, chipWidth(label), 'odds')}
-            chips={[
-              {
-                testId: 'compact-target-odds-' + id,
-                text: label,
-                ink: NEED_INK,
-                attributes: {
-                  'data-hex': coordToKey(hex),
-                  ...(number == null
-                    ? {}
-                    : { 'data-contact-number': String(number) }),
-                  'data-target-number': String(need),
-                },
-              },
-            ]}
-          />
-        );
-      })}
-    </g>
+    <>
+      {preview}
+      <g pointerEvents="none" aria-hidden="true">
+        {splitTargets.map(({ id, position, number }) => {
+          const offset = placeNumber(
+            position,
+            id,
+            String(number).length * CHIP_CHAR_WIDTH + 4,
+          );
+          if (!offset) return null;
+          return (
+            <ScreenSizedOverlay
+              key={id}
+              projection={projection}
+              anchor={overlayHexCenter(projection, position)}
+            >
+              {({ x, y }) => (
+                <text
+                  data-split-target={id}
+                  x={x + offset.x}
+                  y={y + offset.y}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize={CHIP_FONT}
+                  fontWeight={700}
+                  fill="var(--tactical-opposing)"
+                  stroke={PANEL}
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                >
+                  {number}
+                </text>
+              )}
+            </ScreenSizedOverlay>
+          );
+        })}
+      </g>
+    </>
   );
 }

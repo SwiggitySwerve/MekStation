@@ -28,6 +28,7 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 import type { IMovementSteps } from './battleMovement/useIntentComposerMap';
+import type { BoardResult } from './post-battle/battleResultBanner';
 import type { LobbySideNames } from './sideLook';
 
 /**
@@ -63,8 +64,6 @@ export interface IGameplayMovementHover {
   readonly hoverUnreachable: boolean;
 }
 
-/** Extra commands around a read-only server projection. The normal battle
- * owns the map, draft and all phase controls in every mode. */
 /** Whose view it is: a watcher has no side, whatever side the board uses. */
 export const viewerSideOf = ({
   shellMode,
@@ -74,16 +73,27 @@ export const viewerSideOf = ({
   readonly playerSide: GameSide;
 }): GameSide | null => (shellMode === 'spectator' ? null : playerSide);
 
+export function isComputerBattle(view: {
+  readonly shellMode: ShellMode;
+  readonly serverBattle?: IServerBattleControls;
+}): boolean {
+  return view.shellMode === 'spectator' && !view.serverBattle;
+}
+
+/** Extra commands around a read-only server projection. The normal battle
+ * owns the map, draft and all phase controls in every mode. */
 export interface IServerBattleControls {
   readonly mode: 'hosted' | 'campaign';
   /** The player at this screen, where several may share a browser. */
   readonly viewerId?: string;
   /** Who commands a unit of this side that is not this player's to order. */
   readonly commandedBy?: (unitId: string) => string | undefined;
-  /** The one player who commands the other side, as `soleOpponentName`. */
+  /** The opposing player, or the public side name when no single player is known. */
   readonly opponentName?: string | undefined;
   /** The lobby's names for the sides, to say who won. */
   readonly sideNames?: LobbySideNames;
+  /** The round bar and its reason must describe the same viewer. */
+  readonly result?: BoardResult;
   readonly paused?: boolean;
   /** The player is asked whether they are there. That comes before orders. */
   readonly answering?: boolean;

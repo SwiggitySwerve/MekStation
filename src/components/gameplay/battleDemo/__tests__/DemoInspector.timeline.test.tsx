@@ -258,6 +258,9 @@ describe('the guided battle timeline', () => {
     ).toBeInTheDocument();
     expect(attack).not.toHaveTextContent('charges');
     expect(pass.querySelector('[data-step-kind="melee"]')).toBeNull();
+    expect(
+      pass.querySelector('[data-icon-name="no-melee"]'),
+    ).toBeInTheDocument();
     expect(attack).toHaveAccessibleName(
       expect.stringContaining('Melee Attack'),
     );

@@ -1,59 +1,38 @@
-/* Keep the receipt and paired controls on the lower edge. Unoccupied space
-   passes through to the map, including the area between the two controls. */
+/* Keep one receipt over the unit controls. A short landscape board needs
+   the middle free for the two adjacent units and the roll between them. */
 .edge {
+  composes: receipt from '../compactBattle/BattleButton.module.css';
   position: absolute;
   left: 0;
-  bottom: 48px;
-  max-width: min(420px, 100%);
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
+  bottom: calc(44px + 4px);
+  width: min(304px, 100%);
   color: var(--tactical-text-strong);
   font-size: 12px;
   line-height: 1.25;
   pointer-events: none;
 }
 .edge [aria-live] {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  flex-basis: auto;
-}
-.edge [aria-live] > *,
-.edge button {
-  background: color-mix(in srgb, var(--tactical-surface) 88%, transparent);
-  color: var(--tactical-text-strong);
-  box-shadow: var(--button-rim);
-  border-radius: var(--control-radius);
-  padding: 4px 8px;
   text-shadow: 0 1px 2px #0007;
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 .edge [data-testid='shooting-review-position'],
 .finished [data-testid='shooting-review-position'] {
-  color: var(--tactical-allied);
+  color: var(--tactical-text-strong);
   font-variant-numeric: tabular-nums;
 }
 .edge [data-outcome-label],
 .finished [data-outcome-label] {
   color: var(--tactical-primary);
-  font-weight: 700;
+  font-weight: 600;
 }
-.edge [aria-live] + div {
-  flex-shrink: 0;
-  gap: 4px;
-}
-.edge button,
 .pager button {
   pointer-events: auto;
   min-width: 44px;
   min-height: 44px;
-  border-radius: 50%;
   padding: 0;
 }
-.edge button:disabled,
+.pager [data-battle-action] {
+  border-radius: 50%;
+}
 .pager button:disabled {
   opacity: 0.75;
   color: var(--tactical-text-secondary);
@@ -61,87 +40,147 @@
 @container battle (orientation: portrait) {
   .edge {
     bottom: calc(var(--tool-step) * 2 + 4px);
-    flex-direction: column-reverse;
-    align-items: flex-start;
-    max-width: min(340px, 100%);
-  }
-  .edge [aria-live] + div {
-    position: absolute;
-    right: 0;
-    top: -34px;
-  }
-  .edge [aria-live] {
-    width: 100%;
-  }
-}
-/* Page as a pair alongside the count, clear of the shot and camera buttons. */
-@container battle (orientation: landscape) {
-  .edge {
-    width: var(--volley-width);
-    padding-top: 46px;
-  }
-  .edge [aria-live] + div {
-    position: absolute;
-    right: 0;
-    top: 0;
-  }
-  .edge [data-testid='shooting-review-position'] {
-    position: absolute;
-    top: 10px;
-    right: 96px;
+    width: min(340px, 100%);
   }
 }
 
 /* Finished battles keep the result on the right. Leave the lower map clear
    for the firing unit and the roll attached to the target. */
 .finished {
+  composes: receipt from '../compactBattle/BattleButton.module.css';
   position: absolute;
   top: calc(var(--tool-step) + 4px);
   left: calc(var(--tool-step) + 4px);
-  width: calc(var(--volley-width) - var(--tool-step) - 4px);
-  min-width: 166px;
+  width: min(340px, 100%);
   color: var(--tactical-text-strong);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.16;
   pointer-events: none;
 }
+.edge [aria-live],
 .finished [aria-live] {
   display: flex;
   flex-direction: column;
-  background: var(--hud-surface);
-  box-shadow: var(--button-rim);
   border-radius: var(--control-radius);
-  padding: 4px 8px;
-  gap: 4px;
   overflow-wrap: anywhere;
 }
-.finished p {
-  hyphens: none;
-  text-wrap: pretty;
+.reading .comparison {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
-/* Start RollText's die and target together, ahead of any hit detail. */
-.finished [title='Rolled']::before {
-  content: '\A';
-  white-space: pre;
+.damage {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 4px;
+}
+.source {
+  display: block;
 }
 .pager {
+  composes: focus taps from '../compactBattle/BattleButton.module.css';
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  justify-content: flex-start;
+  flex: none;
+  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 0;
+}
+.pager [data-battle-action] svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+/* Two readings share one full-height disclosure beside the two step buttons. */
+.pager .summary {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  padding-inline: 8px 2px;
+  font: inherit;
+  text-align: left;
+}
+.heading,
+.reading {
+  display: flex;
+  height: 22px;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.heading {
+  width: 100%;
+}
+.shooter {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-inline-end: auto;
+  gap: 4px;
+}
+.heading:has(.ordinal) {
+  gap: 2px;
+}
+/* Keep the two shot lines and both arrows together. Facts use the full
+   width below them, even when the weapon or the model name is long. */
+.reportSlot {
+  position: relative;
+  order: 1;
+  flex-basis: 100%;
+  min-width: 0;
+}
+.reportSlot [data-shot-facts] > div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 4px;
+  scroll-snap-align: start;
+}
+.reportSlot dt {
+  color: var(--tactical-text-secondary);
+}
+.weapon,
+.unitName,
+.location {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.weapon {
+  max-width: 46%;
+}
+/* The map number distinguishes identical chassis even on a short strip. */
+.ordinal {
+  flex: none;
+}
+.reading:has(.ordinal) {
+  gap: 2px;
+}
+.summary:has(.ordinal) {
+  padding-inline: 4px 0;
+}
+.location {
+  flex: none;
+  max-width: 22%;
+}
+.pager button:first-of-type {
+  margin-left: auto;
 }
 .pager button {
-  background: var(--tactical-surface);
-  box-shadow: var(--button-rim);
   color: var(--tactical-text-strong);
 }
 .loss {
-  display: block;
   color: var(--tactical-warning);
 }
-@container battle (width < 450px) and (orientation: landscape) {
+@container battle (orientation: landscape) and ((height < 400px) or (width < 960px)) {
   .finished {
-    width: 48cqw;
+    top: auto;
+    bottom: calc(var(--tool-step) + 4px);
+    font-size: 12px;
+    left: 0;
+    width: min(304px, 100%);
   }
 }
 @container battle (orientation: portrait) {
@@ -149,18 +188,48 @@
     top: auto;
     left: 0;
     bottom: var(--tool-step);
-    width: min(420px, 100%);
+    font-size: 12px;
   }
-  .finished [aria-live] {
-    margin-bottom: calc(var(--tool-step) + 4px);
+}
+/* Only the facts scroll. Keep both navigation buttons in the same place. */
+.description {
+  min-height: 0;
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  scrollbar-width: none;
+  max-height: 6lh;
+  line-height: 16px;
+  padding-inline: 8px 16px;
+}
+@container battle (height < 720px) {
+  .description {
+    max-height: 3lh;
   }
-  .pager {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    height: 44px;
-    border-radius: 22px;
-    padding-left: 12px;
-    background: var(--hud-surface);
+}
+@container battle (height < 620px) {
+  .description {
+    max-height: 2lh;
+  }
+}
+/* Two full rows above the bottom tools leave 70% of a 320 × 568 map clear. */
+@container battle (orientation: portrait) and (height < 620px) {
+  .description {
+    line-height: 14px;
+  }
+}
+/* On a short landscape board expand down into the tool row. Leave the
+   close button in the corner and keep the map roll above the strip. */
+@container battle (orientation: landscape) and (height < 400px) and (width < 600px) {
+  .finished:has(.summary[aria-expanded='true']) {
+    bottom: 8px;
+    width: min(304px, 100% - 64px);
+  }
+}
+/* The live board has no result banner. One extra line still leaves 70% clear. */
+@container battle (orientation: portrait) and (width < 360px) {
+  .edge .description {
+    max-height: 3lh;
   }
 }

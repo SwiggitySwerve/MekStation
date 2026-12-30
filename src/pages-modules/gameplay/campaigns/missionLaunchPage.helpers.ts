@@ -18,6 +18,8 @@ import { missionOptionalRules } from '@/lib/campaign/encounter/enemyAirSupport';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
 import { decodePathSegment, routeParam } from '@/utils/routeSegments';
 
+import { COOP_MISSION_PLACEHOLDER } from '../coopMissionDescription';
+
 export { routeParam };
 
 export function missionRouteIdFromPath(asPath: string): string | null {
@@ -111,7 +113,7 @@ export function buildLaunchEncounter(
   return {
     id: `enc-${missionId}`,
     name: mission?.name ?? `Mission ${missionId}`,
-    description: mission?.description ?? 'Co-op campaign mission.',
+    description: mission?.description ?? COOP_MISSION_PLACEHOLDER,
     status: EncounterStatus.Ready,
     mapConfig,
     victoryConditions: battle ? battleSetup(battle).victoryConditions : [],

@@ -47,6 +47,32 @@ function renderHeader(
 const rulesRegion = () =>
   screen.queryByRole('region', { name: 'Rules Used in This Battle' });
 
+it('marks open replay tools and the selected speed with a light rim', async () => {
+  render(
+    <ReplayHeader
+      gameId="demo"
+      replaySourceLabel={null}
+      replay={replay}
+      showKeyboardHelp={false}
+      onToggleKeyboardHelp={jest.fn()}
+      onOpenDetails={jest.fn()}
+      detailsOpen
+    />,
+  );
+  const details = screen.getByRole('button', { name: 'Replay Details' });
+  const speed = screen.getByRole('button', { name: /Playback Speed/ });
+  expect(details).toHaveClass('ring-tactical-text-strong', 'ring-inset');
+  expect(speed).not.toHaveClass('ring-tactical-text-strong');
+  await userEvent.click(speed);
+  expect(speed).toHaveClass('ring-tactical-text-strong', 'ring-inset');
+  const selected = screen.getByRole('option', { selected: true });
+  expect(selected).toHaveClass('ring-tactical-text-strong', 'ring-inset');
+  expect(selected).not.toHaveClass('bg-accent/20');
+  await userEvent.keyboard('{Escape}');
+  expect(speed).not.toHaveClass('ring-tactical-text-strong');
+  expect(speed).toHaveFocus();
+});
+
 describe('ReplayHeader battle rules', () => {
   it('says rules were not recorded for a historical campaign battle', () => {
     renderHeader({ kind: 'not-recorded' });
@@ -67,7 +93,13 @@ describe('ReplayHeader battle rules', () => {
     });
     const region = rulesRegion()!;
     expect(region).toHaveTextContent('MekStation v1');
-    expect(region).toHaveTextContent('1 house rule');
+    const row = within(region).getByRole('heading', {
+      name: 'Rules',
+    }).parentElement!;
+    expect(row).toHaveTextContent('MekStation v1');
+    expect(
+      within(row).getByRole('button', { name: 'Show All Rules' }),
+    ).toBeVisible();
     expect(
       within(region).queryByRole('textbox') ??
         within(region).queryByRole('combobox') ??
@@ -79,6 +111,7 @@ describe('ReplayHeader battle rules', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(region).toHaveTextContent('1 house rule');
   });
 
   it('announces an opening it could not read and assumes nothing', () => {
