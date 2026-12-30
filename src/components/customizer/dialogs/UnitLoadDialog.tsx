@@ -379,7 +379,7 @@ export function UnitLoadDialog({
 
       {/* Footer */}
       <div
-        className={`${cs.dialog.footerBetween} bg-surface-base sm:short-screen:!py-1 shrink-0 gap-3 max-sm:flex-col max-sm:items-stretch max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]`}
+        className={`${cs.dialog.footerBetween} bg-surface-base sm:short-screen:!pt-1 sm:short-screen:!pb-[max(0.25rem,env(safe-area-inset-bottom))] shrink-0 gap-3 max-sm:flex-col max-sm:items-stretch max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]`}
       >
         {unitLoadError ? (
           <div id={`${titleId}-load-error`} className="min-w-0">

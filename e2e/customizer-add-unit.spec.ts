@@ -416,6 +416,19 @@ for (const [width, height] of [
       ).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(loadButton).toBeFocused();
+
+      // The dialog reaches the screen's edge, where the phone draws its home bar.
+      const homeBar = 21;
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', {
+        insets: { bottom: homeBar },
+      });
+      await expect
+        .poll(async () => {
+          const box = await loadButton.boundingBox();
+          return box ? height - (box.y + box.height) : -1;
+        })
+        .toBeGreaterThanOrEqual(homeBar);
     } finally {
       await context.close();
     }
