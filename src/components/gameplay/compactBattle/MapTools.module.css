@@ -394,11 +394,10 @@
 }
 /* Keep five columns for the withdrawal menu so its last row stays in view. */
 @container battle (width < 560px) and (height < 560px) {
-  [data-phone-battle]
+  :where([data-phone-battle])
     [data-battle-window].flyout[data-phone-menu]:not(
-      [data-battle-panel='volley'],
-      :has([data-testid='withdraw-disclosure-toggle'], .withdrawStatus)
-    ) {
+      [data-battle-panel='volley']
+    ):not(:has([data-testid='withdraw-disclosure-toggle'], .withdrawStatus)) {
     width: 190px;
   }
   [data-phone-battle] [data-battle-window].flyout[data-phone-menu] > div {
