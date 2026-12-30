@@ -132,6 +132,7 @@ export class ServerMatchSocketLifecycle {
             matchId: this.deps.matchId,
             ts,
           }),
+          { compress: false },
         );
         this.deps.broadcaster.noteHeartbeatSent(socket, ts);
       } catch {

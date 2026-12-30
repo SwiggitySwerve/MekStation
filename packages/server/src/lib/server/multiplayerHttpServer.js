@@ -143,6 +143,8 @@ const HOME_DOOR_PORT = 3816;
 // Shorter than the ten seconds a container has before it is killed.
 const STOP_LIMIT_MS = 5000;
 const CLOSE_SERVICE_RESTART = 1012;
+/** How long a restart waits for one client to take what was sent to it. */
+const CLOSE_LIMIT_MS = 30_000;
 // How long nobody must have asked for anything before the server loads the unit
 // list by itself, and when it does so even if the requests never pause.
 const QUIET_MS = 500;
@@ -225,6 +227,7 @@ function sendTerminalSocketFrame(ws, matchId, code, reason, closeCode = 1011) {
         code,
         reason,
       }),
+      { compress: false },
     );
     ws.send(
       JSON.stringify({
@@ -234,6 +237,7 @@ function sendTerminalSocketFrame(ws, matchId, code, reason, closeCode = 1011) {
         code,
         reason,
       }),
+      { compress: false },
     );
   } catch {
     // Socket may already be half-closed.
@@ -602,13 +606,17 @@ async function startMultiplayerHttpServer({
         ws.removeAllListeners('message');
         ws.resume();
         // The ping runs after what still waits to be compressed. Ending the
-        // connection before that would drop it, and the close code.
-        return new Promise((done) =>
+        // connection before that would drop it, and the close code. A broken
+        // connection answers neither, and a client that stopped reading keeps
+        // the ping waiting.
+        return new Promise((done) => {
+          ws.once('close', () => done());
+          setTimeout(() => ws.terminate(), CLOSE_LIMIT_MS).unref();
           ws.ping('', () => {
             ws.close(CLOSE_SERVICE_RESTART, 'server-restart');
             ws._socket.end(() => done());
-          }),
-        );
+          });
+        });
       }),
     );
     clearTimeout(limit);

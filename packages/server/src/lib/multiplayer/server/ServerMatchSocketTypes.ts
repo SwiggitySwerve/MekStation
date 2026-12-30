@@ -17,9 +17,10 @@ export interface IMatchSocket {
   /**
    * `compress: false` keeps a message plain. `ws` compresses any other of a
    * kilobyte or more, if the client offered it. Compressed length can betray
-   * a secret that shares a message with text somebody else wrote.
+   * a secret that shares a message with text somebody else wrote. So every
+   * sender has to say which it is.
    */
-  send(data: string, options?: { readonly compress?: boolean }): void;
+  send(data: string, options: { readonly compress: boolean }): void;
   close(code?: number, reason?: string): void;
   readonly readyState: number;
   /**

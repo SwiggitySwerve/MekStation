@@ -321,6 +321,67 @@ describe('compression', () => {
     expect(got).toEqual(log);
     await called(exit);
   });
+
+  describe('a restart does not wait for ever', () => {
+    let exit: jest.SpyInstance;
+    let bound: WebSocket;
+    let player: WebSocket;
+
+    beforeEach(async () => {
+      exit = jest
+        .spyOn(process, 'exit')
+        .mockImplementation(() => undefined as never);
+      stay = true;
+      const greeted = new Promise<void>((resolve) => {
+        greet = (socket) => {
+          bound = socket;
+          resolve();
+        };
+      });
+      player = new WebSocket(
+        `ws://127.0.0.1:${await start()}/api/multiplayer/socket?matchId=m`,
+        credentialProtocols(wire),
+      );
+      player.on('error', () => undefined);
+      await Promise.all([
+        greeted,
+        new Promise((resolve) => player.once('open', resolve)),
+      ]);
+    });
+
+    afterEach(() => player.terminate());
+
+    it('for a player whose connection breaks while a part is compressed', async () => {
+      const ping = bound.ping.bind(bound);
+      bound.ping = (...args: unknown[]) => {
+        ping(...(args as Parameters<typeof ping>));
+        bound.terminate();
+      };
+      finishHostedWork.mockImplementationOnce(async () => {
+        for (const part of log) bound.send(part);
+      });
+      process.emit('message', 'stop', undefined);
+      await called(exit);
+    });
+
+    it('for a player who stopped reading', async () => {
+      (player as unknown as { _socket: { pause(): void } })._socket.pause();
+      finishHostedWork.mockImplementationOnce(async () => {
+        const part = 'x'.repeat(1024 * 1024);
+        for (let i = 0; i < 40; i += 1) bound.send(part, { compress: false });
+      });
+      const timers = jest.spyOn(global, 'setTimeout');
+      process.emit('message', 'stop', undefined);
+      await called(finishHostedWork);
+      await tick();
+      expect(exit).not.toHaveBeenCalled();
+      const limits = timers.mock.calls.filter(([, ms]) => ms === 30_000);
+      timers.mockRestore();
+      expect(limits).toHaveLength(1);
+      limits[0][0]();
+      await called(exit);
+    });
+  });
 });
 
 describe('the home door before the match server is loaded', () => {
