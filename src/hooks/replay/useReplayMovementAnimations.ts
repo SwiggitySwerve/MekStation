@@ -84,14 +84,18 @@ export function useReplayMovementAnimations(
 
     if (next === prev) return;
 
+    const passed: ReplayMovementAnimation[] = [];
     for (const event of events) {
       if (event.type !== GameEventType.MovementDeclared) continue;
       if (event.sequence <= prev) continue;
       if (event.sequence > next) break;
 
       const payload = movementAsMade(events, event);
-      enqueueMovementForEvent(event, payload, opts.mapId);
+      passed.push(...animationsForMovement(event, payload, opts.mapId));
     }
+    // One update for the whole change: every update copies the waiting list,
+    // and a long recording has thousands of steps.
+    useAnimationQueue.getState().enqueueAll(passed);
 
     prevCursorRef.current = next;
     // Reconnect dependencies are intentionally cursor-driven. See the
@@ -100,18 +104,16 @@ export function useReplayMovementAnimations(
   }, [currentSequence, opts.mapId, reducedMotion]);
 }
 
-function enqueueMovementForEvent(
+/** One animation per step of the move, or one for a move without steps. */
+function animationsForMovement(
   event: IGameEvent,
   payload: IMovementDeclaredPayload,
   mapId: string,
-): void {
-  const enqueue = useAnimationQueue.getState().enqueue;
+): readonly ReplayMovementAnimation[] {
+  if (payload.steps === undefined || payload.steps.length === 0)
+    return [fallbackAnimationForEvent(event, payload, mapId)];
 
-  if (payload.steps === undefined || payload.steps.length === 0) {
-    enqueue(fallbackAnimationForEvent(event, payload, mapId));
-    return;
-  }
-
+  const animations: ReplayMovementAnimation[] = [];
   let runningFacing: Facing | undefined;
   for (const step of payload.steps) {
     const animation = animationForStep(
@@ -127,8 +129,9 @@ function enqueueMovementForEvent(
       runningFacing = animation.finalFacing;
     }
 
-    enqueue(animation);
+    animations.push(animation);
   }
+  return animations;
 }
 
 function fallbackAnimationForEvent(
