@@ -318,13 +318,6 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
                 <div className={styles.choice}>{turnBar}</div>
               )}
             </div>
-            {!compact && panel === 'team' && (
-              <div
-                className={styles.dismissTeam}
-                aria-hidden="true"
-                onClick={panels.dismiss}
-              />
-            )}
             <BattlePanelContent
               game={game}
               panels={panels}
@@ -339,6 +332,16 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
             open={controls.helpOpen}
             onClose={controls.handleCloseHelp}
           />
+          {/* Last, because a new element makes the browser restyle everything
+              after it, and the map is most of the page. */}
+          {!compact && panel === 'team' && (
+            <div
+              className={styles.dismissTeam}
+              data-testid="team-dismiss"
+              aria-hidden="true"
+              onClick={panels.dismiss}
+            />
+          )}
         </div>
       </BattleSurface.Provider>
     </BattleMessageProvider>

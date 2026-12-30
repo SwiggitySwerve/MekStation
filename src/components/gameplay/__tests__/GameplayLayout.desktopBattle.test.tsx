@@ -561,6 +561,19 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
+  it('closes the team list from a click layer that never restyles the map', () => {
+    play();
+    fireEvent.click(screen.getByTestId('compact-focus'));
+    expect(openPanel()).toBe('team');
+    const layer = screen.getByTestId('team-dismiss');
+    // An element ahead of the map costs a style pass over every hex.
+    expect(layer.parentElement).toBe(root());
+    expect(layer.nextElementSibling).toBeNull();
+    fireEvent.click(layer);
+    expect(openPanel()).toBe('orders');
+    expect(screen.queryByTestId('team-dismiss')).toBeNull();
+  });
+
   it('cycles the camera by swiping the unit name and never changes the acting unit', () => {
     const { onAction, onUnitSelect } = play({ wingmate: true });
     const pill = screen.getByTestId('compact-focus');
