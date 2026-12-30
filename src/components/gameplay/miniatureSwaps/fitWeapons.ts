@@ -27,7 +27,8 @@ export interface IFittedWeapon {
   readonly seat: IWeaponSeat;
   readonly shape: IWeaponShape;
   readonly frame: IFrame;
-  /** Every shape this weapon can have at this point, best first. */
+  /** Every shape this weapon can have here without running into another one:
+   * its usual shape, then the others, best first. */
   readonly options: readonly IWeaponShape[];
 }
 
@@ -121,10 +122,19 @@ function boxOf(shape: IWeaponShape, frame: IFrame): Box {
     [0, 1, 2].map((d) => pick(...corners.map((c) => c[d])));
   return [axis(Math.min), axis(Math.max)];
 }
-const meet = (a: Box, b: Box): boolean =>
-  [0, 1, 2].every(
-    (d) => Math.min(a[1][d], b[1][d]) - Math.max(a[0][d], b[0][d]) > TOUCH,
+/** How deep two boxes reach into each other. Below zero they are apart. */
+const depth = (a: Box, b: Box): number =>
+  Math.min(
+    ...[0, 1, 2].map(
+      (d) => Math.min(a[1][d], b[1][d]) - Math.max(a[0][d], b[0][d]),
+    ),
   );
+
+interface ICandidate {
+  readonly shape: IWeaponShape;
+  readonly frame: IFrame;
+  readonly box: Box;
+}
 
 interface IRequest {
   readonly mount: IMiniatureMount;
@@ -132,11 +142,7 @@ interface IRequest {
   readonly seats: readonly {
     readonly seat: IWeaponSeat;
     readonly cost: number;
-    readonly options: readonly {
-      readonly shape: IWeaponShape;
-      readonly frame: IFrame;
-      readonly box: Box;
-    }[];
+    readonly options: readonly ICandidate[];
   }[];
 }
 
@@ -197,39 +203,35 @@ export function fitWeapons(
   const bulk = ({ style }: IRequest) => faces.get(style) ?? 0;
   const bySize = [...requests].sort((a, b) => bulk(b) - bulk(a));
   const byChoice = [...bySize].sort((a, b) => a.seats.length - b.seats.length);
-  const [first, second] = [bySize, byChoice].map((list) =>
-    seatAll(list, choices),
-  );
-  const placed = second.size > first.size ? second : first;
+  const [first, second] = [bySize, byChoice].map(seatAll);
+  const placed = shaped(second.size > first.size ? second : first, choices);
   return {
     weapons: order.flatMap((mount) => placed.get(mount) ?? []),
     leftOff: order.filter((mount) => !placed.has(mount)),
   };
 }
 
+interface IPlaced {
+  readonly seat: IWeaponSeat;
+  readonly options: readonly ICandidate[];
+  readonly usual: ICandidate;
+}
+
+/** Every weapon on its point in its usual shape. */
 function seatAll(
   requests: readonly IRequest[],
-  choices: ShapeChoices,
-): ReadonlyMap<IMiniatureMount, IFittedWeapon> {
-  const placed = new Map<IMiniatureMount, IFittedWeapon>();
+): ReadonlyMap<IMiniatureMount, IPlaced> {
+  const placed = new Map<IMiniatureMount, IPlaced>();
   const used = new Set<IWeaponSeat>();
   const boxes: Box[] = [];
   const place = (
     { mount }: IRequest,
     { seat, options }: IRequest['seats'][number],
-    free: IRequest['seats'][number]['options'][number],
+    usual: ICandidate,
   ) => {
-    const { shape, frame, box } =
-      options.find((o) => o.shape.id === choices[seat.id]) ?? free;
     used.add(seat);
-    boxes.push(box);
-    placed.set(mount, {
-      mount,
-      seat,
-      shape,
-      frame,
-      options: options.map((o) => o.shape),
-    });
+    boxes.push(usual.box);
+    placed.set(mount, { seat, options, usual });
   };
 
   // A stock weapon keeps its own point whatever the order of the list. Those
@@ -244,11 +246,45 @@ function seatAll(
     for (const at of placed.has(request.mount) ? [] : request.seats) {
       if (used.has(at.seat)) continue;
       const free = at.options.find(({ box }) =>
-        boxes.every((other) => !meet(box, other)),
+        boxes.every((other) => depth(box, other) <= TOUCH),
       );
       if (!free) continue;
       place(request, at, free);
       break;
     }
   return placed;
+}
+
+/** The player's shapes, where they fit. The points are settled by then, so a
+ * choice changes one weapon and no other. */
+function shaped(
+  placed: ReadonlyMap<IMiniatureMount, IPlaced>,
+  choices: ShapeChoices,
+): ReadonlyMap<IMiniatureMount, IFittedWeapon> {
+  const all = [...placed.values()];
+  const worn = new Map(all.map((at) => [at, at.usual]));
+  // It must clear what each neighbor wears and its usual shape, so any choice
+  // can be taken back. Usual shapes which already touch may touch as much.
+  const clear = (at: IPlaced, { box }: ICandidate): boolean =>
+    all.every((other) => {
+      const limit = Math.max(TOUCH, depth(at.usual.box, other.usual.box));
+      return (
+        other === at ||
+        [other.usual, worn.get(other)!].every(
+          (next) => depth(box, next.box) <= limit,
+        )
+      );
+    });
+  for (const at of all) {
+    const wanted = at.options.find((o) => o.shape.id === choices[at.seat.id]);
+    if (wanted && clear(at, wanted)) worn.set(at, wanted);
+  }
+  return new Map(
+    [...placed].map(([mount, at]) => {
+      const { shape, frame } = worn.get(at)!;
+      const others = at.options.filter((o) => o !== at.usual && clear(at, o));
+      const options = [at.usual, ...others].map((o) => o.shape);
+      return [mount, { mount, seat: at.seat, shape, frame, options }];
+    }),
+  );
 }

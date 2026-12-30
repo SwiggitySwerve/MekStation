@@ -102,6 +102,25 @@ it('keeps the model on show until a swapped weapon is there', async () => {
   expect(drawnWeapons(result.current.parts)).toBeGreaterThan(0);
 });
 
+it('shows the last weapon asked for, though an earlier one arrives later', async () => {
+  const arrive = new Map<string, () => void>();
+  jest.mocked(loadWeapon).mockImplementation(
+    ({ id, style }) =>
+      new Promise((resolve) => {
+        arrive.set(style, () => resolve(weaponSurfaces(id)));
+      }),
+  );
+  const { result, rerender } = show({ guns: arm('ppc') });
+  rerender({ guns: arm('large-laser') });
+  await waitFor(() => expect([...arrive]).toHaveLength(2));
+  await act(async () => arrive.get('laser.s3')!());
+  const laser = weaponTriangles(...shapeIds(fitted(arm('large-laser'))));
+  expect(laser).not.toBe(PPC);
+  expect(drawnWeapons(result.current.parts)).toBe(laser);
+  await act(async () => arrive.get('ppc.s2')!());
+  expect(drawnWeapons(result.current.parts)).toBe(laser);
+});
+
 it('neither loads nor draws again when an edit changes no weapon', async () => {
   const { result, rerender } = show({ guns: arm('ppc') });
   await waitFor(() => expect(result.current.parts).toBeDefined());

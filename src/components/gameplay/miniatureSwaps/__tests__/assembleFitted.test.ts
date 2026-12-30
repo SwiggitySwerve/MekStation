@@ -8,7 +8,7 @@ import { tri } from '../../miniatureAssets/__tests__/triangle.test-support';
 import { applyFrame, type FrameVec3 } from '../../miniatureHierarchy/frames';
 import {
   omittedSectionsForLocations,
-  SectionId,
+  type SectionId,
 } from '../../miniatureHierarchy/sectionHierarchy';
 import { unarmedBodyCuts } from '../../miniatureHierarchy/unarmedBodyCuts';
 import {
@@ -18,6 +18,7 @@ import {
 import { assembleFitted } from '../assembleFitted';
 import {
   bodySurfaces,
+  bodyWithArm,
   drawnWeapons,
   shapeOf,
   weaponSurfaces,
@@ -68,6 +69,7 @@ const draw = (
     bodySurfaces: body,
     fit: f,
     shapes,
+    sectionCuts: unarmedBodyCuts(assetId),
     omittedSections,
   });
 const groups = (parts: ReturnType<typeof draw>) =>
@@ -131,18 +133,7 @@ it('takes the weapons of a lost location off, with all that hangs on it', () => 
 });
 
 it('cuts the body with its own cuts', () => {
-  const { lo, hi } = unarmedBodyCuts(assetId)!.find(
-    (c) => c.section === SectionId.LEFT_UPPER_ARM,
-  )!.bounds!;
-  const [x, y, z] = lo.map((v, d) => (v + hi[d]) / 2);
-  const shell = (material: M, height: number): IMiniatureSurface => ({
-    ...tri(G.Upper, material, 0),
-    positions: new Float32Array(
-      [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0].map((v, i) => v + [x, y, height][i % 3]),
-    ),
-  });
-  // Both hang as far left. A plain plane would take the one below as well.
-  const body = [...bodySurfaces(), shell(M.Trim, z), shell(M.Frame, 0)];
+  const body = bodyWithArm(assetId);
   const parts = draw(fit(), omittedSectionsForLocations(['left_arm']), body);
   const drawn = parts
     .filter((p) => p.skin!.indices.length)

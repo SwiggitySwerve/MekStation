@@ -147,6 +147,7 @@ it('draws a chosen shape, keeps it on this device and takes it back', async () =
   );
   expect(select.selectedIndex).toBe(0);
   expect(localStorage.getItem(key)).toBe('{}');
+  expect(screen.getByRole('heading', { name: 'Weapon Shapes' })).toHaveFocus();
   // Choosing the default by hand stores nothing either.
   await act(async () => fireEvent.change(select, { target: { value: other } }));
   await act(async () =>
@@ -159,25 +160,10 @@ it('tells two equal weapons in one place apart', () => {
   const [weapon] = fitted(MAD_3R);
   const second = { ...weapon, seat: { ...weapon.seat, id: 'second' } };
   const fit = { weapons: [weapon, second], leftOff: [] };
-  render(<WeaponShapes designId={design} fit={fit} standard={fit} />);
+  render(<WeaponShapes designId={design} fit={fit} />);
   for (const name of ['PPC 1 · Left Arm', 'PPC 2 · Left Arm'])
     expect(screen.getByRole('combobox', { name })).toBeInTheDocument();
   expect(screen.queryByText(/Not Shown/)).toBeNull();
-});
-
-it('puts the usual shape first, though another is the best match', () => {
-  const [weapon] = fitted(MAD_3R);
-  const usual = { ...weapon, shape: weapon.options[1] };
-  const fit = { weapons: [usual], leftOff: [] };
-  render(<WeaponShapes designId={design} fit={fit} standard={fit} />);
-  const select = screen.getByRole('combobox') as HTMLSelectElement;
-  expect(select.selectedIndex).toBe(0);
-  expect(select.options).toHaveLength(weapon.options.length);
-  expect(screen.queryByRole('button')).toBeNull();
-  fireEvent.change(select, { target: { value: weapon.options[0].id } });
-  expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
-    [design]: { [weapon.seat.id]: weapon.options[0].id },
-  });
 });
 
 it('never shows the weapons of the last design while the next one loads', async () => {
@@ -217,7 +203,7 @@ it('shows a chosen body without guns, and no shapes for it', async () => {
   expect(screen.queryByRole('group', { name: 'Weapon Shapes' })).toBeNull();
 });
 
-it('shows the bare body and no shapes when a weapon file is missing', async () => {
+it('says so when the weapon models are missing, and tries again when asked', async () => {
   jest.mocked(loadWeapon).mockRejectedValue(Error('gone'));
   const { container } = compare();
   await waitFor(() =>
@@ -226,8 +212,16 @@ it('shows the bare body and no shapes when a weapon file is missing', async () =
     ).toBeTruthy(),
   );
   expect(warn).toHaveBeenCalled();
-  expect(screen.queryByText('3D model unavailable.')).toBeNull();
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Weapon models unavailable. The body is shown without them.',
+  );
   expect(screen.queryByRole('group', { name: 'Weapon Shapes' })).toBeNull();
+  jest
+    .mocked(loadWeapon)
+    .mockImplementation(async ({ id }) => weaponSurfaces(id));
+  fireEvent.click(screen.getByRole('button', { name: 'Retry Weapons' }));
+  await screen.findByRole('group', { name: 'Weapon Shapes' });
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 it('follows the unsaved loadout in the customizer', async () => {

@@ -24,6 +24,7 @@ import {
 import { omittedSectionsForLocations } from '../../miniatureHierarchy/sectionHierarchy';
 import {
   bodySurfaces,
+  bodyWithArm,
   drawnWeapons,
   fitted,
   MAD_3R,
@@ -34,6 +35,7 @@ import {
 } from '../../miniatureSwaps/__tests__/weaponFiles.test-support';
 import { workshopRoster } from '../../miniatureWorkshop/catalog';
 import { loadStockMounts } from '../../miniatureWorkshop/stockLoadout';
+import { MechPartMaterial } from '../../tabletop/mechKitParts';
 import { loadBattleParts } from '../loadBattleParts';
 import { omittedParts } from '../omittedParts';
 import { displayModels, type IBattleRoster } from '../requests';
@@ -195,6 +197,28 @@ it('takes the weapons of each lost location off without another load', async () 
   expect(omittedParts(parts, lost)).toBe(omittedParts(parts, lost));
   expect(loadAssetSurfaces).not.toHaveBeenCalled();
   expect(loadWeapon).not.toHaveBeenCalled();
+});
+
+it('cuts a lost arm from the body with the cuts of that body', async () => {
+  const body = bodyWithArm('marauder-original');
+  jest.mocked(loadAssetSurfaces).mockResolvedValue(body);
+  const parts = (await loadBattleParts(stock, signal))!;
+  const lost = omittedSectionsForLocations(['left_arm']);
+  const left = omittedParts(parts, lost)
+    .filter((p) => p.skin?.indices.length)
+    .map((p) => p.material);
+  expect(left).toContain(MechPartMaterial.Frame);
+  expect(left).not.toContain(MechPartMaterial.Trim);
+});
+
+it('keeps the cuts of all bodies out of the code the battle page starts with', () => {
+  jest.isolateModules(() => {
+    const cuts = jest.fn(() => ({}));
+    jest.doMock('../../miniatureHierarchy/unarmedBodyCuts', cuts);
+    jest.requireActual('../BattleMiniatures');
+    expect(cuts).not.toHaveBeenCalled();
+    jest.dontMock('../../miniatureHierarchy/unarmedBodyCuts');
+  });
 });
 
 describe('the request', () => {

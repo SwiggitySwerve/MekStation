@@ -14,6 +14,7 @@ import type { useSelectedModel } from '../miniatureAssets/useSelectedModel';
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';
 import type { IFittedBody } from './fittedBody';
 
+import { forgetMissingWeapons } from '../miniatureAssets/load';
 import { useBodyOrPrint } from '../miniatureAssets/useLiveModel';
 import { assembleFitted } from './assembleFitted';
 import { fitWeapons, type IWeaponFit, type ShapeChoices } from './fitWeapons';
@@ -133,6 +134,7 @@ export function useFittedModel(
     ...other,
     armed,
     retry: (): void => {
+      forgetMissingWeapons();
       setAttempt((n) => n + 1);
       other.retry();
     },

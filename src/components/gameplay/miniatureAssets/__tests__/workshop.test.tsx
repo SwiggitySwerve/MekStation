@@ -72,7 +72,10 @@ jest.mock('../catalog', () => {
     },
   };
 });
-jest.mock('../load', () => ({ loadModel: jest.fn() }));
+jest.mock('../load', () => ({
+  forgetMissingWeapons: jest.fn(),
+  loadModel: jest.fn(),
+}));
 jest.mock('../../miniatureWorkshop/stockLoadout', () => ({
   ...jest.requireActual('../../miniatureWorkshop/stockLoadout'),
   loadStockMounts: async () => [],

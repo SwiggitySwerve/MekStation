@@ -45,6 +45,7 @@ function staged(written: { id?: string; sourceHash?: string } = {}) {
   };
   const get = jest.fn(async (path: string) => ({
     ok: files.has(path),
+    status: files.has(path) ? 200 : 404,
     arrayBuffer: async () => files.get(path)!.buffer,
   }));
   return { shape, files, get, loader: createModelLoader(get) };
@@ -76,6 +77,30 @@ it('refuses a missing, changed or mislabelled file', async () => {
       'Mismatched miniature identity',
     );
   }
+});
+
+it('asks once for a file which is not there, and again when told to', async () => {
+  const { shape, files, get, loader } = staged();
+  const kept = new Map(files);
+  files.clear();
+  const load = () => loader.loadWeapon(shape, 'board');
+  for (let i = 0; i < 3; i++)
+    await expect(load()).rejects.toThrow('Unavailable weapon ' + id);
+  expect(get).toHaveBeenCalledTimes(1);
+  for (const [path, bytes] of kept) files.set(path, bytes);
+  loader.forgetMissing();
+  expect(await load()).toHaveLength(1);
+});
+
+it('asks again after a fault of the server', async () => {
+  const { shape, get, loader } = staged();
+  get.mockResolvedValueOnce({
+    ok: false,
+    status: 503,
+    arrayBuffer: async () => new ArrayBuffer(0),
+  });
+  await expect(loader.loadWeapon(shape, 'board')).rejects.toThrow(id);
+  expect(await loader.loadWeapon(shape, 'board')).toHaveLength(1);
 });
 
 it('gives nothing for a request which was given up', async () => {

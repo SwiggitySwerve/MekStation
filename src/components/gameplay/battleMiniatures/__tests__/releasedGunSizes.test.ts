@@ -30,6 +30,8 @@ import { stockRequest } from './mountRequest.test-support';
 
 /** The bare bodies of the pretend version 2 pack; unset for today's pack. */
 let mockPack: IMountCatalog | undefined;
+/** An install without the separate weapon models. */
+let mockNoWeapons = false;
 /** Every model file the loader read, in order. */
 const mockReads: string[] = [];
 const mockSurface = (): IMiniatureSurface => ({
@@ -52,8 +54,10 @@ jest.mock('../../miniatureAssets/load', () => ({
     mockReads.push('assembled ' + body.id);
     return [mockSurface()];
   },
-  // Its separate weapons are not what these cases are about.
-  loadWeapon: async () => [mockSurface()],
+  loadWeapon: async () => {
+    if (mockNoWeapons) throw Error('gone');
+    return [mockSurface()];
+  },
 }));
 jest.mock('../../miniatureAssets/catalog', () => {
   const actual = jest.requireActual<
@@ -171,6 +175,7 @@ const shows = (how: 'whole' | 'cut' | 'assembled', id: string) => ({
 
 afterEach(() => {
   mockPack = undefined;
+  mockNoWeapons = false;
 });
 
 it("today's committed mount pack is version 1 and has no bare bodies", () => {
@@ -214,6 +219,18 @@ describe.each(designs)('%s', (reference, mount, base, chassis, armor) => {
       expect(await draw(build)).toEqual(shows('cut', armor));
       expect(await draw(lost(build))).toEqual(shows('cut', armor));
     }
+  });
+
+  it('assembles a custom build with a version 2 pack when weapon models are missing', async () => {
+    mockPack = versionTwo;
+    mockNoWeapons = true;
+    const build = custom(reference, chassis);
+    const bare = bareId(base);
+    for (const request of [build, lost(build)])
+      expect(await draw(request)).toEqual({
+        reads: ['cut ' + armor, 'assembled ' + bare],
+        ids: [bare],
+      });
   });
 
   it('assembles a selected print or mount on damage with a version 2 pack', async () => {

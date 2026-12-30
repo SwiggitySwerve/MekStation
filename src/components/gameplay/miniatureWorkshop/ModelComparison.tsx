@@ -149,7 +149,6 @@ export function ModelComparison({
   );
   const shapes = useWeaponShapes().get(variant.id);
   const fit = useWeaponFit(armory, equipment, item.tonnage, shapes);
-  const standard = useWeaponFit(armory, equipment, item.tonnage);
   const studio = useFittedModel(
     armory,
     fit,
@@ -171,6 +170,11 @@ export function ModelComparison({
     equipment,
     item.tonnage,
   );
+  // Files which did not load leave a body without the weapons it should have.
+  const unarmed = fit?.weapons.length
+    ? [studio, ...(onMap ? [board] : [])].filter((m) => !m.armed)
+    : [];
+  const broken = [studio, board, original].filter((m) => m.failed);
   const fixed = studio.parts;
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
   const dims = { item, angle, posture, tabletop, side, silhouette, paint };
@@ -326,8 +330,8 @@ export function ModelComparison({
             setShowInternals(false);
           }}
         />
-        {fit && standard && studio.armed && (
-          <WeaponShapes designId={variant.id} fit={fit} standard={standard} />
+        {fit && studio.armed && (
+          <WeaponShapes designId={variant.id} fit={fit} />
         )}
         <WorkshopView
           posture={posture}
@@ -355,7 +359,7 @@ export function ModelComparison({
             Loading 3D model…
           </p>
         )}
-        {(studio.failed || board.failed || original.failed) && (
+        {broken.length + unarmed.length > 0 && (
           <div
             role="alert"
             className="flex flex-wrap items-center gap-2 text-sm"
@@ -363,17 +367,18 @@ export function ModelComparison({
             <span>
               {original.failed
                 ? 'Original model unavailable.'
-                : '3D model unavailable.'}
+                : broken.length
+                  ? '3D model unavailable.'
+                  : 'Weapon models unavailable. The body is shown without them.'}
             </span>
             <Button
               type="button"
               onClick={() => {
-                if (studio.failed) studio.retry();
-                if (board.failed) board.retry();
-                if (original.failed) original.retry();
+                for (const model of new Set([...broken, ...unarmed]))
+                  model.retry();
               }}
             >
-              Retry Model
+              {broken.length ? 'Retry Model' : 'Retry Weapons'}
             </Button>
           </div>
         )}

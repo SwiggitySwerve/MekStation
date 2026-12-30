@@ -88,7 +88,8 @@ export async function loadFittedBody(
     const fit = fitWeapons(seats, loadout, tonnage, shapes);
     const loaded = await loadFitted(asset, fit, 'board', signal);
     if (signal.aborted || !loaded) return;
-    const source = { assetId: asset.id, fit, ...loaded };
+    const sectionCuts = unarmedBodyCuts(asset.id);
+    const source = { assetId: asset.id, fit, sectionCuts, ...loaded };
     return registerArtistSurfaces(boardScale(assembleFitted(source), tonnage), {
       kind: 'fitted',
       ...source,

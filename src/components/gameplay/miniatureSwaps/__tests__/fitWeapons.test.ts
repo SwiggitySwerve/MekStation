@@ -51,6 +51,10 @@ describe('the fittings file', () => {
       const [lo, hi] = shape.box;
       expect(lo.every((v, d) => v < hi[d])).toBe(true);
       expect(shape.board.triangles).toBeLessThan(shape.studio.triangles);
+      for (const { sha256, bytes } of [shape.board, shape.studio]) {
+        expect(sha256).toMatch(/^[0-9a-f]{64}$/);
+        expect(bytes).toBeGreaterThan(0);
+      }
     }
   });
 
@@ -60,11 +64,16 @@ describe('the fittings file', () => {
       expect(galleryPrintIds()).toContain(id);
       expect(new Set(seats.map((s) => s.id)).size).toBe(seats.length);
       for (const seat of seats) {
+        expect(Object.values(MechLocation)).toContain(seat.location);
         expect(new Set(seat.fits).size).toBe(seat.fits.length);
         const fits = seat.fits.map((i) => WEAPON_FITTINGS.shapes[i]);
         expect(fits.length).toBeGreaterThan(0);
-        for (const { contacts } of fits)
-          expect(frameErrors(seatedFrame(seat, contacts, 1)!)).toEqual([]);
+        for (const { contacts } of fits) {
+          const frame = seatedFrame(seat, contacts, 1)!;
+          expect(frameErrors(frame)).toEqual([]);
+          // It fires the way its point says: ahead, or to the rear.
+          expect(Math.sign(frame.forward[1])).toBe(seat.rear ? -1 : 1);
+        }
         // The stock weapon can always go back on its own point.
         if (seat.style) expect(fits.map((s) => s.style)).toContain(seat.style);
       }
@@ -107,11 +116,67 @@ describe('fitWeapons', () => {
     const fit = fitWeapons(seats, MAD_3R, 75, {
       'right-arm-1': 'ppc-fluted-gauntlet',
     });
-    expect(drawn(fit).filter(([id]) => id === 'ppc')).toEqual([
-      ['ppc', 'left-arm-1', 'ppc-torso-collar'],
-      ['ppc', 'right-arm-1', 'ppc-fluted-gauntlet'],
-    ]);
+    const usual = drawn(fitWeapons(seats, MAD_3R, 75));
+    expect(usual[2]).toEqual(['ppc', 'right-arm-1', 'ppc-torso-collar']);
+    expect(drawn(fit)).toEqual(
+      usual.with(2, ['ppc', 'right-arm-1', 'ppc-fluted-gauntlet']),
+    );
   });
+
+  // Two crowded designs. A choice on them once took a gun off, or moved one.
+  const many = (id: string, location: MechLocation, count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      gun(id, location, { instanceId: [id, location, i].join() }),
+    );
+  it.each([
+    [
+      'catapult-original',
+      65,
+      [
+        ...many('ppc', MechLocation.LEFT_ARM, 1),
+        ...many('rl20', MechLocation.LEFT_ARM, 1),
+        ...many('rl20', MechLocation.RIGHT_ARM, 3),
+        ...many('rl20', MechLocation.LEFT_TORSO, 2),
+        ...many('rl20', MechLocation.RIGHT_TORSO, 2),
+        ...many('medium-laser', MechLocation.CENTER_TORSO, 2),
+      ],
+    ],
+    [
+      'hunchback-original',
+      50,
+      [
+        ...many('medium-laser', MechLocation.LEFT_ARM, 1),
+        ...many('medium-laser', MechLocation.RIGHT_ARM, 1),
+        ...many('lrm-10', MechLocation.RIGHT_TORSO, 2),
+        ...many('medium-laser', MechLocation.RIGHT_TORSO, 3),
+        ...many('small-laser', MechLocation.HEAD, 1),
+      ],
+    ],
+  ])(
+    'changes one weapon and no other for every shape on %s',
+    (id, tonnage, loadout) => {
+      const points = seatsOf(id);
+      const usual = fitWeapons(points, loadout, tonnage);
+      let offered = 0;
+      for (const [i, { seat, shape, options }] of usual.weapons.entries()) {
+        expect(options[0]).toBe(shape);
+        for (const option of options) {
+          offered++;
+          const fit = fitWeapons(points, loadout, tonnage, {
+            [seat.id]: option.id,
+          });
+          const [name] = drawn(usual)[i];
+          expect(drawn(fit)).toEqual(
+            drawn(usual).with(i, [name, seat.id, option.id]),
+          );
+          // It can be taken back, and the list does not lose what is shown.
+          expect(fit.weapons[i].options[0]).toBe(shape);
+          expect(fit.weapons[i].options).toContain(option);
+        }
+      }
+      expect(offered).toBeGreaterThan(usual.weapons.length);
+    },
+  );
 
   it('ignores a chosen shape of another weapon', () => {
     const fit = fitWeapons(seats, MAD_3R, 75, {
@@ -176,11 +241,12 @@ describe('fitWeapons', () => {
     fits,
   });
 
-  it.each([
-    [4, ['wide', 'wide']],
-    [1.1, ['wide', 'slim']],
-    [0.5, ['wide']],
-  ])('draws no weapon inside its neighbor %s away', (gap, expected) => {
+  /** Two lasers so far apart, each wide or slim, the first listed as usual. */
+  const pair = (
+    gap: number,
+    fits: number[],
+    choices: Record<string, string> = {},
+  ) => {
     const shape = (id: string, half: number): IWeaponShape => ({
       ...WEAPON_FITTINGS.shapes[0],
       id,
@@ -191,17 +257,45 @@ describe('fitWeapons', () => {
         [half, 3, half],
       ],
     });
-    const fit = fitWeapons(
-      [headSeat('one', 0, [0, 1]), headSeat('two', gap, [0, 1])],
+    return fitWeapons(
+      [headSeat('one', 0, fits), headSeat('two', gap, fits)],
       ['a', 'b'].map((instanceId) =>
         gun('medium-laser', MechLocation.HEAD, { instanceId }),
       ),
       50,
-      {},
+      choices,
       [shape('wide', 1), shape('slim', 0.4)],
     );
-    expect(fit.weapons.map((w) => w.shape.id)).toEqual(expected);
+  };
+  const shown = (fit: ReturnType<typeof fitWeapons>) =>
+    fit.weapons.map((w) => w.shape.id);
+
+  it.each([
+    [4, ['wide', 'wide']],
+    [1.1, ['wide', 'slim']],
+    [0.5, ['wide']],
+  ])('draws no weapon inside its neighbor %s away', (gap, expected) => {
+    const fit = pair(gap, [0, 1]);
+    expect(shown(fit)).toEqual(expected);
     expect(fit.leftOff).toHaveLength(2 - expected.length);
+  });
+
+  it('offers and draws no shape which would run into a neighbor', () => {
+    const offered = (fit: ReturnType<typeof fitWeapons>) =>
+      fit.weapons.map((w) => w.options.map((s) => s.id));
+    // Room for one wide shape beside a slim one, not for two.
+    const both = ['slim', 'wide'];
+    expect(offered(pair(1.3, [1, 0]))).toEqual([both, both]);
+    const one = pair(1.3, [1, 0], { two: 'wide' });
+    expect(shown(one)).toEqual(['slim', 'wide']);
+    expect(offered(one)).toEqual([['slim'], both]);
+    const two = pair(1.3, [1, 0], { one: 'wide', two: 'wide' });
+    expect(shown(two)).toEqual(['wide', 'slim']);
+    expect(two.leftOff).toEqual([]);
+    // No room beside the neighbor's usual shape, whatever it wears now.
+    const slim = pair(1.1, [0, 1], { one: 'slim', two: 'wide' });
+    expect(shown(slim)).toEqual(['slim', 'slim']);
+    expect(offered(slim)).toEqual([['wide', 'slim'], ['slim']]);
   });
 
   it('gives up the best point where that places one weapon more', () => {

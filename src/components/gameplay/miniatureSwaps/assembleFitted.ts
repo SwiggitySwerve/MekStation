@@ -7,6 +7,7 @@
 import { isLegLocation } from '@/types/construction/mechConfigHelpers';
 
 import type { IMiniatureSurface } from '../miniatureAssets/format';
+import type { ISectionCut } from '../miniatureHierarchy/hardpoints';
 import type { IAuthoredPart } from '../miniatureWorkshop/sculpture/surface';
 import type { IWeaponFit } from './fitWeapons';
 
@@ -18,7 +19,6 @@ import {
   effectiveSection,
   type SectionId,
 } from '../miniatureHierarchy/sectionHierarchy';
-import { unarmedBodyCuts } from '../miniatureHierarchy/unarmedBodyCuts';
 import { MechPartGroup } from '../tabletop/mechKitParts';
 
 /** The surfaces of each loaded weapon, by shape id. */
@@ -29,6 +29,9 @@ export interface IFittedAssembly {
   readonly bodySurfaces: readonly IMiniatureSurface[];
   readonly fit: IWeaponFit;
   readonly shapes: ShapeSurfaces;
+  /** Of the body. They are given, not looked up: the battle page holds this
+   * code from the start and must not hold the cuts of every body. */
+  readonly sectionCuts?: readonly ISectionCut[];
   readonly omittedSections?: readonly SectionId[];
 }
 
@@ -37,14 +40,12 @@ export function assembleFitted({
   bodySurfaces,
   fit,
   shapes,
+  sectionCuts,
   omittedSections = [],
 }: IFittedAssembly): readonly IAuthoredPart[] {
-  const body = segmentBodySurfaces(
-    bodySurfaces,
-    omittedSections,
-    unarmedBodyCuts(assetId),
-    { repair: true },
-  ).surfaces;
+  const body = segmentBodySurfaces(bodySurfaces, omittedSections, sectionCuts, {
+    repair: true,
+  }).surfaces;
   const turns = bodySurfaces.some((s) => s.group === MechPartGroup.Upper);
   const weapons = fit.weapons.flatMap(({ seat, shape, frame }) => {
     const section = effectiveSection(undefined, seat.location);
