@@ -326,22 +326,23 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
             />
           </MapMenuProvider>
           {playback}
+          {/* Stays in the page: adding an element anywhere but last in the
+              battle frame restyles the whole map. */}
+          {!compact && (
+            <div
+              className={styles.dismissTeam}
+              data-testid="team-dismiss"
+              aria-hidden="true"
+              hidden={panel !== 'team'}
+              onClick={panels.dismiss}
+            />
+          )}
           <BattleControlHint />
           <BattleRefusals root={root} />
           <HotkeyHelpOverlay
             open={controls.helpOpen}
             onClose={controls.handleCloseHelp}
           />
-          {/* Last, because a new element makes the browser restyle everything
-              after it, and the map is most of the page. */}
-          {!compact && panel === 'team' && (
-            <div
-              className={styles.dismissTeam}
-              data-testid="team-dismiss"
-              aria-hidden="true"
-              onClick={panels.dismiss}
-            />
-          )}
         </div>
       </BattleSurface.Provider>
     </BattleMessageProvider>
