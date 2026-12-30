@@ -319,6 +319,14 @@ export function openingSign(
   const rest = text
     .slice(word.length)
     .replace(/^(?:[:,]| ·| at(?= -?\d))? /, '');
+  // The end reason sits beside the winning side as another sign.
+  if (word === 'Game ended') {
+    return {
+      ...OPENING_SIGNS[word],
+      word,
+      rest: rest.replace(/ \(([^()]+)\)$/, ' $1'),
+    };
+  }
   if (word === 'Initiative' && text.startsWith('Initiative: ')) {
     return { ...OPENING_SIGNS[word], word, rest, caption: true };
   }

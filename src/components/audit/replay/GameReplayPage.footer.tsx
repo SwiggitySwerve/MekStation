@@ -19,8 +19,6 @@ import { ReplayEventText } from './ReplayEventList';
 interface IReplayFooterProps {
   readonly replay: ReplayTransport;
   readonly events: readonly IGameEvent[];
-  /** Embedded replays have no page header with a separate event count. */
-  readonly showEventCount?: boolean;
   /** What just happened, where no event panel is on screen. */
   readonly currentLine?: IReplayEventLine | null;
 }
@@ -28,20 +26,15 @@ interface IReplayFooterProps {
 export function ReplayFooter({
   replay,
   events,
-  showEventCount,
   currentLine,
 }: IReplayFooterProps): React.ReactElement {
   return (
     <BattleWindow
       at="playback"
-      className="grid shrink-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-2 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] pl-[max(0.5rem,env(safe-area-inset-left))] sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]"
+      className="grid shrink-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-2 px-1 pb-[env(safe-area-inset-bottom)] min-[520px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]"
     >
       <div className="min-w-0 text-xs leading-4">
-        <ReplayProgress
-          replay={replay}
-          events={events}
-          showEventCount={showEventCount}
-        />
+        <ReplayProgress replay={replay} events={events} />
         {currentLine && (
           <p
             data-testid="replay-current-line"
@@ -61,7 +54,7 @@ export function ReplayFooter({
           events={events}
         />
       </div>
-      <div className="col-span-full flex items-center justify-center sm:col-span-1">
+      <div className="col-span-full flex items-center justify-center min-[520px]:col-span-1">
         <ReplayControls {...replayControlProps(replay)} />
       </div>
     </BattleWindow>
@@ -76,7 +69,6 @@ export function ReplayFooter({
 function ReplayProgress({
   replay,
   events,
-  showEventCount,
 }: IReplayFooterProps): React.ReactElement {
   const current = useMemo(
     () => replayCurrentStage(events, replay.currentIndex),
@@ -85,11 +77,6 @@ function ReplayProgress({
   const atStart = replay.currentIndex <= 0;
   return (
     <div className="text-text-theme-muted flex flex-col text-xs leading-4 lg:text-sm">
-      {showEventCount && (
-        <span>
-          Event {replay.currentIndex + 1} of {replay.totalEvents}
-        </span>
-      )}
       {current && (
         <span
           className="text-text-theme-primary truncate font-normal"

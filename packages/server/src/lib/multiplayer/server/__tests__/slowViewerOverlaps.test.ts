@@ -15,15 +15,18 @@ import {
   CREW_MATCH,
   CrewBattle,
   crewSocket,
+  fakeTimeouts,
   refusals,
   type CrewSocket,
 } from './coopUnitControl.test-helpers';
+import { retried } from './savedOrderRetry.test-helpers';
 import { headOf, numberedEvents, sendReceipt } from './viewerHead.test-helpers';
 
 const VIEWER = 'guest';
 let battle: CrewBattle;
 
 afterEach(async () => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
   await battle.dispose();
 });
@@ -96,11 +99,9 @@ async function expectWhole(frames: readonly IServerMessage[]): Promise<void> {
   expect(items.map(({ id }) => id).sort()).toEqual([...recorded].sort());
 }
 
-/** The first pause before the server tries again is a quarter of a second. */
-const settled = () => new Promise((resolve) => setTimeout(resolve, 600));
-
 /** The next order is saved, but a read that is needed to send it fails. */
 function failOnceAfterSaving(): void {
+  fakeTimeouts();
   const { store, host } = battle;
   const save = store.appendCommandBatch.bind(store);
   jest
@@ -133,7 +134,7 @@ describe.each([
     await order().catch(() => undefined);
     drain(slow);
     await acknowledge(slow);
-    await settled();
+    await retried(battle);
     await acknowledge(slow);
     await acknowledge(other);
     await expectWhole(slow.frames);
@@ -150,7 +151,7 @@ describe.each([
     failOnceAfterSaving();
     await order().catch(() => undefined);
     const second = await openTab();
-    await settled();
+    await retried(battle);
     await acknowledge(second);
     await expectWhole(second.frames);
     await expectWhole(first.frames);
@@ -162,7 +163,7 @@ describe.each([
     block(slow);
     failOnceAfterSaving();
     await order().catch(() => undefined);
-    await settled();
+    await retried(battle);
     const before = held(slow.frames).length;
     drain(slow);
     await acknowledge(slow);
@@ -333,8 +334,6 @@ describe('a slow connection whose receipts start no catch-up', () => {
     await battle.idle();
   }
   const attached = () => battle.host.socketCount() === 4;
-
-  afterEach(() => void jest.useRealTimers());
 
   it('catches up when its last receipt came while the queue looked full', async () => {
     await fallBehind(() => acknowledge(slow));

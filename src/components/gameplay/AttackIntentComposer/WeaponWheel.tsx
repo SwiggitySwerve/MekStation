@@ -520,8 +520,9 @@ function TypeRow({
         <span className={styles.figures}>
           {elsewhere.map(({ targetId, count }) => {
             const number = numbers?.get(targetId);
-            const look =
-              number === undefined ? undefined : sideLookFor(targetId);
+            const look = names.has(targetId)
+              ? sideLookFor(targetId)
+              : undefined;
             // An extra side's own colour can be too dark for small text.
             const ink =
               look && isExtraSide(look.paint)

@@ -227,9 +227,7 @@ export function JsonlFileLoader({
             title={uploadedFilename}
           >
             <span className="text-text-theme-muted">{loadedLabel}</span>{' '}
-            <span className="text-text-theme-primary font-mono">
-              {uploadedFilename}
-            </span>
+            <span className="text-text-theme-primary">{uploadedFilename}</span>
           </div>
           <span className="text-text-theme-muted block text-xs">
             {eventCount !== undefined && plural(eventCount, 'event')}

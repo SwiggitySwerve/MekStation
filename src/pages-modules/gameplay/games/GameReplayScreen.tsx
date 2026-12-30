@@ -6,18 +6,13 @@
 import Head from 'next/head';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type {
-  ReplayProjection,
-  ReplayViewTab,
-} from '@/components/audit/replay/GameReplayPage.sections';
+import type { ReplayViewTab } from '@/components/audit/replay/GameReplayPage.sections';
 import type { IGameEvent } from '@/types/gameplay';
 
-import { useReplayKeyboardShortcuts } from '@/components/audit/replay';
 import {
   ReplayFooter,
   ReplayHeader,
   ReplaySidebar,
-  ReplayVisualization,
 } from '@/components/audit/replay/GameReplayPage.sections';
 import {
   ReplayError,
@@ -25,16 +20,18 @@ import {
   ReplayLoading,
 } from '@/components/audit/replay/GameReplayPage.states';
 import { useReplayBattleRules } from '@/components/audit/replay/replayBattleRules';
+import {
+  ReplayStage,
+  replayHasMap,
+} from '@/components/audit/replay/ReplayStage';
 import { useReplayCurrentLine } from '@/components/audit/replay/useReplayCurrentLine';
 import {
   useNamedReplayMap,
   useReplayDesignNames,
 } from '@/components/audit/replay/useReplayDesignNames';
-import { BattleControlHint } from '@/components/gameplay/compactBattle/BattleControlHint';
-import { BattleNotifications } from '@/components/gameplay/compactBattle/BattleWindow';
+import { useReplayKeyboardBindings } from '@/components/audit/replay/useReplayKeyboardBindings';
 import { BREAKPOINTS } from '@/constants/layout';
 import {
-  PLAYBACK_SPEEDS,
   useReplayMovementAnimations,
   useSharedReplayPlayer,
 } from '@/hooks/replay';
@@ -61,27 +58,6 @@ function summarizeEvents(events: readonly IGameEvent[]): IReplaySummary {
     if (event.turn > maxTurn) maxTurn = event.turn;
   }
   return { minTurn, maxTurn };
-}
-
-function useReplayKeyboardBindings({
-  replay,
-  enabled,
-}: {
-  readonly replay: ReplayProjection;
-  readonly enabled: boolean;
-}): void {
-  useReplayKeyboardShortcuts({
-    onPlay: replay.play,
-    onPause: replay.pause,
-    onStepForward: replay.stepForward,
-    onStepBackward: replay.stepBackward,
-    onSpeedUp: () => changeSpeed(replay, 1),
-    onSpeedDown: () => changeSpeed(replay, -1),
-    onGoToStart: replay.stop,
-    onGoToEnd: () => jumpToReplayEnd(replay),
-    playbackState: replay.playbackState,
-    enabled,
-  });
 }
 
 export function GameReplayScreen({
@@ -153,7 +129,7 @@ export function GameReplayScreen({
 
   if (loading) return <ReplayLoading />;
 
-  const controlsOnMap = replay.totalEvents > 0 && hexMapState.tokens.length > 0;
+  const controlsOnMap = replayHasMap({ replay, hexMapState });
   const header = (
     <ReplayHeader
       gameId={gameId}
@@ -181,20 +157,24 @@ export function GameReplayScreen({
       <Head>
         <title>Game Replay - MekStation</title>
       </Head>
-      <div
-        className="relative flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden pt-[env(safe-area-inset-top)]"
-        data-testid="replay-page"
-      >
-        <BattleControlHint />
-        {!controlsOnMap && header}
-        {!recording && (retrying || error !== null) && (
-          <ReplayError
-            message={retrying ? 'Retrying replay...' : (error ?? '')}
-            onRetry={retry}
-            isRetrying={retrying}
-          />
-        )}
-        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+      <ReplayStage
+        header={header}
+        footer={footer}
+        replay={replay}
+        hexMapState={hexMapState}
+        currentLine={currentLine}
+        events={namedEvents}
+        error={
+          !recording &&
+          (retrying || error !== null) && (
+            <ReplayError
+              message={retrying ? 'Retrying replay...' : (error ?? '')}
+              onRetry={retry}
+              isRetrying={retrying}
+            />
+          )
+        }
+        sidebar={
           <ReplaySidebar
             onMap={controlsOnMap}
             gameId={gameId}
@@ -214,55 +194,11 @@ export function GameReplayScreen({
             onEventsLoaded={handleEventsLoaded}
             onTabChange={setActiveTab}
           />
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden">
-              <ReplayVisualization
-                hexMapState={hexMapState}
-                overlay={
-                  controlsOnMap && (
-                    <>
-                      <div
-                        data-map-fit-inset
-                        className="absolute inset-x-0 top-0 z-40"
-                      >
-                        {header}
-                        <BattleNotifications viewer />
-                      </div>
-                      <div
-                        data-map-fit-inset
-                        className="absolute inset-x-0 bottom-0 z-30"
-                      >
-                        {footer}
-                      </div>
-                    </>
-                  )
-                }
-                replay={replay}
-                currentLine={currentLine}
-                events={namedEvents}
-              />
-            </div>
-            {!controlsOnMap && footer}
-          </div>
-        </div>
-        {showKeyboardHelp && (
-          <ReplayKeyboardHelpModal onClose={() => setShowKeyboardHelp(false)} />
-        )}
-      </div>
+        }
+      />
+      {showKeyboardHelp && (
+        <ReplayKeyboardHelpModal onClose={() => setShowKeyboardHelp(false)} />
+      )}
     </>
   );
-}
-
-function jumpToReplayEnd(replay: ReplayProjection): void {
-  if (replay.totalEvents > 0) {
-    replay.jumpToIndex(replay.totalEvents - 1);
-  }
-}
-
-function changeSpeed(replay: ReplayProjection, delta: 1 | -1): void {
-  const currentIdx = PLAYBACK_SPEEDS.indexOf(replay.speed);
-  const nextIdx = currentIdx + delta;
-  if (nextIdx >= 0 && nextIdx < PLAYBACK_SPEEDS.length) {
-    replay.setSpeed(PLAYBACK_SPEEDS[nextIdx]);
-  }
 }

@@ -111,7 +111,9 @@ function fixture(t, fault = '') {
     server.listen(port, host, () => {
       if (fault === 'tree') {
         const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 6000)'], {stdio:'ignore'});
-        fs.writeFileSync(trace, JSON.stringify([process.pid, child.pid]));
+        // The interrupt test kills this process as soon as the trace exists.
+        fs.writeFileSync(trace + '.tmp', JSON.stringify([process.pid, child.pid]));
+        fs.renameSync(trace + '.tmp', trace);
         return;
       }
       if (fault === 'hang') return;

@@ -23,6 +23,8 @@ import { MovementType } from '@/types/gameplay';
 
 import type { UnitThermalVisualState } from './UnitTokenForType.projectors';
 
+import { PublishTagFeedback } from '../tabletop/TagFeedback';
+
 export type IsometricVisibilityRule = 'hidden' | 'lastKnown';
 
 /** `upright` stands the sign up on the tabletop, whose camera turns. */
@@ -113,6 +115,7 @@ export function TokenVisualEffects({
   readonly children: React.ReactElement;
 }): React.ReactElement {
   const idSuffix = token.unitId;
+  const tagged = React.useContext(PublishTagFeedback) !== null;
 
   return (
     <>
@@ -130,7 +133,8 @@ export function TokenVisualEffects({
       )}
       {children}
       <ShutdownOverlay
-        active={thermalVisualState.isShutdown}
+        active={thermalVisualState.isShutdown && !token.isDestroyed}
+        showLabel={!tagged}
         idSuffix={idSuffix}
         unitName={token.name}
       />

@@ -46,6 +46,10 @@ import { GameSide, TokenUnitType } from '@/types/gameplay';
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatureContext';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { overviewMoverId } from '../HexMapDisplay/unitFocus';
+import {
+  findBattleArmorPassengerHost,
+  isBattleArmorPassengerToken,
+} from '../UnitToken/BattleArmorPassengerBadges';
 import { ProneTag, proneTagRect } from '../UnitToken/TokenStatusMarkers';
 import {
   movementReservations,
@@ -62,11 +66,27 @@ import {
   type ILabelLayoutItem,
   type ILabelRect,
 } from './labelLayout';
+import { LABEL_PLATE_COMPACT as compact, plateWidth } from './labelMetrics';
 import { deriveLabelNames } from './labelNames';
+import {
+  SLOT_ORDER,
+  slotRect,
+  offsetRect,
+  rectInside,
+  modelBox,
+} from './labelSlots';
 import { useLabelTextMeasure } from './labelTextMeasure';
+import { PLATE_FILL } from './TabletopLabels.markers';
 import { tabletopLabelModelBounds } from './TabletopLabels.modelBounds';
 import { liesProne, PRONE_WORD, TabletopTag } from './TabletopLabels.tag';
 import { miniatureTransform } from './tabletopSpacing';
+import {
+  FeedbackText,
+  feedbackText,
+  StatusIcons,
+  statusWidth,
+  TagFeedback,
+} from './TagFeedback';
 
 export interface ITabletopLabelsProps {
   readonly children?: React.ReactNode;
@@ -74,6 +94,8 @@ export interface ITabletopLabelsProps {
   /** Null for a neutral spectator. A seat sees its own side in blue. */
   readonly viewerSide?: GameSide | null;
   readonly tokens: readonly IUnitToken[];
+  /** A moving piece has no stationary name, but can still take a hit. */
+  readonly feedbackTokens?: readonly IUnitToken[];
   readonly projection: ITabletopProjection | null;
   /** CSS px per world unit at the current zoom. */
   readonly scale: number;
@@ -122,6 +144,7 @@ export function TabletopLabels({
   renderUnderlay,
   viewerSide = GameSide.Player,
   tokens,
+  feedbackTokens = tokens,
   projection,
   scale,
   visibleRect = null,
@@ -132,6 +155,7 @@ export function TabletopLabels({
   publishFootprints = false,
 }: ITabletopLabelsProps): React.ReactElement | null {
   const surface = useBattleSurface();
+  const feedback = React.useContext(TagFeedback);
   const focus = surface?.focusedId;
   const shooting = !!surface?.shooting;
   // Keep phone and shared movement labels clear of reachable hex costs.
@@ -225,13 +249,17 @@ export function TabletopLabels({
       anchors.set(token.unitId, anchor);
       const priority = tabletopLabelPriority(token, focus, active);
       const name = names.get(token.unitId);
-      const posture = liesProne(token) ? PRONE_WORD : '';
+      const reading = feedback.get(token.unitId);
+      const posture =
+        (liesProne(token) ? PRONE_WORD : '') + feedbackText(reading);
       return {
         id: token.unitId,
         nearbyPrices:
           token.unitId === sharedMover ? reservations?.nearbyPrices : undefined,
         anchor,
-        priority,
+        reading: !!reading,
+        statusWidth: statusWidth(reading),
+        priority: reading ? Math.min(priority, 2) : priority,
         fullText: name ? name.full + posture : '',
         // In firing, the controls already identify the shooter and target.
         // Keep their map names whole or use the local heading arrow.
@@ -240,11 +268,14 @@ export function TabletopLabels({
           scale >= LABEL_NAME_MIN_SCALE ||
           priority <= 3 ||
           posture !== '' ||
+          !!reading ||
           (nearbyNames && showPlayerNames),
         interactive: canFocus?.(token.unitId),
         focused: focus === token.unitId,
         protectCosts:
-          protectAll || ((protectTaps || shooting) && token.isSelected),
+          !!reading ||
+          protectAll ||
+          ((protectTaps || shooting) && token.isSelected),
         model: tabletopLabelModelBounds(
           token,
           projection.rotationStep,
@@ -280,6 +311,7 @@ export function TabletopLabels({
     return { byId, names, anchors, placements, viewport, modelRects };
   }, [
     visible,
+    feedback,
     projection,
     scale,
     visibleRect,
@@ -306,7 +338,9 @@ export function TabletopLabels({
     canFocus,
   ]);
 
-  const reviewing = finished && surface?.panel === 'log';
+  const reviewing =
+    surface?.panel === 'log' &&
+    (finished || surface.spectating || feedback.size > 0);
   const footprints = useMemo(() => {
     if (!model || (!shooting && !reviewing && !publishFootprints)) return null;
     return {
@@ -357,6 +391,9 @@ export function TabletopLabels({
     );
   });
 
+  // Consume only readings actually drawn on a name. The remainder belongs
+  // above the figures. This is local to this render, never published back.
+  const pending = new Map(feedback);
   const labels = model.placements.length > 0 && scale > 0 && (
     <g ref={setGroup} data-testid="tabletop-labels" pointerEvents="none">
       {model.placements.map((placement) => {
@@ -364,6 +401,8 @@ export function TabletopLabels({
         const name = model.names.get(placement.id);
         const anchor = model.anchors.get(placement.id);
         if (!token || !name || !anchor || token.unitId === aimedId) return null;
+        if (placement.plate && placement.detail !== LabelDetail.Arrow)
+          pending.delete(placement.id);
         const centre = projection.center(token.position);
         return (
           <g
@@ -415,5 +454,92 @@ export function TabletopLabels({
       })}
     </g>
   );
-  return layers(labels);
+  if (!pending.size || scale <= 0) return layers(labels);
+
+  const occupiedRects = [
+    ...model.modelRects.values(),
+    ...model.placements.map((p) => p.rect),
+    ...(overlayKeepouts ?? []),
+  ];
+  const readings = feedbackTokens.map((token) => {
+    if (!isTokenVisibleToViewer(token)) return null;
+    const value = pending.get(token.unitId);
+    if (!value) return null;
+    const piece =
+      (isBattleArmorPassengerToken(token) &&
+        findBattleArmorPassengerHost(token, feedbackTokens)) ||
+      token;
+    if (!isTokenVisibleToViewer(piece)) return null;
+    const dx = spacing.get(piece.unitId) ?? 0;
+    const screen = projection.screen(piece.position);
+    const anchor = { x: (screen.x + dx) * scale, y: screen.y * scale };
+    const body = modelBox(
+      tabletopLabelModelBounds(
+        piece,
+        projection.rotationStep,
+        miniatures.get(piece.unitId)?.parts,
+      ),
+      scale,
+    );
+    const text = feedbackText(value).trim();
+    const width =
+      2 * compact.rightPad +
+      statusWidth(value) +
+      (text
+        ? plateWidth(text, compact, measureText) -
+          compact.textLeft -
+          compact.rightPad
+        : 0);
+    const slots = SLOT_ORDER.map((slot) =>
+      offsetRect(
+        slotRect(slot, width, compact.height, body, compact.rightPad),
+        anchor,
+      ),
+    );
+    const fits = slots.filter(
+      (rect) => !model.viewport || rectInside(rect, model.viewport),
+    );
+    const rect =
+      fits.find((r) => !occupiedRects.some((o) => rectsOverlap(o, r))) ??
+      fits.at(-1) ??
+      slots.at(-1)!;
+    occupiedRects.push(rect);
+    const centre = projection.center(piece.position);
+    return (
+      <g
+        key={token.unitId}
+        data-testid="loose-feedback"
+        data-unit-id={token.unitId}
+        pointerEvents="none"
+        transform={`translate(${centre.x} ${centre.y}) ${miniatureTransform(projection, dx)} scale(${inverse}) translate(${rect.x - anchor.x} ${rect.y - anchor.y})`}
+      >
+        <rect
+          width={width}
+          height={compact.height}
+          rx={compact.radius}
+          fill={PLATE_FILL}
+        />
+        <text
+          x={compact.rightPad}
+          y={compact.height / 2}
+          dominantBaseline="central"
+          fontSize={compact.fontPx}
+          fontWeight={700}
+        >
+          <FeedbackText value={value} />
+        </text>
+        <StatusIcons
+          value={value}
+          right={width - compact.rightPad}
+          height={compact.height}
+        />
+      </g>
+    );
+  });
+  return layers(
+    <>
+      {labels}
+      {readings}
+    </>,
+  );
 }

@@ -9,6 +9,7 @@ export interface ShutdownOverlayProps {
   readonly active: boolean;
   readonly idSuffix?: string;
   readonly unitName?: string;
+  readonly showLabel?: boolean;
 }
 
 const RADIUS = 34;
@@ -19,6 +20,7 @@ export function ShutdownOverlay({
   active,
   idSuffix = 'unit',
   unitName,
+  showLabel = true,
 }: ShutdownOverlayProps): React.ReactElement | null {
   const reducedMotion = usePrefersReducedMotion();
 
@@ -65,28 +67,30 @@ export function ShutdownOverlay({
         />
       </PulseGroup>
 
-      <g data-testid="shutdown-label" pointerEvents="none">
-        <rect
-          x="-34"
-          y="40"
-          width="68"
-          height="14"
-          rx="2"
-          fill="#020617"
-          opacity="0.78"
-        />
-        <text
-          x="0"
-          y="50"
-          textAnchor="middle"
-          fontSize="7"
-          fontWeight="700"
-          fill="#cbd5e1"
-          letterSpacing="0"
-        >
-          POWERED DOWN
-        </text>
-      </g>
+      {showLabel && (
+        <g data-testid="shutdown-label" pointerEvents="none">
+          <rect
+            x="-34"
+            y="40"
+            width="68"
+            height="14"
+            rx="2"
+            fill="#020617"
+            opacity="0.78"
+          />
+          <text
+            x="0"
+            y="50"
+            textAnchor="middle"
+            fontSize="7"
+            fontWeight="700"
+            fill="#cbd5e1"
+            letterSpacing="0"
+          >
+            POWERED DOWN
+          </text>
+        </g>
+      )}
 
       <text
         data-testid="shutdown-live-region"

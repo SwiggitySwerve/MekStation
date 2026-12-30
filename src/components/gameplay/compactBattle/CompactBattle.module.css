@@ -66,6 +66,9 @@
    condition again at every change of the map, and then restyles every element
    that has a test id if any `:has()` rule on the page ends in one. A changed
    variable restyles every hex. Put both on the few parts that read them. */
+.battle[data-with-playback] {
+  --panel-bottom: calc(max(4px, env(safe-area-inset-bottom)) + 48px);
+}
 .battle[data-orbit] {
   --tool-rows: 1;
   --zoom-rows: 0;
@@ -147,7 +150,7 @@
 /* Orbit turns share the bottom-centre position of the tabletop turns. */
 .field [data-testid='battle-view-3d-heading-controls'] {
   top: auto;
-  bottom: max(var(--edge), env(safe-area-inset-bottom));
+  bottom: var(--panel-bottom);
   right: 50%;
   transform: translateX(50%);
   margin-right: 0;
@@ -158,10 +161,8 @@
 .controls {
   position: absolute;
   z-index: 20;
-  inset: max(var(--edge), env(safe-area-inset-top))
-    max(var(--edge), env(safe-area-inset-right))
-    max(var(--edge), env(safe-area-inset-bottom))
-    max(var(--edge), env(safe-area-inset-left));
+  inset: var(--panel-top) var(--panel-right) var(--panel-bottom)
+    var(--panel-left);
   pointer-events: none;
   display: flex;
   flex-direction: column;

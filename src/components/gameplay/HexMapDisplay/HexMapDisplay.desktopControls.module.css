@@ -252,6 +252,20 @@
   display: none;
 }
 
+/* Replay already shows the heading on View. Its eight controls fit in
+   two full rows, even above the scrubber on a short phone. */
+.flyout[data-camera-view='camera'] {
+  gap: 0;
+  padding: 0;
+}
+.flyout[data-camera-view='camera'] :is(.zoomRow, [data-camera-rotation-view]) {
+  grid-column: span 2;
+  gap: 0;
+}
+.flyout[data-camera-view='camera'] [data-testid='isometric-rotation-heading'] {
+  display: none;
+}
+
 /* Orbit: the toggle, the hint and the way back, in one top-right bar. */
 .orbitBar {
   position: absolute;

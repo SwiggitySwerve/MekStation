@@ -36,6 +36,29 @@ export async function until(ready: () => boolean): Promise<void> {
   }
 }
 
+/**
+ * The server's own answer to `intentId`, an IntentAck or an Error, among the
+ * frames `socket` got from index `from` on. Throws when none came in time.
+ */
+export async function answerTo(
+  socket: RowSocket,
+  from: number,
+  intentId: string,
+): Promise<IServerMessage> {
+  const answer = (): IServerMessage | undefined =>
+    socket.sent
+      .slice(from)
+      .find(
+        (f) =>
+          (f.kind === 'IntentAck' || f.kind === 'Error') &&
+          f.intentId === intentId,
+      );
+  await until(() => answer() !== undefined);
+  const frame = answer();
+  if (!frame) throw new Error(`the server never answered ${intentId}`);
+  return frame;
+}
+
 /** Binds a socket for `playerId` and sends its CampaignJoin. */
 export async function joined(
   matchId: string,
