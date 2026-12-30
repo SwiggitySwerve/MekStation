@@ -43,12 +43,29 @@ export function campaignDaysBetween(from: Date, to: Date): number {
 }
 
 /**
+ * A writer of UTC dates that sets its format up once, on the first date.
+ * `toLocaleDateString` with options sets it up again for every date, which
+ * takes most of the time of a long list.
+ */
+export function utcDateWriter(
+  locale: string | undefined,
+  options?: Intl.DateTimeFormatOptions,
+): (date: Date | string) => string {
+  let format: Intl.DateTimeFormat | undefined;
+  return (date) => {
+    const instant = new Date(date);
+    // `format` throws on an unreadable date; the page says "Invalid Date".
+    if (Number.isNaN(instant.getTime())) return String(instant);
+    format ??= new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' });
+    return format.format(instant);
+  };
+}
+
+/**
  * The campaign date in the reader's own date format: the one way a campaign
  * page writes a date. A saved date is text, with or without its time.
  */
-export function formatCampaignDate(date: Date | string): string {
-  return new Date(date).toLocaleDateString(undefined, { timeZone: 'UTC' });
-}
+export const formatCampaignDate = utcDateWriter(undefined);
 
 /** A sentence the server wrote, its YYYY-MM-DD dates as the reader writes them. */
 export const withCampaignDates = (text: string): string =>
