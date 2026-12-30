@@ -218,8 +218,7 @@ export function EdgeMapControls({
     );
   }
 
-  const guided = edgeControls === 'guided';
-  const cameraOnly = guided || edgeControls === 'camera';
+  const cameraOnly = edgeControls === 'guided' || edgeControls === 'camera';
   const layout = cameraOnly ? 'strip' : desktopControlsLayout(mapHeight);
   const views = view3dToggle ? 'Tabletop, 2D, Orbit' : 'Tabletop, 2D';
   const mode = interaction.projectionMode;
@@ -266,8 +265,8 @@ export function EdgeMapControls({
       <div
         ref={clusterRef}
         className={styles.cluster}
-        data-camera-cluster={guided || undefined}
-        data-map-label-inset={guided ? 'group' : undefined}
+        data-camera-cluster={cameraOnly || undefined}
+        data-map-label-inset={cameraOnly ? 'group' : undefined}
         data-map-toolbar
         onFocusCapture={rememberFocus}
         style={
@@ -277,7 +276,8 @@ export function EdgeMapControls({
         }
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || !viewOpen) return;
-          // Escape closes the flyout only; it must not also cancel a map order.
+          // Keep Escape local even in a native full-screen replay dialog.
+          event.preventDefault();
           event.stopPropagation();
           setViewOpen(false);
           viewToggleRef.current?.focus({ preventScroll: true });
@@ -370,31 +370,30 @@ export function EdgeMapControls({
             id={viewPanelId}
             role="group"
             aria-label="View options"
-            className={`${styles.flyout} ${DESKTOP_SURFACE_CLASS} ${guided ? styles.guideView : ''}`}
+            className={`${styles.flyout} ${DESKTOP_SURFACE_CLASS} ${cameraOnly ? styles.guideView : ''}`}
             data-testid="map-view-options"
-            data-camera-view={guided || undefined}
+            data-camera-view={cameraOnly ? edgeControls : undefined}
           >
             <TabletopViewButton interaction={interaction} />
             <LegacyProjectionToggle interaction={interaction} spanRow={false} />
             {view3dToggle && (
-              <View3dToggleButton toggle={view3dToggle} iconOnly={guided} />
+              <View3dToggleButton toggle={view3dToggle} iconOnly={cameraOnly} />
             )}
-            {guided && zoom}
+            {cameraOnly && zoom}
             {showRotation && (
               <>
-                {!guided && <DesktopDivider />}
+                {!cameraOnly && <DesktopDivider />}
                 <CameraRotationControls interaction={interaction} />
               </>
             )}
-            {!guided && <DesktopDivider />}
-            {!guided && zoom}
+            {!cameraOnly && <DesktopDivider />}
             <ResetViewButton
               interaction={interaction}
-              extraClass={guided ? '' : 'gap-2'}
+              extraClass={cameraOnly ? '' : 'gap-2'}
             />
             {mode === 'tabletop' && (
               <DetailsToggle
-                iconOnly={guided}
+                iconOnly={cameraOnly}
                 showDetails={showDetails}
                 onToggleDetails={onToggleDetails}
               />

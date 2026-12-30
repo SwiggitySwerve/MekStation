@@ -197,6 +197,7 @@ export function MapHeadingPlates({
       windows={windows}
       projection={projection}
       tokens={stationary}
+      feedbackTokens={tokens}
       scale={scale}
       visibleRect={visibleRect}
       targetUnitId={targetUnitId}

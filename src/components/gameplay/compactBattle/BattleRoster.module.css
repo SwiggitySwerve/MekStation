@@ -32,8 +32,7 @@
 }
 .battle[data-phone-battle] .panel[data-battle-panel='team'] {
   width: 148px;
-  /* A row has one 44px tap and a divider before the next unit. */
-  max-height: min(100%, round(down, 24cqmax + 1px, 45px) - 1px);
+  max-height: min(100%, round(down, 24cqmax, 44px));
 }
 .panel[data-battle-panel='team'] > [data-wheel-rim][data-scrolling] + .body {
   scrollbar-width: none;
@@ -50,7 +49,14 @@
   min-width: 0;
 }
 .teamList li + li {
+  position: relative;
+}
+.teamList li + li::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
   border-top: 1px solid var(--edge-box);
+  pointer-events: none;
 }
 .teamList button[data-testid='compact-unit'] {
   width: 44px;
@@ -59,6 +65,12 @@
 .battle[data-battle-root] .teamList button {
   min-height: 44px;
   text-shadow: 0 1px 2px #0009;
+}
+@media (pointer: fine) {
+  .battle[data-battle-root]:not([data-phone-battle]) .teamList button {
+    min-height: 32px;
+    line-height: 16px;
+  }
 }
 @container battle (orientation:landscape) {
   .battle[data-battle-root]:not([data-phone-battle])
@@ -219,7 +231,7 @@
 /* A phone's lists end early to leave the board clear; what is below scrolls. */
 @container battle (width < 560px) and (height < 560px) {
   .battle[data-phone-battle] .panel[data-battle-panel='team'] {
-    max-height: min(100%, 134px);
+    max-height: min(100%, 132px);
   }
 }
 

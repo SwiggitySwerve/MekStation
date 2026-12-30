@@ -47,6 +47,7 @@ import { BOARD_SURROUND_BACKDROP } from '../HexMapDisplay/HexMapDisplay.boardSur
 import { OrbitLabels, orbitLabels } from '../overlays/OrbitLabels';
 import { useLabelTextMeasure } from '../tabletop/labelTextMeasure';
 import { mixTabletopColor } from '../tabletop/tabletopColor';
+import { TagFeedback } from '../tabletop/TagFeedback';
 import { CameraRig } from './BattleView3D.camera';
 import { useHoverDispatch } from './BattleView3D.hover';
 import {
@@ -248,9 +249,19 @@ export default function BattleView3DScene({
   const focus = orbitFocus(tokens3d);
   const [layer, setLayer] = React.useState<HTMLDivElement | null>(null);
   const measure = useLabelTextMeasure(layer);
+  const feedback = React.useContext(TagFeedback);
   const labels = useMemo(
-    () => orbitLabels(tokens, tokens3d, focus, board, measure, movementBands),
-    [tokens, tokens3d, focus, board, measure, movementBands],
+    () =>
+      orbitLabels(
+        tokens,
+        tokens3d,
+        focus,
+        board,
+        measure,
+        movementBands,
+        feedback,
+      ),
+    [tokens, tokens3d, focus, board, measure, movementBands, feedback],
   );
   const hover = useHoverDispatch(onHexHover);
   const onContextLostRef = useRef(onContextLost);

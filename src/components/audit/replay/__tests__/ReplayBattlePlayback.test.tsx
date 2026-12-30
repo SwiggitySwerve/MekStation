@@ -22,6 +22,16 @@ it('uses the battle playback bar and keeps replay-only controls', () => {
   );
   const play = screen.getByTestId('replay-btn-play-pause');
   expect(play.closest('[data-battle-playback]')).not.toBeNull();
+  for (const [step, direction] of [
+    ['back', 'left'],
+    ['forward', 'right'],
+  ]) {
+    const button = screen.getByTestId('replay-btn-step-' + step);
+    expect(button).toHaveAttribute('data-battle-action');
+    expect(
+      button.querySelector('[data-icon-name="chevron-' + direction + '"]'),
+    ).toBeTruthy();
+  }
   fireEvent.click(play);
   fireEvent.click(screen.getByTestId('replay-btn-step-forward'));
   fireEvent.click(screen.getByTestId('replay-btn-skip-forward'));

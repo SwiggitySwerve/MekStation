@@ -279,6 +279,18 @@ function ReplayViewerLayout({
   readonly viewer: IViewerState;
   readonly onBackToList: () => void;
 }): React.ReactElement {
+  if (viewer.events && !viewer.blocked && !viewer.error) {
+    return (
+      <QuickGameReplayPanel
+        gameId={viewer.entry.id}
+        events={viewer.events}
+        title={replayTitle(viewer.entry)}
+        returnTo="library"
+        onClose={onBackToList}
+      />
+    );
+  }
+
   return (
     <PageLayout
       title={replayTitle(viewer.entry)}
@@ -316,13 +328,7 @@ function ReplayViewerBody({
     );
   }
 
-  if (viewer.events === null) {
-    return <LoadingState fullPage message="Loading replay events..." />;
-  }
-
-  return (
-    <QuickGameReplayPanel gameId={viewer.entry.id} events={viewer.events} />
-  );
+  return <LoadingState fullPage message="Loading replay events..." />;
 }
 
 function ReplayLibraryListView({
