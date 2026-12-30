@@ -185,6 +185,7 @@ describe('classify (which test files need jest-dom)', () => {
 describe('jest-dom usage --check', () => {
   let root: string;
   let listFile: string;
+  let store: string;
 
   const write = (relative: string, text: string) => {
     const file = path.join(root, relative);
@@ -203,7 +204,11 @@ describe('jest-dom usage --check', () => {
         path.join(ROOT, 'scripts/jest/jest-dom-usage.js'),
         root,
       ],
-      { cwd: root, encoding: 'utf8' },
+      {
+        cwd: root,
+        encoding: 'utf8',
+        env: { ...process.env, MEKSTATION_PARSE_STORE: store },
+      },
     );
     expect(result.error).toBeUndefined();
     expect(fs.readFileSync(listFile, 'utf8')).toBe(original);
@@ -212,6 +217,7 @@ describe('jest-dom usage --check', () => {
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'jest-dom-check-'));
+    store = fs.mkdtempSync(path.join(os.tmpdir(), 'jest-dom-store-'));
     listFile = path.join(root, 'config/jest/no-jest-dom-tests.json');
     write('jest.setup.js', "import '@testing-library/jest-dom';\n");
     write('config/jest/no-jest-dom-tests.json', '[]');
@@ -219,6 +225,7 @@ describe('jest-dom usage --check', () => {
 
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(store, { recursive: true, force: true });
   });
 
   it.each([
@@ -293,5 +300,72 @@ describe('jest-dom usage --check', () => {
     expect(result.stdout.trim()).toBe(
       '0 unlisted test files could skip jest-dom (run --write)',
     );
+  });
+
+  describe('analyses kept between runs', () => {
+    // Prints how many files the parser was given, besides run()'s own probe.
+    const countParses =
+      `const swc = require(${JSON.stringify(require.resolve('@swc/core'))});` +
+      'const parse = swc.parseSync; let parsed = 0;' +
+      'swc.parseSync = (text, ...rest) => { if (text) parsed += 1; return parse(text, ...rest); };' +
+      "process.on('exit', () => console.log('parsed ' + parsed));";
+    const helper = 'src/helper.ts';
+    const typed = "import type { T } from './types';\n";
+
+    beforeEach(() => {
+      write('src/types.ts', 'export type T = 1; // toBeVisible\n');
+      write(helper, `${typed}expect(1).toBe(1);`);
+      write('src/plain.test.ts', `${typed}import './helper';`);
+    });
+
+    it('parses unchanged files once, and gives the same verdict', () => {
+      const first = check(['src/plain.test.ts'], countParses);
+      expect(first.stdout).toContain('parsed 2');
+      const second = check(['src/plain.test.ts'], countParses);
+      expect(second.stdout).toBe(first.stdout.replace('parsed 2', 'parsed 0'));
+      expect([first.status, second.status]).toEqual([0, 0]);
+      expect(second.stderr).toBe('');
+    });
+
+    it('judges a changed file by its text, though its size and time are the same', () => {
+      write('src/other.ts', 'expect(document.body).toBeVisible();');
+      write(helper, `${typed}import './types2';`);
+      write('src/types2.ts', '');
+      const file = path.join(root, helper);
+      const { atime, mtime } = fs.statSync(file);
+      expect(check(['src/plain.test.ts']).status).toBe(0);
+      write(helper, `${typed}import './other' ;`);
+      fs.utimesSync(file, atime, mtime);
+      const result = check(['src/plain.test.ts'], countParses);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('needs jest-dom (src/other.ts)');
+      expect(result.stdout).toContain('parsed 1');
+    });
+
+    it('does not lend an analysis to the same text in another folder', () => {
+      const text = "fs.readFileSync(path.join(__dirname, 'x'));";
+      write('src/a/same.test.ts', text);
+      write('src/b/same.test.ts', text);
+      fs.symlinkSync('same.test.ts', path.join(root, 'src/b/link'));
+      for (let run = 0; run < 2; run += 1) {
+        const result = check(['src/a/same.test.ts', 'src/b/same.test.ts']);
+        expect(result.stderr.trim()).toBe(
+          'src/b/same.test.ts: needs jest-dom ((unkeyable: symlink src/b/link inside a data domain))',
+        );
+      }
+    });
+
+    it('analyzes a file again when a folder it names appears', () => {
+      write(
+        'src/plain.test.ts',
+        "fs.readFileSync('config/x'); fs.readFileSync('docs/x');",
+      );
+      expect(check(['src/plain.test.ts']).status).toBe(0);
+      write('docs/x', '');
+      fs.symlinkSync('x', path.join(root, 'docs/link'));
+      const result = check(['src/plain.test.ts']);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('symlink docs/link inside a data domain');
+    });
   });
 });
