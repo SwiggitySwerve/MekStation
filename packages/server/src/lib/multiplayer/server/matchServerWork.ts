@@ -3,13 +3,13 @@ import fs from 'node:fs';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
-import { isAutoReleasableSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { listUnfinishedHostedEncounterMatchIds } from '@/services/encounter/hostedEncounterLinkTable';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { IPutOffBattle } from './matchHostRegistrySlot';
 
 import { UNCHECKED_SQL } from './DurableMatchStore.replays';
+import { leftoverSpectatorCount } from './lobby/spectatorBootSweep';
 import {
   defaultDbPath,
   MATCH_STORE_USER_VERSION,
@@ -86,10 +86,7 @@ export function readMatchServerWork(
     for (const { matchId, meta: json, mayHaveEnded } of running) {
       const meta = JSON.parse(json) as IMatchMeta;
       // The sweep releases these seats, and the list of battles counts them.
-      const leftSeats = (meta.seats ?? []).some((seat) =>
-        isAutoReleasableSpectatorSeat(seat, meta),
-      );
-      if (mayHaveEnded || leftSeats) continue;
+      if (mayHaveEnded || leftoverSpectatorCount(meta) > 0) continue;
       const { sessionId, campaignId } = meta.coopMission ?? {};
       later.set(matchId, {
         names: [
