@@ -993,6 +993,9 @@ function createKeyer({
   const analysisCache = new Map();
   const links = new Map(); // rel -> link(rel), as of index.version `linkedAt`
   let linkedAt;
+  // '@/...' spec -> its resolveSpec result, as of `linkedAt`. An alias names the
+  // same files in every importer; a relative spec does not, so it is not kept.
+  const aliases = new Map();
   // rel -> its `["path","digest"]` in a key, as of the same index.version
   const entries = new Map();
   const rank = new Map(digests.sorted.map(([rel], i) => [rel, i]));
@@ -1057,12 +1060,17 @@ function createKeyer({
   }
 
   function resolveSpec(spec, fromRel) {
+    const known = aliases.get(spec);
+    if (known !== undefined) return known;
     const candidates = planCandidates(spec, fromRel);
     if (candidates === 'external') return 'external';
-    const hits = candidates.filter(isFile);
-    if (hits.length > 0) return hits;
+    const isAlias = spec.startsWith('@/');
+    let found = candidates.filter(isFile);
     // bare spec that is not an in-repo path (e.g. 'scripts' package-like name)
-    return spec.startsWith('.') || spec.startsWith('@/') ? null : 'external';
+    if (found.length === 0)
+      found = spec.startsWith('.') || isAlias ? null : 'external';
+    if (isAlias) aliases.set(spec, found);
+    return found;
   }
 
   // What one file adds to every closure that reaches it: the files its imports
@@ -1102,11 +1110,12 @@ function createKeyer({
   }
 
   // Many test closures share a file, so each is linked once. Any change to the
-  // index (a competing extension added, an import removed) drops every link.
+  // index (a competing extension added, an import removed) drops every link and alias.
   function link(rel) {
     if (index.version !== linkedAt) {
       links.clear();
       entries.clear();
+      aliases.clear();
       linkedAt = index.version;
     }
     let linked = links.get(rel);

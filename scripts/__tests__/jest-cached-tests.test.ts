@@ -190,6 +190,48 @@ describe('test result cache key', () => {
     expect(result.closure).toContain('src/leaf.ts');
   });
 
+  it('resolves an alias once for all its importers until the file index changes', () => {
+    const files = {
+      'src/a.test.ts': "import '@/leaf'; import '@/late'; import './b';",
+      'src/b.ts': "import '@/leaf'; import '@/late';",
+      'src/leaf.ts': 'export const value = 1;',
+      'src/leaf/index.js': 'export const value = 2;',
+    };
+    const root = makeRepo(files);
+    const index = lib.buildFileIndex(root);
+    const keyer = lib.createKeyer({ root, index, env: {} });
+    const looked = jest.spyOn(index, 'has');
+    const lookups = (file: string) =>
+      looked.mock.calls.filter(([rel]) => rel === file).length;
+
+    const before = keyer.keyFor('src/a.test.ts');
+    expect(before).toEqual(keyOf(root, 'src/a.test.ts'));
+    expect(before.closure).toEqual(Object.keys(files).sort());
+    expect(before.why).toEqual([
+      "unresolved import '@/late' in src/a.test.ts",
+      "unresolved import '@/late' in src/b.ts",
+    ]);
+    expect(lookups('src/leaf.tsx')).toBe(1);
+    expect(lookups('src/late.tsx')).toBe(1);
+
+    // A missing file that appears, a second extension and a second source root.
+    const added = ['src/late.ts', 'src/leaf.js', 'packages/engine/src/leaf.ts'];
+    for (const file of added) {
+      write(root, { [file]: 'export const value = 3;' });
+      index.set(file, lib.buildFileIndex(root).get(file) ?? '');
+    }
+    const after = keyer.keyFor('src/a.test.ts');
+    expect(after.closure).toEqual([...Object.keys(files), ...added].sort());
+    expect(after.why).toEqual([]);
+    expect(lookups('src/leaf.tsx')).toBe(2);
+
+    for (const file of added) {
+      fs.unlinkSync(path.join(root, file));
+      index.delete(file);
+    }
+    expect(keyer.keyFor('src/a.test.ts')).toEqual(before);
+  });
+
   it('scopes identical relative specifiers to their importing directory and invocation', () => {
     const root = makeRepo({
       'src/a/a.test.ts': "import './leaf';",
