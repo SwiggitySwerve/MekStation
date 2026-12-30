@@ -8,6 +8,7 @@ import {
   mountBases,
   mountsBundleName,
   THUMBNAILS_BUNDLE,
+  WEAPONS_BUNDLE,
 } from './manifests';
 import {
   PackCheckError,
@@ -40,6 +41,8 @@ export function planFetch(
     const models = new Set(body.models.map((m) => m.id));
     for (const baseId of bases)
       if (models.has(baseId)) wanted.add(mountsBundleName(baseId));
+    if (manifests.weapons.bodies.some((id) => models.has(id)))
+      wanted.add(WEAPONS_BUNDLE);
   }
   return { everything, bundles: all.filter((b) => wanted.has(b.name)) };
 }

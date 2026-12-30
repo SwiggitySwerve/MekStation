@@ -7,7 +7,9 @@ import { brotliCompressSync } from 'node:zlib';
 import { describedFilesForManifests } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   assetPath,
+  weaponUrl,
   type IMiniatureAsset,
+  type IWeaponFiles,
   type MiniatureFile,
 } from '@/components/gameplay/miniatureAssets/pack';
 
@@ -25,9 +27,10 @@ import {
   GALLERY_FOLDER,
   MOUNTS_FOLDER,
   parseManifests,
+  WEAPONS_FOLDER,
 } from '../fetch/manifests';
 import { checkIndex, planFetch } from '../fetch/plan';
-import { type IPackManifests } from '../fetch/types';
+import { NO_WEAPONS, type IPackManifests } from '../fetch/types';
 import {
   makeFixture,
   makeV2Fixture,
@@ -43,6 +46,7 @@ const manifestsAt = (root: string): IPackManifests =>
   parseManifests(
     readJson(join(root, 'miniatures', 'manifest.json')),
     readJson(join(root, 'miniature-mounts', 'manifest.json')),
+    readJson(join(root, 'miniature-weapons', 'manifest.json')),
   );
 
 const PIN = {
@@ -56,12 +60,12 @@ const PIN = {
 describe('pin and index contract', () => {
   it('reads the committed pin', () => {
     const pin = parsePin(readJson('config/miniature-packs.json'));
-    expect(pin.tag).toBe('pack-6');
-    expect(pin.baseUrl.endsWith('/releases/download/pack-6')).toBe(true);
+    expect(pin.tag).toBe('pack-7');
+    expect(pin.baseUrl.endsWith('/releases/download/pack-7')).toBe(true);
     expect(pin.index).toEqual({
       sha256:
-        '62cc185c02122d7ec9fc95c568d62bed9b94f9bd4f295d60738f1691caad681c',
-      bytes: 778265,
+        'ad2256c34b164e0c9e0df79b9ddc2076be4072348489187f08c52d60094040aa',
+      bytes: 843119,
     });
   });
 
@@ -109,7 +113,7 @@ describe('pin and index contract', () => {
     expect(() => checkIndexDigest(bytes, short)).toThrow(/index\.json/);
   });
 
-  it('accepts only the exact pack-2 index shape', () => {
+  it('accepts only the exact format 3 index shape', () => {
     const member = (path: string) => ({
       path,
       bytes: 1,
@@ -131,22 +135,27 @@ describe('pin and index contract', () => {
       ...entry('mounts.a.bin.br', 'miniature-mounts/m.board.glb'),
     };
     const thumbnails = entry('thumbnails.bin.br', 'miniatures/a.webp');
+    const weapons = entry('weapons.bin.br', 'miniature-weapons/w.board.glb');
     const index = {
-      version: 2,
+      version: 3,
       tag: 'pack-2',
       encoding: 'br',
       thumbnails,
       gallery: [gallery],
       mounts: [mount],
+      weapons,
     };
     const parsed = parseIndex(index);
     expect(parsed.bundles.map((b) => [b.name, b.rawBytes])).toEqual([
       ['gallery.a.bin.br', 1],
       ['mounts.a.bin.br', 1],
+      ['weapons.bin.br', 1],
       ['thumbnails.bin.br', 1],
     ]);
     expect(parsed.bundles[0].files[0].path).toBe('miniatures/a.board.glb');
-    expect(() => parseIndex({ ...index, version: 1 })).toThrow(/version/);
+    expect(() => parseIndex({ ...index, version: 2 })).toThrow(/version/);
+    const { weapons: _weapons, ...noWeapons } = index;
+    expect(() => parseIndex(noWeapons)).toThrow(/weapons/);
     expect(() => parseIndex({ ...index, encoding: 'zstd' })).toThrow(
       /encoding/,
     );
@@ -227,13 +236,14 @@ describe('bundles implied by the manifests', () => {
   it('picks a body, its mounts, the thumbnails, or a combination', () => {
     const names = (bodies: string[] | null, thumbnails: boolean) =>
       planFetch(manifests, { bodies, thumbnails }).bundles.map((b) => b.name);
-    expect(names(null, false)).toHaveLength(5);
+    expect(names(null, false)).toHaveLength(6);
     expect(
       planFetch(manifests, { bodies: null, thumbnails: false }).everything,
     ).toBe(true);
     expect(names(['alpha-a1'], false)).toEqual([
       'gallery.alpha-a1.bin.br',
       'mounts.alpha-a1-pose.bin.br',
+      'weapons.bin.br',
     ]);
     expect(names(['bravo-b2'], true)).toEqual([
       'gallery.bravo-b2.bin.br',
@@ -258,7 +268,33 @@ describe('bundles implied by the manifests', () => {
       '"id":"bravo-b2"',
       '"id":"../../bravo-b2"',
     );
-    expect(() => parseManifests(JSON.parse(text), mounts)).toThrow(/bravo-b2/);
+    expect(() => parseManifests(JSON.parse(text), mounts, NO_WEAPONS)).toThrow(
+      /bravo-b2/,
+    );
+  });
+
+  it('rejects a weapons manifest with an unsafe or repeated shape, or none', () => {
+    const read = (folder: string) =>
+      readJson(join(fixture.manifestRoot, folder, 'manifest.json'));
+    const weapons = read('miniature-weapons') as {
+      shapes: { id: string }[];
+    };
+    const parse = (shapes: { id: string }[]) => () =>
+      parseManifests(read('miniatures'), read('miniature-mounts'), {
+        ...weapons,
+        shapes,
+      });
+    const [first] = weapons.shapes;
+    expect(parse(weapons.shapes)).not.toThrow();
+    expect(parse([{ ...first, id: '../../evil' }])).toThrow(/evil/);
+    expect(parse([first, first])).toThrow(/zap-long.*twice/);
+    expect(() =>
+      parseManifests(read('miniatures'), read('miniature-mounts'), {
+        version: 2,
+        shapes: [],
+        bodies: [],
+      }),
+    ).toThrow(/version/);
   });
 
   it('rejects an index member that is not exactly a manifest file', () => {
@@ -293,6 +329,9 @@ describe('bundles implied by the manifests', () => {
     expect(() => safeTarget('/tmp/dest', 'public/x.glb')).toThrow(/outside/);
     expect(safeTarget('/tmp/dest', 'miniature-mounts/a.webp')).toBe(
       resolve('/tmp/dest', 'miniature-mounts', 'a.webp'),
+    );
+    expect(safeTarget('/tmp/dest', 'miniature-weapons/a.board.glb')).toBe(
+      resolve('/tmp/dest', 'miniature-weapons', 'a.board.glb'),
     );
   });
 
@@ -422,7 +461,7 @@ describe('command line', () => {
 });
 
 describe('committed manifests', () => {
-  it('plan one bundle per gallery profile, the mounts and all thumbnails', () => {
+  it('plan one bundle per gallery profile, the mounts, the weapons and all thumbnails', () => {
     const manifests = manifestsAt('public');
     const plan = planFetch(manifests, { bodies: null, thumbnails: false });
     const names = plan.bundles.map((b) => b.name);
@@ -432,8 +471,8 @@ describe('committed manifests', () => {
       'mounts.wasp-wsp-1l.bin.br',
       'mounts.catapult-cplt-c1.bin.br',
     ]);
-    expect(names[names.length - 1]).toBe('thumbnails.bin.br');
-    expect(names).toHaveLength(542);
+    expect(names.slice(-2)).toEqual(['weapons.bin.br', 'thumbnails.bin.br']);
+    expect(names).toHaveLength(543);
 
     const gallery = readJson('public/miniatures/manifest.json') as {
       bodies: {
@@ -455,8 +494,14 @@ describe('committed manifests', () => {
     for (const body of gallery.bodies)
       for (const m of body.models) add('miniatures', m);
     for (const m of mounts.models) add('miniature-mounts', m);
+    const { shapes } = readJson('public/miniature-weapons/manifest.json') as {
+      shapes: { id: string }[];
+    };
+    for (const { id } of shapes)
+      for (const level of ['board', 'studio'])
+        described.push(`miniature-weapons/${id}.${level}.glb`);
     const members = plan.bundles.flatMap((b) => b.files.map((f) => f.path));
-    expect(described).toHaveLength(3348);
+    expect(described).toHaveLength(3676);
     expect(new Set(members).size).toBe(members.length);
     expect([...members].sort()).toEqual([...described].sort());
   });
@@ -476,9 +521,19 @@ describe('one owner for file names', () => {
       ...gallery.bodies.flatMap((b) => b.models),
       ...mounts.models,
     ];
-    const appPaths = assets
-      .flatMap((asset) => KINDS.map((kind) => assetPath(asset, kind).slice(1)))
-      .sort();
+    const { shapes } = readJson('public/miniature-weapons/manifest.json') as {
+      shapes: IWeaponFiles[];
+    };
+    const appPaths = [
+      ...assets.flatMap((asset) =>
+        KINDS.map((kind) => assetPath(asset, kind).slice(1)),
+      ),
+      ...shapes.flatMap((shape) =>
+        (['board', 'studio'] as const).map((level) =>
+          weaponUrl(shape, level).slice(1).replace(/\?.*/, ''),
+        ),
+      ),
+    ].sort();
     const plan = planFetch(manifestsAt('public'), {
       bodies: null,
       thumbnails: false,
@@ -509,7 +564,16 @@ describe('one owner for file names', () => {
           bytes: asset[kind].bytes,
         });
       }
-    expect(byPath.size).toBe(assets.length * 3);
+    for (const shape of manifests.weapons.shapes)
+      for (const level of ['board', 'studio'] as const)
+        expect(
+          byPath.get(`miniature-weapons/${shape.id}.${level}.glb`),
+        ).toEqual({
+          path: `miniature-weapons/${shape.id}.${level}.glb`,
+          sha256: shape[level].sha256,
+          bytes: shape[level].bytes,
+        });
+    expect(byPath.size).toBe(assets.length * 3 + 4);
   });
 
   it('names the pack folders exactly as the app paths do', () => {
@@ -518,6 +582,9 @@ describe('one owner for file names', () => {
       assetPath(asset, 'board').split('/')[1];
     expect(folderOf(manifests.bodies[0].models[0])).toBe(GALLERY_FOLDER);
     expect(folderOf(manifests.mounts[0])).toBe(MOUNTS_FOLDER);
+    expect(weaponUrl(manifests.weapons.shapes[0], 'board').split('/')[1]).toBe(
+      WEAPONS_FOLDER,
+    );
   });
 
   it('writes only names the app could request', () => {
@@ -531,6 +598,8 @@ describe('one owner for file names', () => {
       'miniature-mounts/alpha-bare.extra.pieces.bin',
       'miniature-mounts/alpha-bare.board.pieces.txt',
       'miniature-mounts/nested/alpha-bare.board.pieces.bin',
+      'miniature-weapons/alpha.webp',
+      'miniature-weapons/alpha.board.pieces.bin',
     ])
       expect(() => safeTarget('/tmp/dest', path)).toThrow(
         /outside|not a model/,
@@ -593,12 +662,12 @@ describe('manifest version 2 assembled mounts', () => {
       join(fixture.manifestRoot, 'miniature-mounts', 'manifest.json'),
     ) as { mountBodies: unknown[] };
     mounts.mountBodies = [];
-    expect(() => parseManifests(gallery, mounts)).toThrow(
+    expect(() => parseManifests(gallery, mounts, NO_WEAPONS)).toThrow(
       /trial-alpha-x.*unknown-body/,
     );
   });
 
-  it('checks modelFiles.test-support firstMissingFile against v2 body and library files', () => {
+  it('checks modelFiles.test-support firstMissingFile against v2 body, library and weapon files', () => {
     const fixture = makeV2Fixture();
     const gallery = readJson(
       join(fixture.manifestRoot, 'miniatures', 'manifest.json'),
@@ -606,7 +675,10 @@ describe('manifest version 2 assembled mounts', () => {
     const mounts = readJson(
       join(fixture.manifestRoot, 'miniature-mounts', 'manifest.json'),
     );
-    const paths = describedFilesForManifests(gallery, mounts)
+    const weapons = readJson(
+      join(fixture.manifestRoot, 'miniature-weapons', 'manifest.json'),
+    );
+    const paths = describedFilesForManifests(gallery, mounts, weapons)
       .map((f) => f.path.slice(1))
       .sort();
     expect(paths).toEqual(fixture.files.map((f) => f.path).sort());
@@ -635,7 +707,9 @@ describe('gallery bodies with their own connection points', () => {
 
   it('gives a body without any mount a bundle of its two meshes', () => {
     const { gallery, mounts } = withBody();
-    const bundles = expectedBundles(parseManifests(gallery, mounts));
+    const bundles = expectedBundles(
+      parseManifests(gallery, mounts, NO_WEAPONS),
+    );
     expect(
       bundles
         .find((b) => b.name === 'mounts.alpha-a1.bin.br')
@@ -645,9 +719,11 @@ describe('gallery bodies with their own connection points', () => {
       'miniature-mounts/alpha-a1-bare.studio.glb',
     ]);
     expect(
-      describedFilesForManifests(gallery as never, mounts as never).map(
-        (f) => f.path,
-      ),
+      describedFilesForManifests(
+        gallery as never,
+        mounts as never,
+        NO_WEAPONS as never,
+      ).map((f) => f.path),
     ).toEqual(
       expect.arrayContaining(['/miniature-mounts/alpha-a1-bare.studio.glb']),
     );
@@ -658,6 +734,8 @@ describe('gallery bodies with their own connection points', () => {
       ...body,
       boardPieces: { sha256: 'a'.repeat(64), bytes: 1 },
     }));
-    expect(() => parseManifests(gallery, mounts)).toThrow(/takes no pieces/);
+    expect(() => parseManifests(gallery, mounts, NO_WEAPONS)).toThrow(
+      /takes no pieces/,
+    );
   });
 });

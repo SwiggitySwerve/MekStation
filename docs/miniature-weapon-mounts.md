@@ -657,7 +657,7 @@ With such a body installed the battle map and the Workshop SHALL draw a stock ve
 
 ## Fitted Weapons On Unarmed Bodies
 
-The bodies which MekStation models itself have no guns. Their weapons are models of their own, and the [weapon manifest](../public/miniature-weapons/manifest.json) lists the weapon shapes and the connection points of each body. A body without points there keeps showing no guns.
+The bodies which MekStation models itself have no guns. Their weapons are models of their own, and the [weapon manifest](../public/miniature-weapons/manifest.json) lists the weapon shapes and the connection points of each body. A body without points there keeps showing no guns. The model pack carries the files of all shapes in one bundle, and the [models repository](https://github.com/SwiggitySwerve/MekStation-miniatures) holds their sources. A change of the points alone needs no new pack; a new or changed shape does.
 
 - **When.** Automatic shows an unarmed body with points together with the design's weapons. A model the player chose is shown as it is, so the body chosen by hand has no guns. [One rule](../src/components/gameplay/miniatureSwaps/fittedBody.ts) serves the Workshop, the customizer and both battle views.
 - **Which weapons.** Only those of the loadout, each in its own location and facing. The customizer follows the unsaved loadout. In battle the loadout is the weapon list the viewer was shown. Without that list there is no model, and the stock record never adds a weapon. The Workshop names the weapons which have no place on the body.

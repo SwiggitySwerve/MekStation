@@ -12,6 +12,7 @@ import {
   isValidMountBodyFiles,
   mountPartPath,
   mountPartsErrors,
+  weaponPath,
   type IAssetDigest,
   type IGeometryDigest,
   type IMiniatureAsset,
@@ -19,6 +20,7 @@ import {
   type IMountBodyLevel,
   type IMountParts,
   type IMountTrial,
+  type IWeaponFiles,
   type MiniatureFile,
   type MountPartFile,
 } from '@/components/gameplay/miniatureAssets/pack';
@@ -28,6 +30,7 @@ import {
   galleryBundleName,
   mountsBundleName,
   THUMBNAILS_BUNDLE,
+  WEAPONS_BUNDLE,
 } from './names';
 import {
   BundleKind,
@@ -37,14 +40,25 @@ import {
   type IMountAsset,
   type IPackManifests,
   type IPackMember,
+  type IPackWeapons,
 } from './types';
 
-/** The two pack folders under `public/`, as `assetPath` names them. */
+/** The pack folders under `public/`, as `assetPath` and `weaponPath` name them. */
 export const GALLERY_FOLDER = 'miniatures';
 export const MOUNTS_FOLDER = 'miniature-mounts';
-export const PACK_FOLDERS: readonly string[] = [GALLERY_FOLDER, MOUNTS_FOLDER];
+export const WEAPONS_FOLDER = 'miniature-weapons';
+export const PACK_FOLDERS: readonly string[] = [
+  GALLERY_FOLDER,
+  MOUNTS_FOLDER,
+  WEAPONS_FOLDER,
+];
 export const MANIFEST_NAME = 'manifest.json';
-export { galleryBundleName, mountsBundleName, THUMBNAILS_BUNDLE };
+export {
+  galleryBundleName,
+  mountsBundleName,
+  THUMBNAILS_BUNDLE,
+  WEAPONS_BUNDLE,
+};
 
 const LEVELS: readonly MiniatureLevel[] = ['board', 'studio'];
 const BODY_PART_KINDS: readonly MountPartFile[] = [
@@ -167,9 +181,36 @@ function unique(ids: readonly string[], what: string): void {
   }
 }
 
+function parseWeapons(value: unknown): IPackWeapons {
+  const where = `${WEAPONS_FOLDER}/${MANIFEST_NAME}`;
+  const manifest = record(value, where);
+  if (manifest.version !== 1)
+    throw new PackCheckError(
+      `${where} version must be 1 (got ${String(manifest.version)})`,
+    );
+  const shapes = list(manifest, 'shapes', where).map(
+    (item, i): IWeaponFiles => {
+      const fields = record(item, `${where} shape ${i}`);
+      const id = ownedId(fields, 'id', `${where} shape ${i}`);
+      const level = (kind: MiniatureLevel) =>
+        digestOf(record(fields[kind], `${id}.${kind}`), `${id}.${kind}`);
+      return { id, board: level('board'), studio: level('studio') };
+    },
+  );
+  unique(
+    shapes.map((s) => s.id),
+    'Weapon shape',
+  );
+  const bodies = list(manifest, 'bodies', where).map((item, i) =>
+    ownedId(record(item, `${where} body ${i}`), 'id', `${where} body ${i}`),
+  );
+  return { shapes, bodies };
+}
+
 export function parseManifests(
   galleryJson: unknown,
   mountsJson: unknown,
+  weaponsJson: unknown,
 ): IPackManifests {
   const galleryWhere = `${GALLERY_FOLDER}/${MANIFEST_NAME}`;
   const mountsWhere = `${MOUNTS_FOLDER}/${MANIFEST_NAME}`;
@@ -246,7 +287,12 @@ export function parseManifests(
     ],
     'Model file',
   );
-  return { bodies, mounts, mountBodies };
+  return {
+    bodies,
+    mounts,
+    mountBodies,
+    weapons: parseWeapons(weaponsJson),
+  };
 }
 
 /** A model file as a bundle member: the app's path without its leading slash. */
@@ -280,13 +326,13 @@ const bodyMembers = (body: IMountBodyFiles): IPackMember[] =>
     bodyMember(body, kind),
   );
 
-/** Every model both manifests describe, gallery first. */
+/** Every gallery and mount model, gallery first. */
 export const allAssets = (manifests: IPackManifests): IMiniatureAsset[] => [
   ...manifests.bodies.flatMap((b) => b.models),
   ...manifests.mounts,
 ];
 
-/** Every file path both manifests name, relative to `public/`. */
+/** Every file path the manifests name, relative to `public/`. */
 export const namedPaths = (manifests: IPackManifests): Set<string> =>
   new Set(
     expectedBundles(manifests).flatMap((b) => b.files.map((f) => f.path)),
@@ -304,7 +350,8 @@ export const mountBases = (manifests: IPackManifests): string[] => [
   ]),
 ];
 
-/** Every bundle of the pack, in contract order: gallery, mounts, thumbnails. */
+/** Every bundle of the pack, in contract order: gallery, mounts, weapons,
+ * thumbnails. */
 export function expectedBundles(manifests: IPackManifests): IExpectedBundle[] {
   const gallery = manifests.bodies.map((body) => ({
     name: galleryBundleName(body.referenceId),
@@ -340,10 +387,26 @@ export function expectedBundles(manifests: IPackManifests): IExpectedBundle[] {
       files,
     };
   });
+  const { shapes } = manifests.weapons;
+  const weapons = {
+    name: WEAPONS_BUNDLE,
+    kind: BundleKind.Weapons,
+    files: shapes.flatMap((shape) =>
+      LEVELS.map((level) => ({
+        path: weaponPath(shape, level).slice(1),
+        ...shape[level],
+      })),
+    ),
+  };
   const thumbnails = {
     name: THUMBNAILS_BUNDLE,
     kind: BundleKind.Thumbnails,
     files: allAssets(manifests).map((m) => member(m, 'thumbnail')),
   };
-  return [...gallery, ...mounts, thumbnails];
+  return [
+    ...gallery,
+    ...mounts,
+    ...(shapes.length ? [weapons] : []),
+    thumbnails,
+  ];
 }

@@ -106,10 +106,12 @@ function publishedBytes(fixture: IFixture): number {
   const index = JSON.parse(
     readFileSync(join(fixture.pack, 'index.json'), 'utf8'),
   ) as IIndexShape;
-  return [index.thumbnails, ...index.gallery, ...index.mounts].reduce(
-    (n, b) => n + b.bytes,
-    0,
-  );
+  return [
+    index.thumbnails,
+    ...index.gallery,
+    ...index.mounts,
+    index.weapons,
+  ].reduce((n, b) => n + b.bytes, 0);
 }
 
 function expectInstalledBytes(fixture: ReturnType<typeof freshPack>) {
@@ -136,13 +138,13 @@ it('fetches every file byte for byte and reports one summary line', async () => 
   const { summary, lines } = await run(fixture);
   expect(summary.failures).toEqual([]);
   expect(summary.ok).toBe(true);
-  expect(summary.bundlesFetched).toBe(5);
+  expect(summary.bundlesFetched).toBe(6);
   expect(summary.filesWritten).toBe(fixture.files.length);
   expect(summary.filesPresent).toBe(0);
   expect(written(fixture)).toEqual(allPaths(fixture));
   expectInstalledBytes(fixture);
   expect(lines[lines.length - 1]).toMatch(
-    /5 bundles fetched, 18 files written, 0 files already present, \d+ bytes/,
+    /6 bundles fetched, 22 files written, 0 files already present, \d+ bytes/,
   );
 });
 
@@ -152,7 +154,7 @@ it('downloads nothing on a second run', async () => {
   expectNothingFetched(await run(fixture), fixture);
 
   const forced = await run(fixture, { force: true });
-  expect(forced.summary.bundlesFetched).toBe(5);
+  expect(forced.summary.bundlesFetched).toBe(6);
   expect(forced.summary.filesWritten).toBe(fixture.files.length);
 });
 
@@ -276,7 +278,7 @@ it.each<[string, IPackEdits, RegExp]>([
     /bravo-b2\.board\.glb.*gallery\.bravo-b2\.bin\.br/,
   ],
   [
-    'a member path that tries to leave the two folders',
+    'a member path that tries to leave the pack folders',
     {
       index: (index) => {
         index.gallery[0].files[0].path = 'miniatures/../../../outside.glb';
@@ -309,7 +311,7 @@ it('rejects an index whose hash differs from the pin and writes nothing', async 
   expect(right.summary.ok).toBe(true);
 });
 
-it('fetches only the named body, its mounts and, when asked, the thumbnails', async () => {
+it('fetches only the named body, its mounts and weapons and, when asked, the thumbnails', async () => {
   const fixture = freshPack();
   const { summary, reads } = await run(fixture, {
     request: { bodies: ['alpha-a1'], thumbnails: false },
@@ -319,12 +321,17 @@ it('fetches only the named body, its mounts and, when asked, the thumbnails', as
     'gallery.alpha-a1.bin.br',
     'index.json',
     'mounts.alpha-a1-pose.bin.br',
+    'weapons.bin.br',
   ]);
   expect(written(fixture)).toEqual([
     'miniature-mounts/trial-alpha-x.board.glb',
     'miniature-mounts/trial-alpha-x.studio.glb',
     'miniature-mounts/trial-alpha-y.board.glb',
     'miniature-mounts/trial-alpha-y.studio.glb',
+    'miniature-weapons/boom-short.board.glb',
+    'miniature-weapons/boom-short.studio.glb',
+    'miniature-weapons/zap-long.board.glb',
+    'miniature-weapons/zap-long.studio.glb',
     'miniatures/alpha-a1-pose.board.glb',
     'miniatures/alpha-a1-pose.studio.glb',
     'miniatures/alpha-a1.board.glb',
@@ -349,7 +356,7 @@ it('a dry run reports bundles and bytes and writes nothing', async () => {
   );
   expect(lines.join('\n')).toMatch(/gallery\.alpha-a1\.bin\.br/);
   expect(lines[lines.length - 1]).toMatch(
-    new RegExp(`would fetch 5 bundles.*${total} bytes`),
+    new RegExp(`would fetch 6 bundles.*${total} bytes`),
   );
 });
 
@@ -491,6 +498,7 @@ describe('leftover and unnamed files', () => {
     const fixture = freshPack();
     const stray = put(fixture, 'miniatures/retired-model.board.glb');
     const note = put(fixture, 'miniature-mounts/notes.txt');
+    const weapon = put(fixture, 'miniature-weapons/retired.board.glb');
     const manifest = put(fixture, 'miniatures/manifest.json', '{}');
     const outside = put(fixture, 'other/retired-model.board.glb');
     const beside = put(fixture, 'stray.webp');
@@ -499,22 +507,26 @@ describe('leftover and unnamed files', () => {
     expect(kept.summary.ok).toBe(true);
     expect(kept.summary.unnamed).toEqual([
       'miniature-mounts/notes.txt',
+      'miniature-weapons/retired.board.glb',
       'miniatures/retired-model.board.glb',
     ]);
     expect(kept.summary.pruned).toBe(0);
     expect(kept.lines.join('\n')).toMatch(
-      /2 files .*not named by either manifest.*notes\.txt.*retired-model\.board\.glb.*--prune/s,
+      /3 files .*not named by a manifest.*notes\.txt.*retired-model\.board\.glb.*--prune/s,
     );
-    expect(existsSync(stray) && existsSync(note)).toBe(true);
+    for (const path of [stray, note, weapon])
+      expect(existsSync(path)).toBe(true);
 
     const dry = await run(fixture, { dryRun: true, prune: true });
     expect(dry.summary.pruned).toBe(0);
-    expect(existsSync(stray) && existsSync(note)).toBe(true);
+    for (const path of [stray, note, weapon])
+      expect(existsSync(path)).toBe(true);
 
     const pruned = await run(fixture, { prune: true });
     expect(pruned.summary.ok).toBe(true);
-    expect(pruned.summary.pruned).toBe(2);
-    expect(existsSync(stray) || existsSync(note)).toBe(false);
+    expect(pruned.summary.pruned).toBe(3);
+    for (const path of [stray, note, weapon])
+      expect(existsSync(path)).toBe(false);
     for (const path of [manifest, outside, beside])
       expect(existsSync(path)).toBe(true);
     expect(
@@ -541,7 +553,7 @@ describe('leftover and unnamed files', () => {
     for (let i = 0; i < 25; i++) put(fixture, `miniatures/old-${i}.webp`);
     const { summary, lines } = await run(fixture);
     expect(summary.unnamed).toHaveLength(25);
-    const report = lines.find((l) => /not named by either manifest/.test(l))!;
+    const report = lines.find((l) => /not named by a manifest/.test(l))!;
     expect(report).toMatch(/^25 files/);
     expect(report).toMatch(/and 5 more/);
   });

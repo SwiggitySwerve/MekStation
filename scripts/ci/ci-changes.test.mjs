@@ -491,6 +491,7 @@ test('the miniature model tests run for the pack manifests, the pin, the builder
   // Data the tests read from disk rather than import.
   on('public/miniatures/manifest.json');
   on('public/miniature-mounts/manifest.json');
+  on('public/miniature-weapons/manifest.json');
   on('config/miniature-packs.json');
   on('scripts/miniatures/mounts/recipes/wasp.json');
   on('public/data/equipment/official/weapons/energy.json');

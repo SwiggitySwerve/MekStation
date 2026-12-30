@@ -1,8 +1,8 @@
 /**
- * Keep the two pack folders limited to what the manifests name: remove the
+ * Keep the pack folders limited to what the manifests name: remove the
  * fetch's own leftover temporary files, and find (and with `--prune` delete)
- * files neither manifest names. Never touches `manifest.json` or anything
- * outside `miniatures/` and `miniature-mounts/`.
+ * files no manifest names. Never touches `manifest.json` or anything outside
+ * `PACK_FOLDERS`.
  */
 import type { Dirent } from 'node:fs';
 
@@ -34,7 +34,7 @@ export async function findTemporaryFiles(dest: string): Promise<string[]> {
   return found.sort();
 }
 
-/** Entries in the pack folders that neither manifest names, as `folder/name`. */
+/** Entries in the pack folders that no manifest names, as `folder/name`. */
 export async function findUnnamed(
   dest: string,
   named: ReadonlySet<string>,
@@ -81,7 +81,7 @@ export function unnamedReport(
       ? ` and ${unnamed.length - UNNAMED_LISTED} more`
       : '';
   return (
-    `${unnamed.length} files in ${PACK_FOLDERS.join('/ and ')}/ are not named by ` +
-    `either manifest: ${listed}${more}. ${outcome}`
+    `${unnamed.length} files in ${PACK_FOLDERS.join('/, ')}/ are not named by ` +
+    `a manifest: ${listed}${more}. ${outcome}`
   );
 }

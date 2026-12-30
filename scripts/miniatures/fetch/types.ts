@@ -7,6 +7,7 @@ import type {
   IMountBodyFiles,
   IMountTrial,
   IAssetDigest,
+  IWeaponFiles,
 } from '@/components/gameplay/miniatureAssets/pack';
 
 /** A file's SHA-256 (lowercase hex) and size in bytes. */
@@ -36,9 +37,10 @@ export interface IIndexBundle extends IFileDigest {
   readonly files: readonly IPackMember[];
 }
 
-/** A pack-2 index, its gallery, mount and thumbnail entries in that order. */
+/** A format 3 index, its gallery, mount, weapon and thumbnail entries in that
+ * order. */
 export interface IPackIndex {
-  readonly version: 2;
+  readonly version: 3;
   readonly tag: string;
   readonly encoding: 'br';
   readonly bundles: readonly IIndexBundle[];
@@ -47,6 +49,7 @@ export interface IPackIndex {
 export enum BundleKind {
   Gallery = 'gallery',
   Mounts = 'mounts',
+  Weapons = 'weapons',
   Thumbnails = 'thumbnails',
 }
 
@@ -67,12 +70,22 @@ export interface IMountAsset extends IMiniatureAsset {
   readonly mountTrial: IMountTrial;
 }
 
-/** The two committed manifests, reduced to what the fetch needs. */
+/** The weapon shapes, and the gallery models which have points for them. */
+export interface IPackWeapons {
+  readonly shapes: readonly IWeaponFiles[];
+  readonly bodies: readonly string[];
+}
+
+/** The weapons manifest of a reader which only needs the other two. */
+export const NO_WEAPONS = { version: 1, shapes: [], bodies: [] };
+
+/** The three committed manifests, reduced to what the fetch needs. */
 export interface IPackManifests {
   readonly bodies: readonly IGalleryBody[];
   readonly mounts: readonly IMountAsset[];
   /** Prepared body GLBs and piece libraries for manifest v2 assembled mounts. */
   readonly mountBodies: readonly IMountBodyFiles[];
+  readonly weapons: IPackWeapons;
 }
 
 /** No bodies and no thumbnails means everything. */

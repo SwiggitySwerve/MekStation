@@ -136,20 +136,16 @@ export function mountPartPath(bodyId: string, kind: MountPartFile): string {
   return '/miniature-mounts/' + mountPartFile(bodyId, kind);
 }
 /** A weapon model of its own, for the bodies with connection points. */
-export function weaponUrl(
-  shape: {
-    readonly id: string;
-    readonly board: IAssetDigest;
-    readonly studio: IAssetDigest;
-  },
-  level: MiniatureLevel,
-): string {
-  return (
-    '/miniature-weapons/' +
-    assetFile(shape.id, level) +
-    '?v=' +
-    shape[level].sha256.slice(0, 16)
-  );
+export interface IWeaponFiles {
+  readonly id: string;
+  readonly board: IAssetDigest;
+  readonly studio: IAssetDigest;
+}
+export function weaponPath(shape: IWeaponFiles, level: MiniatureLevel): string {
+  return '/miniature-weapons/' + assetFile(shape.id, level);
+}
+export function weaponUrl(shape: IWeaponFiles, level: MiniatureLevel): string {
+  return weaponPath(shape, level) + '?v=' + shape[level].sha256.slice(0, 16);
 }
 export function assetIdentity(
   asset: IMiniatureAsset,

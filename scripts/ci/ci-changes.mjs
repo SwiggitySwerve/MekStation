@@ -188,7 +188,7 @@ const WEB_TESTS_ONLY = [
   /^desktop\/(?!electron\/)/,
   /^(playtest|\.github|\.husky)\//,
   /^scripts\/(e2e|miniatures|playwright)\//,
-  /^public\/(miniatures|miniature-mounts)\//,
+  /^public\/miniature(s|-mounts|-weapons)\//,
   /^[^/]+\.md$/,
 ];
 const TEST_FILE = /\.(test|spec)\.[jt]sx?$/;
@@ -263,7 +263,7 @@ export const CLOSURE_GATES = {
     ],
   },
   // Miniature model tests: the pr part of the Jest files that read model bytes
-  // (they import modelFiles.test-support). Git holds only the two pack
+  // (they import modelFiles.test-support). Git holds only the pack's
   // manifests, so their job fetches the pack and runs that part with the
   // pack required (scripts/ci/miniature-model-tests.mjs). Nightly Validation
   // runs the gallery part, so a change only that part can exercise leaves the
@@ -274,7 +274,7 @@ export const CLOSURE_GATES = {
     },
     data: [
       // The manifests name every model file; the pin names the pack to fetch.
-      /^public\/(miniatures|miniature-mounts)\//,
+      /^public\/miniature(s|-mounts|-weapons)\//,
       /^config\/miniature-packs\.json$/,
       // Builders, recipes and the fetch command. Gallery builders and gallery
       // part tests stay out: the pr part reaches a builder it uses through its

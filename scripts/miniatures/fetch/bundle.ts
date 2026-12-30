@@ -13,7 +13,7 @@ import {
 
 import { sha256Hex } from './contract';
 import { decodeBundle } from './encoding';
-import { GALLERY_FOLDER, MOUNTS_FOLDER, PACK_FOLDERS } from './manifests';
+import { MOUNTS_FOLDER, PACK_FOLDERS, WEAPONS_FOLDER } from './manifests';
 import {
   PackCheckError,
   type IExpectedBundle,
@@ -30,11 +30,13 @@ const PIECE_LIBRARY_KINDS: readonly MountPartFile[] = [
 
 /** True when the app's naming owner (`assetFile` or `mountPartFile`) makes
  * exactly this file name. When `folder` is specified, piece libraries are
- * accepted only in `miniature-mounts/`. */
+ * accepted only in `miniature-mounts/`, and `miniature-weapons/` has no
+ * previews. */
 export function isModelFileName(name: string, folder?: string): boolean {
   const id = name.split('.')[0];
   if (
     KINDS.some((kind) => {
+      if (kind === 'thumbnail' && folder === WEAPONS_FOLDER) return false;
       try {
         return assetFile(id, kind) === name;
       } catch {
@@ -55,8 +57,8 @@ export function isModelFileName(name: string, folder?: string): boolean {
 
 /**
  * The absolute destination of a pack path. Only a model, body, or piece-library
- * file name directly inside `miniatures/` or `miniature-mounts/` is accepted,
- * so nothing lands anywhere else.
+ * file name directly inside one of the pack folders is accepted, so nothing
+ * lands anywhere else.
  */
 export function safeTarget(dest: string, path: string): string {
   const parts = path.split('/');
@@ -70,7 +72,7 @@ export function safeTarget(dest: string, path: string): string {
   const inside = relative(root, target);
   if (!shaped || !inside || inside.startsWith('..') || inside.includes(sep))
     throw new PackCheckError(
-      `${path} is outside ${GALLERY_FOLDER}/ and ${MOUNTS_FOLDER}/ or is not a model file name`,
+      `${path} is outside ${PACK_FOLDERS.join('/, ')}/ or is not a model file name`,
     );
   return target;
 }
