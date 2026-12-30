@@ -238,6 +238,8 @@ describe('a co-op day advance is one save', () => {
     jest.advanceTimersByTime(1);
     await waitsOrAnswers();
     expect(answered).toBe(true);
+    // Restoring the clock would discard a late write scheduled by the save.
+    expect(jest.getTimerCount()).toBe(0);
     jest.useRealTimers();
     const refused = await saving;
 
