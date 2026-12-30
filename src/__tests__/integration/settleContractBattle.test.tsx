@@ -25,6 +25,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { ToastProvider } from '@/components/shared/Toast';
+import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import {
@@ -68,6 +69,19 @@ const mockPush = jest.fn(async (_href: string) => true);
 let failNextCompletion = false;
 /** Whether the server refuses to save the campaign now. */
 let campaignSaveDown = (): boolean => false;
+/** The dice of every battle here. With them the first battle that is settled
+ * alone costs the player the field, and a limb that was blown off whole. */
+const mockBattleSeed = 1253;
+jest.mock('@/utils/gameplay/identitySeed', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/identitySeed')
+  >('@/utils/gameplay/identitySeed');
+  return {
+    ...actual,
+    resolveBattleSeed: (seed = mockBattleSeed) =>
+      actual.resolveBattleSeed(seed),
+  };
+});
 jest.mock('next/router', () => ({
   useRouter: () => ({ push: mockPush, query: {}, asPath: '/' }),
 }));
@@ -461,7 +475,20 @@ it('takes a contract battle to a result the campaign records', async () => {
     .getState()
     .pilots.find(({ pilotName }) => pilotName === 'Fixture Pilot 1');
   // Damage, spent ammunition, wounds and the contract score are the battle's.
-  expect(unit?.currentArmorPerLocation).toEqual(own[0].armorRemaining);
+  // A limb blown off whole keeps its armor in the result. On a field the player
+  // lost nobody picks it up, so the campaign records none.
+  const leftBehind =
+    outcome.report.winner === GameSide.Player
+      ? []
+      : own[0].destroyedLocations.filter(
+          (place) =>
+            /^head$|_(arm|leg)$/.test(place) &&
+            own[0].internalsRemaining[place] > 0,
+        );
+  expect(unit?.currentArmorPerLocation).toEqual({
+    ...own[0].armorRemaining,
+    ...Object.fromEntries(leftBehind.map((place) => [place, 0])),
+  });
   // The rounds in a location the battle destroyed are lost with it.
   expect(unit?.ammoRemaining).toEqual(
     Object.fromEntries(
@@ -473,7 +500,8 @@ it('takes a contract battle to a result the campaign records', async () => {
       ]),
     ),
   );
-  expect(pilot?.wounds).toBe(own[0].pilotState.wounds);
+  // Six hits kill. A battle can deal more, and the campaign counts no further.
+  expect(pilot?.wounds).toBe(Math.min(MAX_WOUNDS, own[0].pilotState.wounds));
   expect(pilot?.campaignMissions).toBe(1);
   expect(useCampaignStore().getState().activityLog).toEqual(
     expect.arrayContaining([
