@@ -127,7 +127,7 @@ it.each([110, 335])(
             desktop: false,
             phone: true,
             panel: 'log',
-            finished: {},
+            finished: true,
           }}
         >
           <TabletopProjectionContext.Provider value={projection}>

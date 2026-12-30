@@ -14,7 +14,9 @@ import type { IWeaponMenu } from './useWeaponMenu';
 import type { IMenuEnemy, IWeaponType } from './weaponMenu';
 
 import { BattleScrollRim } from '../compactBattle/BattleScrollRim';
+import { useMapSideLook } from '../compactBattle/BattleSurface';
 import { BattleAction, BattleWindow } from '../compactBattle/BattleWindow';
+import { EXTRA_SIDE_LOOKS, isExtraSide } from '../sideLook';
 import { weaponDisplayName } from '../weaponDisplayName';
 import { weaponStamp } from './compactShotFlow';
 import { ShotReading } from './ShotSymbols';
@@ -61,10 +63,15 @@ function EnemyReading({
   readonly number?: number;
   readonly children?: React.ReactNode;
 }): React.ReactElement {
+  const look = useMapSideLook()(enemy.id);
   return (
     <>
       {number !== undefined && (
-        <span className={styles.number} data-aimed={!!enemy.aimed || undefined}>
+        <span
+          className={`${styles.number} ${enemy.aimed && look ? look.fillClass : ''}`}
+          style={{ '--side-color': look?.ink } as React.CSSProperties}
+          data-aimed={!!enemy.aimed || undefined}
+        >
           {number}
         </span>
       )}
@@ -412,6 +419,7 @@ function TypeRow({
   readonly type: IWeaponType;
   readonly enemy: string;
 }): React.ReactElement {
+  const sideLookFor = useMapSideLook();
   const { name, mounts, here, inReach, elsewhere } = type;
   const id = slug(name);
   const rows = mounts.map(({ row }) => row);
@@ -512,9 +520,17 @@ function TypeRow({
         <span className={styles.figures}>
           {elsewhere.map(({ targetId, count }) => {
             const number = numbers?.get(targetId);
+            const look =
+              number === undefined ? undefined : sideLookFor(targetId);
+            // An extra side's own colour can be too dark for small text.
+            const ink =
+              look && isExtraSide(look.paint)
+                ? EXTRA_SIDE_LOOKS[look.paint].pale
+                : look?.ink;
             return (
               <small
                 key={targetId}
+                style={{ '--side-color': ink } as React.CSSProperties}
                 data-elsewhere={names.has(targetId) ? targetId : ''}
                 title={`${count} aimed at ${names.get(targetId) ?? 'a hidden target'}`}
               >

@@ -21,10 +21,13 @@ import type { ITabletopProjection } from '../HexMapDisplay/tabletopProjection';
 import type { ILabelRect } from '../tabletop/labelTypes';
 
 import { projectMapPoint } from '../HexMapDisplay/projection';
+import { sideLook } from '../sideLook';
 
 export interface IMovementTrace {
   readonly id: string;
   readonly friendly: boolean;
+  /** A free-for-all can have more than one enemy route colour. */
+  readonly sideInk?: string;
   readonly path: readonly IHexCoordinate[];
   readonly jumping: boolean;
   /** Indexes into `path` of the hexes entered backwards; absent when none. */
@@ -216,7 +219,10 @@ export function backwardMarkKeepouts(
 }
 
 export function traceColour(trace: IMovementTrace): string {
-  return trace.friendly ? HEX_COLORS.movementRangeWalk : HEX_COLORS.attackRange;
+  return (
+    trace.sideInk ??
+    (trace.friendly ? HEX_COLORS.movementRangeWalk : HEX_COLORS.attackRange)
+  );
 }
 
 function pathThroughDistinctHexes(
@@ -298,10 +304,12 @@ export function visibleMovementTraces(
       normalizeMovementEventPath(move.from, move.to, move.path),
     );
     if (path.length < 2) continue;
+    const look = sideLook(token.side, friendlySide);
     traces.set(move.unitId, {
       id: move.unitId,
       path,
       friendly,
+      ...(look.tone === 'side' ? { sideInk: look.ink } : {}),
       jumping: move.movementType === MovementType.Jump,
       mode: move.movementType,
       draft: true,

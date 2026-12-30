@@ -187,22 +187,20 @@ function pipDiscs(container: Element): IDisc[] {
   );
 }
 
-/** Painted bounds of the colour-blind side marker (rect or polygon). */
+/** Painted bounds of the colour-blind side marker (circle or polygon). */
 function sideMarkerBox(container: Element): IBox {
   const marker = container.querySelector(
     "[data-testid^='sprite-side-shape-']",
   )!;
   const half = Number(marker.getAttribute('stroke-width')) / 2;
+  const cx = Number(marker.getAttribute('cx'));
+  const cy = Number(marker.getAttribute('cy'));
+  const r = Number(marker.getAttribute('r'));
   const points =
-    marker.tagName === 'rect'
+    marker.tagName === 'circle'
       ? [
-          [Number(marker.getAttribute('x')), Number(marker.getAttribute('y'))],
-          [
-            Number(marker.getAttribute('x')) +
-              Number(marker.getAttribute('width')),
-            Number(marker.getAttribute('y')) +
-              Number(marker.getAttribute('height')),
-          ],
+          [cx - r, cy - r],
+          [cx + r, cy + r],
         ]
       : marker
           .getAttribute('points')!

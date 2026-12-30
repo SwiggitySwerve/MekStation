@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 
+import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { HeatSign } from '@/components/gameplay/HeatSign';
 import { Badge, Button, Card, LoadingState, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -28,10 +29,10 @@ import { useQuickGameSession } from '../../../components/quickgame/useQuickGameS
 
 interface UnitCardProps {
   unit: IQuickGameUnit;
-  isPlayer: boolean;
+  look: ReturnType<typeof pickerLook>;
 }
 
-function UnitCard({ unit, isPlayer }: UnitCardProps): React.ReactElement {
+function UnitCard({ unit, look }: UnitCardProps): React.ReactElement {
   return (
     <div
       className={`rounded-control border p-3 ${
@@ -39,9 +40,7 @@ function UnitCard({ unit, isPlayer }: UnitCardProps): React.ReactElement {
           ? 'border-red-700/50 bg-red-900/30 opacity-60'
           : unit.isWithdrawn
             ? 'border-amber-700/50 bg-amber-900/30 opacity-60'
-            : isPlayer
-              ? 'border-cyan-700/50 bg-cyan-900/20'
-              : 'border-red-700/50 bg-red-900/20'
+            : look.card
       }`}
     >
       <div className="flex items-start justify-between">
@@ -88,6 +87,9 @@ function UnitCard({ unit, isPlayer }: UnitCardProps): React.ReactElement {
 // =============================================================================
 
 export function QuickGamePlay(): React.ReactElement {
+  const playerLook = pickerLook('player');
+  const opponentLook = pickerLook('opponent');
+
   const router = useRouter();
   const game = useQuickGameSelector((state) => state.game);
   const isLoading = useQuickGameSelector((state) => state.isLoading);
@@ -367,11 +369,11 @@ export function QuickGamePlay(): React.ReactElement {
                 <div className="text-right">
                   <p className="text-text-theme-muted text-sm">Forces</p>
                   <p className="text-text-theme-primary">
-                    <span className="text-cyan-400">
+                    <span className={playerLook.text}>
                       {game.playerForce.units.length}
                     </span>
                     {' vs '}
-                    <span className="text-red-400">
+                    <span className={opponentLook.text}>
                       {game.opponentForce?.units.length ?? 0}
                     </span>
                   </p>
@@ -384,28 +386,24 @@ export function QuickGamePlay(): React.ReactElement {
             {[
               {
                 title: 'Your Force',
-                color: 'text-cyan-400',
+                look: playerLook,
                 units: game.playerForce.units,
-                isPlayer: true,
               },
               {
                 title: 'Enemy Force',
-                color: 'text-red-400',
+                look: opponentLook,
                 units: game.opponentForce?.units,
-                isPlayer: false,
               },
-            ].map(({ title, color, units, isPlayer }) => (
+            ].map(({ title, look, units }) => (
               <Card key={title}>
                 <div className="border-edge-box border-b p-3">
-                  <h3 className={`text-sm font-semibold ${color}`}>{title}</h3>
+                  <h3 className={`text-sm font-semibold ${look.text}`}>
+                    {title}
+                  </h3>
                 </div>
                 <div className="space-y-2 p-3">
                   {units?.map((unit) => (
-                    <UnitCard
-                      key={unit.instanceId}
-                      unit={unit}
-                      isPlayer={isPlayer}
-                    />
+                    <UnitCard key={unit.instanceId} unit={unit} look={look} />
                   ))}
                 </div>
               </Card>

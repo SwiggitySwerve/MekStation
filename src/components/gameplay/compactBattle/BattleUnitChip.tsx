@@ -1,13 +1,13 @@
 import React from 'react';
 
-import { sideInk, ViewerSideLabel } from '@/components/multiplayer/SideMark';
+import { ViewerSideLabel } from '@/components/multiplayer/SideMark';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IBattlePanelControls } from './useBattlePanels';
 
 import { useBattleSides } from '../battleSidesContext';
 import { viewerSideOf } from '../GameplayLayout.types';
-import { spokenSide } from '../sideLook';
+import { sideLook, spokenSide } from '../sideLook';
 import { deriveLabelNames } from '../tabletop/labelNames';
 import { labelledTokens } from '../tabletop/TabletopLabels';
 import {
@@ -91,6 +91,8 @@ export function BattleUnitChip({
     name && !name.includes(visibleName)
       ? `${visibleName}, ${name}`
       : (name ?? visibleName);
+  const subject = markedSide ?? unit?.side;
+  const look = subject && sideLook(subject, viewer);
   const sideId = React.useId();
   // Camera focus only. Cycling never selects another actor in the command store.
   const cycle = useUnitCycle(allies, known, surface?.focusUnit);
@@ -131,14 +133,10 @@ export function BattleUnitChip({
         >
           <span>
             {compactViewing ? (
-              <AppIcon
-                name="eye"
-                size="inline"
-                style={markedSide ? { color: sideInk(markedSide) } : undefined}
-              />
+              <AppIcon name="eye" size="inline" style={{ color: look?.ink }} />
             ) : (
               (viewing || enemy) && (
-                <small className={styles.viewing}>
+                <small className={styles.viewing} style={{ color: look?.ink }}>
                   {viewing && 'Viewing'}
                   {viewing && enemy && ' '}
                   {enemy && 'Enemy'}
@@ -148,7 +146,11 @@ export function BattleUnitChip({
             {!label && !tag ? (
               <AppIcon name="force" size="control" />
             ) : (
-              <strong data-side={markedSide}>
+              <strong
+                data-side={markedSide}
+                className={look?.varClass}
+                data-side-tone={markedSide && look?.tone}
+              >
                 {suffix ? <span>{stem}</span> : stem}
                 {suffix}
               </strong>

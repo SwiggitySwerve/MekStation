@@ -41,6 +41,7 @@ import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 import type { IBoard3D, IToken3D } from './battleView3d.model';
 import type { BattleView3DSceneProps } from './BattleView3D.types';
 
+import { useBattleViewer } from '../battleSidesContext';
 import { PublishBoardDirections } from '../HexMapDisplay/BoardDirections';
 import { BOARD_SURROUND_BACKDROP } from '../HexMapDisplay/HexMapDisplay.boardSurroundLayer';
 import { OrbitLabels, orbitLabels } from '../overlays/OrbitLabels';
@@ -239,9 +240,10 @@ export default function BattleView3DScene({
     () => buildBoard3D(radius, hexTerrain),
     [radius, hexTerrain],
   );
+  const viewer = useBattleViewer(viewerSide);
   const tokens3d = useMemo(
-    () => buildTokens3D(tokens, board, validTargetUnitIds),
-    [tokens, board, validTargetUnitIds],
+    () => buildTokens3D(tokens, board, validTargetUnitIds, viewer),
+    [tokens, board, validTargetUnitIds, viewer],
   );
   const focus = orbitFocus(tokens3d);
   const [layer, setLayer] = React.useState<HTMLDivElement | null>(null);
@@ -335,7 +337,7 @@ export default function BattleView3DScene({
         ref={setLayer}
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <OrbitLabels labels={labels} viewerSide={viewerSide} />
+        <OrbitLabels labels={labels} viewerSide={viewer} />
       </div>
     </>
   );

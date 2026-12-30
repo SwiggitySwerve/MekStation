@@ -96,7 +96,7 @@ export function ShotSummaryButton({
     return () => observer.disconnect();
   }, [open, result.sequence, summary.weapon]);
   const sides = useBattleSides();
-  const sideNames = useBattleSurface()?.finished?.sideNames;
+  const sideNames = useBattleSurface()?.sideNames;
   const detailsLabel = open ? 'Hide Shot Details' : 'Show Shot Details';
   const location = shotLocationCodes(result.shot);
   return (

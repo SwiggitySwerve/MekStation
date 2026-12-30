@@ -8,7 +8,9 @@ import { logger } from '@/utils/logger';
 
 import type { IBattleMiniature } from './types';
 
+import { useBattleViewer } from '../battleSidesContext';
 import { useEffectiveMiniatureChoices } from '../miniatureAssets/preferences';
+import { sideLook } from '../sideLook';
 import { sculptPalette } from '../tabletop/mechPalette';
 import { tabletopMiniature } from '../tabletop/tabletopMiniature';
 import { BattleMiniatureContext } from './BattleMiniatureContext';
@@ -180,6 +182,7 @@ export function BattleMiniatures({
     [tokens, roster, choices],
   );
   const loaded = useFittedParts(disclosed);
+  const viewer = useBattleViewer();
   // Filter synchronously. No previous model or its bounds can be observed
   // during the commit that revokes access, before the effect cleans up.
   const models = useMemo(() => {
@@ -192,11 +195,14 @@ export function BattleMiniatures({
       out.set(token.unitId, {
         parts,
         pose: miniaturePose(token, tabletopMiniature(token).posture),
-        palette: sculptPalette(token.side, token.isDestroyed),
+        palette: sculptPalette(
+          sideLook(token.side, viewer).paint,
+          token.isDestroyed,
+        ),
       });
     }
     return out;
-  }, [disclosed, loaded]);
+  }, [disclosed, loaded, viewer]);
   return (
     <BattleMiniatureContext.Provider value={models}>
       {children}
