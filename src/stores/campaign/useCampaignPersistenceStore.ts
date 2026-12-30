@@ -1171,7 +1171,6 @@ async function runSave(
     }
     if (attempt.status === 'saved') {
       restartSaveRetries();
-      noteStoredCopy(copiedAt);
       announcedFailureFor = null;
       // A read that adopted a NEWER row while this write was in flight (a
       // load waits for no save) already holds a record the row moved to
@@ -1183,11 +1182,13 @@ async function runSave(
         held.campaignId === attempt.record.campaignId &&
         held.baseVersion > attempt.record.version
       ) {
+        noteStoredCopy(copiedAt);
         dispatchSaveEvent(set, { type: 'older-save-acknowledged' });
         return { status: 'saved', record: attempt.record };
       }
       const { record } = attempt;
       applySavedRecord(set, record, savedEditSeq);
+      noteStoredCopy(copiedAt);
       if (!attempt.elsewhere) dropUnreadCopies(record, () => heldBody(record));
       return { status: 'saved', record };
     }

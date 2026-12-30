@@ -172,8 +172,9 @@ read or by an edit, has nothing more to send than that copy. Once the server has
 stored the copy, that autosave is dropped, or skipped if it is already queued:
 the change goes out once. A page with only the browser's copy arms such an
 autosave when it reads the record before its first save. The dirty flag plays no
-part in this, and only an autosave is skipped. A save that fails or is refused
-drops nothing: the autosave behind it still goes out.
+part in this, and only an autosave is skipped. A save that fails or is refused,
+or whose answer holds no campaign record, drops nothing: the autosave behind it
+still goes out.
 
 ## Authoritative load
 

@@ -30,7 +30,12 @@ const pass = (ms: number) => jest.advanceTimersByTimeAsync(ms);
 const LONGER_THAN_ANY_RETRY = 5 * 60_000;
 
 /** A failure in place of an answer: a status, none, one that breaks off. */
-type Failure = number | 'no answer' | 'broken 409' | 'typed refusal';
+type Failure =
+  | number
+  | 'no answer'
+  | 'broken 409'
+  | 'typed refusal'
+  | '200 without a record';
 
 interface ISent {
   method: 'GET' | 'PUT';
@@ -72,6 +77,7 @@ function serve(): void {
         ...jsonResponse(409),
         json: () => Promise.reject(new TypeError('terminated')),
       } as Response;
+    if (failure === '200 without a record') return jsonResponse(200, {});
     if (failure === 'typed refusal')
       return jsonResponse(403, {
         kind: 'refused',
@@ -333,7 +339,13 @@ describe('a slow save that fails', () => {
     rename('Edited');
   });
 
-  const FAILURES = ['no answer', 503, 413, 'broken 409'] as const;
+  const FAILURES = [
+    'no answer',
+    503,
+    413,
+    'broken 409',
+    '200 without a record',
+  ] as const;
 
   it.each(FAILURES)(
     'leaves the rest to the autosave behind it: %s',
