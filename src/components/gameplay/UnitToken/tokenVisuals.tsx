@@ -70,7 +70,7 @@ export function DestroyedCrossOverlay({
 }): React.ReactElement {
   return (
     <g
-      stroke="#dc2626"
+      stroke="#64748b"
       strokeWidth={strokeWidth}
       data-testid="unit-destroyed-overlay"
       pointerEvents="none"

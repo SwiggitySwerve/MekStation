@@ -5,6 +5,9 @@ import React, {
   useState,
 } from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+import { ICON_SIZES } from '@/components/ui/SvgIcon';
+
 export function damageColor(structure: boolean): string {
   return structure ? '#ffb454' : '#ff7878';
 }
@@ -13,6 +16,8 @@ interface ITagFeedback {
   readonly damage: string;
   readonly structure: boolean;
   readonly killed: boolean;
+  readonly shutdown: boolean;
+  readonly unconscious: boolean;
 }
 
 type Feedback = ReadonlyMap<string, ITagFeedback>;
@@ -37,13 +42,24 @@ export function TagFeedbackProvider({
 
 export function useTagFeedback(
   unitId: string | undefined,
-  { damage, structure, killed }: ITagFeedback,
+  { damage, structure, killed, shutdown, unconscious }: ITagFeedback,
 ): boolean {
   const publish = useContext(PublishTagFeedback);
   useLayoutEffect(() => {
-    if (!publish || !unitId || (!damage && !killed)) return;
+    if (
+      !publish ||
+      !unitId ||
+      (!damage && !killed && !shutdown && !unconscious)
+    )
+      return;
     publish((current) =>
-      new Map(current).set(unitId, { damage, structure, killed }),
+      new Map(current).set(unitId, {
+        damage,
+        structure,
+        killed,
+        shutdown,
+        unconscious,
+      }),
     );
     return () =>
       publish((current) => {
@@ -51,8 +67,51 @@ export function useTagFeedback(
         next.delete(unitId);
         return next;
       });
-  }, [publish, unitId, damage, structure, killed]);
+  }, [publish, unitId, damage, structure, killed, shutdown, unconscious]);
   return !!publish && !!unitId;
+}
+
+const STATUS_PITCH = ICON_SIZES.inline + 2;
+const STATUS_SIGNS = [
+  { state: 'shutdown', icon: 'power', label: 'Powered down' },
+  { state: 'unconscious', icon: 'unconscious', label: 'Pilot unconscious' },
+] as const;
+
+export function statusSigns(
+  value?: ITagFeedback,
+): readonly (typeof STATUS_SIGNS)[number][] {
+  return STATUS_SIGNS.filter((sign) => value?.[sign.state]);
+}
+
+export function statusWidth(value?: ITagFeedback): number {
+  return statusSigns(value).length * STATUS_PITCH;
+}
+
+export function StatusIcons({
+  value,
+  right,
+  height,
+}: {
+  readonly value: ITagFeedback;
+  readonly right: number;
+  readonly height: number;
+}): React.ReactElement {
+  const signs = statusSigns(value);
+  return (
+    <>
+      {signs.map(({ icon, label }, index) => (
+        <AppIcon
+          key={icon}
+          name={icon}
+          label={label}
+          size="inline"
+          x={right - (signs.length - index) * STATUS_PITCH + 2}
+          y={(height - ICON_SIZES.inline) / 2}
+          color="#fbbf24"
+        />
+      ))}
+    </>
+  );
 }
 
 const PILOT_LOSS = ' Pilot killed';

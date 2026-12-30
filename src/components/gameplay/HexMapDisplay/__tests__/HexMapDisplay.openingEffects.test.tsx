@@ -249,6 +249,67 @@ describe('effects when a battle opens', () => {
     expect(screen.queryByTestId('damage-floater-entry')).toBeNull();
   });
 
+  it('puts shutdown and unconsciousness on the watched tag and clears both on rewind', () => {
+    const view = (events: readonly IGameEvent[]) => (
+      <ComputerDamageContext.Provider value>
+        <HexMapDisplay
+          projectionMode="tabletop"
+          radius={3}
+          selectedHex={null}
+          tokens={[attacker, target]}
+          events={events}
+        />
+      </ComputerDamageContext.Provider>
+    );
+    const { rerender } = render(view([created]));
+    rerender(
+      view([
+        created,
+        makeEvent(
+          GameEventType.ShutdownCheck,
+          {
+            unitId: 'target',
+            heatLevel: 18,
+            targetNumber: 6,
+            roll: 4,
+            shutdownOccurred: true,
+          },
+          1,
+        ),
+        makeEvent(
+          GameEventType.PilotHit,
+          {
+            unitId: 'target',
+            totalWounds: 2,
+            wounds: 1,
+            source: 'head_hit',
+            consciousnessCheckRequired: true,
+            consciousnessCheckPassed: false,
+          },
+          2,
+        ),
+      ]),
+    );
+    const tag = () =>
+      screen
+        .getAllByTestId('tabletop-label')
+        .find((node) => node.getAttribute('data-unit-id') === 'target')!;
+    expect(tag().querySelector('[data-icon-name="power"]')).toBeInTheDocument();
+    expect(
+      tag().querySelector('[data-icon-name="unconscious"]'),
+    ).toBeInTheDocument();
+    expect(tag().querySelector('title')).toHaveTextContent(
+      /powered down.*pilot unconscious/i,
+    );
+    expect(screen.queryByTestId('shutdown-label')).toBeNull();
+    rerender(view([created]));
+    expect(
+      tag().querySelector(
+        '[data-icon-name="power"],[data-icon-name="unconscious"]',
+      ),
+    ).toBeNull();
+  });
+
   it('keeps computer damage and pilot loss inside the measured tabletop tag', () => {
     const killed = makeEvent(
       GameEventType.PilotHit,
@@ -309,7 +370,16 @@ describe('effects when a battle opens', () => {
         />,
       );
       const live = screen.getByTestId('unit-token-attacker');
+      const wreck = screen.getByTestId('unit-token-target');
+      expect(screen.getByTestId('unit-destroyed-overlay')).not.toHaveAttribute(
+        'stroke',
+        '#dc2626',
+      );
       for (const part of ['wreck-marker-target', 'wreck-badge-target']) {
+        expect(
+          wreck.compareDocumentPosition(screen.getByTestId(part)) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
         expect(
           screen.getByTestId(part).compareDocumentPosition(live) &
             Node.DOCUMENT_POSITION_FOLLOWING,
@@ -350,6 +420,7 @@ describe('effects when a battle opens', () => {
     const { rerender } = render(frame([created]));
     rerender(frame([created, ...volley(1), destroyed]));
     expect(playedSoon()).toEqual(DESTROYED_EFFECTS);
+    expect(screen.queryByTestId('crit-hit-glyph')).toBeNull();
   });
 
   it('treats a log that loads after an empty first render as already played', () => {

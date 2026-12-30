@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
+import { replayEventLine } from '@/components/gameplay/battleLog/replayEventLines';
 import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
 import {
   GameEventType,
@@ -8,7 +9,7 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 
-import { ReplayEventList } from '../ReplayEventList';
+import { ReplayEventList, ReplayEventText } from '../ReplayEventList';
 
 let sequence = 0;
 const event = (
@@ -142,6 +143,29 @@ it('tells each turn in one short line per action', () => {
     'Atlas Heat +9 → 0',
     'Wasp 1 Heat +3 → 3',
   ]);
+});
+
+it('signs the winner and reason without empty punctuation in the last caption', () => {
+  const ended = event(3, T.GameEnded, {
+    winner: GameSide.Player,
+    reason: 'destruction',
+  });
+  const { container } = render(
+    <ReplayEventText line={replayEventLine([ended], 0, {})} />,
+  );
+  expect(
+    Array.from(container.querySelectorAll('[data-icon-name]'), (icon) =>
+      icon.getAttribute('data-icon-name'),
+    ),
+  ).toEqual(['game-over', 'trophy', 'destroyed']);
+  // All three signs share a single box inside the clipped playback line.
+  expect(
+    container.querySelectorAll('.inline-flex [data-icon-name]').length,
+  ).toBe(3);
+  expect(container.querySelectorAll('.inline-flex').length).toBe(1);
+  expect(container.textContent?.trim()).toBe(
+    'Game ended Player wins destruction',
+  );
 });
 
 it('gives every recorded event exactly one row', () => {

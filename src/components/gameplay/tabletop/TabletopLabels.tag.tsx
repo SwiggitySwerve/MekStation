@@ -25,7 +25,13 @@ import {
   TARGET_FILL,
 } from './TabletopLabels.markers';
 import { SELECTION_COLOR } from './TabletopMech.base';
-import { FeedbackText, feedbackText, TagFeedback } from './TagFeedback';
+import {
+  FeedbackText,
+  feedbackText,
+  statusSigns,
+  StatusIcons,
+  TagFeedback,
+} from './TagFeedback';
 
 const TEXT_FILL = 'var(--tactical-text-strong, #f1f6f8)';
 
@@ -87,7 +93,11 @@ export function TabletopTag({
       chosenTarget,
       viewerSide,
       useBattleSides(),
-    ) + feedbackText(reading);
+    ) +
+    feedbackText(reading) +
+    statusSigns(reading)
+      .map((sign) => ', ' + sign.label)
+      .join('');
   const surface = useBattleSurface();
   const focused = surface?.focusedId === token.unitId;
   const found = React.useContext(NewlyFound).has(token.unitId);
@@ -155,6 +165,13 @@ export function TabletopTag({
               )}
               <FeedbackText value={reading} />
             </text>
+            {reading && (
+              <StatusIcons
+                value={reading}
+                right={rect.width - plate.rightPad}
+                height={plate.height}
+              />
+            )}
           </>
         )}
         <g transform={`translate(${wellCentre} ${wellCentre})`}>

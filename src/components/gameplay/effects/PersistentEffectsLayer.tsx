@@ -29,7 +29,10 @@ export interface PersistentEffectsLayerProps {
   readonly events?: readonly IGameEvent[];
   readonly prefersReducedMotion?: boolean;
   /** Keep the figures over debris. The isometric scene paints its own units. */
-  readonly units?: React.ReactNode;
+  readonly units?: (
+    wreckage: React.ReactElement | null,
+    wreckIds: ReadonlySet<string>,
+  ) => React.ReactNode;
   /** Shot traces paint above debris and below isolated wreck labels. */
   readonly children?: React.ReactNode;
 }
@@ -59,6 +62,7 @@ export function PersistentEffectsLayer({
   );
 
   const wrecks = effectStates.filter((state) => state.destroyed);
+  const wreckIds = new Set(wrecks.map(({ token }) => token.unitId));
   // At tabletop angles an adjacent miniature can stand over this hex.
   // Its silhouette and its hit area must win over the whole wreck.
   const clearance = hexCenter ? 1 : 0;
@@ -67,40 +71,44 @@ export function PersistentEffectsLayer({
       tokens.some(
         (other) =>
           isTokenVisibleToViewer(other) &&
-          !other.isDestroyed &&
-          other.unitId !== state.token.unitId &&
+          !wreckIds.has(other.unitId) &&
           hexDistance(other.position, state.token.position) <= clearance,
       ),
     ),
   );
 
+  const wreckage =
+    effectStates.length > 0 ? (
+      <g
+        key="wreckage"
+        data-testid="persistent-effects-layer"
+        pointerEvents="none"
+      >
+        {wrecks.map((state) => (
+          <React.Fragment key={state.token.unitId}>
+            <WreckMarker token={state.token} x={state.x} y={state.y} />
+            <SmokePuff
+              unitId={state.token.unitId}
+              variant="wreck"
+              x={state.x}
+              y={state.y}
+              prefersReducedMotion={reducedMotion}
+            />
+            <DebrisCloud
+              unitId={state.token.unitId}
+              events={events}
+              x={state.x}
+              y={state.y}
+              prefersReducedMotion={reducedMotion}
+            />
+            {underUnits.has(state) && <WreckBadge {...state} />}
+          </React.Fragment>
+        ))}
+      </g>
+    ) : null;
   return (
     <>
-      {effectStates.length > 0 && (
-        <g data-testid="persistent-effects-layer" pointerEvents="none">
-          {wrecks.map((state) => (
-            <React.Fragment key={state.token.unitId}>
-              <WreckMarker token={state.token} x={state.x} y={state.y} />
-              <SmokePuff
-                unitId={state.token.unitId}
-                variant="wreck"
-                x={state.x}
-                y={state.y}
-                prefersReducedMotion={reducedMotion}
-              />
-              <DebrisCloud
-                unitId={state.token.unitId}
-                events={events}
-                x={state.x}
-                y={state.y}
-                prefersReducedMotion={reducedMotion}
-              />
-              {underUnits.has(state) && <WreckBadge {...state} />}
-            </React.Fragment>
-          ))}
-        </g>
-      )}
-      {units}
+      {units ? units(wreckage, wreckIds) : wreckage}
       {effectStates.map(
         (state) =>
           !state.destroyed && (

@@ -58,6 +58,7 @@ export interface ILabelLayoutItem {
   readonly protectCosts?: boolean;
   /** A watched hit or pilot loss must survive even when a leader cannot. */
   readonly reading?: boolean;
+  readonly statusWidth?: number;
   /** Drawn silhouette box; defaults to the tallest measured kit. */
   readonly model?: ILabelModelBounds;
   /** Chosen target: the tag also reserves its marker footprint. */

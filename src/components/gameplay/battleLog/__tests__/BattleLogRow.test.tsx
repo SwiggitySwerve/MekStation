@@ -129,7 +129,7 @@ it.each<[Partial<IReplayLogRow>, string]>([
     '<sign-out> Atlas north',
   ],
   [{ actor: { name: 'Atlas' }, text: 'Pilot ejected' }, '<ejected> Atlas'],
-  [{ text: 'Game ended · Draw (aborted)' }, '<game-over> <draw> (<aborted>)'],
+  [{ text: 'Game ended · Draw (aborted)' }, '<game-over> <draw> <aborted>'],
   [
     { actor: { name: 'Atlas' }, text: 'Punch', result: 'Hit' },
     '<punch> Atlas <impact>',
@@ -179,7 +179,9 @@ it.each<[Partial<IReplayLogRow>, string]>([
   // Every word is still there for a screen reader.
   for (const words of [fields.text ?? '', fields.result ?? ''])
     expect(container.textContent!.replace(/\s+/g, ' ')).toContain(
-      words.replace(/ ·(?= Player| Draw)|:(?= )|,(?= 10)/, ''),
+      words
+        .replace(/^(Game ended .*?) \(([^()]+)\)$/, '$1 $2')
+        .replace(/ ·(?= Player| Draw)|:(?= )|,(?= 10)/, ''),
     );
   expect(container.firstElementChild).toHaveAttribute(
     'title',

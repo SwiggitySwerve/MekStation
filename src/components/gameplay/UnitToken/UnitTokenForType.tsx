@@ -365,7 +365,12 @@ function KnownUnitToken({
       projectHex={projectHex}
       placeScale={shownAnimation ? undefined : place?.scale}
     >
-      {renderUnitTokenForType(renderToken, eventState, pastState)}
+      {renderUnitTokenForType(
+        renderToken,
+        eventState,
+        pastState,
+        thermalVisualState.isShutdown,
+      )}
     </UnitTokenWrapper>
   );
 }

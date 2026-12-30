@@ -30,16 +30,19 @@ const FEEDBACK_RING_RADIUS = HEX_SIZE * 0.7;
 function TokenDamageFeedback({
   unitId,
   wreck,
+  shutdown,
   eventState,
   past,
 }: {
   readonly unitId: string;
   readonly wreck: boolean;
+  readonly shutdown: boolean;
   readonly eventState: IUnitEventState;
   readonly past: IUnitEventState;
 }): React.ReactElement {
   // On the tabletop the map's label layer puts a name tag above the unit.
   const tabletop = useTabletopProjection();
+  const unconscious = !wreck && !eventState.killed && eventState.unconscious;
   const tagged = React.useContext(PublishTagFeedback) !== null;
   return (
     <>
@@ -47,11 +50,12 @@ function TokenDamageFeedback({
         // Nobody alive sits in a wreck, but a killed pilot can be why it is one.
         hitCount={wreck ? 0 : eventState.pilotHitCount}
         pastCount={past.pilotHitCount}
-        unconscious={!wreck && !eventState.killed && eventState.unconscious}
+        unconscious={!tagged && unconscious}
         killed={!tagged && eventState.killed}
         tokenRadius={FEEDBACK_BODY_RADIUS}
       />
       <CritHitOverlay
+        wreck={wreck}
         critCount={eventState.critCount}
         pastCount={past.critCount}
         radius={FEEDBACK_RING_RADIUS}
@@ -59,6 +63,8 @@ function TokenDamageFeedback({
       <DamageFloater
         unitId={unitId}
         killed={eventState.killed}
+        shutdown={!wreck && shutdown}
+        unconscious={unconscious}
         entries={eventState.damageEntries}
         nameTagAbove={tabletop !== null}
       />
@@ -74,12 +80,14 @@ export function renderUnitTokenForType(
   renderToken: IUnitToken,
   eventState: IUnitEventState,
   past: IUnitEventState = EMPTY_EVENT_STATE,
+  shutdown = false,
 ): React.ReactElement {
   return (
     <>
       {renderTokenBody(renderToken, eventState)}
       <TokenDamageFeedback
         unitId={renderToken.unitId}
+        shutdown={shutdown}
         wreck={renderToken.isDestroyed || eventState.destroyed}
         eventState={eventState}
         past={past}

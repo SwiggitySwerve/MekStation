@@ -67,7 +67,7 @@ import { useLabelTextMeasure } from './labelTextMeasure';
 import { tabletopLabelModelBounds } from './TabletopLabels.modelBounds';
 import { liesProne, PRONE_WORD, TabletopTag } from './TabletopLabels.tag';
 import { miniatureTransform } from './tabletopSpacing';
-import { feedbackText, TagFeedback } from './TagFeedback';
+import { feedbackText, statusWidth, TagFeedback } from './TagFeedback';
 
 export interface ITabletopLabelsProps {
   readonly children?: React.ReactNode;
@@ -227,14 +227,16 @@ export function TabletopLabels({
       anchors.set(token.unitId, anchor);
       const priority = tabletopLabelPriority(token, focus, active);
       const name = names.get(token.unitId);
-      const reading = feedbackText(feedback.get(token.unitId));
-      const posture = (liesProne(token) ? PRONE_WORD : '') + reading;
+      const reading = feedback.get(token.unitId);
+      const posture =
+        (liesProne(token) ? PRONE_WORD : '') + feedbackText(reading);
       return {
         id: token.unitId,
         nearbyPrices:
           token.unitId === sharedMover ? reservations?.nearbyPrices : undefined,
         anchor,
         reading: !!reading,
+        statusWidth: statusWidth(reading),
         priority: reading ? Math.min(priority, 2) : priority,
         fullText: name ? name.full + posture : '',
         // In firing, the controls already identify the shooter and target.
@@ -244,6 +246,7 @@ export function TabletopLabels({
           scale >= LABEL_NAME_MIN_SCALE ||
           priority <= 3 ||
           posture !== '' ||
+          !!reading ||
           (nearbyNames && showPlayerNames),
         interactive: canFocus?.(token.unitId),
         focused: focus === token.unitId,

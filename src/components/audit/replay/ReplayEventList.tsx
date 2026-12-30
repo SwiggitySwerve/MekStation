@@ -117,7 +117,15 @@ export function ReplayEventText({
   return (
     <>
       {line.actor && <span className="font-semibold">{line.actor}</span>}{' '}
-      <span>
+      {/* Keep the result signs together. A truncated inline line can clip
+          individual SVGs after a jump to the final event. */}
+      <span
+        className={
+          sign?.icon === 'game-over'
+            ? 'inline-flex items-center gap-1 align-middle'
+            : undefined
+        }
+      >
         {sign &&
           (signed ? (
             <span className={sign.caption ? undefined : 'sr-only'}>

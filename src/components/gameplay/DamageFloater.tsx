@@ -57,6 +57,8 @@ export interface DamageFloaterEntry {
 export interface DamageFloaterProps {
   readonly unitId?: string;
   readonly killed?: boolean;
+  readonly shutdown?: boolean;
+  readonly unconscious?: boolean;
   /**
    * Ordered list of damage entries to animate. New entries are
    * detected by id (set difference) and animated; entries that
@@ -144,6 +146,8 @@ export function DamageFloater({
   nameTagAbove = false,
   unitId,
   killed = false,
+  shutdown = false,
+  unconscious = false,
 }: DamageFloaterProps): React.ReactElement | null {
   // SMIL ignores prefers-reduced-motion, so the rise/fade is gated here; the
   // number still shows, static, for the same dwell.
@@ -240,6 +244,8 @@ export function DamageFloater({
     damage: total ? damageLabel(total) : '',
     structure: total?.variant === 'structure',
     killed,
+    shutdown,
+    unconscious,
   });
   const active = total ? [{ entry: total, slot: 0 }] : remaining;
   if (onPlate || active.length === 0) {

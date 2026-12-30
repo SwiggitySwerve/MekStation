@@ -357,26 +357,32 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                       tokens={tokens}
                       events={events}
                       units={
-                        !isIsometricView && (
-                          <UnitTokensLayer
-                            orderedTokens={orderedTokens}
-                            movementAnimationsByUnit={movementAnimationsByUnit}
-                            events={events}
-                            tokens={tokens}
-                            onTokenClick={handleTokenClick}
-                            onTokenDoubleClick={handleTokenDoubleClick}
-                            isIsometricView={isIsometricView}
-                            isometricOcclusionUnitIds={
-                              isometricOcclusionUnitIds
-                            }
-                            combatProjectionValidTargetUnitIds={
-                              combatProjectionValidTargetUnitIds
-                            }
-                            tacticalMapProjectionLookup={
-                              tacticalMapProjectionLookup
-                            }
-                          />
-                        )
+                        isIsometricView
+                          ? undefined
+                          : (wreckage, wreckIds) => (
+                              <UnitTokensLayer
+                                wreckage={wreckage}
+                                wreckIds={wreckIds}
+                                orderedTokens={orderedTokens}
+                                movementAnimationsByUnit={
+                                  movementAnimationsByUnit
+                                }
+                                events={events}
+                                tokens={tokens}
+                                onTokenClick={handleTokenClick}
+                                onTokenDoubleClick={handleTokenDoubleClick}
+                                isIsometricView={isIsometricView}
+                                isometricOcclusionUnitIds={
+                                  isometricOcclusionUnitIds
+                                }
+                                combatProjectionValidTargetUnitIds={
+                                  combatProjectionValidTargetUnitIds
+                                }
+                                tacticalMapProjectionLookup={
+                                  tacticalMapProjectionLookup
+                                }
+                              />
+                            )
                       }
                     >
                       <AttackEffectsLayer
