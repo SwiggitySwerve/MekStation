@@ -36,7 +36,9 @@ it('loads only the cast, cancels old subscriptions and keeps the board usable wi
     target: { value: '0' },
   });
   expect(assets()).toEqual(DUEL_MODELS);
-  fireEvent.click(screen.getByRole('button', { name: '4 vs 4' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Team size' }), {
+    target: { value: '4' },
+  });
   await waitFor(() =>
     expect(load).toHaveBeenCalledTimes(
       DUEL_MODELS.length + LANCE_MODELS.length,

@@ -254,12 +254,14 @@
         "packages/engine/src/lib/battle-session/planning/selectedUnit.ts",
         "packages/engine/src/utils/gameplay/gameSessionCore*.ts",
         "packages/engine/src/utils/gameplay/movement/**",
-        "e2e/{helpers/interactiveQuickSkirmish.ts,helpers/battleRail.ts,helpers/battleControls.ts,alternating-turns.spec.ts,battle-controls-everywhere.spec.ts,battle-orders-in-place.spec.ts,compact-battle.spec.ts,floating-roster.spec.ts,movement-consequences.spec.ts}"
+        "e2e/{helpers/interactiveQuickSkirmish.ts,helpers/battleRail.ts,helpers/battleControls.ts,alternating-turns.spec.ts,battle-controls-everywhere.spec.ts,battle-notifications.spec.ts,battle-orders-in-place.spec.ts,battle-pad-stability.spec.ts,compact-battle.spec.ts,floating-roster.spec.ts,movement-consequences.spec.ts}"
       ],
       "specs": [
         "e2e/alternating-turns.spec.ts",
         "e2e/battle-controls-everywhere.spec.ts",
+        "e2e/battle-notifications.spec.ts",
         "e2e/battle-orders-in-place.spec.ts",
+        "e2e/battle-pad-stability.spec.ts",
         "e2e/compact-battle.spec.ts",
         "e2e/floating-roster.spec.ts",
         "e2e/movement-consequences.spec.ts"
@@ -464,7 +466,7 @@
         "src/components/gameplay/battleMovement/useIntentComposerMap.ts",
         "packages/engine/src/lib/battle-session/planning/movementPlan.ts",
         "src/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries.ts",
-        "src/components/gameplay/FacingPicker.tsx",
+        "src/components/gameplay/FacingPicker.model.ts",
         "src/components/gameplay/overlays/FacingPickerOverlay.tsx",
         "src/components/gameplay/MovementIntentComposer/*.tsx",
         "src/components/gameplay/MovementIntentComposer/index.ts",

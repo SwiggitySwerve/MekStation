@@ -23,10 +23,13 @@ import type { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchSto
 import { recordCampaignReceipt } from '@/lib/multiplayer/server/history/__tests__/rewindReceipt.test-helpers';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import commitHandler from '@/pages/api/matches/[id]/rewind-commit';
+import previewHandler from '@/pages/api/matches/[id]/rewind-preview';
 import {
   CombatEndReason,
   type ICombatOutcome,
 } from '@/types/combat/CombatOutcome';
+import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { createGameEndedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 
 import { type IHolder, mintHolder } from '../holders.test-helpers';
 import { activeMatchMeta } from '../matchFixtures.test-helpers';
@@ -34,6 +37,7 @@ import {
   callRewindRoute,
   closeRewindRoom,
   HEAD_REVISION,
+  liveHead,
   openRewindRoom,
   phaseEvent,
   rewindBody,
@@ -157,6 +161,53 @@ describe('POST /api/matches/[id]/rewind-commit', () => {
     expect(json.effectiveGeneration).toBe(prior + 1);
     expect(effectiveGeneration()).toBe(prior + 1);
   });
+
+  it.each([
+    ['concedes', 'match-completed'],
+    ['advances the phase', 'STALE_REVISION'],
+  ] as const)(
+    'refuses the original GM preview after the opponent %s without changing history',
+    async (action, reason) => {
+      const request = { id: MATCH_ID, bearer: host.wire, body: body() };
+      expect(await callRewindRoute(previewHandler, request)).toMatchObject({
+        status: 200,
+        json: { kind: 'preview' },
+      });
+
+      const conceded = action === 'concedes';
+      const event = conceded
+        ? createGameEndedEvent(
+            MATCH_ID,
+            HEAD_REVISION,
+            1,
+            GamePhase.Movement,
+            GameSide.Player,
+            'concede',
+          )
+        : phaseEvent(HEAD_REVISION, MATCH_ID, AT);
+      const saved = await store.appendCommandBatch(MATCH_ID, {
+        commandId: 'opponent-order',
+        actorId: guest.playerId,
+        expectedRevision: HEAD_REVISION,
+        events: [event],
+      });
+      expect(saved.kind).toBe('committed');
+      if (conceded) await store.closeMatch(MATCH_ID);
+      expect(liveHead(db, MATCH_ID).revision).toBe(HEAD_REVISION + 1);
+      const before = census();
+      const events = await store.getEvents(MATCH_ID);
+
+      expect(await callRewindRoute(commitHandler, request)).toMatchObject({
+        status: 409,
+        json: { kind: 'refused', reason },
+      });
+      expect(census()).toStrictEqual(before);
+      expect(await store.getEvents(MATCH_ID)).toStrictEqual(events);
+      expect((await store.getMatchMeta(MATCH_ID)).status).toBe(
+        conceded ? 'completed' : 'active',
+      );
+    },
+  );
 
   it('refuses a seated non-host with 403 and writes nothing', async () => {
     const before = census();

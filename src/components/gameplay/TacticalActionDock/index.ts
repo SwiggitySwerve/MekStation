@@ -1,5 +1,5 @@
 export { TacticalActionDock } from './TacticalActionDock';
-export { ChoiceField } from './TacticalActionDock.gmFields';
+export { ChoiceField } from '../compactBattle/BattleFields';
 export { useFormInView } from './useFormInView';
 export { GmValueEntry } from './TacticalActionDock.gmValueEntry';
 export {

@@ -3,21 +3,16 @@ import React from 'react';
 import type { TargetProjection } from './TacticalUnitInspectorViewPrimitives';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { BattleRow, BattleSection } from '../compactBattle/BattleWindow';
+import { TARGET_BAND_LABEL } from './damageBandLabels';
 import {
   ExactStatRows,
   InfoRow,
+  inspectorIdentity,
   StatusFlags,
-  conditionBadges,
 } from './TacticalUnitInspectorViewPrimitives';
 
-export const TARGET_BAND_LABEL: Record<TargetProjection['damageBand'], string> =
-  {
-    pristine: 'Pristine',
-    'lightly-damaged': 'Lightly Damaged',
-    'moderately-damaged': 'Moderately Damaged',
-    'heavily-damaged': 'Heavily Damaged',
-    crippled: 'Crippled',
-  };
+export { TARGET_BAND_LABEL };
 
 const TARGET_BAND_COLOR: Record<string, string> = {
   pristine: 'text-tactical-success',
@@ -29,34 +24,33 @@ const TARGET_BAND_COLOR: Record<string, string> = {
 
 function TargetHeader({
   projection,
-  loss,
 }: {
-  readonly loss: boolean;
   readonly projection: TargetProjection;
 }): React.ReactElement {
+  const { name, designation } = inspectorIdentity(projection);
   return (
-    <header className="border-tactical-opposing/40 border-b pb-2">
+    <header>
       <span className="sr-only">Opposing unit:</span>
-      <div className="flex flex-wrap items-center justify-between gap-1">
+      <BattleRow className="flex-wrap">
         <div
-          className="text-tactical-opposing text-sm font-semibold"
+          className="text-tactical-opposing mr-auto min-w-0 text-sm font-semibold"
           data-testid="inspector-unit-name"
         >
-          {projection.name}
+          {name}
         </div>
-        {loss && <StatusFlags badges={conditionBadges(projection)} />}
-      </div>
-      {projection.chassis !== null && (
+        <StatusFlags projection={projection} />
+        {!projection.destroyed && !projection.isExact && (
+          <div className="text-tactical-text-secondary text-xs italic">
+            Rough intel
+          </div>
+        )}
+      </BattleRow>
+      {designation && (
         <div
-          className="text-text-theme-muted text-xs"
+          className="text-tactical-text-secondary px-2 pb-1 text-xs"
           data-testid="inspector-chassis"
         >
-          {projection.chassis}
-        </div>
-      )}
-      {!projection.isExact && (
-        <div className="text-text-theme-secondary text-xs italic">
-          Rough intel
+          {designation}
         </div>
       )}
     </header>
@@ -83,7 +77,7 @@ function DamageBandRow({
     <InfoRow
       label={label}
       testId="inspector-damage-band"
-      valueClassName={`font-medium ${TARGET_BAND_COLOR[projection.damageBand] ?? 'text-text-theme-primary'}`}
+      valueClassName={`font-normal ${TARGET_BAND_COLOR[projection.damageBand] ?? 'text-text-theme-primary'}`}
     >
       {TARGET_BAND_LABEL[projection.damageBand] ?? projection.damageBand}
     </InfoRow>
@@ -106,22 +100,28 @@ export function TargetView({
 }): React.ReactElement {
   const loss = !!useBattleSurface()?.finished && projection.destroyed;
   return (
-    <div
-      className="flex flex-col gap-2 p-3"
-      data-testid="inspector-target"
-      data-loss={loss || undefined}
-    >
-      <TargetHeader projection={projection} loss={loss} />
-      {shockSigns}
-      <DamageBandRow projection={projection} smallUnit={!!smallUnit} />
-      {smallUnit
-        ? projection.isExact && smallUnit
-        : projection.isExact && <ExactStatRows projection={projection} />}
-      {!loss && <StatusFlags badges={conditionBadges(projection)} />}
-      {statusLines.length > 0 && (
-        <p className="text-xs font-medium" data-testid="inspector-swarm">
-          {statusLines.join(' · ')}
-        </p>
+    <div data-testid="inspector-target" data-loss={loss || undefined}>
+      <BattleSection>
+        <TargetHeader projection={projection} />
+      </BattleSection>
+      {/* A wreck can retain most of its armor. Keep exact counts, but its
+          condition is Destroyed regardless of the remaining armor band. */}
+      {(!projection.destroyed || projection.isExact) && (
+        <BattleSection className="flex min-h-7 flex-col justify-center gap-2 px-2 py-1">
+          {!projection.destroyed && (
+            <>
+              {shockSigns}
+              <DamageBandRow projection={projection} smallUnit={!!smallUnit} />
+            </>
+          )}
+          {projection.isExact &&
+            (smallUnit || <ExactStatRows projection={projection} />)}
+          {!projection.destroyed && statusLines.length > 0 && (
+            <p className="text-xs font-normal" data-testid="inspector-swarm">
+              {statusLines.join(' · ')}
+            </p>
+          )}
+        </BattleSection>
       )}
     </div>
   );
@@ -134,7 +134,7 @@ export function RedactedView(): React.ReactElement {
       data-testid="inspector-redacted"
       aria-label="Unknown contact — no intelligence available"
     >
-      <div className="text-text-theme-muted text-sm font-medium">
+      <div className="text-text-theme-muted text-sm font-normal">
         Unknown Contact
       </div>
       <div className="text-text-theme-secondary text-xs">

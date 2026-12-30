@@ -17,7 +17,7 @@ import {
   pilotOrCrewState,
   type PilotOrCrewState,
 } from '../recordSheetLiveFacts';
-import { panelClass } from '../soloUnitDisplay';
+import { panelClass } from './soloReportStyles';
 import { sideLabel, unitStatusLabel } from './soloReviewModel';
 
 /** A dash for a value the unit does not have, said in words to screen readers. */

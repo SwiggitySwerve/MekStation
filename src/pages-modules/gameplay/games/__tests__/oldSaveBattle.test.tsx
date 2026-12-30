@@ -201,7 +201,7 @@ async function selectMover() {
 }
 
 const HOLD = '[data-testid="compact-hold"] button';
-const MELEE = '[data-testid^="physical-attack-declare-"]:not([disabled])';
+const MELEE = '[data-eligible="true"] button:not([disabled])';
 
 /**
  * One order on the screen: hold position, hold fire, a melee attack when one
@@ -228,12 +228,20 @@ async function giveOrder(): Promise<string> {
     await clickId('volley-hold-fire-button');
   } else {
     pressed = 'skip melee';
+    const orders = byId('compact-orders');
+    if (
+      orders &&
+      !orders.disabled &&
+      orders.getAttribute('aria-expanded') !== 'true'
+    )
+      await clickId('compact-orders');
     if (find('[data-testid^="physical-attack-target-unit"]'))
       await click('[data-testid^="physical-attack-target-unit"]');
     if (find(MELEE)) {
       pressed = 'declare melee';
       await click(MELEE);
-    } else await clickId('physical-attack-skip-button');
+      await clickId('physical-forecast-confirm-button');
+    } else await click('button[aria-label="Pass Activation"]');
   }
   await settle();
   if (session().events.length === before)
@@ -363,6 +371,7 @@ describe('a v2.1.3 save on the current screen', () => {
     const shooter = active();
     await clickId('lock-facing');
     // Every weapon that reaches the picked enemy is ordered with it.
+    if (byId('target-list-toggle')) await clickId('target-list-toggle');
     await click('[data-testid="compact-targets"] button');
     await clickId('volley-fire-button');
     expect(
@@ -382,7 +391,7 @@ describe('a v2.1.3 save on the current screen', () => {
   it('skips a melee attack', async () => {
     await openAt(AT.melee);
     const attacker = active();
-    await clickId('physical-attack-skip-button');
+    await click('button[aria-label="Pass Activation"]');
     expect(recorded(GameEventType.PhysicalAttackLocked, attacker)).toHaveLength(
       1,
     );

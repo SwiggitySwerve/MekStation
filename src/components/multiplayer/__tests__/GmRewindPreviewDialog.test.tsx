@@ -127,15 +127,17 @@ describe('GmRewindPreviewDialog — the point to go back to', () => {
     expect(select).toHaveValue('6');
     expect(
       Array.from(select.querySelectorAll('optgroup')).map(({ label }) => label),
-    ).toEqual(['Turn 2', 'Turn 1']);
+    ).toEqual(['Round 2', 'Round 1']);
   });
 
-  it('says the chosen point in full under the list', () => {
+  it('says the chosen point in full on the picker', () => {
     render(<Harness outcome={null} />);
     const select = screen.getByRole('combobox', { name: 'Go Back To' });
-    expect(select).toHaveAccessibleDescription(/^Turn 2, /);
+    expect(select).toHaveAccessibleDescription(/^Round 2, /);
     fireEvent.change(select, { target: { value: '3' } });
-    expect(select).toHaveAccessibleDescription('Turn 1, Movement');
+    expect(select).toHaveAccessibleDescription('Round 1, Movement');
+    expect(select.closest('label')).toHaveTextContent('Round 1, Movement');
+    expect(select).not.toHaveClass('truncate');
   });
 
   it('asks for the effect of another point, and Try Again asks for it again', () => {
@@ -203,9 +205,9 @@ describe('GmRewindPreviewDialog — the point to go back to', () => {
 
   it('describes the point the server answered for', () => {
     render(<Harness outcome={PREVIEW} />);
-    expect(
-      screen.getByTestId('gm-rewind-preview-blast-radius'),
-    ).toHaveTextContent('goes back to Turn 1, Movement');
+    const select = screen.getByTestId('gm-rewind-point');
+    expect(select).toHaveValue('3');
+    expect(select).toHaveAccessibleDescription('Round 1, Movement');
   });
 });
 
@@ -224,17 +226,25 @@ describe('GmRewindPreviewDialog — the preview body', () => {
   it('states the blast radius from the preview rows', () => {
     render(<Harness outcome={PREVIEW} />);
     const body = screen.getByTestId('gm-rewind-preview-blast-radius');
-    expect(body).toHaveTextContent('Turn 1, Movement');
+    expect(body).toHaveTextContent(/later orders/i);
+    expect(body).not.toHaveTextContent('Round 1, Movement');
     expect(body).toHaveTextContent('1 saved record');
-    expect(body).toHaveTextContent('2 people will see');
+    expect(body).toHaveTextContent('Players may see a change.');
   });
 
   it('keeps both answers reachable on a narrow viewport', () => {
     render(<Harness outcome={PREVIEW} />);
     const actions = screen.getByTestId('gm-rewind-preview-actions');
     expect(actions.className).toContain('flex-wrap');
+    expect(
+      screen.getByRole('button', { name: 'Rewind Battle' }),
+    ).toHaveAttribute('data-danger-confirm');
+    expect(screen.getByRole('button', { name: 'Cancel' })).not.toHaveAttribute(
+      'data-danger-confirm',
+    );
     for (const button of Array.from(actions.querySelectorAll('button'))) {
-      expect(button.className).toContain('min-h-[44px]');
+      expect(button).toHaveAttribute('data-battle-action');
+      expect(button).toHaveAccessibleName();
     }
   });
 });
@@ -310,7 +320,9 @@ describe('GmRewindPreviewDialog — keyboard completeness', () => {
     await waitFor(() =>
       expect(screen.getByTestId('gm-rewind-cancel')).toHaveFocus(),
     );
-    expect(screen.getByTestId('gm-rewind-cancel')).toHaveTextContent('Close');
+    expect(screen.getByTestId('gm-rewind-cancel')).toHaveAccessibleName(
+      'Close',
+    );
   });
 
   it('moves focus to a commit refusal', async () => {
@@ -436,11 +448,18 @@ describe('GmRewindPreviewDialog — the overlay', () => {
 
   it('scrolls when the dialog is taller than the viewport', () => {
     render(<Harness outcome={PREVIEW} />);
-    expect(screen.getByTestId('gm-rewind-preview-overlay').className).toMatch(
-      /\boverflow-y-auto\b/,
+    const dialog = screen.getByRole('dialog');
+    const list = dialog.querySelector('[data-battle-scroll]');
+    expect(list).toHaveClass('overflow-auto');
+    expect(list).not.toContainElement(
+      screen.getByTestId('gm-rewind-preview-actions'),
     );
-    // `m-auto` keeps the top reachable; `items-center` clips it on overflow.
-    expect(screen.getByRole('dialog').className).toMatch(/\bm-auto\b/);
+    expect(list).not.toContainElement(
+      screen.getByTestId('gm-rewind-preview-blast-radius'),
+    );
+    expect(list).not.toContainElement(
+      screen.getByTestId('gm-rewind-private-reason'),
+    );
   });
 
   it('a press on the backdrop neither closes the dialog nor reaches the board', () => {
@@ -578,7 +597,9 @@ describe('GmRewindPreviewDialog — the confirm arm', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     // Nothing is left to confirm: the answer and a way out remain.
     expect(screen.queryByTestId('gm-rewind-confirm')).not.toBeInTheDocument();
-    expect(screen.getByTestId('gm-rewind-cancel')).toHaveTextContent('Close');
+    expect(screen.getByTestId('gm-rewind-cancel')).toHaveAccessibleName(
+      'Close',
+    );
   });
 
   it('hands over the private reason and shows it nowhere', async () => {

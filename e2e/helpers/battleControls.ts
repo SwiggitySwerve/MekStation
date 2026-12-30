@@ -63,7 +63,7 @@ const PHASES = [
   'Shooting',
   'Melee',
   'Heat',
-  'End of Turn',
+  'End of Round',
   'Finished',
 ] as const;
 export type BattleStage = (typeof PHASES)[number];
@@ -111,7 +111,7 @@ const PLAYING = PHASES.filter((phase) => phase !== 'Finished');
 /** A unit of the player has the turn. */
 const ACTING = ['Movement', 'Drafted', 'Shooting', 'Melee'] as const;
 /** From the first move on somebody is in view, until the turn ends. */
-const ROUND = [...ACTING, 'Heat', 'End of Turn'] as const;
+const ROUND = [...ACTING, 'Heat', 'End of Round'] as const;
 const MOVING = ['Movement', 'Drafted'] as const;
 const CAMERA = { phone: 'map' } as const;
 const TOOLS = { phone: 'menu' } as const;
@@ -124,15 +124,16 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     find: id('compact-status'),
     name: 'Round {round} {phase}, Turn Order',
     icon: '',
-    reads: /^Round \d+ (Initiative|Movement|Shooting|Melee|Heat|End of Turn)$/,
+    reads:
+      /^R(?: ?ound)? \d+ (Initiative|Movement|Shooting|Melee|Heat|End of Round)$/,
     phases: PLAYING,
   },
   {
     control: 'Result',
     find: id('compact-status'),
-    name: /^Round 1 (· )?Bravo wins Inspect Units Turn Order$/,
-    icon: 'chevron-down',
-    reads: /^Round 1 (· )?Bravo wins$/,
+    name: 'Round 1 You won Inspect Units Turn Order',
+    icon: 'trophy,chevron-down',
+    reads: /^R(?: ?ound)? 1 (· )?You won$/,
     phases: ['Finished'],
   },
   {
@@ -154,7 +155,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Event log',
     find: id('event-log-toggle'),
     name: 'Event log',
-    icon: 'list',
+    icon: 'inbox',
     fold: 'menu',
   },
   {
@@ -197,10 +198,17 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     phases: ROUND,
   },
   {
+    control: 'Objective',
+    find: '[aria-label="Objective"]',
+    name: 'Objective',
+    icon: 'objective',
+    fold: 'menu',
+  },
+  {
     control: 'Eject',
     find: id('command-btn-utility.eject'),
     name: 'Eject (requires confirmation)',
-    icon: 'upload',
+    icon: 'ejected',
     fold: 'menu',
     phases: ACTING,
   },
@@ -290,13 +298,13 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Rotate left',
     find: id('projection-rotate-left'),
     name: /^Rotate tabletop camera left;/,
-    icon: 'rotate-left',
+    icon: 'turn-map-left',
   },
   {
     control: 'Rotate right',
     find: id('projection-rotate-right'),
     name: /^Rotate tabletop camera right;/,
-    icon: 'rotate-right',
+    icon: 'turn-map-right',
   },
   {
     control: 'Tabletop',
@@ -332,7 +340,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     name: 'Map Key',
     icon: 'map-key',
     fold: 'map',
-    phases: ROUND,
+    phases: ACTING,
   },
   {
     control: 'Minimap',
@@ -389,7 +397,15 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
   },
   // The unit.
   {
+    control: 'Forces',
+    find: id('compact-focus'),
+    name: '{unit}, team roster',
+    icon: 'force',
+    phases: ['Initiative', 'First Move', 'Finished'],
+  },
+  {
     control: 'Unit',
+    phases: ROUND,
     find: id('compact-focus'),
     name: '{unit}, team roster',
     icon: '',
@@ -416,9 +432,25 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Dump Ammunition',
     find: '[aria-label="Dump Ammunition"]',
     name: 'Dump Ammunition',
-    icon: 'trash',
+    icon: 'ammo',
     fold: { phone: 'equipment' },
     phases: ACTING,
+  },
+  {
+    control: 'Close targets',
+    find: id('target-list-close'),
+    name: 'Close targets',
+    icon: 'close',
+    phases: ['Shooting'],
+  },
+  {
+    control: 'Side in the turn order',
+    find: '[data-force-heading] button',
+    name: /^(Allied|Enemy) 1$/,
+    reads: /^(Allied|Enemy) 1$/,
+    icon: 'chevron-down',
+    fold: 'roster',
+    rows: true,
   },
   {
     control: 'Unit in the turn order',
@@ -443,7 +475,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     [
       ['Initiative', 'Roll Initiative', 'roll'],
       ['Heat', 'Resolve Heat', 'flame'],
-      ['End of Turn', 'End Turn', 'end-turn'],
+      ['End of Round', 'End Round', 'end-turn'],
     ] as const
   ).map(([phase, name, icon]) => ({
     control: name,
@@ -454,16 +486,16 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
   })),
   {
     control: 'Go first',
-    find: '[aria-label="Initiative order"] button:nth-of-type(1)',
+    find: '[aria-label="Initiative order"] button:nth-of-type(2)',
     name: 'Go first',
-    icon: '',
+    icon: 'first',
     phases: ['First Move'],
   },
   {
     control: 'Let the enemy go first',
-    find: '[aria-label="Initiative order"] button:nth-of-type(2)',
+    find: '[aria-label="Initiative order"] button:nth-of-type(1)',
     name: 'Let the enemy go first',
-    icon: '',
+    icon: 'skip-forward',
     phases: ['First Move'],
   },
   {
@@ -558,7 +590,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Hold Position',
     find: id('movement-lock-in-btn'),
     name: 'Hold Position (lock in as Stationary)',
-    icon: 'pause',
+    icon: 'hold-position',
     fold: ORDERS,
     phases: ['Movement'],
   },
@@ -580,56 +612,53 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Pass',
     find: '[aria-label="Pass Activation"]',
     name: 'Pass Activation',
-    icon: 'skip-forward',
-    fold: ORDERS,
-    phases: ['Melee'],
-  },
-  {
-    control: 'Skip the attack',
-    find: id('compact-panel') + ' ' + id('physical-attack-skip-button'),
-    name: 'Skip',
     icon: 'no-melee',
-    fold: 'orders',
     phases: ['Melee'],
   },
   {
     control: 'Melee target',
     find: '[data-testid^="physical-attack-target-unit-"]',
     name: /^Hunchback HBK-4G/,
-    icon: '',
-    reads: /^Hunchback HBK-4G$/,
-    fold: 'orders',
-    phases: ['Melee'],
-    rows: true,
-  },
-  {
-    control: 'Locked weapons',
-    find: '[data-testid="compact-panel"] summary:not([aria-label])',
-    name: 'Weapons (Locked)',
-    icon: 'lock,weapon,chevron-down',
+    icon: 'check',
+    reads: /^Hunchback HBK-4G 6 attacks$/,
     fold: 'orders',
     phases: ['Melee'],
   },
+  // The sole adjacent Hunchback opens all six legal attacks immediately.
+  ...(
+    [
+      ['kick-leftLeg', 'Kick (L Leg)'],
+      ['kick-rightLeg', 'Kick (R Leg)'],
+      ['punch-leftArm', 'Punch (L Arm)'],
+      ['punch-rightArm', 'Punch (R Arm)'],
+      ['punch-bothArms', 'Punch (Both Arms)'],
+      ['push-body', 'Push'],
+    ] as const
+  ).map(([key, label]) => ({
+    control: label,
+    find: id('physical-attack-preview-toggle-' + key),
+    name: 'Show ' + label + ' preview',
+    icon:
+      key === 'push-body'
+        ? 'to-hit,movement'
+        : key === 'punch-bothArms'
+          ? 'to-hit,impact,to-hit,impact'
+          : 'to-hit,impact',
+    reads:
+      key === 'punch-bothArms'
+        ? /^Punch \(Both Arms\) L \d+\+ \d+ ?% — \d+ R \d+\+ \d+ ?% — \d+$/
+        : /^(Kick \([LR] Leg\)|Punch \([LR] Arm\)|Push) \d+\+ \d+ ?% — \d+( Fall on miss)?$/,
+    fold: 'orders' as const,
+    phases: ['Melee'] as const,
+  })),
   {
-    control: 'Locked orders',
-    find: id('tactical-action-dock-locked-toggle'),
-    name: /^Show \d+ Locked Orders$/,
-    icon: 'lock',
-    reads: /^\d+$/,
+    control: 'Blocked melee attacks',
+    find: id('physical-attack-option-list') + ' > li > button',
+    name: '1 not possible',
+    icon: 'chevron-down',
+    reads: /^1 not possible$/,
     fold: 'orders',
     phases: ['Melee'],
-  },
-  {
-    control: 'Close panel',
-    find: id('compact-panel-close'),
-    name: 'Close panel',
-    icon: 'close',
-    fold: 'orders',
-    phases: ['Melee'],
-    only: {
-      layouts: ['tablet', 'wide'],
-      why: 'On a phone the button that opened the orders closes them.',
-    },
   },
   // Shooting: the torso, then the enemies, then the weapons for one of them.
   ...(['Left', 'Right'] as const).map((side) => ({
@@ -668,7 +697,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Edit facing',
     find: '[aria-label="Edit facing"]',
     name: 'Edit facing',
-    icon: 'lock',
+    icon: 'unlock',
     fold: { phone: 'menu' },
     phases: ['Shooting'],
   },
@@ -676,7 +705,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Edit facing',
     find: '[aria-label="Edit facing"]',
     name: 'Edit facing',
-    icon: 'lock',
+    icon: 'unlock',
     fold: 'weapons',
     phases: ['Shooting'],
     only: {
@@ -687,9 +716,9 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
   {
     control: 'Target',
     find: id('compact-targets') + ' button',
-    name: /^Target \d+, Hunchback, \d+ hex(es)?, \d+ weapons? can reach$/,
-    icon: 'range,weapon',
-    reads: /^\d+ Hunchback \d+ \d+$/,
+    name: /^Hunchback, \d+ hex(es)?, \d+ weapons? can reach \d+\+ \d+%$/,
+    icon: 'range,weapon,chevron-right',
+    reads: /^Hunchback \d+ \d+\+ \d+% \d+$/,
     phases: ['Shooting'],
     rows: true,
   },
@@ -705,9 +734,9 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
   {
     control: 'Chosen target',
     find: id('attack-focused-target'),
-    name: /^Target \d+, Hunchback, back to the targets$/,
+    name: /^Hunchback, back to the targets$/,
     icon: 'chevron-left,range',
-    reads: /^\d+ Hunchback \d+$/,
+    reads: /^Hunchback \d+$/,
     fold: 'weapons',
     phases: ['Shooting'],
   },
@@ -754,19 +783,16 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     icon: 'info',
     fold: 'weapons',
     phases: ['Shooting'],
-    only: {
-      layouts: ['phone'],
-      why: 'A wide screen has the details beside the map.',
-    },
   },
   // The end.
-  {
+  ...([undefined, 'roster'] as const).map((fold) => ({
     control: 'Watch Replay',
     find: id('match-result') + ' a',
     name: 'Watch Replay',
-    icon: 'play',
-    phases: ['Finished'],
-  },
+    icon: 'replay',
+    phases: ['Finished'] as const,
+    fold,
+  })),
 ];
 
 /** Where a listed finding holds. Nothing named means everywhere. */
@@ -786,23 +812,7 @@ type IBattleWords = IFindingPlace & {
   readonly words: RegExp;
 } & ({ readonly step: number } | { readonly why: string });
 
-const ANSWER = 'An answer to a question. No picture tells the two apart.';
-const RESULT = 'A heading or a link on the result of a finished battle.';
-
-export const WORDS: readonly IBattleWords[] = [
-  { control: 'Go first', words: /^Go first$/, why: ANSWER },
-  {
-    control: 'Let the enemy go first',
-    words: /^Let the enemy go first$/,
-    why: ANSWER,
-  },
-  {
-    control: 'Result',
-    words: /^Round 1 (· )?Bravo wins Inspect Units$/,
-    why: RESULT,
-  },
-  { control: 'Watch Replay', words: /^Watch Replay$/, why: RESULT },
-];
+export const WORDS: readonly IBattleWords[] = [];
 
 /** Buttons a finger cannot hit well yet. */
 export const TOO_SMALL: readonly (IFindingPlace & {
@@ -870,6 +880,15 @@ const readButtons = (page: Page, scope: string): Promise<IShown[]> =>
       /** Text a player can see, not what is kept for a screen reader. */
       const wordsOn = (button: Element) => {
         const words: string[] = [];
+        const round = button.querySelector(
+          '[data-testid="turn-number"] > span',
+        );
+        if (
+          round &&
+          seen(round) &&
+          getComputedStyle(round, '::before').content === '"R"'
+        )
+          words.push('R');
         const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
           const holder = node.parentElement!;
@@ -966,10 +985,10 @@ const SCOPES: Readonly<Partial<Record<Fold, string>>> = {
   facing: id('attack-intent-composer'),
   weapons: id('attack-intent-composer'),
 };
-/** Hold and Pass open with the orders, in their own place of the corner. Where
- * the orders do not fold, they stand there already. */
-const scopeOf = (fold: Fold, layout: BattleLayout): string =>
-  fold === 'orders' && layout in ORDERS
+/** Movement folds Hold and Pass into Orders. The melee pass already stands
+ * beside the swords and is checked on the resting board. */
+const scopeOf = (fold: Fold, { size, phase }: IBattleState): string =>
+  fold === 'orders' && size.layout in ORDERS && phase !== 'Melee'
     ? [PANEL, id('compact-hold'), id('compact-pass')].join(', ')
     : (SCOPES[fold] ?? PANEL);
 
@@ -1042,7 +1061,7 @@ async function look(
   const say = (text: string) => problems.push(`${at}: ${text}`);
   const shown = await readButtons(
     page,
-    open ? scopeOf(open, size.layout) : '[data-battle-root]',
+    open ? scopeOf(open, state) : '[data-battle-root]',
   );
   const here = BATTLE_CONTROLS.map((control) => {
     const difference = differenceOf(control, state);
@@ -1141,6 +1160,7 @@ async function look(
 /** A row in a list adds a mark for what its unit did; a chosen speed a tick. */
 const iconFits = (control: IBattleControl, icon: string, wanted: string) =>
   icon === wanted ||
+  (control.control === 'Side in the turn order' && icon === 'chevron-up') ||
   (!!control.rows && icon.startsWith(wanted)) ||
   (control.control === 'Speeds' && icon === 'drawing');
 
@@ -1207,7 +1227,7 @@ export async function checkFoldedControls(
     if (!(await trigger.isVisible()))
       await page.getByTestId('compact-menu').click();
     await trigger.click();
-    await expect(page.locator(scopeOf(fold, layout)).first()).toBeVisible();
+    await expect(page.locator(scopeOf(fold, state)).first()).toBeVisible();
     problems.push(...(await checkBattleControls(page, state, met, fold)));
     await page.keyboard.press('Escape');
     await expectPanelClosed(page);

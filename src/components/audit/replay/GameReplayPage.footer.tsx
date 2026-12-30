@@ -5,6 +5,7 @@ import type { IReplayEventLine } from '@/components/gameplay/battleLog/replayEve
 import type { IGameEvent } from '@/types/gameplay';
 
 import { ReplayControls, ReplayTimeline } from '@/components/audit/replay';
+import { BattleWindow } from '@/components/gameplay/compactBattle/BattleWindow';
 import { formatSpeed } from '@/hooks/replay';
 
 import type { ReplayTransport } from './GameReplayPage.types';
@@ -31,17 +32,27 @@ export function ReplayFooter({
   currentLine,
 }: IReplayFooterProps): React.ReactElement {
   return (
-    <div className="bg-surface-base/85 lg:bg-surface-base border-edge-box grid shrink-0 items-center gap-1 border-t py-1 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] backdrop-blur-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-3 lg:p-3">
-      {currentLine && (
-        // A fixed height keeps the map's framing still from event to event.
-        <p
-          data-testid="replay-current-line"
-          className="text-text-theme-primary line-clamp-2 h-8 text-center text-xs leading-4 sm:col-span-2 sm:line-clamp-1 sm:h-4"
-        >
-          <ReplayEventText line={currentLine} />
-        </p>
-      )}
-      <div className="min-w-0 sm:row-span-2">
+    <BattleWindow
+      at="playback"
+      className="grid shrink-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-2 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] pl-[max(0.5rem,env(safe-area-inset-left))] sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]"
+    >
+      <div className="min-w-0 text-xs leading-4">
+        <ReplayProgress
+          replay={replay}
+          events={events}
+          showEventCount={showEventCount}
+        />
+        {currentLine && (
+          <p
+            data-testid="replay-current-line"
+            className="text-text-theme-secondary truncate"
+            title={currentLine.text}
+          >
+            <ReplayEventText line={currentLine} />
+          </p>
+        )}
+      </div>
+      <div className="min-w-0">
         <ReplayTimeline
           progress={replay.progress}
           markers={replay.markers}
@@ -50,20 +61,15 @@ export function ReplayFooter({
           events={events}
         />
       </div>
-      <div className="flex items-center justify-center">
+      <div className="col-span-full flex items-center justify-center sm:col-span-1">
         <ReplayControls {...replayControlProps(replay)} />
       </div>
-      <ReplayProgress
-        replay={replay}
-        events={events}
-        showEventCount={showEventCount}
-      />
-    </div>
+    </BattleWindow>
   );
 }
 
 /**
- * Status line under the controls: the cursor's own turn and stage from the
+ * Status line above the controls: the cursor's own turn and stage from the
  * displayed prefix, plus playback state. A stopped replay asks for Play only
  * while the cursor sits at the start.
  */
@@ -78,7 +84,7 @@ function ReplayProgress({
   );
   const atStart = replay.currentIndex <= 0;
   return (
-    <div className="text-text-theme-muted flex flex-wrap items-center justify-center gap-x-2 text-center text-xs leading-4 lg:text-sm">
+    <div className="text-text-theme-muted flex flex-col text-xs leading-4 lg:text-sm">
       {showEventCount && (
         <span>
           Event {replay.currentIndex + 1} of {replay.totalEvents}
@@ -86,23 +92,25 @@ function ReplayProgress({
       )}
       {current && (
         <span
-          className="text-text-theme-primary font-normal"
+          className="text-text-theme-primary truncate font-normal"
           data-testid="replay-current-stage"
         >
           {formatReplayCurrentStage(current)}
         </span>
       )}
-      {replay.playbackState === 'playing' && (
-        <span className="text-emerald-400">
-          Playing at {formatSpeed(replay.speed)}
-        </span>
-      )}
-      {replay.playbackState === 'paused' && (
-        <span className="text-amber-400">Paused</span>
-      )}
-      {replay.playbackState === 'stopped' && atStart && (
-        <span>Press Play to start</span>
-      )}
+      <span className="sr-only">
+        {replay.playbackState === 'playing' && (
+          <span className="text-emerald-400">
+            Playing at {formatSpeed(replay.speed)}
+          </span>
+        )}
+        {replay.playbackState === 'paused' && (
+          <span className="text-amber-400">Paused</span>
+        )}
+        {replay.playbackState === 'stopped' && atStart && (
+          <span>Press Play to start</span>
+        )}
+      </span>
     </div>
   );
 }

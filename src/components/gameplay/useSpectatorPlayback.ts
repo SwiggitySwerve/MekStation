@@ -4,9 +4,9 @@ import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort'
 
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 
-import type { SpectatorSpeed } from './SpectatorView.logic';
+type SpectatorSpeed = 1 | 2 | 4;
 
-import { speedToInterval } from './SpectatorViewPanels';
+const speedToInterval = (speed: SpectatorSpeed) => 1200 / speed;
 
 interface UseSpectatorPlaybackArgs {
   readonly interactiveSession: IGameplaySessionPort | null;

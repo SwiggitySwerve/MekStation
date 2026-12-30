@@ -390,6 +390,20 @@ export function buildTokens3D(
 
 // ---------------------------------------------------------------- camera
 
+// Only use projected pieces. A last-known contact must never get a name.
+export function orbitFocus(tokens: readonly IToken3D[]): IToken3D | undefined {
+  return (
+    tokens.find((token) => token.isActive && !token.dimmed) ??
+    tokens.find((token) => token.isSelected && !token.dimmed)
+  );
+}
+
+/** Tilt toward overhead on tall displays to use more of the vertical field
+ * without zooming past the outside hexes. Dragging overrides this default. */
+export function restingPolarAngle(aspect: number): number {
+  return 0.9 - Math.min(0.35, Math.max(0, (1 - aspect) * 0.65));
+}
+
 export const HEADING_COUNT = 6;
 const HEADING_STEP_RADIANS = Math.PI / 3;
 
@@ -417,7 +431,107 @@ export function shortestTurn(from: number, to: number): number {
   return delta;
 }
 
-/** Initial orbit distance that fits a board of the given extent. */
-export function fitCameraDistance(extent: number): number {
-  return Math.min(90, Math.max(10, extent * 2 + 4));
+export const ORBIT_FOV = 40;
+
+/** Keep the normal tabletop framing when it fits. The
+ * horizontal frustum must clear the board, including the outer hex edges,
+ * at every orbit heading. The side plane is distance * sin(half-angle)
+ * from the centre, not distance * tan(half-angle). */
+export function fitCameraDistance(extent: number, aspect: number): number {
+  const halfAngle = Math.atan(aspect * Math.tan((ORBIT_FOV * Math.PI) / 360));
+  const horizontalFit = (extent + 1) / Math.sin(halfAngle);
+  return Math.min(
+    90 / Math.min(1, aspect),
+    Math.max(10, extent * 2 + 4, horizontalFit),
+  );
+}
+
+/** Use spare space on a tall screen without losing a unit as the board turns.
+ * Manual zoom remains relative to this resting distance. */
+export function inspectionDistance(
+  extent: number,
+  outerUnit: number,
+  aspect: number,
+): number {
+  const board = fitCameraDistance(extent, aspect);
+  if (aspect >= 1) return board;
+  const pieces = fitCameraDistance(outerUnit + 1, aspect);
+  return Math.min(board, Math.max(board * Math.max(0.76, aspect), pieces));
+}
+
+export interface IOrbitAnchor extends IWorldPoint {
+  readonly baseY?: number;
+}
+
+// Orbit uses one world unit from the hex centre to each vertex.
+export const HEX_CORNERS = Array.from({ length: 6 }, (_, i) => ({
+  x: Math.cos(headingToAzimuth(i)),
+  z: Math.sin(headingToAzimuth(i)),
+}));
+
+/** On a phone, fit the opening formation in the current camera axes. An
+ * end-on view can use the long axis instead of fitting an empty board rim.
+ * The projection is perspective: a nearer unit needs extra distance. */
+export function orbitFrame(
+  extent: number,
+  units: readonly IOrbitAnchor[],
+  width: number,
+  height: number,
+  azimuth: number,
+  phone: boolean,
+): { center: IWorldPoint; distance: number; lift: number; shift: number } {
+  const aspect = width / height;
+  if (!phone || !units.length) {
+    const outer = units.reduce((r, p) => Math.max(r, Math.hypot(p.x, p.z)), 0);
+    return {
+      center: { x: 0, z: 0 },
+      distance: inspectionDistance(extent, outer, aspect),
+      lift: 0,
+      shift: 0,
+    };
+  }
+  const xs = units.map((p) => p.x);
+  const zs = units.map((p) => p.z);
+  const center = {
+    x: (Math.min(...xs) + Math.max(...xs)) / 2,
+    z: (Math.min(...zs) + Math.max(...zs)) / 2,
+  };
+  const tilt = restingPolarAngle(aspect);
+  const tan = Math.tan((ORBIT_FOV * Math.PI) / 360);
+  const c = Math.cos(azimuth);
+  const s = Math.sin(azimuth);
+  // Leave room for tags above and the controls below the formation.
+  const landscape = aspect > 1;
+  // The View flyout occupies one side in landscape. On the smallest
+  // upright boards only an end-on view needs room beside the movement pad.
+  const right = landscape
+    ? Math.min(236, width * 0.42)
+    : Math.max(0, 376 - width) * c * c;
+  const shift = (right / height) * tan;
+  const lift = Math.min(0.1, 72 / height);
+  const horizontal = tan * Math.max(0.1, (width - right - 40) / height);
+  const vertical = tan * Math.max(0.3, 1 - lift - 100 / height);
+  let distance = Math.max(10, Math.min(landscape ? 18 : 29, extent * 2.6 + 4));
+  for (const unit of units) {
+    const y = unit.baseY ?? 0;
+    for (const corner of HEX_CORNERS) {
+      const dx = unit.x + corner.x - center.x;
+      const dz = unit.z + corner.z - center.z;
+      const across = dx * c - dz * s;
+      const along = dx * s + dz * c;
+      const depth = along * Math.sin(tilt) + y * Math.cos(tilt);
+      const down = along * Math.cos(tilt) - y * Math.sin(tilt);
+      // Fit the actual hex top, including the near corners that project
+      // farther from the optical axis than the ground anchor does.
+      distance = Math.max(
+        distance,
+        depth +
+          Math.max(
+            Math.abs(across - depth * shift) / horizontal,
+            Math.abs(down - depth * lift * tan) / vertical,
+          ),
+      );
+    }
+  }
+  return { center, distance, lift: lift * tan, shift };
 }

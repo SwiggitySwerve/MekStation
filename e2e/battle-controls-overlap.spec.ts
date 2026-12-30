@@ -80,7 +80,7 @@ async function measure(page: Page, state: string, equipment = false) {
     await page.setViewportSize({ width, height });
     const at = `${state} at ${width} x ${height}`;
     expect.soft(await controlOverlaps(page), at).toEqual([]);
-    if (state !== 'Match Details') await expectClearBoard(page, state);
+    await expectClearBoard(page, state);
     if (state === 'I Am Here') {
       // Every pointer or key event answers this question. Stay hands-off
       // while testing each size, then acknowledge it once on the last one.

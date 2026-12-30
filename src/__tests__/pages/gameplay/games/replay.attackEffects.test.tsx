@@ -56,6 +56,7 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
   HexMapDisplay: (props: {
     mapId?: string;
     projectionMode?: string;
+    overlayChildren?: React.ReactNode;
     radius: number;
     tokens: readonly { unitId: string }[];
     events?: readonly { id: string }[];
@@ -66,6 +67,7 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
       data-map-id={props.mapId}
       data-token-count={props.tokens.length}
     >
+      {props.overlayChildren}
       <div
         data-testid="attack-effects-layer-mock"
         data-map-id={props.mapId}
@@ -281,12 +283,17 @@ describe('Standalone replay load recovery', () => {
     jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200, log));
     render(<GameReplayPage />);
     await screen.findByTestId('replay-loaded-source');
+    fireEvent.click(screen.getByRole('button', { name: 'Replay Details' }));
     const detail = screen.getByRole('region', { name: 'Current Event' });
     expect(detail).toHaveTextContent(/Event\s*1\s*\/\s*2/);
-    expect(detail).toHaveTextContent('#10');
+    expect(
+      screen.getByRole('slider', { name: 'Timeline Scrubber' }),
+    ).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Event 10,/));
     fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
     expect(detail).toHaveTextContent(/Event\s*2\s*\/\s*2/);
-    expect(detail).toHaveTextContent('#87');
+    expect(
+      screen.getByRole('slider', { name: 'Timeline Scrubber' }),
+    ).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Event 87,/));
   });
 
   it('reports only the shot and mount known at this cursor, including after a rewind', async () => {
@@ -327,10 +334,13 @@ describe('Standalone replay load recovery', () => {
     jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200, log));
     render(<GameReplayPage />);
     await screen.findByTestId('replay-loaded-source');
+    fireEvent.click(screen.getByRole('button', { name: 'Replay Details' }));
     const detail = screen.getByRole('region', { name: 'Current Event' });
     const next = screen.getByRole('button', { name: /step forward/i });
     const checkShot = () => {
-      expect(detail).toHaveTextContent('#47');
+      expect(
+        screen.getByRole('slider', { name: 'Timeline Scrubber' }),
+      ).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Event 47,/));
       expect(detail).toHaveTextContent(
         /Atlas AS7-D.*Medium Laser hit Stalker STK-3F/,
       );
@@ -343,7 +353,9 @@ describe('Standalone replay load recovery', () => {
     for (let i = 0; i < 3; i++) fireEvent.click(next);
     checkShot();
     fireEvent.click(next);
-    expect(detail).toHaveTextContent('#84');
+    expect(
+      screen.getByRole('slider', { name: 'Timeline Scrubber' }),
+    ).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Event 84,/));
     expect(detail).not.toHaveTextContent('5 damage');
     fireEvent.click(screen.getByRole('button', { name: /step backward/i }));
     checkShot();
@@ -382,6 +394,7 @@ describe('Standalone replay load recovery', () => {
     jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200, log));
     render(<GameReplayPage />);
     await screen.findByTestId('replay-loaded-source');
+    fireEvent.click(screen.getByRole('button', { name: 'Replay Details' }));
     fireEvent.click(screen.getByRole('button', { name: 'Battle Log' }));
     fireEvent.click(
       screen.getByRole('button', {
@@ -390,7 +403,9 @@ describe('Standalone replay load recovery', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Current Event' }));
     const detail = screen.getByRole('region', { name: 'Current Event' });
-    expect(detail).toHaveTextContent('#60');
+    expect(
+      screen.getByRole('slider', { name: 'Timeline Scrubber' }),
+    ).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Event 60,/));
     expect(detail).toHaveTextContent('From 0,-2 to -1,0');
     fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
     expect(detail).toHaveTextContent(
@@ -405,6 +420,7 @@ describe('Standalone replay load recovery', () => {
       .mockResolvedValueOnce(matchResponse(200, makeUploadedEvents()));
     render(<GameReplayPage />);
     await screen.findByTestId('replay-loaded-source');
+    fireEvent.click(screen.getByRole('button', { name: 'Replay Details' }));
     const next = () => screen.getByRole('button', { name: /step forward/i });
     fireEvent.click(next());
     expect(next()).toBeDisabled();
@@ -431,6 +447,7 @@ describe('Standalone replay load recovery', () => {
       .mockResolvedValueOnce(matchResponse(200, makeUploadedEvents()));
     const view = render(<GameReplayPage />);
     await screen.findByTestId('replay-loaded-source');
+    fireEvent.click(screen.getByRole('button', { name: 'Replay Details' }));
     act(() =>
       capturedLoader.onEventsLoaded?.(makeUploadedEvents(), 'private.jsonl'),
     );
@@ -447,6 +464,23 @@ describe('Standalone replay load recovery', () => {
     render(<GameReplayPage />);
     const layer = await screen.findByTestId('attack-effects-layer-mock');
     expect(mockDemoRecording).toHaveBeenCalledTimes(1);
+    const toggle = screen.getByRole('button', { name: 'Replay Details' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('jsonl-loader-mock')).toBeNull();
+    expect(screen.getByTestId('replay-current-line')).toBeVisible();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const details = screen.getByRole('region', { name: 'Replay Details' });
+    expect(details).toHaveFocus();
+    fireEvent.keyDown(details, { key: 'Escape' });
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('replay-current-line')).toBeNull();
+    expect(screen.queryByTestId('replay-event-count')).toBeNull();
+    expect(screen.getByTestId('replay-current-event')).toHaveTextContent(
+      'Event 1 / 2',
+    );
     expect(screen.getByTestId('jsonl-loader-mock')).toHaveAttribute(
       'data-clear-name',
       'Clear Demo Replay',
@@ -455,6 +489,18 @@ describe('Standalone replay load recovery', () => {
       'data-source',
       'Loaded from match log',
     );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Close Replay Details' }),
+    );
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveFocus();
+    fireEvent.keyDown(toggle, { key: 'ArrowRight' });
+    expect(layer).toHaveAttribute('data-event-count', '1');
+    toggle.blur();
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    expect(layer).toHaveAttribute('data-event-count', '2');
+    fireEvent.keyDown(document.body, { key: 'Home' });
+    expect(screen.getByTestId('replay-current-line')).toBeVisible();
     expect(screen.getByTestId('hex-map-display-mock')).toHaveAttribute(
       'data-projection',
       'tabletop',
@@ -558,6 +604,7 @@ describe('Standalone replay load recovery', () => {
     expect(screen.getByTestId('replay-loaded-source')).toHaveTextContent(
       'Loaded from file',
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Replay Details' }));
     fireEvent.click(screen.getByRole('button', { name: 'Clear upload.jsonl' }));
     expect(screen.getByRole('alert')).toHaveTextContent(/not found/i);
     expect(global.fetch).toHaveBeenCalledTimes(1);
@@ -570,6 +617,7 @@ describe('Standalone replay load recovery', () => {
       .mockResolvedValueOnce(matchResponse(200, persisted));
     render(<GameReplayPage />);
     await screen.findByTestId('replay-loaded-source');
+    fireEvent.click(screen.getByRole('button', { name: 'Replay Details' }));
     act(() =>
       capturedLoader.onEventsLoaded?.(makeUploadedEvents(), 'upload.jsonl'),
     );
@@ -627,6 +675,7 @@ describe('Standalone replay load recovery', () => {
       'data-event-count',
       '2',
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Replay Details' }));
     fireEvent.click(screen.getByRole('button', { name: 'Clear upload.jsonl' }));
     expect(screen.getByTestId('replay-loaded-source')).toHaveTextContent(
       'Loaded from match log',

@@ -67,6 +67,9 @@ function mockFetch(
   status = 200,
   head: typeof HEAD | null = HEAD,
   rewindPoints = POINTS,
+  answer:
+    | GmRewindPreviewOutcome
+    | Promise<GmRewindPreviewOutcome> = PREVIEW_ANSWER,
 ) {
   const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -87,8 +90,7 @@ function mockFetch(
     }
     return {
       status: 200,
-      json: async () =>
-        url.endsWith('/rewind-preview') ? PREVIEW_ANSWER : COMMITTED,
+      json: async () => (url.endsWith('/rewind-preview') ? answer : COMMITTED),
     } as Response;
   });
   global.fetch = fetchMock as typeof fetch;
@@ -187,7 +189,10 @@ describe('useGmRewindProducers', () => {
   });
 
   it('lists the points and confirms the one the GM chose', async () => {
-    const fetchMock = mockFetch();
+    const fetchMock = mockFetch(200, HEAD, POINTS, {
+      ...PREVIEW_ANSWER,
+      targetRevision: 9,
+    });
     const { result } = mountHook();
     await act(async () => {
       await result.current.onPreviewRewind(9);
@@ -207,6 +212,66 @@ describe('useGmRewindProducers', () => {
         expect.objectContaining({ body: chosen }),
       ],
     ]);
+  });
+
+  it.each([
+    { ...PREVIEW_ANSWER, targetRevision: 9 },
+    {
+      ...PREVIEW_ANSWER,
+      priorHead: { ...PREVIEW_ANSWER.priorHead, revision: 18 },
+    },
+    { kind: 'refused', reason: 'STALE_REVISION', detail: 'moved' },
+  ] as const)(
+    'does not arm a mismatched or refused preview %j',
+    async (answer) => {
+      const fetchMock = mockFetch(200, HEAD, POINTS, answer);
+      const { result } = mountHook();
+      await act(async () => {
+        const preview = await result.current.onPreviewRewind();
+        expect(preview.kind).toBe(
+          answer.kind === 'refused' ? 'refused' : 'unavailable',
+        );
+        await expect(result.current.onConfirmRewind()).rejects.toHaveProperty(
+          'name',
+          'GmCombatRewindNotSentError',
+        );
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('does not commit while waiting or let a late preview replace the newer choice', async () => {
+    let reply!: (answer: GmRewindPreviewOutcome) => void;
+    const promise = new Promise<GmRewindPreviewOutcome>((resolve) => {
+      reply = resolve;
+    });
+    const first = mockFetch(200, HEAD, POINTS, promise);
+    const { result } = mountHook();
+    let pending!: Promise<GmRewindPreviewOutcome>;
+    await act(async () => {
+      pending = result.current.onPreviewRewind();
+    });
+    expect(first).toHaveBeenCalledTimes(2);
+    await expect(result.current.onConfirmRewind()).rejects.toHaveProperty(
+      'name',
+      'GmCombatRewindNotSentError',
+    );
+    const second = mockFetch(200, HEAD, POINTS, {
+      ...PREVIEW_ANSWER,
+      targetRevision: 9,
+    });
+    await act(async () => {
+      await result.current.onPreviewRewind(9);
+      reply(PREVIEW_ANSWER);
+      await expect(pending).resolves.toEqual({ kind: 'unavailable' });
+      await result.current.onConfirmRewind();
+    });
+    expect(second).toHaveBeenLastCalledWith(
+      '/api/matches/match-1/rewind-commit',
+      expect.objectContaining({
+        body: JSON.stringify({ ...EXPECTED_BODY, targetRevision: 9 }),
+      }),
+    );
   });
 
   it('sends the private reason with the commit alone', async () => {

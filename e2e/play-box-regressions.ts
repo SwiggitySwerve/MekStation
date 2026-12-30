@@ -29,30 +29,54 @@ const draw = {
   turn: 5,
   payload: { winner: 'draw', reason: 'turn_limit', turns: 5 },
 };
-const screens = (status: string) => [status, status, status];
+function screens(round: number, host: string, guest = host, phone = host) {
+  return [host, guest, phone].map((phase) => ({ round: String(round), phase }));
+}
+
 test('three agreeing labels still have to match the actual result', () => {
-  checkResult(draw, screens('Round 5 · Draw'), true);
-  for (const label of [
-    'Round 4 · Draw',
-    'Round 5 Shooting',
-    'Round 5 · Alpha wins',
+  checkResult(draw, screens(5, 'Draw'), true);
+  for (const results of [
+    screens(4, 'Draw'),
+    screens(5, 'Shooting'),
+    screens(5, 'Alpha wins'),
   ])
-    assert.throws(() => checkResult(draw, screens(label), true));
-  const win = {
-    type: 'game_ended',
-    turn: 4,
-    payload: { winner: 'player', reason: 'destruction', turns: 4 },
-  };
-  checkResult(win, screens('Round 4 · Alpha wins'), false);
-  assert.throws(() => checkResult(win, screens('Round 4 · Alpha wins'), true));
+    assert.throws(() => checkResult(draw, results, true));
   assert.throws(() =>
     checkResult(
       { ...draw, payload: { ...draw.payload, reason: 'destruction' } },
-      screens('Round 5 · Draw'),
+      screens(5, 'Draw'),
       true,
     ),
   );
 });
+
+const win = {
+  type: 'game_ended',
+  turn: 4,
+  payload: { winner: 'player', reason: 'destruction', turns: 4 },
+};
+const alphaWin = screens(4, 'You won', 'You won', 'You lost');
+const bravoWin = screens(4, 'You lost', 'You lost', 'You won');
+
+test('both Alpha seats and the Bravo phone see their own recorded result', () => {
+  checkResult(win, alphaWin, false);
+  checkResult(
+    { ...win, payload: { ...win.payload, winner: 'opponent' } },
+    bravoWin,
+    false,
+  );
+  assert.throws(() => checkResult(win, alphaWin, true));
+});
+
+test('a reversed result or named winner fails even on just one seated page', () => {
+  assert.throws(() => checkResult(win, bravoWin, false));
+  assert.throws(() => checkResult(win, screens(4, 'Alpha wins'), false));
+  for (const index of alphaWin.keys()) {
+    for (const wrong of [bravoWin[index], { round: '4', phase: 'Alpha wins' }])
+      assert.throws(() => checkResult(win, alphaWin.with(index, wrong), false));
+  }
+});
+
 test('a delayed mirror cannot release a second order on the same activation', async () => {
   const readings = [4, 4, 3];
   await waitForActivationChange(4, async () => readings.shift()!);
@@ -131,7 +155,7 @@ test('the sheet follows direct hits and the arm and rear armor lost with a torso
   ]);
 });
 
-const summary = ['destroyed', 'Lightly Damaged'];
+const summary = ['destroyed'];
 const sheet = [
   'destroyed',
   'heat-value=0',
@@ -156,12 +180,22 @@ function verifyLoss(alpha: string[], bravo: string[]) {
     true,
   );
 }
-test('the two Alpha viewers get only the band for a Bravo loss', () => {
+test('the two Alpha viewers get only the destruction sign for a Bravo loss', () => {
   verifyLoss(summary, sheet);
   assert.throws(() => verifyLoss(sheet, summary));
 });
-test('an incorrect opposing band fails even when both viewers agree', () => {
-  assert.throws(() => verifyLoss(['destroyed', 'Pristine'], sheet));
+test('any opposing band on a wreck fails even when both viewers agree', () => {
+  assert.throws(() => verifyLoss(['destroyed', 'Lightly Damaged'], sheet));
+});
+test('a surviving opponent still requires the correct damage band', () => {
+  const verifyBand = (band: string) =>
+    verifyRosterViews(
+      recordedHits(),
+      [{ locust: [band] }, { locust: [band] }, { locust: sheet.slice(1) }],
+      true,
+    );
+  verifyBand('Lightly Damaged');
+  assert.throws(() => verifyBand('Pristine'));
 });
 test('a wrong armor maximum fails even when the remaining points agree', () => {
   assert.throws(() =>

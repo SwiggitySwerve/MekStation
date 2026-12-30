@@ -13,6 +13,7 @@ import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterf
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IAwayState } from '@/types/multiplayer/Protocol';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   commandsAnyUnit,
   mayCommandUnit,
@@ -33,6 +34,7 @@ import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 
 import type { IConcession } from './NetworkedGameSurface.concede';
 
+import { BattleMessage } from '../gameplay/compactBattle/BattleWindow';
 import { isHere, isReconnecting } from './NetworkedGameSurface.away';
 
 interface ICrewCommandInput {
@@ -203,21 +205,34 @@ export function UnitControlNotice({
     unitName,
     markedAway: away?.marked.includes(playerId),
   });
-  // The live region stays mounted, so a sentence that arrives is announced.
   return (
-    <div
-      data-testid="unit-control-notice"
-      role="status"
-      className="flex flex-col gap-1"
-    >
+    <>
+      {/* Keep the live region mounted before a handover and outside the
+          folded list. Only this region announces changes to the crew. */}
+      <span
+        role="status"
+        className="sr-only"
+        data-testid="unit-control-announcement"
+      >
+        {notices.map(({ text }) => text).join(' ')}
+      </span>
       {notices.map(({ text, restored }) => (
-        <p
+        <BattleMessage
+          priority={restored ? 'news' : 'waiting'}
           key={text}
-          className={`rounded-md border px-3 py-2 text-sm ${restored ? 'border-emerald-700/60 bg-emerald-950/90 text-emerald-100' : 'border-amber-700/60 bg-amber-950/90 text-amber-100'}`}
+          aria-live="off"
+          data-testid="unit-control-notice"
         >
-          {text}
-        </p>
+          <span className="flex items-start gap-2">
+            <AppIcon
+              name={restored ? 'check-circle' : 'players'}
+              size="inline"
+              className={restored ? 'text-emerald-300' : 'text-amber-300'}
+            />
+            {text}
+          </span>
+        </BattleMessage>
       ))}
-    </div>
+    </>
   );
 }

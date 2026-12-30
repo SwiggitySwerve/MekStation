@@ -1,0 +1,19 @@
+.summary [data-tone='Good'] {
+  --quirk-tone: var(--color-emerald-400);
+  --quirk-fill: var(--color-emerald-500);
+}
+.summary [data-tone='Bad'] {
+  --quirk-tone: var(--color-red-400);
+  --quirk-fill: var(--color-red-500);
+}
+.summary [data-tone='Unknown'] {
+  --quirk-tone: var(--color-slate-300);
+  --quirk-fill: var(--color-slate-500);
+}
+.summary [data-tone] {
+  background: color-mix(in srgb, var(--quirk-fill) 15%, transparent);
+}
+.summary [data-quirk-kind] {
+  background: var(--quirk-tone);
+  color: black;
+}

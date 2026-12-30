@@ -31,13 +31,14 @@ import {
   BattleSurface,
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
-import { CoverShotPreview, TargetOdds } from '../CoverShotPreview';
+import { CoverShotPreview } from '../CoverShotPreview';
 import { buildCoverShotPreviewModel } from '../CoverShotPreview.model';
 import { MapHeadingPlates } from '../HexMapDisplay.tabletop';
 import { hexToPixel } from '../renderHelpers';
 import {
   TabletopFootprintsContext,
   TabletopProjectionContext,
+  TabletopScaleContext,
 } from '../TabletopContext';
 import { createTabletopProjection } from '../tabletopProjection';
 
@@ -580,70 +581,6 @@ it('keeps the focused roll beside its Mech instead of lifting it over an entire 
   expect(chip.parentElement?.querySelector('line')).toBeInTheDocument();
 });
 
-it('fits a numbered chance diagonally when nearby units fill both axes beside the weapon wheel', () => {
-  const { x, y } = lifted(TARGET);
-  const occupied = [
-    { x: x - 15, y: y - 68, width: 30, height: 136 },
-    { x: x - 70, y: y - 15, width: 140, height: 30 },
-  ];
-  const viewport = { x: x - 100, y: y - 70, width: 200, height: 140 };
-  const { getByTestId } = render(
-    <TabletopProjectionContext.Provider value={stubProjection}>
-      <TabletopFootprintsContext.Provider value={{ occupied, viewport }}>
-        <svg>
-          <TargetOdds
-            targets={[
-              {
-                id: 'red-1',
-                number: 2,
-                hex: TARGET,
-                chance: 42,
-                need: 8,
-                distance: 9,
-              },
-            ]}
-            occupied={[TARGET]}
-          />
-        </svg>
-      </TabletopFootprintsContext.Provider>
-    </TabletopProjectionContext.Provider>,
-  );
-  const chip = getByTestId('compact-target-odds-red-1');
-  expect(chip).toHaveTextContent('#2 42%');
-  const anchor = chip.querySelector('text')!;
-  expect(Math.abs(Number(anchor.getAttribute('x')))).toBeGreaterThan(40);
-  expect(Math.abs(Number(anchor.getAttribute('y')))).toBeGreaterThan(24);
-  expect(chip.parentElement?.querySelector('line')).toBeInTheDocument();
-});
-
-it('keeps the odds visible above the heading when a nearby unit blocks the lower slot', () => {
-  const { x, y } = lifted(TARGET);
-  const occupied = [
-    { x: x - 8, y: y - 33, width: 16, height: 16 },
-    { x: x + 4, y: y + 3, width: 14, height: 18 },
-  ];
-  const { getByTestId } = render(
-    <TabletopProjectionContext.Provider value={stubProjection}>
-      <TabletopFootprintsContext.Provider value={{ occupied, viewport: null }}>
-        <svg>
-          <TargetOdds
-            targets={[
-              { id: 'red-1', hex: TARGET, chance: 42, need: 8, distance: 9 },
-            ]}
-            occupied={[TARGET]}
-          />
-        </svg>
-      </TabletopFootprintsContext.Provider>
-    </TabletopProjectionContext.Provider>,
-  );
-  const badge = getByTestId('compact-target-odds-red-1');
-  expect(badge).toHaveTextContent('8+ 42%');
-  const rect = badge.querySelector('rect')!;
-  expect(
-    Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')),
-  ).toBeLessThan(-33);
-});
-
 it('keeps the cover price clear of a visible neighbour without responding to a hidden unit', () => {
   const projection = createTabletopProjection([TARGET, BLOCKER], new Map(), 0);
   const current = partialCover();
@@ -709,7 +646,118 @@ it('keeps the cover price clear of a visible neighbour without responding to a h
   expect(center()).toEqual(original);
 });
 
-it('places the current gun’s odds at a visible contact and uses just its roll on focus', () => {
+it('keeps every assigned number on the zoomed desktop map when the roll fills the gap below', () => {
+  const scale = 1.4;
+  const viewport = { x: 0, y: 0, width: 1440, height: 900 };
+  // Adjacent Awesome and Thunderbolt. Their heading darts extend beyond
+  // the 40px sights, and the focused target has its roll just below it.
+  const occupied = [
+    { x: 210, y: 172, width: 96, height: 99 },
+    { x: 296, y: 215, width: 92, height: 93 },
+    { x: 205, y: 144, width: 106, height: 24 },
+  ];
+  const screen = (hex: IHexCoordinate) =>
+    hex.q === TARGET.q
+      ? { x: 342 / scale, y: 275 / scale }
+      : { x: 258 / scale, y: 238 / scale };
+  const projection = { ...stubProjection, screen, center: screen };
+  const splitTargets = [
+    { id: 'awesome', position: BLOCKER, number: 1 },
+    { id: 'thunderbolt', position: TARGET, number: 2 },
+  ];
+  const { container, getByTestId } = render(
+    <TabletopScaleContext.Provider value={scale}>
+      <TabletopProjectionContext.Provider value={projection}>
+        <TabletopFootprintsContext.Provider value={{ occupied, viewport }}>
+          <svg>
+            <CoverShotPreview
+              combat={partialCover({ targetCoverHex: undefined })}
+              splitTargets={splitTargets}
+            />
+          </svg>
+        </TabletopFootprintsContext.Provider>
+      </TabletopProjectionContext.Provider>
+    </TabletopScaleContext.Provider>,
+  );
+  expect(getByTestId('cover-shot-preview-need')).toBeVisible();
+  expect(getByTestId('cover-shot-preview-cover')).toBeVisible();
+  for (const { id, number } of splitTargets) {
+    const digit = container.querySelector(`[data-split-target="${id}"]`)!;
+    expect(digit).toHaveTextContent(String(number));
+    expect(digit).toBeVisible();
+    const dx = Number(digit.getAttribute('x'));
+    const dy = Number(digit.getAttribute('y'));
+    expect(Math.hypot(dx, dy)).toBeLessThanOrEqual(60);
+    if (id === 'thunderbolt') expect(dx).toBeGreaterThan(51);
+  }
+});
+
+it.each([43, 277])(
+  'keeps both split numbers beside adjacent units and clear of the roll at x=%i on a 320px board',
+  (x) => {
+    const scale = 0.3;
+    const screen = (hex: IHexCoordinate) => ({
+      x: x / scale,
+      y: (hex.q === TARGET.q ? 304 : 288) / scale,
+    });
+    const projection = { ...stubProjection, screen, center: screen };
+    const occupied = [
+      // The facing arrow, two models and the next row rule out a vertical roll.
+      { x: x - 10, y: 275, width: 20, height: 37 },
+      { x: 0, y: 235, width: 320, height: 38 },
+      { x: 0, y: 317, width: 320, height: 40 },
+    ];
+    const current = combat({
+      toHitModifiers: [...OPEN_MODIFIERS, LIGHT_WOODS],
+    });
+    const surface = {
+      panel: null,
+      shooting: {
+        choices: new Map([['red-1', { combat: current }]]),
+        targetNumbers: new Map([
+          ['red-1', 1],
+          ['red-2', 2],
+        ]),
+      },
+      aim: { intent: { focusedTargetId: 'red-1' } },
+    } as unknown as IBattleSurface;
+    const tokens = [TARGET, BLOCKER].map((position, i) => ({
+      unitId: 'red-' + (i + 1),
+      position,
+      fogStatus: 'visible',
+    })) as IUnitToken[];
+    const viewport = { x: 0, y: 0, width: 320, height: 568 };
+    const { container, getByTestId } = render(
+      <BattleSurface.Provider value={surface}>
+        <TabletopScaleContext.Provider value={scale}>
+          <TabletopProjectionContext.Provider value={projection}>
+            <TabletopFootprintsContext.Provider value={{ occupied, viewport }}>
+              <svg>
+                <BattleShotMarkers tokens={tokens} mapId="board" />
+              </svg>
+            </TabletopFootprintsContext.Provider>
+          </TabletopProjectionContext.Provider>
+        </TabletopScaleContext.Provider>
+      </BattleSurface.Provider>,
+    );
+    const roll = getByTestId('cover-shot-preview-need').querySelector('rect')!;
+    const rollX = Number(roll.getAttribute('x'));
+    const side = x < 160 ? 1 : -1;
+    expect(rollX * side).toBeGreaterThan(0);
+    const digits = container.querySelectorAll('[data-split-target]');
+    expect(digits).toHaveLength(2);
+    for (const digit of digits) {
+      // Relative to each upright hex anchor, beyond the 12px reticle and
+      // on the opposite side from the roll. Keep both near their own units.
+      const dx = Number(digit.getAttribute('x'));
+      expect(dx * -side).toBeGreaterThanOrEqual(17);
+      expect(Math.abs(dx)).toBeLessThanOrEqual(24);
+      expect(Math.abs(Number(digit.getAttribute('y')))).toBeLessThanOrEqual(4);
+    }
+  },
+);
+
+it('rings visible eligible targets only until focus', () => {
   const current = partialCover();
   const option = current.weaponRangeOptions[0];
   const choices = new Map([['red-1', { combat: current, option }]]);
@@ -718,7 +766,14 @@ it('places the current gun’s odds at a visible contact and uses just its roll 
     const visible = tokens.map((t) => ({ ...t, fogStatus: visibility }));
     const surface = {
       panel: null,
-      shooting: { choices, targets: tokens, weaponId: option.weaponId },
+      shooting: {
+        choices,
+        reach: new Map([
+          [option.weaponId, new Map([['red-1', { chance: 42 }]])],
+        ]),
+        targets: tokens,
+        weaponId: option.weaponId,
+      },
       aim: focused
         ? { intent: { focusedTargetId: 'red-1' }, combat: combat() }
         : undefined,
@@ -732,8 +787,12 @@ it('places the current gun’s odds at a visible contact and uses just its roll 
     );
   };
   const { queryByTestId, getByTestId, rerender } = render(board(false));
-  const odds = () => queryByTestId('compact-target-odds-red-1');
-  expect(odds()).toHaveTextContent('8+ 42%');
+  const odds = () => queryByTestId('eligible-target-red-1');
+  expect(odds()?.querySelector('circle')).toHaveAttribute(
+    'stroke-dasharray',
+    '4 4',
+  );
+  expect(odds()).toHaveTextContent(/^$/);
   expect(odds()?.closest('[pointer-events="none"]')).toHaveAttribute(
     'aria-hidden',
     'true',

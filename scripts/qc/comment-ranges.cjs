@@ -1,9 +1,8 @@
 'use strict';
 /**
  * Blanks the comments that `commentRanges` (source-scanner.ts) found. It stands
- * apart from the scanner because it needs no TypeScript: a gate that has the
- * ranges stored does not load the parser. It is a CommonJS file because ES
- * modules, tsx and Jest all load it.
+ * apart from the scanner so a gate can reuse the ranges without parsing the
+ * file again. ES modules, tsx and Jest all load this CommonJS file.
  */
 
 /**

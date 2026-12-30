@@ -17,11 +17,9 @@ import type { IReplayLogRow } from '@/components/gameplay/battleLog/replayLogRow
 import type { IGameEvent } from '@/types/gameplay';
 import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
-import {
-  replayLog,
-  turnLabel,
-} from '@/components/gameplay/battleLog/replayLogRows';
+import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
 import { withRewindRow } from '@/components/gameplay/battleLog/rewindLogRow';
+import { roundLabel } from '@/components/gameplay/battleLog/roundLabel';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogHeading } from '@/components/ui/Log';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
@@ -70,7 +68,7 @@ export interface EventLogDisplayProps {
 // The list takes keyboard focus, but it is as tall as the whole log, so its
 // ring would sit thousands of pixels outside the view: ring the viewport.
 const LIST_FOCUS_RING_ON_VIEWPORT =
-  '[&:has(>[role=list]:focus)]:ring-2 [&:has(>[role=list]:focus)]:ring-accent [&:has(>[role=list]:focus)]:ring-inset';
+  '[&:has(>[role=list]:focus)]:ring-2 [&:has(>[role=list]:focus)]:ring-tactical-text-strong [&:has(>[role=list]:focus)]:ring-inset';
 
 const NO_ROWS: readonly IReplayLogRow[] = [];
 
@@ -185,7 +183,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
     <div
       ref={logWindow.scrollRef}
       onScroll={logWindow.onScroll}
-      className={`border-border-theme-subtle overflow-y-auto border-t ${LIST_FOCUS_RING_ON_VIEWPORT} ${floating ? drawerStyles.scroller : ''}`}
+      className={`border-edge-box overflow-y-auto border-t ${LIST_FOCUS_RING_ON_VIEWPORT} ${floating ? drawerStyles.scroller : ''}`}
       // The window anchors the rows being read itself (useEventLogWindow).
       style={{
         maxHeight: floating ? undefined : maxHeight,
@@ -223,14 +221,14 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
                 aria-current={isActiveMatch ? 'true' : undefined}
                 className={
                   isActiveMatch
-                    ? 'ring-accent bg-surface-raised ring-1 ring-inset'
+                    ? 'ring-tactical-text-strong bg-transparent ring-1 ring-inset'
                     : undefined
                 }
                 data-row-id={row.id}
                 data-row-index={index}
               >
                 {index > 0 && rows[index - 1].turn !== row.turn && (
-                  <LogHeading>{turnLabel(row.turn)}</LogHeading>
+                  <LogHeading>{roundLabel(row.turn)}</LogHeading>
                 )}
                 <EventRow
                   row={row}
@@ -250,24 +248,18 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
     </div>
   );
 
-  // One search bar and one windowed list, inline or inside the drawer.
-  const searchAndList = (
-    <>
-      <EventLogSearchBar
-        query={search.query}
-        onQueryChange={onQueryChange}
-        matchCount={search.matches.length}
-        activePosition={search.activePosition}
-        onStep={onSearchStep}
-        large={floating}
-      />
-      {topTurn !== undefined && (
-        <LogHeading data-testid="event-log-turn">
-          {turnLabel(topTurn)}
-        </LogHeading>
-      )}
-      {scrollerAndRows}
-    </>
+  const searchBar = (
+    <EventLogSearchBar
+      query={search.query}
+      onQueryChange={onQueryChange}
+      matchCount={search.matches.length}
+      activePosition={search.activePosition}
+      onStep={onSearchStep}
+      large={floating}
+    />
+  );
+  const turn = topTurn !== undefined && (
+    <LogHeading data-testid="event-log-turn">{roundLabel(topTurn)}</LogHeading>
   );
 
   const announcer = !isCollapsed && (
@@ -291,13 +283,15 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
           aria-haspopup="dialog"
           aria-label="Event log"
           title={`Search battle history (${eventCountLabel} so far)`}
-          className="focus-visible:outline-accent hover:bg-surface-raised grid size-11 cursor-pointer place-items-center bg-transparent transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
+          className="focus-visible:outline-tactical-text-strong hover:bg-tactical-text/10 grid size-11 cursor-pointer place-items-center bg-transparent transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
           data-testid="event-log-toggle"
         >
-          <AppIcon name="list" className="size-5" aria-hidden="true" />
+          <AppIcon name="inbox" className="size-5" aria-hidden="true" />
         </button>
         {!isCollapsed && (
           <EventLogDrawer
+            searchBar={searchBar}
+            turn={turn}
             eventCount={events.length}
             entryCount={rowCount}
             onClose={closeDrawer}
@@ -305,7 +299,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
             onJumpToLatest={awayFromLatest ? jumpToLatest : undefined}
             onClearSearch={search.query ? () => onQueryChange('') : undefined}
           >
-            {searchAndList}
+            {scrollerAndRows}
             {announcer}
           </EventLogDrawer>
         )}
@@ -315,7 +309,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
 
   return (
     <div
-      className={`border-border-theme-subtle bg-surface-base shrink-0 border-t ${className}`}
+      className={`border-edge-box shrink-0 border-t bg-transparent ${className}`}
       data-testid="event-log"
     >
       <button
@@ -323,11 +317,11 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
         type="button"
         onClick={toggleCollapse}
         aria-expanded={!isCollapsed}
-        className="focus-visible:outline-accent bg-surface-base hover:bg-surface-raised flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
+        className="focus-visible:outline-tactical-text-strong hover:bg-tactical-text/10 flex min-h-11 w-full items-center justify-between gap-2 bg-transparent px-4 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
         data-testid="event-log-toggle"
       >
         <span
-          className="font-medium tabular-nums"
+          className="font-normal tabular-nums"
           data-testid="event-log-count"
         >
           Event Log ({events.length})
@@ -339,7 +333,13 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
         />
       </button>
 
-      {!isCollapsed && <div>{searchAndList}</div>}
+      {!isCollapsed && (
+        <div>
+          {searchBar}
+          {turn}
+          {scrollerAndRows}
+        </div>
+      )}
       {announcer}
     </div>
   );

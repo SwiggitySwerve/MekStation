@@ -268,7 +268,9 @@ describe('a watched battle that ends', () => {
 
   it('keeps the watch screen, with its results, in place of the victory page', () => {
     const session = encounterSession(GameStatus.Completed);
+    const unitWeapons = { aircraft: [] };
     const surface = renderGameSessionBlockingSurface({
+      unitWeapons,
       isLoading: false,
       error: null,
       handleRetry: jest.fn(),
@@ -296,6 +298,7 @@ describe('a watched battle that ends', () => {
     );
 
     expect(surface?.type).toBe(SpectatorView);
+    expect(surface?.props).toHaveProperty('unitWeapons', unitWeapons);
     expect(router.replace).not.toHaveBeenCalled();
   });
 });

@@ -122,8 +122,8 @@ describe('the board of the game master', () => {
     expect(told.type).toBe(GameEventType.UnitRevealed);
     render(board([...OPENING, told]).element);
     openPanel();
-    const known = row('red-1').getByText('Seen on Turn').closest('summary');
-    expect(known).toHaveTextContent(`Seen on Turn ${turn}: Rough Condition`);
+    const known = row('red-1').getByText('Seen on Round').closest('summary');
+    expect(known).toHaveTextContent(`Seen on Round ${turn}: Rough Condition`);
     expect(known!.querySelector('[data-icon-name="clock"]')).not.toBeNull();
     expect(
       row('red-1')
@@ -160,7 +160,7 @@ it('offers the watching host of an open battle its corrections', async () => {
     screen.queryByRole('button', { name: /Correct a Value/ });
   expect(button()).toHaveAccessibleName(/Correct a Value.*GM Tools/);
   fireEvent.click(button()!);
-  fireEvent.click(screen.getByText('Correct a Value', { selector: 'summary' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Correct a Value' }));
   expect(await screen.findByLabelText('Correction')).toBeInTheDocument();
   rerender(board(open, { playerId: 'somebody' }).element);
   expect(button()).not.toBeInTheDocument();
@@ -170,11 +170,23 @@ it('offers the watching host of an open battle its corrections', async () => {
 describe('the corrections of the game master in a hidden battle', () => {
   const openForm = async (): Promise<void> => {
     openPanel();
-    fireEvent.click(screen.getByText('Correct a Value'));
+    fireEvent.click(screen.getByRole('button', { name: 'Correct a Value' }));
     await screen.findByLabelText('Correction');
   };
   const pick = (label: string, value: string): void => {
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const field = screen.getByLabelText(label);
+    if (field.tagName === 'INPUT') {
+      fireEvent.change(field, { target: { value } });
+      return;
+    }
+    fireEvent.click(field);
+    const option = within(
+      screen.getByRole('group', { name: label + ' choices' }),
+    )
+      .getAllByRole('button')
+      .find((button) => button.getAttribute('value') === value);
+    if (!option) throw new Error('Missing choice ' + value);
+    fireEvent.click(option);
   };
   const correct = () => screen.getByRole('button', { name: 'Correct' });
   const status = () => screen.getByTestId('gm-correction-status');
@@ -254,6 +266,8 @@ describe('the corrections of the game master in a hidden battle', () => {
     rerender(board(OPENING, { spectator: false }).element);
     expect(screen.queryByLabelText('Correction')).not.toBeInTheDocument();
     rerender(board(OPENING, { playerId: 'somebody' }).element);
-    expect(screen.queryByText('Correct a Value')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Correct a Value' }),
+    ).not.toBeInTheDocument();
   });
 });

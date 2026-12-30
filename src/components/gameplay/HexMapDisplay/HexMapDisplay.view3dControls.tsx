@@ -30,7 +30,7 @@ export function View3dToggleButton({
       onClick={toggle.onToggle}
       className={controlButtonClass(
         tone,
-        'px-1 text-[11px] leading-none font-semibold whitespace-nowrap',
+        'px-1 text-xs leading-none font-semibold whitespace-nowrap',
       )}
       title="Orbit with a free camera and movement routes"
       aria-label="Orbit 3D inspection"
@@ -121,7 +121,7 @@ export function OverriddenBoardControls({
           className={
             iconOnly
               ? 'sr-only'
-              : 'text-tactical-text-secondary pointer-events-none px-2 py-1 text-[11px] leading-snug font-medium lg:max-w-[9rem]'
+              : 'text-tactical-text-secondary pointer-events-none px-2 py-1 text-xs leading-snug font-normal lg:max-w-[9rem]'
           }
         />
         {onReturnToTabletop && (

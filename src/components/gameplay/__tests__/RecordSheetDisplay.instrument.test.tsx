@@ -95,6 +95,13 @@ describe('friendly record sheet instrument', () => {
     expect(region).toHaveAttribute('data-testid', 'record-sheet');
   });
 
+  it('labels the selected unit’s movement for this round', () => {
+    renderSheet();
+    expect(screen.getByTestId('movement-info')).toHaveTextContent(
+      'Movement this round:',
+    );
+  });
+
   it('exposes live heat as a meter against the heat scale', () => {
     renderSheet();
     const meter = screen.getByRole('meter', { name: 'Heat' });
@@ -108,10 +115,10 @@ describe('friendly record sheet instrument', () => {
     renderSheet({ heatToCome: 5 });
     expect(screen.getByTestId('heat-value')).toHaveTextContent(/^9$/);
     const toCome = screen.getByRole('img', {
-      name: 'Heat to come this turn: +5',
+      name: 'Heat to come this round: +5',
     });
     expect(toCome).toHaveTextContent('+5');
-    expect(toCome).toHaveAttribute('title', 'Heat to come this turn: +5');
+    expect(toCome).toHaveAttribute('title', 'Heat to come this round: +5');
     expect(toCome.querySelector('[data-icon-name="flame"]')).not.toBeNull();
 
     cleanup();
@@ -156,6 +163,9 @@ describe('friendly record sheet instrument', () => {
 
   it('reads pilot wounds as a number as well as pips', () => {
     renderSheet();
+    expect(
+      screen.getByTestId('pilot-gunnery').querySelector('dt'),
+    ).not.toHaveClass('uppercase');
     const wounds = screen.getByRole('group', { name: 'Wounds: 2 of 6' });
     expect(wounds).toHaveAttribute('data-testid', 'pilot-wounds');
     expect(wounds).toHaveTextContent('2/6');

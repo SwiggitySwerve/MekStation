@@ -246,14 +246,14 @@ describe('useBattlePanels speeds that stand on a wide board', () => {
     panel().getAttribute('data-standing'),
   ];
 
-  it('are standing only while the player has opened nothing else', () => {
+  it('remain standing beside an open unit panel until the move ends', () => {
     const { rerender } = render(<Harness v={moving(false)} />);
     expect(shown()).toEqual([null, 'true']);
     // Escape has nothing to close.
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(shown()).toEqual([null, 'true']);
     fireEvent.click(screen.getByText('Unit'));
-    expect(shown()).toEqual(['unit', 'false']);
+    expect(shown()).toEqual(['unit', 'true']);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(shown()).toEqual([null, 'true']);
     // The move is over: nothing stands there.

@@ -17,6 +17,7 @@ import { HexCell } from './HexCell';
 import { MovementHoverCostBadge } from './HexCell.hoverMovementBadge';
 import { MovementReachBadge } from './HexCell.movementReachBadge';
 import { OverlayUpright } from './Overlays.tabletopAnchor';
+import { hexToPixel } from './renderHelpers';
 import { useTabletopProjection } from './TabletopContext';
 
 export interface RenderHexCellInput {
@@ -73,76 +74,76 @@ export function tabletopReachPrices(
  * Paint compact costs above the ground overlays and below unit and waypoint
  * controls.
  */
-export const TabletopMovementPrices = React.memo(
-  function TabletopMovementPrices({
-    hexes,
-    destination,
-    traces,
-    tacticalMapProjectionLookup,
-    hoveredHex,
-    hoverMpCost,
-  }: Pick<
-    RenderHexCellInput,
-    'tacticalMapProjectionLookup' | 'hoveredHex' | 'hoverMpCost'
-  > & {
-    readonly hexes: readonly IHexCoordinate[];
-    readonly traces?: readonly IMovementTrace[];
-    /** The heading replaces this chip. Keep its label reservation. */
-    readonly destination?: IHexCoordinate | null;
-  }): React.ReactElement | null {
-    const tabletop = useTabletopProjection();
-    if (!tabletop) return null;
-    // A visible route owns its shaft. Keep the price reservations so unit
-    // names do not jump as the pointer moves from one destination to another.
-    const crossed = new Set(
-      traces?.flatMap(({ path }) => path.slice(1, -1).map(coordToKey)),
-    );
-    return (
-      <g pointerEvents="none">
-        {hexes.map((hex) => {
-          const key = coordToKey(hex);
-          const cell = tacticalMapProjectionLookup.get(key);
-          if (
-            !cell?.movement?.reachable ||
-            (destination && hexEquals(destination, hex))
-          )
-            return null;
-          const cost = previewCost(
-            cell,
-            !!hoveredHex && hexEquals(hoveredHex, hex),
-            hoverMpCost,
-          );
-          if (cost === undefined && crossed.has(key)) return null;
-          const props = {
-            hex,
-            movementInfo: cell.movement,
-            projectionExplanation: cell.explanation,
-            sourceReferences: cell.sourceReferences,
-          };
-          return (
-            <OverlayUpright
-              key={key}
-              projection={tabletop}
-              anchor={tabletop.center(hex)}
-            >
-              {(origin) =>
-                cost === undefined ? (
-                  <MovementReachBadge {...origin} {...props} compact />
-                ) : (
-                  <MovementHoverCostBadge
-                    {...origin}
-                    {...props}
-                    hoverMpCost={cost}
-                  />
-                )
-              }
-            </OverlayUpright>
-          );
-        })}
-      </g>
-    );
-  },
-);
+export const CompactMovementPrices = React.memo(function CompactMovementPrices({
+  replaced,
+  hexes,
+  destination,
+  traces,
+  tacticalMapProjectionLookup,
+  hoveredHex,
+  hoverMpCost,
+}: Pick<
+  RenderHexCellInput,
+  'tacticalMapProjectionLookup' | 'hoveredHex' | 'hoverMpCost'
+> & {
+  readonly hexes: readonly IHexCoordinate[];
+  readonly replaced?: ReadonlySet<string>;
+  readonly traces?: readonly IMovementTrace[];
+  /** The heading replaces this chip. Keep its label reservation. */
+  readonly destination?: IHexCoordinate | null;
+}): React.ReactElement | null {
+  const tabletop = useTabletopProjection();
+  // A visible route owns its shaft. Keep the price reservations so unit
+  // names do not jump as the pointer moves from one destination to another.
+  const crossed = new Set(
+    traces?.flatMap(({ path }) => path.slice(1, -1).map(coordToKey)),
+  );
+  return (
+    <g pointerEvents="none">
+      {hexes.map((hex) => {
+        const key = coordToKey(hex);
+        const cell = tacticalMapProjectionLookup.get(key);
+        if (
+          replaced?.has(key) ||
+          !cell?.movement?.reachable ||
+          (destination && hexEquals(destination, hex))
+        )
+          return null;
+        const cost = previewCost(
+          cell,
+          !!hoveredHex && hexEquals(hoveredHex, hex),
+          hoverMpCost,
+        );
+        if (cost === undefined && crossed.has(key)) return null;
+        const props = {
+          hex,
+          movementInfo: cell.movement,
+          projectionExplanation: cell.explanation,
+          sourceReferences: cell.sourceReferences,
+        };
+        return (
+          <OverlayUpright
+            key={key}
+            projection={tabletop}
+            anchor={tabletop?.center(hex) ?? hexToPixel(hex)}
+          >
+            {(origin) =>
+              cost === undefined ? (
+                <MovementReachBadge {...origin} {...props} compact />
+              ) : (
+                <MovementHoverCostBadge
+                  {...origin}
+                  {...props}
+                  hoverMpCost={cost}
+                />
+              )
+            }
+          </OverlayUpright>
+        );
+      })}
+    </g>
+  );
+});
 
 export function renderHexCell(
   hex: IHexCoordinate,

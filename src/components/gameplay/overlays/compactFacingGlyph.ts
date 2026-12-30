@@ -1,11 +1,13 @@
 /**
  * Geometry for the compact facing bubble. Every point is placed on a
- * flat-top ground hex first and then passed through the map's own
- * `projectMapPoint`, so the outline, map-north tick and arrow show the same
- * camera step and foreshortening as the board instead of a rotated icon.
- * Without a tabletop projection the hex is drawn flat and unrotated.
+ * flat-top ground hex and passed through the visible camera's ground axes.
+ * The outline, north tick and arrow turn together, including during an orbit.
  */
-import { projectMapPoint } from '@/components/gameplay/HexMapDisplay/projection';
+import {
+  facingDegrees,
+  rotateMapPoint,
+  type IBoardDirections,
+} from '@/components/gameplay/HexMapDisplay/projection';
 
 interface IGlyphPoint {
   readonly x: number;
@@ -33,37 +35,21 @@ export interface ICompactFacingGlyph {
   readonly head: string;
 }
 
-function mod6(n: number): number {
-  const k = Math.round(n) % 6;
-  return k < 0 ? k + 6 : k;
-}
-
 function round(v: number): number {
   return Math.round(v * 100) / 100;
 }
 
-/** Ground direction toward edge `e`: north turned clockwise by e × 60°. */
-function edgeDirection(e: number): IGlyphPoint {
-  const t = (e * Math.PI) / 3;
-  return { x: Math.sin(t), y: -Math.cos(t) };
-}
-
 export function compactFacingGlyph(
   facing: number,
-  rotationStep: number | undefined,
+  view: IBoardDirections,
   size = 36,
 ): ICompactFacingGlyph {
-  const f = mod6(facing);
-  const step = rotationStep === undefined ? null : mod6(rotationStep);
   const centre = size / 2;
   // Ground circumradius; the projected hex stays inside the box.
   const R = centre * 0.9;
   const A = (R * Math.sqrt(3)) / 2;
   const pt = (x: number, y: number): IGlyphPoint => {
-    const p =
-      step === null
-        ? projectMapPoint({ x, y }, 'topDown')
-        : projectMapPoint({ x, y }, 'tabletop', step);
+    const p = view.project({ x, y });
     return { x: round(centre + p.x), y: round(centre + p.y) };
   };
   const xy = (p: IGlyphPoint) => `${p.x},${p.y}`;
@@ -75,14 +61,14 @@ export function compactFacingGlyph(
   }
 
   // Map north: a short stroke along the middle of ground edge 0.
-  const nd = edgeDirection(0);
+  const nd = { x: 0, y: -1 };
   const tangent = { x: -nd.y, y: nd.x };
   const half = R * 0.24;
   const n1 = pt(nd.x * A - tangent.x * half, nd.y * A - tangent.y * half);
   const n2 = pt(nd.x * A + tangent.x * half, nd.y * A + tangent.y * half);
 
   // Arrow built in the ground plane along the chosen facing.
-  const d = edgeDirection(f);
+  const d = rotateMapPoint(nd, facing);
   const side = { x: -d.y, y: d.x };
   const tipGround = { x: d.x * A * 0.8, y: d.y * A * 0.8 };
   const back = A * 0.38;
@@ -98,19 +84,11 @@ export function compactFacingGlyph(
     tipGround.y - d.y * back - side.y * wing,
   );
 
-  // Heading from the unrounded projection of the facing direction.
-  const dir =
-    step === null
-      ? projectMapPoint(d, 'topDown')
-      : projectMapPoint(d, 'tabletop', step);
-  const heading =
-    Math.round(((Math.atan2(dir.x, -dir.y) * 180) / Math.PI + 360) % 360) % 360;
-
   return {
     size,
     centre,
-    step,
-    heading,
+    step: view.step ?? null,
+    heading: Math.round(facingDegrees(view, facing)) % 360,
     outline: outline.join(' '),
     north: { x1: n1.x, y1: n1.y, x2: n2.x, y2: n2.y },
     tail,

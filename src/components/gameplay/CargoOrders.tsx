@@ -7,7 +7,6 @@ import type {
 } from '@/types/gameplay';
 import type { ICargoOrder } from '@/types/gameplay/CargoOrder';
 
-import { Button } from '@/components/ui/Button';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import {
   cargoMpCost,
@@ -15,7 +14,9 @@ import {
 } from '@/utils/gameplay/transport/cargoOrder';
 import { passengersOf } from '@/utils/gameplay/transport/passengers';
 
+import { roundWording } from './battleLog/roundLabel';
 import { BattleOutlet, useBattleSurface } from './compactBattle/BattleSurface';
+import { BattleRow } from './compactBattle/BattleWindow';
 import { MapMenuOrders } from './compactBattle/MapMenu';
 
 interface ICargoOrdersProps {
@@ -92,16 +93,18 @@ function Offers({
     <>
       <BattleOutlet into="systems">
         {open.map(({ id, label, run }) => (
-          <Button
-            key={id}
-            type="button"
-            data-command-id={id}
-            className="min-h-11 sm:min-h-0"
-            disabled={disabled}
-            onClick={run}
-          >
-            {label}
-          </Button>
+          <BattleRow key={id}>
+            <button
+              title={label}
+              type="button"
+              data-command-id={id}
+              className="min-h-11 w-full text-left"
+              disabled={disabled}
+              onClick={run}
+            >
+              {label}
+            </button>
+          </BattleRow>
         ))}
       </BattleOutlet>
       <BattleOutlet into="posture">
@@ -112,7 +115,7 @@ function Offers({
           {offers.map(({ order, refusal }) =>
             refusal ? (
               <p key={order.unitIds.join()}>
-                {`${order.unitIds.map(name).join(', ')}: ${refusal}.`}
+                {`${order.unitIds.map(name).join(', ')}: ${roundWording(refusal)}.`}
               </p>
             ) : null,
           )}

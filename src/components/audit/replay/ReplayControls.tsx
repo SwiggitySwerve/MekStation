@@ -5,8 +5,7 @@
 
 import React from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
-import { Button } from '@/components/ui/Button';
+import { BattlePlayback } from '@/components/gameplay/compactBattle/BattlePlayback';
 import { type PlaybackState } from '@/hooks/replay';
 
 // =============================================================================
@@ -53,77 +52,44 @@ export function ReplayControls({
   const atStoppedStart = playbackState === 'stopped' && !canStepBackward;
 
   return (
-    <div className="flex items-center gap-1" data-testid="replay-controls">
-      {/* Go to Start */}
-      <Button
-        variant="ghost"
-        onClick={onStop}
-        disabled={atStoppedStart}
-        title="Go to Start (Home)"
-        className="touch-target"
-        data-testid="replay-btn-skip-back"
-      >
-        <AppIcon name="skip-back" size="inline" />
-      </Button>
-
-      {/* Step Backward */}
-      <Button
-        variant="ghost"
-        onClick={onStepBackward}
-        disabled={!canStepBackward}
-        title="Step Backward (Left Arrow)"
-        className="touch-target"
-        data-testid="replay-btn-step-back"
-      >
-        <AppIcon name="step-back" size="inline" />
-      </Button>
-
-      {/* Play/Pause - Primary Action */}
-      <Button
-        variant="primary"
-        onClick={isPlaying ? onPause : onPlay}
-        title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
-        className="min-h-11 min-w-[56px]"
-        data-testid="replay-btn-play-pause"
-      >
-        {isPlaying ? <AppIcon name="pause" /> : <AppIcon name="play" />}
-      </Button>
-
-      {/* Stop */}
-      <Button
-        variant="ghost"
-        onClick={onStop}
-        disabled={atStoppedStart}
-        title="Stop"
-        className="touch-target"
-        data-testid="replay-btn-stop"
-      >
-        <AppIcon name="stop" size="inline" />
-      </Button>
-
-      {/* Step Forward */}
-      <Button
-        variant="ghost"
-        onClick={onStepForward}
-        disabled={!canStepForward}
-        title="Step Forward (Right Arrow)"
-        className="touch-target"
-        data-testid="replay-btn-step-forward"
-      >
-        <AppIcon name="step-forward" size="inline" />
-      </Button>
-
-      {/* Go to End */}
-      <Button
-        variant="ghost"
-        onClick={onGoToEnd}
-        disabled={!canStepForward}
-        title="Go to End (End)"
-        className="touch-target"
-        data-testid="replay-btn-skip-forward"
-      >
-        <AppIcon name="skip-forward" size="inline" />
-      </Button>
-    </div>
+    <BattlePlayback
+      testId="replay-controls"
+      playing={isPlaying}
+      start={{
+        label: 'Go to Start (Home)',
+        run: onStop,
+        disabled: atStoppedStart,
+        id: 'replay-btn-skip-back',
+      }}
+      previous={{
+        label: 'Step Backward (Left Arrow)',
+        run: onStepBackward,
+        disabled: !canStepBackward,
+        id: 'replay-btn-step-back',
+      }}
+      toggle={{
+        label: isPlaying ? 'Pause (Space)' : 'Play (Space)',
+        run: isPlaying ? onPause : onPlay,
+        id: 'replay-btn-play-pause',
+      }}
+      stop={{
+        label: 'Stop',
+        run: onStop,
+        disabled: atStoppedStart,
+        id: 'replay-btn-stop',
+      }}
+      next={{
+        label: 'Step Forward (Right Arrow)',
+        run: onStepForward,
+        disabled: !canStepForward,
+        id: 'replay-btn-step-forward',
+      }}
+      end={{
+        label: 'Go to End (End)',
+        run: onGoToEnd,
+        disabled: !canStepForward,
+        id: 'replay-btn-skip-forward',
+      }}
+    />
   );
 }

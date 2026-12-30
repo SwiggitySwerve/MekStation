@@ -87,6 +87,10 @@ describe('the heat forecast of a unit with a coolant pod', () => {
       />,
     );
     expect(screen.getByTestId('volley-commit-heat')).toHaveTextContent('(−13)');
+    expect(screen.getByTestId('volley-commit-heat')).toHaveAttribute(
+      'title',
+      expect.stringContaining('left at the end of the round 1'),
+    );
     expect(screen.getByTestId('volley-commit-heat')).toHaveAccessibleName(
       'Weapon heat +0, end heat 1, a coolant pod cools 13',
     );

@@ -194,15 +194,22 @@ describe('tactical role text contrast', () => {
     'heavily-damaged',
     'crippled',
   ] as const)(
-    'shows %s armor separately from unit loss at AA contrast',
+    'shows %s armor at AA contrast until the unit is destroyed',
     (damageBand) => {
-      render(
-        <TargetView projection={{ ...TARGET, damageBand, destroyed: true }} />,
+      const { rerender } = render(
+        <TargetView projection={{ ...TARGET, damageBand }} />,
       );
       const band = screen.getByTestId('inspector-damage-band');
       expect(minContrast(textClassOf(band))).toBeGreaterThanOrEqual(AA);
       expect(screen.getByText('Overall Armor')).toBeVisible();
+      expect(screen.getByText('Rough intel')).toBeVisible();
+      rerender(
+        <TargetView projection={{ ...TARGET, damageBand, destroyed: true }} />,
+      );
       expect(screen.getByText('Destroyed')).toBeVisible();
+      expect(screen.queryByTestId('inspector-damage-band')).toBeNull();
+      expect(screen.queryByText('Overall Armor')).toBeNull();
+      expect(screen.queryByText('Rough intel')).toBeNull();
       expect(screen.queryByTestId('inspector-armor')).toBeNull();
     },
   );

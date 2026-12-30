@@ -2,9 +2,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   closeBattleRoster,
+  showForce,
   expectReadableRoster,
   openBattleRoster,
 } from './helpers/battleRail';
+import { expectContentFits } from './helpers/compactLayout';
 import { expectClearBoard } from './helpers/mobileBattle';
 import {
   battleAdvance,
@@ -45,28 +47,20 @@ async function waitForGame(page: Page): Promise<void> {
   await expect(page.getByTestId('tactical-action-dock')).toBeHidden();
 }
 
-/**
- * Force groups stack top to bottom in the turn order. A long roster is
- * clipped by the panel's scroller, so pass `clipped` to compare layout boxes
- * without requiring each group's centre to be on screen.
- */
-async function expectDistinctStackedRows(
+async function expectDistinctSideCounts(
   groups: readonly Locator[],
-  clipped = false,
 ): Promise<void> {
-  const boxes = await Promise.all(groups.map((group) => group.boundingBox()));
-  for (const box of boxes) {
-    expect(box).not.toBeNull();
-  }
-  if (!clipped) await Promise.all(groups.map(expectCenterUnoccluded));
-  for (let index = 1; index < boxes.length; index += 1) {
-    const previous = boxes[index - 1];
-    const current = boxes[index];
-    if (!previous || !current) {
-      throw new Error('Expected every force group to have a layout box');
+  const boxes = await Promise.all(groups.map((g) => g.boundingBox()));
+  for (const [index, box] of boxes.entries()) {
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    for (const other of boxes.slice(0, index)) {
+      expect(
+        box!.x >= other!.x + other!.width || box!.y >= other!.y + other!.height,
+      ).toBe(true);
     }
-    expect(current.y).toBeGreaterThanOrEqual(previous.y + previous.height);
-    expect(Math.abs(current.x - previous.x)).toBeLessThanOrEqual(1);
+    await groups[index].getByRole('button').scrollIntoViewIfNeeded();
+    await expectCenterUnoccluded(groups[index].getByRole('button'));
   }
 }
 
@@ -447,7 +441,7 @@ async function expectRosterScrollsAsOne(page: Page): Promise<void> {
   await expect(panel).toBeInViewport({ ratio: 1 });
   const rail = page.getByTestId('tactical-turn-rail');
   for (const side of ['allied', 'opposing']) {
-    const list = page.getByTestId(`rail-force-${side}-list`);
+    const list = await showForce(rail, side);
     await expect(list).toHaveAccessibleName(/ Force$/);
     const sideways = await list.evaluate(
       (element) => element.scrollWidth - element.clientWidth,
@@ -460,9 +454,10 @@ async function expectRosterScrollsAsOne(page: Page): Promise<void> {
   await expect(rail.locator('[data-under-cue="true"]')).toHaveCount(0);
   await expect(page.getByText(/Swipe/)).toHaveCount(0);
 
+  await showForce(rail, 'allied');
   const marks = await railMarks(page);
   const first = railCells(page, 'allied').first();
-  const last = railCells(page, 'opposing').last();
+  const last = railCells(page, 'allied').last();
   await first.scrollIntoViewIfNeeded();
   await expect(first).toBeInViewport({ ratio: 1 });
   // The roster is taller than its panel, so the far end starts out clipped.
@@ -561,12 +556,10 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await expectReadableMapSurface(page);
     await expectOverlayControlsReachable(page);
 
-    // Morale rides in the turn order as one short line per side.
+    // The two steady sides use only their counts.
     const { panel } = await openBattleRoster(page);
-    const morale = panel.getByTestId('morale-indicator');
-    await expect(morale).toBeInViewport({ ratio: 1 });
-    expect((await morale.boundingBox())?.height).toBeLessThanOrEqual(48);
-    await expect(panel.getByRole('meter')).toHaveCount(2);
+    await expect(panel.locator('[data-force-heading]')).toHaveCount(2);
+    await expect(panel.getByRole('meter')).toHaveCount(0);
     await closeBattleRoster(page);
 
     // The view switch steps Tabletop, top-down, isometric from the View tools.
@@ -606,7 +599,7 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await expectMobileCommandFraming(page);
   });
 
-  test('stacks two or three force rows in the turn order above a reachable phase command', async ({
+  test('offers two or three side counts in the turn order above a reachable phase command', async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -615,13 +608,15 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await waitForGame(page);
     await expectMobileCommandFraming(page);
 
-    // The duel lists one unit per side, each force on its own row.
+    // The duel has one unit behind each side count.
     await openBattleRoster(page);
-    await expectDistinctStackedRows([
+    await expectDistinctSideCounts([
       page.getByTestId('rail-force-allied'),
       page.getByTestId('rail-force-opposing'),
     ]);
+    await showForce(battlePanel(page), 'allied');
     await expect(railCells(page, 'allied')).toHaveCount(1);
+    await showForce(battlePanel(page), 'opposing');
     await expect(railCells(page, 'opposing')).toHaveCount(1);
     await expect(page.getByTestId('rail-force-unassigned')).toHaveCount(0);
     await expect(page.getByText(/Swipe/)).toHaveCount(0);
@@ -634,9 +629,12 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await closeBattleRoster(page);
 
     await seedForceLists(page);
-    await openBattleRoster(page);
-    await expect(railCells(page, 'allied')).toHaveCount(12);
-    await expect(railCells(page, 'opposing')).toHaveCount(12);
+    const { rail } = await openBattleRoster(page);
+    await expect(rail.locator('[data-force-heading] button')).toHaveCount(2);
+    for (const side of ['allied', 'opposing']) {
+      await showForce(rail, side);
+      await expect(railCells(page, side)).toHaveCount(12);
+    }
     await expectRosterScrollsAsOne(page);
     await closeBattleRoster(page);
     await expectMobileCommandFraming(page);
@@ -644,6 +642,9 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await removeOpponentSideMetadata(page);
 
     await openBattleRoster(page);
+    await showForce(rail, 'opposing');
+    await expect(railCells(page, 'opposing')).toHaveCount(11);
+    await showForce(rail, 'unassigned');
     const unassigned = page.getByTestId('rail-force-unassigned');
     await expect(unassigned).toHaveCount(1);
     await expect(
@@ -656,15 +657,11 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
       `rail-unit-${DEMO_OPPONENT_UNIT}`,
     );
     await expect(stray).toHaveAttribute('data-force-tone', 'unassigned');
-    await expect(railCells(page, 'opposing')).toHaveCount(11);
-    await expectDistinctStackedRows(
-      [
-        page.getByTestId('rail-force-allied'),
-        page.getByTestId('rail-force-opposing'),
-        unassigned,
-      ],
-      true,
-    );
+    await expectDistinctSideCounts([
+      page.getByTestId('rail-force-allied'),
+      page.getByTestId('rail-force-opposing'),
+      unassigned,
+    ]);
     await stray.scrollIntoViewIfNeeded();
     await expect(stray).toBeInViewport({ ratio: 1 });
     await expectCenterUnoccluded(stray);
@@ -706,6 +703,78 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await expectMobileCommandFraming(page);
   });
 });
+
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 1440, height: 900 },
+]) {
+  test(`opponent inspector signs respect intel at ${viewport.width}px @game`, async ({
+    page,
+  }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize(viewport);
+    await waitForGame(page);
+
+    // Simulate only the two conditions in the live demo. Use its normal
+    // roster and inspector, which grant rough intel on the other side.
+    await page.evaluate((id) => {
+      const gameplay = window.__ZUSTAND_STORES__!.gameplay;
+      const session = gameplay.getState().session!;
+      const state = session.currentState;
+      const unit = state.units[id];
+      if (unit?.side !== 'opponent') throw new Error('Missing demo opponent');
+      gameplay.setState({
+        session: {
+          ...session,
+          currentState: {
+            ...state,
+            units: {
+              ...state.units,
+              [id]: { ...unit, prone: true, shutdown: true },
+            },
+          },
+        },
+      });
+    }, DEMO_OPPONENT_UNIT);
+    const { panel, rail } = await openBattleRoster(page);
+    const opponents = await showForce(rail, 'opposing');
+    await opponents.getByTestId(`rail-unit-${DEMO_OPPONENT_UNIT}`).click();
+    await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
+    const target = page.getByTestId('inspector-target');
+    const signs = target.getByTestId('inspector-status-flags');
+    await expect(target.getByText('Rough intel')).toBeVisible();
+    await expect(signs).toHaveText('Prone');
+    await expect(signs.locator('[data-icon-name="go-prone"]')).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(target.getByText('Shutdown')).toHaveCount(0);
+    await expect(target.locator('[data-icon-name="power"]')).toHaveCount(0);
+    await expectContentFits(target);
+    if (viewport.width === 320)
+      await expectClearBoard(page, 'Opponent inspector');
+    await page.screenshot({
+      path: info.outputPath(`opponent-simulated-rough-${viewport.width}.png`),
+      animations: 'disabled',
+    });
+
+    // Exact intel is only available in the synthetic inspector harness.
+    // Never widen what a player on the live board can see.
+    await page.goto(
+      '/e2e/intel-tier-projection?tier=exact&status=prone-shutdown',
+    );
+    await expect(page.getByTestId('intel-simulated-opponent')).toBeVisible();
+    await expect(page.getByTestId('hex-grid')).toBeVisible();
+    await expect(signs.getByText('Prone')).toBeInViewport({ ratio: 1 });
+    await expect(signs.getByText('Shutdown')).toBeInViewport({ ratio: 1 });
+    await expect(signs.locator('[data-icon-name="go-prone"]')).toBeVisible();
+    await expect(signs.locator('[data-icon-name="power"]')).toBeVisible();
+    await expectContentFits(target);
+    await page.screenshot({
+      path: info.outputPath(`opponent-simulated-exact-${viewport.width}.png`),
+      animations: 'disabled',
+    });
+  });
+}
 
 test('turn order and wordmark stay on screen at every width @game', async ({
   page,
@@ -749,12 +818,17 @@ test('turn order and wordmark stay on screen at every width @game', async ({
     await expect(page.getByTestId('tactical-turn-rail')).toBeHidden();
     await expectCenterUnoccluded(battleAdvance(page));
 
-    const { panel } = await openBattleRoster(page);
+    const { panel, rail } = await openBattleRoster(page);
+    await showForce(rail, 'opposing');
     await expect(panel).toBeInViewport({ ratio: 1 });
     await expect(
       page.getByTestId('morale-level-opponent'),
     ).toHaveAccessibleName(/Overwhelming/);
-    // Morale closes the list, one scroll below a roster this long.
+    // Only the non-steady side needs an extra line.
+    await expect(panel.getByRole('meter')).toHaveCount(1);
+    expect(
+      (await panel.getByRole('meter').boundingBox())?.height,
+    ).toBeLessThanOrEqual(28);
     await page.getByTestId('morale-level-opponent').scrollIntoViewIfNeeded();
     await expect(page.getByTestId('morale-level-opponent')).toBeInViewport({
       ratio: 1,
@@ -805,6 +879,21 @@ test('turn order and wordmark stay on screen at every width @game', async ({
       )) {
         if (el.scrollWidth > el.clientWidth + 1)
           errors.push('list width ' + el.scrollWidth + ' in ' + el.clientWidth);
+        const frame = el.getBoundingClientRect();
+        for (const item of el.querySelectorAll('[role="listitem"]')) {
+          const row = item.getBoundingClientRect();
+          if (row.bottom <= frame.top + 1 || row.top >= frame.bottom - 1)
+            continue;
+          if (row.top < frame.top - 1 || row.bottom > frame.bottom + 1)
+            errors.push('partial turn row ' + item.textContent);
+        }
+        if (
+          el.scrollHeight > el.clientHeight + 1 &&
+          !el.previousElementSibling?.matches(
+            '[data-wheel-rim][data-scrolling]',
+          )
+        )
+          errors.push('turn list has no scroll indicator');
       }
       // Closed absolute dropdown panels can extend the header's scrollHeight.
       // Inspect the actual controls, leaving room for menus to open below.
@@ -859,10 +948,11 @@ test.describe('touch battle header', () => {
     const panel = battlePanel(page);
     await expect(panel).toHaveAttribute('data-battle-panel', 'roster');
     await expect(panel).toBeInViewport({ ratio: 1 });
+    await showForce(panel, 'allied');
     await page.screenshot({ path: info.outputPath('tablet-turn-order.png') });
     await expectReadableRoster(page);
     for (const side of ['allied', 'opposing']) {
-      const list = page.getByTestId('rail-force-' + side + '-list');
+      const list = await showForce(panel, side);
       const cells = list.getByRole('button');
       await expect(cells).toHaveCount(3);
       expect
@@ -895,6 +985,7 @@ test.describe('touch battle header', () => {
       'data-battle-panel',
       'roster',
     );
+    await showForce(battlePanel(page), 'allied');
     for (const [index, ordinal] of [
       [0, '1'],
       [2, '2'],
@@ -914,7 +1005,7 @@ test.describe('touch battle header', () => {
       });
       expect(contained).toBe(true);
       await expect(unit).toHaveAccessibleName(
-        new RegExp('Wolve ' + ordinal + '.*Wolverine WVR-6R'),
+        new RegExp('Wolverine ' + ordinal + '.*Wolverine WVR-6R'),
       );
     }
     await expectReadableRoster(page);
@@ -933,6 +1024,7 @@ test.describe('touch battle header', () => {
     const root = page.getByTestId('compact-battle');
     await expect(root).not.toHaveAttribute('data-focus-unit', /.+/);
     await battlePhase(page).tap();
+    await showForce(battlePanel(page), 'allied');
     await expectRosterScrollsAsOne(page);
 
     // The far end of the allied list is still a full, tappable target.

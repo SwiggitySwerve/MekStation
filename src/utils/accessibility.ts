@@ -1,6 +1,6 @@
 /** CSS selector for all natively focusable elements. */
 const FOCUSABLE_SELECTOR =
-  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  'button, [href], input, select, textarea, details > summary:first-of-type:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Trap keyboard focus within an element (e.g., modal/dialog).

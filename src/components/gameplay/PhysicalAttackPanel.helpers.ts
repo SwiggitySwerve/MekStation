@@ -1,14 +1,23 @@
+import { hasPhysicalAptitude } from '@/utils/gameplay/naturalAptitude';
 import {
   physicalAttackTypeLabel,
+  type IPhysicalAttackSelfRisk,
   type IPhysicalDamageResult,
   type PhysicalAttackInvalidReason,
   type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
+import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
 import type { PhysicalAttackIntentVariant } from './overlays/PhysicalAttackIntentArrow';
 
 export { DEFAULT_COMPONENT_DAMAGE as EMPTY_DAMAGE } from '@/utils/gameplay/componentDamage';
+
+export function missWarning(
+  onMiss?: IPhysicalAttackSelfRisk['onMiss'],
+): string {
+  return onMiss === 'AttackerFalls' ? 'Fall on miss' : '';
+}
 
 /**
  * Human-readable copy for every validator rejection reason, consumed by
@@ -20,8 +29,8 @@ export { DEFAULT_COMPONENT_DAMAGE as EMPTY_DAMAGE } from '@/utils/gameplay/compo
  * declaration order in physicalAttacks/types.ts.
  */
 export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
-  WeaponFiredThisTurn: 'Arm fired a weapon this turn',
-  AttackerFiredThisTurn: 'Fired weapons or spotted this turn',
+  WeaponFiredThisTurn: 'Arm fired a weapon this round',
+  AttackerFiredThisTurn: 'Fired weapons or spotted this round',
   MissingActuator: 'Required actuator is missing',
   HipDestroyed: 'Hip actuator destroyed',
   ShoulderDestroyed: 'Shoulder actuator destroyed',
@@ -32,10 +41,10 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   ShieldRaised: 'Shield on the punching arm is raised',
   AttackerCargoInteraction: 'Attacker is loading or unloading cargo',
   AttackerStuck: 'Attacker is stuck',
-  NoJumpThisTurn: 'DFA requires jumping this turn',
+  NoJumpThisTurn: 'DFA requires jumping this round',
   MechanicalJumpBooster: 'DFA cannot use mechanical jump boosters',
   ChargeJumpMovement: 'Charge cannot include jump movement',
-  NoRunThisTurn: 'Charge requires running this turn',
+  NoRunThisTurn: 'Charge requires running this round',
   ChargeBackwardMovement: 'Charge cannot include backward movement',
   AttackerInfantry: 'Infantry cannot perform DFA',
   AttackerNotMek: "Attacker must be a 'Mech",
@@ -94,8 +103,8 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   InvalidLegSelection: 'Jump jet attack must select a leg',
   BothLegsRequiresProne: 'Both-leg jump jet attacks require a prone attacker',
   JumpJetsMissingOrDestroyed: 'Selected leg has no ready jump jets',
-  AttackerJumpedThisTurn: 'Attacker already jumped this turn',
-  LegWeaponFiredThisTurn: 'Selected leg fired a weapon this turn',
+  AttackerJumpedThisTurn: 'Attacker already jumped this round',
+  LegWeaponFiredThisTurn: 'Selected leg fired a weapon this round',
   LandAirMekNotMekMode: 'LAM must be in Mek mode',
   AttackerAlreadyGrappled: 'Attacker is already grappled',
   AlreadyGrappled: 'Unit is already grappled',
@@ -106,7 +115,7 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   TripLimbUnavailable: 'No usable trip limb',
   ThrashLimbUnavailable: 'No working arm or leg available',
   UnsupportedAttackType: 'Attack type is unsupported',
-  PhysicalAttackLimitReached: 'Physical attack allowance used this turn',
+  PhysicalAttackLimitReached: 'Physical attack allowance used this round',
   RetractableBladeNotExtended: 'Retractable blade is not extended',
   WeaponNotCarried: 'No such weapon in that arm',
   WeaponDamaged: 'Weapon is damaged',
@@ -116,13 +125,13 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   AttackerConverted: "Attacker is not in its 'Mech mode",
   AttackerNotProto: 'Only a ProtoMech can go into a frenzy',
   AttackerNotSquad: 'Only infantry can make this attack',
-  SquadFiredThisTurn: 'The unit fired weapons this turn',
+  SquadFiredThisTurn: 'The unit fired weapons this round',
   SquadFlying: 'The unit is above the target',
   SquadBurdened: 'The squad still carries a loaded body launcher',
   SquadCannotClimb: "This unit is not able to attack a 'Mech this way",
   SquadJumpedOnBooster: 'The squad jumped on its mechanical booster',
   SquadSwarming: 'The squad is swarming a unit',
-  LaidMines: 'It laid mines this turn',
+  LaidMines: 'It laid mines this round',
   LayingCharges: 'This unit is laying demolition charges',
   AttackerHasNoEffuser: 'No gas effuser of that kind',
   TargetNotPlatoon: 'Gas affects only infantry platoons',
@@ -209,3 +218,15 @@ export const dealsNoDamage = (attackType: string): boolean =>
   attackType === 'swarm' ||
   attackType === 'stop-swarm' ||
   attackType === 'find-club';
+
+/** The row and the full forecast must use the same aptitude-adjusted chance. */
+export function physicalHitChance(
+  attackType: string,
+  roll: number,
+  abilities?: readonly string[],
+): number {
+  return getTwoD6HitProbability(
+    roll,
+    hasPhysicalAptitude(attackType, abilities),
+  );
+}

@@ -208,7 +208,7 @@ describe('search reaches every row', () => {
   it('finds an unmounted old row, mounts it and marks it', () => {
     renderLog(2000);
     expect(mountedRowIds()).not.toContain('ev-1');
-    search('Turn 1 ATL-7K Walked');
+    search('Round 1 ATL-7K Walked');
     expect(count()).toBe('1 of 1');
     expect(activeRowId()).toBe('ev-1');
     expect(mountedRowIds()).toContain('ev-1');
@@ -299,7 +299,7 @@ describe('windowed rows redraw when what they show changes', () => {
         maxHeight={MAX_HEIGHT}
       />,
     );
-    expect(screen.getByTestId('event-log-turn')).toHaveTextContent('Turn 999');
+    expect(screen.getByTestId('event-log-turn')).toHaveTextContent('Round 999');
   });
 
   it('shows a rewind that drops the scrolled-to rows', () => {

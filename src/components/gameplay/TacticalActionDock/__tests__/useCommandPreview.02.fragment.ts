@@ -194,7 +194,7 @@ describe('buildCommandPreview', () => {
       expect(preview.requiresPSR).toBe(true);
       expect(preview.restrictionReasonCodes).toEqual(['NoRunThisTurn']);
       expect(preview.blockedReasons).toEqual([
-        'Charge requires running this turn',
+        'Charge requires running this round',
       ]);
     } else {
       throw new Error('expected physical-attack preview');

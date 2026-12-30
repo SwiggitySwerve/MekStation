@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { guidedBattleCatalog } from '@/pages-modules/gameplay/guidedBattleCatalog';
@@ -60,6 +60,47 @@ const CHARGE: IDemoStep = {
 const region = () => screen.getByRole('region', { name: 'Current Action' });
 
 describe('the guided battle narration', () => {
+  it('identifies the acting side and moving unit in their map colours without changing the announcement', () => {
+    const { steps } = createDemoScenario(1, guidedBattleCatalog());
+    const clock = testClock(0);
+    const view = render(<DemoNarration step={steps[0]} clock={clock} />);
+    expect(screen.getByRole('heading')).toHaveAccessibleName(steps[0].title);
+    expect(within(screen.getByRole('heading')).getByText('Allies')).toHaveClass(
+      'text-tactical-allied',
+    );
+    view.rerender(<DemoNarration compact step={steps[1]} clock={clock} />);
+    expect(screen.getByRole('heading')).toHaveAccessibleName(steps[1].title);
+    expect(
+      within(screen.getByRole('heading')).getByText('Bramble'),
+    ).toHaveClass('text-tactical-opposing');
+  });
+  it.each([true, false])(
+    'keeps the lesson behind Details and shows one result (compact=%s)',
+    (compact) => {
+      const { steps } = createDemoScenario(1, guidedBattleCatalog());
+      const clock = testClock(0);
+      const caption = (step: IDemoStep) => (
+        <DemoNarration
+          step={step}
+          clock={clock}
+          compact={compact}
+          onDetails={jest.fn()}
+        />
+      );
+      const view = render(caption(steps[0]));
+      expect(region()).toHaveTextContent('Allies defer');
+      expect(region()).not.toHaveTextContent(/move first|Initiative|High roll/);
+      expect(
+        screen.getByRole('button', { name: 'Action Details' }),
+      ).toBeVisible();
+      view.rerender(caption(steps[1]));
+      expect(region()).toHaveTextContent('Bramble walks 3 hexes');
+      expect(region()).not.toHaveTextContent(/Movement|Bramble moves first/);
+      expect(region()).toHaveTextContent('+1 heat');
+      expect(region().querySelector('[data-icon-name="flame"]')).not.toBeNull();
+    },
+  );
+
   it('puts the attacker and target around a sword and labels the move once, without a third line of losses', () => {
     const step = createDemoScenario(4, guidedBattleCatalog()).steps.find(
       (item) => item.melee?.attack === 'dfa',

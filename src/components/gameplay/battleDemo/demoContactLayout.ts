@@ -206,6 +206,26 @@ export function demoLossBadges(
             { x: box.x + away * reach, y: above },
             { x: box.x - away * reach, y: below },
             { x: box.x - away * reach, y: above },
+            // At an edge the nominal gap may push the badge off the map.
+            // Try the visible space beside the figure, subject to the same
+            // model, label and control collision checks as every other spot.
+            ...[away, -away].flatMap((direction) => {
+              if (!frame.viewport) return [];
+              const side = box.x + direction * reach;
+              const inset = halfWidth + LABEL_VIEWPORT_INSET_PX * unit;
+              const x = Math.min(
+                frame.viewport.x + frame.viewport.width - inset,
+                Math.max(frame.viewport.x + inset, side),
+              );
+              return [
+                y,
+                low,
+                above,
+                below,
+                above - halfHeight * 2,
+                below + halfHeight * 2,
+              ].map((level) => ({ x, y: level }));
+            }),
           ]
         : []),
     ];

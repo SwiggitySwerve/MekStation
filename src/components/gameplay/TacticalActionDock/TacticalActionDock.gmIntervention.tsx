@@ -13,12 +13,23 @@ import type {
   IPlayerVisibleInterventionRecord,
 } from '@/types/interventions';
 
-import { Button } from '@/components/ui/Button';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
 import { KindLogRow } from '@/components/ui/LogKind';
-import { Notice } from '@/components/ui/Notice';
+import { type IGameSession } from '@/types/gameplay';
+import { UNCHANGED } from '@/utils/gameplay/gmDamageRules';
 
 import { BattleLogWords, openingSign } from '../battleLog/BattleLogWords';
+import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
+import {
+  BattleQuestion,
+  BattleAction,
+  BattleRow,
+  BattleSection,
+} from '../compactBattle/BattleWindow';
+import { gmCommandDisplay } from './commands/gmReferralCommands';
+import { battleUnitNames } from './gmAttackChoices';
+import { correctionReason, GmCorrectionEditor } from './GmCorrectionEditor';
 import { useFormInView } from './useFormInView';
 
 export interface IGmTacticalCommandPreviewRequest {
@@ -57,6 +68,7 @@ export interface IGmPreviewState {
 
 interface GmInterventionConfirmationPanelProps {
   readonly previewState: IGmPreviewState;
+  readonly session?: IGameSession;
   /** Fields for the values this command sets. */
   readonly children?: React.ReactNode;
   readonly onApprove?: () => void;
@@ -65,18 +77,49 @@ interface GmInterventionConfirmationPanelProps {
 
 export function GmInterventionConfirmationPanel({
   previewState,
+  session,
   onApprove,
   onCancel,
   children,
 }: GmInterventionConfirmationPanelProps): React.ReactElement {
   const { commandLabel, preview } = previewState;
-  const panel = useFormInView<HTMLElement>(commandLabel);
+  const request = previewState.request;
+  const phaseIcon = useBattleSurface()?.gmAdvanceIcon;
+  const display = request && gmCommandDisplay(request.commandId, phaseIcon);
+  const selected = request?.ctx.selectedUnitId ?? request?.ctx.activeUnitId;
+  const unit =
+    display?.needsUnit && selected && session?.currentState.units[selected];
+  const name = unit && session ? battleUnitNames(session)(unit.id) : undefined;
+  const unchanged = preview.reason === UNCHANGED;
+  const repeatsFields =
+    request &&
+    [
+      'gm.set-damage',
+      'gm.set-heat-ammo',
+      'gm.set-position-facing',
+      'gm.set-initiative',
+      'gm.set-lifecycle',
+      'gm.set-objective',
+    ].includes(request.commandId);
+  const panel = useFormInView<HTMLDivElement>(commandLabel);
   const titleId = `gm-intervention-confirm-title-${preview.interventionId}`;
   const detailId = `gm-intervention-confirm-detail-${preview.interventionId}`;
   // The refusal above already says what a conflict with the same words would.
   const conflicts = preview.conflicts.filter(
     ({ message }) => message !== preview.reason,
   );
+  // Shorten stock messages on the board. Approval and the
+  // player log retain the exact wording supplied by the preview service.
+  const reason =
+    preview.reason === 'Initiative has not been rolled for this turn.'
+      ? 'Initiative not rolled'
+      : correctionReason(preview.reason);
+  const effect = preview.publicEffect?.summary;
+  const summary =
+    effect ===
+    'Initiative is rolled. The winning side then chooses who acts first.'
+      ? 'Roll initiative · winner picks first side'
+      : effect;
   const ready = preview.status === 'ready';
   const approveDisabled = !ready || !onApprove;
   const approvalIssueId = previewState.approvalIssue
@@ -84,104 +127,105 @@ export function GmInterventionConfirmationPanel({
     : undefined;
 
   return (
-    <section
+    <BattleQuestion
       ref={panel}
-      role="dialog"
-      tabIndex={-1}
-      aria-modal="false"
       aria-labelledby={titleId}
       aria-describedby={
         approvalIssueId ? `${detailId} ${approvalIssueId}` : detailId
       }
-      className="border-border-theme bg-surface-raised max-w-md rounded border p-3 text-sm shadow outline-none [&_:is(input,select)]:scroll-mb-20"
+      className="w-full outline-none"
       data-testid="gm-intervention-confirmation"
       data-gm-preview-status={preview.status}
     >
-      <div className="mb-2 flex items-start justify-between gap-3">
-        <h3 id={titleId} className="text-text-theme-primary font-semibold">
-          {commandLabel}
-        </h3>
-        <Button
-          variant="ghost"
-          type="button"
-          onClick={onCancel}
-          data-testid="gm-intervention-cancel"
-        >
-          Cancel
-        </Button>
-      </div>
-
-      <div className="space-y-2">
-        {children}
-        {ready ? (
-          <section data-testid="gm-intervention-public-effect">
-            <h4 className="text-text-theme-secondary text-xs font-semibold">
-              What It Will Do
-            </h4>
-            <p id={detailId} className="text-text-theme-primary">
-              {preview.publicEffect ? (
-                <CorrectionWords summary={preview.publicEffect.summary} />
+      <GmCorrectionEditor
+        commandId={request?.commandId}
+        heading={{
+          icon: display?.icon ?? 'edit',
+          label: display?.title ?? commandLabel,
+          title: commandLabel,
+          id: titleId,
+          unit: name,
+          fullUnit: session?.units.find(({ id }) => id === selected)?.name,
+          side: unit ? unit.side : undefined,
+        }}
+        actions={
+          <BattleAction
+            icon="close"
+            label="Cancel"
+            onClick={onCancel}
+            data-testid="gm-intervention-cancel"
+          />
+        }
+        before={
+          <BattleRow
+            className={unchanged || (ready && repeatsFields) ? 'sr-only' : ''}
+            id={detailId}
+            aria-live="polite"
+            data-testid={
+              ready
+                ? 'gm-intervention-public-effect'
+                : 'gm-intervention-refusal'
+            }
+          >
+            <AppIcon name={ready ? 'arrow-right' : 'warning'} size="inline" />
+            <span>
+              {ready ? (
+                summary ? (
+                  <CorrectionWords summary={summary} />
+                ) : (
+                  'Players see no change.'
+                )
               ) : (
-                'Players see no change.'
+                (reason ?? 'This cannot be approved.')
               )}
-            </p>
-          </section>
-        ) : (
-          <div id={detailId}>
-            <Notice
-              tone="warning"
-              title="Why It Cannot"
-              className="!px-2 !py-1 !text-xs"
-              data-testid="gm-intervention-refusal"
-            >
-              {preview.reason ?? 'This cannot be approved.'}
-            </Notice>
-          </div>
-        )}
-
-        <PrivateDetail privateMetadata={preview.privateMetadata} />
-
-        {conflicts.length > 0 && (
-          <section data-testid="gm-intervention-conflicts">
-            <h4 className="text-text-theme-secondary text-xs font-semibold">
-              Conflicts
-            </h4>
-            <ul className="list-disc pl-4">
-              {conflicts.map((conflict) => (
-                <li key={`${conflict.code}:${conflict.message}`}>
-                  {conflict.message}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {previewState.approvalIssue && (
-          <div id={approvalIssueId}>
-            <Notice
-              tone="warning"
-              className="!px-2 !py-1 !text-xs"
-              data-testid="gm-intervention-approval-issue"
-            >
-              {previewState.approvalIssue}
-            </Notice>
-          </div>
-        )}
-      </div>
-
-      {/* In reach however long the form is. */}
-      <div className="bg-surface-raised sticky bottom-0 mt-1 flex flex-wrap items-center gap-2 py-2">
-        <Button
-          variant="primary"
-          type="button"
+            </span>
+          </BattleRow>
+        }
+        after={
+          <BattleSection>
+            <PrivateDetail privateMetadata={preview.privateMetadata} />
+            {conflicts.length > 0 && (
+              <BattleSection
+                data-testid="gm-intervention-conflicts"
+                role="group"
+                aria-label="Conflicts"
+              >
+                {conflicts.map(({ code, message }) => (
+                  <BattleRow key={code + ':' + message}>
+                    <AppIcon name="warning" size="inline" />
+                    {message}
+                  </BattleRow>
+                ))}
+              </BattleSection>
+            )}
+            {previewState.approvalIssue && (
+              <BattleRow
+                role="alert"
+                id={approvalIssueId}
+                data-testid="gm-intervention-approval-issue"
+              >
+                <AppIcon name="warning" size="inline" />
+                {previewState.approvalIssue}
+              </BattleRow>
+            )}
+          </BattleSection>
+        }
+      >
+        {children}
+      </GmCorrectionEditor>
+      <BattleOutlet into="commit">
+        <BattleAction
+          icon="check"
+          tone="primary"
+          label="Approve"
+          title={approveDisabled ? (preview.reason ?? 'Approve') : 'Approve'}
+          aria-describedby={detailId}
           onClick={onApprove}
           disabled={approveDisabled}
           data-testid="gm-intervention-approve"
-        >
-          Approve
-        </Button>
-      </div>
-    </section>
+        />
+      </BattleOutlet>
+    </BattleQuestion>
   );
 }
 
@@ -259,18 +303,18 @@ function PrivateDetail({
   if (rows.length === 0) return null;
 
   return (
-    <section data-testid="gm-intervention-private-detail">
-      <h4 className="text-text-theme-secondary text-xs font-semibold">
-        GM Detail
-      </h4>
-      <dl className="space-y-1">
-        {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-text-theme-secondary text-xs">{label}</dt>
-            <dd className="text-text-theme-primary">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <BattleSection
+      data-testid="gm-intervention-private-detail"
+      role="group"
+      aria-label="GM Detail"
+    >
+      {rows.map(([label, value]) => (
+        <BattleRow key={label}>
+          <span>
+            {label}: {value}
+          </span>
+        </BattleRow>
+      ))}
+    </BattleSection>
   );
 }

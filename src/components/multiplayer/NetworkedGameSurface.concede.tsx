@@ -1,9 +1,16 @@
 import React from 'react';
 
 import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
-import { Button, buttonClasses, Notice } from '@/components/ui';
 import { RECONNECTING_MS } from '@/types/multiplayer/Protocol';
 
+import {
+  BattleAction,
+  BattleMessage,
+} from '../gameplay/compactBattle/BattleWindow';
+import {
+  CONCEDE_SIDE_WARNING,
+  CONCEDE_VOTE_WARNING,
+} from '../gameplay/concessionCopy';
 import { ConfirmedOrder } from './NetworkedConfirmedOrder';
 
 /**
@@ -52,9 +59,9 @@ export function PauseConcession({
     <div
       role="group"
       aria-labelledby={title}
-      className="border-border-theme mt-2 flex w-full max-w-sm flex-wrap items-center justify-between gap-2 border-t pt-2"
+      className="border-edge-box flex w-full max-w-sm flex-wrap items-center justify-between gap-2 border-t"
     >
-      <h3 id={title} className="text-text-theme-secondary text-sm font-medium">
+      <h3 id={title} className="text-text-theme-secondary text-sm font-normal">
         Match Options
       </h3>
       {children}
@@ -89,6 +96,7 @@ export function ConcedeControl({
       ? `Concede for ${sideName}`
       : 'Concede';
   const explanationId = React.useId();
+  const proposal = step === 'propose';
   const control = (
     <ConfirmedOrder
       testId="concede-button"
@@ -106,17 +114,18 @@ export function ConcedeControl({
             : 'Concede Match?'
       }
       body={
-        step === 'propose'
+        proposal
           ? 'Only your side sees this proposal. If all teammates agree, your side loses.'
           : step === 'agree'
-            ? 'If yours is the last vote needed, your side loses immediately. Otherwise, the proposal stays open.'
+            ? CONCEDE_VOTE_WARNING
             : sideName
               ? `${sideName} loses and its units leave the battle. Your other sides are not affected. This cannot be undone.`
-              : 'Your side loses and all its units withdraw. This cannot be undone.'
+              : CONCEDE_SIDE_WARNING
       }
-      harmless={step === 'propose'}
+      harmless={proposal}
+      dangerConfirm
       confirmLabel={
-        step === 'propose'
+        proposal
           ? 'Send Proposal'
           : step === 'agree'
             ? 'Confirm Vote'
@@ -124,14 +133,10 @@ export function ConcedeControl({
               ? label
               : 'Concede Match'
       }
-      triggerClassName={
-        step === 'propose'
-          ? buttonClasses('secondary')
-          : `${buttonClasses('danger')} enabled:not-hover:bg-tactical-surface`
-      }
+      icon={step === 'agree' ? 'check' : 'concede'}
       onConfirm={() => {
         onConcede();
-        if (step === 'propose') surface?.dismissDetails?.();
+        if (proposal) surface?.dismissDetails?.();
       }}
     />
   );
@@ -166,77 +171,77 @@ export function ConcessionNotice({
   readonly concession: IConcession;
   readonly onDecline: () => void;
 }): React.ReactElement | null {
-  const inline = useBattleSurface();
   if (concession.kind !== 'open') return null;
   const { agreed, answers, by, open, reconnecting = [] } = concession;
   const complete = agreed && open.length === 0;
+  const showVoters = !complete || by.length > 0;
   const names = list.format(agreed ? ['You', ...by] : by);
   const decline = (
-    <Button
-      type="button"
-      variant="secondary"
+    <BattleAction
+      icon={agreed ? 'undo' : 'close'}
+      label={agreed ? 'Take Back' : 'Decline'}
       disabled={!enabled}
       onClick={onDecline}
-    >
-      {agreed ? 'Take Back' : 'Decline'}
-    </Button>
+    />
   );
-  return (
-    <div
-      className={`bg-tactical-surface w-full rounded-lg text-left ${inline ? 'max-w-lg' : 'max-w-sm'}`}
-    >
-      <Notice
-        tone="warning"
-        title="Team Only"
-        data-testid="concession-notice"
-        className="text-balance"
-        action={
-          answers && (
-            <div className="ml-auto flex min-w-0 flex-wrap justify-end gap-2 has-[[data-order-confirmation]]:ml-7 has-[[data-order-confirmation]]:basis-full [&_[data-order-confirmation]]:border-0 [&_[data-order-confirmation]]:bg-transparent [&_[data-order-confirmation]]:p-0 [&_[data-order-confirmation]_button.text-danger:enabled]:text-red-200">
-              {agreed && open.length > 0 ? (
-                decline
-              ) : (
-                <ConcedeControl
-                  alternative={decline}
-                  step={agreed ? undefined : 'agree'}
-                  enabled={enabled}
-                  authorityKey={authorityKey}
-                  onConcede={onConcede}
-                />
-              )}
-            </div>
-          )
-        }
-      >
-        {complete && (
-          <p>
-            {by.length === 0
-              ? 'All teammates still here and fighting have agreed.'
-              : 'No more votes are needed. Everyone still here and fighting has agreed.'}
-          </p>
-        )}
-        {(!complete || by.length > 0) && (
-          <p>
-            {names} {agreed || by.length > 1 ? 'want' : 'wants'} to concede.
-            {open.length === 1
-              ? ` Waiting for ${open[0]}’s vote.`
-              : open.length > 1 &&
-                ` Waiting for votes from ${list.format(open)}.`}
-          </p>
-        )}
-        {open.length > 0 && reconnecting.length > 0 && (
-          <p>
-            If {list.format(reconnecting)}{' '}
-            {reconnecting.length === 1 ? 'stays' : 'stay'} offline for{' '}
-            {RECONNECTING_MS / 1000} seconds,{' '}
-            {reconnecting.length === 1 ? 'their vote is' : 'their votes are'} no
-            longer needed.
-          </p>
-        )}
-        {complete && (
-          <p className="font-medium">Your side loses if you confirm.</p>
-        )}
-      </Notice>
+  const summary = (
+    <div className="min-w-0 flex-1">
+      <strong>Team Only</strong>
+      {complete && (
+        <span className={showVoters ? 'block' : undefined}>
+          {!showVoters && ' · '}All required votes in.{' '}
+        </span>
+      )}
+      {showVoters && (
+        <p>
+          {names} {agreed || by.length > 1 ? 'want' : 'wants'} to concede.
+          {open.length === 1
+            ? ` Waiting for ${open[0]}’s vote.`
+            : open.length > 1 &&
+              ` Waiting for votes from ${list.format(open)}.`}
+        </p>
+      )}
+      {open.length > 0 && reconnecting.length > 0 && (
+        <p>
+          If {list.format(reconnecting)}{' '}
+          {reconnecting.length === 1 ? 'stays' : 'stay'} offline for{' '}
+          {RECONNECTING_MS / 1000} seconds,{' '}
+          {reconnecting.length === 1 ? 'their vote is' : 'their votes are'} no
+          longer needed.
+        </p>
+      )}
+      {complete && (
+        <span className="font-normal">Your side loses if you confirm.</span>
+      )}
     </div>
+  );
+  // The question replaces the invitation. Keep any reconnection deadline
+  // in view since it can change whose votes are still needed.
+  const replaceInvitation = answers && !agreed && !reconnecting.length;
+  return (
+    <BattleMessage
+      priority="blocked"
+      data-testid="concession-notice"
+      className="flex-wrap"
+    >
+      {!replaceInvitation && summary}
+      {answers &&
+        (agreed && open.length > 0 ? (
+          decline
+        ) : (
+          <ConcedeControl
+            alternative={
+              <>
+                {replaceInvitation && summary}
+                {decline}
+              </>
+            }
+            step={agreed ? undefined : 'agree'}
+            enabled={enabled}
+            authorityKey={authorityKey}
+            onConcede={onConcede}
+          />
+        ))}
+    </BattleMessage>
   );
 }

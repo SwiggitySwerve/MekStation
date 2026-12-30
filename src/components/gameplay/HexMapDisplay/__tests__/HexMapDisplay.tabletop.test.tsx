@@ -67,6 +67,47 @@ function mount() {
 }
 
 describe('playable tabletop', () => {
+  it('keeps an effect mounted when switching between Tabletop and 2D', () => {
+    render(
+      <HexMapDisplay
+        projectionMode="tabletop"
+        radius={2}
+        selectedHex={null}
+        tokens={[own]}
+        hexTerrain={terrain}
+        effectSvgChildren={<g data-testid="current-volley" />}
+      />,
+    );
+    const effect = screen.getByTestId('current-volley');
+    fireEvent.click(screen.getByTestId('projection-toggle'));
+    expect(screen.queryByTestId('tabletop-labels')).toBeNull();
+    expect(screen.getByTestId('current-volley') === effect).toBe(true);
+    fireEvent.click(screen.getByTestId('projection-tabletop'));
+    expect(screen.getByTestId('tabletop-labels')).toBeInTheDocument();
+    expect(screen.getByTestId('current-volley') === effect).toBe(true);
+  });
+
+  it('outlines only the hex being explored and clears the outline on exit', () => {
+    const { grid } = mount();
+    const hover = () => grid.querySelector('[data-map-key="hover"]');
+    expect(hover()).toBeNull();
+    const cell = screen.getByTestId('hex-1-0');
+    fireEvent.mouseEnter(cell);
+    expect(hover()).toHaveAttribute('fill', 'none');
+    expect(hover()).toHaveAttribute('stroke');
+    expect(cell).toContainElement(hover() as SVGElement);
+    fireEvent.mouseLeave(cell);
+    expect(hover()).toBeNull();
+    fireEvent.keyDown(grid, { key: 'ArrowUp' });
+    expect(screen.getByTestId('tabletop-keyboard-cursor')).toHaveAttribute(
+      'fill',
+      'none',
+    );
+    expect(hover()).toHaveAttribute('fill', 'none');
+    fireEvent.keyDown(grid, { key: 'Escape' });
+    expect(hover()).toBeNull();
+  });
+
   it('paints the foreground unit above a selected rear base after every camera turn', () => {
     const rear = { ...own, name: 'Atlas AS7-D', isSelected: true };
     const front = {

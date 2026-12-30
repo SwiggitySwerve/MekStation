@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic';
 /**
  * Opt-in Orbit inspection (owner decision D-3d, 2026-12-09): a free-camera
  * WebGL view behind the "Orbit" toggle. The playable SVG Tabletop board stays
@@ -11,8 +12,6 @@
  * The board and this view take no MegaMek `mm-data` art. That art is for record
  * sheets only.
  */
-
-import dynamic from 'next/dynamic';
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import type { MapIsometricRotationStep } from '@/types/gameplay';
@@ -55,7 +54,7 @@ export interface BattleView3DProps extends BattleView3DBoardProps {
 }
 
 const HEADING_BUTTON_CLASS =
-  'bg-surface-base text-text-theme-primary hover:bg-surface-raised flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-2 shadow';
+  'bg-transparent text-text-theme-primary hover:bg-tactical-text/10 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-tag p-2';
 
 export function BattleView3D({
   onContextLost,
@@ -117,7 +116,7 @@ export function BattleView3D({
   return (
     <div
       ref={hostRef}
-      className="absolute inset-0 bg-slate-900"
+      className="absolute inset-0"
       tabIndex={0}
       role="region"
       aria-label={`Orbit 3D inspection, camera heading ${degrees} degrees. Press Q or E to rotate the camera. Choose Back to Tabletop for keyboard hex selection and attack overlays.`}
@@ -152,7 +151,7 @@ export function BattleView3D({
           aria-label="Rotate Orbit Camera Left"
           data-testid="battle-view-3d-rotate-left"
         >
-          <AppIcon name="rotate-left" />
+          <AppIcon name="turn-map-left" />
         </button>
         <button
           type="button"
@@ -162,10 +161,12 @@ export function BattleView3D({
           aria-label="Rotate Orbit Camera Right"
           data-testid="battle-view-3d-rotate-right"
         >
-          <AppIcon name="rotate-right" />
+          <AppIcon name="turn-map-right" />
         </button>
         <div
-          className="bg-surface-deep/85 text-text-theme-primary pointer-events-none rounded px-2 py-1 text-[10px] font-semibold shadow"
+          role="status"
+          aria-label="Camera heading"
+          className="sr-only"
           data-testid="battle-view-3d-heading"
           data-heading-degrees={degrees}
         >
@@ -174,8 +175,9 @@ export function BattleView3D({
         {routeTotal && (
           <div
             role="status"
+            aria-label="Route total"
             data-testid="battle-view-3d-route-total"
-            className="bg-surface-deep/85 text-tactical-primary pointer-events-none absolute top-full right-0 mt-1.5 w-max max-w-[min(16rem,calc(100vw-1rem))] rounded-md px-2.5 py-1 text-sm font-semibold tabular-nums shadow"
+            className="sr-only"
           >
             {waypointRouteDescription(routeTotal)}
           </div>
