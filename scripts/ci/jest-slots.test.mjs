@@ -152,12 +152,14 @@ test(
   options,
   async (t) => {
     const { files, launch, lines, isFree } = setUp(t, 1);
-    const run = launch('run', 'process.stdin.resume()');
+    // Not stdin: that ends with the launcher, and the run with it.
+    const run = launch('run', 'setTimeout(() => {}, 60_000)');
     const [line] = await until(() => lines().length && lines());
     run.kill('SIGKILL');
     await new Promise((resolve) => run.on('exit', resolve));
-    assert.equal(isFree(files[0]), false);
+    const free = isFree(files[0]);
     process.kill(Number(line.split(' ')[1]), 'SIGKILL');
+    assert.equal(free, false);
     await until(() => isFree(files[0]));
   },
 );
