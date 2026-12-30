@@ -1979,7 +1979,7 @@ describe('the command line', () => {
     const run = runCli('fails');
     expect(run.status).toBe(1);
     expect(run.stdout.trimEnd().split('\n')).toEqual([
-      '[test:cached] FAILED exit=1: 1 of 1 test files failed, 0 gave no result',
+      '[test:cached] FAILED exit=1: 1 of 1 test files reported as failed, 0 gave no result',
       '[test:cached] FAILED "example.test.js"',
       '[test:cached] mode=use files=1 cache-hits=0 executed=1 verified=0 stale=0 exit=1',
     ]);
@@ -1991,7 +1991,7 @@ describe('the command line', () => {
     expect(run.stderr).toContain('cache unavailable');
     expect(run.status).toBe(1);
     expect(run.stdout.trimEnd().split('\n')).toEqual([
-      '[test:cached] FAILED exit=1: 1 of 1 test files failed, 0 gave no result',
+      '[test:cached] FAILED exit=1: 1 of 1 test files reported as failed, 0 gave no result',
       '[test:cached] FAILED "example.test.js"',
     ]);
   });

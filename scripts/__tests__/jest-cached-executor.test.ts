@@ -253,7 +253,7 @@ describe('the failure summary that ends the log', () => {
     expect(run.batches).toBeGreaterThan(2);
     expect(run.exitCode).toBe(1);
     expect(run.lines).toEqual([
-      'FAILED exit=1: 2 of 40 test files failed, 0 gave no result',
+      'FAILED exit=1: 2 of 40 test files reported as failed, 0 gave no result',
       `FAILED ${JSON.stringify(files[2])}`,
       `FAILED ${JSON.stringify(files[39])}`,
     ]);
@@ -262,7 +262,7 @@ describe('the failure summary that ends the log', () => {
   it('names 20 files and counts the rest', async () => {
     const { lines } = await summaryOf({ failing: files.slice(0, 23) });
     expect(lines).toEqual([
-      'FAILED exit=1: 23 of 40 test files failed, 0 gave no result',
+      'FAILED exit=1: 23 of 40 test files reported as failed, 0 gave no result',
       ...files.slice(0, 20).map((file) => `FAILED ${JSON.stringify(file)}`),
       'FAILED ... and 3 more',
     ]);
@@ -275,13 +275,15 @@ describe('the failure summary that ends the log', () => {
     expect(await summaryOf({ given, crash: files[1] })).toEqual({
       batches: 1,
       exitCode: 134,
-      lines: ['FAILED exit=134: 0 of 3 test files failed, 3 gave no result'],
+      lines: [
+        'FAILED exit=134: 0 of 3 test files reported as failed, 3 gave no result',
+      ],
     });
     const mixed = await summaryOf({ failing: [files[0]], crash: files[39] });
     expect(mixed.exitCode).toBe(1);
     expect(mixed.lines).toHaveLength(2);
     expect(mixed.lines[0]).toMatch(
-      /^FAILED exit=1: 1 of 40 test files failed, [1-9]\d* gave no result$/,
+      /^FAILED exit=1: 1 of 40 test files reported as failed, [1-9]\d* gave no result$/,
     );
     expect(mixed.lines[1]).toBe(`FAILED ${JSON.stringify(files[0])}`);
   });
@@ -289,7 +291,7 @@ describe('the failure summary that ends the log', () => {
   it('says so when Jest exits non-zero although every file passed', async () => {
     const { lines } = await summaryOf({ status: 1 });
     expect(lines).toEqual([
-      'FAILED exit=1: 0 of 40 test files failed, 0 gave no result',
+      'FAILED exit=1: 0 of 40 test files reported as failed, 0 gave no result',
     ]);
   });
 

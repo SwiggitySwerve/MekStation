@@ -1339,7 +1339,7 @@ function failureLines({ files, results, exitCode }) {
   const failed = files.filter((file) => results.get(file) === 'failed');
   const silent = files.filter((file) => !results.has(file));
   return [
-    `FAILED exit=${exitCode}: ${failed.length} of ${files.length} test files failed, ${silent.length} gave no result`,
+    `FAILED exit=${exitCode}: ${failed.length} of ${files.length} test files reported as failed, ${silent.length} gave no result`,
     ...failed.slice(0, 20).map((file) => `FAILED ${JSON.stringify(file)}`),
     ...(failed.length > 20
       ? [`FAILED ... and ${failed.length - 20} more`]
