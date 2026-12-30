@@ -10,6 +10,7 @@ import { isNarrowMap, MapPaintKey } from './HexMapDisplay.paintKey';
 /** The movement legend and the key to the map's colours. */
 export function MapLegends({
   boardOverridden,
+  inView,
   mpLegend,
   onMovementModeSelect,
   svgRef,
@@ -18,6 +19,7 @@ export function MapLegends({
 }: Pick<HexMapDisplayProps, 'mpLegend' | 'onMovementModeSelect'> & {
   /** Another view draws the board, so the map paints no colours. */
   readonly boardOverridden: boolean;
+  readonly inView?: boolean;
   readonly svgRef: React.RefObject<SVGSVGElement | null>;
   /** The map has drawn its board, so there are marks to read. */
   readonly framed?: boolean;
@@ -48,14 +50,19 @@ export function MapLegends({
       framed={framed}
       viewportWidth={viewportWidth}
       choice={choice}
+      inView={inView}
       inMovementLegend={Boolean(mpLegend) && !compact}
       movementKey={
         compact && mpLegend ? (
-          <MapMovementPointLegend {...mpLegend} keyOnly inMapKey />
+          boardOverridden ? (
+            <MapMovementPointLegend {...mpLegend} keyOnly inMapKey />
+          ) : (
+            <MapMarkKey svgRef={svgRef} framed={framed} legend={mpLegend} />
+          )
         ) : undefined
       }
       // In a battle the open key lies on units; one press opens it.
-      startsFolded={!!compact || (!!mpLegend && !mpLegend.keyOnly)}
+      startsFolded={inView || !!compact || (!!mpLegend && !mpLegend.keyOnly)}
     />
   );
   if (!compact)
@@ -68,17 +75,9 @@ export function MapLegends({
     ) : (
       <>{paintKey}</>
     );
-  // In a battle the key is with the map's tools, whatever the phase or screen.
   return (
-    <>
-      <BattleOutlet into="map">
-        {compact.mapSection === 'View' && paintKey}
-      </BattleOutlet>
-      {mpLegend && compact.marks && !boardOverridden && (
-        <BattleOutlet into="marks">
-          <MapMarkKey svgRef={svgRef} framed={framed} />
-        </BattleOutlet>
-      )}
-    </>
+    <BattleOutlet into="map">
+      {compact.mapSection === 'View' && paintKey}
+    </BattleOutlet>
   );
 }

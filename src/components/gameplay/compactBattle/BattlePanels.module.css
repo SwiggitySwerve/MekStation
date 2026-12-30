@@ -10,7 +10,6 @@
    of the battle's grid it stands in and at which edge of it, beside its opener:
    the area keeps it off the controls. */
 .panel {
-  composes: glass focus from './BattleButton.module.css';
   grid-area: under-bar / rail-start / foot / rail-end;
   place-self: end start;
   position: relative;
@@ -21,7 +20,7 @@
   max-width: 100%;
   max-height: 100%;
   overflow: hidden;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
 }
 .panel:is(
@@ -29,12 +28,21 @@
   [data-battle-panel='map'],
   [data-battle-panel='log']
 ),
-section.panel[data-battle-panel='orders'] {
+[data-battle-window].panel[data-battle-panel='orders'] {
   justify-self: end;
+}
+/* Measure the full order area on entering melee. Changing targets and
+   opening a shorter forecast must keep the board and names in place. */
+.panel[data-melee-frame] {
+  height: 100%;
+  justify-self: end;
+  visibility: hidden;
+  pointer-events: none;
 }
 /* The orders open over the order button, below the map tools. A phone keeps
    those tools in its menu. */
-.battle:not([data-phone-battle]) > .panel[data-battle-panel='orders'] {
+.battle:not([data-phone-battle])
+  > .panel:is([data-battle-panel='orders'], [data-melee-frame]) {
   grid-row-start: under-rails;
 }
 .panel[data-battle-panel='map'] {
@@ -45,53 +53,95 @@ section.panel[data-battle-panel='orders'] {
     max-height: min(50cqh, 100%);
   }
 }
-.battle:not([data-finished])
-  > .panel[data-battle-panel='details']:has(
-    [data-testid='networked-surface-side']
-  ) {
-  @container battle (width >= 960px) {
-    /* Beside the map. It shares the screen with a live battle, also while the
-       player reads a presence check or has yet to choose. */
-    grid-column: dock-start / board-start;
-    margin-inline: var(--panel-left) var(--edge);
-  }
-  /* Leave both columns of map tools clear on short landscape screens. */
-  @container battle (480px <= width < 960px) {
-    grid-column: between-start / between-end;
-    justify-self: center;
+/* Match information grows above the unit row. Let the map fill the
+   viewport even when extra host controls or a confirmation need scrolling. */
+.battle > .panel[data-battle-panel='details'] {
+  grid-column: between-start / between-end;
+  margin-inline-start: 4px;
+  max-height: calc(min(100%, 28rem) - var(--row-trim, 0px));
+}
+/* The viewer's side sits above the unit name. Keep it visible when the
+   player inspects a finished unit, which may belong to the other side. */
+.battle:not([data-phone-battle]) > .panel[data-battle-panel='details'],
+.battle[data-finished]:not([data-phone-battle])
+  > .panel[data-battle-panel='unit']:not([data-unit-record]) {
+  grid-row-end: above-names;
+}
+.battle[data-phone-battle] > .panel[data-battle-panel='details'] {
+  grid-column: rail-start / rail-end;
+  margin-inline-start: 0;
+  width: min(100%, 22rem);
+  /* 45px heading, then whole rows with their dividers. */
+  max-height: calc(
+    min(
+        100%,
+        clamp(90px, round(down, var(--details-height, 22cqmax), 45px), 225px)
+      ) -
+      var(--row-trim, 0px)
+  );
+}
+@container battle (orientation: portrait) {
+  /* Review stands above Advance. Leave its column clear without moving
+     either target. Numeric corrections already reserve a wider gap. */
+  .battle[data-phone-battle][data-has-shots]:not([data-finished])
+    > .panel[data-battle-panel='details']:not(:has([data-gm-number])) {
+    grid-column-end: between-end;
+    max-width: calc(100% - var(--edge));
   }
 }
-/* The host’s extra GM actions need a dock at the end of play. Keep the
-   shorter guest sheet floating so concession keeps the board in frame. */
-.battle[data-finished]
-  > .panel[data-battle-panel='details']:has(
-    [data-testid='networked-surface-side'] [data-viewer-role='host-gm']
-  ),
-.battle:not([data-finished])
-  > .panel[data-battle-panel='details']:has(
-    [data-testid='networked-surface-side']
-  ) {
-  @container battle (width < 480px) and (height >= 600px) {
-    /* The body anchors its scrolling cue in this box. */
-    position: relative;
-    grid-area: board-end / board-start / dock-end / board-end;
-    justify-self: stretch;
-    width: auto;
-    margin: 0 var(--panel-right) var(--panel-bottom) var(--panel-left);
-    /* Keep the map key and the two rows of orders below the camera. */
-    max-height: min(
-      58cqh,
-      calc(
-        100cqh - var(--panel-top) - 2 * var(--panel-bottom) - 7 *
-          var(--tool-step) - 8px
-      )
-    );
+/* A finished volley keeps the result, replay, inbox and shot count. Give
+   Details at most half the long edge, with room for two 44px actions. */
+.battle[data-finished][data-phone-battle]
+  > .panel[data-battle-panel='details'] {
+  width: min(100%, clamp(15rem, 50cqmax, 22rem));
+}
+@container battle (width < 360px) or (height < 360px) {
+  .battle[data-finished][data-phone-battle]
+    > .panel[data-battle-panel='details'] {
+    --details-height: 18cqmax;
   }
+}
+/* The campaign needs two rows for the rules and connection at the end.
+   Keep the same map allowance on short boards by trading width for height. */
+@container battle (width < 640px) and (height < 640px) {
+  .battle[data-phone-battle]
+    > .panel[data-battle-panel='details']:has(
+      [data-testid='coop-mission-details']
+    ):not(:has([data-correction-form], [data-order-confirmation])) {
+    max-height: min(100%, 135px);
+    width: min(100%, 78cqmin);
+    /* Returning from Preview to Copy should show both rows. A longer
+       mission name can still scroll freely between them. */
+    .body:has([data-testid='coop-mission-details'] details[open]) {
+      scroll-snap-type: y proximity;
+    }
+  }
+}
+.panel[data-battle-panel='details'] > [data-wheel-rim] {
+  top: 45px;
+  height: calc(100% - 45px);
+}
+.panel[data-battle-panel='details'] > [data-wheel-rim][data-scrolling] + .body {
+  scrollbar-width: none;
+  padding-right: 8px;
+  scroll-padding: 0;
+}
+.panel[data-battle-panel='details']
+  > .body:not(:focus-within):not(:has(details[open])) {
+  scroll-snap-type: y proximity;
+}
+.panel[data-battle-panel='details']
+  :is([data-battle-row], [role='group'], summary) {
+  scroll-snap-align: start;
 }
 .panel[data-battle-panel='unit'] {
   width: min(var(--sheet-width), var(--record-width, 100%));
-  /* Only the body scrolls, even when focus jumps to a row below the fold. */
-  overflow: clip;
+  /* The square Close target includes the glass frame's rounded corners. */
+  overflow: visible;
+}
+.panel[data-battle-panel='unit'] > .body {
+  /* Keep absolutely positioned readings in the one scrolling body. */
+  position: relative;
 }
 /* The sheet is as tall as the board, so it stands between the rails. A phone
    has none. */
@@ -100,7 +150,8 @@ section.panel[data-battle-panel='orders'] {
   margin-inline-start: 4px;
 }
 @container battle (width >= 480px) or (orientation: landscape) {
-  .battle:not([data-finished]) .panel[data-battle-panel='unit'] {
+  .battle:not([data-finished])
+    .panel[data-battle-panel='unit']:not([data-unit-record]) {
     max-width: min(55cqw, 100%);
   }
 }
@@ -115,18 +166,21 @@ section.panel[data-battle-panel='orders'] {
   padding-left: 12px;
 }
 .header h2 {
-  font-size: 15px;
-  font-weight: 680;
+  font-size: 16px;
+  font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--tactical-text-strong);
 }
-.panel:not([data-battle-panel='unit']) .header span {
+.panel:not([data-battle-panel='unit']) .header > span {
   margin-right: auto;
   color: var(--tactical-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 12px;
+}
+.panel[data-battle-panel='unit'] .header button {
+  border-radius: 0;
 }
 .header button {
   display: grid;
@@ -141,33 +195,52 @@ section.panel[data-battle-panel='orders'] {
   scrollbar-width: thin;
   scroll-padding: 6px;
 }
-@container battle (orientation: landscape) {
-  .panel[data-battle-panel='details'] > .body {
-    container: invitation / scroll-state;
+/* An answer replaces the general heading. Keep the question and both
+   actions together, including on short phones. */
+.battle > .panel[data-battle-panel='details']:has([data-correction-form]) {
+  --correction-height: min(24rem, 65cqh);
+  max-height: 100%;
+}
+.battle[data-phone-battle]
+  > .panel[data-battle-panel='details']:has([data-correction-form]) {
+  --correction-height: min(224px, 27cqmax, 60cqmin);
+}
+@container battle (width < 360px) or (height < 360px) {
+  .battle[data-phone-battle]
+    > .panel[data-battle-panel='details']:has([data-correction-form]) {
+    width: min(208px, 100%);
+    --correction-height: min(177px, 56cqmin);
+  }
+  /* The correction has its own unit and action. Keep the player's draft
+     and camera in place while freeing the board for selecting a hex. */
+  .battle[data-phone-battle][data-correcting] .controls .crew,
+  .battle[data-phone-battle][data-correcting]
+    .controls
+    .corner
+    > :not(.review) {
+    visibility: hidden;
   }
 }
-@container battle (width < 480px) {
-  .panel[data-battle-panel='details']
-    > .body:has([data-testid='home-door-control'] details[open]) {
-    container: invitation / scroll-state;
-    padding-bottom: 4px;
-  }
+/* Two complete value rows between the heading and verdict. Limit the form
+   by the long edge in either orientation and reserve two 44px steps plus
+   the 8px pointer beside the pencil, so the bubble never covers Back. */
+.battle[data-phone-battle]
+  > .panel[data-battle-panel='details']:has([data-gm-number]) {
+  max-width: min(32cqmax, 100% - 96px);
+  --correction-height: clamp(177px, 27cqmax, 221px);
 }
-@container invitation scroll-state(scrollable: top) or scroll-state(scrollable: bottom) {
-  .body::after {
-    content: 'More above ↑';
-    position: absolute;
-    top: 0;
-    right: 52px;
-    line-height: 44px;
-    color: var(--tactical-text-secondary);
-    pointer-events: none;
-  }
+.panel[data-battle-panel='details'] > .body:has([data-correction-form]) > div {
+  padding: 0;
 }
-@container invitation scroll-state(scrollable: bottom) {
-  .body::after {
-    content: 'More below ↓';
-  }
+.panel[data-battle-panel='details']:has(
+    [data-order-confirmation],
+    [data-correction-form]
+  )
+  > .header {
+  display: none;
+}
+.panel[data-battle-panel='details'] [data-order-confirmation] {
+  scroll-margin-block: 4px;
 }
 .orderBody [data-testid='tactical-action-dock'] {
   max-height: none;
@@ -194,12 +267,6 @@ section.panel[data-battle-panel='orders'] {
 .panel [data-testid='record-sheet'] [class~='bg-tactical-surface-raised'] {
   background: none;
 }
-.orderBody
-  [data-testid='physical-attack-panel']
-  li
-  > :is(button, div):not([aria-checked='true']) {
-  background: none;
-}
 /* The melee rows scroll with the sheet, not in a box of their own, and sit in
    one frame. */
 .orderBody [data-testid='combat-planning-panel-physical'] {
@@ -215,20 +282,17 @@ section.panel[data-battle-panel='orders'] {
   /* In the desktop melee and flight drawers, use the buttons' own mouse
    sizes. Keep the larger map controls and phone touch targets. */
   .battle:not([data-phone-battle])
-    .orderBody:has(
-      [data-testid='physical-attack-panel'],
-      [data-testid='flight-orders']
-    )
+    .orderBody:has([data-testid='physical-attack-panel'])
     button {
     min-height: revert-layer;
     min-width: revert-layer;
   }
 }
-/* In a wide drawer scroll the flight settings and loadout together.
-   Leave the flight summary and both rows of actions in normal flow. */
-.battle:not([data-phone-battle])
+/* Each step scrolls its own rows. Loading pins capacity and the way back
+   to steering. Steering pins the forecast and flight actions. */
+.battle
   .panel[data-battle-panel='orders']:has(
-    .orderBody:not([hidden]) [data-flight-actions]
+    :where(.orderBody:not([hidden])) [data-flight-list]
   ) {
   .body,
   .orderBody,
@@ -238,36 +302,139 @@ section.panel[data-battle-panel='orders'] {
     flex-flow: column nowrap;
     flex: 0 1 auto;
     min-height: 0;
+    gap: 0;
+    padding: 0;
   }
-  [data-flight-options] {
+  /* The list sits between a 45px heading and the forecast and actions.
+     Reserve the full footer before rounding down to whole touch rows. */
+  [data-flight-list] {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    min-height: 0;
+    --flight-room: calc(
+      100cqh - var(--panel-top) - var(--rail-height) - 8px - 54px -
+        var(--panel-bottom) - 45px - 52px - 48px - 2px
+    );
+    max-height: var(
+      --flight-height,
+      clamp(88px, round(down, var(--flight-room), 44px), 484px)
+    );
+  }
+  [data-flight-options],
+  [data-flight-outcome] {
+    display: flex;
+    flex-direction: column;
     min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
     scrollbar-width: thin;
+  }
+  [data-flight-options] {
+    /* Keep absolutely positioned cost descriptions inside the scrolling list
+       so they cannot give the outer drawer a second scroll range. */
+    position: relative;
+    scrollbar-width: none;
+    scroll-snap-type: y mandatory;
+  }
+  [data-scrolling] + [data-flight-options] {
+    padding-right: 12px;
+  }
+  [data-flight-options] label,
+  [data-flight-load] p {
+    padding-inline: 8px;
+  }
+  [data-flight-options]
+    :is(
+      [data-flight-field],
+      [data-flight-turns],
+      label,
+      li,
+      [data-flight-load] > button,
+      [data-flight-load] p
+    ) {
+    scroll-snap-align: start;
+  }
+  [data-flight-loading] {
+    flex: none;
+    justify-content: space-between;
+    line-height: 16px;
+    font-size: 12px;
     border-bottom: 1px solid var(--tactical-border);
   }
-  [data-flight-options]:has(> :nth-child(2)) {
-    min-height: 9rem;
+  [data-flight-loading] h3 {
+    font-size: 14px;
+    font-weight: 600;
   }
-}
-/* Wrap the longest load names to the width of the stepper. At the
-   desktop drawer width the two turns then fit beside Turn After, and
-   the two flight choices line up with the two ways to land. */
-.battle:not([data-phone-battle]) .orderBody [data-flight-field] {
-  width: 9rem;
-  text-wrap: balance;
-}
-.battle:not([data-phone-battle]) .orderBody [data-flight-turns] button {
-  padding-inline: 8px;
-}
-.battle:not([data-phone-battle]) .orderBody :has(> [data-flight-field]) {
-  row-gap: 4px;
-}
-.battle:not([data-phone-battle]) .orderBody [data-flight-actions] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  [data-flight-load] [data-flight-field] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 28px 132px;
+    min-height: 44px;
+    line-height: 1.1;
+    padding-right: 0;
+    overflow-wrap: anywhere;
+  }
+  [data-flight-load] [data-battle-row] {
+    padding: 0;
+  }
+  [data-flight-field] > [data-flight-cost] {
+    text-align: right;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  /* A wrapped note at the end must not push the first visible stepper
+     partway past the upper edge at the last scroll stop. */
+  [data-flight-load] p {
+    height: calc-size(auto, round(up, size, 44px));
+  }
+  [data-flight-options] > * {
+    flex-shrink: 0;
+  }
+  [data-flight-outcome] {
+    flex: none;
+    max-height: var(--flight-forecast, 51px);
+    font-size: 12px;
+    line-height: 14px;
+    padding: 4px;
+    border-top: 1px solid var(--tactical-border);
+  }
+  [data-flight-actions] {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 0 4px 4px;
+  }
+  [data-flight-actions] button {
+    min-height: 44px;
+  }
+  [data-flight-settings],
+  [data-flight-load] > div {
+    gap: 0;
+  }
+  [data-flight-field] {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding-inline: 8px;
+  }
+  [data-flight-field] > span {
+    font-size: 14px;
+    color: inherit;
+  }
+  [data-flight-settings] > div:has([data-flight-turns]) {
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0;
+  }
+  [data-flight-turns] {
+    width: 132px;
+    justify-content: space-between;
+    margin: 0 8px 0 auto;
+  }
 }
 /* A long order, such as an ammunition dump, takes a second line. */
 .orderBody [data-testid='tactical-action-dock'] [data-command-id] {
@@ -279,9 +446,36 @@ section.panel[data-battle-panel='orders'] {
 .orderBody [data-command-tone='locked'] {
   height: auto;
 }
-/* Its list of locked orders opens inside the panel, which would cut it. */
+/* The reason list expands in the same scroll area as the targets. */
+.orderBody:has([data-testid='physical-attack-panel'])
+  [data-testid='tactical-action-dock'] {
+  padding: 0;
+  border-top: 1px solid var(--edge-box);
+}
+.orderBody:has([data-testid='physical-attack-panel'])
+  [data-testid='tactical-action-dock']
+  > div:last-child {
+  width: 100%;
+  justify-content: flex-start;
+}
+.orderBody [data-locked-orders] {
+  width: 100%;
+}
+.orderBody [data-testid='tactical-action-dock-locked-toggle'] {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  padding: 0 8px;
+  justify-content: flex-start;
+  gap: 8px;
+  color: var(--tactical-text-strong);
+}
 .orderBody [data-testid='tactical-action-dock-locked-panel'] {
-  width: min(19rem, 100cqw - 4.5rem);
+  position: static;
+  width: 100%;
+  max-height: none;
+  margin: 0;
+  overflow: visible;
 }
 /* In a column the hint's preferred width would become its height. */
 .orderBody [data-testid='tactical-action-dock-instruction'] {
@@ -292,30 +486,58 @@ section.panel[data-battle-panel='orders'] {
   gap: 8px;
 }
 @container battle (orientation:portrait) {
-  .panel[data-battle-panel='orders'] {
+  .panel[data-battle-panel='orders']:not([data-gm-tools]):not(
+      :has([data-testid='physical-attack-panel'])
+    ) {
     grid-row-end: above-names;
     max-height: min(54cqh, 100%);
   }
 }
 /* Keep the unit name readable beside the pinned close control. */
-.panel[data-battle-panel='unit'] .header h2 {
+[data-battle-panel='unit'] .header h2 {
   min-width: 0;
   font-size: 14px;
   line-height: 1.2;
 }
 .panel[data-battle-panel='unit'] .header {
   padding-left: 8px;
-  gap: 4px;
+  gap: 0;
+}
+/* Anchor the reading window at its heading so Close never moves between
+   tabs. Only the space between the round bar and bottom row limits it. */
+.battle > .panel[data-unit-record='read-only'] {
+  align-self: start;
+  width: min(var(--sheet-width), 100%);
+  max-height: 100%;
+}
+/* Reclaim the top row on short phones when the round bar fits beside
+   the record. Keep both the bar and Close clear on every tab. */
+@container battle (orientation: landscape) and (height < 400px) {
+  .battle[data-phone-battle]
+    > .panel[data-unit-record='read-only'][data-beside-round] {
+    grid-row-start: rail-start;
+    max-width: min(100%, var(--beside-round));
+  }
+}
+/* A contact inspector or an order sharing the unit panel still has to
+   leave the board available for play. */
+.battle[data-phone-battle]
+  > .panel[data-battle-panel='unit']:not([data-unit-record]) {
+  max-height: min(100%, max(90px, 27cqmax - 40px));
+  width: min(var(--sheet-width), 100cqmin - 8px);
+}
+@container battle (orientation: landscape) and (height < 400px) {
+  .battle[data-phone-battle]:not([data-finished])
+    > .panel[data-battle-panel='unit']:not([data-unit-record]) {
+    max-width: min(100%, 90cqh);
+  }
+  .battle[data-finished][data-phone-battle]
+    > .panel[data-battle-panel='unit']:not([data-unit-record]) {
+    max-height: min(100%, 112px);
+  }
 }
 .panel [data-armor-table] [role='table'] {
   overflow: clip;
-}
-.panel [data-armor-table] [role='rowgroup']:first-child {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--tactical-surface-raised);
-  color: var(--tactical-text);
 }
 @container battle (orientation: landscape) and (width >= 48rem) and (height < 540px) {
   /* The game master's tools need no scrolling: the room this battle came
@@ -324,67 +546,60 @@ section.panel[data-battle-panel='orders'] {
     order: 1;
   }
 }
-.menu {
-  padding: 8px;
-}
-.menu > div {
-  width: 100%;
-  max-width: 100%;
-  overflow: visible;
-}
-.menu > div > div {
-  flex-wrap: wrap;
-}
-/* Keep the withdrawal confirmation inside the open edge group. */
-.menu [data-testid='withdraw-disclosure'] {
-  position: static;
-  margin-top: 4px;
-  width: 100%;
-  max-width: 100%;
-  padding: 8px;
-}
-.menu div:has(> [data-testid='withdraw-disclosure']:not([hidden])) {
-  width: 100%;
-  min-width: 0;
-}
-.menu [data-testid='withdraw-edge-picker'] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  text-align: left;
-  width: 100%;
-  font-size: 13px;
-  border-block: 1px solid var(--tactical-border);
-  padding-inline: 8px;
-  color: var(--tactical-text-strong);
-}
 
 /* Melee and flight use the same scrollable order drawer. Leave room for
    two complete rows, including the target and the first available attack. */
+.battle[data-phone-battle] .panel[data-melee-frame],
 .battle[data-phone-battle]
   .panel[data-battle-panel='orders']:not([data-gm-tools]) {
   width: clamp(232px, 72cqmin, 21rem);
+}
+.battle[data-phone-battle]
+  .panel[data-battle-panel='orders']:not([data-gm-tools]) {
   max-height: min(100%, 24cqmax, 55cqmin);
+  --flight-height: 88px;
+  --flight-forecast: 29px;
+  [data-flight-load] [data-flight-field] > span {
+    font-size: 12px;
+    line-height: 14px;
+  }
+  [data-flight-outcome] {
+    padding-block: 0;
+  }
 }
 .battle[data-phone-battle]
   .orderBody
   [data-testid='combat-planning-panel-physical'] {
-  padding: 4px;
+  padding: 0;
 }
 .battle[data-phone-battle] .orderBody [data-testid='physical-attack-panel'] {
-  gap: 4px;
+  gap: 0;
 }
-/* The phase is in the round bar. Once a target is selected, the first
-   attack takes the place of the prompt. Keep special requirements in view. */
+/* The rim tracks the existing scroll body. A preview has its own pinned
+   heading and its roll details scroll freely. */
+.panel:has(> .forecastHeading:not(:empty)) > [data-wheel-rim] {
+  display: none;
+}
+.panel:has(> .forecastHeading:empty) > [data-wheel-rim] + .body {
+  scroll-snap-type: y mandatory;
+  scroll-padding: 0;
+  scrollbar-width: none;
+}
+.panel:has(> .forecastHeading:empty)
+  > [data-wheel-rim][data-scrolling]
+  + .body {
+  padding-right: 12px;
+}
+.orderBody [data-testid='physical-attack-panel'] > header,
+.orderBody [data-testid='physical-attack-target-list'] li,
+.orderBody [data-testid='physical-attack-option-list'] button {
+  scroll-snap-align: start;
+}
+/* The round bar names the phase. Keep any special requirements in view. */
 .battle[data-phone-battle]
   .panel
   [data-testid='physical-attack-panel']
-  > header:is([data-attack-chosen], :not(:has(p))),
+  > header:not(:has(p)),
 .battle[data-phone-battle]
   .panel
   [data-testid='physical-attack-panel']
@@ -392,111 +607,422 @@ section.panel[data-battle-panel='orders'] {
   h3 {
   display: none;
 }
-.battle[data-phone-battle]
-  .orderBody
-  [data-testid='physical-attack-option-list']
-  [data-eligible] {
-  padding: 2px 4px;
-}
-.battle[data-phone-battle]
-  .orderBody
-  [data-testid^='physical-attack-preview-toggle-'] {
-  padding-block: 0;
-}
-/* Three 14px lines fit in the 44px target even with a punch per arm.
-   Each arm wraps as a unit, with its own roll and damage together. */
-.battle[data-phone-battle]
-  .orderBody
-  [data-testid='physical-attack-option-list']
-  [data-eligible]
-  > :first-child {
-  line-height: 14px;
-  overflow-wrap: anywhere;
-}
-/* Keep a preview or final order in view as the drawer changes size.
-   Proximity leaves the longer forecast and flight instructions scrollable. */
-.battle[data-phone-battle]
-  .panel[data-battle-panel='orders']
-  > .body:has([data-forecast-actions], [data-flight-actions]) {
-  scroll-snap-type: y proximity;
-}
-.battle[data-phone-battle] .body:has([data-flight-actions]) {
-  /* Two rows of 44px controls plus their gap fit in the 98px drawer. */
-  scroll-padding-block: 1px;
-}
-.battle[data-phone-battle]
-  .orderBody
-  [data-testid='physical-attack-preview']
-  > header {
-  scroll-snap-align: start;
-}
-.battle[data-phone-battle] .orderBody [data-flight-actions] {
-  scroll-snap-align: center;
-}
-.battle[data-phone-battle] .orderBody [data-forecast-actions] {
-  scroll-snap-align: end;
-  scroll-margin-bottom: 4px;
-  flex-wrap: nowrap;
-}
-.battle[data-phone-battle]
-  .orderBody
-  [data-testid='physical-forecast-confirm-button'] {
-  flex: 1;
-  min-width: 0;
-  padding-inline: 4px;
-  text-wrap: balance;
-  line-height: 1.15;
-}
-@container battle (width >= 560px) or (height >= 560px) {
-  /* The chosen target and each ordinary row take 54px including the gap.
-   Land between actions so a partial Declare button never suggests a tap. */
-  .battle[data-phone-battle]
-    .panel[data-battle-panel='orders']:has([data-attack-chosen]) {
-    max-height: min(100%, round(down, min(26cqmax, 56cqmin), 54px));
-  }
-}
-.battle[data-phone-battle]
-  .orderBody
-  [data-flight-settings]
-  > [data-flight-field] {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-}
 @container battle (width < 360px) or (height < 360px) {
   .battle[data-phone-battle]
     .panel[data-battle-panel='orders']:not([data-gm-tools]) {
     max-height: min(100%, max(100px, 20cqmax));
   }
-  .battle[data-phone-battle]
-    .panel[data-battle-panel='orders']:has([data-attack-chosen]) {
-    max-height: min(100%, max(100px, round(down, 20cqmax, 54px)));
-  }
 }
 @container battle (width < 560px) and (height < 560px) {
-  .battle[data-phone-battle]
-    .panel[data-battle-panel='orders']:has([data-attack-chosen]) {
-    max-height: min(100%, 100px);
-  }
-  .battle[data-phone-battle]
-    .orderBody
-    [data-testid='combat-planning-panel-physical'] {
-    padding-block: 1px;
-  }
-  .battle[data-phone-battle] .orderBody [data-testid='physical-attack-panel'] {
-    gap: 2px;
-  }
-  .battle[data-phone-battle]
-    .orderBody
-    [data-testid='physical-attack-option-list']
-    [data-eligible] {
-    padding-block: 0;
-  }
   .battle[data-phone-battle] .orderBody [data-testid='tactical-action-dock'] {
     padding-block: 2px;
   }
   .battle[data-phone-battle] .orderBody [data-flight-settings] {
-    row-gap: 2px;
+    row-gap: 0;
   }
+}
+
+/* At the shortest heights the two steering fields sit beside the four
+   actions. The captions share the middle of the steppers with the value. */
+@container battle (width < 370px) or (height < 720px) {
+  .battle[data-phone-battle]
+    .panel[data-battle-panel='orders']:has([data-flight-actions]) {
+    width: 232px;
+    /* Two steering rows, one divider and two complete forecast lines. */
+    max-height: min(100%, max(117px, 20cqmax));
+    [data-testid='flight-orders'] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 88px;
+      grid-template-rows: minmax(88px, 1fr) auto;
+      height: 100%;
+    }
+    [data-flight-list] {
+      grid-area: 1 / 1;
+      min-width: 0;
+    }
+    [data-flight-turns] {
+      margin-inline: auto;
+    }
+    [data-flight-options] :is(label, li) {
+      font-size: 12px;
+      line-height: 1.2;
+    }
+    [data-flight-actions] {
+      grid-area: 1 / 2;
+      grid-template-columns: repeat(2, 44px);
+      place-self: end;
+      gap: 0;
+      padding: 0;
+    }
+    [data-flight-outcome] {
+      grid-area: 2 / 1 / 3 / 3;
+      line-height: 14px;
+      max-height: 29px;
+      padding: 0 4px;
+    }
+    [data-flight-settings] [data-flight-field] {
+      position: relative;
+      justify-content: center;
+      padding: 0;
+    }
+    [data-flight-field] [data-battle-row] {
+      padding: 0;
+    }
+    [data-flight-settings] [data-flight-field] > span {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      font-size: 12px;
+    }
+    [data-flight-settings] [data-flight-field] input {
+      padding-top: 12px;
+    }
+    [data-flight-load][data-battle-row] {
+      font-size: 12px;
+      line-height: 1.2;
+    }
+  }
+}
+/* In the loading step the heading and divider take the place of the
+   forecast and actions. Reserve the rest for one to four whole rows. */
+.battle[data-phone-battle]
+  .panel[data-battle-panel='orders']:has([data-flight-loading]) {
+  --flight-height: clamp(
+    44px,
+    round(down, min(27cqmax, 57cqmin) - 45px, 44px),
+    176px
+  );
+  max-height: min(100%, calc(45px + var(--flight-height)));
+}
+
+.panel[data-gm-tools] {
+  --gm-width: 20rem;
+  --gm-allowance: 21rem;
+  width: min(var(--gm-width), 100%);
+  grid-row-end: foot;
+}
+/* Frame the largest editor once, including while the shorter menu is open. */
+.panel [data-gm-frame] {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: var(--gm-width);
+  height: var(--gm-allowance);
+  pointer-events: none;
+  visibility: hidden;
+}
+.panel[data-gm-tools] .orderBody [data-testid='tactical-action-dock'] {
+  padding: 0;
+  gap: 0;
+}
+.panel[data-gm-tools] .header {
+  padding: 0;
+}
+.panel[data-gm-tools] .header > button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.panel[data-gm-tools]
+  .orderBody
+  [data-testid='tactical-action-dock']
+  > div:has([data-gm-scope], [data-gm-preview-status]) {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+}
+.panel[data-gm-tools] [data-command-category='gm'] button {
+  /* The row owns the glass. Each icon owns all four corners of its square. */
+  border-radius: 0;
+  font-weight: 400;
+  color: var(--tactical-text-strong);
+}
+.panel[data-gm-tools] [data-command-category='gm'] button:hover:enabled {
+  box-shadow: var(--selected-rim);
+}
+.panel[data-gm-tools]
+  [data-command-category='gm']
+  button:is(:disabled, [data-empty-correction]) {
+  opacity: 0.65;
+}
+@container battle (width < 600px) or (height < 540px) {
+  .panel[data-gm-tools] {
+    --gm-width: 18rem;
+    --gm-allowance: min(32cqh, 268px);
+    max-height: min(100%, clamp(132px, 32cqh, 284px));
+  }
+}
+
+.panel[data-gm-tools]:has([data-gm-preview-status]) > .header {
+  display: none;
+}
+.panel[data-gm-tools] [data-gm-scope] [data-refusal] {
+  font-size: 12px;
+}
+/* Five controls fit on one line. Keep the full editor reservation for the camera. */
+.panel[data-gm-tools]:has([data-gm-scope]) {
+  width: min(228px, 100%);
+}
+@container battle (height < 400px) or (width < 360px) {
+  .panel[data-gm-tools] {
+    --gm-width: 16rem;
+    --gm-allowance: 177px;
+    max-height: min(100%, 132px);
+  }
+}
+
+.panel[data-gm-tools] [data-gm-preview-status] > [data-battle-row] {
+  border-bottom: 1px solid var(--edge-box);
+}
+
+.panel[data-gm-tools]:has([data-gm-number]) {
+  width: min(var(--gm-width), 272px, 100cqw - 108px);
+}
+.panel[data-gm-tools]:has([data-gm-preview-status]) {
+  max-height: min(100%, var(--gm-editor-height, 21rem));
+}
+.panel[data-gm-tools] [data-gm-preview-status] {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--gm-editor-height, 21rem);
+}
+@container battle (width < 600px) or (height < 540px) {
+  .panel[data-gm-tools] {
+    --gm-editor-height: var(--gm-allowance);
+  }
+}
+@container battle (height < 400px) or (width < 360px) {
+  .panel[data-gm-tools] {
+    --gm-editor-height: 136px;
+  }
+}
+
+.orderBody [data-testid='physical-attack-option-list'] {
+  border-top: 1px solid var(--edge-box);
+}
+.orderBody [data-testid='physical-attack-target-list'] li + li,
+.orderBody [data-testid='physical-attack-option-list'] li + li {
+  border-top: 1px solid var(--edge-box);
+}
+.orderBody [data-eligible] > button {
+  padding-block: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.orderBody [data-eligible='false'] > button {
+  opacity: 0.8;
+}
+.orderBody [data-selected] > [data-eligible] {
+  border-inline-start: 4px solid var(--tactical-text-strong);
+}
+.orderBody [data-testid='physical-attack-preview'] {
+  scroll-snap-align: start;
+  scroll-margin-block-start: 4px;
+}
+/* Round the scrolling choices down to complete touch rows below the heading. */
+.panel[data-gm-tools]:has([data-place-choice] [aria-expanded='true'])
+  [data-gm-fields]
+  > [data-battle-scroll] {
+  max-height: round(down, var(--gm-editor-height, 21rem) - 45px, 44px);
+  scroll-snap-type: y mandatory;
+}
+.panel[data-gm-tools] [data-battle-scroll] [role='group'] button {
+  scroll-snap-align: start;
+}
+.panel[data-gm-tools]
+  [data-testid='gm-value-entry']
+  [data-battle-row]:has(> input) {
+  padding-block: 0;
+}
+@container battle (width < 360px) or (height < 400px) {
+  .panel[data-gm-tools]
+    [data-testid='gm-intervention-refusal']:not(:global(.sr-only)) {
+    min-height: 44px;
+  }
+  .panel[data-gm-tools]
+    [data-gm-fields]
+    > [data-battle-scroll]:has([data-testid='gm-value-first-mover']) {
+    max-height: 88px;
+    scroll-snap-type: y mandatory;
+  }
+  .panel[data-gm-tools]
+    [data-battle-scroll]
+    :is(
+      [data-testid='gm-intervention-refusal'],
+      [data-testid='gm-value-winner'],
+      [data-testid='gm-value-first-mover']
+    ) {
+    scroll-snap-align: start;
+  }
+}
+
+.battle[data-phone-battle] .panel[data-melee-frame],
+.battle[data-phone-battle]
+  .panel[data-battle-panel='orders']:has(
+    [data-testid='physical-attack-panel']
+  ) {
+  max-height: min(100%, 134px);
+}
+@container battle (width <= 480px) and (height <= 480px) {
+  .battle[data-phone-battle] .panel[data-melee-frame],
+  .battle[data-phone-battle]
+    .panel[data-battle-panel='orders']:has(
+      [data-testid='physical-attack-panel']
+    ) {
+    width: min(208px, 100%);
+    max-height: min(100%, 120px);
+  }
+  /* Two 44px choices and the divider. Leave the preview its full height. */
+  .panel:has(> .forecastHeading:empty) > [data-wheel-rim] + .body {
+    max-height: 89px;
+  }
+  /* The 208px sheet shares its width with the scroll rim. Keep the model
+     and attack count on one line above the first attack and its warning. */
+  .orderBody [data-testid='physical-attack-target-list'] [role='radio'] {
+    padding: 0 4px;
+    font-size: 12px;
+  }
+}
+/* Leave room for the L and R beside two complete arm readings. */
+@container battle (width < 390px) or (height < 390px) {
+  .orderBody [data-eligible] > button {
+    gap: 4px;
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+}
+/* Keep complete steering or melee choices inside the phone map allowance. */
+@container battle (width >= 390px) and (height >= 820px) and (orientation: portrait) {
+  .battle[data-phone-battle] .panel[data-melee-frame],
+  .battle[data-phone-battle]
+    .panel[data-battle-panel='orders']:has(
+      [data-flight-actions],
+      [data-testid='physical-attack-panel']
+    ) {
+    max-height: min(100%, 224px);
+  }
+  .battle[data-phone-battle]
+    .panel[data-battle-panel='orders']:has([data-flight-actions]) {
+    --flight-height: 132px;
+    --flight-forecast: 43px;
+  }
+}
+.orderBody [data-eligible] > button > span:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.orderBody [data-eligible] > button > [data-arm-roll] {
+  flex: 0 0 auto;
+  display: grid;
+}
+.orderBody [data-arm-roll] > span {
+  display: flex;
+  justify-content: end;
+  gap: 4px;
+}
+/* Keep the roll, chance and effect in the same place for each arm, a
+   one-digit push or a two-digit hit. Extra risks follow on their own line. */
+.orderBody [data-eligible='true'] [data-melee-roll] {
+  display: grid;
+  grid-template-columns: 36px 32px 48px;
+  text-align: left;
+  white-space: nowrap;
+  line-height: 16px;
+}
+
+/* A staged attack stays above its scrolling roll details on a phone. */
+.panel:has(> .forecastHeading:not(:empty)) > .body {
+  scroll-padding-block: 0;
+}
+.panel:has(> .forecastHeading:not(:empty))
+  [data-testid='physical-attack-preview'] {
+  scroll-margin-block-start: 0;
+}
+.panel:has(> .forecastHeading:not(:empty)) {
+  /* scrollIntoView on a modifier must move just the body. */
+  overflow: clip;
+}
+.forecastHeading {
+  flex: none;
+  max-height: max(44px, 10cqmax);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.forecastHeading:empty {
+  display: none;
+}
+.forecastHeading [data-battle-row] {
+  border-bottom: 1px solid var(--edge-box);
+  overflow-wrap: break-word;
+}
+.orderBody [data-eligible='true'] > button > [data-roll-figures] {
+  flex: none;
+  text-align: right;
+  line-height: 1.25;
+}
+/* Leave the full 44px Roll Details row below the three short readings. */
+@container battle (width < 390px) or (height < 820px) {
+  .battle[data-phone-battle]
+    .orderBody
+    [data-testid='physical-attack-preview']
+    :is(
+      [data-testid='physical-forecast-tn-section'],
+      [data-testid='physical-forecast-damage-section']
+    )
+    :is(span, p) {
+    font-size: 12px;
+    line-height: 14px;
+  }
+}
+
+.battle:not([data-phone-battle]) > .panel[data-battle-panel='volley'] {
+  grid-row-start: under-rails;
+  justify-self: end;
+  width: 196px;
+}
+/* The heat forecast and action buttons stay below Shot Details. */
+.battle[data-battle-root='desktop'] > .panel[data-battle-panel='volley'] {
+  grid-row-end: above-names;
+}
+
+/* Only the body unfolds. Keep the row's glass and touch targets in place. */
+.roundWindow:has(.menuTrigger button[aria-expanded='true']) {
+  padding-bottom: 8px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.panel[data-battle-panel='volley'] .header > button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+/* Keep the opener mounted for focus restoration and the authority guard.
+   While deciding, only the question and its actions occupy the details panel. */
+.panel[data-battle-panel='details']
+  > .body:has([data-order-confirmation])
+  :is(div, section, fieldset, aside, p, button, details, span):not(
+    :has([data-order-confirmation]),
+    [data-order-confirmation],
+    [data-order-confirmation] *
+  ) {
+  display: none;
+}
+.battle > .panel[data-battle-panel='details']:has([data-order-confirmation]) {
+  max-height: min(100%, 180px);
+}
+.panel[data-battle-panel='details']
+  > .body:has([data-order-confirmation])
+  > div {
+  padding: 0;
+}
+.panel[data-battle-panel='details'] [data-order-confirmation] {
+  /* The question's own bottom inset already separates a wrapped answer row. */
+  row-gap: 0;
+  padding-inline: 8px 0;
+  font-size: 12px;
+  line-height: 16px;
 }

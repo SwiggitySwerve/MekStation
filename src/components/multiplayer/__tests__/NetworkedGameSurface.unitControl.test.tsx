@@ -10,6 +10,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import Link from 'next/link';
 
 import type { IMatchPausedInfo } from '@/hooks/useMultiplayerSession';
 import type {
@@ -19,7 +20,8 @@ import type {
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IAwayState } from '@/types/multiplayer/Protocol';
 
-import { buttonClasses } from '@/components/ui';
+import { size } from '@/components/gameplay/compactBattle/__tests__/sharedBattle.test-helpers';
+import { lastOrderNotice } from '@/hooks/multiplayerNotices';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import {
   COMMAND_RETURNS_REASON,
@@ -46,7 +48,10 @@ import {
 } from '@/utils/gameplay/turnSequence';
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
-import { MatchPauseOverlay } from '../NetworkedGameSurface.overlays';
+import {
+  MatchPauseOverlay,
+  MissionTakeOver,
+} from '../NetworkedGameSurface.overlays';
 import { useNativeDialogStub } from './nativeDialog.test-support';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
@@ -187,6 +192,10 @@ describe('co-op unit control on the battle screen', () => {
     );
     expect(screen.queryByText(DEVICE_NOTICE)).toBeNull();
     fireEvent.click(screen.getByTestId('event-log-close'));
+    expect(screen.getByText(DEVICE_NOTICE)).not.toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Show .* unread message/ }),
+    );
     expect(screen.getByText(DEVICE_NOTICE)).toBeVisible();
   });
 
@@ -223,6 +232,10 @@ describe('co-op unit control on the battle screen', () => {
       createPlayerDeviceChangedEvent(battle, 'Bea'),
     );
     renderFor('pid_host', changed);
+    expect(screen.getByText(DEVICE_NOTICE)).not.toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Show .* unread message/ }),
+    );
     expect(screen.getByText(DEVICE_NOTICE)).toBeVisible();
     cleanup();
     renderFor(
@@ -245,7 +258,10 @@ describe('co-op unit control on the battle screen', () => {
     expect(battle.currentState.phase).toBe(GamePhase.Movement);
     expect(getActivePhaseUnitId(battle)).toBe('player-1');
     renderFor('pid_guest', battle);
-    expect(notice()).toBeEmptyDOMElement();
+    expect(
+      screen.getByTestId('unit-control-announcement'),
+    ).toBeEmptyDOMElement();
+    expect(screen.queryByTestId('unit-control-notice')).toBeNull();
     expect(screen.queryByText(TEAMMATE_ACTIVE_REASON)).toBeNull();
   });
 
@@ -281,9 +297,14 @@ describe('co-op unit control on the battle screen', () => {
   it('lets the host take over a missing player at once', () => {
     const onAway = jest.fn();
     renderFor('pid_ally', battle, 'pid_ally', 'coop:pid_guest', onAway);
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Take Over .*Atlas.*Locust/ }),
+    const takeover = screen.getByRole('button', {
+      name: /^Take Over .*Atlas.*Locust/,
+    });
+    expect(takeover.textContent).toBe('');
+    expect(takeover.closest('[data-battle-row]')).toHaveTextContent(
+      /Atlas.*Locust/,
     );
+    fireEvent.click(takeover);
     expect(onAway).toHaveBeenCalledWith({
       kind: 'TakeOver',
       slotId: 'coop:pid_guest',
@@ -314,6 +335,18 @@ describe('co-op unit control on the battle screen', () => {
   ])('tells %s when the units go back', (playerId, sentence) => {
     renderFor(playerId, control(taken, 'pid_guest', 'owner-returned'));
     expect(notice()).toHaveTextContent(sentence);
+    expect(notice()).not.toBeVisible();
+    const announcement = screen.getByTestId('unit-control-announcement');
+    expect(announcement).toHaveRole('status');
+    expect(announcement.textContent).toBe(sentence);
+    expect(
+      announcement.closest('[hidden], [inert], [aria-hidden="true"]'),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Show .* unread message/ }),
+    );
+    expect(notice()).toBeVisible();
+    expect(screen.getByTestId('unit-control-announcement')).toBe(announcement);
   });
 
   it('keeps a teammate’s return in the log while I wait for the next phase', () => {
@@ -344,8 +377,26 @@ describe('co-op unit control on the battle screen', () => {
     expect(notice().firstElementChild).toHaveTextContent(
       'Welcome back. You command Awesome again.',
     );
-    expect(notice().firstElementChild).toHaveClass('text-emerald-100');
+    expect(notice()).toHaveAttribute('data-battle-message', 'news');
     expect(notice().children).toHaveLength(1);
+  });
+
+  it('names the local turn, including the computer standing in for this player', () => {
+    renderFor('pid_guest', battle);
+    const ownTurn = screen.getByText('Your Turn', {
+      selector: '[role="status"]',
+    });
+    expect(ownTurn.closest('[data-battle-window="round"]')).not.toBeNull();
+    expect(ownTurn).not.toHaveAttribute('data-side');
+    expect(ownTurn.children).toHaveLength(0);
+    cleanup();
+    renderFor('pid_guest', control(battle, 'computer', 'owner-disconnected'));
+    const bar = screen
+      .getByTestId('compact-status')
+      .closest('[data-battle-window="round"]');
+    expect(bar).toHaveTextContent('Computer');
+    expect(bar).not.toHaveTextContent('Opponent’s Turn');
+    expect(screen.getByTestId('sp-advance-phase-button')).toBeDisabled();
   });
 
   it('tells the owner once that their unit is not theirs yet', () => {
@@ -370,6 +421,44 @@ describe('co-op unit control on the battle screen', () => {
 });
 
 describe('co-op pause overlay', () => {
+  it('brings a new team takeover out of options once, without submitting it', () => {
+    const owners = new Map(OWNERS).set('player-1', 'pid_host');
+    const onTakeOver = jest.fn();
+    const units = crewBattle().currentState.units;
+    const view = (pendingSlots: string[]) => (
+      <MatchPauseOverlay
+        info={{
+          reason: 'peer-pending',
+          pendingSlots,
+          graceRemainingMs: 0,
+          pendingExpiresAtMs: null,
+        }}
+        rejoin={<button>Network Help</button>}
+      >
+        <MissionTakeOver
+          pendingSlots={pendingSlots}
+          hostPlayerId="pid_host"
+          onTakeOver={onTakeOver}
+          owners={owners}
+          units={units}
+          unitName={(id) => id}
+        />
+      </MatchPauseOverlay>
+    );
+    const { rerender } = render(view(['coop:pid_guest']));
+    const toggle = screen.getByRole('button', { name: 'Pause Options' });
+    fireEvent.click(toggle);
+    rerender(view(['coop:pid_guest', 'coop:pid_ally']));
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveFocus();
+    expect(screen.getAllByRole('button', { name: /Take Over/ })).toHaveLength(
+      2,
+    );
+    fireEvent.click(toggle);
+    rerender(view(['coop:pid_ally', 'coop:pid_guest']));
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(onTakeOver).not.toHaveBeenCalled();
+  });
   const pause = (graceRemainingMs: number, pendingSlots: string[]) =>
     render(
       <MatchPauseOverlay
@@ -385,9 +474,9 @@ describe('co-op pause overlay', () => {
   it('names a teammate, not a player id, and says what happens next', () => {
     pause(30_000, ['coop:pid_guest']);
     const overlay = screen.getByTestId('match-pause-overlay');
-    expect(overlay).toHaveTextContent('Waiting for a teammate to reconnect.');
+    expect(overlay).toHaveTextContent('A teammate is away');
     expect(overlay).toHaveTextContent(
-      'a connected teammate commands their units until they return',
+      'A teammate takes over until they return',
     );
     expect(overlay).not.toHaveTextContent('pid_guest');
     expect(screen.getByTestId('match-pause-countdown')).toHaveTextContent(
@@ -398,7 +487,7 @@ describe('co-op pause overlay', () => {
   it('shows no countdown once the reconnect time is over', () => {
     pause(0, ['coop:pid_guest', 'coop:pid_ally']);
     expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
-      'Waiting for 2 teammates to reconnect.',
+      '2 teammates are away',
     );
     expect(screen.queryByTestId('match-pause-countdown')).toBeNull();
   });
@@ -406,7 +495,8 @@ describe('co-op pause overlay', () => {
   it('says of a hosted match that nobody loses for being away', () => {
     pause(0, ['bravo-1']);
     const overlay = screen.getByTestId('match-pause-overlay');
-    expect(overlay).toHaveTextContent('Waiting for bravo-1 to come back.');
+    expect(overlay).toHaveTextContent('Waiting for a player');
+    expect(overlay).not.toHaveTextContent('bravo-1');
     expect(overlay).toHaveTextContent(/nobody loses for being away/i);
     expect(overlay).not.toHaveTextContent('teammate');
   });
@@ -453,11 +543,17 @@ describe('two players on one side of a hosted match', () => {
     session: IGameSession = battle,
     pausedInfo: IMatchPausedInfo | null = null,
     away?: IAwayState,
-    { spectator = false, backgroundRecovery = false } = {},
+    { spectator = false, backgroundRecovery = false, withExit = false } = {},
+    intentError: ReturnType<typeof lastOrderNotice> = null,
   ) {
     const page = (state = away) => (
       <NetworkedGameSurface
         spectator={spectator}
+        roomHeader={
+          withExit ? (
+            <Link href="/multiplayer">Back to Multiplayer</Link>
+          ) : undefined
+        }
         fitViewport
         mirrorSession={buildMirrorSession(session.events)}
         mirrorEvents={session.events}
@@ -479,7 +575,7 @@ describe('two players on one side of a hosted match', () => {
         status={pausedInfo ? 'paused' : 'ready'}
         pausedInfo={pausedInfo}
         closedInfo={null}
-        intentError={null}
+        intentError={intentError}
         onClearIntentError={jest.fn()}
         onSendGameIntent={onSendGameIntent}
         onAway={onAway}
@@ -497,9 +593,9 @@ describe('two players on one side of a hosted match', () => {
       .getByTestId('compact-menu')
       .closest<HTMLElement>('[data-battle-root]');
     expect(viewport).toContainElement(element);
-    expect(element).toAppearBefore(board!);
-    expect(element.closest('[data-map-label-inset]')).toBeNull();
-    expect(viewport).toHaveClass('grid', 'grid-rows-[auto_minmax(0,1fr)]');
+    expect(board).toContainElement(element);
+    expect(element.closest('[data-map-label-inset]')).not.toBeNull();
+    expect(element.closest('[data-battle-window="round"]')).not.toBeNull();
   }
 
   function expectViewerSide(roster: HTMLElement, side: string) {
@@ -521,10 +617,12 @@ describe('two players on one side of a hosted match', () => {
       expect(screen.queryByText('You · ' + other)).toBeNull();
       expect(roster).not.toHaveTextContent(other);
       expect(roster).not.toHaveTextContent(/pid_|Dana|Bea|Cal/);
+      const side = screen.getByText('You · ' + own);
       openDetails();
-      const details = within(screen.getByTestId('networked-surface-side'));
-      expect(details.getByText('You · ' + own)).toBeVisible();
-      expect(details.queryByText('You · ' + other)).toBeNull();
+      expect(screen.getByTestId('networked-surface-side')).toBeVisible();
+      expect(screen.getByText('You · ' + own)).toBe(side);
+      expectViewerSide(roster, own);
+      expect(screen.queryByText('You · ' + other)).toBeNull();
     },
   );
 
@@ -549,7 +647,12 @@ describe('two players on one side of a hosted match', () => {
     show('pid_dana', lockMovement(battle, 'player-1'));
     const roster = screen.getByTestId('compact-focus');
     expect(roster).toHaveAccessibleName('Viewing Enemy Marauder, team roster');
-    fireEvent.click(screen.getByRole('button', { name: 'Next ally' }));
+    fireEvent.click(roster);
+    fireEvent.click(
+      within(screen.getByTestId('compact-panel')).getByRole('button', {
+        name: /^Focus on Atlas/,
+      }),
+    );
     expect(roster).toHaveAccessibleName('Viewing Atlas, team roster');
     expect(roster).not.toHaveTextContent('Enemy');
     expect(roster).toHaveAccessibleDescription('You · Alpha');
@@ -574,6 +677,25 @@ describe('two players on one side of a hosted match', () => {
     expect(screen.getByTestId('networked-surface-side')).not.toHaveTextContent(
       'You ·',
     );
+  });
+
+  it('puts the spectator exit before the phase explanation without offering orders', () => {
+    show('pid_watcher', battle, null, undefined, {
+      spectator: true,
+      withExit: true,
+    });
+    openDetails();
+    const details = within(screen.getByTestId('networked-surface-side'));
+    const exit = details.getByRole('link', { name: 'Back to Multiplayer' });
+    const hint = details.getByRole('button', { name: 'Phase instructions' });
+    expect(exit).toAppearBefore(hint);
+    expect(
+      details.getByRole('group', { name: 'Phase Guide' }),
+    ).toContainElement(hint);
+    expect(details.queryByRole('group', { name: 'Actions' })).toBeNull();
+    fireEvent.click(hint);
+    expect(details.getByText(/Routes stay on the map/)).toBeVisible();
+    expect(onSendGameIntent).not.toHaveBeenCalled();
   });
 
   it('offers orders to the player whose unit is up', () => {
@@ -610,10 +732,50 @@ describe('two players on one side of a hosted match', () => {
   };
 
   it.each([
-    ['pid_dana', 'Host', 'You resolve orders', 'GM-private'],
-    ['pid_cal', 'Guest player', 'Host validates your orders', 'Public results'],
+    [390, 844],
+    [844, 390],
   ])(
-    'shows %s their authority before result choices',
+    'keeps the side on the roster alone in %d by %d Match Details',
+    (width, height) => {
+      const { innerWidth, innerHeight } = window;
+      try {
+        size(width, height);
+        show('pid_dana');
+        openDetails();
+        expectViewerSide(screen.getByTestId('compact-focus'), 'Alpha');
+        expect(
+          screen.getByTestId('networked-surface-side'),
+        ).not.toHaveTextContent('You · Alpha');
+      } finally {
+        size(innerWidth, innerHeight);
+      }
+    },
+  );
+
+  it('shows phase instructions only on request beside the match actions', () => {
+    show('pid_dana');
+    openDetails();
+    const details = within(screen.getByTestId('networked-surface-side'));
+    const hint = details.getByText(
+      /Routes stay on the map until movement locks/,
+    );
+    expect(hint).not.toBeVisible();
+    const toggle = details.getByRole('button', { name: 'Phase instructions' });
+    expect(toggle.querySelector('[data-icon-name="info"]')).not.toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(hint).toBeVisible();
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(toggle);
+    expect(hint).not.toBeVisible();
+    expect(onSendGameIntent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['pid_dana', 'Host', 'You resolve orders', 'You see private details'],
+    ['pid_cal', 'Guest player', 'Host checks orders', 'You see public results'],
+  ])(
+    'shows %s their actions before their permissions',
     (player, role, path, access) => {
       show(player, crewBattle('custom:Hold the bridge.'));
       openDetails();
@@ -624,9 +786,13 @@ describe('two players on one side of a hosted match', () => {
       for (const fact of [role, path, access]) {
         expect(within(authority).getByText(fact)).toBeVisible();
       }
-      expect(authority).toAppearBefore(details.getByTestId('declare-result'));
+      expect(details.getByRole('group', { name: 'Actions' })).toContainElement(
+        details.getByTestId('declare-result'),
+      );
+      expect(details.getByTestId('declare-result')).toAppearBefore(authority);
       if (player === 'pid_cal') {
         expect(details.queryByText('GM-private')).toBeNull();
+        expect(details.queryByText('You see private details')).toBeNull();
         expect(details.queryByText('GM Tools')).toBeNull();
         expect(details.queryByTestId('networked-gm-correction')).toBeNull();
         expect(
@@ -640,11 +806,17 @@ describe('two players on one side of a hosted match', () => {
     show('pid_dana');
     openDetails();
     const tools = screen.getByRole('group', { name: 'GM Tools' });
+    expect(tools).toHaveAttribute('data-battle-row');
+    expect(
+      within(tools).getByText('GM Tools').closest('[data-battle-row]'),
+    ).toBe(tools);
     expect(screen.getByTestId('concede-button')).toAppearBefore(tools);
     expect(
       within(tools).getByRole('button', { name: 'Rewind Battle…' }),
     ).toBeVisible();
-    expect(within(tools).getByText('Correct a Value')).toBeVisible();
+    expect(
+      within(tools).getByRole('button', { name: 'Correct a Value' }),
+    ).toBeVisible();
     expect(tools).toAppearBefore(
       screen.getByTestId('tactical-lifecycle-state'),
     );
@@ -654,7 +826,7 @@ describe('two players on one side of a hosted match', () => {
     show('pid_dana');
     openDetails();
     const eject = screen.getByRole('button', { name: 'Eject Atlas' });
-    expect(eject).toHaveClass(buttonClasses('danger'));
+    expect(eject).toHaveAttribute('data-battle-action', 'danger');
     fireEvent.click(eject);
     expect(screen.getByTestId('eject-button-cancel')).toHaveFocus();
     expect(onSendGameIntent).not.toHaveBeenCalled();
@@ -713,7 +885,7 @@ describe('two players on one side of a hosted match', () => {
     );
     show('pid_bea', taken);
     expect(notice().textContent).toBe('You regain Locust next phase.');
-    expect(notice().firstElementChild).toHaveClass('text-amber-100');
+    expect(notice()).toHaveAttribute('data-battle-message', 'waiting');
     cleanup();
     show('pid_cal', taken);
     expectAboveMap(notice());
@@ -726,7 +898,7 @@ describe('two players on one side of a hosted match', () => {
     show('pid_dana', crewBattle('custom:Hold the bridge.'));
     openDetails();
     const details = within(screen.getByTestId('networked-surface-side'));
-    const status = details.getByText('Tactical match is up to date.');
+    const status = details.getByText('Connected');
     expect(details.getByTestId('declare-result')).toAppearBefore(status);
     expect(details.getByTestId('concede-button')).toAppearBefore(status);
   });
@@ -782,10 +954,87 @@ describe('two players on one side of a hosted match', () => {
     });
     const button = (name: string) => screen.queryByRole('button', { name });
 
+    const receipt = (declined: boolean) =>
+      lastOrderNotice({
+        order: {
+          kind: 'Intent',
+          matchId: battle.id,
+          playerId: 'pid_bea',
+          ts: '2026-05-19T00:00:00.000Z',
+          intentId: 'earlier',
+          intent: declined
+            ? { kind: 'DeclineConcede', side: 'player', proposalNumber: 1 }
+            : { kind: 'AdvancePhase' },
+        },
+        answer: { result: 'unconfirmed' },
+      });
+
+    it('keeps a closed proposal in history without displacing current command information', () => {
+      const absence = control(battle, 'pid_dana', 'owner-disconnected', [
+        'player-2',
+      ]);
+      const update = show(
+        'pid_bea',
+        absence,
+        null,
+        undefined,
+        {},
+        receipt(true),
+      );
+      const history = screen.getByTestId('intent-notice-toast');
+      expect(notice()).toBeVisible();
+      expect(history).not.toBeVisible();
+      fireEvent.click(
+        screen.getByRole('button', { name: /Show .* unread message/ }),
+      );
+      expect(history).toBeVisible();
+      expect(history).toHaveTextContent(/proposal.*closed/i);
+      expect(history).toHaveTextContent('Decline Concession');
+      expect(history).not.toHaveTextContent(/trying again|accepted|refused/i);
+      fireEvent.click(screen.getByRole('button', { name: 'Close messages' }));
+      update(votes('pid_dana'));
+      expect(screen.getByTestId('intent-notice-toast')).toHaveAttribute(
+        'data-battle-message',
+        'recovery',
+      );
+      const other = votes('pid_dana');
+      update({
+        ...other,
+        votes: other.votes.map((vote) => ({ ...vote, proposalNumber: 2 })),
+      });
+      expect(screen.getByTestId('intent-notice-toast')).toHaveAttribute(
+        'data-battle-message',
+        'news',
+      );
+    });
+
+    it('still warns about a real order when a proposal has gone away', () => {
+      show('pid_bea', battle, null, undefined, {}, receipt(false));
+      const order = screen.getByTestId('intent-notice-toast');
+      expect(order).toBeVisible();
+      expect(order).toHaveTextContent(
+        'Could not verify your order: End Phase.',
+      );
+    });
+
+    it('does not paint an inert receipt behind the pause prompt', () => {
+      show(
+        'pid_bea',
+        battle,
+        pausedFor('alpha-1'),
+        undefined,
+        {},
+        receipt(true),
+      );
+      expect(screen.getByTestId('match-pause-overlay')).toBeVisible();
+      expect(screen.queryByTestId('intent-notice-toast')).toBeNull();
+    });
+
     it.each(['pid_dana', 'pid_bea'])(
       'lets the remaining player answer or withdraw a vote from %s',
       (by) => {
         show('pid_dana', battle, pausedFor('alpha-2'), votes(by));
+        fireEvent.click(button('Pause Options')!);
         const label = by === 'pid_dana' ? 'Take Back' : 'Decline';
         expect(button(label)).toBeVisible();
         fireEvent.click(button(label)!);
@@ -805,10 +1054,11 @@ describe('two players on one side of a hosted match', () => {
         pausedFor('alpha-3'),
         votes('pid_dana', 'pid_bea'),
       );
+      fireEvent.click(button('Pause Options')!);
       expect(button('Take Back')).toBeVisible();
       expect(button('Concede')).toBeVisible();
       expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
-        'No more votes are needed. Everyone still here and fighting has agreed.',
+        'All required votes in.',
       );
       expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
         /your side loses/i,
@@ -828,6 +1078,7 @@ describe('two players on one side of a hosted match', () => {
         ...votes('pid_dana'),
         reconnecting: ['pid_bea'],
       });
+      fireEvent.click(button('Pause Options')!);
       const notice = screen.getByTestId('concession-notice');
       expect(notice).toHaveTextContent('Waiting for Bea’s vote.');
       expect(notice).toHaveTextContent(
@@ -842,15 +1093,17 @@ describe('two players on one side of a hosted match', () => {
         votes: [],
         reconnecting: ['pid_bea'],
       });
+      fireEvent.click(button('Pause Options')!);
       const propose = button('Propose to Concede')!;
       fireEvent.click(propose);
-      expect(screen.getByTestId('concede-button-confirm')).toHaveClass(
-        buttonClasses('primary'),
+      expect(screen.getByTestId('concede-button-confirm')).toHaveAttribute(
+        'data-danger-confirm',
       );
-      expect(screen.getByTestId('concede-button-cancel')).toHaveClass(
-        buttonClasses('ghost'),
+      expect(screen.getByTestId('concede-button-cancel')).toHaveAttribute(
+        'data-battle-action',
+        'quiet',
       );
-      expect(propose).toHaveClass(buttonClasses('secondary'));
+      expect(propose).toHaveAttribute('data-battle-action', 'quiet');
       expect(onSendGameIntent).not.toHaveBeenCalled();
     });
 
@@ -860,16 +1113,17 @@ describe('two players on one side of a hosted match', () => {
       const board = screen
         .getByTestId('compact-menu')
         .closest<HTMLElement>('[data-battle-root]')!;
-      expect(board).not.toContainElement(notice);
-      expect(board).toAppearBefore(notice);
+      expect(board).toContainElement(notice);
+      expect(notice.closest('[data-battle-window="round"]')).not.toBeNull();
       expect(screen.getByTestId('networked-map-viewport')).toContainElement(
         notice,
       );
       const agree = button('Agree to Concede')!;
       expect(button('Decline')).toAppearBefore(agree);
-      expect(agree).toHaveClass(buttonClasses('danger'));
+      expect(agree).toHaveAttribute('data-battle-action', 'danger');
       fireEvent.click(agree);
       expect(agree).not.toBeVisible();
+      expect(notice).not.toHaveTextContent('Dana wants to concede.');
       expect(
         screen.getByText(teammateActiveReason('Dana'), {
           selector: '[role="status"]',
@@ -886,6 +1140,7 @@ describe('two players on one side of a hosted match', () => {
         key: 'Escape',
       });
       expect(agree).toHaveFocus();
+      expect(notice).toHaveTextContent('Dana wants to concede.');
       expect(button('Decline')).toBeVisible();
       expect(onSendGameIntent).not.toHaveBeenCalled();
       expect(onAway).not.toHaveBeenCalled();
@@ -896,6 +1151,7 @@ describe('two players on one side of a hosted match', () => {
       (pause) => {
         const first = votes('pid_dana');
         const update = show('pid_bea', battle, pause, first);
+        if (pause) fireEvent.click(button('Pause Options')!);
         fireEvent.click(button('Agree to Concede')!);
         expect(screen.getByTestId('concede-button-confirm')).toBeVisible();
         update({
@@ -926,8 +1182,8 @@ describe('two players on one side of a hosted match', () => {
       fireEvent.click(button('Propose to Concede')!);
       expect(button('Propose to Concede')).toBeNull();
       expect(button('Send Proposal')).toBeVisible();
-      expect(screen.getByTestId('concede-button-confirm')).toHaveClass(
-        buttonClasses('primary'),
+      expect(screen.getByTestId('concede-button-confirm')).toHaveAttribute(
+        'data-danger-confirm',
       );
       expect(
         screen.getByText(/^Only your side sees this proposal\./),
@@ -947,6 +1203,7 @@ describe('two players on one side of a hosted match', () => {
       ['during a pause', pausedFor('bravo-1')],
     ])('asks the teammate to agree or to decline, %s', (_where, paused) => {
       show('pid_bea', battle, paused, votes('pid_dana'));
+      if (paused) fireEvent.click(button('Pause Options')!);
       expect(screen.getByText('Team Only')).toBeVisible();
       expect(screen.getByText('Dana wants to concede.')).toBeVisible();
       expect(button('Propose to Concede')).toBeNull();
@@ -958,18 +1215,19 @@ describe('two players on one side of a hosted match', () => {
       });
       const agree = button('Agree to Concede')!;
       expect(button('Decline')).toAppearBefore(agree);
-      expect(agree).toHaveClass(buttonClasses('danger'));
+      expect(agree).toHaveAttribute('data-battle-action', 'danger');
       fireEvent.click(agree);
-      expect(screen.getByTestId('concede-button-confirm')).toHaveClass(
-        buttonClasses(paused ? 'danger-confirm' : 'danger'),
+      expect(screen.getByTestId('concede-button-confirm')).toHaveAttribute(
+        'data-battle-action',
+        'danger',
       );
 
       expect(
-        screen.getByRole(paused ? 'dialog' : 'group', {
+        screen.getByRole('group', {
           name: 'Agree to Concede?',
         }),
       ).toHaveAccessibleDescription(
-        /last vote needed, your side loses immediately.*otherwise.*proposal stays open/i,
+        'If all teammates agree, your side loses at once.',
       );
       expect(onSendGameIntent).not.toHaveBeenCalled();
       fireEvent.click(screen.getByTestId('concede-button-confirm'));
@@ -1002,11 +1260,18 @@ describe('two players on one side of a hosted match', () => {
 
     it('lets a teammate take over, who need not be the host', () => {
       show('pid_bea', battle, pausedFor('alpha-1'));
-      expect(text()).toHaveTextContent('Waiting for Dana to come back.');
-      expect(text()).toHaveTextContent(
-        'You can wait or choose who plays for Dana.',
-      );
+      expect(text()).toHaveTextContent('Dana is away');
+      expect(text()).toHaveTextContent('Choose a substitute');
       expect(text()).not.toHaveTextContent('Controls are disabled');
+      for (const name of [
+        'Take Over For Dana',
+        'Let The Computer Play For Dana',
+      ]) {
+        const action = overlay().getByRole('button', { name });
+        expect(action.closest('[data-battle-scroll]')).toBeNull();
+        expect(action).toHaveAttribute('title', name);
+        expect(action.textContent).toBe('');
+      }
       press('Take Over For Dana');
       expect(onAway).toHaveBeenLastCalledWith({
         kind: 'TakeOver',
@@ -1026,16 +1291,14 @@ describe('two players on one side of a hosted match', () => {
         votes: [{ slotId: 'bravo-1', by: 'pid_bea', standIn: 'computer' }],
       });
       expect(overlay().queryByRole('button', { name: /Take Over/ })).toBeNull();
-      expect(text()).toHaveTextContent(
-        'You and Bea must agree on who plays for Cal.',
-      );
+      expect(text()).toHaveTextContent('You and Bea must agree');
       expect(text()).toHaveTextContent('Bea chose the computer.');
-      expect(text()).toHaveTextContent('To keep waiting, do nothing.');
+      expect(text()).toHaveTextContent('Computer plays?');
       expect(
         overlay().getByRole('button', {
           name: 'Agree to Computer Control for Cal',
         }),
-      ).toHaveClass(buttonClasses('primary'));
+      ).toHaveAttribute('data-battle-action', 'primary');
       press('Agree to Computer Control for Cal');
       expect(onAway).toHaveBeenCalledTimes(1);
     });
@@ -1048,6 +1311,11 @@ describe('two players on one side of a hosted match', () => {
       expect(text()).toHaveTextContent('You chose the computer.');
       expect(text()).toHaveTextContent('Waiting for Bea to agree.');
       expect(overlay().queryByRole('button', { name: /Computer/ })).toBeNull();
+      const check = overlay().getByRole('button', { name: 'Check on Bea' });
+      expect(check.closest('[data-battle-scroll]')).toBeNull();
+      expect(check.closest('[data-battle-row]')).toHaveTextContent(
+        'Check on Bea?',
+      );
       press('Check on Bea');
       expect(onAway).toHaveBeenCalledWith({
         kind: 'MarkAway',
@@ -1055,18 +1323,27 @@ describe('two players on one side of a hosted match', () => {
       });
     });
 
-    it('names a player on two sides once and asks for each side', () => {
+    it('names each side once when one player holds both', () => {
       seats = [
         seat('alpha-1', 'Alpha', ['pid_cal', 'Cal']),
         seat('alpha-2', 'Alpha', ['pid_dana', 'Dana']),
         seat('bravo-1', 'Bravo', ['pid_cal', 'Cal']),
       ];
       show('pid_dana', battle, pausedFor('bravo-1', 'alpha-1'));
-      expect(text()).toHaveTextContent('Waiting for Cal to come back.');
+      expect(text()).toHaveTextContent('Cal (Alpha) is away');
+      expect(text()).toHaveTextContent('Cal (Bravo) is away');
+      for (const side of ['Alpha', 'Bravo']) {
+        const seat = overlay().getByRole('region', { name: `Cal (${side})` });
+        expect(seat).toContainElement(
+          overlay().getByRole('button', {
+            name: `Let The Computer Play For Cal (${side})`,
+          }),
+        );
+      }
       expect(
         overlay()
           .getAllByRole('button', { name: /For Cal/ })
-          .map(({ textContent }) => textContent),
+          .map((button) => button.getAttribute('aria-label')),
       ).toEqual([
         'Take Over For Cal (Alpha)',
         'Let The Computer Play For Cal (Alpha)',
@@ -1076,14 +1353,18 @@ describe('two players on one side of a hosted match', () => {
 
     it('tells everybody else who decides', () => {
       show('pid_cal', battle, pausedFor('alpha-2'));
-      expect(text()).toHaveTextContent('Dana decides who plays for Bea.');
+      expect(text()).toHaveTextContent('Dana chooses the substitute');
       expect(overlay().queryByRole('button', { name: /For Bea/ })).toBeNull();
     });
 
     it('lets a player without a teammate here concede, after a question', () => {
       show('pid_cal', battle, pausedFor('alpha-2'));
+      expect(
+        overlay().queryByRole('group', { name: 'Match Options' }),
+      ).toBeNull();
+      press('Pause Options');
       const options = overlay().getByRole('group', { name: 'Match Options' });
-      expect(overlay().getByText(/nobody loses/)).toAppearBefore(options);
+      expect(overlay().getByText(/nobody loses/i)).toAppearBefore(options);
       expect(
         within(options).getByRole('button', { name: 'Concede' }),
       ).toBeVisible();
@@ -1092,10 +1373,12 @@ describe('two players on one side of a hosted match', () => {
       expect(onSendGameIntent).toHaveBeenCalledTimes(1);
       cleanup();
       show('pid_dana', battle, pausedFor('alpha-2'));
+      press('Pause Options');
       expect(overlay().getByRole('button', { name: 'Concede' })).toBeVisible();
       cleanup();
       // Bea is here and still fights.
       show('pid_dana', battle, pausedFor('bravo-1'));
+      press('Pause Options');
       expect(overlay().queryByRole('button', { name: 'Concede' })).toBeNull();
       cleanup();
       // Bea may still come back.
@@ -1105,10 +1388,11 @@ describe('two players on one side of a hosted match', () => {
         reconnecting: ['pid_bea'],
       });
       expect(overlay().queryByRole('button', { name: 'Concede' })).toBeNull();
+      press('Pause Options');
+      expect(overlay().queryByRole('button', { name: 'Concede' })).toBeNull();
+      press('Pause Options');
       expect(overlay().queryByRole('button', { name: /For Bea/ })).toBeNull();
-      expect(text()).toHaveTextContent(
-        'Bea lost the connection. After 20 seconds, you can choose a substitute or keep waiting.',
-      );
+      expect(text()).toHaveTextContent('Choose a substitute after 20 s');
     });
 
     it('offers a choice again that everybody made and nobody carried out', () => {
@@ -1143,6 +1427,11 @@ describe('two players on one side of a hosted match', () => {
 
       it('lets them alone name a teammate or the computer', () => {
         show('pid_dana', battle, pausedFor('alpha-2'));
+        const eve = overlay().getByRole('button', {
+          name: 'Let Eve Play For Bea',
+        });
+        expect(eve.textContent).toBe('');
+        expect(eve.closest('[data-battle-row]')).toHaveTextContent('Eve');
         press('Let Eve Play For Bea');
         expect(onAway).toHaveBeenCalledWith({
           kind: 'TakeOver',
@@ -1151,23 +1440,22 @@ describe('two players on one side of a hosted match', () => {
         });
         cleanup();
         show('pid_eve', battle, pausedFor('alpha-2'));
-        expect(text()).toHaveTextContent('Dana decides who plays for Bea');
+        expect(text()).toHaveTextContent('Dana chooses the substitute');
         expect(overlay().queryByRole('button', { name: /For Bea/ })).toBeNull();
       });
 
       it('names them when the battle waits for them', () => {
         show('pid_cal', battle, pausedFor('spectator-1'));
-        expect(text()).toHaveTextContent(
-          'Waiting for Dana (Game Master) to come back.',
-        );
+        expect(text()).toHaveTextContent('Waiting for Dana (Game Master)');
       });
     });
   });
 
   describe('a player who is connected but does not answer', () => {
     const marked = { marked: ['pid_bea'], votes: [] };
+    const asked = { marked: [], votes: [], asked: ['pid_bea'] };
 
-    it('puts the presence check ahead of concessions and host tools in Match Details', () => {
+    it('keeps the presence check after player actions and host tools in Match Details', () => {
       show(
         'pid_dana',
         lockMovement(lockMovement(battle, 'player-1'), 'opponent-1'),
@@ -1177,10 +1465,10 @@ describe('two players on one side of a hosted match', () => {
       expect(
         screen.getByRole('heading', { name: 'If a Player Stops Responding' }),
       ).toAppearBefore(mark);
-      expect(mark).toAppearBefore(screen.getByTestId('concede-button'));
-      expect(mark).toAppearBefore(
+      expect(screen.getByTestId('concede-button')).toAppearBefore(mark);
+      expect(
         screen.getByTestId('networked-gm-rewind-preview-btn'),
-      );
+      ).toAppearBefore(mark);
       expect(mark).toHaveAccessibleDescription(/30 seconds/i);
     });
 
@@ -1230,10 +1518,71 @@ describe('two players on one side of a hosted match', () => {
       expect(onAway).toHaveBeenCalledWith({ kind: 'EndAway' });
     });
 
+    it('answers Still here when opening pause options', () => {
+      show('pid_bea', battle, pausedFor('bravo-1'), asked);
+      const toggle = screen.getByRole('button', { name: 'Pause Options' });
+      fireEvent.pointerDown(toggle);
+      expect(onAway.mock.calls).toEqual([[{ kind: 'EndAway' }]]);
+    });
+
+    it('answers Still here when tabbing through the pause window', () => {
+      show('pid_bea', battle, pausedFor('bravo-1'), asked);
+      fireEvent.keyDown(screen.getByTestId('match-pause-overlay'), {
+        key: 'Tab',
+      });
+      expect(onAway.mock.calls).toEqual([[{ kind: 'EndAway' }]]);
+    });
+
+    it('answers Still here only once while browsing pause options', () => {
+      show('pid_bea', battle, pausedFor('bravo-1'), asked);
+      fireEvent.click(screen.getByRole('button', { name: 'Pause Options' }));
+      const concede = screen.getByRole('button', { name: /Concede/ });
+      fireEvent.wheel(concede);
+      fireEvent.touchStart(concede);
+      expect(onAway.mock.calls).toEqual([[{ kind: 'EndAway' }]]);
+    });
+
+    it('can browse options after the presence check expires', () => {
+      const update = show('pid_bea', battle, pausedFor('bravo-1'), asked);
+      update(marked);
+      fireEvent.pointerDown(
+        screen.getByRole('button', { name: 'Pause Options' }),
+      );
+      expect(onAway).not.toHaveBeenCalled();
+      fireEvent.keyDown(document.body, { key: 'a' });
+      expect(onAway.mock.calls).toEqual([[{ kind: 'EndAway' }]]);
+    });
+
+    it('can reach pause options without answering the return question', () => {
+      show('pid_bea', battle, pausedFor('alpha-2'), marked);
+      const dialog = screen.getByTestId('match-pause-overlay');
+      const toggle = within(dialog).getByRole('button', {
+        name: 'Pause Options',
+      });
+      fireEvent.keyDown(dialog, { key: 'Tab' });
+      fireEvent.keyDown(dialog, { key: 'Shift', shiftKey: true });
+      fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true });
+      for (const key of ['Control', 'Alt', 'Meta']) {
+        fireEvent.keyDown(dialog, { key });
+      }
+      fireEvent.pointerDown(toggle);
+      fireEvent.keyDown(toggle, { key: 'Enter' });
+      fireEvent.click(toggle);
+      const concede = within(dialog).getByRole('button', { name: /Concede/ });
+      fireEvent.touchStart(concede);
+      fireEvent.wheel(concede);
+      fireEvent.keyDown(concede, { key: 'Escape' });
+      expect(toggle).toHaveFocus();
+      expect(onAway).not.toHaveBeenCalled();
+      fireEvent.pointerDown(document.body);
+      expect(onAway).toHaveBeenCalledTimes(1);
+      expect(onAway).toHaveBeenCalledWith({ kind: 'EndAway' });
+    });
+
     it('is back with one press, or with anything they do', () => {
       show('pid_bea', battle, pausedFor('alpha-2'), marked);
       expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
-        'You are marked as away.',
+        'You’re away',
       );
       expect(screen.getByTestId('match-pause-overlay')).not.toHaveTextContent(
         'Waiting for',
@@ -1249,7 +1598,7 @@ describe('two players on one side of a hosted match', () => {
 
     it('reads it on the board while somebody plays for them', () => {
       show('pid_bea', battle, null, marked);
-      expect(screen.getByText('You are marked as away.')).toBeVisible();
+      expect(screen.getByText('You’re away')).toBeVisible();
       expect(screen.getByTestId('networked-map-viewport')).toHaveAttribute(
         'data-presence-response',
       );
@@ -1261,16 +1610,13 @@ describe('two players on one side of a hosted match', () => {
       ['while the battle runs', null],
       ['while it waits for somebody else', pausedFor('bravo-1')],
     ])('is asked first, and everybody sees it, %s', (_when, paused) => {
-      const asked = { marked: [], votes: [], asked: ['pid_bea'] };
       show('pid_bea', battle, paused, asked);
       expect(
-        screen.getByText(
-          'Are you there? Respond within 30 seconds or you’ll be marked as away.',
-        ),
+        screen.getByText('Still here? Marked away after 30 s without a reply.'),
       ).toBeVisible();
       expect(
-        screen.getByText(/Are you there\? Respond within/).textContent,
-      ).toContain('30\u00a0seconds');
+        screen.getByText(/Still here\? Marked away/).textContent,
+      ).toContain('30\u00a0s');
       const here = screen.getByRole('button', { name: 'I Am Here' });
       expect(here).toBeVisible();
       if (paused) {
@@ -1293,7 +1639,9 @@ describe('two players on one side of a hosted match', () => {
       expect(screen.getByTestId('networked-map-viewport')).not.toHaveAttribute(
         'data-presence-response',
       );
-      expect(screen.getByText(/^Waiting for Bea to respond\./)).toBeVisible();
+      expect(
+        screen.getByText(/^Bea will be marked away after 30 s without a reply/),
+      ).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Check on Bea' })).toBeNull();
     });
 

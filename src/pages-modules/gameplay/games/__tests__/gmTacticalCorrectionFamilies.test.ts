@@ -424,7 +424,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     });
     expect(value.status).toBe('ready');
     expect(value.publicEffect?.summary).toBe(
-      'Objective: Opponent holds it, 2 turns held',
+      'Objective: Opponent holds it, 2 rounds held',
     );
     expect(approve(value)).toMatchObject({
       family: 'objective',
@@ -502,7 +502,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
   it('restores what a critical hit destroyed', () => {
     expect(mount().preview('gm.restore-equipment')).toMatchObject({
       status: 'blocked',
-      reason: expect.stringMatching(/^No critical hit of this battle/),
+      reason: expect.stringMatching(/^No critical hit to undo$/),
     });
     const battle = liveBattle();
     const hitSequence = recordPayload(
@@ -543,7 +543,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     const { preview } = mount();
     expect(preview('gm.correct-attack')).toMatchObject({
       status: 'blocked',
-      reason: expect.stringMatching(/^No attack of this turn/),
+      reason: expect.stringMatching(/^No attack to correct$/),
       conflicts: [],
     });
   });

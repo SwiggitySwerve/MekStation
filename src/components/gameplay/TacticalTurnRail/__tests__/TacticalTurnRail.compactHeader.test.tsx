@@ -31,6 +31,7 @@ function props(
     projection: {
       round: 3,
       phase: GamePhase.WeaponAttack,
+      fogTurnInProgress: false,
       activeSide: GameSide.Player,
       activeUnitId: 'p1',
       initiativeOrder: ['p1', 'o1'],
@@ -75,12 +76,13 @@ describe('TacticalTurnRail compact battle header', () => {
       />,
     );
     const rail = screen.getByTestId('tactical-turn-rail');
-    const morale = within(rail).getByTestId('morale-indicator');
+    const morale = within(rail).getByTestId('rail-token-strip');
+    expect(within(morale).getAllByRole('meter')).toHaveLength(1);
+    expect(
+      within(within(rail).getByTestId('rail-force-allied')).getByRole('meter'),
+    ).toHaveAccessibleName(/Allied morale/);
     const rows = within(morale).getAllByTestId(/^morale-row-/);
-    expect(rows.map((row) => row.textContent)).toEqual([
-      'AlliedShaken',
-      'OpposingSteady',
-    ]);
+    expect(rows.map((row) => row.textContent)).toEqual(['AlliedShaken']);
     expect(
       within(morale).getByTestId('morale-level-opponent'),
     ).toHaveAccessibleName('Allied morale: Shaken, 3 of 7');
@@ -88,17 +90,17 @@ describe('TacticalTurnRail compact battle header', () => {
 
   it('omits morale when the session has none', () => {
     render(<TacticalTurnRail {...props()} />);
-    expect(screen.queryByTestId('morale-indicator')).toBeNull();
+    expect(screen.queryByRole('meter')).toBeNull();
   });
 
   it('leaves the phase and every action to the battle controls', () => {
     render(<TacticalTurnRail {...props()} />);
     const rail = screen.getByTestId('tactical-turn-rail');
-    expect(rail).toHaveAccessibleName(/Turn 3 .*Weapon Attack/);
+    expect(rail).toHaveAccessibleName(/Round 3 .*Weapon Attack/);
     expect(within(rail).queryByTestId('phase-name')).toBeNull();
     expect(
       within(rail)
-        .getAllByRole('button')
+        .getAllByRole('button', { name: / — / })
         .map((button) => button.dataset.testid),
     ).toEqual(['rail-unit-p1', 'rail-unit-o1']);
   });

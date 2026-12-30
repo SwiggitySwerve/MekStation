@@ -20,6 +20,7 @@ import type {
   SculptRgb,
 } from './BattleView3D.sculptBatch';
 
+import { unitMask } from './BattleView3D.rings';
 import { mergeSculpts, sameSculptedTokens } from './BattleView3D.sculptBatch';
 import {
   SCULPT_BUCKETS,
@@ -204,6 +205,7 @@ export function SculptLayer({
           {/* Satin paint under a thin lacquer: a broad sheen plus a tight
               highlight along rolled edges, as on a painted miniature. */}
           <meshPhysicalMaterial
+            {...unitMask}
             vertexColors
             roughness={0.5}
             metalness={0.08}
@@ -214,13 +216,18 @@ export function SculptLayer({
       )}
       {metal && (
         <mesh geometry={metal} raycast={noRaycast}>
-          <meshStandardMaterial vertexColors roughness={0.36} metalness={0.4} />
+          <meshStandardMaterial
+            {...unitMask}
+            vertexColors
+            roughness={0.36}
+            metalness={0.4}
+          />
         </mesh>
       )}
       {glow && (
         <mesh geometry={glow} raycast={noRaycast}>
           {/* Unlit: the cockpit and lenses read as lit glass at any angle. */}
-          <meshBasicMaterial vertexColors />
+          <meshBasicMaterial {...unitMask} vertexColors />
         </mesh>
       )}
     </group>

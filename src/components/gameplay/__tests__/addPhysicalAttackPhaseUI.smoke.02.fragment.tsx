@@ -40,7 +40,7 @@ describe('PhysicalAttackPreview', () => {
     expect(preview).not.toHaveAttribute('aria-modal');
     expect(preview).not.toHaveClass('fixed');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(preview).toHaveTextContent('Target: Atlas');
+    expect(preview).toHaveTextContent('Punch · Atlas');
     expect(onDeclare).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -108,7 +108,8 @@ describe('PhysicalAttackPreview', () => {
   it('fires onDeclare once per press of Declare, and only then', () => {
     const { onDeclare, onClose } = renderPreview(buildAttackInput('punch'));
     const declare = screen.getByTestId('physical-forecast-confirm-button');
-    expect(declare).toHaveTextContent('Declare Punch');
+    expect(declare).toHaveAccessibleName('Declare Punch');
+    expect(declare).toHaveTextContent(/^$/);
     fireEvent.click(declare);
     expect(onDeclare).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();

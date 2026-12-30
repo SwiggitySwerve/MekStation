@@ -34,7 +34,7 @@ export interface PosturePaletteProps {
 
 /** A square of glass like the board's other tools. */
 const ICON_ORDER =
-  'text-tactical-text-strong focus-visible:ring-tactical-primary disabled:text-tactical-text-muted aria-pressed:text-tactical-primary grid size-11 cursor-pointer place-items-center focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
+  'text-tactical-text-strong focus-visible:ring-tactical-text-strong disabled:text-tactical-text-muted grid size-11 cursor-pointer place-items-center focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 /** An order is its picture; its name and price are the tooltip. */
 const POSTURE_ICON: Readonly<Record<PostureActionType, AppIconName>> = {
   TURN_PRONE: 'turn',
@@ -127,11 +127,11 @@ export function PosturePalette({
       role="group"
       aria-label="Posture actions"
     >
-      <span className="text-tactical-text-muted text-[10px] font-semibold tracking-wider uppercase">
+      <span className="text-tactical-text-muted text-xs font-semibold tracking-wider uppercase">
         Posture
       </span>
       <div
-        className="flex flex-wrap content-start items-stretch gap-1.5"
+        className="flex flex-wrap content-start items-stretch gap-1"
         data-testid="movement-posture-palette-list"
       >
         {entries.length === 0 && (

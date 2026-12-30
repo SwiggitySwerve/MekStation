@@ -30,6 +30,7 @@ import {
   walkCodeFiles,
 } from './agent-invariant-helpers.mjs';
 import { openBattleControlOwner } from './battle-control-owner.mjs';
+import { openBattleWindowOwner } from './battle-window-owner.mjs';
 import { openDesignSystem } from './design-system.mjs';
 import { openSignalStore } from './signal-store.mjs';
 import { stripComments } from './source-scanner.ts';
@@ -263,9 +264,8 @@ function checkSrcFile(root, relFile, signalStore, lookChecks, add) {
     );
   }
 
-  for (const check of lookChecks) check.visit(relFile, code);
-
   const signals = signalStore.of(relFile, content);
+  for (const check of lookChecks) check.visit(relFile, code, signals);
   const surfaces = surfacesOf(relFile);
   for (const imp of signals.imports) {
     checkSrcImport(relFile, surfaces, imp, add);
@@ -411,6 +411,7 @@ export function auditAgentInvariants({
   const signalStore = openSignalStore();
   const lookChecks = [
     openBattleControlOwner(root, add),
+    openBattleWindowOwner(root, add),
     openDesignSystem(root, add),
   ];
   for (const relFile of srcFiles)

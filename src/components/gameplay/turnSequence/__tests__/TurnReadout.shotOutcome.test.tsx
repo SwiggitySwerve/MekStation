@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
@@ -217,38 +218,538 @@ it('leaves the playing attack effect unobstructed', () => {
     act(() => queue.complete('effect'));
   }
 });
-it('uses the compact board’s shared shot and adjacent pager without a results window', () => {
+it.each([
+  ['host', 132, 152, 196, 125, 158, '0px'],
+  ['guest', 225, 152, 289, 125, 158, '0px'],
+  ['centre occupied on both sides', 284, 152, 348, 125, 158, ''],
+  ['target on the left', 225, 125, 132, 152, 158, '0px'],
+  ['roll on the left', 132, 125, 212, 125, 180, '0px'],
+  ['roll and shooter on opposite sides', 390, 152, 212, 125, 180, ''],
+  ['both edges occupied', 132, 152, 456, 152, 158, ''],
+] as const)(
+  'keeps the live shot off the two units when an edge is free (%s)',
+  (_, attacker, attackerY, target, targetY, rollY, right) => {
+    const size = jest
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.dataset.testid === 'unit-token-atlas')
+          return new DOMRect(attacker - 30, attackerY, 60, 44);
+        if (this.dataset.testid === 'unit-token-mad')
+          return new DOMRect(target - 30, targetY, 60, 44);
+        if (this.dataset.testid === 'reviewed-shot-marker')
+          return new DOMRect(target - 39, rollY, 78, 20);
+        if (this.dataset.layout === 'edge')
+          return new DOMRect(this.style.right ? 256 : 8, 188, 304, 76);
+        return new DOMRect(8, 8, 552, 304);
+      });
+    try {
+      const renderShot = (status: GameStatus) => (
+        <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
+          <div data-battle-root="compact">
+            <svg>
+              <g data-token-map-position="0,0" data-testid="unit-token-atlas" />
+              <g data-token-map-position="1,0" data-testid="unit-token-mad" />
+              <g data-testid="reviewed-shot-marker" />
+            </svg>
+            <div>
+              <VolleyReview
+                state={{ ...state, status }}
+                events={events}
+                names={{ atlas: 'Atlas', mad: 'Marauder' }}
+              />
+            </div>
+          </div>
+        </BattleSurface.Provider>
+      );
+      const { rerender } = render(renderShot(GameStatus.Active));
+      const review = screen.getByRole('region', { name: 'Shooting Results' });
+      expect(review.style.right).toBe(right);
+      expect(review.style.left).toBe(right ? 'auto' : '');
+      rerender(renderShot(GameStatus.Completed));
+      expect(review.style.right).toBe('');
+      expect(review.style.left).toBe('');
+    } finally {
+      size.mockRestore();
+    }
+  },
+);
+
+it('keeps the live miss and its roll visible when the full names unfold', () => {
+  render(
+    <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
+      <VolleyReview
+        state={state}
+        events={[
+          createAttackResolvedEvent(
+            'g',
+            1,
+            2,
+            'atlas',
+            'tank',
+            'ml',
+            2,
+            4,
+            false,
+          ),
+        ]}
+        names={{ atlas: 'Atlas AS7-D', tank: 'Demolisher II Heavy Tank' }}
+        weaponNames={{ ml: 'Medium Laser' }}
+      />
+    </BattleSurface.Provider>,
+  );
+  const review = screen.getByRole('region', { name: 'Shooting Results' });
+  expect(review.textContent!.match(/miss/gi)).toHaveLength(1);
+  const result = within(review).getByTestId('shot-outcome');
+  expect(result).toHaveTextContent(/^Short by 2$/);
+  expect(result).toHaveAttribute('data-shot-outcome', 'miss');
+  const count = within(review).getByTestId('shooting-review-position');
+  expect(count).not.toHaveClass('sr-only');
+  expect(count).toBeVisible();
+  expect(count).toHaveTextContent('1 of 1');
+  expect(count.closest('[aria-live="polite"]')).toContainElement(result);
+  expect(review).toHaveAttribute('data-map-label-inset');
+  const toggle = within(review).getByRole('button');
+  expect(within(toggle).getByTestId('shot-reading')).toHaveTextContent(
+    /^M Laser → Demolisher II 2 \/ 4\+$/,
+  );
+  expect(toggle).toHaveAccessibleName(
+    /1 of 1.*Short by 2.*M Laser → Demolisher II.*rolled 2, needed 4\+/,
+  );
+  expect(toggle).toHaveAccessibleDescription(
+    /Medium Laser missed Demolisher II Heavy Tank.*rolled 2.*needed 4\+.*From Atlas AS7-D/,
+  );
+  const report = within(review).getByTestId('shot-description');
+  expect(toggle).toHaveAttribute('aria-controls', report.id);
+  expect(report).not.toBeVisible();
+  fireEvent.click(toggle);
+  expect(within(toggle).getByTestId('shot-reading')).toBeVisible();
+  expect(within(report).getByText('Atlas AS7-D')).toBeVisible();
+  expect(within(report).getByText('Demolisher II Heavy Tank')).toBeVisible();
+  expect(within(report).getByText('Medium Laser')).toBeVisible();
+});
+
+it('shows only the delivered roll and impact when a live shot has no attacker', () => {
+  render(
+    <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
+      <VolleyReview
+        state={state}
+        events={[
+          {
+            ...events[2],
+            actorId: undefined,
+            payload: {
+              targetId: 'mad',
+              weaponId: 'a',
+              hit: true,
+              roll: 7,
+              damage: 5,
+              location: 'right_leg',
+            },
+          },
+        ]}
+        names={{ atlas: 'Atlas', mad: 'Marauder MAD-3R' }}
+        weaponNames={{ a: 'Hidden weapon' }}
+      />
+    </BattleSurface.Provider>,
+  );
+  const toggle = screen.getByTestId('shot-summary');
+  expect(toggle).toHaveAccessibleName(
+    /5 damage.*Unidentified shot → Marauder RL.*rolled 7/,
+  );
+  expect(toggle).toHaveAccessibleDescription(
+    /Unidentified shot hit Marauder MAD-3R.*rolled 7.*Right Leg/,
+  );
+  expect(screen.getByTestId('shooting-review-position')).not.toHaveAttribute(
+    'data-weapon-id',
+  );
+  fireEvent.click(toggle);
+  expect(
+    within(screen.getByTestId('shot-description')).getByText('Right Leg'),
+  ).toBeVisible();
+  expect(screen.getByRole('region')).not.toHaveTextContent(
+    /Hidden weapon|Atlas|Attacker|needed/i,
+  );
+});
+
+it('keeps details open as the compact board advances its shared shot by keyboard', async () => {
+  const user = userEvent.setup();
   const shots = visibleVolley(state, events);
   const select = jest.fn();
-  const surface = {
-    desktop: false,
-    panel: 'log',
-    volley: { shots, current: shots[0], select },
-  } as unknown as IBattleSurface;
-  render(
-    <BattleSurface.Provider value={surface}>
+  const surface = (current: (typeof shots)[number]) =>
+    ({
+      desktop: false,
+      panel: 'log',
+      volley: { shots, current, select },
+    }) as unknown as IBattleSurface;
+  const board = (index: number) => (
+    <BattleSurface.Provider value={surface(shots[index])}>
       <VolleyReview
         state={state}
         events={events}
         names={{ atlas: 'Atlas', mad: 'Marauder' }}
       />
-    </BattleSurface.Provider>,
+    </BattleSurface.Provider>
   );
+  const { rerender } = render(board(0));
   const review = screen.getByRole('region', { name: 'Shooting Results' });
   expect(review).toHaveAttribute('data-layout', 'edge');
   expect(within(review).getByTestId('shot-outcome')).toHaveTextContent(
     'Near miss',
+  );
+  const toggle = within(review).getByTestId('shot-summary');
+  expect(toggle).toHaveAccessibleDescription(
+    /Partial cover \+1 raised 7\+ to 8\+/,
   );
   expect(
     within(review).getByTestId('shooting-review-position'),
   ).toHaveTextContent('1 of 2');
   expect(screen.queryByRole('dialog')).toBeNull();
   const next = within(review).getByRole('button', { name: 'Next Shot' });
+  expect(next.parentElement).toContainElement(
+    within(review).getByTestId('shooting-review-position'),
+  );
   expect(next.parentElement).toBe(
     within(review).getByRole('button', { name: 'Previous Shot' }).parentElement,
   );
-  fireEvent.click(next);
+  toggle.focus();
+  await user.keyboard('{Enter}');
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(within(review).getByTestId('shot-description')).toBeVisible();
+  await user.tab();
+  expect(next).toHaveFocus();
+  await user.keyboard('{Enter}');
   expect(select).toHaveBeenCalledWith(shots[1].sequence);
+  rerender(board(1));
+  expect(
+    within(review).getByRole('button', { name: 'Previous Shot' }),
+  ).toHaveFocus();
+  expect(toggle).toHaveAccessibleName(/2 of 2.*Stopped by cover/);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(within(toggle).getByTitle('Stopped by cover')).toBeVisible();
+  expect(within(review).getByTestId('shot-description')).toHaveTextContent(
+    'Stopped by cover',
+  );
+  expect(within(review).getByText('Building 40 → 35')).toBeVisible();
+});
+
+it('opens a finished shot from its one-line weapon, chassis, location and roll', () => {
+  const hit = {
+    gameId: 'g',
+    sequence: 1,
+    turn: 2,
+    attackerId: 'blr',
+    targetId: 'whm',
+    weaponId: 'ppc',
+    roll: 5,
+    toHitNumber: 4,
+    hit: true,
+    location: 'right_leg',
+    damage: 10,
+  };
+  render(
+    <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
+      <VolleyReview
+        state={{ ...state, status: GameStatus.Completed }}
+        events={[
+          createAttackResolvedEvent({
+            ...hit,
+            attackerArc: 'front',
+            targetHeat: 2,
+          }),
+          createAttackResolvedEvent({ ...hit, sequence: 2 }),
+        ]}
+        names={{ whm: 'Warhammer WHM-6R', blr: 'BattleMaster BLR-1G' }}
+        weaponNames={{ ppc: 'PPC' }}
+      />
+    </BattleSurface.Provider>,
+  );
+  const pager = screen.getByRole('group', { name: 'Shot navigation' });
+  const toggle = within(pager).getByTitle('Show Shot Details');
+  expect(toggle).toHaveAccessibleName(/1 of 2.*10 damage.*PPC → Warhammer RL/);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  const reading = within(toggle).getByTestId('shot-reading');
+  expect(reading).toHaveTextContent(/^PPC → Warhammer RL 5 \/ 4\+$/);
+  expect(toggle).toHaveAccessibleName(/rolled 5, needed 4\+/);
+  expect(pager).toHaveTextContent('10 damage');
+  expect(pager.querySelector('[data-icon-name="impact"]')).toBeVisible();
+  const report = screen.getByTestId('shot-description');
+  expect(report).not.toBeVisible();
+  expect(toggle).toHaveAttribute('aria-controls', report.id);
+  expect(toggle).toHaveAccessibleDescription(
+    /PPC hit Warhammer WHM-6R.*Right Leg.*BattleMaster BLR-1G/,
+  );
+  expect(toggle).not.toHaveAccessibleDescription(/10 damage/);
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(reading).toBeVisible();
+  expect(toggle).toHaveTextContent('1 of 2 10 damage');
+  expect(pager).toContainElement(report);
+  expect(report).toBeVisible();
+  expect(within(report).getByText('Warhammer WHM-6R')).toBeVisible();
+  expect(within(report).getByText('Right Leg, +2 heat')).toBeVisible();
+  expect(within(report).getByText('Front')).toBeVisible();
+  expect(report).not.toHaveTextContent(/Weapon|PPC/);
+  expect(toggle).toHaveAccessibleDescription(/PPC hit Warhammer WHM-6R/);
+  expect(within(report).getByText('BattleMaster BLR-1G')).toBeVisible();
+  expect(report).not.toHaveTextContent('damage');
+  const rim = report.previousElementSibling;
+  expect(rim).toHaveAttribute('data-wheel-rim');
+  expect(rim).not.toHaveAttribute('data-scrolling');
+  Object.defineProperties(report, {
+    clientHeight: { value: 32 },
+    scrollHeight: { value: 64 },
+  });
+  fireEvent.scroll(report, { target: { scrollTop: 32 } });
+  expect(rim).toHaveAttribute('data-scrolling');
+  expect(rim).toHaveAttribute('data-scrolled');
+  fireEvent.click(within(pager).getByRole('button', { name: 'Next Shot' }));
+  expect(screen.getByTestId('shot-description')).toBeVisible();
+  const newReport = screen.getByTestId('shot-description');
+  expect(newReport.previousElementSibling).not.toHaveAttribute('data-scrolled');
+  Object.defineProperties(newReport, {
+    clientHeight: { value: 32 },
+    scrollHeight: { value: 48 },
+  });
+  fireEvent.scroll(newReport, { target: { scrollTop: 16 } });
+  expect(newReport.previousElementSibling).toHaveAttribute('data-scrolled');
+  expect(screen.getByTestId('shot-description')).not.toHaveTextContent('Front');
+  fireEvent.click(within(pager).getByTitle('Hide Shot Details'));
+  expect(screen.getByTestId('shot-description')).not.toBeVisible();
+  expect(within(toggle).getByTestId('shot-reading')).toBeVisible();
+});
+
+it('shows an otherwise unchanged weapon name only while the reading clips it', () => {
+  const weapon = 'Extended Range Particle Projector Cannon';
+  render(
+    <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
+      <VolleyReview
+        state={{ ...state, status: GameStatus.Completed }}
+        events={[
+          createAttackResolvedEvent('g', 1, 2, 'a', 'b', 'long', 4, 7, false),
+          createAttackResolvedEvent('g', 2, 2, 'a', 'b', 'short', 4, 7, false),
+        ]}
+        names={{ a: 'Atlas', b: 'Marauder' }}
+        weaponNames={{ long: weapon, short: 'PPC' }}
+      />
+    </BattleSurface.Provider>,
+  );
+  const toggle = screen.getByTestId('shot-summary');
+  const reading = within(toggle).getByText(weapon);
+  let available = 60;
+  Object.defineProperties(reading, {
+    clientWidth: { get: () => available },
+    scrollWidth: { get: () => (reading.textContent === weapon ? 200 : 60) },
+  });
+  const resize = jest
+    .spyOn(globalThis, 'ResizeObserver')
+    .mockImplementation(() => ({
+      observe: jest.fn(),
+      unobserve: jest.fn(),
+      disconnect: jest.fn(),
+    }));
+  try {
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAccessibleDescription(new RegExp(weapon));
+    const report = screen.getByTestId('shot-description');
+    expect(within(report).getByText(weapon)).toBeVisible();
+    const observer = resize.mock.results[0].value;
+    expect(observer.observe).toHaveBeenCalledWith(reading);
+    available = 200;
+    act(() => resize.mock.calls[0][0]([], observer));
+    expect(report).not.toHaveTextContent(weapon);
+    available = 60;
+    act(() => resize.mock.calls[0][0]([], observer));
+    expect(within(report).getByText(weapon)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Next Shot' }));
+    expect(screen.getByTestId('shot-description')).not.toHaveTextContent(
+      /Weapon|PPC/,
+    );
+  } finally {
+    resize.mockRestore();
+  }
+});
+
+it('announces the next folded shot and keeps the map number separate from the shrinkable chassis', () => {
+  const surface = {
+    panel: 'log',
+    mapLabels: new Map([
+      [
+        'blr',
+        {
+          base: 'BattleMaster',
+          full: 'BattleMaster 2 (AI)',
+          short: 'Batt… 2 (AI)',
+          accessible: 'BattleMaster BLR-1G',
+          ordinal: 2,
+        },
+      ],
+    ]),
+  } as unknown as IBattleSurface;
+  render(
+    <BattleSurface.Provider value={surface}>
+      <VolleyReview
+        state={{ ...state, status: GameStatus.Completed }}
+        events={[
+          createAttackResolvedEvent(
+            'g',
+            1,
+            2,
+            'mad',
+            'atlas',
+            'ppc',
+            4,
+            7,
+            false,
+          ),
+          createAttackResolvedEvent(
+            'g',
+            2,
+            2,
+            'mad',
+            'blr',
+            'ml',
+            10,
+            8,
+            true,
+            'left_torso',
+            5,
+          ),
+        ]}
+        names={{
+          mad: 'Marauder',
+          atlas: 'Atlas AS7-D',
+          blr: 'BattleMaster BLR-1G',
+        }}
+        weaponNames={{ ppc: 'PPC', ml: 'Medium Laser' }}
+      />
+    </BattleSurface.Provider>,
+  );
+  const pager = screen.getByRole('group', { name: 'Shot navigation' });
+  const live = pager.closest('[aria-live="polite"]');
+  expect(live).toHaveAttribute('aria-atomic', 'true');
+  const toggle = within(pager).getByTestId('shot-summary');
+  expect(toggle).toHaveAccessibleName(/1 of 2.*PPC → Atlas/);
+  const next = within(pager).getByRole('button', { name: 'Next Shot' });
+  next.focus();
+  fireEvent.click(next);
+  expect(
+    within(pager).getByRole('button', { name: 'Previous Shot' }),
+  ).toHaveFocus();
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(live).toContainElement(toggle);
+  expect(toggle).toHaveAccessibleName(
+    /2 of 2.*5 damage.*M Laser → BattleMaster 2 LT.*rolled 10.*needed 8\+/,
+  );
+  const reading = within(toggle).getByTestId('shot-reading');
+  expect(reading).toHaveTextContent(/^M Laser → BattleMaster 2 LT 10 \/ 8\+$/);
+  const number = within(reading).getByTestId('shot-target-number');
+  expect(number).toHaveTextContent(/^2$/);
+  expect(number.previousElementSibling).toHaveTextContent(/^BattleMaster$/);
+});
+
+it('shows the map ordinal only for a named target', () => {
+  const surface = {
+    panel: 'log',
+    mapLabels: new Map([
+      [
+        'mad',
+        {
+          base: 'Marauder',
+          full: 'Marauder 2',
+          short: 'Mara… 2',
+          accessible: 'Marauder MAD-3R',
+          ordinal: 2,
+        },
+      ],
+    ]),
+  } as unknown as IBattleSurface;
+  const review = (names: Record<string, string>) => (
+    <BattleSurface.Provider value={surface}>
+      <VolleyReview
+        state={{ ...state, status: GameStatus.Completed }}
+        events={[
+          createAttackResolvedEvent(
+            'g',
+            1,
+            2,
+            'whm',
+            'mad',
+            'ppc',
+            4,
+            7,
+            false,
+          ),
+        ]}
+        names={names}
+        weaponNames={{ ppc: 'PPC' }}
+      />
+    </BattleSurface.Provider>
+  );
+  const { rerender } = render(review({ mad: 'Marauder MAD-3R' }));
+  expect(screen.getByTestId('shot-reading')).toHaveTextContent(
+    'PPC → Marauder 2',
+  );
+  rerender(review({}));
+  expect(screen.getByTestId('shot-reading')).toHaveTextContent('PPC → Target');
+  expect(screen.queryByTestId('shot-target-number')).toBeNull();
+  fireEvent.click(screen.getByTestId('shot-summary'));
+  expect(screen.getByRole('region')).not.toHaveTextContent('Marauder');
+  expect(screen.getByTestId('shot-summary')).not.toHaveAccessibleDescription(
+    /Marauder/,
+  );
+});
+
+it('keeps hidden mounts and withheld readings out of both finished views', () => {
+  render(
+    <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
+      <VolleyReview
+        state={{ ...state, status: GameStatus.Completed }}
+        events={[
+          createAttackResolvedEvent('g', 1, 2, '', 'mad', 'secret', 0, 7, true),
+        ]}
+        names={{ mad: 'Marauder MAD-3R' }}
+        weaponNames={{ secret: 'Hidden weapon' }}
+      />
+    </BattleSurface.Provider>,
+  );
+  const toggle = screen.getByTestId('shot-summary');
+  expect(screen.getByTestId('shot-reading')).toHaveTextContent(
+    /^Unidentified shot → Marauder$/,
+  );
+  expect(screen.getByTestId('shooting-review-position')).not.toHaveAttribute(
+    'data-weapon-id',
+  );
+  fireEvent.click(toggle);
+  expect(screen.getByTestId('shot-description')).toHaveTextContent(
+    'Marauder MAD-3R',
+  );
+  expect(toggle).toHaveAccessibleDescription(
+    'Unidentified shot hit Marauder MAD-3R',
+  );
+  expect(screen.getByRole('region')).not.toHaveTextContent(
+    /Hidden weapon|secret|rolled|damage/i,
+  );
+});
+
+it('keeps the cover verdict and recorded strength change when paging an open report', () => {
+  render(
+    <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
+      <VolleyReview
+        state={{ ...state, status: GameStatus.Completed }}
+        events={events}
+        names={{ atlas: 'Atlas', mad: 'Marauder' }}
+      />
+    </BattleSurface.Provider>,
+  );
+  const summary = screen.getByTestId('shot-summary');
+  expect(summary).toHaveTextContent('Near miss');
+  fireEvent.click(screen.getByRole('button', { name: 'Next Shot' }));
+  expect(summary).toHaveTextContent('Stopped by cover');
+  expect(summary).toHaveAccessibleDescription(/Building 40 → 35/);
+  fireEvent.click(summary);
+  expect(screen.getByTestId('shot-description')).toHaveTextContent(
+    'Building 40 → 35',
+  );
 });
 
 // @spec docs/features/playing-a-battle.md#the-battle-screen
@@ -295,16 +796,27 @@ it('keeps the finished shot count with both arrows and separates the loss from t
   expect(pager).toHaveTextContent('1 of 2');
   expect(previous).toBeDisabled();
   expect(review).toHaveTextContent(
-    'Marauder MAD-3R PPC missed Atlas AS7-D (rolled 4, needed 7+)',
+    'PPC missed Atlas AS7-D (rolled 4, needed 7+) From Marauder MAD-3R',
   );
-  expect(review).toHaveTextContent('Short by 3');
+  expect(pager).toHaveTextContent('Short by 3');
+  expect(review.textContent!.match(/miss/gi)).toHaveLength(1);
+  const attack = within(review).getByTestId('shot-description');
+  expect(attack).toHaveTextContent('Atlas AS7-D');
+  fireEvent.click(within(pager).getByTestId('shot-summary'));
+  expect(attack).toBeVisible();
   next.focus();
   fireEvent.click(next);
   expect(pager).toHaveTextContent('2 of 2');
   expect(next).toBeDisabled();
   expect(previous).toHaveFocus();
   expect(review).toHaveTextContent(
-    'Atlas AS7-D AC/20 hit Marauder MAD-3R (rolled 10, needed 6+): 20 damage to Head',
+    'AC/20 hit Marauder MAD-3R (rolled 10, needed 6+): 20 damage to Head From Atlas AS7-D',
   );
-  expect(within(review).getByText('Target destroyed')).toBeVisible();
+  expect(within(pager).getByText('Target destroyed')).toBeVisible();
+  expect(within(pager).getByTitle('Target destroyed')).toBeVisible();
+  expect(within(pager).getByTestId('shot-description')).toHaveTextContent(
+    'Destroyed',
+  );
+  expect(within(pager).getByTestId('shot-description')).toBeVisible();
+  expect(within(review).getByTestId('shot-description')).not.toBe(attack);
 });

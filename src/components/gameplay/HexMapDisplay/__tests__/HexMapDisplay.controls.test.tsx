@@ -73,6 +73,7 @@ describe('Map camera toolbar', () => {
       }
       expect(toggle).toHaveAttribute('aria-pressed', 'true');
       expect(toggle).toHaveAttribute('data-control-tone', 'layer-active');
+      expect(toggle).toHaveClass('ring-inset', 'ring-tactical-text-strong');
       expect(toggle.className).not.toMatch(LOUD_ACTIVE_HUES);
     }
     fireEvent.click(screen.getByTestId('overlay-toggle-los'));
@@ -134,6 +135,19 @@ describe('Map camera toolbar', () => {
       'data-control-tone',
       'view-active',
     );
+    expect(screen.getByTestId('projection-toggle')).toHaveClass(
+      'text-tactical-text-strong',
+      'ring-tactical-text-strong',
+      'bg-tactical-allied/15',
+    );
+  });
+
+  it('keeps keyboard focus light in every camera state', () => {
+    for (const tone of ['idle', 'layer-active', 'view-active'] as const) {
+      const classes = controlButtonClass(tone);
+      expect(classes).toContain('focus-visible:ring-tactical-text-strong');
+      expect(classes).not.toContain('tactical-primary');
+    }
   });
 
   it('keeps phone padding at 8px per side even when the root font doubles', () => {

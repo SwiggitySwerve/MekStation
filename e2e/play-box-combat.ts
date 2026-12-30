@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import type { IMatchEvent } from './play-box-record';
 
 import { recordedRoster } from '../scripts/e2e/play-box-sheets';
+import { findRosterUnit } from './helpers/battleRail';
 import { openBattleRoster } from './helpers/battleRail';
 import { plotGroundRoute } from './helpers/interactiveQuickSkirmish';
 import {
@@ -10,6 +11,7 @@ import {
   battlePhase,
   declineActivation,
 } from './helpers/sharedBattle';
+import { playBoxSides } from './play-box-checks';
 
 export function openingWalkPending(
   rows: readonly Pick<IMatchEvent, 'type' | 'payload'>[],
@@ -65,22 +67,27 @@ export async function combatOrder(
     for (const attack of ['kick', 'punch']) {
       const declare = page
         .locator(
-          '[data-testid^="physical-attack-declare-' + attack + '-"]:enabled',
+          '[data-testid^="physical-attack-preview-toggle-' +
+            attack +
+            '-"]:enabled',
         )
         .first();
-      if (await declare.isVisible()) return declare;
+      if (await declare.isVisible()) {
+        await declare.click();
+        return page.getByTestId('physical-forecast-confirm-button');
+      }
     }
   }
   return fallback;
 }
 
 // Friendly units have a record sheet. The opponent inspector deliberately
-// reports a condition band. The pointer trial inspects every loss too.
+// reports a condition band for survivors and only the loss for wrecks.
 async function readRoster(page: Page, ids: string[], pointer: boolean) {
   const units: Record<string, string[]> = {};
   for (const id of ids) {
     const { rail, panel } = await openBattleRoster(page);
-    const entry = rail.getByTestId('rail-unit-' + id);
+    const entry = await findRosterUnit(rail, id);
     const destroyed = (await entry.getAttribute('data-status')) === 'destroyed';
     if (destroyed && !pointer) {
       units[id] = ['destroyed'];
@@ -105,17 +112,22 @@ async function readRoster(page: Page, ids: string[], pointer: boolean) {
       }
       await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
       const band = panel.getByTestId('inspector-damage-band');
-      if (await band.isVisible()) {
+      if (await panel.getByTestId('inspector-target').isVisible()) {
         await expect(
           panel.locator(
             '[data-testid^="location-armor-"], [data-testid^="location-structure-"], [data-testid="heat-value"], [data-testid="inspector-armor"], [data-testid="inspector-structure"], [data-testid="inspector-heat"]',
           ),
         ).toHaveCount(0);
-        if (destroyed)
-          await expect(
-            panel.getByTestId('inspector-status-flags'),
-          ).toContainText('Destroyed');
-        units[id] = [await band.innerText()];
+        if (destroyed) {
+          await expect(panel.getByTestId('inspector-status-flags')).toHaveText(
+            'Destroyed',
+          );
+          await expect(band).toHaveCount(0);
+          units[id] = [];
+        } else {
+          await expect(band).toBeVisible();
+          units[id] = [await band.innerText()];
+        }
       } else {
         if (destroyed)
           await expect(
@@ -184,7 +196,7 @@ export function verifyRosterViews(
 ): void {
   const expected = recordedRoster(rows);
   const ids = Object.keys(expected);
-  expect(views).toHaveLength(3);
+  expect(views).toHaveLength(playBoxSides.length);
   for (const view of views) expect(Object.keys(view)).toEqual(ids);
   expect(views[1]).toEqual(views[0]);
   for (const id of ids) {
@@ -193,19 +205,19 @@ export function verifyRosterViews(
     for (const view of views)
       expect(view[id][0] === 'destroyed').toBe(destroyed);
     if (destroyed && !pointer) continue;
-    // Host and first guest are Alpha. The phone controls Bravo.
-    const seats = ['player', 'player', 'opponent'];
     const heat =
       history.findLast(
         (e) => e.type === 'heat_generated' || e.type === 'heat_dissipated',
       )?.payload.newTotal ?? 0;
     const flags = destroyed ? ['destroyed'] : [];
-    for (const [index, seat] of seats.entries()) {
+    for (const [index, seat] of playBoxSides.entries()) {
       const value = expected[id];
       const wanted =
         seat === value.side
           ? ['heat-value=' + heat, ...value.cells]
-          : [value.band];
+          : destroyed
+            ? []
+            : [value.band];
       expect(views[index][id], id + ' on ' + seat).toEqual([
         ...flags,
         ...wanted,

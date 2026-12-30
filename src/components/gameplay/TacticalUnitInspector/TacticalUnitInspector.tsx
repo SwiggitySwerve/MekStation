@@ -33,6 +33,7 @@ import { ShockSigns } from '../ShockSigns';
 import { smallUnitKind, SmallUnitStatus } from '../SmallUnitStatus';
 import { FriendlyView } from './TacticalUnitInspectorFriendlyView';
 import { RedactedView, TargetView } from './TacticalUnitInspectorTargetViews';
+import { inspectorIdentity } from './TacticalUnitInspectorViewPrimitives';
 
 export interface TacticalUnitInspectorProps {
   /**
@@ -133,7 +134,7 @@ export function TacticalUnitInspector({
 
   return (
     <div
-      className={`bg-surface-base h-full overflow-y-auto ${className}`}
+      className={`h-full overflow-y-auto bg-transparent ${className}`}
       data-testid="tactical-unit-inspector"
     >
       {projection.kind === 'friendly' && (
@@ -150,8 +151,7 @@ export function TacticalUnitInspector({
       {projection.kind === 'redacted' && <RedactedView />}
       {projection.kind === 'lastKnown' && (
         <FoggedContactPanel
-          name={projection.name}
-          designation={projection.chassis}
+          {...inspectorIdentity(projection)}
           contact={projection}
         />
       )}

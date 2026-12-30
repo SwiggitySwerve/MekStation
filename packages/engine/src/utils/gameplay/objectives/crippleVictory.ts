@@ -34,11 +34,15 @@ export function battleGoal(
   >,
   turnLimit: number,
   viewer?: `${GameSide}`,
-): { readonly label: string; readonly detail: string } {
+): {
+  readonly label: string;
+  readonly detail: string;
+  readonly summary?: string;
+} {
   const mission = state.mission && missionGoal(state, state.mission, viewer);
   const share = state.crippleVictory?.threshold;
   const custom = state.customVictory && customVictoryGoal(state.customVictory);
-  const [label, detail] = mission
+  const [label, detail, summary] = mission
     ? [mission.label, mission.detail]
     : custom
       ? [custom.label, custom.detail]
@@ -54,9 +58,16 @@ export function battleGoal(
                 'Force Retreat',
                 'A side loses once all of its units are withdrawing, destroyed or gone.',
               ]
-            : ['Destroy All', 'The last side with a unit on the field wins.'];
+            : [
+                'Destroy All',
+                'The last side with a unit on the field wins.',
+                'Last side standing',
+              ];
   if (turnLimit <= 0) return { label, detail };
   return {
+    ...(summary && !state.pointsAtOpening
+      ? { summary: `${summary} or draw at timeout.` }
+      : {}),
     // A no-break space: a narrow screen must not leave "Turns" on its own.
     label: `${label} · ${turnLimit}\u00a0Turns`,
     detail: `${detail} After turn ${turnLimit} ${

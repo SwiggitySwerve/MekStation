@@ -5,16 +5,22 @@
  * native cancel request and a click on the backdrop all close it, and a
  * close from inside returns focus to the trigger.
  */
-import React, { useId, useLayoutEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { FOCUS_RING_INSET_CLASSES } from '@/utils/accessibility';
+import { SR_ONLY_CLASSES } from '@/utils/accessibility';
 import { plural } from '@/utils/formatting/plural';
 
+import scrollStyles from './compactBattle/BattleScroll.module.css';
+import { BattleScrollRim } from './compactBattle/BattleScrollRim';
+import { useBattleSurface } from './compactBattle/BattleSurface';
+import { BattleAction, BattleLayer } from './compactBattle/BattleWindow';
 import styles from './EventLogDrawer.module.css';
 
 export interface EventLogDrawerProps {
+  readonly searchBar: React.ReactNode;
+  readonly turn: React.ReactNode;
   readonly eventCount: number;
   readonly entryCount: number;
   readonly onClose: () => void;
@@ -26,6 +32,8 @@ export interface EventLogDrawerProps {
 }
 
 export function EventLogDrawer({
+  searchBar,
+  turn,
   eventCount,
   entryCount,
   onClose,
@@ -36,12 +44,18 @@ export function EventLogDrawer({
 }: EventLogDrawerProps): React.ReactElement {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingId = useId();
-  const dismiss = () => {
-    if (!onClearSearch) return onClose();
-    onClearSearch();
+  const corner = useBattleSurface()?.historyOpen === 'corner';
+  const [searchRequested, setSearchRequested] = useState(!!onClearSearch);
+  const showSearch = !corner || searchRequested || !!onClearSearch;
+  const focusSearch = () =>
     dialogRef.current
       ?.querySelector<HTMLInputElement>('input[type=search]')
       ?.focus();
+  const dismiss = () => {
+    if (!onClearSearch) return onClose();
+    setSearchRequested(true);
+    onClearSearch();
+    focusSearch();
   };
 
   useLayoutEffect(() => {
@@ -57,7 +71,9 @@ export function EventLogDrawer({
     const touch = window.matchMedia?.('(pointer: coarse)').matches;
     dialog
       .querySelector<HTMLElement>(
-        touch ? '[data-testid="event-log-close"]' : 'input[type=search]',
+        touch || dialog.hasAttribute('data-phone-log')
+          ? '[data-testid="event-log-close"]'
+          : 'input[type=search]',
       )
       ?.focus();
     return () => {
@@ -73,13 +89,15 @@ export function EventLogDrawer({
 
   // On the page itself: the menu it opens from styles every button inside it.
   return createPortal(
-    <dialog
+    <BattleLayer
+      at="tools"
       ref={dialogRef}
       aria-label="Event Log"
       aria-modal="true"
       aria-describedby={headingId}
-      className={`bg-surface-base border-border-theme text-text-theme-primary shadow-2xl ${styles.drawer}`}
+      className={`${styles.drawer}`}
       data-testid="event-log-drawer"
+      data-phone-log={corner || undefined}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         // An input that already handled Escape has prevented the default.
@@ -112,39 +130,57 @@ export function EventLogDrawer({
       }}
     >
       <div
-        className={`border-border-theme-subtle flex min-h-14 shrink-0 items-center gap-2 border-b px-3 ${styles.heading}`}
+        className={`border-edge-box flex min-h-14 shrink-0 items-center gap-2 border-b px-3 ${styles.heading}`}
       >
-        <AppIcon name="list" size="inline" aria-hidden="true" />
+        {!corner && <AppIcon name="list" size="inline" aria-hidden="true" />}
         <div
           id={headingId}
-          className={`min-w-0 flex-1 tabular-nums ${styles.counts}`}
+          className={
+            corner && showSearch
+              ? SR_ONLY_CLASSES
+              : `min-w-0 flex-1 tabular-nums ${styles.counts}`
+          }
         >
-          <h2 className="text-base font-semibold" data-testid="event-log-count">
+          <h2 className="text-card font-semibold" data-testid="event-log-count">
             Event Log ({eventCount})
           </h2>
-          <p className="text-text-theme-secondary text-sm">
-            {entryCount !== eventCount && (
-              <>
-                {entryCount < eventCount && 'Grouped into '}
-                {plural(entryCount, 'entry', 'entries')}
-              </>
-            )}
-            <span className={styles.order}>
-              {entryCount === eventCount ? 'Newest first' : ' · newest first'}
-            </span>
-          </p>
+          <div className="flex items-center gap-1">
+            {corner && turn}
+            <p className="text-text-theme-secondary text-sm">
+              {entryCount !== eventCount && (
+                <>
+                  {corner && turn && '· '}
+                  {!corner && entryCount < eventCount && 'Grouped into '}
+                  {plural(entryCount, 'entry', 'entries')}
+                </>
+              )}
+              <span className={corner ? SR_ONLY_CLASSES : undefined}>
+                {entryCount === eventCount ? 'Newest first' : ' · newest first'}
+              </span>
+            </p>
+          </div>
         </div>
+        {!showSearch && (
+          <BattleAction
+            icon="search"
+            label="Search event log"
+            data-testid="event-log-search-open"
+            onClick={() => {
+              flushSync(() => setSearchRequested(true));
+              focusSearch();
+            }}
+          />
+        )}
         {onJumpToLatest && (
           <button
             type="button"
             onClick={onJumpToLatest}
             aria-label="Jump to latest"
             title="Jump to latest"
-            className={`text-text-theme-primary hover:bg-surface-raised inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded text-sm font-medium ${FOCUS_RING_INSET_CLASSES}`}
+            className="text-text-theme-primary rounded-tag grid size-11 shrink-0 place-items-center"
             data-testid="event-log-jump-latest"
           >
             <AppIcon name="arrow-up" size="inline" aria-hidden="true" />
-            <span>Latest</span>
           </button>
         )}
         <button
@@ -152,14 +188,21 @@ export function EventLogDrawer({
           onClick={onClose}
           aria-label="Close event log"
           title="Close event log (Esc)"
-          className={`text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised grid size-11 shrink-0 place-items-center rounded ${FOCUS_RING_INSET_CLASSES}`}
+          className="text-text-theme-secondary hover:text-text-theme-primary rounded-tag grid size-11 shrink-0 place-items-center"
           data-testid="event-log-close"
         >
           <AppIcon name="close" size="inline" aria-hidden="true" />
         </button>
       </div>
-      <div className={styles.body}>{children}</div>
-    </dialog>,
+      <div className={styles.body}>
+        {showSearch && searchBar}
+        {!corner && turn}
+        <div className={styles.rows}>
+          {corner && <BattleScrollRim className={scrollStyles.rim} />}
+          {children}
+        </div>
+      </div>
+    </BattleLayer>,
     document.body,
   );
 }

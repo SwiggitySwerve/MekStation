@@ -100,15 +100,12 @@ function BattleScreen({
       </div>
     );
   }
-  const returnButton = (
-    <Button variant="secondary" disabled={busy} onClick={onReturn}>
-      Return to Campaign
-    </Button>
-  );
   const rules = (
     <BattleRulesSummary
       heading="h2"
       title="Rules Frozen for This Battle"
+      compactTitle="Rules"
+      compactDetail="changes"
       rules={session.config.houseRules}
       chosen={session.config.optionalRules}
     />
@@ -119,15 +116,10 @@ function BattleScreen({
       playerAdapted={playerAdapted}
       activeUnitId={activeUnitId}
       busy={busy}
-      campaignControls={
-        <>
-          {returnButton}
-          {rules}
-        </>
-      }
-      notice={
-        controller.error ? <ErrorNotice controller={controller} /> : undefined
-      }
+      frozenRules={rules}
+      onReturn={onReturn}
+      error={controller.error}
+      onReload={controller.reload}
       onAction={(action) =>
         void submit({ kind: 'Action', ...position, action })
       }

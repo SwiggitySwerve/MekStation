@@ -1,15 +1,20 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { GameStatus } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 
 import type { BattlePanelHost } from './useBattlePanels';
 
+import { ArrivalOrders } from '../ArrivalOrders';
 import { AttackIntentComposer } from '../AttackIntentComposer';
+import { isComputerBattle } from '../GameplayLayout.types';
 import { VolleyReview } from '../turnSequence/TurnReadout';
 import { battleStyles as styles } from './battleStyles';
 import { useBattleSurface } from './BattleSurface';
 import { BattleTopControls } from './BattleTopControls';
 import { BattleUnitChip } from './BattleUnitChip';
+import { BattleRow, BattleSection } from './BattleWindow';
 import { BesideUnit } from './BesideUnit';
 import { FocusedMovementEffects } from './FocusedMovementEffects';
 import {
@@ -22,12 +27,14 @@ import { useOrderClearance } from './useOrderClearance';
 
 /** What floats over the board: the turn bar, the unit and its orders. */
 export function BattleControls({
-  setFeedback,
+  roster,
+  passReason,
   setSystems,
   stepsFolded,
   ...corner
 }: IOrderCornerProps & {
-  readonly setFeedback: BattlePanelHost;
+  readonly roster?: React.ReactNode;
+  readonly passReason?: string;
   readonly setSystems: BattlePanelHost;
   /** The strip of automatic steps stands folded beside the map key. */
   readonly stepsFolded: boolean;
@@ -42,9 +49,9 @@ export function BattleControls({
   const orderClearance = useOrderClearance();
   const shooting = surface?.shooting;
   const shots = surface?.volley?.shots.length ?? 0;
-  const closingShots = !!surface?.finished && panel === 'log';
-  const reviewLabel =
-    surface?.finished && shots === 1 ? '1 Shot' : `${shots} Shots`;
+  const closingShots = panel === 'log';
+  const shotCount = plural(shots, 'shot');
+  const reviewLabel = closingShots ? 'Close Shots' : `Review ${shotCount}`;
   const local = commandsActiveUnit(view);
   const trigger = battlePanelTrigger(panel, show);
   const moving = !!decision && !passOnly;
@@ -95,22 +102,12 @@ export function BattleControls({
       className={styles.review}
       {...trigger('log')}
       aria-controls="compact-shot-results"
-      aria-label={
-        closingShots ? undefined : `Review ${reviewLabel.toLowerCase()}`
-      }
+      aria-label={reviewLabel}
+      aria-description={closingShots ? shotCount : undefined}
+      title={reviewLabel}
     >
-      {surface?.finished ? (
-        closingShots ? (
-          'Close Shots'
-        ) : (
-          reviewLabel
-        )
-      ) : (
-        <>
-          <AppIcon name={panel === 'log' ? 'close' : 'list'} size="inline" />
-          {shots}
-        </>
-      )}
+      <AppIcon name={closingShots ? 'close' : 'list'} size="inline" />
+      {!closingShots && shots}
     </button>
   );
   return (
@@ -120,7 +117,21 @@ export function BattleControls({
       data-testid="compact-controls"
       data-steps-folded={stepsFolded || undefined}
     >
-      <BattleTopControls view={view} panel={panel} show={show} />
+      <BattleTopControls
+        view={view}
+        panel={panel}
+        show={show}
+        scrollBody={panels.scrollBody}
+        passControl={corner.passControl}
+      >
+        <RoundRoster
+          view={view}
+          panel={panel}
+          dismiss={panels.dismiss}
+          passReason={passReason}
+          roster={roster}
+        />
+      </BattleTopControls>
       <div className={`${styles.row} ${styles.bottom}`}>
         <div className={styles.crew} data-testid="compact-unit-controls">
           {secondary}
@@ -146,6 +157,7 @@ export function BattleControls({
               state={state}
               events={view.visibleEvents}
               names={view.eventActorLookup}
+              isHiddenFromViewer={view.isHiddenFromViewer}
               weaponNames={view.eventWeaponLookup}
               compact
             />
@@ -159,7 +171,63 @@ export function BattleControls({
           compact
         />
       )}
-      <div data-map-fit-inset className={styles.moveNotice} ref={setFeedback} />
     </div>
+  );
+}
+
+export function RoundRoster({
+  view,
+  panel,
+  dismiss,
+  roster,
+  passReason,
+}: {
+  readonly view: IOrderCornerProps['view'];
+  readonly panel: IOrderCornerProps['panels']['surface']['panel'];
+  readonly dismiss: () => void;
+  readonly roster: React.ReactNode;
+  readonly passReason?: string;
+}): React.ReactElement {
+  const {
+    controls,
+    session: { currentState },
+  } = view;
+  const finished = currentState.status === GameStatus.Completed;
+  return (
+    <BattleSection hidden={panel !== 'roster'} className={styles.roster}>
+      {!finished && panel === 'roster' && passReason && (
+        <BattleRow>
+          <AppIcon name="info" size="inline" />
+          <span>{passReason}</span>
+        </BattleRow>
+      )}
+      {/* The rows already show each outstanding unit. Leave the long
+          per-unit explanation in the phase instructions and expose other blockers here. */}
+      {view.phaseAdvanceControl?.disabledReason &&
+        !(
+          view.phaseQueueProjection?.blockers.length &&
+          view.commandGate?.available !== false
+        ) && (
+          <BattleRow>
+            <AppIcon name="warning" size="inline" />
+            <span>{view.phaseAdvanceControl.disabledReason}</span>
+          </BattleRow>
+        )}
+      {roster}
+
+      {isComputerBattle(view) &&
+        view.session.units.map((unit) => {
+          const due = currentState.reinforcements?.[unit.id];
+          return due ? (
+            <BattleRow key={unit.id}>
+              <AppIcon name="clock" size="inline" />
+              <span>{unit.name}</span>Arrives Round {due.turn}
+            </BattleRow>
+          ) : null;
+        })}
+      {view.shellMode !== 'spectator' && controls.arrival && (
+        <ArrivalOrders arrival={controls.arrival} onPick={dismiss} />
+      )}
+    </BattleSection>
   );
 }

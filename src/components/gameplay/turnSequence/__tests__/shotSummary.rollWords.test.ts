@@ -17,7 +17,11 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 
-import { attackSentence } from '../shotSummary';
+import {
+  attackSentence,
+  attackSummary,
+  shotLocationCodes,
+} from '../shotSummary';
 
 function event(
   type: GameEventType,
@@ -52,6 +56,36 @@ const names = { target: 'Atlas' };
 const weaponNames = { [mountKey('attacker', 'ml-1')]: 'Medium Laser' };
 
 describe('shot summary roll words', () => {
+  it('shows only landed damage in the heading and keeps the cover and heat detail', () => {
+    const covered = { ...shot, hitGroups: [{ damage: 5 }], targetHeat: 2 };
+    expect(
+      attackSummary(covered, names, weaponNames, undefined, 'heading'),
+    ).toEqual({
+      weapon: 'Medium Laser',
+      action: 'Medium Laser hit Atlas',
+      roll: ' (rolled 10, needed 4+)',
+      damage: 0,
+      impact: '5 stopped by cover, +2 heat',
+      detail: ': 5 stopped by cover, +2 heat',
+    });
+    expect(attackSentence(covered, names, weaponNames)).toBe(
+      'Medium Laser hit Atlas (rolled 10, needed 4+): 0 damage (5 stopped by cover), +2 heat',
+    );
+  });
+
+  it('leaves a withheld damage total out of the heading', () => {
+    const partial = { ...shot, damage: undefined };
+    const summary = attackSummary(
+      partial,
+      names,
+      weaponNames,
+      undefined,
+      'heading',
+    );
+    expect(summary.damage).toBeUndefined();
+    expect(summary.detail).toBe(': Left Torso');
+  });
+
   it('names every location a cluster weapon struck', () => {
     const groups = [
       { location: 'left_torso', damage: 5 },
@@ -59,6 +93,9 @@ describe('shot summary roll words', () => {
       { damage: 5 },
       { location: 'left_torso', damage: 1 },
     ];
+    expect(shotLocationCodes({ ...shot, hitGroups: groups })).toBe('LT, RA');
+    expect(shotLocationCodes({ ...shot, hit: false })).toBe('');
+    expect(shotLocationCodes({ ...shot, location: 'front' })).toBe('Front');
     expect(
       attackSentence(
         { ...shot, damage: 11, hitGroups: groups },
@@ -68,6 +105,10 @@ describe('shot summary roll words', () => {
     ).toContain(
       ': 11 damage (6 to Left Torso, 5 to Right Arm, 5 stopped by cover)',
     );
+  });
+
+  it('marks tripod center leg hits with the record-sheet code', () => {
+    expect(shotLocationCodes({ ...shot, location: 'center_leg' })).toBe('CL');
   });
 });
 

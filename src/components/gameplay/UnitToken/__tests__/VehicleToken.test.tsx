@@ -23,6 +23,9 @@ import {
   VehicleMotionType,
 } from '@/types/gameplay';
 
+import { TABLETOP_DEPTH } from '../../HexMapDisplay/projection';
+import { miniaturePalette } from '../../sprites/mechMiniatureProfiles';
+import { tabletopLabelModelBounds } from '../../tabletop/TabletopLabels.modelBounds';
 import { EMPTY_EVENT_STATE } from '../tokenTypes';
 import { VehicleToken } from '../VehicleToken';
 import { renderInSvg } from './renderInSvg.test-helpers';
@@ -261,5 +264,40 @@ it('keeps the number aboard upright on a turned board and readable from afar', (
   expect(badge).toHaveAttribute('transform', projection.upright);
   expect(badge.firstElementChild?.getAttribute('transform')).toContain(
     'scale(2)',
+  );
+});
+
+it('frames the tabletop tank itself, with its sign clear of both facing darts', () => {
+  const token = makeVehicleToken({
+    side: GameSide.Opponent,
+    facing: Facing.South,
+    turretFacing: Facing.South,
+  });
+  const projection = createTabletopProjection([token.position], new Map(), 0);
+  const { container } = renderInSvg(
+    <TabletopProjectionContext.Provider value={projection}>
+      <VehicleToken token={token} eventState={EMPTY_EVENT_STATE} />
+    </TabletopProjectionContext.Provider>,
+  );
+  const palette = miniaturePalette(token);
+  const hull = container.querySelector('rect');
+  expect(hull).toHaveAttribute('fill', palette.base);
+  expect(hull).toHaveAttribute('stroke', palette.accent);
+  expect(screen.getByText('TK')).toHaveAttribute(
+    'transform',
+    projection.upright,
+  );
+  expect(screen.queryByText(token.designation)).toBeNull();
+  const points = screen
+    .getByTestId('front-marker')
+    .getAttribute('points')!
+    .split(' ')
+    .map((p) => Number(p.split(',')[1]));
+  expect(Math.min(...points)).toBeGreaterThan(-30);
+  expect(Math.max(...points)).toBeLessThanOrEqual(-12);
+  const bounds = tabletopLabelModelBounds(token, 0);
+  expect(bounds.top).toBeGreaterThan(-30);
+  expect(bounds.bottom).toBeGreaterThanOrEqual(
+    -Math.min(...points) * TABLETOP_DEPTH,
   );
 });

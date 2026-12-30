@@ -6,6 +6,8 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import { createDemoSession } from '@/__fixtures__/gameplay';
+import { SideMark } from '@/components/multiplayer/SideMark';
 import {
   Facing,
   GamePhase,
@@ -13,13 +15,16 @@ import {
   GameStatus,
   TokenUnitType,
 } from '@/types/gameplay';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
+import { createAttackResolvedEvent } from '@/utils/gameplay/gameEvents';
 
 import type { IGameplayLayoutViewProps } from '../../GameplayLayout.render';
 import type { IBattleSurface } from '../BattleSurface';
 import type { IBattlePanels } from '../useBattlePanels';
 
 import { movementDecision } from '../../MovementIntentComposer/movementDecision';
-import { BattleControls } from '../BattleControls';
+import { visibleVolley } from '../../turnSequence/TurnReadout';
+import { BattleControls, RoundRoster } from '../BattleControls';
 import { BattleSurface } from '../BattleSurface';
 import { BattleTopControls } from '../BattleTopControls';
 import { BattleUnitChip } from '../BattleUnitChip';
@@ -44,6 +49,7 @@ function view(phoneLayout = false, hosted = false): IGameplayLayoutViewProps {
       config: { turnLimit: 15 },
       currentState: {
         turn: 2,
+        units: {},
         phase: GamePhase.Movement,
         crippleVictory: { threshold: 50, crippledAtStart: [] },
       },
@@ -54,6 +60,8 @@ function view(phoneLayout = false, hosted = false): IGameplayLayoutViewProps {
       })),
     },
     phaseQueueProjection: {
+      initiativeOrder: ['a', 'e', 'b'],
+      phase: GamePhase.Movement,
       activeUnitId: 'a',
       activeSide: GameSide.Player,
       unresolvedUnits: ['a'],
@@ -137,7 +145,7 @@ it.each([false])(
     expect(status).not.toHaveTextContent('Cripple');
     expect(screen.queryByTestId('battle-goal')).toBeNull();
     expect(status.title).toMatch(
-      /^Move your unit\nGoal: Cripple 50%\s·\s15\sTurns$/,
+      /^Round 2\nMove your unit\nGoal: Cripple 50%\s·\s15\sRounds$/,
     );
     for (const id of [
       'compact-menu',
@@ -188,11 +196,110 @@ it.each([false, true])(
         .getByTestId('compact-menu')
         .querySelector('[data-icon-name]')!
         .getAttribute('data-icon-name');
+    const row = status.closest('[data-battle-window="round"]');
+    expect(row).toContainElement(screen.getByTestId('compact-menu'));
     expect(menu()).toBe('menu');
     rerender(bar('menu'));
     expect(menu()).toBe('menu');
   },
 );
+
+it.each(ALL_GAME_SIDES)(
+  'shows one map marker for the active %s turn on a hosted phone',
+  (activeSide) => {
+    const base = view(true, true);
+    const teammate = activeSide === base.playerSide;
+    const game = {
+      ...base,
+      phaseQueueProjection: {
+        ...base.phaseQueueProjection,
+        activeSide,
+        // A hidden opponent's side is public even when the unit is not.
+        activeUnitId: teammate ? 'a' : null,
+      },
+      commandedBy: () => (teammate ? 'Dana' : undefined),
+      phaseAdvanceControl: {
+        label: teammate ? 'Waiting for Dana' : 'Waiting for opponent',
+        waiting: true,
+        disabled: true,
+        onAdvance: jest.fn(),
+      },
+    };
+    render(
+      <BattleSurface.Provider value={{ ...surface(false), phone: true }}>
+        <BattleTopControls view={game} panel={null} show={jest.fn()} />
+      </BattleSurface.Provider>,
+    );
+    const waiting = screen.getByTestId('sp-advance-phase-button');
+    expect(waiting).toHaveTextContent(
+      teammate ? 'Dana’s Turn' : 'Opponent’s Turn',
+    );
+    expect(waiting).toBeDisabled();
+    const slot = waiting.closest('[data-side]')!;
+    expect(slot).toHaveAttribute('data-side', activeSide);
+    const markers = slot.querySelectorAll(':scope > span[aria-hidden="true"]');
+    expect(markers).toHaveLength(1);
+    const shared = render(<SideMark side={activeSide} />).container;
+    expect(markers[0]).toEqual(shared.firstElementChild);
+  },
+);
+
+it('folds the phone menu for an aircraft order and restores the same equipment controls', () => {
+  const tools = render(<div />).container;
+  const show = jest.fn();
+  const bar = (airOrderOpen: boolean) => (
+    <BattleSurface.Provider
+      value={{ ...surface(false), phone: true, tools, airOrderOpen }}
+    >
+      <BattleTopControls view={view(true)} panel="equipment" show={show} />
+    </BattleSurface.Provider>
+  );
+  const { rerender } = render(bar(false));
+  const menu = screen.getByTestId('compact-menu');
+  const equipment = screen.getByTestId('battle-equipment');
+  for (const button of [menu, equipment])
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  rerender(bar(true));
+  for (const button of [menu, equipment])
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  rerender(bar(false));
+  for (const button of [menu, equipment]) {
+    expect(button).toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  }
+  expect(show).not.toHaveBeenCalled();
+  fireEvent.click(menu);
+  expect(show).toHaveBeenCalledWith('equipment', menu, undefined);
+});
+
+it('expands phase instructions without repeating pending units in the objective', () => {
+  const base = view();
+  const game = {
+    ...base,
+    phaseQueueProjection: { ...base.phaseQueueProjection, blockers: ['a'] },
+    phaseAdvanceControl: { disabledReason: 'Atlas still needs to move.' },
+  } as unknown as IGameplayLayoutViewProps;
+  within(
+    false,
+    <BattleTopControls view={game} panel="goal" show={jest.fn()} />,
+  );
+  expect(screen.getByText(/Cripple 50%/)).toBeVisible();
+  expect(
+    screen.queryByText('Atlas still needs to move.', {
+      selector: '[data-battle-row] span',
+    }),
+  ).toBeNull();
+  const reason = screen.getByText('Move your unit', {
+    selector: '[data-battle-row] span',
+  });
+  expect(reason).not.toBeVisible();
+  const toggle = screen.getByRole('button', { name: 'Phase instructions' });
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(reason).toBeVisible();
+  fireEvent.click(toggle);
+  expect(reason).not.toBeVisible();
+});
 
 describe('the count of units left to act', () => {
   const pendingView = (unresolvedUnits: string[], active = 'b') => {
@@ -226,6 +333,19 @@ describe('the count of units left to act', () => {
       ['a'],
       ['b'],
     ]);
+  });
+
+  it('keeps an unseen exit in the same count as the turn list', () => {
+    within(
+      true,
+      top({
+        ...pendingView(['a'], 'a'),
+        isHiddenFromViewer: (id) => id === 'e',
+      }),
+    );
+    expect(screen.getByTestId('compact-pending')).toHaveAccessibleName(
+      '2 left to act. Show Atlas AS7-D',
+    );
   });
 
   it('does not name a contact the viewer only remembers', () => {
@@ -279,6 +399,7 @@ it('adds how the mission stands to the title, and no goal once the battle is ove
   const { rerender } = render(bar(mission));
   const status = () => screen.getByTestId('compact-status');
   expect(status().title.split('\n')).toEqual([
+    'Round 2',
     'Move your unit',
     expect.stringMatching(/^Goal: Take the Base/),
     'You Hold It 1/2',
@@ -288,7 +409,7 @@ it('adds how the mission stands to the title, and no goal once the battle is ove
   expect(status().title).toBe('Move your unit');
 });
 
-it('gives a wide name pill the full name, adjacent cycling and the team roster', () => {
+it('gives a wide name pill the full name, the team roster without repeated cycling buttons', () => {
   const show = jest.fn();
   const focusUnit = jest.fn();
   within(
@@ -301,11 +422,9 @@ it('gives a wide name pill the full name, adjacent cycling and the team roster',
   const sheet = screen.getByTestId('compact-unit');
   expect(sheet).toHaveAccessibleName('Inspect Atlas AS7-D');
   expect(sheet.querySelector('[data-icon-name="notebook"]')).not.toBeNull();
-  const previous = screen.getByRole('button', { name: 'Previous ally' });
-  const next = screen.getByRole('button', { name: 'Next ally' });
-  expect(previous.nextElementSibling).toBe(next);
-  fireEvent.click(next);
-  expect(focusUnit).toHaveBeenCalledWith('b');
+  expect(
+    screen.queryByRole('button', { name: /^(Previous|Next) ally$/ }),
+  ).toBeNull();
   fireEvent.click(pill);
   expect(show).toHaveBeenCalledWith('team', pill);
   expect(pill).toHaveAttribute('aria-controls', 'compact-battle-panel');
@@ -384,7 +503,8 @@ it('leaves one roster opener in the unit corner when there is no unit to inspect
   };
   within(true, <BattleUnitChip view={waiting} panel={null} show={show} />);
   const pill = screen.getByTestId('compact-focus');
-  expect(pill).toHaveTextContent('Forces');
+  expect(pill).toHaveAccessibleName('Forces, team roster');
+  expect(pill.querySelector('svg')).toBeVisible();
   expect(screen.queryByTestId('compact-unit')).toBeNull();
   fireEvent.click(pill);
   expect(show).toHaveBeenCalledWith('team', pill);
@@ -427,7 +547,6 @@ it.each([
           stay: 'hold',
         }}
         decision={null}
-        setFeedback={jest.fn()}
         setSystems={jest.fn()}
         stepsFolded={false}
       />,
@@ -439,6 +558,104 @@ it.each([
       expect(onPass).toHaveBeenCalledTimes(1);
     }
     expect(screen.getByTestId('compact-orders')).toBeInTheDocument();
+  },
+);
+
+it('names the scheduled round in the computer battle roster', () => {
+  const base = view();
+  const state = base.session.currentState;
+  const arriving = createDemoSession().currentState.units['unit-player-1'];
+  within(
+    true,
+    <RoundRoster
+      view={{
+        ...base,
+        shellMode: 'spectator',
+        session: {
+          ...base.session,
+          currentState: {
+            ...state,
+            reinforcements: { a: { turn: 4, unit: { ...arriving, id: 'a' } } },
+          },
+        },
+      }}
+      panel="roster"
+      dismiss={jest.fn()}
+      roster={null}
+    />,
+  );
+  expect(screen.getByText('Arrives Round 4')).toHaveTextContent('Atlas AS7-D');
+});
+
+it.each([false, true])(
+  'names the shot review by count and keeps focus when opened (finished=%s)',
+  (finished) => {
+    const base = view();
+    const state = {
+      ...base.session.currentState,
+      sequencedTurns: true as const,
+      phase: GamePhase.PhysicalAttack,
+      status: finished ? GameStatus.Completed : GameStatus.Active,
+    };
+    const controls = panels();
+    function board(count: number, open = false) {
+      const events = [
+        createAttackResolvedEvent('g', 1, 2, 'a', 'e', 'ppc', 4, 7, false),
+        createAttackResolvedEvent('g', 2, 2, 'a', 'e', 'ppc', 5, 7, false),
+      ].slice(0, count);
+      const shots = visibleVolley(state, events);
+      const boardSurface: IBattleSurface = {
+        ...surface(true),
+        finished: finished ? {} : undefined,
+        panel: open ? 'log' : null,
+        volley: { shots, current: shots[0], select: jest.fn() },
+      };
+      return (
+        <BattleSurface.Provider value={boardSurface}>
+          <BattleControls
+            view={{
+              ...base,
+              session: { ...base.session, currentState: state },
+              visibleEvents: events,
+            }}
+            choosing={false}
+            panels={{ ...controls, surface: boardSurface }}
+            dock={null}
+            direct={false}
+            passOnly={undefined}
+            decision={null}
+            setSystems={jest.fn()}
+            stepsFolded={false}
+          />
+        </BattleSurface.Provider>
+      );
+    }
+    const { rerender } = render(board(2));
+    const button = screen.getByRole('button', { name: 'Review 2 shots' });
+    expect(button).toHaveAttribute('title', 'Review 2 shots');
+    expect(button).toHaveTextContent(/^2$/);
+    rerender(board(1));
+    expect(button).toHaveAccessibleName('Review 1 shot');
+    expect(button).toHaveAttribute('title', 'Review 1 shot');
+    button.focus();
+    fireEvent.click(button);
+    expect(controls.show).toHaveBeenCalledWith('log', button);
+    rerender(board(1, true));
+    expect(button).toHaveAccessibleName('Close Shots');
+    expect(button).toHaveAttribute('title', 'Close Shots');
+    expect(button).toHaveAttribute('aria-description', '1 shot');
+    expect(button.querySelector('[data-icon-name="close"]')).toBeVisible();
+    expect(button.textContent).toBe('');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveFocus();
+    rerender(board(2, true));
+    expect(button).toHaveAttribute('aria-description', '2 shots');
+    expect(button.textContent).toBe('');
+    rerender(board(2));
+    expect(button).toHaveAccessibleName('Review 2 shots');
+    expect(button).not.toHaveAttribute('aria-description');
+    expect(button).toHaveTextContent(/^2$/);
+    expect(button).toHaveFocus();
   },
 );
 
@@ -459,7 +676,6 @@ it('says which of its two orders lands a flying WiGE vehicle', () => {
         stay: 'both',
       }}
       decision={movementDecision(0, [], null)}
-      setFeedback={jest.fn()}
       setSystems={jest.fn()}
       stepsFolded={false}
     />,
@@ -489,14 +705,15 @@ it('distinguishes viewing a visible unit from commanding it without naming hidde
 });
 
 it('matches the viewed Atlas to its public map side and counts only visible teammates', () => {
-  const base = view(true);
+  const base = view(true, true);
+  const show = jest.fn();
   const units = ['a', 'e', 'z'].map((id) => ({
     ...base.session.units[0],
     id,
     name: NAMES.a,
     side: id === 'e' ? GameSide.Opponent : GameSide.Player,
   }));
-  const chip = (focusedId: string, reveal = false) => {
+  const chip = (focusedId: string, reveal = false, computer = false) => {
     const tokens: IGameplayLayoutViewProps['tokens'] = units.map(
       ({ id, side, name }) => ({
         unitType: TokenUnitType.Mech,
@@ -509,6 +726,7 @@ it('matches the viewed Atlas to its public map side and counts only visible team
         name,
         side,
         designation: 'AS7-D',
+        playedBy: computer ? 'computer' : undefined,
         fogStatus: id === 'z' && !reveal ? 'lastKnown' : 'visible',
       }),
     );
@@ -530,14 +748,17 @@ it('matches the viewed Atlas to its public map side and counts only visible team
             isHiddenFromViewer: (id) => id === 'z' && !reveal,
           }}
           panel={null}
-          show={jest.fn()}
+          show={show}
         />
       </BattleSurface.Provider>
     );
   };
   const { rerender } = render(chip('e'));
   const focus = screen.getByTestId('compact-focus');
-  expect(focus.querySelector('strong')).toHaveTextContent(/^Atlas$/);
+  // The side caption already takes the first line of the 44px phone button.
+  expect(focus).toHaveAccessibleDescription('You · Alpha');
+  expect(focus).toHaveTextContent(/^Atlas$/);
+  expect(focus.querySelector('[data-icon-name="eye"]')).toBeVisible();
   expect(focus.querySelector('strong')).toHaveAttribute(
     'data-side',
     GameSide.Opponent,
@@ -545,8 +766,11 @@ it('matches the viewed Atlas to its public map side and counts only visible team
   expect(focus).toHaveAccessibleName(
     'Viewing Atlas AS7-D, opposing, team roster',
   );
+  fireEvent.click(focus);
+  expect(show).toHaveBeenCalledWith('team', focus);
   rerender(chip('a'));
-  expect(focus.querySelector('strong')).toHaveTextContent(/^Atlas$/);
+  expect(focus).toHaveTextContent(/^Atlas$/);
+  expect(focus.querySelector('[data-icon-name="eye"]')).toBeVisible();
   expect(focus.querySelector('strong')).toHaveAttribute(
     'data-side',
     GameSide.Player,
@@ -556,7 +780,12 @@ it('matches the viewed Atlas to its public map side and counts only visible team
   );
   rerender(chip('a', true));
   expect(focus.querySelector('strong')).toHaveTextContent(/^Atlas 1$/);
+  rerender(chip('a', true, true));
+  // Only the chassis can shrink. Keep the ordinal and AI mark outside it.
+  expect(focus.querySelector('strong')).toHaveTextContent(/^Atlas 1 \(AI\)$/);
+  expect(focus.querySelector('strong > span')).toHaveTextContent(/^Atlas$/);
   rerender(chip('z'));
   expect(focus).toHaveAccessibleName('Forces, team roster');
   expect(focus.querySelector('[data-side]')).toBeNull();
+  expect(focus.querySelector('[data-icon-name="eye"]')).toBeNull();
 });

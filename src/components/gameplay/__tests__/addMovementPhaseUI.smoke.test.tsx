@@ -21,6 +21,7 @@ describe('add-movement-phase-ui — smoke test', () => {
       render(<MovementHeatPreview movementType={MovementType.Walk} />);
       const preview = screen.getByTestId('movement-heat-preview');
       expect(preview.dataset.heat).toBe('1');
+      expect(preview.textContent).toContain('Heat this round:');
       expect(preview.textContent).toContain('+1');
       expect(preview.textContent).toContain('Walk');
     });

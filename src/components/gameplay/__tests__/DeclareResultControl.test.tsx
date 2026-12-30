@@ -69,7 +69,9 @@ it.each<[ResultAuthority, readonly string[]]>([
     claim: 'Propose Result',
     ruling: 'Declare Result as Game Master',
   }[authority];
-  expect(screen.getByText(title, { selector: 'summary' })).toBeVisible();
+  const summary = screen.getByText(title, { selector: 'summary' });
+  expect(summary).toBeVisible();
+  fireEvent.click(summary);
   const hint = {
     alone: 'Record who met the objective. Concede ends the battle early.',
     claim:
@@ -82,13 +84,14 @@ it.each<[ResultAuthority, readonly string[]]>([
     const choice = screen.getByRole('button', { name });
     expect(group).toContainElement(choice);
     expect(choice).toBeEnabled();
-    expect(choice).toHaveClass('text-text-theme-primary', 'border-edge-press');
+    expect(choice).toHaveAccessibleName(name);
+    expect(choice.querySelector('svg')).toBeVisible();
   }
   fireEvent.click(screen.getByRole('button', { name: labels[1] }));
   expect(onDeclare).not.toHaveBeenCalled();
   const prefix = authority === 'ruling' ? 'ruling' : 'declare-result';
   const confirm = screen.getByTestId(`${prefix}-opponent-confirm`);
-  expect(confirm).toHaveTextContent('Declare Result');
+  expect(confirm).toHaveAccessibleName(/Declare Result/);
   fireEvent.click(confirm);
   expect(onDeclare).toHaveBeenCalledWith(Opponent);
 });
@@ -140,7 +143,8 @@ it.each([
       accept,
     ]);
     expect(accept).not.toHaveClass('bg-accent');
-    if (winner === Player) expect(accept).toHaveClass('text-danger');
+    if (winner === Player)
+      expect(accept).toHaveAttribute('data-battle-action', 'danger');
     fireEvent.click(accept);
     expect(onAnswer).toHaveBeenCalledWith(winner);
   },

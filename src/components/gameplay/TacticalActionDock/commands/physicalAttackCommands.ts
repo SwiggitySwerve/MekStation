@@ -11,6 +11,7 @@ import { GamePhase, type ITacticalCommand } from '@/types/gameplay';
 import {
   physicalAttackTypeLabel,
   type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -74,6 +75,36 @@ function gasCommands(
     .map((attackType) => attackCommand(attackType));
 }
 
+function matchingOptions(
+  ctx: ITacticalCommandContext,
+  attackType: PhysicalAttackType,
+) {
+  return [
+    ...(ctx.targetPhysicalAttackOption ? [ctx.targetPhysicalAttackOption] : []),
+    ...(ctx.targetPhysicalAttackOptions ?? []),
+  ].filter((option) => option.attackType === attackType);
+}
+
+// The melee picker and the map can have different targets. Stage the
+// target the player just confirmed together with the attack.
+function physicalOrder(
+  ctx: ITacticalCommandContext,
+  attackType: PhysicalAttackType,
+  fixedLimb?: PhysicalOrderLimb,
+) {
+  const limb =
+    fixedLimb ??
+    matchingOptions(ctx, attackType).find(isPhysicalOptionAvailable)?.limb;
+  return {
+    actionId: 'physical-attack',
+    payload: {
+      attackType,
+      targetUnitId: ctx.targetUnitId ?? undefined,
+      ...(limb ? { limb } : {}),
+    },
+  };
+}
+
 /** An order that needs nothing but the target, and a fixed limb if it has one. */
 function attackCommand(
   attackType: PhysicalAttackType,
@@ -89,17 +120,15 @@ function attackCommand(
     undoable: false,
     targetsEnemy: true,
     availability: (ctx) => requireProjectedPhysicalAttack(ctx, [attackType]),
-    commit: () => ({
-      actionId: 'physical-attack',
-      payload: { attackType, ...(limb ? { limb } : {}) },
-    }),
+    commit: (ctx) => physicalOrder(ctx, attackType, limb),
   };
 }
 
 /** A ProtoMech's attack on a unit in its own hex. */
 const PhysicalFrenzyCommand = attackCommand('frenzy');
 
-const PhysicalVibroClawCommand: ITacticalCommand = {
+// This declaration has no staged option in the physical attack list.
+export const PhysicalVibroClawCommand: ITacticalCommand = {
   id: 'physical.vibro-claw',
   category: 'physical',
   label: 'Vibro-Claw',
@@ -145,13 +174,6 @@ function weaponCommand(
   attackType: PhysicalAttackType,
 ): ITacticalCommand {
   const label = physicalAttackTypeLabel(attackType);
-  const rows = (ctx: ITacticalCommandContext) =>
-    [
-      ...(ctx.targetPhysicalAttackOption
-        ? [ctx.targetPhysicalAttackOption]
-        : []),
-      ...(ctx.targetPhysicalAttackOptions ?? []),
-    ].filter((option) => option.attackType === attackType);
   return {
     id,
     category: 'physical',
@@ -165,17 +187,11 @@ function weaponCommand(
       if (!base.available) return base;
       const projected =
         ctx.targetPhysicalAttackOption ?? ctx.targetPhysicalAttackOptions;
-      return projected && rows(ctx).length === 0
+      return projected && matchingOptions(ctx, attackType).length === 0
         ? { available: false, reason: `No ${label} equipped.` }
         : base;
     },
-    commit(ctx) {
-      const limb = rows(ctx).find(isPhysicalOptionAvailable)?.limb;
-      return {
-        actionId: 'physical-attack',
-        payload: { attackType, ...(limb ? { limb } : {}) },
-      };
-    },
+    commit: (ctx) => physicalOrder(ctx, attackType),
   };
 }
 

@@ -208,6 +208,30 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
         await expect(trigger).toBeFocused();
       }
     }
+
+    // The smallest phones show the whole question and two thumb-sized answers.
+    for (const [width, height] of [
+      [390, 844],
+      [320, 568],
+      [568, 320],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(panel).toHaveAttribute('data-battle-panel', 'menu');
+      await concede.click();
+      const review = panel.getByRole('group', {
+        name: 'Concede Match?',
+        exact: true,
+      });
+      await expect(review).toBeInViewport({ ratio: 1 });
+      for (const name of ['Cancel', 'Concede Match']) {
+        const answer = review.getByRole('button', { name, exact: true });
+        await expect(answer).toBeInViewport({ ratio: 1 });
+        const box = (await answer.boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      }
+      await review.getByRole('button', { name: 'Cancel' }).click();
+      await expect(review).toHaveCount(0);
+    }
     expect((await readDemoTurn(page)).eventCount).toBe(before);
   });
 

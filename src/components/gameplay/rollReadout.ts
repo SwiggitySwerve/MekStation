@@ -8,6 +8,13 @@ export function rollMargin(roll: number, target: number): number | undefined {
     : undefined;
 }
 
+/** A compact roll on the map and in the matching shot line. */
+export function shotRoll(roll: number, target?: number): string {
+  if (target === undefined)
+    return Number.isFinite(roll) && roll > 0 ? String(roll) : '';
+  return rollMargin(roll, target) === undefined ? '' : `${roll} / ${target}+`;
+}
+
 /** Fog leaves the target out of a hidden attacker's shot: only the roll shows. */
 export function rollComparison(roll: number, target?: number): string {
   if (target === undefined) {

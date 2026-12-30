@@ -25,13 +25,14 @@ import {
 import { battleEndLabel } from '@/utils/gameplay/postBattleReport';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
-import { panelClass, unitNames } from '../soloUnitDisplay';
+import { unitNames } from '../soloUnitDisplay';
 import { VolleyReview } from '../turnSequence/TurnReadout';
 import { SoloBattleReplay } from './SoloBattleReplay';
 import {
   SettlementReceiptPanel,
   UnitReportTable,
 } from './SoloBattleReview.sections';
+import { panelClass } from './soloReportStyles';
 import { readSoloReviewRules } from './soloReviewRules';
 
 export interface ISoloBattleReviewProps {

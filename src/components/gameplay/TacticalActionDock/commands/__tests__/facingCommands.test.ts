@@ -18,6 +18,26 @@ describe('facingCommands', () => {
     ]);
   });
 
+  it('identifies the round an equipment order takes effect without changing its name', () => {
+    const [order] = buildFacingCommands(
+      makeCtx({
+        movementComposerActive: true,
+        attackComposerActive: true,
+        activeUnitEquipmentOrders: [
+          {
+            label: 'Turn On',
+            detail: 'Cannot turn left this turn. Takes effect next turn.',
+            on: true,
+          },
+        ],
+      }),
+    );
+    expect(order.label).toBe('Turn On');
+    expect(order.confirmationDetail).toBe(
+      'Cannot turn left this round. Takes effect next round.',
+    );
+  });
+
   it('torso-twist applies in WeaponAttack phase (not Movement)', () => {
     const cmd = commands.find((c) => c.id === 'facing.torso-twist')!;
     expect(cmd.phaseConstraints).toEqual([GamePhase.WeaponAttack]);

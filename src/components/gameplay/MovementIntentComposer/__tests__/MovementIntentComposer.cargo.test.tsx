@@ -103,6 +103,31 @@ it('loads the platoon in its hex, then lets it off', () => {
   );
 });
 
+it.each([
+  [{ hexesMovedThisTurn: 1 }, 'That unit has moved this round.'],
+  [{ cameOffHost: true }, 'That unit got off this round.'],
+] as const)(
+  'explains why a platoon cannot board after %j',
+  (change, reason) => {
+    const session = besideItsPlatoon();
+    const live = session.getSession();
+    const { units } = live.currentState;
+    const name = 'Hold this turn';
+    showBar(session, {
+      ...live,
+      units: live.units.map((unit) =>
+        unit.id === 'friend' ? { ...unit, name } : unit,
+      ),
+      currentState: {
+        ...live.currentState,
+        units: { ...units, friend: { ...units.friend, ...change } },
+      },
+    });
+    expect(screen.getByText(`${name}: ${reason}`)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Load/ })).toBeNull();
+  },
+);
+
 it('keeps the order in view on the board while the order sheet is closed', () => {
   const session = besideItsPlatoon();
   const systems = document.body.appendChild(document.createElement('div'));

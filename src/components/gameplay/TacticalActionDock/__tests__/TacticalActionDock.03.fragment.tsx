@@ -67,7 +67,7 @@ describe('TacticalActionDock', () => {
     expect(preview).toHaveTextContent('Damage 13');
     expect(preview).toHaveTextContent('Self 3');
     expect(screen.getByTestId('command-preview-reason')).toHaveTextContent(
-      'Charge requires running this turn',
+      'Charge requires running this round',
     );
 
     const charge = screen.getByTestId('command-btn-physical.charge');
@@ -75,7 +75,7 @@ describe('TacticalActionDock', () => {
     fireEvent.mouseEnter(charge.parentElement!);
     expect(
       screen.getByTestId('command-disabled-reason-physical.charge'),
-    ).toHaveTextContent('Charge requires running this turn');
+    ).toHaveTextContent('Charge requires running this round');
     fireEvent.click(charge);
     expect(onAction).not.toHaveBeenCalled();
   });

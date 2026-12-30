@@ -29,6 +29,7 @@ function token(facing: Facing, isDestroyed = false): IUnitToken {
 }
 
 const NAME = {
+  base: 'Wasp',
   full: 'Wasp',
   short: 'Wasp',
   accessible: 'Wasp WSP-1A',

@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { GamePhase } from '@/types/gameplay';
+import { COMPUTER_CONTROLLER } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { movementDecision } from '../MovementIntentComposer/movementDecision';
@@ -65,10 +66,14 @@ function ShortenedName({
 }): React.ReactElement {
   const letters = Array.from(name);
   if (letters.length <= NAME_ROOM.narrow) return <>{name}</>;
-  const start = letters
-    .slice(0, NAME_ROOM.narrow - 1)
-    .join('')
-    .trimEnd();
+  const first = name.split(/\s/)[0];
+  const useFirst = first && Array.from(first).length <= NAME_ROOM.narrow;
+  const start = useFirst
+    ? first
+    : letters
+        .slice(0, NAME_ROOM.narrow - 1)
+        .join('')
+        .trimEnd();
   const whole = letters.length <= NAME_ROOM.wide;
   const shown = whole
     ? name
@@ -80,7 +85,10 @@ function ShortenedName({
     <>
       {start}
       <span className={styles.wideName}>{shown.slice(start.length)}</span>
-      <span className={whole ? styles.narrowCut : undefined}>…</span>
+      {!useFirst && (
+        <span className={whole ? styles.narrowCut : undefined}>…</span>
+      )}
+      {useFirst && !whole && <span className={styles.wideName}>…</span>}
     </>
   );
 }
@@ -99,7 +107,14 @@ export function HostedTurn({
     const opponent = view.serverBattle?.opponentName;
     return (
       <span className={styles.opponentTurn}>
-        {opponent ? <ShortenedName name={opponent} /> : 'Opponent'}’s Turn
+        {opponent ? (
+          <>
+            <ShortenedName name={opponent} />
+            <span className={styles.turnSuffix}>’s Turn</span>
+          </>
+        ) : (
+          'Opponent’s Turn'
+        )}
       </span>
     );
   }
@@ -110,7 +125,13 @@ export function HostedTurn({
   const name = shortUnitLabels(allies, 'pill').get(id);
   return (
     <>
-      {commander}’s Turn
+      {view.session.currentState.units[id]?.controllerPlayerId ===
+      COMPUTER_CONTROLLER ? (
+        'Computer'
+      ) : (
+        <ShortenedName name={commander} />
+      )}
+      <span className={styles.turnSuffix}>’s Turn</span>
       {name && <span className="block font-normal">{name}</span>}
     </>
   );

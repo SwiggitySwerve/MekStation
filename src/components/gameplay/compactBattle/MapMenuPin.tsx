@@ -5,6 +5,7 @@ import type { IMapMenuRequest } from '../HexMapDisplay/useMapMenuTrigger';
 import type { IMapMenuItem } from './MapMenu';
 
 import { MAP_PIN_NAME_LENGTH } from '../HexMapDisplay/MapPins';
+import { BattleAction } from './BattleWindow';
 import styles from './MapMenu.module.css';
 
 /** What the menu offers for the player's own pin on its hex. */
@@ -59,10 +60,13 @@ export function PinForm({
           onChange={(event) => setName(event.target.value)}
         />
       </label>
-      <button type="button" onClick={close}>
-        Cancel
-      </button>
-      <button type="submit">{pin ? 'Save Pin' : 'Place Pin'}</button>
+      <BattleAction icon="close" label="Cancel" onClick={close} />
+      <BattleAction
+        type="submit"
+        icon="check"
+        label={pin ? 'Save Pin' : 'Place Pin'}
+        tone="primary"
+      />
     </form>
   );
 }

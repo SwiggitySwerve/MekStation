@@ -45,9 +45,14 @@ describe('rewind point labels', () => {
     const events = battle();
     const last = pointAt(events, events.length - 1);
     const [turn] = rewindPointTurns([last], events);
-    expect(turn.label).toBe('Turn 1');
+    expect(turn.label).toBe('Round 1');
     expect(turn.points[0].revision).toBe(last.revision);
     expect(turn.points[0].label).toMatch(/^Movement, after \S/);
+  });
+
+  it('keeps deployment separate from numbered rounds', () => {
+    const first = { ...pointAt(battle(), 0), turn: 0 };
+    expect(rewindPointTurns([first], [])[0].label).toBe('Deployment');
   });
 
   it('puts the newest point first', () => {

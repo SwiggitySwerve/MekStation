@@ -6,6 +6,7 @@ import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 import { CritHitOverlay } from '@/components/gameplay/CritHitOverlay';
 import {
   DamageFloater,
+  ComputerDamageContext,
   DamagePlayheadContext,
 } from '@/components/gameplay/DamageFloater';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
@@ -41,6 +42,9 @@ describe('damageLocationShortLabel', () => {
     ['center_torso_rear', 'CTR'],
     ['LTR', 'LTR'],
     ['front_left_leg', 'FLL'],
+    ['center_leg', 'CL'],
+    ['Center Leg', 'CL'],
+    ['CL', 'CL'],
   ])('labels %s as %s', (location, label) => {
     expect(damageLocationShortLabel(location)).toBe(label);
   });
@@ -48,6 +52,7 @@ describe('damageLocationShortLabel', () => {
   it('leaves non-mech locations unlabelled instead of guessing CT', () => {
     expect(damageLocationShortLabel('turret')).toBeNull();
     expect(damageLocationShortLabel('nose')).toBeNull();
+    expect(damageLocationShortLabel('center_leg_rear')).toBeNull();
     expect(damageLocationShortLabel(undefined)).toBeNull();
   });
 });
@@ -108,6 +113,35 @@ describe('damage floater readability', () => {
       expect(entry?.textContent ?? null).toBe(text);
     },
   );
+
+  it('shows one total per damage type for simultaneous computer hits, naming shared locations', () => {
+    const entries = [
+      { id: 'a', amount: 5, location: 'LA' },
+      { id: 'b', amount: 3, variant: 'structure' as const, location: 'CT' },
+      { id: 'c', amount: 4, location: 'CT' },
+      { id: 'd', amount: 2, variant: 'structure' as const, location: 'CT' },
+    ];
+    const container = inSvg(
+      <ComputerDamageContext.Provider value>
+        <DamageFloater entries={entries} />
+      </ComputerDamageContext.Provider>,
+    );
+    act(() => {
+      jest.advanceTimersByTime(100);
+    });
+    const labels = container.querySelectorAll('text');
+    expect(Array.from(labels, (node) => node.textContent)).toEqual([
+      '-9',
+      '-5 CT',
+    ]);
+    expect(labels[0].getAttribute('fill')).not.toBe(
+      labels[1].getAttribute('fill'),
+    );
+    act(() => {
+      jest.advanceTimersByTime(1300);
+    });
+    expect(container.querySelector('text')).toBeNull();
+  });
 
   it('shows how much and where, rising and fading', () => {
     const container = inSvg(

@@ -8,27 +8,37 @@
  * shared 2d6 table in `toHit/forecast`, the same one the weapon forecast uses.
  */
 import React from 'react';
+import { createPortal } from 'react-dom';
 
 import type {
   IPhysicalAttackInput,
+  IPhysicalAttackSelfRisk,
   IPhysicalToHitResult,
   PhysicalOrderLimb,
   PhysicalHitTable,
 } from '@/utils/gameplay/physicalAttacks/types';
 
-import { Button, Checkbox, IconButton, Notice } from '@/components/ui';
-import { hasPhysicalAptitude } from '@/utils/gameplay/naturalAptitude';
 import { blowsOfOrder } from '@/utils/gameplay/physicalAttacks/bothArms';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/damage';
 import { withDamageOnSpikes } from '@/utils/gameplay/physicalAttacks/spikes';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
-import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
-import { useBattleSurface } from './compactBattle/BattleSurface';
+import {
+  BattleOutlet,
+  ForecastHeading,
+  useBattleSurface,
+} from './compactBattle/BattleSurface';
+import {
+  BattleAction,
+  BattleRow,
+  BattleSection,
+} from './compactBattle/BattleWindow';
 import { signed } from './MovementIntentComposer/movementConsequences';
 import {
   attackTypeLabel,
+  physicalHitChance,
   dealsNoDamage,
+  missWarning,
   needsNoRoll,
   spikeDamageText,
 } from './PhysicalAttackPanel.helpers';
@@ -40,12 +50,14 @@ export const PHYSICAL_ATTACK_PREVIEW_ID = 'physical-attack-preview';
 export interface PhysicalAttackPreviewProps {
   /** The staged attack with the attacker's weight, skill and damage state. */
   attackInput: IPhysicalAttackInput;
+  onMiss?: IPhysicalAttackSelfRisk['onMiss'];
   /** Shown in the heading; "Target" when absent. */
   targetName?: string;
   /** What the order strikes with; both arms show a roll for each. */
   limb?: PhysicalOrderLimb | null;
   /** The player pressed Declare. */
   onDeclare: () => void;
+  readonly unavailable?: boolean;
   /** The player closed the preview (button or Escape). */
   onClose: () => void;
   /** Show the two-handed Zweihander choice. */
@@ -60,7 +72,79 @@ const HIT_TABLE_LABELS: Record<PhysicalHitTable, string> = {
   punch: 'Punch table (1d6 — upper-body locations)',
 };
 
-/** One roll: its number, its chance and what makes the number up. */
+/* Line up shared modifiers without dropping a repeated or arm-specific one. */
+function RollModifiers({
+  blows,
+}: {
+  readonly blows: readonly {
+    blow: IPhysicalAttackInput;
+    toHit: IPhysicalToHitResult;
+  }[];
+}): React.ReactElement {
+  const rows: { name: string; values: (number | undefined)[] }[] = [];
+  blows.forEach(({ toHit }, column) => {
+    for (const { name, value } of toHit.modifiers) {
+      const existing = rows.find(
+        (row) => row.name === name && row.values[column] === undefined,
+      );
+      if (existing) existing.values[column] = value;
+      else {
+        const values: number[] = [];
+        values[column] = value;
+        rows.push({ name, values });
+      }
+    }
+  });
+  return (
+    <table
+      className="w-full text-right text-xs tabular-nums"
+      aria-label="Roll modifiers"
+      data-testid="physical-forecast-modifiers"
+    >
+      {blows.length > 1 && (
+        <thead>
+          <tr>
+            <th className="text-left" scope="col">
+              Modifier
+            </th>
+            {blows.map(({ blow }) => (
+              <th
+                className="pl-2 whitespace-nowrap"
+                scope="col"
+                key={blow.limb}
+              >
+                {blow.limb === 'leftArm' ? 'Left' : 'Right'} Arm
+              </th>
+            ))}
+          </tr>
+        </thead>
+      )}
+      <tbody>
+        <tr>
+          <th scope="row" className="text-left font-normal">
+            Base
+          </th>
+          {blows.map(({ blow, toHit }) => (
+            <td key={blow.limb ?? 'body'}>{signed(toHit.baseToHit)}</td>
+          ))}
+        </tr>
+        {rows.map(({ name, values }, index) => (
+          <tr key={index} data-testid={`physical-forecast-modifier-${index}`}>
+            <th scope="row" className="text-left font-normal">
+              {name}
+            </th>
+            {blows.map(({ blow }, i) => (
+              <td key={blow.limb ?? 'body'}>
+                {values[i] === undefined ? '—' : signed(values[i])}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function TargetNumberSection({
   blow,
   toHit,
@@ -70,52 +154,31 @@ function TargetNumberSection({
   readonly toHit: IPhysicalToHitResult;
   readonly title?: string;
 }): React.ReactElement {
-  const probability = getTwoD6HitProbability(
+  const probability = physicalHitChance(
+    blow.attackType,
     toHit.finalToHit,
-    hasPhysicalAptitude(blow.attackType, blow.pilotAbilities),
+    blow.pilotAbilities,
   );
   return (
     <div
-      className="border-border-theme-subtle border-t pt-2"
+      className="flex flex-col justify-center"
       data-testid="physical-forecast-tn-section"
     >
       <div className="flex items-center justify-between">
-        <span className="text-text-theme-primary font-medium">{title}</span>
+        <span className="font-normal">{title}</span>
         <div className="flex items-center gap-3">
-          <span
-            className="text-text-theme-secondary text-sm"
-            data-testid="physical-forecast-tn"
-          >
+          <span className="text-sm" data-testid="physical-forecast-tn">
             <RollText text={`TN ${toHit.finalToHit}+`} />
           </span>
           <span className="sr-only">Hit chance</span>
           <span
-            className="text-tactical-allied font-semibold"
+            className="text-tactical-text-strong font-semibold"
             data-testid="physical-forecast-prob"
           >
             {probability}%
           </span>
         </div>
       </div>
-      <ul
-        className="text-text-theme-muted mt-1 ml-2 text-xs"
-        data-testid="physical-forecast-modifiers"
-      >
-        <li className="flex justify-between">
-          <span>Base</span>
-          <span className="font-mono">{signed(toHit.baseToHit)}</span>
-        </li>
-        {toHit.modifiers.map((modifier, index) => (
-          <li
-            key={`mod-${index}`}
-            className="flex justify-between"
-            data-testid={`physical-forecast-modifier-${index}`}
-          >
-            <span>{modifier.name}</span>
-            <span className="font-mono">{signed(modifier.value)}</span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -130,15 +193,18 @@ function showPreview(node: HTMLElement | null): void {
 
 export function PhysicalAttackPreview({
   attackInput,
+  onMiss,
   limb,
   targetName,
   onDeclare,
+  unavailable,
   onClose,
   showZweihanderToggle = false,
   zweihanderTwoHanded = false,
   onZweihanderTwoHandedChange,
 }: PhysicalAttackPreviewProps): React.ReactElement {
-  const phone = useBattleSurface()?.phone;
+  const board = useBattleSurface();
+  const heading = React.useContext(ForecastHeading);
   const blows = blowsOfOrder(attackInput, limb).map((blow) => ({
     blow,
     toHit: calculatePhysicalToHit(blow),
@@ -149,18 +215,37 @@ export function PhysicalAttackPreview({
   // One arm that may not strike refuses the punch with both.
   const { toHit } = blows.find((blow) => !blow.toHit.allowed) ?? first;
   const { damage } = first;
+  const warning = missWarning(onMiss);
   const bothArms = blows.length > 1;
   const label = attackTypeLabel(
     attackInput.attackType,
     limb ?? attackInput.limb,
   );
 
+  const title = (
+    <BattleRow data-forecast-heading="">
+      <span className="text-balance">
+        {label}
+        <span className={board ? 'sr-only' : undefined}>
+          {' '}
+          · {targetName ?? 'Target'}
+        </span>
+      </span>
+      <BattleAction
+        icon="close"
+        label="Close Preview"
+        onClick={onClose}
+        data-testid="physical-forecast-back-button"
+      />
+    </BattleRow>
+  );
   return (
-    <section
+    <BattleSection
+      role="region"
       id={PHYSICAL_ATTACK_PREVIEW_ID}
-      ref={phone ? showPreview : undefined}
-      tabIndex={phone ? -1 : undefined}
-      className="bg-surface-raised border-border-theme-subtle flex flex-col gap-2 rounded border p-2"
+      ref={board ? showPreview : undefined}
+      tabIndex={board ? -1 : undefined}
+      className="flex flex-col px-2 text-sm"
       aria-label="Physical attack preview"
       data-testid="physical-attack-preview"
       onKeyDown={(event) => {
@@ -170,28 +255,25 @@ export function PhysicalAttackPreview({
         onClose();
       }}
     >
-      <header>
-        <h4 className="text-text-theme-primary text-sm font-semibold">
-          {label} Preview
-        </h4>
-        <p className="text-text-theme-muted text-xs">
-          Target: {targetName ?? 'Target'}
-        </p>
-      </header>
-
+      {heading ? createPortal(title, heading) : title}
       {showZweihanderToggle && (
-        <Checkbox
-          label="Two-handed Zweihander"
-          checked={zweihanderTwoHanded}
-          onChange={(checked) => onZweihanderTwoHandedChange?.(checked)}
-          data-testid="physical-forecast-zweihander-toggle"
-        />
+        <label className="flex min-h-11 items-center gap-2">
+          <input
+            type="checkbox"
+            checked={zweihanderTwoHanded}
+            onChange={(event) =>
+              onZweihanderTwoHandedChange?.(event.target.checked)
+            }
+            data-testid="physical-forecast-zweihander-toggle"
+          />
+          Two-handed Zweihander
+        </label>
       )}
 
       {!toHit.allowed && (
-        <Notice data-testid="physical-forecast-restriction">
+        <BattleRow role="alert" data-testid="physical-forecast-restriction">
           {toHit.restrictionReason ?? 'Attack not allowed'}
-        </Notice>
+        </BattleRow>
       )}
 
       {toHit.allowed && (
@@ -211,38 +293,27 @@ export function PhysicalAttackPreview({
             ))}
 
           {!dealsNoDamage(attackInput.attackType) && (
-            <div
-              className="border-border-theme-subtle border-t pt-2"
-              data-testid="physical-forecast-damage-section"
-            >
+            <div data-testid="physical-forecast-damage-section">
               <div className="flex items-center justify-between">
-                <span className="text-text-theme-primary font-medium">
-                  Expected Damage
-                </span>
+                <span className="font-normal">Damage on hit</span>
                 <span
-                  className="text-tactical-primary font-semibold"
+                  className="text-tactical-text-strong font-semibold"
                   data-testid="physical-forecast-damage"
                 >
                   {blows.map((each) => each.damage.targetDamage).join(' + ')}
                 </span>
               </div>
-              <p
-                className="text-text-theme-muted mt-1 text-xs"
-                data-testid="physical-forecast-hit-table"
-              >
-                Damage location: {HIT_TABLE_LABELS[damage.hitTable]}
-              </p>
+              {warning && (
+                <p className="text-warning text-xs font-semibold">{warning}</p>
+              )}
               {damage.damageOnSpikes !== undefined && (
-                <p
-                  className="text-text-theme-muted text-xs"
-                  data-testid="physical-forecast-spikes"
-                >
+                <p className="text-xs" data-testid="physical-forecast-spikes">
                   On a location with spikes: {spikeDamageText(damage)} damage
                 </p>
               )}
               {damage.attackerDamage > 0 && (
                 <p
-                  className="mt-1 text-xs text-red-400"
+                  className="mt-1 text-xs font-semibold"
                   data-testid="physical-forecast-self-damage"
                 >
                   Self-risk: {damage.attackerDamage} damage to attacker
@@ -251,29 +322,37 @@ export function PhysicalAttackPreview({
               )}
             </div>
           )}
+          {(!needsNoRoll(attackInput.attackType, toHit.finalToHit) ||
+            !dealsNoDamage(attackInput.attackType)) && (
+            <details>
+              <summary className="min-h-11 cursor-pointer py-0! leading-[44px]">
+                Roll Details
+              </summary>
+              {!needsNoRoll(attackInput.attackType, toHit.finalToHit) && (
+                <RollModifiers blows={blows} />
+              )}
+              {!dealsNoDamage(attackInput.attackType) && (
+                <p
+                  className="py-1 text-xs"
+                  data-testid="physical-forecast-hit-table"
+                >
+                  Damage location: {HIT_TABLE_LABELS[damage.hitTable]}
+                </p>
+              )}
+            </details>
+          )}
         </>
       )}
-
-      <div
-        className="flex flex-wrap items-center justify-end gap-2"
-        data-forecast-actions
-      >
-        <IconButton
-          icon="close"
-          label="Close Preview"
-          onClick={onClose}
-          data-testid="physical-forecast-back-button"
-        />
-        <Button
-          type="button"
-          variant="primary"
+      <BattleOutlet into="commit">
+        <BattleAction
+          icon="check"
+          tone="primary"
+          label={'Declare ' + label}
           onClick={onDeclare}
-          disabled={!toHit.allowed}
+          disabled={unavailable || !toHit.allowed}
           data-testid="physical-forecast-confirm-button"
-        >
-          Declare {label}
-        </Button>
-      </div>
-    </section>
+        />
+      </BattleOutlet>
+    </BattleSection>
   );
 }

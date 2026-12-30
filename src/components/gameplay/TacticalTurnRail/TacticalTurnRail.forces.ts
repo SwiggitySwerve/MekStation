@@ -6,9 +6,10 @@
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { isFreeForAll } from '@/utils/gameplay/battleSides';
 
-import type { ForceTone } from './TacticalTurnRail.tokens';
+import type { IRailUnit } from './TacticalTurnRail.types';
 
 import { EXTRA_SIDE_LOOKS, isExtraSide, sideName } from '../sideLook';
+import { STATUS_AVAILABILITY, type ForceTone } from './TacticalTurnRail.tokens';
 
 export interface IRailForce {
   readonly id: string;
@@ -59,7 +60,30 @@ export function railForces(
       id: 'opposing',
       side: opposing,
       tone: 'opposing',
-      name: seated ? 'Opposing' : 'Opponent',
+      name: seated ? 'Enemy' : 'Opponent',
     },
   ];
+}
+
+export function forceSummary(units: readonly IRailUnit[]): string {
+  const terminalCount = (status: IRailUnit['status']): number =>
+    units.filter((unit) => unit.status === status).length;
+  const eliminatedCount = terminalCount('destroyed');
+  const withdrawnCount = terminalCount('withdrawn');
+  const capturedCount = terminalCount('captured');
+  const operationalCount =
+    units.length - eliminatedCount - withdrawnCount - capturedCount;
+
+  const remaining = units.filter(
+    (unit) => STATUS_AVAILABILITY[unit.status] === 'available',
+  ).length;
+  return [
+    `${remaining} available`,
+    `${operationalCount} operational`,
+    eliminatedCount > 0 && `${eliminatedCount} eliminated`,
+    withdrawnCount > 0 && `${withdrawnCount} withdrawn`,
+    capturedCount > 0 && `${capturedCount} captured`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
