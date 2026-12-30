@@ -233,6 +233,27 @@ it('puts off the battles that can wait although another cannot', async () => {
   expect(later()).toEqual([['goes-on', ['goes-on']]]);
 });
 
+it('puts off no battle of a campaign that has another to do first', async () => {
+  const mission = (matchId: string, campaignId: string) => ({
+    matchId,
+    coopMission: {
+      sessionId: `s-${matchId}`,
+      campaignId,
+    } as IMatchMeta['coopMission'],
+  });
+  await saved(async (store) => {
+    await store.createMatch(meta({ ...mission('a', 'c'), status: 'active' }));
+    await store.createMatch({
+      ...matchWithSpectators('b', 1),
+      ...mission('b', 'c'),
+    });
+    await store.createMatch(meta({ ...mission('d', 'e'), status: 'active' }));
+  });
+  expect(first()).toBe(true);
+  // The later battle's session would answer for the campaign of both.
+  expect(later()).toEqual([['d', ['d', 's-d', 'e']]]);
+});
+
 it('puts off nothing in a database it cannot read whole', async () => {
   await saved(async (store) => {
     await store.createMatch(meta({ status: 'active' }));

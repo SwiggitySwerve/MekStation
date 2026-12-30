@@ -97,13 +97,23 @@ export function readMatchServerWork(
       readonly mayHaveEnded: number;
     }[];
     const matchesOf = matches.prepare(CAMPAIGN_MATCHES_SQL).pluck();
-    const later = new Map<string, IPutOffBattle>();
-    for (const { matchId, meta: json, mayHaveEnded } of running) {
+    const battles = running.map(({ matchId, meta: json, mayHaveEnded }) => {
       const meta = JSON.parse(json) as IMatchMeta;
-      // The sweep releases these seats, and the list of battles counts them.
-      if (mayHaveEnded || leftoverSpectatorCount(meta) > 0) continue;
       const { sessionId, campaignId = meta.coopCampaign?.campaignId } =
         meta.coopMission ?? {};
+      // The sweep releases these seats, and the list of battles counts them.
+      const now = !!mayHaveEnded || leftoverSpectatorCount(meta) > 0;
+      return { matchId, sessionId, campaignId, now };
+    });
+    // The battles of a campaign stay in order: the first one recovered opens
+    // the session that answers for it.
+    const campaignsNow = new Set(
+      battles.filter(({ now }) => now).map(({ campaignId }) => campaignId),
+    );
+    const later = new Map<string, IPutOffBattle>();
+    for (const { matchId, sessionId, campaignId, now } of battles) {
+      if (now || (campaignId !== undefined && campaignsNow.has(campaignId)))
+        continue;
       const names = [matchId, sessionId, campaignId].filter(
         (name) => name !== undefined,
       );
