@@ -10,7 +10,6 @@ import type { IGameEvent } from '@/types/gameplay';
 import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
-import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { UNIT_STATUS_LABEL } from '@/components/gameplay/soloReview/unitStatusWording';
 import { Card } from '@/components/ui';
@@ -298,7 +297,7 @@ export function UnitStatusRow({
   events: readonly IGameEvent[];
   condition?: IQuickGameUnitCondition;
 }): React.ReactElement {
-  const look = pickerLook(forceType, useBattleViewer());
+  const look = pickerLook(forceType);
   const performance = projectUnitPerformance(events, unit.instanceId);
 
   const statusSign = unitStatusSign(unit, condition);

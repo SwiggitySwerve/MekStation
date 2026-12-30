@@ -71,7 +71,7 @@ export function ReplayVisualization({
     const positions = viewerKnownTokenHexes(hexMapState.tokens);
     const frameKey = JSON.stringify([hexMapState.mapRadius, positions]);
     return (
-      <BattleSidesProvider units={hexMapState.tokens} viewer={viewer}>
+      <BattleSidesProvider units={hexMapState.tokens}>
         <DamagePlayheadContext.Provider value={visibleEvents.at(-1)?.id ?? ''}>
           <HexMapDisplay
             mapId={mapId}

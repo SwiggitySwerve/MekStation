@@ -177,7 +177,7 @@
 .figures small {
   display: inline-flex;
   align-items: center;
-  color: var(--tactical-opposing);
+  color: var(--side-color, var(--tactical-opposing));
   font-size: 12px;
   font-weight: 600;
 }

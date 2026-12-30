@@ -4,7 +4,7 @@ import type { IUnitToken } from '@/types/gameplay';
 import type { UnitFogStatus } from '@/types/gameplay';
 
 import { hexToPixel } from '@/constants/hexMap';
-import { GameSide, TokenUnitType } from '@/types/gameplay';
+import { type GameSide, TokenUnitType } from '@/types/gameplay';
 
 import { useBattleSides, useBattleViewer } from '../battleSidesContext';
 import {
@@ -30,8 +30,6 @@ export const MINIMAP_COLORS = {
   ink: 'var(--tactical-surface)',
   board: 'var(--tactical-surface-raised)',
   boardEdge: 'var(--tactical-border)',
-  player: sideLook(GameSide.Player, null).ink,
-  opponent: sideLook(GameSide.Opponent, null).ink,
   selected: 'var(--tactical-primary)',
   viewport: 'var(--tactical-primary)',
 } as const;

@@ -13,7 +13,6 @@ import { useMemo, useState } from 'react';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
-import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { Badge, Card } from '@/components/ui';
 
@@ -41,7 +40,7 @@ export function UnitPicker({
   onAdd,
   onRemove,
 }: UnitPickerProps): React.ReactElement {
-  const { badge, border, text } = pickerLook(side, useBattleViewer());
+  const { badge, border, text } = pickerLook(side);
 
   const [family, setFamily] = useState<UnitFamily>('battlemechs');
   const { catalog, isLoading, loadError } = useCanonicalUnitCatalog(family);

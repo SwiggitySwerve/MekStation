@@ -19,7 +19,7 @@ import {
   reassignSeat,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
-import { localSideFromSeats } from '@/lib/multiplayer/turnOwnership';
+import { localSidesFromSeats } from '@/lib/multiplayer/turnOwnership';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
@@ -343,6 +343,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   const ownSeats = seats.filter(
     (seat) => seat.occupant?.playerId === myPlayerId,
   );
+  const local = localSidesFromSeats(seats, myPlayerId);
   const grouped = groupSeatsBySide(seats);
   const battleSides = battleSidesOfSeats(seats);
   // A host who plays may not choose for the computer: that is the enemy.
@@ -374,7 +375,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
     </section>
   );
   return (
-    <BattleViewer.Provider value={localSideFromSeats(seats, myPlayerId)}>
+    <BattleViewer.Provider value={local.length === 1 ? local[0] : null}>
       <div className="flex flex-1 flex-col gap-2 md:gap-4">
         {props.pendingRequest ? [network, setup] : [setup, network]}
         <div className="grid gap-4 md:grid-cols-2">

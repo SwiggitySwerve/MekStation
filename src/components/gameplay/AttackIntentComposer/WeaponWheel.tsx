@@ -418,6 +418,7 @@ function TypeRow({
   readonly type: IWeaponType;
   readonly enemy: string;
 }): React.ReactElement {
+  const sideLookFor = useMapSideLook();
   const { name, mounts, here, inReach, elsewhere } = type;
   const id = slug(name);
   const rows = mounts.map(({ row }) => row);
@@ -518,9 +519,12 @@ function TypeRow({
         <span className={styles.figures}>
           {elsewhere.map(({ targetId, count }) => {
             const number = numbers?.get(targetId);
+            const ink =
+              number === undefined ? undefined : sideLookFor(targetId)?.ink;
             return (
               <small
                 key={targetId}
+                style={{ '--side-color': ink } as React.CSSProperties}
                 data-elsewhere={names.has(targetId) ? targetId : ''}
                 title={`${count} aimed at ${names.get(targetId) ?? 'a hidden target'}`}
               >

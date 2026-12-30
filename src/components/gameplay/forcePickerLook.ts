@@ -25,9 +25,8 @@ const FORCE_STYLES = {
 /** The two-force screens use the app's cyan and red variants. */
 export function pickerLook(
   side: 'player' | 'opponent',
-  viewer: GameSide | null,
 ): (typeof FORCE_STYLES)[keyof typeof FORCE_STYLES] {
-  return sideLook(side as GameSide, viewer).tone === 'opposing'
+  return sideLook(side as GameSide, null).tone === 'opposing'
     ? FORCE_STYLES.opposing
     : FORCE_STYLES.allied;
 }

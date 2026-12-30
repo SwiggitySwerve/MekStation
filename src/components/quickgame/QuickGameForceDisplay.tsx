@@ -1,6 +1,5 @@
 import type { IQuickGameUnit } from '@/types/quickgame';
 
-import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { Card } from '@/components/ui';
 
@@ -55,10 +54,7 @@ export function ForceDisplay({
   hasConvoy,
   reinforcements,
 }: ForceDisplayProps): React.ReactElement {
-  const look = pickerLook(
-    isOpponent ? 'opponent' : 'player',
-    useBattleViewer(),
-  );
+  const look = pickerLook(isOpponent ? 'opponent' : 'player');
   return (
     <Card className={look.border}>
       <div className="border-edge-box border-b p-4">

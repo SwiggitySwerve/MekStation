@@ -13,7 +13,6 @@ import { useMemo } from 'react';
 import type { IPilot } from '@/types/pilot';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
-import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { Badge, Card, Select } from '@/components/ui';
 
@@ -51,7 +50,7 @@ export function PilotPicker({
   assignedPilotIds,
   onAssignPilot,
 }: PilotPickerProps): React.ReactElement {
-  const { badge, border, text } = pickerLook(side, useBattleViewer());
+  const { badge, border, text } = pickerLook(side);
 
   // Sort pilots by gunnery (best first) for ergonomic picking.
   const sortedPilots = useMemo(

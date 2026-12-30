@@ -4,7 +4,6 @@ import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-import { useBattleViewer } from './battleSidesContext';
 import { pickerLook } from './forcePickerLook';
 
 /** "0.624" → "62%" with no decimal. Spec uses integer percentages. */
@@ -64,7 +63,6 @@ function WinProbabilityBar({
   result,
   compact = false,
 }: WinProbabilityBarProps): React.ReactElement {
-  const viewer = useBattleViewer();
   const playerWidth = result.winProbability.player * 100;
   const opponentWidth = result.winProbability.opponent * 100;
   const drawWidth = result.winProbability.draw * 100;
@@ -81,14 +79,14 @@ function WinProbabilityBar({
       }
     >
       <div
-        className={`flex items-center justify-center text-xs font-semibold text-white ${pickerLook('player', viewer).probability}`}
+        className={`flex items-center justify-center text-xs font-semibold text-white ${pickerLook('player').probability}`}
         style={{ width: `${playerWidth}%` }}
         data-testid={compact ? undefined : 'win-probability-player'}
       >
         {!compact && playerWidth >= 10 && pct(result.winProbability.player)}
       </div>
       <div
-        className={`flex items-center justify-center text-xs font-semibold text-white ${pickerLook('opponent', viewer).probability}`}
+        className={`flex items-center justify-center text-xs font-semibold text-white ${pickerLook('opponent').probability}`}
         style={{ width: `${opponentWidth}%` }}
         data-testid={compact ? undefined : 'win-probability-opponent'}
       >

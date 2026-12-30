@@ -6,7 +6,6 @@ import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
-import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
@@ -132,7 +131,7 @@ export function ForceCard({
   onAboard,
   allies = [],
 }: ForceCardProps): React.ReactElement {
-  const { badge, border, text } = pickerLook(side, useBattleViewer());
+  const { badge, border, text } = pickerLook(side);
   const unitNameById = useCanonicalUnitNameById(force);
   const assigned = (force?.assignments ?? [])
     .filter((assignment) => assignment.unitId)

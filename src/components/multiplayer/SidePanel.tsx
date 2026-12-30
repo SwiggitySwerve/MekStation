@@ -4,7 +4,7 @@ import { useSideLook } from '@/components/gameplay/battleSidesContext';
 
 import { SideMark } from './SideMark';
 
-export { SideMark, ViewerSideLabel, sideInk } from './SideMark';
+export { SideMark, ViewerSideLabel } from './SideMark';
 
 /**
  * One side of a hosted match: its name in its colour over a list of seats.

@@ -22,7 +22,6 @@ import React, { useMemo, useState } from 'react';
 
 import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 
-import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -228,7 +227,6 @@ export function ForceComparisonPanel({
   opponent,
   defaultCollapsed,
 }: ForceComparisonPanelProps): React.ReactElement {
-  const viewer = useBattleViewer();
   const bothConfigured = player !== null && opponent !== null;
   // Until the player or caller chooses: expanded when both sides have units,
   // collapsed otherwise so a fresh encounter doesn't dominate the sidebar
@@ -360,7 +358,7 @@ export function ForceComparisonPanel({
                 </th>
                 <th
                   scope="col"
-                  className={`px-3 py-2 text-right font-normal ${pickerLook('player', viewer).text}`}
+                  className={`px-3 py-2 text-right font-normal ${pickerLook('player').text}`}
                 >
                   Player
                 </th>
@@ -372,7 +370,7 @@ export function ForceComparisonPanel({
                 </th>
                 <th
                   scope="col"
-                  className={`px-3 py-2 text-right font-normal ${pickerLook('opponent', viewer).text}`}
+                  className={`px-3 py-2 text-right font-normal ${pickerLook('opponent').text}`}
                 >
                   Opponent
                 </th>

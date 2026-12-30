@@ -1,12 +1,6 @@
 import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
 import { useSideLook } from '@/components/gameplay/battleSidesContext';
-import { sideLook } from '@/components/gameplay/sideLook';
-
-export const sideInk = (
-  side: GameSide,
-  viewer: GameSide | null = null,
-): string => sideLook(side, viewer).ink;
 
 /** The shape and colour that stand for a side; its name goes beside it. */
 export function SideMark({

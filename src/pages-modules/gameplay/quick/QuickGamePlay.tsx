@@ -8,7 +8,6 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 
-import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { HeatSign } from '@/components/gameplay/HeatSign';
 import { Badge, Button, Card, LoadingState, Notice } from '@/components/ui';
@@ -88,9 +87,8 @@ function UnitCard({ unit, look }: UnitCardProps): React.ReactElement {
 // =============================================================================
 
 export function QuickGamePlay(): React.ReactElement {
-  const viewer = useBattleViewer();
-  const playerLook = pickerLook('player', viewer);
-  const opponentLook = pickerLook('opponent', viewer);
+  const playerLook = pickerLook('player');
+  const opponentLook = pickerLook('opponent');
 
   const router = useRouter();
   const game = useQuickGameSelector((state) => state.game);

@@ -6,7 +6,6 @@ import { useId } from 'react';
 
 import type { IQuickGameForce } from '@/types/quickgame';
 
-import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { Button, Card } from '@/components/ui';
 import {
@@ -65,9 +64,8 @@ function Fact({
 }
 
 export function QuickGameForceBalance(): React.ReactElement | null {
-  const viewer = useBattleViewer();
-  const playerLook = pickerLook('player', viewer);
-  const opponentLook = pickerLook('opponent', viewer);
+  const playerLook = pickerLook('player');
+  const opponentLook = pickerLook('opponent');
   const headingId = useId();
   const game = useQuickGameSelector((state) => state.game);
   const isLoading = useQuickGameSelector((state) => state.isLoading);
