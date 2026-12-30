@@ -306,6 +306,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'src/components/x/Fine.tsx':
         '/* ✓ <svg> */\n// ✕\nexport const A = () => <AppIcon name="check" />;\n',
       'src/components/gameplay/minimap/Board.tsx': drawing,
+      'src/components/gameplay/ArmorSilhouette.tsx': drawing,
+      'src/components/gameplay/ArmorButton.tsx': drawing,
       // Comment marks inside a string open no comment.
       'src/components/x/Upload.tsx': [
         'export const A = () => <input accept="image/*" />;',
@@ -320,6 +322,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       .map((v) => `${v.file}:${v.line}`)
       .sort();
     assert.deepEqual(found, [
+      'src/components/gameplay/ArmorButton.tsx:1',
       'src/components/x/Frame.tsx:1',
       'src/components/x/Own.tsx:1',
       'src/components/x/Sign.tsx:1',
@@ -401,7 +404,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       );
     });
 
-    it('accepts the system, coloured edges, sentences and the battle', () => {
+    it('accepts the system, coloured edges and sentences on and off the board', () => {
       assert.deepEqual(
         found({
           'src/components/x/Good.tsx':
@@ -409,9 +412,25 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
           'src/components/x/Good.module.css':
             '/* padding: 5px; */\n.a { padding: 8px; }\n.b {\n  border-radius: 50%;\n  padding: 0 1rem;\n  border-color: var(--edge-box);\n}\n',
           'src/components/gameplay/compactBattle/Bar.tsx':
-            "export const a = 'rounded-lg p-5';\n",
+            "export const a = 'rounded-control p-2';\n",
         }),
         [],
+      );
+    });
+
+    it('also rejects off-scale corners and spacing in battle and hosted controls', () => {
+      assert.deepEqual(
+        found({
+          'src/components/gameplay/compactBattle/Bar.tsx':
+            "export const a = 'rounded-lg p-5';\n",
+          'src/components/multiplayer/NetworkedGameSurface.tsx':
+            "export const b = 'p-5';\n",
+        }).sort(),
+        [
+          'Bar.tsx:1 Corner: rounded-lg',
+          'Bar.tsx:1 Space: p-5',
+          'NetworkedGameSurface.tsx:1 Space: p-5',
+        ],
       );
     });
 
@@ -424,6 +443,550 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
           'Input.tsx:1 Listed for "pr-9" in scripts/qc/design-system.mjs, but no longer has it',
         ],
       );
+    });
+  });
+
+  describe('battle-window-owner', () => {
+    const faultsIn = (files) =>
+      auditAgentInvariants({ root: createTempRepo(files) })
+        .violations.filter((v) => v.rule === 'battle-window-owner')
+        .map(
+          (v) =>
+            `${path.posix.basename(v.file)}:${v.line} ${v.message.split('.')[0]}`,
+        )
+        .sort();
+
+    it('protects the common glass itself and allows the solid accessibility preference', () => {
+      const battle = 'src/components/gameplay/compactBattle/';
+      assert.deepEqual(
+        faultsIn({
+          [battle + 'PlayableBattle.tsx']:
+            "import './BattleWindow.module.css';",
+          [battle + 'BattleWindow.module.css']:
+            ".window { composes: glass from './BattleButton.module.css'; }",
+          [battle + 'BattleButton.module.css']: [
+            '.frame { --tool-glass: color-mix(in srgb, var(--tactical-surface) 58%, transparent); }',
+            '.glass { background: var(--tool-glass); }',
+            '@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {',
+            '  .frame { --tool-glass: var(--tactical-surface); }',
+            '}',
+            '.frame { --tool-glass: var(--tactical-surface); }',
+            '.glass { background: var(--tactical-primary); }',
+            '@media (width < 500px) { .frame { --tool-glass: black; } }',
+            '.glass { background-image: linear-gradient(black, black); }',
+          ].join('\n'),
+        }),
+        [6, 7, 8, 9].map(
+          (n) => `BattleButton.module.css:${n} Window background`,
+        ),
+      );
+    });
+
+    it('allows only the shared effects on the glass sheet, including applied utilities', () => {
+      const battle = 'src/components/gameplay/compactBattle/';
+      assert.deepEqual(
+        faultsIn({
+          [battle + 'PlayableBattle.tsx']:
+            "import './BattleButton.module.css';",
+          [battle + 'BattleButton.module.css']: [
+            '.glass { background: var(--tool-glass); backdrop-filter: blur(5px); box-shadow: var(--button-rim); }',
+            '.active { box-shadow: var(--selected-rim); }',
+            '.panel { @apply bg-tactical-border; }',
+            '.panel { box-shadow: 0 4px 8px black; }',
+            '.panel { backdrop-filter: blur(5px); }',
+            '.frame { --selected-rim: inset 0 0 0 80px black; }',
+            '.frame { --button-rim: inset 0 0 0 80px black; }',
+            '.glass { @apply bg-tactical-danger/10; }',
+          ].join('\n'),
+        }),
+        [
+          'BattleButton.module.css:3 Window background',
+          ...[4, 5, 6, 7].map(
+            (n) => 'BattleButton.module.css:' + n + ' Independent window style',
+          ),
+          'BattleButton.module.css:8 Window background',
+        ],
+      );
+    });
+
+    it('keeps solid status paint on marks and actions, even in the sheet that owns them', () => {
+      const battle = 'src/components/gameplay/compactBattle/';
+      const loss =
+        '.content [data-armor-table] :is([data-breached], [data-lost])';
+      const tint =
+        'color-mix(in srgb, var(--tactical-danger-confirm) 32%, transparent)';
+      assert.deepEqual(
+        faultsIn({
+          [battle + 'PlayableBattle.tsx']:
+            "import './SheetNavigation.module.css'; import './Other.module.css';",
+          [battle + 'Other.module.css']: `${loss} { background: ${tint}; }`,
+          [battle + 'SheetNavigation.module.css']: [
+            `${loss} { background: ${tint}; }`,
+            `${loss} { background: color-mix( in srgb, var(--tactical-danger-confirm) 32%, transparent ); }`,
+            `.panel { background: ${tint}; }`,
+            `${loss}, .panel { background: ${tint}; }`,
+            `.panel { ${loss} { background: ${tint}; } }`,
+            `${loss} { background: var(--tactical-danger-confirm); }`,
+            `${loss} { background: ${tint}, url(opaque.png); }`,
+            `${loss} { background: ${tint.replace('32%', '95%')}; }`,
+            `${loss} { --tool-glass: ${tint}; }`,
+          ].join('\n'),
+        }),
+        [
+          'Other.module.css:1 Window background',
+          ...[3, 4, 5, 6, 7, 8, 9].map(
+            (n) => 'SheetNavigation.module.css:' + n + ' Window background',
+          ),
+        ],
+      );
+      assert.deepEqual(
+        faultsIn({
+          [battle + 'PlayableBattle.tsx']:
+            "import './BattleRoster.module.css'; import './BattleWindow.module.css';",
+          [battle + 'BattleRoster.module.css']: [
+            '.activeDot { width: 7px; height: 7px; background: var(--tactical-allied); }',
+            '.roster [data-force-tone]::before { background: var(--side-color, var(--tactical-allied)); }',
+            '.panel { background: var(--tactical-allied); }',
+            '.panel { background: var(--tactical-text-secondary); }',
+            '.panel { background: var(--tactical-border); }',
+            '.panel { background: currentColor; }',
+            '.panel { background: color-mix(in srgb, var(--tactical-danger) 95%, transparent); }',
+            '.panel, .roster [data-force-tone]::before { background: var(--tactical-opposing); }',
+            '.panel { @apply bg-tactical-border; }',
+          ].join('\n'),
+          [battle + 'BattleWindow.module.css']: [
+            ".action[data-battle-action='primary'] { background: var(--tactical-primary); }",
+            '.action[data-danger-confirm] { background: var(--tactical-danger-confirm); }',
+            '.panel { background: var(--tactical-primary); }',
+          ].join('\n'),
+        }),
+        [
+          ...[3, 4, 5, 6, 7, 8, 9].map(
+            (n) => 'BattleRoster.module.css:' + n + ' Window background',
+          ),
+          'BattleWindow.module.css:3 Window background',
+        ],
+      );
+    });
+
+    it('distinguishes side and heat marks from new panels using the same utility', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/pages-modules/gameplay/GuidedBattleViewer.tsx': [
+            'const meter = <div role="progressbar"><div className="bg-tactical-primary h-full" /></div>;',
+            'const panel = <div className="bg-tactical-primary h-full" />;',
+          ].join('\n'),
+          'src/components/gameplay/GameplayLayout.tsx':
+            "import './RecordSheetPanels.heat'; import '../multiplayer/SideMark';",
+          'src/components/gameplay/RecordSheetPanels.heat.tsx': [
+            'const tick = <span className="absolute w-px bg-current" />;',
+            'const highlight = <aside className="bg-tactical-danger/15" />;',
+            'const panel = <aside className="bg-current" />;',
+            'const alert = <div className="bg-tactical-danger/95" />;',
+            'const layer = <section className="bg-tactical-border" />;',
+            'const window = <aside className="bg-tactical-heat-high" />;',
+          ].join('\n'),
+          'src/components/multiplayer/SideMark.tsx': [
+            "const SIDE_LOOK = { player: 'bg-tactical-allied rounded-full' };",
+            'const panel = <div className="bg-tactical-allied" />;',
+            'const side = <aside className="bg-(--side-color)" />;',
+            'const wash = <section className="bg-tactical-opposing/100" />;',
+          ].join('\n'),
+        }),
+        [
+          'GuidedBattleViewer.tsx:2 Window background',
+          ...[3, 4, 5, 6].map(
+            (n) => 'RecordSheetPanels.heat.tsx:' + n + ' Window background',
+          ),
+          ...[2, 3, 4].map((n) => 'SideMark.tsx:' + n + ' Window background'),
+        ],
+      );
+    });
+
+    it('only takes the open and resting rims from the shared battle button', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/components/gameplay/compactBattle/PlayableBattle.tsx':
+            "import './window.css';",
+          'src/components/gameplay/compactBattle/window.css': [
+            '.open { box-shadow: var(--selected-rim); }',
+            '.closed { box-shadow: var(--button-rim); }',
+            '.override { --selected-rim: 0 0 0 20px black; }',
+            '.extra { box-shadow: var(--selected-rim), 0 0 3px black; }',
+            '.custom { box-shadow: var(--local-rim); }',
+            '.hover:hover { background: var(--tactical-surface-raised); }',
+          ].join('\n'),
+        }),
+        [
+          'window.css:3 Independent window style',
+          'window.css:4 Independent window style',
+          'window.css:5 Independent window style',
+          'window.css:6 Window background',
+        ],
+      );
+    });
+
+    it('requires one complete allowed paint, including across lines and quoted style keys', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/components/gameplay/GameplayLayout.tsx': [
+            "import './pane.css';",
+            'const a = { background: "transparent linear-gradient(black, black)" };',
+            'const b = { "backgroundColor": "black" };',
+            'const c = { background: "transparent", color: "white" };',
+            'const d = { background: "transparent" + " url(solid.png)" };',
+            "import './HexMapDisplay';",
+            'const e = { filter: effect, background: "black" };',
+          ].join('\n'),
+          'src/components/gameplay/HexMapDisplay.tsx': [
+            'const map = {',
+            '  backgroundColor: BOARD_SURROUND_BACKDROP,',
+            '};',
+            'const popup = { backgroundColor: BOARD_SURROUND_BACKDROP + " url(solid.png)" };',
+          ].join('\n'),
+          'src/components/gameplay/pane.css': [
+            '.cover { background: transparent linear-gradient(black, black); }',
+            '.cover { background: none,',
+            '  linear-gradient(black, black); }',
+            '.cover { background: var(--tactical-danger) url(solid.png); }',
+            '.cover { background: color-mix(in srgb, var(--tactical-text) 8%, transparent) url(tile.png); }',
+            '.cover { background: var(--side-color, black); }',
+            '.mark::before { width: 8px; height: 8px; background: var(--side-color, var(--tactical-allied)); }',
+            '.hot { background: color-mix(in srgb,',
+            ' var(--tactical-danger) 12%, transparent); }',
+            '.dot::after { width: 8px; height: 8px; background: currentColor; }',
+            '.range { background: transparent; }',
+            '.pane { --tool-glass: var(--tactical-primary); }',
+            '.pane { @apply bg-black drop-shadow-lg; }',
+          ].join('\n'),
+        }),
+        [
+          'GameplayLayout.tsx:2 Window background',
+          'GameplayLayout.tsx:3 Window background',
+          'GameplayLayout.tsx:5 Window background',
+          'GameplayLayout.tsx:7 Window background',
+          'HexMapDisplay.tsx:4 Window background',
+          'pane.css:1 Window background',
+          'pane.css:12 Window background',
+          'pane.css:13 Independent window style',
+          'pane.css:13 Window background',
+          'pane.css:2 Window background',
+          'pane.css:4 Window background',
+          'pane.css:5 Window background',
+          'pane.css:6 Window background',
+        ],
+      );
+    });
+
+    it('rejects window filters and fake rims but keeps icon contrast and focus indicators', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/components/gameplay/GameplayLayout.tsx': [
+            "import './panel.css';",
+            'const a = <div className="hover:drop-shadow-lg" />;',
+            'const b = <div className="drop-shadow-[0_0_4px_black]" />;',
+            'const c = { WebkitBackdropFilter: "blur(5px)" };',
+            'const d = { filter: "brightness(1.2) drop-shadow(0 1px black)" };',
+            'const e = <div className="drop-shadow-none" />;',
+          ].join('\n'),
+          'src/components/gameplay/panel.css': [
+            '.window { -webkit-backdrop-filter: blur(2px); }',
+            '.window { filter: brightness(1)',
+            '  drop-shadow(0 2px black); }',
+            '.window { --button-rim: 0 0 0 8px black; }',
+            '.window svg { filter: drop-shadow(0 0 1px black); }',
+            '.focus { outline: 2px solid white; border: 1px solid; }',
+            '.panel { -webkit-backdrop-filter: none; }',
+            '.active { filter: brightness(1.1); }',
+            '.panel, .panel svg { filter: drop-shadow(0 2px black); }',
+          ].join('\n'),
+        }),
+        [
+          'GameplayLayout.tsx:2 Independent window style',
+          'GameplayLayout.tsx:3 Independent window style',
+          'GameplayLayout.tsx:4 Independent window style',
+          'GameplayLayout.tsx:5 Independent window style',
+          'panel.css:1 Independent window style',
+          'panel.css:2 Independent window style',
+          'panel.css:4 Independent window style',
+          'panel.css:9 Independent window style',
+        ],
+      );
+    });
+
+    it('recognises app windows behind aliases, namespaces and re-exports, including caller slots', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/components/gameplay/GameplayLayout.tsx': [
+            "import * as UI from '@/components/ui';",
+            "import { PressCard as Tile } from '@/components/ui';",
+            "import Prompt from '@/components/ui/Dialog.tsx';",
+            "import { Panel } from './Barrel';",
+            "import { Mark } from './Marks';",
+            'const a = <UI.Notice />;',
+          ].join('\n'),
+          'src/components/gameplay/Barrel.ts':
+            "export { Card as Panel } from '@/components/ui';",
+          'src/components/gameplay/Marks.ts':
+            "export { AppIcon as Mark } from '@/components/ui';",
+          'src/pages/Room.tsx': [
+            "import * as UI from '@/components/ui';",
+            'const Room = () => <SoloBattleBoard info={<UI.Card />} />;',
+          ].join('\n'),
+        }),
+        [
+          'Barrel.ts:1 App window',
+          'GameplayLayout.tsx:1 App window',
+          'GameplayLayout.tsx:2 App window',
+          'GameplayLayout.tsx:3 App window',
+          'Room.tsx:2 App window',
+        ],
+      );
+    });
+
+    it('follows the home network, devices and address selector passed by the room', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/pages/multiplayer/lobby/[roomCode].tsx': [
+            "import { NetworkedGameSurface as Surface } from '@/components/multiplayer/NetworkedGameSurfaceLoader';",
+            "import { Door } from '@/components/multiplayer/HomeDoorControl';",
+            "import { Button } from '@/components/ui';",
+            'function Room() {',
+            '  if (!launched) return <Button />;',
+            '  const homeDoor = <Door />;',
+            '  return <Surface fitViewport roomHeader={open && homeDoor} />;',
+            '}',
+          ].join('\n'),
+          'src/components/multiplayer/HomeDoorControl.tsx': [
+            "import { Devices } from './HomeDoorDevices';",
+            "import { Address } from './HomeNetworkSelect';",
+            'export const Door = () => <aside className="bg-surface-deep"><Devices /><Address /></aside>;',
+          ].join('\n'),
+          'src/components/multiplayer/HomeDoorDevices.tsx':
+            "import { Disclosure } from '@/components/ui'; export const Devices = () => <Disclosure />;",
+          'src/components/multiplayer/HomeNetworkSelect.tsx':
+            "import { Select } from '@/components/ui'; export const Address = () => <Select />;",
+        }),
+        [
+          'HomeDoorControl.tsx:3 Window background',
+          'HomeDoorDevices.tsx:1 App window',
+          'HomeNetworkSelect.tsx:1 App window',
+        ],
+      );
+    });
+
+    it('checks a solo menu and local notice supplied to a lazy board, but not the report', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/pages-modules/gameplay/campaigns/solo/SoloOperationsScreen.tsx':
+            [
+              "import { Notice as Failure, Button } from '@/components/ui';",
+              "const SoloBattleBoard = dynamic(() => import('@/components/gameplay/soloBattle/SoloBattleBoard'));",
+              'function Problem() { return <Failure />; }',
+              'function Screen() {',
+              '  if (complete) return <div className="bg-surface-deep"><Button /></div>;',
+              '  return <SoloBattleBoard notice={error && <Problem />} />;',
+              '}',
+            ].join('\n'),
+          'src/components/gameplay/soloBattle/SoloBattleBoard.tsx':
+            "import { Menu } from './SoloBattlePanels'; export const SoloBattleBoard = () => <Menu />;",
+          'src/components/gameplay/soloBattle/SoloBattlePanels.tsx':
+            "import { Button } from '@/components/ui'; export const Menu = () => <Button />;",
+        }),
+        [
+          'SoloBattlePanels.tsx:1 App window',
+          'SoloOperationsScreen.tsx:3 App window',
+        ],
+      );
+    });
+
+    it('checks a live connection helper and frame without bringing in its sign-in view', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/pages/multiplayer/spectate/[matchId].tsx': [
+            "import { LobbyMatchFrame, sessionErrorNotice } from '@/pages-modules/multiplayer/LobbyMatchFrame';",
+            'const error = sessionErrorNotice(session);',
+            'export const Watch = () => <LobbyMatchFrame notice={error}><NetworkedGameSurface fitViewport /></LobbyMatchFrame>;',
+          ].join('\n'),
+          'src/pages-modules/multiplayer/LobbyMatchFrame.tsx': [
+            "import { Notice, Button } from '@/components/ui';",
+            'export function SignIn() { return <Button />; }',
+            'export function sessionErrorNotice() { return <Notice />; }',
+            'export function LobbyMatchFrame({children}) { return <main className="shadow-md">{children}</main>; }',
+          ].join('\n'),
+        }),
+        [
+          'LobbyMatchFrame.tsx:3 App window',
+          'LobbyMatchFrame.tsx:4 Independent window style',
+        ],
+      );
+    });
+
+    it('follows re-exported headers, delayed slots and their CSS without auditing lobby siblings', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/pages/Room.tsx': [
+            "import { Header, Frame } from './Frame';",
+            "const Window = dynamic(() => import('./Window'));",
+            'export const Room = () => playing ? <Frame><NetworkedGameSurface fitViewport roomHeader={<Header />} rejoin={<Window />} /></Frame> : <dialog />;',
+          ].join('\n'),
+          'src/pages/Frame.tsx': [
+            "import { Notice } from '@/components/ui';",
+            "export { RoomHeader as Header } from './RoomHeader';",
+            'export function Form() { return <Notice />; }',
+            'export function Frame({children}) { return <main>{children}</main>; }',
+          ].join('\n'),
+          'src/pages/RoomHeader.tsx':
+            'export const RoomHeader = () => <div className="bg-red-900" />;',
+          'src/pages/Window.tsx':
+            "import styles from './window.module.css'; export default () => <section className={styles.window} />;",
+          'src/pages/window.module.css': '.window { background: black; }',
+        }),
+        [
+          'RoomHeader.tsx:1 Window background',
+          'window.module.css:1 Window background',
+        ],
+      );
+    });
+
+    it('keeps the live co-op board out of the encounter frame and at viewport size', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/pages/gameplay/encounters/[id].tsx': [
+            "import { PageLayout } from '@/components/ui';",
+            'const Encounter = () => <PageLayout>{active ? <CoopMissionTacticalPanel /> : <dialog />}<aside className="bg-red-950" /></PageLayout>;',
+          ].join('\n'),
+          'src/pages-modules/gameplay/encounters/CoopMissionTacticalPanel.tsx':
+            [
+              "import { Notice } from '@/components/ui';",
+              'function Coop() {',
+              '  if (!started) return <Notice />;',
+              '  return <><dialog /><NetworkedGameSurface fitViewport={false} /></>;',
+              '}',
+            ].join('\n'),
+        }),
+        [
+          'CoopMissionTacticalPanel.tsx:4 Independent dialog',
+          'CoopMissionTacticalPanel.tsx:4 Inset battle map',
+          '[id].tsx:2 App window',
+          '[id].tsx:2 Window background',
+        ],
+      );
+    });
+
+    it('allows the same focus helper in a slot as on the board itself', () => {
+      assert.deepEqual(
+        faultsIn({
+          'src/pages/gameplay/Room.tsx': [
+            "import { trapFocus } from '@/components/ui/ModalOverlay';",
+            "import { AppIcon } from '@/components/ui';",
+            'export const Room = () => <SoloBattleBoard details={<section onKeyDown={trapFocus}><AppIcon name="map" /></section>} />;',
+          ].join('\n'),
+        }),
+        [],
+      );
+    });
+
+    it('keeps solid app fields and fake tactical backgrounds off the board', () => {
+      const root = createTempRepo({
+        'src/components/gameplay/GameplayLayout.tsx': [
+          "import { Stepper as Count } from '@/components/ui';",
+          "import { Select } from '@/components/ui/Input';",
+          'const panel = <aside className="bg-tactical-text" />;',
+          'const line = <aside style={{background: "var(--tactical-text)"}} />;',
+        ].join('\n'),
+      });
+      assert.deepEqual(
+        auditAgentInvariants({ root })
+          .violations.filter((v) => v.rule === 'battle-window-owner')
+          .map((v) => v.line)
+          .sort(),
+        [1, 2, 3, 4],
+      );
+    });
+
+    it('rejects a private skin on a lazy panel, including native and utility spellings', () => {
+      const root = createTempRepo({
+        'src/components/gameplay/GameplayLayout.tsx':
+          "import './board.css'; import('./Overlay'); import '../multiplayer/sharedScreen';",
+        'src/components/gameplay/Overlay.tsx': [
+          "import { Dialog as Popup } from '@/components/ui';",
+          'const a = <section className="bg-red-900" />;',
+          'const b = <aside className="bg-[#152332]" />;',
+          'const c = <div style={{backgroundColor: chosen}} />;',
+          'const d = <div className="shadow-[0_0_4px_black]" />;',
+          'const e = <div role={"dialog"} />;',
+          'const f = <span className="bg-transparent" />;',
+        ].join('\n'),
+        'src/components/gameplay/board.css': '@import "./skin.css";',
+        'src/components/gameplay/skin.css': [
+          '.menu { background-color: #112233; }',
+          '.screen { background: var(--tactical-surface); }',
+          '.panel { box-shadow: 0 1px 3px black; }',
+          '.news { background-image: linear-gradient(black, black); }',
+          '.shelf { --tool-glass: var(--tactical-surface); }',
+          '.dot { background: transparent; }',
+        ].join('\n'),
+        'src/components/multiplayer/sharedScreen.tsx': [
+          'const handoff = <div data-testid="pass-screen" className="bg-surface-deep" />;',
+          'const menu = <div className="bg-surface-deep" />;',
+        ].join('\n'),
+      });
+      const faults = auditAgentInvariants({ root })
+        .violations.filter((v) => v.rule === 'battle-window-owner')
+        .map((v) => path.posix.basename(v.file) + ':' + v.line)
+        .sort();
+      assert.deepEqual(faults, [
+        'Overlay.tsx:1',
+        'Overlay.tsx:2',
+        'Overlay.tsx:3',
+        'Overlay.tsx:4',
+        'Overlay.tsx:5',
+        'Overlay.tsx:6',
+        'sharedScreen.tsx:2',
+        'skin.css:1',
+        'skin.css:2',
+        'skin.css:3',
+        'skin.css:4',
+        'skin.css:5',
+      ]);
+    });
+
+    it('follows the board through a re-export, dynamic import and sheet, without pulling in the lobby', () => {
+      const root = createTempRepo({
+        'src/components/gameplay/GameplayLayout.tsx':
+          "import { Board } from './Board'; import type { Seat } from './Lobby';",
+        'src/components/gameplay/Board.ts': "export * from './Round';",
+        'src/components/gameplay/Round.tsx':
+          "import { Notice as Banner } from '@/components/ui';\nimport('./News');\nimport './round.css';\nexport const bar = <div className=\"bg-surface-deep/85\" />;",
+        'src/components/gameplay/News.tsx':
+          "import { AppIcon } from '@/components/ui/AppIcon';\nconst pop = <dialog style={{backgroundColor: '#14181a'}} />;",
+        'src/components/gameplay/round.css':
+          '/* background: white; */\n.pop { backdrop-filter: blur(5px); }\n.alert { background:\n var(--hud-surface); }',
+        'src/components/gameplay/Lobby.tsx':
+          "import { Dialog } from '@/components/ui/Dialog';",
+        'src/components/multiplayer/NetworkedGameSurface.tsx':
+          "import { Modal } from '../ui/Modal';",
+        'src/components/audit/replay/GameReplayPage.footer.tsx':
+          'const bar = <div className="shadow-xl" />;',
+      });
+      const faults = auditAgentInvariants({ root })
+        .violations.filter((v) => v.rule === 'battle-window-owner')
+        .map(
+          (v) =>
+            `${path.posix.basename(v.file)}:${v.line} ${v.message.split('.')[0]}`,
+        )
+        .sort();
+      assert.deepEqual(faults, [
+        'GameReplayPage.footer.tsx:1 Independent window style',
+        'NetworkedGameSurface.tsx:1 App window',
+        'News.tsx:2 Independent dialog',
+        'News.tsx:2 Window background',
+        'Round.tsx:1 App window',
+        'Round.tsx:4 Window background',
+        'round.css:2 Independent window style',
+        'round.css:3 Window background',
+      ]);
     });
   });
 
@@ -547,7 +1110,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         [`${BATTLE}/H.tsx`]: 'export const a = surface?.turning;\n',
         [`${BATTLE}/I.module.css`]:
           '/* data-phone-battle */\n@container battle (width < 480px) {\n}\n',
-        'src/components/shared/Toast.tsx':
+        'src/components/gameplay/GameplayLayout.mapPanel.tsx':
           "export const a = '[data-battle-root]';\n",
       });
       assert.deepEqual(
@@ -569,7 +1132,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         [sheet]: '.glass { --tool-glass: #fff8; }\n',
         [`${SHOOTING}/ShotTotal.tsx`]:
           'export const a = <button data-testid="volley-fire-button" />;\n',
-        'src/components/shared/Toast.tsx':
+        'src/components/gameplay/GameplayLayout.mapPanel.tsx':
           "export const a = '[data-battle-root]';\n",
       };
       const stale = (files) =>
@@ -582,9 +1145,9 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       // It fires but no longer holds fire.
       assert.deepEqual(stale(kept), ['ShotTotal.tsx volley-hold-fire-button']);
       assert.deepEqual(stale({ [sheet]: kept[sheet] }), [
+        'GameplayLayout.mapPanel.tsx size',
         'ShotTotal.tsx volley-fire-button',
         'ShotTotal.tsx volley-hold-fire-button',
-        'Toast.tsx size',
       ]);
     });
   });

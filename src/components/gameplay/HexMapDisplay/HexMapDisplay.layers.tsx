@@ -21,6 +21,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { MapInteractionState } from './useMapInteraction';
 
+import { useBattleSurface } from '../compactBattle/BattleSurface';
 import {
   RaisedArtYield,
   useRaisedArtCoverage,
@@ -194,6 +195,7 @@ export function UnitTokensLayer({
   isometricOcclusionInfosByUnit,
   tacticalMapProjectionLookup,
 }: UnitTokensLayerProps): React.ReactElement {
+  const finished = !!useBattleSurface()?.finished;
   const coverage = useRaisedArtCoverage(
     tacticalMapProjectionLookup,
     movementAnimationsByUnit,
@@ -214,6 +216,7 @@ export function UnitTokensLayer({
           <RaisedArtYield key={token.unitId} covered={coverage(token)}>
             <UnitTokenForType
               token={token}
+              finished={finished}
               movementAnimation={movementAnimationsByUnit.get(token.unitId)}
               onClick={onTokenClick}
               onDoubleClick={onTokenDoubleClick}
@@ -223,6 +226,7 @@ export function UnitTokensLayer({
                 token.unitId,
               )}
               isOcclusionHighlighted={
+                !finished &&
                 isIsometricView &&
                 (token.isSelected ||
                   isometricOcclusionUnitIds.has(token.unitId))

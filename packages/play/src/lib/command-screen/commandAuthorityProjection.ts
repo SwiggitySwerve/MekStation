@@ -11,7 +11,7 @@ export const COMMAND_PATH_LABELS: Readonly<
   'direct-commit': 'Your orders apply directly',
   'host-authoritative': 'You resolve orders',
   'host-approved-proposal': 'Host approves your proposals',
-  'host-validated-intent': 'Host validates your orders',
+  'host-validated-intent': 'Host checks orders',
   'public-mirror': 'Public results only',
   'read-only': 'Watching, no orders',
 };

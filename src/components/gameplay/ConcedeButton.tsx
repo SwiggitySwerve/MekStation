@@ -23,6 +23,7 @@ import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import { InlineOrderConfirmation } from './compactBattle/InlineOrderConfirmation';
+import { CONCEDE_SIDE_WARNING } from './concessionCopy';
 
 // =============================================================================
 // Types
@@ -156,7 +157,7 @@ export function ConcedeButton({
         aria-controls={isConfirmOpen ? confirmId : undefined}
         onClick={handleOpenConfirm}
         disabled={isGameOver}
-        className="border-tactical-danger/70 bg-tactical-danger/15 text-tactical-danger hover:border-tactical-danger hover:bg-tactical-danger/25 focus-visible:ring-tactical-primary/70 inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9"
+        className="border-tactical-danger/70 bg-tactical-danger/15 text-tactical-danger hover:border-tactical-danger hover:bg-tactical-danger/25 focus-visible:ring-tactical-text-strong rounded-control inline-flex min-h-11 items-center gap-1 border px-2 text-sm font-normal whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9"
         data-testid="concede-button"
         aria-label="Concede Match"
         title={isGameOver ? 'Match already ended' : 'Concede the match'}
@@ -171,17 +172,17 @@ export function ConcedeButton({
           title="Concede Match?"
           testId="concede"
           confirmLabel="Concede Match"
+          dangerConfirm
           disabled={isGameOver}
           onDismiss={() => setIsConfirmOpen(false)}
           onCancel={handleCancel}
           onConfirm={handleConfirm}
         >
-          <p>Your forces will withdraw. This cannot be undone.</p>
           <p
-            className="text-tactical-danger mt-1"
+            className="text-tactical-danger"
             data-testid="concede-confirm-scope"
           >
-            The battle ends as a loss for every unit on your side.
+            {CONCEDE_SIDE_WARNING}
           </p>
         </InlineOrderConfirmation>
       )}

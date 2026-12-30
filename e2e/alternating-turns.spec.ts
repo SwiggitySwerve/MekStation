@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import {
   closeBattleRoster,
+  showForce,
   expectBattleRoster,
   expectSharedDesktopBattle,
   openBattleRoster,
@@ -54,7 +55,7 @@ async function readTurn(page: Page) {
 
 /**
  * Desktop live board: the map fills the viewport, the shared phase pill sits
- * top left, and both teams with morale live in the turn order it opens.
+ * at the top center, and both teams appear in the turn order it opens.
  * Hold sits with the shared edge controls, outside the roster.
  */
 async function expectDesktopBoard(page: Page, unitCount: number) {
@@ -75,12 +76,9 @@ async function expectDesktopBoard(page: Page, unitCount: number) {
   expect(Math.abs(mapBox.width - view.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(mapBox.height - view.height)).toBeLessThanOrEqual(1);
 
-  // The status and the units left are one line, and the line is centred.
+  // The menu ends the shared round bar, including on desktop.
   const statusBox = (await status.boundingBox())!;
-  const pending = page.getByTestId('compact-pending');
-  const last = (await pending.count())
-    ? (await pending.boundingBox())!
-    : statusBox;
+  const last = (await page.getByTestId('compact-menu').boundingBox())!;
   expect(
     Math.abs((statusBox.x + last.x + last.width) / 2 - view.width / 2),
   ).toBeLessThanOrEqual(1);
@@ -98,46 +96,44 @@ async function expectDesktopBoard(page: Page, unitCount: number) {
   expect(panelBox.y).toBeGreaterThanOrEqual(statusBox.y + statusBox.height);
   expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(view.height);
 
-  // Both teams and morale stay in the roster, named and visible over the map.
-  for (const side of ['allied', 'opposing']) {
-    await expect(
-      rail.getByTestId('rail-force-' + side + '-list'),
-    ).toHaveAccessibleName(/ Force$/);
-  }
-  await expect(rail.getByTestId('morale-indicator')).toBeVisible();
-  await expect(rail.getByTestId(/^morale-row-/)).toHaveCount(2);
+  // Both sides stay visible. Steady morale takes no extra line.
+  await expect(rail.locator('[data-force-heading]')).toHaveCount(2);
+  await expect(rail.getByRole('meter')).toHaveCount(0);
 
   // Unit labels are the topmost element at their centres once scrolled into
   // the panel, so the map underneath never swallows a click on the roster.
-  const cells = rail
-    .getByTestId(/^rail-force-(allied|opposing)-list$/)
-    .getByRole('listitem');
-  await expect(cells).toHaveCount(unitCount);
-  const targets = rail.getByTestId(/^rail-unit-.*-label$/);
-  await expect(targets).toHaveCount(unitCount);
-  const covered = await targets.evaluateAll((all) =>
-    all
-      .filter((el) => {
-        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        const r = el.getBoundingClientRect();
-        if (
-          !r.width ||
-          !r.height ||
-          r.top < 0 ||
-          r.left < 0 ||
-          r.bottom > window.innerHeight ||
-          r.right > window.innerWidth
-        )
-          return true;
-        const hit = document.elementFromPoint(
-          r.left + r.width / 2,
-          r.top + r.height / 2,
-        );
-        return !hit || !(el.contains(hit) || hit.contains(el));
-      })
-      .map((el) => el.getAttribute('data-testid')),
-  );
-  expect(covered).toEqual([]);
+  let count = 0;
+  for (const side of ['allied', 'opposing']) {
+    const list = await showForce(rail, side);
+    const targets = list.getByTestId(/^rail-unit-.*-label$/);
+    const rows = await list.getByRole('listitem').count();
+    await expect(targets).toHaveCount(rows);
+    count += rows;
+    const covered = await targets.evaluateAll((all) =>
+      all
+        .filter((el) => {
+          el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          const r = el.getBoundingClientRect();
+          if (
+            !r.width ||
+            !r.height ||
+            r.top < 0 ||
+            r.left < 0 ||
+            r.bottom > window.innerHeight ||
+            r.right > window.innerWidth
+          )
+            return true;
+          const hit = document.elementFromPoint(
+            r.left + r.width / 2,
+            r.top + r.height / 2,
+          );
+          return !hit || !(el.contains(hit) || hit.contains(el));
+        })
+        .map((el) => el.getAttribute('data-testid')),
+    );
+    expect(covered).toEqual([]);
+  }
+  expect(count).toBe(unitCount);
   await closeBattleRoster(page);
 }
 
@@ -215,22 +211,31 @@ test('the winner defers, both teams alternate, and a second turn needs fresh ini
     expect(locked.choices).toBe(1);
     // Every unit shows its locked check, drawn inside its box, in the roster.
     const { rail } = await openBattleRoster(page);
-    const checks = rail.getByTestId(/rail-unit-.*-check$/);
-    await expect(checks).toHaveCount(initial.players + initial.enemies);
-    expect(
-      await checks.evaluateAll((boxes) =>
-        boxes.every((box) => {
-          const rect = box.getBoundingClientRect();
-          const glyph = box.querySelector('svg')!.getBoundingClientRect();
-          return (
-            glyph.width > 0 &&
-            glyph.height > 0 &&
-            glyph.width <= rect.width &&
-            glyph.height <= rect.height
-          );
-        }),
-      ),
-    ).toBe(true);
+    await expect(
+      rail.locator('[data-force-heading] button[aria-expanded="false"]'),
+    ).not.toHaveCount(0);
+    for (const [side, count] of [
+      ['allied', initial.players],
+      ['opposing', initial.enemies],
+    ] as const) {
+      await showForce(rail, side);
+      const checks = rail.getByTestId(/rail-unit-.*-check$/);
+      await expect(checks).toHaveCount(count);
+      expect(
+        await checks.evaluateAll((boxes) =>
+          boxes.every((box) => {
+            const rect = box.getBoundingClientRect();
+            const glyph = box.querySelector('svg')!.getBoundingClientRect();
+            return (
+              glyph.width > 0 &&
+              glyph.height > 0 &&
+              glyph.width <= rect.width &&
+              glyph.height <= rect.height
+            );
+          }),
+        ),
+      ).toBe(true);
+    }
     await page.screenshot({
       path: info.outputPath('quick-' + playerPhase + '.png'),
     });
@@ -252,7 +257,7 @@ test('the winner defers, both teams alternate, and a second turn needs fresh ini
   await completePhase(page, 'Resolve Melee');
   await expect(advance(page)).toContainText('Resolve Heat');
   await advance(page).click();
-  await expect(advance(page)).toContainText('End Turn');
+  await expect(advance(page)).toContainText('End Round');
   await advance(page).click();
   await expect(advance(page)).toContainText('Roll Initiative');
   expect(await readTurn(page)).toMatchObject({ turn: 2, rolls: 0, choices: 0 });
@@ -323,7 +328,7 @@ test('a run into contact declares an early charge that resolves before shooting 
   const panel = battlePanel(page);
   await expect(panel).toHaveAttribute('data-battle-panel', 'orders');
   await expect(
-    panel.getByText(/An early attack uses this turn.s melee/),
+    panel.getByText(/An early attack uses this round.s melee/),
   ).toBeVisible();
   const planning = panel.getByTestId('combat-planning-panel-physical');
   await expect(planning).toBeVisible();
@@ -347,7 +352,10 @@ test('a run into contact declares an early charge that resolves before shooting 
   ).toHaveAttribute('data-eligible', 'true');
   await page.screenshot({ path: info.outputPath('early-melee-charge.png') });
 
-  await planning.getByTestId('physical-attack-declare-charge-body').click();
+  await planning
+    .getByTestId('physical-attack-preview-toggle-charge-body')
+    .click();
+  await page.getByTestId('physical-forecast-confirm-button').click();
   await expect(
     page.getByRole('dialog', { name: /physical attack/i }),
   ).toHaveCount(0);

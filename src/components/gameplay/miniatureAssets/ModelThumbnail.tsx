@@ -33,7 +33,7 @@ export function ModelThumbnail({
         aria-hidden="true"
         data-thumbnail="unavailable"
         className={
-          'bg-tactical-surface-raised text-tactical-text-secondary grid place-items-center rounded-lg ' +
+          'bg-tactical-surface-raised text-tactical-text-secondary rounded-control grid place-items-center ' +
           className
         }
       >

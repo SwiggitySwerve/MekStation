@@ -167,6 +167,7 @@ interface IMapInteractionOptions extends IControlInsetOptions {
   readonly focusId?: string | null;
   readonly defaultFrameKey?: string | null;
   readonly initialFiringArcs?: boolean;
+  readonly automaticArcs?: boolean;
 }
 
 /**
@@ -188,6 +189,7 @@ export function useMapInteraction(
     focusId = null,
     defaultFrameKey = null,
     initialFiringArcs,
+    automaticArcs,
     ...insetOptions
   }: IMapInteractionOptions = {},
 ): MapInteractionState {
@@ -201,7 +203,7 @@ export function useMapInteraction(
     layers: layerInteraction,
     fitHeading,
     manualHeading,
-  } = useMapLayerState(initialProjectionMode, initialFiringArcs);
+  } = useMapLayerState(initialProjectionMode, initialFiringArcs, automaticArcs);
   const { projectionMode, isometricRotationStep } = layerInteraction;
   const hexes = surface?.hexes;
   const terrainLookup = surface?.terrainLookup;
@@ -282,6 +284,7 @@ export function useMapInteraction(
       return fitBoardCamera(
         {
           hexes: fitHexesRef.current,
+          board: !phone && framing !== 'standard' ? hexes : undefined,
           layers: {
             projectionMode: layerInteractionRef.current.projectionMode,
             tabletop: layerInteractionRef.current.tabletop,
@@ -302,6 +305,7 @@ export function useMapInteraction(
       viewBoxRef,
       viewportRect,
       framing,
+      hexes,
       phone,
       around,
       insetsForFit,

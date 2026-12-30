@@ -4,7 +4,7 @@
  */
 import React, { useEffect, useId, useRef } from 'react';
 
-import { Button } from '@/components/ui/Button';
+import { BattleAction, BattleSection } from './BattleWindow';
 
 interface IInlineOrderConfirmationProps {
   readonly id?: string;
@@ -13,6 +13,7 @@ interface IInlineOrderConfirmationProps {
   readonly confirmLabel: string;
   /** Nothing is lost by the order, so its button does not warn. */
   readonly harmless?: boolean;
+  readonly dangerConfirm?: boolean;
   readonly disabled?: boolean;
   readonly testId?: string;
   readonly onConfirm: () => void;
@@ -26,6 +27,7 @@ export function InlineOrderConfirmation({
   children,
   confirmLabel,
   harmless = false,
+  dangerConfirm,
   disabled,
   testId,
   onConfirm,
@@ -33,20 +35,24 @@ export function InlineOrderConfirmation({
   onDismiss,
 }: IInlineOrderConfirmationProps): React.ReactElement {
   const heading = useId();
-  const description = useId();
+  const fallback = useId();
+  const description = id ? id + '-description' : fallback;
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    cancel.current?.focus();
+    cancel.current?.focus({ preventScroll: true });
+    cancel.current
+      ?.closest('[data-order-confirmation]')
+      ?.scrollIntoView?.({ block: 'nearest' });
   }, []);
 
   return (
-    <section
+    <BattleSection
       id={id}
       role="group"
       data-order-confirmation
       aria-labelledby={heading}
       aria-describedby={children ? description : undefined}
-      className="border-tactical-border bg-tactical-surface text-tactical-text-strong rounded-control flex w-full min-w-0 flex-col gap-2 border p-2 text-sm"
+      className="flex w-full min-w-0 flex-wrap items-center gap-1 px-2 text-sm"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
         event.preventDefault();
@@ -70,28 +76,26 @@ export function InlineOrderConfirmation({
           </div>
         )}
       </div>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button
+      <div className="ml-auto flex gap-1">
+        <BattleAction
           data-match-action
-          type="button"
           ref={cancel}
+          icon="close"
+          label="Cancel"
           data-testid={testId && testId + '-cancel'}
-          variant="ghost"
           onClick={onCancel}
-        >
-          Cancel
-        </Button>
-        <Button
+        />
+        <BattleAction
           data-match-action
-          type="button"
           disabled={disabled}
+          icon="check"
+          label={confirmLabel}
+          data-danger-confirm={dangerConfirm || undefined}
           data-testid={testId && testId + '-confirm'}
-          variant={harmless ? 'primary' : 'danger'}
+          tone={harmless && !dangerConfirm ? 'primary' : 'danger'}
           onClick={onConfirm}
-        >
-          {confirmLabel}
-        </Button>
+        />
       </div>
-    </section>
+    </BattleSection>
   );
 }

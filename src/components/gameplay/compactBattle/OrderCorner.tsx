@@ -10,7 +10,7 @@ import type { IBattlePanels } from './useBattlePanels';
 import { PassActivation } from '../TacticalTurnRail/PassActivation';
 import { PhaseAdvanceControl } from '../TacticalTurnRail/TacticalTurnRail.advance';
 import { turnStage } from '../turnSequence/turnPresentation';
-import { HostedTurn, type MovementDecision } from './BattleOrderLabels';
+import { type MovementDecision } from './BattleOrderLabels';
 import { battleStyles as styles } from './battleStyles';
 import { useBattleSurface } from './BattleSurface';
 import { MoveOrders } from './MoveOrders';
@@ -49,9 +49,8 @@ export interface IOrderCornerProps {
 }
 
 /**
- * Where Pass, Hold and Lock In stand now. A wide board shows Pass and Hold for
- * the whole choice. A small one has no room beside the map for them until the
- * player opens the orders.
+ * A phone folds movement choices into Orders. The melee pass always fits
+ * beside the swords, even before the attack list opens.
  */
 function endingOrders({
   view,
@@ -73,9 +72,10 @@ function endingOrders({
 }) {
   const stay = decision ? passControl?.stay : undefined;
   const staying = decision?.nextStep === 'plot-or-stay';
-  const seen = wide || open;
+  const seen = wide || open || view.controls.view3d.active;
   const holds = !choosing && staying && seen && stay !== 'pass';
   const firing = view.session.currentState.phase === GamePhase.WeaponAttack;
+  const melee = view.session.currentState.phase === GamePhase.PhysicalAttack;
   // The firing wheel owns Hold Fire. Pass stands in for it when the unit
   // cannot shoot at all.
   const passes =
@@ -86,12 +86,14 @@ function endingOrders({
       ? seen && stay !== 'hold' && (staying || (wide && stay === 'pass'))
       : wide ||
         open ||
+        (melee && !passControl.endsPhase) ||
         (commandsActiveUnit(view) &&
           (!!passOnly || (firing && !!view.serverBattle?.missingProfile))));
   const both = stay === 'both' && staying;
   return {
     commit: direct ? 'lock' : holds ? 'hold' : null,
     passes,
+    melee,
     holdNote: both ? 'Lands' : undefined,
     passNote:
       passOnly ??
@@ -122,12 +124,12 @@ export function OrderCorner({
   const { serverBattle, phaseAdvanceControl: advance } = view;
   const state = view.session.currentState;
   const local = commandsActiveUnit(view);
-  const watching = serverBattle?.watching;
+  const watching = view.shellMode === 'spectator' || serverBattle?.watching;
   const wide = !!surface?.desktop;
   const shooting = !!surface?.shooting;
   const move = passOnly ? null : decision;
   const orders = !!move && local && !choosing;
-  const { commit, passes, holdNote, passNote } = endingOrders({
+  const { commit, passes, melee, holdNote, passNote } = endingOrders({
     view,
     decision,
     direct,
@@ -140,7 +142,7 @@ export function OrderCorner({
   });
   // A wide board has Hold where Lock In comes, so that nothing moves.
   const settles = commit === 'lock' || (commit === 'hold' && wide);
-  const turning = !!surface?.turning;
+  const padInPlace = !!move && !choosing && surface?.padInPlace;
   const advances =
     !watching &&
     state.status !== GameStatus.Completed &&
@@ -161,9 +163,9 @@ export function OrderCorner({
       data-testid="order-corner"
       data-wide={wide || undefined}
       data-steady={(wide && orders) || undefined}
-      data-settled={settles || undefined}
+      data-settled={orders || settles || undefined}
       data-moving={!!move || undefined}
-      data-pad={(!!move && !choosing && turning) || undefined}
+      data-pad={padInPlace || undefined}
       // The draft stays while another panel has a phone's attention.
       data-away={
         (surface?.phone &&
@@ -181,7 +183,7 @@ export function OrderCorner({
         ref={setFacing}
         hidden={!move || choosing}
         className={styles.facing}
-        data-pad={turning || undefined}
+        data-pad={padInPlace || undefined}
         data-map-fit-inset
       />
       {orders && takeBack && (
@@ -203,7 +205,7 @@ export function OrderCorner({
           className={styles.passTurn}
         >
           {passNote && <small className={styles.orderNote}>{passNote}</small>}
-          <PassActivation control={passControl} />
+          <PassActivation control={passControl} melee={melee} />
         </div>
       )}
       {watching && serverBattle?.detailsAction && (
@@ -219,6 +221,11 @@ export function OrderCorner({
           <AppIcon name="edit" size="toolbar" />
         </button>
       )}
+      {(surface?.gmTools ||
+        (!decision && state.phase === GamePhase.PhysicalAttack)) &&
+        panel === 'orders' && (
+          <div className={styles.approval} ref={setCommit} data-map-fit-inset />
+        )}
       {opens && (
         <OrdersOpener
           view={view}
@@ -234,25 +241,22 @@ export function OrderCorner({
           }
         />
       )}
-      {advances && (
+      {advances && !advance.waiting && (
         <div data-map-fit-inset className={styles.advance}>
           <PhaseAdvanceControl
             key={`${state.turn}-${turnStage(state)}`}
-            waitingText={
-              serverBattle?.mode === 'hosted' && advance.waiting ? (
-                <HostedTurn view={view} />
-              ) : undefined
-            }
             control={panel ? { ...advance, hotkey: undefined } : advance}
           />
         </div>
       )}
-      {decision && (
+      {decision && !surface?.gmTools && (
         <div
           hidden={!commit}
+          data-orbit-view={
+            (view.controls.view3d.active && panel === 'map') || undefined
+          }
           data-map-fit-inset={settles || undefined}
           data-testid={commit === 'hold' ? 'compact-hold' : undefined}
-          data-round-commit={commit === 'lock' || undefined}
           className={`${styles.commitSlot} ${commit === 'hold' ? styles.holdSlot : ''}`}
         >
           {commit === 'hold' && holdNote && (

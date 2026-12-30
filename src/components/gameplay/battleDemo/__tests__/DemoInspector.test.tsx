@@ -136,6 +136,32 @@ const playback = (index: number, clock = testClock(), playStep = jest.fn()) =>
   demoPlayback({ index, clock, playStep });
 
 describe('DemoInspector', () => {
+  it('keeps the turn and effect picker together and gives each list its own scroll cue', () => {
+    const props = { scenario, selectedId: null, onSelect: jest.fn() };
+    const { rerender } = render(
+      <DemoInspector {...props} playback={playback(0)} />,
+    );
+    const toolbar = screen.getByRole('tablist').parentElement!;
+    expect(within(toolbar).getByText('Turn 1')).toBeInTheDocument();
+    expect(
+      within(toolbar).getByRole('combobox', { name: 'Jump to Effect' }),
+    ).toBeVisible();
+    rerender(<DemoInspector {...props} playback={playback(2)} />);
+    expect(within(toolbar).getByText('Turn 2')).toBeInTheDocument();
+    for (const [name, selector] of [
+      ['Timeline', '[data-step-index]'],
+      ['Units', '[data-unit-id]'],
+    ] as const) {
+      fireEvent.click(screen.getByRole('tab', { name }));
+      const panel = screen.getByRole('tabpanel', { name });
+      expect(
+        panel.querySelector(
+          '[data-wheel-rim] + [data-battle-scroll] ' + selector,
+        ),
+      ).toBeInTheDocument();
+    }
+  });
+
   it('opens directly at the roster on first mount from a compact board selection', () => {
     render(
       <DemoInspector
@@ -149,6 +175,13 @@ describe('DemoInspector', () => {
     expect(screen.getByRole('tab', { name: 'Units' })).toHaveAttribute(
       'aria-selected',
       'true',
+    );
+    expect(screen.getByRole('tab', { selected: true })).toHaveClass(
+      'text-tactical-text-strong',
+      'border-b-2',
+    );
+    expect(screen.getByRole('tab', { selected: false })).not.toHaveClass(
+      'border-b-2',
     );
     expect(
       screen
@@ -176,6 +209,8 @@ describe('DemoInspector', () => {
 
     const active = screen.getByRole('button', { name: /Pulse Lance armor/ });
     expect(active).toHaveAttribute('aria-current', 'step');
+    expect(active).toHaveClass('border-l-tactical-text-strong');
+    expect(active).not.toHaveClass('bg-tactical-primary/15');
 
     fireEvent.click(screen.getByRole('button', { name: /Arc Rack miss/ }));
     expect(play.playStep).toHaveBeenCalledTimes(1);

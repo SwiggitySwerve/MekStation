@@ -10,7 +10,7 @@ describe('RemainingPoints', () => {
   it.each([
     [34, 34, '34', 'text-tactical-text'],
     [0, 0, '0', 'text-tactical-text'],
-    [31, 34, '31/34', 'text-tactical-text'],
+    [31, 34, '31/34', 'text-tactical-primary'],
     [22, 32, '22/32', 'text-tactical-primary'],
     [16, 32, '16/32', 'text-tactical-warning'],
     [8, 32, '8/32', 'text-tactical-danger'],

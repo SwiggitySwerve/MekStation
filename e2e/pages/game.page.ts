@@ -150,8 +150,8 @@ export class GameReplayReadPage extends BasePage {
   }
 
   /**
-   * The Current Event card in replay details; `data-event-type` holds the
-   * recorded type. On a phone the details drawer must be open first.
+   * The Current Event row in open replay details. `data-event-type` holds the
+   * recorded type at both sizes.
    */
   currentEvent(): Locator {
     return this.page

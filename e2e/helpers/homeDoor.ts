@@ -72,9 +72,16 @@ export async function openDoor(
   const open = door.getByRole('button', {
     name: /^Let (a Friend Join|Friends Back In)$/,
   });
-  // A paused host can reopen directly beside a separate help disclosure.
-  const folded = door.locator('details:not([open]):has(button) > summary');
-  await expect(open.or(folded)).toBeVisible({ timeout: 20_000 });
+  // Pause options hide recovery until the host expands them. Outside a
+  // pause, only the disclosure containing the reopen button needs opening.
+  const options = host
+    .getByTestId('match-pause-overlay')
+    .getByRole('button', { name: 'Pause Options', expanded: false });
+  const folded = door.locator(
+    'details:not([open]):has(button) > summary:visible',
+  );
+  await expect(open.or(folded).or(options)).toBeVisible({ timeout: 20_000 });
+  if (await options.isVisible()) await options.click();
   if (await folded.isVisible()) await folded.click();
   await expect(open).toBeVisible();
   await pickNetwork(door);

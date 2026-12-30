@@ -20,12 +20,13 @@
   text-align: center;
 }
 
-/* Keep the two groups independent of drawers so a tap never costs a second tap. */
+/* The two rails use the shared open rim. BattleWindow marks pressed tools
+   inside the flat flyout even when it suppresses button shadows. */
 .lens {
-  composes: glass dims focus taps from './BattleButton.module.css';
+  composes: glass dims focus taps marksOpen from './BattleButton.module.css';
 }
 .parents {
-  composes: glass focus taps from './BattleButton.module.css';
+  composes: glass focus taps marksOpen from './BattleButton.module.css';
 }
 .spin {
   composes: turns dims focus taps from './BattleButton.module.css';
@@ -62,15 +63,6 @@
   top: max(var(--edge), env(safe-area-inset-top));
   left: max(var(--edge), env(safe-area-inset-left));
 }
-.lens [data-fullscreen-refused] {
-  position: absolute;
-  top: 0;
-  left: var(--tool-step);
-  width: min(13rem, 100cqw - 116px);
-  padding: 8px;
-  border-radius: var(--control-radius);
-  background: var(--hud-surface);
-}
 .spin {
   bottom: max(var(--edge), env(safe-area-inset-bottom));
   left: 50%;
@@ -83,10 +75,6 @@
 .spin [data-testid='isometric-rotation-heading'] {
   display: none;
 }
-.lens button[aria-pressed='true'] {
-  color: var(--tactical-primary);
-}
-
 .parents {
   position: absolute;
   top: var(--tool-top);
@@ -94,42 +82,41 @@
   display: grid;
   row-gap: calc(var(--map-step) - 44px);
 }
-.flyout:not([data-phone-menu]) .history {
-  position: absolute;
-  top: 0;
-  right: 0;
-}
-section.flyout[data-battle-panel] {
-  pointer-events: none;
+/* Open at the parent tool, in one pane with a single scroll area. */
+[data-battle-window].flyout[data-battle-panel] {
+  pointer-events: auto;
   grid-area: rail-start / between-start / foot / between-end;
   place-self: start end;
-  margin-top: calc(var(--tool-top) + var(--tool-index) * var(--map-step));
+  --tool-offset: calc(var(--tool-top) + var(--tool-index) * var(--map-step));
+  margin-top: var(--tool-offset);
   width: max-content;
-  max-width: 100%;
-  max-height: none;
-  overflow: visible;
-}
-/* A rail has the room for the open tools to stand on the map by themselves. In
-   the menu of a phone they lie on the panel. */
-section.flyout:not([data-phone-menu]) {
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  backdrop-filter: none;
+  max-width: min(100%, 19.75rem);
+  max-height: calc(100% - var(--tool-offset));
 }
 .flyout[data-battle-panel] > div {
+  padding: 4px;
+}
+/* Align the first map tool with its rail button. */
+/* Clipping the glass at the rail would send taps in its corners to the hex. */
+[data-battle-window].flyout[data-battle-panel='map']:not([data-phone-menu]) {
   overflow: visible;
+}
+.flyout[data-battle-panel='map']:not([data-phone-menu]) > div {
   padding: 0;
 }
+@container battle (orientation: portrait) {
+  [data-battle-window].flyout[data-battle-panel='map']:not([data-phone-menu]) {
+    width: 44px;
+  }
+}
 .flyout .tools,
-.flyout .actions,
-.flyout .danger {
+.flyout .actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   flex-wrap: wrap;
   padding: 0;
-  gap: 1px;
+  gap: 0;
 }
 .flyout
   .tools
@@ -148,13 +135,6 @@ section.flyout:not([data-phone-menu]) {
 .flyout .tools [data-map-toolbar] > [aria-hidden='true'],
 .flyout .tools [data-testid='overlay-toggles'] > [aria-hidden='true'] {
   display: none;
-}
-.flyout .actions {
-  padding-right: var(--tool-step);
-}
-.flyout .danger {
-  flex-basis: 100%;
-  margin-right: calc(-1 * var(--tool-step));
 }
 .lens button,
 .spin button,
@@ -199,9 +179,6 @@ section.flyout:not([data-phone-menu]) {
   justify-content: center;
   color: var(--tactical-danger);
 }
-.flyout .danger button[data-testid='withdraw-disclosure-toggle'] {
-  color: var(--tactical-warning);
-}
 .lens button > svg,
 .spin button > svg,
 .flyout .actions :is(button, a) > svg,
@@ -225,8 +202,7 @@ section.flyout:not([data-phone-menu]) {
   border-radius: var(--control-radius);
 }
 :is(.lens, .parents, .spin) button:enabled:active {
-  background-color: var(--tactical-surface-raised);
-  color: var(--tactical-primary);
+  background-color: color-mix(in srgb, var(--tactical-text) 12%, transparent);
 }
 :is(.lens, .parents) > button ~ button::after,
 .spin::after {
@@ -243,25 +219,6 @@ section.flyout:not([data-phone-menu]) {
   inset: 6px auto 6px 50%;
   width: 1px;
 }
-.parents button:is([aria-expanded='true'], :focus-visible),
-.flyout .tools button[aria-pressed='true'],
-.flyout .actions button[aria-pressed='true'] {
-  color: var(--tactical-primary);
-  background-color: color-mix(
-    in srgb,
-    var(--tactical-primary) 14%,
-    var(--tactical-surface)
-  );
-  box-shadow: inset 0 0 0 1.5px currentColor;
-}
-/* Returning focus to the menu must not mark it as the next order. */
-.parents button[data-testid='compact-menu']:focus-visible {
-  color: var(--tactical-text-strong);
-  background-color: var(--tactical-surface);
-  box-shadow: var(--button-rim);
-  outline: 2px solid currentColor;
-  outline-offset: -2px;
-}
 /* Paint the entire touch target, including the transparent mouse rim. */
 @media (pointer: coarse), (max-width: 599.98px) {
   .spin [data-testid='isometric-rotation-controls'] {
@@ -274,7 +231,7 @@ section.flyout:not([data-phone-menu]) {
   .parents button:enabled:hover,
   .flyout button:enabled:hover,
   .flyout .actions > [role='group'] > a:hover {
-    background-color: var(--tactical-surface-raised);
+    background-color: color-mix(in srgb, var(--tactical-text) 12%, transparent);
   }
 }
 /* Keep order confirmations beside their controls and above map hit targets. */
@@ -284,31 +241,48 @@ section.flyout:not([data-phone-menu]) {
   width: min(15rem, 100cqw - 117px);
   text-align: left;
 }
-.flyout
-  .actions
-  :is(
-    [role='group'][aria-labelledby],
-    [role='status'],
-    [data-testid='withdraw-disclosure']
-  ) {
+.flyout .actions :is([role='group'][aria-labelledby], [role='status']) {
   position: static;
   flex-basis: 100%;
   width: min(15rem, 100%);
   max-height: calc(100cqh - var(--tool-top) - var(--panel-bottom) - 122px);
   margin: 0;
   overflow: auto;
-  background: var(--hud-surface);
+
   pointer-events: auto;
   border-radius: var(--control-radius);
   padding: 8px;
 }
-.flyout .danger div:has(> [data-testid='withdraw-disclosure']:not([hidden])) {
+/* Withdraw replaces the menu. Show the four edges and both answers at
+   once, with no scroll between the warning and the irreversible action. */
+.flyout
+  .actions:has([data-withdraw-options])
+  > :is(div, button, a, details):not(.danger),
+.flyout
+  .danger:has([data-withdraw-options])
+  > div
+  > :is(div, button, details):not([data-withdraw-options]),
+.flyout .danger [data-withdraw-options] > button[data-battle-action] {
+  display: none;
+}
+.flyout .danger [data-withdraw-options] {
   width: 100%;
   min-width: 0;
 }
-.flyout .danger [data-testid='withdraw-edge-picker'] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.flyout [data-withdraw-options] [data-battle-row] {
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  border-left: 1px solid var(--edge-box);
+}
+.flyout [data-withdraw-options] [data-battle-row] > span {
+  padding-inline: 4px;
+}
+@container battle (width < 560px) and (height < 560px) {
+  .flyout [data-withdraw-options] [data-battle-row] {
+    font-size: 12px;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .flyout .tools button,
@@ -323,39 +297,10 @@ section.flyout:not([data-phone-menu]) {
   }
 }
 
-/* In portrait the open group drops down along the tool edge. Text for
-   a destructive confirmation can open beside its button. */
-@container battle (orientation:portrait) {
-  section.flyout[data-battle-panel] {
+@container battle (orientation: portrait) {
+  [data-battle-window].flyout[data-battle-panel] {
     grid-area: under-rails / rail-start / foot / rail-end;
-    margin-top: 0;
-    width: 44px;
-    height: max-content;
-  }
-  .flyout .tools,
-  .flyout .actions,
-  .flyout .danger {
-    flex-direction: column;
-    align-items: center;
-    gap: calc(var(--tool-step) - 44px);
-    width: 44px;
-    margin: 0;
-    padding: 0;
-    flex-wrap: nowrap;
-    flex-basis: auto;
-  }
-  .flyout .actions {
-    padding-top: var(--tool-step);
-  }
-  .flyout
-    .actions
-    :is([role='group'][aria-labelledby], [data-testid='withdraw-disclosure']) {
-    position: absolute;
-    right: calc(100% + 5px);
-    left: auto;
-    top: 0;
-    width: min(15rem, 100cqw - 117px);
-    max-height: calc(100cqh - var(--panel-bottom) - 4 * var(--map-step) - 78px);
+    --tool-offset: 0px;
   }
 }
 /* Reserve both long edges for enemies and mounts on a short phone.
@@ -402,7 +347,7 @@ section.flyout:not([data-phone-menu]) {
 }
 /* Tools share the round bar's menu. At 320 × 568 and 568 × 320 this
    leaves room for the bar, both thumb controls and 70% clear board. */
-[data-phone-battle] section.flyout[data-phone-menu] {
+[data-phone-battle] [data-battle-window].flyout[data-phone-menu] {
   grid-area: under-bar / rail-start / foot / rail-end;
   place-self: start center;
   z-index: 32;
@@ -415,50 +360,48 @@ section.flyout:not([data-phone-menu]) {
   overflow: hidden;
 }
 @container battle (width < 640px) or (height < 400px) {
-  [data-phone-battle] section.flyout[data-phone-menu] {
+  [data-phone-battle] [data-battle-window].flyout[data-phone-menu] {
     max-height: min(140px, 100cqh - 112px);
   }
 }
 /* The selected target stays in view when replacing its weapon stack
    with the calculation. Only the calculation scrolls on short phones. */
-[data-phone-battle] section.flyout[data-battle-panel='volley'] {
+[data-phone-battle] [data-battle-window].flyout[data-battle-panel='volley'] {
   place-self: end;
   width: 162px;
-  max-height: min(212px, 100cqh - 112px);
+  max-height: min(228px, 100cqh - 112px);
 }
-[data-phone-battle] section.flyout[data-phone-menu] > div {
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 4px;
-  scrollbar-width: thin;
+@container battle (width >= 640px) and (height < 360px) {
+  [data-phone-battle] [data-battle-window].flyout[data-battle-panel='volley'] {
+    width: 188px;
+  }
 }
 /* Four columns of 44px tools fit even with browser controls visible. */
 @container battle (width < 560px) and (height < 560px) {
   [data-phone-battle]
-    section.flyout[data-phone-menu]:not([data-battle-panel='volley']) {
+    [data-battle-window].flyout[data-phone-menu]:not(
+      [data-battle-panel='volley']
+    ) {
     width: 190px;
   }
-  [data-phone-battle] section.flyout[data-phone-menu] > div {
+  [data-phone-battle] [data-battle-window].flyout[data-phone-menu] > div {
     padding: 2px;
   }
-  [data-phone-battle] section.flyout[data-battle-panel='volley'] {
+  [data-phone-battle] [data-battle-window].flyout[data-battle-panel='volley'] {
     max-height: min(152px, 100cqh - 112px);
   }
 }
-[data-phone-menu] :is(.phoneTools, .phoneTools > div, .danger) {
+.flyout :is(.phoneTools, .phoneTools > div) {
   display: contents;
 }
-[data-phone-menu] :is(.tools, .actions) {
+.flyout .danger:not(:empty) {
   display: flex;
-  width: auto;
   flex-wrap: wrap;
-  flex-direction: row;
-  justify-content: flex-start;
-  padding: 0;
-  margin: 0;
-  gap: 1px;
+  flex-basis: 100%;
+  align-items: center;
+  position: relative;
 }
-[data-phone-menu] .history {
+.flyout .history {
   order: -1;
 }
 [data-phone-menu] .phoneTools button {
@@ -469,13 +412,9 @@ section.flyout:not([data-phone-menu]) {
   height: 44px;
   color: var(--tactical-text-strong);
 }
-[data-phone-menu]
+.flyout
   .actions
-  :is(
-    [role='group'][aria-labelledby],
-    [data-testid='withdraw-disclosure'],
-    [data-order-confirmation]
-  ) {
+  :is([role='group'][aria-labelledby], [data-order-confirmation]) {
   position: static;
   width: 100%;
   max-height: none;
@@ -496,18 +435,129 @@ section.flyout:not([data-phone-menu]) {
   display: contents;
 }
 .tools [data-key-body] {
+  /* After every tool, so the last one is not left alone under the key. */
+  order: 1;
   flex: 1 0 100%;
   width: 0;
   min-width: 100%;
-  margin-top: 4px;
-  border-radius: var(--control-radius);
-  background: var(--hud-surface);
+  gap: 0;
   color: var(--tactical-text);
-  padding: 4px 8px;
+  padding-inline: 8px;
   font-size: 12px;
-  line-height: 18px;
+  line-height: 16px;
   pointer-events: auto;
+}
+/* Two key lines fit one tool row. The rim uses the spare 12px on the
+   right, so opening the key never moves a tool. */
+.flyout[data-map-section='View'] > [data-battle-scroll] {
+  scrollbar-width: none;
+  scroll-padding: 4px;
+  scroll-snap-type: y mandatory;
+}
+.flyout[data-map-section='View']
+  > [data-wheel-rim][data-scrolling]
+  + [data-battle-scroll] {
+  padding-right: 12px;
+  padding-block: 4px;
+}
+.flyout[data-map-section='View'] .tools button {
+  scroll-snap-align: start;
+}
+.tools [data-key-body] :is(ul, [data-legend-presentation]) {
+  row-gap: 0;
+}
+.tools
+  [data-key-body]
+  :is(li, [data-legend-presentation] > span, [data-state]) {
+  min-height: 22px;
+  scroll-snap-align: start;
+}
+/* Six rows, or ten on a taller phone, with 4px at each end. */
+[data-phone-battle]
+  [data-battle-window].flyout[data-map-section='View']:has(
+    [data-key-body]:not([hidden])
+  ) {
+  max-height: min(140px, 100cqh - 112px);
+}
+@container battle (width >= 360px) and (height >= 700px) {
+  [data-phone-battle]
+    [data-battle-window].flyout[data-map-section='View']:has(
+      [data-key-body]:not([hidden])
+    ) {
+    max-height: 228px;
+  }
 }
 .tools [data-key-body][hidden] {
   display: none;
+}
+.tools [data-key-body] b {
+  color: var(--tactical-text-strong);
+  font-weight: 600;
+}
+/* Drawn as the price on the map. */
+.tools [data-key-body] [data-price] {
+  padding-inline: 4px;
+  border-radius: 4px;
+  border: 1px solid var(--edge-box);
+}
+
+[data-battle-root] [data-battle-window].flyout[data-battle-panel='menu'],
+[data-phone-battle]
+  [data-battle-window].flyout:is(
+    [data-battle-panel='map'],
+    [data-battle-panel='equipment']
+  ) {
+  grid-area: under-bar / rail-start / foot / rail-end;
+  place-self: start center;
+  margin-top: calc(44px - 54px);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+[data-battle-root]:not([data-phone-battle])
+  [data-battle-window].flyout[data-battle-panel='menu'] {
+  width: 272px;
+}
+/* Single actions can finish the first row. Keep confirmations full width. */
+.flyout .danger:not(:has([data-order-confirmation], [data-withdraw-options])) {
+  flex-basis: auto;
+}
+@container battle (height < 400px) and (orientation: landscape) {
+  [data-phone-battle]
+    [data-battle-window].flyout[data-phone-menu]:not(
+      [data-battle-panel='volley']
+    ) {
+    justify-self: end;
+  }
+}
+
+/* The pad spans three 44px keys with two 2px gutters. Keep both answers
+   beside it and leave no scroll between the question and the red check. */
+[data-phone-battle]
+  [data-battle-window].flyout[data-phone-menu]:has([data-withdraw-options]) {
+  width: 236px;
+  max-height: 144px;
+}
+
+[data-phone-battle]
+  [data-battle-window].flyout:is(
+    [data-battle-panel='map'],
+    [data-battle-panel='equipment']
+  ):not(
+    :has(
+      [data-key-body]:not([hidden]),
+      details[open],
+      [data-order-confirmation]
+    )
+  ) {
+  width: max-content;
+  max-width: min(100%, 236px);
+}
+
+/* The concede question and both its answers show whole: the phone menu's
+   height cap would cut them off, so the menu takes its grid area meanwhile. */
+[data-phone-battle]
+  [data-battle-window].flyout[data-phone-menu]:has(
+    [data-testid='concede-confirm-text']
+  ) {
+  max-height: 100%;
 }

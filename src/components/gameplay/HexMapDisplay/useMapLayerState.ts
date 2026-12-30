@@ -43,6 +43,7 @@ export interface IMapLayerInteractionState {
 export function useMapLayerState(
   initialProjectionMode: MapProjectionMode,
   initialFiringArcs?: boolean,
+  automaticArcs = true,
 ): {
   readonly layers: IMapLayerInteractionState;
   readonly manualHeading: boolean;
@@ -71,12 +72,22 @@ export function useMapLayerState(
       return prev.step === step ? prev : { step, manual: true };
     });
   }, []);
-  const [layerState, setLayerState] = useState<IMapLayerStateById>(() => {
+  // A player's layer choice persists. Only the automatic view follows the phase.
+  const [manualArcs, setManualArcs] = useState(initialFiringArcs !== undefined);
+  const [savedLayers, setLayerState] = useState<IMapLayerStateById>(() => {
     const layers = defaultMapLayers(initialProjectionMode);
     return initialFiringArcs === undefined
       ? layers
       : setMapLayerVisibility(layers, 'firingArcs', initialFiringArcs);
   });
+
+  const layerState = useMemo(
+    () =>
+      manualArcs || automaticArcs
+        ? savedLayers
+        : setMapLayerVisibility(savedLayers, 'firingArcs', false),
+    [manualArcs, automaticArcs, savedLayers],
+  );
 
   useEffect(() => {
     setProjectionMode(initialProjectionMode);
@@ -84,13 +95,15 @@ export function useMapLayerState(
 
   const setLayerVisibility = useCallback(
     (id: MapLayerId, next: React.SetStateAction<boolean>) => {
+      const automatic = id === 'firingArcs' && !manualArcs;
+      if (automatic) setManualArcs(true);
       setLayerState((prev) => {
-        const current = prev[id].visible;
+        const current = automatic ? automaticArcs : prev[id].visible;
         const visible = typeof next === 'function' ? next(current) : next;
         return setMapLayerVisibility(prev, id, visible);
       });
     },
-    [],
+    [manualArcs, automaticArcs],
   );
 
   const setShowMovementOverlay = useCallback<

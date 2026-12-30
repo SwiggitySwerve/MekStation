@@ -1,0 +1,44 @@
+.viewer {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100dvh;
+}
+.playback {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+/* Keep the full map height on a short landscape phone. The same playback
+   controls run down the short edge, clear of the map and unit record. */
+@media (orientation: landscape) and (min-width: 500px) and (height < 400px) {
+  .viewer {
+    flex-direction: row;
+  }
+  .playback,
+  .playback [data-battle-playback] {
+    flex-direction: column;
+  }
+  .playback {
+    width: calc(44px + env(safe-area-inset-right));
+    padding-right: env(safe-area-inset-right);
+    text-align: center;
+  }
+  .playback > span {
+    font-size: 12px;
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+  }
+  .playback select {
+    font-size: 12px;
+    background-position: right 2px center;
+    background-size: 14px;
+    min-width: 44px;
+    width: 44px;
+    padding: 0 12px 0 0;
+    text-align: center;
+  }
+}

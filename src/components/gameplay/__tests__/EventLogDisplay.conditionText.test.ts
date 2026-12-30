@@ -23,6 +23,33 @@ const line = (type: GameEventType, payload: unknown) =>
   );
 
 it.each<[GameEventType, Record<string, unknown>, string]>([
+  [GameEventType.TurnStarted, {}, 'Round 3 started'],
+  [GameEventType.TurnEnded, {}, 'Round 3 ended'],
+  [
+    GameEventType.PhaseChanged,
+    { fromPhase: GamePhase.Heat, toPhase: GamePhase.End },
+    'End of Round begins',
+  ],
+  [
+    GameEventType.ArtilleryFired,
+    { attackerId: 'a', weaponName: 'Arrow IV', landsTurn: 5 },
+    'Atlas fires its Arrow IV; the shell lands in round 5',
+  ],
+  [
+    GameEventType.BlueShieldChecked,
+    { unitId: 'a', turnsUsed: 4 },
+    'Atlas: Blue Shield running, round 4',
+  ],
+  [
+    GameEventType.UnitOrderGiven,
+    { unitId: 'a', order: 'ecm' },
+    'ECM suite on ECM from next round',
+  ],
+  [
+    GameEventType.UnitOrderGiven,
+    { unitId: 'a', order: 'detonate-charges' },
+    'Demolition charges explode at the end of the round',
+  ],
   [GameEventType.UnitBoarded, { unitId: 'a', carrierId: 'b' }, 'Got on Raven'],
   [GameEventType.UnitGotOff, { unitId: 'a', carrierId: 'b' }, 'Got off Raven'],
   [
@@ -33,7 +60,7 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   [
     GameEventType.EquipmentSwitched,
     { unitId: 'a', weaponId: 'coolant-pod:dump', on: true },
-    'Atlas uses a coolant pod this turn',
+    'Atlas uses a coolant pod this round',
   ],
   [
     GameEventType.AmmoConsumed,
@@ -331,7 +358,7 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
       controlSide: 'neutral',
       holdProgress: 1,
     },
-    'Objective: Nobody holds it, 1 turn held (GM)',
+    'Objective: Nobody holds it, 1 round held (GM)',
   ],
   [
     GameEventType.AmmoConsumed,

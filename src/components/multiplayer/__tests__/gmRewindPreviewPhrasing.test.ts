@@ -58,6 +58,18 @@ describe('rewind refusal phrasing', () => {
     }
   });
 
+  it('explains an empty history without asking the GM to finish a round', () => {
+    expect(
+      describeRewindRefusal({
+        kind: 'refused',
+        reason: 'no-authoritative-history',
+        detail: 'x',
+      }),
+    ).toBe(
+      'There is no battle history to rewind yet. Try again after the first order.',
+    );
+  });
+
   it('gives every refusal its own sentence', () => {
     const sentences = GM_REWIND_REFUSAL_REASONS.map((reason) =>
       describeRewindRefusal({ kind: 'refused', reason, detail: 'x' }),
@@ -98,7 +110,13 @@ describe('rewind blast radius', () => {
 
   it.each([
     [[], [], 'Nobody will see a difference.', 'No saved record'],
-    [['pid_guest'], [], '1 person will see', 'No saved record'],
+    [['pid_guest'], [], 'Players may see a change.', 'No saved record'],
+    [
+      ['host', 'guest', 'observer'],
+      [],
+      'Players may see a change.',
+      'No saved record',
+    ],
     [[], [artifact()], 'Nobody will see a difference.', '1 saved record of'],
   ])(
     'tells people (%j) and records (%j) apart',
@@ -108,6 +126,7 @@ describe('rewind blast radius', () => {
         PLACE,
       );
       expect(summary).toContain(people);
+      expect(summary).not.toMatch(/\d+ (?:people|person)/);
       expect(summary).toContain(records);
     },
   );

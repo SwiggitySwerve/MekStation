@@ -12,7 +12,9 @@
 .cluster {
   position: absolute;
   top: calc(var(--map-controls-top, 0px) + max(12px, env(safe-area-inset-top)));
-  right: max(12px, env(safe-area-inset-right));
+  right: calc(
+    var(--map-controls-right, 0px) + max(12px, env(safe-area-inset-right))
+  );
   /* Above the minimap and other later overlays, so an open flyout wins. */
   z-index: 20;
   /* The cluster is the strip's box; the flyouts sit outside it. */
@@ -25,6 +27,8 @@
 }
 
 .strip {
+  composes: window from '../compactBattle/BattleWindow.module.css';
+  composes: marksOpen from '../compactBattle/BattleButton.module.css';
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -34,8 +38,6 @@
   padding: 2px;
   border: 1px solid color-mix(in srgb, var(--tactical-border) 60%, transparent);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--tactical-surface) 56%, transparent);
-  backdrop-filter: blur(2px);
   color: var(--tactical-text-secondary);
   transition:
     background-color 0.15s ease-in-out,
@@ -45,7 +47,6 @@
 /* Hover or keyboard focus lifts the contrast for reading the icons. */
 .strip:hover,
 .strip:focus-within {
-  background: color-mix(in srgb, var(--tactical-surface) 86%, transparent);
   border-color: var(--tactical-border);
 }
 
@@ -59,20 +60,9 @@
   background: transparent;
 }
 
-/*
- * Resting buttons stay clear. The transparent rest is unlayered, so it also
- * beats the shared tone utilities; hover and an open toggle restate theirs.
- */
 .strip button:hover {
-  background: color-mix(
-    in srgb,
-    var(--tactical-surface-raised) 80%,
-    transparent
-  );
+  background: color-mix(in srgb, var(--tactical-text) 12%, transparent);
   color: var(--tactical-text-strong);
-}
-.strip button[data-control-tone='layer-active'] {
-  background: color-mix(in srgb, var(--tactical-primary) 15%, transparent);
 }
 
 /* Short maps: one top-right row of the same four buttons. */
@@ -89,7 +79,7 @@
 }
 
 .heading {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -113,7 +103,8 @@
 }
 
 /* Below the row, right-aligned, so it never covers the row itself. */
-.row ~ .flyout {
+.row ~ .flyout,
+.flyout[data-camera-view] {
   top: calc(100% + 6px);
   right: 0;
   max-height: calc(
@@ -159,11 +150,11 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.flyout
+.flyout:not([data-camera-view])
   [data-testid='projection-toggle'][data-map-projection-target-mode='isometric2d']::after {
   content: '2.5D';
 }
-.flyout
+.flyout:not([data-camera-view])
   [data-testid='projection-toggle'][data-map-projection-target-mode='topDown']::after {
   content: '2D';
 }
@@ -194,6 +185,70 @@
 }
 /* Tabletop shows the compass needle alone; its label stays in the turns. */
 .flyout [data-testid='tabletop-compass'] + span {
+  display: none;
+}
+
+/* The guide shares one small View window with the key. */
+.guideView {
+  composes: taps marksOpen from '../compactBattle/BattleButton.module.css';
+}
+.flyout[data-camera-view] {
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  min-width: max-content;
+  scrollbar-width: thin;
+}
+.flyout[data-camera-view] button {
+  grid-column: auto;
+  justify-content: center;
+  height: 44px;
+  color: var(--tactical-text-strong);
+}
+.flyout[data-camera-view] [data-testid='projection-tabletop'] > span {
+  display: none;
+}
+.flyout[data-camera-view] .zoomRow {
+  grid-column: span 2;
+  gap: 2px;
+}
+.flyout[data-camera-view] [data-testid='isometric-rotation-controls'] {
+  grid-column: span 3;
+}
+.flyout[data-camera-view] [data-testid='tabletop-compass'] {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+.flyout[data-camera-view] [data-paint-key] {
+  display: contents;
+}
+/* Replace the camera rows with the arc swatches. Keeping the toggle on
+   its own row lets a second tap return to the same camera controls. */
+.flyout[data-camera-view]:has([data-key-body]:not([hidden]))
+  > :is(
+    button:not([data-testid='tabletop-details-toggle']),
+    .zoomRow,
+    [data-camera-rotation-view]
+  ) {
+  display: none;
+}
+.flyout[data-camera-view] [data-key-body] {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-content: center;
+  min-height: 90px;
+  padding-inline: 4px;
+  color: var(--tactical-text-strong);
+  pointer-events: auto;
+}
+.flyout[data-camera-view] [data-key-body] ul {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.flyout[data-camera-view] [data-key-body][hidden] {
   display: none;
 }
 
@@ -228,7 +283,7 @@
 .hint {
   max-width: 220px;
   padding: 0 8px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.2;
   white-space: normal;
 }
@@ -247,13 +302,14 @@
   border-radius: 50%;
   color: var(--tactical-surface);
   background: var(--tactical-primary);
-  font-size: 10px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   pointer-events: none;
 }
 
 /* The short-map row leaves 10px between layers and the camera. */
 .layers {
+  composes: window from '../compactBattle/BattleWindow.module.css';
   position: absolute;
   z-index: 15;
   top: calc(var(--map-controls-top, 0px) + max(12px, env(safe-area-inset-top)));
@@ -262,10 +318,6 @@
   align-items: center;
   border-radius: 12px;
   padding: 2px;
-  background: color-mix(in srgb, var(--tactical-surface) 56%, transparent);
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--tactical-border) 60%, transparent);
-  backdrop-filter: blur(2px);
   pointer-events: none;
 }
 @media (min-width: 640px) {
@@ -296,14 +348,10 @@
   z-index: -1;
   border-radius: inherit;
   border: 1px solid transparent;
-  background: color-mix(in srgb, var(--tactical-surface) 32%, transparent);
-}
-.layers button[aria-pressed='true'] {
-  color: var(--tactical-primary);
 }
 .layers button[aria-pressed='true']::before {
-  border-color: var(--tactical-primary);
-  background: color-mix(in srgb, var(--tactical-primary) 13%, transparent);
+  border-color: currentColor;
+  background: color-mix(in srgb, var(--tactical-text) 13%, transparent);
 }
 .layers button[aria-pressed='true']::after {
   content: '';
@@ -322,8 +370,6 @@
   top: calc(max(12px, env(safe-area-inset-top)) + 60px);
   flex-direction: column;
   padding: 0;
-  background: color-mix(in srgb, var(--tactical-surface) 58%, transparent);
-  box-shadow: inset 0 0 0 1px #ffffff40;
 }
 .layers[data-layer-layout='rail'] button::before {
   border: 0;
@@ -332,21 +378,21 @@
 .layers[data-layer-layout='rail'] button[aria-pressed='true']::before {
   border-left: 3px solid currentColor;
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--tactical-primary) 19%, transparent);
+  background: color-mix(in srgb, var(--tactical-text) 19%, transparent);
 }
 .layers[data-layer-layout='rail'] button[aria-pressed='true']::after {
   display: none;
 }
 .layers button:is(:hover, :focus-visible)::before {
-  background: var(--tactical-surface-raised);
+  background: color-mix(in srgb, var(--tactical-text) 12%, transparent);
   border-color: currentColor;
 }
 .layers button[aria-pressed='true']:is(:hover, :focus-visible)::before {
-  background: color-mix(in srgb, var(--tactical-primary) 24%, transparent);
+  background: color-mix(in srgb, var(--tactical-text) 24%, transparent);
   border-color: currentColor;
 }
 .layers button:focus-visible {
-  outline: 2px solid var(--tactical-primary);
+  outline: 2px solid currentColor;
   outline-offset: -1px;
 }
 /* Keep the sides clear for unit names and destinations on a phone. At
@@ -356,7 +402,9 @@
     top: calc(
       var(--map-controls-top, 0px) + max(10px, env(safe-area-inset-top))
     );
-    right: max(6px, env(safe-area-inset-right));
+    right: calc(
+      var(--map-controls-right, 0px) + max(6px, env(safe-area-inset-right))
+    );
   }
   .strip:not(.row, [data-camera-only]) {
     display: grid;

@@ -100,7 +100,7 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
     await userEvent.click(button);
     expect(question()).toBeVisible();
     expect(question()).toHaveTextContent(
-      'This unit fires no weapons this turn.',
+      'This unit fires no weapons this round.',
     );
     await userEvent.click(
       within(question()).getByRole('button', { name: 'Cancel' }),
@@ -143,7 +143,7 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
 
     await userEvent.click(button);
     expect(question()).toBeVisible();
-    expect(question()).toHaveTextContent('Takes effect next turn.');
+    expect(question()).toHaveTextContent('Takes effect next round.');
     expect(actor(battle).pendingStealthArmorOn).toBeUndefined();
     await userEvent.click(
       within(question()).getByRole('button', {
@@ -162,7 +162,7 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Switch to ECCM' }),
     );
-    expect(question()).toHaveTextContent('Takes effect next turn.');
+    expect(question()).toHaveTextContent('Takes effect next round.');
     expect(actor(battle).pendingECMMode).toBeUndefined();
     await userEvent.click(
       within(question()).getByRole('button', {
@@ -174,7 +174,7 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
     if (surface === 'board') {
       await userEvent.click(screen.getByTestId('compact-unit'));
       expect(screen.getByTestId('unit-systems')).toHaveTextContent(
-        'ECM Suite: ECM, ECCM from next turn',
+        'ECM Suite: ECM, ECCM from next round',
       );
     }
   });
@@ -195,7 +195,7 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
     await userEvent.clear(number);
     await userEvent.type(number, '3');
     expect(question()).toHaveTextContent(
-      `3 of ${men} troopers die. The other ${men - 3} make no attack this turn. No other unit is harmed.`,
+      `3 of ${men} troopers die. The other ${men - 3} make no attack this round. No other unit is harmed.`,
     );
     await userEvent.click(
       within(question()).getByRole('button', {
@@ -240,7 +240,7 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
       screen.getByRole('button', { name: label(large.damage) }),
     );
     expect(question()).toHaveTextContent(
-      `The building at ${q},${r} takes ${large.damage} damage at the end of this turn. The other charges stay.`,
+      `The building at ${q},${r} takes ${large.damage} damage at the end of this round. The other charges stay.`,
     );
     await userEvent.click(
       within(question()).getByRole('button', {

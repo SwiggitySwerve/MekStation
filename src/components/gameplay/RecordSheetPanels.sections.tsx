@@ -1,25 +1,28 @@
 /**
  * Section pieces of the friendly gameplay record sheet: the accent
  * section heading, the armor/structure location table (with an aircraft's
- * Structural Integrity below it), the weapon table and pilot abilities.
+ * Structural Integrity as its final row), the weapon table and pilot abilities.
  */
-import React from 'react';
+import React, { useContext } from 'react';
 
 import type { IPilotSpaSummary, IWeaponStatus } from '@/types/gameplay';
 
 import type { RecordSheetLocationProjection } from './recordSheetLiveFacts';
 import type { WeaponNameMode } from './weaponDisplayName';
 
-import { LocationStatusRow } from './RecordSheetPanels.locations';
+import { SheetHosts } from './compactBattle/SheetNavigation';
+import { damagedLocation } from './recordSheet.helpers';
 import {
-  LOCATION_ROW,
-  locationGrid,
+  ArmorReadingRow,
+  ArmorTable,
+  LocationStatusRow,
+} from './RecordSheetPanels.locations';
+import {
   SHEET_COLUMN_LABEL,
   SHEET_LABEL,
   SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
-import { RemainingPoints } from './RemainingPoints';
 import { WeaponRow } from './WeaponRow';
 import weaponStyles from './WeaponRow.module.css';
 
@@ -38,7 +41,7 @@ export function SheetHeading({
   readonly className?: string;
 }): React.ReactElement {
   return (
-    <div className={`mb-1.5 flex items-center gap-2 ${className}`}>
+    <div className={`mb-1 flex items-center gap-2 ${className}`}>
       <span
         aria-hidden="true"
         className="bg-tactical-primary h-2.5 w-[3px] shrink-0 rounded-full"
@@ -60,6 +63,7 @@ export function LocationRows({
   readonly locations: RecordSheetLocationProjection;
   readonly damageHitsByLocation: Record<string, number>;
 }): React.ReactElement {
+  const pinned = useContext(SheetHosts);
   if (locations.status === 'unavailable') {
     return (
       <p
@@ -82,61 +86,45 @@ export function LocationRows({
     (row) => row.structure !== undefined,
   );
   const integrity = locations.structuralIntegrity;
-  const table = (
-    <div
-      role="table"
-      aria-label={
+  // Keep the standalone sheet in construction order. Stable sorting preserves
+  // that order within each group without changing the shared projection.
+  const rows = pinned
+    ? [...locations.rows].sort(
+        (a, b) => Number(damagedLocation(b)) - Number(damagedLocation(a)),
+      )
+    : locations.rows;
+  return (
+    <ArmorTable
+      label={
         hasStructure ? 'Armor and structure by location' : 'Armor by location'
       }
-      className={`@container/armor overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+      heading={
+        <>
+          Loc<span className="@max-[14rem]/armor:sr-only">ation</span>
+        </>
+      }
+      hasRear={hasRear}
+      hasStructure={hasStructure}
     >
-      <div role="rowgroup">
-        <div
-          role="row"
-          className={`${locationGrid(hasRear, hasStructure)} ${LOCATION_ROW} border-b ${SHEET_TONE.border} ${SHEET_COLUMN_LABEL}`}
-        >
-          <span role="columnheader">
-            Loc<span className="@max-[14rem]/armor:sr-only">ation</span>
-          </span>
-          <span role="columnheader" className="text-right">
-            Armor
-          </span>
-          {hasRear && (
-            <span role="columnheader" className="text-right">
-              Rear
-            </span>
-          )}
-          {hasStructure && (
-            <span role="columnheader" className="text-right">
-              Structure
-            </span>
-          )}
-        </div>
-      </div>
-      <div role="rowgroup" className={`divide-y ${SHEET_TONE.rowDivider}`}>
-        {locations.rows.map((loc) => (
-          <LocationStatusRow
-            key={loc.location}
-            {...loc}
-            noRearColumn={!hasRear}
-            damageHitCount={damageHitsByLocation[loc.location] ?? 0}
-          />
-        ))}
-      </div>
-    </div>
-  );
-  if (!integrity) return table;
-  return (
-    <>
-      {table}
-      <p
-        className={`mt-1.5 flex justify-between rounded-md border px-2.5 py-1.5 text-[13px] font-medium ${SHEET_TONE.border} ${SHEET_TONE.card}`}
-        data-testid="structural-integrity"
-      >
-        <span>Structural Integrity</span>
-        <RemainingPoints current={integrity.current} max={integrity.max} />
-      </p>
-    </>
+      {rows.map((loc) => (
+        <LocationStatusRow
+          key={loc.location}
+          {...loc}
+          compact={!!pinned}
+          noRearColumn={!hasRear}
+          damageHitCount={damageHitsByLocation[loc.location] ?? 0}
+        />
+      ))}
+      {integrity && (
+        <ArmorReadingRow
+          label="Structural Integrity"
+          testId="structural-integrity"
+          current={integrity.current}
+          max={integrity.max}
+          compact={!!pinned}
+        />
+      )}
+    </ArmorTable>
   );
 }
 
@@ -154,18 +142,18 @@ export function SpecialPilotAbilitiesSection({
       </SheetHeading>
       {spas && spas.length > 0 ? (
         <ul
-          className={`overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
+          className={`overflow-hidden border-t ${SHEET_TONE.border} divide-y ${SHEET_TONE.rowDivider}`}
           data-testid="spa-list"
         >
           {spas.map((spa) => (
             <li
               key={spa.id}
-              className="px-2.5 py-1.5"
+              className="px-2 py-2"
               data-testid={`spa-row-${spa.id}`}
               title={spa.description}
             >
               <span
-                className={`block text-[13px] font-medium ${SHEET_TONE.textStrong}`}
+                className={`block text-sm font-normal ${SHEET_TONE.textStrong}`}
                 data-testid={`spa-label-${spa.id}`}
               >
                 {spa.displayLabel}
@@ -201,6 +189,7 @@ export function WeaponTable({
       className={`mt-3 ${weaponStyles.section}`}
       hidden={hidden}
       data-testid="weapons-section"
+      data-compact-names={names === 'compact' || undefined}
       data-full-names={names === 'full' || undefined}
       tabIndex={-1}
     >
@@ -209,7 +198,7 @@ export function WeaponTable({
         <div
           role="table"
           aria-label="Weapons"
-          className={`${weaponStyles.table} rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
+          className={`${weaponStyles.table} border-t ${SHEET_TONE.border} divide-y ${SHEET_TONE.rowDivider}`}
         >
           <div
             role="row"

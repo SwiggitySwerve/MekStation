@@ -72,6 +72,7 @@ export function FacingPickerOverlay({
       selected={selected}
       onSelect={onSelect}
       steps={steps}
+      padInPlace={surface?.padInPlace}
       turning={surface?.turning}
       toggleTurning={surface?.toggleTurning}
     />

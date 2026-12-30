@@ -26,3 +26,19 @@ it('distinguishes a pending fit from a player turn as the phone changes orientat
   expect(state().layers.isometricRotationStep).toBe(1);
   expect(state().manualHeading).toBe(true);
 });
+
+it('uses the phase default until the player explicitly chooses firing arcs', () => {
+  const { result, rerender } = renderHook(
+    (show: boolean) => useMapLayerState('tabletop', undefined, show),
+    { initialProps: true },
+  );
+  rerender(false);
+  expect(result.current.layers.showFiringArcOverlay).toBe(false);
+  act(() => result.current.layers.setShowFiringArcOverlay((v) => !v));
+  expect(result.current.layers.showFiringArcOverlay).toBe(true);
+  rerender(true);
+  act(() => result.current.layers.setLayerVisibility('firingArcs', false));
+  rerender(false);
+  rerender(true);
+  expect(result.current.layers.showFiringArcOverlay).toBe(false);
+});

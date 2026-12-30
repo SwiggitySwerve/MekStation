@@ -7,6 +7,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React, { useState } from 'react';
 
+import {
+  BattleSurface,
+  type IBattleSurface,
+} from '@/components/gameplay/compactBattle/BattleSurface';
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 import { Facing, GameSide, MovementType } from '@/types/gameplay';
 import {
@@ -19,6 +23,7 @@ import {
   ACTORS,
   makeLog,
   renderFloating,
+  scrollLog,
 } from './EventLogDisplay.windowing.test-helpers';
 
 function Controlled({ count }: { count: number }): React.ReactElement {
@@ -74,6 +79,68 @@ function visibleText(row: HTMLElement) {
 }
 
 describe('EventLogDisplay floating drawer', () => {
+  it('uses battle focus for the drawer actions and search controls', () => {
+    renderFloating(2000);
+    fireEvent.click(trigger());
+    scrollLog(28 * 500);
+    const close = screen.getByTestId('event-log-close');
+    const latest = screen.getByTestId('event-log-jump-latest');
+    const controls = [
+      close,
+      latest,
+      search(),
+      screen.getByTestId('event-log-search-prev'),
+      screen.getByTestId('event-log-search-next'),
+    ];
+    expect(
+      controls
+        .filter((control) => control.className.includes('ring-accent'))
+        .map((control) => control.dataset.testid),
+    ).toEqual([]);
+    expect(screen.getByRole('dialog')).toHaveClass('window');
+    expect(close).toHaveAttribute('title', 'Close event log (Esc)');
+  });
+
+  it('keeps the phone history readable before search and preserves the active result across visits', () => {
+    render(
+      <BattleSurface.Provider
+        value={{ historyOpen: 'corner' } as IBattleSurface}
+      >
+        <Controlled count={120} />
+      </BattleSurface.Provider>,
+    );
+    fireEvent.click(trigger());
+    const drawer = screen.getByRole('dialog');
+    expect(drawer).toHaveAttribute('data-phone-log');
+    expect(screen.getByTestId('event-log-close')).toHaveFocus();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    const list = screen.getByRole('list');
+    expect(list).toBeVisible();
+    expect(drawer.querySelector('[data-wheel-rim]')).toBeInTheDocument();
+    const expand = screen.getByRole('button', { name: 'Search event log' });
+    expect(expand).toHaveTextContent(/^$/);
+    fireEvent.click(expand);
+    expect(search()).toHaveFocus();
+    expect(screen.getByRole('list')).toBe(list);
+    fireEvent.change(search(), { target: { value: 'HBK' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Next Match' }));
+    expect(screen.getByTestId('event-log-search-count')).toHaveTextContent(
+      /^2 of /,
+    );
+    fireEvent.click(screen.getByTestId('event-log-close'));
+    fireEvent.click(trigger());
+    expect(screen.getByTestId('event-log-close')).toHaveFocus();
+    expect(search()).toHaveValue('HBK');
+    expect(screen.getByTestId('event-log-search-count')).toHaveTextContent(
+      /^2 of /,
+    );
+    fireEvent.keyDown(screen.getByTestId('event-log-close'), { key: 'Escape' });
+    expect(search()).toHaveValue('');
+    expect(search()).toHaveFocus();
+    fireEvent.keyDown(search(), { key: 'Escape' });
+    expect(trigger()).toHaveFocus();
+  });
+
   it('shows an icon-only trigger whose count lives only in its title', () => {
     renderFloating(12);
     const button = trigger();
@@ -159,7 +226,7 @@ describe('EventLogDisplay floating drawer', () => {
     ]);
   });
 
-  it('shows a held position beside the pause icon and keeps the full movement sentence searchable', () => {
+  it('shows a held position beside the checked hex and keeps the full movement sentence searchable', () => {
     const hold = createMovementDeclaredEvent({
       gameId: 'evwin',
       sequence: 1,
@@ -175,7 +242,9 @@ describe('EventLogDisplay floating drawer', () => {
     renderFloating(0, { events: [hold] });
     fireEvent.click(trigger());
     const row = screen.getByTestId('event-row');
-    expect(row.querySelector('[data-icon-name="pause"]')).toBeInTheDocument();
+    expect(
+      row.querySelector('[data-icon-name="hold-position"]'),
+    ).toBeInTheDocument();
     expect(visibleText(row)).toBe('ATL-7K held position');
     expect(row).toHaveAttribute('title', 'ATL-7K Stood still (0 MP)');
     for (const value of ['stood still', 'held position']) {

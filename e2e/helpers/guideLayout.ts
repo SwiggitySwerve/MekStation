@@ -3,11 +3,22 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { expectContentFits, expectTouchTargets } from './compactLayout';
+import { expectClearBoard } from './mobileBattle';
 
 export const logButton = (page: Page): Locator =>
   page.getByRole('button', { name: /^Battle Log, step/ });
 export const optionsButton = (page: Page): Locator =>
   page.getByRole('button', { name: 'Playback Options', exact: true });
+
+/** Count the header, map controls, caption, playback and any open sheet.
+ * The demo-clear-map grid cell alone cannot see tools drawn over it. */
+export function expectGuideClear(page: Page, state: string): Promise<number> {
+  return expectClearBoard(
+    page,
+    'Guided battle ' + state,
+    page.getByTestId('guided-battle'),
+  );
+}
 
 export async function closeTool(page: Page): Promise<void> {
   await page
@@ -15,6 +26,47 @@ export async function closeTool(page: Page): Promise<void> {
     .getByRole('button', { name: 'Close', exact: true })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/** The map can meet its area budget while a tool covers half a name.
+ * Wait for the map's label measurement, including unselected neighbours. */
+export async function expectGuidedNamesClear(
+  tool: Locator,
+  selectedUnit?: string,
+): Promise<void> {
+  if (selectedUnit) {
+    await expect(
+      tool
+        .page()
+        .locator(
+          `[data-testid="tabletop-label"][data-unit-id="${selectedUnit}"] text`,
+        ),
+    ).toBeVisible();
+  }
+  await expect
+    .poll(
+      () =>
+        tool.evaluate((el) => {
+          const panel = el.getBoundingClientRect();
+          return Array.from(
+            document.querySelectorAll(
+              '[data-testid="tabletop-label"] rect:not([role])',
+            ),
+          ).flatMap((tag) => {
+            const name = tag.getBoundingClientRect();
+            return Math.min(name.right, panel.right) -
+              Math.max(name.left, panel.left) >
+              1 &&
+              Math.min(name.bottom, panel.bottom) -
+                Math.max(name.top, panel.top) >
+                1
+              ? [tag.closest('[data-unit-id]')?.getAttribute('data-unit-id')]
+              : [];
+          });
+        }),
+      { message: 'Unit names clear the open map tool' },
+    )
+    .toEqual([]);
 }
 
 /** All actions occupy one column, even when labels differ and the active
@@ -161,7 +213,7 @@ export async function expectDamageFits(page: Page): Promise<void> {
     const rect = panel.getBoundingClientRect();
     return [
       ...document.querySelectorAll(
-        '[data-testid=demo-board], [aria-label="Demo Playback"]',
+        '[data-testid=demo-clear-map], [data-testid=tabletop-mech], [data-demo-loss], [aria-label="Demo Playback"]',
       ),
     ].filter((node) => {
       const other = node.getBoundingClientRect();
@@ -174,12 +226,13 @@ export async function expectDamageFits(page: Page): Promise<void> {
   });
   expect(overlaps, 'damage leaves the board and playback clear').toBe(0);
   await expect(map).toBeInViewport({ ratio: 1 });
+  const { width, height } = page.viewportSize()!;
+  if (width < 1024 || height < 600) await expectGuideClear(page, 'damage');
   await expectContentFits(dialog);
   expect(
     await splitWords(page),
     'whole words, locations, numbers and weapon names',
   ).toEqual([]);
-  const { height } = page.viewportSize()!;
   const bounds = (await dialog.boundingBox())!;
   if (height >= 460 && (await table.locator('tbody tr').count()) <= 2) {
     expect(
@@ -211,9 +264,13 @@ export async function splitWords(page: Page): Promise<string[]> {
 
 export async function expectBoardFits(page: Page): Promise<void> {
   const surface = page.getByTestId('guided-battle');
-  const board = page.getByTestId('demo-board');
+  const board = page.getByTestId('demo-clear-map');
+  const map = (await page.getByTestId('demo-board').boundingBox())!;
+  expect(map.height).toBeGreaterThanOrEqual(page.viewportSize()!.height - 1);
+  expect(map.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 1);
   await expect(board).toBeInViewport({ ratio: 1 });
   await expect(surface).toBeInViewport({ ratio: 1 });
+  await expectGuideClear(page, 'with tools closed');
   const size = page.viewportSize()!;
   const area = (await board.boundingBox())!;
   if (size.width >= 560 && size.height < 600) {

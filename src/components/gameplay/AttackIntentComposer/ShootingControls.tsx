@@ -161,6 +161,7 @@ export function ShootingControls({
     shooter,
     target,
     rows,
+    sharedReach: shooting?.reach,
     shown: { weaponId: selected?.weaponId, choices },
     waiting: !!step?.pending,
     onFill: select,
@@ -170,8 +171,15 @@ export function ShootingControls({
   const hint = allKnown
     ? fireHint
     : 'Target no longer visible. Undo that order.';
+  let nextStep: string | undefined;
+  if (!gated && !refusal && intent.assignments.length === 0) {
+    if (!target && menu.enemies.length) nextStep = 'Pick a target';
+    if (menu.enemies.some((enemy) => enemy.id === target && enemy.reach > 0))
+      nextStep = 'Add a weapon';
+  }
   const quad = unit.isQuad ?? false;
   const phone = surface?.phone;
+  const panelOpen = floating && !!surface?.panel;
 
   const directions = turrets ? (
     <TurretControls unit={unit} turrets={turrets} onSetTurret={onSetTurret} />
@@ -221,7 +229,7 @@ export function ShootingControls({
         step.edit();
       }}
     >
-      <AppIcon name="lock" className="size-5" />
+      <AppIcon name="unlock" />
     </button>
   );
 
@@ -232,10 +240,10 @@ export function ShootingControls({
       aria-label="Attack intent composer"
       data-testid="attack-intent-composer"
       className={floating ? styles.shooting : styles.docked}
-      hidden={floating && !!surface?.panel}
+      hidden={panelOpen && !surface?.desktop}
     >
       {airOrders}
-      {phone ? (
+      {surface?.showPanel ? (
         !step?.pending && (
           <BattleOutlet into="shotDetails">{details}</BattleOutlet>
         )
@@ -272,6 +280,7 @@ export function ShootingControls({
               </span>
             )}
             <WeaponWheel
+              hidden={panelOpen}
               menu={menu}
               target={target}
               primary={groups.find((g) => g.isPrimary)?.targetId}
@@ -284,8 +293,9 @@ export function ShootingControls({
               onBack={() => focusTarget(null)}
               onSelect={select}
               onPreview={shooting?.previewWeapon}
+              onBrowse={shooting?.browseTarget}
               look={
-                phone && (
+                surface?.showPanel && (
                   <button
                     type="button"
                     className={styles.button}
@@ -310,6 +320,7 @@ export function ShootingControls({
                 names={names}
                 canFire={fireEnabled && allKnown}
                 hint={hint}
+                nextStep={nextStep}
                 holdDisabled={gated}
                 undo={menu.undo}
                 onFire={onFire}
@@ -327,9 +338,8 @@ export function ShootingControls({
     <>
       {composer}
       {floating && (phone || surface?.panel) && (
-        // The camera keeps the units clear of what can stand here: these
-        // controls while a panel replaces them, and on a phone the panel with
-        // the shot's details, before it opens.
+        // Keep the map clear of the wheel while a panel replaces it, and
+        // of the phone's shot details before they open.
         <div className={styles.shooting} aria-hidden="true">
           <div className={styles.side}>
             {surface?.panel && (

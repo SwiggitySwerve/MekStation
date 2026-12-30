@@ -19,12 +19,15 @@ import {
   optionsButton,
   closeTool,
   expectBoardFits,
+  expectGuideClear,
+  expectGuidedNamesClear,
   expectContactLabels,
   expectDamageFits,
   expectLandingPair,
   expectActionColumn,
   splitWords,
 } from './helpers/guideLayout';
+import { clearBoardPercent } from './helpers/mobileBattle';
 
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(180_000);
@@ -343,7 +346,7 @@ test.describe('Guided battle @game', () => {
     await expect(units).not.toContainText('Destroyed');
     await expect(action).not.toContainText(/destroyed|Rolled 10/);
     await expect(action.getByTitle(/last 8 points/)).toHaveCount(0);
-    await page.getByRole('button', { name: '4 vs 4' }).click();
+    await page.getByRole('combobox', { name: 'Team size' }).selectOption('4');
     await page.getByRole('button', { name: 'Pause', exact: true }).click();
     await expect(board.getByTestId('tabletop-mech')).toHaveCount(8);
     await checkFigures(board, LANCE_MODELS);
@@ -364,25 +367,31 @@ test.describe('Guided battle @game', () => {
     await frame(page, info, 'damage-wide');
     await closeTool(page);
     await expect(details).toBeFocused();
-    // Measure real, unobscured actions in the 4 vs 4 log. The former two-line
-    // rows left room for only 13 full actions at this exact viewport.
+    // The opening group fills the 4 vs 4 log, with one line for its heading.
     const log = page.getByRole('tabpanel', { name: 'Timeline' });
     const rows = await log.locator('[data-log-line]').all();
     await expectActionColumn(log);
     const sizes = await Promise.all(rows.map(shownInList));
     const visible = sizes.filter((row) => row.fully);
+    expect(sizes.filter((row) => row.partly && !row.fully)).toEqual([]);
+    await expect(page.getByLabel('Jump to Effect')).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    );
     const tallest = Math.max(...sizes.map((row) => row.height));
     await info.attach('timeline-density', {
       body: JSON.stringify({ visible: visible.length, tallest }),
       contentType: 'application/json',
     });
+    const mouseLine = 32;
+    expect(new Set(sizes.map(({ height }) => height))).toEqual(
+      new Set([mouseLine]),
+    );
+    const capacity = Math.floor((await log.boundingBox())!.height / mouseLine);
     expect(
       visible.length,
-      'whole actions visible under the sticky turn heading',
-    ).toBeGreaterThanOrEqual(27);
-    expect(sizes.every(({ height }) => height >= 24 && height <= 30)).toBe(
-      true,
-    );
+      'whole actions below the heading',
+    ).toBeGreaterThanOrEqual(capacity - 1);
     expect(
       (await shownInList(log.locator('[aria-current="step"]'))).fully,
     ).toBe(true);
@@ -473,6 +482,24 @@ test.describe('Guided battle @game', () => {
     const play = page.getByRole('button', { name: 'Play', exact: true });
     await expect(play).toBeVisible();
     await optionsButton(page).press('Enter');
+    const options = page.getByRole('dialog', { name: 'Playback Options' });
+    await expect(options).toBeVisible();
+    await expectGuideClear(page, 'playback options');
+    const area = (await options.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(area.width * area.height).toBeLessThanOrEqual(
+      viewport.width * viewport.height * 0.3,
+    );
+    await expectTouchTargets(options);
+    const boxes = await options
+      .getByRole('button', {
+        name: /^(Replay Step|Loop Step|Pause at Step End|Restart Demo)$/,
+      })
+      .evaluateAll((buttons) =>
+        buttons.map((b) => b.getBoundingClientRect().y),
+      );
+    expect(boxes).toHaveLength(4);
+    expect(new Set(boxes).size).toBe(1);
     await expect(
       page.getByRole('slider', { name: 'Step Progress' }),
     ).toHaveValue('0');
@@ -502,6 +529,7 @@ test.describe('Guided battle @game', () => {
       currentTitle.trim(),
     );
     const active = await shownInList(activeRow);
+    expect(active.height, 'phone-sized action with a keyboard').toBe(44);
     expect(active.fully, 'active step row clear of the sticky heading').toBe(
       true,
     );
@@ -689,7 +717,10 @@ test.describe('Guided battle @game', () => {
     await expect(page.getByTestId('tabletop-mech')).toHaveCount(8);
     for (const [width, height] of [
       [320, 720],
+      [320, 460],
+      [568, 320],
       [740, 390],
+      [1024, 540],
       [768, 1024],
     ]) {
       await page.setViewportSize({ width, height });
@@ -703,7 +734,17 @@ test.describe('Guided battle @game', () => {
       await expect(page.getByRole('tab', { name: 'Timeline' })).toBeInViewport({
         ratio: 1,
       });
+      await expectGuideClear(page, 'battle log');
+      await expectTouchTargets(page.getByRole('dialog'));
       await closeTool(page);
+      // A wide but short mouse viewport still uses the compact options.
+      if (width === 1024) {
+        await optionsButton(page).click();
+        await expect(options).toBeInViewport({ ratio: 1 });
+        await expectGuideClear(page, 'playback options');
+        await expectTouchTargets(options);
+        await closeTool(page);
+      }
       if (width === 740) await frame(page, info, 'landscape-lances');
       await expect
         .poll(() =>
@@ -761,7 +802,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/gameplay/demo');
-    await page.getByRole('button', { name: '4 vs 4' }).tap();
+    await page.getByRole('combobox', { name: 'Team size' }).selectOption('4');
   });
 
   test('steps through the full lesson with details open and no clipped words or hidden totals', async ({
@@ -788,12 +829,17 @@ test.describe('Guided battle on a touchscreen @game', () => {
       );
       expect(count).toBe(68);
       const issues: string[] = [];
+      const surface = page.getByTestId('guided-battle');
+      let leastClear = { percent: Infinity, step: 0 };
       for (let i = 0; i < count; i++) {
         if (i) await step.tap();
         const position = forward ? i + 1 : count - i;
         await expect(
           page.locator('[aria-label="Battle Progress"]'),
         ).toHaveAttribute('aria-valuenow', String(position));
+        const percent = await surface.evaluate(clearBoardPercent);
+        if (percent < leastClear.percent)
+          leastClear = { percent, step: position };
         const broken = await splitWords(page);
         const clipped = await dialog.evaluate((root) =>
           [root, ...root.querySelectorAll<HTMLElement>('*')]
@@ -811,9 +857,22 @@ test.describe('Guided battle on a touchscreen @game', () => {
           if (issues.length <= 4)
             await frame(page, info, 'layout-' + width + '-' + position);
         }
-        if (position === 36) await frame(page, info, 'heat-' + width);
+        if (position === 36) {
+          await frame(page, info, 'heat-' + width);
+          if (!forward)
+            await expect(
+              page.getByTestId('tabletop-label').locator('text').first(),
+            ).toBeVisible();
+          await expectGuidedNamesClear(dialog);
+        }
       }
       expect.soft(issues, 'all action details fit at ' + width).toEqual([]);
+      expect
+        .soft(
+          leastClear.percent,
+          `Action details at ${width} × ${height}, step ${leastClear.step}`,
+        )
+        .toBeGreaterThanOrEqual(70);
     }
   });
 
@@ -833,6 +892,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
     for (const [width, height] of [
       [390, 844],
       [320, 568],
+      [320, 460],
       [568, 320],
     ]) {
       await page.setViewportSize({ width, height });
@@ -845,6 +905,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
         page.getByTestId('demo-board').getByRole('tooltip'),
       ).toHaveCount(0);
       const dialog = page.getByRole('dialog');
+      const size = height === 460 ? '320x460' : String(width);
       for (const name of [
         /^Battle Log, step/,
         /^Units$/,
@@ -853,11 +914,12 @@ test.describe('Guided battle on a touchscreen @game', () => {
       ]) {
         await page.getByRole('button', { name }).tap();
         await expect(dialog).toBeInViewport({ ratio: 1 });
+        await expectGuideClear(page, 'large text ' + name.source);
         await expectContentFits(dialog);
         await expectTouchTargets(dialog);
         if (name.source.includes('Action Details')) {
           await expectLandingPair(dialog);
-          await frame(page, info, 'large-details-' + width);
+          await frame(page, info, 'large-details-' + size);
           await expectDamageFits(page);
         }
         if (name.source.includes('Battle Log')) {
@@ -869,7 +931,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
           await expectActionColumn(dialog);
           await expect(row.getByTitle('Death From Above')).toHaveText('DFA');
           expect((await shownInList(row)).height).toBeLessThanOrEqual(45);
-          await frame(page, info, 'large-log-' + width);
+          await frame(page, info, 'large-log-' + size);
         }
         await closeTool(page);
       }
@@ -898,6 +960,75 @@ test.describe('Guided battle on a touchscreen @game', () => {
     await frame(page, info, 'salvo-log-320');
   });
 
+  test('keeps the selected unit, camera and turn menu usable at the shortest sizes', async ({
+    page,
+  }, info) => {
+    await page.addStyleTag({ content: 'html{font-size:200% !important;}' });
+    for (const [width, height] of [
+      [320, 460],
+      [568, 320],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.getByTestId('unit-token-demo-lantern').tap();
+      const dialog = page.getByRole('dialog');
+      const selected = dialog.locator('[data-unit-id="demo-lantern"]');
+      await expect(selected).toHaveAttribute('aria-pressed', 'true');
+      await expect
+        .poll(async () => (await shownInList(selected)).fully)
+        .toBe(true);
+      await expectContentFits(dialog);
+      await expectGuideClear(page, 'selected unit');
+      await expectGuidedNamesClear(dialog, 'demo-lantern');
+      await frame(page, info, 'selected-unit-' + width);
+      await closeTool(page);
+      await expectBoardFits(page);
+      const camera = page.getByTestId('map-view-toggle');
+      await camera.tap();
+      const view = page.getByTestId('map-view-options');
+      await expect(view).toBeInViewport({ ratio: 1 });
+      await expectContentFits(view);
+      await expectTouchTargets(view);
+      await expectGuideClear(page, 'camera');
+      await expectGuidedNamesClear(view, 'demo-lantern');
+      await frame(page, info, 'camera-' + width);
+      const key = view.getByRole('button', { name: 'Map Key' });
+      const keyBounds = await key.boundingBox();
+      await key.tap();
+      await expect(key).toHaveAttribute('aria-expanded', 'true');
+      const entries = view.getByRole('listitem');
+      await expect(entries).toContainText([
+        'Front Arc',
+        'Left and Right Arcs',
+        'Rear Arc',
+      ]);
+      for (const entry of await entries.all()) {
+        await expect(entry).toBeInViewport({ ratio: 1 });
+      }
+      expect(await key.boundingBox(), 'the key folds in place').toEqual(
+        keyBounds,
+      );
+      await expectGuideClear(page, 'camera and map key');
+      await expectGuidedNamesClear(view, 'demo-lantern');
+      await expectContentFits(view);
+      await frame(page, info, 'camera-key-' + width);
+      await key.tap();
+      await expect(view.getByTestId('zoom-in-btn')).toBeInViewport({
+        ratio: 1,
+      });
+      await page.keyboard.press('Escape');
+      await expect(camera).toBeFocused();
+      const sequence = page.getByRole('navigation', { name: 'Turn Sequence' });
+      await sequence.getByRole('button').tap();
+      await expectContentFits(dialog);
+      await expectTouchTargets(dialog);
+      await expectGuideClear(page, 'turn sequence');
+      await frame(page, info, 'sequence-' + width);
+      await dialog.getByRole('button', { name: 'Go to Lock Movement' }).tap();
+      await expect(sequence).toContainText('Lock Movement');
+      await expectBoardFits(page);
+    }
+  });
+
   test('keeps armor and internal damage legible on a phone, including the last volley', async ({
     page,
   }, info) => {
@@ -912,7 +1043,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
     const table = dialog.getByRole('table', { name: 'Damage by Location' });
     await details.tap();
     await expect(table.locator('tbody tr')).toHaveCount(5);
-    await expect(dialog.getByRole('heading')).toHaveText('Volley · 8/9 hit');
+    await expect(dialog.getByRole('heading')).toHaveText('Volley · 8/9 Hit');
     await expect(table.locator('tbody tr').last()).toHaveText(
       /Bramble\s*CT\s*3\s*\+10 IS\s*−13/,
     );
@@ -1074,6 +1205,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
     const phases = page.getByRole('navigation', { name: 'Turn Sequence' });
     await phases.getByRole('button', { name: /Early Melee/ }).tap();
     await expectContentFits(dialog);
+    await expectGuideClear(page, 'turn sequence');
     await expectTouchTargets(dialog);
     await frame(page, info, 'touch-stages');
     await dialog.getByRole('button', { name: 'Go to Lock Movement' }).tap();
@@ -1084,6 +1216,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
       'aria-selected',
       'true',
     );
+    await expectGuideClear(page, 'units');
     await closeTool(page);
     await page.getByTestId('unit-token-demo-lantern').tap();
     const chosen = page
@@ -1094,6 +1227,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
     await closeTool(page);
     await optionsButton(page).tap();
     await expectTouchTargets(dialog);
+    await expectGuideClear(page, 'playback options');
     await expectContentFits(dialog);
     await frame(page, info, 'touch-options');
     await expectNoAxeViolations(page, dialog);

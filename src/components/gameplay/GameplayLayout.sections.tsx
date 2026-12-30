@@ -231,6 +231,7 @@ export function WithdrawalTrailingActions({
         !isInFlight(selectedUnit) &&
         isPlayerTurn && (
           <WithdrawDisclosure
+            key={selectedUnit.id}
             unitId={selectedUnit.id}
             onDeclareWithdrawal={(unitId, edge) => {
               interactiveSession.declareWithdrawal(unitId, edge);

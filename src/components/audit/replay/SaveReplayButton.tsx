@@ -6,7 +6,10 @@ import { useState } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
-import { Button, Notice } from '@/components/ui';
+import {
+  BattleAction,
+  BattleRow,
+} from '@/components/gameplay/compactBattle/BattleWindow';
 import { downloadTextFile } from '@/utils/downloadTextFile';
 
 import { parseNdjsonEvents } from './JsonlFileLoader';
@@ -33,12 +36,12 @@ export function SaveReplayButton({
   };
   return (
     <div className="flex flex-col items-center gap-1">
-      <Button variant="secondary" onClick={save}>
-        Save Replay
-      </Button>
-      <Notice>
-        {refused && 'This battle could not be saved as a replay file.'}
-      </Notice>
+      <BattleAction icon="download" label="Save Replay" onClick={save} />
+      {refused && (
+        <BattleRow role="alert">
+          This battle could not be saved as a replay file.
+        </BattleRow>
+      )}
     </div>
   );
 }

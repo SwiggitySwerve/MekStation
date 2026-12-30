@@ -70,6 +70,7 @@ export interface GameplayLayoutControls {
   readonly camera: ReturnType<typeof useCameraControls>;
   /** Opt-in 3D view state; while active the SVG board is hidden. */
   readonly view3d: BattleView3dMode;
+  readonly orbitZoom?: React.RefObject<((factor: number) => void) | null>;
   /** Where the player's reinforcements are to arrive. */
   readonly arrival?: IArrivalPick;
   /** Units `centerOnUnit` can show; none before the map is ready or in 3D. */
@@ -108,6 +109,15 @@ export function useGameplayLayoutControls({
   const minimapVisible = minimap[mode];
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
 
+  const orbitZoom = useRef<((factor: number) => void) | null>(null);
+  const orbit = useMemo(
+    () => ({
+      ...noopInteraction,
+      zoomBy: (factor: number) => orbitZoom.current?.(factor),
+    }),
+    [],
+  );
+  const orbitCamera = useCameraControls(orbit);
   const camera = useCameraControls(mapInteraction ?? noopInteraction);
   const view3d = useBattleView3dMode();
   // While 3D replaces the SVG board, its camera is hidden: nothing may pan,
@@ -208,6 +218,7 @@ export function useGameplayLayoutControls({
     modalOpen: helpOpen,
     enabled: mapInteraction !== null,
     boardHotkeysEnabled: svgBoardVisible,
+    orbit: view3d.active ? orbitCamera : undefined,
   });
 
   const handleMinimapCenterAt = useCallback(
@@ -228,6 +239,7 @@ export function useGameplayLayoutControls({
     arrival,
     battleLayout,
     view3d,
+    orbitZoom,
     locatedUnitIds,
     centerOnUnit,
     minimapVisible,

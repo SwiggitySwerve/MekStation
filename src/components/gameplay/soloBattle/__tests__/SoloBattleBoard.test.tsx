@@ -61,6 +61,7 @@ function renderBoard(
     onAction: jest.fn(),
     onOpponent: jest.fn(),
     onSimulate: jest.fn(),
+    onReturn: jest.fn(),
   };
   const view = render(<SoloBattleBoard {...props} />);
   return {
@@ -214,6 +215,7 @@ function openCampaign(): void {
 /** The planned weapons of the active unit, aimed at the only enemy. */
 function aim(): void {
   fireEvent.click(screen.getByTestId('lock-facing'));
+  fireEvent.click(screen.getByTestId('target-list-toggle'));
   fireEvent.click(
     within(screen.getByTestId('compact-targets')).getAllByRole('button')[0],
   );
@@ -429,13 +431,38 @@ describe('SoloBattleBoard', () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
+  it('disarms the pending campaign decision while a command is outstanding', () => {
+    const { props, rerender, onSimulate } = renderBoard(playerMovement);
+    openCampaign();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish with AI' }));
+    expect(
+      screen.getByRole('button', { name: 'Confirm Finish with AI' }),
+    ).toBeEnabled();
+    rerender(<SoloBattleBoard {...props} busy />);
+    expect(
+      screen.queryByRole('button', { name: 'Confirm Finish with AI' }),
+    ).toBeNull();
+    rerender(<SoloBattleBoard {...props} />);
+    expect(
+      screen.getByRole('button', { name: 'Finish with AI' }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: 'Confirm Finish with AI' }),
+    ).toBeNull();
+    expect(onSimulate).not.toHaveBeenCalled();
+  });
+
   it('disables every proposal while the parent is busy', () => {
     const { onAction, onSimulate } = renderBoard(playerMovement, {
       busy: true,
     });
     expect(screen.getByTestId('movement-lock-in-btn')).toBeDisabled();
     openCampaign();
-    for (const name of ['Concede Battle', 'Finish with AI'])
+    for (const name of [
+      'Concede Battle',
+      'Finish with AI',
+      'Return to Campaign',
+    ])
       expect(screen.getByRole('button', { name })).toBeDisabled();
     expect(screen.getByRole('region', { name: /Solo Battle/ })).toHaveAttribute(
       'aria-busy',
@@ -561,6 +588,7 @@ describe('SoloBattleBoard', () => {
   it('forecasts the to-hit number the server records', () => {
     renderBoard(playerWeapons);
     aim();
+    fireEvent.click(screen.getByTestId('shot-details'));
     const [ppc] = playerWeapons.deployment.playerAdapted[0].weapons.filter(
       ({ name }) => name === 'PPC',
     );

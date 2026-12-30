@@ -27,6 +27,7 @@ import {
 import { readyMount } from './compactShotFlow';
 
 interface IReach {
+  readonly need: number;
   readonly chance: number;
   readonly distance: number;
   /** The way to fire that this shot needs, where the present one falls short. */
@@ -59,6 +60,7 @@ function reachOfWeapon(
     Array.from(shots, ([id, { combat, option }]): [string, IReach] => [
       id,
       {
+        need: option.toHitNumber,
         chance: getTwoD6HitProbability(option.toHitNumber, aptitude),
         distance: combat.distance,
         mode,
@@ -114,6 +116,8 @@ export function menuReach(
 export interface IMenuEnemy {
   readonly id: string;
   readonly distance?: number;
+  /** Best available mount, without changing the order of the targets. */
+  readonly forecast?: IReach;
   /** How many weapons can hit it from here. */
   readonly reach: number;
   /** How many are aimed at it. */
@@ -136,6 +140,10 @@ export function enemiesInReach(
       return {
         id,
         distance: hits[0]?.distance,
+        forecast: hits.reduce<IReach | undefined>(
+          (best, hit) => (!best || hit.chance > best.chance ? hit : best),
+          undefined,
+        ),
         reach: hits.length,
         aimed: rows.filter((row) => row.assignedTargetId === id).length,
       };
