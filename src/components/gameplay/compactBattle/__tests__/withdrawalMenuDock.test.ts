@@ -27,6 +27,23 @@ it('uses the nearest clear side of a friendly unit', () => {
   });
 });
 
+it('moves the glass off an opponent when there is clear ground beside it', () => {
+  const opponent = new DOMRect(500, 40, 44, 44);
+  expect(withdrawalMenuOffset(menu, board, [], [], [opponent])).toEqual({
+    dx: -64,
+    dy: 0,
+  });
+});
+
+it('keeps the friendly unit clear when the only gap covers an opponent', () => {
+  const ally = new DOMRect(500, 40, 44, 44);
+  const opponent = new DOMRect(240, 40, 44, 44);
+  expect(withdrawalMenuOffset(menu, board, [ally], [], [opponent])).toEqual({
+    dx: -64,
+    dy: 0,
+  });
+});
+
 it('leaves a whole cost under the menu if there is no open ground', () => {
   const cost = new DOMRect(395, 50, 24, 14);
   expect(withdrawalMenuOffset(menu, menu, [], [cost])).toEqual({

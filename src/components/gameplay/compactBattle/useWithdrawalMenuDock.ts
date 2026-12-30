@@ -4,7 +4,11 @@ import { battleOverlayScope } from '../HexMapDisplay/useMapInteraction.fitInsets
 import { rectsOverlap } from '../tabletop/labelReserve';
 import { rectInside } from '../tabletop/labelSlots';
 import { useBattleSurface } from './BattleSurface';
-import { observeMapDock, visibleMapRects } from './observeMapDock';
+import {
+  mapUnitPieces,
+  observeMapDock,
+  visibleMapRects,
+} from './observeMapDock';
 
 /** Keep the question under the round bar if either side is clear. On a
  * narrow phone the next opening can be below the unit instead. */
@@ -13,9 +17,10 @@ export function withdrawalMenuOffset(
   bounds: DOMRect,
   keep: readonly DOMRect[],
   prices: readonly DOMRect[],
+  opponents: readonly DOMRect[] = [],
 ): { dx: number; dy: number } | undefined {
   const anchor = { dx: 0, dy: 0 };
-  const sides = [...keep, ...prices].flatMap((r) => [
+  const sides = [...keep, ...prices, ...opponents].flatMap((r) => [
     { dx: Math.floor(r.left - area.right - 4), dy: 0 },
     { dx: Math.ceil(r.right - area.left + 4), dy: 0 },
   ]);
@@ -37,6 +42,7 @@ export function withdrawalMenuOffset(
   // question, keep its edge between costs so no number is split in two.
   let nearest;
   let whole;
+  let overOpponent;
   for (const offset of offsets) {
     const moved = new DOMRect(
       area.x + offset.dx,
@@ -51,10 +57,13 @@ export function withdrawalMenuOffset(
       continue;
     nearest ??= offset;
     const covered = prices.filter((r) => rectsOverlap(moved, r, -1));
-    if (!covered.length) return offset;
-    if (covered.every((r) => rectInside(r, moved, -1))) whole ??= offset;
+    if (!covered.length) {
+      // An enemy tint under a compass key can look like a selection.
+      if (!opponents.some((r) => rectsOverlap(moved, r))) return offset;
+      overOpponent ??= offset;
+    } else if (covered.every((r) => rectInside(r, moved, -1))) whole ??= offset;
   }
-  return whole ?? nearest;
+  return overOpponent ?? whole ?? nearest;
 }
 
 /** Reserve the question's footprint before the first tap. The opener and
@@ -74,9 +83,13 @@ export function useWithdrawalMenuDock(
     if (!menu) return;
     const board = battleOverlayScope(menu);
     const units = [unitId];
+    const opponents: string[] = [];
     sides?.forEach((side, id) => {
-      if (id !== unitId && side === sides.get(unitId)) units.push(id);
+      if (id === unitId) return;
+      if (side === sides.get(unitId)) units.push(id);
+      else opponents.push(id);
     });
+    const contacts = mapUnitPieces(board, opponents);
     // Unlike tabletop labels, Orbit's names are projected over the board
     // independently of this menu. Reserve those along with the figures.
     const names = [
@@ -84,7 +97,7 @@ export function useWithdrawalMenuDock(
         '[data-testid="battle-view-3d"] svg[data-unit-id]',
       ),
     ].filter((tag) => units.includes(tag.dataset.unitId!));
-    const stop = observeMapDock(board, menu, units, names, (keep) => {
+    const stop = observeMapDock(board, menu, units, names, (keep, figures) => {
       const box = menu.getBoundingClientRect();
       const style = getComputedStyle(menu);
       const px = (key: string) => parseFloat(style.getPropertyValue(key));
@@ -115,6 +128,7 @@ export function useWithdrawalMenuDock(
         bounds,
         keep,
         prices,
+        [...visibleMapRects(contacts), ...figures],
       );
       const left = offset?.dx ? offset.dx + 'px' : '';
       const top = offset?.dy ? offset.dy + 'px' : '';

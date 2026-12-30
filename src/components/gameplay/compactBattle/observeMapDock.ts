@@ -12,6 +12,17 @@ export function visibleMapRects(nodes: Iterable<Element | null>): DOMRect[] {
   return rects;
 }
 
+export function mapUnitPieces(
+  board: Element,
+  units: readonly (string | null | undefined)[],
+): SVGGraphicsElement[] {
+  return [
+    ...board.querySelectorAll<SVGGraphicsElement>('[data-token-map-position]'),
+  ].filter(({ dataset }) =>
+    units.some((id) => id && dataset.testid === 'unit-token-' + id),
+  );
+}
+
 /** Measure only the visible pieces and marks on this board. A panel may
  * change edges as the camera turns or zooms, without moving the map. */
 export function observeMapDock(
@@ -26,11 +37,7 @@ export function observeMapDock(
   ) => void,
   sections: readonly (Element | null)[] = [],
 ): () => void {
-  const pieces = [
-    ...board.querySelectorAll<SVGGraphicsElement>('[data-token-map-position]'),
-  ].filter(({ dataset }) =>
-    units.some((id) => id && dataset.testid === 'unit-token-' + id),
-  );
+  const pieces = mapUnitPieces(board, units);
   const orbit = board.querySelector('[data-testid="battle-view-3d"]');
   const measure = (orbitFrame = false) => {
     const keep = visibleMapRects([...pieces, ...marks]);
