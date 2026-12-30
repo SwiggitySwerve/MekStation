@@ -6,6 +6,8 @@
 import * as path from 'node:path';
 import * as ts from 'typescript';
 
+import { blankRanges } from './comment-ranges.cjs';
+
 function scriptKind(file: string): ts.ScriptKind {
   const ext = path.extname(file);
   if (ext === '.tsx') return ts.ScriptKind.TSX;
@@ -59,14 +61,18 @@ export function stripComments(source: string, file = 'file.tsx'): string {
 }
 
 export function stripParsedComments(sf: ts.SourceFile): string {
+  return blankRanges(sf.text, commentRanges(sf));
+}
+
+/** The [start, end) of every comment, in order. */
+export function commentRanges(sf: ts.SourceFile): [number, number][] {
   const source = sf.text;
   const ranges = literalRanges(sf);
-  let out = '';
+  const comments: [number, number][] = [];
   let i = 0;
   let r = 0;
   while (i < source.length) {
     if (r < ranges.length && i === ranges[r][0]) {
-      out += source.slice(i, ranges[r][1]);
       i = ranges[r][1];
       r += 1;
       continue;
@@ -79,15 +85,14 @@ export function stripParsedComments(sf: ts.SourceFile): string {
           ? source.indexOf('\n', i)
           : source.indexOf('*/', i + 2) + 2;
       const stop = end <= i + 1 ? source.length : end;
-      out += source.slice(i, stop).replace(/[^\n]/g, '');
+      comments.push([i, stop]);
       i = stop;
       while (r < ranges.length && ranges[r][0] < i) r += 1;
       continue;
     }
-    out += ch;
     i += 1;
   }
-  return out;
+  return comments;
 }
 
 /**

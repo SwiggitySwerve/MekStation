@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
 import { formatAuditTimestamp } from '@/components/audit/auditEventFormatters';
+import { BattleViewer } from '@/components/gameplay/battleSidesContext';
 import {
   ReplayBlockedHistoryPanel,
   type IReplayBlockedHistoryInfo,
@@ -38,6 +39,7 @@ import {
 import { IGameEvent } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import { assertReadableBattleHistory } from '@/utils/gameplay/battleOpening';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { logger } from '@/utils/logger';
 
 const loadReplayPanel = () =>
@@ -241,7 +243,15 @@ function ReplayLibraryPage(): React.ReactElement {
   }
 
   if (viewer !== null) {
-    return <ReplayViewerLayout viewer={viewer} onBackToList={backToList} />;
+    const viewpoint =
+      named?.id === viewer.entry.id
+        ? ALL_GAME_SIDES.find((side) => side === router.query.viewpoint)
+        : undefined;
+    return (
+      <BattleViewer.Provider value={viewpoint ?? null}>
+        <ReplayViewerLayout viewer={viewer} onBackToList={backToList} />
+      </BattleViewer.Provider>
+    );
   }
 
   return (
@@ -269,6 +279,18 @@ function ReplayViewerLayout({
   readonly viewer: IViewerState;
   readonly onBackToList: () => void;
 }): React.ReactElement {
+  if (viewer.events && !viewer.blocked && !viewer.error) {
+    return (
+      <QuickGameReplayPanel
+        gameId={viewer.entry.id}
+        events={viewer.events}
+        title={replayTitle(viewer.entry)}
+        returnTo="library"
+        onClose={onBackToList}
+      />
+    );
+  }
+
   return (
     <PageLayout
       title={replayTitle(viewer.entry)}
@@ -306,13 +328,7 @@ function ReplayViewerBody({
     );
   }
 
-  if (viewer.events === null) {
-    return <LoadingState fullPage message="Loading replay events..." />;
-  }
-
-  return (
-    <QuickGameReplayPanel gameId={viewer.entry.id} events={viewer.events} />
-  );
+  return <LoadingState fullPage message="Loading replay events..." />;
 }
 
 function ReplayLibraryListView({

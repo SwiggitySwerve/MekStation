@@ -47,6 +47,11 @@ const pair = (
 ];
 /** Far apart on a diagonal: a phone turns the board to stand them upright. */
 const DIAGONAL = pair({ q: -5, r: 0 }, { q: 5, r: 0 });
+const WRECK = token({
+  unitId: 'wreck',
+  position: { q: 1, r: 2 },
+  isDestroyed: true,
+});
 /** One above the other already. */
 const UPRIGHT = pair({ q: 0, r: -4 }, { q: 0, r: 4 });
 
@@ -81,6 +86,12 @@ const cells = () =>
   Array.from(document.querySelectorAll('[data-hex]'), (cell) =>
     cell.getAttribute('data-hex'),
   );
+
+const picture = () => ({
+  cells: new Set(cells()).size,
+  tokens: document.querySelectorAll('[data-token-map-position]').length,
+  wrecks: document.querySelectorAll('[data-testid^="wreck-marker-"]').length,
+});
 
 describe('opening the map', () => {
   it('draws every hex once when the camera turns the board', () => {
@@ -119,29 +130,32 @@ describe('opening the map', () => {
   it.each([
     ['a phone', PHONE],
     ['no laid-out viewport', { width: 0, height: 0 }],
-  ])('has the whole board before the first paint with %s', async (_, size) => {
-    box = size;
-    // act() also runs the effects that come after a paint, so use a plain
-    // root. An observer runs right after the task that mounts the map.
-    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
-    const before = env.IS_REACT_ACT_ENVIRONMENT;
-    env.IS_REACT_ACT_ENVIRONMENT = false;
-    const host = document.body.appendChild(document.createElement('div'));
-    const root = createRoot(host);
-    try {
-      const first = await new Promise<number>((resolve) => {
-        new MutationObserver((_, observer) => {
-          if (!host.querySelector('[data-testid="hex-grid"]')) return;
-          observer.disconnect();
-          resolve(new Set(cells()).size);
-        }).observe(host, { childList: true, subtree: true });
-        root.render(map(DIAGONAL));
-      });
-      expect(first).toBe(CELLS);
-    } finally {
-      flushSync(() => root.unmount());
-      host.remove();
-      env.IS_REACT_ACT_ENVIRONMENT = before;
-    }
-  });
+  ])(
+    'has the board, its units and its wrecks before the first paint with %s',
+    async (_, size) => {
+      box = size;
+      // act() also runs the effects that come after a paint, so use a plain
+      // root. An observer runs right after the task that mounts the map.
+      const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+      const before = env.IS_REACT_ACT_ENVIRONMENT;
+      env.IS_REACT_ACT_ENVIRONMENT = false;
+      const host = document.body.appendChild(document.createElement('div'));
+      const root = createRoot(host);
+      try {
+        const first = await new Promise<unknown>((resolve) => {
+          new MutationObserver((_, observer) => {
+            if (!host.querySelector('[data-testid="hex-grid"]')) return;
+            observer.disconnect();
+            resolve(picture());
+          }).observe(host, { childList: true, subtree: true });
+          root.render(map([...DIAGONAL, WRECK]));
+        });
+        expect(first).toEqual({ cells: CELLS, tokens: 3, wrecks: 1 });
+      } finally {
+        flushSync(() => root.unmount());
+        host.remove();
+        env.IS_REACT_ACT_ENVIRONMENT = before;
+      }
+    },
+  );
 });

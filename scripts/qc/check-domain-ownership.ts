@@ -415,9 +415,13 @@ function readFacts(file: string, raw: string): IFileFacts {
   };
 }
 
-/** The per-file results of earlier runs; this file and the scanner decide them. */
+/** The per-file results of earlier runs; this file, the scanner and what blanks the comments decide them. */
 function openStores() {
-  const sources = [__filename, path.join(__dirname, 'source-scanner.ts')];
+  const sources = [
+    __filename,
+    path.join(__dirname, 'source-scanner.ts'),
+    path.join(__dirname, 'comment-ranges.cjs'),
+  ];
   return {
     facts: openParseStore('ownership', sources),
     imports: openParseStore('ownership-imports', sources),

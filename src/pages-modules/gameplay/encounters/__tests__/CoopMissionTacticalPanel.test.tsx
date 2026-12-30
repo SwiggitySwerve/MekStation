@@ -6,6 +6,7 @@
  */
 import '@testing-library/jest-dom';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -216,6 +217,10 @@ beforeEach(() => {
 });
 
 describe('CoopMissionTacticalPanel', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('fills the match viewport and keeps a single co-op warning inside Match Details', async () => {
     sessionMirror = createDemoSession();
     mockRealSurface = true;
@@ -607,6 +612,7 @@ describe('CoopMissionTacticalPanel', () => {
   });
 
   it('reads the encounters again after the end until this one is completed', async () => {
+    jest.useFakeTimers();
     const load = jest.fn(async () => {
       const status =
         load.mock.calls.length < 2
@@ -625,12 +631,25 @@ describe('CoopMissionTacticalPanel', () => {
 
     sessionMirror = { currentState: { status: GameStatus.Completed } };
     rerender(panel());
-    await waitFor(() => expect(load).toHaveBeenCalledTimes(2), {
-      timeout: 4000,
+    // The new ports make the page check the seat again before it reads.
+    expect(screen.queryByTestId('networked-game-surface')).toBeNull();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0);
     });
-    // The next wait is two seconds; the stored end stops the reading.
-    await new Promise((resolve) => setTimeout(resolve, 2100));
-    expect(load).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('networked-game-surface')).toBeVisible();
+    expect(load).not.toHaveBeenCalled();
+    // At once, then after a second; the stored end stops all later readings.
+    for (const [wait, readings] of [
+      [0, 1],
+      [999, 1],
+      [1, 2],
+      [15_000, 2],
+    ] as const) {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(wait);
+      });
+      expect(load).toHaveBeenCalledTimes(readings);
+    }
   });
 
   it('puts the result on the campaign when the page opens after the end', async () => {

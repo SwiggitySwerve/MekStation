@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import type { AppIconName } from '@/components/ui/AppIcon';
 import type {
   CommandAvailability,
+  GameSide,
   IBudgetOption,
   IHexCoordinate,
 } from '@/types/gameplay';
@@ -12,6 +13,9 @@ import type { IServerBattleControls } from '../GameplayLayout.types';
 import type { ILabelName } from '../tabletop/labelNames';
 import type { IBattleFullscreen } from './useBattleFullscreen';
 import type { IBattleShots } from './useBattleShots';
+
+import { useBattleViewer } from '../battleSidesContext';
+import { type ISideLook, sideLook } from '../sideLook';
 
 export const PANEL_TITLES = {
   team: 'Team units',
@@ -33,6 +37,8 @@ export const COMPACT_MAP_GROUPS = ['View', 'Terrain', 'Targeting'] as const;
 export type MapSection = (typeof COMPACT_MAP_GROUPS)[number];
 
 export interface IBattleSurface extends IBattleShots {
+  /** Only the sides of disclosed map labels, never hidden contacts. */
+  readonly mapSides?: ReadonlyMap<string, GameSide>;
   /** Keep a target's map number even when only one of its kind is in the order. */
   readonly mapLabels?: ReadonlyMap<string, ILabelName>;
   readonly desktop?: boolean;
@@ -61,9 +67,8 @@ export interface IBattleSurface extends IBattleShots {
   readonly spectating?: boolean;
   readonly commandedBy?: IServerBattleControls['commandedBy'];
   readonly serverMode?: IServerBattleControls['mode'];
-  readonly finished?: {
-    readonly sideNames?: IServerBattleControls['sideNames'];
-  };
+  readonly finished?: boolean;
+  readonly sideNames?: IServerBattleControls['sideNames'];
   readonly commandGate?: CommandAvailability;
   readonly fullscreen?: IBattleFullscreen;
   /** The directional pad has its place on the map, even when folded. */
@@ -119,6 +124,15 @@ export const ForecastHeading = createContext<HTMLElement | null>(null);
 export const BattleSurface = createContext<IBattleSurface | null>(null);
 export const useBattleSurface = (): IBattleSurface | null =>
   useContext(BattleSurface);
+
+export function useMapSideLook(): (unitId: string) => ISideLook | undefined {
+  const sides = useBattleSurface()?.mapSides;
+  const viewer = useBattleViewer();
+  return (unitId: string) => {
+    const side = sides?.get(unitId);
+    return side && sideLook(side, viewer);
+  };
+}
 
 /** Retain camera, projection and command context when controls move off the map. */
 export function BattleOutlet({

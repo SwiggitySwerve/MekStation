@@ -1,6 +1,26 @@
 import React from 'react';
 
-import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import type { AppIconName } from '@/components/ui/AppIcon';
+
+import { BattleAction } from './BattleWindow';
+
+/** An AI battle supplies its transport to the same grid that owns the camera. */
+export const SpectatorControls = React.createContext<React.ReactNode>(null);
+
+export function BattleStep({
+  direction,
+  ...props
+}: Omit<React.ComponentProps<typeof BattleAction>, 'icon' | 'compass'> & {
+  readonly direction: 'previous' | 'next';
+}): React.ReactElement {
+  return (
+    <BattleAction
+      {...props}
+      data-battle-step={direction}
+      icon={direction === 'previous' ? 'chevron-left' : 'chevron-right'}
+    />
+  );
+}
 
 interface IPlaybackAction {
   readonly label: string;
@@ -39,26 +59,33 @@ export function BattlePlayback({
 }: IBattlePlayback): React.ReactElement {
   function key(icon: AppIconName, action?: IPlaybackAction) {
     if (!action) return null;
-    return (
-      <button
-        type="button"
-        aria-label={action.label}
-        title={action.title ?? action.label}
-        aria-keyshortcuts={action.shortcut}
-        data-testid={action.id}
-        disabled={!action.keepFocus && action.disabled}
-        aria-disabled={(action.keepFocus && action.disabled) || undefined}
-        className="grid size-[44px] shrink-0 place-items-center p-0! disabled:opacity-40 aria-disabled:opacity-40"
-        onClick={() => {
-          if (!action.disabled) action.run();
-        }}
-      >
-        <AppIcon
-          name={icon}
-          size="toolbar"
-          className={action === toggle ? 'text-tactical-primary' : undefined}
+    const props = {
+      iconSize: 'toolbar' as const,
+      label: action.label,
+      title: action.title ?? action.label,
+      'aria-keyshortcuts': action.shortcut,
+      'data-testid': action.id,
+      disabled: !action.keepFocus && action.disabled,
+      'aria-disabled': (action.keepFocus && action.disabled) || undefined,
+      className: 'aria-disabled:opacity-40',
+      onClick: () => {
+        if (!action.disabled) action.run();
+      },
+    };
+    if (icon === 'step-back' || icon === 'step-forward') {
+      return (
+        <BattleStep
+          direction={icon === 'step-back' ? 'previous' : 'next'}
+          {...props}
         />
-      </button>
+      );
+    }
+    return (
+      <BattleAction
+        icon={icon}
+        tone={action === toggle ? 'primary' : undefined}
+        {...props}
+      />
     );
   }
   return (

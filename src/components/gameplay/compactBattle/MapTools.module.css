@@ -64,7 +64,7 @@
   left: max(var(--edge), env(safe-area-inset-left));
 }
 .spin {
-  bottom: max(var(--edge), env(safe-area-inset-bottom));
+  bottom: var(--panel-bottom);
   left: 50%;
   transform: translateX(-50%);
 }
@@ -269,20 +269,36 @@
   width: 100%;
   min-width: 0;
 }
-.flyout [data-withdraw-options] [data-battle-row] {
-  flex: 1;
-  flex-direction: column;
-  gap: 8px;
+/* Keep the declared edge in the same row as Eject and Concede. */
+.flyout .danger:has(.withdrawStatus) {
+  flex-grow: 1;
+}
+.flyout .withdrawStatus {
+  flex: 1 0 auto;
+  justify-content: center;
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 16px;
+}
+/* The question and warning use the two empty corners beside the cross.
+   Align the answers with the middle row and separate them by 8px. */
+.withdrawDecision[data-battle-row] {
+  display: grid;
+  grid-template-columns: max-content 44px 44px;
+  grid-template-rows: 1fr 44px 1fr;
+  gap: 0 8px;
+  justify-content: center;
   padding: 0;
-  border-left: 1px solid var(--edge-box);
 }
-.flyout [data-withdraw-options] [data-battle-row] > span {
-  padding-inline: 4px;
+.withdrawDecision [role='radiogroup'] {
+  grid-area: 1 / 1 / -1 / 2;
 }
-@container battle (width < 560px) and (height < 560px) {
-  .flyout [data-withdraw-options] [data-battle-row] {
-    font-size: 12px;
-  }
+.withdrawDecision [aria-checked='false'] {
+  font-weight: 400;
+}
+.withdrawDecision [aria-checked='true'] {
+  border-width: 0;
+  font-size: 20px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .flyout .tools button,
@@ -376,12 +392,12 @@
     width: 188px;
   }
 }
-/* Four columns of 44px tools fit even with browser controls visible. */
+/* Keep five columns for the withdrawal menu so its last row stays in view. */
 @container battle (width < 560px) and (height < 560px) {
-  [data-phone-battle]
+  :where([data-phone-battle])
     [data-battle-window].flyout[data-phone-menu]:not(
       [data-battle-panel='volley']
-    ) {
+    ):not(:has([data-testid='withdraw-disclosure-toggle'], .withdrawStatus)) {
     width: 190px;
   }
   [data-phone-battle] [data-battle-window].flyout[data-phone-menu] > div {
@@ -515,7 +531,8 @@
 }
 [data-battle-root]:not([data-phone-battle])
   [data-battle-window].flyout[data-battle-panel='menu'] {
-  width: 272px;
+  --menu-width: 272px;
+  width: var(--menu-width);
 }
 /* Single actions can finish the first row. Keep confirmations full width. */
 .flyout .danger:not(:has([data-order-confirmation], [data-withdraw-options])) {
@@ -530,12 +547,19 @@
   }
 }
 
-/* The pad spans three 44px keys with two 2px gutters. Keep both answers
-   beside it and leave no scroll between the question and the red check. */
-[data-phone-battle]
-  [data-battle-window].flyout[data-phone-menu]:has([data-withdraw-options]) {
-  width: 236px;
-  max-height: 144px;
+/* 136px pad, two 44px answers, two 8px gaps and 4px outer insets. */
+[data-battle-window].flyout[data-battle-panel='menu'] {
+  --withdraw-width: 248px;
+  --withdraw-height: 144px;
+  /* Keep the opener still on Cancel, even when the desktop menu is wider. */
+  --withdraw-space: var(--menu-width, var(--withdraw-width));
+}
+[data-battle-root]
+  [data-battle-window].flyout[data-battle-panel='menu']:has(
+    [data-withdraw-options]
+  ) {
+  width: var(--withdraw-width);
+  max-height: var(--withdraw-height);
 }
 
 [data-phone-battle]

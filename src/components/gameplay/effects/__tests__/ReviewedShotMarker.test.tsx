@@ -4,6 +4,7 @@ import React from 'react';
 import { BattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { DESKTOP_SURFACE } from '@/components/gameplay/HexMapDisplay/__tests__/mapViewport.test-helpers';
 import {
+  TabletopFootprintsContext,
   TabletopProjectionContext,
   TabletopScaleContext,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
@@ -127,7 +128,7 @@ it.each([110, 335])(
             desktop: false,
             phone: true,
             panel: 'log',
-            finished: {},
+            finished: true,
           }}
         >
           <TabletopProjectionContext.Provider value={projection}>
@@ -168,6 +169,33 @@ it.each([110, 335])(
     expect(Math.abs(Number(dx))).toBeGreaterThan(39);
   },
 );
+
+it('keeps the reviewed roll off a pilot loss tag under its target', () => {
+  const target = makeToken('blr', hex, GameSide.Opponent);
+  const projection = createTabletopProjection([hex], new Map(), 0);
+  const center = projection.screen(hex);
+  const tag = { x: center.x - 60, y: center.y + 12, width: 120, height: 46 };
+  render(
+    <svg>
+      <TabletopProjectionContext.Provider value={projection}>
+        <TabletopFootprintsContext.Provider
+          value={{ occupied: [tag], viewport: null }}
+        >
+          <ReviewedShotMarker result={hit} tokens={[target]} mapId="g" />
+        </TabletopFootprintsContext.Provider>
+      </TabletopProjectionContext.Provider>
+    </svg>,
+  );
+  const marker = screen.getByTestId('reviewed-shot-marker');
+  expect(marker).toHaveTextContent('4 / 4+');
+  const transform = marker
+    .querySelector('rect')!
+    .parentElement!.getAttribute('transform')!;
+  const [, x, y] = /^translate\(([-.\d]+) ([-.\d]+)\)$/.exec(transform)!;
+  expect(
+    Math.abs(Number(x)) >= 99 || Number(y) + 10 <= 12 || Number(y) - 10 >= 58,
+  ).toBe(true);
+});
 
 it.each([
   [Facing.South, 0, 0.76],

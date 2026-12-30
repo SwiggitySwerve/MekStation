@@ -137,9 +137,9 @@ const TEXT_SIGN_RE = /[✓✔✕✖✗✘★☆●▲▼▾▸▶◀⊘＋↔]|\
 
 /**
  * Lines of a component that draw their own icon or use a text sign as one.
- * `code` is the file with its comments blanked and its line count kept.
+ * `readCode` gives the file with its comments blanked and its line count kept.
  */
-export function ownIconLines(relFile, code) {
+export function ownIconLines(relFile, readCode) {
   if (!relFile.endsWith('.tsx')) return [];
   if (
     ICON_ARTWORK.some((entry) =>
@@ -147,13 +147,15 @@ export function ownIconLines(relFile, code) {
     )
   )
     return [];
-  return code.split('\n').flatMap((line, index) => {
-    if (OWN_DRAWING_RE.test(line))
-      return [{ line: index + 1, what: 'drawing' }];
-    if (TEXT_SIGN_RE.test(line))
-      return [{ line: index + 1, what: 'text sign' }];
-    return [];
-  });
+  return readCode()
+    .split('\n')
+    .flatMap((line, index) => {
+      if (OWN_DRAWING_RE.test(line))
+        return [{ line: index + 1, what: 'drawing' }];
+      if (TEXT_SIGN_RE.test(line))
+        return [{ line: index + 1, what: 'text sign' }];
+      return [];
+    });
 }
 
 export const EXTERNAL_WORKFLOW_BLEED_ALLOWLIST = new Set([

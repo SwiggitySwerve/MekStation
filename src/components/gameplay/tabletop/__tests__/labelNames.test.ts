@@ -1,6 +1,10 @@
 import { GameSide } from '@/types/gameplay';
 
-import { deriveLabelNames, shortDisplayName } from '../labelNames';
+import {
+  compactMapName,
+  deriveLabelNames,
+  shortDisplayName,
+} from '../labelNames';
 
 describe('shortDisplayName', () => {
   it.each([
@@ -78,6 +82,10 @@ describe('deriveLabelNames', () => {
       full: 'Thunderbolt 2 (AI)',
       accessible: 'Thunderbolt TDR-5S',
     });
+    expect(compactMapName(names.get('b')!)).toBe('Thun… 2 (AI)');
+    expect(compactMapName(deriveLabelNames([one]).get('a')!)).toBe(
+      'Thunderbolt',
+    );
   });
 
   it('numbers same-design units per side by unit id, not array order', () => {
