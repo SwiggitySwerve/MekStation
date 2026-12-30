@@ -2,18 +2,17 @@ import React from 'react';
 
 import type { Facing } from '@/types/gameplay';
 
+import { useBoardDirections } from '../HexMapDisplay/BoardDirections';
 import { compactFacingGlyph } from './compactFacingGlyph';
 
 export function CompactFacingGlyphIcon({
   selected,
-  rotationStep,
   testId = 'facing-picker-glyph',
 }: {
   readonly testId?: string;
   readonly selected: Facing;
-  readonly rotationStep: number | undefined;
 }): React.ReactElement {
-  const g = compactFacingGlyph(selected, rotationStep);
+  const g = compactFacingGlyph(selected, useBoardDirections());
   return (
     <svg
       width={g.size}
@@ -48,7 +47,7 @@ export function CompactFacingGlyphIcon({
         y1={g.tail.y}
         x2={g.tip.x}
         y2={g.tip.y}
-        className="stroke-tactical-primary"
+        className="stroke-current"
         strokeWidth={2}
         strokeLinecap="round"
       />
@@ -56,7 +55,7 @@ export function CompactFacingGlyphIcon({
         data-part="head"
         points={g.head}
         fill="none"
-        className="stroke-tactical-primary"
+        className="stroke-current"
         strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"

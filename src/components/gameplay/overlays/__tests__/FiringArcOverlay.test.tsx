@@ -6,6 +6,7 @@ import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 import { axe } from '@/__tests__/helpers/axe';
 import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import {
+  TabletopOccupiedContext,
   TabletopProjectionContext,
   TabletopScaleContext,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
@@ -95,6 +96,61 @@ function renderOverlay(props: Partial<FiringArcOverlayProps> = {}) {
 }
 
 describe('FiringArcOverlay', () => {
+  it.each([0, 1, 2, 3, 4, 5] as const)(
+    'keeps melee badges clear of the target and the raised attacker at camera heading %i',
+    (step) => {
+      // In the desktop layout Atlas covers the lower edge of the tile
+      // above it. Hunchback occupies the upper-right tile.
+      const facing = ((7 - step) % 6) as Facing;
+      const behind = coordToKey(
+        hexNeighbor(origin, ((6 - step) % 6) as Facing),
+      );
+      const target = coordToKey(hexNeighbor(origin, facing));
+      const clear = coordToKey(hexNeighbor(origin, ((8 - step) % 6) as Facing));
+      const projection = createTabletopProjection(
+        radiusOneHexes,
+        new Map(),
+        step,
+      );
+      render(
+        <svg>
+          <TabletopProjectionContext.Provider value={projection}>
+            <TabletopScaleContext.Provider value={1.4}>
+              <TabletopOccupiedContext.Provider
+                value={new Set([coordToKey(origin), target])}
+              >
+                <FiringArcOverlay
+                  unit={{ ...unit, facing }}
+                  hexes={radiusOneHexes}
+                  maxRange={1}
+                />
+              </TabletopOccupiedContext.Provider>
+            </TabletopScaleContext.Provider>
+          </TabletopProjectionContext.Provider>
+        </svg>,
+      );
+      for (const key of [behind, target]) {
+        expect(screen.queryByTestId(`firing-arc-label-${key}`)).toBeNull();
+        expect(
+          screen.queryByTestId(`firing-arc-shape-front-${key}`),
+        ).toBeNull();
+        expect(
+          screen.getByTestId(`firing-arc-fill-${key}`),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByTestId(`firing-arc-hex-${key}`),
+        ).toHaveAccessibleName(/^Front arc at /);
+      }
+      expect(screen.getByTestId(`firing-arc-label-${clear}`)).toHaveTextContent(
+        'FRONT',
+      );
+      expect(
+        screen.getByTestId(`firing-arc-shape-front-${clear}`),
+      ).toBeInTheDocument();
+      expect(screen.getAllByTestId(/^firing-arc-label-/)).toHaveLength(4);
+    },
+  );
+
   it('keeps arc shapes but removes badge text that would shrink to five pixels on a phone', () => {
     const projection = createTabletopProjection(radiusOneHexes, new Map(), 0);
     const map = (scale: number) => (

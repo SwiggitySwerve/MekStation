@@ -17,10 +17,7 @@ import type { MapInteractionState } from '../useMapInteraction';
 import type { ViewportFrame } from '../useMapInteraction.fitInsets';
 
 import { BattleMiniatureContext } from '../../battleMiniatures/BattleMiniatureContext';
-import {
-  BattleSurface,
-  type IBattleSurface,
-} from '../../compactBattle/BattleSurface';
+import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { rectsOverlap, type ILabelRect } from '../../tabletop/labelLayout';
 import {
   MechPartGroup,
@@ -33,7 +30,10 @@ import { TabletopLabels } from '../../tabletop/TabletopLabels';
 import { HexMapDisplay } from '../HexMapDisplay';
 import { tabletopVisibleRect } from '../TabletopContext';
 import { createTabletopProjection } from '../tabletopProjection';
-import { stubSizerFromMount } from './mapViewport.test-helpers';
+import {
+  DESKTOP_SURFACE,
+  stubSizerFromMount,
+} from './mapViewport.test-helpers';
 
 const RADIUS = 7;
 const VIEWPORT = { width: 900, height: 600 };
@@ -54,22 +54,6 @@ const UNIT: IUnitToken = {
   isDestroyed: false,
   unitType: TokenUnitType.Mech,
 } as IUnitToken;
-
-const SURFACE: IBattleSurface = {
-  desktop: true,
-  panel: null,
-  hud: null,
-  map: null,
-  facing: null,
-  menu: null,
-  commit: null,
-  inspect: () => undefined,
-  activeId: null,
-  focusedId: null,
-  movementActor: null,
-  canFocus: () => false,
-  focusUnit: () => undefined,
-};
 
 let sizerBox = { ...VIEWPORT };
 let resize: ((box: { width: number; height: number }) => void) | undefined;
@@ -220,7 +204,7 @@ function tagRect(root: ParentNode, i: MapInteractionState): ILabelRect {
 function unreservedTagRect(i: MapInteractionState): ILabelRect {
   const view = render(
     <BattleMiniatureContext.Provider value={ATLAS_MODELS}>
-      <BattleSurface.Provider value={SURFACE}>
+      <BattleSurface.Provider value={DESKTOP_SURFACE}>
         <svg>
           <TabletopLabels
             tokens={[UNIT]}

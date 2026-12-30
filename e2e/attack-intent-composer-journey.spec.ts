@@ -21,7 +21,7 @@ import {
   readBattleDraft,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
-import { confirmFacing } from './helpers/mobileBattle';
+import { confirmFacing, compareTargets } from './helpers/mobileBattle';
 import {
   aimWheelAtFirstTarget,
   expectBattleRoot,
@@ -115,16 +115,14 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
     // with the legacy dock verbs, weapon planning panel and wide-only weapon
     // band gone. Shooting needs no Orders panel.
     const composer = page.getByTestId('attack-intent-composer');
+    const wheel = page.getByTestId('attack-weapon-palette');
     const panel = page.getByTestId('compact-panel');
     await expect(composer).toHaveCount(1);
     await expect(composer).toBeVisible({ timeout: 10_000 });
     // The torso comes first; an enemy waits until it is locked.
-    await expect(page.getByTestId('attack-weapon-palette')).toHaveCount(0);
+    await expect(wheel).toHaveCount(0);
     await confirmFacing(page);
-    await expect(page.getByTestId('attack-weapon-palette')).toHaveAttribute(
-      'data-wheel-side',
-      'enemies',
-    );
+    await expect(wheel).toHaveAttribute('data-wheel-side', 'enemies');
     for (const legacy of [
       'command-btn-weapon.fire-volley',
       'command-btn-weapon.clear-attacks',
@@ -150,10 +148,10 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
     // Choose from the shooter's real odds. Intervening woods can block some
     // of the generated opponents despite identical range, and those never
     // reach the ranked list.
-    const ranked = page.getByTestId('compact-targets').getByRole('button');
+    const ranked = (await compareTargets(page)).locator('[data-target-unit]');
     for (const row of [ranked.nth(0), ranked.nth(1)])
       await expect(row).toHaveAccessibleName(
-        /^Target \d+, .+, \d+ hex(es)?, \d+ weapons? can reach$/,
+        /^(?!Target \d+, ).+, \d+ hex(es)?, \d+ weapons? can reach \d+\+ \d+%$/,
       );
     const [enemyId, secondEnemyId] = await ranked.evaluateAll((rows) =>
       rows.map((row) => row.getAttribute('data-target-unit') ?? ''),
@@ -253,19 +251,32 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
     await expect(fire).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // Reading the shooter's sheet covers the composer, so nothing can fire
-    // from behind it. Closing it returns the same draft and commit.
+    // On desktop the sheet replaces the wheel. Check that the firing
+    // controls still take clicks without changing or committing the draft.
     const inspect = page.getByTestId('compact-unit');
     await inspect.click();
     await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
     await expect(page.getByTestId('record-sheet-panel')).toBeVisible();
-    await expect(composer).toBeHidden();
+    await expect(composer).toBeVisible();
+    await expect(wheel).toBeHidden();
+    await expect(page.getByTestId('attack-heat-ledger')).toBeVisible();
+    await expect(fire).toHaveText(total);
+    for (const action of [
+      composer.getByRole('button', { name: 'Edit facing' }),
+      page.getByTestId('volley-undo-button'),
+      fire,
+    ]) {
+      await expect(action).toBeInViewport({ ratio: 1 });
+      await action.click({ trial: true });
+    }
     expect(await readBattleDraft(page)).toEqual(draft);
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     await expect(inspect).toBeFocused();
     await expect(page.getByTestId('record-sheet-panel')).toHaveCount(0);
     await expect(composer).toBeVisible();
+    await expect(wheel).toBeVisible();
+    await expect(focused).toHaveAttribute('data-target-id', enemyId);
     await expect(fire).toHaveText(total);
     await expect(fire).toBeEnabled();
     expect(await readBattleDraft(page)).toEqual(draft);

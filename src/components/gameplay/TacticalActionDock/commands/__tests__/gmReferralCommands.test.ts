@@ -61,7 +61,7 @@ describe('gmReferralCommands', () => {
         cmd.availability(makeCtx({ activeUnitId: null, selectedUnitId: null })),
       ).toEqual({
         available: false,
-        reason: 'Select a unit first.',
+        reason: 'Select a unit for its orders',
       });
     }
   });

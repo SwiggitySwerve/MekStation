@@ -30,6 +30,12 @@
   --undo-room: minmax(var(--tool-step), auto);
   --main-room: minmax(calc(2 * var(--tool-step)), auto);
 }
+/* A phone shows Hold only inside Orders. Leave its place for Lock In from
+   the outset so neither the arrows nor the speed button moves on a step. */
+.corner[data-settled]:not([data-wide]) {
+  --main-room: minmax(44px, auto);
+  --commit-row: minmax(var(--tool-step), auto);
+}
 .corner > * {
   margin-inline-start: var(--step-gap);
   pointer-events: auto;
@@ -37,8 +43,14 @@
 .corner > :is(section, [data-pad]) {
   pointer-events: none;
 }
-.corner[data-away] {
+/* A phone panel replaces the pad, but a drafted move can still be
+   undone or locked in from its usual buttons on the bottom row. */
+.corner[data-away] > :not(.takeBack, .commitSlot) {
   visibility: hidden;
+}
+/* Orbit's camera tools leave the commit slot clear. */
+.corner[data-away] > .commitSlot[data-orbit-view] {
+  visibility: visible;
 }
 .review {
   composes: glass from './BattleButton.module.css';
@@ -114,7 +126,7 @@
 /* What Pass or Hold does here, beside its button. It is no button itself. */
 .orderNote {
   composes: glass from './BattleButton.module.css';
-  padding: 1px 8px;
+  padding: 0 8px;
   border-radius: var(--control-radius);
   color: var(--tactical-text-strong);
   font-size: 12px;
@@ -152,7 +164,7 @@
 .corner[data-wide] :is(.commitSlot, .advance) button {
   width: calc(var(--tool-step) + 44px);
 }
-.corner > .primaryMove:not([data-presence-response] *) {
+.corner > .primaryOrder:not([data-presence-response] *) {
   background-color: var(--tactical-primary);
   color: var(--tactical-surface);
 }
@@ -163,66 +175,26 @@
 /* The order that ends the phase is the yellow one, like Lock In. */
 .advance {
   grid-area: main;
-  overflow: hidden;
   border-radius: var(--control-radius);
   background: var(--tactical-primary);
   color: var(--tactical-surface);
 }
 .advance button {
   border: 0;
+  /* Round the face without clipping the square touch target. */
+  border-radius: var(--control-radius);
 }
 .advance:has(button:disabled) {
-  background: var(--tactical-surface);
+  background: none;
   outline: 1px solid var(--hud-edge);
   outline-offset: -1px;
 }
-/* A wait is a status in the action slot. It cannot advance the turn, and it
-   says who acts. Beside the turns of the map a narrow board leaves it two
-   lines. */
-.advance:has([role='status']) {
-  outline: 0;
-  max-width: calc(50cqw - var(--edge) - 56px);
+/* The correction tick owns the primary colour while editing in Heat. */
+.battle[data-correcting] .advance:has([data-icon-name='flame']) {
+  background: none;
 }
-.advance [role='status'] {
-  min-width: 0;
-  max-width: 100%;
-}
-.corner .advance [role='status'] button {
-  display: flex;
-  gap: 4px;
-  width: auto;
-  min-width: 0;
-  max-width: 100%;
-  height: auto;
-  margin: 0;
-  padding: 4px 8px;
+.battle[data-correcting] .advance:has([data-icon-name='flame']) button {
   color: var(--tactical-text-strong);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-  line-height: 1.15;
-  text-align: left;
-  text-transform: none;
-  text-wrap: balance;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  opacity: 1;
-  cursor: default;
-}
-@container battle (width < 420px) {
-  .corner .advance [role='status'] button {
-    padding-inline: 4px;
-  }
-}
-@container battle (orientation: portrait) and (380px <= width < 420px) {
-  /* Give the opponent status the clock's space on narrow phones. A named
-   teammate can still use both lines. */
-  .advance button:has(.opponentTurn) > svg {
-    display: none;
-  }
-  .opponentTurn {
-    white-space: nowrap;
-  }
 }
 @container battle (width < 760px) {
   .wideName {
@@ -232,13 +204,6 @@
 @container battle (width >= 760px) {
   .narrowCut {
     display: none;
-  }
-}
-@container battle (orientation: landscape) and (width < 620px) {
-  /* The row has no room for the shots beside a named wait. */
-  .corner:has(> .advance) > .review {
-    grid-area: over;
-    margin-bottom: 2px;
   }
 }
 @container battle (orientation: landscape) and (width < 820px) {
@@ -260,7 +225,7 @@
       'risk risk'
       'facing facing'
       'opener opener'
-      'undo main' / 1fr var(--main-room, auto);
+      'undo main' var(--commit-row, auto) / 1fr var(--main-room, auto);
   }
   .corner > * {
     margin-block-start: var(--step-gap);
@@ -269,7 +234,7 @@
   .corner > :is(.takeBack, .passTurn) {
     margin-inline-end: var(--step-gap);
   }
-  .corner[data-moving] > :is(.passTurn, .commitSlot:not([data-round-commit])) {
+  .corner[data-moving] > .passTurn {
     margin-block-start: 8px;
     margin-inline-end: 0;
   }
@@ -280,6 +245,17 @@
   /* Nothing is drafted outside a move, so Pass stands beside the order. */
   .corner:not([data-moving]) > .passTurn {
     grid-area: undo;
+  }
+  /* A live record spans the phone above the bottom row. Its identity
+     replaces the unit chip, freeing that corner for the shot count. */
+  .battle[data-phone-battle][data-panel='unit']:not([data-finished])
+    .corner
+    > .review {
+    position: absolute;
+    grid-area: auto;
+    right: calc(100cqw - var(--panel-left) - var(--panel-right) - 44px);
+    bottom: 0;
+    margin: 0;
   }
   .review {
     width: 44px;
@@ -311,10 +287,6 @@
     margin: 0 0 2px;
   }
 }
-.battle[data-turning] .moveNotice {
-  right: 144px;
-  width: min(100% - 144px, 22rem);
-}
 .pass {
   padding: 8px 12px;
   font-size: 14px;
@@ -330,20 +302,6 @@
   inset: 0;
   pointer-events: none;
 }
-.moveNotice {
-  display: none;
-}
-.moveNotice:has([role='status']:not(:empty)) {
-  display: block;
-  position: absolute;
-  bottom: calc(55px + var(--thumb-lift, 0px));
-  right: 0;
-  width: min(100%, 22rem);
-  padding: 8px 8px;
-  border-radius: var(--control-radius);
-  border: 1px solid var(--tactical-warning);
-  background: var(--hud-surface);
-}
 .choice {
   position: absolute;
   z-index: 24;
@@ -353,7 +311,7 @@
   transform: translate(-50%, -50%);
   max-height: calc(100% - 118px);
   overflow: auto;
-  box-shadow: 0 8px 24px #0006;
+
   border-radius: var(--control-radius);
 }
 @container battle (orientation: landscape) and (height < 500px) {
@@ -376,7 +334,7 @@
   }
 }
 .choice button {
-  font-size: 13px;
+  font-size: 14px;
   flex-grow: 1;
 }
 /* Put both choices together and keep the roll with the initiative result. */
@@ -385,9 +343,9 @@
   max-height: min(124px, 100% - 118px);
   border-radius: var(--control-radius);
 }
-.battle[data-phone-battle] .choice section {
+.battle[data-phone-battle] .choice [aria-label='Initiative order'] {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 4px 8px;
   font-size: 12px;
   line-height: 16px;
@@ -408,12 +366,21 @@
   padding-inline: 12px;
 }
 @container battle (width < 560px) and (height < 560px) {
-  .battle[data-phone-battle] .choice section {
+  .battle[data-phone-battle] .choice [aria-label='Initiative order'] {
     padding-block: 4px;
     row-gap: 2px;
     line-height: 14px;
   }
   .battle[data-phone-battle] .choice {
-    max-height: min(96px, 100% - 118px);
+    max-height: min(104px, 100% - 118px);
   }
+}
+
+.approval {
+  grid-area: main;
+  position: relative;
+}
+.approval:empty,
+.approval:not(:empty) ~ .opener {
+  display: none;
 }

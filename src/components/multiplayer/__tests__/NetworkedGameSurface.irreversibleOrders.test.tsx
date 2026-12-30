@@ -4,6 +4,7 @@
  */
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
 
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
@@ -186,13 +187,20 @@ describe('hosted irreversible orders ask before they send', () => {
     for (const { trigger, dialog, confirm } of IRREVERSIBLE) {
       const opener = screen.getByRole('button', { name: trigger });
       expect(opener).toBeVisible();
-      expect(opener.textContent).toBe(trigger);
-      expect(opener.className).toMatch(/min-h-(11|\[44px\])/);
+      expect(opener).toHaveAccessibleName(trigger);
+      expect(opener).toHaveAttribute('title', trigger);
+      expect(opener).toHaveClass('action');
+      const css = readFileSync(
+        'src/components/gameplay/compactBattle/BattleWindow.module.css',
+        'utf8',
+      );
+      expect(css).toMatch(/\.action\s*\{[^}]*min-height: 44px/);
+      expect(css).toMatch(/\.action\s*\{[^}]*min-width: 44px/);
       fireEvent.click(opener);
       const modal = screen.getByRole('dialog', { name: dialog });
       for (const name of ['Cancel', confirm])
-        expect(within(modal).getByRole('button', { name }).className).toMatch(
-          /min-h-(11|\[44px\])/,
+        expect(within(modal).getByRole('button', { name })).toHaveClass(
+          'action',
         );
       fireEvent.click(within(modal).getByRole('button', { name: 'Cancel' }));
     }

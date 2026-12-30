@@ -8,11 +8,18 @@ import React from 'react';
 
 import type { IHexTerrain, IMechToken } from '@/types/gameplay';
 
+import { TabletopOccupiedContext } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
+import { useMiniatureImage } from '../miniatureRendering/miniatureImage';
 import { TabletopMech } from '../TabletopMech';
+
+jest.mock('../miniatureRendering/miniatureImage', () => ({
+  ...jest.requireActual('../miniatureRendering/miniatureImage'),
+  useMiniatureImage: jest.fn(),
+}));
 
 function token(overrides: Partial<IMechToken> = {}): IMechToken {
   return {
@@ -50,6 +57,51 @@ function q(container: HTMLElement, id: string): Element | null {
 }
 
 describe('TabletopMech', () => {
+  it('clears the rear base with the foreground model only, following camera rotation', () => {
+    const painted = jest.mocked(useMiniatureImage).mockReturnValue({
+      x: -20,
+      y: -55,
+      width: 40,
+      height: 65,
+      href: 'mech.png',
+      outline: 'M0 0',
+    });
+    const hexes = [token().position, { q: 0, r: -1 }];
+    const view = (step: 0 | 1, occupied: string[]) => (
+      <svg>
+        <TabletopOccupiedContext.Provider value={new Set(occupied)}>
+          <TabletopMech
+            token={token()}
+            projection={createTabletopProjection(hexes, new Map(), step)}
+            destroyed={false}
+          />
+        </TabletopOccupiedContext.Provider>
+      </svg>
+    );
+    try {
+      const { container, rerender } = render(view(0, ['0,0', '0,-1']));
+      const scale = () =>
+        Number(
+          q(container, 'tabletop-mech-model')
+            ?.getAttribute('transform')
+            ?.match(/scale\((.+)\)/)?.[1] ?? 1,
+        );
+      expect(scale() * 55).toBeLessThan(
+        FLAT.screen(hexes[0]).y - FLAT.screen(hexes[1]).y - 14,
+      );
+      expect(scale()).toBeGreaterThan(0.5);
+      expect(q(container, 'tabletop-mech')?.getAttribute('transform')).toBe(
+        FLAT.upright,
+      );
+      rerender(view(1, ['0,0', '0,-1']));
+      expect(scale()).toBe(1);
+      rerender(view(0, ['0,0']));
+      expect(scale()).toBe(1);
+    } finally {
+      painted.mockReset();
+    }
+  });
+
   it('draws a clean tactical marker on a base and ground wedge with no blocky robot and no text when no artist miniature is loaded', () => {
     const { container } = draw(token());
     const root = q(container, 'tabletop-mech');

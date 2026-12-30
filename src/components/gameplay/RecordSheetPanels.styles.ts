@@ -1,14 +1,6 @@
-/**
- * Ink-steel instrument palette for the friendly gameplay record sheet.
- *
- * The sheet lives in the fixed dark tactical rail, so it carries its own
- * restrained palette: ink-steel surfaces, pale type, cyan for allied
- * identity, coral for damage and amber as the single accent.
- */
+/** The surrounding battle window owns the sheet's glass. */
 export const SHEET_TONE = {
-  panel: 'bg-tactical-surface',
-  card: 'bg-tactical-surface-raised',
-  well: 'bg-[color-mix(in_oklab,var(--tactical-surface)_70%,black)]',
+  well: 'bg-tactical-text/10',
   border: 'border-tactical-border',
   rowDivider: 'divide-tactical-border/70',
   text: 'text-tactical-text',
@@ -23,16 +15,14 @@ export const SHEET_TONE = {
 export const SHEET_COLUMN_LABEL =
   'text-xs leading-[1.25] font-semibold text-tactical-text-secondary';
 
-/** Small-caps section label. */
-export const SHEET_LABEL =
-  'text-[10px] font-semibold tracking-[0.12em] uppercase text-tactical-text-muted';
+export const SHEET_LABEL = SHEET_COLUMN_LABEL;
 
 /** Aligned numeric readout. */
 export const SHEET_NUMBER = 'font-mono tabular-nums';
 
 /** Coral status chip (DESTROYED, UNCONSCIOUS). */
 export const SHEET_DAMAGE_CHIP =
-  'rounded-sm border border-tactical-danger/50 bg-tactical-danger/15 px-1.5 py-px text-[10px] font-bold tracking-wider text-tactical-danger uppercase';
+  'rounded-tag border border-tactical-danger/50 bg-tactical-danger/15 px-2 py-px text-xs font-semibold tracking-wider text-tactical-danger uppercase';
 
 /**
  * Location table columns: name, then fixed right-aligned armor, rear armor
@@ -42,7 +32,7 @@ export const LOCATION_GRID =
   'grid grid-cols-[minmax(0,1fr)_3.25rem_3.25rem_4.75rem] items-baseline gap-x-2 @max-[20rem]/armor:grid-cols-[minmax(0,1fr)_2.625rem_2.5rem_4.25rem] @max-[20rem]/armor:gap-x-1';
 
 /** The heading and every armor row use the same inset in a narrow rail. */
-export const LOCATION_ROW = 'px-2.5 py-1.5 @max-[20rem]/armor:px-1';
+export const LOCATION_ROW = 'px-2 py-2 @max-[20rem]/armor:px-1';
 
 /** The same row for a unit with no rear armor column. */
 export const LOCATION_GRID_NO_REAR =

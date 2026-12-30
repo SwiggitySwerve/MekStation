@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import React, { useRef } from 'react';
 
 import { MAP_FILL_STRENGTHS } from '@/constants/mapOverlays';
@@ -20,6 +21,7 @@ import {
 import { MovementBands } from '../../turnSequence/MovementBandsLayer';
 import { HexMapDisplay } from '../HexMapDisplay';
 import { MapMarkKey } from '../HexMapDisplay.markKey';
+import { mapKeyEntries } from '../mapPaintEntries';
 
 const actor: IUnitToken = {
   unitId: 'actor',
@@ -64,6 +66,102 @@ const keyLabels = () =>
 afterEach(() => useAccessibilityStore.setState({ highContrast: false }));
 
 describe('map key', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('keeps one guided key in View with the other icon controls and returns focus on Escape', async () => {
+    const user = userEvent.setup();
+    jest
+      .spyOn(SVGElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, 568, 320));
+    mount({
+      edgeControls: 'guided',
+      projectionMode: 'tabletop',
+      movementRange: [walk],
+    });
+    await flush();
+    expect(screen.queryByTestId('map-paint-key')).toBeNull();
+    const trigger = screen.getByTestId('map-view-toggle');
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const view = screen.getByRole('group', { name: 'View options' });
+    expect(view).toHaveAttribute('data-camera-view');
+    expect(trigger.closest('[data-camera-cluster]')).toContainElement(view);
+    expect(screen.queryByTestId('map-layers-toggle')).toBeNull();
+    expect(screen.queryByTestId('overlay-toggles')).toBeNull();
+    for (const id of [
+      'projection-tabletop',
+      'projection-toggle',
+      'zoom-in-btn',
+      'zoom-out-btn',
+      'projection-rotate-left',
+      'projection-rotate-right',
+      'reset-view-btn',
+      'tabletop-details-toggle',
+    ]) {
+      const button = within(view).getByTestId(id);
+      await user.tab();
+      expect(button).toHaveFocus();
+      expect(button).toHaveAccessibleName();
+      expect(button.querySelector('[data-icon-name]')).toBeTruthy();
+    }
+    const key = screen.getByTestId('map-paint-key');
+    expect(view).toContainElement(key);
+    expect(key).not.toHaveAttribute('data-map-label-inset');
+    const button = within(key).getByRole('button', { name: 'Map Key' });
+    expect(button).toHaveAttribute('data-battle-action', 'quiet');
+    expect(button.querySelector('[data-icon-name="map-key"]')).toBeTruthy();
+    expect(button.textContent).toBe('');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    await user.tab();
+    expect(button).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(keyLabels()).toContain('Walk Reach');
+    await user.tab();
+    expect(within(key).getByRole('list')).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByTestId('map-view-options')).toBeNull();
+    expect(screen.queryByTestId('map-paint-key')).toBeNull();
+  });
+
+  it('omits the guided key when the board has no painted marks', async () => {
+    mount({ edgeControls: 'guided', tokens: [] });
+    fireEvent.click(screen.getByTestId('map-view-toggle'));
+    await flush();
+    expect(screen.getByTestId('map-view-options')).toBeVisible();
+    expect(screen.queryByTestId('map-paint-key')).toBeNull();
+  });
+
+  it('keeps the wide replay key open outside its camera menu', async () => {
+    jest
+      .spyOn(SVGElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, 1200, 800));
+    mount({ edgeControls: 'camera', movementRange: [walk] });
+    await flush();
+    const button = screen.getByRole('button', { name: 'Map Key' });
+    expect(button).toHaveTextContent('Map Key');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByTestId('map-view-toggle'));
+    const view = screen.getByTestId('map-view-options');
+    expect(view).not.toHaveAttribute('data-camera-view');
+    expect(view).not.toContainElement(button);
+    expect(within(view).getByText('Reset view')).toBeVisible();
+    expect(keyLabels()).toContain('Walk Reach');
+  });
+
+  it('explains the round numbers on the artillery and reinforcement marks', () => {
+    const labels = mapKeyEntries(MAP_FILL_STRENGTHS.standard).map(
+      ({ label }) => label,
+    );
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        'Your Artillery, Round It Lands',
+        'Your Reinforcement, Round It Arrives',
+      ]),
+    );
+  });
+
   it('lists the arcs only while the arc layer paints them', async () => {
     mount();
     await flush();
@@ -308,7 +406,9 @@ describe('the marks of the battle map', () => {
     jest.restoreAllMocks();
   });
   const board = (movementRange: readonly IMovementRangeHex[]) => (
-    <BattleSurface.Provider value={{ marks } as unknown as IBattleSurface}>
+    <BattleSurface.Provider
+      value={{ map: marks, mapSection: 'View' } as unknown as IBattleSurface}
+    >
       <HexMapDisplay
         radius={2}
         tokens={[actor]}
@@ -319,25 +419,31 @@ describe('the marks of the battle map', () => {
     </BattleSurface.Provider>
   );
   const words = () =>
-    within(marks)
+    within(screen.getByRole('list', { name: 'Map Marks' }))
       .queryAllByRole('listitem')
       .map((item) => item.textContent?.trim());
+  const line = (kind: string) => screen.getByTestId(`mp-legend-${kind}`);
 
   it('names every movement letter that stands there now', async () => {
     const { rerender } = render(board([walk]));
+    fireEvent.click(screen.getByRole('button', { name: 'Map Key' }));
     await flush();
-    expect(words()).toEqual(['W Walk']);
+    expect(line('walk')).toHaveTextContent(/^W Walk$/);
+    expect(line('jump')).toHaveTextContent(/^Jump$/);
+    expect(screen.queryByRole('list', { name: 'Map Marks' })).toBeNull();
     rerender(board([walk, at(0, 1, MovementType.Jump)]));
     await flush();
-    expect(words()).toEqual(['W Walk', 'J Jump']);
+    expect(line('walk')).toHaveTextContent(/^W Walk$/);
+    expect(line('jump')).toHaveTextContent(/^J Jump$/);
     rerender(
       board([at(0, 1, MovementType.Sprint), at(1, 1, MovementType.Evade)]),
     );
     await flush();
     expect(words()).toEqual(['SPR Sprint', 'EVD Evade']);
+    expect(line('walk')).toHaveTextContent(/^Walk$/);
     rerender(board([]));
     await flush();
-    expect(within(marks).queryByRole('list')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Map Marks' })).toBeNull();
   });
 
   it('shows the line of each zone and the lowest of several + marks', async () => {
@@ -353,7 +459,10 @@ describe('the marks of the battle map', () => {
               cells={buildMovementBands(range, { q: 0, r: 0 }).toReversed()}
             />
           </svg>
-          <MapMarkKey svgRef={svg} />
+          <MapMarkKey
+            svgRef={svg}
+            legend={{ active: 'walk', jumpAvailable: true }}
+          />
         </>
       );
     };
@@ -364,63 +473,14 @@ describe('the marks of the battle map', () => {
       .map((mark) => Number(mark.dataset.evasion));
     expect(new Set(evasions).size).toBeGreaterThan(1);
     expect(words()).toEqual([
-      'Walk',
-      'Run',
       `+${Math.min(...evasions)} You Are Harder to Hit`,
     ]);
     for (const zone of ['walk', 'run'])
       expect(
-        marks.querySelector(`[data-zone="${zone}"] path:last-child`),
+        line(zone).querySelector(`[data-zone="${zone}"] [data-band]`),
       ).toHaveAttribute(
         'stroke',
         screen.getByTestId(`movement-band-${zone}`).getAttribute('stroke'),
       );
-  });
-
-  it('gives way where it would cover a unit, and comes back', async () => {
-    jest.useFakeTimers();
-    marks.dataset.battleRoot = 'compact';
-    const box = (left: number) => new DOMRect(left, 0, 50, 50);
-    let unitAt = 0;
-    jest
-      .spyOn(Element.prototype, 'getBoundingClientRect')
-      .mockImplementation(function (this: Element) {
-        if (this.getAttribute('data-testid') === 'map-mark-key') return box(0);
-        if (this.getAttribute('data-testid') === 'unit-token-actor')
-          return box(unitAt);
-        if (this.getAttribute('data-testid') === 'panel-button') return box(0);
-        return new DOMRect(0, 0, 0, 0);
-      });
-    render(board([walk]));
-    await flush();
-    const key = screen.getByTestId('map-mark-key');
-    expect(key).not.toBeVisible();
-    unitAt = 200;
-    const svg = screen.getByTestId('unit-token-actor').closest('svg')!;
-    svg.setAttribute('viewBox', '0 0 10 10');
-    await flush();
-    act(() => jest.advanceTimersByTime(200));
-    expect(key).toBeVisible();
-    // An opened panel can bring something under it, with the camera at rest.
-    unitAt = 0;
-    marks.dataset.panel = 'orders';
-    await flush();
-    act(() => jest.advanceTimersByTime(200));
-    expect(key).not.toBeVisible();
-    // Neither does it lie under a button of the panel itself.
-    unitAt = 200;
-    const more = document.createElement('button');
-    more.dataset.testid = 'panel-button';
-    marks.append(more);
-    marks.dataset.panel = 'details';
-    await flush();
-    act(() => jest.advanceTimersByTime(200));
-    expect(key).not.toBeVisible();
-    more.remove();
-    delete marks.dataset.panel;
-    await flush();
-    act(() => jest.advanceTimersByTime(200));
-    expect(key).toBeVisible();
-    jest.useRealTimers();
   });
 });

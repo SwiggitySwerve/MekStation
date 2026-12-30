@@ -4,6 +4,10 @@ import type { IMovementRangeHex } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
 
+import {
+  BattleSurface,
+  type IBattleSurface,
+} from '../../compactBattle/BattleSurface';
 import { MovementTraces } from '../../turnSequence/MovementTraces';
 import { HexMapDisplay } from '../HexMapDisplay';
 import {
@@ -11,6 +15,7 @@ import {
   makeWeapon,
   GameSide,
 } from './HexMapDisplay.combatProjection.test-helpers';
+import { DESKTOP_SURFACE } from './mapViewport.test-helpers';
 
 const run: IMovementRangeHex = {
   hex: { q: 1, r: 0 },
@@ -48,6 +53,45 @@ function mount() {
 }
 
 describe('Tabletop player detail', () => {
+  it('keeps one top-down price in battle and exposes its breakdown in View', () => {
+    const map = document.createElement('div');
+    const surface: IBattleSurface = {
+      ...DESKTOP_SURFACE,
+      map,
+      panel: 'map',
+      mapSection: 'View',
+    };
+    render(
+      <BattleSurface.Provider value={surface}>
+        <HexMapDisplay
+          projectionMode="topDown"
+          radius={2}
+          tokens={[]}
+          selectedHex={null}
+          movementRange={[run]}
+          hoverMpCost={6}
+        />
+      </BattleSurface.Provider>,
+    );
+    const cell = screen.getByTestId('hex-1-0');
+    // Ground overlays (including the route arrow) must not paint over the price.
+    expect(within(cell).queryByTestId('hex-movement-badge-1-0')).toBeNull();
+    expect(
+      screen.getByTestId('hex-movement-badge-1-0').querySelector('text'),
+    ).toHaveTextContent('R7');
+    expect(screen.queryByTestId('hex-heat-badge-1-0')).toBeNull();
+    expect(screen.queryByTestId('hex-movement-cost-badge-1-0')).toBeNull();
+    fireEvent.mouseEnter(cell);
+    expect(screen.getByTestId('hex-mp-badge-1-0')).toBeInTheDocument();
+    expect(screen.queryByTestId('hex-movement-badge-1-0')).toBeNull();
+    fireEvent.mouseLeave(cell);
+    fireEvent.click(within(map).getByTestId('tabletop-details-toggle'));
+    expect(screen.getByTestId('hex-heat-badge-1-0')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('hex-movement-cost-badge-1-0'),
+    ).toBeInTheDocument();
+  });
+
   it('paints a crossed cost above the route, below the units and outside the pointer path', () => {
     const token = makeToken({
       unitId: 'actor',

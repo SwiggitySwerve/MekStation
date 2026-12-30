@@ -38,7 +38,8 @@ export function OrdersOpener({
   const open = panel === 'orders';
   // The tools of a game master close with the cross in their own heading.
   const gm = view.shellMode === 'gm';
-  const closes = !!surface?.phone && open && !decision && !gm;
+  const closes =
+    !!(surface?.phone || surface?.melee) && open && !decision && !gm;
   const summaryId = surface?.directSummaryId;
   const spoken = (
     <span className="sr-only" aria-live="polite" aria-atomic="true">
@@ -74,6 +75,7 @@ export function OrdersOpener({
     decision?.nextStep === 'plot-or-stay';
   const melee =
     view.session.currentState.phase === GamePhase.PhysicalAttack && !gm;
+  const primary = !open && (melee || (start && panel !== 'details'));
   const name = closes
     ? 'Close orders'
     : gm
@@ -86,7 +88,7 @@ export function OrdersOpener({
       type="button"
       data-testid="compact-orders"
       data-map-fit-inset
-      className={`${styles.opener} ${start && !open && panel !== 'details' ? styles.primaryMove : ''}`}
+      className={`${styles.opener} ${primary ? styles.primaryOrder : ''}`}
       data-move-step={decision?.nextStep}
       {...battlePanelTrigger(panel, show)('orders')}
       title={
@@ -97,15 +99,15 @@ export function OrdersOpener({
       }
     >
       {spoken}
-      {decision?.selected ? (
+      {decision?.selected && !open ? (
         <MovementSpeed budget={decision.selected} />
       ) : (
         <AppIcon
           name={
-            decision
-              ? 'chevrons-right'
-              : closes
-                ? 'close'
+            closes || (decision && open)
+              ? 'close'
+              : decision
+                ? 'chevrons-right'
                 : gm
                   ? 'edit'
                   : melee

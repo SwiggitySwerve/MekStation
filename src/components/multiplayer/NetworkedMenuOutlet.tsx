@@ -19,7 +19,24 @@ export function MenuOutlet({
   return createPortal(children, host);
 }
 
-/** The pause places a prerequisite before decisions, but keeps optional help below. */
-export const PauseRecoveryHost = React.createContext<
+/** Keep one missing seat's question and answers together above the scrolling options. */
+export const PauseDecisionHost = React.createContext<
   HTMLElement | null | undefined
+>(undefined);
+
+/** Reveal a newly actionable question even when the options are open. */
+export const RevealPauseQuestion = React.createContext<
+  (() => void) | undefined
+>(undefined);
+
+/** Keep a closed network visible even when its repair tools are folded. */
+export const PauseRecoveryHost = React.createContext<
+  | {
+      readonly tools: HTMLElement | null;
+      readonly request: HTMLElement | null;
+      readonly setRequestPanel: React.RefCallback<HTMLDivElement>;
+      readonly status: HTMLElement | null | undefined;
+      readonly attention: HTMLElement | null;
+    }
+  | undefined
 >(undefined);

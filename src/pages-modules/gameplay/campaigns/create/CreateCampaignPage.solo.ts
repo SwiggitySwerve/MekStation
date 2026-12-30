@@ -42,7 +42,7 @@ interface UseSoloCampaignSubmitOptions {
   readonly router: Pick<NextRouter, 'push'>;
   readonly showToast: (toast: {
     message: string;
-    variant: 'success' | 'error';
+    variant: 'warning' | 'error';
   }) => void;
 }
 
@@ -75,18 +75,13 @@ export function useSoloCampaignSubmit({
       try {
         await createSoloWorkspace(campaignId, derivation.enrollment);
         const name = derivation.enrollment.name.trim();
-        // The campaign exists by now, so a missing file does not undo it.
-        const saved = await saveRecoveryFile(campaignId, name).then(
-          () => true,
-          () => false,
-        );
-        showToast({
-          message:
-            `Campaign "${name}" created successfully! ` +
-            (saved
-              ? 'Keep its recovery file: it opens the campaign again if this browser loses its data.'
-              : 'Its recovery file was not saved. Save it under Recovery File on the campaign page.'),
-          variant: 'success',
+        // Operations explains recovery. Only a failed download needs a notice
+        // that follows the player into battle.
+        await saveRecoveryFile(campaignId, name).catch(() => {
+          showToast({
+            message: `The recovery file for "${name}" was not saved. Save it under Recovery File on the campaign page.`,
+            variant: 'warning',
+          });
         });
         await router.push(soloOperationsPath(campaignId));
       } catch (error) {

@@ -12,6 +12,7 @@ import {
 } from '@/lib/battle-session/planning/shotCover';
 import { canonicalModifierKey } from '@/utils/gameplay/toHit/calculationAudit.modifiers';
 
+import { roundWording } from '../battleLog/roundLabel';
 import { shotSymbols, type ShotSymbol } from './shotSymbolCatalog';
 
 export function ShotIcon({
@@ -111,13 +112,13 @@ export function ShotReading({
   readonly className?: string;
 }): React.ReactElement {
   const { name } = shotSymbols[symbol];
-  const reading = (label ?? name) + ' ' + value;
+  const shown = roundWording(label ?? name);
   return (
     <span
       className={className}
       role="img"
-      aria-label={reading}
-      title={description ?? label ?? name}
+      aria-label={shown + ' ' + value}
+      title={description === undefined ? shown : roundWording(description)}
       data-shot-symbol={symbol}
       data-benefit={value.startsWith('-') || undefined}
       data-zero={zero || undefined}

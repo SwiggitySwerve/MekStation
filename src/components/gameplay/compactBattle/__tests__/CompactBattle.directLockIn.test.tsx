@@ -242,6 +242,9 @@ describe('Phone movement draft: direct Lock In', () => {
     expect(walk).toHaveAccessibleName(/Walk budget 3 MP/);
     expect(run).toHaveAccessibleName(/Run budget 5 MP/);
     expect(run.querySelector('[data-speed]')).toHaveTextContent('5');
+    const opener = screen.getByTestId('compact-orders');
+    expect(opener.querySelector('[data-speed]')).toBeNull();
+    expect(opener.querySelector('[data-icon-name="close"]')).not.toBeNull();
     await user.click(run);
     await closeOrders();
     const risk = screen.getByRole('button', { name: /Review 1 piloting roll/ });
@@ -255,6 +258,24 @@ describe('Phone movement draft: direct Lock In', () => {
     expect(onlyLockIn()).toBeVisible();
     await user.click(risk);
     expect(screen.getByTestId('budget-check-run-0')).not.toBeVisible();
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('keeps the wide speed choices and postures beside the piloting rolls', async () => {
+    resizeBattle(1440, 900);
+    const { commit } = play(true);
+    const run = screen.getByTestId('budget-option-run');
+    const posture = screen.getByTestId('posture-action-HULL_DOWN');
+    await userEvent.click(run);
+    const risk = screen.getByRole('button', { name: /Review 1 piloting roll/ });
+    await userEvent.click(risk);
+    expect(panel()).toHaveAttribute('data-battle-panel', 'checks');
+    expect(within(panel()).getByTestId('budget-check-run-0')).toBeVisible();
+    expect(run).toBeVisible();
+    expect(posture).toBeVisible();
+    expect(panel()).not.toContainElement(run);
+    await userEvent.click(risk);
+    expect(panel()).toContainElement(run);
     expect(commit).not.toHaveBeenCalled();
   });
 
@@ -384,6 +405,7 @@ describe('Phone movement draft: direct Lock In', () => {
     expect(edit).not.toContainElement(onlyLockIn());
     await userEvent.click(edit);
     expect(ordersOpen()).toBe(true);
+    expect(edit.querySelector('[data-speed]')).toBeNull();
     expect(screen.getByTestId('movement-risk')).toBeVisible();
     expect(commit).not.toHaveBeenCalled();
     await closeOrders();
@@ -407,6 +429,10 @@ describe('Phone movement draft: direct Lock In', () => {
     const refusal = () => screen.getByTestId('movement-lock-in-feedback');
     expect(ordersOpen()).toBe(false);
     expect(refusal()).toHaveTextContent(/Move declined/);
+    expect(refusal().closest('[data-battle-window]')).toHaveAttribute(
+      'data-battle-window',
+      'orders',
+    );
     expect(refusal()).toBeVisible();
     expect(refusal()).toHaveAttribute('role', 'status');
     expect(useGameplayStore.getState().movementIntent.items).toBe(draft);

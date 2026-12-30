@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import postcss from 'postcss';
 
+import { boardResult } from '@/components/gameplay/post-battle/battleResultBanner';
 import { MatchResult } from '@/components/multiplayer/MatchResult';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -91,7 +92,14 @@ function askedOf(selector: string): string[] {
 }
 
 it('reads the rules it guards', () => {
-  expect(selectors.length).toBeGreaterThan(50);
+  const guarded = selectors.map(({ selector }) => selector);
+  expect(guarded).toContain(
+    '.roundWindow:not([data-expanded]):has(.roundBody > [data-battle-result])',
+  );
+  expect(guarded).toContain(".row .unit:has([aria-pressed='true'])");
+  expect(
+    guarded.some((s) => s.includes('.panel[') && s.includes(':has(')),
+  ).toBe(true);
 });
 
 it('finds what a rule asks :has() of', () => {
@@ -171,8 +179,6 @@ describe('a changed attribute of the battle frame', () => {
   it('has rules to guard in the sheets of the battle and its map tools', () => {
     const files = startsAt('panel|shooting').map(({ file }) => file);
     for (const sheet of [
-      'CompactBattle',
-      'BattleNotices',
       'BattleRoster',
       'BattleSystems',
       'FinishedBattle',
@@ -202,7 +208,7 @@ describe('a changed attribute of the battle frame', () => {
     ).toEqual([]);
   });
 
-  // The rules for the small card name these three instead of `> *`.
+  // The rules for the result line name these three instead of `> *`.
   it.each([
     [GameSide.Player, GameSide.Player, 'destruction'],
     [GameSide.Opponent, GameSide.Player, 'objective'],
@@ -210,7 +216,7 @@ describe('a changed attribute of the battle frame', () => {
     [GameSide.Player, GameSide.Player, 'concede'],
     [GameSide.Opponent, null, 'destruction'],
   ] as const)(
-    'finds only headings, lines and links in the result card: %s won, seen by %s, %s',
+    'keeps the result on the board when %s wins, seen by %s, %s',
     (winner, side, reason) => {
       const demo = createDemoSession();
       const session = {
@@ -220,11 +226,9 @@ describe('a changed attribute of the battle frame', () => {
       for (const homeGuest of [false, true]) {
         const { container, unmount } = render(
           <MatchResult
-            session={session}
-            side={side}
-            sideNames={{}}
+            sessionId={session.id}
+            result={boardResult(session, side)!}
             homeGuest={homeGuest}
-            overBoard
           />,
         );
         const card = container.querySelector('[data-battle-result]');

@@ -1,0 +1,93 @@
+.turns {
+  position: relative;
+  --rows: 6;
+}
+.turns > [role='list'] {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  max-height: calc(45px * var(--rows));
+  scroll-snap-type: y mandatory;
+}
+.turns [role='listitem'] {
+  scroll-snap-align: start;
+}
+.rim {
+  position: absolute;
+  inset: 0 0 0 auto;
+  height: 100%;
+  width: 12px;
+  stroke-width: 2px;
+  pointer-events: none;
+  color: var(--tactical-primary);
+}
+.rim:not([data-scrolling]) {
+  visibility: hidden;
+}
+.rim[data-scrolling] + [role='list'] {
+  padding-right: 12px;
+}
+.gmFields {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.gmFields > [data-battle-scroll] {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* One scroll surface for the pause, including the recovery rows that the
+   host adds. Keep the rim off the rightmost action and snap by topic. */
+.recovery {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+}
+/* Advancing from the away notice to the network chooser reveals a whole
+   Network Help row. A shorter notice leaves the bottom of that row clipped. */
+.recovery:has(> [data-whole-actions] [data-network-recovery] select)
+  > [data-pause-overview] {
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+/* Snapping back to the previous topic can hide half a focused action. */
+.recovery:focus-within {
+  scroll-snap-type: none;
+  scroll-padding-block: 8px;
+}
+.gmFields > .rim[data-scrolling] + [data-battle-scroll],
+.rim[data-scrolling] + .recovery {
+  padding-right: 12px;
+  scrollbar-width: none;
+}
+.recovery
+  :is(
+    [data-battle-row],
+    [data-seat-check],
+    [data-seat-confirmation],
+    summary,
+    label
+  ),
+.recovery > [data-battle-section] {
+  scroll-snap-align: start;
+}
+@container battle (width < 768px) or (height < 840px) {
+  .turns {
+    --rows: 3;
+  }
+}
+@container battle (width < 360px) or (height < 640px) {
+  .turns {
+    --rows: 2;
+  }
+}
+@container battle (width <= 480px) and (height <= 480px) {
+  .turns {
+    --rows: 1;
+  }
+}

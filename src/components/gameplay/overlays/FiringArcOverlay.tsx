@@ -17,7 +17,11 @@ import {
 } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import { rotateMapPoint } from '@/components/gameplay/HexMapDisplay/projection';
 import { hexPath } from '@/components/gameplay/HexMapDisplay/renderHelpers';
-import { useTabletopScale } from '@/components/gameplay/HexMapDisplay/TabletopContext';
+import {
+  useTabletopOccupied,
+  useTabletopScale,
+} from '@/components/gameplay/HexMapDisplay/TabletopContext';
+import { tabletopFrontNeighbour } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { useMapFillStrengths } from '@/components/gameplay/HexMapDisplay/useMapFillStrengths';
 import { MAP_ARC_PAINT, MAP_FRONT_EDGE } from '@/constants/mapOverlays';
 import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
@@ -234,6 +238,7 @@ function FiringArcOverlayComponent({
 }: FiringArcOverlayProps): React.ReactElement {
   const projection = useOverlayTabletopProjection();
   const strengths = useMapFillStrengths();
+  const occupied = useTabletopOccupied();
   const arcHexes = useMemo(() => {
     if (!enabled || !unit) return [];
 
@@ -317,6 +322,17 @@ function FiringArcOverlayComponent({
         const typedArc = arc as Exclude<UiFiringArc, 'out-of-arc'>;
         const style = ARC_STYLES[typedArc];
         const key = coordToKey(hex);
+        // A raised unit also covers the lower part of the tile behind it.
+        // Retain the coloured area and accessible arc name there. Subdued
+        // marks sit at the side and have no fill to take their place.
+        const covered =
+          !subdued &&
+          projection &&
+          occupied.size > 0 &&
+          (occupied.has(key) ||
+            occupied.has(
+              coordToKey(tabletopFrontNeighbour(hex, projection.rotationStep)),
+            ));
         const combatProjection = combatProjectionLookup?.get(key);
         const combatSummary =
           firingArcCombatProjectionSummary(combatProjection);
@@ -352,21 +368,23 @@ function FiringArcOverlayComponent({
                 {...projectionAttributes}
               />
             )}
-            <g data-map-key={subdued ? `arc-${style.paint}-mark` : undefined}>
-              <ArcShape
-                arc={typedArc}
-                center={
-                  markerOffset
-                    ? {
-                        x: center.x + markerOffset.x,
-                        y: center.y + markerOffset.y,
-                      }
-                    : center
-                }
-                testId={`firing-arc-shape-${typedArc}-${key}`}
-              />
-            </g>
-            {showBadges && representativeKeys.has(key) && (
+            {!covered && (
+              <g data-map-key={subdued ? `arc-${style.paint}-mark` : undefined}>
+                <ArcShape
+                  arc={typedArc}
+                  center={
+                    markerOffset
+                      ? {
+                          x: center.x + markerOffset.x,
+                          y: center.y + markerOffset.y,
+                        }
+                      : center
+                  }
+                  testId={`firing-arc-shape-${typedArc}-${key}`}
+                />
+              </g>
+            )}
+            {!covered && showBadges && representativeKeys.has(key) && (
               <ArcTextBadge
                 hex={hex}
                 center={center}

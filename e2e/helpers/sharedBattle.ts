@@ -4,12 +4,56 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { confirmFacing, compareTargets } from './mobileBattle';
 
+export async function expectQuestionInset(question: Locator) {
+  const inset = await question.evaluate((group) => {
+    const title = document.getElementById(
+      group.getAttribute('aria-labelledby')!,
+    )!;
+    return (
+      title.getBoundingClientRect().top - group.getBoundingClientRect().top
+    );
+  });
+  expect(inset).toBeGreaterThanOrEqual(4);
+}
+
 export const battlePanel = (page: Page): Locator =>
   page.getByTestId('compact-panel');
 export const battleMenu = (page: Page): Locator =>
   page.getByTestId('compact-menu');
 export const battlePhase = (page: Page): Locator =>
   page.getByTestId('compact-status');
+/** Exercise the longest common labels in the live layout without changing
+ * a match, creating extra players or waiting twelve rounds for a winner. */
+export async function expectLongWinner(page: Page, label: string) {
+  const overflow = await battlePhase(page).evaluate((button, winner) => {
+    const round = button.querySelector('[data-testid="turn-number"] b')!;
+    const name = button.querySelector('[data-testid="phase-name"]')!;
+    const numberText = round.firstChild!;
+    const winnerText = name.firstChild!;
+    const original = [numberText.nodeValue, winnerText.nodeValue];
+    try {
+      numberText.nodeValue = '12';
+      winnerText.nodeValue = winner;
+      const tap = button.getBoundingClientRect();
+      const bounds = name.getBoundingClientRect();
+      return Math.max(
+        name.scrollWidth - name.clientWidth,
+        name.scrollHeight - name.clientHeight,
+        tap.top - bounds.top,
+        bounds.bottom - tap.bottom,
+        tap.left - bounds.left,
+        bounds.right - tap.right,
+      );
+    } finally {
+      [numberText.nodeValue, winnerText.nodeValue] = original;
+    }
+  }, label);
+  const size = page.viewportSize()!;
+  expect
+    .soft(overflow, `Round 12 with ${label} at ${size.width}×${size.height}`)
+    .toBeLessThanOrEqual(1);
+}
+
 /** "Round 2 Movement" while the battle runs, however the bar draws it. */
 export const phaseLine = async (page: Page): Promise<string> =>
   ((await battlePhase(page).textContent()) ?? '').replace(/\s+/g, ' ').trim();
@@ -23,6 +67,14 @@ export const declineActivation = (page: Page): Locator =>
   page.getByRole('button', {
     name: /^(Pass Activation|Hold Fire|Hold Position\b.*)$/,
   });
+
+export async function openBattleObjective(page: Page): Promise<Locator> {
+  await battleMenu(page).click();
+  await page.getByRole('button', { name: 'Objective', exact: true }).click();
+  const goal = page.getByTestId('battle-goal-full');
+  await expect(goal).toBeVisible();
+  return goal;
+}
 
 /** Only the root name changes when a live battle crosses the breakpoint. */
 export async function expectBattleRoot(
@@ -56,9 +108,9 @@ const standingSpeeds = (page: Page): Locator =>
   page.getByTestId('movement-step');
 
 /**
- * The orders of the acting unit. A wide board shows them for the whole move,
- * unless another panel stands in their place. Everywhere else a button opens
- * them.
+ * A wide board shows the orders of the acting unit for the whole move.
+ * Closing any other panel gives the scroll target back to those orders.
+ * Everywhere else a button opens them.
  */
 export async function openOrders(page: Page): Promise<Locator> {
   const panel = battlePanel(page);
@@ -172,7 +224,7 @@ export async function openBattleDetails(
 
 /**
  * Nothing the player opened covers the board. During a move on a wide board
- * the speeds come back in the place of the panel that closed.
+ * the speeds are the only remaining panel.
  */
 export async function expectPanelClosed(page: Page): Promise<void> {
   const panel = battlePanel(page);
@@ -229,15 +281,50 @@ export async function openMovementKey(page: Page): Promise<Locator> {
 }
 
 export async function reviewShots(page: Page): Promise<Locator> {
-  const open = page.getByRole('button', { name: /Review \d+ shots/ });
-  await expect(open).toBeVisible();
-  if ((await open.getAttribute('aria-expanded')) !== 'true') await open.click();
+  const toggle = page.getByRole('button', {
+    name: /^(Review \d+ shots?|Close Shots)$/,
+  });
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true')
+    await toggle.click();
+  await expect(toggle).toHaveAccessibleName('Close Shots');
+  await expect(toggle).toHaveText('');
   const review = page.getByRole('region', {
     name: 'Shooting Results',
     exact: true,
   });
   await expect(review).toBeVisible();
   return review;
+}
+
+/** The two lines share one tap beside two full-size arrows. */
+export async function expectCompactShot(shots: Locator) {
+  const summary = shots.getByTestId('shot-summary');
+  const reading = shots.getByTestId('shot-reading');
+  await expect(summary).toHaveAttribute('aria-expanded', 'false');
+  await expect(shots.getByTestId('shot-description')).toBeHidden();
+  await expect(shots).toBeInViewport({ ratio: 1 });
+  const pager = shots.getByRole('group', { name: 'Shot navigation' });
+  await expect(pager).toHaveCSS('height', '44px');
+  await expect(pager.getByRole('button')).toHaveCount(3);
+  for (const button of await pager.getByRole('button').all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(reading).toBeInViewport({ ratio: 1 });
+  expect((await reading.boundingBox())!.height).toBeLessThanOrEqual(22);
+  const cut = await reading.evaluate((line) =>
+    [line, ...line.children]
+      .filter(
+        (el) =>
+          el.scrollWidth > el.clientWidth + 1 ||
+          el.scrollHeight > el.clientHeight + 1,
+      )
+      .map((el) => el.textContent),
+  );
+  expect(cut, 'Weapon, target, location and roll on one line').toEqual([]);
+  await expect(reading).not.toContainText(/\b(hit|missed|arc|WHM-6R|BLR-1G)\b/);
 }
 
 export interface IBattleAimed {
@@ -264,21 +351,20 @@ export async function aimWheelIfTarget(
   const fire = page.getByTestId('volley-fire-button');
   await expect(fire).toBeDisabled();
   const targets = await compareTargets(page);
-  const target = targets.getByRole('button').first();
+  const target = targets.locator('[data-target-unit]').first();
   const noTargets = targets.getByText('No Valid Targets');
   await expect(target.or(noTargets)).toBeVisible();
   if (!(await target.isVisible())) return null;
-  await expect(target).toHaveAccessibleName(/\d+ weapons? can reach$/);
+  await expect(target).toHaveAccessibleName(
+    /\d+ weapons? can reach \d+\+ \d+%$/,
+  );
   const reach = await target.getAttribute('data-reach');
   const targetId = (await target.getAttribute('data-target-unit'))!;
   await target.click();
-  if (await page.locator('[data-phone-battle]').isVisible()) {
-    await page.getByTestId('shot-details').click();
-    await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
-    await closeBattlePanel(page);
-  } else {
-    await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
-  }
+  await expect(page.getByTestId('compact-shot-modifiers')).toBeHidden();
+  await page.getByTestId('shot-details').click();
+  await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
+  await closeBattlePanel(page);
   await expect(page.getByTestId('attack-focused-target')).toHaveAttribute(
     'data-target-id',
     targetId,

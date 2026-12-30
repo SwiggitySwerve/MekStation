@@ -23,7 +23,10 @@ import { buildFacingCommands } from './commands/facingCommands';
 import { buildGmReferralCommands } from './commands/gmReferralCommands';
 import { buildHeatEndCommands } from './commands/heatEndCommands';
 import { buildMovementCommands } from './commands/movementCommands';
-import { buildPhysicalAttackCommands } from './commands/physicalAttackCommands';
+import {
+  buildPhysicalAttackCommands,
+  PhysicalVibroClawCommand,
+} from './commands/physicalAttackCommands';
 import { buildUtilityCommands } from './commands/utilityCommands';
 import { buildWeaponAttackCommands } from './commands/weaponAttackCommands';
 
@@ -54,7 +57,7 @@ function isForSmallUnit(
     return id === 'physical.frenzy' || !id.startsWith('physical.');
   if (id.startsWith('physical.'))
     return [
-      'physical.vibro-claw',
+      PhysicalVibroClawCommand.id,
       'physical.toxin-gas',
       'physical.pheromone-gas',
     ].includes(id);

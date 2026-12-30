@@ -7,6 +7,7 @@ import type {
   IPlayerVisibleInterventionRecord,
 } from '@/types/interventions';
 
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import { MovementType } from '@/types/gameplay';
 
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
@@ -88,7 +89,10 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       },
     });
 
-    fireEvent.click(screen.getByTestId('command-btn-gm.advance-phase'));
+    fireEvent.click(screen.getByRole('button', { name: 'Show battle orders' }));
+    const advance = screen.getByTestId('command-btn-gm.advance-phase');
+    expect(advance.querySelector('[data-icon-name="lock"]')).toBeVisible();
+    fireEvent.click(advance);
 
     expect(preview).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -105,6 +109,7 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       name: 'Advance Phase (GM)',
     });
     expect(dialog).toHaveAttribute('data-gm-preview-status', 'ready');
+    expect(dialog.querySelector('[data-icon-name="lock"]')).toBeVisible();
     expect(
       within(dialog).getByTestId('gm-intervention-private-detail'),
     ).toHaveTextContent('Hidden GM-only table note.');
@@ -115,7 +120,11 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       within(dialog).getByTestId('gm-intervention-public-effect'),
     ).toHaveTextContent('Atlas armor corrected by the GM.');
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    fireEvent.click(
+      within(screen.getByTestId('order-corner')).getByRole('button', {
+        name: 'Approve',
+      }),
+    );
     expect(approve).toHaveBeenCalledWith(
       expect.objectContaining({
         interventionId: 'gm-layout-preview-1',
@@ -162,7 +171,10 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
     ['a wide screen', 1440, 'desktop-battle'],
   ])('in the battle layout on %s', (_screen, size, battle) => {
     beforeEach(() => resize(size));
-    afterEach(() => resize(width));
+    afterEach(() => {
+      resize(width);
+      useGameplayStore.getState().reset();
+    });
 
     it('clears the map of the range, the arcs and the key of the unit whose turn it is', () => {
       const demo = H.createDemoSession();
@@ -207,6 +219,82 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       expect(screen.getByTestId(battle)).toBeInTheDocument();
       expect(before.length).toBeGreaterThan(1);
       expect(drawn()).toEqual([]);
+    });
+
+    it('shows only battle orders until a unit is picked', () => {
+      const base = H.createDemoSession();
+      const session = {
+        ...base,
+        currentState: {
+          ...base.currentState,
+          phase: GamePhase.Initiative,
+          firstMover: undefined,
+        },
+      };
+      useGameplayStore.setState({ session });
+      renderLayout({
+        session,
+        interactiveSession: H.createInteractiveSessionStub(session),
+        selectedUnitId: null,
+        shellMode: 'gm',
+        gmIntervention: {
+          preview: jest.fn(() => makePreview()),
+          approve: jest.fn(),
+        },
+      });
+      if (battle === 'compact-battle')
+        fireEvent.click(screen.getByTestId('compact-orders'));
+      const iconRow = (label: string, count: number) => {
+        const actions = within(
+          screen.getByRole('group', { name: label }),
+        ).getAllByRole('button');
+        expect(actions).toHaveLength(count);
+        for (const action of actions) {
+          expect(action.textContent).toBe('');
+          expect(action).toHaveAttribute('data-battle-action', 'quiet');
+          expect(action.title).toMatch(/\(GM\)$/);
+          expect(action).toHaveAccessibleName(action.title);
+          expect(action.querySelector('[data-icon-name]')).toBeVisible();
+        }
+      };
+      iconRow('Battle orders', 5);
+      expect(screen.queryByRole('group', { name: 'Unit orders' })).toBeNull();
+      expect(
+        screen
+          .getByTestId('command-btn-gm.advance-phase')
+          .querySelector('[data-icon-name="roll"]'),
+      ).toBeVisible();
+      expect(
+        screen
+          .getByTestId('command-btn-gm.set-initiative')
+          .querySelector('[data-icon-name="first"]'),
+      ).toBeVisible();
+      for (const id of [
+        'correct-attack',
+        'restore-equipment',
+        'set-objective',
+      ]) {
+        const empty = screen.getByTestId('command-btn-gm.' + id);
+        expect(empty).toHaveAttribute('data-empty-correction');
+        expect(empty).toBeEnabled();
+      }
+      fireEvent.click(screen.getByTestId('unit-token-unit-player-1'));
+      iconRow('Unit orders', 4);
+      const unit = screen.getByRole('group', { name: 'Unit orders' });
+      expect(
+        within(unit).getByTestId('command-btn-gm.set-damage'),
+      ).toBeVisible();
+      expect(screen.queryByTestId('command-btn-gm.set-initiative')).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Show battle orders' }),
+      );
+      expect(screen.queryByTestId('command-btn-gm.set-damage')).toBeNull();
+      expect(screen.getByTestId('command-btn-gm.set-initiative')).toBeVisible();
+      const showUnit = screen.getByRole('button', { name: 'Show unit orders' });
+      expect(showUnit.querySelector('[data-icon-name="mech"]')).toBeVisible();
+      fireEvent.click(showUnit);
+      expect(screen.getByTestId('command-btn-gm.set-damage')).toBeVisible();
+      expect(screen.queryByTestId('command-btn-gm.set-initiative')).toBeNull();
     });
 
     it('leaves the minimap off until it is asked for, as it would cover the map', () => {
@@ -262,7 +350,8 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
         );
         // The title says whose tools they are, so no button repeats it.
         const damage = screen.getByTestId('command-btn-gm.set-damage');
-        expect(damage).toHaveTextContent(/^Set Damage$/);
+        expect(damage.textContent).toBe('');
+        expect(damage).toHaveAttribute('title', 'Set Damage (GM)');
         expect(damage).toHaveAccessibleName('Set Damage (GM)');
         // A tap picks the unit to correct and leaves the player's selection.
         fireEvent.click(screen.getByTestId('unit-token-unit-opponent-1'));
@@ -273,6 +362,7 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
             ctx: expect.objectContaining({ selectedUnitId: 'unit-opponent-1' }),
           }),
         );
+        fireEvent.click(screen.getByTestId('gm-intervention-cancel'));
         // Closed, they open again from the corner, in every phase.
         fireEvent.click(screen.getByTestId('compact-panel-close'));
         expect(panel).not.toBeVisible();

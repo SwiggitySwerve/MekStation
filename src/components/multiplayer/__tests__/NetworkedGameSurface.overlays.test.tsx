@@ -35,8 +35,7 @@ describe('IntentErrorToast notice kinds', () => {
     const dismiss = within(notice).getByRole('button', {
       name: 'Dismiss notice',
     });
-    expect(dismiss.className).toMatch(/\bmin-h-11\b/);
-    expect(dismiss.className).toMatch(/\bmin-w-11\b/);
+    expect(dismiss).toHaveAttribute('data-battle-action', 'quiet');
     fireEvent.click(dismiss);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
@@ -52,8 +51,9 @@ describe('IntentErrorToast notice kinds', () => {
 
     expect(screen.queryByRole('alert')).toBeNull();
     const notice = screen.getByRole('status');
+    expect(notice).toHaveAttribute('data-battle-message', 'news');
     expect(notice).toHaveTextContent('Theo is now the host.');
-    expect(notice.className).toMatch(/sky/);
+    expect(notice.querySelector('svg')).toHaveClass('text-sky-200');
   });
 
   it.each([undefined, IntentNoticeKind.Rejection])(
@@ -73,6 +73,20 @@ describe('IntentErrorToast notice kinds', () => {
       expect(
         within(toast).getByRole('button', { name: 'Dismiss rejected action' }),
       ).toBeTruthy();
+    },
+  );
+
+  it.each(['sequence-collision', 'delivery-apply-failed'])(
+    'keeps the reload warning visible for %s',
+    (reason) => {
+      render(
+        <IntentErrorToast
+          code="PROTOCOL_VIOLATION"
+          reason={reason}
+          onDismiss={jest.fn()}
+        />,
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent('Reload the page.');
     },
   );
 
@@ -190,7 +204,29 @@ it('explains waiting before optional concession and rejoin help', () => {
   );
   const dialog = screen.getByRole('alertdialog', { name: 'Match Paused' });
   expect(dialog).toHaveFocus();
-  const reassurance = within(dialog).getByText(/nobody loses/);
+  const toggle = within(dialog).getByRole('button', {
+    name: 'Pause Options',
+    expanded: false,
+  });
+  expect(toggle.closest('[data-battle-heading]')).toHaveTextContent(
+    'Match Paused',
+  );
+  expect(toggle).toHaveAttribute('title', 'Pause Options');
+  expect(toggle.textContent).toBe('');
+  const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+  expect(panel).not.toBeVisible();
+  expect(within(dialog).queryByRole('link')).toBeNull();
+  expect(within(dialog).queryByRole('button', { name: 'Concede' })).toBeNull();
+  expect(screen.getByText('Choose substitute')).toBeVisible();
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(panel).toBeVisible();
+  expect(screen.getByText('Choose substitute')).toBeVisible();
+  expect(screen.getByText(/Waiting for/)).toBeVisible();
+  const list = dialog.querySelector('[data-battle-scroll]');
+  expect(list?.previousElementSibling).toHaveAttribute('data-wheel-rim');
+  expect(list).toContainElement(screen.getByText('Rejoin help'));
+  const reassurance = within(dialog).getByText(/nobody loses/i);
   expect(screen.getByText('Choose substitute')).toAppearBefore(reassurance);
   expect(reassurance).toAppearBefore(screen.getByText('Concede'));
   const help = screen.getByText('Rejoin help');
@@ -208,6 +244,15 @@ it('explains waiting before optional concession and rejoin help', () => {
   const code = within(header).getByRole('group', {
     name: 'Local room code J6UTTY',
   });
-  expect(code).toHaveAccessibleDescription('This computer only');
-  expect(code).toHaveClass('in-[[role=alertdialog]]:px-0');
+  expect(code).toHaveAccessibleDescription('Join on this computer');
+  expect(code).toContainElement(
+    screen.getByRole('button', { name: 'Copy Room Code' }),
+  );
+  const exit = within(header).getByRole('link');
+  exit.focus();
+  fireEvent.keyDown(exit, { key: 'Escape' });
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(panel).not.toBeVisible();
+  expect(screen.getByText('Choose substitute')).toBeVisible();
 });

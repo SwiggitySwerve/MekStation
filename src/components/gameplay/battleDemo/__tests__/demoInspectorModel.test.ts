@@ -10,7 +10,9 @@ import {
 
 import {
   DemoEffectGroup,
+  demoActionHeading,
   demoEffectCues,
+  demoVolleyResult,
   demoUnitChange,
   followInspectorRow,
   keepRowInView,
@@ -77,6 +79,21 @@ function shot(id: string, weaponName: string, impact: DemoImpact): IDemoStep {
 }
 
 describe('demoInspectorModel', () => {
+  it('keeps lock results out of the heading until the action has settled', () => {
+    const lock = step('Lock Shooting', 1, { lock: 'shooting' });
+    expect(demoActionHeading(lock, false)).toBe('Lock Shooting');
+    expect(demoActionHeading(lock, true)).toBe('Simultaneous Volley');
+    expect(
+      demoActionHeading(step('Lock Movement', 1, { lock: 'movement' }), true),
+    ).toBe('Movement Locked');
+    expect(
+      demoVolleyResult([
+        shot('a', 'PPC', DemoImpact.Armor).shot!,
+        shot('b', 'PPC', DemoImpact.Miss).shot!,
+      ]),
+    ).toBe('1/2 Hit');
+  });
+
   it('keeps the first step of each distinct effect and groups damage cues', () => {
     const cues = demoEffectCues([
       shot('s1', 'Pulse Lance', DemoImpact.Armor),
@@ -108,6 +125,23 @@ describe('demoInspectorModel', () => {
       heat: 3,
     });
     expect(demoUnitChange(step('n', 1), 'u')).toBeNull();
+  });
+
+  it('fits a selected unit and its loadout into two rows below the inspector toolbar', () => {
+    const dialog = document.createElement('dialog');
+    dialog.dataset.demoInspector = '';
+    const list = dialog.appendChild(document.createElement('div'));
+    const team = list.appendChild(document.createElement('div'));
+    team.setAttribute('role', 'group');
+    const heading = team.appendChild(document.createElement('h3'));
+    const row = team.appendChild(document.createElement('button'));
+    Object.defineProperty(list, 'clientHeight', { value: 88 });
+    list.getBoundingClientRect = () => new DOMRect(0, 44, 320, 88);
+    heading.getBoundingClientRect = () => new DOMRect(0, 176, 320, 44);
+    row.getBoundingClientRect = () => new DOMRect(0, 220, 320, 88);
+    const stop = followInspectorRow(list, row);
+    expect(list.scrollTop).toBe(176);
+    stop?.();
   });
 
   it('opens the phone log with context on both sides of the current action', () => {

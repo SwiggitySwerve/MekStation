@@ -10,6 +10,8 @@ import {
   MECH_SPRITE_DIAMETER,
 } from '@/constants/hexMap';
 
+import { TABLETOP_PLINTH_DEPTH } from '../tabletop/TabletopTile.model';
+import { TABLETOP_DEPTH } from './projection';
 import {
   COMPACT_ZOOM_MAX,
   ZOOM_MAX,
@@ -328,6 +330,15 @@ export function fitCameraToHexes({
   const tokenCapZoom = layers.tabletop
     ? 112 / (HEX_WIDTH * k)
     : FIT_MAX_TOKEN_PX / (MECH_SPRITE_DIAMETER * k);
+  const reachableView = (limit = maxZoom) =>
+    nearestClearView({
+      points,
+      insets,
+      viewport,
+      viewBox,
+      k,
+      maxZoom: Math.min(limit, maxZoom, tokenCapZoom),
+    });
   if (fitZoom <= 1) {
     // A landscape dock can hide a reachable cell even at whole-board zoom.
     // Keep the scale and slide into free space between the actual controls.
@@ -355,18 +366,8 @@ export function fitCameraToHexes({
     const slid = pan ? { zoom: 1, pan } : whole;
     // The pan limit can push a piece back under the control it slid out from.
     const kept = pan && pan.x === slide.x && pan.y === slide.y;
-    if (kept || slides || framed.some(isDestination)) return slid;
-    const cap = Math.min(maxZoom, tokenCapZoom);
-    return (
-      nearestClearView({
-        points,
-        insets,
-        viewport,
-        viewBox,
-        k,
-        maxZoom: cap,
-      }) ?? slid
-    );
+    if (kept || (slides && !aiming) || framed.some(isDestination)) return slid;
+    return reachableView() ?? slid;
   }
   let zoom = clamp(
     Math.min(fitZoom, tokenCapZoom, maxZoom),
@@ -378,6 +379,7 @@ export function fitCameraToHexes({
     // Preserve the full centre of the screen. A destination or an adjacent
     // teammate under a measured corner control first slides the view within
     // the room the destinations leave; only then does the view shrink.
+    const destinations = framed.some(isDestination);
     const placement = (candidate: number, reserveBadges = aiming) =>
       focusPlacement({
         points,
@@ -387,12 +389,14 @@ export function fitCameraToHexes({
         scale: candidate * k,
         edge: Math.max(reserveBadges ? 34 : 0, padding * candidate * k),
         minimumClearance: reserveBadges ? 28 : 0,
+        alignBelowControls: destinations,
       });
     let placed = placement(zoom);
     if (!placed) {
       // A dock can leave less than a board between the controls. Only
-      // framed destinations may pull the overview back past whole-board zoom.
-      let lo = framed.some(isDestination) ? ZOOM_MIN : 1,
+      // destinations and firing lines may need a wider view.
+      const pullBack = destinations || (aiming && !placement(1, false));
+      let lo = pullBack ? ZOOM_MIN : 1,
         hi = zoom;
       for (let n = 0; n < 12; n++) {
         const trial = (lo + hi) / 2;
@@ -409,18 +413,21 @@ export function fitCameraToHexes({
   }
   // Centre the units on the clear frame: its offset from the viewport's
   // centre, in screen px, is offset / k in pan units.
-  const pan = clampPanToViewBox(
-    {
-      x:
-        (viewBox.x + viewBox.width / 2 - (minX + maxX) / 2) * zoom +
-        (frame.x + frame.width / 2 - viewport.width / 2 + offset.x) / k,
-      y:
-        (viewBox.y + viewBox.height / 2 - (minY + maxY) / 2) * zoom +
-        (frame.y + frame.height / 2 - viewport.height / 2 + offset.y) / k,
-    },
-    zoom,
-    viewBox,
-  );
+  const requested = {
+    x:
+      (viewBox.x + viewBox.width / 2 - (minX + maxX) / 2) * zoom +
+      (frame.x + frame.width / 2 - viewport.width / 2 + offset.x) / k,
+    y:
+      (viewBox.y + viewBox.height / 2 - (minY + maxY) / 2) * zoom +
+      (frame.y + frame.height / 2 - viewport.height / 2 + offset.y) / k,
+  };
+  const pan = clampPanToViewBox(requested, zoom, viewBox);
+  if (aiming && (pan.x !== requested.x || pan.y !== requested.y)) {
+    // A clear slide outside the pan limit may put a target under the wheel
+    // when clamped. Check reachable gaps before shrinking the board further.
+    const reachable = reachableView(Math.max(1, zoom));
+    if (reachable) return reachable;
+  }
   return { pan, zoom };
 }
 
@@ -443,8 +450,54 @@ interface IBoardFit {
  */
 const TURN_GAIN = 1.05;
 
+type BoardInput = Parameters<typeof fitCameraToHexes>[0] & {
+  readonly phone?: boolean;
+  readonly board?: readonly IHexCoordinate[];
+};
+
+/** An off-centre deployment can push the bottom row behind the turn buttons.
+ * Fit the vertical board span between rails only if it already fits on screen.
+ * Keep the closer formation framing for larger maps and explicit focus. */
+function clearTurnButtons(input: BoardInput, fit: IBoardFit): IBoardFit {
+  const { board, viewport, insets = [], viewBox } = input;
+  if (
+    !board?.length ||
+    viewport.width <= viewport.height ||
+    !input.layers.tabletop ||
+    input.aiming
+  )
+    return fit;
+  const frame = insetFitViewport(viewport, insets);
+  if (!frame) return fit;
+  const layers = { ...input.layers, isometricRotationStep: fit.rotation };
+  let first = Infinity,
+    last = -Infinity;
+  for (const hex of board) {
+    const { y } = cameraHexCenter(hex, layers);
+    first = Math.min(first, y);
+    last = Math.max(last, y);
+  }
+  const half = (HEX_HEIGHT * TABLETOP_DEPTH) / 2;
+  const top = first - half,
+    bottom = last + half + TABLETOP_PLINTH_DEPTH;
+  const k = fitScale(viewBox, viewport);
+  const { zoom, pan } = fit.target;
+  const span = bottom - top;
+  if (span * k * zoom > viewport.height || frame.height < span * k) return fit;
+  const scale = Math.min(zoom, (frame.height - 4) / (span * k));
+  const y = clamp(
+    pan.y,
+    (frame.y + 2 - viewport.height / 2) / k - top * scale,
+    (frame.y + frame.height - 2 - viewport.height / 2) / k - bottom * scale,
+  );
+  return {
+    rotation: fit.rotation,
+    target: { zoom: scale, pan: { x: (pan.x * scale) / zoom, y } },
+  };
+}
+
 export function fitBoardCamera(
-  input: Parameters<typeof fitCameraToHexes>[0] & { readonly phone?: boolean },
+  input: BoardInput,
   mode: BoardFraming,
 ): IBoardFit | null {
   // Choose the heading from the units. A fast mover can reach the entire
@@ -475,6 +528,7 @@ export function fitBoardCamera(
     const fit = { rotation, target };
     if (!best || worth(fit) > worth(best) + 1e-6) best = fit;
   }
+  if (best && mode !== 'focus') best = clearTurnButtons(input, best);
   if (!best || !destinations.length) return best;
   const layers = { ...input.layers, isometricRotationStep: best.rotation };
   const visible = overscanViewBox(

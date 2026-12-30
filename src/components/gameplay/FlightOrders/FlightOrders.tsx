@@ -9,13 +9,9 @@ import type { IGameSession, IHexGrid } from '@/types/gameplay';
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 
 import {
-  Button,
-  Checkbox,
-  IconButton,
-  Notice,
-  Select,
-  Stepper,
-} from '@/components/ui';
+  BattleAction,
+  BattleRow,
+} from '@/components/gameplay/compactBattle/BattleWindow';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { plural } from '@/utils/formatting/plural';
 import {
@@ -23,9 +19,15 @@ import {
   SPHEROID_HEXES,
 } from '@/utils/gameplay/aerospace/flight';
 
+import {
+  BattleSelect,
+  BattleCheck,
+  BattleCount,
+} from '../compactBattle/BattleFields';
 import { FACING_LABELS } from '../FacingPicker.model';
-import { BombLoads } from './BombLoads';
+import { BombLoads, OrdnanceButton, ordnanceFor } from './BombLoads';
 import { Field } from './Field';
+import { FlightOptions } from './FlightOptions';
 import {
   clampOrders,
   defaultOrders,
@@ -58,9 +60,11 @@ export interface IFlightOrdersProps {
 function Summary({
   summary,
   leavesForGood,
+  showAltitude,
 }: {
   readonly summary: IFlightSummary;
   readonly leavesForGood: boolean;
+  readonly showAltitude: boolean;
 }): React.ReactElement {
   const { thrust, safeThrust, maxThrust, strikes, passed } = summary;
   const { controlRolls, strainRolls } = summary;
@@ -68,28 +72,43 @@ function Summary({
   return (
     <>
       <p data-testid="flight-summary">
-        Thrust {thrust} of {safeThrust} safe, {maxThrust} maximum.{' '}
-        {summary.fuel &&
-          `Burns ${summary.fuel.burnt} of ${summary.fuel.held} fuel. `}
-        Ends at altitude {summary.altitude}.
+        Thrust {thrust} · Safe {safeThrust} · Max {maxThrust}
+        {showAltitude && (
+          <>
+            {' · '}
+            <abbr title="Altitude">Alt</abbr> {summary.altitude}
+          </>
+        )}
         {summary.leftMap &&
           (leavesForGood
-            ? ' Leaves the battle at the end of the turn.'
-            : ` Leaves the map, back in turn ${summary.returnTurn}.`)}
-        {strikes.length > 0 && ` Can strike: ${strikes.join(', ')}.`}
-        {passed && ` Flies over ${passed.names.join(', ')}. ${passed.reason}.`}
+            ? ' · Exit'
+            : ' · Back in round ' + summary.returnTurn)}
       </p>
-      <Notice tone="warning">
-        {(aboveSafe || controlRolls.length + strainRolls.length > 0) && (
-          <>
+      {summary.fuel && (
+        <p>
+          Burns {summary.fuel.burnt} of {summary.fuel.held} fuel.
+        </p>
+      )}
+      {summary.leftMap && leavesForGood && (
+        <p>Leaves the battle at the end of the round.</p>
+      )}
+      {strikes.length > 0 && <p>Can strike: {strikes.join(', ')}.</p>}
+      {passed && (
+        <p>
+          Flies over {passed.names.join(', ')}. {passed.reason}.
+        </p>
+      )}
+      {(aboveSafe || controlRolls.length + strainRolls.length > 0) && (
+        <BattleRow role="alert" className="text-tactical-warning">
+          <span>
             {aboveSafe && 'Above safe thrust. '}
             {strainRolls.length > 0 &&
               `Rolls during the flight: ${strainRolls.join('; ')}. `}
             {controlRolls.length > 0 &&
-              `Control roll at the end of the turn: ${controlRolls.join(', ')}.`}
-          </>
-        )}
-      </Notice>
+              `Control roll at the end of the round: ${controlRolls.join(', ')}.`}
+          </span>
+        </BattleRow>
+      )}
     </>
   );
 }
@@ -107,6 +126,18 @@ export function FlightOrders({
   const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
   const commitFlight = useGameplaySelector((state) => state.commitFlight);
   const [turnAt, setTurnAt] = useState(0);
+  const [loading, setLoading] = useState<string | null>(null);
+  const restore = React.useRef(false);
+  const [altitudeVisible, setAltitudeVisible] = useState(false);
+  const trackAltitude = React.useCallback((field: HTMLDivElement | null) => {
+    if (!field || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setAltitudeVisible(entry.intersectionRatio === 1),
+      { root: field.closest('[data-flight-options]'), threshold: 1 },
+    );
+    observer.observe(field);
+    return () => observer.disconnect();
+  }, []);
   if (!unit) return null;
   const setDraft = (orders: IAircraftOrders | null) =>
     setFlightOrders(orders && { unitId, orders });
@@ -115,41 +146,27 @@ export function FlightOrders({
     onCommit ??
     ((orders: IAircraftOrders | null) => commitFlight(unitId, orders));
   const passButton = (
-    <Button
-      type="button"
+    <BattleAction
+      label="Fly Straight On"
+      icon="arrow-up"
       aria-describedby={describedBy}
       disabled={disabled}
       onClick={() => commit(null)}
-    >
-      Fly Straight On
-    </Button>
+    />
   );
   const frame = (children: React.ReactNode) => (
     <div
       role="group"
       aria-label="Flight Orders"
       data-testid="flight-orders"
-      className="text-tactical-text flex w-full min-w-0 basis-full flex-col gap-2 text-[13px]"
+      className="text-tactical-text flex w-full min-w-0 basis-full flex-col gap-2 text-sm"
     >
       {children}
     </div>
   );
 
-  if (draft?.landing || draft?.takeOff)
-    return frame(
-      <RunwayPanel
-        session={session}
-        grid={grid}
-        unit={unit}
-        orders={draft}
-        disabled={disabled}
-        describedBy={describedBy}
-        onChange={setDraft}
-        onCommit={() => commit(draft)}
-      />,
-    );
-
-  const unsteerable = steeringRefusal(unit, grid);
+  const unsteerable =
+    draft?.landing || draft?.takeOff ? null : steeringRefusal(unit, grid);
   if (unsteerable)
     return frame(
       <>
@@ -161,6 +178,46 @@ export function FlightOrders({
   const orders = draft ?? defaultOrders(unit, grid);
   const change = (patch: Partial<IAircraftOrders>) =>
     setDraft(clampOrders({ ...orders, ...patch }));
+  const load = !orders.landing && ordnanceFor(unit, orders);
+  if (load && loading === unitId)
+    return frame(
+      <BombLoads
+        unit={unit}
+        orders={orders}
+        load={load}
+        disabled={disabled}
+        onChange={(patch) =>
+          orders.takeOff ? setDraft({ ...orders, ...patch }) : change(patch)
+        }
+        onFinish={() => {
+          restore.current = true;
+          setLoading(null);
+        }}
+      />,
+    );
+  const opener = load && (
+    <OrdnanceButton
+      label={load.label}
+      restore={restore}
+      onOpen={() => setLoading(unitId)}
+    />
+  );
+  if (orders.landing || orders.takeOff)
+    return frame(
+      <>
+        <RunwayPanel
+          session={session}
+          grid={grid}
+          unit={unit}
+          orders={orders}
+          disabled={disabled}
+          describedBy={describedBy}
+          onChange={setDraft}
+          onCommit={() => commit(orders)}
+        />
+        {opener}
+      </>,
+    );
   const plan = flightPlan(session, grid, unit, orders);
   const spheroid = orders.hexes !== undefined;
   const speeds = spheroid ? null : velocityLimits(unit, grid, orders);
@@ -177,16 +234,16 @@ export function FlightOrders({
 
   return frame(
     <>
-      <div className="contents" data-flight-options>
+      <FlightOptions>
         <div
           className="flex flex-wrap items-end gap-x-4 gap-y-2"
           data-flight-settings
         >
           {speeds ? (
             <Field caption="Velocity">
-              <Stepper
+              <BattleCount
+                hideLabel
                 label="Velocity"
-                className="w-36"
                 value={orders.velocity}
                 min={speeds.min}
                 max={speeds.max}
@@ -196,9 +253,9 @@ export function FlightOrders({
             </Field>
           ) : (
             <Field caption="Hexes">
-              <Stepper
+              <BattleCount
+                hideLabel
                 label="Hexes"
-                className="w-36"
                 value={orders.hexes ?? 0}
                 min={0}
                 max={SPHEROID_HEXES}
@@ -207,10 +264,10 @@ export function FlightOrders({
               />
             </Field>
           )}
-          <Field caption="Altitude">
-            <Stepper
+          <Field caption="Altitude" ref={trackAltitude}>
+            <BattleCount
+              hideLabel
               label="Altitude"
-              className="w-36"
               value={orders.altitude}
               min={1}
               max={MAX_ALTITUDE}
@@ -221,12 +278,12 @@ export function FlightOrders({
           {afterHexes !== undefined && (
             <div className="flex flex-wrap items-end gap-2">
               <Field caption="Turn After">
-                <Stepper
+                <BattleCount
+                  hideLabel
                   label="Turn After"
-                  className="w-36"
                   value={afterHexes}
                   min={legal[0]}
-                  max={legal.at(-1)}
+                  max={legal.at(-1) ?? afterHexes}
                   disabled={disabled}
                   onChange={(next) =>
                     setTurnAt(
@@ -240,7 +297,9 @@ export function FlightOrders({
               </Field>
               <div className="flex gap-2" data-flight-turns>
                 {(['left', 'right'] as const).map((direction) => (
-                  <Button
+                  <BattleAction
+                    label={direction === 'left' ? 'Turn Left' : 'Turn Right'}
+                    icon={direction === 'left' ? 'flight-left' : 'flight-right'}
                     key={direction}
                     type="button"
                     disabled={disabled}
@@ -249,9 +308,7 @@ export function FlightOrders({
                         turns: [...orders.turns, { afterHexes, direction }],
                       })
                     }
-                  >
-                    {direction === 'left' ? 'Turn Left' : 'Turn Right'}
-                  </Button>
+                  />
                 ))}
               </div>
             </div>
@@ -259,15 +316,12 @@ export function FlightOrders({
         </div>
 
         {orders.turns.length > 0 && (
-          <ul aria-label="Ordered Turns" className="flex flex-wrap gap-2">
+          <ul aria-label="Ordered Turns">
             {orders.turns.map((turn, index) => (
-              <li
-                key={index}
-                className="border-tactical-border flex items-center gap-1 rounded-md border pl-2"
-              >
+              <li key={index} className="flex items-center gap-1 pl-2">
                 {turn.direction === 'left' ? 'Left' : 'Right'} after{' '}
                 {plural(turn.afterHexes, 'hex', 'hexes')}
-                <IconButton
+                <BattleAction
                   icon="close"
                   label={`Remove Turn ${index + 1}`}
                   disabled={disabled}
@@ -283,8 +337,8 @@ export function FlightOrders({
         )}
 
         {orders.entry && (
-          <div className="flex flex-wrap gap-2">
-            <Select
+          <div>
+            <BattleSelect
               label="Entry Hex"
               disabled={disabled}
               value={`${orders.entry.position.q},${orders.entry.position.r}`}
@@ -306,7 +360,7 @@ export function FlightOrders({
                   change({ entry: { position: next.position, facing } });
               }}
             />
-            <Select
+            <BattleSelect
               label="Entry Facing"
               disabled={disabled}
               value={String(orders.entry.facing)}
@@ -325,44 +379,43 @@ export function FlightOrders({
           </div>
         )}
 
-        <BombLoads
-          unit={unit}
-          orders={orders}
-          disabled={disabled}
-          onChange={change}
-        />
+        {plan.ok && plan.summary.leftMap && (
+          <BattleCheck
+            label="Leave For Good"
+            checked={leavesForGood}
+            disabled={disabled}
+            onChange={(on) => change({ leaveForGood: on || undefined })}
+          />
+        )}
+        {opener}
+      </FlightOptions>
+
+      <div data-flight-outcome="">
+        {plan.ok ? (
+          <Summary
+            summary={plan.summary}
+            leavesForGood={leavesForGood}
+            showAltitude={
+              !altitudeVisible || plan.summary.altitude !== orders.altitude
+            }
+          />
+        ) : (
+          <BattleRow role="alert">{plan.reason}.</BattleRow>
+        )}
       </div>
-
-      {plan.ok ? (
-        <>
-          <Summary summary={plan.summary} leavesForGood={leavesForGood} />
-          {plan.summary.leftMap && (
-            <Checkbox
-              label="Leave For Good"
-              checked={leavesForGood}
-              disabled={disabled}
-              onChange={(on) => change({ leaveForGood: on || undefined })}
-            />
-          )}
-        </>
-      ) : (
-        <Notice>{plan.reason}.</Notice>
-      )}
-
       <div className="flex flex-wrap gap-2" data-flight-actions>
-        <Button
-          type="button"
-          variant="primary"
-          aria-describedby={describedBy}
-          disabled={disabled || !plan.ok}
-          onClick={() => plan.ok && commit(plan.orders)}
-        >
-          Fly
-        </Button>
         {passButton}
         <LandingButtons
           disabled={disabled}
           onChoose={(landing) => change({ landing })}
+        />
+        <BattleAction
+          label="Fly"
+          icon="aircraft"
+          tone="primary"
+          aria-describedby={describedBy}
+          disabled={disabled || !plan.ok}
+          onClick={() => plan.ok && commit(plan.orders)}
         />
       </div>
     </>,

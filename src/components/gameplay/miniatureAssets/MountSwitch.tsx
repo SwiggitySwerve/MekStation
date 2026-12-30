@@ -21,7 +21,7 @@ export function MountSwitch({
         aria-checked={on}
         aria-describedby={help}
         onClick={() => setMountSwitch(!on)}
-        className="group text-tactical-text focus-visible:ring-tactical-primary inline-flex min-h-11 w-fit items-center gap-3 rounded-lg pr-2 text-sm font-medium focus-visible:ring-2"
+        className="group text-tactical-text focus-visible:ring-tactical-primary rounded-control inline-flex min-h-11 w-fit items-center gap-3 pr-2 text-sm font-normal focus-visible:ring-2"
       >
         <span
           aria-hidden="true"
