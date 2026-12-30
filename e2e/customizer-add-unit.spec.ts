@@ -175,6 +175,363 @@ test('Add Unit keeps catalog loading and optional starting settings in one flow 
   expect((await readDraft(page)).equipment).toEqual(atlas.equipment);
 });
 
+for (const [width, height] of [
+  [844, 390],
+  [740, 360],
+  [667, 375],
+] as const) {
+  test(`Add Unit dialog shows at least three whole rows and keeps controls reachable in landscape ${width}x${height} @customizer`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width, height },
+      hasTouch: true,
+      isMobile: true,
+      serviceWorkers: 'block',
+    });
+    const page = await context.newPage();
+    try {
+      await page.addInitScript(() =>
+        Reflect.deleteProperty(Navigator.prototype, 'serviceWorker'),
+      );
+      await page.goto('/customizer');
+      await page
+        .getByRole('button', { name: 'Load from Library', exact: true })
+        .click();
+      const dialog = page.getByRole('dialog', {
+        name: 'Add Unit',
+        exact: true,
+      });
+      await expect(dialog).toBeVisible();
+      await expect(
+        dialog.locator('tbody > tr[aria-rowindex]').first(),
+      ).toBeVisible();
+
+      const layout = await dialog.evaluate((dialogEl) => {
+        const table = dialogEl.querySelector(
+          'table[aria-label="Available units"]',
+        );
+        const list = table?.parentElement;
+        const thead = table?.querySelector('thead');
+        if (!table || !list) throw new Error('Missing unit list table');
+
+        const dialogRect = dialogEl.getBoundingClientRect();
+        const listRect = list.getBoundingClientRect();
+        const theadRect = thead ? thead.getBoundingClientRect() : null;
+        const visibleTop =
+          theadRect && theadRect.height > 0
+            ? Math.max(listRect.top, theadRect.bottom)
+            : listRect.top;
+
+        const rows = Array.from(
+          dialogEl.querySelectorAll('tbody > tr[aria-rowindex]'),
+        );
+        let wholeVisibleRows = 0;
+        let maxEraHeight = 0;
+        for (const row of rows.slice(0, 30)) {
+          const r = row.getBoundingClientRect();
+          if (
+            r.height > 0 &&
+            r.top >= visibleTop - 0.5 &&
+            r.bottom <= listRect.bottom + 0.5
+          ) {
+            wholeVisibleRows += 1;
+            const eraSpan = row.querySelector<HTMLElement>(
+              'td:nth-child(8) > span',
+            );
+            if (eraSpan) {
+              maxEraHeight = Math.max(
+                maxEraHeight,
+                eraSpan.getBoundingClientRect().height,
+              );
+            }
+          }
+        }
+
+        const getControl = (selector: string) =>
+          dialogEl.querySelector<HTMLElement>(selector);
+        const getButton = (label: string) =>
+          Array.from(dialogEl.querySelectorAll<HTMLElement>('button')).find(
+            (b) => b.textContent?.trim() === label,
+          ) ?? null;
+
+        const required: Record<string, HTMLElement | null> = {
+          search: getControl('input[placeholder*="Search by chassis"]'),
+          source: getControl('select[aria-label="Unit source"]'),
+          techBase: getControl('select[aria-label="Tech base"]'),
+          weightClass: getControl('select[aria-label="Weight class"]'),
+          count:
+            Array.from(dialogEl.querySelectorAll<HTMLElement>('span')).find(
+              (s) => /units? found/.test(s.textContent ?? ''),
+            ) ?? null,
+          cancel: getButton('Cancel'),
+          load: getButton('Load Unit'),
+          blank: getButton('New Blank Unit'),
+          setup: getButton('Set Up a New Unit…'),
+        };
+
+        const controlBoxes: Array<{
+          name: string;
+          rect: DOMRect;
+          reachable: boolean;
+          inViewport: boolean;
+        }> = [];
+        for (const [name, el] of Object.entries(required)) {
+          if (!el) throw new Error(`Missing control: ${name}`);
+          const rect = el.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const hit =
+            rect.width > 0 && rect.height > 0
+              ? document.elementFromPoint(cx, cy)
+              : null;
+          controlBoxes.push({
+            name,
+            rect,
+            reachable: Boolean(hit && (hit === el || el.contains(hit))),
+            inViewport:
+              rect.width > 0 &&
+              rect.height > 0 &&
+              rect.left >= -1 &&
+              rect.top >= -1 &&
+              rect.right <= window.innerWidth + 1 &&
+              rect.bottom <= window.innerHeight + 1,
+          });
+        }
+
+        const overlaps: string[] = [];
+        for (let i = 0; i < controlBoxes.length; i++) {
+          const a = controlBoxes[i];
+          for (let j = i + 1; j < controlBoxes.length; j++) {
+            const b = controlBoxes[j];
+            const xOverlap =
+              Math.min(a.rect.right, b.rect.right) -
+              Math.max(a.rect.left, b.rect.left);
+            const yOverlap =
+              Math.min(a.rect.bottom, b.rect.bottom) -
+              Math.max(a.rect.top, b.rect.top);
+            if (xOverlap > 1 && yOverlap > 1) {
+              overlaps.push(`${a.name} overlaps ${b.name}`);
+            }
+          }
+          const listXOverlap =
+            Math.min(a.rect.right, listRect.right) -
+            Math.max(a.rect.left, listRect.left);
+          const listYOverlap =
+            Math.min(a.rect.bottom, listRect.bottom) -
+            Math.max(a.rect.top, listRect.top);
+          if (listXOverlap > 1 && listYOverlap > 1) {
+            overlaps.push(`${a.name} overlaps unit list`);
+          }
+        }
+
+        return {
+          docOverflowX:
+            document.documentElement.scrollWidth - window.innerWidth,
+          dialogOverflowX: dialogEl.scrollWidth - dialogEl.clientWidth,
+          listOverflowX: list.scrollWidth - list.clientWidth,
+          dialogInViewport:
+            dialogRect.left >= -1 &&
+            dialogRect.top >= -1 &&
+            dialogRect.right <= window.innerWidth + 1 &&
+            dialogRect.bottom <= window.innerHeight + 1,
+          listHeight: listRect.height,
+          wholeVisibleRows,
+          maxEraHeight,
+          unreachable: controlBoxes
+            .filter((c) => !c.reachable || !c.inViewport)
+            .map((c) => c.name),
+          overlaps,
+          rowCount: Number(table.getAttribute('aria-rowcount') ?? 0),
+        };
+      });
+
+      expect(layout.dialogInViewport).toBe(true);
+      expect(layout.docOverflowX).toBeLessThanOrEqual(0);
+      expect(layout.dialogOverflowX).toBeLessThanOrEqual(1);
+      expect(layout.listOverflowX).toBeLessThanOrEqual(1);
+      expect(layout.unreachable).toEqual([]);
+      expect(layout.overlaps).toEqual([]);
+      expect(layout.wholeVisibleRows).toBeGreaterThanOrEqual(3);
+      expect(layout.maxEraHeight).toBeGreaterThan(0);
+      expect(layout.maxEraHeight).toBeLessThanOrEqual(24);
+
+      // Scroll the list to its very last row and verify it is visible.
+      const lastRowVisible = await dialog.evaluate(async (dialogEl) => {
+        const table = dialogEl.querySelector(
+          'table[aria-label="Available units"]',
+        )!;
+        const list = table.parentElement!;
+        const thead = table.querySelector('thead');
+        const rowCount = Number(table.getAttribute('aria-rowcount') ?? 0);
+        for (let step = 0; step < 5; step++) {
+          list.scrollTop = list.scrollHeight;
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        const lastRow = dialogEl.querySelector(
+          `tbody > tr[aria-rowindex="${rowCount}"]`,
+        );
+        if (!lastRow) return { found: false, scrollTop: list.scrollTop };
+        const listRect = list.getBoundingClientRect();
+        const theadRect = thead ? thead.getBoundingClientRect() : null;
+        const visibleTop =
+          theadRect && theadRect.height > 0
+            ? Math.max(listRect.top, theadRect.bottom)
+            : listRect.top;
+        const rowRect = lastRow.getBoundingClientRect();
+        return {
+          found: true,
+          scrollTop: list.scrollTop,
+          inView:
+            rowRect.height > 0 &&
+            rowRect.top >= visibleTop - 1 &&
+            rowRect.bottom <= listRect.bottom + 1,
+        };
+      });
+      expect(lastRowVisible.found).toBe(true);
+      expect(lastRowVisible.scrollTop).toBeGreaterThan(0);
+      expect(lastRowVisible.inView).toBe(true);
+
+      // Controls stay usable by keyboard: filter, select a row, reach Load Unit and Cancel.
+      const search = dialog.getByPlaceholder('Search by chassis or variant...');
+      await search.fill('Atlas AS7-D');
+      await dialog.getByLabel('Tech base').selectOption('Inner Sphere');
+      await dialog.getByLabel('Weight class').selectOption('Assault');
+      const atlasRow = dialog
+        .getByRole('row', { name: /Atlas.*AS7-D/ })
+        .first();
+      await atlasRow.focus();
+      await page.keyboard.press('Space');
+      await expect(atlasRow).toHaveAttribute('aria-selected', 'true');
+      const loadButton = dialog.getByRole('button', {
+        name: 'Load Unit',
+        exact: true,
+      });
+      await expect(loadButton).toBeEnabled();
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).focus();
+      await expect(
+        dialog.getByRole('button', { name: 'Cancel', exact: true }),
+      ).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(loadButton).toBeFocused();
+
+      // The dialog reaches the screen's edge, where the phone draws its home bar.
+      const homeBar = 21;
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', {
+        insets: { bottom: homeBar },
+      });
+      await expect
+        .poll(async () => {
+          const box = await loadButton.boundingBox();
+          return box ? height - (box.y + box.height) : -1;
+        })
+        .toBeGreaterThanOrEqual(homeBar);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test('Add Unit dialog preserves search, filters and selected unit across portrait and landscape rotation @customizer', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    serviceWorkers: 'block',
+  });
+  const page = await context.newPage();
+  try {
+    await page.addInitScript(() =>
+      Reflect.deleteProperty(Navigator.prototype, 'serviceWorker'),
+    );
+    await page.goto('/customizer');
+    await page
+      .getByRole('button', { name: 'Load from Library', exact: true })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Add Unit', exact: true });
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.locator('tbody > tr[aria-rowindex]').first(),
+    ).toBeVisible();
+
+    const search = dialog.getByPlaceholder('Search by chassis or variant...');
+    const source = dialog.getByLabel('Unit source');
+    const techBase = dialog.getByLabel('Tech base');
+    const weightClass = dialog.getByLabel('Weight class');
+    const loadButton = dialog.getByRole('button', {
+      name: 'Load Unit',
+      exact: true,
+    });
+
+    await source.selectOption('canonical');
+    await techBase.selectOption('Inner Sphere');
+    await weightClass.selectOption('Assault');
+    await search.fill('Atlas');
+
+    const atlasRow = dialog.getByRole('row', { name: /Atlas.*AS7-D/ }).first();
+    await atlasRow.click();
+    await expect(atlasRow).toHaveAttribute('aria-selected', 'true');
+    await expect(loadButton).toBeEnabled();
+
+    // Rotate portrait -> landscape.
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(dialog).toBeVisible();
+    await expect(search).toHaveValue('Atlas');
+    await expect(source).toHaveValue('canonical');
+    await expect(techBase).toHaveValue('Inner Sphere');
+    await expect(weightClass).toHaveValue('Assault');
+    await expect(atlasRow).toHaveAttribute('aria-selected', 'true');
+    await expect(loadButton).toBeEnabled();
+    await expect
+      .poll(() =>
+        dialog.evaluate((dialogEl) => {
+          const table = dialogEl.querySelector(
+            'table[aria-label="Available units"]',
+          );
+          const list = table?.parentElement;
+          const thead = table?.querySelector('thead');
+          if (!table || !list) return 0;
+          const listRect = list.getBoundingClientRect();
+          const theadRect = thead ? thead.getBoundingClientRect() : null;
+          const visibleTop =
+            theadRect && theadRect.height > 0
+              ? Math.max(listRect.top, theadRect.bottom)
+              : listRect.top;
+          return Array.from(
+            dialogEl.querySelectorAll('tbody > tr[aria-rowindex]'),
+          ).filter((row) => {
+            const r = row.getBoundingClientRect();
+            return (
+              r.height > 0 &&
+              r.top >= visibleTop - 0.5 &&
+              r.bottom <= listRect.bottom + 0.5
+            );
+          }).length;
+        }),
+      )
+      .toBeGreaterThanOrEqual(3);
+
+    // Rotate landscape -> portrait.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(dialog).toBeVisible();
+    await expect(search).toHaveValue('Atlas');
+    await expect(source).toHaveValue('canonical');
+    await expect(techBase).toHaveValue('Inner Sphere');
+    await expect(weightClass).toHaveValue('Assault');
+    await expect(atlasRow).toHaveAttribute('aria-selected', 'true');
+    await expect(loadButton).toBeEnabled();
+  } finally {
+    await context.close();
+  }
+});
+
 for (const width of [1366, 390]) {
   test(`start with an exact design and duplicate its draft at ${width}px @customizer`, async ({
     page,

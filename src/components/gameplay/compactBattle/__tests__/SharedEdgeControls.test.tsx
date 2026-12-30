@@ -232,7 +232,11 @@ it.each(ALL_GAME_SIDES)(
     );
     const waiting = screen.getByTestId('sp-advance-phase-button');
     expect(waiting).toHaveTextContent(
-      teammate ? 'Dana’s Turn' : 'Opponent’s Turn',
+      teammate
+        ? 'Dana’s Turn'
+        : activeSide === GameSide.Opponent
+          ? 'Bravo’s Turn'
+          : 'Opponent’s Turn',
     );
     expect(waiting).toBeDisabled();
     const slot = waiting.closest('[data-side]')!;
@@ -606,7 +610,7 @@ it.each([false, true])(
       const shots = visibleVolley(state, events);
       const boardSurface: IBattleSurface = {
         ...surface(true),
-        finished: finished ? {} : undefined,
+        finished,
         panel: open ? 'log' : null,
         volley: { shots, current: shots[0], select: jest.fn() },
       };

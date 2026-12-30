@@ -820,6 +820,44 @@ it('keeps a second unit in a narrow lane as a local arrow instead of a distant n
   const [selected] = layoutTabletopLabels([{ ...model, priority: 0 }], scene);
   expect(selected.plate).not.toBeNull();
 });
+it('keeps damage legible outside a ring of neighbours that blocks every direct leader', () => {
+  const hit = item('wasp', 160, 275, {
+    priority: 2,
+    protectCosts: true,
+    reading: true,
+    fullText: 'Wasp -15',
+    shortText: 'Wasp -15',
+    model: SCOUT,
+  });
+  const units = [
+    hit,
+    ...[
+      [160, 242],
+      [160, 308],
+      [134, 275],
+      [186, 275],
+    ].map(([x, y], index) =>
+      item('neighbour-' + index, x, y, { namesAllowed: false, model: SCOUT }),
+    ),
+  ];
+  const { placements, modelRects } = layoutTabletopScene(units, {
+    viewport: { x: 0, y: 0, width: 320, height: 568 },
+    scale: 0.5,
+    nearbyNames: true,
+    requireClearNames: true,
+    keepouts: [
+      { x: 0, y: 212, width: 320, height: 38 },
+      { x: 0, y: 284, width: 320, height: 44 },
+    ],
+  });
+  const tag = placements.find(({ id }) => id === hit.id);
+  expect(tag?.detail).toBe(LabelDetail.Full);
+  for (const rect of Array.from(modelRects.values()))
+    expect(rectsOverlap(tag!.rect, rect)).toBe(false);
+  for (const other of placements)
+    if (other !== tag) expect(rectsOverlap(tag!.rect, other.rect)).toBe(false);
+});
+
 it('keeps a full acting name near its model when only movement prices fill the space', () => {
   const actor = item('executioner', 160, 280, {
     fullText: 'Executioner',

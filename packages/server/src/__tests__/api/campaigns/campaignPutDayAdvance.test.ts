@@ -7,6 +7,8 @@
  * a host in the shared registry, as in campaignPutLiveHost.test.ts.
  */
 
+import { setTimeout as pause } from 'node:timers/promises';
+
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
@@ -18,6 +20,7 @@ import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { PROGRESSION_ACK_WAIT_MS } from '@/lib/multiplayer/server/progressionAckWait';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { PilotType } from '@/types/pilot';
@@ -129,6 +132,7 @@ describe('a co-op day advance is one save', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     _resetCampaignHostRegistry();
   });
 
@@ -211,7 +215,34 @@ describe('a co-op day advance is one save', () => {
     const before = eventTypes(id);
     const row = storedRow(id);
 
-    const refused = await put(next, dayOf(next));
+    // Only this save runs on a controlled clock. Its timer waits for the guest.
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+    });
+    let answered = false;
+    const saving = put(next, dayOf(next)).finally(() => {
+      answered = true;
+    });
+    const waitsOrAnswers = async () => {
+      // Poll on the real clock so a busy worker has time to finish the save.
+      // Bound the wait in case the handler never answers.
+      for (let turn = 0; turn < 1000; turn++) {
+        await pause(1);
+        if (answered || jest.getTimerCount() > 0) return;
+      }
+      throw new Error('The save neither answered nor set a guest timer');
+    };
+    await waitsOrAnswers();
+    jest.advanceTimersByTime(PROGRESSION_ACK_WAIT_MS - 1);
+    await waitsOrAnswers();
+    expect(answered).toBe(false);
+    jest.advanceTimersByTime(1);
+    await waitsOrAnswers();
+    expect(answered).toBe(true);
+    // Restoring the clock would discard a late write scheduled by the save.
+    expect(jest.getTimerCount()).toBe(0);
+    jest.useRealTimers();
+    const refused = await saving;
 
     expect(refused.status).toBe(403);
     expect(refused.json).toMatchObject({

@@ -20,6 +20,7 @@ import {
   type IMovementTrace,
   type MovementTraceGait,
   movementTraceGait,
+  traceColour,
 } from '../turnSequence/movementTraceModel';
 
 export interface IRouteGeometry {
@@ -121,7 +122,7 @@ export function routeSignature(traces: readonly IMovementTrace[]): string {
   return traces
     .map(
       (trace) =>
-        `${trace.id}|${trace.friendly ? 'f' : 'e'}|${movementTraceGait(trace)}|` +
+        `${trace.id}|${traceColour(trace)}|${movementTraceGait(trace)}|` +
         `${trace.draft === true ? 'p' : 'c'}|` +
         trace.path.map(coordToKey).join(';'),
     )

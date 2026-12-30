@@ -114,6 +114,8 @@ export function replayEventLine(
   weapons?: Readonly<Record<string, string>>,
 ): IReplayEventLine {
   const event = events[index];
+  if (event.type === GameEventType.GameCreated)
+    return { icon: 'status', text: 'Forces deployed' };
   const units = mentionedUnits(event.payload, names);
 
   if (event.type === GameEventType.AttackResolved) {

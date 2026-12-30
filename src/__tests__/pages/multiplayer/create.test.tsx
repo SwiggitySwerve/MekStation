@@ -223,6 +223,18 @@ afterEach(() => {
 });
 
 describe('Choose Units', () => {
+  it('follows the side at this computer before the lobby opens', async () => {
+    await open();
+    const mark = (name: string) =>
+      screen.getByRole('heading', { name }).querySelector('[aria-hidden]');
+    expect(mark('Alpha')).toHaveClass('bg-tactical-allied', 'rounded-full');
+    pick('Alpha 1 Player', 'computer');
+    expect(mark('Bravo')).toHaveClass('bg-tactical-opposing', 'rotate-45');
+    pick('Bravo 1 Player', 'here');
+    expect(mark('Bravo')).toHaveClass('bg-tactical-allied', 'rounded-full');
+    expect(mark('Alpha')).toHaveClass('bg-tactical-opposing', 'rotate-45');
+  });
+
   it('sends every unit even while it still reads their names', async () => {
     mockCatalogRead = new Promise(() => undefined);
     try {

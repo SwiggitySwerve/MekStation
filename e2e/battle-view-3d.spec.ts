@@ -38,7 +38,7 @@ import {
   completePhase,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
-import { expectClearBoard } from './helpers/mobileBattle';
+import { expectClearBoard, expectWholeMoveCosts } from './helpers/mobileBattle';
 import {
   aimWheelAtFirstTarget,
   battlePanel,
@@ -872,9 +872,25 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
 
     // At a half turn South is above North and the left arm selects East.
     // Read top to bottom and left to right, independently of DOM order.
+    const mover = await projectUnit(page, player);
+    if (!mover) throw new Error('Orbit lost the withdrawing unit');
     await battleMenu(page).click();
     await page.getByTestId('withdraw-disclosure-toggle').click();
     const pad = page.getByTestId('withdraw-edge-picker');
+    await expect(pad).toBeVisible();
+    const coversMover = await battlePanel(page).evaluate((menu, point) => {
+      const box = menu.getBoundingClientRect();
+      return (
+        point.x >= box.left &&
+        point.x <= box.right &&
+        point.y >= box.top &&
+        point.y <= box.bottom
+      );
+    }, mover);
+    expect(coversMover, 'Withdrawal covers the Orbit unit').toBe(false);
+    expect(await projectUnit(page, player)).toEqual(mover);
+    await expectWholeMoveCosts(battlePanel(page));
+    await expectClearBoard(page, 'Withdrawal in Orbit');
     const keys = pad.getByRole('radio');
     await expect(keys).toHaveCount(4);
     const arms = await keys.evaluateAll((buttons) =>
@@ -897,7 +913,8 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       ['W', 'West'],
       ['N', 'North'],
     ]);
-    await pad.getByRole('radio', { checked: true }).press('ArrowLeft');
+    await expect(pad.getByRole('radio', { checked: true })).toHaveCount(0);
+    await pad.getByRole('radio', { name: 'North' }).press('ArrowLeft');
     await expect(pad.getByRole('radio', { name: 'East' })).toBeChecked();
     await expect(
       page.getByTestId('withdraw-declare-button'),

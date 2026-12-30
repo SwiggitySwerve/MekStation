@@ -54,7 +54,7 @@ export function MountUse({
   return (
     <div
       role="group"
-      aria-label={'Battle appearance for ' + designName}
+      aria-label={'Battle Appearance For ' + designName}
       className="border-tactical-border rounded-box flex flex-wrap items-center gap-2 border p-2"
     >
       <p
@@ -68,7 +68,7 @@ export function MountUse({
         className={action}
         onClick={() => setMiniatureChoice(designId, mount.id)}
       >
-        Use in Battle
+        Use In Battle
       </button>
       <button
         type="button"

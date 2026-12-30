@@ -95,6 +95,7 @@ export function BattleTurnList({
             return (
               <div
                 data-force-heading=""
+                data-tone={group.tone}
                 data-side={group.side}
                 data-testid={'rail-force-' + group.id}
                 className={group.colorClass}

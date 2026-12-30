@@ -8,13 +8,14 @@ import type { IMiniatureLoadout } from './loadout/types';
 
 import { boardScale } from '../battleMiniatures/boardScale';
 import { projectTabletopVertex } from '../HexMapDisplay/tabletopProjection';
+import { type MiniaturePaint, TEAM_PAINT } from '../miniatureAssets/paint';
 import { miniaturePalette } from '../sprites/mechMiniatureProfiles';
 import {
   MechPosture,
   projectMechModel,
   type IMechMeshBounds,
 } from '../tabletop/mechMesh';
-import { sculptPalette } from '../tabletop/mechPalette';
+import { paintedPalette } from '../tabletop/mechPalette';
 import {
   useMiniatureCanvas,
   useMiniatureImage,
@@ -74,6 +75,7 @@ interface ISculptProps {
   readonly tabletop?: boolean;
   readonly current?: boolean;
   readonly side?: GameSide;
+  readonly paint?: MiniaturePaint;
   /** One flat ink for body and plinth, so the authored shape reads without paint. */
   readonly silhouette?: boolean;
   /** Draw at a fixed size of this many px per world unit instead of filling the box. */
@@ -89,6 +91,7 @@ export const Sculpt = memo(function Sculpt({
   tabletop = false,
   current = false,
   side = GameSide.Player,
+  paint = TEAM_PAINT,
   silhouette = false,
   mapScale,
 }: ISculptProps) {
@@ -122,9 +125,10 @@ export const Sculpt = memo(function Sculpt({
     side,
     isDestroyed: posture === MechPosture.Wrecked,
   });
-  const paints = useMemo(
-    () => sculptPalette(side, posture === MechPosture.Wrecked),
-    [side, posture],
+  const paints = paintedPalette(
+    side,
+    posture === MechPosture.Wrecked,
+    silhouette || !imported ? TEAM_PAINT : paint,
   );
   const pose = useMemo(
     () => ({ headingSteps: angle / 60, posture, twistSteps: 0 }),

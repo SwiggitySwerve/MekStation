@@ -1,10 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+
+import type { IQuickGameUnit } from '@/types/quickgame';
 
 import { AppearanceSelect } from '@/components/gameplay/miniatureAssets/AppearanceSelect';
+import { availableModels } from '@/components/gameplay/miniatureAssets/catalog';
+import {
+  ForcePaint,
+  ForcePaintSummary,
+} from '@/components/gameplay/miniatureAssets/ForcePaint';
 import { SmallUnitLine } from '@/components/gameplay/smallUnitLine';
 import {
   Button,
   Card,
+  Disclosure,
   IconButton,
   LoadingState,
   Notice,
@@ -25,6 +33,7 @@ import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
 
+import { ForcePaintPreview } from './ForcePaintPreview';
 import { QuickGameModels } from './QuickGameModels';
 import {
   DEMO_UNITS,
@@ -41,6 +50,39 @@ const PILOT_SKILLS = [
 /** Platoons and squads have no tonnage to show and no miniature to choose. */
 function isSmallUnit(reference: string): boolean {
   return !!infantryKind({ unitType: parseUnitReference(reference).family });
+}
+
+function PaintOptions({
+  preview,
+}: {
+  readonly preview: IQuickGameUnit | undefined;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Disclosure
+      data-testid="force-paint-options"
+      open={open}
+      onOpenChange={setOpen}
+      title={
+        <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+          <span className="text-text-theme-primary font-semibold">
+            Force Paint
+          </span>
+          {!open && <ForcePaintSummary />}
+        </span>
+      }
+    >
+      {open && (
+        <div className="flex flex-wrap items-start gap-2 sm:gap-4">
+          {preview && <ForcePaintPreview unit={preview} />}
+          <div className="min-w-0 flex-[1_1_16rem]">
+            <ForcePaint compact />
+          </div>
+        </div>
+      )}
+    </Disclosure>
+  );
 }
 
 export function UnitSelectionStep(): React.ReactElement {
@@ -108,116 +150,129 @@ export function UnitSelectionStep(): React.ReactElement {
   };
 
   const playerUnits = game?.playerForce.units ?? [];
+  // Only the first eligible unit gets a live preview in the open paint editor.
+  const preview = playerUnits.find(
+    (unit) =>
+      !isSmallUnit(unit.sourceUnitId) &&
+      availableModels(unit.sourceUnitId, unit.tonnage).length > 0,
+  );
+  const forceId = useId();
+  const reasonId = useId();
+  const reason = pending
+    ? 'Wait for the unit to finish loading.'
+    : playerUnits.length === 0
+      ? 'Add a unit to continue.'
+      : undefined;
 
   return (
-    <div className="mx-auto max-w-4xl p-4">
-      <div className="mb-6">
-        <h2 className="text-text-theme-primary text-section mb-2">
-          Select Your Units
-        </h2>
-        <p className="text-text-theme-muted text-sm">
-          Add units to your force. The opponent will be generated to match your
-          total Battle Value.
-        </p>
-      </div>
+    <div className="mx-auto max-w-4xl p-4 [&_:focus]:scroll-mt-32">
+      <h2 className="sr-only">Select Your Units</h2>
+      <p className="text-text-theme-secondary text-sm">
+        Your opponent matches your total Battle Value (BV).
+      </p>
 
-      <Card className="mb-6">
-        <div className="border-edge-box border-b p-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-text-theme-primary font-semibold">
-              Your Force
-            </h3>
-            <div className="text-text-theme-muted text-sm">
-              <span className="font-normal text-cyan-400">
-                {game?.playerForce.totalBV.toLocaleString()}
-              </span>{' '}
-              BV
-              {' / '}
-              <span>{game?.playerForce.totalTonnage}</span> tons
+      <section
+        aria-labelledby={forceId}
+        className="bg-surface-deep sticky top-0 z-10 flex items-center justify-between gap-3 py-3"
+      >
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <h3 id={forceId} className="text-text-theme-primary text-section">
+            Your Force
+          </h3>
+          <div
+            className="text-text-theme-secondary text-sm tabular-nums"
+            aria-live="polite"
+          >
+            <span className="text-cyan-400">
+              {game?.playerForce.totalBV.toLocaleString()} BV
+            </span>
+            {' · '}
+            {game?.playerForce.totalTonnage} tons
+          </div>
+          {reason && (
+            <span className="text-text-theme-secondary text-sm" id={reasonId}>
+              {reason}
+            </span>
+          )}
+        </div>
+        <Button
+          variant="primary"
+          className="shrink-0"
+          rightIcon={<AppIcon name="arrow-right" size="inline" />}
+          onClick={() => {
+            if (!pendingRequest.current) nextStep();
+          }}
+          disabled={!!reason}
+          aria-describedby={reason ? reasonId : undefined}
+          data-testid="next-step-btn"
+        >
+          Continue
+        </Button>
+      </section>
+
+      {playerUnits.map((unit) => (
+        <div
+          key={unit.instanceId}
+          className="border-edge-box grid items-center gap-3 border-t py-3 md:grid-cols-2"
+        >
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-[1_1_8rem]">
+              <p className="text-text-theme-primary text-card wrap-anywhere">
+                {unit.name}
+              </p>
+              <div className="text-text-theme-secondary flex flex-wrap gap-x-3 text-sm tabular-nums">
+                <span>
+                  <SmallUnitLine
+                    reference={unit.sourceUnitId}
+                    fallback={`${unit.tonnage}t`}
+                  />
+                </span>
+                <span>{unit.bv.toLocaleString()} BV</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-36">
+                <Select
+                  variant="compact"
+                  aria-label={'Pilot skill for ' + unit.name}
+                  value={`${unit.gunnery}/${unit.piloting}`}
+                  onChange={(e) => {
+                    const [g, p] = e.target.value.split('/').map(Number);
+                    updateUnitSkills(unit.instanceId, g, p);
+                  }}
+                  options={PILOT_SKILLS}
+                />
+              </div>
+              <IconButton
+                icon="close"
+                iconSize="inline"
+                label="Remove unit"
+                onClick={() => removeUnit(unit.instanceId)}
+                className="!text-red-400 hover:!text-red-300"
+              />
             </div>
           </div>
-        </div>
-
-        <div className="p-4">
-          {playerUnits.length === 0 ? (
-            <p className="text-text-theme-muted py-8 text-center">
-              No units added yet. Add units from the list below.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {playerUnits.map((unit) => (
-                <div
-                  key={unit.instanceId}
-                  className="bg-surface-base rounded-control flex flex-wrap items-center justify-between gap-2 p-3"
-                >
-                  <div className="min-w-0 flex-[1_1_12rem]">
-                    <p className="text-text-theme-primary font-normal">
-                      {unit.name}
-                    </p>
-                    <div className="text-text-theme-muted mt-1 flex items-center gap-4 text-xs">
-                      <span>
-                        <SmallUnitLine
-                          reference={unit.sourceUnitId}
-                          fallback={`${unit.tonnage}t`}
-                        />
-                      </span>
-                      <span>{unit.bv.toLocaleString()} BV</span>
-                      <span>
-                        Skill: {unit.gunnery}/{unit.piloting}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-36">
-                      <Select
-                        variant="compact"
-                        aria-label={'Pilot skill for ' + unit.name}
-                        value={`${unit.gunnery}/${unit.piloting}`}
-                        onChange={(e) => {
-                          const [g, p] = e.target.value.split('/').map(Number);
-                          updateUnitSkills(unit.instanceId, g, p);
-                        }}
-                        options={PILOT_SKILLS}
-                      />
-                    </div>
-                    <IconButton
-                      icon="close"
-                      iconSize="inline"
-                      label="Remove unit"
-                      onClick={() => removeUnit(unit.instanceId)}
-                      className="!text-red-400 hover:!text-red-300"
-                    />
-                  </div>
-                  {!isSmallUnit(unit.sourceUnitId) && (
-                    <AppearanceSelect
-                      designId={unit.sourceUnitId}
-                      tonnage={unit.tonnage}
-                      preview
-                      unit={unit.name}
-                    />
-                  )}
-                </div>
-              ))}
+          {!isSmallUnit(unit.sourceUnitId) && (
+            <div className="min-w-0 empty:hidden md:pointer-fine:[&_select]:min-h-8">
+              <AppearanceSelect
+                designId={unit.sourceUnitId}
+                tonnage={unit.tonnage}
+                unit={unit.name}
+              />
             </div>
           )}
         </div>
-      </Card>
+      ))}
+      <PaintOptions preview={preview} />
 
-      <Card className="mb-6">
-        <div className="border-edge-box border-b p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-text-theme-primary font-semibold">
-              {browse ? 'Units with 3D models' : 'Available Units'}
-            </h3>
-            <Button type="button" onClick={() => setBrowse(!browse)}>
-              {browse ? 'Show Starter Units' : 'Browse 3D Models'}
-            </Button>
-          </div>
-          <p className="text-text-theme-muted mt-1 text-xs">
-            {browse
-              ? 'Select a design, then choose its appearance in Your Force.'
-              : 'Select a starter unit or browse the catalog.'}
-          </p>
+      <Card className="my-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-text-theme-primary text-card">
+            {browse ? 'Units with 3D models' : 'Available Units'}
+          </h3>
+          <Button type="button" onClick={() => setBrowse(!browse)}>
+            {browse ? 'Show Starter Units' : 'Browse 3D Models'}
+          </Button>
         </div>
 
         {browse ? (
@@ -226,7 +281,10 @@ export function UnitSelectionStep(): React.ReactElement {
             pending={!!pending}
           />
         ) : (
-          <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            <h4 className="text-text-theme-primary col-span-full text-sm font-semibold">
+              BattleMechs
+            </h4>
             {DEMO_UNITS.map((unit) => (
               <button
                 key={unit.sourceUnitId}
@@ -234,10 +292,10 @@ export function UnitSelectionStep(): React.ReactElement {
                 className="hover:bg-surface-raised border-edge-press bg-surface-base rounded-control flex items-center justify-between border p-3 text-left transition-colors hover:border-cyan-500/50"
               >
                 <div>
-                  <p className="text-text-theme-primary text-sm font-normal">
+                  <p className="text-text-theme-primary text-sm font-semibold">
                     {unit.name}
                   </p>
-                  <div className="text-text-theme-muted mt-1 flex items-center gap-3 text-xs">
+                  <div className="text-text-theme-secondary flex items-center gap-3 text-sm tabular-nums">
                     <span>{unit.tonnage}t</span>
                     <span>{unit.bv.toLocaleString()} BV</span>
                   </div>
@@ -255,7 +313,7 @@ export function UnitSelectionStep(): React.ReactElement {
                     <h4 className="text-text-theme-primary mb-2 text-sm font-semibold">
                       {title}
                     </h4>
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                       {open.map((unit) => (
                         <button
                           key={unit.reference}
@@ -265,10 +323,10 @@ export function UnitSelectionStep(): React.ReactElement {
                           className="hover:bg-surface-raised border-edge-press bg-surface-base rounded-control flex items-center justify-between border p-3 text-left transition-colors hover:border-cyan-500/50"
                         >
                           <div>
-                            <p className="text-text-theme-primary text-sm font-normal">
+                            <p className="text-text-theme-primary text-sm font-semibold">
                               {unit.name}
                             </p>
-                            <p className="text-text-theme-muted mt-1 text-xs">
+                            <p className="text-text-theme-secondary text-sm">
                               <SmallUnitLine
                                 reference={unit.reference}
                                 fallback={unit.line ?? ''}
@@ -291,7 +349,7 @@ export function UnitSelectionStep(): React.ReactElement {
         <Notice className="m-3">{loadError}</Notice>
       </Card>
 
-      <Card className="mb-6 p-4">
+      <Card>
         <p className="text-text-theme-muted mb-3 text-sm">
           Saved BattleMechs, vehicles, aircraft, infantry, battle armor and
           ProtoMechs from your library that can fight.
@@ -304,19 +362,6 @@ export function UnitSelectionStep(): React.ReactElement {
           <LoadingState message="Loading saved construction…" />
         )}
       </Card>
-
-      <div className="flex justify-end">
-        <Button
-          variant="primary"
-          onClick={() => {
-            if (!pendingRequest.current) nextStep();
-          }}
-          disabled={playerUnits.length === 0 || !!pending}
-          data-testid="next-step-btn"
-        >
-          Continue to Configuration
-        </Button>
-      </div>
     </div>
   );
 }

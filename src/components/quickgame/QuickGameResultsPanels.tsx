@@ -31,6 +31,7 @@ interface IResultsScenario {
 /** Renders the content of the chosen results tab inside the one tab panel. */
 export function ResultsTabPanels({
   activeTab,
+  onCloseReplay,
   gameId,
   scenario,
   events,
@@ -38,6 +39,7 @@ export function ResultsTabPanels({
   keyMoments,
 }: {
   readonly activeTab: ResultsTab;
+  readonly onCloseReplay: () => void;
   readonly gameId: string;
   readonly scenario: IResultsScenario | null;
   readonly events: readonly IGameEvent[];
@@ -67,7 +69,13 @@ export function ResultsTabPanels({
         <TimelinePanel events={events} units={viewModel.damageUnits} />
       )}
       {activeTab === 'replay' && (
-        <QuickGameReplayPanel events={events} gameId={gameId} />
+        <QuickGameReplayPanel
+          events={events}
+          gameId={gameId}
+          title="Game Replay"
+          returnTo="results"
+          onClose={onCloseReplay}
+        />
       )}
     </TabPanel>
   );

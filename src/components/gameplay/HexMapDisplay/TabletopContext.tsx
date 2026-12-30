@@ -15,6 +15,7 @@ import type { ILabelRect } from '../tabletop/labelTypes';
 import type { ITabletopProjection } from './tabletopProjection';
 import type { MapInteractionState } from './useMapInteraction';
 
+import { TagFeedbackProvider } from '../tabletop/TagFeedback';
 import {
   layoutThresholdMarks,
   type IMovementBandSource,
@@ -135,6 +136,7 @@ export function useTabletopOccupied(): ReadonlySet<string> {
 export function BoardProjectionProvider({
   interaction,
   compactTabletop = false,
+  watching = false,
   tokens,
   moving,
   movementBands,
@@ -143,6 +145,7 @@ export function BoardProjectionProvider({
 }: {
   readonly interaction: MapInteractionState;
   readonly compactTabletop?: boolean;
+  readonly watching?: boolean;
   readonly tokens: readonly IUnitToken[];
   readonly moving?: ReadonlyMap<string, unknown>;
   readonly movementBands?: IMovementBandSource['cells'];
@@ -222,7 +225,9 @@ export function BoardProjectionProvider({
                       <MovementMarkBounds.Provider
                         value={marks?.bounds ?? NO_BOUNDS}
                       >
-                        {children}
+                        <TagFeedbackProvider enabled={!!tabletop && watching}>
+                          {children}
+                        </TagFeedbackProvider>
                       </MovementMarkBounds.Provider>
                     </PlacedMovementMarks.Provider>
                   </HexStackContext.Provider>

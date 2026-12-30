@@ -180,6 +180,30 @@ export async function expectClearBoard(
   return percent;
 }
 
+/** The short landscape board cannot show every cost at once. A price at
+ * the edge of the withdrawal menu must still be readable in full. */
+export async function expectWholeMoveCosts(menu: Locator, crowded = false) {
+  const prices = await menu.evaluate((panel) => {
+    const box = panel.getBoundingClientRect();
+    return [
+      ...document.querySelectorAll('[data-movement-badge-mp-cost] > rect'),
+    ]
+      .filter((el) => el.checkVisibility({ visibilityProperty: true }))
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        const width = Math.min(r.right, box.right) - Math.max(r.left, box.left);
+        const height =
+          Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top);
+        if (width <= 1 || height <= 1) return 'clear';
+        if (width >= r.width - 1 && height >= r.height - 1) return 'covered';
+        return 'cut';
+      });
+  });
+  expect(prices).toContain('clear');
+  expect(prices).not.toContain('cut');
+  if (!crowded) expect(prices).not.toContain('covered');
+}
+
 /** The compositor opens at aiming for units with a fixed firing direction. */
 export async function confirmFacing(page: Page): Promise<void> {
   const lock = page.getByTestId('lock-facing');

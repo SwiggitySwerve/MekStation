@@ -3,13 +3,15 @@
  * no refusal, no slot, no worker limit, no memory limit.
  *
  * At most SLOTS runs work at once on this machine, whichever worktree they
- * start in. A slot is a lock on /tmp/mek-test-slot-<n>, held by the `flock`
- * command until the run and its workers end, also when they are killed. A
- * machine without `flock` (Windows, macOS) has no shared limit.
+ * start in. A slot is a lock on /tmp/mek-test-slot-<n>. This process and the
+ * run share its open file, so the lock lasts until both have ended, also when
+ * one is killed. A machine without `flock` (Windows, macOS) has no shared limit.
  */
 import { spawnSync } from 'node:child_process';
+import { closeSync, constants as fsConstants, openSync } from 'node:fs';
+import { constants as osConstants } from 'node:os';
 
-const SLOTS = [1, 2, 3];
+const SLOT_FILES = [1, 2, 3].map((slot) => `/tmp/mek-test-slot-${slot}`);
 const SLOT_BUSY = 75;
 const LOCAL_WORKERS = 3;
 /** Without a limit V8 lets a worker grow past 3 GB before it cleans up. */
@@ -115,27 +117,83 @@ function spawnWhenFree(command, args, options) {
     !isHosted() &&
     !args.some((arg) => HOLDS_NO_SLOT.test(arg)) &&
     spawnSync('flock', ['--version'], { stdio: 'ignore' }).status === 0;
-  if (!useSlots) return spawnSync(command, args, options);
-  for (let waited = 0; ; waited += 1) {
-    for (const slot of SLOTS) {
-      const result = spawnSync(
-        'flock',
-        [
-          '--nonblock',
-          '--conflict-exit-code',
-          String(SLOT_BUSY),
-          `/tmp/mek-test-slot-${slot}`,
-          command,
-          ...args,
-        ],
-        options,
-      );
-      if (result.status !== SLOT_BUSY) return result;
-    }
-    if (waited === 0)
-      console.log(
-        `Waiting: ${SLOTS.length} test runs already work on this machine.`,
-      );
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+  return useSlots
+    ? runInFreeSlot(SLOT_FILES, command, args, options)
+    : spawnSync(command, args, options);
+}
+
+/**
+ * spawnSync of `command` while it holds the lock on one of `files`. A command
+ * that a signal ends has status 128 + signal, as in a shell.
+ */
+export function runInFreeSlot(files, command, args, options) {
+  const slot = takeSlot(files);
+  try {
+    const { stdio } = options;
+    const own = Array.isArray(stdio) ? stdio : [stdio, stdio, stdio];
+    const result = spawnSync(command, args, {
+      ...options,
+      stdio: [...own, slot],
+    });
+    if (!result.signal) return result;
+    return { ...result, status: 128 + osConstants.signals[result.signal] };
+  } finally {
+    closeSync(slot);
   }
+}
+
+/** Waits for a free slot and returns its open file, which holds the lock. */
+function takeSlot(files) {
+  const { O_RDONLY, O_CREAT } = fsConstants;
+  const slots = files.map((file) => openSync(file, O_RDONLY | O_CREAT, 0o666));
+  let taken;
+  try {
+    for (let waited = false; ; waited = true) {
+      taken = slots.find(tryLock);
+      if (taken !== undefined) return taken;
+      if (!waited)
+        console.log(
+          `Waiting: ${slots.length} test runs already work on this machine.`,
+        );
+      waitForAny(slots);
+    }
+  } finally {
+    // Also gives back a second slot that came free during the wait.
+    for (const slot of slots) if (slot !== taken) closeSync(slot);
+  }
+}
+
+/** Locks the open file `slot` unless another run has it. */
+function tryLock(slot) {
+  const { status, error } = spawnSync(
+    'flock',
+    ['--nonblock', '--conflict-exit-code', String(SLOT_BUSY), '3'],
+    { stdio: ['ignore', 'inherit', 'inherit', slot] },
+  );
+  if (status === 0) return true;
+  if (status === SLOT_BUSY) return false;
+  throw error ?? new Error(`flock could not lock a test slot: exit ${status}`);
+}
+
+/**
+ * Queues for all `slots` at once, without polling, until this process has the
+ * lock on one or more. Each `flock` gets only its own slot (file 3 and up): one
+ * that is left over after a kill must not keep another slot locked.
+ */
+function waitForAny(slots) {
+  const files = slots.map((_, i) => i + 3);
+  const script = [
+    `trap 'kill $(jobs -p)' EXIT`,
+    ...files.map((file) => {
+      const others = files.filter((other) => other !== file);
+      return `flock ${file} ${others.map((other) => `${other}>&-`).join(' ')} &`;
+    }),
+    'wait -n',
+  ].join('\n');
+  const { status } = spawnSync('bash', ['-c', script], {
+    stdio: ['ignore', 'ignore', 'ignore', ...slots],
+  });
+  // Without a bash that can do this, look again after a second.
+  if (status !== 0)
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
 }

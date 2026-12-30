@@ -16,6 +16,7 @@ import {
 } from '@/stores/campaign/campaignPersistenceWiring';
 import {
   RESULT_ROOM,
+  resultBeingSent,
   whyResultHasNoPlace,
 } from '@/stores/campaign/campaignResultKeeping';
 import { applyReviewedOutcome } from '@/stores/campaign/reviewedOutcome';
@@ -39,6 +40,18 @@ const toast = jest.mocked(showToast);
 
 /** Lets the requests a publish started finish. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+const { setImmediate: nextTurn } =
+  jest.requireActual<typeof import('timers')>('timers');
+
+/** Turns the real event loop, also under fake timers, until `check` holds. */
+async function until(check: () => boolean): Promise<void> {
+  for (let turn = 0; turn < 1000 && !check(); turn += 1)
+    await new Promise<void>((resolve) => {
+      nextTurn(resolve);
+    });
+  expect(check()).toBe(true);
+}
 
 const MATCH = 'match-full';
 
@@ -365,7 +378,6 @@ describe('a battle result offered while the browser storage is full', () => {
 describe('battles of twelve units, whose results take 3.1 million characters', () => {
   /** What a browser holds. */
   const BROWSER = 5_200_000;
-  const settled = () => new Promise((resolve) => setTimeout(resolve, 200));
 
   it('are not fought while one waits and the server is away', async () => {
     await openSavedCampaign();
@@ -391,7 +403,7 @@ describe('battles of twelve units, whose results take 3.1 million characters', (
     expect(publishLarge('first')).toBe(true);
     expect(await whyResultHasNoPlace()).toBeNull();
     expect(publishLarge('second')).toBe(false);
-    await settled();
+    expect(await resultBeingSent('second')).toBeNull();
     expect(onServer()).toEqual(['first', 'second']);
     expect(publishLarge('second')).toBe(true);
   });
@@ -411,7 +423,10 @@ describe('battles of twelve units, whose results take 3.1 million characters', (
 
       expect(await whyResultHasNoPlace()).toBeNull();
       expect(publishLarge('first')).toBe(place === 'browser');
-      await settled();
+      // Null once the server has it, undefined when nothing had to be sent.
+      expect(await resultBeingSent('first')).toBe(
+        place === 'server' ? null : undefined,
+      );
       if (place === 'server') expect(onServer()).toEqual(['first']);
       else expect(localStorage.getItem('campaign-store')).toContain('"first"');
     },
@@ -714,6 +729,26 @@ describe('applying on a review page opened by its own address', () => {
     return id;
   }
 
+  /** On the fake clock: the waiting save goes out after 2 seconds, not before. */
+  async function goesOutByItself(): Promise<void> {
+    jest.mocked(global.fetch).mockClear();
+    await jest.advanceTimersByTimeAsync(1_999);
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(applied()).toEqual([]);
+
+    await jest.advanceTimersByTimeAsync(1);
+    await until(() => !persistence().dirty);
+    expect(applied()).toEqual([MATCH]);
+  }
+
+  /** Runs past the longest wait between two tries; nothing is left waiting. */
+  async function waitsRunOut(): Promise<void> {
+    await jest.advanceTimersByTimeAsync(61_000);
+    await until(() => persistence().saveState !== 'saving');
+    expect(jest.getTimerCount()).toBe(0);
+    expect(applied()).toEqual([MATCH]);
+  }
+
   it('reaches the server at once', async () => {
     await openReviewPage();
 
@@ -758,11 +793,19 @@ describe('applying on a review page opened by its own address', () => {
   it('stands in the browser without a server, and goes out when it is back', async () => {
     const id = await openReviewPage();
     server.down = true;
+    jest.useFakeTimers();
 
-    expect(await apply()).toEqual({ applied: true });
+    expect(await applyReviewedOutcome(getCampaignStore(), outcome)).toEqual({
+      applied: true,
+    });
+    await until(() =>
+      messages().some((one) => /save failed: network down/.test(one)),
+    );
     expect(campaignStore().processedBattleIds).toEqual([MATCH]);
     server.down = false;
-    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await goesOutByItself();
+    expect(persistence().saveState).not.toBe('conflict');
+    await waitsRunOut();
     expect(persistence().saveState).not.toBe('conflict');
     expect(applied()).toEqual([MATCH]);
 
@@ -777,11 +820,14 @@ describe('applying on a review page opened by its own address', () => {
     expect(await apply()).toEqual({ applied: true });
     reload();
     server.down = false;
+    jest.useFakeTimers();
 
     expect(await persistence().loadCampaign(id)).toBe(true);
-    // By itself, without another edit.
-    await new Promise((resolve) => setTimeout(resolve, 2500));
-    expect(applied()).toEqual([MATCH]);
+    const { puts } = server;
+    // Without another edit.
+    await goesOutByItself();
+    await waitsRunOut();
+    expect(server.puts).toBe(puts + 1);
   });
 });
 

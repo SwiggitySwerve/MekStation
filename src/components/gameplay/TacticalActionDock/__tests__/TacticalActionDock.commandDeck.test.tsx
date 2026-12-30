@@ -708,7 +708,9 @@ describe('WithdrawalTrailingActions', () => {
     rerender(actions('unit-b'));
     expect(screen.queryByTestId('withdraw-disclosure')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('withdraw-disclosure-toggle'));
-    expect(screen.getByText('Withdraw north?')).toBeVisible();
+    expect(screen.getByText('Pick an exit edge')).toBeVisible();
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
+    expect(screen.getByTestId('withdraw-declare-button')).toBeDisabled();
   });
 
   it('shows no dead withdraw control outside the player turn', () => {

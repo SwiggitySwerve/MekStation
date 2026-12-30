@@ -4,6 +4,7 @@ import React from 'react';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { createAttackResolvedEvent } from '@/utils/gameplay/gameEvents';
 
+import { BattleViewer } from '../../battleSidesContext';
 import {
   BattleSurface,
   type IBattleSurface,
@@ -44,26 +45,43 @@ const labels = deriveLabelNames(
 const surface = {
   panel: 'log',
   mapLabels: labels,
-  finished: { sideNames: { player: 'Alpha', opponent: 'Bravo' } },
+  sideNames: { player: 'Alpha', opponent: 'Bravo' },
 } as IBattleSurface;
 
 it.each([GameStatus.Active, GameStatus.Completed])(
   'leads with the disclosed shooter, side and map number and keeps the firing line separate (%s)',
   (status) => {
     render(
-      <BattleSurface.Provider value={surface}>
-        <VolleyReview
-          state={{ ...state, status }}
-          events={[
-            shot,
-            createAttackResolvedEvent('g', 2, 2, 'b', 'a', 'ppc', 4, 7, false),
-          ]}
-          names={names}
-          weaponNames={{ ppc: 'PPC' }}
-        />
-      </BattleSurface.Provider>,
+      <BattleViewer.Provider value={GameSide.Opponent}>
+        <BattleSurface.Provider
+          value={{ ...surface, finished: status === GameStatus.Completed }}
+        >
+          <VolleyReview
+            state={{ ...state, status }}
+            events={[
+              shot,
+              createAttackResolvedEvent(
+                'g',
+                2,
+                2,
+                'b',
+                'a',
+                'ppc',
+                4,
+                7,
+                false,
+              ),
+            ]}
+            names={names}
+            weaponNames={{ ppc: 'PPC' }}
+          />
+        </BattleSurface.Provider>
+      </BattleViewer.Provider>,
     );
     const summary = screen.getByTestId('shot-summary');
+    expect(
+      within(summary).getByRole('img', { name: 'Alpha' }).firstChild,
+    ).toHaveClass('bg-tactical-opposing', 'rotate-45');
     expect(summary).toHaveAccessibleName(/^Alpha Warhammer 2 1 of 2 10 damage/);
     expect(screen.getByTestId('shot-reading')).toHaveTextContent(
       /^PPC → BattleMaster LT 7 \/ 4\+$/,
@@ -75,6 +93,9 @@ it.each([GameStatus.Active, GameStatus.Completed])(
     fireEvent.click(summary);
     expect(screen.getByTestId('shot-description')).toHaveTextContent(names.a);
     fireEvent.click(screen.getByRole('button', { name: 'Next Shot' }));
+    expect(
+      within(summary).getByRole('img', { name: 'Bravo' }).firstChild,
+    ).toHaveClass('bg-tactical-allied', 'rounded-full');
     expect(summary).toHaveAccessibleName(
       /^Bravo BattleMaster 2 of 2 Short by 3/,
     );

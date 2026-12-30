@@ -23,6 +23,7 @@ import { VehicleMotionType } from '@/types/gameplay';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { useSideLook } from '../battleSidesContext';
 import { miniaturePalette } from '../sprites/mechMiniatureProfiles';
 import { FrontMarker, tokenFrontPoints } from './FrontMarker';
 import {
@@ -166,15 +167,15 @@ export const VehicleToken = React.memo(function VehicleToken({
   token,
   eventState,
 }: VehicleTokenProps): React.ReactElement {
+  const { paint } = useSideLook(token.side);
   const isDestroyed = token.isDestroyed || eventState.destroyed;
   const shouldRenderAltitudeBadge =
     isAltitudeBadgeMotion(token.vehicleMotionType) &&
     token.altitude !== undefined;
 
   const projection = useTabletopProjection();
-  const team =
-    projection && miniaturePalette({ side: token.side, isDestroyed });
-  const bodyColor = team?.accent ?? tokenSideBodyColor(token.side, isDestroyed);
+  const team = projection && miniaturePalette({ side: paint, isDestroyed });
+  const bodyColor = team?.accent ?? tokenSideBodyColor(paint, isDestroyed);
 
   const ringColor = selectionTargetRingColor(token);
 

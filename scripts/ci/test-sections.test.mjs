@@ -135,6 +135,75 @@ test('test:changed picks the tests that cover a file directly', () => {
   assert.deepEqual(uncovered, [`${engine}/rules/lonely.ts`]);
 });
 
+test('files that are gone never count, and unrelated imports are not looked up', () => {
+  const gone = 'src/a/__tests__/fall.gone.test.ts';
+  const sources = {
+    'src/a/fall.ts': '',
+    'src/a/fall/index.ts': '',
+    [gone]: '',
+    'src/a/__tests__/uses.test.ts': "import '../fall';",
+    // Names no file, and means the fall.ts beside the folder.
+    'src/a/fall/dot.test.ts': "import '.';",
+    'src/a/barrel.ts': "export * from './fall';",
+    'src/a/__tests__/barrel.test.ts': '',
+    'src/other/one.ts': "import './two';",
+    'src/other/two.ts': '',
+  };
+  const asked = new Set();
+  const { chosen } = chooseTests(
+    ['src/a/fall.ts'],
+    Object.keys(sources),
+    (file) => sources[file],
+    false,
+    (file) => {
+      asked.add(file);
+      return file !== gone;
+    },
+  );
+  assert.deepEqual(
+    [...chosen],
+    [
+      ['src/a/__tests__/barrel.test.ts', 'named after barrel.ts'],
+      ['src/a/__tests__/uses.test.ts', 'imports fall.ts'],
+      ['src/a/fall/dot.test.ts', 'imports fall.ts'],
+    ],
+  );
+  assert.deepEqual(
+    [...asked].filter((file) => file.startsWith('src/other/')),
+    [],
+  );
+});
+
+test('test:changed does not ask the disk about every file git lists', () => {
+  const probe = `
+    import fs from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    const { existsSync } = fs;
+    const asked = { tests: 0, data: 0 };
+    fs.existsSync = (file) => {
+      if (/\\.test\\.\\w+$/.test(file)) asked.tests += 1;
+      if (/[\\\\/]public[\\\\/]data[\\\\/]/.test(file)) asked.data += 1;
+      return existsSync(file);
+    };
+    syncBuiltinESMExports();
+    process.on('exit', () => console.log(JSON.stringify(asked)));`;
+  const stdout = execFileSync(
+    process.execPath,
+    [
+      '--import',
+      `data:text/javascript,${encodeURIComponent(probe)}`,
+      'scripts/jest/test-changed.mjs',
+      '--list',
+      'scripts/jest/test-sections.mjs',
+    ],
+    { encoding: 'utf8' },
+  );
+  assert.match(stdout, /test-sections\.test\.mjs {2}\(imports test-sections/);
+  const asked = JSON.parse(stdout.trim().split('\n').at(-1));
+  assert.ok(asked.tests > 0, 'the probe sees the questions');
+  assert.equal(asked.data, 0, 'files under public/data asked about');
+});
+
 test('a joined branch also gets the tests that name no changed file', () => {
   const engine = 'packages/engine/src';
   const sources = {
