@@ -1776,6 +1776,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/sealedPicks.privacy.test.ts": 9000,
   "packages/server/src/lib/multiplayer/server/__tests__/serializedIntentExecutor.test.ts": 850,
   "packages/server/src/lib/multiplayer/server/__tests__/settleCoopBattle.interrupted.test.ts": 20000,
+  "packages/server/src/lib/multiplayer/server/__tests__/settleCoopBattle.opening.test.ts": 5000,
   "packages/server/src/lib/multiplayer/server/__tests__/settleCoopBattle.test.ts": 25000,
   "packages/server/src/lib/multiplayer/server/__tests__/settleUnrecordedMissions.test.ts": 4500,
   "packages/server/src/lib/multiplayer/server/__tests__/shadowOutcomeSuppression.test.ts": 960,
