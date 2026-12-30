@@ -17,6 +17,12 @@ const lib = require('../jest/cached-tests.js') as {
     results: Map<string, string>;
     explained: boolean;
   }>;
+  runCached: (opts: {
+    files: string[];
+    execute: (files: string[]) => Promise<object>;
+    mode: 'off';
+    log: (line: string) => void;
+  }) => Promise<{ exitCode: number }>;
 };
 
 const files = Array.from(
@@ -190,5 +196,106 @@ describe('a failed run whose report explains the failure', () => {
     ['coverage', { args: ['--maxWorkers=4', '--coverage'] }],
   ])('is refused with %s', async (_name, options) => {
     expect(await explained(options)).toBe(false);
+  });
+});
+
+describe('the failure summary that ends the log', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cached-exec-'));
+  afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  /** Runs `given` with a fake Jest; a batch holding `crash` exits 134 with no report. */
+  async function summaryOf({
+    given = files,
+    failing = [] as string[],
+    crash = '',
+    status = 0,
+  }) {
+    let batches = 0;
+    const spawn: Spawn = (_cmd, args) => {
+      batches += 1;
+      const batch = args.slice(args.indexOf('--runTestsByPath') + 1);
+      if (batch.includes(crash)) return { status: 134 };
+      fs.writeFileSync(
+        args.find((a) => a.startsWith('--outputFile='))!.slice(13),
+        JSON.stringify({
+          testResults: batch.map((file) => ({
+            name: path.join(root, file),
+            status: failing.includes(file) ? 'failed' : 'passed',
+            message: 'SECRET assertion payload',
+          })),
+        }),
+      );
+      return { status: batch.some((f) => failing.includes(f)) ? 1 : status };
+    };
+    const lines: string[] = [];
+    const { exitCode } = await lib.runCached({
+      files: given,
+      execute: lib.createJestExecutor({
+        root,
+        baseArgs: ['--ci'],
+        spawn,
+        limit: 1200,
+      }),
+      mode: 'off',
+      log: (line) => void lines.push(line),
+    });
+    return { batches, exitCode, lines };
+  }
+
+  it('is absent from a run that passes', async () => {
+    const run = await summaryOf({});
+    expect(run.batches).toBeGreaterThan(2);
+    expect(run).toMatchObject({ exitCode: 0, lines: [] });
+  });
+
+  it('names the failed files of every batch and nothing else from the report', async () => {
+    const run = await summaryOf({ failing: [files[39], files[2]] });
+    expect(run.batches).toBeGreaterThan(2);
+    expect(run.exitCode).toBe(1);
+    expect(run.lines).toEqual([
+      'FAILED exit=1: 2 of 40 test files failed, 0 gave no result',
+      `FAILED ${JSON.stringify(files[2])}`,
+      `FAILED ${JSON.stringify(files[39])}`,
+    ]);
+  });
+
+  it('names 20 files and counts the rest', async () => {
+    const { lines } = await summaryOf({ failing: files.slice(0, 23) });
+    expect(lines).toEqual([
+      'FAILED exit=1: 23 of 40 test files failed, 0 gave no result',
+      ...files.slice(0, 20).map((file) => `FAILED ${JSON.stringify(file)}`),
+      'FAILED ... and 3 more',
+    ]);
+    const exact = await summaryOf({ failing: files.slice(0, 20) });
+    expect(exact.lines).toHaveLength(21);
+  });
+
+  it('counts the files of a batch that crashed without a report', async () => {
+    const given = files.slice(0, 3);
+    expect(await summaryOf({ given, crash: files[1] })).toEqual({
+      batches: 1,
+      exitCode: 134,
+      lines: ['FAILED exit=134: 0 of 3 test files failed, 3 gave no result'],
+    });
+    const mixed = await summaryOf({ failing: [files[0]], crash: files[39] });
+    expect(mixed.exitCode).toBe(1);
+    expect(mixed.lines).toHaveLength(2);
+    expect(mixed.lines[0]).toMatch(
+      /^FAILED exit=1: 1 of 40 test files failed, [1-9]\d* gave no result$/,
+    );
+    expect(mixed.lines[1]).toBe(`FAILED ${JSON.stringify(files[0])}`);
+  });
+
+  it('says so when Jest exits non-zero although every file passed', async () => {
+    const { lines } = await summaryOf({ status: 1 });
+    expect(lines).toEqual([
+      'FAILED exit=1: 0 of 40 test files failed, 0 gave no result',
+    ]);
+  });
+
+  it('keeps a file name with a line break on one line', async () => {
+    const odd = 'src/a\n::error::b.test.ts';
+    const { lines } = await summaryOf({ given: [odd], failing: [odd] });
+    expect(lines[1]).toBe('FAILED "src/a\\n::error::b.test.ts"');
   });
 });
