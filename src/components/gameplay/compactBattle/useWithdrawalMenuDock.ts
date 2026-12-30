@@ -8,18 +8,13 @@ import { observeMapDock, visibleMapRects } from './observeMapDock';
 
 /** Keep the question under the round bar if either side is clear. On a
  * narrow phone the next opening can be below the unit instead. */
-function menuOffset(
+export function withdrawalMenuOffset(
   area: DOMRect,
   bounds: DOMRect,
   keep: readonly DOMRect[],
-  board: Element,
+  prices: readonly DOMRect[],
 ) {
-  if (!keep.some((r) => rectsOverlap(area, r))) return;
-  // Resizing or turning the map can replace the SVG badges while the
-  // menu stays mounted. Use only the marks drawn for the current camera.
-  const prices = visibleMapRects(
-    board.querySelectorAll('[data-movement-badge-mp-cost] > rect'),
-  );
+  const anchor = { dx: 0, dy: 0 };
   const sides = [...keep, ...prices].flatMap((r) => [
     { dx: Math.floor(r.left - area.right - 4), dy: 0 },
     { dx: Math.ceil(r.right - area.left + 4), dy: 0 },
@@ -30,6 +25,7 @@ function menuOffset(
     dy: Math.ceil(r.bottom - area.top + 24),
   }));
   const offsets = [
+    anchor,
     ...sides.sort((a, b) => Math.abs(a.dx) - Math.abs(b.dx)),
     ...below.sort((a, b) => a.dy - b.dy),
   ];
@@ -49,7 +45,7 @@ function menuOffset(
       area.height,
     );
     if (
-      !rectInside(moved, bounds, 0) ||
+      (offset !== anchor && !rectInside(moved, bounds, 0)) ||
       keep.some((r) => rectsOverlap(moved, r))
     )
       continue;
@@ -110,11 +106,15 @@ export function useWithdrawalMenuDock(
         frame.width - 2 * inset,
         frame.bottom - edge - step - y,
       );
-      const offset = menuOffset(
+      // A camera turn or resize can replace the SVG costs under an open menu.
+      const prices = visibleMapRects(
+        board.querySelectorAll('[data-movement-badge-mp-cost] > rect'),
+      );
+      const offset = withdrawalMenuOffset(
         new DOMRect(x, y, width, height),
         bounds,
         keep,
-        board,
+        prices,
       );
       const left = offset?.dx ? offset.dx + 'px' : '';
       const top = offset?.dy ? offset.dy + 'px' : '';

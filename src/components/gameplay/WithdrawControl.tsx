@@ -171,7 +171,10 @@ export function WithdrawControl({
     >
       <div className="col-span-2 col-start-2 row-start-1 justify-self-end pr-1 text-right whitespace-nowrap">
         {unitName}
-        <strong className="block font-semibold" aria-live="polite">
+        <strong
+          className={`block font-semibold ${selectedEdge ? 'text-tactical-primary' : ''}`}
+          aria-live="polite"
+        >
           {selectedEdge ? `Withdraw ${selectedEdge}?` : 'Pick an exit edge'}
         </strong>
       </div>

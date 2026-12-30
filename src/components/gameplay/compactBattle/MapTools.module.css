@@ -293,10 +293,12 @@
 .withdrawDecision [role='radiogroup'] {
   grid-area: 1 / 1 / -1 / 2;
 }
-.withdrawDecision [aria-checked='true'],
-.withdrawDecision button[aria-checked='true']:enabled:hover {
-  color: var(--tactical-primary);
+.withdrawDecision [aria-checked='false'] {
+  font-weight: 400;
+}
+.withdrawDecision [aria-checked='true'] {
   border-width: 0;
+  font-size: 20px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .flyout .tools button,
@@ -390,11 +392,12 @@
     width: 188px;
   }
 }
-/* Four columns of 44px tools fit even with browser controls visible. */
+/* Keep five columns for the withdrawal menu so its last row stays in view. */
 @container battle (width < 560px) and (height < 560px) {
   [data-phone-battle]
     [data-battle-window].flyout[data-phone-menu]:not(
-      [data-battle-panel='volley']
+      [data-battle-panel='volley'],
+      :has([data-testid='withdraw-disclosure-toggle'], .withdrawStatus)
     ) {
     width: 190px;
   }

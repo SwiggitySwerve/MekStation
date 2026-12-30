@@ -4888,16 +4888,28 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
       // Touch browsers may leave hover on the most recently pressed arm.
       // The selected letter must still stand out from its three neighbours.
       await option.hover();
-      const colours = await pad
-        .getByRole('radio')
-        .evaluateAll((arms) => arms.map((arm) => getComputedStyle(arm).color));
-      const selected = await option.evaluate(
-        (arm) => getComputedStyle(arm).color,
+      const letters = await pad.getByRole('radio').evaluateAll((arms) =>
+        arms.map((arm) => {
+          const { boxShadow, color, fontSize, fontWeight } =
+            getComputedStyle(arm);
+          return {
+            name: arm.getAttribute('aria-label'),
+            rim: boxShadow.includes(color),
+            size: fontSize,
+            weight: fontWeight,
+          };
+        }),
       );
-      expect
-        .soft(colours.filter((colour) => colour === selected))
-        .toHaveLength(1);
+      for (const letter of letters) {
+        expect(letter.rim).toBe(letter.name === name);
+        expect(letter.size).toBe(letter.name === name ? '20px' : '16px');
+        expect(letter.weight).toBe(letter.name === name ? '600' : '400');
+      }
       const prompt = page.getByText(`Withdraw ${edge}?`, { exact: true });
+      await expect(prompt).not.toHaveCSS(
+        'color',
+        await option.evaluate((arm) => getComputedStyle(arm).color),
+      );
       for (const line of [
         prompt,
         page.getByTestId('withdraw-irreversible-note'),
@@ -5049,19 +5061,22 @@ test('the withdrawal menu clears the unit at every short landscape heading @game
   const board = page.getByTestId('map-projection-layer');
   const heading = 'data-isometric-rotation-step';
   const seen = new Set<string>();
+  const costs = page.locator('[data-movement-badge-mp-cost] > rect:visible');
   for (let turn = 0; turn < 6; turn++) {
     await waitForStableBoard(page, { q: 0, r: 0 });
     const step = (await board.getAttribute(heading))!;
     seen.add(step);
+    // At the widest fit some headings have no room for prices on the hexes.
+    const count = await costs.count();
     const viewBox = (await camera.getAttribute('viewBox'))!;
     await menu.tap();
     await page.getByTestId('withdraw-disclosure-toggle').tap();
     await expect(page.getByTestId('withdraw-declare-button')).toBeDisabled();
     await expectWithdrawalClear(page, actor, viewBox);
     await expect(board).toHaveAttribute(heading, step);
-    if (step === '4' || step === '5') {
-      await expectWholeMoveCosts(panel(page), true);
-    }
+    await expect(costs).toHaveCount(count);
+    const crowded = step === '4' || step === '5';
+    if (count || crowded) await expectWholeMoveCosts(panel(page), crowded);
     await menu.tap();
     if (turn < 5) {
       await page.getByTestId('projection-rotate-right').tap();
@@ -5069,6 +5084,32 @@ test('the withdrawal menu clears the unit at every short landscape heading @game
     }
   }
   expect(seen.size).toBe(6);
+});
+
+test('a short phone shows the southern exit order beside Eject and Concede @game', async ({
+  page,
+}, info) => {
+  await startMobile(page);
+  await page.setViewportSize(viewport(375, 548));
+  await waitForStableBoard(page, { q: 0, r: 0 });
+  await page.getByTestId('compact-menu').tap();
+  const toggle = page.getByTestId('withdraw-disclosure-toggle');
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  await toggle.tap();
+  // South is under the opening tap. A key is a deliberate second input.
+  await page.getByTestId('withdraw-edge-south').press('Space');
+  await page.getByTestId('withdraw-declare-button').tap();
+  const status = page.getByTestId('withdraw-status');
+  await expect(status).toHaveText('Atlas Withdrawing south');
+  await page.screenshot({ path: info.outputPath('withdrawing-south-375.png') });
+  for (const item of [
+    page.getByTestId('command-btn-utility.eject'),
+    status,
+    page.getByTestId('concede-button'),
+  ]) {
+    await expect(item).toBeInViewport({ ratio: 1 });
+  }
+  await expectClearBoard(page, 'Withdrawing south');
 });
 
 test('a tablet inspection stays open across the breakpoint without changing the actor @game', async ({
