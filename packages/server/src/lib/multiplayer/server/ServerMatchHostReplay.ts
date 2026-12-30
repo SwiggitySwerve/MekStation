@@ -62,6 +62,7 @@ import {
   type FogFrames,
 } from './fogFrames';
 import {
+  hidesInformation,
   peerChannelRefusal,
   refuseFogSocket,
   FOG_REFUSAL,
@@ -82,7 +83,11 @@ export interface IServerMatchHostReplayContext {
   readonly matchId: string;
   readonly store: IMatchStore;
   readonly session: InteractiveSession;
-  readonly safeSend: (socket: IMatchSocket, message: IServerMessage) => void;
+  readonly safeSend: (
+    socket: IMatchSocket,
+    message: IServerMessage,
+    compress?: boolean,
+  ) => void;
   /** Lifts a peer pause; true when it broadcast a pause transition. */
   readonly maybeResume: () => boolean;
   /** M-H3: the current pause snapshot, or null when the match runs. */
@@ -136,6 +141,10 @@ export async function sendReplay(
     refuseFogSocket(socket, ctx.matchId, refusal);
     return false;
   }
+  // Only where every member is sent the same events: nothing in them is secret.
+  const compress =
+    viewer !== null &&
+    !hidesInformation((await ctx.store.getMatchMeta(ctx.matchId)).config);
   // A declaration may predate the first lost public frame and have no
   // delivery number yet if its reveal occurred while this viewer was away.
   // Include it as a candidate. Only the publication guard can release it.
@@ -197,7 +206,7 @@ export async function sendReplay(
         : start,
     );
     for (const chunk of outbound.chunks) {
-      ctx.safeSend(socket, chunk);
+      ctx.safeSend(socket, chunk, compress);
     }
     ctx.safeSend(socket, outbound.end);
     return true;

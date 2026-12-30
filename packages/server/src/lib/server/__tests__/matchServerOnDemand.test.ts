@@ -40,6 +40,8 @@ let server: Server | undefined;
 let wire: string;
 /** Whether the bound socket stays open. */
 let stay = false;
+/** What the match server does with a bound socket. */
+let greet: (socket: WebSocket) => void;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 async function called(mock: jest.Mock | jest.SpyInstance): Promise<void> {
   for (let i = 0; i < 400 && !mock.mock.calls.length; i += 1) await tick();
@@ -53,7 +55,7 @@ const finishHostedWork = jest.fn(async () => undefined);
 function matchServer() {
   const bind = async ({ socket }: { socket: WebSocket }) => {
     steps.push('bind');
-    socket.send('bound');
+    greet(socket);
     if (!stay) socket.close();
     return { connectionKey: 'k' };
   };
@@ -120,6 +122,7 @@ beforeAll(async () => {
 beforeEach(() => {
   steps = [];
   stay = false;
+  greet = (socket) => socket.send('bound');
   answer.mockClear();
   finishHostedWork.mockClear();
   load.mockReset().mockImplementation(matchServer);
@@ -247,6 +250,78 @@ it.each([
     expect(exit.mock.calls).toEqual([[0]]);
   },
 );
+
+describe('compression', () => {
+  const log = Array.from({ length: 20 }, (_, i) => `${i} `.repeat(12_000));
+
+  /** Everything a client gets until it is closed, and the bytes that took. */
+  async function receive(perMessageDeflate: boolean, order?: Buffer) {
+    const port = await start();
+    const player = new WebSocket(
+      `ws://127.0.0.1:${port}/api/multiplayer/socket?matchId=m`,
+      credentialProtocols(wire),
+      { perMessageDeflate },
+    );
+    const got: string[] = [];
+    let bytes = 0;
+    player.on('message', (data) => {
+      got.push(String(data));
+      bytes = (player as unknown as { _socket: { bytesRead: number } })._socket
+        .bytesRead;
+    });
+    const left = new Promise<number>((resolve) => player.on('close', resolve));
+    if (order) player.on('open', () => player.send(order));
+    return { got, code: await left, bytes: () => bytes };
+  }
+
+  it.each([
+    ['offers', true],
+    ['does not offer', false],
+  ])(
+    'sends all in order, and small, to a client that %s it',
+    async (_, offered) => {
+      greet = (socket) => {
+        for (const part of log) {
+          socket.send(part);
+          socket.send('live');
+        }
+      };
+      const { got, bytes } = await receive(offered);
+      expect(got).toEqual(log.flatMap((part) => [part, 'live']));
+      const size = log.join('').length;
+      if (offered) expect(bytes()).toBeLessThan(size / 4);
+      else expect(bytes()).toBeGreaterThan(size);
+    },
+  );
+
+  it('refuses a small message that inflates past the limit', async () => {
+    stay = true;
+    const heard = jest.fn();
+    greet = (socket) => socket.on('message', heard);
+    const { code } = await receive(true, Buffer.alloc(64 * 1024 * 1024));
+    expect(code).toBe(1009);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('sends what still waits before a restart, and then its code', async () => {
+    const exit = jest
+      .spyOn(process, 'exit')
+      .mockImplementation(() => undefined as never);
+    stay = true;
+    finishHostedWork.mockImplementationOnce(async () => {
+      for (const part of log) bound?.send(part);
+    });
+    let bound: WebSocket | undefined;
+    greet = (socket) => {
+      bound = socket;
+      process.emit('SIGTERM');
+    };
+    const { got, code } = await receive(true);
+    expect(code).toBe(1012);
+    expect(got).toEqual(log);
+    await called(exit);
+  });
+});
 
 describe('the home door before the match server is loaded', () => {
   const game = { address: '10.0.0.2', matchId: 'm', roomCode: 'ABC234' };

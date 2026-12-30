@@ -447,7 +447,15 @@ async function startMultiplayerHttpServer({
   const { WebSocketServer } = require('ws');
   const wss = new WebSocketServer({
     noServer: true,
-    perMessageDeflate: false,
+    // For the replay of a long battle over a slow network. Without context
+    // takeover no message tells anything of another by its length. Senders keep
+    // the rest plain: see `IMatchSocket.send`.
+    perMessageDeflate: {
+      serverNoContextTakeover: true,
+      clientNoContextTakeover: true,
+      concurrencyLimit: 2,
+      zlibDeflateOptions: { level: 3 },
+    },
     maxPayload: WS_MAX_PAYLOAD_BYTES,
     // Echo ONLY the version marker. Selecting the credential
     // subprotocol would put the token straight back into a response
@@ -593,8 +601,14 @@ async function startMultiplayerHttpServer({
         // the player the close code.
         ws.removeAllListeners('message');
         ws.resume();
-        ws.close(CLOSE_SERVICE_RESTART, 'server-restart');
-        return new Promise((done) => ws._socket.end(() => done()));
+        // The ping runs after what still waits to be compressed. Ending the
+        // connection before that would drop it, and the close code.
+        return new Promise((done) =>
+          ws.ping('', () => {
+            ws.close(CLOSE_SERVICE_RESTART, 'server-restart');
+            ws._socket.end(() => done());
+          }),
+        );
       }),
     );
     clearTimeout(limit);

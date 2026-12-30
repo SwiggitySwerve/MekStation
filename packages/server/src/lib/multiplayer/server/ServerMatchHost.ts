@@ -2435,7 +2435,7 @@ export class ServerMatchHost {
       broadcastEvent: (message) => this.broadcastEvent(message),
       broadcastUndeliveredEvent: (message) =>
         this.broadcastUndeliveredEvent(message),
-      safeSend: (socket, message) => this.safeSend(socket, message),
+      safeSend: this.safeSend,
       closeMatch: () => this.closeMatch(),
       maybeResume: () => this.maybeResume(),
       takeOverUnits: this.takeOverUnits,

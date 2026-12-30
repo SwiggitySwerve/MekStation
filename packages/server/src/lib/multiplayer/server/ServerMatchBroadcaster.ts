@@ -257,7 +257,7 @@ export class ServerMatchBroadcaster {
       // so this path and the per-viewer event fan-out share it.
       if (!this.admitForSend(socket)) return;
       try {
-        socket.send(payload);
+        socket.send(payload, { compress: false });
         this.noteDelivered(socket, message);
       } catch {
         // Socket is dead — let the heartbeat / close handler clean up.
@@ -268,9 +268,14 @@ export class ServerMatchBroadcaster {
   /**
    * Send to a single socket, swallowing send errors. Used for join +
    * replay paths where we don't want a single bad socket to throw out
-   * of the upgrade handler.
+   * of the upgrade handler. `compress` only what hides nothing: see
+   * `IMatchSocket.send`.
    */
-  safeSend = (socket: IMatchSocket, message: IServerMessage): void => {
+  safeSend = (
+    socket: IMatchSocket,
+    message: IServerMessage,
+    compress = false,
+  ): void => {
     let payload: string;
     try {
       payload = JSON.stringify(message);
@@ -282,14 +287,18 @@ export class ServerMatchBroadcaster {
     try {
       traceSendAttempt(message, socket, payload.length);
       if (process.env.MULTIPLAYER_SOCKET_TRACE !== '1') {
-        socket.send(payload);
+        socket.send(payload, { compress });
         this.noteDelivered(socket, message);
         return;
       }
       const callbackSocket = socket as IMatchSocket & {
-        send(data: string, cb?: (error?: Error) => void): void;
+        send(
+          data: string,
+          options: { compress: boolean },
+          cb?: (error?: Error) => void,
+        ): void;
       };
-      callbackSocket.send(payload, (error?: Error) => {
+      callbackSocket.send(payload, { compress }, (error?: Error) => {
         traceSendResult(message, socket, error);
       });
       this.noteDelivered(socket, message);
