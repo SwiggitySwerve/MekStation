@@ -84,7 +84,7 @@ it('adds a platoon and a squad on click, with no miniature and no tons', async (
   await waitFor(() =>
     expect(screen.getAllByText('28 Troopers · Foot')).toHaveLength(2),
   );
-  expect(screen.queryByLabelText(/Battle miniature for/)).toBeNull();
+  expect(screen.queryByLabelText(/Battle Miniature For/)).toBeNull();
   const force = useQuickGameStore.getState().game!.playerForce;
   expect(force.units).toHaveLength(2);
   expect(force.totalTonnage).toBe(0);

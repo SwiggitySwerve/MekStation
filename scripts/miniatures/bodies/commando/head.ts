@@ -153,13 +153,13 @@ export function head(part: AddPart): void {
     );
   }
 
-  // Visor: a wide band of windows that slopes in under the brow, framed all round.
+  // Rake the glass back from the sill to catch light above the cheek guards.
   part(
     'hd-frame-eyes',
     plates(
       [-66, -44, -22, 0, 22, 44, 66].flatMap((a) => [
-        on(a, -19, 0.8),
-        on(a, 6, 0.88),
+        on(a, -19, 0.99),
+        on(a, 6, 0.95),
         on(a, -19, 0.4),
         on(a, 6, 0.4),
       ]),
@@ -178,8 +178,8 @@ export function head(part: AddPart): void {
         a - w / 2,
         a + w / 2,
         [
-          [-15, 0.66, 0.85],
-          [3.5, 0.66, 0.92],
+          [-15, 0.66, 1.06],
+          [3.5, 0.66, 1],
         ],
         0.15,
       ),
@@ -190,8 +190,8 @@ export function head(part: AddPart): void {
         a - w / 2 - 1.6,
         a + w / 2 + 1.6,
         [
-          [-22, 0.72, 0.94],
-          [-14.5, 0.72, 0.965],
+          [-22, 0.72, 0.97],
+          [-14.5, 0.72, 1.08],
         ],
         0.25,
       ),
@@ -210,8 +210,8 @@ export function head(part: AddPart): void {
         a - 2,
         a + 2,
         [
-          [-16, 0.66, 0.955],
-          [4, 0.66, 1.0],
+          [-16, 0.66, 1.09],
+          [4, 0.66, 1.025],
         ],
         0.18,
       ),
@@ -227,8 +227,8 @@ export function head(part: AddPart): void {
         a - step / 2 + 0.9,
         a + step / 2 - 0.9,
         [
-          [1.5, 0.9, 1.055],
-          [3, 0.9, 1.075],
+          [2, 0.9, 0.99],
+          [8, 0.9, 1.075],
           [12.5, 0.92, 1.065],
           [14, 0.92, 1.05],
         ],

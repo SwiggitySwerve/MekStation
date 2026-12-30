@@ -125,8 +125,13 @@ describeBody('valkyrie', ({ parts }) => {
     for (const leg of ['ll', 'rl'])
       for (const part of ['heel', 'toe', 'toe-side', 'toe-cap'])
         expect(bounds(named(leg + '-' + part).mesh).lo[2]).toBeCloseTo(0, 4);
+    // A wide stride: the feet stand apart, and the left heel is ahead of the
+    // right one.
     expect(bounds(named('ll-heel').mesh).lo[1]).toBeGreaterThan(
-      bounds(named('rl-toe-cap').mesh).hi[1],
+      bounds(named('rl-heel').mesh).hi[1],
+    );
+    expect(bounds(named('ll-toe-cap').mesh).hi[0]).toBeLessThan(
+      bounds(named('rl-toe').mesh).lo[0] - 25,
     );
   });
 

@@ -14,6 +14,7 @@ import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '../getDefaultMatchStore';
+import { _resetMatchHostRegistry } from '../MatchHostRegistry';
 import { loadRegistryModuleInNewGraph } from './MatchHostRegistry.load.test-helpers';
 
 describe('MatchHostRegistry process slot', () => {
@@ -30,7 +31,8 @@ describe('MatchHostRegistry process slot', () => {
   });
 
   afterEach(() => {
-    loadRegistryModuleInNewGraph()._resetMatchHostRegistry();
+    // Any copy clears the shared slot, so this needs no graph of its own.
+    _resetMatchHostRegistry();
     _resetDefaultMatchStore();
   });
 

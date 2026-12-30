@@ -1,11 +1,12 @@
 /**
- * Per-browser cosmetic choices: one per stock design, plus one device switch
+ * Per-browser cosmetic choices: one per stock design, one force paint and a switch
  * for weapon mounts. Never serialized with a unit, session or replay. Server
- * rendering always starts on automatic with the switch off.
+ * rendering starts on automatic with team colors and the switch off.
  */
 import { useMemo, useSyncExternalStore } from 'react';
 
 import { availableModels, weaponMounts } from './catalog';
+import { type MiniaturePaint, normalizePaint, TEAM_PAINT } from './paint';
 
 interface IStoredText {
   readonly read: () => string;
@@ -59,7 +60,31 @@ const mountText = storedText(
   'mekstation.miniatures.mounts.v1',
   'mekstation-miniature-mounts-changed',
 );
+const paintText = storedText(
+  'mekstation.miniatures.paint.v1',
+  'mekstation-miniature-paint-changed',
+);
 const automatic = () => '';
+
+export function useMiniaturePaint(): MiniaturePaint {
+  const raw = useSyncExternalStore(
+    paintText.subscribe,
+    paintText.read,
+    automatic,
+  );
+  return useMemo(() => {
+    if (!raw) return TEAM_PAINT;
+    try {
+      return normalizePaint(JSON.parse(raw));
+    } catch {
+      return TEAM_PAINT;
+    }
+  }, [raw]);
+}
+
+export function setMiniaturePaint(choice: MiniaturePaint): void {
+  paintText.write(JSON.stringify(normalizePaint(choice)));
+}
 
 function permitted(id: string, value: unknown): value is string {
   return availableModels(id).some((m) => m.id === value);

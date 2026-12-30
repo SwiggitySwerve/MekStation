@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, afterEach, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
 import { COMBAT_PROOF_TEST } from '../ci/ci-changes.mjs';
@@ -14,6 +15,10 @@ import {
   JOB_ENVS,
   MODELED_ENV_VARS,
 } from '../qc/wall-clock-gate-env.mjs';
+
+const CHECKER = fileURLToPath(
+  new URL('../qc/check-agent-invariants.mjs', import.meta.url),
+);
 
 const tempDirs = [];
 // The planted files stay out of the store that real runs share.
@@ -329,6 +334,48 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'src/components/x/Upload.tsx:2',
       'src/components/x/Upload.tsx:4',
     ]);
+  });
+
+  it('reuses comments and imports without rescanning unchanged files', () => {
+    const dir = createTempRepo({
+      'src/components/x/Own.tsx':
+        "/* ✓\n * <svg>\n */\nexport const a = 'image/*'; // ✕\nexport const A = () => <svg />;\nexport const b = 'rounded-lg';\n",
+      'src/components/gameplay/compactBattle/Size.ts':
+        '/** surface?.phone\n */\nexport const a = surface?.phone;\n',
+      'src/components/gameplay/GameplayLayout.tsx':
+        "/* <dialog /> */\nimport { Button } from '@/components/ui';\n",
+    });
+    const refuseRescan = `import { registerHooks } from 'node:module';
+      registerHooks({
+        load(url, context, next) {
+          if (url.endsWith('/source-scanner.ts') || url.endsWith('/ast-signals.mjs'))
+            throw new Error('rescanned unchanged file');
+          return next(url, context);
+        },
+      });`;
+    const run = (...nodeArgs) => {
+      const { status, stdout, stderr } = spawnSync(
+        process.execPath,
+        [...nodeArgs, CHECKER, '--root', dir, '--json'],
+        { encoding: 'utf8' },
+      );
+      assert.equal(stderr, '');
+      assert.equal(status, 1);
+      return JSON.parse(stdout);
+    };
+    const hook = `data:text/javascript,${encodeURIComponent(refuseRescan)}`;
+
+    const first = run();
+    assert.deepEqual(
+      first.violations.map((v) => `${v.rule} ${v.file}:${v.line}`).sort(),
+      [
+        'battle-control-owner src/components/gameplay/compactBattle/Size.ts:3',
+        'battle-window-owner src/components/gameplay/GameplayLayout.tsx:2',
+        'design-system src/components/x/Own.tsx:6',
+        'one-icon-component src/components/x/Own.tsx:5',
+      ],
+    );
+    assert.deepEqual(run('--import', hook), first);
   });
 
   describe('design-system', () => {
