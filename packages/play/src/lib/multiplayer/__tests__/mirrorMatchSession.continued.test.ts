@@ -4,9 +4,12 @@
  * just arrived would build from the same log: `arriving` below shares no object
  * with the page under test, so nothing kept can reach it.
  */
+import { sha256 } from 'js-sha256';
+
 import type { IGameEvent, IGameSession } from '@/types/gameplay';
 
 import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
+import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import {
   Facing,
   GameEventType,
@@ -30,6 +33,11 @@ import {
   buildMirrorSessionGated,
   type MirrorSessionGateResult,
 } from '../mirrorMatchSession';
+
+jest.mock('js-sha256', () => {
+  const actual = jest.requireActual<typeof import('js-sha256')>('js-sha256');
+  return { ...actual, sha256: jest.fn(actual.sha256) };
+});
 
 const unit = (id: string, side: GameSide) => ({
   id,
@@ -298,4 +306,31 @@ it('never shows a side the sealed orders of the side it showed before', () => {
   // The logs must hold both cases: an order kept back, and one told later.
   expect(kept).toBeGreaterThan(0);
   expect(inserted).toBeGreaterThan(0);
+});
+
+it('hashes the whole log only for whoever reads its digest', () => {
+  const events = battle('digest', true);
+  const hashed = jest.mocked(sha256);
+  hashed.mockClear();
+  /** How many whole logs were hashed since the last look. */
+  const ofLogs = () =>
+    hashed.mock.calls
+      .splice(0)
+      .map(([bytes]) => new TextDecoder().decode(bytes as Uint8Array))
+      .filter((text) => text.startsWith('[') && text.includes('"sequence":'))
+      .length;
+  const built = buildMirrorSessionGated(events);
+  if (built.kind !== 'session') throw new Error(built.kind);
+  const { report } = built;
+  // A shorter log built in between leaves this report alone.
+  const shorter = buildMirrorSessionGated(events.slice(0, -1));
+  expect(ofLogs()).toBe(0);
+  const digest = report.stateDigest;
+  expect(ofLogs()).toBe(1);
+  expect({ ...report }).toEqual(report);
+  expect(ofLogs()).toBe(0);
+  expect(digest).toBe(digestReplayCheckpointState(events));
+  expect(shorter.kind === 'session' && shorter.report.stateDigest).toBe(
+    digestReplayCheckpointState(events.slice(0, -1)),
+  );
 });
