@@ -15,7 +15,7 @@ import {
   rejectUnexpectedMethod as rejectFolderItemsMethod,
   sendLoggedApiError,
   type ApiErrorResponse,
-} from '@/api-routes/routeHelpers';
+} from '@/api-routes/routeHelpers.http';
 import { getVaultService } from '@/services/vault/VaultService';
 
 // =============================================================================

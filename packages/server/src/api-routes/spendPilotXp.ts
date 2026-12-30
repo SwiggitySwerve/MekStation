@@ -16,7 +16,8 @@ import {
   pilotHeldBySoloWorkspace,
   SOLO_WORKSPACE_REFUSAL,
 } from './legacySoloWorkspaceGuard';
-import { initializeApiDatabase, rejectUnexpectedMethod } from './routeHelpers';
+import { initializeRouteDatabase } from './routeHelpers.database';
+import { rejectUnexpectedMethod } from './routeHelpers.http';
 
 /** The campaign facts that change a price in experience. */
 export const xpTermsSchema = z.object({
@@ -56,7 +57,7 @@ export function openPilotPurchase(
     rejectUnexpectedMethod(req, res, ['POST'], (method) =>
       failure(`Method ${method} Not Allowed`),
     ) ||
-    !initializeApiDatabase(res, failure)
+    !initializeRouteDatabase(res, undefined, failure)
   )
     return;
 

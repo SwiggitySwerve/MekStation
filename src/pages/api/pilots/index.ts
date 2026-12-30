@@ -8,13 +8,13 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { initializeRouteDatabase } from '@/api-routes/routeHelpers.database';
 import {
-  initializeApiDatabase,
   refuseFailure,
   RequestRefusal,
   sendCaughtApiError,
   type ApiErrorResponse,
-} from '@/api-routes/routeHelpers';
+} from '@/api-routes/routeHelpers.http';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   getPilotRepository,
@@ -82,7 +82,7 @@ export default async function handler(
     ListResponse | CreateResponse | CreateListResponse | ApiErrorResponse
   >,
 ): Promise<void> {
-  if (!initializeApiDatabase(res)) return;
+  if (!initializeRouteDatabase(res)) return;
 
   const pilotService = getPilotService();
 

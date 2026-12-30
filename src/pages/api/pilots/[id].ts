@@ -10,6 +10,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IOutdatedPage } from '@/services/pilots/campaignPilotRecords';
 import type { IPilot, IPilotWithHistory } from '@/types/pilot';
 
 import {
@@ -17,21 +18,17 @@ import {
   SOLO_WORKSPACE_REFUSAL,
 } from '@/api-routes/legacySoloWorkspaceGuard';
 import { removeDeletedFromFolders } from '@/api-routes/removeDeletedFromFolders';
+import { initializeRouteDatabase } from '@/api-routes/routeHelpers.database';
 import {
-  initializeApiDatabase,
   rejectMissingQueryString,
   sendCaughtApiError,
   sendOperationFailure,
   type ApiErrorResponse,
-} from '@/api-routes/routeHelpers';
+} from '@/api-routes/routeHelpers.http';
 import { pilotWriteCampaignSchema } from '@/lib/campaign/personnel/campaignPilotRecords';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService, IPilotOperationResult } from '@/services/pilots';
 import { updatePilotAddingRecords } from '@/services/pilots/addPilotRecords';
-import {
-  type IOutdatedPage,
-  writeForCampaign,
-} from '@/services/pilots/campaignPilotRecords';
 import {
   INVALID_PILOT_STATUS_ERROR,
   parsePilotStatus,
@@ -57,7 +54,7 @@ export default async function handler(
     | ApiErrorResponse
   >,
 ): Promise<void> {
-  if (!initializeApiDatabase(res)) return;
+  if (!initializeRouteDatabase(res)) return;
 
   const id = rejectMissingQueryString(req, res, 'id', 'Invalid pilot ID');
   if (!id) return;
@@ -104,19 +101,27 @@ function handleGet(
 /**
  * PUT /api/pilots/[id] - Update a pilot
  */
-function handlePut(
+async function handlePut(
   pilotService: ReturnType<typeof getPilotService>,
   id: string,
   req: NextApiRequest,
   res: NextApiResponse<UpdateResponse | IOutdatedPage | ApiErrorResponse>,
 ) {
   try {
+    const input: unknown = req.body;
+    // Only a write for a campaign needs that campaign's checks, which are slow
+    // to load. They load before the first check, so that no other request comes
+    // between a check and the write.
+    const writeForCampaign =
+      typeof input === 'object' && input !== null && 'campaign' in input
+        ? (await import('@/services/pilots/campaignPilotRecords'))
+            .writeForCampaign
+        : null;
     const db = getSQLiteService().getDatabase();
     // An enrolled workspace's roster pilots belong to its solo route.
     if (pilotHeldBySoloWorkspace(db, id)) {
       return res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
     }
-    const input: unknown = req.body;
     if (typeof input !== 'object' || input === null || Array.isArray(input)) {
       return res.status(400).json({ error: 'Invalid pilot update.' });
     }
@@ -135,9 +140,10 @@ function handlePut(
     const { id: _id, type: _type, createdAt: _createdAt, ...updates } = body;
 
     const update = () => updatePilotAddingRecords(id, updates);
-    const result = campaign.data
-      ? writeForCampaign(db, campaign.data, update)
-      : update();
+    const result =
+      campaign.data && writeForCampaign
+        ? writeForCampaign(db, campaign.data, update)
+        : update();
 
     if ('version' in result) {
       return res.status(409).json(result);

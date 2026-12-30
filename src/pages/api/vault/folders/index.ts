@@ -12,7 +12,7 @@ import type { IVaultFolder } from '@/types/vault';
 import {
   sendLoggedApiError,
   type ApiErrorResponse,
-} from '@/api-routes/routeHelpers';
+} from '@/api-routes/routeHelpers.http';
 import { getVaultService } from '@/services/vault/VaultService';
 
 // =============================================================================

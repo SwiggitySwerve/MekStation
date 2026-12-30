@@ -15,7 +15,7 @@ import {
   rejectUnexpectedMethod as rejectFolderShareMethod,
   sendLoggedApiError,
   type ApiErrorResponse,
-} from '@/api-routes/routeHelpers';
+} from '@/api-routes/routeHelpers.http';
 import { isPermissionLevel } from '@/api-routes/vaultRequestGuards';
 import { getVaultService } from '@/services/vault/VaultService';
 

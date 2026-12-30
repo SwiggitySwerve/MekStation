@@ -19,10 +19,8 @@ import {
   pilotHeldBySoloWorkspace,
   SOLO_WORKSPACE_REFUSAL,
 } from '@/api-routes/legacySoloWorkspaceGuard';
-import {
-  initializeApiDatabase,
-  rejectUnexpectedMethod,
-} from '@/api-routes/routeHelpers';
+import { initializeRouteDatabase } from '@/api-routes/routeHelpers.database';
+import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers.http';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService } from '@/services/pilots';
 import { type IPilot, IPilotAbilityDesignation } from '@/types/pilot';
@@ -52,7 +50,7 @@ export default async function handler(
     )
   )
     return;
-  if (!initializeApiDatabase(res, failure)) return;
+  if (!initializeRouteDatabase(res, undefined, failure)) return;
 
   const { id } = req.query;
   if (typeof id !== 'string') {

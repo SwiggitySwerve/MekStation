@@ -9,11 +9,11 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { initializeRouteDatabase } from '@/api-routes/routeHelpers.database';
 import {
-  initializeApiDatabase,
   rejectUnexpectedMethod,
   sendCaughtApiError,
-} from '@/api-routes/routeHelpers';
+} from '@/api-routes/routeHelpers.http';
 import { campaignPilotRecordsSchema } from '@/lib/campaign/personnel/campaignPilotRecords';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
@@ -24,7 +24,7 @@ export default function handler(
   res: NextApiResponse,
 ): void {
   if (rejectUnexpectedMethod(req, res, ['POST'])) return;
-  if (!initializeApiDatabase(res)) return;
+  if (!initializeRouteDatabase(res)) return;
   const body = campaignPilotRecordsSchema.safeParse(req.body);
   if (!body.success) {
     res
