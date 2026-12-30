@@ -87,7 +87,7 @@ export function GameplayMainContentArea({
   );
   return (
     <div
-      className={`relative isolate flex flex-1 flex-shrink-0 overflow-hidden ${
+      className={`relative isolate flex min-w-0 flex-1 flex-shrink-0 overflow-clip ${
         session.currentState.battleMorale ? 'min-h-56' : 'min-h-[11rem]'
       }`}
       data-testid="gameplay-main-content"

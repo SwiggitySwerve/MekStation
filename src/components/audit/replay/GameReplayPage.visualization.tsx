@@ -4,11 +4,14 @@ import type { IReplayEventLine } from '@/components/gameplay/battleLog/replayEve
 import type { ReplayHexMapState } from '@/hooks/replay';
 import type { IGameEvent } from '@/types/gameplay';
 
-import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
+import {
+  BattleSidesProvider,
+  useBattleViewer,
+} from '@/components/gameplay/battleSidesContext';
+import { BattleWindow } from '@/components/gameplay/compactBattle/BattleWindow';
 import { DamagePlayheadContext } from '@/components/gameplay/DamageFloater';
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
-import { Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { selectReplayEventsUpToSequence } from '@/utils/gameplay/replayEventCursor';
 
@@ -34,6 +37,7 @@ export function ReplayVisualization({
   currentLine,
   events,
 }: ReplayVisualizationProps): React.ReactElement {
+  const viewer = useBattleViewer();
   // Effects share the tokens' cursor: the whole log would mount every later
   // attack at once.
   const visibleEvents = useMemo(
@@ -43,8 +47,11 @@ export function ReplayVisualization({
 
   if (replay.totalEvents === 0) {
     return (
-      <Card className="max-h-full w-full max-w-lg overflow-auto p-4 text-center lg:p-8">
-        <div className="bg-surface-raised rounded-box mx-auto mb-6 hidden h-20 w-20 items-center justify-center lg:flex">
+      <BattleWindow
+        at="playback"
+        className="max-h-full w-full max-w-lg overflow-auto p-3 text-center"
+      >
+        <div className="mx-auto mb-2 hidden h-11 w-11 items-center justify-center lg:flex">
           <AppIcon name="play" size="feature" className="text-accent" />
         </div>
         <h2 className="text-text-theme-primary text-section mb-3">
@@ -54,7 +61,7 @@ export function ReplayVisualization({
           Open a <code>.jsonl</code> event log in replay details to inspect the
           battle.
         </p>
-      </Card>
+      </BattleWindow>
     );
   }
 
@@ -68,6 +75,7 @@ export function ReplayVisualization({
         <DamagePlayheadContext.Provider value={visibleEvents.at(-1)?.id ?? ''}>
           <HexMapDisplay
             mapId={mapId}
+            friendlySide={viewer ?? undefined}
             projectionMode="tabletop"
             defaultFrameKey={frameKey}
             overlayChildren={overlay}
@@ -91,8 +99,11 @@ export function ReplayVisualization({
   }
 
   return (
-    <Card className="max-h-full w-full max-w-lg overflow-auto p-4 text-center lg:p-8">
-      <div className="bg-surface-raised rounded-box mx-auto mb-6 hidden h-20 w-20 items-center justify-center lg:flex">
+    <BattleWindow
+      at="playback"
+      className="max-h-full w-full max-w-lg overflow-auto p-3 text-center"
+    >
+      <div className="mx-auto mb-2 hidden h-11 w-11 items-center justify-center lg:flex">
         <AppIcon name="play" size="feature" className="text-accent" />
       </div>
       <h2 className="text-text-theme-primary text-section mb-3">
@@ -109,6 +120,6 @@ export function ReplayVisualization({
           map.
         </p>
       </div>
-    </Card>
+    </BattleWindow>
   );
 }

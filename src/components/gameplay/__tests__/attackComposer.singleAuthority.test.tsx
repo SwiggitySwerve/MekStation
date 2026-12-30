@@ -117,7 +117,7 @@ describe('Single Attack Authority (D9)', () => {
       });
     });
 
-    const { container } = render(<CombatPlanningPanel weapons={[]} />);
+    const { container } = render(<CombatPlanningPanel />);
     expect(container).toBeEmptyDOMElement();
   });
 });

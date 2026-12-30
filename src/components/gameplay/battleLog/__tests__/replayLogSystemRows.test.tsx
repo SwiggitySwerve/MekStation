@@ -336,7 +336,7 @@ it.each<[GameEventType, unknown, string]>([
   [
     T.BlueShieldChecked,
     { ...unit, turnsUsed: 4 },
-    '<shield> Atlas Blue Shield turn 4',
+    '<shield> Atlas Blue Shield round 4',
   ],
 ])(
   'shows icons in place of the standard words: %s %#',
@@ -386,7 +386,7 @@ it('tells when an artillery shell in the air lands', () => {
       T.ArtilleryFired,
       { attackerId: 'atlas', weaponName: 'Arrow IV', landsTurn: 5 },
     ]),
-  ).toMatch(/Arrow IV <landed> Turn 5/);
+  ).toMatch(/Arrow IV <landed> Round 5/);
 });
 
 it('keeps the plain label for an event a viewer may not read in full', () => {

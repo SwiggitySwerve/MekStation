@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import React from 'react';
 
 import type {
@@ -13,6 +13,7 @@ import {
   createTabletopProjection,
   tabletopFrontNeighbour,
 } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { HEX_SIZE } from '@/constants/hexMap';
 import { buildMovementBands } from '@/lib/battle-session/planning/movementBands';
 import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/battle-session/planning/movementIntent';
 import { buildIntentEnvelopeHexes } from '@/lib/battle-session/planning/movementIntentRoutes';
@@ -57,7 +58,6 @@ import {
 import { leaderSpans, rectsIntersect, rectInside } from '../labelSlots';
 import { TabletopLabels } from '../TabletopLabels';
 import { tabletopLabelModelBounds } from '../TabletopLabels.modelBounds';
-import { tabletopSpacing } from '../tabletopSpacing';
 
 // Advances of the rendered 11px and 13px names.
 const widths: Record<string, number[]> = {
@@ -145,6 +145,105 @@ function draw(
   );
 }
 
+it.each([
+  [0.45, 5],
+  [0.71, 3],
+  [0.83, 2],
+])(
+  'keeps a co-op mover beside its figure with all destinations tappable at %p',
+  (scale, maxPrices) => {
+    const actor = mech({
+      unitId: 'locust',
+      name: 'Locust LCT-1V',
+      isSelected: true,
+      weightClass: WeightClass.LIGHT,
+    });
+    const cells = hexesInRange(actor.position, 4).filter(
+      (hex) => hexDistance(hex, actor.position) > 0,
+    );
+    const lookup = lookupOf(
+      cells.map((hex) => walk(hex, hexDistance(actor.position, hex))),
+    );
+    const surface = {
+      serverMode: 'hosted',
+      phone: true,
+      movementActor: actor.unitId,
+      activeId: actor.unitId,
+      canFocus: () => true,
+      focusedId: null,
+    } as unknown as IBattleSurface;
+    const prices = jest.fn((_keys?: ReadonlySet<string>) => null);
+    const { container, getByTestId } = render(
+      <BattleSurface.Provider value={surface}>
+        <svg>
+          <TabletopLabels
+            tokens={[actor]}
+            projection={projection}
+            scale={scale}
+            visibleRect={{
+              x: -160 / scale,
+              y: -193 / scale,
+              width: 320 / scale,
+              height: 568 / scale,
+            }}
+            movementLookup={lookup}
+            renderUnderlay={prices}
+          />
+        </svg>
+      </BattleSurface.Provider>,
+    );
+    expect(container.querySelector('text')).toHaveTextContent('Locust');
+    const tag = tagRect(container, actor, scale);
+    const at = projection.screen(actor.position);
+    expect(
+      Math.hypot(
+        tag.x + tag.width / 2 - at.x * scale,
+        tag.y + tag.height / 2 - at.y * scale,
+      ),
+    ).toBeLessThanOrEqual(2 * HEX_SIZE * scale);
+    const button = getByTestId('unit-focus-label-locust');
+    const clip = button.style.clipPath;
+    const holes = Array.from(
+      clip.matchAll(/M([-\d.]+) ([-\d.]+)h([\d.]+)v([\d.]+)h-/g),
+      ([, x, y, w, h]) => ({
+        x: tag.x + Number(x),
+        y: tag.y + Number(y),
+        width: Number(w),
+        height: Number(h),
+      }),
+    );
+    expect(Number(button.getAttribute('width'))).toEqual(tag.width);
+    const hidden = prices.mock.lastCall?.[0];
+    const replaced = new Set<string>();
+    for (const hex of cells) {
+      const centre = projection.screen(hex);
+      const target = {
+        x: centre.x * scale - 3,
+        y: centre.y * scale - 3,
+        width: 6,
+        height: 6,
+      };
+      if (rectsOverlap(tag, target))
+        expect(holes.filter((h) => rectInside(target, h, 0))).toHaveLength(1);
+      const [price] = movementChipKeepouts(
+        [hex],
+        lookupOf([walk(hex)]),
+        projection.screen,
+        scale,
+      );
+      if (price && rectsOverlap(tag, price)) {
+        expect(hexDistance(actor.position, hex)).toBeLessThanOrEqual(
+          scale < 0.5 ? 2 : 1,
+        );
+        replaced.add(coordToKey(hex));
+      }
+    }
+    expect(replaced.size).toBeGreaterThan(0);
+    expect(replaced.size).toBeLessThanOrEqual(maxPrices);
+    expect(hidden).toEqual(replaced);
+  },
+);
+
 describe('tabletop tags keep off compact movement cost chips', () => {
   const unit = mech({});
 
@@ -169,6 +268,72 @@ describe('tabletop tags keep off compact movement cost chips', () => {
       expect(rectsOverlap(tagRect(container, actor, scale), price)).toBe(false);
     },
   );
+
+  it('keeps an enemy name over a route mark but hides it under an actual window', () => {
+    const enemy = mech({ side: GameSide.Opponent });
+    const at = projection.screen(enemy.position);
+    const mark = { x: at.x - 25, y: at.y - 45, width: 50, height: 72 };
+    const drawName = (windows?: readonly ILabelRect[]) => (
+      <svg>
+        <TabletopLabels
+          tokens={[enemy]}
+          projection={projection}
+          scale={1}
+          overlayKeepouts={[mark]}
+          windows={windows}
+        />
+      </svg>
+    );
+    const { queryByTestId, rerender } = render(drawName());
+    expect(queryByTestId('tabletop-label')).not.toBeNull();
+    rerender(drawName([mark]));
+    expect(queryByTestId('tabletop-label')).toBeNull();
+  });
+
+  it('keeps the neighbouring names readable beside an open turn list', () => {
+    const scale = 0.55;
+    const tokens = ['Thunderbolt', 'Catapult', 'Hunchback', 'Battlemaster'].map(
+      (name, index) =>
+        mech({
+          name,
+          unitId: name,
+          side: GameSide.Opponent,
+          position: { q: index - 1, r: -2 },
+        }),
+    );
+    const surface = {
+      panel: 'roster',
+      canFocus: () => false,
+    } as unknown as IBattleSurface;
+    const first = projection.screen(tokens[0].position);
+    const left = first.x * scale - 230;
+    const top = first.y * scale - 110;
+    const list = { x: left + 321, y: top + 52, width: 238, height: 128 };
+    const { container } = render(
+      <BattleSurface.Provider value={surface}>
+        <svg>
+          <TabletopLabels
+            tokens={tokens}
+            projection={projection}
+            scale={scale}
+            visibleRect={{
+              x: left / scale,
+              y: top / scale,
+              width: 568 / scale,
+              height: 320 / scale,
+            }}
+            overlayKeepouts={[list]}
+          />
+        </svg>
+      </BattleSurface.Provider>,
+    );
+    for (const token of tokens) {
+      expect(
+        container.querySelector('[data-unit-id="' + token.unitId + '"] text'),
+      ).toHaveTextContent(token.name);
+      expect(rectsOverlap(tagRect(container, token, scale), list)).toBe(false);
+    }
+  });
 
   it('keeps a shooting name off the mixed projection badge drawn by the cell', () => {
     const scale = 1.4;
@@ -411,18 +576,24 @@ describe('tabletop tags keep off compact movement cost chips', () => {
   });
 });
 
-it.each([GameSide.Player, GameSide.Opponent])(
-  'uses the direction mark when every plate would be under a firing rail for %s',
-  (side) => {
-    const unit = mech({ side, name: 'Hunchback HBK-4G' });
+it.each([
+  [GameSide.Player, 'Hunchback HBK-4G', false, 25],
+  [GameSide.Opponent, 'Hunchback HBK-4G', false, 25],
+  // A wider lane fits a fragment of the shooter's name but not the full name.
+  [GameSide.Player, 'Marauder MAD-3R', true, 43],
+] as const)(
+  'uses the direction mark when a firing rail blocks the full name of %s %s',
+  (side, name, isSelected, halfGap) => {
+    const unit = mech({ side, name, isSelected });
     const surface = {
-      shooting: { id: 'actor' },
+      shooting: { id: isSelected ? unit.unitId : 'actor' },
+      activeId: isSelected ? unit.unitId : undefined,
       focusedId: null,
       canFocus: () => side === GameSide.Player,
     } as unknown as IBattleSurface;
     const rails = [
-      { x: -150, y: -150, width: 125, height: 300 },
-      { x: 25, y: -150, width: 125, height: 300 },
+      { x: -150, y: -150, width: 150 - halfGap, height: 300 },
+      { x: halfGap, y: -150, width: 150 - halfGap, height: 300 },
     ];
     const { container, getByTestId } = render(
       <BattleSurface.Provider value={surface}>
@@ -438,7 +609,7 @@ it.each([GameSide.Player, GameSide.Opponent])(
       </BattleSurface.Provider>,
     );
     const tag = getByTestId('tabletop-label');
-    expect(tag).toHaveAccessibleName(/Hunchback/i);
+    expect(tag).toHaveAccessibleName(expect.stringContaining(name));
     expect(tag).toHaveAttribute('data-detail', 'arrow');
     const rect = tagRect(container, unit, 1);
     expect(rails.some((rail) => rectsOverlap(rect, rail))).toBe(false);
@@ -829,13 +1000,12 @@ describe.each([390, 1440])('full Locust range at %i px', (width) => {
         { rotationStep, occupied, protectTaps: true },
       );
       expect(costs).toHaveLength(174);
-      const spacing = tabletopSpacing(units, map, new Map());
       const items: ILabelLayoutItem[] = units.map((u, i) => {
         const at = map.screen(u.position);
         return {
           id: u.unitId,
           anchor: {
-            x: (at.x + (spacing.get(u.unitId) ?? 0)) * scale,
+            x: at.x * scale,
             y: at.y * scale,
           },
           model: tabletopLabelModelBounds(u, rotationStep),
@@ -925,7 +1095,7 @@ it.each([
   [null, false, 'full'],
   [null, true, 'arrow'],
   ['details', true, 'arrow'],
-  ['roster', false, 'arrow'],
+  ['roster', false, 'full'],
 ] as const)(
   'keeps finished names below the usual zoom threshold on the player board and in Details (%s, spectator %s)',
   (panel, spectating, detail) => {
@@ -933,7 +1103,7 @@ it.each([
       serverMode: 'hosted',
       panel,
       spectating,
-      finished: {},
+      finished: true,
       canFocus: () => false,
       focusedId: null,
     } as unknown as IBattleSurface;
@@ -975,12 +1145,92 @@ it.each([
   },
 );
 
+it.each([GameSide.Player, GameSide.Opponent])(
+  'folds a finished tank name that would wrap around the Atlas for %s',
+  (viewerSide) => {
+    const scale = 1.267;
+    const tank: IUnitToken = {
+      ...mech({ unitId: 'tank', name: 'Demolisher II Heavy Tank' }),
+      unitType: TokenUnitType.Vehicle,
+      side: GameSide.Opponent,
+      facing: Facing.South,
+    };
+    const atlas = mech({
+      unitId: 'atlas',
+      name: 'Atlas AS7-D',
+      position: { q: 0, r: 1 },
+    });
+    const focusUnit = jest.fn();
+    const surface = {
+      serverMode: 'hosted',
+      finished: true,
+      canFocus: (id: string) =>
+        (id === tank.unitId ? tank : atlas).side === viewerSide,
+      focusUnit,
+    } as unknown as IBattleSurface;
+    // At 320 x 568 the result reserves two extra roster rows. The old
+    // connector ran from the tank down past the Atlas to y=401.
+    const result = (height: number) => (
+      <BattleSurface.Provider value={surface}>
+        <svg>
+          <TabletopLabels
+            viewerSide={viewerSide}
+            tokens={[atlas, tank]}
+            projection={projection}
+            scale={scale}
+            visibleRect={{
+              x: -160 / scale,
+              y: -296 / scale,
+              width: 320 / scale,
+              height: 568 / scale,
+            }}
+            overlayKeepouts={[{ x: -120, y: -292, width: 240, height }]}
+          />
+        </svg>
+      </BattleSurface.Provider>
+    );
+    // The tank's true height leaves room for its name below two rows.
+    // One further row still forces a folded heading with no detour.
+    const { container, getByTestId, queryByTestId, rerender } = render(
+      result(224),
+    );
+    const plate = container.querySelector('[data-unit-id="tank"]')!;
+    expect(plate).toHaveAttribute('data-detail', 'full');
+    expect(
+      plate.querySelector('[data-testid="tabletop-label-leader"]'),
+    ).toBeNull();
+    rerender(result(256));
+    const tag = container.querySelector('[data-unit-id="tank"]')!;
+    expect(tag).toHaveAttribute('data-detail', 'arrow');
+    expect(
+      tag.querySelector('[data-testid="tabletop-label-leader"]'),
+    ).toBeNull();
+    expect(container.querySelector('[data-unit-id="atlas"]')).toHaveAttribute(
+      'data-detail',
+      'full',
+    );
+    if (viewerSide === tank.side) {
+      const button = getByTestId('unit-focus-label-tank');
+      expect(button).toHaveAccessibleName(/Focus on Demolisher II Heavy Tank/);
+      expect(button).toHaveAttribute('width', '44');
+      expect(button).toHaveAttribute('height', '44');
+      fireEvent.click(button);
+      fireEvent.keyDown(button, { key: 'Enter' });
+      expect(focusUnit).toHaveBeenCalledTimes(2);
+      expect(focusUnit).toHaveBeenCalledWith(tank.unitId);
+    } else {
+      expect(queryByTestId('unit-focus-label-tank')).toBeNull();
+      expect(tag).toHaveAccessibleName(/Demolisher II Heavy Tank/);
+    }
+  },
+);
+
 it('keeps the name of a finished unit that a notice hides completely', () => {
   const surface = {
     serverMode: 'hosted',
     panel: 'details',
     spectating: false,
-    finished: {},
+    finished: true,
     canFocus: () => false,
     focusedId: null,
   } as unknown as IBattleSurface;
@@ -1256,11 +1506,9 @@ describe('hosted planner geometry', () => {
           height: h,
         });
       }
-      const spacing = tabletopSpacing(units, map, new Map());
       for (const token of units) {
         const at = map.screen(token.position);
-        const shift = spacing.get(token.unitId) ?? 0;
-        const ax = (at.x + shift) * scale,
+        const ax = at.x * scale,
           ay = at.y * scale;
         if (ax < x || ax > x + width || ay < y || ay > y + height) continue;
         const group = container.querySelector(
@@ -1272,8 +1520,7 @@ describe('hosted planner geometry', () => {
             `[data-testid="unit-focus-label-${token.unitId}"]`,
           ),
         ).toBe(token.side === GameSide.Player);
-        const rect = tagRect(container, token, scale, map);
-        const plate = { ...rect, x: rect.x + shift * scale };
+        const plate = tagRect(container, token, scale, map);
         expect(obstacles.filter((o) => rectsIntersect(plate, o))).toEqual([]);
         const line = group.querySelector(
           '[data-testid="tabletop-label-leader"]',

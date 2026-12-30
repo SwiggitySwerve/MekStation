@@ -45,10 +45,10 @@ async function modelCards(development = false) {
     <MiniatureWorkshopPage entries={entries} development={development} />,
   );
   const catalog = within(
-    screen.getByRole('region', { name: 'Miniature catalog' }),
+    screen.getByRole('region', { name: 'Miniature Catalog' }),
   );
   await act(async () =>
-    fireEvent.click(catalog.getByRole('button', { name: '3D models' })),
+    fireEvent.click(catalog.getByRole('button', { name: '3D Only' })),
   );
   return {
     ...view,

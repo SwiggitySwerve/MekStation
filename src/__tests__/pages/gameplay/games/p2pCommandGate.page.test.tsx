@@ -48,6 +48,7 @@ jest.mock('@/hooks/gameplay', () => ({
     activeUnitId: null,
     activeSide: GameSide.Player,
     initiativeOrder: [],
+    fogTurnInProgress: false,
     unresolvedUnits: [],
     blockers: [],
   }),

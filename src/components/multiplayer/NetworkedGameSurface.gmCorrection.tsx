@@ -16,7 +16,7 @@ import {
   plannedCorrection,
   useFormInView,
 } from '@/components/gameplay/TacticalActionDock';
-import { Button, Disclosure, Notice } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { matchesCanonicalImage } from '@/lib/events/replay/eventValues';
 import { type GmTacticalCommandId } from '@/lib/interventions';
 import {
@@ -34,12 +34,21 @@ import { UNCHANGED } from '@/utils/gameplay/gmDamageRules';
 import { NOT_UNDONE } from '@/utils/gameplay/gmEquipmentCorrection';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
-const BATTLE_VALUES: readonly GmTacticalCommandId[] = [
-  'gm.set-initiative',
-  'gm.set-objective',
-  'gm.correct-attack',
-  'gm.restore-equipment',
-];
+import { roundWording } from '../gameplay/battleLog/roundLabel';
+import { useBattleSurface } from '../gameplay/compactBattle/BattleSurface';
+import {
+  BattleSection,
+  BattleAction,
+  BattleRow,
+} from '../gameplay/compactBattle/BattleWindow';
+import { GM_COMMAND_DISPLAY } from '../gameplay/TacticalActionDock/commands/gmReferralCommands';
+import {
+  correctionReason,
+  GmCorrectionEditor,
+} from '../gameplay/TacticalActionDock/GmCorrectionEditor';
+import { GmFactsHost } from '../gameplay/TacticalActionDock/GmWhatStays';
+import styles from './NetworkedGameSurface.module.css';
+import { SideMark } from './SideMark';
 
 const CORRECTIONS: ReadonlyArray<{
   readonly value: GmTacticalCommandId;
@@ -112,34 +121,68 @@ export function NetworkedGmCorrection(
   props: INetworkedGmCorrectionProps,
 ): React.ReactElement {
   const [open, setOpen] = useState(false);
+  const restore = React.useRef(false);
   return (
-    <Disclosure
-      title="Correct a Value"
-      open={open}
-      onOpenChange={setOpen}
-      className="rounded-lg border border-violet-700/60 bg-violet-950/30"
-      data-testid="networked-gm-correction"
-    >
-      {open && <CorrectionForm {...props} />}
-    </Disclosure>
+    <BattleSection data-testid="networked-gm-correction">
+      {open ? (
+        <CorrectionForm
+          {...props}
+          onBack={() => {
+            restore.current = true;
+            setOpen(false);
+          }}
+        />
+      ) : (
+        <BattleAction
+          ref={(button) => {
+            if (button && restore.current) {
+              restore.current = false;
+              button.focus();
+            }
+          }}
+          icon="edit"
+          label="Correct a Value"
+          aria-expanded={false}
+          onClick={() => setOpen(true)}
+        />
+      )}
+    </BattleSection>
   );
 }
 
 function CorrectionForm({
+  onBack,
   session,
   unitNames,
   paused,
   hidden = false,
   canRewind,
   onCorrect,
-}: INetworkedGmCorrectionProps): React.ReactElement {
+}: INetworkedGmCorrectionProps & {
+  readonly onBack: () => void;
+}): React.ReactElement {
   const closed = closedToGmCorrections(session);
   const [commandId, setCommandId] =
     useState<GmTacticalCommandId>('gm.set-damage');
   const [chosenUnit, setChosenUnit] = useState<string | null>(null);
   const [entered, setEntered] = useState<GmCombatInterventionCorrection>();
   const [sent, setSent] = useState<ISentOrder>();
+  const [picker, setPicker] = useState<HTMLDivElement | null>(null);
+  const [unitPicker, setUnitPicker] = useState<HTMLDivElement | null>(null);
+  const [facts, setFacts] = useState<HTMLDivElement | null>(null);
+  const back = (
+    <BattleAction
+      icon="arrow-left"
+      label="Back to Match Details"
+      onClick={onBack}
+    />
+  );
   const form = useFormInView<HTMLDivElement>('correct-a-value');
+  const setCorrecting = useBattleSurface()?.setCorrecting;
+  React.useLayoutEffect(() => {
+    setCorrecting?.(true);
+    return () => setCorrecting?.(false);
+  }, [setCorrecting]);
   const grid = useMemo(
     () => createRecoveredGridFromSession(session),
     [session],
@@ -149,7 +192,8 @@ function CorrectionForm({
     value,
     label: full,
   })).filter(({ value }) => session.currentState.units[value]);
-  const aboutUnit = !BATTLE_VALUES.includes(commandId);
+  const display = GM_COMMAND_DISPLAY[commandId];
+  const aboutUnit = display.scope === 'unit';
   const unitId =
     units.find(({ value }) => value === chosenUnit)?.value ??
     units[0]?.value ??
@@ -162,6 +206,12 @@ function CorrectionForm({
   );
   const toldToAll =
     commandId === 'gm.set-initiative' || commandId === 'gm.set-objective';
+  const saved =
+    !paused && refusal && sent && isRecorded(session, sent)
+      ? hidden && !toldToAll
+        ? 'Corrected. Each side is told only what it may know.'
+        : 'Corrected. Every player sees the new value.'
+      : undefined;
   const choose = (change: () => void): void => {
     setEntered(undefined);
     setSent(undefined);
@@ -174,76 +224,116 @@ function CorrectionForm({
       role="group"
       aria-label="Correct a Value"
       tabIndex={-1}
-      className="flex scroll-mt-12 flex-col gap-2 outline-none [&_:is(input,select)]:scroll-mb-24"
+      className={styles.correction}
+      data-correction-form=""
     >
       {closed ? (
-        <p className="text-text-theme-secondary text-xs">{closed}</p>
+        <BattleRow>
+          {back}
+          <span>{closed}</span>
+        </BattleRow>
       ) : (
         <>
-          <div className="text-text-theme-secondary flex flex-wrap gap-2 text-xs">
-            <ChoiceField
-              name="correction"
-              label="Correction"
-              value={commandId}
-              options={CORRECTIONS}
-              onEdit={(value) =>
-                choose(() => setCommandId(value as GmTacticalCommandId))
-              }
-            />
-            {aboutUnit && unitId && (
-              <ChoiceField
-                name="unit"
-                label="Unit"
-                value={unitId}
-                options={units}
-                onEdit={(value) => choose(() => setChosenUnit(value))}
-              />
-            )}
-          </div>
-          <GmValueEntry
-            key={`${commandId}:${unitId}`}
-            request={{ commandId, ctx }}
-            session={session}
-            onChange={(value) => {
-              setSent(undefined);
-              setEntered(value);
+          <GmCorrectionEditor
+            commandId={commandId}
+            heading={{
+              icon: <div className={styles.correctionPicker} ref={setPicker} />,
+              label: display.title,
+              // Named as the other GM host names it, so that the heading
+              // and a field never share a name.
+              title: display.label,
+              fullUnit:
+                aboutUnit && unitId ? unitNames.get(unitId)?.full : undefined,
             }}
-          />
-          {hidden && toldToAll && (
-            <p className="text-text-theme-secondary text-xs">
-              Every side is told this at once.
-            </p>
-          )}
-          {hidden && endsBattle(session, payloads) && (
-            <Notice tone="warning">
-              This ends the battle: no other side has a unit left. Everybody
-              then sees everything that was hidden.
-            </Notice>
-          )}
-          {/* In reach however long the form is. */}
-          <div className="bg-surface-base sticky bottom-0 -mx-3 -mb-3 flex flex-row-reverse items-center justify-end gap-3 border-t border-violet-700/60 px-3 py-2">
+            actions={
+              <>
+                {commandId === 'gm.correct-attack' && <div ref={setFacts} />}
+                {back}
+              </>
+            }
+            before={
+              <>
+                <ChoiceField
+                  hideLabel
+                  name="correction"
+                  triggerHost={picker}
+                  triggerIcon={display.icon}
+                  label="Correction"
+                  value={commandId}
+                  options={CORRECTIONS}
+                  onEdit={(value) =>
+                    choose(() => setCommandId(value as GmTacticalCommandId))
+                  }
+                />
+                {aboutUnit && unitId && (
+                  <ChoiceField
+                    hideLabel
+                    name="unit"
+                    triggerHost={unitPicker}
+                    label="Unit"
+                    value={unitId}
+                    options={units}
+                    onEdit={(value) => choose(() => setChosenUnit(value))}
+                  />
+                )}
+              </>
+            }
+          >
+            <GmFactsHost.Provider value={facts}>
+              <GmValueEntry
+                key={`${commandId}:${unitId}`}
+                request={{ commandId, ctx }}
+                session={session}
+                onChange={(value) => {
+                  setSent(undefined);
+                  setEntered(value);
+                }}
+              />
+            </GmFactsHost.Provider>
+            {hidden && toldToAll && (
+              <p className="px-2 text-sm">Every side is told this at once.</p>
+            )}
+            {hidden && endsBattle(session, payloads) && (
+              <BattleRow role="alert">
+                This ends the battle: no other side has a unit left. Everybody
+                then sees everything that was hidden.
+              </BattleRow>
+            )}
+          </GmCorrectionEditor>
+          <BattleRow className={styles.verdict}>
+            {aboutUnit && unitId && (
+              <div className={styles.selectors}>
+                <SideMark side={session.currentState.units[unitId].side} />
+                <div ref={setUnitPicker} className="min-w-0 flex-1" />
+              </div>
+            )}
             <p
               role="status"
-              className="text-text-theme-secondary min-w-0 flex-1 text-xs"
+              className="min-w-0 px-2 text-sm empty:h-0"
               data-testid="gm-correction-status"
+              data-recorded={saved ? '' : undefined}
+              title={saved}
             >
-              {paused
-                ? 'The battle is paused.'
-                : refusal && sent && isRecorded(session, sent)
-                  ? hidden && !toldToAll
-                    ? 'Corrected. Each side is told only what it may know.'
-                    : 'Corrected. Every player sees the new value.'
-                  : refusal === UNCHANGED && !entered
-                    ? 'Change a value to correct it.'
-                    : refusal && sent && refusal !== UNCHANGED
-                      ? `Not corrected. ${refusal}`
-                      : canRewind && refusal?.endsWith(NOT_UNDONE)
-                        ? `${refusal} Use Rewind Battle to go back to before the hit.`
-                        : refusal}
+              {saved ? (
+                <>
+                  <AppIcon name="check-circle" size="control" />
+                  <span className="sr-only">{saved}</span>
+                </>
+              ) : paused ? (
+                'The battle is paused.'
+              ) : refusal === UNCHANGED ? null : refusal && sent ? (
+                `Not corrected. ${roundWording(refusal)}`
+              ) : canRewind && refusal?.endsWith(NOT_UNDONE) ? (
+                `${refusal} Use Rewind Battle to go back to before the hit.`
+              ) : (
+                correctionReason(refusal)
+              )}
             </p>
-            <Button
-              type="button"
-              variant="primary"
+            <BattleAction
+              icon="check"
+              label="Correct"
+              tone="primary"
+              hidden={!!saved}
               disabled={paused || payloads.length === 0}
               onClick={() => {
                 setSent({
@@ -253,10 +343,8 @@ function CorrectionForm({
                 onCorrect(payloads);
               }}
               data-testid="gm-correction-apply"
-            >
-              Correct
-            </Button>
-          </div>
+            />
+          </BattleRow>
         </>
       )}
     </div>

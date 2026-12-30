@@ -265,7 +265,8 @@ describe('Minimap colours', () => {
         expect(el.getAttribute(attr) ?? '').not.toMatch(rawHex);
       }
     }
-    expect(minimap.className).toMatch(/\bbg-tactical-surface\/60\b/);
+    expect(minimap).toHaveClass('window');
+    expect(minimap.className).not.toMatch(/bg-tactical-surface/);
     expect(screen.getByTestId('minimap-board')).toHaveAttribute(
       'fill',
       'var(--tactical-surface-raised)',

@@ -1,4 +1,8 @@
 import {
+  logEndReason,
+  roundLabel,
+} from '@/components/gameplay/battleLog/roundLabel';
+import {
   criticalOutcome,
   formatCriticalEntry,
   formatDamageEntry,
@@ -176,7 +180,7 @@ export function getIconColor(icon: IFormattedEvent['icon']): string {
 }
 
 function formatTurnStarted(event: IGameEvent): IEventFormatParts {
-  return { text: `Turn ${event.turn} started` };
+  return { text: `${roundLabel(event.turn)} started` };
 }
 
 function formatPhaseChanged(
@@ -676,9 +680,7 @@ function formatGameEnded(
       ? ` · ${battleOutcomeLabel(winner, sides)}`
       : '';
   const detail =
-    typeof reason === 'string' && reason
-      ? ` (${reason.replace(/_/g, ' ')})`
-      : '';
+    typeof reason === 'string' && reason ? ` (${logEndReason(reason)})` : '';
   return { text: `Game ended${outcome}${detail}` };
 }
 

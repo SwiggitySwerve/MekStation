@@ -37,6 +37,7 @@ it('shows both sides of the roll and offers the choice only to its winner', () =
   expect(screen.queryByRole('button', { name: 'Go first' })).toBeNull();
   rerender(<InitiativeDecision {...props} viewer={GameSide.Player} />);
   expect(screen.getByText(/7 \+ 2 = 9/)).toBeVisible();
+  expect(screen.getByText('Skip lets the enemy go first.')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Go first' }));
   fireEvent.click(
     screen.getByRole('button', { name: 'Let the enemy go first' }),
@@ -140,10 +141,10 @@ it.each([false, true])(
     );
     expect(panel).toHaveTextContent(/Moon destroyed/i);
     const next = screen.getByRole('button', { name: 'Next Shot' });
-    expect(next.textContent).toBe(compact ? '' : 'Next');
+    expect(next.textContent).toBe('');
     expect(
       screen.getByRole('button', { name: 'Previous Shot' }).textContent,
-    ).toBe(compact ? '' : 'Previous');
+    ).toBe('');
     fireEvent.click(next);
     expect(panel).toHaveTextContent('2 of 2');
     expect(panel).toHaveTextContent(

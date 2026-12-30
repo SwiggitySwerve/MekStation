@@ -18,6 +18,7 @@ import type { TacticalAnimation } from '@/stores/useAnimationQueue';
 import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 import { useMovementTween } from '@/components/gameplay/animation/useMovementTween';
+import { ComputerDamageContext } from '@/components/gameplay/DamageFloater';
 import { usePastEvents } from '@/components/gameplay/effects/pastEvents';
 import { useElectedSpotters } from '@/components/gameplay/ElectedSpotters';
 import {
@@ -31,7 +32,7 @@ import {
   useHexPlaces,
   useTabletopProjection,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
-import { MovementType } from '@/types/gameplay';
+import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 
 import type { IsometricVisibilityRule } from './UnitTokenForType.effects';
 
@@ -52,7 +53,10 @@ import {
   projectTokenEventState,
   projectTokenThermalState,
 } from './UnitTokenForType.projectors';
-import { renderUnitTokenForType } from './UnitTokenForType.renderers';
+import {
+  renderUnitTokenForType,
+  TokenDamageFeedback,
+} from './UnitTokenForType.renderers';
 import {
   isometricVisibilityLabel,
   renderTimeToken,
@@ -63,6 +67,8 @@ import { formatUnknownContactAriaLabel } from './UnknownContact';
 
 export interface UnitTokenForTypeProps {
   token: IUnitToken;
+  /** Keep the final board inspectable without live order and heat rings. */
+  finished?: boolean;
   /** Click handler — called with the unitId of the token that was clicked. */
   onClick: (unitId: string) => void;
   /**
@@ -132,6 +138,7 @@ export const UnitTokenForType = React.memo(function UnitTokenForType(
 
 function KnownUnitToken({
   token,
+  finished = false,
   displayPosition,
   onClick,
   onDoubleClick,
@@ -150,13 +157,29 @@ function KnownUnitToken({
   readonly visibleToViewer: boolean;
   readonly witnessedEvents: readonly IGameEvent[] | undefined;
 }): React.ReactElement | null {
+  // A computer step ends by opening the next initiative, sometimes with
+  // facing changes. Show the round just played, even after a multi-round skip.
+  const damageRound = React.useContext(ComputerDamageContext)
+    ? events?.findLast(
+        (event) =>
+          event.phase !== GamePhase.Initiative ||
+          event.type === GameEventType.DamageApplied ||
+          event.type === GameEventType.GameEnded,
+      )?.turn
+    : undefined;
   // An unseen unit projects nothing but its destruction.
   const eventState = useMemo(
     () =>
-      projectTokenEventState(token.unitId, events, witnessedEvents, {
-        visibleToViewer,
-      }),
-    [token.unitId, events, witnessedEvents, visibleToViewer],
+      projectTokenEventState(
+        token.unitId,
+        events,
+        witnessedEvents,
+        {
+          visibleToViewer,
+        },
+        damageRound,
+      ),
+    [token.unitId, events, witnessedEvents, visibleToViewer, damageRound],
   );
   const isPast = usePastEvents();
   const pastState = useMemo(
@@ -230,16 +253,25 @@ function KnownUnitToken({
   // the ancestry — token degrades to no-ring when standalone.
   const shellSpotters = useElectedSpotters();
   const isSpotter =
-    visibleToViewer && shellSpotters.some((s) => s.spotterId === token.unitId);
+    !finished &&
+    visibleToViewer &&
+    shellSpotters.some((s) => s.spotterId === token.unitId);
 
   // Only visible passengers ride on the host. A stale contact belongs at
   // its recorded hex, with no link to the live carrier.
-  if (
-    visibleToViewer &&
-    isBattleArmorPassengerToken(token) &&
-    findBattleArmorPassengerHost(token, allTokens)
-  ) {
-    return null;
+  if (visibleToViewer && isBattleArmorPassengerToken(token)) {
+    const host = findBattleArmorPassengerHost(token, allTokens);
+    if (host)
+      return isTokenVisibleToViewer(host) ? (
+        <TokenDamageFeedback
+          mounted
+          unitId={token.unitId}
+          eventState={eventState}
+          past={pastState}
+          wreck={token.isDestroyed || eventState.destroyed}
+          shutdown={thermalVisualState.isShutdown}
+        />
+      ) : null;
   }
 
   // The places of a shared hex turn with the camera, not with the board.
@@ -253,11 +285,19 @@ function KnownUnitToken({
   const projectedIsValidTarget =
     combatProjectionValidTarget ?? token.isValidTarget;
   const renderToken = renderTimeToken({
-    token,
+    token: finished
+      ? {
+          ...token,
+          isSelected: false,
+          isActiveTarget: false,
+          isSecondaryTarget: false,
+          attackInfeasibleReason: undefined,
+        }
+      : token,
     displayPosition,
     isAnimating: Boolean(shownAnimation),
     facing: tween.facing,
-    isValidTarget: projectedIsValidTarget,
+    isValidTarget: !finished && projectedIsValidTarget,
   });
   const fogOpacity = tokenFogOpacity(token);
   const visibilityLabel = isometricVisibilityLabel(
@@ -311,7 +351,15 @@ function KnownUnitToken({
       tokenAriaLabel={tokenAriaLabel}
       events={witnessedEvents}
       allEvents={events}
-      thermalVisualState={thermalVisualState}
+      thermalVisualState={
+        finished
+          ? {
+              ...thermalVisualState,
+              ammoExplosionRisk: false,
+              hasHeatEvent: false,
+            }
+          : thermalVisualState
+      }
       allTokens={allTokens}
       electedSpotters={shellSpotters}
       isOcclusionHighlighted={isOcclusionHighlighted}
@@ -327,7 +375,12 @@ function KnownUnitToken({
       projectHex={projectHex}
       placeScale={shownAnimation ? undefined : place?.scale}
     >
-      {renderUnitTokenForType(renderToken, eventState, pastState)}
+      {renderUnitTokenForType(
+        renderToken,
+        eventState,
+        pastState,
+        thermalVisualState.isShutdown,
+      )}
     </UnitTokenWrapper>
   );
 }

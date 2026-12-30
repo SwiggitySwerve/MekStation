@@ -17,6 +17,27 @@ const recorded = (
 });
 
 describe('BattleRulesSummary', () => {
+  it('counts both chosen and house rules in the compact status before expansion', async () => {
+    const [core] = CORE_RULES;
+    render(
+      <BattleRulesSummary
+        compactTitle="Rules"
+        compactDetail="changes"
+        chosen={[core.id]}
+        rules={recorded({ rangedPenaltyPerWound: 0 })}
+      />,
+    );
+    const toggle = screen.getByRole('button', { name: 'Show All Rules' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('2 changed')).toBeVisible();
+    expect(screen.queryByText('Default')).toBeNull();
+    await userEvent.click(toggle);
+    const changes = screen.getByRole('list', { name: 'Changed Rules' });
+    expect(changes).toHaveTextContent(core.label);
+    expect(changes).toHaveTextContent('Ranged penalty per pilot wound');
+    expect(screen.getByText('Used 0')).toBeVisible();
+  });
+
   it('says explicitly that rules were not recorded and invents no values', () => {
     render(<BattleRulesSummary />);
     const region = screen.getByRole('region', { name: 'Battle Rules' });

@@ -4,6 +4,9 @@
  */
 import { waitFor } from '@testing-library/react';
 
+import { CryptoDiceRoller } from '@/lib/multiplayer/server/CryptoDiceRoller';
+import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
   GamePhase,
@@ -24,12 +27,18 @@ import {
 } from './oldHostedMatch.test-helpers';
 
 const layout = [window.innerWidth, window.innerHeight] as const;
+let dice: jest.SpiedFunction<CryptoDiceRoller['d6']>;
 beforeAll(servePublicFolder);
 beforeEach(() => {
+  // A random fall can explode the Marauder's ammo and end the match before initiative.
+  dice = jest
+    .spyOn(CryptoDiceRoller.prototype, 'd6')
+    .mockImplementation(new SeededDiceRoller(new SeededRandom(1)).asD6Roller());
   reduceMotion();
   resize(1280, 900);
 });
 afterEach(async () => {
+  dice.mockRestore();
   await closeMatches();
   resize(...layout);
 });
@@ -139,6 +148,7 @@ describe('a v2.1.3 match on the current screen', () => {
   it('fires at one enemy as the old board did', async () => {
     const { bea, recorded, unit } = await pair('weapons');
     await bea.clickId('lock-facing');
+    if (bea.byId('target-list-toggle')) await bea.clickId('target-list-toggle');
     await bea.click('[data-testid="compact-targets"] button');
     await bea.clickId('volley-fire-button');
     await waitFor(() =>
@@ -212,10 +222,13 @@ describe('a v2.1.3 match on the current screen', () => {
 
   it('attacks hand to hand', async () => {
     const { bea, recorded } = await pair('melee');
+    await bea.clickId('compact-orders');
     await bea.click('button[data-testid^="physical-attack-target-"]');
     await bea.click(
-      '[data-testid^="physical-attack-declare-"]:not([disabled])',
+      '[data-testid^="physical-attack-preview-toggle-"]:not([disabled])',
     );
+    expect(kinds(bea)).toEqual([]);
+    await bea.clickId('physical-forecast-confirm-button');
     await waitFor(() =>
       expect(
         recorded(GameEventType.PhysicalAttackDeclared, MARAUDER[0]).length,

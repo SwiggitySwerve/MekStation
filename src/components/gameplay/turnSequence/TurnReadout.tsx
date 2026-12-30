@@ -1,7 +1,7 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { Button } from '@/components/ui/Button';
+import { LogSign } from '@/components/ui/Log';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
@@ -16,16 +16,19 @@ import {
 } from '@/types/gameplay';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 
+import { BattleStep } from '../compactBattle/BattlePlayback';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { BattleAction, BattleWindow } from '../compactBattle/BattleWindow';
 import { RollText } from '../RollText';
 import { shotOutcome, ShotOutcomeKind, type IShotOutcome } from './shotOutcome';
-import { attackSentence } from './shotSummary';
+import { attackSummary } from './shotSummary';
+import { ShotSummaryButton } from './ShotSummaryButton';
 import { initiativeRerolls, initiativeScores } from './turnPresentation';
+import { useShotReceiptDock } from './useShotReceiptDock';
 import styles from './VolleyEdge.module.css';
 
 type Names = Readonly<Record<string, string>>;
-const strip =
-  'bg-surface-raised text-text-theme-secondary border-border-theme flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm';
+const strip = 'flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1 text-sm';
 interface IInitiativeProps {
   readonly turn: number;
   readonly events: readonly IGameEvent[];
@@ -64,7 +67,12 @@ export function InitiativeDecision({
           : 'Opponent',
     );
   return (
-    <section className={strip} aria-label="Initiative order">
+    <BattleWindow
+      at="orders"
+      role="region"
+      className={strip}
+      aria-label="Initiative order"
+    >
       <div className="min-w-0 flex-auto" role="status">
         <div className="text-text-theme-primary font-semibold">
           {choosing
@@ -85,29 +93,25 @@ export function InitiativeDecision({
       </div>
       {choosing && (
         <>
-          <Button
-            type="button"
-            variant="primary"
-            aria-describedby={describedBy}
-            disabled={busy}
-            onClick={() => onChoose(winner)}
-          >
-            Go first
-          </Button>
-          <Button
-            type="button"
+          <BattleAction
+            icon="skip-forward"
+            label="Let the enemy go first"
             aria-describedby={describedBy}
             disabled={busy}
             onClick={() => onChoose(opposingSide(winner))}
-          >
-            Let the enemy go first
-          </Button>
-          <p className="basis-full text-xs">
-            Alternate moves and attack declarations by unit.
-          </p>
+          />
+          <BattleAction
+            icon="first"
+            label="Go first"
+            tone="primary"
+            aria-describedby={describedBy}
+            disabled={busy}
+            onClick={() => onChoose(winner)}
+          />
+          <p className="basis-full text-xs">Skip lets the enemy go first.</p>
         </>
       )}
-    </section>
+    </BattleWindow>
   );
 }
 
@@ -115,8 +119,11 @@ interface IReviewProps {
   readonly state: Pick<
     IGameState,
     'phase' | 'turn' | 'sequencedTurns' | 'status'
-  >;
+  > & {
+    readonly units?: Readonly<Record<string, { readonly side: GameSide }>>;
+  };
   readonly events: readonly IGameEvent[];
+  readonly isHiddenFromViewer?: (id: string) => boolean;
   readonly names: Names;
   readonly weaponNames?: Names;
   readonly compact?: boolean;
@@ -176,9 +183,9 @@ export function visibleVolley(
 export function VolleyReview({
   state,
   events,
+  isHiddenFromViewer,
   names,
   weaponNames,
-  compact = false,
   collapsible = false,
 }: IReviewProps): React.ReactElement | null {
   const surface = useBattleSurface();
@@ -188,6 +195,7 @@ export function VolleyReview({
   const selected = volley?.current?.sequence ?? localSelection;
   const setSelected = volley?.select ?? setLocalSelection;
   const [hiddenTurn, setHiddenTurn] = useState<number | null>(null);
+  const reportId = useId();
   const previous = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const focusAfterStep = useRef<HTMLButtonElement | null>(null);
@@ -198,15 +206,19 @@ export function VolleyReview({
   }, [selected]);
 
   const shots = volley?.shots ?? visibleVolley(state, events);
+  const index = Math.max(
+    0,
+    shots.findIndex((s) => s.sequence === selected),
+  );
+  const finished = edge && state.status === GameStatus.Completed;
+  const receipt = useShotReceiptDock(
+    edge && !finished ? shots[index]?.shot : undefined,
+  );
   if (!shots.length) return null;
   const collapsed = collapsible && hiddenTurn === state.turn;
   const toggleLabel = collapsed
     ? 'Show Shooting Results'
     : 'Hide Shooting Results';
-  const index = Math.max(
-    0,
-    shots.findIndex((s) => s.sequence === selected),
-  );
   function step(button: HTMLButtonElement, to: number) {
     // Don't take keyboard focus on a remote update or an unfocused click.
     if (document.activeElement === button) {
@@ -218,7 +230,28 @@ export function VolleyReview({
 
   const { shot, destroyed, outcome } = shots[index];
   const weapons = { ...revealedWeaponNames(events), ...weaponNames };
-  const target = names[shot.targetId] || 'Target';
+  const target = names[shot.targetId];
+  // A later sighting never identifies an earlier redacted shot.
+  const attackerId =
+    shot.attackerId && !isHiddenFromViewer?.(shot.attackerId)
+      ? shot.attackerId
+      : undefined;
+  const suppliedName = attackerId ? names[attackerId] : undefined;
+  // The fallback token name does not authorize looking up a map tag or side.
+  const attackerName = edge
+    ? suppliedName === 'Unknown'
+      ? undefined
+      : suppliedName
+    : (suppliedName ?? (attackerId ? 'Attacker' : undefined));
+  const attacker = attackerName && <strong>{attackerName}</strong>;
+  // Keep the damage with the count unless that space announces a loss.
+  const summary = attackSummary(
+    edge && !attackerId ? { ...shot, weaponId: '' } : shot,
+    names,
+    weapons,
+    outcome,
+    edge && !destroyed ? 'heading' : 'inline',
+  );
   // The sentence already says "hit", so a hit gets a second line only for
   // the cover it went through.
   const hit = outcome.kind === ShotOutcomeKind.Hit;
@@ -226,56 +259,126 @@ export function VolleyReview({
     'data-testid': 'shot-outcome',
     'data-shot-outcome': outcome.kind,
   };
+  const briefMiss = outcome.kind === ShotOutcomeKind.Miss;
   const ownLine = !hit || !!outcome.detail;
-  const finished = edge && state.status === GameStatus.Completed;
   const edgeStyle = finished ? styles.finished : styles.edge;
   const position = (
-    <div
+    <span
       className="text-text-theme-primary font-semibold"
       data-testid="shooting-review-position"
       data-shot-sequence={shots[index].sequence}
-      data-weapon-id={shot.attackerId ? shot.weaponId : undefined}
+      data-weapon-id={attackerId ? shot.weaponId : undefined}
     >
       {!edge && 'Shooting Results · '}
       <span className="whitespace-nowrap">
         {index + 1} of {shots.length}
       </span>
-    </div>
+    </span>
   );
   const arrows = (
     <>
-      <Button
-        type="button"
+      <BattleStep
         ref={previous}
-        aria-label="Previous Shot"
+        direction="previous"
+        label="Previous Shot"
         disabled={index === 0}
         onClick={(event) => step(event.currentTarget, index - 1)}
-      >
-        {compact || edge ? (
-          <AppIcon name="chevron-left" size="inline" />
-        ) : (
-          'Previous'
-        )}
-      </Button>
-      <Button
-        type="button"
+      />
+      <BattleStep
         ref={next}
-        aria-label="Next Shot"
+        direction="next"
+        label="Next Shot"
         disabled={index === shots.length - 1}
         onClick={(event) => step(event.currentTarget, index + 1)}
+      />
+    </>
+  );
+  const roll = summary.roll && (
+    <span className={styles.comparison}>
+      <RollText text={summary.roll.trim()} />
+    </span>
+  );
+  const sentence = (
+    <p
+      {...(!edge && !ownLine && outcomeMark)}
+      hidden={edge}
+      id={edge ? `${reportId}-sentence` : undefined}
+    >
+      {!edge && attacker && <>{attacker} </>}
+      {summary.action}
+      {roll && <> {roll}</>}
+      {summary.detail}
+      {edge && attacker && (
+        <span className={styles.source}> From {attacker}</span>
+      )}
+      {edge && !briefMiss && outcome.detail && <> · {outcome.detail}</>}
+      {destroyed && !edge && (
+        <strong className="text-text-theme-primary">
+          {' '}
+          · {target || 'Target'} destroyed
+        </strong>
+      )}
+    </p>
+  );
+  const report = edge ? (
+    <div className={styles.pager} role="group" aria-label="Shot navigation">
+      <ShotSummaryButton
+        result={shots[index]}
+        summary={summary}
+        attacker={attackerName}
+        side={
+          attackerId && attackerName
+            ? state.units?.[attackerId]?.side
+            : undefined
+        }
+        target={target}
+        position={position}
+        reportId={reportId}
+        verdict={
+          <span data-outcome-label {...(!hit && outcomeMark)}>
+            {outcome.kind === ShotOutcomeKind.CoverAbsorbed ? (
+              <LogSign
+                icon="cover"
+                word={outcome.label}
+                title={outcome.label}
+              />
+            ) : briefMiss && outcome.detail ? (
+              outcome.detail
+            ) : (
+              outcome.label
+            )}
+          </span>
+        }
       >
-        {compact || edge ? (
-          <AppIcon name="chevron-right" size="inline" />
-        ) : (
-          'Next'
-        )}
-      </Button>
+        {sentence}
+      </ShotSummaryButton>
+      {shots.length > 1 && arrows}
+    </div>
+  ) : (
+    <>
+      {position}
+      {sentence}
+      {ownLine ? (
+        <p className="text-xs" {...outcomeMark}>
+          {!hit && (
+            <span
+              className="text-text-theme-primary font-normal"
+              data-outcome-label
+            >
+              {outcome.label}
+            </span>
+          )}
+          {!hit && outcome.detail && ' · '}
+          {outcome.detail}
+        </p>
+      ) : null}
     </>
   );
   return (
     <section
+      ref={receipt}
       aria-label="Shooting Results"
-      data-map-label-inset={finished || undefined}
+      data-map-label-inset={edge || undefined}
       data-layout={edge ? 'edge' : undefined}
       className={edge ? edgeStyle : collapsed ? 'w-fit' : strip}
       data-collapsed={collapsed || undefined}
@@ -284,59 +387,22 @@ export function VolleyReview({
         <div
           aria-live="polite"
           aria-atomic="true"
+          {...(edge && hit && outcomeMark)}
           className="min-w-0 flex-1 basis-56 break-words"
         >
-          {finished && shots.length > 1 ? (
-            <div
-              role="group"
-              aria-label="Shot navigation"
-              className={styles.pager}
-            >
-              {position}
-              {arrows}
-            </div>
-          ) : (
-            position
-          )}
-          <p {...(!ownLine && outcomeMark)}>
-            {shot.attackerId && (
-              <strong>{names[shot.attackerId] ?? 'Attacker'} </strong>
-            )}
-            <RollText text={attackSentence(shot, names, weapons, outcome)} />
-            {destroyed && (
-              <strong
-                className={finished ? styles.loss : 'text-text-theme-primary'}
-              >
-                {finished ? ' Target destroyed' : ` · ${target} destroyed`}
-              </strong>
-            )}
-          </p>
-          {ownLine && (
-            <p className="text-xs" {...outcomeMark}>
-              {!hit && (
-                <span
-                  className="text-text-theme-primary font-medium"
-                  data-outcome-label
-                >
-                  {outcome.label}
-                </span>
-              )}
-              {!hit && outcome.detail && ' · '}
-              {outcome.detail}
-            </p>
-          )}
+          {report}
         </div>
       )}
-      {(collapsible || (!finished && shots.length > 1)) && (
+      {(collapsible || (!edge && shots.length > 1)) && (
         <div className="flex flex-wrap items-center gap-1">
-          {!collapsed && !finished && shots.length > 1 && arrows}
+          {!collapsed && !edge && shots.length > 1 && arrows}
           {collapsible && (
             <button
               type="button"
               aria-expanded={!collapsed}
               aria-label={toggleLabel}
               title={toggleLabel}
-              className="hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md focus-visible:outline-2"
+              className="focus-visible:outline-tactical-text-strong rounded-control flex min-h-11 min-w-11 items-center justify-center gap-1 focus-visible:outline-2"
               onClick={() => setHiddenTurn(collapsed ? null : state.turn)}
             >
               <AppIcon name={collapsed ? 'swords' : 'close'} size="inline" />

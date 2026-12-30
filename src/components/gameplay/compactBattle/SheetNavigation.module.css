@@ -1,94 +1,219 @@
-.identity,
-.footer {
-  flex: none;
-  min-width: 0;
-}
 .identity:empty,
-.footer:empty,
 .identity:not(:empty) + h2 {
   display: none;
 }
 .identity {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 0;
   color: var(--tactical-text);
   line-height: 1.15;
 }
-.identity h2 {
-  overflow-wrap: anywhere;
+.identity [data-testid='record-sheet-unit-name'] {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.identity [data-sheet-progress] {
+  flex: none;
+}
+/* Keep the chassis readable beside five taps. The full model remains
+   available in the title, spoken name and the roomier Details header. */
+@container sheet-identity (width < 112px) {
+  [data-battle-panel='unit'] .identity:has(.names) [data-sheet-model] {
+    display: none;
+  }
+}
+@container battle (orientation: portrait) and (width < 360px) {
+  [data-finished] .identity:has(.names) [data-sheet-model] {
+    display: none;
+  }
+}
+/* A wrapping count shrinks the scroller and changes its own value. */
+.identity div:has(> [data-testid='record-sheet-side-badge']) {
+  max-width: 100%;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .identity [data-testid='record-sheet-side-badge'] {
-  max-width: 100%;
-  overflow-wrap: anywhere;
+  min-width: 6px;
 }
-.identity .names {
+/* The opponent diamond extends beyond its unrotated box. Only the
+   side's text needs clipping when the count takes the remaining space. */
+.identity [data-testid='record-sheet-side-badge'] bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.identity [data-testid='record-sheet-side-badge'] > span {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding-inline: 8px;
-  box-shadow: inset 0 0 0 1px var(--tactical-border-strong);
-  border-radius: var(--control-radius);
-  font-size: 12px;
-  font-weight: 600;
+}
+/* The name can take two lines above the side and count. All three lines
+   fit in the tabs' 44px row so a change of section never hides a location. */
+.identity > div:first-child {
+  padding-block: 0;
+}
+@container sheet-identity (width < 144px) {
+  .identity div:has(> [data-testid='record-sheet-unit-name']) {
+    gap: 0;
+  }
+  [data-battle-panel='unit'] .identity [data-testid='record-sheet-unit-name'] {
+    font-size: 12px;
+    letter-spacing: -0.025em;
+    line-height: 14px;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .identity div:has(> [data-testid='record-sheet-side-badge']) {
+    padding-top: 0;
+  }
+  .identity
+    :is([data-testid='record-sheet-side-badge'], [data-sheet-progress]) {
+    letter-spacing: -0.025em;
+    line-height: 14px;
+  }
+}
+/* Full Names adds a fifth tap. Leave a whole chassis name beside it,
+   taking the extra width from the inset on the shortest boards. */
+@container battle (height < 400px) or (width < 350px) {
+  [data-battle-panel='unit'] header:has(.identity .names) {
+    padding-inline-start: 4px;
+  }
+}
+.tabs {
+  display: flex;
+  flex: none;
+}
+.identity .tabs > button[aria-selected='true'] {
   color: var(--tactical-text-strong);
+  border-bottom: 2px solid currentColor;
 }
-.identity .names[aria-pressed='false'] svg {
-  visibility: hidden;
+/* Full Names is a separate toggle, never a second selected tab. */
+.identity button.names[aria-pressed='true'] {
+  box-shadow: var(--selected-rim);
 }
-.identity .names[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 1px currentColor;
-  color: var(--tactical-primary);
-  background: var(--tactical-surface-raised);
+/* The pinned tabs are outside the sheet's one scrolling area. */
+[data-battle-panel='unit']:has(.identity) > [data-wheel-rim] {
+  top: 44px;
+  height: calc(100% - 44px);
 }
-.footer .tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--tactical-border);
-  border-bottom: 0;
-  background: none;
+[data-battle-panel='unit']:has(.identity)
+  > [data-wheel-rim]
+  + [data-battle-scroll] {
+  scrollbar-width: none;
+  scroll-padding: 0;
+  scroll-snap-type: y proximity;
 }
-.tabs > [role='tab'] {
-  justify-content: center;
-  min-width: 0;
-  padding-inline: 4px;
-  color: var(--tactical-text);
-  font-size: 13px;
-  font-weight: 600;
+[data-battle-panel='unit']:has(.identity)
+  > [data-wheel-rim][data-scrolling]
+  + [data-battle-scroll] {
+  padding-inline-end: 12px;
 }
-.tabs > [aria-selected='true'] {
-  background: var(--tactical-surface-raised);
-  color: var(--tactical-primary);
-  border-color: currentColor;
+/* Details starts with the pilot. A stop at the beginning keeps later
+   groups from snapping the pilot behind the pinned heading. */
+.content {
+  scroll-snap-align: start;
+  scroll-margin-top: 4px;
 }
-.tabs > button:hover,
-.identity .names:hover {
-  background: var(--tactical-surface-raised);
+/* A wreck opens with the loss report above the armor table. Without its
+   own stop the first location pulls that report behind the pinned tabs. */
+[data-testid='record-sheet'] > header:has(~ .content) {
+  scroll-snap-align: start;
+  scroll-margin-top: 4px;
+}
+.content
+  :is(
+    [data-armor-table]:not([data-armor-overview]),
+    [data-testid='weapons-section']
+  )
+  [role='row']:has([role='rowheader']) {
+  scroll-snap-align: start;
+  scroll-margin-top: calc(var(--sheet-heading, 0px) + 4px);
+}
+.content [data-sheet-cut] {
+  clip-path: inset(100% 0 0);
 }
 .content [data-testid='weapons-section'],
 .content [data-testid='armor-structure-section'] {
   margin-block: 0;
 }
-.content [data-weapon-headings] {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--tactical-surface-raised);
+/* One tint for the armor grid, location list and lost troopers. */
+.content [data-armor-table] :is([data-breached], [data-lost]) {
+  background: color-mix(
+    in srgb,
+    var(--tactical-danger-confirm) 32%,
+    transparent
+  );
 }
-@media (min-width: 768px) and (pointer: fine) {
-  .footer .tabs > [role='tab'],
-  .identity button.names {
-    min-height: 32px;
-  }
+.content [data-armor-table]:not([data-armor-overview]) [role='row'] {
+  padding-block: 4px;
 }
-@container battle (height < 620px) {
-  .content [data-armor-table] [role='row'] {
+@container battle (height < 620px) or (width < 600px) {
+  .content [data-armor-table]:not([data-armor-overview]) [role='row'] {
     padding-block: 2px;
     line-height: 1.2;
   }
-  .content [data-testid='weapons-section'] [role='row'] {
-    padding-block: 2px;
+  .content
+    [data-armor-table]:not([data-armor-overview])
+    :is([role='rowheader'], [role='cell'], [role='columnheader']) {
+    line-height: 16px;
   }
+}
+
+/* Use the sheet's existing inset for every section marker and reading. */
+.content div:has(+ [data-testid='pilot-status']),
+.content div:has(+ [data-testid='heat-display']),
+.content [data-testid='pilot-status'],
+.content [data-testid='heat-display'],
+.content details > summary {
+  padding-inline: 0;
+}
+/* The standalone wound track extends into the pilot inset. The pinned
+   sheet has no such inset and the pilot group clips the overhang. */
+.content [data-testid='pilot-wounds'] {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.content [data-testid='spa-section'],
+.content [data-testid='movement-info'],
+.content details,
+.content div:has(> [data-testid='heat-display']) {
+  scroll-snap-align: start;
+}
+/* Leave space for the heat meter below the pilot on a phone. */
+@container battle (height < 620px) or (width < 600px) {
+  .content [data-testid='pilot-status'],
+  .content [data-testid='heat-display'] {
+    padding-block: 0 4px;
+  }
+  .content [data-testid='pilot-wounds'] {
+    margin-top: 0;
+    padding-block: 0;
+  }
+  .content [data-testid='pilot-status'] > div:has([data-testid='pilot-name']) {
+    column-gap: 4px;
+    row-gap: 0;
+  }
+  .content [data-testid='pilot-name'] {
+    flex-basis: auto;
+  }
+  .content div:has(+ [data-testid='heat-display']),
+  .content div:has(+ [data-testid='pilot-status']) {
+    margin-bottom: 0;
+    padding-top: 4px;
+  }
+}
+
+/* Keep the column labels legible while the locations slide underneath. */
+.content [data-weapon-headings],
+.content
+  [data-armor-table]:not([data-armor-overview])
+  [role='rowgroup']:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--tactical-text-strong);
+  border-radius: 0;
 }

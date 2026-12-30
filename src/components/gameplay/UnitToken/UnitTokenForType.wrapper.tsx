@@ -8,6 +8,7 @@ import type { ITabletopProjection } from '@/components/gameplay/HexMapDisplay/ta
 import type { TacticalAnimation } from '@/stores/useAnimationQueue';
 import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
+import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
 import { fogContactFromToken } from '@/components/gameplay/fogVisibility';
 import { HEX_SIZE } from '@/constants/hexMap';
 
@@ -85,6 +86,7 @@ export function UnitTokenWrapper({
   placeScale,
   children,
 }: UnitTokenWrapperProps): React.ReactElement {
+  const viewer = useBattleViewer();
   // Alone in its hex a unit is also picked through the hex. In a stack only
   // its own place tells it from the others, whatever its art lets through.
   const pickArea = placeScale && (
@@ -129,7 +131,7 @@ export function UnitTokenWrapper({
 
   return (
     <>
-      {renderJumpArc(token.unitId, movementAnimation, tween, projectHex)}
+      {renderJumpArc(token, viewer, movementAnimation, tween, projectHex)}
       <g {...wrapperProps}>
         <title>{tokenAriaLabel}</title>
         {pickArea}

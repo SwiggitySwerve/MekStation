@@ -121,14 +121,14 @@ test('E2E-40 combat rewind creates replacement branch @rewind-pack @E2E-40', asy
     const { guestPage } = match;
     const notice = guestPage.getByTestId('intent-notice-toast');
     await expect(notice).toHaveText(
-      'The game master went back to Turn 1, Movement.',
+      'The game master went back to Round 1, Movement.',
     );
     await guestPage.reload();
     await (await showEventLogToggle(guestPage)).click();
     await expect(
       guestPage
         .getByTestId('event-log-content')
-        .getByText('Back to Turn 1, Movement (GM)', { exact: true }),
+        .getByText('Back to Round 1, Movement (GM)', { exact: true }),
     ).toBeVisible();
     // The log retains the rewind without announcing it again. The guest's
     // earlier order survived the rewind and earns its own reload receipt.
@@ -503,6 +503,32 @@ test('E2E-76 rewind confirmation prevents accidental invalidation @rewind-pack @
       const confirm = match.hostPage.getByTestId('gm-rewind-confirm');
       const cancel = match.hostPage.getByTestId('gm-rewind-cancel');
       const point = match.hostPage.getByTestId('gm-rewind-point');
+      const impact = dialog.getByTestId('gm-rewind-preview-blast-radius');
+      await expect(
+        match.hostPage.getByTestId('networked-surface-side'),
+      ).toBeHidden();
+      await expect(match.hostPage.getByTestId('compact-menu')).toBeHidden();
+      await expect(
+        match.hostPage.getByTestId('compact-unit-controls'),
+      ).toBeHidden();
+      const viewport = match.hostPage.viewportSize()!;
+      const panel = (await dialog.boundingBox())!;
+      expect(panel.width * panel.height).toBeLessThanOrEqual(
+        viewport.width * viewport.height * 0.3,
+      );
+      await expect(impact).toBeInViewport({ ratio: 1 });
+      await expect(point).toBeInViewport({ ratio: 1 });
+      const warning = (await impact.boundingBox())!;
+      for (const control of [
+        cancel,
+        confirm,
+        dialog.getByTestId('gm-rewind-private-reason'),
+      ]) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+        const bounds = (await control.boundingBox())!;
+        expect(bounds.y).toBeGreaterThanOrEqual(warning.y + warning.height - 1);
+        expect(bounds.height).toBeGreaterThanOrEqual(44);
+      }
       const overlay = match.hostPage.getByTestId('gm-rewind-preview-overlay');
       await expect(overlay).toBeVisible();
       expect(await overlay.boundingBox()).toEqual({
@@ -529,13 +555,19 @@ test('E2E-76 rewind confirmation prevents accidental invalidation @rewind-pack @
       await expect(confirm).toBeFocused();
     };
     await assertChrome();
-    await match.hostPage.setViewportSize({ width: 375, height: 812 });
-    await assertChrome();
+    for (const [width, height] of [
+      [375, 812],
+      [320, 568],
+      [568, 320],
+    ]) {
+      await match.hostPage.setViewportSize({ width, height });
+      await assertChrome();
+    }
     await match.hostPage.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     expect(storeCensus(match.matchId).events).toBe(eventsBefore);
-    await expect(previewBtn).toBeVisible();
-    await expect(previewBtn).toBeEnabled();
-    await expect(previewBtn).toBeFocused();
+    await expect(previewBtn).toBeHidden();
+    await expect(match.hostPage.getByTestId('compact-menu')).toBeFocused();
+    await expect(await openGmRewindControls(match.hostPage)).toBeEnabled();
   });
 });

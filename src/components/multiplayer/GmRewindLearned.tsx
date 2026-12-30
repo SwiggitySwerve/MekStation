@@ -6,8 +6,8 @@ import type { IGmRewindPoint } from '@/lib/multiplayer/server/history/GmCombatRe
 import type { GameSide } from '@/types/gameplay';
 import type { ISideLearned } from '@/types/gameplay/FogRewind';
 
+import { BattleAction } from '@/components/gameplay/compactBattle/BattleWindow';
 import { sideName } from '@/components/gameplay/sideLook';
-import { Button } from '@/components/ui/Button';
 
 import { learnedLines, pointBeforeSecrets } from './gmRewindLearnedPhrasing';
 
@@ -29,18 +29,15 @@ export function GmRewindLearned({
   return (
     <div
       data-testid="gm-rewind-learned"
-      className="mt-3 rounded-md border border-amber-500/50 p-3 text-xs text-amber-200"
+      className="border-edge-box border-t py-1 text-xs text-amber-200"
     >
-      <p>
-        The battle forgets what was learned since then. The players will still
-        remember it:
-      </p>
+      <p>Players will remember what the rewind removes.</p>
       <div
         // A long list scrolls by itself, so that Rewind Battle stays in reach.
         role="group"
         aria-label="What Players Will Remember"
         tabIndex={0}
-        className="mt-2 max-h-40 space-y-2 overflow-y-auto"
+        className="mt-1 max-h-40 space-y-1 overflow-y-auto"
       >
         {learned.map((side) => (
           <div key={side.side}>
@@ -63,13 +60,13 @@ export function GmRewindLearned({
         </p>
       )}
       {before.kind === 'point' && (
-        <Button
+        <BattleAction
+          icon="skip-back"
+          label="Go Back to Before These Orders"
           className="mt-2"
           data-testid="gm-rewind-before-secrets"
           onClick={() => onChoosePoint(before.revision)}
-        >
-          Go Back to Before These Orders
-        </Button>
+        />
       )}
     </div>
   );

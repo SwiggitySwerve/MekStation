@@ -15,9 +15,6 @@ import type {
 import type { IBuildingStrike } from '@/utils/gameplay/buildingStrike';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { Button } from '@/components/ui/Button';
-import { Checkbox } from '@/components/ui/Checkbox';
-import { Dialog } from '@/components/ui/Dialog';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { mayOrderArtillery } from '@/utils/gameplay/artillery/artillerySupport';
@@ -50,6 +47,9 @@ import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
+import { BattleCheck } from './compactBattle/BattleFields';
+import { BattleOrderDialog } from './compactBattle/BattleOrderDialog';
+import { BattleAction } from './compactBattle/BattleWindow';
 import { REASON_COPY } from './PhysicalAttackPanel.helpers';
 
 const KIND_LABEL: Record<HexTargetKind, string> = {
@@ -125,15 +125,16 @@ function Choices<T extends string>({
   return (
     <div role="group" aria-label={label} className="flex flex-wrap gap-2">
       {options.map(([value, text]) => (
-        <Button
+        <button
+          type="button"
           key={value}
           aria-pressed={value === chosen}
-          className="aria-pressed:border-accent aria-pressed:bg-accent/15 aria-pressed:text-accent"
-          leftIcon={value === chosen && <AppIcon name="check" size="inline" />}
+          className="flex min-h-11 items-center gap-1 px-2"
           onClick={() => onChoose(value)}
         >
+          {value === chosen && <AppIcon name="check" size="inline" />}
           {text}
-        </Button>
+        </button>
       ))}
     </div>
   );
@@ -264,36 +265,37 @@ export function HexAttackDialog({
     .reduce((sum, weapon) => sum + (weapon.shot?.heat ?? 0), 0);
 
   return (
-    <Dialog
-      isOpen
+    <BattleOrderDialog
+      icon="aim"
       onClose={onClose}
       title={ORDER_LABEL[kind].title}
       subtitle={`Hex ${hex.q},${hex.r} · Range ${preview.range}`}
       data-testid="hex-attack-dialog"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
           {mayKeepFiring && (
-            <Button variant="secondary" onClick={() => fire(true)}>
-              Fire and Keep Shooting
-            </Button>
+            <BattleAction
+              icon="burst"
+              label="Fire and Keep Shooting"
+              onClick={() => fire(true)}
+            />
           )}
-          <Button
-            variant="primary"
+          <BattleAction
+            icon="cannon"
+            tone="primary"
+            label={
+              strike && !weaponIds.length
+                ? 'Strike Building'
+                : ORDER_LABEL[kind].fire
+            }
             data-testid="hex-attack-fire"
             disabled={!weaponIds.length && !strike}
             onClick={() => fire()}
-          >
-            {strike && !weaponIds.length
-              ? 'Strike Building'
-              : ORDER_LABEL[kind].fire}
-          </Button>
+          />
         </>
       }
     >
-      <div className="flex max-h-[55dvh] flex-col gap-2 overflow-y-auto">
+      <div className="flex flex-col gap-1">
         {kinds.length > 1 && (
           <Choices
             label="Target"
@@ -341,7 +343,7 @@ export function HexAttackDialog({
             .map(({ weaponId, weaponName, shot, blocked, ignition }) => {
               const number = shot?.toHitNumber ?? 0;
               return (
-                <Checkbox
+                <BattleCheck
                   key={weaponId}
                   label={weaponName}
                   disabled={!shot}
@@ -367,7 +369,7 @@ export function HexAttackDialog({
                               ]),
                           `Heat ${shot.heat}`,
                           ...(shot.landsTurn
-                            ? [`Lands in turn ${shot.landsTurn}`]
+                            ? [`Lands in round ${shot.landsTurn}`]
                             : []),
                           ...(shot.modifiers ?? [])
                             .filter((modifier) => modifier.value !== 0)
@@ -389,7 +391,7 @@ export function HexAttackDialog({
             className="text-text-theme-primary flex flex-col gap-1 text-sm"
           >
             {indirect && (
-              <li className="text-text-theme-secondary">If They Stay There</li>
+              <li className="text-tactical-text-strong">If They Stay There</li>
             )}
             {struck.map(({ unitId, damage }) => (
               <li key={unitId} className="flex justify-between gap-3">
@@ -406,11 +408,11 @@ export function HexAttackDialog({
         )}
         {preview.strikes.length > 0 && (
           <fieldset className="flex flex-col gap-2">
-            <legend className="border-border-theme text-text-theme-primary mb-2 w-full border-t pt-3 text-sm font-semibold">
+            <legend className="border-edge-box text-text-theme-primary mb-2 w-full border-t pt-3 text-sm font-semibold">
               Strike in the Melee Phase
             </legend>
             {preview.strikes.map((each) => (
-              <Checkbox
+              <BattleCheck
                 key={each.id}
                 label={each.name}
                 disabled={each.reasons.length > 0}
@@ -423,23 +425,23 @@ export function HexAttackDialog({
             ))}
           </fieldset>
         )}
-        <p className="text-text-theme-secondary text-xs">
+        <p className="text-tactical-text-strong text-xs">
           {weaponIds.length || strike
             ? kind === 'artillery'
               ? `Heat ${heat}. ${homing ? homingHint(indirect) : round === 'flechette' ? FLECHETTE_HINT : round && isHarmless(round) ? harmlessHint(round, indirect) : indirect ? 'The shell lands after everyone has moved and hits whoever is there then.' : flakTargetId ? 'The shell bursts in the air and hits only units that fly at that height.' : 'A miss lands nearby.'} The other weapons may still fire.`
               : mayKeepFiring
                 ? `Heat ${heat}. ${ORDER_LABEL[kind].fire} ends this unit's fire. Keep Shooting lets its other weapons fire at a second target, at +1 or more.`
-                : `Heat ${heat}. This unit fires at nothing else this turn.`
+                : `Heat ${heat}. This unit fires at nothing else this round.`
             : 'No weapon chosen.'}
           {strike && ' The strike is its only melee attack.'}
         </p>
       </div>
-    </Dialog>
+    </BattleOrderDialog>
   );
 }
 
 function homingHint(indirect: boolean): string {
-  return `The round hits an enemy unit marked by TAG ${indirect ? 'in the turn it lands' : 'this turn'}, up to ${HOMING_RADIUS} hexes from this hex. Without a mark it does nothing.`;
+  return `The shell hits an enemy unit marked by TAG ${indirect ? 'in the round it lands' : 'this round'}, up to ${HOMING_RADIUS} hexes from this hex. Without a mark it does nothing.`;
 }
 
 /** The dice depend on the unit, so no list of damage can be shown. */
@@ -449,7 +451,7 @@ const FLECHETTE_HINT =
 function harmlessHint(round: ArtilleryRound, indirect: boolean): string {
   const effect =
     round === 'smoke'
-      ? 'covers the hex where it lands and the six around it in heavy smoke for three more turns'
+      ? 'covers the hex where it lands and the six around it in heavy smoke for three more rounds'
       : 'lays mines in the hex where it lands';
   return `The shell ${effect} and hurts nobody. A miss lands nearby.${indirect ? ' It lands after everyone has moved.' : ''}`;
 }

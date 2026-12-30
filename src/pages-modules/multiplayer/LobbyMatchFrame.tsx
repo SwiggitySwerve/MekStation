@@ -9,15 +9,11 @@
 import Link from 'next/link';
 import { useId, useState } from 'react';
 
-import type { IUseMultiplayerSessionResult } from '@/hooks/useMultiplayerSession';
-
 import { useBattleViewport } from '@/components/common/BattleViewport';
-import { GUEST_EXIT } from '@/components/multiplayer/MatchResult';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button, Input, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { SIGN_IN_EXPIRED, SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
-import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 import { useIdentitySelector } from '@/stores/useIdentityStore';
 
 /** The head of every page around a hosted match, before the battle opens. */
@@ -159,105 +155,11 @@ export function signInEndedText(code: string | undefined): string | undefined {
   return undefined;
 }
 
-export function sessionErrorNotice(
-  session: Pick<
-    IUseMultiplayerSessionResult,
-    'error' | 'status' | 'mirrorSession'
-  >,
-): React.ReactElement | null {
-  // The board says itself that it is paused, and for whom.
-  const shownOnBoard = session.status === 'paused' && session.mirrorSession;
-  return session.error && session.status !== 'ready' && !shownOnBoard ? (
-    <Notice className="mb-1 shrink-0">
-      {session.error.code}: {session.error.reason}
-    </Notice>
-  ) : null;
-}
-
-/**
- * Room identity and navigation in the Battle menu, or immediately above
- * the loading and closed surfaces. The preview
- * warning stays one tap away in a disclosure and is the summary's accessible
- * description, so screen readers hear it without opening it.
- */
-export function LobbyMatchHeader({
-  roomCode,
-  finished,
-  finishedGuest,
-}: {
-  readonly finished?: boolean;
-  /** The home address returns guests to this board, even after the game. */
-  readonly finishedGuest?: 'result' | 'header';
-  /** Only a local room has a code to share on this computer. */
-  readonly roomCode?: string;
-}): React.ReactElement {
-  const warningId = useId();
-  const localOnlyId = useId();
-  const notice = getModeNotice('hosted');
-  return (
-    <header
-      data-testid="lobby-match-header"
-      className="relative flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm"
-    >
-      {finishedGuest === 'header' && <span>{GUEST_EXIT}</span>}
-      {!finishedGuest && (
-        <Link
-          href="/multiplayer"
-          className="text-text-theme-primary hover:text-accent inline-flex min-h-11 items-center gap-1 font-normal"
-        >
-          <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
-          Back to Multiplayer
-        </Link>
-      )}
-      {notice && (
-        <details className="group">
-          <summary
-            aria-describedby={warningId}
-            className="text-text-theme-secondary hover:text-text-theme-primary flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden"
-          >
-            <span>
-              <span>{notice.label}</span>
-              {!finished && ' · May Stop Early'}
-            </span>
-            <AppIcon
-              name="chevron-down"
-              size="inline"
-              className="group-open:rotate-180"
-              aria-hidden="true"
-            />
-          </summary>
-          <p
-            id={warningId}
-            className="border-edge-box bg-surface-deep text-text-theme-secondary rounded-control absolute top-full left-0 z-20 w-full max-w-sm border p-2 shadow-lg"
-          >
-            {notice.sentence}
-          </p>
-        </details>
-      )}
-      {roomCode && (
-        <span
-          role="group"
-          aria-label={`Local room code ${roomCode}`}
-          aria-describedby={localOnlyId}
-          className="text-text-theme-secondary flex basis-full flex-wrap items-baseline gap-x-2 px-2 in-[[role=alertdialog]]:px-0"
-        >
-          <span>
-            Local Room Code{' '}
-            <span className="font-mono select-all">{roomCode}</span>
-          </span>
-          <span id={localOnlyId}>This computer only</span>
-        </span>
-      )}
-    </header>
-  );
-}
+export { LobbyMatchHeader } from './LobbyMatchHeader';
 
 export function LobbyMatchFrame({
-  notice,
   children,
 }: {
-  /** A session failure stays visible above the board. */
-  readonly notice?: React.ReactNode;
   readonly children: React.ReactNode;
 }): React.ReactElement {
   useBattleViewport();
@@ -267,7 +169,6 @@ export function LobbyMatchFrame({
       data-layout="match"
       className="text-text-theme-primary flex h-dvh min-h-0 w-full flex-col overflow-hidden"
     >
-      {notice}
       <div
         data-testid="lobby-match-surface"
         className="flex min-h-0 flex-1 flex-col overflow-y-auto"

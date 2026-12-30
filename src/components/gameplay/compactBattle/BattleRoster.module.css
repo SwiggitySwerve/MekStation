@@ -22,44 +22,55 @@
     }
   }
 }
-.panel:is(
-  [data-battle-panel='menu'],
-  [data-battle-panel='map'],
-  [data-battle-panel='roster']
-) {
+.panel:is([data-battle-panel='menu'], [data-battle-panel='map']) {
   align-self: start;
 }
-.panel[data-battle-panel='team'] {
-  width: 15.5rem;
-}
-
-/* Turn and focus lists expand from their triggers. The phase and unit
-   controls remain available to close them, so neither needs a title bar. */
-section.panel:is([data-battle-panel='roster'], [data-battle-panel='team']) {
-  width: min(128px, 50cqw - 10px);
-  border: 0;
-  box-shadow: 0 2px 6px #0003;
-}
-/* The name pill unfolds into separate allied shortcuts on every width.
-   The surrounding field stays clear, including between the buttons. */
+/* Keep the record beside the unit it describes. */
 .battle[data-battle-root] .panel[data-battle-panel='team'] {
   width: var(--unit-name-width);
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  backdrop-filter: none;
+  max-height: min(100%, 15rem);
+}
+.battle[data-phone-battle] .panel[data-battle-panel='team'] {
+  width: 148px;
+  max-height: min(100%, round(down, 24cqmax, 44px));
+}
+.panel[data-battle-panel='team'] > [data-wheel-rim][data-scrolling] + .body {
+  scrollbar-width: none;
+  padding-right: 12px;
+  scroll-padding: 0;
+  scroll-snap-type: y proximity;
+}
+.teamList li {
+  scroll-snap-align: start;
+  display: flex;
+  align-items: center;
+}
+.teamList li button[data-unit-id] {
+  min-width: 0;
+}
+.teamList li + li {
+  position: relative;
+}
+.teamList li + li::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 1px solid var(--edge-box);
   pointer-events: none;
 }
-.battle[data-battle-root] .panel[data-battle-panel='team'] .body {
-  pointer-events: auto;
-  scrollbar-width: none;
-}
-.teamButton {
-  composes: button from './BattleButton.module.css';
+.teamList button[data-testid='compact-unit'] {
+  width: 44px;
+  justify-content: center;
 }
 .battle[data-battle-root] .teamList button {
-  height: 44px;
+  min-height: 44px;
   text-shadow: 0 1px 2px #0009;
+}
+@media (pointer: fine) {
+  .battle[data-battle-root]:not([data-phone-battle]) .teamList button {
+    min-height: 32px;
+    line-height: 16px;
+  }
 }
 @container battle (orientation:landscape) {
   .battle[data-battle-root]:not([data-phone-battle])
@@ -67,75 +78,98 @@ section.panel:is([data-battle-panel='roster'], [data-battle-panel='team']) {
     margin-inline-start: var(--tool-step);
   }
 }
-section.panel[data-battle-panel='roster'] {
-  justify-self: center;
-  width: min(11.5rem, 100cqw - 108px);
-  max-height: min(100%, 50cqh - var(--panel-top) - 66px);
-}
-@container battle (orientation: landscape) and (height < 540px) {
-  /* On a short board four turns and both morale meters would land on the
-   centre hex. Use the space alongside the lens, above the ally controls. */
-  section.panel[data-battle-panel='roster'] {
-    grid-column: between-start / between-end;
-    justify-self: start;
-    width: var(--unit-name-width);
-    max-height: 100%;
-  }
-}
-/* The full-width rail switches to a row at lg. In this panel the forces
-   and their morale always stack, with one scroller owned by the panel. */
-.roster [data-testid='tactical-turn-rail'] {
-  flex-direction: column;
-  height: auto;
-  background: transparent;
-  border: 0;
+/* The two side counts share a row above one queue. The round body owns scrolling. */
+.roster [data-battle-sides] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
   padding: 0;
   gap: 0;
+  font-size: 12px;
 }
-.roster [data-testid='rail-token-strip'],
-.roster [data-testid='rail-token-strip'] section,
-.roster [data-testid^='rail-force-'][role='list'] {
+.roster [data-force-heading] {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0;
-  padding: 0;
-  align-items: stretch;
-  overflow: visible;
-  border: 0;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
 }
-.roster [data-testid='rail-token-strip'] {
-  flex: none;
-  height: auto;
+.roster [data-force-heading] button {
+  padding: 0;
+  gap: 0;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  min-height: 44px;
+  width: 100%;
+  justify-content: flex-start;
+}
+.roster [data-force-heading] button svg {
+  width: 16px !important;
+}
+.roster [data-force-heading]:has([role='meter']) button {
+  padding-bottom: 16px;
+}
+.roster [data-force-heading] [data-testid='morale-indicator'] {
+  pointer-events: none;
+  position: absolute;
+  grid-template-columns: 1fr;
+  bottom: 4px;
+}
+.roster [data-force-heading] button[aria-expanded='true'] {
+  box-shadow: var(--selected-rim);
+}
+.roster [data-force-heading] + [data-force-heading] {
+  border-inline-start: 1px solid var(--edge-box);
+}
+.roster [role='listitem'] {
+  border-top: 1px solid var(--edge-box);
 }
 .roster [data-force-tone] {
-  height: 44px;
-  padding: 0 8px !important;
+  min-height: 44px;
+  scroll-margin-block: 4px;
+  padding: 0 8px;
   gap: 4px;
   border: 0;
   outline-offset: -2px;
   box-shadow: none;
   background: transparent;
-  font-size: 13px !important;
+  font-size: 14px;
 }
+/* Reopening Turn Order by touch can carry the trigger's keyboard focus
+   ring into the list. The next keypress clears data-pointer. */
+.battle[data-pointer] .roster button:focus,
 .roster [data-force-tone]:not(:focus-visible) {
   outline: none;
 }
 /* The viewer's force comes first. Its mark and morale keep the map's
    side colour and shape, regardless of which player opened Turn Order. */
-.unitFocus strong:where([data-side='player'], [data-side='opponent'])::before,
-.roster [data-side]::before {
+.unitFocus strong[data-side-tone]::before,
+.roster :where([data-force-tone], [data-force-heading] button)::before {
   content: '';
-  width: 7px;
-  height: 7px;
-  margin-inline: 4px 2px;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-inline: 4px 8px;
+  border: 1px solid var(--tactical-surface);
   border-radius: 50%;
   background: var(--side-color, var(--tactical-allied));
 }
-.unitFocus strong[data-side='opponent']::before,
-.roster [data-side='opponent']::before {
+.roster :where([data-force-tone], [data-force-heading] button)::before {
+  margin-inline-end: 4px;
+}
+.unitFocus strong[data-side-tone='opposing']::before,
+.roster [data-force-tone='opposing']::before,
+.roster [data-force-heading][data-tone='opposing'] button::before {
   background: var(--tactical-opposing);
-  border-radius: 1px;
+  border-radius: 0;
   transform: rotate(45deg);
+}
+.unitFocus strong[data-side-tone='side']::before,
+.roster [data-force-tone='side']::before,
+.roster [data-force-heading][data-tone='side'] button::before {
+  border-radius: 0;
 }
 .roster [data-force-tone='unassigned']::before {
   background: var(--tactical-text-secondary);
@@ -147,41 +181,22 @@ section.panel[data-battle-panel='roster'] {
 .roster [data-force-tone][aria-current] {
   background: color-mix(in srgb, var(--tactical-text-strong) 8%, transparent);
 }
-.roster [data-force-tone][aria-pressed='true'] {
-  color: var(--tactical-primary);
-}
-.roster [data-testid='morale-indicator'] {
-  align-self: stretch;
-  width: auto;
-  height: 20px;
-  gap: 0;
-  padding: 0;
-  margin: 0 4px;
-  grid-template-columns: 1fr 1fr;
-}
-.moraleCaption {
-  width: fit-content;
-  margin: -16px auto 0;
-  line-height: 18px;
-  font-size: 12px;
-  color: var(--tactical-text-secondary);
-}
-.roster [data-testid^='morale-row-'] {
-  justify-content: center;
-  gap: 4px;
+.roster [data-force-tone] [data-testid$='-label'] {
+  color: var(--tactical-text-strong);
+  font-size: 14px;
 }
 .roster [data-testid^='morale-row-'] > :first-child {
   display: none;
 }
-section.panel .teamList {
+[data-battle-window].panel .teamList {
   padding: 0;
   gap: 0;
 }
-section.panel .teamList button {
+[data-battle-window].panel .teamList button {
   padding: 0 8px;
   gap: 4px;
 }
-section.panel .teamList svg {
+[data-battle-window].panel .teamList svg {
   width: 16px;
   height: 16px;
 }
@@ -202,7 +217,7 @@ section.panel .teamList svg {
   text-align: left;
   padding: 4px 8px;
   width: 100%;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.3;
   color: var(--tactical-text-strong);
 }
@@ -210,54 +225,39 @@ section.panel .teamList svg {
   margin-right: auto;
   overflow-wrap: anywhere;
 }
-.teamList button > svg:first-child,
-.teamList button[aria-current='true'] {
-  color: var(--tactical-allied);
-}
-/* The colour of its label on the map. */
-.teamList button[data-side='opponent'] > svg:first-child {
-  color: var(--tactical-opposing);
-}
-.teamList button[aria-pressed='true'] {
-  color: var(--tactical-primary);
-}
-.teamList button[aria-pressed='true'] > svg:first-child {
-  color: inherit;
-}
-.activeDot {
-  height: 7px;
-  width: 7px;
-  border-radius: 50%;
-  background: var(--tactical-allied);
-  flex: none;
-}
-.roster p {
-  margin: 8px 12px;
-  color: var(--tactical-text-secondary);
-}
-.roster [data-testid='battle-goal-full'] {
-  display: grid;
-  gap: 2px;
-  font-size: 12px;
-  line-height: 1.3;
-}
-.roster [data-testid='battle-goal-full'] strong {
-  color: var(--tactical-text);
+.roster {
+  border-top: 1px solid var(--edge-box);
 }
 /* A phone's lists end early to leave the board clear; what is below scrolls. */
 @container battle (width < 560px) and (height < 560px) {
-  .battle[data-phone-battle]
-    .panel:is([data-battle-panel='team'], [data-battle-panel='roster']) {
-    max-height: min(100%, 176px);
+  .battle[data-phone-battle] .panel[data-battle-panel='team'] {
+    max-height: min(100%, 132px);
   }
 }
-@container battle (orientation: portrait) {
-  .battle[data-phone-battle] .panel[data-battle-panel='roster'] {
-    /* Land on a whole row. A long list remains scrollable below the bar. */
-    max-height: round(
-      down,
-      min(40cqh - 32px, 50cqh - var(--panel-top) - 66px),
-      44px
-    );
+
+.roster [data-morale-label] {
+  display: flex;
+  gap: 0;
+  align-items: center;
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  overflow: visible;
+  font-size: 12px;
+  margin: 0;
+}
+/* In the narrow list the colour and the complete morale name already
+   identify the reading. Keep Overwhelming inside its own side. */
+@container battle (width < 360px) or (height < 360px) {
+  .roster [data-morale-label] svg {
+    display: none;
   }
+}
+.roster [role='meter'] > [aria-hidden] {
+  display: none;
+}
+.roster [data-testid$='-wreck'] {
+  gap: 0;
+  line-height: 1.1;
 }

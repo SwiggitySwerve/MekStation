@@ -94,7 +94,7 @@ describe('a campaign battle', () => {
   it('proposes clearing a jammed turret, and then takes the button away', async () => {
     const battle = await jammedTankBattle();
     const view = render(<Campaign battle={battle} />);
-    await give('Clear Turret Jam', 'This unit fires no weapons this turn.');
+    await give('Clear Turret Jam', 'This unit fires no weapons this round.');
     expect(onAction.mock.calls).toEqual([[clear]]);
     view.rerender(<Campaign battle={resolveCampaignAction(battle, clear)} />);
     expect(screen.queryByRole('button', JAM)).toBeNull();
@@ -112,7 +112,7 @@ describe('a campaign battle', () => {
     const label = `Clear ${gun?.name} Jam`;
     const clearGun = { kind: 'ClearWeaponJam', unitId: playerId, weaponId };
     const view = render(<Campaign battle={battle} />);
-    await give(label, 'This unit fires no weapons this turn.');
+    await give(label, 'This unit fires no weapons this round.');
     expect(onAction.mock.calls).toEqual([[clearGun]]);
     view.rerender(
       <Campaign battle={resolveCampaignAction(battle, clearGun)} />,
@@ -139,7 +139,7 @@ describe('a campaign battle', () => {
   it('proposes switching stealth armor off, keeping the question open over the map, and then offers it on', async () => {
     const battle = stealthBattle();
     const view = render(<Campaign battle={battle} />);
-    await give('Stealth Armor Off', 'Takes effect next turn.', async () => {
+    await give('Stealth Armor Off', 'Takes effect next round.', async () => {
       await userEvent.hover(screen.getByTestId('hex-1-0'));
       await userEvent.hover(screen.getByTestId('hex-1-1'));
       expect(
@@ -399,7 +399,7 @@ it('sends the same order from the board of an online battle', async () => {
       playerAdapted={deployment.playerAdapted}
     />,
   );
-  await give('Stealth Armor Off', 'Takes effect next turn.');
+  await give('Stealth Armor Off', 'Takes effect next round.');
   expect(onSendGameIntent).toHaveBeenCalledTimes(1);
   expect(onSendGameIntent).toHaveBeenCalledWith(
     expect.objectContaining({

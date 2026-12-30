@@ -11,6 +11,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import { chooseBattleValue } from './helpers/battleChoices';
 import {
   chooseBoard,
   concede,
@@ -23,6 +24,148 @@ import {
   takeFirstTurn,
 } from './helpers/coopMission';
 import { ALLY, offerBattleBesideAlly } from './helpers/employerBattle';
+import { expectClearBoard } from './helpers/mobileBattle';
+import {
+  battlePhase,
+  closeBattlePanel,
+  openBattleDetails,
+} from './helpers/sharedBattle';
+
+async function expectGuestLoss(guest: Page) {
+  const status = battlePhase(guest);
+  await expect(status.getByText('You lost', { exact: true })).toBeVisible();
+  await expect(status).toHaveAttribute('title', 'Opponent wins');
+}
+
+async function checkMissionBoard(page: Page, role: 'host' | 'guest') {
+  const initial = page.viewportSize()!;
+  await expect(page.getByTestId('match-pause-overlay')).toBeHidden();
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() => page.getByTestId('hex-map-container').boundingBox())
+      .toEqual({ x: 0, y: 0, width, height });
+    await expect(page.getByTestId('encounter-detail-page')).toHaveCount(0);
+    const details = page.getByTestId('coop-mission-details');
+    await expect(details).toBeHidden();
+    if (width < 1440) await expectClearBoard(page, 'Co-op ' + role);
+    const path = (kind: string) =>
+      test.info().outputPath(`coop-${role}-${width}-${kind}.png`);
+    await page.screenshot({ path: path('map') });
+    if (role === 'host') await openGameMasterTools(page);
+    else await openBattleDetails(page, 'Match Details');
+    await expect(details).toBeVisible();
+    const preview = details.getByText('Preview', { exact: true });
+    await expect(preview).toHaveCount(1);
+    const access = details.getByRole('group', { name: 'Mission access' });
+    if (role === 'host') {
+      await expect(access.getByText('Game Master')).toBeVisible();
+      await expect(access.getByText('Watching')).toBeVisible();
+    } else {
+      await expect(access).toHaveCount(0);
+      await expect(
+        page.getByTestId('network-command-authority-role'),
+      ).toHaveText('Guest player');
+    }
+    const mission = details.getByRole('heading').first();
+    const fullName = await mission.innerText();
+    await expect(mission).toHaveAccessibleName(fullName);
+    await expect(mission).toHaveAttribute('title', fullName);
+    await expect(mission).toHaveCSS('text-overflow', 'ellipsis');
+    await expect(mission).toHaveCSS('white-space', 'nowrap');
+    const measureName = () =>
+      mission.evaluate((el) => ({
+        height: el.clientHeight,
+        clipped: el.scrollWidth > el.clientWidth,
+        overflows: el.scrollHeight > el.clientHeight,
+      }));
+    const folded = await measureName();
+    expect(folded.overflows).toBe(false);
+    const rules = details.getByRole('region', {
+      name: 'Rules Used in This Battle',
+    });
+    const title = rules.getByRole('heading', { name: 'Rules' });
+    await expect(details.getByText('Co-op', { exact: true })).toHaveCSS(
+      'font-weight',
+      await title.evaluate((el) => getComputedStyle(el).fontWeight),
+    );
+    const togglePreview = () =>
+      width < 1440 ? preview.tap() : preview.click();
+    await togglePreview();
+    await expect(mission).toHaveCSS('white-space', 'normal');
+    await expect(details.getByText(fullName, { exact: true })).toHaveCount(1);
+    const warning = details.getByText(/Co-op missions may fail/);
+    await expect(warning).toBeInViewport({ ratio: 1 });
+    if (width < 1440) await expectClearBoard(page, 'Co-op preview ' + role);
+    await page.screenshot({ path: path('preview') });
+    if (Math.max(width, height) < 640) {
+      const summary = details.locator('summary').filter({ hasText: 'Preview' });
+      const copy = details.getByRole('button', { name: 'Copy Encounter' });
+      // Reserve three lines for names like Diversionary Raid for the
+      // Tortuga Dominions, even when this mission has a shorter name.
+      const line = await mission.evaluate((el) =>
+        parseFloat(getComputedStyle(el).lineHeight),
+      );
+      expect(3 * line).toBeLessThanOrEqual((await copy.boundingBox())!.height);
+      await expect(summary).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(warning).toBeHidden();
+      await expect(summary).toBeFocused();
+      await expect(summary).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Space');
+      await expect(warning).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Shift+Tab');
+      await expect(copy).toBeFocused();
+      for (const control of [
+        details.getByRole('link', { name: 'Back to Missions' }),
+        copy,
+        summary,
+        details.getByRole('link', { name: 'Open campaign' }),
+      ]) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+      }
+    } else {
+      await mission.scrollIntoViewIfNeeded();
+    }
+    await expect(mission).toBeInViewport({ ratio: 1 });
+    const expanded = await measureName();
+    expect(expanded).toMatchObject({ clipped: false, overflows: false });
+    if (folded.clipped) expect(expanded.height).toBeGreaterThan(folded.height);
+    await page.screenshot({ path: path('full-name') });
+    await togglePreview();
+    await expect(mission).toHaveCSS('white-space', 'nowrap');
+    expect(await measureName()).toEqual(folded);
+    const toggle = rules.getByRole('button', { name: 'Show All Rules' });
+    await expect(rules.getByText('Default', { exact: true })).toBeVisible();
+    const box = await title.boundingBox();
+    const button = await toggle.boundingBox();
+    expect(
+      Math.abs(box!.y + box!.height / 2 - button!.y - button!.height / 2),
+    ).toBeLessThan(2);
+    await expect(
+      details.getByRole('link', { name: 'Open campaign' }),
+    ).toHaveCount(1);
+    const status = page.getByTestId('tactical-lifecycle-state');
+    await status.scrollIntoViewIfNeeded();
+    await expect(status).toBeInViewport({ ratio: 1 });
+    // The short landscape and portrait views have room for two rows.
+    if (Math.min(width, height) >= 390) {
+      await expect(
+        details.getByRole('link', { name: 'Open campaign' }),
+      ).toBeInViewport({ ratio: 1 });
+    }
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+    if (width < 1440) await expectClearBoard(page, 'Co-op details ' + role);
+    await page.screenshot({ path: path('details') });
+    await closeBattlePanel(page);
+  }
+  await page.setViewportSize(initial);
+}
 
 /**
  * Renames a force as the host; no screen does it yet. Maintenance goes off as
@@ -222,8 +365,8 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
   request,
 }) => {
   test.setTimeout(240_000);
-  const host = await (await browser.newContext()).newPage();
-  const guest = await (await browser.newContext()).newPage();
+  const host = await (await browser.newContext({ hasTouch: true })).newPage();
+  const guest = await (await browser.newContext({ hasTouch: true })).newPage();
   try {
     const { campaignId, launchPath, missionsPath } =
       await startCoopMissionCampaign(host, guest, request, 'Co-op Mission');
@@ -234,6 +377,8 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     await cutLaunchShort(host, guest, missionsPath);
     await launchAndWatch(host);
     await takeFirstTurn(guest);
+    await checkMissionBoard(host, 'host');
+    await checkMissionBoard(guest, 'guest');
     // The host leads without units. The guest's crew fights with the skills of
     // the trade a 'Mech asks for, on both screens.
     for (const units of told)
@@ -241,7 +386,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
 
     await expectOnlyHostCanConcede(guest);
     await concede(host);
-    await expect(guest.getByText('Opponent wins')).toBeVisible();
+    await expectGuestLoss(guest);
 
     await Promise.all(
       [host, guest].map((page) =>
@@ -289,7 +434,9 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
       config: { mapRadius: 8, board: { name: 'Long Pond' } },
     });
     await concede(host);
-    await expect(host.getByText('Opponent wins')).toBeVisible();
+    await expect(
+      battlePhase(host).getByText('Opponent wins', { exact: true }),
+    ).toBeVisible();
 
     // The guest stays on the dashboard while the host corrects the first.
     const ledger = `/gameplay/campaigns/${campaignId}/gm-ledger`;
@@ -323,7 +470,9 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
 
     // Last: a month of maintenance can break a 'Mech, which then stays home.
     await concede(host);
-    await expect(host.getByText('Opponent wins')).toBeVisible();
+    await expect(
+      battlePhase(host).getByText('Opponent wins', { exact: true }),
+    ).toBeVisible();
     // A correction made while the battle is still being counted is refused.
     await guest.goto(`/gameplay/campaigns/${campaignId}`);
     await expect(guest.getByText(/^2 \/ \d+ battles fought/)).toBeVisible();
@@ -359,17 +508,21 @@ test('the host has the server settle a co-op battle, and it counts for both', as
       await host.reload();
       await expect(host.getByText(/^1 \/ \d+ battles fought/)).toBeVisible();
     }).toPass({ timeout: 90_000 });
-    // The guest never left the missions page, which counts it by itself.
-    await expect(guest.getByText(/^(1 \/ 0|0 \/ 1)$/)).toBeVisible({
-      timeout: 30_000,
-    });
-    // It also tells the guest how the battle ended and how their unit came back.
+    // The guest never left the missions page. A draw leaves the initial 0 / 0
+    // unchanged, so wait for the result before checking the record.
     const result = guest.getByTestId(/^last-battle-/);
-    await expect(
-      result.getByRole('heading', {
-        name: /^Last Battle: (Victory|Defeat|Draw) in Turn \d+$/,
-      }),
-    ).toBeVisible();
+    const heading = result.getByRole('heading', { name: /^Last Battle:/ });
+    await expect(heading).toBeVisible({ timeout: 30_000 });
+    const title = await heading.innerText();
+    const outcome = /^Last Battle: (Victory|Defeat|Draw) in Turn \d+$/.exec(
+      title,
+    )?.[1];
+    if (!outcome) throw new Error(`Unexpected battle result: ${title}`);
+    const wins = Number(outcome === 'Victory');
+    const losses = Number(outcome === 'Defeat');
+    const record = guest.locator('dt:text-is("Battles Won / Lost") + dd');
+    await expect(record).toHaveText(`${wins} / ${losses}`);
+    await expect(record).toBeVisible();
     await expect(result.getByTestId(/^casualty-status-/)).toHaveCount(1);
   } finally {
     await Promise.all([host.context().close(), guest.context().close()]);
@@ -478,9 +631,13 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     // the enemy can be a vehicle, which has no heat.
     const form = host.getByTestId('networked-gm-correction');
     await openGameMasterTools(host);
-    await form.getByText('Correct a Value').click();
-    await form.getByLabel('Correction').selectOption({ label: 'Heat or Ammo' });
-    await form.getByLabel('Unit', { exact: true }).selectOption(ally);
+    await form
+      .getByRole('button', { name: 'Correct a Value', exact: true })
+      .click();
+    await chooseBattleValue(form.getByLabel('Correction', { exact: true }), {
+      label: 'Heat or Ammo',
+    });
+    await chooseBattleValue(form.getByLabel('Unit', { exact: true }), ally);
     await form.getByLabel('Heat', { exact: true }).fill('3');
     await form.getByTestId('gm-correction-apply').click();
     await expect(form.getByTestId('gm-correction-status')).toHaveText(
@@ -494,7 +651,7 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     for (const each of enemies)
       await expect(token(host, each.unitId)).toBeVisible({ timeout: 30_000 });
     await concede(host);
-    await expect(guest.getByText('Opponent wins')).toBeVisible();
+    await expectGuestLoss(guest);
     await host.goto(missionsPath);
     await expect(host.getByText('0 / 1')).toBeVisible({ timeout: 30_000 });
   } finally {

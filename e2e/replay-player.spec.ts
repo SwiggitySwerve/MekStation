@@ -15,6 +15,7 @@ import {
 import { promises as fs } from 'node:fs';
 
 import { seedCareerPilot } from './helpers/campaignSeeders';
+import { clearBoardPercent } from './helpers/mobileBattle';
 
 const COLD_NAVIGATION_TIMEOUT_MS = 60_000;
 
@@ -420,13 +421,17 @@ test.describe('Game Replay Page', () => {
     await expect(page.getByTestId('replay-loaded-source')).toContainText(
       'Loaded from match log',
     );
+    await page.getByTestId('replay-details-toggle').click();
     await expect(page.getByTestId('jsonl-loader-status')).toContainText(
       `match-log:${matchId}`,
     );
+    await page.getByRole('button', { name: 'Close Replay Details' }).click();
     await expect(page.getByTestId('replay-event-count')).toContainText(
       '3 events',
     );
-    await expect(page.getByText('Seq #0')).toBeVisible({ timeout: 10000 });
+    await expect(
+      page.locator('[role="slider"][aria-valuetext^="Event 0,"]'),
+    ).toBeVisible({ timeout: 10000 });
   });
 });
 
@@ -495,10 +500,38 @@ test.describe('Replay Library Browser Round-Trip', () => {
     await expect(page.getByTestId('back-to-library')).toBeVisible();
     const panel = page.getByTestId('quickgame-replay-panel');
     const stage = panel.getByTestId('replay-current-stage');
-    await expect(panel.getByText('Seq #0')).toBeVisible();
+    await expect(
+      panel.locator('[role="slider"][aria-valuetext^="Event 0,"]'),
+    ).toBeVisible();
     await expect(stage).toContainText('Initiative');
     await panel.getByTestId('replay-btn-step-forward').click();
     await expect(stage).toContainText('Movement');
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [568, 320],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const map = panel.getByTestId('hex-map-container');
+      await expect(map).toHaveCSS('height', height + 'px');
+      await expect(map.getByTestId('replay-controls')).toBeInViewport({
+        ratio: 1,
+      });
+      expect
+        .soft(
+          await panel.evaluate(clearBoardPercent),
+          'Library replay at ' + width,
+        )
+        .toBeGreaterThanOrEqual(70);
+      await expect(stage).toContainText('Movement');
+    }
+    // The native viewer remains open when Escape dismisses a nested menu.
+    const view = panel.getByTestId('map-view-toggle');
+    await view.click();
+    await panel.getByTestId('reset-view-btn').press('Escape');
+    await expect(view).toBeFocused();
+    await expect(panel.getByTestId('map-view-options')).toBeHidden();
     await expect(panel.getByText('Event 2 of 3')).toBeVisible();
     await expect(panel.getByText('Press Play to start')).toHaveCount(0);
     await panel.getByTestId('replay-btn-skip-back').click();
@@ -596,7 +629,9 @@ test.describe('Replay Library Browser Round-Trip', () => {
     await page.getByTestId(`replay-watch-${campaignGameId}`).click();
     await expect(page.getByTestId('back-to-library')).toBeVisible();
     await expect(page.getByTestId('quickgame-replay-panel')).toBeVisible();
-    await expect(page.getByText('Seq #0')).toBeVisible();
+    await expect(
+      page.locator('[role="slider"][aria-valuetext^="Event 0,"]'),
+    ).toBeVisible();
     const panel = page.getByTestId('quickgame-replay-panel');
     await expect(
       panel.getByRole('group', { name: /^Unit Atlas AS7-D \(MechWarrior 1\)/ }),
@@ -622,7 +657,9 @@ test.describe('Replay Library Browser Round-Trip', () => {
     );
     await page.getByTestId(`replay-watch-${encounterGameId}`).click();
     await expect(page.getByTestId('quickgame-replay-panel')).toBeVisible();
-    await expect(page.getByText('Seq #0')).toBeVisible();
+    await expect(
+      page.locator('[role="slider"][aria-valuetext^="Event 0,"]'),
+    ).toBeVisible();
   });
 });
 
@@ -646,17 +683,24 @@ async function openUploadedReplay(
     buffer: Buffer.from(buildReplayUploadFixture(events), 'utf8'),
   });
 
+  await expect(page.getByTestId('replay-loaded-source')).toContainText(
+    'Loaded from file',
+  );
+  await page.getByTestId('replay-details-toggle').click();
   await expect(page.getByTestId('jsonl-loader-status')).toContainText(
     'upload-e2e.jsonl',
   );
+  await page.getByRole('button', { name: 'Close Replay Details' }).click();
   await expect(page.getByTestId('replay-event-count')).toContainText(
     '3 events',
   );
   await expect(page.getByTestId('replay-controls')).toBeVisible();
-  await expect(page.getByText('Seq #0')).toBeVisible();
+  await expect(
+    page.locator('[role="slider"][aria-valuetext^="Event 0,"]'),
+  ).toBeVisible();
 }
 
-/** Exact playhead state: slider aria plus the `Seq #N` cursor text. */
+/** Exact playhead state: the visible slider announces the recorded event and progress. */
 async function expectCursor(
   page: Page,
   slider: Locator,
@@ -668,9 +712,8 @@ async function expectCursor(
     'aria-valuetext',
     `Event ${sequence}, ${percent}%`,
   );
-  await expect(
-    page.getByText(`Seq #${sequence}`, { exact: true }),
-  ).toBeVisible();
+  await expect(slider).toBeVisible();
+  await expect(page.getByText(/Seq #/)).toHaveCount(0);
 }
 
 interface ITouchPoint {
@@ -808,12 +851,13 @@ test.describe('Replay Keyboard Shortcuts', () => {
     const hit = page.getByTestId('key-moment-marker-visible-pilot-hit');
     await hit.click();
     await expectCursor(page, slider, 8, 50);
+    await page.getByTestId('replay-details-toggle').click();
     await expect(details).toContainText('2 / 3');
-    await expect(details.getByText('#8', { exact: true })).toBeVisible();
+    await expect(details.getByText('#8', { exact: true })).toHaveCount(0);
     await slider.press('ArrowRight');
     await expectCursor(page, slider, 90, 100);
     await expect(details).toContainText('3 / 3');
-    await expect(details.getByText('#90', { exact: true })).toBeVisible();
+    await expect(details.getByText('#90', { exact: true })).toHaveCount(0);
     await slider.press('ArrowLeft');
     await expectCursor(page, slider, 8, 50);
   });
@@ -826,6 +870,7 @@ test.describe('Replay Keyboard Shortcuts', () => {
       asCampaignBattle(buildReplayFixtureEvents('upload-e2e')),
     );
     const replay = page.getByTestId('replay-page');
+    await page.getByTestId('replay-details-toggle').click();
     await page.getByRole('button', { name: 'Battle Log' }).click();
     await expect(
       replay.getByRole('button', { name: /^Atlas Walked/ }),
@@ -840,15 +885,25 @@ test.describe('Replay Keyboard Shortcuts', () => {
     page,
   }) => {
     await openUploadedReplay(page);
+    const slider = page.getByRole('slider', { name: 'Timeline Scrubber' });
+    const details = page.getByTestId('replay-details-toggle');
 
+    // Closing Details restores focus to its button, which owns its keys.
+    await expect(details).toBeFocused();
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByText('Seq #1')).toBeVisible();
+    await expectCursor(page, slider, 0, 0);
+
+    // Exercise page shortcuts independently of any control's key bindings.
+    await details.blur();
+    await expect(details).not.toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expectCursor(page, slider, 1, 50);
 
     await page.keyboard.press('End');
-    await expect(page.getByText('Seq #2')).toBeVisible();
+    await expectCursor(page, slider, 2, 100);
 
     await page.keyboard.press('Home');
-    await expect(page.getByText('Seq #0')).toBeVisible();
+    await expectCursor(page, slider, 0, 0);
 
     await page.keyboard.press('=');
     await expect(
@@ -885,10 +940,75 @@ test.describe('Replay Keyboard Shortcuts', () => {
 // =============================================================================
 
 /**
- * Compact replay keeps the map dominant and moves the event sidebar into a
- * dismissible details surface; desktop keeps the inline sidebar.
+ * Replay opens Details on demand as a phone dialog or a desktop panel.
  */
 test.describe('Replay Responsive Layout', () => {
+  for (const path of ['/gameplay/games/demo/replay', '/gameplay/demo']) {
+    test(
+      'the camera menu stays above playback at ' + path,
+      async ({ page }, info) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await gotoAppRoute(page, path);
+        const view = page.getByTestId('map-view-toggle');
+        const menu = page.getByTestId('map-view-options');
+        for (const [width, height] of [
+          [568, 320],
+          [320, 568],
+          [390, 844],
+          [1440, 900],
+        ]) {
+          await page.setViewportSize({ width, height });
+          await view.click();
+          await expect(menu).toBeVisible();
+          await expect(menu.getByRole('button')).toHaveCount(8);
+          await page.screenshot({
+            path: info.outputPath('view-' + width + '.png'),
+          });
+          await expect
+            .soft(menu.getByTestId('reset-view-btn'))
+            .toHaveAttribute('title', 'Reset View', { timeout: 500 });
+          for (const button of await menu.getByRole('button').all()) {
+            await expect
+              .soft(button)
+              .toBeInViewport({ ratio: 1, timeout: 1000 });
+            expect
+              .soft(
+                await button.evaluate((node) => {
+                  const { x, y, width, height } = node.getBoundingClientRect();
+                  return (
+                    width >= 44 &&
+                    height >= 44 &&
+                    node.contains(
+                      document.elementFromPoint(x + width / 2, y + height / 2),
+                    )
+                  );
+                }),
+                (await button.getAttribute('aria-label')) + ' at ' + width,
+              )
+              .toBe(true);
+          }
+          if (path.endsWith('replay'))
+            expect
+              .soft(
+                await page
+                  .getByTestId('replay-page')
+                  .evaluate(clearBoardPercent),
+                'Replay view at ' + width,
+              )
+              .toBeGreaterThanOrEqual(70);
+          await page.keyboard.press('Escape');
+          await expect(menu).toBeHidden();
+          if (path.endsWith('replay') && width === 568) {
+            await page.getByTestId('replay-details-toggle').click();
+            await expect(
+              page.getByTestId('replay-battle-rules'),
+            ).toBeInViewport({ ratio: 1 });
+            await page.keyboard.press('Escape');
+          }
+        }
+      },
+    );
+  }
   const MIN_MAP_SHARE = 0.75;
   /** Clear space between a framed unit and the map edge or the transport. */
   const UNIT_FRAME_MARGIN_PX = 16;
@@ -1169,9 +1289,11 @@ test.describe('Replay Responsive Layout', () => {
 
   const SPEED_LABELS = ['0.25x', '0.5x', '1x', '2x', '4x', '8x'] as const;
 
-  /** Exactly one sequence readout, showing `sequence`. */
+  /** One timeline carries the recorded event number. */
   async function expectSequence(page: Page, sequence: number): Promise<void> {
-    await expect(page.getByText(/^Seq #\d+$/)).toHaveText(`Seq #${sequence}`);
+    await expect(
+      page.getByRole('slider', { name: 'Timeline Scrubber' }),
+    ).toHaveAttribute('aria-valuetext', new RegExp(`^Event ${sequence},`));
   }
 
   test('compact 390x844 → 740x360 keeps map, transport and position; details open and dismiss; desktop stays usable', async ({
@@ -1191,17 +1313,32 @@ test.describe('Replay Responsive Layout', () => {
     await expect(page.getByTestId('replay-event-count')).toContainText(
       '3 events',
     );
-    await expect(page.getByText('Seq #0')).toBeVisible({ timeout: 10000 });
+    await expect(
+      page.locator('[role="slider"][aria-valuetext^="Event 0,"]'),
+    ).toBeVisible({ timeout: 10000 });
 
     await expectNoPageHorizontalOverflow(page);
     await expectMapDominant(page);
     await expectTransportUsable(page);
+    const player = page.getByTestId('replay-controls');
+    const timeline = page.getByRole('slider', { name: 'Timeline Scrubber' });
+    const top = (await timeline.boundingBox())!.y;
+    const keys = (await player.boundingBox())!;
+    expect(
+      keys.y + keys.height - top,
+      'one timeline and one row of keys',
+    ).toBeLessThanOrEqual(88);
+    await expect(page.getByText(/Seq #/)).toHaveCount(0);
     await expectRecordedUnitsFramed(page, unitIds, 'portrait 390x844');
     await expectCompactHitTargets(page, 'portrait 390x844');
 
     await page.getByTestId('replay-btn-step-forward').click();
-    await expect(page.getByText('Seq #1')).toBeVisible();
-    await expect(page.getByText('Seq #1')).toBeInViewport();
+    await expect(
+      page.locator('[role="slider"][aria-valuetext^="Event 1,"]'),
+    ).toBeVisible();
+    await expect(
+      page.locator('[role="slider"][aria-valuetext^="Event 1,"]'),
+    ).toBeInViewport();
     await page.screenshot({
       path: testInfo.outputPath('replay-compact-390x844.png'),
       fullPage: false,
@@ -1328,15 +1465,21 @@ test.describe('Replay Responsive Layout', () => {
     await expect(details).toBeHidden();
     await expect(detailsToggle).toHaveAttribute('aria-expanded', 'false');
     await expect(detailsToggle).toBeFocused();
-    await expect(page.getByText('Seq #1')).toBeVisible();
+    await expect(
+      page.locator('[role="slider"][aria-valuetext^="Event 1,"]'),
+    ).toBeVisible();
 
     // --- Phone landscape ----------------------------------------------------
     await page.setViewportSize({ width: 740, height: 360 });
-    await expect(page.getByText('Seq #1')).toBeVisible();
+    await expect(
+      page.locator('[role="slider"][aria-valuetext^="Event 1,"]'),
+    ).toBeVisible();
     await expectNoPageHorizontalOverflow(page);
     await expectMapDominant(page);
     await expectTransportUsable(page);
-    await expect(page.getByText('Seq #1')).toBeInViewport();
+    await expect(
+      page.locator('[role="slider"][aria-valuetext^="Event 1,"]'),
+    ).toBeInViewport();
     await expectRecordedUnitsFramed(page, unitIds, 'rotated to 740x360');
     await expectCompactHitTargets(page, 'landscape 740x360');
 
@@ -1363,7 +1506,9 @@ test.describe('Replay Responsive Layout', () => {
     await expect(detailsToggle).toBeFocused();
 
     await page.getByTestId('replay-btn-step-forward').click();
-    await expect(page.getByText('Seq #2')).toBeVisible();
+    await expect(
+      page.locator('[role="slider"][aria-valuetext^="Event 2,"]'),
+    ).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath('replay-compact-740x360.png'),
       fullPage: false,
@@ -1389,11 +1534,12 @@ test.describe('Replay Responsive Layout', () => {
 
     // --- Desktop (rotated while details were open) --------------------------
     await page.setViewportSize({ width: 1440, height: 900 });
-    // The compact dialog gives way to the inline sidebar; no toggle remains.
+    // The selected tab stays open, with the same toggle on the wide board.
     await expect(
       page.getByRole('dialog', { name: /replay details/i }),
     ).toHaveCount(0);
-    await expect(detailsToggle).toBeHidden();
+    await expect(detailsToggle).toBeVisible();
+    await expect(detailsToggle).toHaveAttribute('aria-expanded', 'true');
     await expectSequence(page, 2);
     await expect(
       page.getByRole('slider', { name: 'Timeline Scrubber' }),
@@ -1427,6 +1573,10 @@ test.describe('Replay Responsive Layout', () => {
     const heat = page.getByRole('button', { name: /heat \+3/i });
     await inlineLogTab.focus();
     await page.keyboard.press('Tab');
+    await expect(
+      page.getByRole('button', { name: 'Close Replay Details' }),
+    ).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(opening).toBeFocused();
     await page.keyboard.press('Space');
     await expectSequence(page, 0);
@@ -1444,7 +1594,9 @@ test.describe('Replay Responsive Layout', () => {
     await expect(inlineCurrentTab).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('hex-map-container')).toBeVisible();
     await page.getByTestId('replay-btn-step-back').click();
-    await expect(page.getByText('Seq #1')).toBeVisible();
+    await expect(
+      page.locator('[role="slider"][aria-valuetext^="Event 1,"]'),
+    ).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath('replay-desktop-1440x900.png'),
       fullPage: false,

@@ -4393,6 +4393,90 @@
       "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
       "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "carbine-original": {
+      "title": "Carbine CON-1 ConstructionMech (RL) (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "powerman-original": {
+      "title": "Powerman SC XI-M-B LoaderMech MOD (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "crosscut-original": {
+      "title": "Crosscut ED-X4K LoggerMech (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "harvester-ant-original": {
+      "title": "Harvester Ant KIC-3M AgroMech MOD (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "buster-original": {
+      "title": "Buster BC XV-M HaulerMech MOD (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "uni-original": {
+      "title": "Uni ATAE-70 MilitiaMech (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "dig-king-original": {
+      "title": "Dig King RCL-1 MiningMech MOD (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "quasit-original": {
+      "title": "Quasit QUA-51T MilitiaMech (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "lumberjack-original": {
+      "title": "Lumberjack LM4/P (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "scavenger-original": {
+      "title": "Scavenger SC-V-M MilitiaMech (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "heavy-lifter-original": {
+      "title": "Heavy Lifter HCL-1MM MilitiaMech (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
+    },
+    "inquisitor-original": {
+      "title": "Inquisitor ITW-80 SecurityMech (original 3D model)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "MekStation made the 3D geometry. The licence applies only to this model. The underlying BattleTech designs and published artwork remain with their respective rights holders."
     }
   },
   "bodies": [
@@ -9373,6 +9457,50 @@
       ]
     },
     {
+      "referenceId": "buster-bc-xv-haulermech",
+      "chassis": "Buster",
+      "tonnage": 50,
+      "variantIds": [
+        "buster-bc-xv-haulermech",
+        "buster-bc-xv-m-haulermech-mod",
+        "buster-bc-xv-m-b-haulermech-mod",
+        "buster-bc-xv-m-c-haulermech-mod",
+        "buster-bc-xv-m-w-haulermech-mod",
+        "buster-bc-xxi-haulermech",
+        "buster-bc-xxi-m-haulermech-mod"
+      ],
+      "emptyRosterIds": [
+        "buster-bc-xv-haulermech",
+        "buster-bc-xxi-haulermech"
+      ],
+      "defaultModel": "buster-original",
+      "models": [
+        {
+          "id": "buster-original",
+          "name": "Unarmed body",
+          "source": "buster-original",
+          "original": "buster.stl",
+          "sourceHash": "f5a5f61dd23e03f8ec58c275f0d3bb677b0cad59f7b567bbaaad64e45084acbe",
+          "unarmed": true,
+          "armorHash": "64c616015c6b0b018e6a273e02d3c16d43e094e00d5dacffa131bf2b7608c530",
+          "board": {
+            "sha256": "8fd03107d7adcc1d7a57566a2780d3477af31fc6a68f6eb99ad59430d017c02b",
+            "bytes": 478928,
+            "triangles": 8772
+          },
+          "studio": {
+            "sha256": "abf1c3ca678ec8dea26f1e8597ba7863b541c941fc8486e49ef02507e4c63225",
+            "bytes": 1171180,
+            "triangles": 22600
+          },
+          "thumbnail": {
+            "sha256": "44825025f63bded585bf9d10079de195b3588b338228f448dce10e69ae871776",
+            "bytes": 15134
+          }
+        }
+      ]
+    },
+    {
       "referenceId": "caesar-ces-3r",
       "chassis": "Caesar",
       "tonnage": 70,
@@ -9444,6 +9572,59 @@
           "thumbnail": {
             "sha256": "3347ca5e7943bb6c4330260fa39937b60723b1c4ad8080077fa3d7963f253281",
             "bytes": 14938
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "carbine-con-1-constructionmech",
+      "chassis": "Carbine",
+      "tonnage": 30,
+      "variantIds": [
+        "carbine-con-1-constructionmech",
+        "carbine-con-1-constructionmech-rl",
+        "carbine-con-7-constructionmech",
+        "carbine-con-7m-constructionmech-mod",
+        "carbine-con-8-constructionmech",
+        "carbine-con-8h-haulermech",
+        "carbine-con-9-constructionmech",
+        "carbine-con-9m-karenna",
+        "carbine-con-9m-constructionmech-mod",
+        "carbine-con-9m-b-constructionmech-mod",
+        "carbine-con-9m-d-constructionmech-mod",
+        "carbine-con-9m-j-constructionmech-mod",
+        "carbine-con-9m-jb-constructionmech-mod"
+      ],
+      "emptyRosterIds": [
+        "carbine-con-1-constructionmech",
+        "carbine-con-7-constructionmech",
+        "carbine-con-8-constructionmech",
+        "carbine-con-8h-haulermech",
+        "carbine-con-9-constructionmech"
+      ],
+      "defaultModel": "carbine-original",
+      "models": [
+        {
+          "id": "carbine-original",
+          "name": "Unarmed body",
+          "source": "carbine-original",
+          "original": "carbine.stl",
+          "sourceHash": "ce30a5cc218ff1f41d54b53563413eb70ab65adecde196fd7d36849c41215241",
+          "unarmed": true,
+          "armorHash": "6fb01a44ccc47fd00908074eb4c7b2ba3e461ceb644c06a60a7b4b7502398a62",
+          "board": {
+            "sha256": "8eb4a656ca5d65133273041ad8bebf2febde11b1d4469b7d27ba2c1a1d059f81",
+            "bytes": 488936,
+            "triangles": 8696
+          },
+          "studio": {
+            "sha256": "ab0e8304baedf39da9569cd82d71fa5e424d33c9d61f50be0fab62229e4c339c",
+            "bytes": 899228,
+            "triangles": 16716
+          },
+          "thumbnail": {
+            "sha256": "7c2d928b96ffcbfb5cfa658d9b9d8fa898cff91aa478e8efd3618c7a1f8e7796",
+            "bytes": 12732
           }
         }
       ]
@@ -10898,21 +11079,21 @@
           "name": "Unarmed body",
           "source": "commando-original",
           "original": "Commando-COM-2D.stl",
-          "sourceHash": "bd415bb42d3fb3f27657a7b8cd4818cebc66fc138f5d67bdaa83ced8c4f98430",
+          "sourceHash": "0c7959607367daee61d737d749ea8aabca43294cd50b04430a15f81298fb6416",
           "unarmed": true,
           "board": {
-            "sha256": "24d5a76176fbac78a3dd69cb59f7fd659f11a70769d61c1b66ca7ade6267a536",
-            "bytes": 505996,
+            "sha256": "1b63e4b27a08c7faa21b6fa1872d21c2faa9b35e247d27d03e1ed7f80d1e2f39",
+            "bytes": 505660,
             "triangles": 8800
           },
           "studio": {
-            "sha256": "45bba11ab99dca8d224a3a03891725a894061e595bfbfe6b095904bdabb4b720",
-            "bytes": 1829944,
+            "sha256": "822e415fe1f81b77a1a49c8edbaa733cf14de4af6a3fb3b5a63998387ca5959f",
+            "bytes": 1830132,
             "triangles": 42000
           },
           "thumbnail": {
-            "sha256": "3ecf028a364f564bfd60654b6726e83605332f3db0585e3a07114c6f61f6db01",
-            "bytes": 10776
+            "sha256": "601cd6942613871d4f06b1b9a693e70215260d6d5a93eef68ab260ac6c6829ce",
+            "bytes": 10808
           }
         }
       ]
@@ -11677,6 +11858,65 @@
       ]
     },
     {
+      "referenceId": "crosscut-ed-x1-loggermech",
+      "chassis": "Crosscut",
+      "tonnage": 30,
+      "variantIds": [
+        "crosscut-ed-x1-loggermech",
+        "crosscut-ed-x2-flamer",
+        "crosscut-ed-x2-loggermech",
+        "crosscut-ed-x2-loggermech-rl",
+        "crosscut-ed-x2m-loggermech-mod",
+        "crosscut-ed-x4-loggermech",
+        "crosscut-ed-x4b-demolitionmech",
+        "crosscut-ed-x4d-demolitionmech",
+        "crosscut-ed-x4k-loggermech",
+        "crosscut-ed-x4m-loggermech-mod",
+        "crosscut-ed-x4m-a-loggermech-mod",
+        "crosscut-ed-x4m-e-loggermech-mod",
+        "crosscut-ed-x4m-l-loggermech-mod",
+        "crosscut-ed-x4x-loggermech",
+        "crosscut-ed-x5m-loggermech-mod",
+        "crosscut-ed-x5m-b-demolitionmech-mod",
+        "crosscut-ed-xx-ichabod",
+        "crosscut-iic-solahmamech"
+      ],
+      "emptyRosterIds": [
+        "crosscut-ed-x1-loggermech",
+        "crosscut-ed-x2-loggermech",
+        "crosscut-ed-x4-loggermech",
+        "crosscut-ed-x4b-demolitionmech",
+        "crosscut-ed-x4d-demolitionmech",
+        "crosscut-ed-x4x-loggermech"
+      ],
+      "defaultModel": "crosscut-original",
+      "models": [
+        {
+          "id": "crosscut-original",
+          "name": "Unarmed body",
+          "source": "crosscut-original",
+          "original": "crosscut.stl",
+          "sourceHash": "15a53c8ad4bed766510a75426e5c3ce2042ebcba5d7113628a26c7003025de6f",
+          "unarmed": true,
+          "armorHash": "cf699acbe12d5b8885551774eacb89d7b5e1125a82a79ee863ce77df89b373ad",
+          "board": {
+            "sha256": "48e310eedf5b6868f507bb71bd3de731ab5c628ef7316ee2fbdd5f895dc46cf8",
+            "bytes": 499984,
+            "triangles": 8760
+          },
+          "studio": {
+            "sha256": "17d176c697cee1784a2dac489636060a17328978b0aee521933537ef727be540",
+            "bytes": 1011576,
+            "triangles": 18728
+          },
+          "thumbnail": {
+            "sha256": "e2f55930281fe7c2902eee4f45bb1c2f16c6b556ad6afd9fdf330a77b4386be6",
+            "bytes": 14276
+          }
+        }
+      ]
+    },
+    {
       "referenceId": "crusader-crd-3r",
       "chassis": "Crusader",
       "tonnage": 65,
@@ -11718,21 +11958,21 @@
           "name": "Unarmed body",
           "source": "crusader-original",
           "original": "crusader.stl",
-          "sourceHash": "8df6720922c9bc72526fb1c611ebbc33c7b4cf232e4a056f262ac16da9ecd17d",
+          "sourceHash": "8f57d25b72bce18eea5f7845a34f271a25486e194b815cfff115e5c7b69538ab",
           "unarmed": true,
           "board": {
-            "sha256": "5a6151bb3cd6fb32ca9ef77dc6c5891488e89c02de19dc0a059042fa56f8ed90",
-            "bytes": 471704,
+            "sha256": "0eaa6530674799a8526d54a7c6f67b9b61a703f95a4a7e6aeb0015822814266f",
+            "bytes": 470892,
             "triangles": 8800
           },
           "studio": {
-            "sha256": "f3c4f38a9f930eb6c0eb11f9a541df1030a750018283cff72ab959e3a2306b5b",
-            "bytes": 1199060,
-            "triangles": 26084
+            "sha256": "2a519cf8e614f7516820e2be31f6c77484a9b12e4c6af6d5ca21f31942b52c5a",
+            "bytes": 1207172,
+            "triangles": 26252
           },
           "thumbnail": {
-            "sha256": "23a0cb565004c17c4b37507fb9a671c76228958a401627d1859a1c739822c4c0",
-            "bytes": 17412
+            "sha256": "2f52252e695538ab40c1bcfb99424ceaf3529a47bb549170bbcab60430549e8f",
+            "bytes": 17370
           }
         }
       ]
@@ -12067,22 +12307,22 @@
           "name": "Unarmed body",
           "source": "daishi-original",
           "original": "daishi.stl",
-          "sourceHash": "859e140c8a762b15b68a03ccf9353422bf232f242795d45c13b631cab1e3e06c",
+          "sourceHash": "c91dc02b0218df584318991eb3c16feedec43677a5ecffc1178c032a746701f7",
           "unarmed": true,
-          "armorHash": "2bd406d2f494065b16f8089a9df2eb54dd0beadbae3094caf6fc7be9bd49a97a",
+          "armorHash": "25fec2dfe00295f70f2183ef539e9678c79ff84e7ccd09c836762059cbb25d38",
           "board": {
-            "sha256": "208294d5de6c2b5bc989e5df185ab0079033ef86428f3dbb70a4601371b06cbd",
-            "bytes": 474264,
+            "sha256": "78db76ec302073d0b54eec21617578382e270ee3338853b9c2511d47667bcbd3",
+            "bytes": 475132,
             "triangles": 8656
           },
           "studio": {
-            "sha256": "797b36c7fbbb68b5d4259daeeb3c4011ed205f0decc7cc8adce0b5e9b36230e9",
-            "bytes": 1227696,
-            "triangles": 23868
+            "sha256": "834f88d9c6dedcbf839e444b607a9db3a2324ed71a7b5040bc271384f5809366",
+            "bytes": 1228224,
+            "triangles": 23876
           },
           "thumbnail": {
-            "sha256": "283fd9d1a63c03046b79bfe1c3490b60afb446b77d559470f3a58da356b17b65",
-            "bytes": 15544
+            "sha256": "094575c02164281b43843fbcec98a94e1b436dd8f163d9663ebf818330722484",
+            "bytes": 15386
           }
         }
       ]
@@ -12757,6 +12997,44 @@
       ]
     },
     {
+      "referenceId": "dig-king-rcl-1-miningmech",
+      "chassis": "Dig King",
+      "tonnage": 35,
+      "variantIds": [
+        "dig-king-rcl-1-miningmech",
+        "dig-king-rcl-1-miningmech-mod"
+      ],
+      "emptyRosterIds": [
+        "dig-king-rcl-1-miningmech"
+      ],
+      "defaultModel": "dig-king-original",
+      "models": [
+        {
+          "id": "dig-king-original",
+          "name": "Unarmed body",
+          "source": "dig-king-original",
+          "original": "dig-king.stl",
+          "sourceHash": "a991fa1508e7623a8bf19d824bab07a093b72a081a0589884470319bad3b7042",
+          "unarmed": true,
+          "armorHash": "d703ff7f55ce90bef3d413f58010d187845af84922cc309b67d8516b0dbf72db",
+          "board": {
+            "sha256": "ee14530e639edbd0d37297ecc32fb4cefffa841d11e24e5ff1f0c7ac01731c6c",
+            "bytes": 491952,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "925c9964481c3b1eeff4974219a4abaf82843888a313b24ae99bdb32e14dd9c0",
+            "bytes": 1067072,
+            "triangles": 21238
+          },
+          "thumbnail": {
+            "sha256": "a3c7b307dbba00e315c2b497e34f032c5b081d89bcedf21750e4ac0e90afd0aa",
+            "bytes": 15410
+          }
+        }
+      ]
+    },
+    {
       "referenceId": "dig-lord-rcl-4-miningmech",
       "chassis": "Dig Lord",
       "tonnage": 65,
@@ -12906,22 +13184,22 @@
           "name": "Unarmed body",
           "source": "dragonfly-original",
           "original": "dragonfly.stl",
-          "sourceHash": "3287e71032efb4ca7ab0d867d617722401bef484c83e2cd4897a8c6182b0751c",
+          "sourceHash": "971cc008be6c9f44578fe0565c5727ab2bf680718b3eb68fc02f3e0e3fcc7c35",
           "unarmed": true,
-          "armorHash": "7c50e0aaf596475e527046e13b0d57ebc940398188a485099a7e4c8c89cae524",
+          "armorHash": "92e28288a896398f746e4cd3add8a739b1ac81fedf7c16c27f3da0a598618faf",
           "board": {
-            "sha256": "4ebfcf85680d37a81dc04c50688e6ef467df2c55acef0745612acaac4b780809",
-            "bytes": 469180,
+            "sha256": "3fe56bb3b5ccebe8bde59ac8a86ab66f568a982b7a41f53cae920eef37f68dd2",
+            "bytes": 468720,
             "triangles": 8666
           },
           "studio": {
-            "sha256": "48938c7e27b46f93a05344b65ab2a5a8547b097a855c2611f2cc4c11657fa33e",
-            "bytes": 1290316,
-            "triangles": 27200
+            "sha256": "105dc403f66d7794effe068698b2e8da78d6626ef780db929a839b11cc51be8c",
+            "bytes": 1302124,
+            "triangles": 27472
           },
           "thumbnail": {
-            "sha256": "3c13e31ce3550d5dbe8adee900c247cbfdfc2a52a0642e2f566b0b3456fbad5f",
-            "bytes": 15546
+            "sha256": "13bf8d073434deb8c2708d20139cff2ad33e115de03a7a79227d866c3eb56818",
+            "bytes": 15670
           }
         }
       ]
@@ -13765,22 +14043,22 @@
           "name": "Unarmed body",
           "source": "fenris-original",
           "original": "fenris.stl",
-          "sourceHash": "d7d305b8cf9cadc7bae98de40390aa2181e23beaa611ad9c67132f5b6e7cfc6b",
+          "sourceHash": "c70142964540d17a468fb014b3db6015f870258e5602ec3eba0363fe801a71b2",
           "unarmed": true,
-          "armorHash": "924dba37ffa5c907e587bd8de5b14ac2dd0ab1a4a3f3532a622401bf89a5a673",
+          "armorHash": "2185961f8d1eed13d595fb9a9f879fc48971831fd89217233ce98fca4f555482",
           "board": {
-            "sha256": "2947b014fc4317d9d6c173399ead7197cc6ee8193ad51d9ff75326c374ce131a",
-            "bytes": 480384,
+            "sha256": "82da682127cbb914c8a4ea6f05818d4f134ea79d0680248f87f5d305da592685",
+            "bytes": 480764,
             "triangles": 8716
           },
           "studio": {
-            "sha256": "1426d2df19b4d9238e6f38749c1fce8c26ba77bf00bff86c82ea3a945e602bf3",
-            "bytes": 1184656,
+            "sha256": "c8b05105f911006ee7dc4c6d38a1dc320ae9bf86eb16d41aa53ed828d8e732eb",
+            "bytes": 1184988,
             "triangles": 23074
           },
           "thumbnail": {
-            "sha256": "3424349ed483fcd054efb43496fb00bd349edb0345789daa73348f2f4da086fd",
-            "bytes": 14596
+            "sha256": "2a37c6c876dca40f19d2e7fa66f7638fd8ed18961d77320b7f750d4cd78bc17b",
+            "bytes": 14570
           }
         }
       ]
@@ -14125,22 +14403,22 @@
           "name": "Unarmed body",
           "source": "firestarter-original",
           "original": "firestarter.stl",
-          "sourceHash": "b71b9e05dc93dfa41585dde6ce426c1f87f35ac08290a917ec55fdc8f000e50a",
+          "sourceHash": "85f9a3668faeac4b85ab9d8d54daf4257820879c17a06b87bebe730561a2f1b1",
           "unarmed": true,
-          "armorHash": "de2077ce2cb95cae0d395a3720901261187db638da10a592af08a936c36ef625",
+          "armorHash": "575a645f83fe13a300ba3a25f323476c50991d18818e8e21fd6d902594027ad9",
           "board": {
-            "sha256": "51431714dcf9e9c7c1f99359d510fcc5250c07de03e365f1e9d93f7508359317",
-            "bytes": 493164,
+            "sha256": "c0ae12c9e257755e0a35c76dcbcb10fbebd4fc8299eb64e8b8d762b5ce4e900f",
+            "bytes": 493256,
             "triangles": 8714
           },
           "studio": {
-            "sha256": "00230ccdee1ee7001e46efbcaa32f5f1d0c4966874c7019a765f34bcd293a244",
-            "bytes": 1153316,
+            "sha256": "0a60d7a3a59ec220d9b4395e8cb43c5c68f0c78f38708331df63e6b1f410190f",
+            "bytes": 1153264,
             "triangles": 21736
           },
           "thumbnail": {
-            "sha256": "6e8b60df1c277c9d6d6cef7e7d7f3e16f8147eb59068916af08d6d8082989818",
-            "bytes": 13390
+            "sha256": "76e07036af387a19a7dd9e603a537eac174d930adceec2de6d88355ea35e949c",
+            "bytes": 13274
           }
         }
       ]
@@ -15804,22 +16082,22 @@
           "name": "Unarmed body",
           "source": "griffin-60t-original",
           "original": "griffin-60t.stl",
-          "sourceHash": "d62d87746ff921499aa2abbc2d9abbe10b176a3429827489d30d4f571c4a0361",
+          "sourceHash": "7ab32badb3a8e864a3caf951ea46d4a5147c1a540476b8f9df5e8c5b8eb2c777",
           "unarmed": true,
-          "armorHash": "830e46e881619105fda8db0d62d57bef1d733d72d84c808a397d342fbb902d1d",
+          "armorHash": "8d04557ff57e4f95f952d6bd424259d9bf3f890a3bcb4377b0aa0c5f6166efd0",
           "board": {
-            "sha256": "b9e88cabc9c343305ba85bdf383e3b35d731b1faab09e8d984fd69a79a17535d",
-            "bytes": 483404,
+            "sha256": "00f68e3bd002f245ecae88e400351537b6f92d836a785c60f273b1492ee19f0f",
+            "bytes": 482560,
             "triangles": 8730
           },
           "studio": {
-            "sha256": "3b262d3ee07e0c690ccb32aae151edb38d2c580037376f0309e86f5b861f62ef",
-            "bytes": 985488,
+            "sha256": "028c1c73fc1786c1075a5b8600cd7fd13e55348f8ef8fbe21af6183935d4d71b",
+            "bytes": 985244,
             "triangles": 18652
           },
           "thumbnail": {
-            "sha256": "e7ed90a3765fa0acb768b880e317d65f34b2b85f2c3ffdec688a2a7a463bd73d",
-            "bytes": 15506
+            "sha256": "afdcc16d715899837a7a0615f6df5c5a4476b279eb5d96cd64cf8e6134f699bb",
+            "bytes": 15014
           }
         }
       ]
@@ -16605,6 +16883,43 @@
       ]
     },
     {
+      "referenceId": "harvester-ant-kic-3m-agromech-mg",
+      "chassis": "Harvester Ant",
+      "tonnage": 20,
+      "variantIds": [
+        "harvester-ant-kic-3m-agromech-mg",
+        "harvester-ant-kic-3m-agromech-mod",
+        "harvester-ant-kic-3m-b-agromech-lrm",
+        "harvester-ant-kic-3m-b-agromech-mod"
+      ],
+      "defaultModel": "harvester-ant-original",
+      "models": [
+        {
+          "id": "harvester-ant-original",
+          "name": "Unarmed body",
+          "source": "harvester-ant-original",
+          "original": "harvester-ant.stl",
+          "sourceHash": "2a4f07592c2d82dde2a63b05928b9e13c708220fdec3011fe2e50cf9ab89f6f7",
+          "unarmed": true,
+          "armorHash": "3040f1ae7aeaff70360b96ee13f3cfa3cb19b72ea55f03f75b05875c72c9bd7d",
+          "board": {
+            "sha256": "b161b4db668b93bd3589d5228eaf9af212135d3a78da10931da0fa81c9f3bf0e",
+            "bytes": 463688,
+            "triangles": 8696
+          },
+          "studio": {
+            "sha256": "19067cc7b5167873eaa9aebac08ba3246ae4142a392c4b2ba7ac1e95f1a7e68e",
+            "bytes": 991204,
+            "triangles": 18832
+          },
+          "thumbnail": {
+            "sha256": "cfa98499bf0c62599bedc608e9a0301b75c1092459bf1604a94c6e3017636dc8",
+            "bytes": 13802
+          }
+        }
+      ]
+    },
+    {
       "referenceId": "hatamoto-chi-htm-26t",
       "chassis": "Hatamoto-Chi",
       "tonnage": 80,
@@ -17364,6 +17679,45 @@
           "thumbnail": {
             "sha256": "b5da3a8e3d1c54d84c15068ea79d47f58046439ea61d24a311ee516e51aa1d49",
             "bytes": 14376
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "heavy-lifter-hcl-1-cargomech",
+      "chassis": "Heavy Lifter",
+      "tonnage": 60,
+      "variantIds": [
+        "heavy-lifter-hcl-1-cargomech",
+        "heavy-lifter-hcl-1m-cargomech-mod",
+        "heavy-lifter-hcl-1mm-militiamech"
+      ],
+      "emptyRosterIds": [
+        "heavy-lifter-hcl-1-cargomech"
+      ],
+      "defaultModel": "heavy-lifter-original",
+      "models": [
+        {
+          "id": "heavy-lifter-original",
+          "name": "Unarmed body",
+          "source": "heavy-lifter-original",
+          "original": "heavy-lifter.stl",
+          "sourceHash": "bcd43664ea7d584494394bf0178e0abe8d8d6e81fa4194fab9aa75a9356e1be1",
+          "unarmed": true,
+          "armorHash": "1f3be8135a3d061bc9c6aa345e4b118bd90e5d79a98eadcca6ec452d8ac01d28",
+          "board": {
+            "sha256": "75c74b56de5ae8952306396a3f27a68560252236e3177c274c3f86fbb7d94655",
+            "bytes": 500228,
+            "triangles": 8692
+          },
+          "studio": {
+            "sha256": "6e9e47e20990b643ec1d519b26b18e66f411740572d50b05e87dc0786327f02e",
+            "bytes": 899692,
+            "triangles": 17196
+          },
+          "thumbnail": {
+            "sha256": "28e97ec685e07aa3d270211036c358c08925c19c1334a7c48394c5346aa48cb4",
+            "bytes": 17746
           }
         }
       ]
@@ -18943,6 +19297,41 @@
       ]
     },
     {
+      "referenceId": "inquisitor-itw-80-securitymech",
+      "chassis": "Inquisitor",
+      "tonnage": 35,
+      "variantIds": [
+        "inquisitor-itw-80-securitymech",
+        "inquisitor-itw-85-securitymech"
+      ],
+      "defaultModel": "inquisitor-original",
+      "models": [
+        {
+          "id": "inquisitor-original",
+          "name": "Unarmed body",
+          "source": "inquisitor-original",
+          "original": "inquisitor.stl",
+          "sourceHash": "c07845737f88f4f2727dbe95ae104c5c4ef1361aeef1a9bb19cf138d097b5d35",
+          "unarmed": true,
+          "armorHash": "f22f03fe48f6d123b66245b924196620531d9fb832304016c08d208778cfdea4",
+          "board": {
+            "sha256": "25de198f24c29652cecb2ceeebc5e0a57a6de7c9df7deec1299e12f88e3fdf21",
+            "bytes": 504248,
+            "triangles": 8722
+          },
+          "studio": {
+            "sha256": "0f851494bd4d3c4afcf29f3aeecc6cd91c91272ec2b1e27be6fca46b970c836b",
+            "bytes": 844320,
+            "triangles": 15820
+          },
+          "thumbnail": {
+            "sha256": "9ae4e7d9725c8accbb7a650254e8705814bb44a50d8071d6906709d445bde6a1",
+            "bytes": 14232
+          }
+        }
+      ]
+    },
+    {
       "referenceId": "iron-cheetah-prime",
       "chassis": "Iron Cheetah",
       "tonnage": 100,
@@ -19269,22 +19658,22 @@
           "name": "Unarmed body",
           "source": "javelin-original",
           "original": "javelin.stl",
-          "sourceHash": "63fcfec010fb7d728dab307bc17436d95616435eb52bee9b4286b7b56314ea8c",
+          "sourceHash": "f02ff51bfacb2a7f6e6740ddf02ed117fed8abe85226d067bf829be2b3996169",
           "unarmed": true,
-          "armorHash": "c90b5b8c66a78076479e8e0e6235050446319891c874ebd879e91ddbb80ca6b1",
+          "armorHash": "4620f659ae31a3ba3ca3f702302ba83c5beb6e046cc9cb15123152eb3bdaab07",
           "board": {
-            "sha256": "35887f5fd079ee8dca1ba794246e903521bee0435b3b37d44b66a7d86027a4dc",
-            "bytes": 486136,
+            "sha256": "d57ef596ee31f43ca24fe533a5400a9def1ead933a0e4248cdad4c39ce9874eb",
+            "bytes": 486308,
             "triangles": 8720
           },
           "studio": {
-            "sha256": "a343a2b3c019f8d31e924a59e6493b8d73fa2d17d5b6019a529e4e854a5345a3",
-            "bytes": 1187592,
+            "sha256": "02279158e043bc4699846f907ed8556fe6c56f015e0d022d9cc9a5013f9f7ef6",
+            "bytes": 1187548,
             "triangles": 23764
           },
           "thumbnail": {
-            "sha256": "648eb818edf325a40e7d087bee69e8c096b41df774ea446bc27e874c9a394744",
-            "bytes": 12838
+            "sha256": "ca9249c74ab11847da6b82fc40ce28e54d7f7aeb76be774fc31933800454071c",
+            "bytes": 12902
           }
         }
       ]
@@ -20226,22 +20615,22 @@
           "name": "Unarmed body",
           "source": "koshi-original",
           "original": "koshi.stl",
-          "sourceHash": "6fabf0334b2522413ed413ddb6079a7ecf8f06ff81b3ca7c24f56c680eff4d93",
+          "sourceHash": "69ff71731f2d8979135c308d4e5a2a7e5c2da55fe99e54f35c460f260b63b057",
           "unarmed": true,
-          "armorHash": "b44b384250422c97fce798495b0d82cfb2d387f0d294aa8d44ec1474141d24ec",
+          "armorHash": "472454fa638044ef0c84968149267675ac72111efb18fccfd28931f5391a3376",
           "board": {
-            "sha256": "96c24d98ac4a90ae1d0763fb00b5e1de8e18a501e50c0931b5c93753247cd12f",
-            "bytes": 481512,
+            "sha256": "977ace485ff1c3d0e688147280f34ae722634cea8ab935e79b1348750c279e80",
+            "bytes": 481820,
             "triangles": 8682
           },
           "studio": {
-            "sha256": "887b735795b0f67df04d73562aafaf33128f2043365f5a6e7ec421f93cea360a",
-            "bytes": 1115444,
-            "triangles": 21420
+            "sha256": "21dd9ce971e2c0b659707501818f88f9fe81d98997d3bba491eea93f10df855b",
+            "bytes": 1115972,
+            "triangles": 21428
           },
           "thumbnail": {
-            "sha256": "ce53afaf60c53e0106b06a0d8536e09c333c993d09abd37cbef542ebe891a5e0",
-            "bytes": 14936
+            "sha256": "6bf7f8e041f741b6b8b1cadbced4e783d54b6936f96a5ee338cf14f5eab28579",
+            "bytes": 14806
           }
         }
       ]
@@ -21253,22 +21642,22 @@
           "name": "Unarmed body",
           "source": "loki-original",
           "original": "loki.stl",
-          "sourceHash": "f4691d3ede03bf2897c788fd641621bde405b71f93c72d4fc3deec54c9e8d691",
+          "sourceHash": "49b072ca748bad21c30c245c3c3e93f3614f8f8c990f9530c195cec58c5d1fca",
           "unarmed": true,
-          "armorHash": "b484b474e0034531019b93852b873f0d33e934f6eb5c47252dfd5030b6894aff",
+          "armorHash": "3485343e432ed5c1dc58d4749b82378f57e6ab231237fb171349fa80eb6576b4",
           "board": {
-            "sha256": "fd3a6b979b1d01815776dfa15e4994b332ed205ab796cb1f077fdea81a255b62",
-            "bytes": 482832,
+            "sha256": "5033a79f91d20c1026425a119cd09b1711a48ce927bb8a957d030aa2f6111540",
+            "bytes": 482976,
             "triangles": 8800
           },
           "studio": {
-            "sha256": "475e7db84f030af7039e1af3d1947cdf713b46d65e07985f924479cf6a793711",
-            "bytes": 1263308,
+            "sha256": "a7e296222484a6ceb4311f6b66cdc3e2aa88c317ea4402e44c15e20490e616ed",
+            "bytes": 1263356,
             "triangles": 23764
           },
           "thumbnail": {
-            "sha256": "9b4238ac5fafdd679edc46319dfeaf907c375d1e2c83723228958a0ef34674be",
-            "bytes": 14026
+            "sha256": "86a416a2cc68f4007374484df008f011e3ddf63d430bd4f1570a45f5117d90b1",
+            "bytes": 14046
           }
         }
       ]
@@ -21392,6 +21781,45 @@
           "thumbnail": {
             "sha256": "2f395f82eebbd3d5815552c83962aa47c979425a76f10db9c35cf301af114c77",
             "bytes": 14900
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "lumberjack-lm4-c",
+      "chassis": "Lumberjack",
+      "tonnage": 70,
+      "variantIds": [
+        "lumberjack-lm4-c",
+        "lumberjack-lm4-p",
+        "lumberjack-lm5-m-militiamech"
+      ],
+      "emptyRosterIds": [
+        "lumberjack-lm4-c"
+      ],
+      "defaultModel": "lumberjack-original",
+      "models": [
+        {
+          "id": "lumberjack-original",
+          "name": "Unarmed body",
+          "source": "lumberjack-original",
+          "original": "lumberjack.stl",
+          "sourceHash": "2b4c1c12ca90ef22faaeaadd4f443c4c1e5ef68275aeaed6b7450c0cd17ed757",
+          "unarmed": true,
+          "armorHash": "3234c4db179398c1bde798f8c97b5f4bcf49eb751230db26b6b8f3c105f7084d",
+          "board": {
+            "sha256": "6d7ed74580c873e6b63b332a6b14164fedc338cf13196a7bc39f11511893f6b2",
+            "bytes": 485036,
+            "triangles": 8748
+          },
+          "studio": {
+            "sha256": "2716369f7c08c27fe6660bd56a48fa14c1881128600b3b51f0831450769b4f6e",
+            "bytes": 1043844,
+            "triangles": 21348
+          },
+          "thumbnail": {
+            "sha256": "a4b288902ffc8b8f741c8028d5f21b9abd48922c297e09617067b7743bd0c88c",
+            "bytes": 15304
           }
         }
       ]
@@ -22009,22 +22437,22 @@
           "name": "Unarmed body",
           "source": "man-o-war-original",
           "original": "man-o-war.stl",
-          "sourceHash": "4adf7648598386197b8d86dbdf33202d1e927d103e126b6226e66df34a692f3a",
+          "sourceHash": "515097e077ba33abf51956e4e3d729b941e1880ef2c3d5949d18fdf188d29419",
           "unarmed": true,
-          "armorHash": "9f1af2c46be7737cac35711ff62a2fe6313ea8c4bfdd2a66f85c9940ebed69f1",
+          "armorHash": "4ea6d2434a27d78324e3c1fabce9c8f3f17b7644716b7ae7475204caae4d37b5",
           "board": {
-            "sha256": "29b0f2693840635e17babd7a96a5a1832698554d1c7803af32fbe309c3e8d15f",
+            "sha256": "861b45f79b03204754cef1b93131e277a70338fbb3511796eb2b2a1a6e332a72",
             "bytes": 475516,
             "triangles": 8660
           },
           "studio": {
-            "sha256": "5b02918257eb45df65cd858e22d7920377dd3ec669372e4210eaec6b3ebcaecc",
-            "bytes": 1167616,
-            "triangles": 22240
+            "sha256": "3850ec93a19e17175733de6f7a7b621facefa448c67e0f13d52b74bd990b8fbd",
+            "bytes": 1166128,
+            "triangles": 22232
           },
           "thumbnail": {
-            "sha256": "6b7e7d7a3e6059d2aa56da1ae2eff8d8af0237b2e5df96362c2f2937f20cb705",
-            "bytes": 13280
+            "sha256": "17c0620c4d66e07713bb22a214e59ccaaddbc46230f5fd31670c4ca44b4b74e3",
+            "bytes": 13322
           }
         }
       ]
@@ -24672,22 +25100,22 @@
           "name": "Unarmed body",
           "source": "ostroc-original",
           "original": "ostroc.stl",
-          "sourceHash": "7973975f870d05686e0a269dc145146dd90a75541ecba7921390eb749164b6f5",
+          "sourceHash": "2c48e92ad35608b20eaead36415f25ba501f47711b67b18fdd41f41bfffc109a",
           "unarmed": true,
-          "armorHash": "9445eac9eaab76ae7d42f0a3c43f8c69c4475a5dcbf0d897f8abfa0ebdcb91af",
+          "armorHash": "a5d8f8d733d2adf42dc5b9435be33996ece74abc9a9417dce1d3b765bd5ca31c",
           "board": {
-            "sha256": "c139d4b8133828529d655a70790897d07976de817a9bb1e2557b9d3c8555b892",
-            "bytes": 461932,
+            "sha256": "c83ce96d337f95cf42ed1898820086e32fbc25c8877b0858cdc0a98b004182a2",
+            "bytes": 463908,
             "triangles": 8696
           },
           "studio": {
-            "sha256": "3ef2587085aea2f2eba1a281c58d48dc45f5f19b203d3eaadb3c01650af418e5",
-            "bytes": 1276784,
-            "triangles": 24804
+            "sha256": "f342f828c8271bf2c7b1045e550ecaea7fc1160acb434b11303c3962d1991d42",
+            "bytes": 1295004,
+            "triangles": 25288
           },
           "thumbnail": {
-            "sha256": "c163e90f536f8cd9dab74e7a3d458d5cbd8ee4bb2ec4acffeadcb1ec1623e0c4",
-            "bytes": 15714
+            "sha256": "4b026f6e975090c5a5276d93c785b0adc619c2222121431d55056e914f1fd93a",
+            "bytes": 15780
           }
         }
       ]
@@ -26317,7 +26745,7 @@
         "powerman-sc-xv-haulermech",
         "powerman-sc-xvi-haulermech"
       ],
-      "defaultModel": "powerman-standard",
+      "defaultModel": "powerman-original",
       "models": [
         {
           "id": "powerman-standard",
@@ -26338,6 +26766,29 @@
           "thumbnail": {
             "sha256": "8278063cdc47e12a0553dde01d05525c14aa1561a4ccf85093776f98d77552a8",
             "bytes": 12210
+          }
+        },
+        {
+          "id": "powerman-original",
+          "name": "Unarmed body",
+          "source": "powerman-original",
+          "original": "powerman.stl",
+          "sourceHash": "4e5fbb7a35cf7306ab7e650cb97af940cff60300701aaf0bd61dae1658c3fb13",
+          "unarmed": true,
+          "armorHash": "1ecf18786cfdcd2c2c17f08843fa343069abd16acf854c00dbadbae5bae3547b",
+          "board": {
+            "sha256": "ce2a5b5c92e6d5ac6a4fde3533135735dc039cfcb14efb16874a0d1a69975cb0",
+            "bytes": 494716,
+            "triangles": 8730
+          },
+          "studio": {
+            "sha256": "7827cbf276c8364fa7ec47fdee14592ff1f10a4b61502e54dd5544c17e9e5183",
+            "bytes": 885960,
+            "triangles": 16496
+          },
+          "thumbnail": {
+            "sha256": "5190a43620a10384df8024138b5d0daa48bf9ac4671f4878638157cfddc4ab8f",
+            "bytes": 15772
           }
         }
       ]
@@ -26684,6 +27135,42 @@
           "thumbnail": {
             "sha256": "44650550d8da174f98a093cab9bac504ca258babf9818fad9a9ec5861e1bf248",
             "bytes": 14786
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "quasit-qua-51t-militiamech",
+      "chassis": "Quasit",
+      "tonnage": 45,
+      "variantIds": [
+        "quasit-qua-51m-militiamech",
+        "quasit-qua-51p-militiamech",
+        "quasit-qua-51t-militiamech"
+      ],
+      "defaultModel": "quasit-original",
+      "models": [
+        {
+          "id": "quasit-original",
+          "name": "Unarmed body",
+          "source": "quasit-original",
+          "original": "quasit.stl",
+          "sourceHash": "4c9eca5194da3113eafa8ded3000d4fd13815fe4c0dd9a06f59f9ad40ab5869a",
+          "unarmed": true,
+          "armorHash": "af10600abd5981aa77404c21329bcaa85f9c03e1aaa2e395da09001eb273767f",
+          "board": {
+            "sha256": "969ab9df846485602e9c2a2e7f4918e2d18cbef44b0451bd5554d7caae7bf632",
+            "bytes": 496992,
+            "triangles": 8748
+          },
+          "studio": {
+            "sha256": "543fcf7ffa3dd16b264ef8ce30a3a578767da9604a7205598b11da274bfa56a1",
+            "bytes": 1114768,
+            "triangles": 21040
+          },
+          "thumbnail": {
+            "sha256": "f51c3dceca18f4f5aacfa7e043381301e593fd0567033beb441e8f0029d23e97",
+            "bytes": 14520
           }
         }
       ]
@@ -28193,6 +28680,44 @@
       ]
     },
     {
+      "referenceId": "scavenger-sc-v-salvagemech",
+      "chassis": "Scavenger",
+      "tonnage": 80,
+      "variantIds": [
+        "scavenger-sc-v-salvagemech",
+        "scavenger-sc-v-m-militiamech"
+      ],
+      "emptyRosterIds": [
+        "scavenger-sc-v-salvagemech"
+      ],
+      "defaultModel": "scavenger-original",
+      "models": [
+        {
+          "id": "scavenger-original",
+          "name": "Unarmed body",
+          "source": "scavenger-original",
+          "original": "scavenger.stl",
+          "sourceHash": "b27d7a87d4f0418cd66788b95ade607bc8849f7eac3e15f0ffec9d7b1f33e367",
+          "unarmed": true,
+          "armorHash": "42e9c7dc4d4abf2f79ef3abec59466284e3ea7bbcabbee1298128de280056602",
+          "board": {
+            "sha256": "1afa32d5b3fcd25018591031531847fdcc33dcdd66ba44ff8fe3e26e30190bff",
+            "bytes": 475868,
+            "triangles": 8696
+          },
+          "studio": {
+            "sha256": "156c1d1b644410c21724d0ae553502c14551ac76bffabc888d2785c7bbd7513b",
+            "bytes": 1081932,
+            "triangles": 20184
+          },
+          "thumbnail": {
+            "sha256": "8873934c88b11a647a581177ab54b8e587cdf065532989b77048643ab912f1b3",
+            "bytes": 17860
+          }
+        }
+      ]
+    },
+    {
       "referenceId": "scorpion-scp-1n",
       "chassis": "Scorpion",
       "tonnage": 55,
@@ -29128,22 +29653,22 @@
           "name": "Unarmed body",
           "source": "shadow-hawk-original",
           "original": "shadow-hawk.stl",
-          "sourceHash": "f90257672c1a1fefb197b05a6c8fccaabc201caafe0d9512bf8e11773feb55f3",
+          "sourceHash": "39918ea842fa78d08d1b62566fc36b9c81fc009858b3197f39460917d9ed6711",
           "unarmed": true,
-          "armorHash": "aebf6a2e012b021f496304e59dbb4694920eca6e027486618cb4b8c984c46383",
+          "armorHash": "438a35712a695e050e2b3210c3f067851245fb542b22f82124bc0e5dbbb3557a",
           "board": {
-            "sha256": "d2efb98a1c7838aabe4ebd4f6c7d56eb54b8aef95f039b6b9bd5c4ced9c1e851",
-            "bytes": 503448,
+            "sha256": "9ed32701d839f5b7c685ac1f1e4b657ad22de74cf405c9d82207577182b94d5c",
+            "bytes": 503516,
             "triangles": 8764
           },
           "studio": {
-            "sha256": "79e108df04d8cd38fffbdbffdaae01bbf2adaa7b00cdd2f3bc090e1cc76cfd68",
-            "bytes": 1121288,
-            "triangles": 20604
+            "sha256": "e3e7e75b7c890fb42f5540c42d30cb3b943812169786ace299883ba621c43193",
+            "bytes": 1129300,
+            "triangles": 20836
           },
           "thumbnail": {
-            "sha256": "79cf25816bae6794264aceabb2301d7317c3ec8b05944c049f5d50f0da186843",
-            "bytes": 14058
+            "sha256": "3c84db3bf20097494e8d3523d3d30b4d5ad21862528be466740ffc9bff867231",
+            "bytes": 14626
           }
         }
       ]
@@ -32737,22 +33262,22 @@
           "name": "Unarmed body",
           "source": "thunderbolt-original",
           "original": "thunderbolt.stl",
-          "sourceHash": "ef2af9a61621b16ea82556d8658b64744679501358cad76bf3f7faa54e635c18",
+          "sourceHash": "b91e8ba88b0bed20e7fe0a4262a0ab60d34aa8819f46e34eb8c62b7783b19374",
           "unarmed": true,
-          "armorHash": "fb2d8c07573c7925ca2a3a1d8c2c794b729e88019384f2582aeb8c2e2f1b7e5a",
+          "armorHash": "8f6f17686cc8aa4227efbcd129875769f963926b0794f97cdd60e80b2d60c954",
           "board": {
-            "sha256": "36f99b9df7b67d1a867cd7bab05152f6287c0bad417ec8ade6fd1f822a66cd4f",
-            "bytes": 487048,
+            "sha256": "8c6ef4689d9a26c6a4b192ca0bf388079301786e4a1cd7c881dbe4609b4b9bef",
+            "bytes": 487480,
             "triangles": 8796
           },
           "studio": {
-            "sha256": "8a2fa40f7b637f1773ac0ffde6a3fa9b3d25f64689d4bc7772eb10af7b7efa91",
-            "bytes": 1254060,
+            "sha256": "045bd7fc25e2237cee5cdeda29048c6ff72269016b8b85c6b0a9e53189e36a19",
+            "bytes": 1254300,
             "triangles": 24188
           },
           "thumbnail": {
-            "sha256": "20f3486ccf8a794cf75eec726af045c105aa14a0a047ca54c6733ec2d987e61a",
-            "bytes": 16790
+            "sha256": "a69522f6dbbedf00956d52d4457f8ed189d736c7cf64042f6595612e3711b8ea",
+            "bytes": 15690
           }
         }
       ]
@@ -33647,22 +34172,22 @@
           "name": "Unarmed body",
           "source": "uller-original",
           "original": "uller.stl",
-          "sourceHash": "11aed5f7ea25b9c5d55bb55f2545c7faa10eb8a4144c71fa1e3805fa9f9fa8e4",
+          "sourceHash": "20d6f79f7324d303eb2b716520cd487f8a031efb66f58cb6d6be1ced954597d7",
           "unarmed": true,
-          "armorHash": "a85f52ce516ee81cb5daaaed5e6119c092455e64831775d0b54a1e35b296b34a",
+          "armorHash": "5a44bca032d50df167e79b2b09817bdd4659c1e34c8c70a97e62ae7d0376cac9",
           "board": {
-            "sha256": "cfd355bc64bc070c433b852bfa2e26043d7e9ef438b795fc420f625beeb3fb8e",
-            "bytes": 476120,
+            "sha256": "809cb7672b8ee110b0bd1c738f13a544e6047ddbf6cb57d50af210e74661e659",
+            "bytes": 476240,
             "triangles": 8750
           },
           "studio": {
-            "sha256": "11b220369a7c4c5d4327775f08360f3796b0ec1d65e2fcc5bd7c161b5c677c4a",
-            "bytes": 1169656,
+            "sha256": "95dc5ee910c52b428750c212e17e1e713a692bbe6bf8f11e6ccb8862835e57a8",
+            "bytes": 1169368,
             "triangles": 21848
           },
           "thumbnail": {
-            "sha256": "29fb111da610ef0da72161bac78d2caf7ff9b1943830e0890cc1b6a07a347fee",
-            "bytes": 16140
+            "sha256": "e80ec4d978c59d49b2ee656091066849d7aea6a68c45ec8e7a9e566716f856fd",
+            "bytes": 16624
           }
         }
       ]
@@ -33681,7 +34206,7 @@
         "uni-atae-70-cargomech",
         "uni-atae-70t-cargomech"
       ],
-      "defaultModel": "uni-atae-70-cargomech",
+      "defaultModel": "uni-original",
       "models": [
         {
           "id": "uni-atae-70-artillerymech",
@@ -33747,6 +34272,29 @@
           "thumbnail": {
             "sha256": "d35dbbce8eafcaacc05e3a3ccc3e4570fd175caaf70f0263e011aab237ecbcc8",
             "bytes": 15498
+          }
+        },
+        {
+          "id": "uni-original",
+          "name": "Unarmed body",
+          "source": "uni-original",
+          "original": "uni.stl",
+          "sourceHash": "d0a4835dddeaae9fb926a42d82872565cc9819b573b6a37272e15c9cccdb339b",
+          "unarmed": true,
+          "armorHash": "3514c07b58aaa0aa7898e0758f9c43d757374068464a00ee68c348df35b6f412",
+          "board": {
+            "sha256": "3c6c1a6c63c9a200007229b418f6db00fc0a3c707375d8dca9c0cb4960adb688",
+            "bytes": 491192,
+            "triangles": 8740
+          },
+          "studio": {
+            "sha256": "14e6437ab1fb63cb2642dcb857abad6951226def85df8ff4046459449a8ac444",
+            "bytes": 1076664,
+            "triangles": 19888
+          },
+          "thumbnail": {
+            "sha256": "20b62b2d815a807ba975efa6962e184f93ed4caa5e9a2755de0e9a8ac3204663",
+            "bytes": 18446
           }
         }
       ]
@@ -34154,21 +34702,21 @@
           "name": "Unarmed body",
           "source": "valkyrie-original",
           "original": "valkyrie.stl",
-          "sourceHash": "618438d644c746e0c4a48741c58d8efac4b1b28104ea15f63af39beea0c6f8e7",
+          "sourceHash": "af2601e46333664df627b0505db8590b85d23f80217b1b115038a748ebe8030f",
           "unarmed": true,
           "board": {
-            "sha256": "dbfde3d577cf8fe11eb7d34c5657ee321dc77de0401a0b6961473018e3a366ab",
-            "bytes": 480712,
+            "sha256": "524bae536e9ee5ae499364546ad7fd18e959cbb62fdbdb80cd241a0bbfd1ae4c",
+            "bytes": 481944,
             "triangles": 8800
           },
           "studio": {
-            "sha256": "6232a37fd28f42d4cab385c29cfe007784b452f398b0476a978cfa0ff5829aa4",
-            "bytes": 1525236,
+            "sha256": "217ba7445fd4c971c97a3632794431f0e73d0eebcb5dd7b17b776eb08a524bcb",
+            "bytes": 1525100,
             "triangles": 34516
           },
           "thumbnail": {
-            "sha256": "d42ea43cd7792f712e773ed52a2742842bc15327d80d19d82fb2b64417c9763e",
-            "bytes": 15082
+            "sha256": "7d75f494354eeb59a8919c5c6d0e6c40c0e67ae967530ff63f7293c481b6e1ec",
+            "bytes": 14378
           }
         }
       ]
@@ -35570,22 +36118,22 @@
           "name": "Unarmed body",
           "source": "wasp-original",
           "original": "wasp.stl",
-          "sourceHash": "0ae34fdbd2c1df5a95adb7dc96a0c3e7891d6b13866f6bb6691c0e97ab4c8f55",
+          "sourceHash": "4ec1d9db6e6ddb53ffbad798cb096a05fe396cb57a6e51b3f9797162d44ad20d",
           "unarmed": true,
-          "armorHash": "d0ef3ba9118f57b4acec675ca675e021cc5cc24f2dfd7c1eceeca3a0591afef4",
+          "armorHash": "068d15efd72084ef6dc9276be66b611994dbb730707ebdf7ae37eb6a7f00e107",
           "board": {
-            "sha256": "46c79a05f50153a33016ff11c45ece0f10f468159e89066095525f62dba1d4c2",
-            "bytes": 482436,
+            "sha256": "5aeb4c1e0ec0ec3de440ee79cf4b16c4115fab15f81a5bb356677c3a6ee50f5d",
+            "bytes": 480880,
             "triangles": 8710
           },
           "studio": {
-            "sha256": "3e10717ab5c455c9fa65e1dc7dcada6970a1f4796eb201ed142154042082f8ce",
-            "bytes": 1233340,
-            "triangles": 22924
+            "sha256": "6feb1cc7936806e253a637fcaacb4b1890f63b0c96eb223c5312f8dd96828e9d",
+            "bytes": 1241668,
+            "triangles": 23152
           },
           "thumbnail": {
-            "sha256": "df167753c29d3bccde694f611ea328c4d5c8cbb7bb05e509f6ef1fbb91e0651d",
-            "bytes": 14468
+            "sha256": "649e114dfe8f0f9c85c04027053c587d3157e70b503e62c4abfa2dc62157ca76",
+            "bytes": 14358
           }
         }
       ]
@@ -36446,22 +36994,22 @@
           "name": "Unarmed body",
           "source": "wolverine-original",
           "original": "wolverine.stl",
-          "sourceHash": "8ecb54658d9f09f6e0b6251c56f6f52ce92b3d2e50201ff5222a708ab94c4d02",
+          "sourceHash": "398071f8c11f02e0bfc1044ed31649f80e60d658690c0b90e1ef75e1c748e3c4",
           "unarmed": true,
-          "armorHash": "2068a915aecdeed3ec2df54752c63f61617177e0d7a50a813db965178c97377d",
+          "armorHash": "6a6c9041432ae4ec18006af0b50da0d19dbcef30b7435caa4b0b57a1306a01d2",
           "board": {
-            "sha256": "3c6ef28f3eebb4b958d02f19f95c98c0eedb043b3106e858b58e4e4f33eee675",
-            "bytes": 509248,
+            "sha256": "b7575600a44d40022fb6fa529e073bb2245b053209d81763e449f7ca8898ae7d",
+            "bytes": 509204,
             "triangles": 8800
           },
           "studio": {
-            "sha256": "d8123dcd11b72eeca0f0afb5e338b318baa15963be217c8c4989ae933a249b5c",
-            "bytes": 1107976,
-            "triangles": 21564
+            "sha256": "46fe518617332f83644894d85026179015d3e5c7bdfc3caaacfb6b98765a48a9",
+            "bytes": 1107640,
+            "triangles": 21556
           },
           "thumbnail": {
-            "sha256": "b53347251a962dfeb9f85e27760812eed7d95db3c1da3fd9537816d4354c51e7",
-            "bytes": 13514
+            "sha256": "51a87925b09867c4cba767f6ccc6abaf2af8ad4c69f0c935f7a478d3b7ccd232",
+            "bytes": 12632
           }
         }
       ]

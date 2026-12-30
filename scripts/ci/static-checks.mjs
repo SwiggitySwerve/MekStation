@@ -7,7 +7,9 @@
 //   node scripts/ci/static-checks.mjs --list   the list as JSON
 //
 // Every check runs even when another one fails. A failed check prints its whole
-// log, is named in an error annotation and in the summary, and fails the run.
+// log once: here as soon as it ends, on GitHub after the last check, below the
+// folded passing logs. It is named in the summary (on GitHub also in an error
+// annotation) and fails the run.
 //
 // On GitHub, a check with `gates` runs only while each named output of
 // scripts/ci/ci-changes.mjs is 'true' (CI_GATES, a JSON object). Without
@@ -289,6 +291,13 @@ export function summaryTable(results) {
   ].join('\n');
 }
 
+/** Prints a failed check's commands and its whole log. */
+function printFailure({ name, code, run, log }) {
+  console.log(`\n===== FAILED: ${name} (exit ${code}) =====`);
+  console.log(run.map((command) => `$ ${command}`).join('\n'));
+  console.log(log);
+}
+
 async function main(argv) {
   if (argv[0] === '--list') {
     console.log(JSON.stringify(STATIC_CHECKS, null, 2));
@@ -319,27 +328,27 @@ async function main(argv) {
   };
   const results = await runChecks(checks, {
     env,
-    onResult: ({ name, code, seconds, log }) => {
+    onResult: (result) => {
+      const { name, code, seconds, log } = result;
       const line = `${code === 0 ? 'PASS' : 'FAIL'} ${name} (${seconds.toFixed(1)} s)`;
-      if (!hosted) console.log(line);
       // A passing log is one folded group; failures print unfolded at the end.
-      else if (code === 0)
+      if (hosted && code === 0)
         console.log(`::group::${line}\n${log}\n::endgroup::`);
       else console.log(line);
+      // Someone waiting here can act on the failure while other checks run.
+      if (!hosted && code !== 0) printFailure(result);
     },
   });
   if (!process.env.RUNNER_TEMP)
     fs.rmSync(env.RUNNER_TEMP, { recursive: true, force: true });
   const failed = results.filter(({ code }) => code !== 0);
-  for (const { name, code, run, log } of failed) {
-    console.log(`\n===== FAILED: ${name} (exit ${code}) =====`);
-    console.log(run.map((command) => `$ ${command}`).join('\n'));
-    console.log(log);
-    if (hosted)
+  if (hosted)
+    for (const result of failed) {
+      printFailure(result);
       console.log(
-        `::error title=${escapeTitle(`Static check failed: ${name}`)}::${escapeData(`Run it locally: npm run check:static -- --only "${name}"`)}`,
+        `::error title=${escapeTitle(`Static check failed: ${result.name}`)}::${escapeData(`Run it locally: npm run check:static -- --only "${result.name}"`)}`,
       );
-  }
+    }
   if (process.env.GITHUB_STEP_SUMMARY)
     fs.appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,

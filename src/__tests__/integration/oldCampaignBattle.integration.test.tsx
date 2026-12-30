@@ -136,7 +136,8 @@ const HOLD = '[data-testid="compact-hold"] button';
 const PASS = '[data-testid="compact-pass"] button';
 const NEXT = 'sp-advance-phase-button';
 const TARGET = '[data-testid="compact-targets"] button:not([disabled])';
-const MELEE = '[data-testid^="physical-attack-declare-"]:not([disabled])';
+const MELEE =
+  '[data-testid^="physical-attack-preview-toggle-"]:not([disabled])';
 const MELEE_TARGET = 'button[data-testid^="physical-attack-target-"]';
 
 async function openDetails() {
@@ -214,6 +215,7 @@ describe('a campaign battle of 14 December on the current screen', () => {
   it('fires chosen weapons at one enemy', async () => {
     await open('3-weapon_attack');
     await clickId('lock-facing');
+    if (byId('target-list-toggle')) await clickId('target-list-toggle');
     await click(TARGET);
     await clickId('volley-fire-button');
     expect(given.at(-1)).toMatchObject({ kind: 'Attack', attackerId: AWESOME });
@@ -224,6 +226,7 @@ describe('a campaign battle of 14 December on the current screen', () => {
     await open('3-weapon_attack');
     await click('[data-testid^="twist-option-"]:not([aria-pressed="true"])');
     await clickId('lock-facing');
+    if (byId('target-list-toggle')) await clickId('target-list-toggle');
     await click(TARGET);
     await clickId('volley-fire-button');
     expect(given.at(-1)).toMatchObject({
@@ -287,6 +290,7 @@ describe('a campaign battle of 14 December on the current screen', () => {
     let offered: string[] = [];
     for (const start of reached) {
       await open(start);
+      if (byId('compact-orders')) await clickId('compact-orders');
       if (find(MELEE_TARGET)) await click(MELEE_TARGET);
       offered = [...document.querySelectorAll(MELEE)].map(
         (each) => each.getAttribute('data-testid')!,
@@ -302,8 +306,11 @@ describe('a campaign battle of 14 December on the current screen', () => {
     const start = battle;
     for (const order of offered) {
       await open(start);
+      await clickId('compact-orders');
       await click(MELEE_TARGET);
       await clickId(order);
+      expect(given).toEqual([]);
+      await clickId('physical-forecast-confirm-button');
       expect(given).toEqual([
         expect.objectContaining({ kind: 'Physical', attackerId: LOCUST }),
       ]);
@@ -411,6 +418,7 @@ describe('other units in a campaign battle without turns', () => {
       ),
     );
     if (byId('lock-facing')) await clickId('lock-facing');
+    if (byId('target-list-toggle')) await clickId('target-list-toggle');
     await click(TARGET);
     const ultra = '[data-testid^="weapon-pick-"][data-weapon-id*="ultra-ac"]';
     await click(ultra);
@@ -657,6 +665,7 @@ it.each([
       } else if (phase === GamePhase.WeaponAttack) {
         order = 'hold fire';
         if (byId('lock-facing')) await clickId('lock-facing');
+        if (byId('target-list-toggle')) await clickId('target-list-toggle');
         if (find(TARGET)) await click(TARGET);
         if (byId('volley-fire-button')?.disabled === false) {
           order = 'fire';
@@ -664,10 +673,13 @@ it.each([
         } else await clickId('volley-hold-fire-button');
       } else {
         order = 'melee';
-        if (!find(PASS) && !find(MELEE_TARGET)) await clickId('compact-orders');
+        if (byId('compact-orders')?.getAttribute('aria-expanded') === 'false')
+          await clickId('compact-orders');
         if (find(MELEE_TARGET)) await click(MELEE_TARGET);
-        if (find(MELEE)) await click(MELEE);
-        else {
+        if (find(MELEE)) {
+          await click(MELEE);
+          await clickId('physical-forecast-confirm-button');
+        } else {
           // A phone keeps Pass with the melee orders.
           if (!find(PASS)) await clickId('compact-orders');
           await click(PASS);

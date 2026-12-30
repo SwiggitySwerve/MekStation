@@ -22,6 +22,7 @@ import { HEX_SIZE, HEX_COLORS } from '@/constants/hexMap';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { useSideLook } from '../battleSidesContext';
 import {
   DestroyedCrossOverlay,
   TOKEN_BODY_OUTLINE_COLOR,
@@ -72,13 +73,14 @@ export const BattleArmorToken = React.memo(function BattleArmorToken({
   eventState,
   mountedBadge = false,
 }: BattleArmorTokenProps): React.ReactElement {
+  const { paint } = useSideLook(token.side);
   const isDestroyed = token.isDestroyed || eventState.destroyed;
   // trooperCount is wired from IBattleArmorCombatState surviving troopers
   // via the unitStateToToken adapter.
   const count = Math.max(1, Math.min(6, token.trooperCount));
   const positions = trooperPositions(count);
 
-  const dotColor = tokenSideBodyColor(token.side, false);
+  const dotColor = tokenSideBodyColor(paint, false);
   const ringColor = selectionTargetRingColor(token);
 
   if (mountedBadge) {

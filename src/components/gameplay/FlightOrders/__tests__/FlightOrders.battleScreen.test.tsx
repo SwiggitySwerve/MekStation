@@ -37,6 +37,8 @@ it.each(BATTLES)(
   (_name, sequencedTurns) => {
     showBattle(flightBattle({}, {}, { sequencedTurns, atlasMoved: true }));
     expect(screen.getByRole('group', { name: 'Flight Orders' })).toBeVisible();
+    const header = screen.getByTestId('compact-panel').querySelector('header');
+    expect(header).toHaveTextContent(/^Flight$/);
     expect(screen.queryByTestId('movement-intent-composer')).toBeNull();
     expect(screen.getByRole('button', { name: 'Fly' })).toBeEnabled();
     expect(

@@ -187,7 +187,7 @@ export function KeyboardShortcutsHelp({
       <div className="grid grid-cols-2 gap-x-4 gap-y-1">
         {KEYBOARD_SHORTCUTS.map(({ key, description }) => (
           <div key={key} className="flex items-center gap-2">
-            <kbd className="bg-surface-raised/50 border-edge-box rounded-tag min-w-[24px] border px-2 py-0.5 text-center font-mono text-xs">
+            <kbd className="min-w-6 px-1 py-1 text-center font-mono text-xs">
               {key}
             </kbd>
             <span>{description}</span>

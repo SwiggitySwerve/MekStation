@@ -201,7 +201,10 @@ describe('ReplayTimeline scrubber input', () => {
     ];
     const { slider } = renderHarness(recording);
     const damage = screen.getByTestId('key-moment-marker-loss');
+    expect(damage).toHaveAccessibleName('Unit Destroyed — Turn 1');
     fireEvent.click(damage);
+    expect(screen.queryByText(/Seq #/)).toBeNull();
+    expect(slider).toHaveAttribute('aria-valuetext', 'Event 12, 50%');
     expect(currentIndex()).toBe(2);
     expect(screen.getByTestId('harness-sequence')).toHaveTextContent(/^12$/);
     expect(slider).toHaveAttribute('aria-valuenow', '50');

@@ -1,7 +1,9 @@
+import { BattleViewer } from '../../battleSidesContext';
 import * as H from './UnitTokenForType.test-helpers';
 
 const {
   Facing,
+  GameSide,
   MovementType,
   React,
   UnitTokenForType,
@@ -65,7 +67,11 @@ describe('UnitTokenForType movement animation integration', () => {
     expect(useAnimationQueue.getState().isActive).toBe(false);
   });
 
-  it('renders the jump arc in the jump MP color after fade-in starts', () => {
+  it.each([
+    [GameSide.Player, 'var(--tactical-allied)'],
+    [GameSide.Opponent, 'var(--tactical-opposing)'],
+    [GameSide.Third, '#a855f7'],
+  ] as const)('colours Alpha’s jump for %s', (viewer, ink) => {
     const restoreRaf = installRafMock();
     const token = makeToken({
       unitId: 'jumping-mech',
@@ -85,18 +91,20 @@ describe('UnitTokenForType movement animation integration', () => {
     const movementAnimation = useAnimationQueue.getState().active[0];
 
     renderInSvg(
-      <UnitTokenForType
-        token={token}
-        onClick={jest.fn()}
-        movementAnimation={movementAnimation}
-      />,
+      <BattleViewer.Provider value={viewer}>
+        <UnitTokenForType
+          token={token}
+          onClick={jest.fn()}
+          movementAnimation={movementAnimation}
+        />
+      </BattleViewer.Provider>,
     );
 
     flushRafFrame(0);
     flushRafFrame(50);
 
     const arc = screen.getByTestId('jump-arc-jumping-mech');
-    expect(arc).toHaveAttribute('stroke', '#3b82f6');
+    expect(arc).toHaveAttribute('stroke', ink);
     expect(Number(arc.getAttribute('opacity'))).toBeGreaterThan(0);
 
     restoreRaf();

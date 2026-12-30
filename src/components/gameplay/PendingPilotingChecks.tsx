@@ -11,7 +11,7 @@ export function PendingPilotingChecks({
   if (checks.length === 0) return null;
   return (
     <section className="mb-4" aria-label="Pending piloting checks">
-      <h3 className="text-text-theme-primary mb-2 text-sm font-bold">
+      <h3 className="text-text-theme-primary mb-2 text-sm font-semibold">
         PENDING PILOTING CHECKS
       </h3>
       <p className="text-text-theme-secondary text-sm">

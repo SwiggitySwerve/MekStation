@@ -75,7 +75,7 @@ describe('the notice that the own side found a unit', () => {
     );
     const { rerender, container } = render(map({}));
     rerender(map({ 'red-1': contact('identified') }));
-    expect(notice()?.style.borderColor).toBe(
+    expect(notice()?.querySelector('svg')?.style.color).toBe(
       tabletopSideColor(GameSide.Opponent),
     );
     const highlighted = () => container.querySelectorAll('[data-newly-found]');

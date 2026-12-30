@@ -30,7 +30,11 @@ export function RecordButton({
       {...open}
       aria-label={label}
     >
-      <AppIcon name="notebook" className="size-5 shrink-0" />
+      <RecordMark />
     </button>
   );
+}
+
+export function RecordMark(): React.ReactElement {
+  return <AppIcon name="notebook" size="control" />;
 }

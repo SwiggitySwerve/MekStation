@@ -35,7 +35,8 @@ export function searchCountLabel(
   return `${activePosition + 1} of ${matchCount}`;
 }
 
-const STEP_BUTTON_CLASSES = `text-text-theme-muted hover:text-text-theme-primary rounded disabled:opacity-40 ${FOCUS_RING_INSET_CLASSES}`;
+const STEP_BUTTON_CLASSES =
+  'text-text-theme-muted hover:text-text-theme-primary rounded-tag disabled:opacity-40';
 const STEP_BUTTON_SIZE = {
   compact: 'p-1',
   large: 'grid size-11 place-items-center',
@@ -58,14 +59,16 @@ export function EventLogSearchBar({
   const countId = useId();
   const count = searchCountLabel(query, matchCount, activePosition);
   const noMatches = matchCount === 0;
-  const stepClasses = `${STEP_BUTTON_CLASSES} ${large ? STEP_BUTTON_SIZE.large : STEP_BUTTON_SIZE.compact}`;
+  // The drawer's BattleLayer owns keyboard focus for its buttons and input.
+  const focus = large ? '' : FOCUS_RING_INSET_CLASSES;
+  const stepClasses = `${STEP_BUTTON_CLASSES} ${large ? STEP_BUTTON_SIZE.large : STEP_BUTTON_SIZE.compact} ${focus}`;
 
   return (
     <div
       className={
         large
           ? 'flex shrink-0 items-center gap-1 px-3 py-2'
-          : 'border-border-theme-subtle flex items-center gap-1 border-t px-2 py-1'
+          : 'border-edge-box flex items-center gap-1 border-t px-2 py-1'
       }
       data-testid="event-log-search-bar"
     >
@@ -92,7 +95,7 @@ export function EventLogSearchBar({
         }}
         placeholder={large ? 'Search battle history' : 'Search Events'}
         aria-describedby={countId}
-        className={`border-border-theme-subtle bg-surface-raised text-text-theme-primary min-w-0 flex-1 rounded border ${large ? 'min-h-11 px-3 text-sm' : 'px-2 py-0.5 text-xs'} ${FOCUS_RING_INSET_CLASSES}`}
+        className={`border-edge-box text-text-theme-primary rounded-tag min-w-0 flex-1 border bg-transparent ${large ? 'min-h-11 px-3 text-sm' : 'px-2 py-0.5 text-xs'} ${focus}`}
         data-testid="event-log-search"
       />
       <span

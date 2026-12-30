@@ -3,8 +3,12 @@
 import React, { useLayoutEffect, useRef } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
-import { FOCUS_RING } from './DemoInspector.timeline';
+import { useBattleViewer } from '../battleSidesContext';
+import { sideLook } from '../sideLook';
+import styles from './DemoActionLine.module.css';
+import { FOCUS_RING, InspectorList } from './DemoInspector.timeline';
 import {
   type IDemoUnitChange,
   demoUnitChange,
@@ -41,6 +45,7 @@ export function DemoUnitsPanel({
 }): React.ReactElement {
   const step = scenario.steps[playback.index];
   const resultShown = useDemoResult(playback.clock, step);
+  const viewer = useBattleViewer();
   const listRef = useRef<HTMLDivElement>(null);
 
   // A manual selection takes precedence over following the current action.
@@ -53,10 +58,10 @@ export function DemoUnitsPanel({
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!visible || !list || !followed) return;
-    const card = Array.from(
+    const row = Array.from(
       list.querySelectorAll<HTMLElement>('[data-unit-id]'),
     ).find((el) => el.dataset.unitId === followed);
-    if (card) return followInspectorRow(list, card);
+    if (row) return followInspectorRow(list, row);
     return undefined;
   }, [followed, visible]);
 
@@ -88,17 +93,22 @@ export function DemoUnitsPanel({
   );
 
   return (
-    <div
-      ref={listRef}
-      className="h-full min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain"
-    >
+    <InspectorList listRef={listRef} units>
       {step.review && (
         <p className="sr-only">
           Shot Review · {step.review.number} of {step.review.count}
         </p>
       )}
-      {renderTeam('Allied', teams.allied, 'bg-tactical-allied')}
-      {renderTeam('Opposing', teams.opposing, 'bg-tactical-opposing')}
+      {renderTeam(
+        'Allied',
+        teams.allied,
+        sideLook(GameSide.Player, viewer).markClass,
+      )}
+      {renderTeam(
+        'Opposing',
+        teams.opposing,
+        sideLook(GameSide.Opponent, viewer).markClass,
+      )}
       {resultShown && step.volley && (
         <VolleyBreakdown
           scenario={scenario}
@@ -107,10 +117,10 @@ export function DemoUnitsPanel({
           onReview={onReview}
         />
       )}
-      <p className="text-tactical-text-secondary px-3 py-1.5 text-xs">
+      <p className="text-tactical-text-secondary px-[8px] py-[4px] text-xs">
         Fictional units. Models illustrate roles.
       </p>
-    </div>
+    </InspectorList>
   );
 }
 
@@ -134,9 +144,9 @@ function VolleyBreakdown({
     <section
       aria-label="Volley Results"
       data-testid="demo-volley-breakdown"
-      className="border-tactical-border mt-1 border-t"
+      className={styles.reviews}
     >
-      <h3 className="text-tactical-text-muted px-3 py-1 text-[11px] font-semibold tracking-wide uppercase">
+      <h3 className="text-tactical-text-muted px-3 py-1 text-xs font-semibold tracking-wide uppercase">
         Review Shots
       </h3>
       {volley.map((shot) => {
@@ -150,7 +160,7 @@ function VolleyBreakdown({
             type="button"
             disabled={review < 0}
             onClick={() => onReview(review)}
-            className={`hover:bg-tactical-surface-hover border-tactical-border block min-h-11 w-full border-t px-3! py-1! text-left text-xs! ${FOCUS_RING}`}
+            className={`hover:text-tactical-text-strong border-tactical-border block min-h-11 w-full border-t px-3 py-1 text-left text-xs ${FOCUS_RING}`}
           >
             <span className="text-tactical-text-strong block font-semibold">
               {demoUnitName(lock, attackerId)} → {demoUnitName(lock, targetId)}
@@ -168,7 +178,7 @@ function VolleyBreakdown({
                 {impactLabel(shot.impact)}
               </span>
             </span>
-            <span className="text-tactical-text-muted block text-[11px] tabular-nums">
+            <span className="text-tactical-text-muted block tabular-nums">
               Needed {toHitNumber}+ · Rolled {roll}
             </span>
           </button>
@@ -199,22 +209,22 @@ function TeamSection({
   const down = members.filter(isDemoUnitDestroyed).length;
   return (
     <div role="group" aria-labelledby={headingId}>
-      <div className="bg-tactical-surface-raised border-tactical-border text-tactical-text-muted sticky top-0 z-10 flex h-[1.375rem] items-center gap-2 border-b px-3 text-[11px] font-semibold tracking-wider uppercase">
-        <span
-          aria-hidden="true"
-          className={`size-2 rounded-full ${dotClass}`}
-        />
+      <div
+        className={`${styles.team} border-tactical-border text-tactical-text-muted flex h-7 items-center gap-2 border-b px-3 text-xs font-semibold tracking-wider uppercase`}
+      >
+        <span aria-hidden="true" className={`size-2 ${dotClass}`} />
         <h3 id={headingId}>{label}</h3>
         <span className="ml-auto font-normal tracking-normal normal-case tabular-nums">
           {members.length} {members.length === 1 ? 'unit' : 'units'}
           {down > 0 ? ` · ${down} down` : ''}
         </span>
       </div>
-      <ul className="divide-tactical-border divide-y">
+      <ul>
         {members.map((unit) => (
           <li key={unit.token.unitId}>
-            <UnitCard
+            <UnitRow
               unit={unit}
+              dotClass={dotClass}
               change={
                 resultShown ? demoUnitChange(step, unit.token.unitId) : null
               }
@@ -228,13 +238,15 @@ function TeamSection({
   );
 }
 
-function UnitCard({
+function UnitRow({
   unit,
+  dotClass,
   change,
   selected,
   onSelect,
 }: {
   readonly unit: IDemoUnit;
+  readonly dotClass: string;
   readonly change: IDemoUnitChange | null;
   readonly selected: boolean;
   readonly onSelect: (id: string | null) => void;
@@ -247,15 +259,16 @@ function UnitCard({
       data-unit-id={token.unitId}
       aria-pressed={selected}
       onClick={() => onSelect(selected ? null : token.unitId)}
-      className={`flex min-h-11 w-full flex-col gap-0.5 px-3! py-1! text-left transition-colors ${FOCUS_RING} ${
+      className={`${styles.unit} border-tactical-border flex w-full flex-col gap-0.5 border-b text-left transition-colors ${FOCUS_RING} ${
         selected
-          ? 'bg-tactical-primary/15 shadow-[inset_3px_0_0_var(--color-tactical-primary)]'
-          : 'hover:bg-tactical-surface-hover'
+          ? 'border-l-tactical-text-strong border-l-4'
+          : 'hover:text-tactical-text-strong'
       }`}
     >
-      <span className="flex w-full flex-wrap items-baseline gap-x-2">
+      <span className={styles.status}>
+        <span aria-hidden="true" className={`${styles.side} ${dotClass}`} />
         <span
-          className={`text-sm font-medium [overflow-wrap:anywhere] ${
+          className={`${styles.name} text-sm font-normal [overflow-wrap:anywhere] ${
             destroyed
               ? 'text-tactical-text-muted line-through'
               : 'text-tactical-text-strong'
@@ -263,18 +276,18 @@ function UnitCard({
         >
           {token.name}
         </span>
-        <span className="text-tactical-text-muted shrink-0 text-[11px]">
+        <span className="text-tactical-text-muted shrink-0 text-xs">
           {token.designation}
         </span>
         <span className="ml-auto">
           {destroyed ? (
-            <span className="text-tactical-danger text-[11px] font-semibold tracking-wide uppercase">
+            <span className="text-tactical-danger text-xs font-semibold tracking-wide uppercase">
               <span>Destroyed</span>
               {token.armorPipState?.locations.centerTorso === 'destroyed' &&
                 ' · Center Torso'}
             </span>
           ) : (
-            <span className="text-tactical-text-secondary inline-flex items-center gap-1 text-[11px] tabular-nums">
+            <span className="text-tactical-text-secondary inline-flex items-center gap-1 text-xs tabular-nums">
               <AppIcon
                 name="flame"
                 size="inline"
@@ -301,7 +314,7 @@ function UnitCard({
       />
       {unit.loadout.length > 0 ? (
         <span
-          className={`text-tactical-text-muted text-xs leading-snug [overflow-wrap:anywhere] ${destroyed ? 'line-through' : ''}`}
+          className={`${styles.loadout} text-tactical-text-muted text-xs leading-snug [overflow-wrap:anywhere] ${destroyed ? 'line-through' : ''}`}
         >
           {unit.loadout.join(' · ')}
         </span>
@@ -318,7 +331,7 @@ function Delta({
   if (value === 0) return null;
   const tone = value < 0 ? 'text-tactical-danger' : 'text-tactical-warning';
   return (
-    <span className={`${tone} font-medium tabular-nums`}>
+    <span className={`${tone} font-normal tabular-nums`}>
       {value > 0 ? `+${value}` : `\u2212${Math.abs(value)}`}
     </span>
   );
@@ -339,11 +352,13 @@ function Gauge({
 }): React.ReactElement {
   const percent = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
   return (
-    <span className="grid w-full grid-cols-[3.75rem_1fr_auto] items-center gap-2 text-[11px]">
+    <span
+      className={`${styles.gauge} grid w-full grid-cols-[3.75rem_1fr_auto] items-center gap-2 text-xs`}
+    >
       <span className="text-tactical-text-muted">{label}</span>
       <span
         aria-hidden="true"
-        className="bg-tactical-surface-hover h-1 overflow-hidden rounded-full"
+        className="bg-tactical-border h-1 overflow-hidden rounded-full"
       >
         <span
           className={`block h-full rounded-full ${barClass}`}

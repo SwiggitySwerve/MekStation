@@ -27,8 +27,8 @@ export function ComparisonStage({
   return (
     <div
       className={
-        'border-tactical-border bg-surface-deep grid cursor-grab touch-pan-y border-y px-1 pb-3 select-none active:cursor-grabbing ' +
-        (reference ? 'grid-cols-2' : 'grid-cols-1')
+        'border-tactical-border bg-surface-deep grid cursor-grab touch-pan-y border-t px-1 select-none active:cursor-grabbing ' +
+        (reference ? 'grid-cols-2 pb-3' : 'grid-cols-1 pb-1 sm:pb-3')
       }
       onPointerDown={(event) => {
         if (event.button !== 0) return;
@@ -61,18 +61,14 @@ export function ComparisonStage({
             className={
               (reference
                 ? 'h-[clamp(10rem,39vw,21rem)]'
-                : 'h-[min(80vw,42dvh)]') +
+                : 'h-[min(70vw,29dvh)]') +
               ' w-full sm:h-[clamp(15rem,34vw,24rem)] lg:h-[clamp(15rem,39vh,26rem)]'
             }
           >
             {panel.model}
           </div>
           <figcaption
-            className={
-              (panel === reference
-                ? 'text-tactical-text-secondary'
-                : 'text-tactical-primary') + ' mt-1 text-sm font-semibold'
-            }
+            className={`mt-1 text-sm font-semibold ${panel === reference ? 'text-tactical-text-secondary' : 'text-tactical-primary'} ${reference ? '' : 'order-first sm:order-last'}`}
           >
             {panel.label}
           </figcaption>
