@@ -147,10 +147,10 @@ const CLOSE_SERVICE_RESTART = 1012;
 // what holds up every answer, and when it does so even if requests never pause.
 const QUIET_MS = 500;
 const QUIET_LATEST_MS = 10_000;
-// The least time between two battles recovered at the start. A page needs
-// several turns of the event loop, so a single one would leave it waiting for
-// all of them. Short where somebody waits for the battles.
-const BETWEEN_BATTLES_MS = 25;
+// The least time between two battles recovered at the start, for what came
+// meanwhile. A page needs several turns of the event loop, so a single one
+// would leave it waiting for all of them.
+const LET_IN_MS = 25;
 
 /**
  * The path and query of a request target, as sent and not normalized. A proxy
@@ -367,7 +367,7 @@ async function startMultiplayerHttpServer({
   async function recoverBattles(matchIds) {
     for (const [index, matchId] of matchIds.entries()) {
       if (index > 0)
-        await new Promise((resolve) => setTimeout(resolve, BETWEEN_BATTLES_MS));
+        await new Promise((resolve) => setTimeout(resolve, LET_IN_MS));
       try {
         await loadRecoveredRuntime();
       } catch {
@@ -798,9 +798,11 @@ async function startMultiplayerHttpServer({
   /**
    * Wait until nobody has asked for anything for a while. The first page goes
    * first, with all its parts: between two of them the server is idle too, only
-   * not for long.
+   * not for long. Requests that came while the server was busy are let in
+   * before it judges: until then it does not know of them.
    */
   async function quiet(latest) {
+    await new Promise((resolve) => setTimeout(resolve, LET_IN_MS).unref());
     for (;;) {
       const now = performance.now();
       const pause = unanswered.size > 0 ? 0 : now - lastAnswered;

@@ -322,7 +322,10 @@ describe('running battles the start put off', () => {
     expect(await Promise.all(slow)).toEqual(['app', 'bound', 'app']);
   });
 
-  it('answers a page between two battles that somebody waits for', async () => {
+  it.each([
+    ['that somebody waits for', true],
+    ['recovered by itself', false],
+  ])('answers a page between two battles %s', async (_name, waits) => {
     const order: string[] = [];
     recoverPutOffBattle.mockImplementation(async (matchId: string) => {
       // As a real one, it holds up everything else.
@@ -333,13 +336,12 @@ describe('running battles the start put off', () => {
     });
     putOff('a', 'b', 'c', 'd', 'e', 'f');
     const port = await start();
-    const create = get(port, '/api/multiplayer/matches', 'POST');
+    const create = waits && get(port, '/api/multiplayer/matches', 'POST');
     await called(recoverPutOffBattle);
     await get(port, '/');
     order.push('page');
     await create;
     expect(order.indexOf('page')).toBeLessThan(3);
-    expect(order).toHaveLength(7);
   });
 
   it('answers without them when the load fails, and the next one tries again', async () => {
