@@ -124,7 +124,28 @@ describe('JsonlFileLoader component', () => {
       expect(status).toHaveTextContent('sim-42.jsonl');
       expect(status).toHaveTextContent('50 events');
       expect(status).toHaveTextContent('turns 1–12');
+      expect(screen.getByText('sim-42.jsonl')).not.toHaveClass('font-mono');
     });
+  });
+
+  it('shows just the turn range when the viewer already gives the event count', () => {
+    render(
+      <JsonlFileLoader
+        onEventsLoaded={jest.fn()}
+        onClearUpload={jest.fn()}
+        uploadedFilename="sample.jsonl"
+        minTurn={0}
+        maxTurn={12}
+      />,
+    );
+    const status = screen.getByTestId('jsonl-loader-status');
+    expect(status).toHaveTextContent(/turns 0.*12/i);
+    expect(status).not.toHaveTextContent(/events?/i);
+    expect(
+      screen
+        .getByTestId('jsonl-loader-clear')
+        .querySelector('[data-icon-name="media-eject"]'),
+    ).not.toBeNull();
   });
 
   describe('drop zone wiring', () => {

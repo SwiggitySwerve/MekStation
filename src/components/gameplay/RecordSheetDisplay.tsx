@@ -11,7 +11,7 @@ import type {
   IPilotHitPayload,
 } from '@/types/gameplay';
 
-import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
+import { QuirkList } from '@/components/units/QuirkList';
 import {
   GameEventType,
   GameSide,
@@ -24,6 +24,8 @@ import { shownHits } from '@/utils/gameplay/crewSeats';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
+import { ArmorOverview, armorOverviewRows } from './ArmorOverview';
+import { roundWording } from './battleLog/roundLabel';
 import { SheetNavigation } from './compactBattle/SheetNavigation';
 import { PendingPilotingChecks } from './PendingPilotingChecks';
 import {
@@ -74,11 +76,7 @@ export interface RecordSheetDisplayProps {
   heatDissipation?: number;
   /** Heat made this turn that the Heat phase still has to add. */
   heatToCome?: number;
-  /**
-   * Per `add-interactive-combat-core-ui` § 4.2: the side controlling
-   * this unit, rendered as a colored badge in the header (blue =
-   * Player, red = Opponent). Matches the hex-map token palette.
-   */
+  /** The controlling side, shown with the same mark as on the viewer's map. */
   side?: GameSide;
   /**
    * Special Pilot Abilities for this unit. An absent or empty list
@@ -172,26 +170,43 @@ export function RecordSheetDisplay({
 
   // A platoon or squad has no heat, pilot wounds, piloting checks or locations.
   const small = smallUnitKind(state);
+  const smallUnitGunnery = small && (
+    <p className="mb-2 text-xs">Gunnery {gunnery}</p>
+  );
   const crew = vehicleCrewState(state);
+  const overview = !small
+    ? armorOverviewRows(locations, state, maxArmor, maxStructure)
+    : undefined;
 
   const systems = [
     ...(state.shutdown ? ['Shut down'] : []),
-    ...unitSystemStatus(state),
+    ...unitSystemStatus(state).map(roundWording),
     ...statusLines,
   ];
+  const alerts = (
+    <>
+      {systems.length > 0 && (
+        <p className="mt-2 text-xs font-normal" data-testid="unit-systems">
+          {systems.join(' · ')}
+        </p>
+      )}
+      <ShockSigns unit={state} />
+    </>
+  );
 
   return (
     <section
       aria-label={`${unitName} record sheet`}
-      className={`${SHEET_TONE.panel} ${SHEET_TONE.text} overflow-y-auto px-3 py-3 text-sm ${className}`}
+      className={`${SHEET_TONE.text} overflow-y-auto px-3 py-3 text-sm ${className}`}
       data-testid="record-sheet"
     >
       <SheetNavigation
         small={!!small}
         armed={weapons.length > 0}
+        hasOverview={!!overview}
         identity={(range) => (
           <RecordSheetHeader
-            armorRange={range}
+            sheetProgress={range}
             unitName={unitName}
             designation={designation}
             destroyed={state.destroyed}
@@ -200,24 +215,20 @@ export function RecordSheetDisplay({
           />
         )}
       >
-        {(active, names) => (
+        {(active, names, showOverview) => (
           <>
-            <div hidden={active !== null && active !== 'armor'}>
-              {systems.length > 0 && (
-                <p
-                  className="mt-2 text-xs font-medium"
-                  data-testid="unit-systems"
-                >
-                  {systems.join(' · ')}
-                </p>
-              )}
-              <ShockSigns unit={state} />
+            <div
+              hidden={active !== null && active !== 'armor'}
+              data-armor-table={(active && small === 'squad') || undefined}
+            >
+              {(!active || small) && alerts}
 
               {small && (
-                <div className="mt-3">
-                  <p className="mb-2 text-xs">Gunnery {gunnery}</p>
+                <div className={active ? undefined : 'mt-3'}>
+                  {!active && smallUnitGunnery}
                   <SmallUnitStatus
                     state={state}
+                    compact={!!active}
                     maxArmor={maxArmor}
                     armorPerTrooper={armorPerTrooper}
                   />
@@ -225,11 +236,12 @@ export function RecordSheetDisplay({
               )}
             </div>
             <div hidden={active !== null && active !== 'details'}>
+              {active && smallUnitGunnery}
               {!small && (
                 <>
                   {/* The pilot and heat share one card when the unit tracks heat. */}
                   <div
-                    className={`${active ? '' : 'mt-3'} overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+                    className={`${active ? '' : 'mt-3'} overflow-hidden border-t ${SHEET_TONE.border}`}
                   >
                     <SheetHeading className="px-3 pt-2">
                       {crew || state.crewType ? 'Crew' : 'Pilot'}
@@ -283,6 +295,7 @@ export function RecordSheetDisplay({
                 tabIndex={-1}
                 hidden={active !== null && active !== 'armor'}
                 data-armor-table={locations.status === 'available' || undefined}
+                data-armor-overview={showOverview || undefined}
                 data-testid="armor-structure-section"
               >
                 {!active && (
@@ -293,10 +306,20 @@ export function RecordSheetDisplay({
                       : 'Armor / Structure'}
                   </SheetHeading>
                 )}
-                <LocationRows
-                  locations={locations}
-                  damageHitsByLocation={unitEvents.damageHitsByLocation}
-                />
+                {showOverview && overview ? (
+                  <ArmorOverview
+                    rows={overview}
+                    hits={unitEvents.damageHitsByLocation}
+                    isQuad={state.isQuad}
+                    isTripod={state.isTripod}
+                  />
+                ) : (
+                  <LocationRows
+                    locations={locations}
+                    damageHitsByLocation={unitEvents.damageHitsByLocation}
+                  />
+                )}
+                {active && alerts}
               </div>
             )}
 
@@ -309,8 +332,7 @@ export function RecordSheetDisplay({
 
             <div hidden={active !== null && active !== 'details'}>
               {/* The state's quirks: empty in a battle played without them. */}
-              <UnitQuirkSummary
-                collapsible
+              <QuirkList
                 className="mt-3"
                 quirks={state.unitQuirks}
                 weaponQuirks={state.weaponQuirks}
@@ -330,7 +352,7 @@ export function RecordSheetDisplay({
                 className={`mt-3 border-t pt-2 text-xs ${SHEET_TONE.border} ${SHEET_TONE.muted}`}
                 data-testid="movement-info"
               >
-                <span>Movement this turn: </span>
+                <span>Movement this round: </span>
                 <strong
                   className={`font-semibold ${SHEET_TONE.textStrong}`}
                   data-testid="movement-type"

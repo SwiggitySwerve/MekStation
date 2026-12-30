@@ -2,6 +2,7 @@ import type React from 'react';
 
 import type { GameSide } from '@/types/gameplay';
 
+import type { MiniaturePaint } from '../miniatureAssets/paint';
 import type { MechPosture } from '../tabletop/mechMesh';
 import type { IWorkshopItem } from './catalog';
 import type { IMiniatureLoadout } from './loadout/types';
@@ -38,13 +39,14 @@ export function MapSizeSample(props: {
   readonly angle: number;
   readonly posture: MechPosture;
   readonly side: GameSide;
+  readonly paint?: MiniaturePaint;
   readonly loadout: IMiniatureLoadout;
   readonly fixed?: React.ComponentProps<typeof Sculpt>['fixed'];
 }): React.ReactElement {
   const scale = mapScale();
   return (
     <figure
-      aria-label="Map-size sample"
+      aria-label="Map Size Sample"
       className="col-span-full flex flex-col items-center pt-2"
     >
       <div className="flex items-end justify-center gap-2">
@@ -52,7 +54,7 @@ export function MapSizeSample(props: {
         <Sculpt {...props} tabletop mapScale={scale} silhouette />
       </div>
       <figcaption className="text-tactical-text-secondary text-xs">
-        Map size · painted and silhouette
+        Map Size · Painted And Silhouette
       </figcaption>
     </figure>
   );

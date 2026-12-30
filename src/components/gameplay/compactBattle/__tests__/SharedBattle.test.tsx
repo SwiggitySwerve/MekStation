@@ -52,17 +52,26 @@ function lockTorso() {
   expect(screen.queryByTestId('attack-twist-control')).toBeNull();
 }
 function aim() {
-  const phone = !!screen.queryByTestId('compact-round-bar');
   lockTorso();
+  expect(screen.queryByTestId('compact-targets')).toBeNull();
+  expect(screen.getByTestId('target-list-toggle')).toHaveTextContent(
+    /\d+\+ \d+%/,
+  );
+  expect(screen.queryByTestId(/compact-target-odds-/)).toBeNull();
+  expect(screen.getByTestId('eligible-target-' + opponentId)).toBeVisible();
+  fireEvent.click(screen.getByTestId('target-list-toggle'));
   // Every weapon that reaches the picked enemy is ordered with it.
   fireEvent.click(
     within(screen.getByTestId('compact-targets')).getByRole('button', {
-      name: /Target 1,/,
+      name: /^Locust,/,
     }),
   );
-  if (phone) fireEvent.click(screen.getByTestId('shot-details'));
+  expect(screen.queryByTestId('target-list-toggle')).toBeNull();
+  expect(screen.queryByTestId('eligible-target-' + opponentId)).toBeNull();
+  expect(screen.getByTestId('compact-shot-modifiers')).not.toBeVisible();
+  fireEvent.click(screen.getByTestId('shot-details'));
   expect(screen.getByTestId('compact-shot-modifiers')).toBeVisible();
-  if (phone) fireEvent.click(screen.getByTestId('compact-menu'));
+  fireEvent.click(screen.getByTestId('compact-panel-close'));
   const fire = screen.getByTestId('volley-fire-button');
   expect(fire).toBeEnabled();
   const count = Number(fire.textContent);
@@ -106,7 +115,7 @@ it.each([390, 1440])(
       expect(
         orders.querySelector('[data-icon-name="chevrons-right"]'),
       ).toBeVisible();
-      expect(orders).toHaveClass('primaryMove');
+      expect(orders).toHaveClass('primaryOrder');
       expect(screen.getByTestId('compact-system-orders')).not.toBeVisible();
       phoneEquipment();
     }
@@ -128,7 +137,7 @@ it.each([390, 1440])(
       fireEvent.click(orders);
       // The same Hold as on a wide board, once the orders are open.
       expect(closed()).toBeVisible();
-      expect(orders).not.toHaveClass('primaryMove');
+      expect(orders).not.toHaveClass('primaryOrder');
       // The quick tools hold Hold, so this button only names Move.
       expect(orders).toHaveTextContent(/Move$/);
       // The pad stood here first. It makes room for the tools and comes back.
@@ -167,6 +176,32 @@ it.each([390, 1440])(
 
 const battlePanel = () =>
   screen.getByTestId('compact-panel').getAttribute('data-battle-panel');
+
+it.each([390, 1440])('folds the pad onto its own centre at %i px', (width) => {
+  size(width, 844);
+  render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+  const corner = screen.getByTestId('order-corner');
+  const pad = screen.getByTestId('facing-picker-overlay');
+  const centre = screen.getByTestId('facing-picker-trigger');
+  const slot = pad.closest('[data-map-fit-inset]');
+  expect(corner).toHaveAttribute('data-settled');
+  expect(slot).toHaveAttribute('data-pad');
+  fireEvent.click(centre);
+  expect(centre).toHaveAttribute('aria-expanded', 'false');
+  expect(within(pad).getAllByRole('button')).toEqual([centre]);
+  expect(corner).toHaveAttribute('data-pad');
+  expect(slot).toHaveAttribute('data-pad');
+  expect(centre).toHaveClass('col-start-2', 'row-start-2');
+  expect(pad).toHaveClass('grid-rows-[repeat(3,44px)]', 'pointer-events-none');
+  if (width === 390) {
+    fireEvent.click(screen.getByTestId('compact-orders'));
+    expect(slot).not.toHaveAttribute('data-pad');
+    expect(pad).not.toHaveClass('grid-rows-[repeat(3,44px)]');
+  }
+  fireEvent.click(centre);
+  expect(slot).toHaveAttribute('data-pad');
+  expect(centre).toHaveAttribute('aria-expanded', 'true');
+});
 
 describe.each([390, 1440])('taking back a drafted order at %i px', (width) => {
   const undo = () => screen.queryByRole('button', { name: 'Undo last step' });
@@ -339,7 +374,8 @@ it('keeps speeds and postures on a wide board from the first hex to Lock In', as
     /Edit route and facing/,
   );
 
-  // Another panel takes their place, and gives it back however it closes.
+  // Only the opened panel owns the controls relationship and scroll target.
+  const before = [posture(), walk()];
   const openers = [
     ['compact-map', 'map'],
     ['compact-menu', 'menu'],
@@ -349,8 +385,14 @@ it('keeps speeds and postures on a wide board from the first hex to Lock In', as
     for (const close of ['Escape', 'opener']) {
       fireEvent.click(screen.getByTestId(opener));
       expect(battlePanel()).toBe(name);
-      expect(posture()).not.toBeVisible();
-      expect(walk()).not.toBeVisible();
+      expect(document.querySelectorAll('#compact-battle-panel')).toHaveLength(
+        1,
+      );
+      expect(posture()).toBe(before[0]);
+      expect(walk()).toBe(before[1]);
+      expect(posture()).toBeVisible();
+      expect(walk()).toBeVisible();
+      expect(walk().closest('[data-battle-panel]')).toBeNull();
       // The commit stands outside the panel and stays.
       expect(screen.getByTestId('movement-lock-in-btn')).toBeVisible();
       if (close === 'Escape') fireEvent.keyDown(window, { key: 'Escape' });
@@ -398,6 +440,10 @@ it.each([390, 1440])(
     if (key()!.getAttribute('aria-expanded') === 'false')
       fireEvent.click(key()!);
     expect(panel).toContainElement(screen.getByTestId('mp-legend'));
+    const body = screen
+      .getByTestId('mp-legend')
+      .closest('[data-battle-scroll]')!;
+    expect(body.previousElementSibling).toHaveAttribute('data-wheel-rim');
     expect(screen.getByTestId('mp-legend-walk')).toBeVisible();
     expect(screen.getByTestId('mp-legend-walk')).toHaveTextContent(/Walk \d/);
     // The other sections of the same tool have their own contents.
@@ -441,24 +487,40 @@ it('offers a stuck unit only Pass and says why', () => {
   expect(peer.onSendGameIntent).toHaveBeenCalledTimes(1);
 });
 
-it('explains the zones, letters and + marks that stand on the map', async () => {
-  render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
-  await act(async () => {});
-  phoneEquipment();
-  const words = within(screen.getByRole('list', { name: 'Map Marks' }))
-    .getAllByRole('listitem')
-    .map((item) => item.textContent?.trim());
-  const lowest = Math.min(
-    ...screen
-      .getAllByTestId('movement-band-mark')
-      .map((mark) => Number(mark.dataset.evasion)),
-  );
-  expect(words).toEqual([
-    'W Walk',
-    'R Run',
-    `+${lowest} You Are Harder to Hit`,
-  ]);
-});
+it.each([390, 1440])(
+  'explains movement marks only on request in Map Key at %i px',
+  async (width) => {
+    size(width, 844);
+    render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+    await act(async () => {});
+    expect(screen.queryByTestId('map-mark-key')).toBeNull();
+    if (width === 390) fireEvent.click(screen.getByTestId('compact-menu'));
+    fireEvent.click(screen.getByTestId('compact-map'));
+    const key = screen.getByRole('button', { name: 'Map Key' });
+    expect(key).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('map-mark-key')).toBeNull();
+    fireEvent.click(key);
+    await act(async () => {});
+    const words = within(screen.getByRole('list', { name: 'Map Marks' }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent?.trim());
+    const lowest = Math.min(
+      ...screen
+        .getAllByTestId('movement-band-mark')
+        .map((mark) => Number(mark.dataset.evasion)),
+    );
+    expect(words).toEqual([`+${lowest} You Are Harder to Hit`]);
+    // Each gait is named once, with its map mark and MP.
+    const body = within(screen.getByRole('group', { name: 'Map Key' }));
+    expect(body.getByTestId('mp-legend-walk')).toHaveTextContent(
+      /^W Walk \d+$/,
+    );
+    expect(body.getByTestId('mp-legend-run')).toHaveTextContent(/^R Run \d+$/);
+    expect(body.getAllByText(/Walk \d|^Walk$/)).toHaveLength(1);
+    fireEvent.click(key);
+    expect(screen.queryByTestId('map-mark-key')).toBeNull();
+  },
+);
 
 it('explains no mark while the map shows none', async () => {
   render(
@@ -474,6 +536,10 @@ it('announces whose turn it is and keeps the phase action unavailable while wait
   const peer = hosted(reach(GamePhase.WeaponAttack, opponentId));
   render(<NetworkedGameSurface {...peer} />);
   const waiting = screen.getByTestId('sp-advance-phase-button');
+  expect(waiting.closest('[data-battle-window="round"]')).not.toBeNull();
+  expect(screen.getByTestId('compact-pending')).toHaveAccessibleName(
+    /^1 left to act\. Show Locust/,
+  );
   expect(waiting).toBeDisabled();
   expect(waiting).toHaveAccessibleName('Waiting for opponent');
   expect(within(waiting).getByText('Opponent’s Turn')).toHaveClass(
@@ -516,26 +582,35 @@ it('names the one player it waits for, and follows a seat move', () => {
     return copy.textContent;
   };
   rerender(board('Alexandria Featherstonehaugh'));
-  expect(without('.wideName')).toBe('Alexandri…’s Turn');
+  expect(without('.wideName')).toBe('Alexandria’s Turn');
   expect(without('.narrowCut')).toBe('Alexandria Featherstonehaugh’s Turn');
   expect(waiting()).toHaveAccessibleName(
     'Waiting for Alexandria Featherstonehaugh',
   );
   rerender(board(''));
-  expect(waiting()).toHaveTextContent('Opponent’s Turn');
-  expect(waiting()).toHaveAccessibleName('Waiting for opponent');
+  expect(waiting()).toHaveTextContent('Bravo’s Turn');
+  expect(waiting()).toHaveAccessibleName('Waiting for Bravo');
+  expect(waiting()).toHaveAttribute('title', 'Waiting for Bravo');
 });
 
 it('keeps campaign decisions in the details panel and cancels without giving the AI control', () => {
   const props = solo(reach(GamePhase.Movement));
   const view = render(<SoloBattleBoard {...props} />);
   const details = openSeatDetails('Campaign');
-  for (const name of ['Finish with AI', 'Concede Battle']) {
+  for (const [name, confirm] of [
+    ['Finish with AI', 'Confirm Finish with AI'],
+    ['Concede Battle', 'Confirm Concede'],
+  ]) {
     const trigger = details.getByRole('button', { name });
+    expect(trigger).not.toHaveAttribute('data-danger-confirm');
     fireEvent.click(trigger);
     const review = details.getByRole('group', { name: name + '?' });
     expect(screen.queryByRole('dialog')).toBeNull();
     const cancel = within(review).getByRole('button', { name: 'Cancel' });
+    expect(cancel).not.toHaveAttribute('data-danger-confirm');
+    expect(
+      within(review).getByRole('button', { name: confirm }),
+    ).toHaveAttribute('data-danger-confirm');
     expect(cancel).toHaveFocus();
     fireEvent.keyDown(cancel, { key: 'Escape' });
     expect(trigger).toHaveFocus();
@@ -568,6 +643,9 @@ it('reviews hosted Eject and Concede beside the sender, never over the map', () 
   const concede = details.getByTestId('concede-button');
   fireEvent.click(concede);
   const review = details.getByRole('group', { name: 'Concede Match?' });
+  expect(
+    within(review).getByRole('button', { name: 'Concede Match' }),
+  ).toHaveAttribute('data-danger-confirm');
   // The move underneath stays open to the player.
   expect(screen.getByRole('button', { name: /^Hold Position/ })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Step forward' })).toBeVisible();
@@ -657,9 +735,10 @@ it('keeps the weapon menu and its orders after a wide screen with a chosen targe
   size(1380, 860);
   render(<SoloBattleBoard {...solo(reach(GamePhase.WeaponAttack))} />);
   lockTorso();
+  fireEvent.click(screen.getByTestId('target-list-toggle'));
   fireEvent.click(
     within(screen.getByTestId('compact-targets')).getByRole('button', {
-      name: /Target 1,/,
+      name: /^Locust,/,
     }),
   );
   size(390, 844);
@@ -814,7 +893,9 @@ it('keeps match delivery feedback visible without blocking editing or sending on
       clientLifecycle={{ ...lifecycle, pendingIntentCount: 0 }}
     />,
   );
-  expect(banner.closest('.sr-only')).not.toBeNull();
+  expect(
+    screen.getByTestId('tactical-lifecycle-state').closest('.sr-only'),
+  ).not.toBeNull();
   expect(props.onSendGameIntent).not.toHaveBeenCalled();
 });
 
@@ -1007,8 +1088,13 @@ it.each([
       /your|enemy/i,
     );
 
-    // Either side can be followed and read.
+    // Either side can be followed and read. The rim tracks this list's own scroll body.
     fireEvent.click(screen.getByTestId('compact-focus'));
+    expect(
+      screen
+        .getByTestId('compact-panel')
+        .querySelector('[data-wheel-rim] + [data-battle-scroll]'),
+    ).toBeInTheDocument();
     const team = within(screen.getByTestId('compact-panel'));
     for (const id of [playerId, opponentId])
       expect(
@@ -1041,6 +1127,60 @@ it('tells a watcher who won initiative without offering the choice', () => {
   expect(screen.queryByRole('button', { name: /go first/i })).toBeNull();
 });
 
+it.each([320, 1440])(
+  'keeps Hold Fire beside the primary action and distinguishes edit from lock at %i px',
+  (width) => {
+    size(width, 844);
+    render(<SoloBattleBoard {...solo(reach(GamePhase.WeaponAttack))} />);
+    const hold = () => screen.getByRole('button', { name: 'Hold Fire' });
+    const lock = screen.getByTestId('lock-facing');
+    expect(lock.querySelector('[data-icon-name="lock"]')).toBeVisible();
+    expect(hold().nextElementSibling).toBe(lock);
+    lockTorso();
+    expect(hold().nextElementSibling).toBe(
+      screen.getByTestId('volley-fire-button'),
+    );
+    if (width === 320) fireEvent.click(screen.getByTestId('compact-menu'));
+    const edit = screen.getByRole('button', { name: 'Edit facing' });
+    expect(edit.querySelector('[data-icon-name="unlock"]')).toBeVisible();
+  },
+);
+
+it.each([390, 1440])(
+  'keeps the desktop firing corner available while panels replace the wheel at %i px',
+  (width) => {
+    size(width, 844);
+    const own = solo(reach(GamePhase.WeaponAttack));
+    render(<SoloBattleBoard {...own} />);
+    const corner = (id: string) => {
+      const control = screen.getByTestId(id);
+      if (width === 1440) expect(control).toBeVisible();
+      else expect(control).not.toBeVisible();
+    };
+    const menu = screen.getByTestId('compact-menu');
+    fireEvent.click(menu);
+    corner('attack-twist-control');
+    corner('volley-hold-fire-button');
+    corner('lock-facing');
+    fireEvent.click(menu);
+    const count = aim();
+    fireEvent.click(screen.getByTestId('shot-details'));
+    expect(screen.getByTestId('compact-shot-modifiers')).toBeVisible();
+    expect(screen.getByTestId('attack-weapon-palette')).not.toBeVisible();
+    corner('attack-heat-ledger');
+    corner('volley-undo-button');
+    corner('volley-fire-button');
+    if (width === 1440)
+      expect(screen.getByRole('button', { name: 'Edit facing' })).toBeVisible();
+    fireEvent.click(screen.getByTestId('compact-panel-close'));
+    expect(screen.getByTestId('attack-weapon-palette')).toBeVisible();
+    expect(screen.getByTestId('volley-fire-button')).toHaveTextContent(
+      String(count),
+    );
+    expect(own.onAction).not.toHaveBeenCalled();
+  },
+);
+
 it('shows the same firing wheel, edge tools and roster on the full desktop in both server modes', () => {
   size(1380, 860);
   const battle = reach(GamePhase.WeaponAttack);
@@ -1072,6 +1212,28 @@ it('shows the same firing wheel, edge tools and roster on the full desktop in bo
   }
 });
 
+it.each([320, 1440])(
+  'keeps one struck fist beside the melee orders before and after opening them at %i px',
+  (width) => {
+    size(width, 844);
+    const own = solo(reach(GamePhase.PhysicalAttack));
+    render(<SoloBattleBoard {...own} />);
+    const pass = screen.getByRole('button', { name: 'Pass Activation' });
+    expect(pass.querySelector('[data-icon-name="no-melee"]')).toBeVisible();
+    const orders = screen.getByTestId('compact-orders');
+    expect(orders.querySelector('[data-icon-name="swords"]')).toBeVisible();
+    expect(orders).toHaveClass('primaryOrder');
+    expect(pass).not.toHaveClass('primaryOrder');
+    fireEvent.click(orders);
+    expect(orders).not.toHaveClass('primaryOrder');
+    expect(screen.getByRole('button', { name: 'Pass Activation' })).toBe(pass);
+    fireEvent.click(pass);
+    expect(own.onAction.mock.calls).toEqual([
+      [{ kind: 'Pass', unitId: playerId }],
+    ]);
+  },
+);
+
 it.each(['solo', 'host'])(
   'uses the skirmish melee target and action rows for %s',
   (mode) => {
@@ -1085,15 +1247,41 @@ it.each(['solo', 'host'])(
         <NetworkedGameSurface {...peer} />
       ),
     );
+    expect(document.querySelector('[data-melee-frame]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
     fireEvent.click(screen.getByTestId('compact-orders'));
     fireEvent.click(screen.getByTestId('physical-attack-target-' + opponentId));
+    const body = screen
+      .getByTestId('physical-attack-option-list')
+      .closest('[data-battle-scroll]')!;
+    const rim = body.previousElementSibling!;
+    expect(rim).toHaveAttribute('data-wheel-rim');
+    Object.defineProperties(body, {
+      clientHeight: { value: 90, configurable: true },
+      scrollHeight: { value: 360, configurable: true },
+    });
+    fireEvent.scroll(body, { target: { scrollTop: 90 } });
+    expect(rim).toHaveAttribute('data-scrolling');
+    expect(rim.querySelector('path:last-child')).toHaveStyle({
+      clipPath: 'inset(25% 0 50% 0)',
+    });
     const attack = within(screen.getByTestId('physical-attack-option-list'))
-      .getAllByRole('button', { name: /Declare (punch|kick)/i })
+      .getAllByRole('button', { name: /Show (punch|kick).*preview/i })
       .find((button) => !button.hasAttribute('disabled'))!;
     expect(attack).toBeEnabled();
     expect(own.onAction).not.toHaveBeenCalled();
     expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+    expect(attack).toHaveTextContent(/\d+%/);
     fireEvent.click(attack);
+    expect(own.onAction).not.toHaveBeenCalled();
+    expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+    const confirm = within(screen.getByTestId('order-corner')).getByTestId(
+      'physical-forecast-confirm-button',
+    );
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
     const order =
       mode === 'solo'
         ? own.onAction.mock.calls[0]?.[0]
@@ -1223,6 +1411,31 @@ it.each([GamePhase.Movement, GamePhase.WeaponAttack])(
   },
 );
 
+it.each([
+  [320, 360, true],
+  [320, 568, true],
+  [568, 320, true],
+  [1440, 900, false],
+] as const)(
+  'opens history in the menu corner only on a phone at %i × %i',
+  (width, height, corner) => {
+    size(width, height);
+    render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+    const menu = screen.getByTestId('compact-menu');
+    // Camera controls live on the map, outside the order controls.
+    const board = menu.closest('[data-battle-root]')!;
+    fireEvent.click(menu);
+    fireEvent.click(screen.getByTestId('event-log-toggle'));
+    const drawer = screen.getByRole('dialog', { name: 'Event Log' });
+    expect(drawer.hasAttribute('data-phone-log')).toBe(corner);
+    expect(board.hasAttribute('data-reading-history')).toBe(corner);
+    expect(!!within(drawer).queryByRole('searchbox')).toBe(!corner);
+    fireEvent.click(screen.getByTestId('event-log-close'));
+    expect(board).not.toHaveAttribute('data-reading-history');
+    expect(menu).toHaveFocus();
+  },
+);
+
 it('says in the log of the shared battle where the game master went back to', () => {
   const game = hosted(reach(GamePhase.WeaponAttack));
   render(
@@ -1237,5 +1450,5 @@ it('says in the log of the shared battle where the game master went back to', ()
   );
   fireEvent.click(screen.getByTestId('compact-menu'));
   fireEvent.click(screen.getByTestId('event-log-toggle'));
-  expect(screen.getByText('Back to Turn 1, Movement (GM)')).toBeVisible();
+  expect(screen.getByText('Back to Round 1, Movement (GM)')).toBeVisible();
 });

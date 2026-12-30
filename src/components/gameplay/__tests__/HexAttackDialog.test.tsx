@@ -223,7 +223,7 @@ it('strikes a building next door, once the arm holds its fire', () => {
   expect(screen.getByLabelText('Kick (Right Leg)')).toHaveAccessibleDescription(
     'Always hits · Damage 10',
   );
-  fireEvent.click(screen.getByText('Strike Building'));
+  fireEvent.click(screen.getByRole('button', { name: 'Strike Building' }));
   expect(declared(live)[0]?.payload).toMatchObject({
     weaponAttacks: [{ weaponId: 'strike:kick:rightLeg' }],
   });
@@ -279,10 +279,8 @@ it('fires homing rounds when the player picks them', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Homing' }));
   // A chosen answer never looks like the button that fires.
   const filled = (name: string) =>
-    screen
-      .getByRole('button', { name })
-      .className.split(' ')
-      .includes('bg-accent');
+    screen.getByRole('button', { name }).getAttribute('data-battle-action') ===
+    'primary';
   expect(screen.getByRole('button', { name: 'Homing' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -290,7 +288,7 @@ it('fires homing rounds when the player picks them', () => {
   expect(filled('Homing')).toBe(false);
   expect(filled('Fire at Hex')).toBe(true);
   expect(screen.getByText(/To hit 4\+/)).toBeInTheDocument();
-  expect(screen.getByText(/marked by TAG this turn/)).toBeInTheDocument();
+  expect(screen.getByText(/marked by TAG this round/)).toBeInTheDocument();
   expect(screen.queryByTestId('artillery-blast')).toBeNull();
   fireEvent.click(screen.getByTestId('hex-attack-fire'));
   expect(declared(live)[0]?.payload).toMatchObject({
@@ -300,7 +298,7 @@ it('fires homing rounds when the player picks them', () => {
 
 it.each([
   ['fascam', 'FASCAM Mines', /lays mines in the hex/, 0],
-  ['smoke', 'Smoke', /six around it in heavy smoke/, 0],
+  ['smoke', 'Smoke', /six around it in heavy smoke for three more rounds/, 0],
   ['flechette', 'Flechette', /hurts infantry/, 2],
 ] as const)(
   'fires %s rounds without showing a blast',

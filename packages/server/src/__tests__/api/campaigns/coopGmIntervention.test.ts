@@ -36,7 +36,12 @@ import {
   storedRow,
   useTempCampaignDatabase,
 } from './campaignJournalEffectsFixture';
-import { joined, type RowSocket, until } from './campaignRowSocketFixture';
+import {
+  answerTo,
+  joined,
+  type RowSocket,
+  until,
+} from './campaignRowSocketFixture';
 
 const MATCH_ID = 'match-u92';
 const HOST = 'pid_host';
@@ -146,10 +151,13 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
     };
 
     const g1 = guest.sent.length;
+    const h1 = host.sent.length;
+    const a2 = 'gm-intervention-gm-ledger-merchant-reversal-a2';
     host.inbound(
       gmIntervention(id, HOST, 'gm-ledger-merchant-reversal-a2', 2500),
     );
-    await until(() => fundsFrames(guest, g1) >= 1);
+    // Answered before the resend, so this ack cannot pass for the resend's.
+    const secondAnswer = await answerTo(host, h1, a2);
     const second = {
       guestFrames: framesFrom(guest, g1),
       hostLiveBalance: entry.host.getState().balance,
@@ -162,7 +170,8 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
     host.inbound(
       gmIntervention(id, HOST, 'gm-ledger-merchant-reversal-a2', 2500),
     );
-    // A deduped resend answers nothing, so there is no frame to wait for.
+    const resendAnswer = await answerTo(host, h2, a2);
+    // A delayed broadcast could still reach the guest after the ack.
     await new Promise((resolve) => setTimeout(resolve, 300));
     const resend = {
       guestFrames: framesFrom(guest, g2),
@@ -188,6 +197,7 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
     expect(first.record.balance).toBe(before + 2500);
     expect(first.types[first.types.length - 1]).toBe('FundsChanged');
 
+    expect(secondAnswer.kind).toBe('IntentAck');
     expect(second.guestFrames).toEqual([
       {
         kind: 'CampaignEvent',
@@ -200,6 +210,7 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
     expect(second.journalBalance).toBe(before + 5000);
     expect(second.record.balance).toBe(before + 5000);
 
+    expect(resendAnswer.kind).toBe('IntentAck');
     expect(resend.guestFrames).toEqual([]);
     // Only the sender hears back: the ack its first reply may have lost.
     expect(resend.hostFrames).toEqual([
@@ -363,7 +374,17 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
         ).intent,
       },
     });
-    await until(() => guest.sent.length > g1);
+    // Wait for the host's decision on this specific proposal.
+    const decisions = () =>
+      host.sent
+        .slice(h1)
+        .filter(
+          (f) =>
+            f.kind === 'CampaignDecision' &&
+            f.proposalId === 'proposal-guest-forged-2',
+        );
+    await until(() => decisions().length > 0);
+    // The refusal can arrive before a delayed write changes the balance.
     await new Promise((resolve) => setTimeout(resolve, 300));
     const proposal = {
       guestFrames: framesFrom(guest, g1),
@@ -386,6 +407,16 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
     expect(hostIntent.types).toEqual(typesBefore);
     expect(fundsFrames(host, h0)).toBe(0);
 
+    expect(decisions()).toEqual([
+      expect.objectContaining({
+        result: {
+          status: 'mechanically-rejected',
+          proposalId: 'proposal-guest-forged-2',
+          code: 'INVALID_CAMPAIGN_INTENT',
+          reason: 'malformed-intent',
+        },
+      }),
+    ]);
     expect(proposal.hostLiveBalance).toBe(before);
     expect(proposal.types).toEqual(typesBefore);
     expect(fundsFrames(guest, g1)).toBe(0);

@@ -112,14 +112,26 @@ beforeAll(() => {
   });
 });
 
-/** Opens the page, generates a scenario and presses "Use This Scenario". */
-async function applyFromThePage(): Promise<ReturnType<typeof render>> {
+async function openGenerator(): Promise<ReturnType<typeof render>> {
   const app = render(
     <ToastProvider>
       <EncounterDetailPage />
     </ToastProvider>,
   );
-  fireEvent.click(await screen.findByTestId('open-generate-modal-btn'));
+  // The page loads the encounter and its lists before showing this action.
+  fireEvent.click(
+    await screen.findByTestId(
+      'open-generate-modal-btn',
+      {},
+      { timeout: 10_000 },
+    ),
+  );
+  return app;
+}
+
+/** Opens the page, generates a scenario and presses "Use This Scenario". */
+async function applyFromThePage(): Promise<ReturnType<typeof render>> {
+  const app = await openGenerator();
   fireEvent.click(screen.getByTestId('generate-scenario-btn'));
   fireEvent.click(await screen.findByTestId('accept-scenario-btn'));
   return app;
@@ -225,12 +237,7 @@ it.each([
 );
 
 it('saves the previewed opponent and map on the encounter', async () => {
-  render(
-    <ToastProvider>
-      <EncounterDetailPage />
-    </ToastProvider>,
-  );
-  fireEvent.click(await screen.findByTestId('open-generate-modal-btn'));
+  await openGenerator();
   fireEvent.change(screen.getByTestId('biome-select'), {
     target: { value: 'urban' },
   });

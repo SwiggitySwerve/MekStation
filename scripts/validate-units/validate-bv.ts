@@ -7,7 +7,6 @@ import type {
   ValidationResult,
 } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { calculateUnitBV } from '../../packages/engine/src/utils/construction/mechBV/calculator';
 import { parseValidateBvArgs, VALIDATE_BV_USAGE } from './validate-bv-cli';
 import { writeValidationReportArtifacts } from './validate-bv-reporting';
 
@@ -201,6 +200,11 @@ async function main(): Promise<void> {
     );
     process.exit(VALIDATE_BV_EXIT_CODES.missingReferenceData);
   }
+
+  // Loaded here because the calculator brings in much of the engine, which the
+  // exits above do not use.
+  const { calculateUnitBV } =
+    await import('../../packages/engine/src/utils/construction/mechBV/calculator');
 
   const origWarn = console.warn;
   console.warn = () => {};

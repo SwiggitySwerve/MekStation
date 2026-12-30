@@ -372,7 +372,8 @@ describe('Edge map view controls without a battle surface', () => {
     fireEvent.click(toggle);
     const inner = screen.getByTestId('reset-view-btn');
     inner.focus();
-    fireEvent.keyDown(inner, { key: 'Escape' });
+    // Stopping propagation alone still lets the browser close the native viewer.
+    expect(fireEvent.keyDown(inner, { key: 'Escape' })).toBe(false);
     expect(screen.queryByRole('group', { name: 'View options' })).toBeNull();
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(toggle).toHaveFocus();
@@ -725,9 +726,12 @@ describe('PlayableBattle map controls at every width', () => {
     ).toBeInTheDocument();
     expect(screen.queryByTestId('zoom-in-btn')).toBeNull();
     expect(screen.queryByTestId('projection-rotate-left')).toBeNull();
-    expect(
-      within(map).getByTestId('battle-view-3d-toggle'),
-    ).toBeInTheDocument();
+    const orbit = within(map).getByTestId('battle-view-3d-toggle');
+    expect(orbit).toHaveAttribute('aria-pressed', 'true');
+    expect(orbit).toHaveClass('ring-inset', 'ring-tactical-text-strong');
+    expect(within(map).getByTestId('orbit-return-tabletop')).not.toHaveClass(
+      'ring-tactical-text-strong',
+    );
   });
 
   it('ignores a host edge-strip request inside a battle', () => {

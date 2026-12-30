@@ -88,13 +88,11 @@ export function leaderLanes(
     // Measured outward, so both directions read the same.
     const near = (w: Box) => (below ? w[1] : -w[3]);
     const far = (w: Box) => (below ? w[3] : -w[1]);
-    // The leg along the model runs at its centre, its near end or its rim.
-    const levels = [0, height * 0.7, height - sign].map(
-      (y) => sign * (anchor.y + y),
-    );
+    // A vertical leader ends on the near edge or turns toward the side.
+    const levels = [0, height].map((y) => sign * (anchor.y + y));
     const start = Math.max(...levels);
     const reachX = (side: 1 | -1) => {
-      const hip = side * anchor.x + model.halfWidth * 0.8;
+      const hip = side * anchor.x + model.halfWidth;
       return Math.max(
         ...levels.map((level) =>
           walls.reduce((limit, w) => {

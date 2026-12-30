@@ -223,12 +223,12 @@ test('a friend joins the battle over the home network with the code', async ({
   }
 });
 
-async function askToJoin(host: Page, guest: Page, url: string, name: string) {
+async function askToJoin(guest: Page, url: string, name: string) {
   await guest.goto(url);
   await guest.getByLabel('Your Name').fill(name);
   await guest.getByRole('button', { name: 'Ask to Join' }).click();
   await expect(guest.getByText(/Check word/i)).toBeVisible();
-  return matchingRequest(host, name, guest.locator('strong'));
+  return guest.locator('strong');
 }
 
 test('Allow moves an away player to a new browser and records the switch for both players', async ({
@@ -243,7 +243,8 @@ test('Allow moves an away player to a new browser and records the switch for bot
   try {
     const { match, door } = await hostHomeLobby(host);
     const identity = `${door.url}/api/door/identity`;
-    const first = await askToJoin(host, old, door.url, 'Robin');
+    const firstWord = await askToJoin(old, door.url, 'Robin');
+    const first = await matchingRequest(host, 'Robin', firstWord);
     await picture(old, info, 'browser-check-word');
     await picture(host, info, 'browser-allow', first);
     expect((await old.request.post(identity)).status()).toBe(403);
@@ -254,29 +255,74 @@ test('Allow moves an away player to a new browser and records the switch for bot
     // Leave the original session intact. It still belongs to Robin while away.
     const previous = old.context();
     await old.close();
-    await expect(host.getByTestId('home-door-control')).toContainText(
-      'Robin is away',
-    );
+    const pause = host.getByTestId('match-pause-overlay');
+    const options = pause.getByRole('button', { name: 'Pause Options' });
+    const cue = pause.getByRole('status').filter({ hasText: 'Seat Request' });
+    await expect(
+      pause.getByText('Robin is away', { exact: true }),
+    ).toBeVisible();
+    await expect(cue).toBeHidden();
     const before = await previous.request.post(identity);
     expect(before.status()).toBe(200);
     const { playerId } = (await before.json()) as { playerId: string };
     expect(playerId).toBeTruthy();
 
     // The name on the new browser does not decide which seat it gets.
-    const move = await askToJoin(host, replacement, door.url, 'Sky');
+    const word = await askToJoin(replacement, door.url, 'Sky');
     expect((await replacement.request.post(identity)).status()).toBe(403);
+    // The announcement describes the toggle. The actual request is in view.
+    await expect(cue).toBeAttached();
+    await expect(options).toHaveAccessibleDescription(/Seat Request/);
+    await expect(options).toHaveAttribute('aria-expanded', 'false');
+    const move = await matchingRequest(host, 'Sky', word);
+    const checkRequest = async (selected: boolean) => {
+      const name = selected ? 'browser-transfer' : 'browser-seat-request';
+      for (const size of [
+        { width: 320, height: 568 },
+        { width: 390, height: 844 },
+        { width: 568, height: 320 },
+        { width: 1440, height: 900 },
+      ]) {
+        await host.setViewportSize(size);
+        const allow = move.getByRole('button', { name: 'Allow Seat Move' });
+        await expect(move).toBeInViewport({ ratio: 1 });
+        await expect(move.getByTestId('home-door-check-word')).toBeInViewport({
+          ratio: 1,
+        });
+        await expect(
+          move.getByRole('button', { name: 'Decline' }),
+        ).toBeInViewport({ ratio: 1 });
+        await expect(allow).toBeInViewport({ ratio: 1 });
+        await expect(allow).toBeEnabled({ enabled: selected });
+        await host.screenshot({
+          path: info.outputPath(`${name}-${size.width}.png`),
+        });
+      }
+    };
+    await checkRequest(false);
+    await options.click();
+    await expect(options).toHaveAttribute('aria-expanded', 'true');
+    await expect(cue).toBeHidden();
     await move
       .getByRole('combobox', { name: 'Away Player' })
       .selectOption({ label: 'Robin' });
-    await picture(host, info, 'browser-transfer', move);
-    await move.getByRole('button', { name: 'Allow' }).click();
+    await checkRequest(true);
+    await move.getByRole('button', { name: 'Allow Seat Move' }).click();
     for (const page of [host, replacement]) {
+      const unread = page.getByRole('button', {
+        name: /Show .* unread message/,
+      });
+      await expect(unread).toBeVisible({ timeout: 30_000 });
+      await unread.click();
       const notice = page
         .getByRole('status')
         .filter({ hasText: 'Robin switched devices.' });
       await expect(notice).toBeVisible({ timeout: 30_000 });
-      // Unit labels can sit directly under the text on a narrow board.
-      await expect(notice).toHaveCSS('background-color', /^rgb\(/);
+      await expect(notice).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(page.locator('[data-battle-window="round"]')).toContainText(
+        'Robin switched devices.',
+      );
+      await page.keyboard.press('Escape');
     }
     await resumeSeatAfterRestart(replacement);
     const after = await replacement.request.post(identity);

@@ -67,7 +67,7 @@ export function WeaponSelector({
           aria-controls="weapon-selector-list"
           onClick={() => setExpanded((v) => !v)}
           data-testid="weapon-selector-toggle"
-          className="text-text-theme-secondary inline-flex items-center gap-1.5 rounded text-xs font-semibold uppercase hover:text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:outline-none"
+          className="text-text-theme-secondary rounded-tag inline-flex items-center gap-1 text-xs font-semibold uppercase hover:text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:outline-none"
         >
           <span
             aria-hidden="true"
@@ -121,7 +121,7 @@ export function WeaponSelector({
         </ul>
       )}
       <div
-        className="text-text-theme-secondary border-border-theme-subtle border-t pt-2 text-xs"
+        className="text-text-theme-secondary border-edge-press border-t pt-2 text-xs"
         data-testid="weapon-selector-total-heat"
       >
         Total heat if fired: <span className="font-semibold">+{totalHeat}</span>

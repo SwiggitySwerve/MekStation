@@ -11,10 +11,8 @@ import type {
   ITacticalCommandContext,
 } from '@/types/gameplay';
 
-import { Button } from '@/components/ui/Button';
-import { Dialog } from '@/components/ui/Dialog';
-
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
+import { BattleDialog } from '../compactBattle/BattleWindow';
 import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmation';
 import { chosenAmount, OrderAmount } from '../OrderAmount';
 import { SWITCH_EQUIPMENT_COMMAND } from './commands/facingCommands';
@@ -175,45 +173,33 @@ export function useTacticalCommandDispatch(
     <OrderAmount amount={asked} value={amount} onChange={setAmount} />
   );
 
-  const confirmationDialog =
-    pending && (inBattleMenu || askOnBoard) ? (
-      <BattleOutlet into={askOnBoard ? 'systems' : 'menu'}>
-        <InlineOrderConfirmation
-          title={title}
-          confirmLabel={confirm}
-          harmless={words?.harmless}
-          onCancel={dismiss}
-          onDismiss={disarm}
-          disabled={!available}
-          onConfirm={approve}
-        >
-          {pending.command.confirmationDetail}
-          {picker}
-        </InlineOrderConfirmation>
-      </BattleOutlet>
-    ) : pending ? (
-      <Dialog
-        isOpen
-        onClose={dismiss}
-        title={title}
-        footer={
-          <>
-            <Button variant="secondary" onClick={dismiss}>
-              Cancel
-            </Button>
-            <Button disabled={!available} onClick={approve}>
-              {confirm}
-            </Button>
-          </>
-        }
-      >
-        {pending.command.confirmationDetail && (
-          <p>{pending.command.confirmationDetail}</p>
-        )}
-        {picker}
-        {!words && <p>Confirm {label.toLowerCase()}?</p>}
-      </Dialog>
-    ) : null;
+  const question = pending && (
+    <InlineOrderConfirmation
+      title={title}
+      confirmLabel={confirm}
+      harmless={words?.harmless}
+      dangerConfirm={pending.command.id === 'utility.concede'}
+      onCancel={dismiss}
+      onDismiss={disarm}
+      disabled={!available}
+      onConfirm={approve}
+    >
+      {pending.command.confirmationDetail}
+      {picker}
+      {!surface && !words && <p>Confirm {label.toLowerCase()}?</p>}
+    </InlineOrderConfirmation>
+  );
+  const confirmationDialog = !question ? null : inBattleMenu || askOnBoard ? (
+    <BattleOutlet into={askOnBoard ? 'systems' : 'menu'}>
+      {question}
+    </BattleOutlet>
+  ) : surface ? (
+    question
+  ) : (
+    <BattleDialog label={title} onCancel={dismiss}>
+      {question}
+    </BattleDialog>
+  );
 
   return {
     dispatchCommand,

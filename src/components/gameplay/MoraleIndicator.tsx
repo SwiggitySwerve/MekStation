@@ -12,6 +12,7 @@
 
 import React from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   GameSide,
   MORALE_LEVELS,
@@ -19,7 +20,8 @@ import {
   type SideRecord,
 } from '@/types/gameplay';
 
-import { EXTRA_SIDE_LOOKS, isExtraSide } from './sideLook';
+import { useBattleViewer } from './battleSidesContext';
+import { sideLook } from './sideLook';
 import { moraleLabel, turnSideLabel } from './turnSequence/turnPresentation';
 
 export interface MoraleIndicatorProps {
@@ -55,6 +57,7 @@ export function MoraleIndicator({
   sideOrder,
   className = '',
 }: MoraleIndicatorProps): React.ReactElement {
+  const viewer = useBattleViewer();
   // More than two rows would outgrow the header as one column.
   const columns =
     sideOrder.length > 2
@@ -76,10 +79,10 @@ export function MoraleIndicator({
           <div
             key={side}
             data-side={side}
-            className={`flex min-w-0 items-center justify-center gap-1.5 lg:justify-between ${isExtraSide(side) ? EXTRA_SIDE_LOOKS[side].varClass : ''}`}
+            className={`flex min-w-0 items-center justify-center gap-1 lg:justify-between ${sideLook(side, viewer).varClass}`}
             data-testid={`morale-row-${side}`}
           >
-            <span className="text-tactical-text-muted text-[10px] font-semibold tracking-[0.06em] uppercase">
+            <span className="text-tactical-text-muted text-xs font-semibold tracking-[0.06em] uppercase">
               {label}
             </span>
             <span
@@ -89,15 +92,18 @@ export function MoraleIndicator({
               aria-valuemax={MORALE_LEVELS.length}
               aria-valuenow={ordinal}
               aria-label={`${label} morale: ${moraleLabel(level)}, ${ordinal} of ${MORALE_LEVELS.length}`}
-              className={`flex items-center gap-1.5 text-xs font-semibold ${compactMoraleColorClass(level)}`}
+              className={`flex items-center gap-1 text-xs font-semibold ${compactMoraleColorClass(level)}`}
               data-testid={`morale-level-${side}`}
             >
-              <span className="sr-only">{moraleLabel(level)}</span>
+              <span data-morale-label="" className="sr-only">
+                <AppIcon name="morale" size="inline" />
+                {moraleLabel(level)}
+              </span>
               <span className="flex items-end gap-px" aria-hidden="true">
                 {MORALE_LEVELS.map((step, index) => (
                   <span
                     key={step}
-                    className={`w-[3px] rounded-[1px] ${
+                    className={`rounded-tag w-[3px] ${
                       index < ordinal
                         ? 'bg-current'
                         : 'bg-tactical-border-strong/40'

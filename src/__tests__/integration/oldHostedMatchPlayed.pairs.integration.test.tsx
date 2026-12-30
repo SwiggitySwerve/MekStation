@@ -11,5 +11,6 @@ it.each([
 ])(
   'plays the pairs match from event 98 to the end at %ix%i',
   (width, height) => playToTheEnd('pairs', 98, width, height),
-  180_000,
+  // The dice are random, and a full 12-turn match needs about 230 s in CI.
+  360_000,
 );

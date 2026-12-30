@@ -15,8 +15,6 @@ const require = createRequire(import.meta.url);
 const { TEST_PACKAGES } = require('../../config/jest/test-packages.js');
 const { sectionNames } = require('../../config/jest/test-sections.js');
 
-const npxCommand = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-
 const perfSensitiveTests = [
   'packages/engine/src/simulation/__tests__/simulation.test.ts',
   'packages/engine/src/simulation/__tests__/integration.test.ts',
@@ -143,15 +141,20 @@ export function wholeRunRefusal(lane, args, env = process.env) {
   ].join('\n');
 }
 
-function runJest(args, env) {
-  return spawnInSlot(npxCommand, args, {
+/**
+ * Runs the installed Jest for `args`, a plan that starts with the word `jest`.
+ * Not through npx, which costs time on each run and asks the registry for Jest
+ * when it is not installed; here Node then says that it cannot find the module.
+ */
+function runJest([, ...args], env) {
+  const command = [require.resolve('jest/bin/jest'), ...args];
+  return spawnInSlot(process.execPath, command, {
     env: {
       ...process.env,
       ...env,
       // wholeRunRefusal already ran; jest.config.js must not ask again.
       [CHECKED_ENV]: '1',
     },
-    shell: process.platform === 'win32',
     stdio: 'inherit',
   });
 }

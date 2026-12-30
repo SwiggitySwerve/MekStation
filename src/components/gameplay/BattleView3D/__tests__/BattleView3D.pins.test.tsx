@@ -3,22 +3,33 @@
  * react-three canvas. Only the WebGL renderer and the canvas size, neither of
  * which jsdom has, are stand-ins.
  */
-import { act, render, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 import * as THREE from 'three';
 
-import type { IHexTerrain } from '@/types/gameplay';
+import type { IHexCoordinate, IHexTerrain, IUnitToken } from '@/types/gameplay';
 import type { IFogContact, IFogViewState } from '@/types/gameplay/FogView';
 
-import { TerrainType } from '@/types/gameplay';
+import { Facing, TerrainType } from '@/types/gameplay';
 
 import type { IMapPin } from '../../HexMapDisplay/MapPins';
 
+import { makeToken } from '../../HexMapDisplay/__tests__/mapFixtures.test-helpers';
 import { MapPinsContext } from '../../HexMapDisplay/MapPins';
+import { orbitMapBounds } from '../../overlays/orbitMapBounds';
 import { LEVEL_HEIGHT, hexToWorld } from '../battleView3d.model';
 import BattleView3DScene from '../BattleView3D.scene';
 
-const mockDrawn: { scene: THREE.Scene | null } = { scene: null };
+const mockDrawn: { scene: THREE.Scene | null; stencil?: boolean } = {
+  scene: null,
+};
 
 jest.mock('three', () => {
   const actual = jest.requireActual<typeof import('three')>('three');
@@ -26,7 +37,14 @@ jest.mock('three', () => {
     domElement: HTMLCanvasElement;
     shadowMap = {};
     xr = { addEventListener() {}, removeEventListener() {} };
-    constructor({ canvas }: { readonly canvas: HTMLCanvasElement }) {
+    constructor({
+      canvas,
+      stencil,
+    }: {
+      readonly canvas: HTMLCanvasElement;
+      readonly stencil?: boolean;
+    }) {
+      mockDrawn.stencil = stencil;
       this.domElement = canvas;
     }
     render(scene: THREE.Scene) {
@@ -89,15 +107,19 @@ const lake: IHexTerrain = {
 function view(
   pins: readonly IMapPin[],
   contacts: IFogViewState['contacts'] = {},
+  tokens: readonly IUnitToken[] = [],
+  firstWaypoint?: IHexCoordinate,
+  radius = 2,
 ) {
   return (
     <MapPinsContext.Provider
       value={{ pins, place: jest.fn(), remove: jest.fn() }}
     >
       <BattleView3DScene
-        radius={2}
+        radius={radius}
         hexTerrain={[hill, lake]}
-        tokens={[]}
+        tokens={tokens}
+        firstWaypoint={firstWaypoint}
         fogView={{ contacts, activeSide: null, activeUnitId: null }}
         headingStep={0}
         reducedMotion
@@ -111,6 +133,104 @@ function view(
 
 const pin = (q: number, r: number) =>
   mockDrawn.scene?.getObjectByName(`map-pin-${q},${r}`);
+
+it('reserves the first drafted hex in screen space and releases it on Undo', async () => {
+  const { container, rerender } = render(view([], {}, [], hill.coordinate));
+  const canvas = container.querySelector('canvas')!;
+  await waitFor(() => expect(orbitMapBounds.has(canvas)).toBe(true));
+  const hillBox = orbitMapBounds.get(canvas)!;
+  expect(hillBox.width).toBeGreaterThan(0);
+  expect(hillBox.height).toBeGreaterThan(0);
+  expect(hillBox.x).toBeGreaterThan(400);
+  rerender(view([], {}, [], lake.coordinate));
+  await waitFor(() => expect(orbitMapBounds.get(canvas)?.x).toBeLessThan(400));
+  rerender(view([]));
+  await waitFor(() => expect(orbitMapBounds.has(canvas)).toBe(false));
+});
+
+it('drops the draft hex when zoom takes it behind the camera and restores it on zoom out', async () => {
+  const { container } = render(view([], {}, [], { q: -1, r: 5 }, 5));
+  const canvas = container.querySelector('canvas')!;
+  await waitFor(() => expect(orbitMapBounds.has(canvas)).toBe(true));
+  // At maximum zoom the W3 hex straddles the camera plane. Combining
+  // the coordinates from opposite sides would cover the whole window.
+  for (let i = 0; i < 20; i++) fireEvent.wheel(canvas, { deltaY: -1 });
+  await waitFor(() => expect(orbitMapBounds.get(canvas)).toBeUndefined());
+  for (let i = 0; i < 20; i++) fireEvent.wheel(canvas, { deltaY: 1 });
+  await waitFor(() => expect(orbitMapBounds.has(canvas)).toBe(true));
+});
+
+it('keeps the facing arrow in the inset name and masks rings at the miniature', async () => {
+  const actor = makeToken({
+    // At 20px per character the measured SVG plate crosses the left edge
+    // unless the scene insets it. No HTML layout is involved.
+    name: 'Schrek PPC Carrier',
+    isActiveUnit: true,
+    isSelected: true,
+    facing: Facing.North,
+    position: { q: -2, r: 1 },
+  });
+  const { rerender } = render(view([], {}, [actor]));
+  const tag = screen.getByTestId('orbit-unit-name');
+  await waitFor(() => expect(tag.style.transform).toContain('translate(12px,'));
+  expect(tag.style.visibility).toBe('visible');
+  const piece = orbitMapBounds.get(tag);
+  expect(piece?.width).toBeGreaterThan(0);
+  expect(piece?.height).toBeGreaterThan(0);
+  expect(piece?.x).toBeLessThan(400);
+  expect(
+    within(tag).queryByRole('img', {
+      name: /Schrek PPC Carrier.*facing north/i,
+    }),
+  ).not.toBeNull();
+  expect(
+    within(tag)
+      .getByTestId('tabletop-heading-arrow')
+      .closest('g[style]')
+      ?.getAttribute('style'),
+  ).toContain('rotate(var(--orbit-facing))');
+  const direction = tag.style.getPropertyValue('--orbit-facing');
+  expect(direction).toMatch(/rad$/);
+  expect(mockDrawn.stencil).toBe(true);
+  const backdrop = mockDrawn.scene!.background;
+  expect(backdrop).toBeInstanceOf(THREE.Color);
+  if (backdrop instanceof THREE.Color) {
+    // The muted olive surround of the normal board, never the navy void.
+    expect(backdrop.g).toBeGreaterThan(backdrop.b);
+    expect(backdrop.r).toBeGreaterThan(backdrop.b);
+  }
+  const meshes = mockDrawn.scene!.getObjectsByProperty('isInstancedMesh', true);
+  const ring = meshes.find(
+    (mesh) =>
+      mesh instanceof THREE.Mesh && mesh.geometry instanceof THREE.RingGeometry,
+  );
+  const body = meshes.find(
+    (mesh) =>
+      mesh instanceof THREE.Mesh && mesh.geometry instanceof THREE.BoxGeometry,
+  );
+  expect(body).toMatchObject({
+    material: { stencilWrite: true, stencilZPass: THREE.ReplaceStencilOp },
+  });
+  expect(ring).toMatchObject({
+    material: { stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc },
+  });
+  rerender(view([], {}, [{ ...actor, facing: Facing.South }]));
+  await waitFor(() => {
+    const reversed = tag.style.getPropertyValue('--orbit-facing');
+    expect(Math.abs(parseFloat(reversed) - parseFloat(direction))).toBeCloseTo(
+      Math.PI,
+    );
+  });
+  rerender(
+    view([], {}, [{ ...actor, isSelected: false, isActiveUnit: false }]),
+  );
+  expect(screen.queryByTestId('orbit-unit-name')).toBeNull();
+  expect(
+    within(screen.getByTestId('orbit-other-name')).queryByTestId(
+      'tabletop-heading-arrow',
+    ),
+  ).not.toBeNull();
+});
 
 it('stands each pin on the ground or water of its hex, with its name', async () => {
   const pins = [

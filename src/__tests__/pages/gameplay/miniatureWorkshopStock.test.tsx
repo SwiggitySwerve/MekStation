@@ -20,7 +20,7 @@ it('selects the exact stock design a search names and loads only that unit', asy
   const { props } = await getStaticProps();
   render(<MiniatureWorkshopPage {...props} />);
   const query = await screen.findByRole('searchbox', {
-    name: 'Find a miniature',
+    name: 'Find A Miniature',
   });
   await act(async () => undefined);
   const atlas = props.entries.find((entry) => entry.chassis === 'Atlas')!;
@@ -43,17 +43,17 @@ it('selects the exact stock design a search names and loads only that unit', asy
 it('keeps an explicit design for its body and drops it for another body', async () => {
   const { props } = await getStaticProps();
   render(<MiniatureWorkshopPage {...props} />);
-  await screen.findByRole('searchbox', { name: 'Find a miniature' });
+  await screen.findByRole('searchbox', { name: 'Find A Miniature' });
   await act(async () =>
     fireEvent.change(variant(), { target: { value: 'atlas-as8-ke' } }),
   );
   expect(variant()).toHaveValue('atlas-as8-ke');
   expect(lastLoad()).toBe('atlas-as8-ke');
-  const viewer = screen.getByRole('region', { name: 'Model comparison' });
+  const viewer = screen.getByRole('region', { name: 'Model Comparison' });
   expect(
     within(viewer).getByRole('heading', { level: 2 }).parentElement,
   ).toHaveTextContent('AS8-KE');
-  const picker = screen.getByRole('region', { name: 'Miniature catalog' });
+  const picker = screen.getByRole('region', { name: 'Miniature Catalog' });
   fireEvent.click(
     within(picker).getByRole('button', { name: /^Inspect Atlas Biped/ }),
   );
@@ -71,9 +71,10 @@ it('filters to the individually sculpted frames and keeps exact stock variant se
   const { props } = await getStaticProps();
   render(<MiniatureWorkshopPage {...props} />);
   const picker = within(
-    screen.getByRole('region', { name: 'Miniature catalog' }),
+    screen.getByRole('region', { name: 'Miniature Catalog' }),
   );
-  const toggle = picker.getByRole('button', { name: 'Voxel studies' });
+  fireEvent.click(picker.getByText('More Filters'));
+  const toggle = picker.getByRole('button', { name: 'Voxel Studies' });
   expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await act(async () => fireEvent.click(toggle));
   expect(toggle).toHaveAttribute('aria-pressed', 'true');
@@ -84,7 +85,7 @@ it('filters to the individually sculpted frames and keeps exact stock variant se
       .map((b) => b.getAttribute('aria-label'));
   const page1 = titles();
   await act(async () =>
-    fireEvent.click(picker.getByRole('button', { name: 'Next page' })),
+    fireEvent.click(picker.getByRole('button', { name: 'Next Page' })),
   );
   const all = [...page1, ...titles()].join('|');
   for (const name of [
@@ -109,9 +110,9 @@ it('filters to the individually sculpted frames and keeps exact stock variant se
   await act(async () =>
     fireEvent.change(query, { target: { value: 'Atlas II' } }),
   );
-  expect(screen.getByText('No matching miniatures')).toBeVisible();
+  expect(screen.getByText('No Matching Miniatures')).toBeVisible();
   await act(async () =>
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' })),
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Filters' })),
   );
   expect(toggle).toHaveAttribute('aria-pressed', 'false');
   expect(picker.getByText(/1–12 of 754$/)).toBeVisible();

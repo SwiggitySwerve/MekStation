@@ -1,7 +1,10 @@
 import { KeyboardShortcutsHelp } from '@/components/audit/replay';
-import { Button, IconButton, LoadingState, Notice } from '@/components/ui';
-import { ModalOverlay } from '@/components/ui/ModalOverlay';
-
+import {
+  BattleAction,
+  BattleDialog,
+  BattleRow,
+} from '@/components/gameplay/compactBattle/BattleWindow';
+import { LoadingState } from '@/components/ui';
 export function ReplayLoading(): React.ReactElement {
   return <LoadingState fullPage message="Loading game replay..." />;
 }
@@ -18,16 +21,16 @@ export function ReplayError({
   isRetrying,
 }: ReplayErrorProps): React.ReactElement {
   return (
-    <Notice
-      className="m-2 shrink-0"
-      action={
-        <Button onClick={onRetry} isLoading={isRetrying} aria-busy={isRetrying}>
-          {isRetrying ? 'Trying Again...' : 'Try Again'}
-        </Button>
-      }
-    >
-      {message}
-    </Notice>
+    <BattleRow role="alert">
+      <span>{message}</span>
+      <BattleAction
+        icon="refresh"
+        onClick={onRetry}
+        disabled={isRetrying}
+        aria-busy={isRetrying}
+        label={isRetrying ? 'Trying Again...' : 'Try Again'}
+      />
+    </BattleRow>
   );
 }
 
@@ -39,18 +42,15 @@ export function ReplayKeyboardHelpModal({
   onClose,
 }: ReplayKeyboardHelpModalProps): React.ReactElement {
   return (
-    <ModalOverlay
-      isOpen
-      onClose={onClose}
-      ariaLabelledBy="keyboard-shortcuts-title"
-      className="flex max-w-md items-start gap-3 p-4"
-    >
-      <KeyboardShortcutsHelp className="min-w-0 flex-1" />
-      <IconButton
-        icon="close"
-        label="Close Keyboard Shortcuts"
-        onClick={onClose}
-      />
-    </ModalOverlay>
+    <BattleDialog at="playback" label="Keyboard Shortcuts" onCancel={onClose}>
+      <div data-battle-scroll="" className="flex items-start gap-2">
+        <KeyboardShortcutsHelp className="min-w-0 flex-1" />
+        <BattleAction
+          icon="close"
+          label="Close Keyboard Shortcuts"
+          onClick={onClose}
+        />
+      </div>
+    </BattleDialog>
   );
 }

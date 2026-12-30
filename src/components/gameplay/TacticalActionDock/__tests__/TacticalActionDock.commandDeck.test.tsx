@@ -85,6 +85,90 @@ describe('planDockCommands', () => {
 });
 
 describe('CommandDeck on the live board', () => {
+  it('leaves melee to the single attack list when the board supplies one', () => {
+    const ctx = { ...physicalCtx, targetUnitId: 'enemy' };
+    const plan = planDockCommands(
+      buildCommandRegistry(ctx, 'combat'),
+      ctx,
+      undefined,
+      { hidePhaseAdvance: true },
+    );
+    const dispatch = jest.fn();
+    render(
+      <BattleSurface.Provider value={{ panel: 'orders', melee: true } as never}>
+        <CommandDeck plan={plan} onDispatch={dispatch} />
+      </BattleSurface.Provider>,
+    );
+    expect(
+      plan.orders.some(({ command }) => command.id === 'physical.kick'),
+    ).toBe(true);
+    expect(screen.queryByTestId('command-btn-physical.kick')).toBeNull();
+    expect(screen.queryByText('Attack shortcuts')).toBeNull();
+    expect(screen.queryByText(/Locked Orders/)).toBeNull();
+  });
+
+  it('keeps a claw squad’s direct declaration and other locked orders in melee', () => {
+    const ctx = {
+      ...physicalCtx,
+      activeUnitId: 'squad',
+      selectedUnitId: 'squad',
+      activeUnitSmallKind: 'squad' as const,
+      activeUnitVibroClawCount: 1,
+      targetUnitId: 'enemy',
+      activeUnitCannotEject: true,
+    };
+    const plan = planDockCommands(
+      buildCommandRegistry(ctx, 'combat'),
+      ctx,
+      undefined,
+      { hidePhaseAdvance: true },
+    );
+    const dispatch = jest.fn();
+    render(
+      <BattleSurface.Provider value={{ panel: 'orders', melee: true } as never}>
+        <CommandDeck plan={plan} onDispatch={dispatch} />
+      </BattleSurface.Provider>,
+    );
+    fireEvent.click(screen.getByTestId('command-btn-physical.vibro-claw'));
+    expect(dispatch.mock.calls[0][0].commit(ctx)).toMatchObject({
+      actionId: 'vibro-claw-attack',
+      payload: { targetUnitId: 'enemy' },
+    });
+    const refused = plan.locked.find(
+      (entry) => entry.command.category !== 'physical',
+    )!;
+    fireEvent.click(screen.getByTestId('tactical-action-dock-locked-toggle'));
+    expect(
+      screen.getByTestId('command-btn-' + refused.command.id),
+    ).toBeVisible();
+    expect(
+      screen.getByTestId('command-btn-' + refused.command.id),
+    ).toHaveAccessibleDescription(
+      !refused.availability.available ? refused.availability.reason : 'missing',
+    );
+  });
+
+  it('keeps all selected-unit GM commands visible during a common refusal', () => {
+    const ctx = makeCtx({ selectedUnitId: 'atlas', activeUnitId: null });
+    const plan = planDockCommands(
+      buildCommandRegistry(ctx, 'gm'),
+      ctx,
+      {
+        available: false,
+        reason: 'Board is behind.',
+      },
+      { hidePhaseAdvance: false },
+    );
+    render(<CommandDeck plan={plan} onDispatch={jest.fn()} />);
+    const group = within(screen.getByRole('group', { name: 'Unit orders' }));
+    const buttons = group.getAllByRole('button');
+    expect(buttons).toHaveLength(4);
+    for (const button of buttons) expect(button).toBeDisabled();
+    expect(
+      group.getByText('Board is behind.', { selector: '[data-refusal]' }),
+    ).toBeVisible();
+  });
+
   it('marks the orders with an icon, which share one row on a small screen', () => {
     const order = (weaponId: string, label: string) => ({
       weaponId,
@@ -136,6 +220,42 @@ describe('CommandDeck on the live board', () => {
     systems.remove();
   });
 
+  it('marks an ordered ammunition dump and hides the trigger when the gate refuses it', () => {
+    const ctx = makeCtx({
+      phase: GamePhase.Movement,
+      activeUnitEquipmentOrders: [
+        {
+          weaponId: 'dump-ammo:bin',
+          on: false,
+          label: 'Keep Ammunition (AC/20)',
+          detail: '',
+        },
+      ],
+    });
+    const systems = document.body.appendChild(document.createElement('div'));
+    const commands = buildCommandRegistry(ctx, 'combat');
+    function deck(refused: boolean) {
+      const plan = planDockCommands(
+        commands,
+        ctx,
+        refused ? { available: false, reason: 'Waiting' } : undefined,
+        { hidePhaseAdvance: true },
+      );
+      return (
+        <BattleSurface.Provider value={{ systems } as never}>
+          <CommandDeck plan={plan} onDispatch={jest.fn()} />
+        </BattleSurface.Provider>
+      );
+    }
+    const { rerender } = render(deck(false));
+    expect(
+      within(systems).getByTitle('Ammunition dump ordered'),
+    ).toHaveAttribute('data-ordered', 'true');
+    rerender(deck(true));
+    expect(systems.querySelector('summary')).toBeNull();
+    systems.remove();
+  });
+
   it.each([
     ['moves', GamePhase.Movement, { movementActor: 'unit-a' }],
     ['shoots', GamePhase.WeaponAttack, { shooting: {}, movementActor: null }],
@@ -176,6 +296,11 @@ describe('CommandDeck on the live board', () => {
         });
       // Only there, not among the orders of a panel as well.
       expect(systems).toContainElement(dump());
+      expect(
+        within(systems)
+          .getByTitle('Dump Ammunition')
+          .querySelector('[data-icon-name=ammo]'),
+      ).not.toBeNull();
       expect(dump()).not.toBeVisible();
       fireEvent.click(within(systems).getByTitle('Dump Ammunition'));
       expect(dump()).toBeVisible();
@@ -557,10 +682,35 @@ describe('WithdrawalTrailingActions', () => {
         isPlayerTurn
       />,
     );
-    expect(screen.queryByTestId('withdraw-edge-picker')).not.toBeVisible();
+    expect(
+      screen.queryByTestId('withdraw-edge-picker'),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /withdraw unit/i }));
     expect(screen.getByTestId('withdraw-edge-picker')).toBeVisible();
     expect(screen.getByTestId('concede-button')).toBeEnabled();
+  });
+
+  it('never carries an open withdrawal order across a change of unit', () => {
+    const session = makeSession();
+    const actions = (id: string) => (
+      <WithdrawalTrailingActions
+        interactiveSession={session}
+        sessionId="s-1"
+        playerSide={GameSide.Player}
+        selectedUnit={{ ...playerUnit, id }}
+        isPlayerTurn
+      />
+    );
+    const { rerender } = render(actions('unit-a'));
+    fireEvent.click(screen.getByTestId('withdraw-disclosure-toggle'));
+    fireEvent.click(screen.getByTestId('withdraw-edge-east'));
+    expect(screen.getByText('Withdraw east?')).toBeVisible();
+    rerender(actions('unit-b'));
+    expect(screen.queryByTestId('withdraw-disclosure')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('withdraw-disclosure-toggle'));
+    expect(screen.getByText('Pick an exit edge')).toBeVisible();
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
+    expect(screen.getByTestId('withdraw-declare-button')).toBeDisabled();
   });
 
   it('shows no dead withdraw control outside the player turn', () => {
@@ -603,9 +753,11 @@ describe('GameplayActionDockSlot', () => {
     );
   }
 
-  it('keeps Next Turn in the dock unless the top rail hosts it', () => {
+  it('keeps Next Round in the dock unless the top rail hosts it', () => {
     const { unmount } = renderSlot({});
-    expect(screen.getByTestId('command-btn-heat-end.next-turn')).toBeEnabled();
+    const advance = screen.getByTestId('command-btn-heat-end.next-turn');
+    expect(advance).toBeEnabled();
+    expect(advance).toHaveAccessibleName(/Next Round/);
     unmount();
     renderSlot({ hasPhaseAdvanceControl: true });
     expect(screen.queryByTestId('command-btn-heat-end.next-turn')).toBeNull();
@@ -614,7 +766,7 @@ describe('GameplayActionDockSlot', () => {
   it('describes the End phase instead of asking for a unit', () => {
     renderSlot({ hasPhaseAdvanceControl: true });
     const instruction = screen.getByTestId('tactical-action-dock-instruction');
-    expect(instruction).toHaveTextContent(/next turn/i);
+    expect(instruction).toHaveTextContent(/next round/i);
     expect(instruction).not.toHaveTextContent(/select a unit/i);
   });
 

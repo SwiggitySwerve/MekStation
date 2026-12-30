@@ -96,6 +96,6 @@ describe('EventLogDisplay floating jump to latest', () => {
       .getAllByRole('listitem')
       .filter((item) => item.getAttribute('aria-current') === 'true');
     expect(active).toHaveLength(1);
-    expect(active[0].className).toMatch(/ring-accent/);
+    expect(active[0]).toHaveClass('ring-tactical-text-strong');
   });
 });

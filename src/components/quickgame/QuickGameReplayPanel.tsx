@@ -13,13 +13,20 @@
 import React from 'react';
 
 import { ReplayFooter } from '@/components/audit/replay/GameReplayPage.footer';
-import { ReplayVisualization } from '@/components/audit/replay/GameReplayPage.visualization';
+import { ReplayHeader } from '@/components/audit/replay/GameReplayPage.header';
+import { ReplayKeyboardHelpModal } from '@/components/audit/replay/GameReplayPage.states';
+import { ReplayStage } from '@/components/audit/replay/ReplayStage';
 import { useReplayCurrentLine } from '@/components/audit/replay/useReplayCurrentLine';
 import {
   useNamedReplayMap,
   useReplayDesignNames,
 } from '@/components/audit/replay/useReplayDesignNames';
-import { Card } from '@/components/ui';
+import { useReplayKeyboardBindings } from '@/components/audit/replay/useReplayKeyboardBindings';
+import {
+  BattleAction,
+  BattleLayer,
+  BattleWindow,
+} from '@/components/gameplay/compactBattle/BattleWindow';
 import {
   useReplayMovementAnimations,
   useSharedReplayPlayer,
@@ -35,6 +42,9 @@ export interface IQuickGameReplayPanelProps {
   readonly gameId: string;
   /** In-memory game event log (typically `game.events`). */
   readonly events: readonly IGameEvent[];
+  readonly title: string;
+  readonly returnTo: 'library' | 'results';
+  readonly onClose: () => void;
 }
 
 // =============================================================================
@@ -47,6 +57,9 @@ export interface IQuickGameReplayPanelProps {
 export function QuickGameReplayPanel({
   gameId,
   events,
+  title,
+  returnTo,
+  onClose,
 }: IQuickGameReplayPanelProps): React.ReactElement {
   const replay = useSharedReplayPlayer({ gameId, events });
   // The Replay Library opens campaign battles here.
@@ -59,52 +72,91 @@ export function QuickGameReplayPanel({
     mapId: 'quickgame-replay',
   });
 
-  // Empty-events guard. Rendered before the player UI because there's
-  // nothing useful to show when the log is empty.
-  if (events.length === 0) {
-    return (
-      <Card className="m-4 p-8 text-center">
-        <p className="text-text-theme-secondary">
-          No events were recorded for this encounter.
-        </p>
-        <p className="text-text-theme-muted mt-2 text-xs">
-          Replay is unavailable.
-        </p>
-      </Card>
-    );
-  }
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  const [help, setHelp] = React.useState(false);
+  useReplayKeyboardBindings({ replay, enabled: events.length > 0 && !help });
+  React.useLayoutEffect(() => {
+    const layer = dialog.current;
+    if (!layer) return;
+    layer.showModal?.();
+    if (!layer.open) layer.open = true;
+    return () => layer.close?.();
+  }, []);
 
-  return (
-    <div className="flex flex-col" data-testid="quickgame-replay-panel">
-      {/* The map fills this box, so the box needs a height of its own. */}
-      <div className="bg-surface-base/30 flex h-[60dvh] min-h-80 items-center justify-center overflow-hidden">
-        {hexMapState.tokens.length > 0 ? (
-          <ReplayVisualization
-            // Its own animation queue: a live battle on the same page must
-            // never wait for the replay.
-            mapId="quickgame-replay"
-            hexMapState={hexMapState}
-            replay={replay}
-            events={namedEvents}
-          />
-        ) : (
-          <div className="p-6 text-center">
-            <p className="text-text-theme-secondary">
-              Waiting for unit roster…
-            </p>
-            <p className="text-text-theme-muted mt-2 text-xs">
-              Step forward to load the first frame.
-            </p>
-          </div>
-        )}
-      </div>
-
-      <ReplayFooter
+  const empty = events.length === 0;
+  const stage = (
+    <div
+      data-testid="quickgame-replay-panel"
+      role={returnTo === 'results' ? 'tabpanel' : undefined}
+      aria-label={title}
+    >
+      <ReplayStage
+        mapId="quickgame-replay"
         replay={replay}
-        events={events}
+        hexMapState={hexMapState}
+        events={namedEvents}
         currentLine={currentLine}
-        showEventCount
+        header={
+          <ReplayHeader
+            gameId={gameId}
+            back={
+              <BattleAction
+                label={
+                  returnTo === 'library' ? 'Back to Library' : 'Back to Results'
+                }
+                data-testid={`back-to-${returnTo}`}
+                icon="arrow-left"
+                onClick={onClose}
+              />
+            }
+            inResults={returnTo === 'results'}
+            title={title}
+            counter={
+              empty
+                ? undefined
+                : `Event ${replay.currentIndex + 1} of ${replay.totalEvents}`
+            }
+            replaySourceLabel={null}
+            replay={replay}
+            showKeyboardHelp={help}
+            onToggleKeyboardHelp={() => setHelp(!help)}
+          />
+        }
+        fallback={
+          <BattleWindow at="playback" className="p-3 text-center" role="status">
+            {empty
+              ? 'No events were recorded for this encounter.'
+              : 'Waiting for unit roster\u2026'}
+          </BattleWindow>
+        }
+        footer={
+          !empty && (
+            <ReplayFooter
+              replay={replay}
+              events={events}
+              currentLine={currentLine}
+            />
+          )
+        }
       />
+      {help && <ReplayKeyboardHelpModal onClose={() => setHelp(false)} />}
     </div>
+  );
+
+  // The host keeps its selection and scroll position while the map uses the viewport.
+  return (
+    <BattleLayer
+      at="playback"
+      ref={dialog}
+      aria-label={title}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden"
+      onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      {stage}
+    </BattleLayer>
   );
 }

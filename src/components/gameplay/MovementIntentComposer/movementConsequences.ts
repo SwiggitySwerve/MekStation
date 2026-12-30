@@ -42,7 +42,7 @@ export function describeConsequences(budget: IBudgetOption): string {
   }
   sentences.push(
     budget.mode === MovementType.Sprint
-      ? 'This unit cannot attack or spot this turn.'
+      ? 'This unit cannot attack or spot this round.'
       : `This unit’s attacks take ${signed(budget.attackerToHitModifier)}.`,
   );
   return sentences.join(' ');

@@ -49,7 +49,10 @@ const lib = require('../jest/cached-tests.js') as {
     nodeVersion?: string;
     execOptions?: string[];
     analyses?: AnalysisStore;
-  }) => { keyFor: (file: string) => Keyed };
+  }) => {
+    keyFor: (file: string) => Keyed;
+    closureFor: (file: string) => Omit<Keyed, 'key'>;
+  };
   createAnalysisStore: (
     dir: string,
     index: Map<string, string>,
@@ -147,6 +150,65 @@ describe('test result cache key', () => {
     }
   });
 
+  it('gives the closure, or the refusal, that the key is built from', () => {
+    const root = makeRepo({
+      'jest.setup.js': "import './config/jest/setup';",
+      'config/jest/setup.js': '',
+      'src/a.test.ts': "import './b'; import type { T } from './types';",
+      'src/__snapshots__/a.test.ts.snap': '',
+      'src/b.ts': "import './a.test'; import './b.js';",
+      'src/b.js': "fs.readFileSync('data/x');",
+      'src/types.ts': 'export type T = 1;',
+      'data/x': '',
+      'src/wide.test.ts': "import './b'; import './missing';",
+      'src/env.test.ts': "import './env';",
+      'src/env.ts': 'export const all = { ...process.env };',
+      'src/link.test.ts': "fs.readFileSync('linked/x');",
+      'linked/x': '',
+      'src/gone.test.ts': "import './gone';",
+      'src/gone.ts': '',
+    });
+    fs.symlinkSync('x', path.join(root, 'linked/link'));
+    const index = lib.buildFileIndex(root);
+    fs.unlinkSync(path.join(root, 'src/gone.ts'));
+    const keyer = lib.createKeyer({ root, index, env: {} });
+
+    const setup = ['config/jest/setup.js', 'jest.setup.js'];
+    expect(keyer.closureFor('src/a.test.ts')).toMatchObject({
+      closure: [
+        ...setup,
+        'src/__snapshots__/a.test.ts.snap',
+        'src/a.test.ts',
+        'src/b.js',
+        'src/b.ts',
+      ],
+      domains: ['data/'],
+      repoWide: false,
+      why: [],
+    });
+    // A symlink anywhere in the repo refuses a repo-wide key.
+    for (const [file, unkeyable] of [
+      ['src/wide.test.ts', 'symlink linked/link inside a data domain'],
+      ['src/link.test.ts', 'symlink linked/link inside a data domain'],
+      ['src/env.test.ts', 'src/env.ts: uses process.env as a whole object'],
+    ]) {
+      expect(keyer.closureFor(file)).toEqual({ unkeyable });
+      expect(keyer.keyFor(file)).toEqual({ unkeyable });
+    }
+    expect(() => keyer.closureFor('src/gone.test.ts')).toThrow(/ENOENT/);
+
+    const { closure, domains, repoWide, why } =
+      keyer.closureFor('src/a.test.ts');
+    expect(keyer.keyFor('src/a.test.ts')).toEqual({
+      key: expect.stringMatching(/^[0-9a-f]{64}$/),
+      closure,
+      closureSize: closure?.length,
+      domains,
+      repoWide,
+      why,
+    });
+  });
+
   it('checks added and removed competing extensions after a shared import was visited', () => {
     const root = makeRepo({
       'src/a.test.ts': "import './shared';",
@@ -188,6 +250,48 @@ describe('test result cache key', () => {
     expect(result).toEqual(keyOf(root, 'src/b.test.ts'));
     expect(result.repoWide).toBe(false);
     expect(result.closure).toContain('src/leaf.ts');
+  });
+
+  it('resolves an alias once for all its importers until the file index changes', () => {
+    const files = {
+      'src/a.test.ts': "import '@/leaf'; import '@/late'; import './b';",
+      'src/b.ts': "import '@/leaf'; import '@/late';",
+      'src/leaf.ts': 'export const value = 1;',
+      'src/leaf/index.js': 'export const value = 2;',
+    };
+    const root = makeRepo(files);
+    const index = lib.buildFileIndex(root);
+    const keyer = lib.createKeyer({ root, index, env: {} });
+    const looked = jest.spyOn(index, 'has');
+    const lookups = (file: string) =>
+      looked.mock.calls.filter(([rel]) => rel === file).length;
+
+    const before = keyer.keyFor('src/a.test.ts');
+    expect(before).toEqual(keyOf(root, 'src/a.test.ts'));
+    expect(before.closure).toEqual(Object.keys(files).sort());
+    expect(before.why).toEqual([
+      "unresolved import '@/late' in src/a.test.ts",
+      "unresolved import '@/late' in src/b.ts",
+    ]);
+    expect(lookups('src/leaf.tsx')).toBe(1);
+    expect(lookups('src/late.tsx')).toBe(1);
+
+    // A missing file that appears, a second extension and a second source root.
+    const added = ['src/late.ts', 'src/leaf.js', 'packages/engine/src/leaf.ts'];
+    for (const file of added) {
+      write(root, { [file]: 'export const value = 3;' });
+      index.set(file, lib.buildFileIndex(root).get(file) ?? '');
+    }
+    const after = keyer.keyFor('src/a.test.ts');
+    expect(after.closure).toEqual([...Object.keys(files), ...added].sort());
+    expect(after.why).toEqual([]);
+    expect(lookups('src/leaf.tsx')).toBe(2);
+
+    for (const file of added) {
+      fs.unlinkSync(path.join(root, file));
+      index.delete(file);
+    }
+    expect(keyer.keyFor('src/a.test.ts')).toEqual(before);
   });
 
   it('scopes identical relative specifiers to their importing directory and invocation', () => {
@@ -1933,12 +2037,15 @@ describe('the command line', () => {
     const fs = require('node:fs');
     const file = require('node:path').resolve('example.test.js');
     const out = process.argv.find((a) => a.startsWith('--outputFile='));
+    const fails = process.env.FAKE_JEST === 'fails';
     if (process.argv.includes('--listTests')) console.log(JSON.stringify([file]));
-    else if (process.env.FAKE_JEST !== 'no report')
+    else if (process.env.FAKE_JEST !== 'no report') {
       fs.writeFileSync(out.slice('--outputFile='.length), JSON.stringify({
         testResults: process.env.FAKE_JEST === 'empty report' ? []
-          : [{ name: file, status: 'passed', assertionResults: [{}] }],
+          : [{ name: file, status: fails ? 'failed' : 'passed', assertionResults: [{}] }],
       }));
+      process.exitCode = fails ? 1 : 0;
+    }
   `;
 
   function runCli(jest: string, ...args: string[]) {
@@ -1971,6 +2078,27 @@ describe('the command line', () => {
       expect(run.status).toBe(1);
     },
   );
+
+  it('names a failed file just before its closing line', () => {
+    const run = runCli('fails');
+    expect(run.status).toBe(1);
+    expect(run.stdout.trimEnd().split('\n')).toEqual([
+      '[test:cached] FAILED exit=1: 1 of 1 test files reported as failed, 0 gave no result',
+      '[test:cached] FAILED "example.test.js"',
+      '[test:cached] mode=use files=1 cache-hits=0 executed=1 verified=0 stale=0 exit=1',
+    ]);
+  });
+
+  it('names a failed file when the cache cannot be set up', () => {
+    // The test file stands where the cache folder should go.
+    const run = runCli('fails', '--cache-dir', 'example.test.js');
+    expect(run.stderr).toContain('cache unavailable');
+    expect(run.status).toBe(1);
+    expect(run.stdout.trimEnd().split('\n')).toEqual([
+      '[test:cached] FAILED exit=1: 1 of 1 test files reported as failed, 0 gave no result',
+      '[test:cached] FAILED "example.test.js"',
+    ]);
+  });
 
   it('leaves the cache folder alone in off mode', () => {
     const run = runCli('reports', '--', '--testTimeout=2000');

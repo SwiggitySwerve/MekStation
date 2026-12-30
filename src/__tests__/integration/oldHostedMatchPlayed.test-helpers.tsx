@@ -31,7 +31,8 @@ export function setUpPlayedMatches() {
 const HOLD = '[data-testid="compact-hold"] button';
 const PASS = '[data-testid="compact-pass"] button';
 const TARGET = '[data-testid="compact-targets"] button:not([disabled])';
-const MELEE = '[data-testid^="physical-attack-declare-"]:not([disabled])';
+const MELEE =
+  '[data-testid^="physical-attack-preview-toggle-"]:not([disabled])';
 const ready = (seat: Seat, selector: string) =>
   seat.find(selector)?.disabled === false;
 
@@ -53,6 +54,8 @@ async function giveOrder(seat: Seat, phase: GamePhase) {
   }
   if (phase === GamePhase.WeaponAttack) {
     if (seat.byId('lock-facing')) await seat.clickId('lock-facing');
+    if (seat.byId('target-list-toggle'))
+      await seat.clickId('target-list-toggle');
     if (seat.find(TARGET)) {
       await seat.click(TARGET);
       if (ready(seat, '[data-testid="volley-fire-button"]')) {
@@ -64,9 +67,12 @@ async function giveOrder(seat: Seat, phase: GamePhase) {
     return 'hold fire';
   }
   const target = 'button[data-testid^="physical-attack-target-"]';
+  if (seat.byId('compact-orders')?.getAttribute('aria-expanded') === 'false')
+    await seat.clickId('compact-orders');
   if (seat.find(target)) await seat.click(target);
   if (seat.find(MELEE)) {
     await seat.click(MELEE);
+    await seat.clickId('physical-forecast-confirm-button');
     return 'melee';
   }
   // A phone keeps it with the melee orders.

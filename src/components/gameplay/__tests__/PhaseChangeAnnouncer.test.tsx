@@ -53,7 +53,7 @@ describe('PhaseChangeAnnouncer', () => {
     expect(card).toHaveTextContent('Movement Phase');
     expect(card).toHaveTextContent('Opposing force moves first');
     expect(card).toHaveAttribute('data-phase', GamePhase.Movement);
-    expect(card.className).toContain('bg-green-700');
+    expect(card).toHaveAttribute('data-battle-message', 'waiting');
     expect(card.className).toContain('transition-opacity');
   });
 
@@ -63,6 +63,15 @@ describe('PhaseChangeAnnouncer', () => {
     expect(screen.getByTestId('phase-change-announcer')).toHaveTextContent(
       'Allied force moves first',
     );
+  });
+
+  it('announces a routine phase without repeating the round bar over the map', () => {
+    const { rerender } = render(announcer(GamePhase.Movement, 1));
+    rerender(announcer(GamePhase.WeaponAttack, 1));
+    const announcement = screen.getByTestId('phase-change-announcer');
+    expect(announcement).toHaveClass('sr-only');
+    expect(announcement).not.toHaveAttribute('data-battle-message');
+    expect(screen.getByRole('status')).toContainElement(announcement);
   });
 
   it('announces a new round even when the phase name repeats', () => {

@@ -23,7 +23,7 @@ function RangeBadge({
   range,
   active = false,
 }: RangeBadgeProps): React.ReactElement {
-  const base = 'rounded px-1.5 py-0.5 text-xs transition-colors border';
+  const base = 'rounded-tag px-2 py-0.5 text-xs transition-colors border';
   const tone = active
     ? 'bg-blue-600 text-white border-blue-700 font-semibold shadow-sm'
     : 'text-text-theme-muted bg-surface-base border-transparent';

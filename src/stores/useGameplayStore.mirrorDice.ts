@@ -1,8 +1,8 @@
-import { toast } from '@/components/shared/Toast';
 import {
   MIRROR_SESSION_ROLLED_DICE_MESSAGE,
   MirrorSessionRolledDiceError,
 } from '@/lib/p2p/mirrorDiceRoller';
+import { reportBattleFeedback } from '@/stores/battleFeedback';
 
 /**
  * Run a store action; if a guest mirror was asked to roll, tell the
@@ -14,7 +14,7 @@ export function withMirrorDiceNotice(action: () => void): void {
     action();
   } catch (error) {
     if (!(error instanceof MirrorSessionRolledDiceError)) throw error;
-    toast({
+    reportBattleFeedback({
       message: MIRROR_SESSION_ROLLED_DICE_MESSAGE,
       variant: 'error',
       duration: 8000,

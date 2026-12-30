@@ -136,7 +136,8 @@ describe('Minimap inset', () => {
     expect(minimap.style.left).toBe(`${COMPACT_INSET_LEFT}px`);
     expect(minimap.style.top).toBe(`${COMPACT_INSET_TOP}px`);
     expect(minimap.style.right).toBe('');
-    expect(minimap.className).toMatch(/\bbg-tactical-surface\/60\b/);
+    expect(minimap).toHaveClass('window');
+    expect(minimap.className).not.toMatch(/bg-tactical-surface/);
     expect(minimap.className).not.toMatch(/\bborder\b/);
     expect(minimap.className).not.toMatch(/\bp-1\b/);
   });

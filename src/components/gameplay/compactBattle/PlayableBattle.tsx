@@ -5,7 +5,6 @@
 import React, { useEffect, useId, useState } from 'react';
 
 import { useBattleViewport } from '@/components/common/BattleViewport';
-import { AppIcon } from '@/components/ui/AppIcon';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import { GamePhase, GameStatus } from '@/types/gameplay';
@@ -14,7 +13,6 @@ import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { TacticalTurnRailProps } from '../TacticalTurnRail';
 import type { IBattleFullscreen } from './useBattleFullscreen';
 
-import { ArrivalPickPrompt } from '../ArrivalOrders';
 import { AutomaticStepsStrip } from '../automaticSteps/AutomaticStepsStrip';
 import { GameplayTopBand } from '../GameplayLayout.topBand';
 import { HotkeyHelpOverlay } from '../help/HotkeyHelpOverlay';
@@ -22,17 +20,25 @@ import {
   draftRefusalText,
   movementDecision,
 } from '../MovementIntentComposer/movementDecision';
+import { deriveLabelNames } from '../tabletop/labelNames';
+import { labelledTokens } from '../tabletop/TabletopLabels';
+import { pendingUnitIds } from '../TacticalTurnRail/TacticalTurnRail.status';
 import {
+  advanceIcon,
   attackPassLabel,
   attackPassReason,
 } from '../turnSequence/turnPresentation';
+import { BattleControlHint } from './BattleControlHint';
 import { BattleControls } from './BattleControls';
 import { BattlePanelContent } from './BattlePanelContent';
+import { SpectatorControls } from './BattlePlayback';
 import { battleStyles as styles } from './battleStyles';
 import { BattleSurface, useBattleSurface } from './BattleSurface';
+import { BattleMessageProvider, BattleRefusals } from './BattleWindow';
 import { MapMenuProvider } from './MapMenu';
 import { useBattlePanels, type IBattlePanels } from './useBattlePanels';
 import { useBattleShots } from './useBattleShots';
+import { useMovementSheetDock } from './useMovementSheetDock';
 
 export interface IPlayableBattleProps {
   readonly fullscreen: IBattleFullscreen;
@@ -42,6 +48,7 @@ export interface IPlayableBattleProps {
   readonly inspectSheet: (id: string | null) => React.ReactNode;
   readonly turnBar: React.ReactNode;
   readonly choosing: boolean;
+  readonly showsFlightOrders?: boolean;
   readonly passControl: TacticalTurnRailProps['passControl'];
   readonly history: React.ReactNode;
 }
@@ -95,6 +102,15 @@ function BattleRoster({
 
 export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const { view, board, turnBar, choosing } = game;
+  const playback = React.useContext(SpectatorControls);
+  const root = React.useRef<HTMLDivElement>(null);
+  // A programmatic focus transfer inherits the last keyboard focus ring
+  // in Chromium, even when the player just tapped an already focused opener.
+  React.useEffect(() => {
+    const keyboard = () => root.current?.removeAttribute('data-pointer');
+    document.addEventListener('keydown', keyboard, true);
+    return () => document.removeEventListener('keydown', keyboard, true);
+  }, []);
   const {
     compact,
     controls,
@@ -103,6 +119,11 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     playerSide,
   } = view;
   useBattleViewport(!controls.battleLayout?.showNavigation);
+  const pending = pendingUnitIds(
+    queue,
+    view.isHiddenFromViewer,
+    session.currentState.units,
+  );
   const panels = useBattlePanels(view, choosing);
   const shots = useBattleShots(view, panels.surface.phone);
   const summaryId = useId();
@@ -121,14 +142,28 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       centerOnUnit(queue.activeUnitId);
     // Once for each activation, not again as the unit moves.
   }, [centerOnActive, centerOnUnit, activation, located, queue.activeUnitId]);
-  const [feedback, setFeedback] = useState<HTMLDivElement | null>(null);
-  const [news, setNews] = useState<HTMLDivElement | null>(null);
   const [systems, setSystems] = useState<HTMLDivElement | null>(null);
   const [stepsFolded, setStepsFolded] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
+  const [airOrderOpen, setAirOrderOpen] = useState(false);
+  const [strafeTargets, markStrafeTargets] = useState<ReadonlySet<string>>();
   const { surface, show } = panels;
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
   const finished = currentState.status === GameStatus.Completed;
+  const needsMapNames = airOrderOpen || panel === 'log' || panel === 'menu';
+  const visible = React.useMemo(
+    () => labelledTokens(view.tokens, session.config.fogOfWar),
+    [view.tokens, session.config.fogOfWar],
+  );
+  const mapSides = React.useMemo(
+    () => new Map(visible.map(({ unitId, side }) => [unitId, side])),
+    [visible],
+  );
+  const mapLabels = React.useMemo(
+    () => (needsMapNames ? deriveLabelNames(visible) : undefined),
+    [needsMapNames, visible],
+  );
   const passReason = attackPassReason(currentState, active, playerSide);
   const items = useGameplaySelector(
     (state) => state.movementIntent.items.length,
@@ -146,6 +181,12 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           refusal,
         )
       : null;
+  const movementPanel =
+    decision && (panel === 'unit' || (surface.phone && panel === 'team'))
+      ? panel
+      : null;
+  const sheetActor = movementPanel ? surface.movementActor : null;
+  useMovementSheetDock(root, movementPanel, sheetActor, panels.selected, items);
   // An affordable choice keeps one forecast and commit on the board while
   // the player edits the order, checks a warning or adjusts map layers.
   const direct =
@@ -166,45 +207,6 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const roster = <BattleRoster game={game} panels={panels} />;
   const hud = (
     <>
-      {/* Let the nameplates avoid the notice stack without moving the camera. */}
-      <div
-        className={styles.serviceNotice}
-        data-map-label-inset={finished ? 'group' : true}
-      >
-        {controls.arrival && (
-          <ArrivalPickPrompt
-            arrival={controls.arrival}
-            marked={!controls.view3d.active}
-          />
-        )}
-        {view.serverBattle?.notice}
-        {view.serverBattle?.missingProfile && (
-          <p
-            role="status"
-            className="bg-tactical-surface text-tactical-text rounded-control flex items-center gap-2 p-2 text-sm"
-          >
-            {view.serverBattle.missingProfile === 'loading' ? (
-              <>
-                <AppIcon
-                  name="loader"
-                  size="inline"
-                  className="text-accent animate-spin"
-                />
-                <span>Loading unit data</span>
-              </>
-            ) : (
-              <span>
-                Unit data unavailable.
-                {game.passControl &&
-                  (game.passControl.endsPhase
-                    ? ' You can end this phase.'
-                    : ' You can pass this activation.')}
-              </span>
-            )}
-          </p>
-        )}
-        <div ref={setNews} className={styles.news} />
-      </div>
       <BattleControls
         view={view}
         panels={panels}
@@ -212,99 +214,133 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         choosing={choosing}
         decision={decision}
         direct={direct}
+        passReason={passReason ?? undefined}
         passOnly={passReason ? attackPassLabel(passReason) : undefined}
         passControl={game.passControl}
-        setFeedback={setFeedback}
+        roster={roster}
         setSystems={setSystems}
         stepsFolded={stepsFolded}
       />
     </>
   );
   return (
-    <BattleSurface.Provider
-      value={{
-        ...surface,
-        dismissPanel: dismiss,
-        dismissDetails: panel === 'details' ? dismiss : undefined,
-        ...shots,
-        hud,
-        desktop: !compact,
-        gmTools: view.shellMode === 'gm',
-        spectating:
-          !!view.serverBattle?.watching && !view.serverBattle.detailsAction,
-        serverMode: view.serverBattle?.mode,
-        finished: finished
-          ? { sideNames: view.serverBattle?.sideNames }
-          : undefined,
-        commandGate: view.commandGate,
-        fullscreen: game.fullscreen,
-        directSummaryId: direct ? summaryId : undefined,
-        holdFor: decision ? game.passControl?.unitName : undefined,
-        feedback: !panel ? feedback : null,
-        news,
-        systems,
-        visibleMoveBudget:
-          direct && (!focusedId || focusedId === active)
-            ? decision.selected
-            : undefined,
-      }}
-    >
-      <div
-        className={styles.battle}
-        data-battle-root={compact ? 'compact' : 'desktop'}
-        data-phone-battle={surface.phone || undefined}
-        data-finished={finished || undefined}
-        data-testid={compact ? 'compact-battle' : 'desktop-battle'}
-        data-focus-unit={focusedId ?? undefined}
-        data-map-focus-inset={
-          (!finished &&
-            panel === 'unit' &&
-            focusedId &&
-            focusedId === panels.selected) ||
-          undefined
-        }
-        data-panel={panel ?? undefined}
-        data-turning={surface.turning || undefined}
-        data-asking={panels.asking || undefined}
-        data-fullscreen-available={game.fullscreen.supported || undefined}
-        data-shooting={shots.shooting ? true : undefined}
-        data-orbit={controls.view3d.active || undefined}
+    <BattleMessageProvider>
+      <BattleSurface.Provider
+        value={{
+          ...surface,
+          mapLabels,
+          mapSides,
+          pending,
+          dismissPanel: dismiss,
+          setCorrecting,
+          airOrderOpen,
+          setAirOrderOpen,
+          strafeTargets,
+          markStrafeTargets,
+          dismissDetails: panel === 'details' ? dismiss : undefined,
+          ...shots,
+          hud,
+          desktop: !compact,
+          gmTools: view.shellMode === 'gm',
+          gmAdvanceIcon:
+            view.shellMode === 'gm'
+              ? advanceIcon(session.currentState)
+              : undefined,
+          spectating:
+            view.shellMode === 'spectator' && !view.serverBattle?.detailsAction,
+          serverMode: view.serverBattle?.mode,
+          commandedBy: view.commandedBy,
+          finished,
+          sideNames: view.serverBattle?.sideNames,
+          commandGate: view.commandGate,
+          fullscreen: game.fullscreen,
+          directSummaryId: direct ? summaryId : undefined,
+          holdFor: decision ? game.passControl?.unitName : undefined,
+
+          systems,
+          visibleMoveBudget:
+            direct && (!focusedId || focusedId === active)
+              ? decision.selected
+              : undefined,
+        }}
       >
-        <MapMenuProvider view={view} show={show}>
-          <div className={styles.field}>
-            {board}
-            <div className={styles.automaticSteps}>
-              <AutomaticStepsStrip
-                {...view.automaticSteps}
-                names={view.eventActorLookup}
-                weaponNames={view.eventWeaponLookup}
-                onFolded={setStepsFolded}
+        <div
+          ref={root}
+          onPointerDownCapture={(event) => {
+            event.currentTarget.dataset.pointer = '';
+          }}
+          className={styles.battle}
+          data-long-turn-list={pending.length > 2 || undefined}
+          data-with-playback={!!playback || undefined}
+          data-battle-root={compact ? 'compact' : 'desktop'}
+          data-phone-battle={surface.phone || undefined}
+          data-reading-history={surface.historyOpen === 'corner' || undefined}
+          data-finished={finished || undefined}
+          data-testid={compact ? 'compact-battle' : 'desktop-battle'}
+          data-focus-unit={focusedId ?? undefined}
+          data-map-focus-inset={
+            (!finished &&
+              (surface.phone || !sheetActor) &&
+              panel === 'unit' &&
+              focusedId &&
+              focusedId === panels.selected) ||
+            undefined
+          }
+          data-panel={panel ?? undefined}
+          data-turning={surface.turning || undefined}
+          data-asking={panels.asking || undefined}
+          data-air-order-open={airOrderOpen || undefined}
+          data-correcting={(panel === 'details' && correcting) || undefined}
+          data-fullscreen-available={game.fullscreen.supported || undefined}
+          data-shooting={shots.shooting ? true : undefined}
+          data-has-shots={!!loggedShot || undefined}
+          data-orbit={controls.view3d.active || undefined}
+        >
+          <MapMenuProvider view={view} show={show}>
+            {surface.melee && !finished && (
+              <span
+                className={styles.panel}
+                data-melee-frame=""
+                aria-hidden="true"
               />
-            </div>
-            {choosing && !panel && (
-              <div className={styles.choice}>{turnBar}</div>
             )}
-          </div>
-          {!compact && panel === 'team' && (
-            <div
-              className={styles.dismissTeam}
-              aria-hidden="true"
-              onClick={panels.dismiss}
+            <div className={styles.field}>
+              {board}
+              <div className={styles.automaticSteps}>
+                <AutomaticStepsStrip
+                  {...view.automaticSteps}
+                  names={view.eventActorLookup}
+                  weaponNames={view.eventWeaponLookup}
+                  onFolded={setStepsFolded}
+                />
+              </div>
+              {choosing && !panel && (
+                <div className={styles.choice}>{turnBar}</div>
+              )}
+            </div>
+            {!compact && panel === 'team' && (
+              <div
+                className={styles.dismissTeam}
+                aria-hidden="true"
+                onClick={panels.dismiss}
+              />
+            )}
+            <BattlePanelContent
+              game={game}
+              panels={panels}
+              moving={!!decision}
+              passReason={passReason}
             />
-          )}
-          <BattlePanelContent
-            game={game}
-            panels={panels}
-            moving={!!decision}
-            passReason={passReason}
-            roster={roster}
+          </MapMenuProvider>
+          {playback}
+          <BattleControlHint />
+          <BattleRefusals root={root} />
+          <HotkeyHelpOverlay
+            open={controls.helpOpen}
+            onClose={controls.handleCloseHelp}
           />
-        </MapMenuProvider>
-        <HotkeyHelpOverlay
-          open={controls.helpOpen}
-          onClose={controls.handleCloseHelp}
-        />
-      </div>
-    </BattleSurface.Provider>
+        </div>
+      </BattleSurface.Provider>
+    </BattleMessageProvider>
   );
 }

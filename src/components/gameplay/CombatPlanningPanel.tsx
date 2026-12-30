@@ -1,60 +1,18 @@
-/**
- * CombatPlanningPanel
- *
- * The wrapper component the gameplay page mounts during the Movement and
- * PhysicalAttack phases. It pulls the in-progress plans (`plannedMovement` /
- * `attackPlan`) from `useGameplayStore` and stitches together:
- *
- *   - Movement phase: FacingPicker + CommitMoveButton
- *     (plus the existing MovementHeatPreview chip, wired through
- *     CommitMoveButton).
- *   - Physical-attack phase: PhysicalAttackPlanningSection.
- *
- * No weapon-attack content: the Attack Intent Composer hosted in the
- * TacticalActionDock is the SOLE weapon-attack declaration surface.
- * The panel renders nothing during the weapon-attack phase.
- *
- * Uses `useSelectedUnit` (a derived selector from `useGameplayStore`)
- * to project the currently-selected unit's `IGameUnit` +
- * `IUnitGameState` in one shot.
- */
+import React from 'react';
 
-import React, { useCallback, useMemo } from 'react';
-
-import type { MovementHeatProfile } from '@/types/gameplay';
-import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
-
-import {
-  isMovementPlanReady,
-  movementPlanMetrics,
-} from '@/lib/battle-session/planning/movementPlan';
 import {
   useGameplaySelector,
   useSelectedUnit,
 } from '@/stores/useGameplayStore';
-import { Facing, GamePhase } from '@/types/gameplay';
+import { GamePhase } from '@/types/gameplay';
 
-import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
-
+import { BattleSection } from './compactBattle/BattleWindow';
 import {
-  MovementPlanningSection,
-  PhysicalAttackPlanningSection,
-} from './CombatPlanningPanel.sections';
+  PhysicalAttackPanel,
+  type PhysicalAttackIntent,
+} from './PhysicalAttackPanel';
 
 export interface CombatPlanningPanelProps {
-  /** Walk MP for the currently selected unit (provided by parent). */
-  walkMP?: number;
-  /** Run MP for the currently selected unit (provided by parent). */
-  runMP?: number;
-  /** Jump MP for the currently selected unit (provided by parent). */
-  jumpMP?: number;
-  /** Rules-level movement heat source for the currently selected unit. */
-  movementHeatProfile?: MovementHeatProfile;
-  /**
-   * Weapons mounted on the currently selected unit (provided by
-   * parent). Sourced from the unit's catalog data.
-   */
-  weapons?: readonly IWeapon[];
   /**
    * Forwarded straight to the nested `PhysicalAttackPanel` during
    * `GamePhase.PhysicalAttack`. Emits the hovered row's intent arrow config so
@@ -67,91 +25,19 @@ export interface CombatPlanningPanelProps {
 }
 
 export function CombatPlanningPanel({
-  walkMP = 0,
-  runMP = Math.ceil(walkMP * 1.5),
-  jumpMP = 0,
-  movementHeatProfile,
-  weapons = [],
   onPhysicalAttackIntentChange,
   className = '',
 }: CombatPlanningPanelProps): React.ReactElement | null {
-  // Reasoning: each of these reads is a primitive selector so Zustand
-  // can short-circuit re-renders unless the specific slice changes.
-  const session = useGameplaySelector((s) => s.session);
-  const plannedMovement = useGameplaySelector((s) => s.plannedMovement);
-  const attackPlan = useGameplaySelector((s) => s.attackPlan);
-  const setPlannedMovement = useGameplaySelector((s) => s.setPlannedMovement);
-  const commitPlannedMovement = useGameplaySelector(
-    (s) => s.commitPlannedMovement,
-  );
-
-  // Projects { id, unit, state } in one shot for the currently selected
-  // unit.
+  const phase = useGameplaySelector((s) => s.session?.currentState.phase);
   const selected = useSelectedUnit();
-
-  const phase = session?.currentState.phase;
-
-  // ---------------------------------------------------------------------------
-  // Movement-phase callbacks
-  // ---------------------------------------------------------------------------
-
-  const handleFacingSelect = useCallback(
-    (facing: Facing) => {
-      if (!plannedMovement) return;
-      setPlannedMovement({ ...plannedMovement, facing });
-    },
-    [plannedMovement, setPlannedMovement],
+  if (!selected || phase !== GamePhase.PhysicalAttack) return null;
+  return (
+    <BattleSection
+      className={className}
+      aria-label="Physical attack planning"
+      data-testid="combat-planning-panel-physical"
+    >
+      <PhysicalAttackPanel onIntentChange={onPhysicalAttackIntentChange} />
+    </BattleSection>
   );
-
-  // Plan is "ready" when the player picked a destination distinct from
-  // their starting hex. MovementPlanningSection asks for a facing as well.
-  // Same-hex destination would mean "no movement" — covered by the
-  // Stationary type instead.
-  const planReady = useMemo(() => {
-    return isMovementPlanReady(plannedMovement, selected);
-  }, [plannedMovement, selected]);
-
-  const { movementType, mpCost, jumpHexes } =
-    movementPlanMetrics(plannedMovement);
-
-  // ---------------------------------------------------------------------------
-  // Render
-  // ---------------------------------------------------------------------------
-
-  if (!session || !selected) {
-    return null;
-  }
-
-  if (phase === GamePhase.Movement) {
-    return (
-      <MovementPlanningSection
-        className={className}
-        movementType={movementType}
-        walkMP={walkMP}
-        runMP={runMP}
-        jumpMP={jumpMP}
-        plannedMovement={plannedMovement}
-        planReady={planReady}
-        mpCost={mpCost}
-        jumpHexes={jumpHexes}
-        movementHeatProfile={movementHeatProfile}
-        onFacingSelect={handleFacingSelect}
-        onCommit={commitPlannedMovement}
-      />
-    );
-  }
-
-  if (phase === GamePhase.PhysicalAttack) {
-    return (
-      <PhysicalAttackPlanningSection
-        attackPlan={attackPlan}
-        className={className}
-        onIntentChange={onPhysicalAttackIntentChange}
-        selected={selected}
-        weapons={weapons}
-      />
-    );
-  }
-
-  return null;
 }

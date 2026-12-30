@@ -82,7 +82,7 @@ describe('useGameplayHotkeys', () => {
     const { camera, callbacks, onAction, trigger, user } =
       await openEndPhaseDialog();
     const dialog = screen.getByRole('dialog', { name: 'End Phase?' });
-    const close = within(dialog).getByRole('button', { name: 'Close dialog' });
+    const close = within(dialog).getByRole('button', { name: 'Cancel' });
     const confirm = within(dialog).getByRole('button', {
       name: 'Confirm End Phase',
     });
@@ -378,4 +378,14 @@ describe('useGameplayHotkeys', () => {
     fireEvent.keyDown(window, { key: 'w' });
     expect(camera.panByHex).toHaveBeenCalledWith('up');
   });
+});
+
+it('sends Orbit zoom keys only to the visible camera', () => {
+  const orbit = { zoomIn: jest.fn(), zoomOut: jest.fn() };
+  const { camera } = renderHotkeys({ boardHotkeysEnabled: false, orbit });
+  for (const key of ['+', '-', 'ArrowLeft']) fireEvent.keyDown(window, { key });
+  expect(orbit.zoomIn).toHaveBeenCalledTimes(1);
+  expect(orbit.zoomOut).toHaveBeenCalledTimes(1);
+  expect(camera.zoomIn).not.toHaveBeenCalled();
+  expect(camera.panByHex).not.toHaveBeenCalled();
 });

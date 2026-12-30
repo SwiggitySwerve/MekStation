@@ -15,6 +15,7 @@ import {
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 
 import { attackFacing } from '../AttackIntentComposer/attackFacing';
+import { menuReach, type IMenuReach } from '../AttackIntentComposer/weaponMenu';
 import { visibleVolley, type IShotResult } from '../turnSequence/TurnReadout';
 import {
   battleAim,
@@ -30,8 +31,11 @@ export interface ICompactShooting extends IBattleShooter {
   readonly key: string;
   /** Refit once when the layout switches, then hold the camera while editing. */
   readonly fitKey: string;
+  readonly reach: IMenuReach;
   readonly weaponId?: string;
   readonly chooseWeapon: (id: string) => void;
+  readonly browsedTarget?: string;
+  readonly browseTarget?: (id?: string) => void;
   readonly previewWeapon: (id: string | null) => void;
   readonly selectTarget: (id: string) => void;
   readonly choices: ReadonlyMap<string, IWeaponTarget>;
@@ -97,17 +101,30 @@ export function useBattleShots(
     key: string;
     numbers: ReadonlyMap<string, number>;
   } | null>(null);
-  const targetNumbers = numberVisibleTargets(
+  const contacts = numberVisibleTargets(
     shooter?.targets ?? [],
     numbering.current?.key === key ? numbering.current.numbers : undefined,
   );
   useLayoutEffect(() => {
-    numbering.current = { key, numbers: targetNumbers };
-  }, [key, targetNumbers]);
+    numbering.current = { key, numbers: contacts };
+  }, [key, contacts]);
+  // Keep contact numbers stable while browsing, but only expose them for
+  // shots actually divided between visible enemies. Undo and fog can end a split.
+  const targetNumbers = new Map<string, number>();
+  for (const { targetId } of intent.assignments) {
+    const number = contacts.get(targetId);
+    if (number !== undefined) targetNumbers.set(targetId, number);
+  }
+  if (targetNumbers.size < 2) targetNumbers.clear();
   const [picked, pick] = useState<{ key: string; weaponId: string } | null>(
     null,
   );
   const [browsing, browse] = useState<typeof picked>(null);
+  const [candidate, setCandidate] = useState<{ key: string; id: string }>();
+  const browseTarget = useCallback(
+    (id?: string) => setCandidate(id ? { key, id } : undefined),
+    [key],
+  );
   const previewWeapon = useCallback(
     (id: string | null) => {
       browse(id ? { key, weaponId: id } : null);
@@ -120,10 +137,27 @@ export function useBattleShots(
       : picked?.key === key
         ? picked.weaponId
         : undefined;
+  // Cache the full set of shots by draft. A hover changes just one
+  // preview and leaves the other mounts and enemies alone.
+  const { initial, reach } = useMemo(() => {
+    const initial = shooter ? battleWeaponPreview(shooter, intent) : undefined;
+    return {
+      initial,
+      reach: menuReach(
+        shooter,
+        intent,
+        initial?.weaponId
+          ? new Map([[initial.weaponId, initial.choices]])
+          : undefined,
+      ),
+    };
+  }, [shooter, intent]);
   const preview = useMemo(
     () =>
-      shooter ? battleWeaponPreview(shooter, intent, pickedId) : undefined,
-    [shooter, intent, pickedId],
+      shooter && pickedId && pickedId !== initial?.weaponId
+        ? battleWeaponPreview(shooter, intent, pickedId)
+        : initial,
+    [shooter, intent, pickedId, initial],
   );
   const unit = shooter?.context.unit;
   const facing = useMemo(
@@ -159,9 +193,12 @@ export function useBattleShots(
           fitKey: key + (phone ? '/phone' : '/wide'),
           ...preview,
           targetNumbers,
+          reach,
           facing,
           facingStep,
           previewWeapon,
+          browseTarget,
+          browsedTarget: candidate?.key === key ? candidate.id : undefined,
           chooseWeapon: (id: string) => pick({ key, weaponId: id }),
           selectTarget: (id: string) => {
             if (!facingStep?.pending) view.controls.handleTokenClick(id);

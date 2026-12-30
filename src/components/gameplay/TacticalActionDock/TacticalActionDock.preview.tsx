@@ -2,10 +2,12 @@ import React from 'react';
 
 import type { ICommandPreview } from '@/types/gameplay';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { formatSigned } from '../formatSigned';
 import {
   attackTypeLabel,
   dealsNoDamage,
+  missWarning,
   needsNoRoll,
 } from '../PhysicalAttackPanel.helpers';
 import { RollText } from '../RollText';
@@ -40,7 +42,7 @@ function MovementCommandPreview({
     .map(([name, cost]) => `${name} +${cost}`);
   return (
     <div
-      className="border-border-theme bg-surface-raised text-text-theme-primary min-w-48 rounded border px-3 py-2 text-xs shadow"
+      className={`${battleWindowClass} text-tactical-text-strong min-w-48 px-3 py-2 text-xs`}
       data-testid="command-preview-movement"
       data-command-preview-kind="movement"
       data-command-preview-mp-cost={preview.mpCost}
@@ -79,7 +81,7 @@ function WeaponAttackCommandPreview({
   const ammoEntries = Object.entries(preview.ammoUsage);
   return (
     <div
-      className="border-border-theme bg-surface-raised text-text-theme-primary min-w-56 rounded border px-3 py-2 text-xs shadow"
+      className={`${battleWindowClass} text-tactical-text-strong min-w-56 px-3 py-2 text-xs`}
       data-testid="command-preview-weapon"
       data-command-preview-kind="weapon-attack"
       data-command-preview-target={preview.targetUnitId}
@@ -138,9 +140,10 @@ function PhysicalAttackCommandPreview({
 }: {
   readonly preview: Extract<ICommandPreview, { kind: 'physical-attack' }>;
 }): React.ReactElement {
+  const warning = missWarning(preview.onMiss);
   return (
     <div
-      className="border-border-theme bg-surface-raised text-text-theme-primary min-w-48 rounded border px-3 py-2 text-xs shadow"
+      className={`${battleWindowClass} text-tactical-text-strong min-w-48 px-3 py-2 text-xs`}
       data-testid="command-preview-physical"
       data-command-preview-kind="physical-attack"
       data-command-preview-target={preview.targetUnitId}
@@ -162,13 +165,11 @@ function PhysicalAttackCommandPreview({
           {preview.selfDamage > 0 ? ` - Self ${preview.selfDamage}` : ''}
         </div>
       )}
-      {(preview.requiresPSR || preview.onMiss === 'AttackerFalls') && (
+      {(preview.requiresPSR || warning) && (
         <div className="text-text-theme-secondary">
-          {preview.requiresPSR ? 'PSR required' : ''}
-          {preview.requiresPSR && preview.onMiss === 'AttackerFalls'
-            ? ' - '
-            : ''}
-          {preview.onMiss === 'AttackerFalls' ? 'Fall on miss' : ''}
+          {[preview.requiresPSR && 'PSR required', warning]
+            .filter(Boolean)
+            .join(' - ')}
         </div>
       )}
       {!preview.attackable && preview.blockedReasons?.length ? (

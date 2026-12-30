@@ -6,6 +6,7 @@ import React, { useMemo } from 'react';
 import type { TacticalAnimation } from '@/stores/useAnimationQueue';
 import type { Facing, IMechToken } from '@/types/gameplay';
 
+import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { UnitTokenForType } from '@/components/gameplay/UnitToken/UnitTokenForType';
@@ -45,6 +46,7 @@ export function DemoMovingUnit({
   selected,
   onSelect,
 }: IDemoMovingUnitProps): React.ReactElement {
+  const viewer = useBattleViewer();
   const progress = useDemoProgress(clock);
   const projection = useTabletopProjection();
   const projectHex = projection?.center ?? hexToPixel;
@@ -88,7 +90,7 @@ export function DemoMovingUnit({
       data-demo-move-progress={frame.progress}
       data-demo-anchor={coordToKey(anchor)}
     >
-      {renderJumpArc(unitId, trail, frame, projectHex)}
+      {renderJumpArc(token, viewer, trail, frame, projectHex)}
       <g
         transform={`translate(${frame.x}, ${frame.y}) scale(${frame.scale}) translate(${-anchorPoint.x}, ${-anchorPoint.y})`}
       >

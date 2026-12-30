@@ -3,7 +3,6 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
-import { toast } from '@/components/shared/Toast';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import {
   useP2PReconnectSession,
@@ -11,6 +10,7 @@ import {
 } from '@/hooks/useP2PReconnectSession';
 import { persistMatchEvent } from '@/lib/p2p/matchLogStorage';
 import { createMirrorDiceRoller } from '@/lib/p2p/mirrorDiceRoller';
+import { reportBattleFeedback } from '@/stores/battleFeedback';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { makeReconnectHostEvents } from '@/utils/gameplay/__tests__/gameSessionEvents.fixtures';
 import {
@@ -22,7 +22,9 @@ import { logger } from '@/utils/logger';
 
 import { makeChannel } from './p2pReconnect.test-helpers';
 
-jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
+jest.mock('@/stores/battleFeedback', () => ({
+  reportBattleFeedback: jest.fn(),
+}));
 jest.mock('@/lib/p2p/matchLogStorage', () => ({
   ...jest.requireActual('@/lib/p2p/matchLogStorage'),
   persistMatchEvent: jest.fn().mockResolvedValue(undefined),
@@ -85,10 +87,11 @@ function setup(options: IUseP2PReconnectSessionOptions = {}) {
 }
 
 function expectKept(harness: ReturnType<typeof setup>, name: string) {
-  expect(toast).toHaveBeenCalledWith({
+  expect(reportBattleFeedback).toHaveBeenCalledWith({
     message: expect.stringContaining(`P2P reconnect failed (${name}:`),
     variant: 'error',
     duration: 8000,
+    recovery: true,
   });
   expect(useGameplayStore.getState().interactiveSession).toBe(harness.original);
   expect(harness.original.getSession()).toBe(harness.held);
@@ -128,7 +131,7 @@ describe('P2P reconnect admission failures keep the board and name the refusal',
               ? [valid, { ...heldEvent, sequence: 13 }]
               : [valid, { ...valid, sequence: 13 }];
       harness.replay(incoming);
-      await waitFor(() => expect(toast).toHaveBeenCalled());
+      await waitFor(() => expect(reportBattleFeedback).toHaveBeenCalled());
       expectKept(
         harness,
         kind === 'sequence'
@@ -148,7 +151,7 @@ describe('P2P reconnect admission failures keep the board and name the refusal',
       expect(harness.channel.broadcastReconnectRequest).toHaveBeenCalled(),
     );
     harness.replay([{ ...harness.events[12], sequence: 11 }]);
-    await waitFor(() => expect(toast).toHaveBeenCalled());
+    await waitFor(() => expect(reportBattleFeedback).toHaveBeenCalled());
     harness.replay(harness.events.slice(12));
     await waitFor(() => expect(harness.setLive).toHaveBeenCalledTimes(1));
     expect(harness.original.getSession().events).toEqual(harness.events);
@@ -171,7 +174,7 @@ describe('P2P reconnect admission failures keep the board and name the refusal',
         expect(harness.channel.broadcastReconnectRequest).toHaveBeenCalled(),
       );
       harness.replay([harness.events[12]]);
-      await waitFor(() => expect(toast).toHaveBeenCalled());
+      await waitFor(() => expect(reportBattleFeedback).toHaveBeenCalled());
       expect(append).toHaveBeenCalledWith(harness.events[12]);
       expectKept(harness, error.name);
       expect(persistMatchEvent).not.toHaveBeenCalled();
@@ -184,7 +187,7 @@ describe('P2P reconnect admission failures keep the board and name the refusal',
     new GameEventSequenceError(0, 11),
   ])('catches $name during baseline hydration and adoption', async (error) => {
     for (const stage of ['hydrate', 'adopt']) {
-      jest.mocked(toast).mockClear();
+      jest.mocked(reportBattleFeedback).mockClear();
       const harness = setup({
         hydrateFromMatchLog: async () => {
           if (stage === 'hydrate') throw error;
@@ -201,7 +204,7 @@ describe('P2P reconnect admission failures keep the board and name the refusal',
         expect(harness.channel.broadcastReconnectRequest).toHaveBeenCalled(),
       );
       harness.replay(harness.events);
-      await waitFor(() => expect(toast).toHaveBeenCalled());
+      await waitFor(() => expect(reportBattleFeedback).toHaveBeenCalled());
       expectKept(harness, error.name);
       harness.unmount();
     }
@@ -212,7 +215,7 @@ describe('P2P reconnect admission failures keep the board and name the refusal',
     new GameEventSequenceError(0, 11),
   ])('catches $name on startup and host-pending hydration', async (error) => {
     for (const stage of ['startup', 'pending']) {
-      jest.mocked(toast).mockClear();
+      jest.mocked(reportBattleFeedback).mockClear();
       const harness = setup({
         timeoutMs: 1,
         getHostPresent: () => false,
@@ -227,20 +230,20 @@ describe('P2P reconnect admission failures keep the board and name the refusal',
           throw error;
         },
       });
-      await waitFor(() => expect(toast).toHaveBeenCalled());
+      await waitFor(() => expect(reportBattleFeedback).toHaveBeenCalled());
       expectKept(harness, error.name);
       harness.unmount();
     }
   });
 
-  it('logs the same named failure that the toast reports', async () => {
+  it('logs the same named failure the player sees', async () => {
     const log = jest.spyOn(logger, 'error').mockImplementation(() => undefined);
     const harness = setup();
     await waitFor(() =>
       expect(harness.channel.broadcastReconnectRequest).toHaveBeenCalled(),
     );
     harness.replay([{ ...harness.events[12], sequence: 11 }]);
-    await waitFor(() => expect(toast).toHaveBeenCalled());
+    await waitFor(() => expect(reportBattleFeedback).toHaveBeenCalled());
     expect(log).toHaveBeenCalledWith(
       'P2P reconnect failed; current session kept',
       expect.any(GameEventSequenceError),

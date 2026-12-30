@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
+import { replayEventLine } from '@/components/gameplay/battleLog/replayEventLines';
 import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
+import { BattleViewer } from '@/components/gameplay/battleSidesContext';
 import {
   GameEventType,
   GamePhase,
@@ -8,7 +10,7 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 
-import { ReplayEventList } from '../ReplayEventList';
+import { ReplayEventList, ReplayEventText } from '../ReplayEventList';
 
 let sequence = 0;
 const event = (
@@ -144,6 +146,57 @@ it('tells each turn in one short line per action', () => {
   ]);
 });
 
+it('signs the winner and reason without empty punctuation in the last caption', () => {
+  const ended = event(3, T.GameEnded, {
+    winner: GameSide.Player,
+    reason: 'destruction',
+  });
+  const { container } = render(
+    <ReplayEventText line={replayEventLine([ended], 0, {})} />,
+  );
+  expect(
+    Array.from(container.querySelectorAll('[data-icon-name]'), (icon) =>
+      icon.getAttribute('data-icon-name'),
+    ),
+  ).toEqual(['game-over', 'trophy', 'destroyed']);
+  // All three signs share a single box inside the clipped playback line.
+  expect(
+    container.querySelectorAll('.inline-flex [data-icon-name]').length,
+  ).toBe(3);
+  expect(container.querySelectorAll('.inline-flex').length).toBe(1);
+  expect(container.textContent?.trim()).toBe(
+    'Game ended Player wins destruction',
+  );
+});
+
+it('uses the same viewer for the winning trophy in the caption and the log', () => {
+  const ending = [
+    event(3, T.GameEnded, {
+      winner: GameSide.Opponent,
+      reason: 'destruction',
+    }),
+  ];
+  const view = (viewer: GameSide | null) => (
+    <BattleViewer.Provider value={viewer}>
+      <ReplayEventText line={replayEventLine(ending, 0, {})} />
+      <ReplayEventList events={ending} currentIndex={0} onSelect={jest.fn()} />
+    </BattleViewer.Provider>
+  );
+  const { container, rerender } = render(view(null));
+  for (const viewer of [null, GameSide.Opponent, GameSide.Player]) {
+    rerender(view(viewer));
+    const tone = viewer === GameSide.Opponent ? 'allied' : 'opposing';
+    const trophies = container.querySelectorAll('[data-icon-name="trophy"]');
+    expect(trophies).toHaveLength(2);
+    for (const icon of trophies) {
+      expect(
+        icon.parentElement?.classList.contains('text-tactical-' + tone),
+      ).toBe(true);
+      expect(icon.parentElement?.textContent).toBe('Opponent wins');
+    }
+  }
+});
+
 it('gives every recorded event exactly one row', () => {
   const rows = replayLog(events).flatMap((turn) => turn.rows);
   const covered = rows.flatMap(({ first, last }) =>
@@ -161,7 +214,7 @@ it('keeps the playhead on its row through the steps it covers', () => {
   expect(scrollIntoView).toHaveBeenCalledTimes(1);
   expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
   rerender(list(18));
-  expect(current()).toEqual(['Game ended Draw turn limit']);
+  expect(current()).toEqual(['Game ended Draw round limit']);
 });
 
 it('opens the event a row describes, by list position across sequence gaps', () => {

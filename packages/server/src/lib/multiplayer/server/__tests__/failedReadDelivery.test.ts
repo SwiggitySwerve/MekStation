@@ -7,11 +7,13 @@ import type { IGameEvent } from '@/types/gameplay';
 import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 
-import { CrewBattle } from './coopUnitControl.test-helpers';
+import { CrewBattle, fakeTimeouts } from './coopUnitControl.test-helpers';
+import { retried } from './savedOrderRetry.test-helpers';
 
 let battle: CrewBattle;
 
 afterEach(async () => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
   await battle.dispose();
 });
@@ -34,6 +36,7 @@ function told(playerId: string, from = 0): readonly string[] {
 
 /** The next read of this kind fails once, as soon as the order is saved. */
 function failOnceAfterSaving(read: 'rows' | 'record' | 'membership'): void {
+  fakeTimeouts();
   const { store, host } = battle;
   const save = store.appendCommandBatch.bind(store);
   jest
@@ -55,9 +58,6 @@ function failOnceAfterSaving(read: 'rows' | 'record' | 'membership'): void {
       return saved;
     });
 }
-
-/** The first pause before the server tries again is a quarter of a second. */
-const settled = () => new Promise((resolve) => setTimeout(resolve, 600));
 
 const PLAYERS = ['host', 'guest'];
 
@@ -86,7 +86,12 @@ describe.each([
       failOnceAfterSaving(read);
       await battle.pass(by, unitId).catch(() => undefined);
       expect(battle.activeUnitId).not.toBe(unitId);
-      await settled();
+      if (read === 'rows' && authority) {
+        // The journal has the order's events: nothing is read, so none fails.
+        await battle.host.whenIdle();
+        expect(battle.store.listPendingPublications).not.toHaveBeenCalled();
+        expect(jest.getTimerCount()).toBe(0);
+      } else await retried(battle);
       expect(told(by, from.get(by)).length).toBeGreaterThan(0);
       if (fogOfWar) return;
       for (const playerId of PLAYERS)
@@ -114,7 +119,7 @@ describe.each([
       })
       .catch(() => undefined);
     expect(battle.activeUnitId).not.toBe(unitId);
-    await settled();
+    await retried(battle);
     for (const playerId of PLAYERS)
       expect([playerId, told(playerId)]).toEqual([
         playerId,

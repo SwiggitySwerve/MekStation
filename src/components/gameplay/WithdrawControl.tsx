@@ -1,31 +1,103 @@
-/**
- * Withdraw Control
- *
- * Unit-action control that lets a human player declare withdrawal for
- * an owned unit and choose the target map edge. Wires the
- * `InteractiveSession.declareWithdrawal(unitId, edge)` engine action
- * into a real user flow: the player picks an edge, clicks "Withdraw",
- * and the unit is then routed toward that edge and exits via the
- * existing `UnitRetreated` machinery.
- *
- * Withdrawal is a sticky, one-way declaration — once a unit is
- * withdrawing the control renders a non-interactive "Withdrawing"
- * badge instead of the picker (the player cannot cancel it).
- */
+import React, {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import { useBattleSurface } from './compactBattle/BattleSurface';
+import {
+  BattleAction,
+  BattleQuestion,
+  BattleRow,
+  battleWindowClass,
+} from './compactBattle/BattleWindow';
+import { PAD_ARM, PAD_GRID, PAD_KEY } from './compactBattle/directionPad';
+import mapStyles from './compactBattle/MapTools.module.css';
+import { useBoardDirections } from './HexMapDisplay/BoardDirections';
+import { compactMapName } from './tabletop/labelNames';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+const COMPASS = [
+  { edge: 'north', label: 'North', letter: 'N' },
+  { edge: 'east', label: 'East', letter: 'E' },
+  { edge: 'south', label: 'South', letter: 'S' },
+  { edge: 'west', label: 'West', letter: 'W' },
+] as const;
 
-/** The four map edges a unit can withdraw toward. */
-export type WithdrawEdge = 'north' | 'south' | 'east' | 'west';
+export type WithdrawEdge = (typeof COMPASS)[number]['edge'];
 
-const WITHDRAW_EDGES: readonly WithdrawEdge[] = [
-  'north',
-  'south',
-  'east',
-  'west',
-];
+// DOM order follows the rows of the pad. A key always picks its screen arm.
+const ARMS = [
+  { name: 'up', slot: 0, keys: ['ArrowUp', 'Home'] },
+  { name: 'left', slot: 3, keys: ['ArrowLeft'] },
+  { name: 'right', slot: 1, keys: ['ArrowRight'] },
+  { name: 'down', slot: 2, keys: ['ArrowDown', 'End'] },
+] as const;
+
+function WithdrawalPad({
+  selected,
+  choose,
+}: {
+  readonly selected: WithdrawEdge | undefined;
+  readonly choose: (edge: WithdrawEdge) => void;
+}): React.ReactElement {
+  const { step = 0 } = useBoardDirections();
+  // Snap the camera's yaw, independent of tilt. Round away floating-point
+  // noise at a half-quarter turn so an exact tie always goes clockwise.
+  const quarter = Math.round(Math.round(step * 60 * 1e6) / 90e6);
+  const at = (slot: number) => COMPASS[(((slot - quarter) % 4) + 4) % 4];
+  const group = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const pad = group.current;
+    if (pad?.contains(document.activeElement)) {
+      pad.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus({
+        preventScroll: true,
+      });
+    }
+  }, [quarter]);
+
+  return (
+    <div
+      ref={group}
+      className={PAD_GRID}
+      role="radiogroup"
+      aria-label="Withdrawal edge"
+      data-testid="withdraw-edge-picker"
+      onKeyDown={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const arm = ARMS.find(({ keys }) =>
+          keys.some((key) => key === event.key),
+        );
+        if (!arm) return;
+        event.preventDefault();
+        event.stopPropagation();
+        choose(at(arm.slot).edge);
+        event.currentTarget
+          .querySelector<HTMLButtonElement>(`[data-arm="${arm.name}"]`)
+          ?.focus({ preventScroll: true });
+      }}
+    >
+      {ARMS.map(({ name, slot }) => {
+        const { edge, label, letter } = at(slot);
+        return (
+          <BattleAction
+            key={name}
+            data-arm={name}
+            compass={letter}
+            label={label}
+            role="radio"
+            aria-checked={selected === edge}
+            tabIndex={(selected ?? 'north') === edge ? 0 : -1}
+            onClick={() => choose(edge)}
+            data-testid={`withdraw-edge-${edge}`}
+            className={`${PAD_KEY} ${PAD_ARM[name]} border-edge-press text-card border transition-none`}
+          />
+        );
+      })}
+    </div>
+  );
+}
 
 const IRREVERSIBLE_NOTE = 'Withdrawal cannot be cancelled once declared.';
 
@@ -39,6 +111,7 @@ export interface WithdrawControlProps {
   readonly isWithdrawing: boolean;
   /** The map edge a withdrawing unit has to reach, named in the badge. */
   readonly edge?: WithdrawEdge;
+  readonly onCancel?: () => void;
   /**
    * Declares withdrawal for `unitId` toward `edge`. Wired by the host
    * to `InteractiveSession.declareWithdrawal`.
@@ -47,94 +120,102 @@ export interface WithdrawControlProps {
 }
 
 /**
- * Renders an edge picker (radio-style segmented buttons) plus a
- * "Withdraw" action button. Once `isWithdrawing` is true, the control
- * collapses to a read-only "Withdrawing to {Edge} Edge" badge.
+ * Choose an edge, then confirm the named direction. A declared withdrawal
+ * is permanent, so its status replaces the controls.
  */
 export function WithdrawControl({
   unitId,
   isWithdrawing,
   edge,
+  onCancel,
   onDeclareWithdrawal,
 }: WithdrawControlProps): React.ReactElement {
-  const [selectedEdge, setSelectedEdge] = useState<WithdrawEdge>('north');
+  const [selectedEdge, setSelectedEdge] = useState<WithdrawEdge>();
+  const unit = useBattleSurface()?.mapLabels?.get(unitId);
   const noteId = useId();
+  const unitName = unit && (
+    <span
+      className="text-tactical-text-strong block text-xs leading-4"
+      title={unit.accessible}
+    >
+      {compactMapName(unit)}
+    </span>
+  );
 
   if (isWithdrawing) {
     return (
-      <div
-        className="border-tactical-primary/40 flex h-9 items-center gap-2 rounded-md border px-2.5 text-[13px]"
+      <BattleRow
         data-testid="withdraw-control"
+        className={mapStyles.withdrawStatus}
       >
-        <span
-          className="text-tactical-primary font-medium"
+        <output
+          className="text-tactical-primary text-center font-normal whitespace-nowrap"
           data-testid="withdraw-status"
         >
-          {edge ? (
+          {unitName} Withdrawing
+          {edge && (
             <>
-              Withdrawing to <span className="capitalize">{edge}</span> Edge
+              {' '}
+              <strong className="font-semibold">{edge}</strong>
             </>
-          ) : (
-            'Withdrawing'
           )}
-        </span>
-      </div>
+        </output>
+      </BattleRow>
     );
   }
 
   return (
-    <div className="flex flex-col gap-2" data-testid="withdraw-control">
-      <span className="text-tactical-text-muted text-[10px] font-semibold tracking-[0.12em] uppercase">
-        Withdraw toward
-      </span>
+    <BattleRow
+      data-testid="withdraw-control"
+      className={mapStyles.withdrawDecision}
+    >
+      <div className="col-span-2 col-start-2 row-start-1 justify-self-end pr-1 text-right whitespace-nowrap">
+        {unitName}
+        <strong
+          className={`block font-semibold ${selectedEdge ? 'text-tactical-primary' : ''}`}
+          aria-live="polite"
+        >
+          {selectedEdge ? `Withdraw ${selectedEdge}?` : 'Pick an exit edge'}
+        </strong>
+      </div>
       <div
-        className="flex gap-1"
-        role="radiogroup"
-        aria-label="Withdrawal edge"
-        data-testid="withdraw-edge-picker"
+        id={noteId}
+        className="col-span-2 col-start-2 row-start-3 justify-self-end pr-1 text-right text-xs leading-4 whitespace-nowrap"
       >
-        {WITHDRAW_EDGES.map((edge) => (
-          <button
-            key={edge}
-            type="button"
-            role="radio"
-            aria-checked={selectedEdge === edge}
-            onClick={() => setSelectedEdge(edge)}
-            data-testid={`withdraw-edge-${edge}`}
-            className={`focus-visible:ring-tactical-primary/70 min-h-11 flex-1 rounded-md border px-2 text-xs font-medium capitalize transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9 ${
-              selectedEdge === edge
-                ? 'border-tactical-primary/70 bg-tactical-primary/15 text-tactical-primary'
-                : 'border-tactical-border bg-tactical-surface-raised text-tactical-text-secondary hover:border-tactical-border-strong'
-            }`}
-          >
-            {edge}
-          </button>
-        ))}
+        <div>Leaves at the edge.</div>
+        <div title={IRREVERSIBLE_NOTE} data-testid="withdraw-irreversible-note">
+          Cannot be undone.
+        </div>
       </div>
-      <div className="border-tactical-border mt-1 flex flex-col gap-2 border-t pt-2.5">
-        <p
-          id={noteId}
-          className="text-tactical-danger flex items-start gap-1.5 text-xs leading-snug"
-          data-testid="withdraw-irreversible-note"
-        >
-          <AppIcon name="warning" size="inline" className="mt-px" />
-          <span>{IRREVERSIBLE_NOTE}</span>
-        </p>
-        <button
-          type="button"
-          onClick={() => onDeclareWithdrawal(unitId, selectedEdge)}
-          data-testid="withdraw-declare-button"
-          aria-label={`Withdraw unit toward ${selectedEdge} edge`}
-          aria-describedby={noteId}
-          className="border-tactical-danger/80 bg-tactical-danger/20 text-tactical-danger hover:bg-tactical-danger/30 focus-visible:ring-tactical-primary/70 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-3 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9"
-        >
-          <AppIcon name="sign-out" size="inline" />
-          <span>
-            Withdraw <span className="capitalize">{selectedEdge}</span>
-          </span>
-        </button>
-      </div>
-    </div>
+      {onCancel && (
+        <BattleAction
+          icon="close"
+          label="Cancel withdrawal"
+          className="col-start-2 row-start-2"
+          data-testid="withdraw-cancel"
+          onClick={onCancel}
+          autoFocus
+        />
+      )}
+      <WithdrawalPad selected={selectedEdge} choose={setSelectedEdge} />
+      <BattleAction
+        icon="check"
+        label={
+          selectedEdge
+            ? `Withdraw unit toward ${selectedEdge} edge`
+            : 'Choose an edge to withdraw'
+        }
+        disabled={!selectedEdge}
+        tone={selectedEdge ? 'danger' : undefined}
+        data-danger-confirm={selectedEdge ? true : undefined}
+        className="col-start-3 row-start-2 transition-none"
+        onClick={() =>
+          selectedEdge && onDeclareWithdrawal(unitId, selectedEdge)
+        }
+        data-testid="withdraw-declare-button"
+        aria-describedby={noteId}
+      />
+    </BattleRow>
   );
 }
 
@@ -144,19 +225,49 @@ export interface WithdrawDisclosureProps {
 }
 
 /**
- * Compact entry point for the dock: one quiet button that opens the edge
- * picker above the dock. Hosts render it only when withdrawal can be
- * declared, so it is never a dead control. Escape closes the picker and
- * returns focus to the button.
+ * The edge picker takes the place of the menu until the player answers.
+ * Escape and Cancel return focus to the original button.
  */
 export function WithdrawDisclosure({
   unitId,
   onDeclareWithdrawal,
 }: WithdrawDisclosureProps): React.ReactElement {
   const [open, setOpen] = useState(false);
+  const surface = useBattleSurface();
+  const inMenu = !!surface;
   const panelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef(false);
+  const openingTap = useRef<Pick<
+    React.MouseEvent,
+    'clientX' | 'clientY' | 'timeStamp'
+  > | null>(null);
+
+  // The pad can put an arm under the finger that opened it. Ignore a
+  // double tap there, including its focus change, but never a key press.
+  function repeatsOpener(event: React.MouseEvent) {
+    const tap = openingTap.current;
+    return (
+      tap &&
+      event.detail > 0 &&
+      event.timeStamp - tap.timeStamp < 300 &&
+      Math.hypot(event.clientX - tap.clientX, event.clientY - tap.clientY) < 12
+    );
+  }
+
+  function cancel() {
+    returnFocus.current = true;
+    setOpen(false);
+  }
+
+  useLayoutEffect(() => {
+    if (open && inMenu && surface.panel !== 'menu') setOpen(false);
+    if (!open && returnFocus.current) {
+      returnFocus.current = false;
+      toggleRef.current?.focus();
+    }
+  }, [open, inMenu, surface?.panel]);
 
   useEffect(() => {
     if (!open) return;
@@ -168,14 +279,28 @@ export function WithdrawDisclosure({
   }, [open]);
 
   return (
-    <div className="relative" ref={wrapperRef}>
-      <button
+    <div
+      className="relative"
+      ref={wrapperRef}
+      data-withdraw-options={open || undefined}
+      onBlur={(event) => {
+        if (
+          event.relatedTarget instanceof Node &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          setOpen(false);
+      }}
+    >
+      <BattleAction
         ref={toggleRef}
-        type="button"
+        icon="sign-out"
+        label="Withdraw unit (choose an edge)"
         aria-expanded={open}
-        aria-controls={panelId}
-        aria-label="Withdraw unit (choose an edge)"
-        onClick={() => setOpen((value) => !value)}
+        aria-controls={open ? panelId : undefined}
+        onClick={({ clientX, clientY, timeStamp, detail }) => {
+          openingTap.current = detail ? { clientX, clientY, timeStamp } : null;
+          setOpen((value) => !value);
+        }}
         onKeyDown={(event) => {
           if (open && event.key === 'Escape') {
             event.preventDefault();
@@ -183,35 +308,47 @@ export function WithdrawDisclosure({
             setOpen(false);
           }
         }}
-        className="border-tactical-warning/45 text-tactical-warning hover:border-tactical-warning/80 hover:bg-tactical-warning/10 focus-visible:ring-tactical-primary/70 aria-expanded:border-tactical-warning/80 aria-expanded:bg-tactical-warning/10 inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:min-h-9"
+        className="text-tactical-warning"
         data-testid="withdraw-disclosure-toggle"
-      >
-        <AppIcon name="sign-out" size="inline" />
-        Withdraw…
-      </button>
-      <div
-        id={panelId}
-        role="group"
-        aria-label="Declare withdrawal"
-        data-testid="withdraw-disclosure"
-        hidden={!open}
-        className="border-tactical-border bg-tactical-surface absolute right-0 bottom-full z-30 mb-2 w-[min(18rem,calc(100vw-2rem))] rounded-lg border p-3 shadow-xl shadow-black/50"
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape') return;
-          event.stopPropagation();
-          setOpen(false);
-          toggleRef.current?.focus();
-        }}
-      >
-        <WithdrawControl
-          unitId={unitId}
-          isWithdrawing={false}
-          onDeclareWithdrawal={(id, edge) => {
-            setOpen(false);
-            onDeclareWithdrawal(id, edge);
+      />
+      {open && (
+        <BattleQuestion
+          id={panelId}
+          aria-label="Declare withdrawal"
+          data-testid="withdraw-disclosure"
+          onKeyDownCapture={() => {
+            openingTap.current = null;
           }}
-        />
-      </div>
+          onMouseDownCapture={(event) => {
+            if (repeatsOpener(event)) event.preventDefault();
+          }}
+          onClickCapture={(event) => {
+            if (repeatsOpener(event)) event.stopPropagation();
+            openingTap.current = null;
+          }}
+          className={
+            inMenu
+              ? undefined
+              : `${battleWindowClass} absolute right-0 bottom-full z-30 mb-2 w-[min(18rem,calc(100vw-2rem))] p-3`
+          }
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.stopPropagation();
+            cancel();
+          }}
+        >
+          <WithdrawControl
+            unitId={unitId}
+            isWithdrawing={false}
+            onCancel={cancel}
+            onDeclareWithdrawal={(id, edge) => {
+              setOpen(false);
+              onDeclareWithdrawal(id, edge);
+            }}
+          />
+        </BattleQuestion>
+      )}
     </div>
   );
 }

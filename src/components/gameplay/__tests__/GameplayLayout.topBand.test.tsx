@@ -37,6 +37,7 @@ function renderBand(shown: IGameSession): void {
       projection={{
         round: 2,
         phase: GamePhase.Movement,
+        fogTurnInProgress: false,
         activeSide: GameSide.Player,
         activeUnitId: null,
         initiativeOrder: [],

@@ -109,7 +109,9 @@ function declarePunch(abilities?: readonly string[]) {
   const send = jest.fn<void, [CampaignAction]>();
   render(<Melee battle={battle} send={send} />);
   fireEvent.click(screen.getByTestId(/^physical-attack-target-player/));
-  fireEvent.click(screen.getByTestId('physical-attack-declare-punch-rightArm'));
+  fireEvent.click(
+    screen.getByTestId('physical-attack-preview-toggle-punch-rightArm'),
+  );
   return { battle, send };
 }
 
@@ -138,8 +140,13 @@ it('lets a Zweihander pilot swing with both hands', () => {
   ).toBe(true);
 });
 
-it('sends any other pilot the row straight away', () => {
+it('confirms other pilots without offering a two-handed grip', () => {
   const { send } = declarePunch();
+  expect(send).not.toHaveBeenCalled();
+  expect(
+    screen.queryByTestId('physical-forecast-zweihander-toggle'),
+  ).toBeNull();
+  fireEvent.click(screen.getByTestId('physical-forecast-confirm-button'));
   expect(send).toHaveBeenCalledTimes(1);
   expect(send.mock.calls[0][0]).not.toHaveProperty('twoHandedZweihander');
 });

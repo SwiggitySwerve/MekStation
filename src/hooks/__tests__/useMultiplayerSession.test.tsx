@@ -251,11 +251,8 @@ describe('useMultiplayerSession pause reasons', () => {
   afterEach(() => useGameplayStore.getState().reset());
 
   it.each([
-    ['gm-absent', 'Waiting for the GM to return.'],
-    [
-      'opponent-fault',
-      'The server opponent hit an error; rejoining the match retries it.',
-    ],
+    ['gm-absent', 'Waiting for the GM'],
+    ['opponent-fault', 'Computer opponent error. Rejoin to retry.'],
   ] as const)(
     'pauses on %s without inventing a reconnect grace',
     (reason, message) => {

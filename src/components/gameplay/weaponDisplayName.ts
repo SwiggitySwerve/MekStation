@@ -2,7 +2,10 @@ export type WeaponNameMode = 'compact' | 'full';
 
 /** Keep the size, technology and model separate on the sheet and the wheel.
  * Never derive mount identity or a rules lookup from a display label. */
-export function weaponDisplayName(name: string): string {
+export function weaponDisplayName(name: string, context?: 'with-ammo'): string {
+  // Make room for the shot count in the record. The wheel has its own
+  // quantity column and can keep the familiar name.
+  if (context === 'with-ammo' && name === 'Machine Gun') return 'MG';
   return (
     name
       // Split runs of joined words, leaving names like ProtoMech intact.

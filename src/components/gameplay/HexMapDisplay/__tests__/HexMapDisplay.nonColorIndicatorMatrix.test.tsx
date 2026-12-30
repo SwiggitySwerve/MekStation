@@ -156,6 +156,58 @@ function matrixFrame(): ITacticalMapProjectionFrame {
 }
 
 describe('HexMapDisplay non-color tactical indicator matrix', () => {
+  it.each(['topDown', 'tabletop'] as const)(
+    'keeps the blocked mark and its reason clear of each other and the %s hex edges',
+    (projectionMode) => {
+      render(
+        <HexMapDisplay
+          radius={1}
+          projectionMode={projectionMode}
+          tokens={[]}
+          selectedHex={null}
+          movementRange={[
+            movement(
+              { q: 0, r: 0 },
+              {
+                reachable: false,
+                movementInvalidReason: 'InsufficientMP',
+                blockedReason: 'Path costs 6 MP',
+              },
+            ),
+          ]}
+        />,
+      );
+      const status = screen.getByTestId('hex-projection-status-badge-0-0');
+      const reason = screen.getByTestId('hex-movement-invalid-badge-0-0');
+      const glyph = screen.getByTestId('blocked-movement-glyph-0-0');
+      expect(status).toHaveTextContent('BLK');
+      expect(reason).toHaveTextContent('NO MP');
+      const rect = (badge: Element) => {
+        expect(badge).toHaveAttribute('pointer-events', 'none');
+        const box = badge.querySelector('rect')!;
+        const x = Number(box.getAttribute('x'));
+        const y = Number(box.getAttribute('y'));
+        const width = Number(box.getAttribute('width'));
+        const height = Number(box.getAttribute('height'));
+        expect(x + width / 2).toBeCloseTo(0);
+        // The centre strip stays inside even the shallower, projected hex.
+        expect(width).toBeLessThanOrEqual(54);
+        expect(Math.max(Math.abs(y), Math.abs(y + height))).toBeLessThanOrEqual(
+          14,
+        );
+        return { y, bottom: y + height };
+      };
+      expect(rect(status).bottom).toBeLessThan(rect(reason).y);
+      const reasonText = reason.querySelector('text')!;
+      expect(reasonText.textContent).toBe('NO MP');
+      expect(glyph).toHaveAttribute('y', reasonText.getAttribute('y'));
+      expect(Number(glyph.getAttribute('x'))).toBeLessThan(
+        Number(reasonText.getAttribute('x')) - 14,
+      );
+      expect(glyph).toHaveTextContent('!');
+    },
+  );
+
   it('distinguishes legal, blocked, costly, hazard, mixed, and combat-relevant hexes without color alone', () => {
     render(
       <HexMapDisplay

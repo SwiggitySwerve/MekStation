@@ -5,7 +5,7 @@
  * `src/pages/e2e/intel-tier-projection.tsx`) through all four supported
  * opponent tiers and asserts the inspector's DOM matches the tier contract:
  *
- *   - 'exact'      — chassis + heat + armor + structure visible
+ *   - 'exact'      — design name + heat + armor + structure visible
  *   - 'rough'      — name visible; damage band visible; heat/armor/structure
  *                    redacted from DOM (testid + visible-text)
  *   - 'silhouette' — name AND chassis hidden; only the silhouette band
@@ -107,7 +107,7 @@ test.describe('Opponent intel tier projection @smoke @intel @wave-8', () => {
   // Tier 'exact' — full opponent state exposed
   // ---------------------------------------------------------------------------
 
-  test('opponent at exact tier exposes chassis + heat + armor', async ({
+  test('opponent at exact tier shows the design once with heat and armor', async ({
     page,
   }) => {
     await gotoTier(page, 'exact');
@@ -120,13 +120,12 @@ test.describe('Opponent intel tier projection @smoke @intel @wave-8', () => {
       0,
     );
 
-    // Name AND chassis are both exposed at exact tier.
+    // This unit's name already gives the design. Never print its catalog ID.
     await expect(opponentPanel.getByTestId('inspector-unit-name')).toHaveText(
       OPPONENT_NAME,
     );
-    await expect(opponentPanel.getByTestId('inspector-chassis')).toHaveText(
-      OPPONENT_CHASSIS,
-    );
+    await expect(opponentPanel.getByTestId('inspector-chassis')).toHaveCount(0);
+    expect(await opponentPanel.innerHTML()).not.toContain(OPPONENT_CHASSIS);
 
     // Numeric fields are present (the projection populates them at this tier).
     await expect(opponentPanel.getByTestId('inspector-heat')).toBeVisible();

@@ -40,6 +40,10 @@ const heat = (unitId: string) =>
 const line = (events: readonly IGameEvent[], index: number) =>
   replayEventLine(events, index, replayUnitNames(events));
 
+it('describes the forces on the opening board at the first event', () => {
+  expect(line([opening], 0).text).toBe('Forces deployed');
+});
+
 it('names the unit and says what happened instead of listing payload fields', () => {
   expect(line([opening, heat('unit-opponent-1')], 1)).toMatchObject({
     actor: 'Hunchback',

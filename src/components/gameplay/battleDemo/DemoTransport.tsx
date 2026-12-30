@@ -6,6 +6,8 @@ import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 
 import type { IDemoPlayback, IDemoStep } from './types';
 
+import { BattlePlayback } from '../compactBattle/BattlePlayback';
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { demoActionHeading } from './demoInspectorModel';
 import { DEMO_SPEEDS } from './demoPlaybackModel';
 import { useDemoProgress } from './useDemoPlayback';
@@ -22,10 +24,7 @@ export interface IDemoTransportProps {
 const SLIDER_MAX = 1000;
 
 const BUTTON_CLASS =
-  'inline-flex size-[44px] [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:size-9 shrink-0 p-0! items-center justify-center rounded-md text-text-theme-secondary transition-colors hover:bg-surface-deep hover:text-text-theme-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent';
-
-const PRIMARY_CLASS =
-  'inline-flex size-[44px] [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:size-9 shrink-0 p-0! items-center justify-center rounded-full bg-accent text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-raised';
+  'inline-flex size-[44px] [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:size-9 shrink-0 p-0! items-center justify-center rounded-control text-text-theme-secondary transition-colors hover:bg-tactical-text/10 hover:text-text-theme-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-text-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent';
 
 function isUnclaimedKeyTarget(target: EventTarget | null): boolean {
   return (
@@ -119,13 +118,13 @@ function StepProgressSlider({
       onChange={(event) =>
         playback.seek(Number(event.currentTarget.value) / SLIDER_MAX)
       }
-      className="accent-accent focus-visible:ring-accent h-[44px] min-w-[64px] flex-1 cursor-pointer focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:h-9"
+      className="accent-accent focus-visible:ring-tactical-text-strong h-[44px] min-w-[64px] flex-1 cursor-pointer focus-visible:ring-2 focus-visible:outline-none [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:h-9"
     />
   );
 }
 
-/** The same commands are inline on a wide display and named in the phone sheet. */
-function extraControls(playback: IDemoPlayback, labelled: boolean) {
+/** The same named icons appear inline or in the compact playback strip. */
+function extraControls(playback: IDemoPlayback) {
   const button = (
     icon: AppIconName,
     label: string,
@@ -139,26 +138,11 @@ function extraControls(playback: IDemoPlayback, labelled: boolean) {
       aria-pressed={pressed}
       onClick={activate}
       className={
-        labelled
-          ? 'text-tactical-text hover:bg-tactical-surface-hover aria-pressed:bg-tactical-primary/15 aria-pressed:text-tactical-primary flex min-h-[44px] w-full items-center gap-2 px-2! py-1! text-left leading-tight!'
-          : BUTTON_CLASS +
-            ' aria-pressed:bg-accent-muted aria-pressed:text-text-theme-primary'
+        BUTTON_CLASS +
+        ' aria-pressed:text-tactical-text-strong aria-pressed:ring-tactical-text-strong aria-pressed:ring-[1.5px] aria-pressed:ring-inset'
       }
     >
       <AppIcon name={icon} size="toolbar" />
-      {labelled && (
-        <>
-          {label}
-          {pressed !== undefined && (
-            <span
-              aria-hidden="true"
-              className="ml-auto grid size-[20px] shrink-0 place-items-center rounded border border-current"
-            >
-              {pressed && <AppIcon name="check" size="inline" />}
-            </span>
-          )}
-        </>
-      )}
     </button>
   );
   return {
@@ -186,7 +170,7 @@ function extraControls(playback: IDemoPlayback, labelled: boolean) {
         onChange={(event) =>
           playback.setSpeed(Number(event.currentTarget.value))
         }
-        className="border-border-theme bg-surface-base text-text-theme-primary focus-visible:ring-accent h-[44px] w-[calc(3.75em+32px)] rounded-md border bg-size-[22px] bg-position-[right_4px_center] py-0! pr-[28px]! pl-[4px]! text-sm leading-tight tabular-nums focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:h-9"
+        className="border-edge-box text-text-theme-primary focus-visible:ring-tactical-text-strong rounded-control h-[44px] w-[calc(3.75em+32px)] border bg-transparent bg-size-[22px] bg-position-[right_4px_center] py-0! pr-[32px]! pl-[4px]! text-sm leading-tight tabular-nums focus-visible:ring-2 focus-visible:outline-none [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:h-9"
       >
         {DEMO_SPEEDS.map((speed) => (
           <option key={speed} value={String(speed)}>
@@ -202,20 +186,20 @@ export function DemoPlaybackOptions({
   steps,
   playback,
 }: IDemoTransportProps): React.ReactElement {
-  const controls = extraControls(playback, true);
+  const controls = extraControls(playback);
   return (
-    <div className="divide-tactical-border divide-y px-2">
-      <div className="flex items-center gap-2 px-2">
-        <span className="text-tactical-text-secondary text-sm">This Step</span>
+    <div className="px-[8px]">
+      <div className="flex w-[calc(100%-44px)] items-center gap-[8px]">
+        <span className="text-tactical-text-secondary text-xs">This Step</span>
         <StepProgressSlider playback={playback} total={steps.length} />
       </div>
-      <label className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 text-sm">
-        Speed {controls.speed}
-      </label>
-      {controls.replay}
-      {controls.loop}
-      {controls.hold}
-      {controls.restart}
+      <div className="border-tactical-border flex flex-wrap items-center justify-between border-t">
+        {controls.replay}
+        {controls.loop}
+        {controls.hold}
+        {controls.restart}
+        {controls.speed}
+      </div>
     </div>
   );
 }
@@ -232,44 +216,36 @@ export function DemoTransport({
     : playback.ended
       ? 'Play Again'
       : 'Play';
-  const stepButton = (direction: -1 | 1) => {
+  const step = (direction: -1 | 1) => {
     const index = playback.index + direction;
     const disabled = index < 0 || index >= total;
     const back = direction < 0;
-    const edgeLabel = back ? 'First Step' : 'Last Step';
-    return (
-      <button
-        type="button"
-        aria-label={back ? 'Previous Step' : 'Next Step'}
-        title={disabled ? edgeLabel : demoActionHeading(steps[index], false)}
-        aria-keyshortcuts={back ? 'ArrowLeft' : 'ArrowRight'}
-        aria-disabled={disabled || undefined}
-        className={BUTTON_CLASS}
-        onClick={() => {
-          if (!disabled) playback.playStep(index);
-        }}
-      >
-        <AppIcon name={back ? 'step-back' : 'step-forward'} size="toolbar" />
-      </button>
-    );
+    return {
+      label: back ? 'Previous Step' : 'Next Step',
+      title: disabled
+        ? back
+          ? 'First Step'
+          : 'Last Step'
+        : demoActionHeading(steps[index], false),
+      shortcut: back ? 'ArrowLeft' : 'ArrowRight',
+      keepFocus: true,
+      disabled,
+      run: () => playback.playStep(index),
+    };
   };
   const primary = (
-    <div
-      data-demo-step-controls=""
-      className="flex shrink-0 items-center gap-[2px]"
-    >
-      {stepButton(-1)}
-      <button
-        type="button"
-        aria-label={playLabel}
-        title={playLabel + ' (Space)'}
-        aria-keyshortcuts="Space"
-        className={PRIMARY_CLASS}
-        onClick={playback.toggle}
-      >
-        <AppIcon name={playback.playing ? 'pause' : 'play'} size="toolbar" />
-      </button>
-      {stepButton(1)}
+    <div data-demo-step-controls="">
+      <BattlePlayback
+        playing={playback.playing}
+        previous={step(-1)}
+        next={step(1)}
+        toggle={{
+          label: playLabel,
+          title: playLabel + ' (Space)',
+          shortcut: 'Space',
+          run: playback.toggle,
+        }}
+      />
     </div>
   );
   if (compact)
@@ -277,7 +253,7 @@ export function DemoTransport({
       <div
         role="group"
         aria-label="Demo Playback"
-        className="bg-tactical-surface border-tactical-border grid grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-center border-t px-[4px] py-[4px]"
+        className={battleWindowClass + ' flex items-center justify-between'}
       >
         <button
           type="button"
@@ -308,12 +284,15 @@ export function DemoTransport({
       </div>
     );
 
-  const controls = extraControls(playback, false);
+  const controls = extraControls(playback);
   return (
     <div
       role="group"
       aria-label="Demo Playback"
-      className="border-border-theme-subtle bg-surface-raised text-text-theme-primary flex w-full min-w-0 flex-wrap items-center gap-1 border-t px-2 py-0.5"
+      className={
+        battleWindowClass +
+        ' flex w-full min-w-0 flex-wrap items-center gap-1 px-2 py-1'
+      }
     >
       {controls.restart}
       {primary}

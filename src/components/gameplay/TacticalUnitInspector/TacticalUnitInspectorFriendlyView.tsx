@@ -8,12 +8,12 @@ import type { FriendlyProjection } from './TacticalUnitInspectorViewPrimitives';
 import {
   ExactStatRows,
   InfoRow,
+  inspectorIdentity,
   StatusFlags,
-  conditionBadges,
 } from './TacticalUnitInspectorViewPrimitives';
 
 function pilotStatusColor(projection: FriendlyProjection): string {
-  if (!projection.pilotConscious) return 'text-red-600';
+  if (!projection.pilotConscious) return 'text-tactical-danger';
   return projection.pilotWounds >= 3
     ? 'text-amber-600'
     : 'text-text-theme-primary';
@@ -25,6 +25,7 @@ function FriendlyHeader({
   readonly projection: FriendlyProjection;
 }): React.ReactElement {
   const shellSpotters = useElectedSpotters();
+  const { name, designation } = inspectorIdentity(projection);
   const spotterEntry = shellSpotters.find(
     (spotter) => spotter.spotterId === projection.unitId,
   );
@@ -36,17 +37,19 @@ function FriendlyHeader({
         className="text-tactical-allied text-sm font-semibold"
         data-testid="inspector-unit-name"
       >
-        {projection.name}
+        {name}
       </div>
-      <div
-        className="text-text-theme-muted text-xs"
-        data-testid="inspector-chassis"
-      >
-        {projection.chassis}
-      </div>
+      {designation && (
+        <div
+          className="text-text-theme-muted text-xs"
+          data-testid="inspector-chassis"
+        >
+          {designation}
+        </div>
+      )}
       {spotterEntry && (
         <div
-          className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800"
+          className="text-tactical-warning mt-1 inline-block text-xs font-normal"
           data-testid="inspector-spotting-badge"
         >
           Spotting for: {spotterEntry.attackerId}
@@ -90,7 +93,7 @@ function PilotRows({
       <InfoRow
         label="Pilot"
         testId="inspector-pilot-name"
-        valueClassName={`font-medium ${statusColor}`}
+        valueClassName={`font-normal ${statusColor}`}
       >
         {projection.pilotName}
       </InfoRow>
@@ -102,25 +105,6 @@ function PilotRows({
   );
 }
 
-function FriendlyStatusFlags({
-  projection,
-}: {
-  readonly projection: FriendlyProjection;
-}): React.ReactElement {
-  return (
-    <StatusFlags
-      badges={[
-        ...conditionBadges(projection),
-        {
-          show: projection.isWithdrawing,
-          label: 'Withdrawing',
-          variant: 'orange',
-        },
-      ]}
-    />
-  );
-}
-
 function CriticalEffects({
   effects,
 }: {
@@ -129,14 +113,14 @@ function CriticalEffects({
   if (effects.length === 0) return null;
 
   return (
-    <div className="rounded bg-red-50 p-1.5">
-      <div className="mb-1 text-xs font-medium text-red-700">
+    <div className="border-tactical-danger border-l-2 px-2">
+      <div className="text-tactical-danger mb-1 text-xs font-normal">
         Critical Damage
       </div>
       {effects.map((effect, i) => (
         <div
           key={i}
-          className="text-xs text-red-600"
+          className="text-tactical-danger text-xs"
           data-testid={`inspector-crit-${i}`}
         >
           {effect}
@@ -169,7 +153,7 @@ function WeaponList({
 
   return (
     <div>
-      <div className="text-text-theme-muted mb-1 text-xs font-medium">
+      <div className="text-text-theme-muted mb-1 text-xs font-normal">
         Weapons
       </div>
       {weapons.map((weapon) => (
@@ -206,7 +190,7 @@ export function FriendlyView({
       <FriendlyHeader projection={projection} />
       <PilotRows projection={projection} />
       {smallUnit || <ExactStatRows projection={projection} />}
-      <FriendlyStatusFlags projection={projection} />
+      <StatusFlags projection={projection} />
       <CriticalEffects effects={projection.criticalEffects} />
       <MovementRow projection={projection} />
       <WeaponList weapons={projection.weapons} />

@@ -9,8 +9,7 @@ import {
 
 import { battleUnitNames, numbered } from './gmAttackChoices';
 
-export const NO_EQUIPMENT =
-  "No critical hit of this battle can be taken back. It takes one on a 'Mech, or on a gun of a vehicle, in a location that is still there.";
+export const NO_EQUIPMENT = 'No critical hit to undo';
 
 /** No hit is chosen, or one that stays: the battle refuses it and says why. */
 export function noHitChosen(
@@ -61,7 +60,7 @@ export function equipmentChoices(session: IGameSession) {
           value: String(hitSequence),
           label: label(
             `${componentName}, ${unitLocationDisplayLabel(location)}`,
-            `, turn ${turn}`,
+            `, round ${turn}`,
           ),
           stays: refusal !== undefined,
         }))

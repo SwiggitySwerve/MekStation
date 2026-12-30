@@ -30,6 +30,7 @@ import {
   formatViewBox,
 } from '../useMapInteraction.camera';
 import { makeFitToken as token } from './mapTokens.test-helpers';
+import { DESKTOP_SURFACE } from './mapViewport.test-helpers';
 import {
   inside,
   parseLayerTransform,
@@ -311,21 +312,6 @@ describe('HexMapDisplay default fit when the control reservation grows', () => {
 });
 
 // A full desktop battle: `desktop` is only the physical size flag.
-const DESKTOP_SURFACE: IBattleSurface = {
-  desktop: true,
-  panel: null,
-  hud: null,
-  map: null,
-  facing: null,
-  menu: null,
-  commit: null,
-  inspect: () => undefined,
-  activeId: null,
-  focusedId: null,
-  movementActor: null,
-  canFocus: () => false,
-  focusUnit: () => undefined,
-};
 
 function renderDesktopBattleMap() {
   let interaction: MapInteractionState | null = null;
