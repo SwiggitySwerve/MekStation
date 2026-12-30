@@ -303,24 +303,34 @@ describe('compression', () => {
     expect(heard).not.toHaveBeenCalled();
   });
 
-  it('sends what still waits before a restart, and then its code', async () => {
-    const exit = jest
-      .spyOn(process, 'exit')
-      .mockImplementation(() => undefined as never);
-    stay = true;
-    finishHostedWork.mockImplementationOnce(async () => {
-      for (const part of log) bound?.send(part);
-    });
-    let bound: WebSocket | undefined;
-    greet = (socket) => {
-      bound = socket;
-      process.emit('SIGTERM');
-    };
-    const { got, code } = await receive(true);
-    expect(code).toBe(1012);
-    expect(got).toEqual(log);
-    await called(exit);
-  });
+  it.each<[string, number, (socket: WebSocket) => void]>([
+    ['a player', 1012, () => undefined],
+    [
+      'a player who is sent more while the parts are compressed',
+      1012,
+      (socket) => setImmediate(() => log.forEach((part) => socket.send(part))),
+    ],
+    ['one it was already closing', 1008, (socket) => socket.close(1008)],
+  ])(
+    'a restart sends %s what still waits, and then code %i',
+    async (_, expected, then) => {
+      const exit = jest
+        .spyOn(process, 'exit')
+        .mockImplementation(() => undefined as never);
+      stay = true;
+      greet = (socket) => {
+        finishHostedWork.mockImplementationOnce(async () => {
+          for (const part of log) socket.send(part);
+          then(socket);
+        });
+        process.emit('SIGTERM');
+      };
+      const { got, code } = await receive(true);
+      expect(code).toBe(expected);
+      expect(got).toEqual(log);
+      await called(exit);
+    },
+  );
 
   describe('a restart does not wait for ever', () => {
     let exit: jest.SpyInstance;
