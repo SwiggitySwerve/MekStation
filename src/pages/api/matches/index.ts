@@ -14,10 +14,8 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { MatchLogSummary } from '@/types/gameplay/MatchLogSummary';
 
-import {
-  initializeApiDatabase,
-  sendCaughtApiError,
-} from '@/api-routes/routeHelpers';
+import { initializeRouteDatabase } from '@/api-routes/routeHelpers.database';
+import { sendCaughtApiError } from '@/api-routes/routeHelpers.http';
 import {
   listMatchLogs,
   persistMatchLog,
@@ -53,7 +51,7 @@ export default async function handler(
   res: NextApiResponse<ListResponse | CreateResponse | ErrorResponse>,
 ): Promise<void> {
   // Initialize database connection (idempotent).
-  if (!initializeApiDatabase(res)) return;
+  if (!initializeRouteDatabase(res)) return;
 
   if (req.method === 'GET') {
     try {

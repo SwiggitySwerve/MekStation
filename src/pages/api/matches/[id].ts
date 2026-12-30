@@ -15,10 +15,8 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
-import {
-  initializeApiDatabase as initMatchLogDb,
-  rejectMissingQueryString as readMatchId,
-} from '@/api-routes/routeHelpers';
+import { initializeRouteDatabase } from '@/api-routes/routeHelpers.database';
+import { rejectMissingQueryString as readMatchId } from '@/api-routes/routeHelpers.http';
 import { readMatchLog } from '@/services/matchLog/MatchLogService';
 import {
   isReplayLogAboveReaderMax,
@@ -34,7 +32,7 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<IPostBattleReport | ErrorResponse>,
 ): Promise<void> {
-  if (!initMatchLogDb(res)) return;
+  if (!initializeRouteDatabase(res)) return;
 
   const id = readMatchId(req, res, 'id', 'missing or invalid match id');
   if (!id) return;
