@@ -9,12 +9,15 @@
 import type { IMiniatureAsset } from '../miniatureAssets/pack';
 
 import { stockModel } from '../miniatureAssets/catalog';
-import { bodySeats, type IWeaponSeat } from './fittings';
+import armedBodies from './armedBodies.json';
+
+/** The bodies with connection points. Only their names are here: the points
+ * themselves load with `fitter.ts`. A test compares the two. */
+const ARMED: ReadonlySet<string> = new Set(armedBodies);
 
 export interface IFittedBody {
   readonly designId: string;
   readonly asset: IMiniatureAsset;
-  readonly seats: readonly IWeaponSeat[];
 }
 
 export function fittedBody(
@@ -26,6 +29,5 @@ export function fittedBody(
   // A choice which no longer exists gives the automatic model.
   const asset = stockModel(designId, choice, tonnage, referenceId);
   if (!asset?.unarmed || asset.id === choice) return;
-  const seats = bodySeats(asset.id);
-  return seats && { designId, asset, seats };
+  return ARMED.has(asset.id) ? { designId, asset } : undefined;
 }
