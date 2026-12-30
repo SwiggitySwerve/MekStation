@@ -5,6 +5,7 @@
  * @jest-environment node
  */
 import type { Server } from 'node:http';
+import type { Socket } from 'node:net';
 
 import { WebSocket } from 'ws';
 
@@ -374,21 +375,38 @@ describe('compression', () => {
       await called(exit);
     });
 
-    it('for a player who stopped reading', async () => {
-      (player as unknown as { _socket: { pause(): void } })._socket.pause();
-      finishHostedWork.mockImplementationOnce(async () => {
-        const part = 'x'.repeat(1024 * 1024);
-        for (let i = 0; i < 40; i += 1) bound.send(part, { compress: false });
-      });
+    /** The client's connection, below what a WebSocket client would do. */
+    const wireOf = (client: WebSocket) =>
+      (client as unknown as { _socket: Socket })._socket;
+
+    it('for a player it has already closed, who does not answer', async () => {
+      wireOf(player).pause();
+      bound.close(1008);
+      await tick();
+      process.emit('message', 'stop', undefined);
+      // Long before the time limit.
+      await called(exit);
+    });
+
+    it.each([
+      ['stopped reading', false],
+      ['ended their half and stopped reading', true],
+    ])('for a player who %s', async (_, ends) => {
+      wireOf(player).pause();
+      const part = 'x'.repeat(1024 * 1024);
+      for (let i = 0; i < 40; i += 1) bound.send(part, { compress: false });
+      if (ends) wireOf(player).end();
+      for (let i = 0; ends && bound.readyState === 1 && i < 400; i += 1)
+        await tick();
       const timers = jest.spyOn(global, 'setTimeout');
       process.emit('message', 'stop', undefined);
       await called(finishHostedWork);
       await tick();
       expect(exit).not.toHaveBeenCalled();
-      const limits = timers.mock.calls.filter(([, ms]) => ms === 30_000);
+      const limit = timers.mock.calls.find(([, ms]) => ms === 30_000);
       timers.mockRestore();
-      expect(limits).toHaveLength(1);
-      limits[0][0]();
+      expect(limit).toBeDefined();
+      limit![0]();
       await called(exit);
     });
   });

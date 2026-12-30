@@ -143,6 +143,8 @@ const HOME_DOOR_PORT = 3816;
 // Shorter than the ten seconds a container has before it is killed.
 const STOP_LIMIT_MS = 5000;
 const CLOSE_SERVICE_RESTART = 1012;
+/** How long a stop waits for one client to take what was sent to it. */
+const CLOSE_LIMIT_MS = 30_000;
 // How long nobody must have asked for anything before the server loads the unit
 // list by itself, and when it does so even if the requests never pause.
 const QUIET_MS = 500;
@@ -605,12 +607,14 @@ async function startMultiplayerHttpServer({
         ws.resume();
         // The ping and the close code are sent after what still waits to be
         // compressed. Ending the connection before that would drop it all. A
-        // connection that is closing or broken refuses the ping, and then ends
-        // by itself. `ws` cuts off a client that has not closed in 30 seconds.
+        // connection that is closing or broken refuses the ping. It can be
+        // ended at once if its close code is sent. `ws` has no time limit for a
+        // client that ended its half and stopped reading.
         return new Promise((done) => {
           ws.once('close', () => done());
+          setTimeout(() => ws.terminate(), CLOSE_LIMIT_MS).unref();
           ws.ping('', (error) => {
-            if (!error) ws._socket.end(() => done());
+            if (!error || ws._closeFrameSent) ws._socket.end(() => done());
           });
           ws.close(CLOSE_SERVICE_RESTART, 'server-restart');
         });
