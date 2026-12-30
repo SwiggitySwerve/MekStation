@@ -10,7 +10,6 @@ import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
-import { getSpectatableMatches } from '@/lib/multiplayer/server/joinableLobbies';
 import {
   _resetMatchHostRegistry,
   bootstrapMultiplayerServer,
@@ -92,22 +91,6 @@ it('puts a running battle off, and recovers it once for all who ask', async () =
   expect(host).not.toBeNull();
   expect(registry.get('m')).toBe(host);
   expect(battlesPutOff()).toEqual([]);
-});
-
-it('lists the same battles before and after recovery', async () => {
-  await store.createMatch({ ...running, layout: '1v1' });
-  await startWithoutMatchServer();
-  const { isAttended } = getMatchHostRegistry();
-  const list = () =>
-    Promise.all(
-      ['p1', 'a-stranger'].map((playerId) =>
-        getSpectatableMatches(store, { playerId, isAttended }),
-      ),
-    );
-  const before = await list();
-  expect(before.map((battles) => battles.length)).toEqual([1, 0]);
-  await recoverPutOffBattle('m');
-  expect(await list()).toEqual(before);
 });
 
 it('reports the battles it put off as the sweep does', async () => {

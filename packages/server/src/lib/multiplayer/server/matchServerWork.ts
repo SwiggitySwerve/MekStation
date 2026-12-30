@@ -39,6 +39,16 @@ const RUNNING_SQL = `
   ORDER BY m.created_at
 `;
 
+/**
+ * The co-op sessions of a campaign. The first one opened after a start answers
+ * for the campaign, so none may open before the one its battle belongs to.
+ */
+const SESSIONS_SQL = `
+  SELECT match_id FROM mp_matches
+  WHERE status <> 'completed'
+    AND json_extract(meta_json, '$.coopCampaign.campaignId') = ?
+`;
+
 /** What the start-up sweep has to do, and what of it can wait. */
 export interface IMatchServerWork {
   /** Something must be done before anybody is answered. */
@@ -47,7 +57,7 @@ export interface IMatchServerWork {
    * The running battles that can be recovered once the server listens.
    * Recovering one closes no match, finishes no encounter, settles no mission,
    * saves no replay and changes no seat, so only a request about the battle,
-   * its co-op session or its campaign has to wait for it.
+   * its campaign or a co-op session of that has to wait for it.
    */
   readonly later: ReadonlyMap<string, IPutOffBattle>;
 }
@@ -82,19 +92,20 @@ export function readMatchServerWork(
       readonly meta: string;
       readonly mayHaveEnded: number;
     }[];
+    const sessionsOf = matches.prepare(SESSIONS_SQL).pluck();
     const later = new Map<string, IPutOffBattle>();
     for (const { matchId, meta: json, mayHaveEnded } of running) {
       const meta = JSON.parse(json) as IMatchMeta;
       // The sweep releases these seats, and the list of battles counts them.
       if (mayHaveEnded || leftoverSpectatorCount(meta) > 0) continue;
-      const { sessionId, campaignId } = meta.coopMission ?? {};
-      later.set(matchId, {
-        names: [
-          matchId,
-          sessionId,
-          campaignId ?? meta.coopCampaign?.campaignId,
-        ].filter((name) => name !== undefined),
-      });
+      const { sessionId, campaignId = meta.coopCampaign?.campaignId } =
+        meta.coopMission ?? {};
+      const names = [matchId, sessionId, campaignId].filter(
+        (name) => name !== undefined,
+      );
+      if (campaignId !== undefined)
+        names.push(...(sessionsOf.all(campaignId) as string[]));
+      later.set(matchId, { names: Array.from(new Set(names)) });
     }
     const cutoff = new Date(Date.now() - STALE_LOBBY_AGE_MS).toISOString();
     const first =

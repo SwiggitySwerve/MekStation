@@ -11,7 +11,7 @@ const MATCH_HOST_REGISTRY_SLOT_KEY = Symbol.for(
  * `settled`, nobody may see or touch it.
  */
 export interface IPutOffBattle {
-  /** The match, and the co-op session and campaign it is fought for. */
+  /** The match, and the campaign it is fought for with its co-op sessions. */
   readonly names: readonly string[];
   /** Everybody who asks shares this one recovery. */
   recovery?: Promise<{ readonly recovered: number; readonly failed: number }>;

@@ -342,6 +342,9 @@ async function startMultiplayerHttpServer({
 
   // Set once recovery has run, which is before any socket is served.
   let readyRuntime = null;
+  let announceRuntime;
+  /** Settles when the runtime is ready, however many loads failed before. */
+  const runtimeReady = new Promise((resolve) => (announceRuntime = resolve));
   let runtimeLoad = null;
   /**
    * Load the runtime and recover its matches, once: callers at the same time
@@ -414,6 +417,7 @@ async function startMultiplayerHttpServer({
     });
     writeDeferredCheckpoints = boot?.writeDeferredCheckpoints ?? null;
     readyRuntime = runtime;
+    announceRuntime();
   }
 
   /** Start without the runtime when it has nothing to do yet. */
@@ -835,7 +839,12 @@ async function startMultiplayerHttpServer({
     await quiet(latest);
     if (!server.listening) return;
     // By itself, because loading holds up other answers as long as a battle.
-    await loadRecoveredRuntime();
+    try {
+      await loadRecoveredRuntime();
+    } catch {
+      console.warn('[mp-boot] battles wait until somebody opens one');
+      await runtimeReady;
+    }
     for (;;) {
       // Requests that never pause still get this long between two battles.
       await quiet(Math.max(latest, performance.now() + QUIET_MS));
@@ -876,7 +885,7 @@ async function startMultiplayerHttpServer({
     const latest = lastAnswered + QUIET_LATEST_MS;
     if (packaged) void loadUnitListWhenQuiet(latest);
     recoverBattlesWhenQuiet(latest).catch((err) => {
-      console.error('[mp-boot] battles wait until somebody opens them', err);
+      console.error('[mp-boot] recovery after the start failed', err);
     });
   });
   return server;

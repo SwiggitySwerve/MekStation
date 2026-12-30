@@ -19,6 +19,7 @@ import {
 
 import * as sameHostGuard from '@/lib/api/sameHostGuard';
 import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
+import { getSpectatableMatches } from '@/lib/multiplayer/server/joinableLobbies';
 import * as customServerRuntime from '@/lib/server/customServerRuntime';
 import { setHomeDoor } from '@/lib/server/homeDoorRegistry';
 import * as soloStart from '@/lib/server/soloStart';
@@ -34,12 +35,14 @@ import {
   _resetMatchHostRegistry,
   getMatchHostRegistry,
 } from '../MatchHostRegistry';
+import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
 import {
   MissionReplySchema,
   openRouteFixture,
   post,
 } from './coopMissionCreate.harness';
+import { createPersistedHost } from './matchHostPersistence.test-helpers';
 
 const { startMultiplayerHttpServer } = jest.requireActual(
   '@/lib/server/multiplayerHttpServer',
@@ -184,17 +187,20 @@ it('answers pages first, and the campaign once its session is open', async () =>
 });
 
 it('recovers the battle once for all who ask at the same time', async () => {
+  const other = await post(fixture.vessel, fixture.host);
+  const { matchId: secondSession } = other.body as { matchId: string };
   await begin();
   const { matchId: session, campaignId } = fixture.entry;
   await Promise.all([
     ask(`/api/multiplayer/matches/${missionMatch}`),
     ask(`/api/multiplayer/matches/${session}/battles`),
+    ask(`/api/multiplayer/matches/${secondSession}/battles`),
     ask(`/api/matches/${missionMatch}/head`),
     ask(`/api/campaigns/${campaignId}/repair`, 'POST'),
     ask('/api/units/custom/unit', 'PUT'),
   ]);
   expect(found.map(({ live, hosted }) => live && hosted)).toEqual(
-    Array(5).fill(true),
+    Array(6).fill(true),
   );
   expect(recover).toHaveBeenCalledTimes(1);
 });
@@ -210,6 +216,35 @@ it('builds one host when the battle is opened during its recovery', async () => 
   expect(opened).not.toBeNull();
   expect(registry.get(missionMatch)).toBe(opened);
   expect(recover).toHaveBeenCalledTimes(1);
+});
+
+it('lists the same battles before and after recovery', async () => {
+  const { store, host } = fixture;
+  const { coopMission: _, ...mission } = await store.getMatchMeta(missionMatch);
+  const plain = { ...mission, matchId: 'plain', layout: '1v1' as const };
+  await store.createMatch(plain);
+  const bootstrap = await buildMatchHostBootstrapFromMeta(plain);
+  await createPersistedHost(() =>
+    ServerMatchHost.create('plain', store, bootstrap),
+  );
+  await begin();
+  const registry = getMatchHostRegistry();
+  const list = () =>
+    Promise.all(
+      [host.playerId, 'a-stranger'].map((playerId) =>
+        getSpectatableMatches(store, {
+          playerId,
+          isAttended: registry.isAttended,
+        }),
+      ),
+    );
+  const before = await list();
+  expect(before.map((battles) => battles.length)).toEqual([1, 0]);
+  expect(await registry.recoverPutOff('plain')).toEqual({
+    recovered: 1,
+    failed: 0,
+  });
+  expect(await list()).toEqual(before);
 });
 
 it('recovers and reports the battle by itself when nobody asks', async () => {

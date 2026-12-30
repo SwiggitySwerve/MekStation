@@ -356,6 +356,20 @@ describe('running battles the start put off', () => {
     expect(recoverPutOffBattle.mock.calls).toEqual([['m']]);
   });
 
+  it('finishes them although it could not load the match server by itself', async () => {
+    putOff('m', 'n');
+    load.mockImplementationOnce(() => {
+      throw new Error('no memory');
+    });
+    const port = await start();
+    await called(load);
+    await tick();
+    expect(recoverPutOffBattle).not.toHaveBeenCalled();
+    expect(await get(port, `${battle}m`)).toBe('app');
+    await called(finishPutOffBattles);
+    expect(recoverPutOffBattle.mock.calls).toEqual([['m'], ['n']]);
+  });
+
   it('lets the one under way end before it stops, and begins no other', async () => {
     const exit = jest
       .spyOn(process, 'exit')

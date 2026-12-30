@@ -187,11 +187,23 @@ it('puts off running battles alone, and names what each is fought for', async ()
         } as IMatchMeta['coopMission'],
       }),
     );
+    // Any session of the campaign would answer for it, not only the battle's.
+    for (const [matchId, campaignId] of [
+      ['s', 'c'],
+      ['s-second', 'c'],
+      ['s-other', 'another'],
+    ])
+      await store.createMatch(
+        meta({
+          matchId,
+          coopCampaign: { campaignId } as IMatchMeta['coopCampaign'],
+        }),
+      );
   });
   expect(first()).toBe(false);
   expect(later()).toEqual([
     ['m', ['m']],
-    ['mission', ['mission', 's', 'c']],
+    ['mission', ['mission', 's', 'c', 's-second']],
   ]);
 });
 

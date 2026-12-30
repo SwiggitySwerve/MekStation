@@ -6,8 +6,8 @@
  * Recovering such a battle checks its signed record, brings its journal up to
  * date and may close it to its players. For a co-op mission it also opens the
  * campaign's session, and until then a save would pass for one of a campaign
- * nobody plays. So a request that names the battle, the session or the campaign
- * waits for that battle.
+ * nobody plays. So a request that names the battle, the campaign or a session of
+ * the campaign waits for that battle.
  */
 import {
   matchHostRegistrySlot,
