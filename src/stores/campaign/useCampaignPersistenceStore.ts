@@ -252,6 +252,19 @@ let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
 /** Set while the armed `autoSaveTimer` is the retry of a failed save. */
 let waitingRetry: (() => void) | null = null;
 
+/**
+ * Counts, in one order, every autosave that is armed and every copy of the
+ * campaign a save takes. A save that worked has sent all that an autosave armed
+ * before its copy could send.
+ */
+let saveOrder = 0;
+
+/** The place in that order of the last autosave armed. */
+let autoSaveArmedAt = 0;
+
+/** The latest copy the server has stored. */
+let storedCopyAt = 0;
+
 /** Retries armed since the last edit, manual save, load, success or reset. */
 let retryCount = 0;
 
@@ -383,11 +396,10 @@ function restartSaveRetries(): void {
   retryCount = 0;
 }
 
-/** Whether this campaign is still the open one and has unsaved edits. */
-function isOpenAndUnsaved(get: PersistenceGet, campaignId: string): boolean {
-  const { dirty, campaignId: bound } = get();
-  const liveId = readLiveCampaign()?.id;
-  return dirty && liveId === campaignId && (bound ?? liveId) === campaignId;
+/** The server stored this copy: an autosave armed before it has nothing left. */
+function noteStoredCopy(copiedAt: number): void {
+  storedCopyAt = Math.max(storedCopyAt, copiedAt);
+  if (autoSaveArmedAt < copiedAt) clearAutoSaveTimer();
 }
 
 /**
@@ -407,8 +419,11 @@ function armSaveRetry(
   retryCount += 1;
   const retry = (): void => {
     clearAutoSaveTimer();
-    if (get().saveState === 'conflict') return;
-    if (isOpenAndUnsaved(get, campaignId)) void performSave(set, get);
+    const { dirty, saveState, campaignId: bound } = get();
+    const liveId = readLiveCampaign()?.id;
+    if (!dirty || saveState === 'conflict') return;
+    if (liveId !== campaignId || (bound ?? liveId) !== campaignId) return;
+    void performSave(set, get);
   };
   waitingRetry = retry;
   autoSaveTimer = setTimeout(retry, SAVE_RETRY_WAITS_MS[step]);
@@ -1003,13 +1018,20 @@ function notifyFailedSave(message: string): void {
  * Queue one write behind any write already running. Serializing is what makes
  * `baseVersion` a usable compare-and-swap token: concurrent callers otherwise
  * read the same token and every caller after the first is rejected as stale.
+ * An autosave passes its place in `saveOrder`, and is skipped when a save before
+ * it in the queue has stored a later copy. Any other save always runs.
  */
 function performSave(
   set: PersistenceSet,
   get: PersistenceGet,
   options?: ICampaignSaveOptions,
+  armedAt = Infinity,
 ): Promise<CampaignPersistenceSaveResult> {
-  const queued = saveChain.then(() => runSave(set, get, options));
+  const queued = saveChain.then(() =>
+    armedAt < storedCopyAt
+      ? ({ status: 'skipped' } as const)
+      : runSave(set, get, options),
+  );
   // The chain must survive a rejected write, or one failure would wedge every
   // later save. `runSave` resolves its own errors, so this is belt-and-braces.
   saveChain = queued.catch(() => undefined);
@@ -1064,7 +1086,6 @@ async function runSave(
   get: PersistenceGet,
   options?: ICampaignSaveOptions,
   mayResend = true,
-  resendsOpened = false,
 ): Promise<CampaignPersistenceSaveResult> {
   // A load in flight is about to replace `baseVersion`; writing before it
   // lands sends a version the server has already superseded.
@@ -1119,12 +1140,11 @@ async function runSave(
   }
   const baseVersion = get().baseVersion;
   const savedEditSeq = get().editSeq;
+  const copiedAt = (saveOrder += 1);
   // A load or reset during the request owns what happens next: no retry.
   const generation = loadGeneration;
-  // This attempt stands in for a waiting retry, and for the save the read above
-  // armed: what is unsaved now goes out here. A later edit arms its own.
-  const opened = resendsOpened || (opening !== null && unopened === null);
-  if (waitingRetry !== null || opened) clearAutoSaveTimer();
+  // This attempt stands in for a waiting retry.
+  if (waitingRetry !== null) clearAutoSaveTimer();
   dispatchSaveEvent(set, { type: 'operation-started' });
 
   try {
@@ -1151,6 +1171,7 @@ async function runSave(
     }
     if (attempt.status === 'saved') {
       restartSaveRetries();
+      noteStoredCopy(copiedAt);
       announcedFailureFor = null;
       // A read that adopted a NEWER row while this write was in flight (a
       // load waits for no save) already holds a record the row moved to
@@ -1176,7 +1197,7 @@ async function runSave(
       generation === loadGeneration &&
       adoptOwnRefusingRow(set, campaignId, attempt.conflictServerRecord)
     ) {
-      return runSave(set, get, options, false, opened);
+      return runSave(set, get, options, false);
     }
 
     noteEditsRefused(campaignId);
@@ -1224,11 +1245,6 @@ async function runSave(
       message,
       retries,
     });
-    // This save did not replace the one the read armed after all. A load that
-    // fails too drops a waiting retry, but not this one.
-    if (opened && autoSaveTimer === null && isOpenAndUnsaved(get, campaignId)) {
-      armAutoSaveTimer(set, get);
-    }
     if (retries) {
       armSaveRetry(set, get, campaignId);
       if (announcedFailureFor !== campaignId) {
@@ -1641,12 +1657,13 @@ function armAutoSaveTimer(set: PersistenceSet, get: PersistenceGet): void {
   if (isPendingWriteConflict(get()) || isCampaignBlocked(get().campaignId)) {
     return;
   }
+  autoSaveArmedAt = saveOrder += 1;
   autoSaveTimer = setTimeout(() => {
     autoSaveTimer = null;
     if (get().saveState === 'conflict') {
       return;
     }
-    void performSave(set, get);
+    void performSave(set, get, undefined, autoSaveArmedAt);
   }, AUTO_SAVE_DEBOUNCE_MS);
 }
 

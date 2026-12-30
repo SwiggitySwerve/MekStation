@@ -11,7 +11,10 @@ import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '../campaignPersistenceWiring';
-import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
+import {
+  hasUnsettledCampaignPersistence,
+  useCampaignPersistenceStore,
+} from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -26,8 +29,8 @@ const persistence = () => useCampaignPersistenceStore.getState();
 const pass = (ms: number) => jest.advanceTimersByTimeAsync(ms);
 const LONGER_THAN_ANY_RETRY = 5 * 60_000;
 
-/** A failure in place of an answer: a status, none, or one that breaks off. */
-type Failure = number | 'no answer' | 'broken 409';
+/** A failure in place of an answer: a status, none, one that breaks off. */
+type Failure = number | 'no answer' | 'broken 409' | 'typed refusal';
 
 interface ISent {
   method: 'GET' | 'PUT';
@@ -69,6 +72,12 @@ function serve(): void {
         ...jsonResponse(409),
         json: () => Promise.reject(new TypeError('terminated')),
       } as Response;
+    if (failure === 'typed refusal')
+      return jsonResponse(403, {
+        kind: 'refused',
+        code: 'SESSION_LIVE',
+        error: 'A session is live.',
+      });
     if (failure) return jsonResponse(failure, { error: 'no' });
     const server = (rows[String(url).split('/').pop()!] ??= { record: null });
     if (method === 'PUT' && late) {
@@ -168,6 +177,50 @@ describe('a save that works is sent once', () => {
     rename('Edited again');
     await expectSettled('Edited again', 2);
     expect(methods()).toEqual(['GET', 'PUT']);
+  });
+
+  it('with what was changed early in a slow read', async () => {
+    wait.GET = 5000;
+    rename('Edited');
+    await pass(2500);
+    // Its autosave comes due at 4.5 s and waits behind the save.
+    rename('Edited again');
+    await expectSettled('Edited again', 2);
+    expect(methods()).toEqual(['GET', 'PUT']);
+  });
+
+  it('when the page itself was still reading the record', async () => {
+    wait.GET = 3000;
+    const opened = persistence().loadCampaign(savedId);
+    rename('Edited');
+    await expectSettled('Edited', 2);
+    expect(await opened).toBe(true);
+    expect(sent).toEqual([
+      { method: 'GET', at: 0 },
+      { method: 'PUT', at: 3000, name: 'Edited' },
+    ]);
+  });
+
+  it('with a change made while it waited for the save before it', async () => {
+    wait.PUT = 5000;
+    rename('Edited');
+    await pass(2500);
+    rename('Edited again');
+    await pass(3000);
+    rename('Edited last');
+    await expectSettled('Edited last', 3);
+    expect(sent.slice(1)).toEqual([
+      { method: 'PUT', at: 2000, name: 'Edited' },
+      { method: 'PUT', at: 7000, name: 'Edited last' },
+    ]);
+  });
+
+  it('and leaves nothing to wait for once it is answered', async () => {
+    rename('Edited');
+    await pass(2000);
+    expect(names()).toEqual(['Edited']);
+    // Another campaign can be created now.
+    expect(hasUnsettledCampaignPersistence()).toBe(false);
   });
 
   it('and shows no conflict when another device saves right after', async () => {
@@ -272,6 +325,99 @@ describe('a save that fails is tried again', () => {
     await expectSettled('Edited', 3);
     expect(names()).toEqual(['Edited', 'Edited', 'Edited']);
   });
+});
+
+describe('a slow save that fails', () => {
+  beforeEach(() => {
+    wait.PUT = 5000;
+    rename('Edited');
+  });
+
+  const FAILURES = ['no answer', 503, 413, 'broken 409'] as const;
+
+  it.each(FAILURES)(
+    'leaves the rest to the autosave behind it: %s',
+    async (failure) => {
+      fails.PUT = [failure];
+      await pass(2500);
+      rename('Edited again');
+      await expectSettled('Edited again', 2);
+      expect(sent.slice(1)).toEqual([
+        { method: 'PUT', at: 2000, name: 'Edited' },
+        { method: 'PUT', at: 7000, name: 'Edited again' },
+      ]);
+    },
+  );
+
+  it.each(FAILURES)(
+    'leaves the rest to a save asked for meanwhile: %s',
+    async (failure) => {
+      fails.PUT = [failure];
+      await pass(2500);
+      void persistence().saveCampaign();
+      await expectSettled('Edited', 2);
+      expect(names()).toEqual(['Edited', 'Edited']);
+    },
+  );
+
+  it.each([...FAILURES, 'typed refusal'] as const)(
+    'is followed at once by the autosave that came due: %s',
+    async (failure) => {
+      fails.PUT = [failure];
+      await expectSettled('Edited', 2);
+      expect(sent.map(({ at }) => at)).toEqual([2000, 2000, 7000]);
+    },
+  );
+
+  it('waits longer each time it fails again', async () => {
+    fails.PUT = ['no answer', 'no answer', 'no answer'];
+    await expectSettled('Edited', 2);
+    // Each takes 5 seconds; then at once, after 5 and after 15 seconds.
+    expect(sent.slice(1).map(({ at }) => at)).toEqual([
+      2000, 7000, 17_000, 37_000,
+    ]);
+  });
+});
+
+it('sends a change once although two autosaves wait behind the save', async () => {
+  wait = { GET: 5000, PUT: 1000 };
+  rename('Edited');
+  await pass(2500);
+  rename('Edited again');
+  await pass(5000);
+  // One autosave is queued since 4.5 s. This one is armed during the save,
+  // which runs from 7 to 8 s, and only this one has something to send.
+  rename('Edited last');
+  await expectSettled('Edited last', 3);
+  expect(names()).toEqual(['Edited again', 'Edited last']);
+});
+
+it('writes when asked although nothing changed since the last save', async () => {
+  rename('Edited');
+  await pass(2000);
+  await persistence().saveCampaign();
+  expect(names()).toEqual(['Edited', 'Edited']);
+});
+
+it('sends a typed refusal once more with the autosave, then waits', async () => {
+  fails.PUT = ['typed refusal', 'typed refusal'];
+  rename('Edited');
+  await pass(LONGER_THAN_ANY_RETRY);
+  expect(sent.map(({ at }) => at)).toEqual([2000, 2000, 4000]);
+  expect(persistence()).toMatchObject({ saveState: 'error', dirty: true });
+  expect(getCampaignStore().getState().pendingWrite).not.toBeNull();
+});
+
+it('keeps a save apart from one sent before the campaign was reopened', async () => {
+  wait.PUT = 3500;
+  fails.PUT = ['no answer'];
+  rename('Edited');
+  await pass(2500);
+  persistence().reset();
+  rename('Edited again');
+  // The first fails at 5.5 s, while the second is on its way from 4.5 to 8 s.
+  await expectSettled('Edited again', 2);
+  expect(names()).toEqual(['Edited', 'Edited again']);
 });
 
 describe('a save that fails after its campaign was closed', () => {

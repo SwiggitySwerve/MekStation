@@ -167,11 +167,13 @@ ordinary save, with its queue and version token. An edit, a manual save, a
 success, a load or `reset` drops the waiting retry and starts the waits over.
 One toast announces the failure until a save works.
 
-A save on a page with only the browser's copy reads the record first, and that
-read arms an autosave. The save sends the same change, so it cancels that
-autosave and the change goes out once. If the save fails, the
-autosave is armed again while the same campaign is open and dirty. It is an
-ordinary autosave: a load that fails does not drop it.
+An autosave that is armed before a save takes its copy of the campaign, by a
+read or by an edit, has nothing more to send than that copy. Once the server has
+stored the copy, that autosave is dropped, or skipped if it is already queued:
+the change goes out once. A page with only the browser's copy arms such an
+autosave when it reads the record before its first save. The dirty flag plays no
+part in this, and only an autosave is skipped. A save that fails or is refused
+drops nothing: the autosave behind it still goes out.
 
 ## Authoritative load
 
