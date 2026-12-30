@@ -13,7 +13,7 @@ import {
   BattleRow,
   battleWindowClass,
 } from './compactBattle/BattleWindow';
-import { PAD_ARM, PAD_GRID, PAD_KEY } from './compactBattle/directionPad';
+import { COMPASS_GRID, PAD_KEY } from './compactBattle/directionPad';
 import mapStyles from './compactBattle/MapTools.module.css';
 import { useBoardDirections } from './HexMapDisplay/BoardDirections';
 import { compactMapName } from './tabletop/labelNames';
@@ -60,7 +60,7 @@ function WithdrawalPad({
   return (
     <div
       ref={group}
-      className={PAD_GRID}
+      className={COMPASS_GRID}
       role="radiogroup"
       aria-label="Withdrawal edge"
       data-testid="withdraw-edge-picker"
@@ -80,6 +80,7 @@ function WithdrawalPad({
     >
       {ARMS.map(({ name, slot }) => {
         const { edge, label, letter } = at(slot);
+        const span = name === 'up' || name === 'down' ? 'col-span-full' : '';
         return (
           <BattleAction
             key={name}
@@ -91,7 +92,7 @@ function WithdrawalPad({
             tabIndex={(selected ?? 'north') === edge ? 0 : -1}
             onClick={() => choose(edge)}
             data-testid={`withdraw-edge-${edge}`}
-            className={`${PAD_KEY} ${PAD_ARM[name]} border-edge-press text-card border transition-none`}
+            className={`${PAD_KEY} ${span} border-edge-press text-card border transition-none`}
           />
         );
       })}
@@ -329,7 +330,7 @@ export function WithdrawDisclosure({
           className={
             inMenu
               ? undefined
-              : `${battleWindowClass} absolute right-0 bottom-full z-30 mb-2 w-[min(18rem,calc(100vw-2rem))] p-3`
+              : `${battleWindowClass} absolute right-0 bottom-full z-30 mb-2 w-max max-w-[calc(100vw-2rem)] p-1`
           }
           onKeyDown={(event) => {
             if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;

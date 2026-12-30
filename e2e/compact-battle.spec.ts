@@ -4730,12 +4730,17 @@ async function expectWithdrawalPad(page: Page) {
     }),
   );
   const [up, right, down, left] = centres;
-  expect(up.x).toBeCloseTo(down.x, 0);
+  // The two side keys share a gutter. The other arms straddle its centre,
+  // even when turning the map changes which letters occupy those slots.
+  const seam = (left.x + right.x) / 2;
+  expect(right.x - left.x - left.width).toBeCloseTo(2, 1);
+  expect(up.x).toBeCloseTo(seam, 1);
+  expect(down.x).toBeCloseTo(seam, 1);
   expect(left.y).toBeCloseTo(right.y, 0);
-  expect(left.x).toBeLessThan(up.x);
-  expect(right.x).toBeGreaterThan(up.x);
-  expect(up.y).toBeLessThan(left.y);
-  expect(down.y).toBeGreaterThan(left.y);
+  expect(left.y - up.y - up.height).toBeCloseTo(2, 1);
+  expect(down.y - left.y - left.height).toBeCloseTo(2, 1);
+  // Removing the empty centre must also release that space on the map.
+  expect((await panel(page).boundingBox())!.width).toBeLessThanOrEqual(202);
 
   const tabStop = picker.locator('[role="radio"][tabindex="0"]');
   await expect(tabStop).toHaveCount(1);
@@ -5047,6 +5052,33 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
     await page.screenshot({
       path: info.outputPath(`withdrawing-${width}.png`),
     });
+  }
+});
+
+test('the withdrawal pad stays clear of visible units on a wide board @game', async ({
+  page,
+}) => {
+  await startMobile(page);
+  await page.setViewportSize(viewport(1440, 900));
+  await waitForStableBoard(page, { q: 0, r: 0 });
+  // Looking north puts two opponents directly under the round bar.
+  const board = page.getByTestId('map-projection-layer');
+  await page.getByTestId('projection-rotate-left').tap();
+  await expect(board).toHaveAttribute('data-isometric-rotation-step', '0');
+  await waitForStableBoard(page, { q: 0, r: 0 });
+  const units = page.locator('[data-token-map-position]:visible');
+  await expect(units).toHaveCount(4);
+  await page.getByTestId('compact-menu').tap();
+  await page.getByTestId('withdraw-disclosure-toggle').tap();
+  await expect(page.getByTestId('withdraw-edge-west')).toBeVisible();
+  for (const unit of await units.all()) {
+    await expectNoOverlap(
+      [
+        { label: 'Withdrawal', locator: panel(page) },
+        { label: 'Visible unit', locator: unit },
+      ],
+      'A unit under the glass can tint an unselected direction',
+    );
   }
 });
 
