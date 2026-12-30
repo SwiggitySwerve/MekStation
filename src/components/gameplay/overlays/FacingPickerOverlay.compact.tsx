@@ -11,7 +11,6 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import type { Facing } from '@/types/gameplay';
 
 import { FACING_LABELS } from '@/components/gameplay/FacingPicker.model';
-import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import {
   rotateFacingClockwise,
@@ -20,6 +19,8 @@ import {
 
 import type { IMovementSteps } from '../battleMovement/useIntentComposerMap';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
+import { PAD_ARM, PAD_GRID, PAD_KEY } from '../compactBattle/directionPad';
 import { CompactFacingGlyphIcon } from './CompactFacingGlyphIcon';
 
 export interface CompactFacingBubbleProps {
@@ -32,6 +33,8 @@ export interface CompactFacingBubbleProps {
   readonly selected: Facing;
   readonly onSelect: (facing: Facing) => void;
   readonly steps?: IMovementSteps;
+  /** Keep the middle in place when the player folds the outer buttons. */
+  readonly padInPlace?: boolean;
   /** Host-owned open state; a bare fixture may omit both. */
   readonly turning?: boolean;
   readonly toggleTurning?: () => void;
@@ -39,12 +42,6 @@ export interface CompactFacingBubbleProps {
 
 const ROOT_CLASS =
   'relative w-max text-xs font-semibold [&>button]:pointer-events-auto';
-
-/** A cross of 44px squares. The board shows, and takes taps, in the corners. */
-const PAD_CLASS = 'pointer-events-none grid grid-cols-[repeat(3,44px)] gap-0.5';
-
-const BUBBLE_CLASS =
-  'grid size-11 shrink-0 touch-manipulation place-items-center p-0! text-tactical-text-strong';
 
 function PadButton({
   name,
@@ -67,7 +64,7 @@ function PadButton({
   return (
     <button
       type="button"
-      className={`${BUBBLE_CLASS} ${place} ${blocked ? 'cursor-not-allowed' : ''}`}
+      className={`${PAD_KEY} ${place} ${blocked ? 'cursor-not-allowed' : ''}`}
       aria-label={name}
       title={blocked ? `${name}: no room or movement left` : name}
       aria-disabled={blocked || undefined}
@@ -90,13 +87,14 @@ export function CompactFacingBubble({
   selected,
   onSelect,
   steps,
+  padInPlace,
   turning: hostTurning,
   toggleTurning: hostToggle,
 }: CompactFacingBubbleProps): React.ReactElement {
-  const rotationStep = useTabletopProjection()?.rotationStep;
   const [localTurning, setLocalTurning] = useState(false);
   const hosted = hostToggle !== undefined;
   const turning = hosted ? hostTurning === true : localTurning;
+  const grid = turning || padInPlace;
   const toggle = hosted ? hostToggle : () => setLocalTurning((open) => !open);
 
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -149,7 +147,8 @@ export function CompactFacingBubble({
 
   return (
     <div
-      className={`${ROOT_CLASS} ${turning ? PAD_CLASS : 'flex'}`}
+      className={`${ROOT_CLASS} ${grid ? PAD_GRID : 'flex'}`}
+      data-pad={grid || undefined}
       role="group"
       aria-label={label}
       data-testid="facing-picker-overlay"
@@ -163,7 +162,7 @@ export function CompactFacingBubble({
     >
       {note && (
         <span
-          className="text-tactical-text-strong bg-tactical-surface/90 pointer-events-auto absolute right-0 bottom-full mb-1 flex items-center rounded-lg pl-2.5 leading-4 whitespace-nowrap [@container_battle_(orientation:portrait)]:right-full [@container_battle_(orientation:portrait)]:bottom-0 [@container_battle_(orientation:portrait)]:mr-1 [@container_battle_(orientation:portrait)]:mb-0"
+          className={`${battleWindowClass} text-tactical-text-strong pointer-events-auto absolute right-0 bottom-full mb-1 flex items-center pl-2 leading-4 whitespace-nowrap [@container_battle_(orientation:portrait)]:right-full [@container_battle_(orientation:portrait)]:bottom-0 [@container_battle_(orientation:portrait)]:mr-1 [@container_battle_(orientation:portrait)]:mb-0`}
           data-testid="prone-turn-note"
         >
           <span role="status">
@@ -174,7 +173,7 @@ export function CompactFacingBubble({
           </span>
           <button
             type="button"
-            className="focus-visible:ring-tactical-primary/80 grid size-11 shrink-0 place-items-center focus-visible:ring-2 focus-visible:outline-none"
+            className="focus-visible:ring-tactical-text-strong grid size-11 shrink-0 place-items-center focus-visible:ring-2 focus-visible:outline-none"
             aria-label={`Cancel ${label}`}
             title={`Cancel ${label}`}
             onClick={onCancel}
@@ -189,7 +188,7 @@ export function CompactFacingBubble({
       <button
         ref={triggerRef}
         type="button"
-        className={`${BUBBLE_CLASS} ${turning ? 'col-start-2 row-start-2' : ''}`}
+        className={`${PAD_KEY} ${grid ? 'col-start-2 row-start-2' : ''}`}
         aria-label={name}
         title={`${name}. ${turning ? 'Click to fold the pad' : 'Click to open the pad'}`}
         aria-expanded={turning}
@@ -197,10 +196,7 @@ export function CompactFacingBubble({
         data-testid="facing-picker-trigger"
         onClick={toggle}
       >
-        <CompactFacingGlyphIcon
-          selected={selected}
-          rotationStep={rotationStep}
-        />
+        <CompactFacingGlyphIcon selected={selected} />
       </button>
       {turning && (
         <div
@@ -214,7 +210,7 @@ export function CompactFacingBubble({
                 name="Step forward"
                 icon="arrow-up"
                 testId="step-forward"
-                place="col-start-2 row-start-1"
+                place={PAD_ARM.up}
                 blocked={!steps.can.forward}
                 onPress={() => steps.take('forward')}
               />
@@ -222,7 +218,7 @@ export function CompactFacingBubble({
                 name="Step backward"
                 icon="arrow-down"
                 testId="step-backward"
-                place="col-start-2 row-start-3"
+                place={PAD_ARM.down}
                 blocked={!steps.can.backward}
                 onPress={() => steps.take('backward')}
               />
@@ -232,13 +228,13 @@ export function CompactFacingBubble({
             name="Turn left"
             icon="turn"
             mirrored
-            place="col-start-1 row-start-2"
+            place={PAD_ARM.left}
             onPress={turnLeft}
           />
           <PadButton
             name="Turn right"
             icon="turn"
-            place="col-start-3 row-start-2"
+            place={PAD_ARM.right}
             onPress={turnRight}
           />
         </div>

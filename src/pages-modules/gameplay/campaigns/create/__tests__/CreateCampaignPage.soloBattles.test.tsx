@@ -268,6 +268,8 @@ describe('solo campaign creation submit', () => {
     expect(mockRouterPush).toHaveBeenCalledWith(
       `/gameplay/campaigns/${CAMPAIGN_ID}/operations`,
     );
+    // Pending notifications follow the player onto the battle board.
+    expect(mockShowToast).not.toHaveBeenCalled();
     expectStoresUntouched();
   });
 
@@ -282,8 +284,9 @@ describe('solo campaign creation submit', () => {
     await submit();
     expect(mockDownload).not.toHaveBeenCalled();
     expect(mockShowToast).toHaveBeenCalledWith({
-      message: expect.stringContaining('Its recovery file was not saved.'),
-      variant: 'success',
+      message:
+        'The recovery file for "Solo Lance" was not saved. Save it under Recovery File on the campaign page.',
+      variant: 'warning',
     });
     expect(mockRouterPush).toHaveBeenCalledTimes(1);
   });

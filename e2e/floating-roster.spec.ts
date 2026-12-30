@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import {
+  showForce,
   closeBattleRoster,
   expectBattleRoster,
   expectSharedDesktopBattle,
@@ -97,8 +98,12 @@ test('eight-unit desktop roster opens from the shared phase pill over a full-wid
     rail
       .getByTestId(`rail-force-${side}-list`)
       .locator('button[data-testid^="rail-unit-"]');
+  await showForce(rail, 'allied');
   await expect(cells('allied')).toHaveCount(EIGHT_UNITS.length);
+  await showForce(rail, 'opposing');
   await expect(cells('opposing').first()).toBeVisible();
+  await rail.getByTestId('rail-force-opposing').getByRole('button').click();
+  await expect(rail.getByTestId('rail-force-pending-list')).toBeVisible();
   await expect(rail.locator('button[aria-current="true"]')).toHaveCount(1);
   await expectFullMap(page);
   await page.screenshot({

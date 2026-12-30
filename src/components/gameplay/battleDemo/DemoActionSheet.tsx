@@ -6,6 +6,7 @@ import type { IDemoClock, IDemoStep } from './types';
 
 import { DemoAttackFacts, DemoAttackPair } from './DemoAttackPair';
 import { DemoDamageTable } from './DemoDamageTable';
+import styles from './DemoDamageTable.module.css';
 import { DemoHeatTable } from './DemoHeatTable';
 import {
   demoActionHeading,
@@ -14,6 +15,7 @@ import {
   isDemoUnitDestroyed,
 } from './demoInspectorModel';
 import { DemoSheet, DemoTool } from './DemoSheet';
+import { demoSideName } from './scenario.script';
 import { DemoImpact } from './types';
 import { useDemoResult } from './useDemoPlayback';
 
@@ -61,7 +63,10 @@ function details(step: IDemoStep, resolved: boolean) {
     };
   }
   if (volley && resolved)
-    return { heading: 'Volley · ' + demoVolleyResult(volley) };
+    return {
+      heading: 'Volley · ' + demoVolleyResult(volley),
+      note: step.description,
+    };
   const heading = demoActionHeading(step, resolved);
   if (step.heat && resolved) return { heading };
   return { heading, note: step.description };
@@ -101,16 +106,20 @@ export function DemoActionSheet({
       subtitle={subtitle}
       {...controls}
     >
-      <div className="space-y-[4px] px-[12px] py-[4px]">
+      <div
+        data-demo-heat={(step.heat && resolved) || undefined}
+        className={styles.content}
+      >
         {initiative && (
           <div className="flex flex-wrap gap-x-3 text-sm tabular-nums">
             {initiativeDice(initiative)}
+            <span>{demoSideName(initiative.firstMover)} move first</span>
           </div>
         )}
         {resolved && <DemoDamageTable step={step} />}
         {step.heat && resolved && <DemoHeatTable rows={step.heat} />}
         {note && (
-          <p className="text-tactical-text-secondary text-[length:min(.8125rem,4.75cqi)] leading-snug">
+          <p className="text-tactical-text-secondary text-xs leading-snug">
             {note}
           </p>
         )}

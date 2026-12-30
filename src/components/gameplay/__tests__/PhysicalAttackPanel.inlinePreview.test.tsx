@@ -77,12 +77,12 @@ function pickTarget(): void {
 /** First row the rules allow, as `<attackType>-<limb|body>`. */
 function firstEligibleRowKey(): string {
   const button = document.querySelector<HTMLButtonElement>(
-    '[data-testid^="physical-attack-declare-"]:not(:disabled)',
+    '[data-testid^="physical-attack-preview-toggle-"]:not(:disabled)',
   );
   expect(button).not.toBeNull();
   return button!
     .getAttribute('data-testid')!
-    .replace('physical-attack-declare-', '');
+    .replace('physical-attack-preview-toggle-', '');
 }
 
 const originalCommit =
@@ -117,10 +117,43 @@ describe('PhysicalAttackPanel inline preview', () => {
       preview,
     );
     expect(preview).toHaveTextContent('Target Atlas');
+    expect(preview).not.toHaveTextContent('Fall on miss');
     expect(
       within(preview).getByTestId('physical-forecast-tn'),
     ).toHaveTextContent(/TN \d+\+/);
     expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('shows the risk of a missed kick with the damage at confirmation', () => {
+    seed();
+    render(<PhysicalAttackPanel />);
+    pickTarget();
+    const kick = screen.getByTestId(
+      'physical-attack-preview-toggle-kick-leftLeg',
+    );
+    expect(kick).toHaveTextContent('Fall on miss');
+    fireEvent.click(kick);
+    expect(screen.queryByText('Choose an attack.')).toBeNull();
+    const damage = screen.getByTestId('physical-forecast-damage-section');
+    expect(damage).toHaveTextContent('Fall on miss');
+    expect(damage).toHaveTextContent('Damage on hit');
+    const hit = screen.getByTestId('physical-forecast-damage').parentElement!;
+    expect(hit).toHaveTextContent('Damage on hit');
+    expect(hit).not.toHaveTextContent('Fall on miss');
+    expect(hit.nextElementSibling).toHaveTextContent('Fall on miss');
+  });
+
+  it('keeps the miss warning for a kick shortcut without a specified leg', () => {
+    seed();
+    render(<PhysicalAttackPanel />);
+    act(() => {
+      usePhysicalAttackPlanStore
+        .getState()
+        .stagePhysicalAttackCommand(TARGET, 'kick');
+    });
+    expect(screen.getByTestId('physical-attack-preview')).toHaveTextContent(
+      'Fall on miss',
+    );
   });
 
   it('opens and closes a row preview without sending, and names the region it controls', () => {
@@ -160,12 +193,12 @@ describe('PhysicalAttackPanel inline preview', () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
-  it('sends a row Declare directly, once, with the row the player pressed', () => {
+  it('confirms the chosen row exactly once', () => {
     const commit = seed();
     render(<PhysicalAttackPanel />);
     pickTarget();
     const row = firstEligibleRowKey();
-    const declare = screen.getByTestId(`physical-attack-declare-${row}`);
+    const declare = screen.getByTestId(`physical-attack-preview-toggle-${row}`);
     const [attackType, limb] = row.split(/-(?=[^-]+$)/);
     commit.mockImplementation(() => {
       expect(plan()).toMatchObject({
@@ -177,13 +210,14 @@ describe('PhysicalAttackPanel inline preview', () => {
     });
 
     fireEvent.click(declare);
+    expect(commit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('physical-forecast-confirm-button'));
     expect(commit).toHaveBeenCalledTimes(1);
     expect(commit).toHaveBeenCalledWith(
       expect.objectContaining({ attackerId: ATTACKER }),
     );
 
     // A second press of the same order against the same session is dropped.
-    fireEvent.click(declare);
     fireEvent.click(screen.getByTestId('physical-forecast-confirm-button'));
     expect(commit).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('physical-attack-refusal')).toBeInTheDocument();
@@ -194,12 +228,15 @@ describe('PhysicalAttackPanel inline preview', () => {
     render(<PhysicalAttackPanel />);
     pickTarget();
     const row = firstEligibleRowKey();
-    const declare = () => screen.getByTestId(`physical-attack-declare-${row}`);
+    const declare = () =>
+      screen.getByTestId(`physical-attack-preview-toggle-${row}`);
     fireEvent.click(declare());
+    fireEvent.click(screen.getByTestId('physical-forecast-confirm-button'));
     expect(commit).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('physical-forecast-back-button'));
     expect(screen.queryByTestId('physical-attack-preview')).toBeNull();
     fireEvent.click(declare());
+    fireEvent.click(screen.getByTestId('physical-forecast-confirm-button'));
     expect(commit).toHaveBeenCalledTimes(2);
   });
 
@@ -250,7 +287,7 @@ describe('PhysicalAttackPanel inline preview', () => {
     render(<PhysicalAttackPanel />);
     pickTarget();
     const declare = screen.getByTestId(
-      'physical-attack-declare-punch-rightArm',
+      'physical-attack-preview-toggle-punch-rightArm',
     );
     expect(declare).toBeEnabled();
 
@@ -265,7 +302,7 @@ describe('PhysicalAttackPanel inline preview', () => {
       expect(plan().twoHandedZweihander).toBe(true);
       return null;
     });
-    fireEvent.click(declare);
+    fireEvent.click(screen.getByTestId('physical-forecast-confirm-button'));
 
     expect(commit).toHaveBeenCalledTimes(1);
   });

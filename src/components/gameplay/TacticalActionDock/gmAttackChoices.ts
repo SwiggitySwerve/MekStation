@@ -13,10 +13,11 @@ import {
   type IGmAttack,
   type IGmAttackRuling,
 } from '@/utils/gameplay/gmAttackCorrection';
-import { physicalAttackTypeLabel } from '@/utils/gameplay/physicalAttacks/types';
+import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 
-export const NO_ATTACK =
-  'No attack of this turn can be corrected. It takes one on a unit still in the battle.';
+import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
+
+export const NO_ATTACK = 'No attack to correct';
 
 /** The attack as it stands, which the battle refuses until it is edited. */
 export function uncorrectedAttack({
@@ -91,13 +92,16 @@ export function attackChoices(session: IGameSession) {
   const labelled = correctableAttacks(session).map((attack) => {
     const { attackerId, targetId, weaponId, attackType } = attack;
     const by = attackType
-      ? physicalAttackTypeLabel(attackType).replace(/[-_]/g, ' ')
+      ? isSupportedPhysicalAttackType(attackType)
+        ? attackTypeLabel(attackType)
+        : attackType.replace(/[-_]/g, ' ')
       : ((weaponId && weapons[mountKey(attackerId, weaponId)]) ?? 'Shot');
-    const made = `${nameOf(attackerId)}, ${by} at ${nameOf(targetId)}`;
+    // Two lines and no sentence: who at whom, then by what and what it did.
+    const made = `${nameOf(attackerId)} → ${nameOf(targetId)}\n${by}`;
     const did = !attack.hit
-      ? 'miss'
+      ? 'Miss'
       : [
-          'hit',
+          'Hit',
           attack.groups
             ? 'several locations'
             : attack.location && unitLocationDisplayLabel(attack.location),
@@ -108,7 +112,7 @@ export function attackChoices(session: IGameSession) {
     return {
       attack,
       value: String(attack.attackSequence),
-      label: label(made, `: ${did}`),
+      label: label(made, ` · ${did}`),
     };
   });
   return labelled.reverse();

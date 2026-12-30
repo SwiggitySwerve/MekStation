@@ -14,7 +14,7 @@ import {
   type IFogViewState,
 } from '@/types/gameplay/FogView';
 
-import { BattleOutlet } from './compactBattle/BattleSurface';
+import { BattleMessage } from './compactBattle/BattleWindow';
 import { isTokenVisibleToViewer } from './fogVisibility';
 import { gameMasterReveals } from './gameMasterReveals';
 import { deriveLabelNames } from './tabletop/labelNames';
@@ -132,30 +132,15 @@ export function FoundNotice({
   return (
     <NewlyFound.Provider value={contacts && news ? news.ids : EMPTY}>
       {children}
-      {contacts && (
-        <BattleOutlet into="news">
-          <div
-            role="status"
-            className="pointer-events-none absolute inset-x-0 top-[10.25rem] z-20 flex justify-center empty:hidden"
-          >
-            {news && (
-              <div
-                data-testid="found-notice"
-                style={{ borderColor: news.color }}
-                className="bg-surface-deep text-text-theme-primary flex max-w-full items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold shadow"
-              >
-                <AppIcon
-                  name="eye"
-                  size="control"
-                  style={{ color: news.color }}
-                />
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  {news.text}
-                </span>
-              </div>
-            )}
-          </div>
-        </BattleOutlet>
+      {contacts && news && (
+        <BattleMessage
+          priority="contact"
+          data-testid="found-notice"
+          onDismiss={() => setNews(undefined)}
+        >
+          <AppIcon name="eye" size="control" style={{ color: news.color }} />
+          <span>{news.text}</span>
+        </BattleMessage>
       )}
     </NewlyFound.Provider>
   );

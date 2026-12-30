@@ -25,6 +25,7 @@ interface ITeamListProps {
   >;
   readonly allies: ReadonlySet<string>;
   readonly focusedId: string | null;
+  readonly record?: { readonly id: string; readonly button: React.ReactNode };
   readonly onFocus: (id: string) => void;
 }
 
@@ -52,6 +53,7 @@ export function TeamList({
   allies,
   focusedId,
   onFocus,
+  record,
 }: ITeamListProps): React.ReactElement {
   const { session, phaseQueueProjection: queue } = view;
   const units = session.units.filter((unit) => allies.has(unit.id));
@@ -71,7 +73,13 @@ export function TeamList({
     // Only when the list opens; later moves keep the browser's own scrolling.
   }, []);
 
-  if (!units.length) return <p className="p-3">No allies on the map.</p>;
+  if (!units.length)
+    return (
+      <>
+        {record?.button}
+        <p className="p-3">No allies on the map.</p>
+      </>
+    );
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -94,6 +102,7 @@ export function TeamList({
 
   return (
     <ul ref={list} className={styles.teamList} onKeyDown={onKeyDown}>
+      {record && !allies.has(record.id) && <li>{record.button}</li>}
       {units.map((unit) => {
         const { id, name, side, playedBy } = unit;
         const status = deriveUnitStatus(id, queue, session.currentState.units);
@@ -110,7 +119,7 @@ export function TeamList({
           <li key={id}>
             <button
               type="button"
-              className={`${teamStyles.item} ${styles.teamButton}`}
+              className={teamStyles.item}
               data-unit-id={id}
               data-side={side}
               tabIndex={id === tabStop ? 0 : -1}
@@ -147,6 +156,7 @@ export function TeamList({
               )}
               {status === 'completed' && <AppIcon name="check" size="inline" />}
             </button>
+            {record?.id === id && record.button}
           </li>
         );
       })}

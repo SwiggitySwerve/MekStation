@@ -48,7 +48,7 @@ export interface IDockPlanOptions {
 }
 
 /**
- * Begin Round, Continue, End Phase and Next Turn: the registry's heat-end
+ * Begin Round, Continue, End Phase and Next Round: the registry's heat-end
  * family is exactly the phase-advance set the top rail hosts.
  */
 export function isPhaseAdvanceCommand(command: ITacticalCommand): boolean {
@@ -190,7 +190,7 @@ export function describeDockInstruction({
     case GamePhase.Heat:
       return 'Heat is resolving. Continue when ready.';
     case GamePhase.End:
-      return 'Turn complete. Advance to the next turn.';
+      return 'Round complete. Advance to the next round.';
     default:
       return 'Awaiting orders.';
   }

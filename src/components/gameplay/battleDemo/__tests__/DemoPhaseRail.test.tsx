@@ -7,6 +7,7 @@ import { GamePhase } from '@/types/gameplay';
 import type { IDemoMelee, IDemoStep } from '../types';
 
 import { DemoPhaseRail } from '../DemoPhaseRail';
+import { DemoImpact } from '../types';
 import { MOVE_STEP, demoPlayback } from './demoBoard.fixture';
 
 function step(
@@ -104,7 +105,43 @@ describe('the guided battle phase rail', () => {
     });
     expect(within(rail()).getAllByRole('button')).toHaveLength(1);
     expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(button).toHaveAttribute(
+      'title',
+      'Turn 1 · Lock Movement · Turn Sequence',
+    );
     fireEvent.click(button);
     expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the turn picker neutral about the outcome of a future shot', () => {
+    const steps = [
+      ...turn(early()),
+      step('Review', GamePhase.WeaponAttack, {
+        shot: {
+          impact: DemoImpact.Miss,
+          weaponName: 'PPC',
+          payload: {
+            attackerId: 'alpha',
+            targetId: 'ogre',
+            weaponId: 'PPC',
+            roll: 2,
+            toHitNumber: 10,
+            hit: false,
+          },
+        },
+      }),
+    ];
+    const play = playback(0);
+    render(<DemoPhaseRail steps={steps} playback={play} expanded />);
+    const review = within(rail()).getByRole('button', {
+      name: 'Go to Shot Review',
+    });
+    expect(review.querySelector('[data-icon-name="notebook"]')).not.toBeNull();
+    for (const button of within(rail()).getAllByRole('button')) {
+      expect(button).toHaveAttribute('title');
+      expect(button.querySelector('svg')).not.toBeNull();
+    }
+    fireEvent.click(review);
+    expect(play.playStep).toHaveBeenCalledWith(4);
   });
 });

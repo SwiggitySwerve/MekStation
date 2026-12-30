@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import React, { useRef } from 'react';
 
 import { MapMarkKey } from '../HexMapDisplay.markKey';
@@ -13,19 +13,44 @@ const at = (x: number, y: number): DOMRect =>
     height: 20,
   }) as DOMRect;
 
-function Board({ panel }: { readonly panel: boolean }) {
+function Board({ prices }: { readonly prices: readonly string[] }) {
   const svg = useRef<SVGSVGElement>(null);
-  const key = <MapMarkKey svgRef={svg} />;
   return (
     <div data-battle-root="compact">
       <svg ref={svg}>
         <g data-testid="movement-band-walk" />
+        <g data-testid="movement-band-run" />
+        <g data-testid="movement-band-mark" data-evasion="1" />
+        {prices.map((type) => (
+          <g key={type} data-movement-badge-type={type} />
+        ))}
         <g data-testid="unit-token-a1" />
       </svg>
-      {panel ? <section data-battle-panel="equipment">{key}</section> : key}
+      <section data-battle-panel="map">
+        <MapMarkKey
+          svgRef={svg}
+          legend={{
+            active: 'walk',
+            jumpAvailable: true,
+            walkMP: 3,
+            runMP: 5,
+            jumpMP: 4,
+          }}
+        />
+      </section>
     </div>
   );
 }
+
+const show = async (prices: readonly string[]) => {
+  render(<Board prices={prices} />);
+  await act(async () => {});
+};
+const line = (kind: string) => screen.getByTestId(`mp-legend-${kind}`);
+const listed = () =>
+  within(screen.getByRole('list', { name: 'Map Marks' }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent?.trim());
 
 /** Everything lies on the same spot. */
 beforeEach(() => {
@@ -35,11 +60,53 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-it.each([
-  ['gives way to a unit it would cover on the map', false, 'hidden'],
-  ['stays in an open panel, which covers the map itself', true, ''],
-])('%s', async (_, panel, visibility) => {
-  render(<Board panel={panel} />);
-  await act(async () => {});
-  expect(screen.getByTestId('map-mark-key').style.visibility).toBe(visibility);
+it('keeps the requested key visible when a unit lies behind the panel', async () => {
+  await show(['walk']);
+  expect(screen.getByTestId('map-mark-key')).toBeVisible();
+});
+
+it('gives each gait one line with its map mark and MP', async () => {
+  await show(['walk', 'run']);
+  expect(line('walk')).toHaveTextContent(/^W Walk 3$/);
+  expect(line('run')).toHaveTextContent(/^R Run 5$/);
+  expect(line('jump')).toHaveTextContent(/^Jump 4$/);
+  expect(screen.getAllByText(/Walk/)).toHaveLength(1);
+  expect(screen.getAllByText(/Run/)).toHaveLength(1);
+  for (const [kind, chevrons] of [
+    ['walk', 1],
+    ['run', 2],
+  ] as const) {
+    expect(line(kind).querySelectorAll('svg')).toHaveLength(1);
+    const swatch = line(kind).querySelector(`[data-zone="${kind}"]`)!;
+    expect(swatch.querySelectorAll('[data-chevron]')).toHaveLength(chevrons);
+  }
+  expect(listed()).toEqual(['+1 You Are Harder to Hit']);
+});
+
+it('keeps each route sample and its name together in the open map key on phones', async () => {
+  await show(['walk']);
+  for (const label of ['Pending', 'Locked']) {
+    const sample = line('route-' + label.toLowerCase());
+    expect(sample.querySelector('svg')).not.toBeNull();
+    expect(sample).toHaveTextContent(label);
+  }
+  for (const name of ['route', 'evasion'])
+    expect(line(name)).not.toHaveClass('sr-only');
+});
+
+it('keys the line without the +N of the mark listed beside it', async () => {
+  await show([]);
+  const evasion = screen.getByTestId('mp-legend-evasion');
+  expect(evasion).toHaveTextContent(/^Evasion Line From Start$/);
+  expect(evasion.querySelector('[data-contour]')).not.toBeNull();
+});
+
+it('puts a jump price on the jump line and lists the gaits without MP', async () => {
+  await show(['jump', 'sprint', 'evade']);
+  expect(line('jump')).toHaveTextContent(/^J Jump 4$/);
+  expect(listed()).toEqual([
+    'SPR Sprint',
+    'EVD Evade',
+    '+1 You Are Harder to Hit',
+  ]);
 });

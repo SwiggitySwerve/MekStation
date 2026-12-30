@@ -19,6 +19,7 @@
   --button-rim:
     inset 0 0 0 1px color-mix(in srgb, var(--tactical-text) 22%, transparent),
     0 1px 4px #10202944;
+  --selected-rim: inset 0 0 0 1.5px var(--tactical-text-strong);
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .frame {
@@ -28,7 +29,13 @@
 
 /* The glass has no border: it fills the whole touch target, and the rim is
    drawn inside it. */
-.glass,
+.glass:where(:not([data-split-glass])),
+.glass[data-split-glass]::before,
+.readout,
+.effort::before,
+.moveOrders [role='status']:not(:empty),
+.moveOrders [data-testid='movement-budget-resolver-none'],
+.receipt [aria-live],
 .button,
 .buttons button,
 .commands :is([data-command-id], summary),
@@ -41,6 +48,8 @@
     [data-testid='concede-button']
   ),
 .moveOrders [data-posture-action],
+.frame[data-correcting]
+  [data-testid='sp-advance-phase-button']:has([data-icon-name='flame']),
 .turns [data-testid='isometric-rotation-controls'],
 .frame [data-testid='battle-view-3d-heading-controls'] button {
   border: 0;
@@ -48,6 +57,18 @@
   background: var(--tool-glass);
   box-shadow: var(--button-rim);
   backdrop-filter: blur(5px);
+}
+
+/* Filter the bar on its own layer so the list below can still blur
+   the map. An ancestor filter would isolate the list from the board. */
+.glass[data-split-glass]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 /* The corner is round to the eye only. The browser takes no tap in a rounded
@@ -82,30 +103,50 @@
   min-width: 44px;
   min-height: 44px;
 }
+.moveOrders [data-posture-action][aria-pressed='true'],
 .frame
   .button:is(
     [aria-expanded='true'],
     [aria-pressed='true'],
+    [aria-checked='true'],
     [data-camera-focused='true']
   ) {
-  color: var(--tactical-primary);
-  box-shadow: inset 0 0 0 1.5px currentColor;
+  color: var(--tactical-text-strong);
+  box-shadow: var(--selected-rim);
 }
 /* The picture on it has colours of its own: only the line shows it is open. */
-.marksOpen button[aria-expanded='true'] {
-  box-shadow: inset 0 0 0 1.5px var(--tactical-primary);
+.marksOpen button:is([aria-expanded='true'], [aria-pressed='true']) {
+  box-shadow: var(--selected-rim);
 }
 .button:disabled,
 .dims button:disabled {
   opacity: 0.55;
 }
-.focus button:focus-visible {
-  outline: 2px solid var(--tactical-primary);
+.frame button:disabled:has([data-icon-name='check']) {
+  filter: grayscale(1);
+}
+.focus button:not([data-budget-mode]):focus-visible {
+  outline: 2px solid var(--tactical-text-strong);
   outline-offset: -2px;
 }
 
 /* For assistive technology only. */
+.bubble[data-tail='left']::before {
+  right: 100%;
+  border-right-color: var(--tool-glass);
+}
+.bubble[data-tail='right']::before {
+  left: 100%;
+  border-left-color: var(--tool-glass);
+}
+.bubble[data-tail='bottom']::before {
+  top: 100%;
+  right: 16px;
+  border-top-color: var(--tool-glass);
+}
+
 .spoken,
+.frame [data-correction-form] [data-battle-heading]:has([data-place-choice]) h3,
 .frame [data-commit-name],
 .frame [data-testid='phase-change-announcer-region'],
 .frame [data-testid='rail-token-strip'] section > div:first-child {
@@ -114,6 +155,17 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+/* On short records the gold rim shows the visible range. Keep the row
+   numbers available to readers and leave the unit's side in the heading. */
+@container battle (height < 720px) {
+  .frame[data-finished] [data-sheet-progress='range'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 @container battle (orientation: portrait) {
   .frame [data-folded] [data-words] {
@@ -124,4 +176,19 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+
+.readout {
+  color: var(--tactical-text-strong);
+  padding: 4px 8px;
+  text-shadow:
+    0 0 2px var(--tactical-surface),
+    0 1px 2px var(--tactical-surface);
+}
+.effort::before {
+  border-radius: 50%;
+}
+.effort[aria-pressed='true']::before,
+.effort[data-effort-preview='true']::before {
+  box-shadow: var(--selected-rim);
 }

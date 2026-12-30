@@ -2,8 +2,29 @@ import React from 'react';
 
 import { crossedSwords } from './crossedSwords';
 
+const bankLeft = (
+  <>
+    <path d="M21 9Q16 2 4 5m3-3L3 5l4 4" />
+    <path
+      transform="translate(13 15) rotate(-35)"
+      fill="currentColor"
+      stroke="none"
+      d="M0-8Q1.5-7 1.5-3L8 1v2L1.5 1v4L4 7v1L0 7l-4 1V7l2.5-2V1L-8 3V1l6.5-4Q-1.5-7 0-8Z"
+    />
+  </>
+);
+
+const turnMapRight = (
+  <>
+    <path d="M2 7.25 12 2l10 5.25-10 5.25Z" />
+    <path d="M2 14q6 10 19 2.5m-5.7-1.1 5.7 1.1-1.8 5.4" />
+  </>
+);
+
 /** Drawings of a battle: attacks, damage, movement, unit parts and the ground. */
 export const battleGlyphs = {
+  'opposing-mark': <path d="M12 1 23 12 12 23 1 12Z" fill="currentColor" />,
+  'allied-mark': <circle cx="12" cy="12" r="10" fill="currentColor" />,
   encounter: (
     <path d="m8 3 4.3 2.5v5L8 13l-4.3-2.5v-5L8 3ZM16 11l4.3 2.5v5L16 21l-4.3-2.5v-5L16 11Z" />
   ),
@@ -21,6 +42,9 @@ export const battleGlyphs = {
     <path d="M7 20h9.5a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 6.7 11 4.6 4.6 0 0 0 7 20ZM9 7c-1.5-1.5 1.5-2.5 0-4.5M14 6c-1.2-1.2 1.2-2 0-3.5" />
   ),
   swords: crossedSwords,
+  'battle-orders': (
+    <path d="M14 7l4-4 3-.5-.5 3L16 10m-6 4-4 4m-2-4 6 6m-3-3-4 4M3 3l3 .5L18 16l-2 2L3.5 6 3 3Zm11 17 6-6m-3 3 4 4" />
+  ),
   roll: (
     <>
       <rect x="2.5" y="2.5" width="19" height="19" rx="4" />
@@ -53,6 +77,16 @@ export const battleGlyphs = {
       <circle cx="19.5" cy="12" r="2.5" />
     </>
   ),
+  'turn-map-left': (
+    <g transform="translate(24 0) scale(-1 1)">{turnMapRight}</g>
+  ),
+  'turn-map-right': turnMapRight,
+  'hold-position': (
+    <>
+      <path d="M3.5 7 12 2l8.5 5v10L12 22l-8.5-5Z" />
+      <path d="m8 12 2.75 2.75L16 9.5" strokeWidth="2.4" />
+    </>
+  ),
   'hold-fire': <path d="M2 7h15v6H9l-2 6H3l2-6H2V7ZM17 10h5M3 22 21 2" />,
   // A fist struck through, as `hold-fire` strikes a weapon through.
   'no-melee': (
@@ -67,6 +101,12 @@ export const battleGlyphs = {
   ),
   impact: <path d="m12 2 2 6 6-4-3 7 5 3-7 1 1 7-5-5-6 5 2-8-5-3 7-2 3-7Z" />,
   quick: <path d="M13 2 4 14h7l-1 8 10-13h-7l0-7Z" />,
+  'undo-critical': (
+    <>
+      <path d="M4 3v6h6M4 9a9 9 0 1 1-.2 7" />
+      <path d="m14 5-5 8h4l-2 6 6-9h-4z" />
+    </>
+  ),
   concede: <path d="M4 22V3h17v11H4" />,
   wound: (
     <path d="M12 21S2 15 2 8.5A5.5 5.5 0 0 1 12 5.3 5.5 5.5 0 0 1 22 8.5C22 15 12 21 12 21Z" />
@@ -95,6 +135,9 @@ export const battleGlyphs = {
     </>
   ),
   weapon: <path d="M2 7h15v6H9l-2 6H3l2-6H2V7ZM17 10h5" />,
+  armament: (
+    <path d="M2 11l6-3 4 8H2ZM9 10l11-6 2 4-11 6M11 6l4 8M15 4l4 8M2 20h13" />
+  ),
   cannon: (
     <>
       <path d="m3 13 16-8 2 4-12 6" />
@@ -157,7 +200,13 @@ export const battleGlyphs = {
   ),
   elevation: <path d="M4 19.5h5V15h5v-4.5h6M8 12.5v-8M5 7.5l3-3 3 3" />,
   'firing-arc': <path d="M12 21 4.5 8a15 15 0 0 1 15 0L12 21Z" />,
-  objective: <path d="M5 21V3M5 4h13l-3.5 4.5L18 13H5" />,
+  objective: (
+    <>
+      <circle cx="11" cy="13" r="9" />
+      <circle cx="11" cy="13" r="5" />
+      <path d="m11 13 9-9m-4 4V4l4-3v3h3l-3 4z" />
+    </>
+  ),
   sensors: (
     <>
       <circle cx="12" cy="12" r="2" />
@@ -194,6 +243,8 @@ export const battleGlyphs = {
   aircraft: (
     <path d="M12 2c1.5 1.5 2 3.5 2 6l8 6v2l-8-2.5V18l3 2v1.5l-5-1-5 1V20l3-2v-4.5L2 16v-2l8-6c0-2.5.5-4.5 2-6Z" />
   ),
+  'flight-left': bankLeft,
+  'flight-right': <g transform="translate(24 0) scale(-1 1)">{bankLeft}</g>,
   crash: <path d="M2 21h20M3 3l9 9m0-6 1 7-7-1M12 17l-2-2m6 2 1-4m2 4 3-2" />,
   landed: <path d="M2 21h20M3 6l14 9 4 1-2-4-9-3-3-5M3 6l1 5 5 3" />,
   skid: <path d="M2 13c5 0 4-7 9-7h10m-4-4 4 4-4 4M2 21c5 0 4-7 9-7h7" />,

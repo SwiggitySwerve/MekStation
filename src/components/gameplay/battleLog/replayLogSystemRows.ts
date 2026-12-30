@@ -67,6 +67,8 @@ import {
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
 
+import { roundLabel } from './roundLabel';
+
 /** What a unit aims at a hex. */
 function aimedNoun({
   targetKind,
@@ -83,32 +85,32 @@ type SystemRow = Pick<
   'icon' | 'sign' | 'actor' | 'text' | 'target' | 'roll' | 'result' | 'muted'
 >;
 
-const NEXT_TURN = 'next turn';
+const NEXT_ROUND = 'next round';
 
 const ORDER_ROWS: Readonly<
   Record<UnitOrder, Pick<SystemRow, 'sign' | 'text' | 'result'>>
 > = {
-  ecm: { sign: 'sensors', text: 'ECM', result: NEXT_TURN },
-  eccm: { sign: 'sensors', text: 'ECCM', result: NEXT_TURN },
-  'ecm-eccm': { sign: 'sensors', text: 'ECM & ECCM', result: NEXT_TURN },
-  'ecm-off': { sign: 'sensors', text: 'ECM off', result: NEXT_TURN },
+  ecm: { sign: 'sensors', text: 'ECM', result: NEXT_ROUND },
+  eccm: { sign: 'sensors', text: 'ECCM', result: NEXT_ROUND },
+  'ecm-eccm': { sign: 'sensors', text: 'ECM & ECCM', result: NEXT_ROUND },
+  'ecm-off': { sign: 'sensors', text: 'ECM off', result: NEXT_ROUND },
   'ghost-targets': {
     sign: 'sensors',
     text: 'Ghost Targets',
-    result: NEXT_TURN,
+    result: NEXT_ROUND,
   },
   'ecm-ghost': {
     sign: 'sensors',
     text: 'ECM & Ghost Targets',
-    result: NEXT_TURN,
+    result: NEXT_ROUND,
   },
   'eccm-ghost': {
     sign: 'sensors',
     text: 'ECCM & Ghost Targets',
-    result: NEXT_TURN,
+    result: NEXT_ROUND,
   },
-  'target-long': { sign: 'range', text: 'Long range', result: NEXT_TURN },
-  'target-short': { sign: 'range', text: 'Short range', result: NEXT_TURN },
+  'target-long': { sign: 'range', text: 'Long range', result: NEXT_ROUND },
+  'target-short': { sign: 'range', text: 'Short range', result: NEXT_ROUND },
   'shut-down': { sign: 'power', text: 'Shut down' },
   'start-up': { sign: 'power', text: 'Started up' },
   dodge: { sign: 'shield', text: 'Dodging', result: 'TN +2' },
@@ -123,7 +125,7 @@ const ORDER_ROWS: Readonly<
   'detonate-charges': {
     sign: 'ammo-explosion',
     text: 'Charges',
-    result: 'end of turn',
+    result: 'end of round',
   },
   'lay-mines': { sign: 'mine', text: 'Laid mines', result: 'no fire' },
   'lay-mines-after-move': {
@@ -239,7 +241,7 @@ function switchedRow(
         : {}),
     };
   }
-  if (weaponId === undefined) return row('Blue Shield', NEXT_TURN);
+  if (weaponId === undefined) return row('Blue Shield', NEXT_ROUND);
   if (weaponId === SEARCHLIGHT_ORDER_ID)
     return { ...row('Searchlight'), sign: 'searchlight' };
   const litId = lightUpTargetOf(weaponId);
@@ -262,14 +264,14 @@ function switchedRow(
       ...(ghost.targetId ? { target: unit(ghost.targetId) } : {}),
     };
   if (ghostTargetSwitch(weaponId) !== undefined)
-    return row('Ghost Targets', NEXT_TURN);
+    return row('Ghost Targets', NEXT_ROUND);
   if (weaponId === CREW_SWAP_ORDER_ID)
     return {
       icon: 'status',
       sign: 'swap',
       actor,
       text: on ? 'Crew seats' : 'Crew seats stay',
-      ...(on ? { result: NEXT_TURN } : {}),
+      ...(on ? { result: NEXT_ROUND } : {}),
     };
   if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
     return row('Radical heat sinks');
@@ -356,7 +358,7 @@ function buildRow(
         actor,
         text: shockName(p),
         roll: rolled(p.roll + (p.modifier ?? 0)),
-        result: p.effect ? shockOutcome(p, ', turns: ', '') : undefined,
+        result: p.effect ? shockOutcome(p, ', rounds: ', '') : undefined,
       };
     }
     case GameEventType.WeaponJamChanged: {
@@ -386,7 +388,7 @@ function buildRow(
         sign: 'indirect-fire',
         actor: unit(p.attackerId),
         text: p.weaponName,
-        result: `Lands Turn ${p.landsTurn}`,
+        result: `Lands ${roundLabel(p.landsTurn)}`,
       };
     }
     case GameEventType.HexAttackResolved: {
@@ -450,7 +452,7 @@ function buildRow(
         sign: 'equipment',
         actor,
         text: `Stealth armor ${on ? 'on' : 'off'}`,
-        result: NEXT_TURN,
+        result: NEXT_ROUND,
       };
     }
     case GameEventType.EquipmentSwitched: {
@@ -471,7 +473,7 @@ function buildRow(
         actor: unit(p.attackerId),
         text: markerText(p),
         target: unit(p.targetId),
-        result: p.fromNextTurn ? NEXT_TURN : undefined,
+        result: p.fromNextTurn ? NEXT_ROUND : undefined,
       };
     }
     case GameEventType.CoolingFlawChecked: {
@@ -534,7 +536,7 @@ function buildRow(
         actor,
         text: 'Blue Shield',
         ...(p.roll === undefined
-          ? { result: `turn ${p.turnsUsed}` }
+          ? { result: `round ${p.turnsUsed}` }
           : {
               roll: rolled(p.roll, p.targetNumber),
               ...passed(!p.burnedOut),

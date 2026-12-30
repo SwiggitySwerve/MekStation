@@ -1,3 +1,4 @@
+import React, { useMemo, useRef } from 'react';
 /**
  * Minimap - the full tactical map in small, with unit dots and the live
  * camera viewport rectangle.
@@ -19,10 +20,9 @@
  * - `role="region"` with `aria-label`
  */
 
-import React, { useMemo, useRef } from 'react';
-
 import type { IUnitToken } from '@/types/gameplay';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { generateHexesInRadius } from '../HexMapDisplay/renderHelpers';
 import { useTabletopProjection } from '../HexMapDisplay/TabletopContext';
 import {
@@ -169,7 +169,7 @@ export function Minimap({
       // stays in flow so the observer keeps measuring and restores the
       // minimap the moment it fits clear of the toolbar again.
       ref={containerRef}
-      className={`bg-tactical-surface/60 absolute overflow-hidden rounded-lg shadow-md shadow-black/30 backdrop-blur-sm ${
+      className={`${battleWindowClass} absolute overflow-hidden ${
         yielded ? 'pointer-events-none invisible' : ''
       }`}
       style={{
@@ -190,7 +190,7 @@ export function Minimap({
         viewBox={`0 0 ${frame.width} ${frame.height}`}
         width={frame.width}
         height={frame.height}
-        className="focus-visible:outline-tactical-primary block cursor-pointer touch-none select-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+        className="focus-visible:outline-tactical-text-strong block cursor-pointer touch-none select-none focus-visible:outline-2 focus-visible:-outline-offset-2"
         {...events}
         tabIndex={yielded ? -1 : 0}
         aria-label="Pan the map with the arrow keys"

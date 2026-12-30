@@ -1,18 +1,14 @@
 /**
  * Per-change smoke test for add-combat-phase-ui-flows.
  *
- * Covers facing choice, the commit button's ready state and the weapon
- * selector's destroyed badge, ammunition count and selected heat.
+ * Covers weapon selection, ammunition and damage badges.
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { IWeapon } from '@/simulation/ai/types';
 
-import { CommitMoveButton } from '@/components/gameplay/CommitMoveButton';
-import { FacingPicker } from '@/components/gameplay/FacingPicker';
 import { WeaponSelector } from '@/components/gameplay/WeaponSelector';
-import { Facing, MovementType } from '@/types/gameplay';
 
 const mediumLaser: IWeapon = {
   id: 'med-laser-1',
@@ -54,10 +50,6 @@ const destroyedPpc: IWeapon = {
 };
 
 export {
-  CommitMoveButton,
-  Facing,
-  FacingPicker,
-  MovementType,
   WeaponSelector,
   ac20,
   destroyedPpc,

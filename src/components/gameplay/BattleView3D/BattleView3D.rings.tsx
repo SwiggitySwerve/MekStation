@@ -5,7 +5,7 @@
  * pulses like MechToken's (static under reduced motion), and a dashed amber
  * circle for a secondary target. Untargeted units get no ring; their body
  * colour carries the side. One instanced mesh per ring kind. The current
- * actor has a directional chevron even when a different unit is selected.
+ * actor's direction stays with its name, clear of the miniature.
  */
 
 import { useFrame, useThree } from '@react-three/fiber';
@@ -22,20 +22,20 @@ import {
 
 const selectionGeometry = new THREE.RingGeometry(0.66, 0.82, 6, 1, 0);
 const activeGeometry = new THREE.RingGeometry(0.86, 1.08, 40);
-// Flat local +y maps to world north (-z) before applying the token facing.
-const facingGeometry = new THREE.ShapeGeometry(
-  new THREE.Shape([
-    new THREE.Vector2(0, 0.32),
-    new THREE.Vector2(0.36, -0.23),
-    new THREE.Vector2(0, -0.09),
-    new THREE.Vector2(-0.36, -0.23),
-  ]),
-);
-// Tactical marks are part of the HUD. A tree or ridge must not conceal
-// which unit can act, or turn a locked target into an unmarked one.
+// Terrain must not hide a marker, but a ring must never cross the unit.
+// Only visible unit fragments write this mask, before the transparent rings.
+export const unitMask = {
+  stencilWrite: true,
+  stencilRef: 1,
+  stencilZPass: THREE.ReplaceStencilOp,
+} as const;
 const markMaterial = {
   transparent: true,
   depthTest: false,
+  stencilWrite: true,
+  stencilRef: unitMask.stencilRef,
+  stencilFunc: THREE.NotEqualStencilFunc,
+  stencilWriteMask: 0,
   depthWrite: false,
   side: THREE.DoubleSide,
 } as const;
@@ -81,7 +81,6 @@ export function Rings({
   readonly reducedMotion: boolean;
 }): React.ReactElement {
   const invalidate = useThree((state) => state.invalidate);
-  const actor = tokens.find((token) => token.isActive);
   const selected = useMemo(
     () =>
       tokens.flatMap((token) =>
@@ -203,30 +202,6 @@ export function Rings({
             {...markMaterial}
           />
         </instancedMesh>
-      )}
-      {actor && (
-        <group
-          matrix={ringMatrix(actor, 0.06, 1, actor.rotationY)}
-          matrixAutoUpdate={false}
-        >
-          <mesh
-            geometry={facingGeometry}
-            position-y={0.82}
-            renderOrder={5}
-            raycast={() => null}
-          >
-            <meshBasicMaterial {...markMaterial} color="#0f172a" />
-          </mesh>
-          <mesh
-            geometry={facingGeometry}
-            position-y={0.82}
-            scale={0.7}
-            renderOrder={6}
-            raycast={() => null}
-          >
-            <meshBasicMaterial {...markMaterial} color="#f8fafc" />
-          </mesh>
-        </group>
       )}
     </group>
   );

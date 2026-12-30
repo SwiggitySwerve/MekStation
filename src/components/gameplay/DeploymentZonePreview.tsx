@@ -222,7 +222,7 @@ export function DeploymentZonePreview({
       <div className="mb-3 flex items-center justify-between gap-2">
         {/* Alone, the map stands in a section that already names it. */}
         {zones && (
-          <h3 className="text-text-theme-secondary text-sm font-medium">
+          <h3 className="text-text-theme-secondary text-sm font-normal">
             Deployment Preview
           </h3>
         )}
@@ -244,7 +244,7 @@ export function DeploymentZonePreview({
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto]">
         <div
-          className="bg-surface-raised relative w-full overflow-hidden rounded border border-gray-700"
+          className="bg-surface-raised rounded-tag border-edge-box relative w-full overflow-hidden border"
           data-testid="deployment-zone-svg-container"
           style={{ aspectRatio: `${width} / ${height}` }}
         >
@@ -315,7 +315,7 @@ export function DeploymentZonePreview({
           className="text-text-theme-secondary text-xs"
           data-testid="deployment-zone-legend"
         >
-          <p className="text-text-theme-muted mb-2 font-medium uppercase">
+          <p className="text-text-theme-muted mb-2 font-normal uppercase">
             Legend
           </p>
           <ul className="space-y-1">
@@ -326,7 +326,7 @@ export function DeploymentZonePreview({
                 data-testid={`legend-${entry.key}`}
               >
                 <span
-                  className="inline-block h-3 w-3 rounded-sm border border-gray-600"
+                  className="rounded-tag border-edge-box inline-block h-3 w-3 border"
                   style={{ backgroundColor: entry.color }}
                 />
                 <span>{entry.label}</span>
@@ -335,7 +335,7 @@ export function DeploymentZonePreview({
           </ul>
           {hoveredZone && (
             <p
-              className="mt-3 rounded border border-gray-700 bg-gray-800 p-2"
+              className="rounded-tag border-edge-box mt-3 border bg-gray-800 p-2"
               data-testid="deployment-zone-tooltip"
             >
               {hoveredZone === 'player'

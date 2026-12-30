@@ -7,6 +7,8 @@ import { abbreviateBattleWeapon } from '@/utils/equipment/equipmentNameAbbreviat
 
 import type { IDemoPlayback, IDemoScenario, IDemoStep } from './types';
 
+import scroll from '../compactBattle/BattleScroll.module.css';
+import { BattleScrollRim } from '../compactBattle/BattleScrollRim';
 import { movementTypeLabel } from '../movementTypeLabels';
 import styles from './DemoActionLine.module.css';
 import { DemoAttackPair } from './DemoAttackPair';
@@ -28,7 +30,32 @@ import { StepIcon } from './DemoStepIcon';
 import { hexCount, initiativeLabels } from './scenario.script';
 
 export const FOCUS_RING =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-primary focus-visible:ring-inset';
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-text-strong focus-visible:ring-inset';
+
+/** The rim and the scroll viewport share a whole number of rows. */
+export function InspectorList({
+  listRef,
+  children,
+  units = false,
+}: React.PropsWithChildren<{
+  readonly listRef: React.RefObject<HTMLDivElement | null>;
+  readonly units?: boolean;
+}>): React.ReactElement {
+  return (
+    <div className={styles.timeline}>
+      <div className={styles.track}>
+        <BattleScrollRim className={scroll.rim} />
+        <div
+          ref={listRef}
+          data-battle-scroll=""
+          className={units ? styles.units : styles.steps}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function DemoEffectPicker({
   scenario,
@@ -40,7 +67,7 @@ export function DemoEffectPicker({
   const cues = useMemo(() => demoEffectCues(scenario.steps), [scenario.steps]);
   const pickerId = React.useId();
   return (
-    <div className="min-w-0 flex-[1_1_100px]">
+    <div className="min-w-0 flex-1">
       <label htmlFor={pickerId} className="sr-only">
         Jump to Effect
       </label>
@@ -53,7 +80,7 @@ export function DemoEffectPicker({
           const cue = cues.find((c) => c.stepId === event.target.value);
           if (cue) playback.playStep(cue.index);
         }}
-        className={`border-tactical-border bg-tactical-surface text-tactical-text hover:bg-tactical-surface-hover h-8 w-full min-w-0 cursor-pointer rounded-md border bg-size-[22px] bg-position-[right_4px_center] py-0! pr-[28px]! pl-[6px]! text-[length:min(.875rem,5cqi)]! leading-tight disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-[44px] ${FOCUS_RING}`}
+        className={`text-tactical-text hover:text-tactical-text-strong h-[44px] w-full min-w-0 cursor-pointer border-0 bg-transparent bg-size-[20px] bg-position-[right_4px_center] py-0! pr-[24px]! pl-[4px]! text-sm leading-tight disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`}
       >
         <option value="" disabled>
           Jump to…
@@ -103,27 +130,22 @@ export function DemoTimelinePanel({
   }, [activeIndex, visible]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div
-        ref={listRef}
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
-      >
-        {groups.length === 0 ? (
-          <p className="text-tactical-text-muted px-3 py-6 text-center text-sm">
-            No steps in this battle.
-          </p>
-        ) : (
-          groups.map((group) => (
-            <TurnGroup
-              key={`${group.turn}-${group.entries[0].index}`}
-              group={group}
-              activeIndex={activeIndex}
-              onPlay={playback.playStep}
-            />
-          ))
-        )}
-      </div>
-    </div>
+    <InspectorList listRef={listRef}>
+      {groups.length === 0 ? (
+        <p className="text-tactical-text-muted px-3 py-6 text-center text-sm">
+          No steps in this battle.
+        </p>
+      ) : (
+        groups.map((group) => (
+          <TurnGroup
+            key={`${group.turn}-${group.entries[0].index}`}
+            group={group}
+            activeIndex={activeIndex}
+            onPlay={playback.playStep}
+          />
+        ))
+      )}
+    </InspectorList>
   );
 }
 
@@ -141,7 +163,7 @@ function TurnGroup({
     <div role="group" aria-labelledby={headingId}>
       <h3
         id={headingId}
-        className="bg-tactical-surface-raised border-tactical-border text-tactical-text-muted sticky top-0 z-10 flex h-[clamp(22px,1.375rem,30px)] items-center border-b px-2.5 text-[min(0.6875rem,18px)] font-semibold tracking-wider uppercase"
+        className="border-tactical-border text-tactical-text-muted flex h-[var(--demo-line)] snap-start items-center border-b px-2 text-sm font-semibold tracking-wider uppercase"
       >
         Turn {group.turn}
       </h3>
@@ -177,23 +199,23 @@ function TurnGroup({
                 aria-label={label}
                 aria-current={active ? 'step' : undefined}
                 onClick={() => onPlay(index)}
-                className={`block! w-full scroll-mt-[clamp(22px,1.375rem,30px)] rounded-none! p-0! text-left transition-colors ${FOCUS_RING} ${
+                className={`block! w-full rounded-none! p-0! text-left transition-colors ${FOCUS_RING} ${
                   active
-                    ? 'bg-tactical-primary/15 font-semibold shadow-[inset_3px_0_0_var(--color-tactical-primary)]'
-                    : 'hover:bg-tactical-surface-hover'
+                    ? 'border-l-tactical-text-strong border-l-4 font-semibold'
+                    : 'hover:text-tactical-text-strong border-l-4 border-l-transparent'
                 }`}
               >
                 {lines.map((weapon, n) => (
                   <span
                     key={`${step.id}-${n}`}
                     data-log-line=""
-                    className={`${styles.row} border-tactical-border/60 min-h-[28px] border-b px-[8px] pointer-coarse:min-h-[44px]`}
+                    className={`${styles.row} border-tactical-border/60 min-h-[var(--demo-line)] snap-start border-b px-[8px]`}
                   >
                     <span
                       aria-hidden="true"
-                      className={`text-right text-[min(0.6875rem,14px)] tabular-nums ${
+                      className={`text-right tabular-nums ${
                         active
-                          ? 'text-tactical-primary'
+                          ? 'text-tactical-text-strong'
                           : 'text-tactical-text-muted'
                       }`}
                     >
@@ -240,7 +262,7 @@ function TimelineAction({
       <>
         <DemoAttackPair step={step} attack={attack} timeline />
         <abbr
-          className="text-tactical-text-secondary font-medium whitespace-nowrap no-underline"
+          className="text-tactical-text-secondary font-normal whitespace-nowrap no-underline"
           data-log-weapon={weapon ? '' : undefined}
           title={weapon ?? attack.action}
         >
@@ -292,7 +314,8 @@ function TimelineAction({
     );
     if (!actorId) right = readOnly('None');
     else if (melee.window !== 'early') right = readOnly('Pass');
-    else right = <LogSign icon="pause" word="Hold" title="Hold" />;
+    else
+      right = <LogSign icon="no-melee" word="Pass" title="Pass Early Melee" />;
   } else if (step.heat) {
     right = readOnly(demoStage(step));
   }
@@ -304,7 +327,7 @@ function TimelineAction({
         <span className={detail ? undefined : 'col-span-2'}>{right}</span>
       </span>
       {detail && (
-        <span className="text-tactical-text-secondary font-medium">
+        <span className="text-tactical-text-secondary font-normal">
           {detail}
         </span>
       )}

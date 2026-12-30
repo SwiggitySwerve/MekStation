@@ -16,7 +16,11 @@ import React, { useCallback, useRef, useState } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
-import { Button, Notice } from '@/components/ui';
+import {
+  BattleAction,
+  BattleSection,
+} from '@/components/gameplay/compactBattle/BattleWindow';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
 import { plural } from '@/utils/formatting/plural';
 
@@ -53,6 +57,8 @@ export interface JsonlFileLoaderProps {
   readonly uploadedFilename?: string | null;
   /** Status prefix shown before the active replay source name. */
   readonly loadedLabel?: string;
+  /** When the header already names this recording, keep only its counts. */
+  readonly nameInHeader?: boolean;
   /** Button text for clearing the active replay source. */
   readonly clearLabel?: string;
   /** Accessible label for clearing the active replay source. */
@@ -118,6 +124,7 @@ export function JsonlFileLoader({
   onClearUpload,
   uploadedFilename,
   loadedLabel = 'Loaded',
+  nameInHeader = false,
   clearLabel = 'Clear Upload',
   clearAriaLabel = 'Clear Uploaded File',
   eventCount,
@@ -212,31 +219,33 @@ export function JsonlFileLoader({
     return (
       <div
         data-testid="jsonl-loader-status"
-        className="border-edge-box bg-surface-raised rounded-control flex items-center justify-between gap-3 border px-3 py-2"
+        className="flex items-center justify-between gap-1"
       >
         <div className="text-text-theme-secondary min-w-0 text-sm">
-          <div className="truncate" title={uploadedFilename}>
+          <div
+            className={nameInHeader ? 'truncate sm:hidden' : 'truncate'}
+            title={uploadedFilename}
+          >
             <span className="text-text-theme-muted">{loadedLabel}</span>{' '}
             <span className="text-text-theme-primary font-mono">
               {uploadedFilename}
             </span>
           </div>
           <span className="text-text-theme-muted block text-xs">
-            {plural(eventCount ?? 0, 'event')}
+            {eventCount !== undefined && plural(eventCount, 'event')}
             {typeof minTurn === 'number' && typeof maxTurn === 'number'
-              ? `, turns ${minTurn}–${maxTurn}`
+              ? `${eventCount === undefined ? 'Turns' : ', turns'} ${minTurn}–${maxTurn}`
               : ''}
           </span>
         </div>
-        <Button
-          variant="ghost"
+        <BattleAction
+          icon="media-eject"
+          label={clearAriaLabel}
+          title={clearLabel}
           onClick={handleClearClick}
           className="shrink-0 whitespace-nowrap"
-          aria-label={clearAriaLabel}
           data-testid="jsonl-loader-clear"
-        >
-          {clearLabel}
-        </Button>
+        />
       </div>
     );
   }
@@ -257,15 +266,11 @@ export function JsonlFileLoader({
             handlePickClick();
           }
         }}
-        className={`border-edge-press bg-surface-raised hover:border-accent rounded-control flex cursor-pointer flex-col items-center justify-center gap-1 border-2 border-dashed px-4 py-6 text-center transition-colors ${
-          isDragging ? 'border-accent bg-accent/10' : ''
-        }`}
+        className={`flex min-h-11 cursor-pointer items-center gap-2 text-sm ${isDragging ? 'text-accent' : ''}`}
+        title="Drop a .jsonl event-log file or click to browse"
         aria-label="Drop a .jsonl event-log file or click to browse"
       >
-        <p className="text-text-theme-primary text-sm font-normal">
-          Drop a .jsonl event-log file
-        </p>
-        <p className="text-text-theme-muted text-xs">or click to browse</p>
+        <AppIcon name="upload" size="control" /> <span>.jsonl</span>
         <input
           ref={inputRef}
           type="file"
@@ -277,11 +282,12 @@ export function JsonlFileLoader({
       </div>
 
       {errors.length > 0 && (
-        <Notice
+        <BattleSection
+          role="alert"
           data-testid="jsonl-loader-errors"
           className="max-h-40 overflow-y-auto"
-          title={`File rejected (${errors.length} error${errors.length === 1 ? '' : 's'}). No events were loaded.`}
         >
+          <p>{`File rejected (${errors.length} error${errors.length === 1 ? '' : 's'}). No events were loaded.`}</p>
           <ul className="list-inside list-disc space-y-0.5 font-mono text-xs">
             {errors.slice(0, 20).map((err) => (
               <li key={err.line}>
@@ -294,7 +300,7 @@ export function JsonlFileLoader({
               </li>
             )}
           </ul>
-        </Notice>
+        </BattleSection>
       )}
     </div>
   );

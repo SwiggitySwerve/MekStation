@@ -57,6 +57,7 @@ export interface UseGameplayHotkeysArgs {
    * on the hidden board, so they are ignored. Esc and `?` still dispatch.
    */
   readonly boardHotkeysEnabled?: boolean;
+  readonly orbit?: Pick<CameraControls, 'zoomIn' | 'zoomOut'>;
 }
 
 type GameplayHotkeyContext = Omit<
@@ -157,7 +158,7 @@ function handlePanHotkey(
 
 function handleZoomHotkey(
   event: KeyboardEvent,
-  context: GameplayHotkeyContext,
+  context: { readonly camera: Pick<CameraControls, 'zoomIn' | 'zoomOut'> },
 ): boolean {
   const zoom = ZOOM_BY_KEY[event.key];
   if (!zoom) return false;
@@ -219,6 +220,7 @@ export function useGameplayHotkeys(args: UseGameplayHotkeysArgs): void {
     modalOpen,
     enabled = true,
     boardHotkeysEnabled = true,
+    orbit,
   } = args;
 
   useEffect(() => {
@@ -239,8 +241,11 @@ export function useGameplayHotkeys(args: UseGameplayHotkeysArgs): void {
       };
 
       if (handleAlwaysAvailableHotkey(event, context)) return;
-      if (modalOpen || !boardHotkeysEnabled || hasCommandModifier(event))
+      if (modalOpen || hasCommandModifier(event)) return;
+      if (!boardHotkeysEnabled) {
+        if (orbit) handleZoomHotkey(event, { camera: orbit });
         return;
+      }
 
       handleGameplayHotkey(event, context);
     };
@@ -258,5 +263,6 @@ export function useGameplayHotkeys(args: UseGameplayHotkeysArgs): void {
     onEscape,
     modalOpen,
     boardHotkeysEnabled,
+    orbit,
   ]);
 }

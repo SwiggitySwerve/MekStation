@@ -63,6 +63,8 @@ import { formatUnknownContactAriaLabel } from './UnknownContact';
 
 export interface UnitTokenForTypeProps {
   token: IUnitToken;
+  /** Keep the final board inspectable without live order and heat rings. */
+  finished?: boolean;
   /** Click handler — called with the unitId of the token that was clicked. */
   onClick: (unitId: string) => void;
   /**
@@ -132,6 +134,7 @@ export const UnitTokenForType = React.memo(function UnitTokenForType(
 
 function KnownUnitToken({
   token,
+  finished = false,
   displayPosition,
   onClick,
   onDoubleClick,
@@ -230,7 +233,9 @@ function KnownUnitToken({
   // the ancestry — token degrades to no-ring when standalone.
   const shellSpotters = useElectedSpotters();
   const isSpotter =
-    visibleToViewer && shellSpotters.some((s) => s.spotterId === token.unitId);
+    !finished &&
+    visibleToViewer &&
+    shellSpotters.some((s) => s.spotterId === token.unitId);
 
   // Only visible passengers ride on the host. A stale contact belongs at
   // its recorded hex, with no link to the live carrier.
@@ -253,11 +258,19 @@ function KnownUnitToken({
   const projectedIsValidTarget =
     combatProjectionValidTarget ?? token.isValidTarget;
   const renderToken = renderTimeToken({
-    token,
+    token: finished
+      ? {
+          ...token,
+          isSelected: false,
+          isActiveTarget: false,
+          isSecondaryTarget: false,
+          attackInfeasibleReason: undefined,
+        }
+      : token,
     displayPosition,
     isAnimating: Boolean(shownAnimation),
     facing: tween.facing,
-    isValidTarget: projectedIsValidTarget,
+    isValidTarget: !finished && projectedIsValidTarget,
   });
   const fogOpacity = tokenFogOpacity(token);
   const visibilityLabel = isometricVisibilityLabel(
@@ -311,7 +324,15 @@ function KnownUnitToken({
       tokenAriaLabel={tokenAriaLabel}
       events={witnessedEvents}
       allEvents={events}
-      thermalVisualState={thermalVisualState}
+      thermalVisualState={
+        finished
+          ? {
+              ...thermalVisualState,
+              ammoExplosionRisk: false,
+              hasHeatEvent: false,
+            }
+          : thermalVisualState
+      }
       allTokens={allTokens}
       electedSpotters={shellSpotters}
       isOcclusionHighlighted={isOcclusionHighlighted}

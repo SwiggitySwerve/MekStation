@@ -6,13 +6,24 @@
  */
 
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import {
+  useCallback,
+  useImperativeHandle,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 
 import type { MapIsometricRotationStep } from '@/types/gameplay';
 
+import type { IBoardDirections } from '../HexMapDisplay/projection';
+
 import {
+  orbitFrame,
+  type IOrbitAnchor,
   headingToAzimuth,
   nearestHeading,
+  restingPolarAngle,
   shortestTurn,
 } from './battleView3d.model';
 import { attachOrbitPointer } from './BattleView3D.orbitPointer';
@@ -24,34 +35,85 @@ const SETTLE_EPSILON = 1e-3;
 export function CameraRig({
   headingStep,
   reducedMotion,
-  initialDistance,
+  extent,
+  units,
+  phone,
+  zoomRef,
   onHeadingChange,
+  onDirections,
 }: {
   readonly headingStep: MapIsometricRotationStep;
   readonly reducedMotion: boolean;
-  readonly initialDistance: number;
+  readonly extent: number;
+  readonly phone: boolean;
+  readonly units: readonly IOrbitAnchor[];
+  readonly zoomRef?: React.RefObject<((factor: number) => void) | null>;
   readonly onHeadingChange: (step: MapIsometricRotationStep) => void;
+  readonly onDirections?: (view: IBoardDirections) => void;
 }): null {
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
   const invalidate = useThree((state) => state.invalidate);
   const azimuth = useRef(headingToAzimuth(headingStep));
   const targetAzimuth = useRef(azimuth.current);
-  const polar = useRef(0.9);
-  const distance = useRef(initialDistance);
+  const manualTilt = useRef<number | null>(null);
+  const published = useRef<{ angle: number; tilt: number } | null>(null);
+  // Perspective uses the vertical field of view. On a narrow board fit
+  // the shorter axis, retaining the player's relative zoom on rotation.
+  const { width, height } = useThree(({ size }) => size);
+  const aspect = width / height;
+  // Retain the opening view. A moving or newly visible contact cannot
+  // cause an unsolicited zoom or move the orbit centre.
+  const opening = useRef(units);
+  const frame = (angle: number) =>
+    orbitFrame(extent, opening.current, width, height, angle, phone);
+  const fit = frame(headingToAzimuth(headingStep)).distance;
+  const defaultTilt = restingPolarAngle(aspect);
+  const zoom = useRef(1);
+  const zoomBy = useCallback(
+    (factor: number) => {
+      zoom.current = Math.min(
+        120 / (Math.min(1, aspect) * fit),
+        Math.max(6 / fit, zoom.current / factor),
+      );
+      invalidate();
+    },
+    [aspect, fit, invalidate],
+  );
+  useImperativeHandle(zoomRef, () => zoomBy, [zoomBy]);
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
   const onHeadingChangeRef = useRef(onHeadingChange);
   onHeadingChangeRef.current = onHeadingChange;
 
   const apply = (): void => {
-    const s = Math.sin(polar.current);
+    const tilt = manualTilt.current ?? defaultTilt;
+    const s = Math.sin(tilt);
+    const { center, distance, lift, shift } = frame(azimuth.current);
+    const radius = distance * zoom.current;
     camera.position.set(
-      distance.current * s * Math.sin(azimuth.current),
-      distance.current * Math.cos(polar.current),
-      distance.current * s * Math.cos(azimuth.current),
+      center.x + radius * s * Math.sin(azimuth.current),
+      radius * Math.cos(tilt),
+      center.z + radius * s * Math.cos(azimuth.current),
     );
-    camera.lookAt(0, 0, 0);
+    camera.lookAt(center.x, 0, center.z);
+    camera.translateY(-radius * lift);
+    camera.translateX(radius * shift);
+    const angle = azimuth.current;
+    if (
+      onDirections &&
+      (published.current?.angle !== angle || published.current.tilt !== tilt)
+    ) {
+      published.current = { angle, tilt };
+      // Take the two ground axes from the rendered camera. World +z is
+      // map south, and screen y runs opposite to the camera's up vector.
+      camera.updateMatrixWorld();
+      const [xx, xy, , , , , , , zx, zy] = camera.matrixWorldInverse.elements;
+      onDirections({
+        step: angle / headingToAzimuth(1),
+        project: ({ x, y }) => ({ x: x * xx + y * zx, y: -x * xy - y * zy }),
+      });
+    }
   };
   const applyRef = useRef(apply);
   applyRef.current = apply;
@@ -59,7 +121,7 @@ export function CameraRig({
   useLayoutEffect(() => {
     applyRef.current();
     invalidate();
-  }, [invalidate]);
+  }, [fit, defaultTilt, invalidate]);
 
   useEffect(() => {
     targetAzimuth.current =
@@ -75,10 +137,14 @@ export function CameraRig({
       onDrag: (dx, dy) => {
         azimuth.current -= dx * 0.006;
         targetAzimuth.current = azimuth.current;
-        polar.current = Math.min(
-          MAX_POLAR,
-          Math.max(MIN_POLAR, polar.current - dy * 0.005),
-        );
+        if (dy !== 0)
+          manualTilt.current = Math.min(
+            MAX_POLAR,
+            Math.max(
+              MIN_POLAR,
+              (manualTilt.current ?? defaultTilt) - dy * 0.005,
+            ),
+          );
         invalidate();
       },
       onRelease: (dragged) => {
@@ -94,11 +160,7 @@ export function CameraRig({
     });
     const wheel = (e: WheelEvent): void => {
       e.preventDefault();
-      distance.current = Math.min(
-        120,
-        Math.max(6, distance.current * (1 + Math.sign(e.deltaY) * 0.1)),
-      );
-      invalidate();
+      zoomBy(1 / (1 + Math.sign(e.deltaY) * 0.1));
     };
     // Right-drag orbits, so the browser menu must not open on release.
     const contextMenu = (e: MouseEvent): void => e.preventDefault();
@@ -109,7 +171,7 @@ export function CameraRig({
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('contextmenu', contextMenu);
     };
-  }, [gl, invalidate]);
+  }, [defaultTilt, gl, invalidate, zoomBy]);
 
   useFrame((_, delta) => {
     const remaining = targetAzimuth.current - azimuth.current;

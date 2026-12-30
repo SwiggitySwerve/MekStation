@@ -60,7 +60,16 @@ export function lastOrderNotice(
     ? { side: order.intent.side }
     : {};
   if (answer.result !== 'refused')
-    return { ...audience, kind: LAST_ORDER_KINDS[answer.result], order: name };
+    return {
+      ...audience,
+      kind: LAST_ORDER_KINDS[answer.result],
+      order: name,
+      ...(answer.result === 'unconfirmed' &&
+        order.intent.kind === 'DeclineConcede' &&
+        order.intent.proposalNumber !== undefined && {
+          declinedProposal: order.intent.proposalNumber,
+        }),
+    };
   const { code, reason } = answer;
   return { ...audience, code, reason, order: name };
 }

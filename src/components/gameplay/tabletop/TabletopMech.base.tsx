@@ -69,22 +69,25 @@ function outline(shape: TabletopBaseShape, r: number): Array<[number, number]> {
 export function tabletopWedge(
   radius: number,
   headingSteps: number,
-  edge?: { readonly clearance: number; readonly shift: number },
+  clearance?: number,
+  facesForegroundUnit = false,
 ): readonly ReturnType<typeof projectTabletopVertex>[] {
-  let reach = radius + 12;
-  if (edge) {
+  // On a crowded column the foreground helmet can cover the rear rim.
+  // Centre the dart on the boots without moving the unit or its hit area.
+  const length = 14;
+  let reach = facesForegroundUnit ? length / 2 : radius + 12;
+  if (clearance !== undefined) {
     const axis = projectTabletopVertex(0, -1, 0, headingSteps);
-    // Each hex heading is normal to its edge. A horizontal stagger consumes
-    // part of the apothem. Allow for the outline on both the top and cliff.
-    const rim = HEX_HEIGHT / 2 - edge.shift * axis.x - 1.5;
-    const cliff = axis.y > 0 ? (edge.clearance - 1) / axis.y : Infinity;
+    // Leave room for the outline on both the top and cliff.
+    const rim = HEX_HEIGHT / 2 - 1.5;
+    const cliff = axis.y > 0 ? (clearance - 1) / axis.y : Infinity;
     reach = Math.min(reach, rim, cliff);
   }
   return [
     [0, -reach],
-    [8, 14 - reach],
+    [8, length - reach],
     [0, 9.5 - reach],
-    [-8, 14 - reach],
+    [-8, length - reach],
   ].map(([x, y]) => projectTabletopVertex(x, y, 0, headingSteps));
 }
 

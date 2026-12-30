@@ -43,7 +43,11 @@ jest.mock('@/engine/demoBattle', () => {
   };
 });
 jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
-  HexMapDisplay: () => <div />,
+  HexMapDisplay: ({
+    overlayChildren,
+  }: {
+    overlayChildren?: React.ReactNode;
+  }) => <div>{overlayChildren}</div>,
 }));
 jest.mock('next/router', () => ({
   useRouter: () => ({
@@ -83,11 +87,16 @@ it('saves the replay as a file the page opens with the same events', async () =>
   fireEvent.click(
     await screen.findByRole(
       'button',
-      { name: 'Save Replay' },
+      { name: 'Replay Details' },
       { timeout: 20000 },
     ),
   );
-  const text = await readBlob(saved[0]);
+  const saveReplay = (index: number) =>
+    act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save Replay' }));
+      return readBlob(saved[index]);
+    });
+  const text = await saveReplay(0);
   expect(names).toEqual(['demo.jsonl']);
 
   fireEvent.click(screen.getByTestId('jsonl-loader-clear'));
@@ -99,13 +108,13 @@ it('saves the replay as a file the page opens with the same events', async () =>
   await waitFor(() => expect(screen.getByText('saved.jsonl')).toBeVisible());
 
   // Saving the opened file again writes the events the opener produced.
-  fireEvent.click(screen.getByRole('button', { name: 'Save Replay' }));
+  const savedAgain = await saveReplay(1);
   const parse = (contents: string): IGameEvent[] =>
     contents.split('\n').map((line) => JSON.parse(line) as IGameEvent);
   const original = parse(
     mockShown.map((event) => JSON.stringify(event)).join('\n'),
   );
-  const reopened = parse(await readBlob(saved[1]));
+  const reopened = parse(savedAgain);
 
   expect(parse(text)).toEqual(original);
   expect(reopened).toEqual(original);

@@ -1,6 +1,5 @@
 import React from 'react';
 
-import { buttonClasses } from '@/components/ui/Button';
 import { ejectIntent } from '@/lib/multiplayer/gameIntentMap';
 import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 
@@ -30,7 +29,7 @@ export function EjectOrder({
       title={`${label}?`}
       body="The pilot abandons this unit for the rest of the battle. This cannot be undone."
       confirmLabel="Eject pilot"
-      triggerClassName={buttonClasses('danger')}
+      icon="ejected"
       onConfirm={() => onSendIntent(ejectIntent(authorPeerId, { unitId: id }))}
     />
   );

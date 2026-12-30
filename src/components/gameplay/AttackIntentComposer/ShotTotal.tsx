@@ -20,6 +20,7 @@ export interface IShotTotalProps {
   readonly canFire: boolean;
   /** Why Fire cannot be pressed. */
   readonly hint: string | null;
+  readonly nextStep?: string;
   readonly holdDisabled: boolean;
   readonly undo?: () => void;
   readonly onFire: () => void;
@@ -57,6 +58,7 @@ export function ShotTotal({
   names,
   canFire,
   hint,
+  nextStep,
   holdDisabled,
   undo,
   onFire,
@@ -79,33 +81,44 @@ export function ShotTotal({
       aria-label="Volley"
       data-testid="shot-total"
     >
+      {nextStep && projectedHeat === undefined && (
+        <span className={styles.figure} data-map-fit-inset>
+          {nextStep}
+        </span>
+      )}
       {projectedHeat !== undefined && (
         <div
           className={styles.heat}
           data-testid="attack-heat-ledger"
           data-map-fit-inset
         >
-          <span
-            className={styles.figure}
-            data-testid="volley-commit-heat"
-            role="img"
-            aria-label={
-              `Weapon heat +${totals.weaponHeat}, end heat ${projectedHeat}` +
-              (coolantPod === undefined
-                ? ''
-                : `, a coolant pod cools ${coolantPod}`)
-            }
-            title={
-              `Heat of these shots +${totals.weaponHeat}, all heat made ${totals.totalHeat}, ` +
-              `left at the end of the turn ${projectedHeat}` +
-              (coolantPod === undefined
-                ? ''
-                : ` after a coolant pod cools ${coolantPod}`)
-            }
-          >
-            <AppIcon name="flame" size="inline" />+{totals.weaponHeat} →{' '}
-            <b>{projectedHeat}</b>
-            {coolantPod !== undefined && <small>(−{coolantPod})</small>}
+          <span className={styles.figure}>
+            {nextStep}
+            <span
+              className="inline-flex items-center gap-1"
+              data-testid="volley-commit-heat"
+              role="img"
+              aria-label={
+                `Weapon heat +${totals.weaponHeat}, end heat ${projectedHeat}` +
+                (coolantPod === undefined
+                  ? ''
+                  : `, a coolant pod cools ${coolantPod}`)
+              }
+              title={
+                `Heat of these shots +${totals.weaponHeat}, all heat made ${totals.totalHeat}, ` +
+                `left at the end of the round ${projectedHeat}` +
+                (coolantPod === undefined
+                  ? ''
+                  : ` after a coolant pod cools ${coolantPod}`)
+              }
+            >
+              <AppIcon name="flame" size="inline" />
+              {(!nextStep || totals.weaponHeat !== 0) && (
+                <>+{totals.weaponHeat} → </>
+              )}
+              <b>{projectedHeat}</b>
+              {coolantPod !== undefined && <small>(−{coolantPod})</small>}
+            </span>
           </span>
           {chips.map((chip) => (
             <small
@@ -150,7 +163,7 @@ export function ShotTotal({
         {!count && <HoldFire disabled={holdDisabled} onHold={onHold} />}
         <button
           type="button"
-          className={styles.fire}
+          className={styles.primaryAction}
           data-testid="volley-fire-button"
           data-primary-action="true"
           aria-label={count ? `Fire ${plural(count, 'weapon')}` : 'Fire'}

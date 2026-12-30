@@ -10,6 +10,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { MapControlsProps } from './HexMapDisplay.types';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { controlButtonClass } from './HexMapDisplay.controlParts';
 import styles from './HexMapDisplay.desktopControls.module.css';
 import {
@@ -36,8 +37,7 @@ import {
   returnToTabletop,
 } from './HexMapDisplay.viewControls';
 
-const DESKTOP_SURFACE_CLASS =
-  'rounded-control border border-tactical-border bg-tactical-surface/92 text-tactical-text-secondary shadow-lg shadow-black/40 backdrop-blur-sm';
+const DESKTOP_SURFACE_CLASS = `${battleWindowClass} text-tactical-text-strong`;
 
 /** The cluster's top and bottom edges inside the map (12px each). */
 const CLUSTER_EDGES_PX = 24;
@@ -138,6 +138,7 @@ export function EdgeMapControls({
   showLayers,
   setShowLayers,
   edgeControls,
+  viewKey,
   layerAvailability,
   interaction,
   showDetails,
@@ -205,7 +206,7 @@ export function EdgeMapControls({
         <div className={styles.orbitRow} data-testid="overlay-toggles">
           {view3dToggle && <View3dToggleButton toggle={view3dToggle} />}
           <OrbitOverlayHint
-            className={`${styles.hint} text-tactical-text-secondary pointer-events-none font-medium`}
+            className={`${styles.hint} text-tactical-text-secondary pointer-events-none font-normal`}
           />
           <OrbitReturnButton
             onReturnToTabletop={() =>
@@ -217,7 +218,8 @@ export function EdgeMapControls({
     );
   }
 
-  const cameraOnly = edgeControls === 'camera';
+  const guided = edgeControls === 'guided';
+  const cameraOnly = guided || edgeControls === 'camera';
   const layout = cameraOnly ? 'strip' : desktopControlsLayout(mapHeight);
   const views = view3dToggle ? 'Tabletop, 2D, Orbit' : 'Tabletop, 2D';
   const mode = interaction.projectionMode;
@@ -238,6 +240,11 @@ export function EdgeMapControls({
   const activeCount = layers.filter((spec) => spec.visible(interaction)).length;
   const showCount = !layersVisible && activeCount > 0;
   const countId = `${layersPanelId}-count`;
+  const zoom = cameraOnly && (
+    <div className={styles.zoomRow}>
+      <ZoomButtons interaction={interaction} withReset={false} />
+    </div>
+  );
 
   return (
     <>
@@ -259,6 +266,8 @@ export function EdgeMapControls({
       <div
         ref={clusterRef}
         className={styles.cluster}
+        data-camera-cluster={guided || undefined}
+        data-map-label-inset={guided ? 'group' : undefined}
         data-map-toolbar
         onFocusCapture={rememberFocus}
         style={
@@ -361,31 +370,36 @@ export function EdgeMapControls({
             id={viewPanelId}
             role="group"
             aria-label="View options"
-            className={`${styles.flyout} ${DESKTOP_SURFACE_CLASS}`}
+            className={`${styles.flyout} ${DESKTOP_SURFACE_CLASS} ${guided ? styles.guideView : ''}`}
             data-testid="map-view-options"
+            data-camera-view={guided || undefined}
           >
             <TabletopViewButton interaction={interaction} />
             <LegacyProjectionToggle interaction={interaction} spanRow={false} />
-            {view3dToggle && <View3dToggleButton toggle={view3dToggle} />}
+            {view3dToggle && (
+              <View3dToggleButton toggle={view3dToggle} iconOnly={guided} />
+            )}
+            {guided && zoom}
             {showRotation && (
               <>
-                <DesktopDivider />
+                {!guided && <DesktopDivider />}
                 <CameraRotationControls interaction={interaction} />
               </>
             )}
-            <DesktopDivider />
-            {cameraOnly && (
-              <div className={styles.zoomRow}>
-                <ZoomButtons interaction={interaction} withReset={false} />
-              </div>
-            )}
-            <ResetViewButton interaction={interaction} extraClass="gap-2" />
+            {!guided && <DesktopDivider />}
+            {!guided && zoom}
+            <ResetViewButton
+              interaction={interaction}
+              extraClass={guided ? '' : 'gap-2'}
+            />
             {mode === 'tabletop' && (
               <DetailsToggle
+                iconOnly={guided}
                 showDetails={showDetails}
                 onToggleDetails={onToggleDetails}
               />
             )}
+            {viewKey}
           </div>
         )}
       </div>

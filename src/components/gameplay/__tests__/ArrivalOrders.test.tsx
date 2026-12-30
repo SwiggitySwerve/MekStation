@@ -110,7 +110,7 @@ beforeEach(() => jest.clearAllMocks());
 it('sends the own unit to the hex clicked on the map, and takes it back', () => {
   render(<Battle />);
   expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual(
-    ['LocustTurn 3, middle of your edgeChoose Hex'],
+    ['LocustRound 3, middle of your edge'],
   );
   expect(marked()).toBe(0);
 
@@ -127,12 +127,12 @@ it('sends the own unit to the hex clicked on the map, and takes it back', () => 
   expect(onMapClick).not.toHaveBeenCalled();
   expect(screen.queryByRole('status')).toBeNull();
   expect(marked()).toBe(0);
-  expect(screen.getByRole('listitem')).toHaveTextContent('Turn 3, hex 0, 5');
+  expect(screen.getByRole('listitem')).toHaveTextContent('Round 3, hex 0, 5');
   expect(
     screen.getByRole('img', {
-      name: 'Locust arrives at hex 0, 5 in turn 3',
+      name: 'Locust arrives at hex 0, 5 in round 3',
     }),
-  ).toBeInTheDocument();
+  ).toHaveTextContent('R3');
 
   click('Clear Hex for Locust');
   expect(screen.getByRole('listitem')).toHaveTextContent('middle of your edge');

@@ -65,6 +65,7 @@ import {
   selectPhysicalAttackINarcPod,
   selectPhysicalAttackTarget,
   showZweihanderToggleFor,
+  soleMeleeTarget,
 } from './PhysicalAttackPanel.model';
 import {
   PHYSICAL_ATTACK_PREVIEW_ID,
@@ -113,9 +114,7 @@ export function PhysicalAttackPanel({
   const unitWeapons = useGameplaySelector((s) => s.unitWeapons);
   const selected = useSelectedUnit();
 
-  const physicalAttackPlan = usePhysicalAttackPlanStore(
-    (s) => s.physicalAttackPlan,
-  );
+  const draftPlan = usePhysicalAttackPlanStore((s) => s.physicalAttackPlan);
   const setPhysicalAttackTarget = usePhysicalAttackPlanStore(
     (s) => s.setPhysicalAttackTarget,
   );
@@ -172,6 +171,16 @@ export function PhysicalAttackPanel({
   const meleeTargets = useMemo<MeleeTarget[]>(
     () => buildMeleeTargets({ selected, session, isHidden }),
     [isHidden, selected, session],
+  );
+
+  // The draft takes a lone target only once an attack is staged on it.
+  const loneTargetId = soleMeleeTarget(selected, meleeTargets)?.id;
+  const physicalAttackPlan = useMemo(
+    () =>
+      draftPlan.targetUnitId === null && loneTargetId
+        ? { ...draftPlan, targetUnitId: loneTargetId }
+        : draftPlan,
+    [draftPlan, loneTargetId],
   );
 
   const selectedMeleeTarget = useMemo(
@@ -367,10 +376,19 @@ export function PhysicalAttackPanel({
   if (phase !== GamePhase.PhysicalAttack) return null;
 
   const hasTarget = physicalAttackPlan.targetUnitId !== null;
+  // A shortcut can omit the limb, so it may have no matching row.
+  // The consequence of missing belongs to the attack type.
+  const risk = (
+    previewedOption ??
+    options.find(
+      (option) => option.attackType === physicalAttackPlan.attackType,
+    )
+  )?.selfRisk;
   // A staged attack against a target the viewer can see gets a preview.
   const preview = forecastInput && targetState && (
     <PhysicalAttackPreview
       attackInput={forecastInput}
+      onMiss={risk?.onMiss}
       limb={physicalAttackPlan.limb}
       targetName={forecastTargetName(
         meleeTargets,
@@ -386,6 +404,7 @@ export function PhysicalAttackPanel({
 
   return (
     <PhysicalAttackPlanView
+      pilotAbilities={selected.state.abilities}
       isSquad={selected?.state.combatState?.kind === 'squad'}
       attackerPosition={selected.state.position}
       meleeTargets={meleeTargets}
@@ -395,7 +414,6 @@ export function PhysicalAttackPanel({
       options={options}
       onRowHover={handleRowHover}
       onRowLeave={handleRowLeave}
-      onDeclare={declaration.declareOption}
       onPreview={declaration.togglePreview}
       previewedOption={previewedOption}
       preview={preview}

@@ -102,6 +102,7 @@ describe('encounter detail page co-op mission entry', () => {
       }),
     );
     expect(screen.getByTestId('coop-panel-marker')).toBeInTheDocument();
+    expect(screen.queryByTestId('encounter-detail-page')).toBeNull();
     expect(panelProps[panelProps.length - 1]).toMatchObject({
       gameSessionId: COOP_MATCH_ID,
       encounterCampaignId: 'campaign-1',
@@ -121,8 +122,7 @@ describe('encounter detail page co-op mission entry', () => {
     await renderWith(makeEncounter({ gameSessionId: undefined }));
     expect(screen.getByTestId('launch-encounter-btn')).toBeInTheDocument();
     expect(screen.getByText('Select Player Force')).toBeInTheDocument();
-    expect(panelProps[panelProps.length - 1]).toMatchObject({
-      gameSessionId: undefined,
-    });
+    expect(panelProps).toHaveLength(0);
+    expect(screen.getByTestId('encounter-detail-page')).toBeVisible();
   });
 });

@@ -1,3 +1,11 @@
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+  createContext,
+  useContext,
+  useMemo,
+} from 'react';
 /**
  * Toast Notification Component
  *
@@ -7,45 +15,21 @@
  * @module components/shared/Toast
  */
 
-import React, {
-  useEffect,
-  useState,
-  useCallback,
-  createContext,
-  useContext,
-  useMemo,
-} from 'react';
-
+import {
+  BattleNotificationsContext,
+  type INotification,
+  useNotificationTimeout,
+} from '@/components/common/BattleNotifications';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { receiveBattleFeedback } from '@/stores/battleFeedback';
 import { logger } from '@/utils/logger';
 
 // =============================================================================
 // Types
 // =============================================================================
 
-/**
- * Toast notification variant
- */
-export type ToastVariant = 'success' | 'error' | 'warning' | 'info';
-
-/**
- * Toast notification configuration
- */
-export interface ToastConfig {
-  /** Unique identifier */
-  id: string;
-  /** Toast message */
-  message: string;
-  /** Toast variant/type */
-  variant: ToastVariant;
-  /** Auto-dismiss duration in ms (default: 3000) */
-  duration?: number;
-  /** Optional action button */
-  action?: {
-    label: string;
-    onClick: () => void;
-  };
-}
+export type ToastConfig = INotification;
+export type ToastVariant = INotification['variant'];
 
 /**
  * Toast context value
@@ -72,10 +56,6 @@ const DEFAULT_DURATIONS: Record<ToastVariant, number> = {
   warning: 5000,
   error: 5000,
 };
-
-function getToastDuration(config: ToastConfig): number {
-  return config.duration ?? DEFAULT_DURATIONS[config.variant];
-}
 
 /**
  * Variant-specific styling
@@ -185,17 +165,7 @@ function Toast({
     }, 200); // Match animation duration
   }, [config.id, onDismiss]);
 
-  // Auto-dismiss timer
-  useEffect(() => {
-    const duration = getToastDuration(config);
-    if (duration > 0) {
-      const timer = setTimeout(() => {
-        handleDismiss();
-      }, duration);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  }, [config, handleDismiss]);
+  useNotificationTimeout(config, handleDismiss);
 
   return (
     <div
@@ -255,11 +225,10 @@ function ToastContainer({
     return null;
   }
 
-  // Over a battle the messages start below the map buttons and notices, and in
-  // a lobby below the notice of a lost connection with its button.
+  // In a lobby keep the lost connection notice and its button reachable.
   return (
     <div
-      className="pointer-events-none fixed top-[calc(4.25rem+env(safe-area-inset-top,0px))] right-3 left-3 z-50 flex flex-col gap-2 sm:top-[calc(4.75rem+env(safe-area-inset-top,0px))] sm:left-auto sm:w-96 [body:has(#connection-lost)_&]:top-[calc(9rem+env(safe-area-inset-top,0px))] [body:has([data-battle-root])_&]:top-[calc(12.25rem+env(safe-area-inset-top,0px))]"
+      className="pointer-events-none fixed top-[calc(4.25rem+env(safe-area-inset-top,0px))] right-3 left-3 z-50 flex flex-col gap-2 sm:top-[calc(4.75rem+env(safe-area-inset-top,0px))] sm:left-auto sm:w-96 [body:has(#connection-lost)_&]:top-[calc(9rem+env(safe-area-inset-top,0px))]"
       role="region"
       aria-label="Notifications"
       data-testid="toast-container"
@@ -301,22 +270,44 @@ export function ToastProvider({
   // a new id, which remounts it with a fresh timer instead of stacking.
   const showToast = useCallback((config: Omit<ToastConfig, 'id'>) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const next = {
+      ...config,
+      id,
+      duration: config.duration ?? DEFAULT_DURATIONS[config.variant],
+    };
     setToasts((prev) => {
       const index = prev.findIndex(
         (toast) =>
           toast.message === config.message && toast.variant === config.variant,
       );
-      if (index === -1) return [...prev, { ...config, id }];
-      return prev.map((toast, i) => (i === index ? { ...config, id } : toast));
+      if (index === -1) return [...prev, next];
+      return prev.map((toast, i) => (i === index ? next : toast));
     });
     return id;
   }, []);
+
+  useEffect(() => receiveBattleFeedback(showToast, 'outside'), [showToast]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) =>
       prev.some((t) => t.id === id) ? prev.filter((t) => t.id !== id) : prev,
     );
   }, []);
+
+  const [boards, setBoards] = useState<string[]>([]);
+  const claim = useCallback((id: string) => {
+    setBoards((old) => [...old, id]);
+    return () => setBoards((old) => old.filter((board) => board !== id));
+  }, []);
+  const notices = useMemo(
+    () => ({
+      claim,
+      current: boards.at(-1),
+      pending: toasts,
+      dismiss: dismissToast,
+    }),
+    [boards, claim, toasts, dismissToast],
+  );
 
   const contextValue: ToastContextValue = useMemo(
     () => ({
@@ -337,8 +328,12 @@ export function ToastProvider({
 
   return (
     <ToastContext.Provider value={contextValue}>
-      {children}
-      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      <BattleNotificationsContext.Provider value={notices}>
+        {children}
+      </BattleNotificationsContext.Provider>
+      {!notices.current && (
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      )}
     </ToastContext.Provider>
   );
 }

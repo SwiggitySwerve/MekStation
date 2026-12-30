@@ -172,14 +172,17 @@ test('artillery shows its range in map sheets in the weapon list and the shot de
   );
   await holdAllForShooting(page);
   await page.getByTestId('lock-facing').click();
+  await page.getByTestId('target-list-toggle').click();
   await page
     .getByTestId('compact-targets')
-    .getByRole('button', { name: /Target 1,/ })
+    .locator('[data-target-unit]')
+    .first()
     .click();
   await page
     .getByTestId('attack-weapon-palette')
     .getByTestId('weapon-pick-arrow-iv-launcher')
     .click();
+  await page.getByTestId('shot-details').click();
   const details = page.getByTestId('compact-shot-modifiers');
   await expect(details).toContainText('Range 8 map sheets');
   await expect(details).not.toContainText('S/M/L');
@@ -217,7 +220,7 @@ test('a hosted hull-down unit turns in its hex and stays down @game', async ({
       'Shooting',
       'Melee',
       'Heat',
-      'End of Turn',
+      'End of Round',
       'Initiative',
     ]) {
       await expect(host.getByTestId('phase-name')).toHaveText(phase);

@@ -38,7 +38,7 @@ export function CombatToHitModifierRows({
 
   return (
     <div
-      className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-[11px]"
+      className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-xs"
       data-testid={testId}
       {...projectionAttributes}
       data-combat-to-hit-number={combatInfo.toHitNumber}

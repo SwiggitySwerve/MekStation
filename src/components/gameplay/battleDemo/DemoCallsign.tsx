@@ -13,11 +13,18 @@ export function DemoCallsign({
   readonly id: string;
 }): React.ReactElement {
   const token = demoUnitToken(step, id);
+  return <DemoSide side={token?.side}>{token?.name ?? id}</DemoSide>;
+}
+
+export function DemoSide({
+  side,
+  children,
+}: React.PropsWithChildren<{ readonly side?: GameSide }>): React.ReactElement {
   const tone =
-    token?.side === GameSide.Player
+    side === GameSide.Player
       ? 'text-tactical-allied'
-      : token?.side === GameSide.Opponent
+      : side === GameSide.Opponent
         ? 'text-tactical-opposing'
         : undefined;
-  return <span className={tone}>{token?.name ?? id}</span>;
+  return <span className={tone}>{children}</span>;
 }

@@ -4,7 +4,7 @@
  */
 
 import Head from 'next/head';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type {
   ReplayProjection,
@@ -30,6 +30,8 @@ import {
   useNamedReplayMap,
   useReplayDesignNames,
 } from '@/components/audit/replay/useReplayDesignNames';
+import { BattleControlHint } from '@/components/gameplay/compactBattle/BattleControlHint';
+import { BattleNotifications } from '@/components/gameplay/compactBattle/BattleWindow';
 import { BREAKPOINTS } from '@/constants/layout';
 import {
   PLAYBACK_SPEEDS,
@@ -43,14 +45,13 @@ import { useGameReplaySource } from './useGameReplaySource';
 const EMPTY_EVENTS: readonly IGameEvent[] = [];
 
 interface IReplaySummary {
-  readonly count: number;
   readonly minTurn: number | undefined;
   readonly maxTurn: number | undefined;
 }
 
 function summarizeEvents(events: readonly IGameEvent[]): IReplaySummary {
   if (events.length === 0) {
-    return { count: 0, minTurn: undefined, maxTurn: undefined };
+    return { minTurn: undefined, maxTurn: undefined };
   }
 
   let minTurn = events[0].turn;
@@ -59,7 +60,7 @@ function summarizeEvents(events: readonly IGameEvent[]): IReplaySummary {
     if (event.turn < minTurn) minTurn = event.turn;
     if (event.turn > maxTurn) maxTurn = event.turn;
   }
-  return { count: events.length, minTurn, maxTurn };
+  return { minTurn, maxTurn };
 }
 
 function useReplayKeyboardBindings({
@@ -92,9 +93,11 @@ export function GameReplayScreen({
     useGameReplaySource(gameId);
   const compact = useMediaQuery(`(max-width: ${BREAKPOINTS.LG - 1}px)`);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  useEffect(() => {
-    if (!compact) setDetailsOpen(false);
-  }, [compact]);
+  const detailsTrigger = useRef<HTMLButtonElement>(null);
+  const closeDetails = () => {
+    setDetailsOpen(false);
+    detailsTrigger.current?.focus({ preventScroll: true });
+  };
   const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
   const [activeTab, setActiveTab] = useState<ReplayViewTab>('timeline');
   const directEvents = recording?.events ?? EMPTY_EVENTS;
@@ -125,11 +128,13 @@ export function GameReplayScreen({
   const battleRules = useReplayBattleRules(recording?.events ?? null);
   useReplayKeyboardBindings({
     replay,
-    enabled: directEvents.length > 0 && !showKeyboardHelp && !detailsOpen,
+    enabled:
+      directEvents.length > 0 && !showKeyboardHelp && !(compact && detailsOpen),
   });
 
-  const openDetails = () => {
-    if (replay.playbackState === 'playing') replay.pause();
+  const toggleDetails = () => {
+    if (detailsOpen) return closeDetails();
+    if (compact && replay.playbackState === 'playing') replay.pause();
     setDetailsOpen(true);
   };
 
@@ -148,8 +153,7 @@ export function GameReplayScreen({
 
   if (loading) return <ReplayLoading />;
 
-  const controlsOnMap =
-    compact && replay.totalEvents > 0 && hexMapState.tokens.length > 0;
+  const controlsOnMap = replay.totalEvents > 0 && hexMapState.tokens.length > 0;
   const header = (
     <ReplayHeader
       gameId={gameId}
@@ -157,7 +161,10 @@ export function GameReplayScreen({
       replay={replay}
       showKeyboardHelp={showKeyboardHelp}
       onToggleKeyboardHelp={() => setShowKeyboardHelp(!showKeyboardHelp)}
-      onOpenDetails={compact ? openDetails : undefined}
+      onOpenDetails={recording || compact ? toggleDetails : undefined}
+      detailsRef={detailsTrigger}
+      compact={compact}
+      showingEvent={detailsOpen && activeTab === 'timeline' && !!currentLine}
       detailsOpen={detailsOpen}
     />
   );
@@ -165,7 +172,7 @@ export function GameReplayScreen({
     <ReplayFooter
       replay={replay}
       events={directEvents}
-      currentLine={compact ? currentLine : undefined}
+      currentLine={controlsOnMap && !detailsOpen ? currentLine : undefined}
     />
   );
 
@@ -175,9 +182,10 @@ export function GameReplayScreen({
         <title>Game Replay - MekStation</title>
       </Head>
       <div
-        className="bg-surface-deep flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden pt-[env(safe-area-inset-top)]"
+        className="relative flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden pt-[env(safe-area-inset-top)]"
         data-testid="replay-page"
       >
+        <BattleControlHint />
         {!controlsOnMap && header}
         {!recording && (retrying || error !== null) && (
           <ReplayError
@@ -186,12 +194,13 @@ export function GameReplayScreen({
             isRetrying={retrying}
           />
         )}
-        <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
           <ReplaySidebar
+            onMap={controlsOnMap}
             gameId={gameId}
             compact={compact}
             detailsOpen={detailsOpen}
-            onCloseDetails={() => setDetailsOpen(false)}
+            onCloseDetails={closeDetails}
             battleRules={battleRules}
             activeTab={activeTab}
             events={directEvents}
@@ -206,7 +215,7 @@ export function GameReplayScreen({
             onTabChange={setActiveTab}
           />
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="bg-surface-base/30 flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden">
+            <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden">
               <ReplayVisualization
                 hexMapState={hexMapState}
                 overlay={
@@ -217,6 +226,7 @@ export function GameReplayScreen({
                         className="absolute inset-x-0 top-0 z-40"
                       >
                         {header}
+                        <BattleNotifications viewer />
                       </div>
                       <div
                         data-map-fit-inset

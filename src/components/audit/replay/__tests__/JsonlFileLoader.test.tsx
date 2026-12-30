@@ -127,6 +127,26 @@ describe('JsonlFileLoader component', () => {
     });
   });
 
+  it('shows just the turn range when the viewer already gives the event count', () => {
+    render(
+      <JsonlFileLoader
+        onEventsLoaded={jest.fn()}
+        onClearUpload={jest.fn()}
+        uploadedFilename="sample.jsonl"
+        minTurn={0}
+        maxTurn={12}
+      />,
+    );
+    const status = screen.getByTestId('jsonl-loader-status');
+    expect(status).toHaveTextContent(/turns 0.*12/i);
+    expect(status).not.toHaveTextContent(/events?/i);
+    expect(
+      screen
+        .getByTestId('jsonl-loader-clear')
+        .querySelector('[data-icon-name="media-eject"]'),
+    ).not.toBeNull();
+  });
+
   describe('drop zone wiring', () => {
     it('invokes onEventsLoaded with parsed events and filename when a valid file is dropped', async () => {
       const onEventsLoaded = jest.fn();

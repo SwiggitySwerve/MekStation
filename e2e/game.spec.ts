@@ -308,7 +308,9 @@ test.describe('Live Demo Play @game', () => {
       name: /Review \d+ shots?/,
     });
     await reviewButton.click();
-    await expect(reviewButton).toHaveAttribute('aria-expanded', 'true');
+    const closeShots = page.getByRole('button', { name: 'Close Shots' });
+    await expect(closeShots).toHaveAttribute('aria-expanded', 'true');
+    await expect(closeShots).toHaveText('');
     await expect(
       page.getByRole('region', { name: 'Shooting Results', exact: true }),
     ).toContainText('1 of ' + shot.resolved.length);
@@ -355,10 +357,16 @@ async function expectDemoSource(view: Page, total: number, target: 32 | 44) {
   const source = view.getByTestId('jsonl-loader-status');
   const caption = source.locator(':scope > div');
   await expect(caption).toContainText('Demo battle');
-  await expect(caption).toContainText(total + ' events');
+  await expect(caption).toContainText(/Turns \d+.\d+/);
+  await expect(caption).not.toContainText(total + ' events');
+  await expect(view.getByTestId('replay-current-event')).toContainText(
+    '/ ' + total,
+  );
+  await expect(view.getByTestId('replay-event-count')).toHaveCount(0);
+  await expect(view.getByTestId('replay-current-line')).toHaveCount(0);
   expect(
     await caption.evaluate((el) => el.scrollWidth <= el.clientWidth),
-    'the recording name and event count fit the details panel',
+    'the recording name and turn range fit the details panel',
   ).toBe(true);
   const clear = source.getByRole('button', { name: 'Clear Demo Replay' });
   const bounds = await clear.boundingBox();
@@ -396,8 +404,18 @@ test.describe('Demo Replay @game', () => {
       'Demo battle',
       { timeout: 30_000 },
     );
+    // The source already appears in the header above the open details.
+    await expect(
+      page.getByText('Demo battle', { exact: true }).filter({ visible: true }),
+    ).toHaveCount(1);
     const total = await replay.read.getEventTotal();
     expect(total).toBeGreaterThan(20);
+    const desktopDetails = page.getByTestId('replay-details-toggle');
+    await expect(desktopDetails).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('replay-current-event')).toHaveCount(0);
+    await expect(page.getByTestId('replay-current-line')).toBeVisible();
+    await desktopDetails.click();
+    await expect(desktopDetails).toHaveAttribute('aria-expanded', 'true');
     const { controls, read } = replay;
     await expect(controls.control('step-back')).toBeDisabled();
     await expect(controls.control('step-forward')).toBeEnabled();
@@ -464,6 +482,9 @@ test.describe('Demo Replay @game', () => {
     await page.keyboard.press('ArrowRight');
     await expect.poll(() => read.cursorView()).toEqual(views[firstMove]);
     await expect(read.currentEvent()).toContainText('Walked');
+    await expect(read.currentEvent()).toContainText(`Event ${firstMove + 1}`);
+    // The original sequence is already on the timeline.
+    await expect(read.currentEvent()).not.toContainText(/#\d+$/);
     await page.keyboard.press('ArrowLeft');
     await expect.poll(() => read.cursorView()).toEqual(views[firstMove - 1]);
     await controls.control('skip-back').click();
@@ -481,6 +502,10 @@ test.describe('Demo Replay @game', () => {
     await controls.control('skip-back').click();
     await expect.poll(() => read.cursorView()).toEqual(views[0]);
 
+    await page.getByRole('button', { name: 'Close Replay Details' }).click();
+    await expect(desktopDetails).toBeFocused();
+    await expect(desktopDetails).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('replay-current-line')).toBeVisible();
     // Play advances the cursor on its own and Pause holds it.
     await controls.control('play-pause').click();
     await expect

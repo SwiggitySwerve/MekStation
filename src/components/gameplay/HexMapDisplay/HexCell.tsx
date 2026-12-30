@@ -358,8 +358,6 @@ export const HexCell = React.memo(function HexCell({
       />
       <HexCellMovementEncodingLayers
         hex={hex}
-        x={x}
-        y={y}
         pathD={pathD}
         isJumpTile={isJumpTile}
         isRunTile={isRunTile}

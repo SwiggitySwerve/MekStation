@@ -154,7 +154,7 @@ describe('short logs (every row mounted) whose rows wrap', () => {
     const events = makeLog(80);
     wrapEvery(events, 2);
     renderLog(events);
-    search('Turn 1 ATL-7K Walked');
+    search('Round 1 ATL-7K Walked');
     expect(inView('ev-1')).toBe(true);
   });
 });
@@ -164,7 +164,7 @@ describe('jumps land in view once the target rows are measured', () => {
     const events = makeLog(ROWS);
     wrapEvery(events, 1);
     renderLog(events);
-    search('Turn 1 ATL-7K Walked');
+    search('Round 1 ATL-7K Walked');
     expect(inView('ev-1')).toBe(true);
   });
 
@@ -180,7 +180,7 @@ describe('jumps land in view once the target rows are measured', () => {
       />
     );
     const { rerender } = render(display(ROWS));
-    search('Turn 1 ATL-7K Walked');
+    search('Round 1 ATL-7K Walked');
     expect(inView('ev-1')).toBe(true);
     rerender(display(ROWS + 20));
     expect(inView('ev-1')).toBe(true);
@@ -215,6 +215,72 @@ describe('jumps land in view once the target rows are measured', () => {
 });
 
 describe('reading search results in context', () => {
+  it('keeps a whole neighbor beside a match on a two-row phone, including after Enter and reopen', () => {
+    // Both 320×568 and 568×320 leave 91px under the search controls.
+    const viewport = 91;
+    const height = 44;
+    jest
+      .mocked(HTMLElement.prototype.getBoundingClientRect)
+      .mockImplementation(function (this: HTMLElement) {
+        return new DOMRect(0, 0, 292, this.dataset.rowId ? height : 0);
+      });
+    renderLog(makeLog(60), { floating: true, maxHeight: viewport });
+    const input = () => screen.getByLabelText('Search Event Log');
+    const expectPair = (id: string) => {
+      const match = list().querySelector<HTMLElement>('[aria-current="true"]')!;
+      expect(match.dataset.rowId).toBe(id);
+      const top =
+        Number(match.dataset.rowIndex) * height - scroller().scrollTop;
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top + height).toBeLessThanOrEqual(viewport);
+      expect(top >= height || top + 2 * height <= viewport).toBe(true);
+    };
+    search('Walked');
+    expectPair('ev-55');
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    expectPair('ev-49');
+    expect(input()).toHaveFocus();
+    fireEvent.click(screen.getByTestId('event-log-close'));
+    fireEvent.click(screen.getByTestId('event-log-toggle'));
+    expectPair('ev-49');
+    fireEvent.keyDown(input(), { key: 'Enter', shiftKey: true });
+    expectPair('ev-55');
+    search('Round 10');
+    expectPair('ev-59');
+    expect(scroller().scrollTop).toBe(0);
+    fireEvent.keyDown(input(), { key: 'Enter', shiftKey: true });
+    expectPair('ev-54');
+    search('Round 1');
+    fireEvent.keyDown(input(), { key: 'Enter', shiftKey: true });
+    expectPair('ev-0');
+    expect(scroller().scrollTop).toBe(60 * height - viewport);
+  });
+
+  it('uses the preceding entry when the following one wraps beyond the available space', () => {
+    wrapped.add('ev-54');
+    renderLog(makeLog(60), { floating: true, maxHeight: 60 });
+    search('Walked');
+    expect(scroller().scrollTop).toBe(rowTop('ev-56'));
+    expect(
+      rowTop('ev-55') + heightOf('ev-55') - scroller().scrollTop,
+    ).toBeLessThanOrEqual(60);
+  });
+
+  it('steps the focused list to measured row boundaries, including after a partial scroll', () => {
+    wrapped.add('ev-59');
+    renderLog(makeLog(60), { floating: true });
+    act(() => list().focus());
+    const arrow = (key: string) => fireEvent.keyDown(list(), { key });
+    arrow('ArrowDown');
+    expect(scroller().scrollTop).toBe(rowTop('ev-58'));
+    scrollLog(rowTop('ev-58') + 10);
+    arrow('ArrowUp');
+    expect(scroller().scrollTop).toBe(rowTop('ev-58'));
+    arrow('ArrowUp');
+    expect(scroller().scrollTop).toBe(0);
+    expect(list()).toHaveFocus();
+  });
+
   it('brings a last-line match toward the middle and lets the reader take over', () => {
     // The first turn-ten move is fully visible at the very bottom.
     const events = makeLog(62);
@@ -229,7 +295,7 @@ describe('reading search results in context', () => {
     const { rerender } = render(display(60));
     expect(inView('ev-55')).toBe(true);
     expect(inView('ev-54')).toBe(false);
-    search('Turn 10 ATL-7K Walked');
+    search('Round 10 ATL-7K Walked');
     const center = () =>
       rowTop('ev-55') + heightOf('ev-55') / 2 - scroller().scrollTop;
     expect(center()).toBeCloseTo(MAX_HEIGHT / 2);
@@ -263,7 +329,7 @@ describe('reading search results in context', () => {
         />
       </React.StrictMode>,
     );
-    search('Turn 13 ATL-7K Walked');
+    search('Round 13 ATL-7K Walked');
     const id = 'ev-73';
     const expectContext = () => {
       expect(inView(id)).toBe(true);
@@ -275,7 +341,7 @@ describe('reading search results in context', () => {
     fireEvent.click(screen.getByTestId('event-log-close'));
     fireEvent.click(screen.getByTestId('event-log-toggle'));
     expect(screen.getByLabelText('Search Event Log')).toHaveValue(
-      'Turn 13 ATL-7K Walked',
+      'Round 13 ATL-7K Walked',
     );
     expectContext();
   });
@@ -501,6 +567,7 @@ describe('keys the log leaves alone', () => {
 describe('resizes', () => {
   type ResizeCallback = () => void;
   let resize: ResizeCallback | undefined;
+  let rimWidth = 0;
   let size = { width: 300, height: MAX_HEIGHT };
   const descriptors = {
     clientWidth: Object.getOwnPropertyDescriptor(
@@ -515,12 +582,16 @@ describe('resizes', () => {
 
   beforeEach(() => {
     resize = undefined;
+    rimWidth = 0;
     size = { width: 300, height: MAX_HEIGHT };
     const isScroller = (el: Element): boolean =>
       el.getAttribute('data-testid') === 'event-log-content';
     Object.defineProperty(Element.prototype, 'clientWidth', {
       configurable: true,
       get(this: Element) {
+        if (this.getAttribute('data-testid') === 'event-log-list') {
+          return size.width - rimWidth;
+        }
         return isScroller(this) ? size.width : 0;
       },
     });
@@ -572,13 +643,48 @@ describe('resizes', () => {
     act(() => resize?.());
     expect(mountedRowIds().length).toBeGreaterThan(before);
   });
+
+  it('remeasures a reopened search result when the scroll rim narrows only the list', () => {
+    size = { width: 304, height: 91 };
+    jest
+      .mocked(HTMLElement.prototype.getBoundingClientRect)
+      .mockImplementation(function (this: HTMLElement) {
+        const id = this.dataset.rowId;
+        const wrapped = id === 'ev-6' || (id === 'ev-7' && rimWidth > 0);
+        return new DOMRect(0, 0, size.width - rimWidth, wrapped ? 52 : 44);
+      });
+    renderLog(makeLog(18), { floating: true });
+    search('Walked');
+    fireEvent.click(screen.getByTestId('event-log-search-next'));
+    fireEvent.click(screen.getByTestId('event-log-close'));
+    fireEvent.click(screen.getByTestId('event-log-toggle'));
+    const match = list().querySelector<HTMLElement>('[aria-current="true"]')!;
+    expect(match.dataset.rowId).toBe('ev-7');
+    const top = () =>
+      Number(match.dataset.rowIndex) * 44 - scroller().scrollTop;
+    expect(top()).toBe(44);
+    // The rim reserves 12px of padding after the native dialog opens.
+    rimWidth = 12;
+    act(() => resize?.());
+    expect(scroller().clientWidth).toBe(304);
+    expect(list().clientWidth).toBe(292);
+    expect(top()).toBeGreaterThanOrEqual(0);
+    expect(top() + match.getBoundingClientRect().height).toBeLessThanOrEqual(
+      size.height,
+    );
+
+    scrollLog(50);
+    rimWidth = 0;
+    act(() => resize?.());
+    expect(scroller().scrollTop).toBe(50);
+  });
 });
 
 describe('search count and announcements', () => {
   it('a match arriving after "No Matches" is counted, not shown as 0 of 1', () => {
     const events = makeLog(ROWS);
     const { rerender } = renderLog(events);
-    search('Turn 999');
+    search('Round 999');
     const count = () =>
       screen.getByTestId('event-log-search-count').textContent;
     expect(count()).toBe('No Matches');

@@ -177,7 +177,7 @@ describe.each(BATTLE_KINDS)('command gate plumbing in %s', (_name, kind) => {
       if (!asked) continue;
 
       const callsBefore = onAction.mock.calls.length;
-      fireEvent.click(within(asked).getByText('Cancel'));
+      fireEvent.click(within(asked).getByRole('button', { name: 'Cancel' }));
       expect(onAction).toHaveBeenCalledTimes(callsBefore);
       expect(question()).toBeNull();
 
