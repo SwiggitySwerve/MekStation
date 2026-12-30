@@ -1,6 +1,6 @@
 /**
- * Per-browser cosmetic choices: one per stock design, one force paint and a switch
- * for weapon mounts. Never serialized with a unit, session or replay. Server
+ * Per-browser cosmetic choices: one per stock design, its weapon shapes, one
+ * force paint and a switch for weapon mounts. Never serialized with a unit, session or replay. Server
  * rendering starts on automatic with team colors and the switch off.
  */
 import { useMemo, useSyncExternalStore } from 'react';
@@ -64,6 +64,10 @@ const paintText = storedText(
   'mekstation.miniatures.paint.v1',
   'mekstation-miniature-paint-changed',
 );
+const shapeText = storedText(
+  'mekstation.miniatures.weapons.v1',
+  'mekstation-miniature-weapons-changed',
+);
 const automatic = () => '';
 
 export function useMiniaturePaint(): MiniaturePaint {
@@ -89,18 +93,22 @@ export function setMiniaturePaint(choice: MiniaturePaint): void {
 function permitted(id: string, value: unknown): value is string {
   return availableModels(id).some((m) => m.id === value);
 }
+const entriesOf = (value: unknown): [string, unknown][] =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.entries(value)
+    : [];
+/** A corrupt preference is equivalent to no override. */
+function storedEntries(raw: string): [string, unknown][] {
+  try {
+    return raw ? entriesOf(JSON.parse(raw)) : [];
+  } catch {
+    return [];
+  }
+}
 function parse(raw: string) {
   const choices = new Map<string, string>();
-  if (!raw) return choices;
-  try {
-    const object: unknown = JSON.parse(raw);
-    if (object && typeof object === 'object' && !Array.isArray(object)) {
-      for (const [id, value] of Object.entries(object))
-        if (permitted(id, value)) choices.set(id, value);
-    }
-  } catch {
-    /* A corrupt preference is equivalent to no override. */
-  }
+  for (const [id, value] of storedEntries(raw))
+    if (permitted(id, value)) choices.set(id, value);
   return choices;
 }
 export function useMiniatureChoices(): ReadonlyMap<string, string> {
@@ -118,6 +126,49 @@ export function setMiniatureChoice(designId: string, choice: string): void {
   if (choice) next.set(designId, choice);
   else next.delete(designId);
   choiceText.write(JSON.stringify(Object.fromEntries(next)));
+}
+
+/** The weapon shapes chosen for one design: connection point to shape. */
+type WeaponShapeChoices = Readonly<Record<string, string>>;
+/** What does not suit a weapon or a body is left out where it is drawn. */
+function parseShapes(raw: string) {
+  const designs = new Map<string, WeaponShapeChoices>();
+  for (const [designId, points] of storedEntries(raw)) {
+    const chosen = entriesOf(points).filter(
+      (entry): entry is [string, string] =>
+        typeof entry[1] === 'string' && entry[1] !== '',
+    );
+    if (chosen.length) designs.set(designId, Object.fromEntries(chosen));
+  }
+  return designs;
+}
+/** The weapon shapes chosen on this device, by stock design. */
+export function useWeaponShapes(): ReadonlyMap<string, WeaponShapeChoices> {
+  const raw = useSyncExternalStore(
+    shapeText.subscribe,
+    shapeText.read,
+    automatic,
+  );
+  return useMemo(() => parseShapes(raw), [raw]);
+}
+function writeShapes(designId: string, chosen: WeaponShapeChoices): void {
+  const next = parseShapes(shapeText.read());
+  if (Object.keys(chosen).length) next.set(designId, chosen);
+  else next.delete(designId);
+  shapeText.write(JSON.stringify(Object.fromEntries(next)));
+}
+/** An empty shape returns the point to its first shape. */
+export function setWeaponShape(
+  designId: string,
+  seatId: string,
+  shapeId: string,
+): void {
+  const { [seatId]: _, ...others } =
+    parseShapes(shapeText.read()).get(designId) ?? {};
+  writeShapes(designId, shapeId ? { ...others, [seatId]: shapeId } : others);
+}
+export function resetWeaponShapes(designId: string): void {
+  writeShapes(designId, {});
 }
 
 /** "Show fitted weapon mounts when available". Anything but the exact stored

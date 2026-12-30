@@ -19,9 +19,11 @@ import { ModelSource } from '../miniatureAssets/ModelSource';
 import {
   useEffectiveMiniatureChoices,
   useMiniaturePaint,
+  useWeaponShapes,
 } from '../miniatureAssets/preferences';
-import { useBodyOrPrint } from '../miniatureAssets/useLiveModel';
 import { useSelectedModel } from '../miniatureAssets/useSelectedModel';
+import { fittedBody } from '../miniatureSwaps/fittedBody';
+import { useFittedModel, useWeaponFit } from '../miniatureSwaps/useFittedModel';
 import { MechPosture } from '../tabletop/mechMesh';
 import { useMiniatureCanvas } from '../tabletop/miniatureRendering/miniatureImage';
 import { ComparisonStage } from './ComparisonStage';
@@ -40,6 +42,7 @@ import {
   type StockLoader,
 } from './stockLoadout';
 import { workshopVariants } from './stockVariants';
+import { WeaponShapes } from './WeaponShapes';
 import { WorkshopView } from './WorkshopView';
 
 const NO_MOUNTS: readonly IMiniatureMount[] = [];
@@ -134,9 +137,23 @@ export function ModelComparison({
       ? liveStockBody(variant.id, choice, item.tonnage, item.model.referenceId)
       : undefined;
   const equipment = stock.status === 'ready' ? mounts : undefined;
-  const studio = useBodyOrPrint(
-    live,
-    active,
+  // An unarmed body with connection points carries the weapons in the same way.
+  const known = !!active && stock.status !== 'error';
+  const { referenceId } = item.model;
+  const armory = useMemo(
+    () =>
+      known
+        ? fittedBody(variant.id, choice, item.tonnage, referenceId)
+        : undefined,
+    [known, variant.id, choice, item.tonnage, referenceId],
+  );
+  const shapes = useWeaponShapes().get(variant.id);
+  const fit = useWeaponFit(armory, equipment, item.tonnage, shapes);
+  const standard = useWeaponFit(armory, equipment, item.tonnage);
+  const studio = useFittedModel(
+    armory,
+    fit,
+    { body: live, print: active },
     'studio',
     equipment,
     item.tonnage,
@@ -146,9 +163,10 @@ export function ModelComparison({
     'studio',
   );
   const onMap = compareMap || silhouette;
-  const board = useBodyOrPrint(
-    onMap ? live : undefined,
-    onMap ? active : undefined,
+  const board = useFittedModel(
+    onMap ? armory : undefined,
+    fit,
+    { body: onMap ? live : undefined, print: onMap ? active : undefined },
     'board',
     equipment,
     item.tonnage,
@@ -308,6 +326,9 @@ export function ModelComparison({
             setShowInternals(false);
           }}
         />
+        {fit && standard && studio.armed && (
+          <WeaponShapes designId={variant.id} fit={fit} standard={standard} />
+        )}
         <WorkshopView
           posture={posture}
           setPosture={setPosture}

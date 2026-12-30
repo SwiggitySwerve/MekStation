@@ -325,7 +325,7 @@ describe('the Automatic appearance with weapon mounts', () => {
   const automatic = () => screen.getByRole('option', { name: /^Automatic/ });
   it('keeps the gallery wording while the switch is off and names the fitted weapons while it is on', () => {
     render(<Picker designId={wasp} />);
-    expect(automatic().textContent).toBe('Automatic · No Guns Shown');
+    expect(automatic().textContent).toBe('Automatic · Stock Weapons');
     expect(document.querySelector('img')?.src).toContain(
       '/miniatures/' + stockModel(wasp)!.id + '.webp',
     );
@@ -343,8 +343,15 @@ describe('the Automatic appearance with weapon mounts', () => {
   });
   it('keeps the gallery wording for a design without a mount while the switch is on', () => {
     act(() => setMountSwitch(true));
-    render(<AppearanceSelect designId={id} />);
+    render(<AppearanceSelect designId="zeus-zeu-6s" />);
     expect(automatic().textContent).toBe('Automatic · No Guns Shown');
+  });
+  it('names the stock weapons on a body with connection points', () => {
+    render(<AppearanceSelect designId={id} />);
+    expect(automatic().textContent).toBe('Automatic · Stock Weapons');
+    expect(
+      screen.getByRole('option', { name: 'No Guns Shown · MekStation' }),
+    ).toHaveValue('marauder-original');
   });
   it('lets an explicit choice of the original print win over the switch', () => {
     act(() => setMountSwitch(true));
@@ -364,13 +371,13 @@ describe('the Automatic appearance with weapon mounts', () => {
 });
 
 it('says only that the model shows no guns, and that the choice is for looks', () => {
-  render(<AppearanceSelect designId="hatchetman-hct-3f" />);
+  render(<AppearanceSelect designId="zeus-zeu-6s" />);
   expect(screen.getByRole('option', { name: /^Automatic/ })).toHaveTextContent(
     /^Automatic · No Guns Shown$/,
   );
   expect(
     screen.getByRole('option', { name: 'No Guns Shown · MekStation' }),
-  ).toHaveValue('hatchetman-original');
+  ).toHaveValue('zeus-original');
   expect(document.body.textContent).not.toMatch(/unarmed/i);
   expect(
     screen.getByRole('combobox', { name: 'Battle Miniature' }),

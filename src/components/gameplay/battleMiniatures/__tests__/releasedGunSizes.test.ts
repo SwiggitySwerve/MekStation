@@ -52,6 +52,8 @@ jest.mock('../../miniatureAssets/load', () => ({
     mockReads.push('assembled ' + body.id);
     return [mockSurface()];
   },
+  // Its separate weapons are not what these cases are about.
+  loadWeapon: async () => [mockSurface()],
 }));
 jest.mock('../../miniatureAssets/catalog', () => {
   const actual = jest.requireActual<
@@ -192,7 +194,7 @@ describe.each(designs)('%s', (reference, mount, base, chassis, armor) => {
     const request = stock(reference);
     for (const pack of [undefined, versionTwo]) {
       mockPack = pack;
-      expect(await draw(request)).toEqual(shows('whole', armor));
+      expect(await draw(request)).toEqual(shows('cut', armor));
       expect(await draw(lost(request))).toEqual(shows('cut', armor));
     }
   });
@@ -205,10 +207,13 @@ describe.each(designs)('%s', (reference, mount, base, chassis, armor) => {
     }
   });
 
-  it('draws the shared armor for a custom build with the version 1 pack', async () => {
+  it('draws the shared armor for a custom build with either mount pack', async () => {
     const build = custom(reference, chassis);
-    expect(await draw(build)).toEqual(shows('cut', armor));
-    expect(await draw(lost(build))).toEqual(shows('cut', armor));
+    for (const pack of [undefined, versionTwo]) {
+      mockPack = pack;
+      expect(await draw(build)).toEqual(shows('cut', armor));
+      expect(await draw(lost(build))).toEqual(shows('cut', armor));
+    }
   });
 
   it('assembles a selected print or mount on damage with a version 2 pack', async () => {
@@ -221,13 +226,6 @@ describe.each(designs)('%s', (reference, mount, base, chassis, armor) => {
       );
     }
   });
-
-  it('assembles a custom build intact and damaged with a version 2 pack', async () => {
-    mockPack = versionTwo;
-    const build = custom(reference, chassis);
-    expect(await draw(build)).toEqual(shows('assembled', bareId(base)));
-    expect(await draw(lost(build))).toEqual(shows('assembled', bareId(base)));
-  });
 });
 
 // The other two bodies with a seat table. They have a print but no mount.
@@ -236,13 +234,14 @@ describe.each(designs)('%s', (reference, mount, base, chassis, armor) => {
 it.each(['catapult-cplt-c3', 'catapult-cplt-k3'])(
   'uses shared armor for %s unless its own print was selected',
   async (id) => {
-    for (const [appearance, expected] of [
-      [undefined, 'catapult-original'],
-      [id, id],
+    // The shared armor is cut from the start: it joins its weapons there.
+    for (const [appearance, how, expected] of [
+      [undefined, 'cut', 'catapult-original'],
+      [id, 'whole', id],
     ] as const) {
       const request = stock(id, appearance);
       const { reads } = await draw({ ...request, sectionLoss: true });
-      expect(await draw(request)).toEqual(shows('whole', expected));
+      expect(await draw(request)).toEqual(shows(how, expected));
       expect(reads).toEqual(['cut ' + expected]);
     }
   },

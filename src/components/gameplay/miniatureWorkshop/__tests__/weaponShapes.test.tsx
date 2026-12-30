@@ -1,0 +1,258 @@
+/**
+ * The Workshop, the customizer and the picker with an unarmed body which has
+ * connection points. Real manifests, synthetic surfaces, no model files.
+ * @spec docs/miniature-weapon-mounts.md
+ */
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import React from 'react';
+
+import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { logger } from '@/utils/logger';
+
+import type { IMiniatureMount } from '../loadout/types';
+
+import { partsFromSurfaces } from '../../miniatureAssets/decode';
+import {
+  loadAssetSurfaces,
+  loadModel,
+  loadWeapon,
+} from '../../miniatureAssets/load';
+import {
+  resetWeaponShapes,
+  setMiniatureChoice,
+} from '../../miniatureAssets/preferences';
+import {
+  bodySurfaces,
+  fitted,
+  gun,
+  MAD_3R,
+  otherPpc,
+  shapeIds,
+  UNMODELLED,
+  weaponSurfaces,
+} from '../../miniatureSwaps/__tests__/weaponFiles.test-support';
+import { workshopItems } from '../catalog';
+import { EditedMiniature } from '../EditedMiniature';
+import { ModelComparison } from '../ModelComparison';
+import { WeaponShapes } from '../WeaponShapes';
+
+jest.mock('@/services/units/CanonicalUnitService', () => ({
+  getCanonicalUnitService: jest.fn(),
+}));
+jest.mock('../../miniatureAssets/load', () => ({
+  ...jest.requireActual('../../miniatureAssets/load'),
+  loadAssetSurfaces: jest.fn(),
+  loadModel: jest.fn(),
+  loadWeapon: jest.fn(),
+}));
+jest.mock('../../tabletop/miniatureRendering/miniatureImage', () =>
+  jest.requireActual('./miniatureImageMock.test-support').miniatureImageMock(),
+);
+
+const design = 'marauder-mad-3r';
+const key = 'mekstation.miniatures.weapons.v1';
+const item = workshopItems(workshopEntries()).find((i) =>
+  i.variantIds?.includes(design),
+)!;
+const GUNS = [
+  gun('PPC', 'ppc', MechLocation.LEFT_ARM),
+  gun('PPC', 'ppc', MechLocation.RIGHT_ARM),
+  UNMODELLED,
+];
+const compare = (guns: readonly IMiniatureMount[] = GUNS) =>
+  render(
+    <ModelComparison
+      item={item}
+      variantId={design}
+      loadStock={async () => guns}
+    />,
+  );
+const picker = (name: string) =>
+  screen.findByRole('combobox', { name }) as Promise<HTMLSelectElement>;
+const loadedShapes = () =>
+  jest.mocked(loadWeapon).mock.calls.map(([shape]) => shape.id);
+
+let warn: jest.SpyInstance;
+beforeEach(() => {
+  localStorage.clear();
+  jest.clearAllMocks();
+  warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+  jest.mocked(loadAssetSurfaces).mockResolvedValue(bodySurfaces());
+  jest
+    .mocked(loadModel)
+    .mockImplementation(async (asset) =>
+      partsFromSurfaces(asset.id, bodySurfaces()),
+    );
+  jest
+    .mocked(loadWeapon)
+    .mockImplementation(async ({ id }) => weaponSurfaces(id));
+});
+afterEach(() => {
+  act(() => {
+    setMiniatureChoice(design, '');
+    resetWeaponShapes(design);
+  });
+  warn.mockRestore();
+});
+
+it('lists the weapons it draws and says which it does not', async () => {
+  compare();
+  const section = await screen.findByRole('group', { name: 'Weapon Shapes' });
+  expect(
+    within(section)
+      .getAllByRole('combobox')
+      .map((s) => (s as HTMLSelectElement).labels![0].textContent),
+  ).toEqual(['PPC · Left Arm', 'PPC · Right Arm']);
+  expect(section).toHaveTextContent('Not Shown On This Model: Long Tom.');
+  const [first] = (await picker('PPC · Left Arm')).options;
+  expect(first.selected).toBe(true);
+  expect(first.textContent).toMatch(/^[A-Z]/);
+  expect(screen.getByRole('option', { name: /^Automatic/ })).toHaveTextContent(
+    'Automatic · Stock Weapons',
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Reset Weapon Shapes' }),
+  ).toBeNull();
+});
+
+it('draws a chosen shape, keeps it on this device and takes it back', async () => {
+  const { unmount } = compare();
+  let select = await picker('PPC · Right Arm');
+  const { seatId, shapeId: other } = otherPpc();
+  await act(async () => fireEvent.change(select, { target: { value: other } }));
+  expect(loadedShapes()).toContain(other);
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
+    [design]: { [seatId]: other },
+  });
+  unmount();
+  compare();
+  select = await picker('PPC · Right Arm');
+  expect(select).toHaveValue(other);
+  // The default stays first, whatever is chosen.
+  expect(select.options[0].value).toBe((await picker('PPC · Left Arm')).value);
+  await act(async () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reset Weapon Shapes' }),
+    ),
+  );
+  expect(select.selectedIndex).toBe(0);
+  expect(localStorage.getItem(key)).toBe('{}');
+  // Choosing the default by hand stores nothing either.
+  await act(async () => fireEvent.change(select, { target: { value: other } }));
+  await act(async () =>
+    fireEvent.change(select, { target: { value: select.options[0].value } }),
+  );
+  expect(localStorage.getItem(key)).toBe('{}');
+});
+
+it('tells two equal weapons in one place apart', () => {
+  const [weapon] = fitted(MAD_3R);
+  const second = { ...weapon, seat: { ...weapon.seat, id: 'second' } };
+  const fit = { weapons: [weapon, second], leftOff: [] };
+  render(<WeaponShapes designId={design} fit={fit} standard={fit} />);
+  for (const name of ['PPC 1 · Left Arm', 'PPC 2 · Left Arm'])
+    expect(screen.getByRole('combobox', { name })).toBeInTheDocument();
+  expect(screen.queryByText(/Not Shown/)).toBeNull();
+});
+
+it('puts the usual shape first, though another is the best match', () => {
+  const [weapon] = fitted(MAD_3R);
+  const usual = { ...weapon, shape: weapon.options[1] };
+  const fit = { weapons: [usual], leftOff: [] };
+  render(<WeaponShapes designId={design} fit={fit} standard={fit} />);
+  const select = screen.getByRole('combobox') as HTMLSelectElement;
+  expect(select.selectedIndex).toBe(0);
+  expect(select.options).toHaveLength(weapon.options.length);
+  expect(screen.queryByRole('button')).toBeNull();
+  fireEvent.change(select, { target: { value: weapon.options[0].id } });
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
+    [design]: { [weapon.seat.id]: weapon.options[0].id },
+  });
+});
+
+it('never shows the weapons of the last design while the next one loads', async () => {
+  const stock = jest.fn(async (id: string) =>
+    id === design ? GUNS : new Promise<never>(() => {}),
+  );
+  const view = (variantId: string) => (
+    <ModelComparison item={item} variantId={variantId} loadStock={stock} />
+  );
+  const { container, rerender } = render(view(design));
+  await picker('PPC · Left Arm');
+  const model = () => container.querySelector('[data-miniature-asset]');
+  await waitFor(() => expect(model()).toBeTruthy());
+  rerender(view('marauder-mad-3d'));
+  await act(async () => {});
+  expect(stock).toHaveBeenCalledWith('marauder-mad-3d');
+  expect(model()).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Weapon Shapes' })).toBeNull();
+});
+
+it('offers no shapes when no weapon is fitted', async () => {
+  compare([]);
+  await waitFor(() => expect(loadAssetSurfaces).toHaveBeenCalled());
+  await act(async () => {});
+  expect(screen.queryByRole('group', { name: 'Weapon Shapes' })).toBeNull();
+});
+
+it('shows a chosen body without guns, and no shapes for it', async () => {
+  act(() => setMiniatureChoice(design, 'marauder-original'));
+  const { container } = compare();
+  await waitFor(() =>
+    expect(
+      container.querySelector('[data-miniature-asset="marauder-original"]'),
+    ).toBeTruthy(),
+  );
+  expect(loadWeapon).not.toHaveBeenCalled();
+  expect(screen.queryByRole('group', { name: 'Weapon Shapes' })).toBeNull();
+});
+
+it('shows the bare body and no shapes when a weapon file is missing', async () => {
+  jest.mocked(loadWeapon).mockRejectedValue(Error('gone'));
+  const { container } = compare();
+  await waitFor(() =>
+    expect(
+      container.querySelector('[data-miniature-asset="marauder-original"]'),
+    ).toBeTruthy(),
+  );
+  expect(warn).toHaveBeenCalled();
+  expect(screen.queryByText('3D model unavailable.')).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Weapon Shapes' })).toBeNull();
+});
+
+it('follows the unsaved loadout in the customizer', async () => {
+  jest.mocked(getCanonicalUnitService).mockReturnValue({
+    getIndex: async () => workshopEntries(),
+  } as unknown as ReturnType<typeof getCanonicalUnitService>);
+  const edited = (equipment: readonly IMiniatureMount[]) => (
+    <EditedMiniature
+      chassis="Marauder"
+      tonnage={75}
+      configuration={MechConfiguration.BIPED}
+      angle={30}
+      loadout={{ equipment, detail: 4 }}
+    />
+  );
+  const { container, rerender } = render(edited(MAD_3R.slice(0, 1)));
+  await waitFor(() =>
+    expect(
+      container.querySelector('[data-miniature-asset="marauder-original"]'),
+    ).toBeTruthy(),
+  );
+  expect(loadedShapes()).toEqual(shapeIds(fitted(MAD_3R.slice(0, 1))));
+  rerender(edited([gun('Large Laser', 'large-laser', MechLocation.LEFT_ARM)]));
+  await waitFor(() => expect(loadedShapes()).toHaveLength(2));
+  expect(jest.mocked(loadWeapon).mock.calls[1][0].style).toBe('laser.s3');
+  await act(async () => {});
+  expect(loadModel).not.toHaveBeenCalled();
+});

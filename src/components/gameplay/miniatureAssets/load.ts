@@ -4,6 +4,7 @@
  */
 import { sha256 } from '@/utils/events/hashUtils';
 
+import type { IWeaponShape } from '../miniatureSwaps/fittings';
 import type {
   IMiniatureIdentity,
   IMiniatureSurface,
@@ -19,7 +20,7 @@ import {
 } from './assembleMount';
 import { mountBody } from './catalog';
 import { decodeBody, decodeMiniature, decodeSurfaces } from './decode';
-import { assetIdentity, assetUrl, mountPartPath } from './pack';
+import { assetIdentity, assetUrl, mountPartPath, weaponUrl } from './pack';
 import { decodePieceLibrary } from './pieceLibrary';
 
 type Model = Readonly<ReturnType<typeof decodeMiniature>>;
@@ -47,6 +48,11 @@ export interface IModelLoader {
   ) => Promise<ReturnType<typeof decodeBody> | undefined>;
   readonly loadBodySurfaces: (
     body: IMountBodyFiles,
+    level: MiniatureLevel,
+    signal?: AbortSignal,
+  ) => Promise<readonly IMiniatureSurface[] | undefined>;
+  readonly loadWeapon: (
+    shape: IWeaponShape,
     level: MiniatureLevel,
     signal?: AbortSignal,
   ) => Promise<readonly IMiniatureSurface[] | undefined>;
@@ -181,6 +187,36 @@ export function createModelLoader(
     studio: 2,
   });
   const libraries = createSharedCache<IPieceLibrary>({ board: 4, studio: 2 });
+
+  // Weapon models are small, and a battle or an edited design needs many.
+  const weapons = createSharedCache<readonly IMiniatureSurface[]>({
+    board: 64,
+    studio: 24,
+  });
+
+  function loadWeaponImpl(
+    shape: IWeaponShape,
+    level: MiniatureLevel,
+    signal?: AbortSignal,
+  ): Promise<readonly IMiniatureSurface[] | undefined> {
+    const { id, sourceHash } = shape;
+    const url = weaponUrl(shape, level);
+    return weapons(
+      url,
+      level,
+      async (innerSignal) => {
+        const bytes = await fetchVerifiedBytes(
+          get,
+          url,
+          shape[level],
+          'weapon ' + id,
+          innerSignal,
+        );
+        return decodeSurfaces(bytes, { id, sourceHash, level });
+      },
+      signal,
+    );
+  }
 
   async function loadBodySurfacesImpl(
     bodyFiles: IMountBodyFiles,
@@ -329,6 +365,7 @@ export function createModelLoader(
     loadAssetSurfaces: { value: loadAssetSurfacesImpl, enumerable: true },
     loadBody: { value: loadBodyImpl, enumerable: true },
     loadBodySurfaces: { value: loadBodySurfacesImpl, enumerable: true },
+    loadWeapon: { value: loadWeaponImpl, enumerable: true },
   });
 
   return load;
@@ -354,6 +391,15 @@ export function loadBodySurfaces(
   signal?: AbortSignal,
 ): Promise<readonly IMiniatureSurface[] | undefined> {
   return loadModel.loadBodySurfaces(body, level, signal);
+}
+
+/** The same for one weapon model of a body with connection points. */
+export function loadWeapon(
+  shape: IWeaponShape,
+  level: MiniatureLevel,
+  signal?: AbortSignal,
+): Promise<readonly IMiniatureSurface[] | undefined> {
+  return loadModel.loadWeapon(shape, level, signal);
 }
 
 /** The same for a gallery body, with the connection points of its file. */

@@ -655,6 +655,17 @@ With such a body installed the battle map and the Workshop SHALL draw a stock ve
 - **WHEN** an intact ON1-K is shown with the same pack
 - **THEN** the artist's print SHALL be drawn
 
+## Fitted Weapons On Unarmed Bodies
+
+The bodies which MekStation models itself have no guns. Their weapons are models of their own, and the [weapon manifest](../public/miniature-weapons/manifest.json) lists the weapon shapes and the connection points of each body. A body without points there keeps showing no guns.
+
+- **When.** Automatic shows an unarmed body with points together with the design's weapons. A model the player chose is shown as it is, so the body chosen by hand has no guns. [One rule](../src/components/gameplay/miniatureSwaps/fittedBody.ts) serves the Workshop, the customizer and both battle views.
+- **Which weapons.** Only those of the loadout, each in its own location and facing. The customizer follows the unsaved loadout. In battle the loadout is the weapon list the viewer was shown. Without that list there is no model, and the stock record never adds a weapon. The Workshop names the weapons which have no place on the body.
+- **All or none.** If the file of one weapon is missing or damaged, the design shows what it shows without these weapons: the bare body. A warning goes to the log.
+- **Lost sections.** The body is cut with its own cuts, and the weapons of a lost location go with it, together with all that hangs on it. The loaded surfaces are kept, so a later loss loads nothing.
+- **Movement.** A weapon turns with the torso. A weapon on a leg stays with the legs.
+- **Shapes.** Under **Weapon Shapes** the player can choose another shape for a weapon of a stock design. The choice belongs to this device. It is never saved in a unit, a session or a replay, and it changes no equipment. Custom designs use the usual shapes.
+
 ## Artist bodies: section cuts and weapon swaps
 
 ### Requirement: Real Artist Mesh Section Segmentation

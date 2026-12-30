@@ -17,31 +17,31 @@ import type { IBodyRequest } from './requests';
 import type { IResolvedBody } from './resolveBody';
 import type { IBattleMiniature } from './types';
 
-import { assembleCustomMount } from '../miniatureAssets/assembleCustomMount';
 import { modelBody, stockModel } from '../miniatureAssets/catalog';
 import { customMountSeats } from '../miniatureAssets/customMountSeats';
-import { partsFromSurfaces } from '../miniatureAssets/decode';
 import { showsSplit } from '../miniatureAssets/gunBanks';
 import {
   liveBody,
   liveBodyOfPrint,
   liveStockBody,
-  loadLiveBody,
 } from '../miniatureAssets/liveBody';
-import { loadAssetSurfaces, loadModel } from '../miniatureAssets/load';
-import { PREPARED_HARDPOINTS } from '../miniatureHierarchy/preparedHardpointRegistry';
-import { unarmedBodyCuts } from '../miniatureHierarchy/unarmedBodyCuts';
+import { loadModel } from '../miniatureAssets/load';
+import { fittedBody } from '../miniatureSwaps/fittedBody';
 import { modelConfiguration } from '../miniatureWorkshop/catalog';
 import { loadStockMounts } from '../miniatureWorkshop/stockLoadout';
+import {
+  loadBareBodyAssembly,
+  loadFittedBody,
+  loadSegmentedAsset,
+} from './battleBodies';
 import { boardScale } from './boardScale';
-import { fillMountTonnage, snapshotMounts } from './mountLoadout';
+import { snapshotMounts } from './mountLoadout';
 import {
   depictedFittingsShown,
   mountSignature,
   stockWeaponMatches,
   visualKey,
 } from './mountTrialRoster';
-import { registerArtistSurfaces } from './omittedParts';
 import { recordedMounts } from './recordedFittings';
 import { resolveBody, resolveCustomBody } from './resolveBody';
 
@@ -118,89 +118,11 @@ async function mountAccepted(
   );
 }
 
-async function loadBareBodyAssembly(
-  bareBody: IMountBodyFiles,
-  loadoutFor: (
-    table: IChassisHardpointTable,
-  ) =>
-    | readonly IMiniatureMount[]
-    | Promise<readonly IMiniatureMount[] | undefined>,
-  tonnage: number,
-  signal: AbortSignal,
-  onModelUnavailable?: () => void,
-): Promise<IBattleMiniature['parts'] | undefined> {
-  try {
-    const live = await loadLiveBody(bareBody, 'board', signal);
-    if (signal.aborted || !live) return;
-    const { surfaces: bodySurfaces, table } = live;
-    const loadout = await loadoutFor(table);
-    if (signal.aborted || !loadout) return;
-    // One list for the intact body and every later section loss.
-    const weighed = await fillMountTonnage(table, loadout);
-    if (signal.aborted) return;
-    const assembled = assembleCustomMount({
-      assetId: bareBody.id,
-      level: 'board',
-      bodySurfaces,
-      table,
-      loadout: weighed,
-      tonnage,
-    });
-    return registerArtistSurfaces(boardScale(assembled.parts, tonnage), {
-      kind: 'custom',
-      assetId: bareBody.id,
-      bodySurfaces,
-      table,
-      loadout: weighed,
-      tonnage,
-    });
-  } catch {
-    if (signal.aborted) return;
-    onModelUnavailable?.();
-    logger.warn(
-      'Could not load the bare artist body. Using the stock miniature.',
-    );
-    return;
-  }
-}
-
-async function loadSegmentedAsset(
-  asset: IMiniatureAsset,
-  tonnage: number,
-  signal: AbortSignal,
-  onModelUnavailable?: () => void,
-  warning?: string,
-): Promise<IBattleMiniature['parts'] | undefined> {
-  try {
-    const rawSurfaces = await loadAssetSurfaces(asset, 'board', signal);
-    if (signal.aborted || !rawSurfaces) return;
-    const parts = boardScale(partsFromSurfaces(asset.id, rawSurfaces), tonnage);
-    const baseId = asset.mountTrial?.baseId ?? asset.id;
-    return registerArtistSurfaces(parts, {
-      kind: 'surfaces',
-      assetId: asset.id,
-      surfaces: rawSurfaces,
-      // A body without weapon points has its cuts written down on their own.
-      sectionCuts:
-        PREPARED_HARDPOINTS.table(baseId)?.sectionCuts ??
-        unarmedBodyCuts(baseId),
-      tonnage,
-    });
-  } catch {
-    if (signal.aborted) return;
-    onModelUnavailable?.();
-    logger.warn(
-      warning ??
-        'Could not load the artist miniature. Using the tactical token.',
-    );
-    return;
-  }
-}
-
 async function disclosedStockLoadout(
   request: IBodyRequest,
   match: IResolvedBody,
-  table: IChassisHardpointTable,
+  /** Absent on a body whose points hold no split weapon. */
+  table: IChassisHardpointTable | undefined,
   weapons: Weapons,
   stockMounts: StockMounts,
   signal: AbortSignal,
@@ -212,7 +134,7 @@ async function disclosedStockLoadout(
   );
   // An explicit arc tells us which way the gun fires, but not whether its
   // critical slots extend into a second section with a designated housing.
-  const housings = customMountSeats(table).filter(
+  const housings = (table ? customMountSeats(table) : []).filter(
     (seat) =>
       seat.splitWith !== undefined &&
       weapons.some(
@@ -284,6 +206,23 @@ async function loadCustomBattleParts(
     recipe.referenceId,
   );
   const bareBody = body && liveBody(body);
+  const armory = fittedBody(
+    recipe.referenceId,
+    undefined,
+    custom.tonnage,
+    recipe.referenceId,
+  );
+  if (armory) {
+    const parts = await loadFittedBody(
+      armory,
+      () => snapshotMounts(custom),
+      custom.tonnage,
+      undefined,
+      signal,
+      onModelUnavailable,
+    );
+    if (signal.aborted || parts) return parts;
+  }
 
   // A body which cannot be loaded leaves what shows without it: the print.
   if (bareBody) {
@@ -376,34 +315,47 @@ export async function loadBattleParts(
   const galleryAsset =
     automaticAsset && !automaticAsset.mountTrial ? automaticAsset : undefined;
 
+  const shownMounts = (table?: IChassisHardpointTable) =>
+    disclosedStockLoadout(
+      request,
+      match,
+      table,
+      weapons,
+      stockMounts,
+      signal,
+      onModelUnavailable,
+    );
   const loadLive = (bareBody: IMountBodyFiles) =>
     loadBareBodyAssembly(
       bareBody,
-      (table) =>
-        disclosedStockLoadout(
-          request,
-          match,
-          table,
-          weapons,
-          stockMounts,
-          signal,
-          onModelUnavailable,
-        ),
+      shownMounts,
       tonnage,
       signal,
       onModelUnavailable,
     );
 
+  // A rejected mount leaves what Automatic shows.
+  const choice = chosen?.mountTrial ? undefined : request.appearance;
+  const armory = acceptedMount
+    ? undefined
+    : fittedBody(match.id, choice, tonnage, recipe.referenceId);
+  if (armory) {
+    const parts = await loadFittedBody(
+      armory,
+      shownMounts,
+      tonnage,
+      request.weaponShapes,
+      signal,
+      onModelUnavailable,
+    );
+    if (signal.aborted || parts) return parts;
+  }
+
   // A stock version which has no print of its own is drawn like a custom one,
   // intact or not: its own guns on the bare body.
   const stockBody = acceptedMount
     ? undefined
-    : liveStockBody(
-        match.id,
-        chosen?.mountTrial ? undefined : request.appearance,
-        tonnage,
-        recipe.referenceId,
-      );
+    : liveStockBody(match.id, choice, tonnage, recipe.referenceId);
   if (stockBody) {
     const parts = await loadLive(stockBody);
     if (signal.aborted || parts) return parts;

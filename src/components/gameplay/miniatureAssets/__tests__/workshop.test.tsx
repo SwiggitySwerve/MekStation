@@ -475,6 +475,11 @@ itWithModels(
     const [item] = workshopItems(
       entries.filter((e) => e.chassis === 'Marauder' && e.tonnage === 75),
     );
+    // A fixed model: Automatic would load the body and its weapons apart.
+    localStorage.setItem(
+      choicesKey,
+      JSON.stringify({ [item.id]: 'marauder-original' }),
+    );
     let finish: (v: Awaited<ReturnType<typeof loadModel>>) => void = () => {};
     load
       .mockImplementationOnce(

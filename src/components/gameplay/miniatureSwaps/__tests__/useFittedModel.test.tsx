@@ -1,0 +1,150 @@
+/** The Workshop and the customizer show the weapons on the body.
+ * @spec docs/miniature-weapon-mounts.md */
+import { act, renderHook, waitFor } from '@testing-library/react';
+
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { logger } from '@/utils/logger';
+
+import type { IMiniatureMount } from '../../miniatureWorkshop/loadout/types';
+
+import { partsFromSurfaces } from '../../miniatureAssets/decode';
+import {
+  loadAssetSurfaces,
+  loadModel,
+  loadWeapon,
+} from '../../miniatureAssets/load';
+import { fittedBody } from '../fittedBody';
+import { useFittedModel, useWeaponFit } from '../useFittedModel';
+import {
+  bodySurfaces,
+  drawnWeapons,
+  fitted,
+  gun,
+  shapeIds,
+  weaponSurfaces,
+  weaponTriangles,
+} from './weaponFiles.test-support';
+
+jest.mock('../../miniatureAssets/load', () => ({
+  ...jest.requireActual('../../miniatureAssets/load'),
+  loadAssetSurfaces: jest.fn(),
+  loadModel: jest.fn(),
+  loadWeapon: jest.fn(),
+}));
+
+const arm = (equipmentId: string) => [
+  gun(equipmentId, equipmentId, MechLocation.RIGHT_ARM),
+];
+const PPC = weaponTriangles(...shapeIds(fitted(arm('ppc'))));
+interface IProps {
+  readonly design?: string;
+  readonly guns?: readonly IMiniatureMount[];
+}
+const bodies = new Map(
+  ['marauder-mad-3r', 'marauder-mad-3d'].map((id) => [id, fittedBody(id)!]),
+);
+const show = (initialProps: IProps) =>
+  renderHook(
+    ({ design = 'marauder-mad-3r', guns }: IProps) => {
+      const body = bodies.get(design)!;
+      return useFittedModel(
+        body,
+        useWeaponFit(body, guns, 75),
+        { body: undefined, print: body.asset },
+        'studio',
+        guns,
+        75,
+      );
+    },
+    { initialProps },
+  );
+
+let warn: jest.SpyInstance;
+beforeEach(() => {
+  jest.clearAllMocks();
+  warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+  jest.mocked(loadAssetSurfaces).mockResolvedValue(bodySurfaces());
+  jest
+    .mocked(loadModel)
+    .mockImplementation(async (asset) =>
+      partsFromSurfaces(asset.id, bodySurfaces()),
+    );
+  jest
+    .mocked(loadWeapon)
+    .mockImplementation(async ({ id }) => weaponSurfaces(id));
+});
+afterEach(() => warn.mockRestore());
+
+it('waits for the loadout, then draws the weapons on the body', async () => {
+  const { result, rerender } = show({});
+  await act(async () => {});
+  expect(result.current).toMatchObject({
+    parts: undefined,
+    loading: true,
+    armed: true,
+  });
+  expect(loadAssetSurfaces).not.toHaveBeenCalled();
+  rerender({ guns: arm('ppc') });
+  await waitFor(() => expect(drawnWeapons(result.current.parts)).toBe(PPC));
+  expect(result.current).toMatchObject({ loading: false, failed: false });
+  expect(result.current.parts![0].assetId).toBe('marauder-original');
+  expect(loadModel).not.toHaveBeenCalled();
+});
+
+it('keeps the model on show until a swapped weapon is there', async () => {
+  const { result, rerender } = show({ guns: arm('ppc') });
+  await waitFor(() => expect(drawnWeapons(result.current.parts)).toBe(PPC));
+  const before = result.current.parts;
+  rerender({ guns: arm('large-laser') });
+  expect(result.current.parts).toBe(before);
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(drawnWeapons(result.current.parts)).not.toBe(PPC);
+  expect(drawnWeapons(result.current.parts)).toBeGreaterThan(0);
+});
+
+it('neither loads nor draws again when an edit changes no weapon', async () => {
+  const { result, rerender } = show({ guns: arm('ppc') });
+  await waitFor(() => expect(result.current.parts).toBeDefined());
+  const before = result.current.parts;
+  rerender({ guns: arm('ppc') });
+  await act(async () => {});
+  expect(result.current.parts).toBe(before);
+  expect(loadWeapon).toHaveBeenCalledTimes(1);
+});
+
+it('never shows the weapons of one design under the name of another', async () => {
+  const { result, rerender } = show({ guns: arm('ppc') });
+  await waitFor(() => expect(result.current.parts).toBeDefined());
+  rerender({ design: 'marauder-mad-3d' });
+  expect(result.current.parts).toBeUndefined();
+  expect(result.current.loading).toBe(true);
+});
+
+it('shows the bare body, with a warning, when a weapon cannot be loaded', async () => {
+  jest.mocked(loadWeapon).mockRejectedValue(Error('gone'));
+  const { result, rerender } = show({ guns: arm('ppc') });
+  await waitFor(() => expect(result.current.parts).toBeDefined());
+  expect(result.current).toMatchObject({ armed: false, failed: false });
+  expect(drawnWeapons(result.current.parts)).toBe(0);
+  expect(warn).toHaveBeenCalled();
+  // The bare body stays while the next weapon is on its way.
+  jest
+    .mocked(loadWeapon)
+    .mockImplementation(async ({ id }) => weaponSurfaces(id));
+  rerender({ guns: arm('large-laser') });
+  expect(result.current.parts).toBeDefined();
+  await waitFor(() =>
+    expect(drawnWeapons(result.current.parts)).toBeGreaterThan(0),
+  );
+  expect(result.current.armed).toBe(true);
+});
+
+it('reports a body which cannot be loaded, and loads all again on retry', async () => {
+  jest.mocked(loadAssetSurfaces).mockRejectedValueOnce(Error('gone'));
+  jest.mocked(loadModel).mockRejectedValueOnce(Error('gone'));
+  const { result } = show({ guns: arm('ppc') });
+  await waitFor(() => expect(result.current.failed).toBe(true));
+  act(() => result.current.retry());
+  await waitFor(() => expect(drawnWeapons(result.current.parts)).toBe(PPC));
+  expect(result.current).toMatchObject({ armed: true, failed: false });
+});

@@ -4,6 +4,7 @@ import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 
 import type { IMiniatureAsset, IMiniatureCredit } from './pack';
 
+import { fittedBody } from '../miniatureSwaps/fittedBody';
 import { availableModels, stockModel, modelCredit } from './catalog';
 import { liveStockBody } from './liveBody';
 import {
@@ -61,6 +62,7 @@ export function AppearanceSelect({
   const preferred = stockModel(designId);
   const mount = automatic ? stockModel(designId, automatic) : undefined;
   const live = liveStockBody(designId, undefined, tonnage);
+  const armed = live || fittedBody(designId, undefined, tonnage);
   const drawn = stockModel(designId, shown);
   // A print keeps the weapons it was sculpted with, whatever the design has.
   const fixed =
@@ -94,7 +96,7 @@ export function AppearanceSelect({
         ) : (
           <option value="">
             {'Automatic · ' +
-              (live ? 'Stock Weapons' : preferred && modelName(preferred))}
+              (armed ? 'Stock Weapons' : preferred && modelName(preferred))}
           </option>
         )}
         {models.map((m) => (

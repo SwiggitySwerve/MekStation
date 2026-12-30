@@ -1,0 +1,264 @@
+/** @spec docs/miniature-weapon-mounts.md */
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+
+import type { IMiniatureMount } from '../../miniatureWorkshop/loadout/types';
+
+import { galleryPrintIds } from '../../miniatureAssets/gallery';
+import { isModuleStyle } from '../../miniatureAssets/weapons';
+import { applyFrame, frameErrors } from '../../miniatureHierarchy/frames';
+import {
+  bodySeats,
+  WEAPON_FITTINGS,
+  type IWeaponSeat,
+  type IWeaponShape,
+} from '../fittings';
+import { fitWeapons, modelledStyle } from '../fitWeapons';
+import { seatedFrame } from '../seatFrame';
+
+const seatsOf = (id: string) => {
+  const seats = bodySeats(id);
+  if (!seats) throw Error('No points for ' + id);
+  return seats;
+};
+const gun = (
+  equipmentId: string,
+  location: MechLocation | undefined,
+  more: Partial<IMiniatureMount> = {},
+): IMiniatureMount => ({
+  instanceId: equipmentId + ':' + location,
+  equipmentId,
+  name: equipmentId,
+  location,
+  ...more,
+});
+const MAD_3R = [
+  gun('ppc', MechLocation.LEFT_ARM),
+  gun('medium-laser', MechLocation.LEFT_ARM),
+  gun('ppc', MechLocation.RIGHT_ARM),
+  gun('medium-laser', MechLocation.RIGHT_ARM),
+  gun('ac-5', MechLocation.RIGHT_TORSO),
+];
+const drawn = (fit: ReturnType<typeof fitWeapons>) =>
+  fit.weapons.map((w) => [w.mount.equipmentId, w.seat.id, w.shape.id]);
+
+describe('the fittings file', () => {
+  it('lists each shape once, with a known style and at least one pad', () => {
+    const ids = WEAPON_FITTINGS.shapes.map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const shape of WEAPON_FITTINGS.shapes) {
+      expect(isModuleStyle(shape.style)).toBe(true);
+      expect(shape.contacts.length).toBeGreaterThan(0);
+      const [lo, hi] = shape.box;
+      expect(lo.every((v, d) => v < hi[d])).toBe(true);
+      expect(shape.board.triangles).toBeLessThan(shape.studio.triangles);
+    }
+  });
+
+  it.each(WEAPON_FITTINGS.bodies.map((b) => [b.id, b] as const))(
+    'names on %s only shapes with a pad for the point',
+    (id, { seats }) => {
+      expect(galleryPrintIds()).toContain(id);
+      expect(new Set(seats.map((s) => s.id)).size).toBe(seats.length);
+      for (const seat of seats) {
+        expect(new Set(seat.fits).size).toBe(seat.fits.length);
+        const fits = seat.fits.map((i) => WEAPON_FITTINGS.shapes[i]);
+        expect(fits.length).toBeGreaterThan(0);
+        for (const { contacts } of fits)
+          expect(frameErrors(seatedFrame(seat, contacts, 1)!)).toEqual([]);
+        // The stock weapon can always go back on its own point.
+        if (seat.style) expect(fits.map((s) => s.style)).toContain(seat.style);
+      }
+    },
+  );
+});
+
+describe('fitWeapons', () => {
+  const seats = seatsOf('marauder-original');
+
+  it('draws every stock weapon of the MAD-3R in its checked shape', () => {
+    const fit = fitWeapons(seats, MAD_3R, 75);
+    expect(fit.leftOff).toEqual([]);
+    expect(drawn(fit)).toEqual([
+      ['ppc', 'left-arm-1', 'ppc-torso-collar'],
+      ['medium-laser', 'left-arm-2', 'laser-chin-collar'],
+      ['ppc', 'right-arm-1', 'ppc-torso-collar'],
+      ['medium-laser', 'right-arm-2', 'laser-chin-collar'],
+      ['ac-5', 'right-torso-1', 'additions-ridgeback-longspur'],
+    ]);
+    for (const { frame, seat, shape } of fit.weapons) {
+      expect(frameErrors(frame)).toEqual([]);
+      const miss = shape.contacts.map(({ point }) =>
+        Math.hypot(
+          ...applyFrame(frame, point).map((v, i) => v - seat.origin[i]),
+        ),
+      );
+      expect(Math.min(...miss)).toBeLessThan(1e-8);
+    }
+  });
+
+  it('gives a stock weapon its own point whatever the order of the list', () => {
+    const fit = fitWeapons(seats, [...MAD_3R].reverse(), 75);
+    expect(new Set(drawn(fit).map(String))).toEqual(
+      new Set(drawn(fitWeapons(seats, MAD_3R, 75)).map(String)),
+    );
+  });
+
+  it('draws the shape the player chose, and only at that point', () => {
+    const fit = fitWeapons(seats, MAD_3R, 75, {
+      'right-arm-1': 'ppc-fluted-gauntlet',
+    });
+    expect(drawn(fit).filter(([id]) => id === 'ppc')).toEqual([
+      ['ppc', 'left-arm-1', 'ppc-torso-collar'],
+      ['ppc', 'right-arm-1', 'ppc-fluted-gauntlet'],
+    ]);
+  });
+
+  it('ignores a chosen shape of another weapon', () => {
+    const fit = fitWeapons(seats, MAD_3R, 75, {
+      'right-arm-1': 'laser-chin-collar',
+    });
+    expect(drawn(fit)[2]).toEqual(['ppc', 'right-arm-1', 'ppc-torso-collar']);
+  });
+
+  it('puts a changed weapon on the point of the one it replaced', () => {
+    const [ppc, laser, ...rest] = MAD_3R;
+    const swapped = [gun('large-laser', ppc.location), laser, ...rest];
+    const fit = fitWeapons(seats, swapped, 75);
+    expect(fit.leftOff).toEqual([]);
+    expect(fit.weapons[0].seat.id).toBe('left-arm-1');
+    expect(fit.weapons[0].shape.style).toBe('laser.s3');
+    expect(fit.weapons[1].seat.id).toBe('left-arm-2');
+  });
+
+  it('gives the large port to the large weapon', () => {
+    const [ppc, laser] = MAD_3R;
+    const large = gun('large-laser', ppc.location);
+    const seat = (loadout: IMiniatureMount[]) =>
+      fitWeapons(seats, loadout, 75).weapons.map((w) => w.seat.id);
+    expect(seat([large])).toEqual(['left-arm-1']);
+    expect(seat([laser, large])).toEqual(['left-arm-2', 'left-arm-1']);
+  });
+
+  it('fills the points of the stock weapons before the added ones', () => {
+    const torso = MechLocation.RIGHT_TORSO;
+    const one = fitWeapons(seats, [gun('ppc', torso)], 75);
+    expect(one.weapons[0].seat.id).toBe('right-torso-1');
+    const two = fitWeapons(seats, [...MAD_3R, gun('medium-laser', torso)], 75);
+    expect(two.leftOff).toEqual([]);
+    expect(two.weapons[5].seat.style).toBeUndefined();
+    expect(two.weapons[5].seat.location).toBe(torso);
+  });
+
+  it('never moves a weapon to another location or facing', () => {
+    const stock = seats.filter((s) => s.style);
+    const extra = [
+      ...MAD_3R,
+      gun('small-laser', MechLocation.HEAD),
+      gun('medium-laser', MechLocation.LEFT_ARM, { instanceId: 'third' }),
+      gun('medium-laser', MechLocation.RIGHT_TORSO, { isRearMounted: true }),
+      gun('srm-6', undefined),
+    ];
+    const fit = fitWeapons(stock, extra, 75);
+    expect(fit.weapons).toHaveLength(5);
+    expect(fit.leftOff.map((m) => m.instanceId).sort()).toEqual([
+      'medium-laser:Right Torso',
+      'small-laser:Head',
+      'srm-6:undefined',
+      'third',
+    ]);
+  });
+
+  const headSeat = (id: string, x: number, fits: number[]): IWeaponSeat => ({
+    id,
+    location: MechLocation.HEAD,
+    face: 'front',
+    origin: [x, 0, 0],
+    fits,
+  });
+
+  it.each([
+    [4, ['wide', 'wide']],
+    [1.1, ['wide', 'slim']],
+    [0.5, ['wide']],
+  ])('draws no weapon inside its neighbor %s away', (gap, expected) => {
+    const shape = (id: string, half: number): IWeaponShape => ({
+      ...WEAPON_FITTINGS.shapes[0],
+      id,
+      style: 'laser.s2',
+      contacts: [{ face: 'back', point: [0, 0, 0] }],
+      box: [
+        [-half, 0, -half],
+        [half, 3, half],
+      ],
+    });
+    const fit = fitWeapons(
+      [headSeat('one', 0, [0, 1]), headSeat('two', gap, [0, 1])],
+      ['a', 'b'].map((instanceId) =>
+        gun('medium-laser', MechLocation.HEAD, { instanceId }),
+      ),
+      50,
+      {},
+      [shape('wide', 1), shape('slim', 0.4)],
+    );
+    expect(fit.weapons.map((w) => w.shape.id)).toEqual(expected);
+    expect(fit.leftOff).toHaveLength(2 - expected.length);
+  });
+
+  it('gives up the best point where that places one weapon more', () => {
+    // The small laser fits only the first point, the large one fits both.
+    const [large, small] = (['laser.s3', 'laser.s1'] as const).map((style) =>
+      WEAPON_FITTINGS.shapes.findIndex((s) => s.style === style),
+    );
+    const fit = fitWeapons(
+      [headSeat('both', 0, [large, small]), headSeat('large', 30, [large])],
+      ['large-laser', 'small-laser'].map((id) => gun(id, MechLocation.HEAD)),
+      75,
+    );
+    expect(fit.leftOff).toEqual([]);
+    expect(fit.weapons.map((w) => w.seat.id)).toEqual(['large', 'both']);
+  });
+
+  it('keeps weapons which fire ahead and to the rear on their own points', () => {
+    const laser = WEAPON_FITTINGS.shapes.findIndex(
+      (s) => s.style === 'laser.s2',
+    );
+    const ahead = headSeat('ahead', 0, [laser]);
+    const behind = { ...headSeat('behind', 30, [laser]), rear: true as const };
+    const at = (points: readonly IWeaponSeat[], isRearMounted: boolean) =>
+      fitWeapons(
+        points,
+        [gun('medium-laser', MechLocation.HEAD, { isRearMounted })],
+        50,
+      ).weapons.map((w) => w.seat.id);
+    expect(at([ahead, behind], true)).toEqual(['behind']);
+    expect(at([behind, ahead], false)).toEqual(['ahead']);
+    expect(at([ahead], true)).toEqual([]);
+  });
+
+  it('leaves out gear which is no weapon', () => {
+    const fit = fitWeapons(
+      seats,
+      [gun('double-heat-sink', MechLocation.LEFT_ARM)],
+      75,
+    );
+    expect(fit).toEqual({ weapons: [], leftOff: [] });
+  });
+});
+
+describe('modelledStyle', () => {
+  const modelled = [...new Set(WEAPON_FITTINGS.shapes.map((s) => s.style))];
+  it.each([
+    ['ppc.s2', 'ppc.s2'],
+    ['ppc.heavy.s3', 'ppc.s2'],
+    ['streak.srm.s1.r6', 'streak.srm.s1.r4'],
+    ['rotary.s1.r5', 'autocannon.s1.r5'],
+    ['autocannon.lb-x.s3.r20', 'autocannon.s3.r20'],
+    ['autocannon.ultra.s1.r5', 'autocannon.s1.r5'],
+    ['laser.heavy.s3', 'laser.s3'],
+    ['pulse.er.s3', 'pulse.s3'],
+    ['missile.mrm.s3.r20', 'missile.lrm.s3.r20'],
+    ['artillery.s3', undefined],
+  ] as const)('draws %s as %s', (style, expected) => {
+    expect(modelledStyle(style, modelled)).toBe(expected);
+  });
+});
