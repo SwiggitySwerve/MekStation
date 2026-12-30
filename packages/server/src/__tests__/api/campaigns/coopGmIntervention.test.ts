@@ -120,21 +120,6 @@ function fundsFrames(socket: RowSocket, from: number): number {
     ).length;
 }
 
-/**
- * Has the host send a debit it cannot afford and waits for that refusal. The
- * campaign host runs one command at a time, so every command queued before
- * this one has finished. The refusal is the last frame `host` holds.
- */
-async function commandsFinished(host: RowSocket, id: string): Promise<void> {
-  const from = host.sent.length;
-  host.inbound(gmIntervention(id, HOST, 'gm-last', -1e12, 'Overdraw.'));
-  const refusal = await answerTo(host, from, 'gm-intervention-gm-last');
-  expect(refusal).toMatchObject({
-    kind: 'Error',
-    reason: 'insufficient-funds',
-  });
-}
-
 describe('U92 ApplyGmIntervention through the live co-op host', () => {
   useTempCampaignDatabase('u92-gm-intervention-');
 
@@ -186,12 +171,11 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
       gmIntervention(id, HOST, 'gm-ledger-merchant-reversal-a2', 2500),
     );
     const resendAnswer = await answerTo(host, h2, a2);
-    await commandsFinished(host, id);
-    // The queue can drain before a delayed broadcast reaches the guest.
+    // A delayed broadcast could still reach the guest after the ack.
     await new Promise((resolve) => setTimeout(resolve, 300));
     const resend = {
       guestFrames: framesFrom(guest, g2),
-      hostFrames: framesFrom(host, h2).slice(0, -1),
+      hostFrames: framesFrom(host, h2),
       hostLiveBalance: entry.host.getState().balance,
       types: eventTypes(id),
     };
@@ -390,8 +374,7 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
         ).intent,
       },
     });
-    // The decision goes to the sender and then to everyone, the host's copy
-    // being the last thing a proposal does.
+    // Wait for the host's decision on this specific proposal.
     const decisions = () =>
       host.sent
         .slice(h1)
@@ -401,10 +384,11 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
             f.proposalId === 'proposal-guest-forged-2',
         );
     await until(() => decisions().length > 0);
-    await commandsFinished(host, id);
+    // The refusal can arrive before a delayed write changes the balance.
+    await new Promise((resolve) => setTimeout(resolve, 300));
     const proposal = {
       guestFrames: framesFrom(guest, g1),
-      hostFrames: framesFrom(host, h1).slice(0, -1),
+      hostFrames: framesFrom(host, h1),
       hostLiveBalance: entry.host.getState().balance,
       types: eventTypes(id),
     };

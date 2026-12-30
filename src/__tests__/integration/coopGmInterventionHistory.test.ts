@@ -141,6 +141,8 @@ describe('U97 a co-op GM funds correction reaches the record intervention histor
     const h1 = host.sent.length;
     host.inbound(gmIntervention(id, 'gm-ledger-merchant-reversal-u97a', 2500));
     const resendAnswer = await answerTo(host, h1, u97a);
+    // A second commit could arrive after the host acknowledged the resend.
+    await new Promise((resolve) => setTimeout(resolve, 300));
     const afterResend = await recordHistory(id);
 
     const h2 = host.sent.length;
