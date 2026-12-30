@@ -70,8 +70,8 @@
   color: var(--tactical-danger);
 }
 @media (pointer: fine) and (min-width: 1024px) and (min-height: 540px) {
-  .action[data-battle-step],
-  [data-battle-playback] .action {
+  .action[data-battle-step]:not([data-demo-step-controls] *),
+  [data-battle-playback] .action:not([data-demo-step-controls] *) {
     min-height: 32px;
     min-width: 32px;
   }

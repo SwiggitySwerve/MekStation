@@ -53,7 +53,10 @@ import {
   projectTokenEventState,
   projectTokenThermalState,
 } from './UnitTokenForType.projectors';
-import { renderUnitTokenForType } from './UnitTokenForType.renderers';
+import {
+  renderUnitTokenForType,
+  TokenDamageFeedback,
+} from './UnitTokenForType.renderers';
 import {
   isometricVisibilityLabel,
   renderTimeToken,
@@ -256,12 +259,19 @@ function KnownUnitToken({
 
   // Only visible passengers ride on the host. A stale contact belongs at
   // its recorded hex, with no link to the live carrier.
-  if (
-    visibleToViewer &&
-    isBattleArmorPassengerToken(token) &&
-    findBattleArmorPassengerHost(token, allTokens)
-  ) {
-    return null;
+  if (visibleToViewer && isBattleArmorPassengerToken(token)) {
+    const host = findBattleArmorPassengerHost(token, allTokens);
+    if (host)
+      return isTokenVisibleToViewer(host) ? (
+        <TokenDamageFeedback
+          mounted
+          unitId={token.unitId}
+          eventState={eventState}
+          past={pastState}
+          wreck={token.isDestroyed || eventState.destroyed}
+          shutdown={thermalVisualState.isShutdown}
+        />
+      ) : null;
   }
 
   // The places of a shared hex turn with the camera, not with the board.

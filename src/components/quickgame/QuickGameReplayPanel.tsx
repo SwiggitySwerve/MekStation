@@ -42,9 +42,9 @@ export interface IQuickGameReplayPanelProps {
   readonly gameId: string;
   /** In-memory game event log (typically `game.events`). */
   readonly events: readonly IGameEvent[];
-  readonly title?: string;
-  readonly returnTo?: 'library' | 'results';
-  readonly onClose?: () => void;
+  readonly title: string;
+  readonly returnTo: 'library' | 'results';
+  readonly onClose: () => void;
 }
 
 // =============================================================================
@@ -100,18 +100,14 @@ export function QuickGameReplayPanel({
           <ReplayHeader
             gameId={gameId}
             back={
-              onClose && (
-                <BattleAction
-                  label={
-                    returnTo === 'library'
-                      ? 'Back to Library'
-                      : 'Back to Results'
-                  }
-                  data-testid={`back-to-${returnTo}`}
-                  icon="arrow-left"
-                  onClick={onClose}
-                />
-              )
+              <BattleAction
+                label={
+                  returnTo === 'library' ? 'Back to Library' : 'Back to Results'
+                }
+                data-testid={`back-to-${returnTo}`}
+                icon="arrow-left"
+                onClick={onClose}
+              />
             }
             inResults={returnTo === 'results'}
             title={title}
@@ -148,14 +144,14 @@ export function QuickGameReplayPanel({
   );
 
   // The host keeps its selection and scroll position while the map uses the viewport.
-  if (!onClose) return stage;
   return (
     <BattleLayer
       at="playback"
       ref={dialog}
-      aria-label={title ?? 'Game Replay'}
+      aria-label={title}
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden"
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose();
       }}

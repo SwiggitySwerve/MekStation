@@ -542,6 +542,96 @@ describe('event projectors fail closed', () => {
     ]);
   });
 
+  it.each(['left_torso', 'left_torso_rear'])(
+    'only counts the hit that took %s, then transfers through the lost arm and shell',
+    (torso) => {
+      const opening = gameEvent('start', GameEventType.GameCreated, {
+        units: [
+          {
+            id: 'enemy',
+            armorByLocation: {
+              left_arm: 20,
+              left_torso: 5,
+              left_torso_rear: 5,
+              center_torso: 10,
+            },
+            structureByLocation: {
+              left_arm: 10,
+              left_torso: 3,
+              center_torso: 12,
+            },
+          },
+        ],
+      });
+      const hit = (
+        location: string,
+        armorRemaining = 0,
+        structureRemaining = 0,
+      ) =>
+        gameEvent(location, GameEventType.DamageApplied, {
+          unitId: 'enemy',
+          location,
+          damage: 10,
+          armorRemaining,
+          structureRemaining,
+        });
+      const log = [
+        opening,
+        hit(torso),
+        gameEvent('gone', GameEventType.LocationDestroyed, {
+          unitId: 'enemy',
+          location: torso,
+        }),
+        ...[
+          hit('left_arm'),
+          hit('left_torso_rear'),
+          hit('left_torso'),
+          hit('center_torso', 5, 12),
+        ].map((event) => ({ ...event, turn: 2 })),
+      ];
+      const amounts = (round: number) =>
+        projectEvents(
+          'enemy',
+          log,
+          { visibleToViewer: true },
+          round,
+        ).damageEntries.map((d) => d.amount);
+      expect(amounts(1)).toEqual([8]);
+      expect(amounts(2)).toEqual([5]);
+    },
+  );
+
+  it('shares aircraft structural integrity between arcs and excludes overkill', () => {
+    const log = [
+      gameEvent('start', GameEventType.GameCreated, {
+        units: [
+          {
+            id: 'enemy',
+            armorByLocation: { nose: 1, aft: 2 },
+            structureByLocation: { si: 6 },
+          },
+        ],
+      }),
+      ...['nose', 'aft'].map((location, i) =>
+        gameEvent(location, GameEventType.DamageApplied, {
+          unitId: 'enemy',
+          location,
+          damage: 20,
+          armorRemaining: 0,
+          structureRemaining: i === 0 ? 4 : 0,
+        }),
+      ),
+    ];
+    expect(
+      projectEvents(
+        'enemy',
+        log,
+        { visibleToViewer: true },
+        1,
+      ).damageEntries.map((d) => d.amount),
+    ).toEqual([3, 6]);
+  });
+
   it('counts actual computer-round losses once through transfer and overkill', () => {
     const opening = gameEvent('start', GameEventType.GameCreated, {
       units: [

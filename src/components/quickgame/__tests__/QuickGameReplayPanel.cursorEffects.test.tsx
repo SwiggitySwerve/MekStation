@@ -99,7 +99,15 @@ const events: readonly IGameEvent[] = [
 
 it('renders combat effects only when the replay cursor reaches them and clears them on rewind', async () => {
   const user = userEvent.setup();
-  render(<QuickGameReplayPanel events={events} gameId="cursor-effects" />);
+  render(
+    <QuickGameReplayPanel
+      title="Quick Game"
+      returnTo="results"
+      onClose={jest.fn()}
+      events={events}
+      gameId="cursor-effects"
+    />,
+  );
 
   expect(screen.getByText(/Event 1 of 2/)).toBeInTheDocument();
   expect(screen.queryByTestId('attack-effect-event-future-attack')).toBeNull();

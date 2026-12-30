@@ -27,23 +27,38 @@ const FEEDBACK_RING_RADIUS = HEX_SIZE * 0.7;
  * Pilot-wound flash, critical-hit burst and damage numbers, painted over the
  * token of every unit type. All are pointer-events:none.
  */
-function TokenDamageFeedback({
+export function TokenDamageFeedback({
+  mounted = false,
   unitId,
   wreck,
   shutdown,
   eventState,
   past,
 }: {
+  readonly mounted?: boolean;
   readonly unitId: string;
   readonly wreck: boolean;
   readonly shutdown: boolean;
   readonly eventState: IUnitEventState;
   readonly past: IUnitEventState;
-}): React.ReactElement {
+}): React.ReactElement | null {
   // On the tabletop the map's label layer puts a name tag above the unit.
   const tabletop = useTabletopProjection();
   const unconscious = !wreck && !eventState.killed && eventState.unconscious;
   const tagged = React.useContext(PublishTagFeedback) !== null;
+  const readings = (
+    <DamageFloater
+      unitId={unitId}
+      killed={eventState.killed}
+      shutdown={!wreck && shutdown}
+      unconscious={unconscious}
+      entries={eventState.damageEntries}
+      nameTagAbove={tabletop !== null}
+    />
+  );
+  // The badge on the carrier owns the figure. Only publish the passenger's
+  // readings here, so its damage uses the same playhead and dwell time.
+  if (mounted) return tagged ? readings : null;
   return (
     <>
       <PilotWoundFlash
@@ -60,14 +75,7 @@ function TokenDamageFeedback({
         pastCount={past.critCount}
         radius={FEEDBACK_RING_RADIUS}
       />
-      <DamageFloater
-        unitId={unitId}
-        killed={eventState.killed}
-        shutdown={!wreck && shutdown}
-        unconscious={unconscious}
-        entries={eventState.damageEntries}
-        nameTagAbove={tabletop !== null}
-      />
+      {readings}
     </>
   );
 }

@@ -5,6 +5,7 @@ import type {
   IDamageAppliedPayload,
   IGameEvent,
   IHeatPayload,
+  ILocationDestroyedPayload,
   IMotiveDamagedPayload,
   IPilotHitPayload,
   IPilotWakeUpRolledPayload,
@@ -20,9 +21,11 @@ import { GameEventType } from '@/types/gameplay';
 import {
   getFrontCombatLocation,
   isRearCombatLocation,
+  torsoStructureMirror,
 } from '@/types/gameplay/CombatLocationHelpers';
 import { getHeatTransitionFromPayload } from '@/utils/effects/heatVisualMap';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
+import { getArmForSideTorso } from '@/utils/gameplay/torsoLoss';
 
 import type { IUnitEventState } from './tokenTypes';
 
@@ -64,21 +67,38 @@ function computerLosses(unitId: string, events: readonly IGameEvent[]) {
   if (!unit?.armorByLocation || !unit.structureByLocation) return;
   const armor = new Map(Object.entries(unit.armorByLocation));
   const structure = new Map(Object.entries(unit.structureByLocation));
-  return (hit: IDamageAppliedPayload) => {
+  // A severed arm and the other armor arc fall away without taking a
+  // hit. Later transfers through them must start from zero.
+  function lose(location: string) {
+    for (const part of [
+      location,
+      torsoStructureMirror(location),
+      getArmForSideTorso(location),
+    ]) {
+      if (!part) continue;
+      armor.set(part, 0);
+      structure.set(part, 0);
+    }
+  }
+  function damage(hit: IDamageAppliedPayload) {
     const { location, armorRemaining, structureRemaining } = hit;
-    const front = isRearCombatLocation(location)
-      ? getFrontCombatLocation(location)
-      : location;
-    const shell = armor.get(location);
+    const front = structure.has('si')
+      ? 'si'
+      : isRearCombatLocation(location)
+        ? getFrontCombatLocation(location)
+        : location;
+    const shell = armor.get(location) ?? (front === 'si' ? 0 : undefined);
     const internal = structure.get(front);
     armor.set(location, armorRemaining);
     structure.set(front, structureRemaining);
+    if (hit.locationDestroyed) lose(location);
     if (shell === undefined || internal === undefined) return hit.damage;
     return (
       Math.max(0, shell - armorRemaining) +
       Math.max(0, internal - structureRemaining)
     );
-  };
+  }
+  return { damage, lose };
 }
 
 /**
@@ -115,12 +135,17 @@ export function projectEvents(
 
   for (const event of events) {
     switch (event.type) {
+      case GameEventType.LocationDestroyed: {
+        const p = event.payload as ILocationDestroyedPayload;
+        if (p.unitId === unitId) losses?.lose(p.location);
+        break;
+      }
       case GameEventType.DamageApplied: {
         const p = event.payload as IDamageAppliedPayload;
         if (p.unitId !== unitId) break;
         // Critical effects still read every witnessed event. Only the number
         // in the name tag is limited to this round.
-        const amount = losses?.(p) ?? p.damage;
+        const amount = losses?.damage(p) ?? p.damage;
         if (
           damageRound === undefined ||
           (event.turn === damageRound && amount > 0)

@@ -20,7 +20,7 @@ interface ITagFeedback {
   readonly unconscious: boolean;
 }
 
-type Feedback = ReadonlyMap<string, ITagFeedback>;
+export type Feedback = ReadonlyMap<string, ITagFeedback>;
 export const TagFeedback = createContext<Feedback>(new Map());
 export const PublishTagFeedback = createContext<React.Dispatch<
   React.SetStateAction<Feedback>

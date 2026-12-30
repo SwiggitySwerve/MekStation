@@ -18,6 +18,14 @@ const row = (fields: Partial<IReplayLogRow>): IReplayLogRow => ({
   ...fields,
 });
 
+it('gives the deployment row one title when its sign says the whole sentence', () => {
+  const text = 'Forces deployed';
+  const { getAllByTitle } = render(
+    <BattleLogRow row={row({ text, sentence: text })} highlight="deployed" />,
+  );
+  expect(getAllByTitle(text)).toHaveLength(1);
+});
+
 it.each<[Partial<IReplayLogRow>, string]>([
   [{ text: 'Forces deployed' }, '<force> Forces deployed'],
   [

@@ -91,7 +91,7 @@ export function BattleLogRow({
       iconClassName={
         found ? MARKED : (sign?.className ?? getIconColor(row.icon))
       }
-      iconTitle={sign?.word}
+      iconTitle={sign?.word === row.sentence ? undefined : sign?.word}
       actor={party(row.actor ?? player, highlight, viewer)}
       text={
         sign ? (

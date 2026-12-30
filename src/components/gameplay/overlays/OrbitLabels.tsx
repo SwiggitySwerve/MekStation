@@ -32,6 +32,11 @@ import {
   liesProne,
   PRONE_WORD,
 } from '../tabletop/TabletopLabels.tag';
+import {
+  feedbackText,
+  statusWidth,
+  type Feedback,
+} from '../tabletop/TagFeedback';
 
 const plate = LABEL_PLATE_COMPACT;
 const origin = { x: 0, y: 0 };
@@ -61,6 +66,7 @@ export function orbitLabels(
   board: IBoard3D,
   measure: LabelTextMeasure | null,
   bands?: readonly IMovementBandCell[],
+  feedback?: Feedback,
 ): IOrbitLabels {
   const visible = tokens.filter(isTokenVisibleToViewer);
   const names = deriveLabelNames(visible);
@@ -70,8 +76,12 @@ export function orbitLabels(
       const token = units.get(piece.unitId);
       const name = names.get(piece.unitId);
       if (!name || !token || piece.dimmed) return [];
-      const text = name.full + (liesProne(token) ? PRONE_WORD : '');
-      const width = plateWidth(text, plate, measure);
+      const reading = feedback?.get(piece.unitId);
+      const text =
+        name.full +
+        (liesProne(token) ? PRONE_WORD : '') +
+        feedbackText(reading);
+      const width = plateWidth(text, plate, measure) + statusWidth(reading);
       return [
         {
           piece,

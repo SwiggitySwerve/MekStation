@@ -10,6 +10,7 @@ import {
   DamagePlayheadContext,
 } from '@/components/gameplay/DamageFloater';
 import { REDUCED_MOTION_QUERY } from '@/hooks/useReducedMotion';
+import { TokenUnitType } from '@/types/gameplay';
 
 import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 
@@ -308,6 +309,94 @@ describe('effects when a battle opens', () => {
         '[data-icon-name="power"],[data-icon-name="unconscious"]',
       ),
     ).toBeNull();
+  });
+
+  it('keeps readings on a visible passenger without a plate and clears them in fog', () => {
+    const view = (events: readonly IGameEvent[], hidden = false) => (
+      <ComputerDamageContext.Provider value>
+        <HexMapDisplay
+          projectionMode="tabletop"
+          radius={3}
+          selectedHex={null}
+          tokens={[
+            attacker,
+            {
+              ...target,
+              position: attacker.position,
+              unitType: TokenUnitType.BattleArmor,
+              mountedOn: 'attacker',
+              trooperCount: 4,
+              ...(hidden
+                ? {
+                    fogStatus: 'lastKnown' as const,
+                    lastKnownPosition: attacker.position,
+                  }
+                : {}),
+            },
+          ]}
+          events={events}
+        />
+      </ComputerDamageContext.Provider>
+    );
+    const { rerender } = render(view([created]));
+    const events = [
+      created,
+      ...volley(1),
+      makeEvent(
+        GameEventType.ShutdownCheck,
+        {
+          unitId: 'target',
+          heatLevel: 18,
+          targetNumber: 6,
+          roll: 4,
+          shutdownOccurred: true,
+        },
+        5,
+      ),
+      makeEvent(
+        GameEventType.PilotHit,
+        {
+          unitId: 'target',
+          totalWounds: 2,
+          wounds: 1,
+          source: 'head_hit',
+          consciousnessCheckRequired: true,
+          consciousnessCheckPassed: false,
+        },
+        6,
+      ),
+    ];
+    rerender(view(events));
+    advance(100);
+    const reading = screen.getByTestId('loose-feedback');
+    expect(reading).toHaveTextContent('-12 LA');
+    expect(
+      reading.querySelector('[data-icon-name="power"]'),
+    ).toBeInTheDocument();
+    expect(
+      reading.querySelector('[data-icon-name="unconscious"]'),
+    ).toBeInTheDocument();
+    const killed = [
+      ...events,
+      makeEvent(
+        GameEventType.PilotHit,
+        {
+          unitId: 'target',
+          totalWounds: 6,
+          wounds: 4,
+          source: 'head_hit',
+          consciousnessCheckRequired: false,
+        },
+        7,
+      ),
+    ];
+    rerender(view(killed));
+    expect(screen.getByTestId('loose-feedback')).toHaveTextContent(
+      /pilot killed/i,
+    );
+    rerender(view(killed, true));
+    expect(screen.queryByTestId('loose-feedback')).toBeNull();
+    expect(screen.queryByTestId('damage-floater-entry')).toBeNull();
   });
 
   it('keeps computer damage and pilot loss inside the measured tabletop tag', () => {
