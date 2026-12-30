@@ -411,7 +411,12 @@ describe('the page of a co-op mission with hidden information', () => {
       }),
     });
     fireEvent.click(screen.getByRole('button', { name: 'Rewind Battle…' }));
-    const warning = await screen.findByTestId('gm-rewind-learned');
+    // Rendering the hosted board with the preview can take over a second in CI.
+    const warning = await screen.findByTestId(
+      'gm-rewind-learned',
+      {},
+      { timeout: 10_000 },
+    );
     expect(warning).toHaveTextContent('Your Company');
     expect(warning).toHaveTextContent(/Found 1 unit: \w/);
     expect(warning).not.toHaveTextContent(/red-1|Unidentified/);
