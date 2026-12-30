@@ -13,11 +13,14 @@ export function MapLegends({
   mpLegend,
   onMovementModeSelect,
   svgRef,
+  framed,
   viewportWidth,
 }: Pick<HexMapDisplayProps, 'mpLegend' | 'onMovementModeSelect'> & {
   /** Another view draws the board, so the map paints no colours. */
   readonly boardOverridden: boolean;
   readonly svgRef: React.RefObject<SVGSVGElement | null>;
+  /** The map has drawn its board, so there are marks to read. */
+  readonly framed?: boolean;
   readonly viewportWidth?: number;
 }): React.ReactElement {
   const compact = useBattleSurface();
@@ -33,6 +36,7 @@ export function MapLegends({
     return (
       <MapPaintKey
         svgRef={svgRef}
+        framed={framed}
         viewportWidth={viewportWidth}
         choice={choice}
         movementKey={<MapMovementPointLegend {...mpLegend} inMapKey />}
@@ -41,6 +45,7 @@ export function MapLegends({
   const paintKey = (!boardOverridden || (compact && mpLegend)) && (
     <MapPaintKey
       svgRef={svgRef}
+      framed={framed}
       viewportWidth={viewportWidth}
       choice={choice}
       inMovementLegend={Boolean(mpLegend) && !compact}
@@ -71,7 +76,7 @@ export function MapLegends({
       </BattleOutlet>
       {mpLegend && compact.marks && !boardOverridden && (
         <BattleOutlet into="marks">
-          <MapMarkKey svgRef={svgRef} />
+          <MapMarkKey svgRef={svgRef} framed={framed} />
         </BattleOutlet>
       )}
     </>

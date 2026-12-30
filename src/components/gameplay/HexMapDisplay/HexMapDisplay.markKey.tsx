@@ -106,10 +106,12 @@ function useGivesWay(
 
 export function MapMarkKey({
   svgRef,
+  framed,
 }: {
   readonly svgRef: React.RefObject<SVGSVGElement | null>;
+  readonly framed?: boolean;
 }): React.ReactElement | null {
-  const drawn = usePaintedMarks(svgRef, readMarks);
+  const drawn = usePaintedMarks(svgRef, readMarks, framed);
   const key = useGivesWay(svgRef, drawn);
   if (!drawn) return null;
   const marks = drawn.split(' ');

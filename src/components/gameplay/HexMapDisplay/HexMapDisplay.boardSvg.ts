@@ -25,6 +25,21 @@ export function boardSvgStyle(
   } as React.CSSProperties;
 }
 
+/**
+ * The board's svg. It is there from the first commit, empty until the default
+ * camera has been fitted (`framed`), so the hexes are drawn once, at the
+ * heading that fit picks.
+ */
+export function BoardSvg({
+  framed,
+  children,
+  ...svg
+}: React.ComponentProps<'svg'> & {
+  readonly framed?: boolean;
+}): React.ReactElement {
+  return React.createElement('svg', svg, framed && children);
+}
+
 export const BOARD_FOCUS_RING_CLASS =
   'not-focus-visible:outline-none focus-visible:outline-offset-[calc(-2px_-_var(--map-overscan,0px))]';
 
