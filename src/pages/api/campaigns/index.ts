@@ -17,7 +17,7 @@ import {
   CAMPAIGN_LIST_OMISSIONS_HEADER,
   encodeCampaignListOmissions,
 } from '@/lib/campaign/persistence/campaignListOmissions';
-import { readCampaignRows } from '@/services/campaignPersistence/campaignRows';
+import { readCampaignList } from '@/services/campaignPersistence/campaignList';
 
 type ErrorResponse = { error: string };
 
@@ -35,13 +35,7 @@ export default async function handler(
   }
 
   try {
-    const rows = readCampaignRows();
-    const { summaries, omitted } =
-      rows.length === 0
-        ? { summaries: [], omitted: [] }
-        : (
-            await import('@/services/campaignPersistence/CampaignReads')
-          ).summarizeCampaignRows(rows);
+    const { summaries, omitted } = await readCampaignList();
     // Always set the header (including `[]`) so clients can tell a
     // current server from one that never advertised omissions.
     res.setHeader(

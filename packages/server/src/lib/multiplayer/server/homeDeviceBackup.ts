@@ -12,6 +12,7 @@ import {
   fsyncFile,
   publishDirectory,
 } from '@/services/persistence/cutover/sqlite/sqliteCopyFiles';
+import { databaseVersion } from '@/services/persistence/sqliteSchema';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 const JOURNAL = 'mekstation.db';
@@ -23,18 +24,6 @@ export interface IHomeDeviceBackup {
   readonly matchVersion: string;
   readonly directory: string;
   readonly hashes: string;
-}
-
-// data_version sees commits by other connections. On the same handle,
-// total_changes sees row writes and the header fields cover schema updates.
-function version(db: Database.Database): string {
-  return [
-    db.pragma('data_version', { simple: true }),
-    db.prepare('SELECT total_changes()').pluck().get(),
-    db.pragma('schema_version', { simple: true }),
-    db.pragma('user_version', { simple: true }),
-    db.pragma('application_id', { simple: true }),
-  ].join(':');
 }
 
 async function hashes(directory: string): Promise<string> {
@@ -90,8 +79,8 @@ export async function backupBeforeHomeDevices(
   if (
     pending?.main === main &&
     (await intact(pending)) &&
-    pending.mainVersion === version(main) &&
-    pending.matchVersion === version(matches)
+    pending.mainVersion === databaseVersion(main) &&
+    pending.matchVersion === databaseVersion(matches)
   )
     return pending;
   const parent = path.dirname(matches.name);
@@ -102,8 +91,8 @@ export async function backupBeforeHomeDevices(
   try {
     // Pin both WAL snapshots in this turn of the server. The live handles
     // can keep writing while SQLite copies the files on separate readers.
-    const mainVersion = version(main);
-    const matchVersion = version(matches);
+    const mainVersion = databaseVersion(main);
+    const matchVersion = databaseVersion(matches);
     const journal = new Database(main.name, { readonly: true });
     let battles: Database.Database | undefined;
     try {
