@@ -1,12 +1,16 @@
 import { act, renderHook } from '@testing-library/react';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server.node';
 
 import { armMountTrial, weaponMounts } from '../catalog';
 import {
   effectiveChoices,
   setMiniatureChoice,
+  setMiniaturePaint,
   setMountSwitch,
   useEffectiveMiniatureChoices,
   useMiniatureChoices,
+  useMiniaturePaint,
   useMountSwitch,
 } from '../preferences';
 
@@ -166,5 +170,99 @@ describe('effective choices', () => {
     expect(result.current.get(wasp)).toBe(base);
     act(() => setMiniatureChoice(wasp, ''));
     expect(result.current.get(wasp)).toBeUndefined();
+  });
+});
+
+describe('force paint', () => {
+  const key = 'mekstation.miniatures.paint.v1';
+  const team = { kind: 'team' } as const;
+  const house = { kind: 'faction', code: 'FS' } as const;
+  const custom = { kind: 'custom', armor: '#abcd01', trim: '#fefe00' } as const;
+
+  it('renders the team choice on the server even when the browser has a preset', () => {
+    localStorage.setItem(key, JSON.stringify(house));
+    function Probe() {
+      return useMiniaturePaint().kind;
+    }
+    expect(renderToString(createElement(Probe))).toBe('team');
+    expect(renderHook(useMiniaturePaint).result.current).toEqual(house);
+  });
+
+  it('saves only the paint, normalizes colors and resets independently of models and mounts', () => {
+    act(() => setMiniatureChoice(wasp, base));
+    act(() => setMountSwitch(true));
+    const { result, rerender, unmount } = renderHook(useMiniaturePaint);
+    expect(result.current).toEqual(team);
+    act(() => setMiniaturePaint({ ...custom, armor: '#AbCd01' }));
+    expect(result.current).toEqual(custom);
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual(custom);
+    const saved = result.current;
+    rerender();
+    expect(result.current).toBe(saved);
+    unmount();
+    const restored = renderHook(useMiniaturePaint);
+    expect(restored.result.current).toEqual(custom);
+    act(() => setMiniaturePaint(house));
+    expect(restored.result.current).toEqual(house);
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual(house);
+    act(() => setMiniaturePaint(team));
+    expect(restored.result.current).toEqual(team);
+    expect(localStorage.getItem(switchKey)).toBe('on');
+    expect(
+      JSON.parse(localStorage.getItem('mekstation.miniatures.v1')!),
+    ).toEqual({ [wasp]: base });
+  });
+
+  it.each([
+    '{',
+    'null',
+    '[]',
+    '"team"',
+    '{"kind":"unknown"}',
+    '{"kind":"faction","code":"__proto__"}',
+    '{"kind":"custom","armor":"#11223a"}',
+    '{"kind":"custom","armor":"#123","trim":"#ffffff"}',
+    '{"kind":"custom","armor":"#123456","trim":"#ffffff00"}',
+    '{"kind":"custom","armor":"#123456","trim":["#ffffff"]}',
+  ])('defaults to team colors for invalid storage %s', (raw) => {
+    localStorage.setItem(key, raw);
+    expect(renderHook(useMiniaturePaint).result.current).toEqual(team);
+  });
+
+  it('rejects unsupported codes and non-hex writes and discards unrelated fields', () => {
+    const { result } = renderHook(useMiniaturePaint);
+    const extra = { ...custom, unitId: 'private' };
+    act(() => setMiniaturePaint(extra));
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual(custom);
+    for (const invalid of [
+      { ...custom, armor: 'red' },
+      { ...house, code: 'bogus' },
+    ]) {
+      act(() => setMiniaturePaint(house));
+      act(() => setMiniaturePaint(invalid));
+      expect(result.current).toEqual(team);
+      expect(JSON.parse(localStorage.getItem(key)!)).toEqual(team);
+    }
+  });
+
+  it('keeps temporary paint when writes fail and follows other tabs including clear', () => {
+    const { result } = renderHook(useMiniaturePaint);
+    const set = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('quota');
+      });
+    try {
+      act(() => setMiniaturePaint(custom));
+      expect(result.current).toEqual(custom);
+    } finally {
+      set.mockRestore();
+    }
+    fromOtherTab(switchKey, 'on');
+    expect(result.current).toEqual(custom);
+    fromOtherTab(key, JSON.stringify(house));
+    expect(result.current).toEqual(house);
+    fromOtherTab(null);
+    expect(result.current).toEqual(team);
   });
 });

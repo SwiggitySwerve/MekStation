@@ -51,26 +51,80 @@ const [item] = workshopItems([
   },
 ]);
 
-const region = () => screen.getByRole('region', { name: 'Model comparison' });
+const region = () => screen.getByRole('region', { name: 'Model Comparison' });
 const stage = () =>
   Array.from(region().querySelectorAll('svg[data-sculpt]')).filter(
-    (svg) => !svg.closest('[aria-label="Map-size sample"]'),
+    (svg) => !svg.closest('[aria-label="Map Size Sample"]'),
   );
 const toggle = () => screen.getByRole('button', { name: 'Silhouette' });
 
 describe('workshop silhouette mode', () => {
+  it('paints studio, map and sample pixels while preserving the team base, opponent and wreck', () => {
+    withMiniatureCanvas((frames) => {
+      const loadStock = jest.fn(async () => []);
+      const view = render(
+        <ModelComparison item={item} loadStock={loadStock} />,
+      );
+      fireEvent.click(screen.getByText('View'));
+      const paintedGreen = (svg: Element) => {
+        const url = svg.querySelector('image')!.getAttribute('href')!;
+        const pixels = frames[Number(url.split(',')[1]) - 1];
+        return pixels.some(
+          (g, i) =>
+            i % 4 === 1 && g > pixels[i - 1] + 80 && g > pixels[i + 1] + 80,
+        );
+      };
+      const base = () => stage()[0].querySelector('ellipse[stroke]')!.outerHTML;
+      const teamBase = base();
+      expect(stage().map(paintedGreen)).toEqual([false]);
+      const paint = screen.getByRole('combobox', { name: 'Force Paint' });
+      expect(paint).toHaveDisplayValue('Team Colors');
+      fireEvent.change(paint, { target: { value: 'custom' } });
+      fireEvent.change(screen.getByLabelText('Armor'), {
+        target: { value: '#00ff00' },
+      });
+      expect(stage().map(paintedGreen)).toEqual([true]);
+      expect(base()).toBe(teamBase);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Compare Current Map' }),
+      );
+      expect(stage().map(paintedGreen)).toEqual([true, true]);
+      fireEvent.click(toggle());
+      const sample = screen.getByLabelText('Map Size Sample');
+      expect(paintedGreen(sample.querySelector('svg')!)).toBe(true);
+      fireEvent.click(toggle());
+      const opponent = screen.getByRole('button', { name: 'Opposing Colors' });
+      fireEvent.click(opponent);
+      expect(stage().map(paintedGreen)).toEqual([false, false]);
+      fireEvent.click(opponent);
+      expect(stage().map(paintedGreen)).toEqual([true, true]);
+      fireEvent.change(screen.getByRole('combobox', { name: 'Pose' }), {
+        target: { value: MechPosture.Wrecked },
+      });
+      expect(stage().map(paintedGreen)).toEqual([false, false]);
+      fireEvent.click(screen.getByRole('button', { name: 'Reset View' }));
+      expect(stage().map(paintedGreen)).toEqual([true]);
+      fireEvent.click(screen.getByRole('button', { name: 'Use Team Colors' }));
+      expect(stage().map(paintedGreen)).toEqual([false]);
+      expect(paint).toHaveDisplayValue('Team Colors');
+      expect(loadStock).toHaveBeenCalledTimes(1);
+      view.unmount();
+    });
+  });
+
   it('keeps the painted artist comparison and toggles map comparison', () => {
     withMiniatureCanvas(() => {
       render(<ModelComparison item={item} />);
+      fireEvent.click(screen.getByText('View'));
       expect(toggle()).toHaveAttribute('aria-pressed', 'false');
       expect(stage()).toHaveLength(1);
       expect(stage().map((svg) => svg.getAttribute('data-sculpt'))).toEqual([
         'candidate',
       ]);
       expect(region().querySelector('[data-silhouette]')).toBeNull();
-      expect(screen.queryByLabelText('Map-size sample')).toBeNull();
+      expect(screen.queryByLabelText('Map Size Sample')).toBeNull();
       fireEvent.click(
-        screen.getByRole('button', { name: 'Compare current map' }),
+        screen.getByRole('button', { name: 'Compare Current Map' }),
       );
       expect(stage()).toHaveLength(2);
       expect(stage().map((svg) => svg.getAttribute('data-sculpt'))).toEqual([
@@ -83,16 +137,19 @@ describe('workshop silhouette mode', () => {
   it('shows the artist model as a flat silhouette plus a map-size sample', () => {
     withMiniatureCanvas(() => {
       render(<ModelComparison item={item} />);
+      fireEvent.click(screen.getByText('View'));
       fireEvent.click(
-        screen.getByRole('button', { name: 'Compare current map' }),
+        screen.getByRole('button', { name: 'Compare Current Map' }),
       );
       fireEvent.click(toggle());
       expect(toggle()).toHaveAttribute('aria-pressed', 'true');
       expect(stage()).toHaveLength(2);
       for (const svg of stage())
         expect(svg).toHaveAttribute('data-silhouette', 'true');
-      const sample = screen.getByLabelText('Map-size sample');
-      expect(within(sample).getByText(/Map size/)).toBeInTheDocument();
+      const sample = screen.getByLabelText('Map Size Sample');
+      expect(
+        within(sample).getByText('Map Size · Painted And Silhouette'),
+      ).toBeInTheDocument();
       const svgs = Array.from(sample.querySelectorAll('svg[data-sculpt]'));
       expect(svgs.map((s) => s.getAttribute('data-sculpt'))).toEqual([
         'candidate',
@@ -106,20 +163,21 @@ describe('workshop silhouette mode', () => {
     });
   });
 
-  it('works from the keyboard and leaves with Escape or Reset view', async () => {
+  it('works from the keyboard and leaves with Escape or Reset View', async () => {
     const user = userEvent.setup();
     render(<ModelComparison item={item} />);
+    await user.click(screen.getByText('View'));
     toggle().focus();
     await user.keyboard('{Enter}');
     expect(toggle()).toHaveAttribute('aria-pressed', 'true');
     await user.keyboard('{Escape}');
     expect(toggle()).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByLabelText('Map-size sample')).toBeNull();
+    expect(screen.queryByLabelText('Map Size Sample')).toBeNull();
     await user.keyboard(' ');
     expect(toggle()).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', { name: 'Reset view' }));
+    await user.click(screen.getByRole('button', { name: 'Reset View' }));
     expect(toggle()).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByLabelText('Map-size sample')).toBeNull();
+    expect(screen.queryByLabelText('Map Size Sample')).toBeNull();
   });
 
   it('draws the artist silhouette independent of paint and team colours', () => {

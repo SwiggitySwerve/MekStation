@@ -8,14 +8,37 @@ const SCRIPT_PATH = path.resolve(
   process.cwd(),
   'scripts/validate-units/validate-bv.ts',
 );
-const NPX = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
+// Preloaded into the validator: lists the modules it loaded when it exits.
+const LIST_LOADED_MODULES = `
+process.on('exit', () => {
+  const { _cache } = require('node:module');
+  require('node:fs').writeFileSync(
+    __dirname + '/loaded.json',
+    JSON.stringify(Object.keys(_cache)),
+  );
+});
+`;
+
+/** Runs the real command and tells whether it loaded the BV calculator. */
 function runValidateBv(args: string[]) {
-  return spawnSync(NPX, ['tsx', SCRIPT_PATH, ...args], {
-    cwd: process.cwd(),
-    encoding: 'utf-8',
-    shell: process.platform === 'win32',
-  });
+  const probeDir = makeTempFolder('validate-bv-loaded-');
+  const probe = path.join(probeDir, 'list-loaded-modules.cjs');
+  fs.writeFileSync(probe, LIST_LOADED_MODULES);
+  const result = spawnSync(
+    process.execPath,
+    ['--require', probe, '--import', 'tsx', SCRIPT_PATH, ...args],
+    { cwd: process.cwd(), encoding: 'utf-8' },
+  );
+  const loaded: string[] = JSON.parse(
+    fs.readFileSync(path.join(probeDir, 'loaded.json'), 'utf-8'),
+  );
+  return {
+    ...result,
+    loadedCalculator: loaded.some((file) =>
+      /mechBV[\\/]calculator\.ts/.test(file),
+    ),
+  };
 }
 
 function writeReferenceCache(referenceDir: string, entries: object): void {
@@ -46,6 +69,7 @@ describe('validate-bv fail-loud exits', () => {
       'Usage: npx tsx scripts/validate-units/validate-bv.ts',
     );
     expect(result.stdout).not.toContain('Processing:');
+    expect(result.loadedCalculator).toBe(false);
   });
 
   it('rejects invalid minimum coverage before loading validation data', () => {
@@ -54,6 +78,7 @@ describe('validate-bv fail-loud exits', () => {
     expect(result.status).toBe(3);
     expect(result.stderr).toContain('Invalid BV minimum coverage floor: NaN');
     expect(result.stdout).not.toContain('Processing:');
+    expect(result.loadedCalculator).toBe(false);
   });
 
   it('exits distinctly when the committed reference dataset is missing', () => {
@@ -70,6 +95,7 @@ describe('validate-bv fail-loud exits', () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('BV reference dataset is missing or empty');
     expect(result.stdout).not.toContain('Processing:');
+    expect(result.loadedCalculator).toBe(false);
   });
 
   it('exits distinctly when resolved coverage is below the committed floor', () => {
@@ -114,5 +140,6 @@ describe('validate-bv fail-loud exits', () => {
     expect(result.status).toBe(4);
     expect(result.stdout).toContain('Coverage floor: 5/1');
     expect(result.stderr).toContain('BV validation accuracy gate failed');
+    expect(result.loadedCalculator).toBe(true);
   });
 });

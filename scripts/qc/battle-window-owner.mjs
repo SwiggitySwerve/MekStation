@@ -300,10 +300,10 @@ export function openBattleWindowOwner(root, report) {
   }
   const inspect = battleWindowStyles(fault);
   return {
-    visit(file, code, signals) {
+    visit(file, readCode, signals) {
       if (!file.startsWith('src/')) return;
       if (BOARD.test(file)) pending.add(file);
-      modules.set(file, { code, signals });
+      modules.set(file, { code: readCode(), signals });
     },
     finish() {
       checkBoardCallers(modules, pending, inspect, fault, targetFor);

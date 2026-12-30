@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import installed from '../../../../../public/miniature-mounts/manifest.json';
@@ -12,6 +12,20 @@ describe('ModelSource', () => {
     (m) => m.id === 'trial-panther-new-kit',
   )! as IMiniatureAsset;
 
+  it('keeps Atlas credit visible and downloads behind Source Details', () => {
+    render(<ModelSource asset={galleryAsset} designId="atlas-as7-d" />);
+    const summary = screen.getByText('Source Details');
+    expect(summary.closest('details')).toHaveProperty('open', false);
+    expect(screen.getByRole('link', { name: 'MekStation' })).toBeVisible();
+    expect(screen.getByRole('link', { name: /CC / })).toBeVisible();
+    expect(screen.getByText('Studio GLB')).not.toBeVisible();
+    expect(screen.getByText('Board GLB')).not.toBeVisible();
+    expect(document.body.textContent).not.toMatch(/fixed weapons/i);
+    fireEvent.click(summary);
+    expect(screen.getByText('Studio GLB')).toBeVisible();
+    expect(screen.getByText('Board GLB')).toBeVisible();
+  });
+
   it.each([
     ['a gallery print', galleryAsset, 'atlas-as7-d'],
     ['a complete v1 weapon mount', v1Mount, 'panther-pnt-9r'],
@@ -19,6 +33,8 @@ describe('ModelSource', () => {
     'shows Board GLB and Studio GLB download links for %s',
     (_label, asset, designId) => {
       render(<ModelSource asset={asset} designId={designId} />);
+      const source = screen.getByText('Source Details').closest('details')!;
+      if (!source.open) fireEvent.click(screen.getByText('Source Details'));
       expect(screen.getByRole('link', { name: 'Board GLB' })).toHaveAttribute(
         'href',
         assetUrl(asset, 'board'),
@@ -42,6 +58,8 @@ describe('ModelSource', () => {
       },
     };
     render(<ModelSource asset={assembledMount} designId="panther-pnt-9r" />);
+    const details = screen.getByText('Source Details');
+    if (!details.closest('details')!.open) fireEvent.click(details);
     expect(screen.queryByRole('link', { name: 'Board GLB' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Studio GLB' })).toBeNull();
     expect(
@@ -88,7 +106,7 @@ describe('ModelSource', () => {
       const designId = 'cicada-cda-2a';
       render(<ModelSource asset={stockModel(designId)!} designId={designId} />);
       expect(
-        screen.getByText('Source notes').closest('details'),
+        screen.getByText('Source Details').closest('details'),
       ).not.toHaveProperty('open', true);
       expect(
         screen.getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),

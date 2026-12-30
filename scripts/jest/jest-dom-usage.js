@@ -143,7 +143,7 @@ function classify(root = ROOT, analyses = undefined) {
   for (const test of listTestFiles(index)) {
     let result;
     try {
-      result = keyer.keyFor(test);
+      result = keyer.closureFor(test);
     } catch {
       needs.set(test, '(closure could not be computed)');
       continue;

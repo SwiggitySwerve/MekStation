@@ -171,9 +171,11 @@ function VisibleMiniature({
   const image = useMiniatureImage(
     fitted?.parts,
     { headingSteps, twistSteps: twist, posture },
-    sculptPalette(paint, destroyed),
+    // The fitted palette already follows the viewer. A destruction event can
+    // precede the fitted model's next token snapshot.
+    destroyed || !fitted ? sculptPalette(paint, destroyed) : fitted.palette,
     projectTabletopVertex,
-    zoom > 2.5 ? 5 : zoom > 1.15 ? 3 : 2,
+    { step: cameraSteps, scale: zoom },
   );
   // Only the painted figure yields to a neighbour's plinth. Its own
   // ground anchor, team base and heading stay at full size on the hex.

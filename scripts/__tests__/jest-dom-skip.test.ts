@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import { spawnSync } from 'node:child_process';
+import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -168,6 +169,54 @@ describe('classify (which test files need jest-dom)', () => {
       'src/e.test.tsx',
     ]);
     expect(needs.get('src/c.test.ts')).toBe('src/helpers/render.ts');
+  });
+
+  it('hashes nothing per test: the verdict needs the closure, not a result key', () => {
+    const root = make({
+      'data/x': '',
+      'src/a.test.ts': "fs.readFileSync('data/x');",
+      'src/b.test.ts': "import './missing';",
+      'src/c.test.ts': "import './a.test'; expect(1).toBeVisible();",
+    });
+    const createHash = jest.spyOn(
+      jest.requireActual<typeof crypto>('node:crypto'),
+      'createHash',
+    );
+    try {
+      cache.createKeyer({ root, index: cache.buildFileIndex(root), env: {} });
+      const setup = createHash.mock.calls.length;
+      createHash.mockClear();
+      const { free, needs } = usage.classify(root);
+      expect(free).toEqual(['src/a.test.ts', 'src/b.test.ts']);
+      expect([...needs]).toEqual([['src/c.test.ts', 'src/c.test.ts']]);
+      expect(setup).toBeGreaterThan(0);
+      expect(createHash).toHaveBeenCalledTimes(setup);
+    } finally {
+      createHash.mockRestore();
+    }
+  });
+
+  it('keeps jest-dom for a test whose closure is refused, and says why', () => {
+    const root = make({
+      'data/x': '',
+      'src/data.test.ts': "fs.readFileSync('data/x');",
+      'src/env.test.ts': "import './env';",
+      'src/env.ts': 'export const all = { ...process.env };',
+      'src/plain.test.ts': 'expect(1).toBe(1);',
+    });
+    fs.symlinkSync('x', path.join(root, 'data/link'));
+    const { free, needs } = usage.classify(root);
+    expect(free).toEqual(['src/plain.test.ts']);
+    expect([...needs]).toEqual([
+      [
+        'src/data.test.ts',
+        '(unkeyable: symlink data/link inside a data domain)',
+      ],
+      [
+        'src/env.test.ts',
+        '(unkeyable: src/env.ts: uses process.env as a whole object)',
+      ],
+    ]);
   });
 
   it('treats a matcher that appears only in a comment-free string or name as a use (conservative)', () => {

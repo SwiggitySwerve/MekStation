@@ -1,0 +1,36 @@
+/* Landscape phones (wide but short viewports): drop secondary columns and
+   tighten table padding so the catalog never scrolls sideways, keeps Era on
+   one line, and shows more whole rows without touching row rendering or
+   desktop/portrait layouts. */
+@media (min-width: 40rem) and (max-height: 31.25rem) {
+  .landscapeList :global(th:nth-child(5)),
+  .landscapeList :global(td:nth-child(5)),
+  .landscapeList :global(th:nth-child(7)),
+  .landscapeList :global(td:nth-child(7)) {
+    display: none;
+  }
+
+  .landscapeList :global(th),
+  .landscapeList :global(td) {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .landscapeList :global(td:nth-child(8)) {
+    white-space: nowrap;
+  }
+
+  .landscapeList :global(thead th) {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+}
+
+/* Narrower landscape phones (e.g. 667x375): also drop Family so the
+   single-line Era column fits without sideways scrolling. */
+@media (min-width: 40rem) and (max-width: 44.9375rem) and (max-height: 31.25rem) {
+  .landscapeList :global(th:nth-child(3)),
+  .landscapeList :global(td:nth-child(3)) {
+    display: none;
+  }
+}
