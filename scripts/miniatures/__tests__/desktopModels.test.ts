@@ -139,6 +139,7 @@ test('the desktop serves every folder of the pack, the weapons too', async () =>
     const rule = /!\/(\^\\\/miniature.+?)\/\.test\(pathname\)/.exec(
       server,
     )?.[1];
+    expect(rule).toBeDefined();
     for (const folder of PACK_FOLDERS) {
       const file = f.files.find((item) => item.path.startsWith(folder + '/'))!;
       expect(await read('/' + file.path)).toEqual(file.data);
