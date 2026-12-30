@@ -3,9 +3,8 @@
 import React from 'react';
 
 import type { IMovementBandCell } from '@/lib/battle-session/planning/movementBands';
-import type { IUnitToken, IMovementRangeHex } from '@/types/gameplay';
+import type { GameSide, IUnitToken, IMovementRangeHex } from '@/types/gameplay';
 
-import { GameSide } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type {
@@ -14,6 +13,7 @@ import type {
   IToken3D,
 } from '../BattleView3D/battleView3d.model';
 
+import { useBattleViewer } from '../battleSidesContext';
 import { isTokenVisibleToViewer } from '../fogVisibility';
 import {
   compactMovementChip,
@@ -103,10 +103,11 @@ export interface IOrbitLabelsProps {
 
 export function OrbitLabels({
   labels,
-  viewerSide = GameSide.Player,
+  viewerSide,
 }: IOrbitLabelsProps & {
   readonly viewerSide?: GameSide | null;
 }): React.ReactElement {
+  const viewer = useBattleViewer(viewerSide);
   return (
     <>
       {labels.tags.map(({ piece, token, name, width, focused, ref }) => (
@@ -123,7 +124,7 @@ export function OrbitLabels({
           <TabletopTag
             orbit
             token={token}
-            viewerSide={viewerSide}
+            viewerSide={viewer}
             name={name}
             anchor={origin}
             moving={false}

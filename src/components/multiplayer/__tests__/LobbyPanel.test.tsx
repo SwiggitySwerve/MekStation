@@ -83,6 +83,36 @@ function renderLobby(
   return { onIntent, onLeave };
 }
 
+it.each([
+  ['one side', ['bravo-1', 'bravo-2'], true],
+  ['several sides', ['bravo-1', 'alpha-1'], false],
+  ['no side', [], false],
+] as const)(
+  'shows the lobby from a computer holding %s',
+  (_, slots, seated) => {
+    const local = new Set<string>(slots);
+    // Bravo first exposes an accidental choice of the first local seat.
+    renderLobby(
+      'guest',
+      [...defaultSeats('2v2')]
+        .reverse()
+        .map((seat) =>
+          local.has(seat.slotId) ? { ...seat, occupant: guest } : seat,
+        ),
+    );
+    const mark = (name: string) =>
+      screen.getByRole('heading', { name }).firstChild;
+    expect(mark(seated ? 'Bravo' : 'Alpha')).toHaveClass(
+      'bg-tactical-allied',
+      'rounded-full',
+    );
+    expect(mark(seated ? 'Alpha' : 'Bravo')).toHaveClass(
+      'bg-tactical-opposing',
+      'rotate-45',
+    );
+  },
+);
+
 it.each([false, true])(
   'puts a pending request before setup and keeps the host controls available (ready %s)',
   (ready) => {

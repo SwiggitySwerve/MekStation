@@ -8,9 +8,11 @@ import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
 import type { IMatchRosterSeatRow } from '@/lib/multiplayer/matchRoster';
+import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import { isAvailableForAssignment } from '@/components/force/PilotSelector';
+import { BattleViewer } from '@/components/gameplay/battleSidesContext';
 import { comparePilotsByGunnery } from '@/components/gameplay/PilotPicker';
 import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import { MatchFacts } from '@/components/multiplayer/MatchFacts';
@@ -154,6 +156,11 @@ export default function ChooseUnitsPage(): React.ReactElement {
     bvImbalance(first, second) > BV_IMBALANCE_WARNING_THRESHOLD;
   const edited = rows.find((row) => row.slotId === editing);
   const playerOf = (slotId: string) => seatPlayer(draft, slotId);
+  // Until a shared battle starts there is no active seat to break a tie.
+  const local = sides.filter((team) =>
+    team.some(({ slotId }) => playerOf(slotId) === 'here'),
+  );
+  const viewer = local.length === 1 ? (local[0][0].side as GameSide) : null;
   const nobodyPlays = rows.every(
     ({ slotId }) => playerOf(slotId) === 'computer',
   );
@@ -229,25 +236,27 @@ export default function ChooseUnitsPage(): React.ReactElement {
             ...(conditions ? [describeBattleConditions(conditions)] : []),
           ]}
         />
-        <div className="grid gap-4 md:grid-cols-2">
-          {sides.map((side) => (
-            <SideRoster
-              key={side[0].sideLabel}
-              rows={side}
-              unitOf={units.unitOf}
-              unitName={units.unitName}
-              refusals={refusals}
-              onPickUnit={(slotIds, title) =>
-                setPicking({ slotIds, title, side: side[0].side })
-              }
-              onEditPilot={setEditing}
-              playerOf={playerOf}
-              onChoosePlayer={(slotId, playedBy) =>
-                changeSeats([slotId], { playedBy })
-              }
-            />
-          ))}
-        </div>
+        <BattleViewer.Provider value={viewer}>
+          <div className="grid gap-4 md:grid-cols-2">
+            {sides.map((side) => (
+              <SideRoster
+                key={side[0].sideLabel}
+                rows={side}
+                unitOf={units.unitOf}
+                unitName={units.unitName}
+                refusals={refusals}
+                onPickUnit={(slotIds, title) =>
+                  setPicking({ slotIds, title, side: side[0].side })
+                }
+                onEditPilot={setEditing}
+                playerOf={playerOf}
+                onChoosePlayer={(slotId, playedBy) =>
+                  changeSeats([slotId], { playedBy })
+                }
+              />
+            ))}
+          </div>
+        </BattleViewer.Provider>
         {uneven && (
           <Notice tone="warning">
             {`${sides[first > second ? 0 : 1]?.[0].sideLabel} is stronger: the Battle Values of the sides differ by more than ${BV_IMBALANCE_WARNING_THRESHOLD * 100}%.`}

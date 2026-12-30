@@ -4,6 +4,9 @@
  */
 import { waitFor } from '@testing-library/react';
 
+import { CryptoDiceRoller } from '@/lib/multiplayer/server/CryptoDiceRoller';
+import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
   GamePhase,
@@ -24,12 +27,18 @@ import {
 } from './oldHostedMatch.test-helpers';
 
 const layout = [window.innerWidth, window.innerHeight] as const;
+let dice: jest.SpiedFunction<CryptoDiceRoller['d6']>;
 beforeAll(servePublicFolder);
 beforeEach(() => {
+  // A random fall can explode the Marauder's ammo and end the match before initiative.
+  dice = jest
+    .spyOn(CryptoDiceRoller.prototype, 'd6')
+    .mockImplementation(new SeededDiceRoller(new SeededRandom(1)).asD6Roller());
   reduceMotion();
   resize(1280, 900);
 });
 afterEach(async () => {
+  dice.mockRestore();
   await closeMatches();
   resize(...layout);
 });

@@ -12,6 +12,7 @@ import { GameSide } from '@/types/gameplay';
 
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
+import { BattleViewer, useBattleViewer } from '../battleSidesContext';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { DamagePlayheadContext, useDamageMode } from '../DamageFloater';
 import { isTokenVisibleToViewer } from '../fogVisibility';
@@ -56,16 +57,22 @@ export type { HexMapDisplayProps } from './HexMapDisplay.types';
 
 /** The map, with its record of the events it has already drawn. */
 export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
+  const viewer = useBattleViewer();
   const playheadId = React.useContext(DamagePlayheadContext);
   const { log, events } = useDrawnLog(props.mapId, props.events, playheadId);
   return (
     <DrawnLogContext.Provider value={log}>
-      <HexMapBoard {...props} events={events} />
+      <BattleViewer.Provider
+        value={props.spectator ? null : (props.friendlySide ?? viewer)}
+      >
+        <HexMapBoard {...props} events={events} />
+      </BattleViewer.Provider>
     </DrawnLogContext.Provider>
   );
 }
 
 function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
+  const viewer = useBattleViewer();
   const {
     className = '',
     friendlySide = GameSide.Player,
@@ -395,7 +402,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                     {cursor.mark}
                   </>
                 )}
-                viewerSide={props.spectator ? null : friendlySide}
+                viewerSide={viewer}
                 controlInsets={interaction.controlInsets}
                 waypoints={
                   props.waypoints && {

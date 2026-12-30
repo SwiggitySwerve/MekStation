@@ -4,6 +4,7 @@ import type { IUnitToken } from '@/types/gameplay';
 
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
+import { useSideLook } from '../battleSidesContext';
 import { ReviewedShotMarker } from '../effects/ReviewedShotMarker';
 import { isTokenVisibleToViewer } from '../fogVisibility';
 import { CoverShotPreview } from '../HexMapDisplay/CoverShotPreview';
@@ -143,6 +144,7 @@ function TargetReticle({
   const projection = useOverlayTabletopProjection();
   const scale = useTabletopScale();
   const offset = (useTabletopSpacing().get(token.unitId) ?? 0) * scale;
+  const { ink } = useSideLook(token.side);
   const radius = shotReticleRadius(scale);
   const reach = Math.round(radius * 0.46);
   const strafe = ring === 'strafe';
@@ -174,9 +176,7 @@ function TargetReticle({
             {ring ? (
               <circle
                 r={radius}
-                stroke={
-                  strafe ? 'var(--tactical-danger)' : 'var(--tactical-opposing)'
-                }
+                stroke={strafe ? 'var(--tactical-danger)' : ink}
                 strokeDasharray={ring === 'eligible' ? '4 4' : undefined}
                 strokeWidth={ring === 'eligible' ? 2 : 3}
               />

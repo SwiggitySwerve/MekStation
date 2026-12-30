@@ -12,11 +12,18 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 
+import { GameSide } from '@/types/gameplay';
+
 import type {
   FriendlyProjection,
   TargetProjection,
 } from '../TacticalUnitInspector/TacticalUnitInspectorViewPrimitives';
 
+import { BattleViewer } from '../battleSidesContext';
+import {
+  BattleSurface,
+  type IBattleSurface,
+} from '../compactBattle/BattleSurface';
 import { PhysicalAttackPreview } from '../PhysicalAttackPanel.preview';
 import { FriendlyView } from '../TacticalUnitInspector/TacticalUnitInspectorFriendlyView';
 import { TargetView } from '../TacticalUnitInspector/TacticalUnitInspectorTargetViews';
@@ -185,6 +192,26 @@ describe('tactical role text contrast', () => {
         'Opposing unit:',
       ),
     ).toHaveClass('sr-only');
+  });
+
+  it('keeps a readable name beside the distinct enemy mark when Alpha inherits Charlie’s colour', () => {
+    const surface = {
+      mapSides: new Map([[TARGET.unitId, GameSide.Player]]),
+    } as unknown as IBattleSurface;
+    render(
+      <BattleViewer.Provider value={GameSide.Third}>
+        <BattleSurface.Provider value={surface}>
+          <TargetView projection={TARGET} />
+        </BattleSurface.Provider>
+      </BattleViewer.Provider>,
+    );
+    const name = screen.getByTestId('inspector-unit-name');
+    expect(minContrast(textClassOf(name))).toBeGreaterThanOrEqual(AA);
+    expect(name.firstChild).toHaveClass(
+      '[--side-color:#a855f7]',
+      'bg-(--side-color)',
+    );
+    expect(name).toHaveTextContent('Marauder MAD-3R');
   });
 
   it.each([

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import React from 'react';
 
 import type { BoardResult } from '@/components/gameplay/post-battle/battleResultBanner';
+import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
 import { battleActionClass } from '@/components/gameplay/compactBattle/BattleWindow';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -16,10 +17,12 @@ export const GUEST_EXIT = 'You can close this tab.';
 
 export function MatchResult({
   sessionId,
+  side,
   result,
   homeGuest = isAtHomeDoor(),
 }: {
   readonly sessionId: string;
+  readonly side: GameSide | null;
   readonly result: BoardResult;
   readonly homeGuest?: boolean;
 }): React.ReactElement {
@@ -34,7 +37,17 @@ export function MatchResult({
         <p>{GUEST_EXIT}</p>
       ) : (
         <Link
-          href={replay}
+          // Pass the known seat only on this client transition. A copied
+          // address has no viewer and opens with the spectator palette.
+          href={
+            side
+              ? {
+                  pathname: '/replay-library',
+                  query: { replay: sessionId, viewpoint: side },
+                }
+              : replay
+          }
+          as={replay}
           prefetch={false}
           className={battleActionClass}
           data-battle-action="primary"

@@ -152,12 +152,17 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const { currentState } = session;
   const finished = currentState.status === GameStatus.Completed;
   const needsMapNames = airOrderOpen || panel === 'log';
+  const visible = React.useMemo(
+    () => labelledTokens(view.tokens, session.config.fogOfWar),
+    [view.tokens, session.config.fogOfWar],
+  );
+  const mapSides = React.useMemo(
+    () => new Map(visible.map(({ unitId, side }) => [unitId, side])),
+    [visible],
+  );
   const mapLabels = React.useMemo(
-    () =>
-      needsMapNames
-        ? deriveLabelNames(labelledTokens(view.tokens, session.config.fogOfWar))
-        : undefined,
-    [needsMapNames, view.tokens, session.config.fogOfWar],
+    () => (needsMapNames ? deriveLabelNames(visible) : undefined),
+    [needsMapNames, visible],
   );
   const passReason = attackPassReason(currentState, active, playerSide);
   const items = useGameplaySelector(
@@ -224,6 +229,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         value={{
           ...surface,
           mapLabels,
+          mapSides,
           pending,
           dismissPanel: dismiss,
           setCorrecting,
@@ -244,9 +250,8 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
             view.shellMode === 'spectator' && !view.serverBattle?.detailsAction,
           serverMode: view.serverBattle?.mode,
           commandedBy: view.commandedBy,
-          finished: finished
-            ? { sideNames: view.serverBattle?.sideNames }
-            : undefined,
+          finished,
+          sideNames: view.serverBattle?.sideNames,
           commandGate: view.commandGate,
           fullscreen: game.fullscreen,
           directSummaryId: direct ? summaryId : undefined,

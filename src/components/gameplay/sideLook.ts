@@ -1,10 +1,4 @@
-/**
- * What each side of a battle is called and painted: the one owner.
- *
- * Player and Opponent keep the colours of the place that draws them, which
- * differ (hex token, sprite tint, tactical variable, miniature paint), so a
- * caller passes its own two. Sides three to eight look the same everywhere.
- */
+/** Side identities and their presentation. Only the latter follows the viewer. */
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { SIDE_NAMES } from '@/types/multiplayer/Lobby';
 import { ALL_GAME_SIDES, isFreeForAll } from '@/utils/gameplay/battleSides';
@@ -67,14 +61,82 @@ export function isExtraSide(side: GameSide): side is ExtraSide {
   return side in EXTRA_SIDE_LOOKS;
 }
 
-/** A side's colour, given what this place paints the first two. */
+const SIDE_LOOK = {
+  allied: 'bg-tactical-allied',
+  opposing: 'bg-tactical-opposing',
+  side: 'bg-(--side-color)',
+} as const;
+
+export interface ISideLook {
+  readonly paint: GameSide;
+  readonly tone: 'allied' | 'opposing' | 'side';
+  readonly ink: string;
+  readonly textClass: string;
+  readonly fillClass: string;
+  readonly markClass: string;
+  readonly varClass: string;
+  readonly badgeClass: string;
+}
+
+/**
+ * Teams share a GameSide. Swap only the viewer's paint and Alpha's. The
+ * same swap works for two sides and a free-for-all, even when a renderer
+ * sees only one token. Names and letters always use the actual side.
+ */
+export function sideLook(side: GameSide, viewer: GameSide | null): ISideLook {
+  const paint =
+    side === viewer
+      ? GameSide.Player
+      : side === GameSide.Player
+        ? (viewer ?? side)
+        : side;
+  if (isExtraSide(paint)) {
+    const extra = EXTRA_SIDE_LOOKS[paint];
+    return {
+      paint,
+      tone: 'side',
+      ink: extra.color,
+      textClass: extra.textClass,
+      fillClass: SIDE_LOOK.side,
+      markClass: SIDE_LOOK.side,
+      varClass: extra.varClass,
+      badgeClass: `${extra.varClass} border-(--side-color)/40 bg-(--side-color)/10 text-(--side-color)`,
+    };
+  }
+  return paint === GameSide.Player ? ALLIED : OPPOSING;
+}
+
+const ALLIED = {
+  paint: GameSide.Player,
+  tone: 'allied',
+  ink: 'var(--tactical-allied)',
+  textClass: 'text-tactical-allied',
+  badgeClass:
+    'border-tactical-allied/40 bg-tactical-allied/10 text-tactical-allied',
+  fillClass: SIDE_LOOK.allied,
+  markClass: `${SIDE_LOOK.allied} rounded-full`,
+  varClass: '',
+} as const;
+const OPPOSING = {
+  paint: GameSide.Opponent,
+  tone: 'opposing',
+  ink: 'var(--tactical-opposing)',
+  textClass: 'text-tactical-opposing',
+  badgeClass:
+    'border-tactical-opposing/40 bg-tactical-opposing/10 text-tactical-opposing',
+  fillClass: SIDE_LOOK.opposing,
+  markClass: `${SIDE_LOOK.opposing} rotate-45`,
+  varClass: '',
+} as const;
+
+/** Each renderer has its own shades, indexed by the resolved palette key. */
 export function sideColor(
-  side: GameSide,
-  player: string,
-  opponent: string,
+  paint: GameSide,
+  allied: string,
+  opposing: string,
 ): string {
-  if (isExtraSide(side)) return EXTRA_SIDE_LOOKS[side].color;
-  return side === GameSide.Player ? player : opponent;
+  if (isExtraSide(paint)) return EXTRA_SIDE_LOOKS[paint].color;
+  return paint === GameSide.Player ? allied : opposing;
 }
 
 /** Alpha, Bravo, ... by seat, as the lobby names them. */

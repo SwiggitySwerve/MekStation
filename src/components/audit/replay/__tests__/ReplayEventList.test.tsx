@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { replayEventLine } from '@/components/gameplay/battleLog/replayEventLines';
 import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
+import { BattleViewer } from '@/components/gameplay/battleSidesContext';
 import {
   GameEventType,
   GamePhase,
@@ -166,6 +167,34 @@ it('signs the winner and reason without empty punctuation in the last caption', 
   expect(container.textContent?.trim()).toBe(
     'Game ended Player wins destruction',
   );
+});
+
+it('uses the same viewer for the winning trophy in the caption and the log', () => {
+  const ending = [
+    event(3, T.GameEnded, {
+      winner: GameSide.Opponent,
+      reason: 'destruction',
+    }),
+  ];
+  const view = (viewer: GameSide | null) => (
+    <BattleViewer.Provider value={viewer}>
+      <ReplayEventText line={replayEventLine(ending, 0, {})} />
+      <ReplayEventList events={ending} currentIndex={0} onSelect={jest.fn()} />
+    </BattleViewer.Provider>
+  );
+  const { container, rerender } = render(view(null));
+  for (const viewer of [null, GameSide.Opponent, GameSide.Player]) {
+    rerender(view(viewer));
+    const tone = viewer === GameSide.Opponent ? 'allied' : 'opposing';
+    const trophies = container.querySelectorAll('[data-icon-name="trophy"]');
+    expect(trophies).toHaveLength(2);
+    for (const icon of trophies) {
+      expect(
+        icon.parentElement?.classList.contains('text-tactical-' + tone),
+      ).toBe(true);
+      expect(icon.parentElement?.textContent).toBe('Opponent wins');
+    }
+  }
 });
 
 it('gives every recorded event exactly one row', () => {

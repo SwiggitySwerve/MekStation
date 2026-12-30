@@ -220,6 +220,19 @@ describe('buildTokens3D', () => {
     expect(restingPolarAngle(16 / 9)).toBe(0.9);
   });
 
+  it('repaints only the bodies when the same 3D board changes seats', () => {
+    const units = [
+      token({ unitId: 'host' }),
+      token({ unitId: 'guest', side: GameSide.Opponent }),
+    ];
+    const neutral = buildTokens3D(units, board);
+    const guest = buildTokens3D(units, board, undefined, GameSide.Opponent);
+    expect(guest).toEqual([
+      { ...neutral[0], bodyColour: HEX_COLORS.opponentToken },
+      { ...neutral[1], bodyColour: HEX_COLORS.playerToken },
+    ]);
+  });
+
   it('gives untargeted units no ring; side is carried by the body', () => {
     const [player, opponent] = buildTokens3D(
       [token({ unitId: 'p' }), token({ unitId: 'o', side: GameSide.Opponent })],

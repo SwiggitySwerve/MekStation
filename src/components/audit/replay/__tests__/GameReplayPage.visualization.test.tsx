@@ -4,6 +4,7 @@ import '@testing-library/jest-dom';
 import type { ReplayHexMapState } from '@/hooks/replay';
 import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
+import { BattleViewer } from '@/components/gameplay/battleSidesContext';
 import {
   Facing,
   GameEventType,
@@ -31,7 +32,10 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => {
         typeof import('@/components/gameplay/HexMapDisplay/HexMapDisplay').HexMapDisplay
       >,
     ) => (
-      <svg data-testid="hex-map-display-mock">
+      <svg
+        data-testid="hex-map-display-mock"
+        data-friendly={props.friendlySide}
+      >
         <DamagePlayheadContext.Consumer>
           {(playhead) => <desc>{playhead}</desc>}
         </DamagePlayheadContext.Consumer>
@@ -262,4 +266,27 @@ it('tells the map which event is at the playhead, so only its damage floats', ()
   expect(playhead()).toBe('attack-25');
   rerender(at(1, 1));
   expect(playhead()).toBe('attack-1');
+});
+
+it('uses the known seat for objective colours on the replay map only when present', () => {
+  const map = (
+    <ReplayVisualization
+      hexMapState={HEX_MAP_STATE}
+      replay={makeReplayProjection(0, 0, GAPPED_EVENTS.length)}
+      events={GAPPED_EVENTS}
+    />
+  );
+  const { rerender } = render(
+    <BattleViewer.Provider value={GameSide.Opponent}>
+      {map}
+    </BattleViewer.Provider>,
+  );
+  expect(screen.getByTestId('hex-map-display-mock')).toHaveAttribute(
+    'data-friendly',
+    GameSide.Opponent,
+  );
+  rerender(map);
+  expect(screen.getByTestId('hex-map-display-mock')).not.toHaveAttribute(
+    'data-friendly',
+  );
 });

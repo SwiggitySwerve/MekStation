@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
 import { formatAuditTimestamp } from '@/components/audit/auditEventFormatters';
+import { BattleViewer } from '@/components/gameplay/battleSidesContext';
 import {
   ReplayBlockedHistoryPanel,
   type IReplayBlockedHistoryInfo,
@@ -38,6 +39,7 @@ import {
 import { IGameEvent } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import { assertReadableBattleHistory } from '@/utils/gameplay/battleOpening';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { logger } from '@/utils/logger';
 
 const loadReplayPanel = () =>
@@ -241,7 +243,15 @@ function ReplayLibraryPage(): React.ReactElement {
   }
 
   if (viewer !== null) {
-    return <ReplayViewerLayout viewer={viewer} onBackToList={backToList} />;
+    const viewpoint =
+      named?.id === viewer.entry.id
+        ? ALL_GAME_SIDES.find((side) => side === router.query.viewpoint)
+        : undefined;
+    return (
+      <BattleViewer.Provider value={viewpoint ?? null}>
+        <ReplayViewerLayout viewer={viewer} onBackToList={backToList} />
+      </BattleViewer.Provider>
+    );
   }
 
   return (
