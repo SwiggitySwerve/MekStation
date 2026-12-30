@@ -30,9 +30,9 @@ import {
   walkCodeFiles,
 } from './agent-invariant-helpers.mjs';
 import { openBattleControlOwner } from './battle-control-owner.mjs';
+import { openBattleWindowOwner } from './battle-window-owner.mjs';
 import { openDesignSystem } from './design-system.mjs';
-import { openSignalStore } from './signal-store.mjs';
-import { stripComments } from './source-scanner.ts';
+import { openCommentStore, openSignalStore } from './signal-store.mjs';
 import { TEST_RESET_HOOKS } from './test-reset-hooks.mjs';
 import { checkWallClockBudgets } from './wall-clock-budget-gates.mjs';
 
@@ -238,7 +238,7 @@ function checkEngineAndResetImports(relFile, imp, add) {
   }
 }
 
-function checkSrcFile(root, relFile, signalStore, lookChecks, add) {
+function checkSrcFile(root, relFile, stores, lookChecks, add) {
   if (isTestFile(relFile)) return;
   const content = fs.readFileSync(path.join(root, relFile), 'utf8');
 
@@ -252,9 +252,11 @@ function checkSrcFile(root, relFile, signalStore, lookChecks, add) {
   }
 
   // Comments are blanked by the parser, so comment marks inside a string or
-  // JSX text blank nothing.
-  const code = stripComments(content, relFile);
-  for (const { line, what } of ownIconLines(relFile, code)) {
+  // JSX text blank nothing. Many files interest none of the readers of this, so
+  // it waits for the first.
+  let code;
+  const readCode = () => (code ??= stores.comments.of(relFile, content));
+  for (const { line, what } of ownIconLines(relFile, readCode)) {
     add(
       'one-icon-component',
       relFile,
@@ -263,9 +265,8 @@ function checkSrcFile(root, relFile, signalStore, lookChecks, add) {
     );
   }
 
-  for (const check of lookChecks) check.visit(relFile, code);
-
-  const signals = signalStore.of(relFile, content);
+  const signals = stores.signals.of(relFile, content);
+  for (const check of lookChecks) check.visit(relFile, readCode, signals);
   const surfaces = surfacesOf(relFile);
   for (const imp of signals.imports) {
     checkSrcImport(relFile, surfaces, imp, add);
@@ -408,16 +409,18 @@ export function auditAgentInvariants({
   );
   const scriptFiles = walkCodeFiles(path.join(root, 'scripts'), root);
 
-  const signalStore = openSignalStore();
+  const stores = { signals: openSignalStore(), comments: openCommentStore() };
   const lookChecks = [
     openBattleControlOwner(root, add),
+    openBattleWindowOwner(root, add),
     openDesignSystem(root, add),
   ];
   for (const relFile of srcFiles)
-    checkSrcFile(root, relFile, signalStore, lookChecks, add);
+    checkSrcFile(root, relFile, stores, lookChecks, add);
   for (const check of lookChecks) check.finish();
-  checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, signalStore, add);
-  signalStore.save();
+  checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, stores.signals, add);
+  stores.signals.save();
+  stores.comments.save();
   // Same roots as the Jest `unit` project.
   checkWallClockBudgets(root, [...srcFiles, ...scriptFiles], add);
 

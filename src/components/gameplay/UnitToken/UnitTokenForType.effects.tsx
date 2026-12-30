@@ -5,7 +5,12 @@ import type {
   TweenPoint,
 } from '@/components/gameplay/animation/useMovementTween';
 import type { TacticalAnimation } from '@/stores/useAnimationQueue';
-import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
+import type {
+  GameSide,
+  IGameEvent,
+  IHexCoordinate,
+  IUnitToken,
+} from '@/types/gameplay';
 
 import { AmmoExplosionAura } from '@/components/gameplay/effects/AmmoExplosionAura';
 import { HeatGlow } from '@/components/gameplay/effects/HeatGlow';
@@ -13,9 +18,12 @@ import { HitLocationFlash } from '@/components/gameplay/effects/HitLocationFlash
 import { ShutdownOverlay } from '@/components/gameplay/effects/ShutdownOverlay';
 import { StartupPulse } from '@/components/gameplay/effects/StartupPulse';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
+import { sideLook } from '@/components/gameplay/sideLook';
 import { MovementType } from '@/types/gameplay';
 
 import type { UnitThermalVisualState } from './UnitTokenForType.projectors';
+
+import { PublishTagFeedback } from '../tabletop/TagFeedback';
 
 export type IsometricVisibilityRule = 'hidden' | 'lastKnown';
 
@@ -107,6 +115,7 @@ export function TokenVisualEffects({
   readonly children: React.ReactElement;
 }): React.ReactElement {
   const idSuffix = token.unitId;
+  const tagged = React.useContext(PublishTagFeedback) !== null;
 
   return (
     <>
@@ -124,7 +133,8 @@ export function TokenVisualEffects({
       )}
       {children}
       <ShutdownOverlay
-        active={thermalVisualState.isShutdown}
+        active={thermalVisualState.isShutdown && !token.isDestroyed}
+        showLabel={!tagged}
         idSuffix={idSuffix}
         unitName={token.name}
       />
@@ -138,7 +148,8 @@ export function TokenVisualEffects({
 }
 
 export function renderJumpArc(
-  unitId: string,
+  token: IUnitToken,
+  viewer: GameSide | null,
   movementAnimation: TacticalAnimation | undefined,
   tween: MovementTweenFrame,
   projectHex: (hex: IHexCoordinate) => TweenPoint = hexToPixel,
@@ -159,10 +170,10 @@ export function renderJumpArc(
 
   return (
     <path
-      data-testid={`jump-arc-${unitId}`}
+      data-testid={`jump-arc-${token.unitId}`}
       d={`M ${start.x} ${start.y} Q ${control.x} ${control.y} ${end.x} ${end.y}`}
       fill="none"
-      stroke="#3b82f6"
+      stroke={sideLook(token.side, viewer).ink}
       strokeWidth={2}
       strokeLinecap="round"
       strokeDasharray="5 5"

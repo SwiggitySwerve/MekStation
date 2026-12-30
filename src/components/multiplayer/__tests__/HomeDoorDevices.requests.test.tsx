@@ -82,6 +82,10 @@ it('keeps the seat label and ties the transfer warning to the selected player an
   );
   const allow = screen.getByRole('button', { name: 'Allow Seat Move' });
   const picker = screen.getByLabelText('Away Player', { selector: 'select' });
+  expect(allow).toHaveAttribute('data-battle-action', 'primary');
+  expect(allow.textContent).toBe('');
+  expect(picker).toHaveClass('min-h-11', 'min-w-0', 'bg-transparent');
+  expect(picker.closest('label')).toHaveClass('min-w-0');
   expect(allow).toBeDisabled();
   expect(allow).toHaveAccessibleDescription(
     /Choose an away player.*Sky’s browser/,
@@ -93,9 +97,60 @@ it('keeps the seat label and ties the transfer warning to the selected player an
     /Bravo 1 · Robin’s seat to Sky’s browser.*old device disconnects/,
   );
   expect(screen.getByText('The old device disconnects.')).toBeVisible();
+  expect(allow.closest('[data-seat-confirmation]')).toContainElement(
+    screen.getByText('The old device disconnects.'),
+  );
   expect(allow).not.toHaveAccessibleDescription(
     /private|Alpha|Choose an away player/,
   );
+});
+
+it('keeps the word beside the answers and refuses a click if the word scrolls out before dispatch', () => {
+  const onDecide = jest.fn(async () => undefined);
+  render(
+    <div data-battle-scroll="">
+      <HomeDoorDevices
+        status={{
+          ...status,
+          awayPlayers: [{ playerId: 'cal', displayName: 'Cal' }],
+        }}
+        inBattle
+        onDecide={onDecide}
+      />
+    </div>,
+  );
+  const allow = screen.getByRole('button', { name: 'Allow Seat Move' });
+  const word = screen.getByTestId('home-door-check-word');
+  expect(allow.closest('[data-seat-confirmation]')).toContainElement(word);
+  expect(
+    screen
+      .getByRole('button', { name: 'Decline' })
+      .querySelector('[data-icon-name="unavailable"]'),
+  ).toBeInTheDocument();
+  const body = allow.closest<HTMLElement>('[data-battle-scroll]')!;
+  const bounds = (top: number) =>
+    ({
+      top,
+      bottom: top + 44,
+      left: 0,
+      right: 120,
+      height: 44,
+      width: 120,
+    }) as DOMRect;
+  jest.spyOn(body, 'getBoundingClientRect').mockReturnValue(bounds(50));
+  const box = jest
+    .spyOn(word, 'getBoundingClientRect')
+    .mockReturnValue(bounds(50));
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'cal' } });
+  expect(allow).toBeEnabled();
+  box.mockReturnValue(bounds(49));
+  fireEvent.click(allow);
+  expect(onDecide).not.toHaveBeenCalled();
+  fireEvent.scroll(body);
+  expect(allow).toBeDisabled();
+  box.mockReturnValue(bounds(50));
+  fireEvent.scroll(body);
+  expect(allow).toBeEnabled();
 });
 
 it('explains a blocked transfer without suggesting approval', () => {

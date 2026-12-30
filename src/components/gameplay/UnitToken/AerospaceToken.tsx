@@ -4,7 +4,7 @@
  * Shape: triangular / wedge silhouette oriented along current heading.
  * Indicators:
  *   - Velocity vector arrow: length proportional to velocity, oriented along heading
- *   - Altitude badge: the altitude, or "GND", in a stable corner of the token
+ *   - Altitude badge: the altitude, or "GND", beside the wing clear of the dart
  *   - Landed visual distinction: velocity vector omitted, token desaturated
  */
 
@@ -12,6 +12,10 @@ import React from 'react';
 
 import type { IAerospaceToken } from '@/types/gameplay';
 
+import {
+  useTabletopProjection,
+  useTabletopScale,
+} from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { HEX_SIZE } from '@/constants/hexMap';
 import {
   hex6ToRotationDeg,
@@ -20,6 +24,7 @@ import {
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { useSideLook } from '../battleSidesContext';
 import { FrontMarker, tokenFrontPoints } from './FrontMarker';
 import {
   DestroyedCrossOverlay,
@@ -43,6 +48,7 @@ export const AerospaceToken = React.memo(function AerospaceToken({
   token,
   eventState,
 }: AerospaceTokenProps): React.ReactElement {
+  const { paint } = useSideLook(token.side);
   const isDestroyed = token.isDestroyed || eventState.destroyed;
 
   // altitude is wired from IAerospaceCombatState.altitude via the
@@ -53,15 +59,25 @@ export const AerospaceToken = React.memo(function AerospaceToken({
   const velocity = token.velocity ?? 0;
   const isLanded = altitude === 0;
 
-  let bodyColor = tokenSideBodyColor(token.side, isDestroyed);
+  let bodyColor = tokenSideBodyColor(paint, isDestroyed);
   if (!isDestroyed && isLanded) {
     // Desaturate slightly for landed state.
-    bodyColor = landedAerospaceBodyColor(token.side);
+    bodyColor = landedAerospaceBodyColor(paint);
   }
 
   const ringColor = selectionTargetRingColor(token);
 
   const headingDeg = hex6ToRotationDeg(token.facing);
+  const projection = useTabletopProjection();
+  const scale = useTabletopScale();
+  const enlarged = scale > 0 && scale < 1 ? 1 / scale : 1;
+  // Put the reading on the side away from the nose in screen space.
+  // The inner edge stays past the wing even when the number scales up.
+  const heading = (token.facing + (projection?.rotationStep ?? 0)) % 6;
+  const side = heading === 1 || heading === 2 ? -1 : 1;
+  const altitudeLabel = isLanded ? 'GND' : String(altitude);
+  const width = 6 + altitudeLabel.length * 8;
+  const badgeX = side * (18 + (width * enlarged) / 2);
 
   // Velocity vector endpoint (relative to token centre).
   const vecEnd = velocityVectorEndpoint(headingDeg, velocity, PX_PER_VELOCITY);
@@ -101,32 +117,36 @@ export const AerospaceToken = React.memo(function AerospaceToken({
         />
       )}
 
-      {/* Altitude badge — top-right corner, stable regardless of token rotation */}
-      <g transform={`translate(${HEX_SIZE * 0.35}, ${-HEX_SIZE * 0.5})`}>
-        <rect
-          x={-14}
-          y={-9}
-          width={28}
-          height={14}
-          rx={3}
-          fill={isLanded ? '#475569' : '#1e293b'}
-          opacity={0.85}
-        />
-        <text
-          textAnchor="middle"
-          fontSize={8}
-          fontWeight="bold"
-          fill={isLanded ? '#94a3b8' : '#fbbf24'}
-          dy={2}
-          data-testid="altitude-badge"
-        >
-          {isLanded ? 'GND' : String(altitude)}
-        </text>
-      </g>
+      <g transform={projection?.upright} pointerEvents="none">
+        <g transform={`translate(${badgeX} 0) scale(${enlarged})`}>
+          <rect
+            x={-width / 2}
+            y={-8}
+            width={width}
+            height={16}
+            rx={3}
+            fill={isLanded ? '#475569' : '#1e293b'}
+            opacity={0.85}
+          />
+          <text
+            textAnchor="middle"
+            fontSize={12}
+            fontWeight="bold"
+            fill={isLanded ? '#94a3b8' : '#fbbf24'}
+            dy={4}
+            data-testid="altitude-badge"
+          >
+            {altitudeLabel}
+          </text>
+        </g>
 
-      <TokenDesignationLabel y={HEX_SIZE * 0.55} fontSize={8}>
-        {token.designation}
-      </TokenDesignationLabel>
+        <TokenDesignationLabel
+          y={heading === 3 ? -16 : HEX_SIZE * 0.55}
+          fontSize={8}
+        >
+          {token.designation}
+        </TokenDesignationLabel>
+      </g>
 
       {isDestroyed && <DestroyedCrossOverlay xRadius={12} strokeWidth={3} />}
     </>

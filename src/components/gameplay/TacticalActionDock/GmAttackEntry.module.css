@@ -1,0 +1,16 @@
+/* The chosen attack has its row to itself: who at whom on one line, what it
+   did on the next. A list entry reads the same way. */
+.attack button {
+  white-space: pre-line;
+}
+.attack button strong {
+  flex: 1;
+  min-width: 0;
+  margin-left: 0;
+  justify-content: start;
+  text-align: start;
+}
+/* A long location wraps; the name of its field does not. */
+.place button > span {
+  white-space: nowrap;
+}

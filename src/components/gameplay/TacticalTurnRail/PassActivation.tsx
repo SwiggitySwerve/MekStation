@@ -7,15 +7,16 @@ import type { TacticalTurnRailProps } from './TacticalTurnRail.types';
 /** Ends the activation without an order, or the phase where nobody can pass. */
 export function PassActivation({
   control: passControl,
+  melee,
 }: {
   readonly control: NonNullable<TacticalTurnRailProps['passControl']>;
+  readonly melee: boolean;
 }): React.ReactElement {
   const reasonId = React.useId();
   const reason = passControl.disabled && passControl.disabledReason;
-  const { label, icon } = passControl.endsPhase ?? {
-    label: 'Pass Activation',
-    icon: 'skip-forward' as const,
-  };
+  const label = passControl.endsPhase?.label ?? 'Pass Activation';
+  const icon =
+    passControl.endsPhase?.icon ?? (melee ? 'no-melee' : 'skip-forward');
   return (
     <>
       <button

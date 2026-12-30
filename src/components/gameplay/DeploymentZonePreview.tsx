@@ -4,7 +4,7 @@
  * Non-interactive hex grid preview for the pre-battle setup screen. Colors
  * each hex with the terrain `createEncounterGrid` gives it (the function the
  * battle builds its grid with), and marks, when told where units start, the
- * hexes of each side (Player blue, Opponent red).
+ * hexes of each side using the same perspective as the map.
  *
  * The preview is intentionally simple: it does not load tokens, its map does
  * not respond to clicks, and it uses a self-contained SVG so it can sit
@@ -31,6 +31,9 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
+
+import { useSideLook } from './battleSidesContext';
+import { type ISideLook } from './sideLook';
 
 // =============================================================================
 // Public Props
@@ -69,13 +72,10 @@ export interface DeploymentZonePreviewProps {
 /** Pixel size for the preview hexes (smaller than the main map). */
 const HEX_SIZE = 14;
 
-/** Player overlay color (blue) per spec § Zone Overlay. */
-const PLAYER_OVERLAY = 'rgba(59, 130, 246, 0.35)';
-/** Opponent overlay color (red) per spec § Zone Overlay. */
-const OPPONENT_OVERLAY = 'rgba(239, 68, 68, 0.35)';
-/** Solid zone outlines, so a zone stays visible over dark terrain. */
-const PLAYER_OUTLINE = 'rgb(59, 130, 246)';
-const OPPONENT_OUTLINE = 'rgb(239, 68, 68)';
+const ZONE_COLORS = {
+  allied: { overlay: 'rgba(59, 130, 246, 0.35)', outline: 'rgb(59, 130, 246)' },
+  opposing: { overlay: 'rgba(239, 68, 68, 0.35)', outline: 'rgb(239, 68, 68)' },
+};
 
 // =============================================================================
 // Helpers
@@ -190,6 +190,10 @@ export function DeploymentZonePreview({
     };
   }, [hexes]);
 
+  const zoneFor = (tone: ISideLook['tone']) =>
+    tone === 'allied' ? ZONE_COLORS.allied : ZONE_COLORS.opposing;
+  const playerZone = zoneFor(useSideLook(GameSide.Player).tone);
+  const opponentZone = zoneFor(useSideLook(GameSide.Opponent).tone);
   const playerHexCount = zones?.player.size ?? 0;
   const opponentHexCount = zones?.opponent.size ?? 0;
 
@@ -205,24 +209,24 @@ export function DeploymentZonePreview({
     entries.push(
       {
         label: 'Player Deployment',
-        color: PLAYER_OVERLAY,
+        color: playerZone.overlay,
         key: 'zone-player',
       },
       {
         label: 'Opponent Deployment',
-        color: OPPONENT_OVERLAY,
+        color: opponentZone.overlay,
         key: 'zone-opponent',
       },
     );
     return entries;
-  }, [terrains, zones]);
+  }, [terrains, zones, playerZone, opponentZone]);
 
   const preview = (
     <>
       <div className="mb-3 flex items-center justify-between gap-2">
         {/* Alone, the map stands in a section that already names it. */}
         {zones && (
-          <h3 className="text-text-theme-secondary text-sm font-medium">
+          <h3 className="text-text-theme-secondary text-sm font-normal">
             Deployment Preview
           </h3>
         )}
@@ -244,7 +248,7 @@ export function DeploymentZonePreview({
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto]">
         <div
-          className="bg-surface-raised relative w-full overflow-hidden rounded border border-gray-700"
+          className="bg-surface-raised rounded-tag border-edge-box relative w-full overflow-hidden border"
           data-testid="deployment-zone-svg-container"
           style={{ aspectRatio: `${width} / ${height}` }}
         >
@@ -261,9 +265,9 @@ export function DeploymentZonePreview({
               const inPlayerZone = !!zones?.player.has(key);
               const inOpponentZone = !!zones?.opponent.has(key);
               const overlayColor = inPlayerZone
-                ? PLAYER_OVERLAY
+                ? playerZone.overlay
                 : inOpponentZone
-                  ? OPPONENT_OVERLAY
+                  ? opponentZone.overlay
                   : null;
               const zoneText = inPlayerZone
                 ? `Player deployment (${plural(playerHexCount, 'hex', 'hexes')})`
@@ -300,7 +304,9 @@ export function DeploymentZonePreview({
                     <polygon
                       points={hexPolygonPoints(x, y)}
                       fill={overlayColor}
-                      stroke={inPlayerZone ? PLAYER_OUTLINE : OPPONENT_OUTLINE}
+                      stroke={
+                        inPlayerZone ? playerZone.outline : opponentZone.outline
+                      }
                       strokeWidth={1}
                       pointerEvents="none"
                     />
@@ -315,7 +321,7 @@ export function DeploymentZonePreview({
           className="text-text-theme-secondary text-xs"
           data-testid="deployment-zone-legend"
         >
-          <p className="text-text-theme-muted mb-2 font-medium uppercase">
+          <p className="text-text-theme-muted mb-2 font-normal uppercase">
             Legend
           </p>
           <ul className="space-y-1">
@@ -326,7 +332,7 @@ export function DeploymentZonePreview({
                 data-testid={`legend-${entry.key}`}
               >
                 <span
-                  className="inline-block h-3 w-3 rounded-sm border border-gray-600"
+                  className="rounded-tag border-edge-box inline-block h-3 w-3 border"
                   style={{ backgroundColor: entry.color }}
                 />
                 <span>{entry.label}</span>
@@ -335,7 +341,7 @@ export function DeploymentZonePreview({
           </ul>
           {hoveredZone && (
             <p
-              className="mt-3 rounded border border-gray-700 bg-gray-800 p-2"
+              className="rounded-tag border-edge-box mt-3 border bg-gray-800 p-2"
               data-testid="deployment-zone-tooltip"
             >
               {hoveredZone === 'player'

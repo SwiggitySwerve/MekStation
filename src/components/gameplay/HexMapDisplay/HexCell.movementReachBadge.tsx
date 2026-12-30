@@ -157,20 +157,36 @@ export function useCompactMovementChip(
     : null;
 }
 
-export function MovementReachBadge({
-  compact = false,
+export function MovementReachBadge(
+  props: MovementProjectionBadgeProps & { readonly compact?: boolean },
+): React.ReactElement | null {
+  const { compact = false, movementInfo, x, y } = props;
+  const chip = useCompactMovementChip(compact ? movementInfo : undefined, x, y);
+  if (compact && !chip) return null;
+  return (
+    <MovementReachFace
+      {...props}
+      chip={chip}
+      testId={`hex-movement-badge-${props.hex.q}-${props.hex.r}`}
+    />
+  );
+}
+
+/** The same price at a tabletop or camera-projected anchor. */
+export function MovementReachFace({
+  chip,
+  testId,
   x,
   y,
-  hex,
   movementInfo,
   projectionExplanation,
   sourceReferences,
 }: MovementProjectionBadgeProps & {
-  readonly compact?: boolean;
+  readonly chip: ICompactMovementChip | null;
+  readonly testId: string;
 }): React.ReactElement | null {
-  const chip = useCompactMovementChip(compact ? movementInfo : undefined, x, y);
+  const compact = !!chip;
   if (!movementInfo?.reachable) return null;
-  if (compact && !chip) return null;
   const label = chip ? chip.label : formatMovementReachBadgeLabel(movementInfo);
   const title = formatMovementReachBadgeTitle(movementInfo);
   const movementOptions = movementInfo.movementModeOptions ?? [];
@@ -179,7 +195,7 @@ export function MovementReachBadge({
 
   return (
     <HexCellSvgTextBadge
-      testId={`hex-movement-badge-${hex.q}-${hex.r}`}
+      testId={testId}
       title={title}
       label={label}
       dataAttributes={{

@@ -4,11 +4,11 @@ import type {
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
-jest.mock('@/components/shared/Toast', () => ({
-  toast: jest.fn(),
+jest.mock('@/stores/battleFeedback', () => ({
+  reportBattleFeedback: jest.fn(),
 }));
 
-import { toast } from '@/components/shared/Toast';
+import { reportBattleFeedback } from '@/stores/battleFeedback';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { InteractivePhase } from '@/stores/useGameplayStore.helpers';
@@ -587,7 +587,9 @@ describe('useGameplayStore — combat-phase planning actions', () => {
   beforeEach(() => {
     useGameplayStore.getState().reset();
     useAnimationQueue.getState().reset();
-    (toast as jest.MockedFunction<typeof toast>).mockClear();
+    (
+      reportBattleFeedback as jest.MockedFunction<typeof reportBattleFeedback>
+    ).mockClear();
   });
 
   afterEach(() => {
@@ -699,7 +701,7 @@ describe('useGameplayStore — combat-phase planning actions', () => {
       expect(useGameplayStore.getState().session).toBe(originalSession);
       expect(useGameplayStore.getState().plannedMovement).toEqual(originalPlan);
       expect(useGameplayStore.getState().ui.selectedUnitId).toBe('unit-a');
-      expect(toast).toHaveBeenCalledWith(
+      expect(reportBattleFeedback).toHaveBeenCalledWith(
         expect.objectContaining({
           message: expect.stringContaining(
             'Movement is unavailable during Initiative',

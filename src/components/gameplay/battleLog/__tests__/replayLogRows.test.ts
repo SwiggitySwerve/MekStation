@@ -303,7 +303,7 @@ it('tells an ammunition explosion and the end of the battle in short', () => {
   ).toEqual([
     'Ammo explosion: LRM 20: 40 LT',
     'Ammo explosion: 40 LT',
-    'Game ended · Draw: turn limit',
+    'Game ended · Draw: round limit',
   ]);
 });
 

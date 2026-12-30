@@ -56,8 +56,8 @@ export const valkyrieCuts = shellCuts(
       case S.LEFT_THIGH:
         return [beyond(-4.6)];
       case S.RIGHT_THIGH:
-        // The tab on the front of the groin stands as far out as the heel.
-        return [beyond(5.7, { lo: half.lo, hi: [half.hi[0], at(5.6), z(65)] })];
+        // Between the tab on the front of the groin and the hip joint.
+        return [beyond(6.9)];
       case S.LEFT_SHIN:
         return [below(42.9, true, 0)];
       case S.RIGHT_SHIN:

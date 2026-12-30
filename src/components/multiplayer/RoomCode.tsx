@@ -1,9 +1,7 @@
-import { useRef, useState } from 'react';
-
 import { Button } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 
-const COPIED_MS = 1500;
+import { useCopyText } from './useCopyText';
 
 /** The code a host sends to the other players, with a button that copies it. */
 export function RoomCode({
@@ -16,22 +14,7 @@ export function RoomCode({
   readonly note?: React.ReactNode;
   readonly primary?: boolean;
 }): React.ReactElement {
-  const text = useRef<HTMLSpanElement>(null);
-  const [state, setState] = useState<'idle' | 'copied' | 'selected'>('idle');
-
-  const copy = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setState('copied');
-      window.setTimeout(() => setState('idle'), COPIED_MS);
-    } catch {
-      // Browsers offer no clipboard on a plain http address, which is how
-      // others reach a game on the local network. Select it for them instead.
-      if (text.current) window.getSelection()?.selectAllChildren(text.current);
-      setState('selected');
-    }
-  };
-
+  const { text, state, copy } = useCopyText(code);
   return (
     <div data-menu-avoid>
       {note && (

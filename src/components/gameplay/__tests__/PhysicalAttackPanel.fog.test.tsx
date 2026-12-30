@@ -121,7 +121,7 @@ describe('PhysicalAttackPanel fog of war', () => {
   });
 
   it.each([MeleeWindow.Ordinary, MeleeWindow.Early])(
-    'lists the visible adjacent enemy but never the concealed one or its pod (%s melee)',
+    'lists and picks the visible adjacent enemy, never the concealed one or its pod (%s melee)',
     (window) => {
       seed(buildSession(true, window));
       render(<PhysicalAttackPanel />);
@@ -129,11 +129,12 @@ describe('PhysicalAttackPanel fog of war', () => {
       expect(
         screen.getByTestId(`physical-attack-target-${VISIBLE}`),
       ).toHaveTextContent('Visible Atlas');
-      expect(targetTestIds().some((id) => id.includes(CONCEALED))).toBe(false);
+      expect(targetTestIds()).toEqual([`physical-attack-target-${VISIBLE}`]);
+      expect(screen.getByRole('radio')).toBeChecked();
       expect(screen.queryByText(/Concealed Locust/)).not.toBeInTheDocument();
       expect(
         screen.getByTestId('physical-attack-phase-announcement'),
-      ).toHaveTextContent('1 target in reach');
+      ).toHaveTextContent(/eligible option/);
     },
   );
 

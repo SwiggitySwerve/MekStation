@@ -1,6 +1,5 @@
 import React from 'react';
 
-import { DamagePlayheadContext } from '@/components/gameplay/DamageFloater';
 import { AttackEffectsLayer } from '@/components/gameplay/effects/AttackEffectsLayer';
 import {
   DrawnLogContext,
@@ -13,9 +12,12 @@ import { GameSide } from '@/types/gameplay';
 
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
+import { BattleViewer, useBattleViewer } from '../battleSidesContext';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { DamagePlayheadContext, useDamageMode } from '../DamageFloater';
 import { isTokenVisibleToViewer } from '../fogVisibility';
 import sightStyles from '../overlays/LineOfSightArea.module.css';
+import { useMapDirections } from './BoardDirections';
 import { BOARD_SURROUND_BACKDROP } from './HexMapDisplay.boardSurroundLayer';
 import {
   BOARD_FOCUS_RING_CLASS,
@@ -30,9 +32,12 @@ import {
   OptionalLayers,
   useLayerAvailability,
 } from './HexMapDisplay.optionalLayers';
-import { isometricSvgCameraControlAttributes } from './HexMapDisplay.projectionControls';
 import {
-  TabletopMovementPrices,
+  hasMapDetails,
+  isometricSvgCameraControlAttributes,
+} from './HexMapDisplay.projectionControls';
+import {
+  CompactMovementPrices,
   tabletopReachPrices,
 } from './HexMapDisplay.renderHexCell';
 import { MapSightLayers } from './HexMapDisplay.sight';
@@ -52,16 +57,22 @@ export type { HexMapDisplayProps } from './HexMapDisplay.types';
 
 /** The map, with its record of the events it has already drawn. */
 export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
+  const viewer = useBattleViewer();
   const playheadId = React.useContext(DamagePlayheadContext);
   const { log, events } = useDrawnLog(props.mapId, props.events, playheadId);
   return (
     <DrawnLogContext.Provider value={log}>
-      <HexMapBoard {...props} events={events} />
+      <BattleViewer.Provider
+        value={props.spectator ? null : (props.friendlySide ?? viewer)}
+      >
+        <HexMapBoard {...props} events={events} />
+      </BattleViewer.Provider>
     </DrawnLogContext.Provider>
   );
 }
 
 function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
+  const viewer = useBattleViewer();
   const {
     className = '',
     friendlySide = GameSide.Player,
@@ -72,6 +83,8 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     view3dToggle,
   } = props;
   const compact = useBattleSurface();
+  const watching =
+    useDamageMode().watching || props.spectator || compact?.spectating;
   const boardOverridden = boardOverride != null;
   const board = useHexMapDisplayState(props);
   const cursor = useTabletopCursor(board, props);
@@ -114,9 +127,14 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     handleTokenClick,
     handleTokenDoubleClick,
   } = board;
+  useMapDirections(
+    interaction.projectionMode,
+    interaction.isometricRotationStep,
+    boardOverridden,
+  );
   const [showDetails, setShowDetails] = React.useState(false);
-  const compactTabletop =
-    interaction.projectionMode === 'tabletop' && !showDetails;
+  const compactLabels =
+    !showDetails && hasMapDetails(interaction.projectionMode, !!compact);
   const observer =
     selectedToken?.side === friendlySide &&
     isTokenVisibleToViewer(selectedToken) &&
@@ -156,6 +174,18 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     orderedTokens,
     props.mission,
   );
+  // The guide has no movement panel. Keep a planner's controls on the board.
+  const keyInView = props.edgeControls === 'guided' && !compact && !mpLegend;
+  const legends = (
+    <MapLegends
+      boardOverridden={boardOverridden}
+      mpLegend={mpLegend}
+      onMovementModeSelect={onMovementModeSelect}
+      svgRef={interaction.svgRef}
+      viewportWidth={interaction.viewportSize?.width}
+      inView={keyInView}
+    />
+  );
 
   // Stamped on both the container and the projection layer.
   const frameAttributes = {
@@ -172,7 +202,8 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
   return (
     <BoardProjectionProvider
       interaction={interaction}
-      compactTabletop={compactTabletop}
+      compactTabletop={compactLabels}
+      watching={watching}
       tokens={tokens}
       moving={movementAnimationsByUnit}
       movementBands={props.movementBands}
@@ -288,7 +319,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                 observer={observer}
                 plannedHex={plannedHex}
                 areaVisible={areaVisible}
-                compactTabletop={compactTabletop}
+                compactTabletop={compactLabels}
               />
 
               <TerrainOverlayLayers
@@ -299,60 +330,79 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
               />
 
               {props.svgOverlayChildren}
-              {compactTabletop && !areaVisible && (
-                <TabletopMovementPrices
-                  hexes={renderedHexes}
-                  tacticalMapProjectionLookup={reachPrices}
-                  destination={destination}
-                  traces={props.movementTraces}
-                  hoveredHex={
-                    props.hoverMpCost === undefined ? null : hoveredHex
-                  }
-                  hoverMpCost={props.hoverMpCost}
-                />
-              )}
-
-              <OptionalLayers
-                layerState={interaction.layerState}
-                objectives={objectives}
-                tokens={tokens}
-                orderedTokens={orderedTokens}
-                friendlySide={friendlySide}
-                minefields={props.combatState?.minefields}
-                mission={props.mission}
-                radius={props.radius}
-                spectator={props.spectator}
-                hexTerrain={props.hexTerrain}
-              />
-
-              {!isIsometricView && (
-                <UnitTokensLayer
-                  orderedTokens={orderedTokens}
-                  movementAnimationsByUnit={movementAnimationsByUnit}
-                  events={events}
-                  tokens={tokens}
-                  onTokenClick={handleTokenClick}
-                  onTokenDoubleClick={handleTokenDoubleClick}
-                  isIsometricView={isIsometricView}
-                  isometricOcclusionUnitIds={isometricOcclusionUnitIds}
-                  combatProjectionValidTargetUnitIds={
-                    combatProjectionValidTargetUnitIds
-                  }
-                  tacticalMapProjectionLookup={tacticalMapProjectionLookup}
-                />
-              )}
-
-              <PersistentEffectsLayer tokens={tokens} events={events}>
-                <AttackEffectsLayer
-                  events={events}
-                  tokens={tokens}
-                  mapId={mapId}
-                />
-                {props.effectSvgChildren}
-              </PersistentEffectsLayer>
-              {cursor.mark}
               <MapHeadingPlates
-                viewerSide={props.spectator ? null : friendlySide}
+                renderUnderlay={(replaced) => (
+                  <>
+                    {compactLabels && !areaVisible && (
+                      <CompactMovementPrices
+                        replaced={replaced}
+                        hexes={renderedHexes}
+                        tacticalMapProjectionLookup={reachPrices}
+                        destination={destination}
+                        traces={props.movementTraces}
+                        hoveredHex={
+                          props.hoverMpCost === undefined ? null : hoveredHex
+                        }
+                        hoverMpCost={props.hoverMpCost}
+                      />
+                    )}
+
+                    <OptionalLayers
+                      layerState={interaction.layerState}
+                      objectives={objectives}
+                      tokens={tokens}
+                      orderedTokens={orderedTokens}
+                      friendlySide={friendlySide}
+                      minefields={props.combatState?.minefields}
+                      mission={props.mission}
+                      radius={props.radius}
+                      spectator={props.spectator}
+                      hexTerrain={props.hexTerrain}
+                    />
+
+                    <PersistentEffectsLayer
+                      tokens={tokens}
+                      events={events}
+                      units={
+                        isIsometricView
+                          ? undefined
+                          : (wreckage, wreckIds) => (
+                              <UnitTokensLayer
+                                wreckage={wreckage}
+                                wreckIds={wreckIds}
+                                orderedTokens={orderedTokens}
+                                movementAnimationsByUnit={
+                                  movementAnimationsByUnit
+                                }
+                                events={events}
+                                tokens={tokens}
+                                onTokenClick={handleTokenClick}
+                                onTokenDoubleClick={handleTokenDoubleClick}
+                                isIsometricView={isIsometricView}
+                                isometricOcclusionUnitIds={
+                                  isometricOcclusionUnitIds
+                                }
+                                combatProjectionValidTargetUnitIds={
+                                  combatProjectionValidTargetUnitIds
+                                }
+                                tacticalMapProjectionLookup={
+                                  tacticalMapProjectionLookup
+                                }
+                              />
+                            )
+                      }
+                    >
+                      <AttackEffectsLayer
+                        events={events}
+                        tokens={tokens}
+                        mapId={mapId}
+                      />
+                      {props.effectSvgChildren}
+                    </PersistentEffectsLayer>
+                    {cursor.mark}
+                  </>
+                )}
+                viewerSide={viewer}
                 controlInsets={interaction.controlInsets}
                 waypoints={
                   props.waypoints && {
@@ -389,7 +439,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
         </div>
         {!compact && (
           <MapHtmlOverlays
-            compactTabletop={compactTabletop}
+            compactTabletop={compactLabels}
             tokens={tokens}
             movementUsed={props.movementUsed}
             hoverUnreachable={props.hoverUnreachable ?? false}
@@ -400,15 +450,10 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
             hoverIsometricOccluderInfo={hoverIsometricOccluderInfo}
           />
         )}
-        <MapLegends
-          boardOverridden={boardOverridden}
-          mpLegend={mpLegend}
-          onMovementModeSelect={onMovementModeSelect}
-          svgRef={interaction.svgRef}
-          viewportWidth={interaction.viewportSize?.width}
-        />
+        {!keyInView && legends}
         <MapControls
           edgeControls={props.edgeControls}
+          viewKey={keyInView ? legends : undefined}
           interaction={interaction}
           showDetails={showDetails}
           onToggleDetails={() => setShowDetails((shown) => !shown)}

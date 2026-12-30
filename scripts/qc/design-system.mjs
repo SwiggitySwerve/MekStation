@@ -16,31 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOTS = ['src/components/', 'src/pages/', 'src/pages-modules/'];
-const G = 'src/components/gameplay/';
-const M = 'src/components/multiplayer/';
-
-/** Pages and set-up screens that live among the battle files. */
-const PAGE_PARTS = new RegExp(
-  `^${G}(?:GameplayFlowShell|ForceComparisonPanel|GenerateScenarioModal|ScenarioGenerator|ScenarioPreview|PilotPicker|UnitPicker|QuickSim|BattleConditionsControls|HiddenInformationSelect|CoreRuleFolds|MapBoardControl|MvpDisplay|TurnCountHistogram|(?:lobby|encounters|campaignRules|post-battle|quickResolve|soloReview|soloDesk|miniatureWorkshop)/)`,
-);
-
 /** What follows other rules, and why. */
 const OUTSIDE = [
-  [
-    (file) => file.startsWith(G) && !PAGE_PARTS.test(file),
-    'The battle. Step 6 of the battle merge plan brings it in, then this line goes.',
-  ],
-  [
-    (file) =>
-      new RegExp(
-        `^${M}(?:Networked|MatchResult|GameMasterReveal|GmRewind|TacticalLifecycle|sharedScreen)`,
-      ).test(file),
-    'The board of a hosted match. Goes with the battle.',
-  ],
-  [
-    (file) => /\/GuidedBattle(?:Page|Viewer)\b/.test(file),
-    'Shows the battle screen. Goes with the battle.',
-  ],
   [
     (file) =>
       file.startsWith('src/components/unit-card/') ||
@@ -55,6 +32,9 @@ const OUTSIDE = [
 
 /** One class or value in one file that stays off the steps, and why. */
 const EXCEPTIONS = {
+  'src/components/gameplay/compactBattle/MapTools.module.css': {
+    0: 'The button speaks its name and shows only its icon.',
+  },
   'src/components/audit/replay/PhaseChangeMarkers.tsx': {
     'border-slate-200/80': 'A turn on the time line: a mark, not an edge.',
     'border-slate-400/60': 'A phase on the time line: a mark, not an edge.',
@@ -71,9 +51,6 @@ const EXCEPTIONS = {
   },
   'src/components/customizer/tabs/overview/TonnageBreakdownBar.tsx': {
     'border-surface-base': 'The gap between two parts of a bar.',
-  },
-  'src/components/units/UnitQuirkSummary.tsx': {
-    'border-slate-400': 'The colour of an unknown quirk, beside green and red.',
   },
   'src/components/ui/SearchField.tsx': {
     'pl-9': 'Room for the magnifier in the field.',
@@ -233,7 +210,7 @@ const applies = (file) =>
   ROOTS.some((dir) => file.startsWith(dir)) &&
   !OUTSIDE.some(([covers]) => covers(file));
 
-/** `visit` takes a module with its comments blanked; `finish` the sheets. */
+/** `visit` takes a module and reads it with its comments blanked; `finish` the sheets. */
 export function openDesignSystem(root, report) {
   const met = new Set();
   const add = (file, line, name, kind, instead) => {
@@ -247,9 +224,9 @@ export function openDesignSystem(root, report) {
       );
   };
   return {
-    visit(file, code) {
+    visit(file, readCode) {
       if (!applies(file)) return;
-      for (const { line, token } of classLists(code)) {
+      for (const { line, token } of classLists(readCode())) {
         const fault = faultOf(token);
         if (fault) add(file, line, ...fault);
       }

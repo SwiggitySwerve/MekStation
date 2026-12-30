@@ -5,14 +5,16 @@ import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 import { getPhaseRailLabel } from '@/components/gameplay/EventLogDisplay.helpers';
 
-import { type IReplayLogRow, turnLabel } from './replayLogRows';
+import type { IReplayLogRow } from './replayLogRows';
 
-/** "Turn 2, Movement" */
+import { roundLabel } from './roundLabel';
+
+/** "Round 2, Movement" */
 export function battlePlace({
   turn,
   phase,
 }: Pick<IWentBackTo, 'turn' | 'phase'>): string {
-  return `${turnLabel(turn)}, ${getPhaseRailLabel(phase)}`;
+  return `${roundLabel(turn)}, ${getPhaseRailLabel(phase)}`;
 }
 
 export const wentBackSentence = (to: IWentBackTo): string =>

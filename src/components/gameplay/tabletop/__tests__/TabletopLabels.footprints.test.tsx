@@ -89,6 +89,15 @@ describe('TabletopLabels footprint publishing', () => {
     expect(publishedBy({}, 1)).toBeNull();
   });
 
+  it('keeps the reviewed shot clear of names after damage expires', () => {
+    const review = publishedBy({}, 1, {
+      spectating: true,
+      panel: 'log',
+      canFocus: () => false,
+    } as unknown as IBattleSurface);
+    expect(review).toEqual(publishedBy({ publishFootprints: true }, 1));
+  });
+
   it.each([0.55, 1, 2])(
     'publishes the same plates, models and HUD as shooting when a board opts in (scale %f)',
     (scale) => {

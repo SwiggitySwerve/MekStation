@@ -7,6 +7,11 @@ import type {
   IPlayerCommandResult,
 } from '@/types/command-screen/CommandScreenTypes';
 
+import {
+  BattleAction,
+  BattleRow,
+  BattleSection,
+} from '@/components/gameplay/compactBattle/BattleWindow';
 import { LogRow } from '@/components/ui/Log';
 import { KindSign, type LogKind } from '@/components/ui/LogKind';
 import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
@@ -47,7 +52,7 @@ export function NetworkedCommandResultFeed({
   const hiddenCount = Math.max(0, results.length - MAX_VISIBLE_COMMAND_RESULTS);
   const visible = results.slice(hiddenCount);
   return (
-    <div className="border-border-theme bg-surface-deep/50 text-text-theme-primary rounded-lg border p-2 text-xs">
+    <div className="border-edge-box text-text-theme-primary border-t py-1 text-xs">
       <ul
         data-testid="network-command-result-feed"
         aria-label="Command results"
@@ -104,17 +109,15 @@ export function NetworkedAuthorityStrip({
       data-command-path={projection.commandPath}
       role="group"
       aria-label="Command authority"
-      className="text-text-theme-secondary flex flex-wrap items-center gap-x-3 gap-y-1 text-xs max-sm:!border-b-0 max-sm:!pb-0"
+      className="text-text-theme-secondary flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
     >
       <span
         data-testid="network-command-authority-role"
-        className="text-text-theme-primary font-medium"
+        className="text-text-theme-primary font-normal"
       >
         {VIEWER_ROLE_LABELS[projection.viewerRole] ?? 'Player'}
       </span>
-      {completed ? (
-        <span>Battle complete</span>
-      ) : (
+      {!completed && (
         <>
           <span
             data-testid="network-command-authority-summary"
@@ -134,18 +137,56 @@ export function NetworkedAuthorityStrip({
       {projection.publicResultOnly && (
         <span
           data-testid="network-command-authority-public-only"
-          className="rounded border border-emerald-700/70 bg-emerald-950/40 px-1.5 py-0.5 text-emerald-200"
+          className="py-1 text-emerald-200"
         >
-          Public results
+          You see public results
         </span>
       )}
       {projection.canViewPrivateGmMetadata && (
         <span
           data-testid="network-command-authority-private"
-          className="rounded border border-violet-700/70 bg-violet-950/40 px-1.5 py-0.5 text-violet-200"
+          className="py-1 text-violet-200"
         >
-          GM-private
+          You see private details
         </span>
+      )}
+    </div>
+  );
+}
+
+/** The phase hint shares the action row until someone asks to read it. */
+export function MatchActions({
+  guidance,
+  children,
+}: React.PropsWithChildren<{
+  readonly guidance: string | undefined;
+}>): React.ReactElement | null {
+  const [expanded, setExpanded] = React.useState(false);
+  const instructions = React.useId();
+  const hasActions = React.Children.toArray(children).length > 0;
+  if (!hasActions && !guidance) return null;
+  const heading = hasActions ? 'Actions' : 'Phase Guide';
+  return (
+    <div role="group" aria-label={heading} className={styles.actions}>
+      <strong className="mr-auto font-semibold">{heading}</strong>
+      {children}
+      {guidance && (
+        <>
+          <BattleAction
+            icon={expanded ? 'chevron-up' : 'info'}
+            label="Phase instructions"
+            aria-expanded={expanded}
+            aria-controls={instructions}
+            onClick={() => setExpanded(!expanded)}
+          />
+          <BattleSection
+            id={instructions}
+            hidden={!expanded}
+            className="w-full"
+          >
+            <BattleRow>{guidance}</BattleRow>
+          </BattleSection>
+        </>
       )}
     </div>
   );
@@ -156,12 +197,17 @@ export function NetworkedAuthorityStrip({
 export function MatchGmTools({
   children,
 }: React.PropsWithChildren): React.ReactElement {
+  const heading = React.useId();
   return (
-    <fieldset className={`${styles.gmTools} max-sm:!pt-2`}>
-      <legend className="pr-2 text-sm font-medium text-violet-200 max-sm:leading-4">
+    <BattleRow
+      role="group"
+      aria-labelledby={heading}
+      className={styles.gmTools}
+    >
+      <strong id={heading} className="font-normal text-violet-200">
         GM Tools
-      </legend>
+      </strong>
       {children}
-    </fieldset>
+    </BattleRow>
   );
 }

@@ -13,12 +13,16 @@ import type { ISoloCombatProfile } from '@/lib/battle-session/soloRoster';
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameSession } from '@/types/gameplay';
 
-import { Notice } from '@/components/ui';
 import { soloPlayerEvents } from '@/lib/battle-session/sealedChoices';
 import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
 import { GameSide, GameStatus } from '@/types/gameplay';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
+import {
+  BattleAction,
+  BattleMessage,
+  BattleWindow,
+} from '../compactBattle/BattleWindow';
 import { DeclareResultControl } from '../DeclareResultControl';
 import { ServerBattle } from '../serverBattle/ServerBattle';
 import { unitNames } from '../soloUnitDisplay';
@@ -27,8 +31,10 @@ import { BattleMenu } from './SoloBattlePanels';
 const CONCEDE_ACTION: CampaignAction = { kind: 'Concede', side: 'player' };
 
 export interface ISoloBattleBoardProps {
-  readonly campaignControls?: React.ReactNode;
-  readonly notice?: React.ReactNode;
+  readonly frozenRules?: React.ReactNode;
+  readonly onReturn?: () => void;
+  readonly error?: string;
+  readonly onReload?: () => void;
   /** Server-authoritative session. Only an active battle renders. */
   readonly session: IGameSession;
   /** The player's adapted units: weapons and movement for the planners. */
@@ -80,8 +86,10 @@ function LiveCampaignBattle({
   onAction,
   onOpponent,
   onSimulate,
-  campaignControls,
-  notice,
+  frozenRules,
+  onReturn,
+  error,
+  onReload,
 }: ISoloBattleBoardProps) {
   const board = useArrivalScroll();
   const visible = useMemo(() => {
@@ -98,13 +106,23 @@ function LiveCampaignBattle({
       })),
     };
   }, [session, playerAdapted]);
-  if (!visible) {
-    return (
-      <Notice>
-        This battle view is out of sync. Reload to get the latest orders.
-      </Notice>
-    );
-  }
+  const problem = visible
+    ? error
+    : 'This battle view is out of sync. Reload to get the latest orders.';
+  const notice = problem ? (
+    <BattleMessage priority="blocked">
+      <span>{problem}</span>
+      {onReload && (
+        <BattleAction
+          icon="refresh"
+          label="Reload Saved State"
+          disabled={busy}
+          onClick={onReload}
+        />
+      )}
+    </BattleMessage>
+  ) : undefined;
+  if (!visible) return <BattleWindow at="round">{notice}</BattleWindow>;
   return (
     <section
       ref={board}
@@ -130,7 +148,9 @@ function LiveCampaignBattle({
         details={
           <>
             <BattleMenu
+              matchId={session.id}
               busy={busy}
+              onReturn={onReturn}
               onConcede={() => onAction(CONCEDE_ACTION)}
               onSimulate={onSimulate}
             />
@@ -143,7 +163,7 @@ function LiveCampaignBattle({
                 onAction({ kind: 'DeclareResult', winner })
               }
             />
-            {campaignControls}
+            {frozenRules}
           </>
         }
       />

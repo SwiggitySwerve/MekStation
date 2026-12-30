@@ -105,8 +105,22 @@ export function useGmRewindProducers({
       if (ask !== latestAskRef.current) return UNAVAILABLE;
       setRewindPoints(built.kind === 'request' ? built.rewindPoints : []);
       if (built.kind !== 'request') return built;
-      lastRewindRequestRef.current = built.request;
-      return previewGmCombatRewind(built.request);
+      const { request } = built;
+      const answer = await previewGmCombatRewind(request);
+      if (ask !== latestAskRef.current) return UNAVAILABLE;
+      if (answer.kind !== 'preview') return answer;
+      // Confirm exactly the point and head that produced the warning. Only
+      // the original request holds the digest for this revision.
+      if (
+        answer.matchId !== request.matchId ||
+        answer.targetRevision !== request.targetRevision ||
+        answer.priorHead?.branchId !== request.expectedBranchId ||
+        answer.priorHead.revision !== request.expectedRevision ||
+        answer.priorHead.effectiveGeneration !== request.expectedGeneration
+      )
+        return UNAVAILABLE;
+      lastRewindRequestRef.current = request;
+      return answer;
     },
     [matchId, wireToken],
   );

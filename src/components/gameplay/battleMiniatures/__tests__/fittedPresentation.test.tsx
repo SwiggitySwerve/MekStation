@@ -8,10 +8,12 @@ import {
   type IMechToken,
 } from '@/types/gameplay';
 
+import { BattleViewer } from '../../battleSidesContext';
 import {
   createTabletopProjection,
   projectTabletopVertex,
 } from '../../HexMapDisplay/tabletopProjection';
+import { sideLook } from '../../sideLook';
 import {
   MechPartGroup,
   MechPartMaterial,
@@ -105,6 +107,79 @@ it('draws a clickable silhouette with a pass-through image at the actual animate
     ).toBe('1.43');
     expect(mounted.getByTestId('tabletop-mech-wedge')).toBeTruthy();
     expect(mounted.getByTestId('tabletop-mech-selection-ring')).toBeTruthy();
+  });
+});
+
+it('paints the fitted armor pixels while keeping team markings and transient wrecks', () => {
+  const painted = {
+    ...model,
+    palette: { ...model.palette, [MechPartMaterial.Armor]: '#ff0000' },
+  };
+  withMiniatureCanvas((frames) => {
+    function draw(fitted: typeof model, destroyed = false) {
+      read.mockReturnValue(new Map([[token.unitId, fitted]]));
+      return (
+        <svg>
+          <TabletopMech
+            token={token}
+            projection={tabletop()}
+            destroyed={destroyed}
+          />
+        </svg>
+      );
+    }
+    const view = render(draw(model));
+    const markings = () =>
+      ['wedge', 'selection-ring'].map(
+        (id) => view.getByTestId(`tabletop-mech-${id}`).outerHTML,
+      );
+    const team = markings();
+    const reds = (pixels: Uint8ClampedArray) =>
+      pixels.some((r, i) => i % 4 === 0 && r > pixels[i + 2] + 60);
+    expect(reds(frames[0])).toBe(false);
+    view.rerender(draw(painted));
+    expect(reds(frames[frames.length - 1])).toBe(true);
+    expect(markings()).toEqual(team);
+
+    // An event can destroy the unit before the provider receives a new token.
+    view.rerender(draw(painted, true));
+    const transient = frames[frames.length - 1];
+    expect(reds(transient)).toBe(false);
+    view.unmount();
+    render(draw({ ...model, palette: sculptPalette(token.side, true) }, true));
+    expect(frames[frames.length - 1]).toEqual(transient);
+  });
+});
+
+it('repaints the same fitted tabletop armour from blue to red for Bravo and preserves a blue Bravo model', () => {
+  withMiniatureCanvas((frames) => {
+    const draw = (viewer: GameSide | null, side: GameSide) => {
+      // As the provider does, the fitted palette follows the viewer.
+      const palette = sculptPalette(sideLook(side, viewer).paint, false);
+      read.mockReturnValue(new Map([[token.unitId, { ...model, palette }]]));
+      return (
+        <BattleViewer.Provider value={viewer}>
+          <svg>
+            <TabletopMech
+              token={{ ...token, side }}
+              projection={tabletop()}
+              destroyed={false}
+            />
+          </svg>
+        </BattleViewer.Provider>
+      );
+    };
+    const mounted = render(draw(null, GameSide.Player));
+    mounted.rerender(draw(GameSide.Opponent, GameSide.Player));
+    const tint = (frame: Uint8ClampedArray) =>
+      frame.reduce(
+        (sum, value, i) => (i % 4 === 0 ? sum + value - frame[i + 2] : sum),
+        0,
+      );
+    expect(tint(frames[0])).toBeLessThan(0);
+    expect(tint(frames[1])).toBeGreaterThan(0);
+    mounted.rerender(draw(GameSide.Opponent, GameSide.Opponent));
+    expect(frames[2]).toEqual(frames[0]);
   });
 });
 

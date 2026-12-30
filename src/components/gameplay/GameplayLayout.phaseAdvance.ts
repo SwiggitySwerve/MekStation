@@ -58,7 +58,7 @@ export function buildPhaseAdvanceControl({
     commandGate?.available === false
       ? commandGate.reason
       : blockerReasons.length > 0
-        ? `Resolve required actions before advancing: ${blockerReasons.join('; ')}`
+        ? blockerReasons.join('; ')
         : availability.available
           ? undefined
           : availability.reason;

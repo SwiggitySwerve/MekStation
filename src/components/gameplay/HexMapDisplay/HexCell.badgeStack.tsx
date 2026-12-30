@@ -89,6 +89,10 @@ export function HexCellBadgeStack({
   readonly y: number;
 }): React.ReactElement {
   const compact = useCompactTabletop();
+  // Two centred lines for an unreachable hex. On the shallower tabletop,
+  // keep the elevation and terrain inscriptions just outside those lines.
+  const blocked =
+    projectionMode === 'tabletop' && movementInfo?.reachable === false;
   const movementBadgeProps: MovementProjectionBadgeProps = {
     x,
     y,
@@ -104,7 +108,7 @@ export function HexCellBadgeStack({
         elevation !== (elevationOrigin ?? 0) && (
           <ElevationBadge
             x={x}
-            y={y}
+            y={blocked ? y - 6 : y}
             hex={hex}
             elevation={elevation}
             label={elevationLabel}
@@ -135,7 +139,7 @@ export function HexCellBadgeStack({
       />
       <TerrainBadge
         x={x}
-        y={y}
+        y={blocked ? y + 2 : y}
         hex={hex}
         terrainFeatures={terrainFeatures}
         projectionMode={projectionMode}
@@ -167,7 +171,10 @@ export function HexCellBadgeStack({
           )}
         />
       )}
-      <MovementInvalidBadge {...movementBadgeProps} />
+      <MovementInvalidBadge
+        {...movementBadgeProps}
+        showWarning={pathIndex === undefined}
+      />
       {!compact && (
         <MovementHoverCostBadge
           {...movementBadgeProps}

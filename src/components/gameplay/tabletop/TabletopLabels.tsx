@@ -31,7 +31,10 @@ import React, { useMemo, useState } from 'react';
 import type { ITabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import type { IUnitToken } from '@/types/gameplay';
 
-import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
+import {
+  isTokenVisibleToViewer,
+  withholdUnmarkedFogTokens,
+} from '@/components/gameplay/fogVisibility';
 import {
   TabletopFootprintsContext,
   useTabletopOccupied,
@@ -43,9 +46,13 @@ import { GameSide, TokenUnitType } from '@/types/gameplay';
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatureContext';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { overviewMoverId } from '../HexMapDisplay/unitFocus';
+import {
+  findBattleArmorPassengerHost,
+  isBattleArmorPassengerToken,
+} from '../UnitToken/BattleArmorPassengerBadges';
 import { ProneTag, proneTagRect } from '../UnitToken/TokenStatusMarkers';
 import {
-  movementChipKeepouts,
+  movementReservations,
   projectionBadgeKeepouts,
   type ILabelMovementSource,
 } from './labelKeepouts';
@@ -59,18 +66,37 @@ import {
   type ILabelLayoutItem,
   type ILabelRect,
 } from './labelLayout';
+import { LABEL_PLATE_COMPACT as compact, plateWidth } from './labelMetrics';
 import { deriveLabelNames } from './labelNames';
+import {
+  SLOT_ORDER,
+  slotRect,
+  offsetRect,
+  rectInside,
+  modelBox,
+} from './labelSlots';
 import { useLabelTextMeasure } from './labelTextMeasure';
+import { PLATE_FILL } from './TabletopLabels.markers';
 import { tabletopLabelModelBounds } from './TabletopLabels.modelBounds';
 import { liesProne, PRONE_WORD, TabletopTag } from './TabletopLabels.tag';
 import { miniatureTransform } from './tabletopSpacing';
+import {
+  FeedbackText,
+  feedbackText,
+  StatusIcons,
+  statusWidth,
+  TagFeedback,
+} from './TagFeedback';
 
 export interface ITabletopLabelsProps {
   readonly children?: React.ReactNode;
-  /** Null for a neutral spectator. Side colours stay fixed across seats. */
+  readonly renderUnderlay?: (replaced?: ReadonlySet<string>) => React.ReactNode;
+  /** Null for a neutral spectator. A seat sees its own side in blue. */
   readonly viewerSide?: GameSide | null;
   readonly tokens: readonly IUnitToken[];
-  readonly projection: ITabletopProjection;
+  /** A moving piece has no stationary name, but can still take a hit. */
+  readonly feedbackTokens?: readonly IUnitToken[];
+  readonly projection: ITabletopProjection | null;
   /** CSS px per world unit at the current zoom. */
   readonly scale: number;
   /**
@@ -87,6 +113,7 @@ export interface ITabletopLabelsProps {
   readonly movementLookup?: ReadonlyMap<string, ILabelMovementSource> | null;
   /** HUD and route annotations in the same projected CSS pixels as the plates. */
   readonly overlayKeepouts?: readonly ILabelRect[];
+  readonly windows?: readonly ILabelRect[];
   /**
    * Publish the drawn plates, models and keep-outs to `children` through
    * TabletopFootprintsContext outside shooting too. Shooting always does.
@@ -99,9 +126,10 @@ export { tabletopLabelPriority } from './labelLayout';
 /** Tokens that get a tag: visible to the viewer and standing on the map. */
 export function labelledTokens(
   tokens: readonly IUnitToken[],
+  fogOfWar = false,
 ): readonly IUnitToken[] {
   // Fog guard first: nothing else on a token is read until it passes.
-  return tokens
+  return withholdUnmarkedFogTokens(tokens, fogOfWar)
     .filter((token) => isTokenVisibleToViewer(token))
     .filter(
       (token) =>
@@ -113,34 +141,44 @@ export { tabletopLabelAccessibleName } from './TabletopLabels.tag';
 
 export function TabletopLabels({
   children,
+  renderUnderlay,
   viewerSide = GameSide.Player,
   tokens,
+  feedbackTokens = tokens,
   projection,
   scale,
   visibleRect = null,
   targetUnitId = null,
   movementLookup = null,
   overlayKeepouts,
+  windows,
   publishFootprints = false,
 }: ITabletopLabelsProps): React.ReactElement | null {
   const surface = useBattleSurface();
+  const feedback = React.useContext(TagFeedback);
   const focus = surface?.focusedId;
   const shooting = !!surface?.shooting;
   // Keep phone and shared movement labels clear of reachable hex costs.
   // The active unit's plate uses its selection colour on both layouts.
+  const active = surface?.activeId;
+  const finished = !!surface?.finished;
+  const liveTurn = !finished && !!(active || focus);
   const movingId = overviewMoverId(surface);
   const movementOverview = !!movingId;
-  const protectAll = !!surface?.finished || movementOverview;
+  // The turn list can cover a neighbour's normal name slot even when
+  // the camera has already moved the miniature clear of the list.
+  const roster = surface?.panel === 'roster';
+  // The guided viewer has no live orders. Its damage and heat windows
+  // still need a clear edge when a crowded map falls back to shorter tags.
+  const viewerPanel = !surface && !!windows?.length;
+  const protectAll = finished || movementOverview || roster;
   // Closing Details can leave an off-centre pair below the usual name
   // threshold. Keep the same public names on the finished player board.
   const showPlayerNames =
     surface?.serverMode === 'hosted' &&
-    (surface.finished
-      ? !surface.spectating &&
-        (surface.panel === 'details' || surface.panel === null)
-      : surface.panel === 'details');
+    (finished ? !surface.spectating : surface.panel === 'details');
   const nearbyNames =
-    !focus && !shooting && (movementOverview || showPlayerNames);
+    !focus && !shooting && (movementOverview || showPlayerNames || roster);
   // In a movement overview even a teammate's plate can intercept
   // a destination. Search past the nearby rings for every visible name.
   const canFocus = focus || movementOverview ? surface?.canFocus : undefined;
@@ -155,12 +193,17 @@ export function TabletopLabels({
   // top edge. A second name plate and leader can cover a neighbouring unit.
   const aimedId = shooting ? surface.aim?.intent.focusedTargetId : null;
   const visible = useMemo(() => labelledTokens(tokens), [tokens]);
-  // A focused tag can move beyond two rings to keep the overview action
-  // available. Hover never moves a tag.
-  const keepouts = useMemo(() => {
-    if (!movementLookup?.size) return null;
+  // Only the unfocused shared mover can take the place of a neighbouring
+  // price. A focused plate must keep every cost clear.
+  const sharedMover =
+    !focus && !shooting && surface?.serverMode === 'hosted' ? movingId : null;
+  const reservations = useMemo(() => {
+    if (!projection || !movementLookup?.size) return null;
     const centres = visible.map((t) => t.position);
-    const chips = movementChipKeepouts(
+    const actor = sharedMover
+      ? visible.find((t) => t.unitId === sharedMover)
+      : undefined;
+    const { chips, nearbyPrices } = movementReservations(
       centres,
       movementLookup,
       projection.screen,
@@ -170,6 +213,7 @@ export function TabletopLabels({
         occupied,
         protectTaps,
       },
+      actor?.position,
     );
     if (shooting)
       chips.push(
@@ -180,8 +224,9 @@ export function TabletopLabels({
           scale,
         ),
       );
-    return chips;
+    return { chips, nearbyPrices };
   }, [
+    sharedMover,
     visible,
     movementLookup,
     projection,
@@ -191,6 +236,7 @@ export function TabletopLabels({
     shooting,
   ]);
   const model = useMemo(() => {
+    if (!projection) return null;
     const names = deriveLabelNames(visible);
     const byId = new Map(visible.map((token) => [token.unitId, token]));
     const anchors = new Map<string, { x: number; y: number }>();
@@ -201,24 +247,35 @@ export function TabletopLabels({
         y: screen.y * scale,
       };
       anchors.set(token.unitId, anchor);
-      const priority = tabletopLabelPriority(token, focus);
+      const priority = tabletopLabelPriority(token, focus, active);
       const name = names.get(token.unitId);
-      const posture = liesProne(token) ? PRONE_WORD : '';
+      const reading = feedback.get(token.unitId);
+      const posture =
+        (liesProne(token) ? PRONE_WORD : '') + feedbackText(reading);
       return {
         id: token.unitId,
+        nearbyPrices:
+          token.unitId === sharedMover ? reservations?.nearbyPrices : undefined,
         anchor,
-        priority,
+        reading: !!reading,
+        statusWidth: statusWidth(reading),
+        priority: reading ? Math.min(priority, 2) : priority,
         fullText: name ? name.full + posture : '',
-        shortText: name ? name.short + posture : '',
+        // In firing, the controls already identify the shooter and target.
+        // Keep their map names whole or use the local heading arrow.
+        shortText: name && !shooting ? name.short + posture : '',
         namesAllowed:
           scale >= LABEL_NAME_MIN_SCALE ||
           priority <= 3 ||
           posture !== '' ||
-          (nearbyNames && showPlayerNames && !token.isDestroyed),
+          !!reading ||
+          (nearbyNames && showPlayerNames),
         interactive: canFocus?.(token.unitId),
         focused: focus === token.unitId,
         protectCosts:
-          protectAll || ((protectTaps || shooting) && token.isSelected),
+          !!reading ||
+          protectAll ||
+          ((protectTaps || shooting) && token.isSelected),
         model: tabletopLabelModelBounds(
           token,
           projection.rotationStep,
@@ -234,39 +291,58 @@ export function TabletopLabels({
       width: visibleRect.width * scale,
       height: visibleRect.height * scale,
     };
+    const overlays = overlayKeepouts ?? [];
+    const keepouts = reservations?.chips;
+    const obstacles = keepouts?.length ? [...overlays, ...keepouts] : overlays;
+    // The shared mover can displace nearby prices only in its final
+    // placement pass, which also reserves the destination taps.
+    const controls = movementOverview ? obstacles : overlays;
     const { placements, modelRects } = layoutTabletopScene(items, {
       scale,
       viewport,
       measureText,
-      requireClearNames: shooting || nearbyNames,
+      requireClearNames: shooting || nearbyNames || roster || viewerPanel,
       nearbyNames,
-      keepouts: overlayKeepouts?.length
-        ? [...overlayKeepouts, ...(keepouts ?? [])]
-        : keepouts,
+      windows,
+      finished,
+      controls: liveTurn ? controls : undefined,
+      keepouts: obstacles,
     });
     return { byId, names, anchors, placements, viewport, modelRects };
   }, [
     visible,
+    feedback,
     projection,
     scale,
     visibleRect,
     spacing,
     miniatures,
     measureText,
-    keepouts,
+    reservations,
+    sharedMover,
     overlayKeepouts,
+    windows,
     targetUnitId,
     protectTaps,
     protectAll,
     nearbyNames,
     showPlayerNames,
+    finished,
+    liveTurn,
+    movementOverview,
+    active,
+    roster,
+    viewerPanel,
     shooting,
     focus,
     canFocus,
   ]);
 
+  const reviewing =
+    surface?.panel === 'log' &&
+    (finished || surface.spectating || feedback.size > 0);
   const footprints = useMemo(() => {
-    if (!shooting && !publishFootprints) return null;
+    if (!model || (!shooting && !reviewing && !publishFootprints)) return null;
     return {
       viewport: model.viewport,
       occupied: [
@@ -275,7 +351,22 @@ export function TabletopLabels({
         ...(overlayKeepouts ?? []),
       ],
     };
-  }, [model, aimedId, overlayKeepouts, shooting, publishFootprints]);
+  }, [model, aimedId, overlayKeepouts, shooting, reviewing, publishFootprints]);
+  // Keep the same React tree in 2D so switching views mid-volley does not
+  // restart the tokens or discard an effect that is already playing.
+  const layers = (labels?: React.ReactNode) => (
+    <TabletopFootprintsContext.Provider value={footprints}>
+      {renderUnderlay?.(
+        model?.placements.find((p) => p.id === sharedMover)?.replacedPrices,
+      )}
+      {/* A neighbour's heading can share a corner with the sights. Shot
+          numbers already use the plate footprints to find a clear spot. */}
+      {!shooting && labels}
+      {children}
+      {shooting && labels}
+    </TabletopFootprintsContext.Provider>
+  );
+  if (!model || !projection) return layers();
   const inverse = 1 / scale;
   /** Prone units whose tag is only an arrow, or hidden by the aim. */
   const loose = visible.filter((token) => {
@@ -300,6 +391,9 @@ export function TabletopLabels({
     );
   });
 
+  // Consume only readings actually drawn on a name. The remainder belongs
+  // above the figures. This is local to this render, never published back.
+  const pending = new Map(feedback);
   const labels = model.placements.length > 0 && scale > 0 && (
     <g ref={setGroup} data-testid="tabletop-labels" pointerEvents="none">
       {model.placements.map((placement) => {
@@ -307,6 +401,8 @@ export function TabletopLabels({
         const name = model.names.get(placement.id);
         const anchor = model.anchors.get(placement.id);
         if (!token || !name || !anchor || token.unitId === aimedId) return null;
+        if (placement.plate && placement.detail !== LabelDetail.Arrow)
+          pending.delete(placement.id);
         const centre = projection.center(token.position);
         return (
           <g
@@ -358,10 +454,92 @@ export function TabletopLabels({
       })}
     </g>
   );
-  return (
-    <TabletopFootprintsContext.Provider value={footprints}>
+  if (!pending.size || scale <= 0) return layers(labels);
+
+  const occupiedRects = [
+    ...model.modelRects.values(),
+    ...model.placements.map((p) => p.rect),
+    ...(overlayKeepouts ?? []),
+  ];
+  const readings = feedbackTokens.map((token) => {
+    if (!isTokenVisibleToViewer(token)) return null;
+    const value = pending.get(token.unitId);
+    if (!value) return null;
+    const piece =
+      (isBattleArmorPassengerToken(token) &&
+        findBattleArmorPassengerHost(token, feedbackTokens)) ||
+      token;
+    if (!isTokenVisibleToViewer(piece)) return null;
+    const dx = spacing.get(piece.unitId) ?? 0;
+    const screen = projection.screen(piece.position);
+    const anchor = { x: (screen.x + dx) * scale, y: screen.y * scale };
+    const body = modelBox(
+      tabletopLabelModelBounds(
+        piece,
+        projection.rotationStep,
+        miniatures.get(piece.unitId)?.parts,
+      ),
+      scale,
+    );
+    const text = feedbackText(value).trim();
+    const width =
+      2 * compact.rightPad +
+      statusWidth(value) +
+      (text
+        ? plateWidth(text, compact, measureText) -
+          compact.textLeft -
+          compact.rightPad
+        : 0);
+    const slots = SLOT_ORDER.map((slot) =>
+      offsetRect(
+        slotRect(slot, width, compact.height, body, compact.rightPad),
+        anchor,
+      ),
+    );
+    const fits = slots.filter(
+      (rect) => !model.viewport || rectInside(rect, model.viewport),
+    );
+    const rect =
+      fits.find((r) => !occupiedRects.some((o) => rectsOverlap(o, r))) ??
+      fits.at(-1) ??
+      slots.at(-1)!;
+    occupiedRects.push(rect);
+    const centre = projection.center(piece.position);
+    return (
+      <g
+        key={token.unitId}
+        data-testid="loose-feedback"
+        data-unit-id={token.unitId}
+        pointerEvents="none"
+        transform={`translate(${centre.x} ${centre.y}) ${miniatureTransform(projection, dx)} scale(${inverse}) translate(${rect.x - anchor.x} ${rect.y - anchor.y})`}
+      >
+        <rect
+          width={width}
+          height={compact.height}
+          rx={compact.radius}
+          fill={PLATE_FILL}
+        />
+        <text
+          x={compact.rightPad}
+          y={compact.height / 2}
+          dominantBaseline="central"
+          fontSize={compact.fontPx}
+          fontWeight={700}
+        >
+          <FeedbackText value={value} />
+        </text>
+        <StatusIcons
+          value={value}
+          right={width - compact.rightPad}
+          height={compact.height}
+        />
+      </g>
+    );
+  });
+  return layers(
+    <>
       {labels}
-      {children}
-    </TabletopFootprintsContext.Provider>
+      {readings}
+    </>,
   );
 }

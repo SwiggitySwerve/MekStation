@@ -1339,6 +1339,10 @@ it('adds seconds only to battles joined in the same minute, also in the second w
 });
 
 describe('the tab of the game', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   // The browser allows a new tab only during the click, and a host needs
   // longer than that to compare the words.
   it.each(['Join With Code', 'Ask to Join', 'Open as Robin'] as const)(
@@ -1553,7 +1557,21 @@ describe('the tab of the game', () => {
     },
   );
 
+  /** Nobody answers in the first tab. Nothing is decided early in the wait. */
+  async function passAnswerTime(): Promise<void> {
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1000);
+    });
+    expect(tabs[0]!.asked).toHaveLength(1);
+    expect(tabs[1]!.closed).toBe(false);
+    expect(opened).toHaveLength(1);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+  }
+
   it('is a new one when the first no longer shows the game', async () => {
+    jest.useFakeTimers();
     games = [game];
     render(<AwayGames />);
     const open = await screen.findByRole('button', { name: 'Open as Robin' });
@@ -1566,7 +1584,8 @@ describe('the tab of the game', () => {
     const wall = jest.spyOn(Date, 'now').mockReturnValue(0);
     try {
       fireEvent.click(open);
-      await waitFor(() => expect(opened).toHaveLength(2), { timeout: 3000 });
+      await passAnswerTime();
+      expect(opened).toHaveLength(2);
     } finally {
       clock.mockRestore();
       wall.mockRestore();
@@ -1576,6 +1595,7 @@ describe('the tab of the game', () => {
   });
 
   it('is still the only one after a second press while the game loads', async () => {
+    jest.useFakeTimers();
     games = [game];
     render(<AwayGames />);
     const open = await screen.findByRole('button', { name: 'Open as Robin' });
@@ -1583,14 +1603,14 @@ describe('the tab of the game', () => {
     await waitFor(() => expect(opened).toHaveLength(1));
     tabs[0]!.answers = false;
     fireEvent.click(open);
-    expect(
-      await screen.findByText(/was already open/, {}, { timeout: 3000 }),
-    ).toBeVisible();
+    await passAnswerTime();
+    expect(screen.getByText(/was already open/)).toBeVisible();
     expect(tabs.map((tab) => tab.closed)).toEqual([false, true]);
     expect(opened).toHaveLength(1);
   });
 
   it('is a new one when the player closes the first during the question', async () => {
+    jest.useFakeTimers();
     games = [game];
     render(<AwayGames />);
     const open = await screen.findByRole('button', { name: 'Open as Robin' });
@@ -1600,7 +1620,8 @@ describe('the tab of the game', () => {
     fireEvent.click(open);
     await waitFor(() => expect(tabs[0]!.asked).toHaveLength(1));
     tabs[0]!.close();
-    await waitFor(() => expect(opened).toHaveLength(2), { timeout: 3000 });
+    await passAnswerTime();
+    expect(opened).toHaveLength(2);
     expect(tabs[1]!.closed).toBe(false);
     expect(screen.queryByText(/was already open/)).toBeNull();
   });

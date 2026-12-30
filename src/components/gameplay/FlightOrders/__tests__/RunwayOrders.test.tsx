@@ -156,6 +156,26 @@ describe('on the ground', () => {
     );
   });
 
+  it('returns from loading to the same take-off without committing early', () => {
+    const fly = board({ ...GROUNDED, bombCapacity: 2, flight: undefined });
+    press('Vertical Take-Off');
+    fireEvent.click(screen.getByRole('button', { name: /^Ordnance/ }));
+    expect(
+      screen.queryByRole('button', { name: 'Vertical Take-Off' }),
+    ).toBeNull();
+    press('Increase HE Bombs');
+    press('Finish Loading');
+    expect(fly).not.toHaveBeenCalled();
+    press('Vertical Take-Off');
+    expect(fly).toHaveBeenCalledWith(
+      'fighter',
+      expect.objectContaining({
+        takeOff: 'vertical',
+        bombs: { he: 1, cluster: 0 },
+      }),
+    );
+  });
+
   it('marks what blocks the runway and goes back to the ground moves', () => {
     board(GROUNDED);
     press('Take Off');

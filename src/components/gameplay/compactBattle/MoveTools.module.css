@@ -9,12 +9,12 @@
   pointer-events: none;
 }
 /* The scrolling body of the other panels: here its parts are placed singly. */
-.strip[data-battle-panel] > div:first-child {
+.strip[data-map-label-inset] > div:first-child {
   display: contents;
 }
-.strip[data-battle-panel] > div:first-child > div,
-.strip[data-battle-panel] [data-testid='tactical-action-dock'],
-.strip[data-battle-panel] > div:first-child > .postures > div,
+.strip[data-map-label-inset] > div:first-child > div,
+.strip[data-map-label-inset] [data-testid='tactical-action-dock'],
+.strip[data-map-label-inset] > div:first-child > .postures > div,
 .strip [data-testid='movement-intent-composer'],
 .strip [data-testid='movement-intent-composer'] > div,
 .strip [data-testid='movement-budget-resolver'],
@@ -29,10 +29,10 @@
   box-shadow: none;
 }
 /* The postures stand over the speeds, and left of them on an upright board. */
-.strip[data-battle-panel] > div:first-child > div.postures {
+.strip[data-map-label-inset] > div:first-child > div.postures {
   order: -1;
 }
-.strip[data-battle-panel] [data-testid='tactical-action-dock'] {
+.strip[data-map-label-inset] [data-testid='tactical-action-dock'] {
   gap: 0;
 }
 .strip [data-testid='movement-budget-resolver'] > span:first-child,
@@ -67,7 +67,7 @@
 .strip [role='status']:not(:empty),
 .strip [data-testid='movement-budget-resolver-none'] {
   max-width: min(205px, 100cqw - 84px);
-  background: var(--hud-surface);
+
   border-radius: var(--control-radius);
   padding: 4px 8px;
   color: var(--tactical-warning);
@@ -88,6 +88,10 @@
 @container battle (orientation: landscape) {
   .strip {
     margin-inline-end: 8px;
+  }
+  /* A draft adds speeds below the postures without moving them. */
+  [data-wide] > .strip {
+    min-height: calc(44px + var(--tool-step));
   }
 }
 /* Without the width for one row they stand over it: left of the open pad, or
@@ -115,6 +119,14 @@ section.checksPanel[data-battle-panel='checks'] {
 .checks {
   padding: 4px;
 }
+/* Rolls open above the choices on a wide board. Only the narrow layout
+   replaces them, so the two sections never compete for the same cell. */
+[data-wide] > section.checksPanel[data-battle-panel='checks'] {
+  position: absolute;
+  grid-area: auto;
+  right: calc(3 * var(--tool-step));
+  bottom: calc(2 * var(--tool-step));
+}
 .checks [data-check-reason-code] {
   font-size: 12px;
 }
@@ -128,6 +140,14 @@ section.checksPanel[data-battle-panel='checks'] {
 @container battle (orientation: portrait) {
   .strip {
     flex-direction: row;
+  }
+  [data-wide] > .strip {
+    display: grid;
+    grid-template-columns: auto var(--tool-step);
+  }
+  [data-wide] > section.checksPanel[data-battle-panel='checks'] {
+    right: 0;
+    bottom: 100%;
   }
   .strip [data-effort-stops],
   .postures [data-testid='movement-posture-palette-list'] {

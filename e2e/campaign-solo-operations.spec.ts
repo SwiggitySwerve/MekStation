@@ -5,6 +5,7 @@ import { assertPreviewAccessibility } from './helpers/multiplayerPreviewAccessib
 import {
   battleMenu,
   closeBattlePanel,
+  expectQuestionInset,
   mapTools,
   openBattleDetails,
 } from './helpers/sharedBattle';
@@ -32,6 +33,7 @@ import {
   designs,
   recordedCondition,
 } from './helpers/soloCampaignSettlement';
+import { seatOf, seatReserve } from './helpers/soloCustomJourney';
 
 // The lost-reply check must intercept the Apply request. WebKit can send
 // requests from a controlled page past Playwright's route handler.
@@ -114,6 +116,124 @@ test.describe('Solo campaign operations @campaign', () => {
     await editor.close();
     expect(await openCompany(page, initial.campaignId)).toEqual(desk);
   });
+
+  test('campaign decisions and recovery stay on the live board', async ({
+    page,
+  }) => {
+    const desk = await createCompany(page);
+    await stage(page, desk, desk.units[0].unit.unitId);
+    const opening = await launch(page);
+    const picture = (name: string, width: number) =>
+      page.screenshot({
+        path: test.info().outputPath(`solo-${name}-${width}.png`),
+        animations: 'disabled',
+      });
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+      [320, 568],
+      [568, 320],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await openBattleDetails(page, 'Campaign');
+      const row = page.getByRole('group', { name: 'Campaign actions' });
+      const actions = row.getByRole('button');
+      await expect(actions).toHaveCount(3);
+      for (const action of await actions.all()) {
+        await expect(action).toHaveText('');
+        await expect(action).toBeInViewport({ ratio: 1 });
+        const box = await action.boundingBox();
+        expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+      }
+      await picture('actions', width);
+      const rules = summary(page, 'Rules Frozen for This Battle');
+      await expect(rules.getByRole('heading')).toHaveText('Rules');
+      await expect(rules).toContainText('2 changed');
+      const toggle = rules.getByRole('button', { name: 'Show All Rules' });
+      await toggle.scrollIntoViewIfNeeded();
+      await expect(rules).toBeInViewport({ ratio: 1 });
+      const lines = await rules
+        .getByRole('heading')
+        .evaluate(
+          (el) =>
+            el.getBoundingClientRect().height /
+            parseFloat(getComputedStyle(el).lineHeight),
+        );
+      expect(lines).toBeLessThanOrEqual(1.01);
+      expect(
+        await rules.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+      await expect(toggle).toBeInViewport({ ratio: 1 });
+      await picture('rules', width);
+      for (const [name, kind, confirm] of [
+        ['Finish with AI', 'simulate', 'Confirm Finish with AI'],
+        ['Concede Battle', 'concede', 'Confirm Concede'],
+      ]) {
+        const opener = button(page, name);
+        await opener.click();
+        const question = page.getByRole('group', { name: name + '?' });
+        await expect(question).toBeInViewport({ ratio: 1 });
+        await expectQuestionInset(question);
+        await expect(button(page, 'Cancel')).toBeFocused();
+        await expect(button(page, confirm)).toBeInViewport({ ratio: 1 });
+        await expect(button(page, 'Return to Campaign')).toBeHidden();
+        const answer = button(page, confirm);
+        const red = await answer.evaluate((el) => {
+          // Read the computed colour, since a token may use percentages in Lab.
+          const sample = document.createElement('span');
+          sample.style.color = 'var(--color-red-600)';
+          el.append(sample);
+          const color = getComputedStyle(sample).color;
+          sample.remove();
+          return color;
+        });
+        await expect(answer).toHaveCSS('background-color', red);
+        await expect(answer.locator('svg')).toHaveCSS(
+          'color',
+          'rgb(255, 255, 255)',
+        );
+        await picture(kind, width);
+        await button(page, 'Cancel').click();
+        await expect(opener).toBeFocused();
+      }
+      await closeBattlePanel(page);
+    }
+
+    // Lose the request before it reaches the server, then read the saved
+    // opening. Reload must never resubmit the simulation.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openBattleDetails(page, 'Campaign');
+    await button(page, 'Finish with AI').click();
+    await page.route(
+      '**/api/campaigns/*/solo',
+      async (route) => {
+        expect(route.request().postDataJSON().kind).toBe('Simulate');
+        await route.abort('connectionreset');
+      },
+      { times: 1 },
+    );
+    await button(page, 'Confirm Finish with AI').click();
+    const feed = page.getByRole('list', { name: 'Battle messages' });
+    await expect(feed.getByRole('alert')).toContainText(
+      'No reply from the campaign server',
+    );
+    await expect(page.getByTestId('hex-grid')).toBeVisible();
+    await closeBattlePanel(page);
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(button(page, 'Reload Saved State')).toBeInViewport({
+        ratio: 1,
+      });
+      await picture('reload', width);
+    }
+    const restored = await command(page, 'Battle', 'Reload Saved State');
+    expect(restored.battle).toEqual(opening);
+    await expect(page.getByTestId('hex-grid')).toBeVisible();
+    await expect(button(page, 'Reload Saved State')).toHaveCount(0);
+  });
 });
 
 async function checkSoloHistory(page: Page, layout: 'desktop' | 'phone') {
@@ -124,6 +244,10 @@ async function checkSoloHistory(page: Page, layout: 'desktop' | 'phone') {
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.press('Enter');
   const search = drawer.getByRole('searchbox');
+  if (layout === 'phone') {
+    await expect(search).toHaveCount(0);
+    await drawer.getByTestId('event-log-search-open').press('Enter');
+  }
   await expect(search).toBeFocused();
   await search.fill('Forces deployed');
   await expect(drawer.getByTestId('event-log-search-count')).toHaveText(
@@ -147,9 +271,11 @@ async function checkSoloHistory(page: Page, layout: 'desktop' | 'phone') {
 
 async function checkFrozenRules(page: Page, expected: string) {
   await openBattleDetails(page, 'Campaign');
-  await expect(summary(page, 'Rules Frozen for This Battle')).toContainText(
-    expected,
-  );
+  const frozen = summary(page, 'Rules Frozen for This Battle');
+  const toggle = frozen.getByRole('button', { name: 'Show All Rules' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(frozen).toContainText(expected);
   await expect(button(page, 'Return to Campaign')).toBeEnabled();
   await expect(button(page, 'Finish with AI')).toBeEnabled();
   await closeBattlePanel(page);
@@ -263,15 +389,19 @@ async function journey(page: Page, desk: IDesk) {
     await expect(summary(next, 'Saved Rules for Future Battles')).toContainText(
       'Using defaults',
     );
-    const assignment = summary(next, 'Pilot Assignment');
-    await assignment
-      .getByRole('combobox', { name: 'Unit', exact: true })
-      .selectOption(unitId);
-    await assignment
-      .getByRole('combobox', { name: 'Available Pilot' })
-      .selectOption(desk.pilots[2].pilotId);
-    updated = (await command(next, 'AssignPilot', 'Assign Pilot')).desk;
-    expect(updated.units[0].unit.pilotId).toBe(desk.pilots[2].pilotId);
+    // A destroyed Atlas stays in the roster but cannot take a new pilot.
+    const deployed = seatOf(settled, unitId);
+    let assignmentId = unitId;
+    if (deployed.readiness === 'Destroyed') {
+      expect(deployed.status).toBe('blocked');
+      const units = summary(next, 'Pilot Assignment').getByRole('combobox', {
+        name: 'Unit',
+        exact: true,
+      });
+      await expect(units.locator(`option[value="${unitId}"]`)).toHaveCount(0);
+      assignmentId = desk.units[1].unit.unitId;
+    }
+    updated = await seatReserve(next, assignmentId, desk.pilots[2].pilotId);
   }
   const recordedMission = summary(next, 'Mission History')
     .getByRole('listitem')

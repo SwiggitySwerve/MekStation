@@ -360,14 +360,14 @@ describe('the log of a battle on a server', () => {
     // The newest line comes first.
     const [newest, line, before] = screen.getAllByTestId('event-row');
     expect(newest).toHaveTextContent('Needs 21');
-    expect(line).toHaveTextContent('Back to Turn 1, Movement (GM)');
+    expect(line).toHaveTextContent('Back to Round 1, Movement (GM)');
     expect(line).toHaveAttribute(
       'title',
-      'The game master went back to Turn 1, Movement.',
+      'The game master went back to Round 1, Movement.',
     );
     expect(line.querySelector('[data-icon-name="undo"]')).not.toBeNull();
     expect(before).toHaveTextContent('Needs 20');
-    searchFor('back to turn 1');
+    searchFor('back to round 1');
     expect(matchCount()).toBe('1 of 1');
   });
 

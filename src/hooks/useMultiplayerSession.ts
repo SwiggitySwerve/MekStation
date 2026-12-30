@@ -84,6 +84,8 @@ export interface IMultiplayerError {
   readonly reason?: string;
   /** The last order in words, when this says what became of it. */
   readonly order?: string;
+  /** The specific proposal an unanswered decline concerned, if known. */
+  readonly declinedProposal?: number;
   /** A private vote belongs only to the board that sent it. */
   readonly side?: string;
 }

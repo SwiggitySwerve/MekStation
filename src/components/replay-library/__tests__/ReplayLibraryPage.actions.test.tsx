@@ -25,8 +25,17 @@ jest.mock('next/router', () => ({
   }),
 }));
 jest.mock('@/components/quickgame/QuickGameReplayPanel', () => ({
-  QuickGameReplayPanel: ({ gameId }: { gameId: string }) => (
-    <div data-testid="replay-panel">{gameId}</div>
+  QuickGameReplayPanel: ({
+    gameId,
+    onClose,
+  }: {
+    gameId: string;
+    onClose: () => void;
+  }) => (
+    <div data-testid="replay-panel">
+      {gameId}
+      <button data-testid="back-to-library" onClick={onClose} />
+    </div>
   ),
 }));
 

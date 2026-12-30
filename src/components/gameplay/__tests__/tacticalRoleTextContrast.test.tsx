@@ -12,11 +12,18 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 
+import { GameSide } from '@/types/gameplay';
+
 import type {
   FriendlyProjection,
   TargetProjection,
 } from '../TacticalUnitInspector/TacticalUnitInspectorViewPrimitives';
 
+import { BattleViewer } from '../battleSidesContext';
+import {
+  BattleSurface,
+  type IBattleSurface,
+} from '../compactBattle/BattleSurface';
 import { PhysicalAttackPreview } from '../PhysicalAttackPanel.preview';
 import { FriendlyView } from '../TacticalUnitInspector/TacticalUnitInspectorFriendlyView';
 import { TargetView } from '../TacticalUnitInspector/TacticalUnitInspectorTargetViews';
@@ -187,6 +194,26 @@ describe('tactical role text contrast', () => {
     ).toHaveClass('sr-only');
   });
 
+  it('keeps a readable name beside the distinct enemy mark when Alpha inherits Charlie’s colour', () => {
+    const surface = {
+      mapSides: new Map([[TARGET.unitId, GameSide.Player]]),
+    } as unknown as IBattleSurface;
+    render(
+      <BattleViewer.Provider value={GameSide.Third}>
+        <BattleSurface.Provider value={surface}>
+          <TargetView projection={TARGET} />
+        </BattleSurface.Provider>
+      </BattleViewer.Provider>,
+    );
+    const name = screen.getByTestId('inspector-unit-name');
+    expect(minContrast(textClassOf(name))).toBeGreaterThanOrEqual(AA);
+    expect(name.firstChild).toHaveClass(
+      '[--side-color:#a855f7]',
+      'bg-(--side-color)',
+    );
+    expect(name).toHaveTextContent('Marauder MAD-3R');
+  });
+
   it.each([
     'pristine',
     'lightly-damaged',
@@ -194,15 +221,22 @@ describe('tactical role text contrast', () => {
     'heavily-damaged',
     'crippled',
   ] as const)(
-    'shows %s armor separately from unit loss at AA contrast',
+    'shows %s armor at AA contrast until the unit is destroyed',
     (damageBand) => {
-      render(
-        <TargetView projection={{ ...TARGET, damageBand, destroyed: true }} />,
+      const { rerender } = render(
+        <TargetView projection={{ ...TARGET, damageBand }} />,
       );
       const band = screen.getByTestId('inspector-damage-band');
       expect(minContrast(textClassOf(band))).toBeGreaterThanOrEqual(AA);
       expect(screen.getByText('Overall Armor')).toBeVisible();
+      expect(screen.getByText('Rough intel')).toBeVisible();
+      rerender(
+        <TargetView projection={{ ...TARGET, damageBand, destroyed: true }} />,
+      );
       expect(screen.getByText('Destroyed')).toBeVisible();
+      expect(screen.queryByTestId('inspector-damage-band')).toBeNull();
+      expect(screen.queryByText('Overall Armor')).toBeNull();
+      expect(screen.queryByText('Rough intel')).toBeNull();
       expect(screen.queryByTestId('inspector-armor')).toBeNull();
     },
   );

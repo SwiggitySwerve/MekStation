@@ -146,8 +146,19 @@ export function plannedCorrection(
   const asked = (correction ? toGmCorrectionPayloads(correction) : []).map(
     (payload) => ({ payload, refusal: refusalOf(payload) }),
   );
-  if (asked.length === 0)
-    return { payloads: [], refusal: NOTHING_TO_SET[commandId] };
+  if (asked.length === 0) {
+    const choosingFirst =
+      commandId === 'gm.set-initiative' &&
+      correction?.family === 'turn-order' &&
+      correction.initiativeWinner !== undefined &&
+      correction.firstMover === undefined;
+    return {
+      payloads: [],
+      refusal: choosingFirst
+        ? 'Choose who moves first'
+        : NOTHING_TO_SET[commandId],
+    };
+  }
   const changing = asked.filter(({ refusal }) => refusal !== UNCHANGED);
   if (changing.length === 0) return { payloads: [], refusal: UNCHANGED };
   const wrong = changing.find(({ refusal }) => refusal)?.refusal;

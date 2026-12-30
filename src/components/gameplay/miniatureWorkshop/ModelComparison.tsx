@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Button, IconButton, pressedTint } from '@/components/ui';
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { GameSide } from '@/types/gameplay';
 
 import type { IWorkshopItem } from './catalog';
@@ -12,9 +13,13 @@ import type {
 
 import { AppearanceSelect } from '../miniatureAssets/AppearanceSelect';
 import { stockModel } from '../miniatureAssets/catalog';
+import { ForcePaint } from '../miniatureAssets/ForcePaint';
 import { liveStockBody } from '../miniatureAssets/liveBody';
 import { ModelSource } from '../miniatureAssets/ModelSource';
-import { useEffectiveMiniatureChoices } from '../miniatureAssets/preferences';
+import {
+  useEffectiveMiniatureChoices,
+  useMiniaturePaint,
+} from '../miniatureAssets/preferences';
 import { useBodyOrPrint } from '../miniatureAssets/useLiveModel';
 import { useSelectedModel } from '../miniatureAssets/useSelectedModel';
 import { MechPosture } from '../tabletop/mechMesh';
@@ -35,26 +40,9 @@ import {
   type StockLoader,
 } from './stockLoadout';
 import { workshopVariants } from './stockVariants';
-
-const utility =
-  'border-tactical-border text-tactical-text-secondary hover:bg-tactical-surface-raised focus-visible:ring-tactical-primary flex min-h-11 items-center justify-center gap-2 rounded-control border px-3 text-sm font-normal focus-visible:ring-2 aria-pressed:bg-tactical-primary/10 aria-pressed:text-tactical-primary';
+import { WorkshopView } from './WorkshopView';
 
 const NO_MOUNTS: readonly IMiniatureMount[] = [];
-function SilhouetteGlyph(): React.ReactElement {
-  return (
-    <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
-      <circle
-        cx="8"
-        cy="8"
-        r="6.25"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path d="M8 1.75a6.25 6.25 0 0 1 0 12.5Z" fill="currentColor" />
-    </svg>
-  );
-}
 
 export function ModelComparison({
   item,
@@ -106,6 +94,7 @@ export function ModelComparison({
     setPicked(mount && { unitId: variant.id, instanceId: mount.instanceId });
     if (mount && mountStyle(mount).internal) setShowInternals(true);
   };
+  const rotationLabel = React.useId();
   const [angle, setAngle] = useState(DEFAULT_MINIATURE_ANGLE);
   const [posture, setPosture] = useState(MechPosture.Standing);
   const [tabletop, setTabletop] = useState(false);
@@ -135,6 +124,8 @@ export function ModelComparison({
     comparison === 'map' || (comparison === undefined && !active);
   const compare = compareMap || compareOriginal;
   const [side, setSide] = useState(GameSide.Player);
+  const forcePaint = useMiniaturePaint();
+  const paint = side === GameSide.Player ? forcePaint : undefined;
   const [silhouette, setSilhouette] = useState(false);
   // A stock version without its own print is drawn as in battle: its guns on
   // the bare body. Without its record there is only the print.
@@ -164,14 +155,16 @@ export function ModelComparison({
   );
   const fixed = studio.parts;
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
-  const dims = { item, angle, posture, tabletop, side, silhouette };
+  const dims = { item, angle, posture, tabletop, side, silhouette, paint };
   const candidate = {
     id: 'candidate',
     label: fixed
       ? compareOriginal && active
         ? active.name
-        : 'Studio'
-      : 'No 3D model',
+        : compare
+          ? 'Studio'
+          : 'Studio · Drag To Rotate'
+      : 'No 3D Model',
     model: fixed ? (
       <Sculpt {...dims} loadout={loadout} fixed={fixed} />
     ) : (
@@ -186,7 +179,7 @@ export function ModelComparison({
   const reference = compareOriginal
     ? {
         id: 'original',
-        label: 'Artist original',
+        label: 'Artist Original',
         // Use the same studio camera and detail as the candidate. Never
         // substitute a generated body in a panel labelled as the original.
         model: original.parts && (
@@ -195,7 +188,7 @@ export function ModelComparison({
       }
     : {
         id: 'map',
-        label: 'Battle map',
+        label: 'Battle Map',
         model: board.parts ? (
           <Sculpt {...dims} current fixed={board.parts} tabletop />
         ) : (
@@ -203,13 +196,13 @@ export function ModelComparison({
             role="status"
             className="text-tactical-text-secondary flex size-full items-center justify-center p-4 text-center text-xs"
           >
-            Tactical base marker on map
+            Tactical Base Marker On Map
           </div>
         ),
       };
   return (
     <section
-      aria-label="Model comparison"
+      aria-label="Model Comparison"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && silhouette) {
           event.stopPropagation();
@@ -229,23 +222,23 @@ export function ModelComparison({
         </div>
         <div className="flex flex-wrap gap-2">
           {base && (
-            <button
+            <Button
               type="button"
               aria-pressed={compareOriginal}
               onClick={() => setCompare(compareOriginal ? 'off' : 'original')}
-              className={utility}
+              className={pressedTint}
             >
-              Compare original
-            </button>
+              Compare Original
+            </Button>
           )}
-          <button
+          <Button
             type="button"
             aria-pressed={compareMap}
             onClick={() => setCompare(compareMap ? 'off' : 'map')}
-            className={utility}
+            className={pressedTint}
           >
-            Compare current map
-          </button>
+            Compare Current Map
+          </Button>
         </div>
       </div>
       <ComparisonStage
@@ -260,42 +253,53 @@ export function ModelComparison({
             angle={angle}
             posture={posture}
             side={side}
+            paint={paint}
             loadout={loadout}
             fixed={board.parts}
           />
         )}
       </ComparisonStage>
+      <div
+        role="group"
+        aria-labelledby={rotationLabel}
+        className="bg-surface-deep border-tactical-border flex items-center gap-2 border-b px-3 pb-1 sm:px-4 sm:pb-3"
+      >
+        <span
+          id={rotationLabel}
+          className="text-tactical-text-secondary text-sm"
+        >
+          Rotation
+        </span>
+        <IconButton
+          label="Rotate Left"
+          icon="chevron-left"
+          className="border-edge-press border"
+          onClick={() => rotate(angle - 60)}
+        />
+        <input
+          type="range"
+          className={
+            CONTROL_HEIGHT +
+            ' accent-tactical-primary min-w-0 flex-1 cursor-pointer'
+          }
+          aria-label="Rotate Models"
+          min={0}
+          max={359}
+          value={angle}
+          onChange={(e) => setAngle(e.currentTarget.valueAsNumber)}
+        />
+        <output className="text-tactical-text-secondary w-10 text-center text-sm tabular-nums">
+          {angle}°
+        </output>
+        <IconButton
+          label="Rotate Right"
+          icon="chevron-right"
+          className="border-edge-press border"
+          onClick={() => rotate(angle + 60)}
+        />
+      </div>
       <div className="space-y-2 p-3 sm:p-4">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className={utility}
-            aria-label="Rotate left"
-            onClick={() => rotate(angle - 60)}
-          >
-            <AppIcon name="chevron-left" />
-          </button>
-          <input
-            type="range"
-            className="accent-tactical-primary h-11 min-w-0 flex-1 cursor-pointer"
-            aria-label="Rotate models"
-            min={0}
-            max={359}
-            value={angle}
-            onChange={(e) => setAngle(e.currentTarget.valueAsNumber)}
-          />
-          <output className="text-tactical-text-secondary w-10 text-center text-sm tabular-nums">
-            {angle}°
-          </output>
-          <button
-            type="button"
-            className={utility}
-            aria-label="Rotate right"
-            onClick={() => rotate(angle + 60)}
-          >
-            <AppIcon name="chevron-right" />
-          </button>
-        </div>
+        <ForcePaint />
         <AppearanceSelect
           designId={variant.id}
           onChange={() => {
@@ -304,75 +308,27 @@ export function ModelComparison({
             setShowInternals(false);
           }}
         />
-        <div className="flex flex-wrap gap-2">
-          <select
-            className={
-              utility + ' bg-tactical-surface min-w-32 pr-8 capitalize'
-            }
-            aria-label="Pose"
-            value={posture}
-            onChange={(e) => {
-              const selected = Object.values(MechPosture).find(
-                (p) => p === e.currentTarget.value,
-              );
-              if (selected) setPosture(selected);
-            }}
-          >
-            {Object.values(MechPosture).map((p) => (
-              <option key={p} value={p}>
-                {p.charAt(0).toUpperCase() + p.slice(1)}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className={utility}
-            aria-pressed={tabletop}
-            onClick={() => setTabletop(!tabletop)}
-          >
-            Map angle
-          </button>
-          <button
-            type="button"
-            className={utility}
-            aria-pressed={side === GameSide.Opponent}
-            onClick={() =>
-              setSide(
-                side === GameSide.Player ? GameSide.Opponent : GameSide.Player,
-              )
-            }
-          >
-            Opposing colors
-          </button>
-          <button
-            type="button"
-            className={utility}
-            aria-pressed={silhouette}
-            title="Flat shapes without paint, with a map-size sample. Esc exits."
-            onClick={() => setSilhouette(!silhouette)}
-          >
-            <SilhouetteGlyph />
-            Silhouette
-          </button>
-          <button
-            type="button"
-            className={utility}
-            onClick={() => {
-              setAngle(DEFAULT_MINIATURE_ANGLE);
-              setPosture(MechPosture.Standing);
-              setTabletop(false);
-              setCompare(undefined);
-              setSide(GameSide.Player);
-              setSilhouette(false);
-              setDetail(DEFAULT_MINIATURE_DETAIL);
-              setShowInternals(false);
-              setPicked(undefined);
-            }}
-          >
-            Reset view
-          </button>
-        </div>
-        {asset && <ModelSource asset={asset} designId={variant.id} />}
+        <WorkshopView
+          posture={posture}
+          setPosture={setPosture}
+          tabletop={tabletop}
+          setTabletop={setTabletop}
+          side={side}
+          setSide={setSide}
+          silhouette={silhouette}
+          setSilhouette={setSilhouette}
+          onReset={() => {
+            setAngle(DEFAULT_MINIATURE_ANGLE);
+            setPosture(MechPosture.Standing);
+            setTabletop(false);
+            setCompare(undefined);
+            setSide(GameSide.Player);
+            setSilhouette(false);
+            setDetail(DEFAULT_MINIATURE_DETAIL);
+            setShowInternals(false);
+            setPicked(undefined);
+          }}
+        />
         {(studio.loading || board.loading || original.loading) && (
           <p role="status" className="text-tactical-text-secondary text-xs">
             Loading 3D model…
@@ -388,17 +344,16 @@ export function ModelComparison({
                 ? 'Original model unavailable.'
                 : '3D model unavailable.'}
             </span>
-            <button
+            <Button
               type="button"
-              className={utility}
               onClick={() => {
                 if (studio.failed) studio.retry();
                 if (board.failed) board.retry();
                 if (original.failed) original.retry();
               }}
             >
-              Retry model
-            </button>
+              Retry Model
+            </Button>
           </div>
         )}
         <StockControls
@@ -418,10 +373,7 @@ export function ModelComparison({
           selectedInstanceId={selectedInstanceId}
           onSelect={select}
         />
-        <p className="text-tactical-text-secondary text-xs leading-relaxed">
-          Drag to rotate. Each miniature is an artist’s interpretation. Not
-          official art or exact proportions.
-        </p>
+        {asset && <ModelSource asset={asset} designId={variant.id} />}
       </div>
     </section>
   );

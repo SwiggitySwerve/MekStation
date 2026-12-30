@@ -22,27 +22,39 @@ const UNARMED_BODIES = [
   ['Awesome', 80, 'awesome-original', 17],
   ['Banshee', 95, 'banshee-original', 20],
   ['BattleMaster', 85, 'battlemaster-original', 32],
+  ['Buster', 50, 'buster-original', 7],
+  ['Carbine', 30, 'carbine-original', 13],
   ['Centurion', 50, 'centurion-original', 25],
   ['Cicada', 40, 'cicada-original', 10],
   ['Commando', 25, 'commando-original', 24],
+  ['Crosscut', 30, 'crosscut-original', 18],
   ['Crusader', 65, 'crusader-original', 29],
+  ['Dig King', 35, 'dig-king-original', 2],
   ['Dragon', 60, 'dragon-original', 11],
   ['Enforcer', 50, 'enforcer-original', 4],
   ['Grasshopper', 70, 'grasshopper-original', 13],
   ['Griffin', 55, 'griffin-original', 23],
+  ['Harvester Ant', 20, 'harvester-ant-original', 4],
   ['Hatchetman', 45, 'hatchetman-original', 15],
+  ['Heavy Lifter', 60, 'heavy-lifter-original', 3],
   ['Hunchback', 50, 'hunchback-original', 22],
+  ['Inquisitor', 35, 'inquisitor-original', 2],
+  ['Lumberjack', 70, 'lumberjack-original', 3],
   ['Phoenix Hawk', 45, 'phoenix-hawk-original', 35],
+  ['Powerman', 35, 'powerman-original', 5],
+  ['Quasit', 45, 'quasit-original', 3],
   ['Quickdraw', 60, 'quickdraw-original', 15],
   ['Rifleman', 60, 'rifleman-original', 25],
+  ['Scavenger', 80, 'scavenger-original', 2],
   ['Spider', 30, 'spider-original', 16],
   ['Stalker', 85, 'stalker-original', 14],
+  ['Uni', 70, 'uni-original', 4],
   ['Valkyrie', 30, 'valkyrie-original', 16],
   ['Vindicator', 45, 'vindicator-original', 12],
   ['Zeus', 80, 'zeus-original', 13],
 ] as const;
 
-it('gives every version of the unarmed bodies a model of its own weight', async () => {
+it('defaults every version to the unarmed body of its own weight', async () => {
   const units = await getNodeCanonicalUnitService().getIndex({
     family: 'battlemechs',
     strict: true,
@@ -52,10 +64,13 @@ it('gives every version of the unarmed bodies a model of its own weight', async 
       (u) => u.chassis === chassis && u.tonnage === tonnage,
     );
     expect([chassis, versions.length]).toEqual([chassis, count]);
-    const without = versions.filter(
-      (u) => !availableModels(u.id, tonnage).some((m) => m.id === body),
-    );
-    expect(without.map((u) => u.id)).toEqual([]);
+    for (const { id } of versions) {
+      const automatic = stockModel(id, undefined, tonnage);
+      expect([id, automatic?.id, automatic?.unarmed]).toEqual([id, body, true]);
+      expect(availableModels(id, tonnage).map((model) => model.id)).toContain(
+        body,
+      );
+    }
     // Another weight under the same name never takes this body.
     const others = units.filter(
       (u) => u.chassis === chassis && u.tonnage !== tonnage,
@@ -82,7 +97,7 @@ it('lists a version as unarmed exactly when the game finds no weapon on it', () 
     const listed = 'emptyRosterIds' in body ? body.emptyRosterIds! : [];
     expect([body.referenceId, listed]).toEqual([body.referenceId, none]);
   }
-  expect(unarmed).toBe(12);
+  expect(unarmed).toBe(29);
 });
 
 it('keeps the unarmed default within the correct weight profile', () => {
@@ -130,10 +145,12 @@ it('defaults every 50 ton Centurion to its body and honors explicit prints', asy
 });
 // @spec docs/miniature-weapon-mounts.md
 it('defaults to the unarmed body without losing saved gallery choices', () => {
+  const defaults = new Set<string>();
   let covered = 0;
   for (const body of manifest.bodies) {
     const base = body.models.find((model) => model.id === body.defaultModel);
     if (!base || !('unarmed' in base) || !base.unarmed) continue;
+    defaults.add(base.id);
     for (const id of body.variantIds) {
       covered++;
       expect(
@@ -145,7 +162,8 @@ it('defaults to the unarmed body without losing saved gallery choices', () => {
         ).toBe(model.id);
     }
   }
-  expect(covered).toBe(3316);
+  expect(defaults.size).toBe(464);
+  expect(covered).toBe(3382);
 });
 it('uses the unarmed default or an exact print and restricts choices to this body', () => {
   expect(stockModel('argus-ags-6f')?.id).toBe('argus-original');

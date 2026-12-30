@@ -50,7 +50,7 @@ const LIVE: IClientLifecycleState = {
   recoveringFromGap: false,
 };
 
-const LIVE_MESSAGE = 'Tactical match is up to date.';
+const LIVE_MESSAGE = 'Connected';
 const PAUSED_HINT = 'Orders are paused until this clears.';
 
 const SEATS: readonly IMatchSeat[] = [
@@ -198,11 +198,19 @@ it('leaves the switch in the log and keeps the live error visible', () => {
   expect(screen.queryByText(DEVICE_NOTICE)).toBeNull();
   expect(screen.getByRole('alert')).toHaveTextContent('wrong phase');
   fireEvent.click(screen.getByTestId('event-log-close'));
+  expect(screen.getByText(DEVICE_NOTICE)).not.toBeVisible();
+  expect(screen.getByRole('alert')).toHaveTextContent('wrong phase');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Show 1 unread message' }),
+  );
   expect(screen.getByText(DEVICE_NOTICE)).toBeVisible();
+  expect(
+    screen.getByRole('alert').closest('[data-battle-window]'),
+  ).toHaveAttribute('data-battle-window', 'orders');
 });
 
 it.each([false, true])(
-  'shows the device note on the board, also on pause (%s)',
+  'keeps device news in messages or directly on the pause screen (%s)',
   (paused) => {
     const session = movementSession();
     const note = createPlayerDeviceChangedEvent(session, 'Bea');
@@ -212,6 +220,12 @@ it.each([false, true])(
         events: [...session.events, note],
       }),
     );
+    if (!paused) {
+      expect(screen.getByText(DEVICE_NOTICE)).not.toBeVisible();
+      fireEvent.click(
+        screen.getByRole('button', { name: /Show 1 unread message/ }),
+      );
+    }
     const text = screen.getByText(DEVICE_NOTICE);
     expect(isVisuallyHidden(text)).toBe(false);
     expect(text.closest('[inert]')).toBeNull();
@@ -220,7 +234,7 @@ it.each([false, true])(
 );
 
 describe('battle status — healthy live match', () => {
-  it('shows no status band but keeps the live region and the menu sentence', () => {
+  it('shows the connection in the live region and Match Details', () => {
     renderHud();
 
     const region = status();
@@ -234,7 +248,7 @@ describe('battle status — healthy live match', () => {
     expect(endPhase()).toBeEnabled();
     expect(screen.queryByTestId('match-pause-overlay')).toBeNull();
 
-    // The sentence a sighted player lost from the board is one tap away.
+    // A sighted player can check the connection in Match Details.
     const said = within(openMatchDetails()).getByText(LIVE_MESSAGE);
     expect(isVisuallyHidden(said)).toBe(false);
   });
@@ -332,11 +346,16 @@ describe('battle status — warnings stay on the board', () => {
     expect(screen.getByRole('dialog', { name: 'Event Log' })).toBeVisible();
     rerender(hud(serverPause, session));
     expect(screen.getByTestId('match-pause-overlay')).toBeVisible();
+    const viewport = screen.getByTestId('networked-map-viewport');
+    expect(viewport).toHaveAttribute('data-battle-covered');
+    expect(viewport).toHaveAttribute('inert');
     expect(screen.queryByTestId('event-log-drawer')).toBeNull();
     expect(
       screen.getByRole('alertdialog', { name: 'Match Paused' }),
     ).toHaveFocus();
     rerender(hud({}, session));
+    expect(viewport).not.toHaveAttribute('data-battle-covered');
+    expect(viewport).not.toHaveAttribute('inert');
     expect(screen.getByTestId('compact-menu')).toHaveFocus();
     expect(screen.getByTestId('event-log-toggle')).toHaveAttribute(
       'aria-expanded',
@@ -377,6 +396,7 @@ describe('battle status — warnings stay on the board', () => {
       expect(pass).toBeDisabled();
       expect(describedBy(pass)).toMatch(/connection|connect to|connecting/i);
       expect(describedBy(pass)).not.toMatch(/paused/i);
+      expect(screen.queryByText(LIVE_MESSAGE)).toBeNull();
       expect(screen.queryByTestId('match-pause-overlay')).toBeNull();
     },
   );
@@ -390,7 +410,7 @@ describe('battle status — warnings stay on the board', () => {
       'inert',
     );
     expect(overlay.closest('[inert]')).toBeNull();
-    expect(overlay).toHaveTextContent('Waiting for Guest to come back.');
+    expect(overlay).toHaveTextContent('Guest is away');
     expect(isVisuallyHidden(overlay)).toBe(false);
 
     const advance = endPhase();

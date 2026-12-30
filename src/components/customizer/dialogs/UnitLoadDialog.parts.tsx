@@ -348,7 +348,7 @@ export function UnitSearchFilters({
   weightClassFilter: WeightClass | 'all';
 }): React.ReactElement {
   return (
-    <div className="border-edge-box shrink-0 space-y-3 border-b p-4">
+    <div className="border-edge-box sm:short-screen:grid sm:short-screen:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] sm:short-screen:items-center sm:short-screen:gap-2 sm:short-screen:space-y-0 sm:short-screen:px-4 sm:short-screen:py-1 sm:short-screen:*:min-w-0 shrink-0 space-y-3 border-b p-4">
       <SearchField
         variant="compact"
         label="Search by chassis or variant"
@@ -357,7 +357,7 @@ export function UnitSearchFilters({
         onChange={setSearchQuery}
       />
 
-      <div className="grid grid-cols-2 gap-2 *:min-w-0 sm:grid-cols-3 sm:gap-3">
+      <div className="sm:short-screen:contents grid grid-cols-2 gap-2 *:min-w-0 sm:grid-cols-3 sm:gap-3">
         <Select
           variant="compact"
           aria-label="Unit source"
@@ -385,7 +385,7 @@ export function UnitSearchFilters({
           ]}
         />
 
-        <div className="col-span-2 sm:col-span-1">
+        <div className="col-span-2 min-w-0 sm:col-span-1">
           <Select
             variant="compact"
             aria-label="Weight class"

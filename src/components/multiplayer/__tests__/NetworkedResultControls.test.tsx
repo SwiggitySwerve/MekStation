@@ -143,9 +143,9 @@ it('marks a new draw proposal so it cannot answer a simultaneous offer', () => {
   expect(screen.getByRole('dialog')).toHaveTextContent(
     'The battle ends if one opponent accepts.',
   );
-  expect(screen.getByTestId('declare-result-draw-confirm')).toHaveTextContent(
-    'Send Proposal',
-  );
+  expect(
+    screen.getByTestId('declare-result-draw-confirm'),
+  ).toHaveAccessibleName('Send Proposal');
   fireEvent.click(screen.getByTestId('declare-result-draw-confirm'));
   expect(toServerIntent(send.mock.calls[0][0])).toEqual({
     kind: 'DeclareResult',

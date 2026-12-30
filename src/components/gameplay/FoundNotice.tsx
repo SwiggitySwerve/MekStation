@@ -4,7 +4,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 
-import type { IGameEvent, IUnitToken } from '@/types/gameplay';
+import type { GameSide, IGameEvent, IUnitToken } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { findsBetween } from '@/lib/battle-session/fogView/finds';
@@ -14,9 +14,11 @@ import {
   type IFogViewState,
 } from '@/types/gameplay/FogView';
 
-import { BattleOutlet } from './compactBattle/BattleSurface';
+import { useBattleViewer } from './battleSidesContext';
+import { BattleMessage } from './compactBattle/BattleWindow';
 import { isTokenVisibleToViewer } from './fogVisibility';
 import { gameMasterReveals } from './gameMasterReveals';
+import { sideLook } from './sideLook';
 import { deriveLabelNames } from './tabletop/labelNames';
 import { tabletopSideColor } from './tabletop/TabletopLabels.headingTag';
 
@@ -87,6 +89,7 @@ export function FoundNotice({
   readonly events: readonly IGameEvent[];
   readonly tokens: readonly IUnitToken[];
 }): React.ReactElement {
+  const viewer = useBattleViewer();
   // What the screen opened with is not news.
   const before = useRef(contacts);
   const latestTokens = useRef(tokens);
@@ -96,7 +99,7 @@ export function FoundNotice({
   const [news, setNews] = useState<{
     readonly ids: ReadonlySet<string>;
     readonly text: string;
-    readonly color?: string;
+    readonly side?: GameSide;
   }>();
 
   useEffect(() => {
@@ -119,7 +122,7 @@ export function FoundNotice({
       text: steps
         .map(([detail, units]) => stepLine(detail, units, visible))
         .join(' · '),
-      color: sides.size === 1 ? tabletopSideColor(side) : undefined,
+      side: sides.size === 1 ? side : undefined,
     });
   }, [contacts]);
 
@@ -132,30 +135,23 @@ export function FoundNotice({
   return (
     <NewlyFound.Provider value={contacts && news ? news.ids : EMPTY}>
       {children}
-      {contacts && (
-        <BattleOutlet into="news">
-          <div
-            role="status"
-            className="pointer-events-none absolute inset-x-0 top-[10.25rem] z-20 flex justify-center empty:hidden"
-          >
-            {news && (
-              <div
-                data-testid="found-notice"
-                style={{ borderColor: news.color }}
-                className="bg-surface-deep text-text-theme-primary flex max-w-full items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold shadow"
-              >
-                <AppIcon
-                  name="eye"
-                  size="control"
-                  style={{ color: news.color }}
-                />
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  {news.text}
-                </span>
-              </div>
-            )}
-          </div>
-        </BattleOutlet>
+      {contacts && news && (
+        <BattleMessage
+          priority="contact"
+          data-testid="found-notice"
+          onDismiss={() => setNews(undefined)}
+        >
+          <AppIcon
+            name="eye"
+            size="control"
+            style={{
+              color:
+                news.side &&
+                tabletopSideColor(sideLook(news.side, viewer).paint),
+            }}
+          />
+          <span>{news.text}</span>
+        </BattleMessage>
       )}
     </NewlyFound.Provider>
   );

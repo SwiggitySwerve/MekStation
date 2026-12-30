@@ -103,7 +103,7 @@ describe('record sheet heat dissipation follows the working sinks', () => {
       },
     });
     expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
-      'Dissipation: 17 heat/turn',
+      'Dissipation: 17 heat/round',
     );
   });
 });

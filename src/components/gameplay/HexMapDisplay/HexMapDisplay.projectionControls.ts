@@ -2,6 +2,13 @@ import type { MapProjectionMode } from '@/types/gameplay';
 
 import { isIsometricProjection, normalizeRotationStep } from './projection';
 
+export function hasMapDetails(
+  mode: MapProjectionMode,
+  battle: boolean,
+): boolean {
+  return mode === 'tabletop' || (battle && mode === 'topDown');
+}
+
 type IsometricCameraDirection = 'left' | 'right';
 
 type ProjectionModeControlAttributes = {

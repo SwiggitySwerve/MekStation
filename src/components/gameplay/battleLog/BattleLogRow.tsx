@@ -4,11 +4,14 @@ import type { AppIconName } from '@/components/ui/AppIcon';
 import type { IFormattedEvent } from '@/types/gameplay';
 
 import { type ILogParty, LogRow, LogSign } from '@/components/ui/Log';
+import { type GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
 
+import { useBattleViewer } from '../battleSidesContext';
 import { DEVICE_CHANGE_TEXT } from '../EventLogDisplay.conditionText';
 import { getIconColor } from '../EventLogDisplay.formatters';
+import { sideLook } from '../sideLook';
 import { tabletopSideColor } from '../tabletop/TabletopLabels.headingTag';
 import {
   BattleLogWords,
@@ -39,11 +42,12 @@ type LogText = (text: string) => React.ReactNode;
 function party(
   unit: Pick<IReplayLogUnit, 'name' | 'side'> | undefined,
   highlight: string | undefined,
+  viewer: GameSide | null,
 ): ILogParty | undefined {
   return (
     unit && {
       name: highlight ? markMatches(unit.name, highlight) : unit.name,
-      color: unit.side && tabletopSideColor(unit.side),
+      color: unit.side && tabletopSideColor(sideLook(unit.side, viewer).paint),
     }
   );
 }
@@ -66,6 +70,7 @@ export function BattleLogRow({
 >): React.ReactElement {
   // A public player name can itself be a log word, such as “Passed”. It reads
   // as the actor, without a side or unit: the event records neither.
+  const viewer = useBattleViewer();
   const deviceChange = row.text.endsWith(DEVICE_CHANGE_TEXT);
   const player = deviceChange
     ? { name: row.text.slice(0, -DEVICE_CHANGE_TEXT.length - 1) }
@@ -86,8 +91,8 @@ export function BattleLogRow({
       iconClassName={
         found ? MARKED : (sign?.className ?? getIconColor(row.icon))
       }
-      iconTitle={sign?.word}
-      actor={party(row.actor ?? player, highlight)}
+      iconTitle={sign?.word === row.sentence ? undefined : sign?.word}
+      actor={party(row.actor ?? player, highlight, viewer)}
       text={
         sign ? (
           <>
@@ -104,7 +109,7 @@ export function BattleLogRow({
           show(player ? DEVICE_CHANGE_TEXT : row.text)
         )
       }
-      target={party(row.target, highlight)}
+      target={party(row.target, highlight, viewer)}
       targetSign={
         row.spotted && (
           <LogSign icon="spotter" word="spotted by" title="spotted by" />
@@ -114,7 +119,7 @@ export function BattleLogRow({
       result={
         row.result &&
         (labelledOrder
-          ? initiativeResult(row.result, highlight)
+          ? initiativeResult(row.result, highlight, viewer)
           : show(row.result))
       }
       muted={row.muted}

@@ -110,17 +110,27 @@ export function ReplayEventText({
   signed = false,
 }: {
   readonly line: IReplayEventLine;
-  /** `ReplayEventIcon` stands ahead, so the opening word is only read out. */
+  /** `ReplayEventIcon` stands ahead, so keep the log's visible captions. */
   readonly signed?: boolean;
 }): React.ReactElement {
   const sign = openingSign(line.text);
   return (
     <>
       {line.actor && <span className="font-semibold">{line.actor}</span>}{' '}
-      <span>
+      {/* Keep the result signs together. A truncated inline line can clip
+          individual SVGs after a jump to the final event. */}
+      <span
+        className={
+          sign?.icon === 'game-over'
+            ? 'inline-flex items-center gap-1 align-middle'
+            : undefined
+        }
+      >
         {sign &&
           (signed ? (
-            <span className="sr-only">{sign.word}</span>
+            <span className={sign.caption ? undefined : 'sr-only'}>
+              {sign.word}
+            </span>
           ) : (
             <LogSign {...sign} title={sign.word} />
           ))}

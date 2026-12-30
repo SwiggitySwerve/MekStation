@@ -131,6 +131,7 @@ import {
   searchlightOrderText,
 } from '@/utils/gameplay/searchlights';
 
+import { roundLabel } from './battleLog/roundLabel';
 import { humanLocation } from './damageFeedback';
 import { FACING_LABELS } from './FacingPicker.model';
 import { rollComparison } from './rollReadout';
@@ -355,7 +356,7 @@ export function gmCorrectionText(
     case 'rescue':
       return 'Rescued from the battlefield';
     case 'objective':
-      return `Objective: ${objectiveSide(p.controlSide)} holds it, ${plural(p.holdProgress, 'turn')} held`;
+      return `Objective: ${objectiveSide(p.controlSide)} holds it, ${plural(p.holdProgress, 'round')} held`;
     case 'attack': {
       const by = p.attackerId ? ` by ${unitName(p.attackerId)}` : '';
       // Hidden information can cut what the attack did.
@@ -424,26 +425,26 @@ function flightText(p: IVTOLCrashCheckPayload): string {
 }
 
 const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
-  ecm: 'ECM suite on ECM from next turn',
-  eccm: 'ECM suite on ECCM from next turn',
-  'ecm-eccm': 'ECM suite on ECM & ECCM from next turn',
-  'ecm-off': 'ECM suite off from next turn',
-  'ghost-targets': 'ECM suite to Ghost Targets from next turn',
-  'ecm-ghost': 'ECM suite to ECM & Ghost Targets from next turn',
-  'eccm-ghost': 'ECM suite to ECCM & Ghost Targets from next turn',
-  'target-long': 'Targeting set to long range from next turn',
-  'target-short': 'Targeting set to short range from next turn',
+  ecm: 'ECM suite on ECM from next round',
+  eccm: 'ECM suite on ECCM from next round',
+  'ecm-eccm': 'ECM suite on ECM & ECCM from next round',
+  'ecm-off': 'ECM suite off from next round',
+  'ghost-targets': 'ECM suite to Ghost Targets from next round',
+  'ecm-ghost': 'ECM suite to ECM & Ghost Targets from next round',
+  'eccm-ghost': 'ECM suite to ECCM & Ghost Targets from next round',
+  'target-long': 'Targeting set to long range from next round',
+  'target-short': 'Targeting set to short range from next round',
   'shut-down': 'Shut down',
   'start-up': 'Started up',
-  dodge: 'Dodging: +2 to physical attacks against it this turn',
-  'clear-jam': 'Clearing a jam this turn',
-  detonate: "Suicide implants set off; they go before this turn's fire",
+  dodge: 'Dodging: +2 to physical attacks against it this round',
+  'clear-jam': 'Clearing a jam this round',
+  detonate: "Suicide implants set off; they go before this round's fire",
   'detonate-half':
-    "Suicide implants of half the troopers set off; they go before this turn's fire",
+    "Suicide implants of half the troopers set off; they go before this round's fire",
   'lay-charges': 'Starts laying demolition charges',
   'set-charges': 'Demolition charges set',
-  'detonate-charges': 'Demolition charges explode at the end of the turn',
-  'lay-mines': 'Laid mines, so it does not fire this turn',
+  'detonate-charges': 'Demolition charges explode at the end of the round',
+  'lay-mines': 'Laid mines, so it does not fire this round',
   'lay-mines-after-move': 'Mines after its move: order given or taken back',
 };
 
@@ -477,7 +478,7 @@ function ghostTargetText(
 }
 
 const COOLANT_POD_TEXT: Readonly<Record<CoolantPodMode, string>> = {
-  dump: 'uses a coolant pod this turn',
+  dump: 'uses a coolant pod this round',
   safe: 'uses its coolant pods when it runs too hot',
   efficient: 'uses its coolant pods only in full',
   off: 'keeps its coolant pods',
@@ -497,7 +498,7 @@ function equipmentOrderText(
   if (ghost) return `${name(p.unitId)} ${ghostTargetOrderText(ghost, name)}`;
   const gear = ghostTargetSwitch(p.weaponId);
   if (gear !== undefined)
-    return `${name(p.unitId)} switches ghost targets ${p.on ? 'on' : 'off'} from next turn (${GHOST_TARGET_GEAR_NAME[gear] ?? gear})`;
+    return `${name(p.unitId)} switches ghost targets ${p.on ? 'on' : 'off'} from next round (${GHOST_TARGET_GEAR_NAME[gear] ?? gear})`;
   if (p.weaponId === ARM_FLIP_ORDER_ID)
     return `${name(p.unitId)} ${armFlipOrderText(p.on)}`;
   if (p.weaponId && isAmmoFeedOrder(p.weaponId))
@@ -518,22 +519,22 @@ function equipmentOrderText(
   const coolant = coolantPodOrder(p.weaponId);
   if (coolant) return `${name(p.unitId)} ${COOLANT_POD_TEXT[coolant]}`;
   if (p.weaponId === CREW_SWAP_ORDER_ID)
-    return `${name(p.unitId)} ${p.on ? 'has its crew swap seats at the end of the turn' : 'keeps its crew seats as they are'}`;
+    return `${name(p.unitId)} ${p.on ? 'has its crew swap seats at the end of the round' : 'keeps its crew seats as they are'}`;
   return ammoDumpOrderBin(p.weaponId) !== undefined
-    ? `${name(p.unitId)} ${p.on ? 'orders ammunition dumped from next turn' : 'keeps the ammunition after all'}`
+    ? `${name(p.unitId)} ${p.on ? 'orders ammunition dumped from next round' : 'keeps the ammunition after all'}`
     : p.weaponId === RADICAL_HEAT_SINKS_ORDER_ID
       ? `${name(p.unitId)} switches its radical heat sinks ${p.on ? 'on' : 'off'}`
       : vibrobladeOrderArm(p.weaponId)
         ? `${name(p.unitId)} switches its vibroblade ${p.on ? 'on' : 'off'}`
         : p.weaponId
           ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
-          : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`;
+          : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next round`;
 }
 
 const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.TurnEnded]: {
-    label: 'Turn ended',
-    text: ({ turn }) => `Turn ${turn} ended`,
+    label: 'Round ended',
+    text: ({ turn }) => `${roundLabel(turn)} ended`,
   },
   [GameEventType.CommandResultPublished]:
     condition<ICommandResultPublishedPayload>(
@@ -551,7 +552,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Blue Shield',
     (p, name) =>
       p.roll === undefined
-        ? `${name(p.unitId)}: Blue Shield running, turn ${p.turnsUsed}`
+        ? `${name(p.unitId)}: Blue Shield running, round ${p.turnsUsed}`
         : `${name(p.unitId)}: Blue Shield rolled ${p.roll} vs ${p.targetNumber}, ${p.burnedOut ? 'and burned out' : 'and held'}`,
   ),
   [GameEventType.SearchlightChecked]: condition<ISearchlightCheckedPayload>(
@@ -578,8 +579,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Stealth armor order',
     (p) =>
       p.on
-        ? 'Stealth armor on from next turn'
-        : 'Stealth armor off from next turn',
+        ? 'Stealth armor on from next round'
+        : 'Stealth armor off from next round',
   ),
   [GameEventType.C3NetworkChosen]: condition<IC3NetworkChosenPayload>(
     'C3 network',
@@ -592,9 +593,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Unit order',
     (p) =>
       p.order === 'detonate' && p.troopers
-        ? `Suicide implants of ${p.troopers} ${p.troopers === 1 ? 'trooper' : 'troopers'} set off; they go before this turn's fire`
+        ? `Suicide implants of ${p.troopers} ${p.troopers === 1 ? 'trooper' : 'troopers'} set off; they go before this round's fire`
         : p.charge
-          ? `The demolition charge at ${p.charge.hex.q},${p.charge.hex.r} explodes at the end of the turn, for ${p.charge.damage} damage`
+          ? `The demolition charge at ${p.charge.hex.q},${p.charge.hex.r} explodes at the end of the round, for ${p.charge.damage} damage`
           : UNIT_ORDER_LOG_TEXT[p.order],
   ),
   [GameEventType.FacingChanged]: condition<IFacingChangedPayload>(
@@ -617,7 +618,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.ArtilleryFired]: condition<IArtilleryFiredPayload>(
     'Artillery fired',
     (p, name) =>
-      `${name(p.attackerId)} fires its ${p.weaponName}; the shell lands in turn ${p.landsTurn}`,
+      `${name(p.attackerId)} fires its ${p.weaponName}; the shell lands in round ${p.landsTurn}`,
     'attackerId',
   ),
   [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
@@ -664,7 +665,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       (p, name) =>
         p.marker === 'tag'
           ? `Designated ${name(p.targetId)} with TAG`
-          : `Attached ${p.marker === 'narc' ? 'a Narc' : `an iNarc ${p.podType ?? 'homing'}`} pod to ${name(p.targetId)}${p.fromNextTurn ? ', working from next turn' : ''}`,
+          : `Attached ${p.marker === 'narc' ? 'a Narc' : `an iNarc ${p.podType ?? 'homing'}`} pod to ${name(p.targetId)}${p.fromNextTurn ? ', working from next round' : ''}`,
       'attackerId',
     ),
   [GameEventType.WeaponJamChanged]: condition<IWeaponJamChangedPayload>(
@@ -749,7 +750,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitShocked]: condition<IUnitShockedPayload>(
     'Shocked',
     (p) =>
-      `${shockName(p)}: ${p.effect ? shockOutcome(p, ' for ', p.turns === 1 ? ' turn' : ' turns') : 'effect not known'}${rollComparison(p.roll + (p.modifier ?? 0))}`,
+      `${shockName(p)}: ${p.effect ? shockOutcome(p, ' for ', p.turns === 1 ? ' round' : ' rounds') : 'effect not known'}${rollComparison(p.roll + (p.modifier ?? 0))}`,
   ),
   [GameEventType.UnitStuck]: condition('Stuck in the terrain'),
   [GameEventType.AircraftCrashed]: condition<IAircraftCrashedPayload>(
@@ -931,7 +932,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       p.controlSide === 'neutral'
         ? 'Nobody holds an objective'
         : p.holdTurnsRequired > 0
-          ? `${objectiveSide(p.controlSide)} held an objective (${p.holdProgress} of ${plural(p.holdTurnsRequired, 'turn')})`
+          ? `${objectiveSide(p.controlSide)} held an objective (${p.holdProgress} of ${plural(p.holdTurnsRequired, 'round')})`
           : `${objectiveSide(p.controlSide)} holds an objective`,
   ),
   [GameEventType.VictoryPointsScored]: condition<IVictoryPointsScoredPayload>(

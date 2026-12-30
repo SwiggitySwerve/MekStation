@@ -1,22 +1,26 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { GameStatus } from '@/types/gameplay';
 import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
 
 import type { IBattleControlsProps } from './PlayableBattle';
 
-import { ArrivalOrders } from '../ArrivalOrders';
-import { viewerSideOf } from '../GameplayLayout.types';
+import { battleUnitNames } from '../TacticalActionDock/gmAttackChoices';
 import {
   EARLY_MELEE_GUIDANCE,
-  turnInstruction,
   turnStage,
 } from '../turnSequence/turnPresentation';
-import { BattleGoal } from './BattleGoal';
 import { BattleMenuPanel } from './BattleMenu';
+import scrollStyles from './BattleScroll.module.css';
+import { BattleScrollRim } from './BattleScrollRim';
 import { battleStyles as styles } from './battleStyles';
-import { COMPACT_MAP_GROUPS, PANEL_TITLES } from './BattleSurface';
+import {
+  COMPACT_MAP_GROUPS,
+  ForecastHeading,
+  GmOrderScope,
+  PANEL_TITLES,
+} from './BattleSurface';
+import { BattleAction, BattleHeading, BattleWindow } from './BattleWindow';
 import mapStyles from './MapTools.module.css';
 import { RecordButton } from './RecordButton';
 import { SheetHosts } from './SheetNavigation';
@@ -29,51 +33,62 @@ export function BattlePanelContent({
   panels,
   moving,
   passReason,
-  roster,
 }: IBattleControlsProps & {
   /** The orders of a move stand in the corner (`MoveOrders`), not here. */
   readonly moving: boolean;
   readonly passReason: string | null | undefined;
-  readonly roster: React.ReactNode;
 }): React.ReactElement {
   const { view, dock, inspectSheet } = game;
   const [sheetHeading, setSheetHeading] = React.useState<HTMLDivElement | null>(
     null,
   );
-  const [sheetFooter, setSheetFooter] = React.useState<HTMLDivElement | null>(
-    null,
-  );
+  const [forecastHeading, setForecastHeading] =
+    React.useState<HTMLDivElement | null>(null);
   const { controls, session } = view;
   const minimapLabel = controls.minimapVisible
     ? 'Hide minimap'
     : 'Show minimap';
   const { currentState } = session;
-  const finished = currentState.status === GameStatus.Completed;
   const { surface, closeButton, scrollBody, selected, allies, dismiss } =
     panels;
   const { activeId: active, focusedId, focusUnit, inspect } = surface;
   const inCorner =
     moving && (surface.panel === 'orders' || surface.panel === 'checks');
-  const elsewhere = inCorner || surface.standing;
+  const elsewhere =
+    inCorner ||
+    (surface.standing && !surface.panel) ||
+    surface.panel === 'roster' ||
+    surface.panel === 'messages' ||
+    surface.panel === 'goal';
   const panel = elsewhere ? null : surface.panel;
   const hasOrders = panel === 'orders';
   const gmTools = view.shellMode === 'gm';
+  const flight = game.showsFlightOrders && !gmTools;
   const named = gmTools ? (view.selectedUnitId ?? active) : active;
+  const [battleFor, setBattleFor] = React.useState<string | null>(null);
+  const gmScope = gmTools
+    ? !named || named === battleFor
+      ? 'battle'
+      : 'unit'
+    : null;
+  React.useEffect(() => {
+    if (!hasOrders || battleFor !== named) setBattleFor(null);
+  }, [hasOrders, named, battleFor]);
+  const gmUnit = gmScope === 'unit' ? named : undefined;
   const tools = panel === 'map' || panel === 'menu';
   const phoneMenu =
     surface.phone && (tools || panel === 'equipment' || panel === 'volley');
   const slot =
     panel === 'map'
-      ? COMPACT_MAP_GROUPS.findIndex((name) => name === surface.mapSection) + 1
+      ? COMPACT_MAP_GROUPS.findIndex((name) => name === surface.mapSection)
       : 0;
   const list =
-    phoneMenu ||
+    (phoneMenu && panel !== 'volley') ||
     // On a phone the phase bar and unit selector already identify these
     // orders. Their opener turns into the close control. The tools of a game
     // master may be for another unit, so they keep its name and their cross.
-    (surface.phone && hasOrders && !gmTools) ||
+    ((surface.phone || surface.melee) && hasOrders && !gmTools) ||
     tools ||
-    panel === 'roster' ||
     panel === 'team';
   const recordId = focusedId ?? active ?? view.selectedUnitId;
   const title =
@@ -82,17 +97,27 @@ export function BattlePanelContent({
       : hasOrders
         ? gmTools
           ? 'Game Master Tools'
-          : turnStage(currentState)
+          : flight
+            ? 'Flight'
+            : turnStage(currentState)
         : panel
           ? PANEL_TITLES[panel]
           : undefined;
   return (
-    <section
+    <BattleWindow
+      at={
+        panel === 'unit' || panel === 'team'
+          ? 'unit'
+          : hasOrders
+            ? 'orders'
+            : 'tools'
+      }
       hidden={
         !panel ||
         panel === 'log' ||
         (surface.phone && hasOrders && panels.asking)
       }
+      role={title && panel !== 'log' ? 'region' : undefined}
       aria-label={panel === 'log' ? undefined : title}
       className={`${styles.panel} ${tools || phoneMenu ? mapStyles.flyout : ''} ${tools ? styles.roundTools : ''}`}
       style={
@@ -104,25 +129,57 @@ export function BattlePanelContent({
       data-battle-panel={panel ?? undefined}
       data-gm-tools={(hasOrders && gmTools) || undefined}
       data-phone-menu={phoneMenu || undefined}
-      data-map-label-inset={
-        (phoneMenu && panel !== 'volley') ||
-        (finished && (panel === 'unit' || panel === 'roster')) ||
-        undefined
-      }
       data-map-section={panel === 'map' ? surface.mapSection : undefined}
     >
-      {!list && (
+      {hasOrders && gmTools && <span data-gm-frame="" aria-hidden="true" />}
+      {panel && panel !== 'log' && !list && (
         <header className={styles.header}>
-          {panel === 'unit' ? (
-            <>
-              <div className={sheetStyles.identity} ref={setSheetHeading} />
-              <h2>{title}</h2>
-            </>
+          {hasOrders && gmTools ? (
+            <BattleHeading
+              icon="edit"
+              label={
+                gmScope === 'battle'
+                  ? 'Battle'
+                  : named
+                    ? 'GM'
+                    : 'Game Master Tools'
+              }
+              title="Game Master Tools"
+              unit={gmUnit ? battleUnitNames(session)(gmUnit) : undefined}
+              fullUnit={gmUnit ? view.eventActorLookup[gmUnit] : undefined}
+              side={gmUnit ? currentState.units[gmUnit]?.side : undefined}
+            >
+              {named && gmScope && (
+                <BattleAction
+                  icon={gmScope === 'unit' ? 'battle-orders' : 'mech'}
+                  label={
+                    gmScope === 'unit'
+                      ? 'Show battle orders'
+                      : 'Show unit orders'
+                  }
+                  onClick={() => {
+                    setBattleFor(gmScope === 'unit' ? named : null);
+                    if (scrollBody.current) scrollBody.current.scrollTop = 0;
+                  }}
+                />
+              )}
+            </BattleHeading>
           ) : (
             <>
-              <h2>{title}</h2>
-              {hasOrders && named && (
-                <span>{view.eventActorLookup[named]}</span>
+              {panel === 'unit' ? (
+                <>
+                  <div className={sheetStyles.identity} ref={setSheetHeading} />
+                  <h2>{title}</h2>
+                </>
+              ) : (
+                <>
+                  <h2>{title}</h2>
+                  {hasOrders && !flight && named && (
+                    <span title={view.eventActorLookup[named]}>
+                      {view.eventActorLookup[named]}
+                    </span>
+                  )}
+                </>
               )}
             </>
           )}
@@ -137,29 +194,46 @@ export function BattlePanelContent({
           </button>
         </header>
       )}
-      <div ref={elsewhere ? undefined : scrollBody} className={styles.body}>
+      {(surface.phone || surface.melee) && hasOrders && !gmTools && (
+        <div ref={setForecastHeading} className={styles.forecastHeading} />
+      )}
+      {((surface.melee && hasOrders && !gmTools) ||
+        panel === 'unit' ||
+        panel === 'team' ||
+        panel === 'details' ||
+        (panel === 'map' && surface.mapSection === 'View')) && (
+        <BattleScrollRim key={panel} className={scrollStyles.rim} />
+      )}
+      <div
+        data-battle-scroll
+        ref={elsewhere ? undefined : scrollBody}
+        className={styles.body}
+      >
         {panel === 'details' && (
-          <div className="flex min-w-0 flex-col gap-3 p-2">
+          <div className="flex min-w-0 flex-col gap-3 px-3">
             {view.serverBattle?.details}
           </div>
         )}
         {panel === 'team' && (
-          <>
-            <TeamList
-              view={view}
-              allies={allies}
-              focusedId={focusedId}
-              onFocus={controls.view3d.active ? inspect : focusUnit}
-            />
-            {surface.phone &&
-              recordId &&
-              !view.isHiddenFromViewer(recordId) && (
-                <RecordButton
-                  unitName={view.eventActorLookup[recordId]}
-                  open={{ onClick: () => inspect(recordId) }}
-                />
-              )}
-          </>
+          <TeamList
+            view={view}
+            allies={allies}
+            focusedId={focusedId}
+            onFocus={controls.view3d.active ? inspect : focusUnit}
+            record={
+              surface.phone && recordId && !view.isHiddenFromViewer(recordId)
+                ? {
+                    id: recordId,
+                    button: (
+                      <RecordButton
+                        unitName={view.eventActorLookup[recordId]}
+                        open={{ onClick: () => inspect(recordId) }}
+                      />
+                    ),
+                  }
+                : undefined
+            }
+          />
         )}
         <div hidden={!hasOrders} className={styles.orderBody}>
           {hasOrders &&
@@ -173,34 +247,16 @@ export function BattlePanelContent({
           {hasOrders && passReason && (
             <p className={styles.pass}>{passReason}</p>
           )}
-          {!moving && view.planningPanel}
-          {!moving && dock}
-        </div>
-        <div hidden={panel !== 'roster'} className={styles.roster}>
-          {roster}
-          {finished && currentState.battleMorale && (
-            <div className={styles.moraleCaption}>Morale</div>
-          )}
-          {/* The bar that opens this list does not show the goal. Below the list: on a
-              short screen the units and their morale fill the panel. */}
-          <BattleGoal view={view} />
-          {controls.arrival && (
-            <ArrivalOrders arrival={controls.arrival} onPick={dismiss} />
-          )}
-          {!finished && panel === 'roster' && (
-            <p>
-              {passReason ?? turnInstruction(currentState, viewerSideOf(view))}
-            </p>
-          )}
-          {view.phaseAdvanceControl?.disabledReason && (
-            <p>{view.phaseAdvanceControl.disabledReason}</p>
-          )}
+          <ForecastHeading.Provider value={forecastHeading}>
+            {!moving && view.planningPanel}
+          </ForecastHeading.Provider>
+          <GmOrderScope.Provider value={gmScope}>
+            {!moving && dock}
+          </GmOrderScope.Provider>
         </div>
         <div hidden={panel !== 'unit'}>
           {panel === 'unit' && (
-            <SheetHosts.Provider
-              value={{ heading: sheetHeading, footer: sheetFooter, scrollBody }}
-            >
+            <SheetHosts.Provider value={{ heading: sheetHeading, scrollBody }}>
               <div data-testid="record-sheet-panel">
                 {inspectSheet(selected)}
               </div>
@@ -214,13 +270,13 @@ export function BattlePanelContent({
               hidden={panel !== 'equipment'}
               className={styles.phoneEquipment}
             />
-            <div
-              ref={panels.setShotDetails}
-              hidden={panel !== 'volley'}
-              className={styles.shotDetails}
-            />
           </>
         )}
+        <div
+          ref={panels.setShotDetails}
+          hidden={panel !== 'volley'}
+          className={styles.shotDetails}
+        />
         <div hidden={panel !== 'map'} className={mapStyles.tools}>
           <div ref={panels.setMap} />
           {surface.mapSection === 'View' && !controls.view3d.active && (
@@ -237,9 +293,6 @@ export function BattlePanelContent({
         </div>
         <BattleMenuPanel game={game} panels={panels} />
       </div>
-      {panel === 'unit' && (
-        <div className={sheetStyles.footer} ref={setSheetFooter} />
-      )}
-    </section>
+    </BattleWindow>
   );
 }

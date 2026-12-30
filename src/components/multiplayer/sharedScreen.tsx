@@ -10,7 +10,6 @@ import type { IGameEvent, IGameSession } from '@/types/gameplay';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { freeForAllName } from '@/components/gameplay/sideLook';
-import { Button } from '@/components/ui';
 import { useBoardSide } from '@/hooks/useBoardSide';
 import { minefieldEventFor } from '@/lib/battle-session/hiddenMinefields';
 import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
@@ -18,7 +17,11 @@ import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { battleSides } from '@/utils/gameplay/battleSides';
 
-import { sideInk, SideMark } from './SidePanel';
+import {
+  BattleAction,
+  BattleMessage,
+} from '../gameplay/compactBattle/BattleWindow';
+import { SideMark } from './SideMark';
 
 interface IBattleView {
   readonly session: IGameSession | null;
@@ -125,16 +128,14 @@ export function SharedTurn({
   readonly side: GameSide;
 }): ReactElement {
   return (
-    <p
-      role="status"
+    <BattleMessage
+      priority="waiting"
       data-testid="shared-turn"
       data-side={side}
-      className="bg-tactical-surface text-tactical-text mx-auto flex w-fit items-center gap-2 rounded-full border-2 px-3 py-1 text-sm font-semibold"
-      style={{ borderColor: sideInk(side) }}
     >
       <SideMark side={side} />
       {freeForAllName(side)}&apos;s Turn
-    </p>
+    </BattleMessage>
   );
 }
 
@@ -161,13 +162,10 @@ export function PassScreen({
           : 'bg-surface-deep absolute inset-0 z-10 grid place-items-center p-4'
       }
     >
-      <div
-        className="bg-surface-base text-text-theme-primary flex w-full max-w-sm flex-col items-center gap-3 rounded-lg border-2 p-6 text-center"
-        style={{ borderColor: sideInk(side) }}
-      >
+      <div className="text-tactical-text-strong flex w-full max-w-sm flex-col items-center gap-3 p-2 text-center">
         <h2
           id="pass-screen-title"
-          className="flex items-center gap-3 text-2xl font-semibold"
+          className="text-section flex items-center gap-3 font-semibold"
         >
           <SideMark side={side} />
           Pass to {name}
@@ -175,9 +173,12 @@ export function PassScreen({
         <p className="text-text-theme-secondary text-sm">
           Orders stay secret until every side has given theirs.
         </p>
-        <Button variant="primary" fullWidth onClick={onTakeOver}>
-          Continue as {name}
-        </Button>
+        <BattleAction
+          icon="play"
+          label={'Continue as ' + name}
+          tone="primary"
+          onClick={onTakeOver}
+        />
       </div>
     </div>
   );

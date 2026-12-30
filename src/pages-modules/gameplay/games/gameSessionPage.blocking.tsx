@@ -24,6 +24,7 @@ interface IGameSessionBlockingSurfaceProps {
   readonly interactivePhase: GameplayBindings['interactivePhase'];
   readonly interactiveSession: GameplayBindings['interactiveSession'];
   readonly spectatorMode: GameplayBindings['spectatorMode'];
+  readonly unitWeapons: GameplayBindings['unitWeapons'];
   readonly isSpectatorRoute: boolean;
   readonly campaignId?: string;
   readonly missionId?: string;
@@ -40,6 +41,7 @@ export function renderGameSessionBlockingSurface({
   missionId,
   session,
   spectatorMode,
+  unitWeapons,
 }: IGameSessionBlockingSurfaceProps): React.ReactElement | null {
   if (isLoading) return <GameLoading />;
   if (error) return <GameError message={error} onRetry={handleRetry} />;
@@ -55,7 +57,8 @@ export function renderGameSessionBlockingSurface({
   }
 
   // A watched battle keeps its board when it ends; the results lie over it.
-  if (spectatorMode?.enabled && interactiveSession) return <SpectatorView />;
+  if (spectatorMode?.enabled && interactiveSession)
+    return <SpectatorView unitWeapons={unitWeapons} />;
 
   const completedSession = completedSessionElement(
     session,

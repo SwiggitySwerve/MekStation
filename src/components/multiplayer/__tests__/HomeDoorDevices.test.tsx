@@ -32,6 +32,44 @@ const status = {
   })),
 } as const;
 
+it.each([
+  ['a single row', 45, 87],
+  ['the heading and a row', 90, 42],
+  ['both devices', 180, 0],
+] as const)(
+  'opens on the first remembered device when Match Details has room for %s',
+  async (_, height, scroll) => {
+    render(
+      <div data-battle-panel="details">
+        <div data-battle-scroll="">
+          <HomeDoorDevices
+            status={{ ...status, requests: [] }}
+            inBattle
+            onDecide={jest.fn()}
+          />
+        </div>
+      </div>,
+    );
+    const toggle = screen.getByText('Remembered Devices');
+    const body = toggle.closest<HTMLElement>('[data-battle-scroll]')!;
+    const [first, second] = screen.getAllByTestId('home-door-device');
+    jest
+      .spyOn(body, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 420, 300, height));
+    jest
+      .spyOn(first!, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 508, 300, 44));
+    jest
+      .spyOn(second!, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 552, 300, 44));
+    const toggled = jest.fn();
+    toggle.closest('details')!.addEventListener('toggle', toggled);
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggled).toHaveBeenCalledTimes(1));
+    expect(body.scrollTop).toBe(scroll);
+  },
+);
+
 it('distinguishes matching browsers in approval order and forgets only the chosen one', async () => {
   const decide = jest.fn(async () => undefined);
   render(<HomeDoorDevices status={status} inBattle onDecide={decide} />);

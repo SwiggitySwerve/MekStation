@@ -1,32 +1,38 @@
+.content {
+  padding: 4px 12px;
+}
+.content > * + * {
+  margin-top: 4px;
+}
 .table {
   width: 100%;
   text-align: left;
-  font-size: min(0.875rem, max(13px, 4.9cqi));
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   overflow-wrap: normal;
 }
 .table :is(th, td) {
-  font-weight: 500;
+  font-weight: 400;
   white-space: nowrap;
   padding-block: 4px;
 }
 .table :is(th, td):not(:last-child) {
-  padding-right: 6px;
+  padding-right: 8px;
 }
 .table :is(th, td):last-child,
 .shot td {
   text-align: right;
 }
 .table tbody :is(th, td):last-child {
-  font-weight: 700;
+  font-weight: 600;
 }
 .cause {
   width: 1%;
   vertical-align: middle;
 }
 .shot thead {
-  font-size: 0.9em;
+  font-size: 12px;
 }
 .locations {
   display: flex;
@@ -39,14 +45,14 @@
   gap: 0.25em;
   padding: 2px 4px;
   border-radius: 4px;
-  font-size: 0.94em;
+  font-size: 12px;
 }
 .hit abbr {
-  font-size: 0.9em;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 400;
 }
 .shot {
-  font-size: min(1rem, 5.6cqi);
+  font-size: 16px;
 }
 .shot thead th:not(:first-child) {
   text-align: right;
@@ -56,13 +62,36 @@
 }
 @container (width < 340px) {
   .table :is(th, td) {
-    padding-block: 3px;
+    padding-block: 4px;
   }
   .table :is(th, td):not(:last-child) {
     padding-right: 4px;
   }
   .hit {
-    gap: 3px;
-    padding: 1px 3px;
+    gap: 4px;
+    padding: 0 4px;
+  }
+}
+
+@container (width < 300px) {
+  .content {
+    padding: 2px 8px;
+  }
+  .content > * + * {
+    margin-top: 2px;
+  }
+  .table {
+    font-size: 12px;
+  }
+  .table :is(th, td) {
+    padding-block: 2px;
+  }
+  /* Five target rows leave two lines for the rule about simultaneous fire. */
+  .table:not(.shot) :is(th, td) {
+    padding-block: 0;
+    line-height: 13px;
+  }
+  .content[data-demo-heat] th + th {
+    padding-left: 4px;
   }
 }
