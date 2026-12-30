@@ -69,6 +69,8 @@ export {
   getActivePhaseUnitId,
   getPhaseActivationOrder,
 } from './gameSessionActivation';
+import type { IHeldFold } from './gameState/gameStateReducer';
+
 import { appendEvent } from './gameSessionEvents';
 import { allUnitsLocked, deriveFoldedState } from './gameState';
 import { markNotFolded } from './gameState/foldRevision';
@@ -172,6 +174,11 @@ export interface IGameSessionDisplay {
 interface IGameSessionMirror {
   readonly mirror: true;
   readonly display?: true;
+  /**
+   * The last fold below each opening. This one goes on from it if the log
+   * begins with the very same events, and takes its place.
+   */
+  readonly folds?: WeakMap<IGameEvent, IHeldFold>;
   readonly continuation?: never;
 }
 
@@ -239,9 +246,12 @@ export function hydrateGameSessionFromEvents(
   if (recorded) {
     if (invalidBattleEventIndex(matchId, events, display) !== -1)
       throw new Error('Invalid recorded battle identity or sequence');
-    orderedEvents[0] = { ...createdEvent, payload };
+    // An opening already verified stays the same object, as a held fold needs.
+    if (payload !== original) orderedEvents[0] = { ...createdEvent, payload };
   }
   const lastEvent = itemAt(orderedEvents, orderedEvents.length - 1);
+  const folds = mirror && options.mirror ? options.folds : undefined;
+  const held = folds?.get(createdEvent);
   const currentState =
     view ??
     deriveFoldedState(
@@ -249,8 +259,11 @@ export function hydrateGameSessionFromEvents(
       orderedEvents,
       options?.continuation
         ? battleContinuationRules(payload, options.verifiedSource)
-        : undefined,
+        : held?.currentState.rangedRules,
+      held,
     );
+  // The fold itself, without the corrections a mirror is shown with below.
+  folds?.set(createdEvent, { events: orderedEvents, currentState });
   // The display gets its own array, so its state is never the stamped fold
   // of the served log and an append cannot continue from it.
   const served = display ? withoutSeed(payload) : payload;
