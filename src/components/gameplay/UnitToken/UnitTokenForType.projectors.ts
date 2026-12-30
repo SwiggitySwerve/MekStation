@@ -5,6 +5,7 @@ import type {
   IDamageAppliedPayload,
   IGameEvent,
   IHeatPayload,
+  ILocationDestroyedPayload,
   IMotiveDamagedPayload,
   IPilotHitPayload,
   IPilotWakeUpRolledPayload,
@@ -14,10 +15,17 @@ import type {
   IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
+import { recordedUnits } from '@/components/gameplay/battleLog/replayLogReasons';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { GameEventType } from '@/types/gameplay';
+import {
+  getFrontCombatLocation,
+  isRearCombatLocation,
+  torsoStructureMirror,
+} from '@/types/gameplay/CombatLocationHelpers';
 import { getHeatTransitionFromPayload } from '@/utils/effects/heatVisualMap';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
+import { getArmForSideTorso } from '@/utils/gameplay/torsoLoss';
 
 import type { IUnitEventState } from './tokenTypes';
 
@@ -50,6 +58,50 @@ export interface IViewerVisibility {
 }
 
 /**
+ * A damage event records the incoming hit. Overflow can appear again on the
+ * next location. For a computer round, count only what each location lost.
+ * Earlier hits establish the starting values for this round.
+ */
+function computerLosses(unitId: string, events: readonly IGameEvent[]) {
+  const unit = recordedUnits(events).find((entry) => entry.id === unitId);
+  if (!unit?.armorByLocation || !unit.structureByLocation) return;
+  const armor = new Map(Object.entries(unit.armorByLocation));
+  const structure = new Map(Object.entries(unit.structureByLocation));
+  // A severed arm and the other armor arc fall away without taking a
+  // hit. Later transfers through them must start from zero.
+  function lose(location: string) {
+    for (const part of [
+      location,
+      torsoStructureMirror(location),
+      getArmForSideTorso(location),
+    ]) {
+      if (!part) continue;
+      armor.set(part, 0);
+      structure.set(part, 0);
+    }
+  }
+  function damage(hit: IDamageAppliedPayload) {
+    const { location, armorRemaining, structureRemaining } = hit;
+    const front = structure.has('si')
+      ? 'si'
+      : isRearCombatLocation(location)
+        ? getFrontCombatLocation(location)
+        : location;
+    const shell = armor.get(location) ?? (front === 'si' ? 0 : undefined);
+    const internal = structure.get(front);
+    armor.set(location, armorRemaining);
+    structure.set(front, structureRemaining);
+    if (hit.locationDestroyed) lose(location);
+    if (shell === undefined || internal === undefined) return hit.damage;
+    return (
+      Math.max(0, shell - armorRemaining) +
+      Math.max(0, internal - structureRemaining)
+    );
+  }
+  return { damage, lose };
+}
+
+/**
  * Project a sequence of events into one unit's visual state for the renderers.
  *
  * A unit the viewer can't see (`visibleToViewer: false`) projects only its
@@ -61,6 +113,7 @@ export function projectEvents(
   unitId: string,
   events: readonly IGameEvent[] | undefined,
   { visibleToViewer }: IViewerVisibility,
+  damageRound?: number,
 ): IUnitEventState {
   if (!events || events.length === 0) return EMPTY_EVENT_STATE;
   if (!visibleToViewer) {
@@ -77,21 +130,36 @@ export function projectEvents(
   let killed = false;
   let destroyed = false;
   const damageEntries: DamageFloaterEntry[] = [];
+  const losses =
+    damageRound === undefined ? undefined : computerLosses(unitId, events);
 
   for (const event of events) {
     switch (event.type) {
+      case GameEventType.LocationDestroyed: {
+        const p = event.payload as ILocationDestroyedPayload;
+        if (p.unitId === unitId) losses?.lose(p.location);
+        break;
+      }
       case GameEventType.DamageApplied: {
         const p = event.payload as IDamageAppliedPayload;
         if (p.unitId !== unitId) break;
-        const variant: DamageFloaterEntry['variant'] =
-          p.armorRemaining === 0 ? 'structure' : 'armor';
-        const location = damageLocationShortLabel(p.location);
-        damageEntries.push({
-          id: event.id,
-          amount: p.damage,
-          variant,
-          ...(location ? { location } : {}),
-        });
+        // Critical effects still read every witnessed event. Only the number
+        // in the name tag is limited to this round.
+        const amount = losses?.damage(p) ?? p.damage;
+        if (
+          damageRound === undefined ||
+          (event.turn === damageRound && amount > 0)
+        ) {
+          const variant: DamageFloaterEntry['variant'] =
+            p.armorRemaining === 0 ? 'structure' : 'armor';
+          const location = damageLocationShortLabel(p.location);
+          damageEntries.push({
+            id: event.id,
+            amount,
+            variant,
+            ...(location ? { location } : {}),
+          });
+        }
         // Aerospace criticals are recorded on the damage, not as their own event.
         critCount +=
           p.aerospaceEvents?.filter(
@@ -171,10 +239,16 @@ export function projectTokenEventState(
   events: readonly IGameEvent[] | undefined,
   witnessedEvents: readonly IGameEvent[] | undefined,
   visibility: IViewerVisibility,
+  damageRound?: number,
 ): IUnitEventState {
-  const current = projectEvents(unitId, events, visibility);
+  const current = projectEvents(unitId, events, visibility, damageRound);
   if (!visibility.visibleToViewer || witnessedEvents === events) return current;
-  const witnessed = projectEvents(unitId, witnessedEvents, visibility);
+  const witnessed = projectEvents(
+    unitId,
+    witnessedEvents,
+    visibility,
+    damageRound,
+  );
   return {
     ...witnessed,
     unconscious: current.unconscious,

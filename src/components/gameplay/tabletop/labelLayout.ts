@@ -202,6 +202,7 @@ export function layoutTabletopScene(
   const occupied: ILabelRect[] = [];
   for (const item of ordered) {
     if (!inView.has(item.id)) continue;
+    const nearby = !!(metrics.nearbyNames || item.reading);
     const model = models.get(item.id)!;
     reservedChips.delete(item.id);
     const footprint = (rect: ILabelRect): ILabelRect =>
@@ -226,7 +227,7 @@ export function layoutTabletopScene(
     const lanes = leaderLanes(item.anchor, model, leaderObstacles);
     const leaderTo = (slot: LabelSlot, rect: ILabelRect, refine = false) => {
       if (
-        metrics.nearbyNames &&
+        nearby &&
         (slot === LabelSlot.Below || slot === LabelSlot.AboveHigh)
       ) {
         return verticalLeader(
@@ -244,9 +245,7 @@ export function layoutTabletopScene(
     const meetsKeepout = (rect: ILabelRect): boolean => {
       const cover = footprint(rect);
       const gap =
-        metrics.nearbyNames && !item.interactive
-          ? LABEL_KEEPOUT_GAP_PX
-          : undefined;
+        nearby && !item.interactive ? LABEL_KEEPOUT_GAP_PX : undefined;
       return keepouts.some((k) => rectsOverlap(k, cover, gap));
     };
     const place = (
@@ -299,14 +298,14 @@ export function layoutTabletopScene(
     };
 
     let placement: ILabelPlacement | null = null;
-    if (keepouts.length > 0) {
+    if (keepouts.length > 0 || item.reading) {
       const box = modelRects.get(item.id)!;
       const findName = (nearbyNames: boolean) =>
         preferredNamedPlacement(
           candidates,
           rectFor,
           (rect, detail) => fits(rect, detail) && !meetsKeepout(rect),
-          keepouts,
+          item.reading && !nearbyNames ? leaderObstacles : keepouts,
           place,
           (!!item.protectCosts || (!!item.focused && !!item.interactive)) &&
             viewport !== null,
@@ -315,17 +314,17 @@ export function layoutTabletopScene(
           keepouts.some((keepout) => rectInside(box, keepout, 0)),
           lanes,
         );
-      placement = findName(!!metrics.nearbyNames);
+      placement = findName(nearby);
       if (
-        metrics.nearbyNames &&
+        nearby &&
         item.protectCosts &&
-        item.interactive &&
-        item.priority === SELECTED_PRIORITY &&
+        (item.reading ||
+          (item.interactive && item.priority === SELECTED_PRIORITY)) &&
         !placement?.plate
       ) {
-        // A solid ring of prices leaves no route for a leader. The selected
-        // piece and its focus button share a gold outline, so keep the
-        // button in the nearest clear lane even without a connector.
+        // A solid ring of neighbours or prices leaves no route for a leader.
+        // The name identifies the hit and the gold outline identifies the
+        // selected piece. Both can use the nearest clear lane without a line.
         placement = findName(false) ?? placement;
       }
     }
@@ -425,13 +424,13 @@ export function layoutTabletopScene(
     // The live search already tried clear direction chips. If even a chip
     // cannot fit, retain the model's own facing dart instead of painting
     // through a price or another name at the original anchor.
-    if (!placement && metrics.nearbyNames && keepouts.length) continue;
+    if (!placement && nearby && keepouts.length) continue;
     for (const candidate of placement ? [] : candidates) {
       for (const slot of candidate.slots) {
         const rect = rectFor(candidate, slot);
         if (!fits(rect, candidate.detail)) continue;
         if (
-          (item.interactive || metrics.requireClearNames) &&
+          (item.interactive || metrics.requireClearNames || item.reading) &&
           meetsKeepout(rect)
         )
           continue;
@@ -457,9 +456,7 @@ export function layoutTabletopScene(
     // No line crosses the board. Keep priority names and fold other tags.
     const detour = metrics.finished && placement.leader?.bends?.length;
     if (
-      (detour ||
-        metrics.controls ||
-        (metrics.nearbyNames && metrics.windows?.length)) &&
+      (detour || metrics.controls || (nearby && metrics.windows?.length)) &&
       tooFar(placement) &&
       isSecondaryLabel(item)
     ) {
@@ -481,11 +478,11 @@ export function layoutTabletopScene(
     const cover = footprint(placement.rect);
     // Leave room for the selected outline between adjacent live names.
     occupied.push(
-      metrics.nearbyNames && item.interactive
+      nearby && item.interactive
         ? { ...cover, x: cover.x - 2, width: cover.width + 4 }
         : cover,
     );
-    if (metrics.nearbyNames && placement.leader) {
+    if (nearby && placement.leader) {
       occupied.push(...leaderSpans(placement.leader));
     }
   }

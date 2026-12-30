@@ -15,6 +15,7 @@ import {
   BattleSurface,
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
+import { DamageFloater } from '../../DamageFloater';
 import {
   MechPartGroup,
   MechPartMaterial,
@@ -30,6 +31,7 @@ import {
 import { tabletopLabelModelBounds } from '../TabletopLabels.modelBounds';
 import { TabletopMech } from '../TabletopMech';
 import { tabletopMiniature } from '../tabletopMiniature';
+import { TagFeedbackProvider } from '../TagFeedback';
 
 const hexes = [
   { q: 0, r: 0 },
@@ -90,6 +92,90 @@ function renderLabels(
 }
 
 describe('TabletopLabels', () => {
+  it.each([false, true])(
+    'shows a reading once when a plate cannot fit (obstructed: %s)',
+    (obstructed) => {
+      const projection = createTabletopProjection(hexes, new Map(), 0);
+      const anchor = projection.screen({ q: 0, r: 0 });
+      const small = {
+        x: anchor.x - 30,
+        y: anchor.y - 100,
+        width: 60,
+        height: 200,
+      };
+      const view = (crowded: boolean) => (
+        <svg>
+          <TagFeedbackProvider enabled>
+            <TabletopLabels
+              tokens={[mech({})]}
+              projection={projection}
+              scale={1}
+              visibleRect={crowded ? small : null}
+              overlayKeepouts={crowded && obstructed ? [small] : []}
+              renderUnderlay={() => (
+                <DamageFloater
+                  unitId="u"
+                  entries={[{ id: 'hit', amount: 8 }]}
+                  shutdown
+                />
+              )}
+            />
+          </TagFeedbackProvider>
+        </svg>
+      );
+      const { rerender } = render(view(true));
+      if (obstructed) expect(screen.queryByTestId('tabletop-label')).toBeNull();
+      else
+        expect(screen.getByTestId('tabletop-label')).toHaveAttribute(
+          'data-detail',
+          'arrow',
+        );
+      expect(screen.getByTestId('loose-feedback')).toContainElement(
+        screen.getByTestId('damage-floater-entry'),
+      );
+      rerender(view(false));
+      expect(screen.queryByTestId('loose-feedback')).toBeNull();
+      expect(screen.getByTestId('tabletop-label')).toContainElement(
+        screen.getByTestId('damage-floater-entry'),
+      );
+    },
+  );
+  it('keeps an unrelated name in place while another piece takes a hit', () => {
+    const projection = createTabletopProjection(hexes, new Map(), 0);
+    const other = mech({ unitId: 'other', position: { q: 4, r: 0 } });
+    const at = projection.screen(other.position);
+    const view = (damage: boolean) => (
+      <svg>
+        <TagFeedbackProvider enabled>
+          <TabletopLabels
+            tokens={[mech({}), other]}
+            projection={projection}
+            scale={1}
+            overlayKeepouts={[
+              { x: at.x - 125, y: at.y - 125, width: 250, height: 250 },
+            ]}
+            renderUnderlay={() => (
+              <DamageFloater
+                unitId="u"
+                entries={damage ? [{ id: 'hit', amount: 8 }] : []}
+              />
+            )}
+          />
+        </TagFeedbackProvider>
+      </svg>
+    );
+    const { rerender, container } = render(view(false));
+    const slot = () =>
+      container
+        .querySelector('[data-unit-id="other"]')
+        ?.getAttribute('data-slot');
+    const before = slot();
+    expect(before).toBe('above');
+    rerender(view(true));
+    expect(screen.getByTestId('damage-floater-entry')).toBeInTheDocument();
+    expect(slot()).toEqual(before);
+  });
+
   it('counts only marked, visible map tokens for order numbers under fog', () => {
     const visible = mech({ fogStatus: 'visible' });
     const unmarked = mech({ unitId: 'other' });

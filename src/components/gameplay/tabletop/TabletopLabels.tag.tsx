@@ -25,6 +25,13 @@ import {
   TARGET_FILL,
 } from './TabletopLabels.markers';
 import { SELECTION_COLOR } from './TabletopMech.base';
+import {
+  FeedbackText,
+  feedbackText,
+  statusSigns,
+  StatusIcons,
+  TagFeedback,
+} from './TagFeedback';
 
 const TEXT_FILL = 'var(--tactical-text-strong, #f1f6f8)';
 
@@ -78,13 +85,19 @@ export function TabletopTag({
   const x = rect.x - anchor.x;
   const y = rect.y - anchor.y;
   const text = detail === LabelDetail.Arrow ? null : name[detail];
-  const label = tabletopLabelAccessibleName(
-    token,
-    name,
-    chosenTarget,
-    viewerSide,
-    useBattleSides(),
-  );
+  const reading = React.useContext(TagFeedback).get(token.unitId);
+  const label =
+    tabletopLabelAccessibleName(
+      token,
+      name,
+      chosenTarget,
+      viewerSide,
+      useBattleSides(),
+    ) +
+    feedbackText(reading) +
+    statusSigns(reading)
+      .map((sign) => ', ' + sign.label)
+      .join('');
   const look = sideLook(token.side, viewerSide);
   const { paint } = look;
   const surface = useBattleSurface();
@@ -143,14 +156,22 @@ export function TabletopTag({
               fontSize={plate.fontPx}
               fontWeight={700}
               fill={found ? tabletopSideColor(paint) : TEXT_FILL}
-              opacity={token.isDestroyed ? 0.7 : 1}
+              opacity={token.isDestroyed && !reading ? 0.7 : 1}
               aria-hidden="true"
             >
               {text}
               {liesProne(token) && (
                 <tspan fill={PRONE_FILL}>{PRONE_WORD}</tspan>
               )}
+              <FeedbackText value={reading} />
             </text>
+            {reading && (
+              <StatusIcons
+                value={reading}
+                right={rect.width - plate.rightPad}
+                height={plate.height}
+              />
+            )}
           </>
         )}
         <g transform={`translate(${wellCentre} ${wellCentre})`}>
