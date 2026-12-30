@@ -1,4 +1,4 @@
-﻿/** @spec docs/miniature-weapon-mounts.md */
+/** @spec docs/miniature-weapon-mounts.md */
 import { render } from '@testing-library/react';
 import React from 'react';
 

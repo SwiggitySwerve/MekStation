@@ -16,8 +16,24 @@ import { loadBattleParts } from '../../battleMiniatures/loadBattleParts';
 import { UnitPicker } from '../../UnitPicker';
 import { AppearanceSelect } from '../AppearanceSelect';
 import { armMountTrial, modelBody, stockModel } from '../catalog';
+import { ModelThumbnail } from '../ModelThumbnail';
 import { MountSwitch } from '../MountSwitch';
-import { setMiniatureChoice, setMountSwitch } from '../preferences';
+import {
+  setMiniatureChoice,
+  setMountSwitch,
+  useEffectiveMiniatureChoices,
+} from '../preferences';
+/** The picker beside a picture of the model its choice puts in battle. */
+const Picker = ({ designId }: { readonly designId: string }) => {
+  const shown = useEffectiveMiniatureChoices().get(designId);
+  const asset = stockModel(designId, shown);
+  return (
+    <>
+      <AppearanceSelect designId={designId} />
+      {asset && <ModelThumbnail asset={asset} className="size-12" />}
+    </>
+  );
+};
 const mockGetIndex = jest.fn();
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({ getIndex: mockGetIndex }),
@@ -62,7 +78,7 @@ const token = {
 it('keeps a trial local to one stock design, including when a saved choice is moved to a sibling', () => {
   const wasp = 'wasp-wsp-3s';
   const trial = 'trial-wasp-3s';
-  const { rerender } = render(<AppearanceSelect designId={wasp} preview />);
+  const { rerender } = render(<Picker designId={wasp} />);
   const select = screen.getByRole('combobox', { name: 'Battle Miniature' });
   expect(select).toHaveValue('');
   expect(
@@ -74,7 +90,7 @@ it('keeps a trial local to one stock design, including when a saved choice is mo
     '/miniature-mounts/trial-wasp-3s.webp',
   );
   act(() => setMiniatureChoice('wasp-wsp-1a', trial));
-  rerender(<AppearanceSelect designId="wasp-wsp-1a" />);
+  rerender(<Picker designId="wasp-wsp-1a" />);
   expect(select).toHaveValue('');
   // The sibling may offer a mount of its own, never the 3S one.
   const values = () =>
@@ -87,7 +103,7 @@ it('keeps a trial local to one stock design, including when a saved choice is mo
       .queryAllByRole('option', { name: /Weapon Mount/ })
       .map((o) => (o as HTMLOptionElement).value),
   ).toEqual(own ? [own.id] : []);
-  rerender(<AppearanceSelect designId={wasp} />);
+  rerender(<Picker designId={wasp} />);
   expect(select).toHaveValue(trial);
   fireEvent.change(select, { target: { value: '' } });
   expect(select).toHaveValue('');
@@ -225,7 +241,7 @@ it.each([
       'mekstation.miniatures.v1',
       JSON.stringify({ [designId]: print }),
     );
-    render(<AppearanceSelect designId={designId} preview />);
+    render(<Picker designId={designId} />);
     const select = screen.getByRole('combobox', { name: 'Battle Miniature' });
     expect(select).toHaveValue(print);
     expect(document.querySelector('img')?.src).toContain(
@@ -308,7 +324,7 @@ describe('the Automatic appearance with weapon mounts', () => {
   const mount = armMountTrial(wasp)!;
   const automatic = () => screen.getByRole('option', { name: /^Automatic/ });
   it('keeps the gallery wording while the switch is off and names the fitted weapons while it is on', () => {
-    render(<AppearanceSelect designId={wasp} preview />);
+    render(<Picker designId={wasp} />);
     expect(automatic().textContent).toBe('Automatic · No Guns Shown');
     expect(document.querySelector('img')?.src).toContain(
       '/miniatures/' + stockModel(wasp)!.id + '.webp',
@@ -332,7 +348,7 @@ describe('the Automatic appearance with weapon mounts', () => {
   });
   it('lets an explicit choice of the original print win over the switch', () => {
     act(() => setMountSwitch(true));
-    render(<AppearanceSelect designId={wasp} preview />);
+    render(<Picker designId={wasp} />);
     const select = screen.getByRole('combobox', { name: 'Battle Miniature' });
     const base = mount.mountTrial!.baseId;
     fireEvent.change(select, { target: { value: base } });
@@ -376,25 +392,16 @@ it('says under the choice that a print with guns has fixed weapons', () => {
     'Changing equipment won’t change the weapons on this miniature.',
   );
 });
-it.each([false, true])(
-  'keeps the label and help at form size and names the unit to a screen reader (preview %s)',
-  (preview) => {
-    render(
-      <AppearanceSelect
-        designId="atlas-as7-d"
-        unit="Atlas AS7-D"
-        preview={preview}
-      />,
-    );
-    const select = screen.getByRole('combobox', {
-      name: 'Battle Miniature For Atlas AS7-D',
-    });
-    const label = screen.getByText('Battle Miniature');
-    expect(label).toBeVisible();
-    expect(label).toHaveClass('text-sm');
-    expect(
-      document.getElementById(select.getAttribute('aria-describedby')!),
-    ).toHaveClass('text-sm');
-    expect(screen.queryByText(/for Atlas/)).not.toBeInTheDocument();
-  },
-);
+it('keeps the label and help at form size and names the unit to a screen reader', () => {
+  render(<AppearanceSelect designId="atlas-as7-d" unit="Atlas AS7-D" />);
+  const select = screen.getByRole('combobox', {
+    name: 'Battle Miniature For Atlas AS7-D',
+  });
+  const label = screen.getByText('Battle Miniature');
+  expect(label).toBeVisible();
+  expect(label).toHaveClass('text-sm');
+  expect(
+    document.getElementById(select.getAttribute('aria-describedby')!),
+  ).toHaveClass('text-sm');
+  expect(screen.queryByText(/for Atlas/)).not.toBeInTheDocument();
+});
