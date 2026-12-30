@@ -187,22 +187,29 @@ it('answers pages first, and the campaign once its session is open', async () =>
 });
 
 it('recovers the battle once for all who ask at the same time', async () => {
-  const other = await post(fixture.vessel, fixture.host);
-  const { matchId: secondSession } = other.body as { matchId: string };
   await begin();
   const { matchId: session, campaignId } = fixture.entry;
   await Promise.all([
     ask(`/api/multiplayer/matches/${missionMatch}`),
     ask(`/api/multiplayer/matches/${session}/battles`),
-    ask(`/api/multiplayer/matches/${secondSession}/battles`),
     ask(`/api/matches/${missionMatch}/head`),
     ask(`/api/campaigns/${campaignId}/repair`, 'POST'),
     ask('/api/units/custom/unit', 'PUT'),
   ]);
   expect(found.map(({ live, hosted }) => live && hosted)).toEqual(
-    Array(6).fill(true),
+    Array(5).fill(true),
   );
   expect(recover).toHaveBeenCalledTimes(1);
+});
+
+it("opens no other session of the campaign before the battle's own", async () => {
+  const other = await post(fixture.vessel, fixture.host);
+  expect(other.status).toBe(201);
+  const { matchId } = other.body as { matchId: string };
+  expect(matchId).not.toBe(fixture.entry.matchId);
+  await begin();
+  await ask(`/api/multiplayer/matches/${matchId}/battles`);
+  expect(found).toMatchObject([{ live: true, hosted: true }]);
 });
 
 it('builds one host when the battle is opened during its recovery', async () => {
