@@ -13,26 +13,30 @@ import type { IMiniatureAsset, IMountBodyFiles } from '../miniatureAssets/pack';
 import type { useSelectedModel } from '../miniatureAssets/useSelectedModel';
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';
 import type { IFittedBody } from './fittedBody';
+import type { IWeaponFit, ShapeChoices } from './fitWeapons';
 
 import { forgetMissingWeapons } from '../miniatureAssets/load';
 import { useBodyOrPrint } from '../miniatureAssets/useLiveModel';
 import { assembleFitted } from './assembleFitted';
-import { fitWeapons, type IWeaponFit, type ShapeChoices } from './fitWeapons';
+import { retryFitter, useFitter } from './fitter';
 import { loadFitted } from './loadFitted';
 
 type Shown = ReturnType<typeof useSelectedModel>;
 
-/** Nothing without a body, or while its loadout is still loading. */
+/** Nothing without a body, or while its loadout or the points still load. Null
+ * when the points cannot be loaded. */
 export function useWeaponFit(
   body: IFittedBody | undefined,
   loadout: readonly IMiniatureMount[] | undefined,
   tonnage: number,
   choices?: ShapeChoices,
-): IWeaponFit | undefined {
-  return useMemo(
-    () => body && loadout && fitWeapons(body.seats, loadout, tonnage, choices),
-    [body, loadout, tonnage, choices],
-  );
+): IWeaponFit | null | undefined {
+  const fitBody = useFitter(!!body);
+  return useMemo(() => {
+    if (!body) return undefined;
+    if (!fitBody) return fitBody;
+    return loadout && fitBody(body.asset.id, loadout, tonnage, choices);
+  }, [body, fitBody, loadout, tonnage, choices]);
 }
 
 interface IPlan {
@@ -48,7 +52,7 @@ interface IPlan {
  * loadout touch no weapon. */
 function usePlan(
   body: IFittedBody | undefined,
-  fit: IWeaponFit | undefined,
+  fit: IWeaponFit | null | undefined,
   level: MiniatureLevel,
 ) {
   const subject = body && [body.designId, body.asset.id, level].join();
@@ -73,7 +77,7 @@ interface IResult {
  * fitted body, and after a file failed. */
 export function useFittedModel(
   body: IFittedBody | undefined,
-  fit: IWeaponFit | undefined,
+  fit: IWeaponFit | null | undefined,
   /** What shows without the weapons. */
   otherwise: {
     readonly body: IMountBodyFiles | undefined;
@@ -114,7 +118,7 @@ export function useFittedModel(
   }, [plan, level, attempt]);
 
   const last = subject && result?.plan.subject === subject ? result : undefined;
-  const armed = !!body && !(last && !last.parts);
+  const armed = !!body && fit !== null && !(last && !last.parts);
   const other = useBodyOrPrint(
     armed ? undefined : otherwise.body,
     armed ? undefined : otherwise.print,
@@ -135,6 +139,7 @@ export function useFittedModel(
     armed,
     retry: (): void => {
       forgetMissingWeapons();
+      retryFitter();
       setAttempt((n) => n + 1);
       other.retry();
     },

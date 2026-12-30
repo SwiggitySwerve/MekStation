@@ -19,7 +19,7 @@ import { loadAssetSurfaces } from '../miniatureAssets/load';
 import { PREPARED_HARDPOINTS } from '../miniatureHierarchy/preparedHardpointRegistry';
 import { unarmedBodyCuts } from '../miniatureHierarchy/unarmedBodyCuts';
 import { assembleFitted } from '../miniatureSwaps/assembleFitted';
-import { fitWeapons } from '../miniatureSwaps/fitWeapons';
+import { loadFitter } from '../miniatureSwaps/fitter';
 import { loadFitted } from '../miniatureSwaps/loadFitted';
 import { boardScale } from './boardScale';
 import { fillMountTonnage } from './mountLoadout';
@@ -73,7 +73,7 @@ export async function loadBareBodyAssembly(
 
 /** An unarmed body with the separate weapon models of this loadout. */
 export async function loadFittedBody(
-  { asset, seats }: IFittedBody,
+  { asset }: IFittedBody,
   mounts: () =>
     | readonly IMiniatureMount[]
     | Promise<readonly IMiniatureMount[] | undefined>,
@@ -83,9 +83,9 @@ export async function loadFittedBody(
   onModelUnavailable?: () => void,
 ): Promise<IBattleMiniature['parts'] | undefined> {
   try {
-    const loadout = await mounts();
+    const [fitBody, loadout] = await Promise.all([loadFitter(), mounts()]);
     if (signal.aborted || !loadout) return;
-    const fit = fitWeapons(seats, loadout, tonnage, shapes);
+    const fit = fitBody(asset.id, loadout, tonnage, shapes);
     const loaded = await loadFitted(asset, fit, 'board', signal);
     if (signal.aborted || !loaded) return;
     const sectionCuts = unarmedBodyCuts(asset.id);

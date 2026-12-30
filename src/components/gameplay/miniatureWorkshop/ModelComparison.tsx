@@ -171,9 +171,10 @@ export function ModelComparison({
     item.tonnage,
   );
   // Files which did not load leave a body without the weapons it should have.
-  const unarmed = fit?.weapons.length
-    ? [studio, ...(onMap ? [board] : [])].filter((m) => !m.armed)
-    : [];
+  const unarmed =
+    fit === null || fit?.weapons.length
+      ? [studio, ...(onMap ? [board] : [])].filter((m) => !m.armed)
+      : [];
   const broken = [studio, board, original].filter((m) => m.failed);
   const fixed = studio.parts;
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
