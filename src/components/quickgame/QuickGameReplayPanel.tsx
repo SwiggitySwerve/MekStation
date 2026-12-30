@@ -66,7 +66,11 @@ export function QuickGameReplayPanel({
   const namedEvents = useReplayDesignNames(events);
   const currentLine = useReplayCurrentLine(namedEvents, replay.currentIndex);
 
-  const hexMapState = useNamedReplayMap(namedEvents, replay.currentSequence);
+  const hexMapState = useNamedReplayMap(
+    events,
+    namedEvents,
+    replay.currentSequence,
+  );
 
   useReplayMovementAnimations(events, replay.currentSequence, {
     mapId: 'quickgame-replay',
