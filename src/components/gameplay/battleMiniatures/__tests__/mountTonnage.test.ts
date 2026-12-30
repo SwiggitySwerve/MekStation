@@ -53,6 +53,11 @@ jest.mock('../../miniatureAssets/load', () => ({
   ...jest.requireActual('../../miniatureAssets/load'),
   loadBodySurfaces: jest.fn(),
 }));
+// These bodies hold their weapons on a prepared table. The real JagerMech has
+// separate weapon models, which would be tried first.
+jest.mock('../../miniatureSwaps/fittedBody', () => ({
+  fittedBody: () => undefined,
+}));
 jest.mock('../../miniatureHierarchy/preparedHardpointRegistry', () => ({
   PREPARED_HARDPOINTS: { table: jest.fn() },
 }));
