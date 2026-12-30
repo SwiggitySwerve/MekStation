@@ -199,11 +199,27 @@ it('puts off running battles alone, and names what each is fought for', async ()
           coopCampaign: { campaignId } as IMatchMeta['coopCampaign'],
         }),
       );
+    // Older versions closed sessions that can still be opened.
+    await store.closeMatch('s-second');
+    // Asking for a finished mission can open its session. This one's is not
+    // stored: the sweep would look its campaign up, and `main` has none.
+    await store.createMatch(
+      meta({
+        matchId: 'fought',
+        coopMission: {
+          sessionId: 's-gone',
+          campaignId: 'c',
+        } as IMatchMeta['coopMission'],
+      }),
+    );
+    await store.closeMatch('fought');
+    for (const matchId of ['s-second', 'fought'])
+      store.replayMarks.markSaved(matchId);
   });
   expect(first()).toBe(false);
   expect(later()).toEqual([
     ['m', ['m']],
-    ['mission', ['mission', 's', 'c', 's-second']],
+    ['mission', ['mission', 's', 'c', 's-second', 'fought']],
   ]);
 });
 

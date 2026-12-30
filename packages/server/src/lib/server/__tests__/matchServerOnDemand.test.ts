@@ -363,7 +363,9 @@ describe('running battles the start put off', () => {
     });
     const port = await start();
     await called(load);
-    await tick();
+    // Longer than a pause: it must not try again until somebody asks.
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(load).toHaveBeenCalledTimes(1);
     expect(recoverPutOffBattle).not.toHaveBeenCalled();
     expect(await get(port, `${battle}m`)).toBe('app');
     await called(finishPutOffBattles);

@@ -40,13 +40,17 @@ const RUNNING_SQL = `
 `;
 
 /**
- * The co-op sessions of a campaign. The first one opened after a start answers
- * for the campaign, so none may open before the one its battle belongs to.
+ * The co-op sessions of a campaign, and its missions, which open their session.
+ * The first session opened after a start answers for the campaign, so none may
+ * open before the one its battle belongs to. Closed ones count: some can still
+ * be opened.
  */
-const SESSIONS_SQL = `
+const CAMPAIGN_MATCHES_SQL = `
   SELECT match_id FROM mp_matches
-  WHERE status <> 'completed'
-    AND json_extract(meta_json, '$.coopCampaign.campaignId') = ?
+  WHERE ? IN (
+    json_extract(meta_json, '$.coopCampaign.campaignId'),
+    json_extract(meta_json, '$.coopMission.campaignId')
+  )
 `;
 
 /** What the start-up sweep has to do, and what of it can wait. */
@@ -57,7 +61,7 @@ export interface IMatchServerWork {
    * The running battles that can be recovered once the server listens.
    * Recovering one closes no match, finishes no encounter, settles no mission,
    * saves no replay and changes no seat, so only a request about the battle,
-   * its campaign or a co-op session of that has to wait for it.
+   * its campaign or another match of that has to wait for it.
    */
   readonly later: ReadonlyMap<string, IPutOffBattle>;
 }
@@ -92,7 +96,7 @@ export function readMatchServerWork(
       readonly meta: string;
       readonly mayHaveEnded: number;
     }[];
-    const sessionsOf = matches.prepare(SESSIONS_SQL).pluck();
+    const matchesOf = matches.prepare(CAMPAIGN_MATCHES_SQL).pluck();
     const later = new Map<string, IPutOffBattle>();
     for (const { matchId, meta: json, mayHaveEnded } of running) {
       const meta = JSON.parse(json) as IMatchMeta;
@@ -104,7 +108,7 @@ export function readMatchServerWork(
         (name) => name !== undefined,
       );
       if (campaignId !== undefined)
-        names.push(...(sessionsOf.all(campaignId) as string[]));
+        names.push(...(matchesOf.all(campaignId) as string[]));
       later.set(matchId, { names: Array.from(new Set(names)) });
     }
     const cutoff = new Date(Date.now() - STALE_LOBBY_AGE_MS).toISOString();

@@ -202,15 +202,19 @@ it('recovers the battle once for all who ask at the same time', async () => {
   expect(recover).toHaveBeenCalledTimes(1);
 });
 
-it("opens no other session of the campaign before the battle's own", async () => {
-  const other = await post(fixture.vessel, fixture.host);
-  expect(other.status).toBe(201);
-  const { matchId } = other.body as { matchId: string };
-  expect(matchId).not.toBe(fixture.entry.matchId);
-  await begin();
-  await ask(`/api/multiplayer/matches/${matchId}/battles`);
-  expect(found).toMatchObject([{ live: true, hosted: true }]);
-});
+it.each([false, true])(
+  "opens no other session of the campaign before the battle's own (closed: %s)",
+  async (closed) => {
+    const other = await post(fixture.vessel, fixture.host);
+    expect(other.status).toBe(201);
+    const { matchId } = other.body as { matchId: string };
+    expect(matchId).not.toBe(fixture.entry.matchId);
+    if (closed) await fixture.store.closeMatch(matchId);
+    await begin();
+    await ask(`/api/multiplayer/matches/${matchId}/battles`);
+    expect(found).toMatchObject([{ live: true, hosted: true }]);
+  },
+);
 
 it('builds one host when the battle is opened during its recovery', async () => {
   await begin();
